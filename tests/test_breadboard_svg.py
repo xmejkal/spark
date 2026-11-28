@@ -270,7 +270,7 @@ class TheRecordBoardSvgTest(unittest.TestCase):
         # and the dot of each pin used or free, seen in a render on 2026-11-20. P946: the FireBeetle drawn from the old
         # page's group (no glow, each word upright or sideways on the sheet), BAT then on the RX edge (P1334 moved RX to the other edge, 2026-11-28), and no "row side not verified" in the note, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "d11159f4f865be6058de7e9569a0e5217a05058aee5f25ee8a0c68cf443dcdf6")  # P1334: the FireBeetle's 14-pin row and BAT on one edge, D10 farthest from USB-C, RX on the other, seen in Chrome on 2026-11-28. Before it, P1240: the 6 mm button over the gap in e30, e32, f30, f32, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex; PR 4b: the pads in the steps' words read bottom to top, a caption per part and its note line, seen in a render on 2026-11-20
+                         "8e42134742375355a21a3a6769c2a628ea046f3d9604a4c6e9ef006fdbed22f9")  # P1351: the wires' ties break another way, wire 5 two tracks lower (y 94.2 to 113.4), seen in Chrome on 2026-11-29. Before it, P1334: the FireBeetle's 14-pin row and BAT on one edge, D10 farthest from USB-C, RX on the other, seen in Chrome on 2026-11-28. Before it, P1240: the 6 mm button over the gap in e30, e32, f30, f32, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex; PR 4b: the pads in the steps' words read bottom to top, a caption per part and its note line, seen in a render on 2026-11-20
 
     def test_the_board_is_drawn_from_its_record_s_picture_with_its_credit(self):
         board = next(group for group in self.root.findall("svg:g", NS) if group.get("data-part") == wiring_steps.THE_BOARD)
@@ -608,7 +608,7 @@ class ThePillsTest(unittest.TestCase):
                     self.assertEqual(pill_of(group).findall("svg:text", NS)[0].text, group.get("data-step"))
                     dashed += bool(group.findall("svg:path", NS)[1].get("stroke-dasharray"))
                 self.assertEqual(len(root.findall(".//svg:g[@class='pill']", NS)), len(groups))
-        self.assertGreaterEqual(dashed, 4)  # a dashed wire (the walk's 6, 7, 10 and 11) carries its pill too
+        self.assertGreaterEqual(dashed, 4)  # a dashed wire (the walk's 7, 10 and 11) carries its pill too
 
     def test_the_walk_s_pills_read_as_the_po_said(self):
         # read from the walk's sheet: 3 board 3V3 to a free + rail, 6 board D3 to the row of e-paper CS, 8 board GND to a
@@ -917,7 +917,7 @@ class TheNoteTest(unittest.TestCase):
         self.assertEqual(lines, {
             "walk-c6": ["DFRobot FireBeetle 2 ESP32-C6: pads, row side and USB end not verified.",
                         "MH-ET LIVE 2.9 Inch E-paper Module: pads and header side not verified.",
-                        "wires 6, 7, 10 and 11 bend more than 4 times to go around the parts and are drawn dashed"],
+                        "wires 7, 10 and 11 bend more than 4 times to go around the parts and are drawn dashed"],
             "button-light": ["DFRobot FireBeetle 2 ESP32-S3: pads, USB end and the pads in a dashed ring not verified."]})
 
     def test_a_part_names_its_id_only_when_its_record_has_no_name(self):

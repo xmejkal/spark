@@ -161,7 +161,7 @@ class TheSceneTest(unittest.TestCase):
         self.assertIn("#", self.rough)
         self.assertEqual(self.router.calls, 1)
         self.assertEqual(hashlib.sha256(text.encode()).hexdigest(),
-                         "940cd77812d30b39c4ac104657248e3c9929fa43f5bafdf07496215e0a465884")  # main 1b1e8e0a's picture
+                         "f024c994e3fca8e6377931c2c2ca41eed4a78688143e8e248834160acf17caa2")  # P1351's picture
 
     def test_each_jumper_s_step_is_at_its_pill_and_the_dashed_wires_are_dotted(self):
         # (2) the rough view places nothing: each step at its pill's cell, as the scene placed it
@@ -172,7 +172,7 @@ class TheSceneTest(unittest.TestCase):
             step = str(jumper.jumper.step)
             with self.subTest(step=step):
                 self.assertEqual(rows[v - grid.low[1]][u - grid.low[0]:u - grid.low[0] + len(step)], step)
-        self.assertEqual(sorted(jumper.jumper.step for jumper in self.scene.jumpers if jumper.path.fallback), [6, 7, 10, 11])
+        self.assertEqual(sorted(jumper.jumper.step for jumper in self.scene.jumpers if jumper.path.fallback), [7, 10, 11])
         for jumper in self.scene.jumpers:
             # each wire alone, so no other wire covers it: its characters are those of its own runs and bends
             alone = rough_text(self.scene._replace(jumpers=(jumper,))).split("\n")
@@ -186,7 +186,7 @@ class TheSceneTest(unittest.TestCase):
         layout = self.scene.layout
         self.assertEqual([part.part.id for part in self.scene.parts], [part.id for part in layout.parts])
         self.assertEqual([jumper.jumper for jumper in self.scene.jumpers], list(layout.jumpers))
-        self.assertEqual(self.scene.wire_notes(), ["wires 6, 7, 10 and 11 bend more than 4 times to go around the parts "
+        self.assertEqual(self.scene.wire_notes(), ["wires 7, 10 and 11 bend more than 4 times to go around the parts "
                                                    "and are drawn dashed"])
 
 
@@ -203,7 +203,7 @@ class TheSceneTest(unittest.TestCase):
         self.assertEqual(set(states), {"used", "free"})
         self.assertEqual(rows[-3:], ["DFRobot FireBeetle 2 ESP32-C6: pads, row side and USB end not verified.",
                                      "MH-ET LIVE 2.9 Inch E-paper Module: pads and header side not verified.",
-                                     "wires 6, 7, 10 and 11 bend more than 4 times to go around the parts and are drawn dashed"])
+                                     "wires 7, 10 and 11 bend more than 4 times to go around the parts and are drawn dashed"])
         for part in self.scene.parts:
             pins = {grid.cell(hole.x, hole.y) for hole in part.part.holes.values()}
             for label in part.labels:

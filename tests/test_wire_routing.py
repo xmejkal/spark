@@ -44,6 +44,11 @@ def routed(fixture):
     return layout, bodies, wire_routing.TrackJumperRouter.routing(layout, _obstacles(layout, bodies))
 
 
+class Unrouted(wire_routing.TrackRouting):
+    """A routing that takes no search: its grid, rings and no_cross, with no wire taken."""
+    TRIES = ()
+
+
 def pieces(points):
     return list(zip(points, points[1:]))
 
@@ -176,9 +181,6 @@ class TheRoutesTest(unittest.TestCase):
     def test_no_cross_holds_every_end_s_pitch_before_any_wire(self):
         # P1353: with no wire taken, no_cross holds the cells less than a pitch (x plus y) from each hole as drawn.
         # On the XIAO, (-1, -1) of step 7's rail end lies at (88.4, 190.2), 9.3 px from the hole, so it is held
-        class Unrouted(wire_routing.TrackRouting):
-            TRIES = ()
-
         layout, bodies, _ = self.routed["button-light-xiao"]
         routing = Unrouted(layout, _obstacles(layout, bodies))
         held = {}
@@ -195,9 +197,10 @@ class TheRoutesTest(unittest.TestCase):
         # 7 wires around the parts with at most 4 bends, 4 dashed; none over a body (it was 7 before P953). P953 PR 3:
         # power and ground go through the rails, so the five rail wires (3, 4, 5, 8, 9) keep the rules and the four
         # dashed are signals (they were 7, 8, 9 and 11 of 9, now 6, 7, 10 and 11 of 11)
+        # P1351: the estimate's ties put wire 6 on 4 bends, so 3 are dashed
         _, _, routing = self.routed["walk-c6"]
         self.assertEqual({step: path.fallback for step, path in routing.paths.items()},
-                         {3: "", 4: "", 5: "", 8: "", 9: "", 12: "", 13: "", 6: "bends", 7: "bends", 10: "bends",
+                         {3: "", 4: "", 5: "", 6: "", 8: "", 9: "", 12: "", 13: "", 7: "bends", 10: "bends",
                           11: "bends"})
 
     def test_the_xiao_s_wire_7_is_no_longer_dashed_as_ground_goes_to_the_rail(self):
@@ -213,18 +216,62 @@ class TheRoutesTest(unittest.TestCase):
         # dashed are signals (they were 4 and 8 of 3 to 10, now 5, 11 and 12 of 3 to 12)
         self.assertEqual({step: path.fallback for step, path in self.routed["button-light"][2].paths.items()},
                          {5: "", 6: "", 7: "", 8: "", 9: ""})
-        # P1334: the swapped FireBeetle rows move the e-paper's routes (measured in P1350's S1, 2026-11-28)
+        # P1334: the swapped FireBeetle rows move the e-paper's routes (measured in P1350's S1, 2026-11-28);
+        # P1351: wire 4 is solid and wire 5 dashed (measured in P1351's S1)
         self.assertEqual({step: path.fallback for step, path in self.routed["epaper"][2].paths.items()},
-                         {3: "", 5: "", 7: "", 8: "", 9: "", 10: "", 4: "bends", 6: "bends", 11: "bends", 12: "bends"})
+                         {3: "", 4: "", 7: "", 8: "", 9: "", 10: "", 5: "bends", 6: "bends", 11: "bends", 12: "bends"})
 
     def test_no_search_is_cut_short_by_its_budget(self):
-        # a search the budget stops returns no way as a search with no way does; the largest that found one took 47497
+        # a search the budget stops returns no way as a search with no way does; the largest that found one took 35897,
+        # and the largest with no way 73108 (P1351)
         self.assertEqual({fixture: routing.cut_short for fixture, (_, _, routing) in self.routed.items()},
                          {fixture: 0 for fixture in FIXTURES})
 
     def test_the_walk_routes_within_its_budget_of_states(self):
-        # the states the searches took, in place of seconds: 233824 on 2026-11-20
+        # the states the searches took, in place of seconds: 233824 on 2026-11-20, 133191 on 2026-11-28 (P1351)
         self.assertLessEqual(self.routed["walk-c6"][2].expanded, 300000)
+
+
+class TheEstimateTest(unittest.TestCase):
+    """P1351: the search's estimate never counts more than the rest of the way can cost."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.layout, bodies, _ = routed("button-light")
+        cls.routing = Unrouted(cls.layout, _obstacles(cls.layout, bodies))
+
+    def test_the_estimate_beside_the_goal_counts_one_bend(self):
+        # came: 0 right, 1 down, 2 left, 3 up. A run across that stands on the goal's column bends into it at once
+        # (1 bend), and the goal itself counts none. The cases: 4 beside the goal (main gave 13, 13, 17 and 8), then
+        # 5 elsewhere
+        goal = (10, 20)
+        expected = {(10, 19, 0): 5, (10, 21, 2): 5, (10, 15, 0): 9, (10, 20, 1): 0, (7, 19, 0): 8, (13, 19, 0): 16,
+                    (10, 17, 1): 3, (10, 23, 1): 11, (11, 15, 3): 14}
+        got = {key: self.routing._estimate(key + (0, 2, 2), goal) for key in expected}
+        self.assertEqual(got, expected)
+
+    def test_no_move_lowers_the_estimate_by_more_than_it_costs(self):
+        # the search closes a state for good, so it needs a consistent estimate: _estimate(state) <= extra +
+        # _estimate(next), and 0 at the goal. The first 3000 states of each jumper, breadth first from its two legs
+        for jumper in self.layout.jumpers:
+            search = self.routing._of(jumper, 4, False)
+            seen, queue = set(), []
+            for move in (1, 3):
+                leg = wire_routing._step(search.start, move)
+                if self.routing._leg_ok(leg, search):
+                    queue.append(leg + (move, 0, 1, 2))
+            while queue and len(seen) < 3000:
+                state = queue.pop(0)
+                if state in seen:
+                    continue
+                seen.add(state)
+                for nxt, extra in self.routing._moves(state, search):
+                    with self.subTest(step=jumper.step, state=state, nxt=nxt):
+                        self.assertLessEqual(self.routing._estimate(state, search.goal),
+                                             extra + self.routing._estimate(nxt, search.goal))
+                        if nxt[:2] == search.goal:
+                            self.assertEqual(self.routing._estimate(nxt, search.goal), 0)
+                    queue.append(nxt)
 
 
 class TheEndClearanceTest(unittest.TestCase):
@@ -293,10 +340,10 @@ class TheFallbackTest(unittest.TestCase):
         self.assertEqual(notes, ["wire 5 finds no way around the parts and is not drawn"])
 
     def test_a_dashed_wire_is_dashed_in_its_colour_only(self):
-        # P953 PR 3: the XIAO has no dashed wire now (its 7 was), so the walk's dashed wire 6 and its solid wire 3
+        # P953 PR 3: the XIAO has no dashed wire now (its 7 was), so the walk's dashed wire 7 (P1351: wire 6 is solid now) and its solid wire 3
         layout, _, _ = routed("walk-c6")
         root = ElementTree.fromstring(svg_diagram.SvgBreadboardDiagram().text(breadboard_scene.BreadboardSceneMaker().make(layout)))
-        under, color = root.find("svg:g[@data-step='6']", NS).findall("svg:path", NS)
+        under, color = root.find("svg:g[@data-step='7']", NS).findall("svg:path", NS)
         self.assertEqual((under.get("stroke-dasharray"), color.get("stroke-dasharray")), (None, "4 2"))
         self.assertIsNone(root.find("svg:g[@data-step='3']", NS).findall("svg:path", NS)[1].get("stroke-dasharray"))
 
