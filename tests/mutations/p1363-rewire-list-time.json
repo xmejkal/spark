@@ -34,5 +34,23 @@
   "name": "a kept first sheet time is overwritten (BaseKeptTest.test_a_fourth_build_of_the_same_wiring_keeps_the_list_s_first_sheet)",
   "find": "if base and base.listed_at is None:",
   "replace": "if base:"
+ },
+ {
+  "file": "scripts/spark/flow/wired_board.py",
+  "name": "the record is ignored (TheRewireCountTest.test_a_check_after_the_list_s_first_sheet_closes_though_the_sheet_is_newer, TheRewireTest.test_a_rebuild_of_the_same_design_after_a_check_names_no_rewire)",
+  "find": "log.base.listed_at if log is not None and log.base is not None else None) or board.sheet_at",
+  "replace": "board.sheet_at)"
+ },
+ {
+  "file": "scripts/spark/flow/wired_board.py",
+  "name": "no fallback to the sheet (TheRewireCountTest.test_a_check_after_the_sheet_is_a_follow_up)",
+  "find": "else None) or board.sheet_at",
+  "replace": "else None)"
+ },
+ {
+  "file": "scripts/spark/flow/wired_board.py",
+  "name": "a record with no base raises (TheRewireCountTest.test_a_record_that_cannot_be_read_counts_from_the_sheet)",
+  "find": "log.base.listed_at if log is not None and log.base is not None else None",
+  "replace": "log.base.listed_at if log is not None else None"
  }
 ]
