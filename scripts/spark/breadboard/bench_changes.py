@@ -112,8 +112,9 @@ def describe(seated, colors=None):
 
 
 #: The steps of the last sheet whose wiring differed from the one after it, and the time spark wrote that sheet (None when
-#: an old record did not say): what a list of changes counts from.
-SheetBase = collections.namedtuple("SheetBase", "steps at")
+#: an old record did not say): what a list of changes counts from. `listed_at` is the time of the list's first sheet, the
+#: first one that listed these changes (P1363); None in an old record that did not say it.
+SheetBase = collections.namedtuple("SheetBase", "steps at listed_at", defaults=(None,))
 
 
 def _step(one):
@@ -143,7 +144,7 @@ class WiringLog:
     Value: what the last sheet told the person to wire, `steps` as [RecordedStep], and `drawn_jumpers`, the pairs of
     holes (frozensets of two hole names) that spark drew itself in breadboard.json, not a jumper the person kept. `at` is
     the time of that sheet and `base` the SheetBase the list on it counts from, None for a first wiring built again
-    (P875). `why_unread` says why the file cannot be used, else None.
+    (P875), with `listed_at`, the time of the list's first sheet (P1363). `why_unread` says why the file cannot be used, else None.
     """
 
     FILE_NAME = "wiring-record.json"
@@ -157,7 +158,9 @@ class WiringLog:
     def from_build(cls, seated, colors, earlier, drawn, at=None):
         """The record of a sheet built from `seated` at the time `at`. A connection the earlier record also had keeps the
         color the person wired, so a later line names a color the bench shows. The base is the earlier sheet when its
-        wiring differs from this one, else the earlier sheet's own base: the list stays until another design is built."""
+        wiring differs from this one, else the earlier sheet's own base: the list stays until another design is built, and
+        its `listed_at` stays with it, the time of the list's first sheet (P1363). A base from before P1363 takes the
+        earlier sheet's time, a sheet that already listed the same changes."""
         usable = earlier if earlier and not earlier.why_unread else None
         before = {one.key: one for one in usable.steps} if usable else {}
         steps = []
@@ -165,8 +168,10 @@ class WiringLog:
             old = before.get(one.key)
             steps.append(one._replace(color=old.color) if old and old.color else one)
         base = usable.base if usable else None
+        if base and base.listed_at is None:
+            base = base._replace(listed_at=usable.at)
         if usable and changes_between(usable, seated, colors):
-            base = SheetBase(usable.steps, usable.at)
+            base = SheetBase(usable.steps, usable.at, at)
         return cls(steps, drawn, None, at, base)
 
     @classmethod
@@ -179,7 +184,8 @@ class WiringLog:
         try:
             data = json.loads(path.read_text())
             held = data.get("base")
-            base = SheetBase([_step(one) for one in held["steps"]], _time(held["at"])) if held is not None else None
+            base = SheetBase([_step(one) for one in held["steps"]], _time(held["at"]),
+                                                         _time(held.get("listed_at"))) if held is not None else None
             return cls([_step(one) for one in data["steps"]], [pair for pair in data["drawn_jumpers"]], None,
                        _time(data.get("at")), base)
         except (OSError, UnicodeDecodeError, ValueError, OverflowError, KeyError, TypeError, AttributeError) as broken:
@@ -187,7 +193,8 @@ class WiringLog:
 
     def to_dict(self):
         return {"steps": _step_dicts(self.steps), "drawn_jumpers": sorted(sorted(pair) for pair in self.drawn_jumpers),
-                "at": self.at, "base": {"steps": _step_dicts(self.base.steps), "at": self.base.at} if self.base else None}
+                "at": self.at, "base": {"steps": _step_dicts(self.base.steps), "at": self.base.at, "listed_at": self.base.listed_at}
+                if self.base else None}
 
 
 def _step_dicts(steps):

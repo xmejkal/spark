@@ -452,6 +452,7 @@ not kept: R1: it is not in the new circuit
     "sign": ""
    }
   ],
-  "at": "<time>"
+  "at": "<time>",
+  "listed_at": "<time>"
  }
 }
