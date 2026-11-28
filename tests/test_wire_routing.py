@@ -168,6 +168,25 @@ class TheRoutesTest(unittest.TestCase):
                     with self.subTest(fixture=fixture, step=jumper.step):
                         self.assertEqual(held, off if rail_end else plus)
 
+    def test_no_cross_holds_every_end_s_pitch_before_any_wire(self):
+        # P1353: with no wire taken, no_cross holds the cells less than a pitch (x plus y) from each hole as drawn.
+        # On the XIAO, (-1, -1) of step 7's rail end lies at (88.4, 190.2), 9.3 px from the hole, so it is held
+        class Unrouted(wire_routing.TrackRouting):
+            TRIES = ()
+
+        layout, bodies, _ = self.routed["button-light-xiao"]
+        marks = board_marks.BoardMarks(layout.geometry.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
+        routing = Unrouted(layout, marks.obstacles(bodies))
+        held = {}
+        for jumper in layout.jumpers:
+            for hole in (jumper.one, jumper.other):
+                u, v = routing.grid.cell(hole.x, hole.y)
+                held[jumper.step, hole.x, hole.y] = {(du, dv) for du in range(-2, 3) for dv in range(-2, 3)
+                                                     if (u + du, v + dv) in routing.no_cross}
+        self.assertEqual(held[5, 54.8, 156.6], {(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)})
+        rail = [cells for (step, _, y), cells in held.items() if step == 7 and y == 196.3]
+        self.assertEqual(rail, [{(-2, 0), (-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 0), (0, 1), (1, 0)}])
+
     def test_the_walk_s_result_is_pinned(self):
         # 7 wires around the parts with at most 4 bends, 4 dashed; none over a body (it was 7 before P953). P953 PR 3:
         # power and ground go through the rails, so the five rail wires (3, 4, 5, 8, 9) keep the rules and the four

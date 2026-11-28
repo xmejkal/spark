@@ -198,9 +198,10 @@ class TrackRouting:
     """
     Value: one drawing's routing, worked out once when it is made: the grid, the cells each wire holds (`axes`, by
     axis), the cells a run along an axis may not enter (`near`: next to a run along that axis, end to end or side by
-    side, so two runs keep a pitch apart), the cells a crossing may not take (`no_cross`, within a pitch of a bend or an
-    end), and the cells beside each end hole (`rings`: the cells closer than END_CLEARANCE_PX to the end's hole as
-    drawn, and the hole's two legs, which only its own jumper may take, as a wire there would touch the end's dot). `paths` is {step: JumperPath};
+    side, so two runs keep a pitch apart), the cells a crossing may not take (`no_cross`, within a pitch of a bend, of an
+    end's cell, or of an end's hole as drawn), and the cells beside each end hole (`rings`: the cells closer than
+    END_CLEARANCE_PX to the end's hole as drawn, and the hole's two legs, which only its own jumper may take, as a wire
+    there would touch the end's dot). `paths` is {step: JumperPath};
     `expanded` counts the states the searches took, the budget a test pins in place of seconds; `cut_short` counts the
     searches BUDGET stopped before they found a way or ran out of states, since such a stop is no proof that there is
     no way.
@@ -227,6 +228,7 @@ class TrackRouting:
             for hole in (jumper.one, jumper.other):
                 for cell in self._ring(hole):
                     self.rings.setdefault(cell, set()).add(jumper.step)
+                self.no_cross |= self._no_cross_near(hole, layout.geometry.surface.pitch)
         self.expanded, self.cut_short, self.paths = 0, 0, {}
         order = sorted(layout.jumpers, key=lambda one: (abs(one.one.x - one.other.x), one.step))
         for most, fallback, close in self.TRIES:
@@ -244,6 +246,14 @@ class TrackRouting:
         legs = {(u, v - 1), (u, v + 1)}  # the hole's own way out along its column, as Search.legs
         return legs | {cell for cell in ((u + du, v + dv) for du in (-1, 0, 1) for dv in (-1, 0, 1) if du or dv)
                        if is_beside_an_end((self.grid.point(cell),) * 2, (hole.x, hole.y))}
+
+    def _no_cross_near(self, hole, pitch):
+        """The cells where a crossing lies less than a pitch from an end's hole as drawn, x plus y, as the routes
+        test measures (P1353). A hole lies at most half a cell off its cell, so the 5x5 round it is enough."""
+        u, v = self.grid.cell(hole.x, hole.y)
+        cells = [(u + du, v + dv) for du in range(-2, 3) for dv in range(-2, 3)]
+        return {cell for cell, (x, y) in zip(cells, map(self.grid.point, cells))
+                if _round_px(abs(x - hole.x) + abs(y - hole.y)) < pitch}
 
     def _of(self, jumper, most, close):
         start, goal = self.grid.cell(jumper.one.x, jumper.one.y), self.grid.cell(jumper.other.x, jumper.other.y)
