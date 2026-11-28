@@ -30,13 +30,18 @@ NS = {"svg": "http://www.w3.org/2000/svg"}
 HALF_STROKE = wire_pills.WIRE_SIZES_PX.under_stroke / 2
 
 
+def _obstacles(layout, bodies):
+    """The Obstacles of one drawing: its bodies, with the board's marks."""
+    marks = board_marks.BoardMarks(layout.geometry.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
+    return marks.obstacles(bodies)
+
+
 def routed(fixture):
     """(layout, its BodyBoxes, its TrackRouting) of one fixture, planned in process with an empty store."""
     with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
         layout = sheet._plan_layout(sheet._read_build(DATA / fixture / "requirements.json"))
     bodies = [BodyBox.of(part, layout.geometry.part(part.type)) for part in layout.parts]
-    marks = board_marks.BoardMarks(layout.geometry.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
-    return layout, bodies, wire_routing.TrackJumperRouter.routing(layout, marks.obstacles(bodies))
+    return layout, bodies, wire_routing.TrackJumperRouter.routing(layout, _obstacles(layout, bodies))
 
 
 def pieces(points):
@@ -175,8 +180,7 @@ class TheRoutesTest(unittest.TestCase):
             TRIES = ()
 
         layout, bodies, _ = self.routed["button-light-xiao"]
-        marks = board_marks.BoardMarks(layout.geometry.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
-        routing = Unrouted(layout, marks.obstacles(bodies))
+        routing = Unrouted(layout, _obstacles(layout, bodies))
         held = {}
         for jumper in layout.jumpers:
             for hole in (jumper.one, jumper.other):
@@ -272,8 +276,7 @@ class TheFallbackTest(unittest.TestCase):
         layout, bodies, _ = routed("button-light-xiao")
         jumper = next(one for one in layout.jumpers if one.step == 5)
         wall = BodyBox(jumper.other.x - 12, jumper.other.y - 12, jumper.other.x + 12, jumper.other.y + 12)
-        marks = board_marks.BoardMarks(layout.geometry.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
-        routing = wire_routing.TrackJumperRouter.routing(layout, marks.obstacles(bodies + [wall]))
+        routing = wire_routing.TrackJumperRouter.routing(layout, _obstacles(layout, bodies + [wall]))
         self.assertEqual(routing.paths[5], wire_routing.JumperPath((), 0, "no_way"))
 
         class Walled(wire_routing.JumperRouter):

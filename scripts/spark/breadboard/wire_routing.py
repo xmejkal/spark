@@ -7,8 +7,8 @@ The grid (`TrackGrid`) has a cell every half a pitch, from the first column and 
 track is an odd line: a horizontal track lies half a pitch off a row of holes, a vertical one half a pitch off a column,
 so two wires on two tracks are one pitch apart. The grid reaches past the board on each side (left of column 1, above
 the top numbers and below the bottom ones), so a wire can go round a part that reaches the board's end. A cell within
-half a pitch of a part's body or of a printed letter or number is blocked, and a run never lies within half a pitch of a
-rail's line.
+half a pitch of a part's body or of a printed letter or number is blocked. A run beside a rail's line costs
+BESIDE_A_LINE more.
 
 `TrackJumperRouter` finds each path with A* (the costs CELL, OUTSIDE, BESIDE_A_LINE, BEND and CROSS of `TrackRouting`),
 the jumpers in the order of the lanes (shortest span first, then step), so runs nest. A wire leaves its hole half a
@@ -35,7 +35,7 @@ BENDS, NO_WAY = "bends", "no_way"
 
 #: Value: what a wire keeps clear of in one drawing, as BodyBoxes in px: the board's body (`board`; a run off it costs
 #: more), each part's body (`bodies`), each printed letter and number (`marks`), and each rail's line, (y, left, right)
-#: (`lines`), which a run may cross but not lie along.
+#: (`lines`), beside which a run costs BESIDE_A_LINE more.
 Obstacles = collections.namedtuple("Obstacles", "board bodies marks lines")
 
 #: The four ways to move on the grid, in the order the search tries them: right, down, left, up.
@@ -167,9 +167,10 @@ def _strictly_in(box, point, by):
 
 
 def is_beside_an_end(piece, end):
-    """True when a wire's piece, two points in px, comes closer to a jumper's end than TrackRouting.END_CLEARANCE_PX:
-    On the grid, these are the 4 cells beside an end and never a diagonal (P1350). Off the grid, they are the cells
-    closer than that to the hole as drawn, a diagonal too (P1353). The router's rings and the tests read this one rule."""
+    """True when a wire's piece, two points in px, comes closer to a jumper's end than TrackRouting.END_CLEARANCE_PX.
+    On the grid, the cells it is True for are the 4 cells beside an end and never a diagonal (P1350). Off the grid,
+    they are the cells closer than that to the hole as drawn, a diagonal too (P1353). The router's rings and the tests
+    read this one rule."""
     (x1, y1), (x2, y2) = piece
     length = (x2 - x1) ** 2 + (y2 - y1) ** 2
     share = min(1, max(0, ((end[0] - x1) * (x2 - x1) + (end[1] - y1) * (y2 - y1)) / length)) if length else 0
@@ -199,7 +200,7 @@ class TrackRouting:
     Value: one drawing's routing, worked out once when it is made: the grid, the cells each wire holds (`axes`, by
     axis), the cells a run along an axis may not enter (`near`: next to a run along that axis, end to end or side by
     side, so two runs keep a pitch apart), the cells a crossing may not take (`no_cross`, within a pitch of a bend, of an
-    end's cell, or of an end's hole as drawn), and the cells beside each end hole (`rings`: the cells closer than
+    end's cell, or of an end's hole as drawn), and the cells beside each hole (`rings`: the cells closer than
     END_CLEARANCE_PX to the end's hole as drawn, and the hole's two legs, which only its own jumper may take, as a wire
     there would touch the end's dot). `paths` is {step: JumperPath};
     `expanded` counts the states the searches took, the budget a test pins in place of seconds; `cut_short` counts the
