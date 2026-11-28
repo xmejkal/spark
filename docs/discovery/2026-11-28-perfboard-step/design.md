@@ -1,58 +1,58 @@
 # The perfboard step and the shared layout parts: architecture design
 
-Card P1352 [#1939](https://github.com/xmejkal/spark/issues/1939), under the epic P1199 [#1747](https://github.com/xmejkal/spark/issues/1747). Written by the architect on 2026-11-28, read at 027ee94c. It builds on the discovery in this folder ([brief.md](brief.md), D1 to D24) and on P1199's [synthesis](../2026-11-26-p1199-layout-core/council/synthesis.md). Tags: E is a file and line read for this design, H is an inference with its source, D is a decision with who and when. Slice tags are faint, as D16 asks: <sub>refactor</sub>, <sub>skeleton</sub>, <sub>drag</sub>, <sub>later</sub>.
+Card P1352 [#1939](https://github.com/xmejkal/spark/issues/1939), under the epic P1199 [#1747](https://github.com/xmejkal/spark/issues/1747). Written by the architect on 2026-11-28, read at 027ee94c, and revised the same night after the design council. It builds on the discovery in this folder ([brief.md](brief.md), D1 to D24) and on P1199's [synthesis](../2026-11-26-p1199-layout-core/council/synthesis.md). Tags: E is a file and line read for this design or by the council, H is an inference with its source, D is a decision with who and when. Slice tags are faint, as D16 asks: <sub>refactor</sub>, <sub>skeleton</sub>, <sub>drag</sub>, <sub>later</sub>.
 
-The PO's order, 2026-11-28 at 21:58 CET, verbatim: "yeah, go on fully automatically, make the perfboard and breadboard and dragging, the whoel discovery and implementation, refactoring, make it good, also lets disvover and maybe implement the multiple boards in one project topic, also multiple perfboards, etc." It supersedes D5 and D6 (the clock spike first). D24 (P1237 before the perfboard card) and D7 (the text plan is the first done result) stand.
+The PO's order, 2026-11-28 at 21:58 CET, verbatim: "yeah, go on fully automatically, make the perfboard and breadboard and dragging, the whoel discovery and implementation, refactoring, make it good, also lets disvover and maybe implement the multiple boards in one project topic, also multiple perfboards, etc." It supersedes this discovery's D5 and D6 (the clock spike first). The team also reads it as superseding P1199's D3 ("after the MVP"); that reading is his to change. D24 (P1237 before the perfboard card) and D7 (the text plan is the first done result) stand.
 
 ## The short version
 
 - One new area, `scripts/spark/layout`, holds what every hole surface shares. Its library modules import `spark.core` only. `spark.breadboard` keeps the breadboard's rules and pictures, and a new `spark.perfboard` holds the perfboard's.
-- The unit is the whole hole: a hole has a name, a cell (column, row) and a group, and a surface has one pitch in mm. A position in mm is derived, never stored. Px stay in three breadboard edges (D, the PO, P1199 D12).
-- Seven shared parts, each one small class with one job: `Surface`, `Footprint`, `PartPlacement` over one predicate, `GridSearch`, `JoinRouter` with `Join`, `ConnectedGroups`, and later `StepSheetService`. Three Operations reach them: `show-layout`, `plan-layout`, `edit-layout`.
-- A drag is a list of layout edits in hole names. `edit-layout --dry-run` checks it and answers with one sentence for Claude. No Operation exists only for the drag, and the page holds no rule.
-- A surface id goes into the layout record, the JSON and the Operations now, because a project already has two surfaces: its breadboard and its perfboard. A controller id goes on each `pins_kept` row. P1367 decides the rest.
-- Twelve small PRs reach the first done result, the text and JSON perfboard plan (P1359). Five are byte-neutral, three build P1237, four build the perfboard skeleton.
-- Three facts differ from the discovery: P1350 is merged, a perfboard record shape already exists in the store, and the surface kind is an argument, not a setting.
+- The unit is the whole hole: a hole has a name, a cell (column, row) and a group, and a surface has one pitch in mm. A place in mm comes from the cell, except for a hole that lies off the lattice, which keeps its own offset. Px stay in the breadboard's edges (D, the PO, P1199 D12).
+- The shared parts, each one small class with one job: `Surface`, `Footprint`, `PartPlacement` over one predicate, `JoinRouter` with `Join`, `ConnectedGroups`, the edits record, later `GridSearch` and `StepSheetService`. Three Operations reach them: `show-layout`, `plan-layout`, `edit-layout`.
+- A drag is a layout edit in hole names. The page fills spark's own command template with the dropped names and shows it under "Ask Claude" with Copy. Claude runs `edit-layout --dry-run`, then the write. One hop, no request, no rule in the page.
+- A surface id, apart from the surface's kind, goes into the layout record, the JSON and the Operations now, because a project already has two surfaces. Nothing is written for a second controller until P1367 decides.
+- Seventeen small PRs reach the first done result, the text and JSON perfboard plan on button-light (P1359). The drag follows in three more.
+- Four facts differ from the discovery: P1350 is merged, a perfboard record shape and its writer (`fact-set`) already exist, the surface is an argument and not a setting, and the search is lifted only when its second caller is known.
 
 ```mermaid
 flowchart TB
   subgraph FE["frontends, thin"]
     CLI["layout.py show, plan, edit (--json)"]
     BLD["build-board --keep"]
-    PG["page: run-request, dry run only"]
+    PG["page: draws the scene, fills spark's template for Copy"]
     MCP["MCP later, from input_schema"]
   end
   CAT["operation_catalogue: TABLES gains (layout, LAYOUT)"]
-  subgraph OPS["spark.layout Operations, the top of the area"]
+  subgraph TOP["spark.layout, the top: no kind imports these"]
     SH["show-layout: reads"]
     PL["plan-layout: reads, writes"]
     ED["edit-layout: reads, writes"]
-    SF["surface_for(project, surface id): handed in"]
+    KF["kind_for(project, surface id): the one list of kinds, handed in"]
   end
   subgraph LIB["spark.layout library: whole holes, pitch in mm, imports spark.core only"]
-    SU["Surface, Hole, HoleLedger"]
+    SU["Surface, Hole, HoleLedger, LayoutError"]
     FP["Footprint"]
     WH["why_not_here and the candidates"]
     PP["PartPlacement: first-fit, spread"]
-    GS["GridSearch"]
     JR["JoinRouter, Join"]
     CG["ConnectedGroups, DisjointSets"]
     LE["LayoutEdits, LayoutEditsStore, the two Decorators"]
+    GS["GridSearch (enters with its second caller)"]
   end
-  subgraph KINDS["surface kinds"]
-    BB["spark.breadboard: BreadboardSurface, step order, rails, step jumpers, TrackRouting and TrackWeights, scene, SVG, Wokwi"]
-    PB["spark.perfboard: PerfboardSurfaceMaker, PerfboardPlanner, PadLatticeRules and JoinWeights"]
+  subgraph KINDS["surface kinds, each a SurfaceKind"]
+    BB["spark.breadboard: BreadboardKind, BreadboardSurface, step order, rails, step jumpers, TrackRouting and TrackWeights, scene, SVG, Wokwi"]
+    PB["spark.perfboard: PerfboardKind, PerfboardSurfaceMaker, PerfboardPlanner, PadLatticeRules and JoinWeights"]
     PCB["PCB draft: a seam only, later"]
   end
-  REC["records: board, part shapes in mm, the perfboard's facts.holes"]
-  BC["the built circuit's points (one read for both kinds)"]
-  CLI --> CAT --> OPS
-  PG --> CAT
+  REC["records: board, part shapes in mm, the perfboard's facts.holes (written by fact-set)"]
+  BC["spark.design: the built circuit's ends and points"]
+  CLI --> CAT --> TOP
   MCP --> CAT
-  BLD --> OPS
-  OPS --> SF
-  SF --> BB
-  SF --> PB
+  BLD --> TOP
+  PG --> SH
+  TOP --> KF
+  KF --> BB
+  KF --> PB
   BB --> LIB
   PB --> LIB
   PCB -.-> LIB
@@ -63,33 +63,107 @@ flowchart TB
   ED --> LE
 ```
 
+## Council
+
+The design council read c5e28743 on 2026-11-28: the architecture lens, the UX and AI-UX lens, the tests and feasibility lens (each on Opus) and the refuter (22:24 CET). Their reports are in the store, `councils/p1352-design/`. The refuter's verdict: **the design holds with fixes.** The shared parts, the unit and the area split stand. All 17 fixes are applied below. PR numbers in this table are the first version's; the "now" column gives the new ones.
+
+### The refuter's 17 fixes
+
+| # | Fix | Verdict | What changed |
+| --- | --- | --- | --- |
+| 1 | The lift of `GridSearch` comes too early; the spike uses a scratch loop; the first move PR creates the area and its import test | accepted | the lift is PR 15, just before the pad-lattice router; PR 4 creates the area |
+| 2 | P1351 and P1353 land first; the weights PR pins `expanded` per fixture and proves the tie-break row | accepted | the order rules and PR 3 |
+| 3 | The surface move is not a plain move: name the error's home, give `HoleLedger` a role word, say that `Hole` keeps px for now | accepted | PR 4: `LayoutError`, the role word, the transitional `Hole` |
+| 4 | PR 5 is not byte-neutral: split it; the predicate returns a code with its facts; both take a lens | accepted, one step further | PRs 8 and 9. Kept moves call the predicate with their own shorter rule list, so their behaviour stays as today. The rail pick by nearest x stays in the breadboard's planner in px, so no tie rule changes |
+| 5 | The check's PR takes a lens and carries `Join`; one named PR turns `JumperPlacement` into `JoinRouter` | accepted | PR 5 and the new PR 6 (card N-J) |
+| 6 | The build's read is a split of `wiring()`, not a move; the error and its two codes move with their strings | accepted | PR 7 |
+| 7 | Only the library imports `spark.core` alone; the Operations and the builder sit where no kind imports them; name the per-kind planner seam | accepted | "The Operations and the interfaces": the top of the area, `SurfaceKind`, `kind_for` |
+| 8 | The edits PR is too big; say which keep wins; kept moves go straight after | accepted | PRs 11, 12 and 13; the precedence is stated; `kept_files.py`'s 600 lines noted |
+| 9 | Reuse `fact-set`; add the reader's refusal and no writer | accepted | PR 10; P1358's card needs the same change |
+| 10 | The page's drag is one hop; values in a request wait for the slice where the page writes | accepted | section 2; the page slice needs no change to run-request |
+| 11 | The scene marks each hole with its name; the page converts nothing; the page slice follows the perfboard's picture | accepted | section 2; PR 19 (the faces) before PR 20 (the page), so D11 is met at PR 20 |
+| 12 | `--perfboard RECORD`; `--surface ID` with the kind from the record; the pick stored; words.md rows; no `controller` key yet | accepted | the Operations table, section 3, PR 1 |
+| 13 | One exit-code table | accepted | "Exit codes" |
+| 14 | A rail hole keeps its own offset | accepted | "The unit" |
+| 15 | Name the source of a resistor's lead span before the perfboard's first PR; button-light is the gate | accepted | card N-I before PR 14; Q4 |
+| 16 | Three more risks | accepted | R10 to R12, and the line on P1199's D3 at the top |
+| 17 | Re-anchor the mutation rows in each move PR; four package cycles, not two | accepted | the order rules; "The Operations and the interfaces" |
+
+### The lenses' findings
+
+| Finding | Verdict | What changed |
+| --- | --- | --- |
+| Architecture 1: no core validator for a request's values | accepted | no values travel in the first slices (fix 10); the validator is named for the later slice |
+| Architecture 2: two keeps side by side | accepted | fix 8 |
+| Architecture 3: the surface move raises the breadboard's error and reads px | accepted, raised to blocking by the refuter | fix 3 |
+| Architecture 4: cycles through `surface_for` and through the build's read | accepted | fixes 6 and 7 |
+| Architecture 5: `fact-set` already writes these facts | accepted | fix 9 |
+| Architecture 6: 74 mutation rows anchor in files that move | accepted | fix 17 |
+| Architecture 7: `GridSearch` with one caller | accepted | fix 1 |
+| Architecture 8: `--board` and "controller" are taken words; the id is not the kind | accepted | fix 12 |
+| Architecture nits: `kept_files.py` at 600 of 600; `round_px` in a Renderer's module; `why_not_here` at five parameters | accepted | PR 2 puts `round_px` in a leaf; the two others are notes on PRs 8 and 13 |
+| Architecture: `scripts/breadboard.py:22-25` points into the docstring | accepted | the claim now cites `:64` |
+| UX 1: the drag passes through Claude twice, and the sentence is thin | accepted | fix 10: the whole command line is in `tell` and in `next` |
+| UX 2: `--board` means the dev board | accepted | fix 12 |
+| UX 3: no exit codes | accepted | fix 13 |
+| UX 4: the id and the kind are one word; `show` is silent about other surfaces | accepted | `data.surface` and `data.surfaces` |
+| UX 5: where the chosen perfboard lives; what `plan` writes | accepted | the layout record's surface entry; the dry run lists the edits a new board loses |
+| UX 6: hole names that spark makes up | accepted | `names`, the first hole's corner, `assumptions`; an unknown rail is `null` |
+| UX 7: no next step after the write; `changed` repeats `WiringChange` | accepted on the text | the rebuild is the next step; `changed` reuses `WiringChange` (its body was not read, H) |
+| UX nit 8: `pins_kept` against `pins_same`, `--goal` against `--placement` | not ruled by the refuter | left as P1359's card has them; delegated to PR 14's names check. The unit of `--turn`, the form of an END and what `--clear` clears are now stated. A wire's drag on the page waits for the CLI's `--join` |
+| Tests 1: PR 5 changes behaviour | accepted, with the refuter's second reason | fix 4 |
+| Tests 2: no counter baseline for the search | accepted, one part corrected by the refuter (the row was proven once, on 2026-11-20) | fix 2 |
+| Tests 3: P1351 and P1353 first | rejected as blocking (either order keeps the bytes), accepted as the order | fix 2 |
+| Tests 4: 50 of 50 critical rows taken | accepted for the count | falls away with fix 9: no new store writer |
+| Tests 5: PR 8 too big | accepted | fix 8 |
+| Tests 6: the baseline only shrinks | accepted | PRs 4 and 8 fix the three keys in the move and add none |
+| Tests 7: shared edit sites | accepted | PR 2 owns `wire_routing.py:27`; PR 7 keeps `sheet._read_build` as a thin name; PRs 10 and 12 never open together |
+| Tests nit 8: the push order is free | accepted | "The Router": only the tuple `(f, g) + state` must stay |
+
+### The refuter's own findings
+
+| # | Finding | Verdict | What changed |
+| --- | --- | --- | --- |
+| 1 | No PR makes `JoinRouter` | accepted | PR 6 |
+| 2 | The Operations' seam is too thin; what does `plan-layout` do on a breadboard | accepted | `SurfaceKind`; before N-G it plans, prints and writes nothing |
+| 3 | A drag on the picture needs px, and the perfboard has no picture | accepted | fix 11 |
+| 4 | Derived mm is not true on Wokwi's half board | accepted | fix 14 |
+| 5 | A request's own text would reach Claude | accepted | fix 10: the page fills only names that spark wrote |
+| 6 | The controller key decides before P1367 | accepted | removed |
+| 7 | The seams do not carry P1367's part-to-surface split | accepted | said in section 3 and R11 |
+| 8 | A resistor has no lead span | accepted | fix 15 |
+| 9 | The first done result is tied to a gadget that may not fit | accepted | button-light is the gate; a does-not-fit refusal in PR 14 |
+| 10 | A soldered part cannot move | accepted | R10 |
+| 11 | Smaller: four cycles; P1199 D3; the review of the logic PRs; the setting's name; `SpreadPartPlacement`'s home | accepted | each in its place below |
+
 ## 1. The shared layout parts
 
 ### The unit
 
-A surface is a lattice. A `Hole` has a name, a cell of two whole numbers and a group. A `Surface` has its holes and one `pitch_mm`. `Surface.at_mm(hole)` is the cell times the pitch plus the surface's first hole in mm. Nothing in `spark.layout` holds a px.
+A surface is a lattice. A `Hole` has a name, a cell of two whole numbers and a group. A `Surface` has its holes and one `pitch_mm`. `Surface.at_mm(hole)` is the cell times the pitch plus the first hole's place, except for a hole in the surface's `off_lattice_mm`, which keeps its own offset: the rails of Wokwi's half board lie 1.6 px off the columns and up to 1.3 px off the rows [E the refuter, measured from data/wokwi-geometry.json; P1199 brief.md:70]. spark's full board and the FIT0193's record are on the lattice. Nothing in `spark.layout`'s library holds a px once PR 8 has landed.
 
-This is P1199's decision (D12, the PO: "a core on whole holes"), and the card's "in mm" is met by the pitch and the derived position. The evidence is P1199's: Wokwi's px are drawing facts (the resistor's legs are 58.8 px where six pitches are 57.6), and one footprint per part and turn explained 9,374 of 9,374 placements [E ../2026-11-26-p1199-layout-core/council/synthesis.md:84, measured there, not repeated here]. Px stay at three edges: the Wokwi geometry reader, the Wokwi diagram, and the scene with its picture router and SVG.
+This is P1199's decision (D12, the PO: "a core on whole holes"), and the card's "in mm" is met by the pitch and the derived place. The evidence is P1199's: one footprint per part and turn explained 9,374 of 9,374 placements [E ../2026-11-26-p1199-layout-core/council/synthesis.md:84, measured there, not repeated]. Px stay at the breadboard's edges: the Wokwi geometry reader, the Wokwi diagram, the scene with its picture router and SVG, and the planner's rail pick.
 
-The PCB is a seam only: a tested perfboard's `at_mm` places can seed the PCB draft, which works in free mm from the centre [E scripts/spark/design/board_components.py:143-181, read by P1199; H the link].
+The PCB is a seam only: a tested perfboard's places in mm can seed the PCB draft, which works in free mm from the centre [E scripts/spark/design/board_components.py:143-181, read by P1199; H the link].
 
 ### The parts
 
 | Part | Role | Its one job | Module | From today's code | Slice |
 | --- | --- | --- | --- | --- | --- |
 | `Hole`, `Surface` | Value | the holes, their groups (the holes joined inside the board), the pitch in mm | `layout/surface.py` | `drawing.py:28`, `:106-148` | <sub>refactor</sub> |
-| `HoleLedger` | Value with claims | the taken holes of one surface | `layout/surface.py` | `drawing.py:189-217` (`claim_free_group`, `:219-226`, stays breadboard) | <sub>refactor</sub> |
+| `HoleLedger` | a role word set in PR 4 | the taken holes of one plan | `layout/surface.py` | `drawing.py:189-208`; the pick by nearest x (`:209-217`) and `claim_free_group` (`:219-226`) stay breadboard | <sub>refactor</sub> |
+| `LayoutError` | Error | a plan that cannot be made, with its code and subject | `layout/layout_codes.py` | `NotDrawnError` subclasses it; its codes keep their strings | <sub>refactor</sub> |
 | `Footprint` | Value | a part's pins as whole-hole offsets per turn, the cells its body covers, its body in mm, the pins joined inside it (`contacts`) | `layout/footprint.py` | `spacing.py:10-45`, `drawing.py:319-325`, `part_shape.py:35` | <sub>refactor</sub> |
-| `why_not_here(footprint, hole, turn, ledger, allowed)` | function | a code or None: the one rule of "does it fit here" | `layout/placement.py` | `drawing.py:299-317`, and the second copy in `kept_moves.py:186-215` | <sub>refactor</sub> |
-| `PartPlacement` | Strategy | `place_all(parts, ledger, allowed)`: where every part goes | `layout/placement.py` | `drawing.py:229-297` | <sub>refactor</sub> |
-| `GridSearch` | Service | A* with a budget over any `SearchRules`; counts `expanded` and `cut_short` | `layout/grid_search.py` | `wire_routing.py:252-279`, `:352-358`, `:390-391` | <sub>refactor</sub> |
-| `SearchRules` | Strategy | `starts()`, `moves(state)`, `estimate(state)`, `is_goal(state)` | `layout/grid_search.py` | the breadboard's stay in `TrackRouting` | <sub>refactor</sub> |
-| `Join(kind, holes, ends)` | Value | one join as the set of holes it touches; kinds `jumper`, `bare-wire`, `bridge` | `layout/joins.py` | `Jumper`, `drawing.py:38` (its `role` and `pill_words` stay a view's) | <sub>skeleton</sub> |
-| `JoinRouter` | Strategy | `route(wanted, ledger) -> [Join]` | `layout/joins.py` | `JumperPlacement`, `drawing.py:240-246` | <sub>skeleton</sub> |
-| `DisjointSets` | Value | the one union-find in `scripts/spark` | `layout/connected.py` | `drawing_match.py:53-62`, `wiring_steps.py:318-323` | <sub>skeleton</sub> |
-| `ConnectedGroups` | Value | the groups that the joins and the contacts connect, and `differences(points)` | `layout/connected.py` | `DrawnNets`, `drawing_match.py:36-93` | <sub>skeleton</sub> |
-| `LayoutEdits`, `LayoutEditsStore` | Value, Store | the edits of every surface in `.spark/layout-edits.json` | `layout/layout_edits.py` | none today; replaces `kept_moves.py` | <sub>skeleton</sub> |
+| `why_not_here(footprint, hole, turn, ledger, allowed)` | function | a `NotHereResult(code, facts)` or None: the one rule of "does it fit here" | `layout/placement.py` | `drawing.py:299-317`, and the second copy in `kept_moves.py:186-215` | <sub>refactor</sub> |
+| `PartPlacement` | Strategy | `place_all(parts, ledger, allowed)`: where every part goes. Members `FirstFitPartPlacement`, `SpreadPartPlacement` | `layout/placement.py` | `drawing.py:229-297` | <sub>refactor</sub> |
+| `Join(kind, holes, ends)` | Value | one join as the set of holes it touches; kinds `jumper`, `bare-wire`, `bridge` | `layout/joins.py` | `Jumper`, `drawing.py:38` (its `role` and `pill_words` stay a view's) | <sub>refactor</sub> |
+| `JoinRouter` | Strategy | `route(wanted, ledger) -> [Join]`. Members `StepJumperJoinRouter`, `PadLatticeJoinRouter` | `layout/joins.py` | `JumperPlacement`, `drawing.py:240-246` | <sub>refactor</sub> |
+| `DisjointSets` | Value | the one union-find in `scripts/spark` | `layout/connected.py` | `drawing_match.py:53-62`, `wiring_steps.py:318-323` | <sub>refactor</sub> |
+| `ConnectedGroups` | Value | the groups that the joins and the contacts connect, and `differences(points)` | `layout/connected.py` | `DrawnNets`, `drawing_match.py:36-93` | <sub>refactor</sub> |
+| `LayoutEdits`, `LayoutEditsStore` | Value, Store | each surface's kind, its perfboard and its edits, in `.spark/layout-edits.json` | `layout/layout_edits.py` | none today; replaces `kept_moves.py` | <sub>skeleton</sub> |
 | `EditKeepingPartPlacement`, `EditKeepingJoinRouter` | Decorator | claim each edit first through the predicate, then hand the rest on | `layout/layout_edits.py` | `kept_moves.py:158-230`, `:262-310` | <sub>skeleton</sub> |
+| `SurfaceKind` | Strategy | one kind's read of the build, its surface, its plan and its holes' words | `layout/surface_kind.py`; members in each kind's package | `sheet.py:270-335` is the breadboard's member today, private | <sub>skeleton</sub> |
+| `GridSearch`, `SearchRules` | Service, Strategy | A* with a budget over any rules; counts `expanded` and `cut_short` | `layout/grid_search.py` | `wire_routing.py:252-279`, `:352-358`, `:390-391` | <sub>skeleton</sub>, with its second caller |
 | `StepSheetService`, `SurfaceSheet` | Service, Strategy | the sheet's shared steps, and one kind's words and drawings | `layout/step_sheet.py` | `sheet.py:119-260`, `:476-515` | <sub>later</sub> |
 
 ```mermaid
@@ -99,8 +173,16 @@ classDiagram
     kind
     holes
     pitch_mm
+    off_lattice_mm
     at_mm(hole)
     neighbours(hole)
+  }
+  class SurfaceKind {
+    <<Strategy>>
+    read(project)
+    surface(read, entry)
+    plan(read, surface, placement, join_router)
+    hole_words(hole)
   }
   class Footprint {
     <<Value>>
@@ -112,19 +194,6 @@ classDiagram
   class PartPlacement {
     <<Strategy>>
     place_all(parts, ledger, allowed)
-  }
-  class GridSearch {
-    <<Service>>
-    find(rules, budget)
-    expanded
-    cut_short
-  }
-  class SearchRules {
-    <<Strategy>>
-    starts()
-    moves(state)
-    estimate(state)
-    is_goal(state)
   }
   class JoinRouter {
     <<Strategy>>
@@ -141,6 +210,21 @@ classDiagram
     net_of(group)
     differences(points)
   }
+  class GridSearch {
+    <<Service>>
+    find(rules, budget)
+    expanded
+    cut_short
+  }
+  class SearchRules {
+    <<Strategy>>
+    starts()
+    moves(state)
+    estimate(state)
+    is_goal(state)
+  }
+  SurfaceKind <|-- BreadboardKind
+  SurfaceKind <|-- PerfboardKind
   PartPlacement <|-- FirstFitPartPlacement
   PartPlacement <|-- SpreadPartPlacement
   PartPlacement <|-- EditKeepingPartPlacement
@@ -153,194 +237,229 @@ classDiagram
   TrackRouting ..> GridSearch
   TrackRules ..> TrackWeights
   PadLatticeRules ..> JoinWeights
+  SurfaceKind ..> Surface
+  SurfaceKind ..> PartPlacement
+  SurfaceKind ..> JoinRouter
   JoinRouter ..> Join
   ConnectedGroups ..> Join
   PartPlacement ..> Footprint
-  PartPlacement ..> Surface
 ```
 
 ### The Surface
 
-`Surface(kind, holes, pitch_mm)` is the shared Value. A group is the holes joined inside the board, as the code's docstring already says for both boards [E scripts/spark/breadboard/drawing.py:107-110]. On a breadboard a group is a row of five or a rail. On a perfboard it is one pad, or a rail where the board has one: the FIT0193's record lists two rails of 34 holes [E the store's shelf/dfrobot-fit0193.json, `facts.holes.rails`, read 2026-11-28].
+`Surface(kind, holes, pitch_mm)` is the shared Value. A group is the holes joined inside the board, as the code's docstring already says for both boards [E scripts/spark/breadboard/drawing.py:107-110]. On a breadboard a group is a row of five or a rail. On a perfboard it is one pad.
 
 - `BreadboardSurface(Surface)` stays in `spark.breadboard`. It holds what only a breadboard has: `terminal`, `rails`, `letters_y`, `top_letters`, `by_gap`, `body_gap_columns` and each hole's px [E drawing.py:113-138].
-- `PerfboardSurfaceMaker` in `spark.perfboard` makes a `Surface` from a record's `facts.hole_pitch_mm` and `facts.holes` (the grid's columns, rows and first hole in mm; the rails). It names each hole by the board's own print where the record gives it (D18), else by column and row numbers.
-- Three shared pieces fail today on a surface with no row letters [E scripts/spark/breadboard/spacing.py:102, wire_routing.py:121, breadboard_scene.py:114]. Each stays breadboard-only: `tall_module_row` becomes part of the breadboard's `allowed` filter, and `TrackGrid` and `SceneGrid` stay in the breadboard's picture.
+- `PerfboardSurfaceMaker` in `spark.perfboard` makes a `Surface` from a record's `facts.hole_pitch_mm` and `facts.holes.grid` (columns, rows, the first hole in mm). A record that lacks them is refused by a code whose fix names `parts.py --fact-set`, the Operation that already writes a record's `facts` with their source [E scripts/spark/sourcing/set_facts.py:1-5, :27-33]. Nothing is filled in.
+- Rail holes and edge pads are not offered at all until a fact with its origin says how the copper joins them. A rail planned as single pads would short if the copper joins it [H the refuter; the FIT0193 record's own note says the copper is not known]. In the JSON an unknown rail is `null`, never `[]`.
+- Hole names: `names` is `printed` when the record holds the board's own print (D18: one of his boards letters its columns X to A from right to left) and `spark` when it does not. With `spark` the plan names the corner where the first hole is.
+- Three shared pieces fail today on a surface with no row letters [E scripts/spark/breadboard/spacing.py:102, wire_routing.py:121, breadboard_scene.py:114]. Each stays breadboard-only.
 
 ### The Placer
 
-- The seam is `place_all(parts, ledger, allowed)` (P1199 synthesis S2). A perfboard has no step order, so the strategy owns the order.
-- One helper yields the legal candidates in rank order through `why_not_here`. `FirstFitPartPlacement` takes the first. `SpreadPartPlacement` (the perfboard's roomy default, P1199 D7) takes the cheapest by whole-number scores, ties by rank, with no seed.
-- `allowed` is the surface kind's own filter, handed in. The breadboard's holds the column bound `after`, the pinned row, the body gap, the tall module's row and the P412 rule that each pin's group keeps a free hole [E drawing.py:276-291, :313-317]. The perfboard's holds "the body lies inside the board" and "every lead is on the pitch". The P412 rule does not go to the perfboard as it is: a group of one hole has no free hole, and one trial refused every part [H brief.md ★C10, one in-memory trial]. Its perfboard form is spike P1239's to measure.
-- A goal is a member of the one setting `layout-placement`, never a second axis. A placement scored by a quick route (the routing spike's advice) is a later member of the same seam.
-- A part whose leads are off the pitch is refused with a code that names the fact. The JST PH speaker terminal has a 2.0 mm pitch [H brief.md C28; E P1199 ★C14].
+- The seam is `place_all(parts, ledger, allowed)` (P1199 synthesis S2). A perfboard has no step order, so the strategy owns the order. The breadboard's kind keeps a thin `place(part_id, drawn, ledger, after, pinned)` over it while kept moves still subclass first fit [E kept_moves.py:158].
+- One helper yields the legal candidates in rank order through `why_not_here`. `FirstFitPartPlacement` takes the first. `SpreadPartPlacement` (the perfboard's roomy default, P1199 D7) takes the cheapest by whole-number scores, ties by rank, with no seed. Both live in `layout/placement.py`.
+- `allowed` is the kind's own list of rules, handed in. The breadboard's holds the column bound `after`, the pinned row, the body gap, the tall module's row and the P412 rule that each pin's group keeps a free hole [E drawing.py:276-291, :313-317]. Kept moves hand in a shorter list, because their rule today has none of those four [E kept_moves.py:186-215, the tests lens]. The perfboard's holds "the body lies inside the board" and "every lead is on the pitch".
+- The P412 rule does not go to the perfboard as it is: a group of one hole has no free hole [H brief.md ★C10, one in-memory trial]. Its perfboard form is spike P1239's to measure.
+- A goal is a member of the one setting `layout-placement`, never a second axis.
+- A resistor has no lead span in any record [E brief.md ★C23]. Card N-I reads one source for it before PR 14. The value goes into a table in code with its source, and the plan lists it under `assumptions` until it is verified.
 
 ### The Router
 
-- `GridSearch.find(rules, budget)` is the loop that names no breadboard word today: the heap, the closed set, the parents and the budget [E wire_routing.py:263-279]. The start legs [E :256-261], the goal test [E :270] and the estimate [E :281-290] are breadboard rules inside or beside that loop, so they move into `TrackRules` (`starts`, `is_goal`, `estimate`) with `_moves` [E :292-318].
-- The lift keeps the heap tuple `(f, g) + state` and the push order, because `cut_short` and `expanded` depend on the tie order [E wire_routing.py:261, :276; tests/test_wire_routing.py:194-196]. A mutation row already plants the tie-break [E git 5a34a98a].
-- The weights are one named Value per router: `TrackWeights` for the breadboard's picture router and `JoinWeights` for the perfboard's join router. They share no field, so one class for both would be a bag.
-  - `TrackWeights` holds today's numbers as defaults: cell 1, outside 2, beside a line 2, bend 4, cross 6, most bends 4, fallback bends 8, band 4, leg clearance 2.5 px, end clearance 5.8 px, budget 60000 states [E wire_routing.py:210-220]. Its `tries()` is computed from its own numbers, because `TRIES` is built once when the class body runs [E :214].
-  - `is_beside_an_end` reads `TrackRouting.END_CLEARANCE_PX` from a module function [E wire_routing.py:175]. It takes the clearance as an argument after the move, with the Value's default.
-  - `JoinWeights` (names H, values from spike P1239): a pad of bare wire, a bridge, a bend, a pad beside another net, a jumper's fixed part and its part per pitch, the budget. A bare wire never crosses on the back; that is a rule in `PadLatticeRules`, not a weight [H brief.md ★C16, one hobby guide; C29].
+- The weights come first, alone (PR 3). `TrackWeights` holds today's numbers as defaults: cell 1, outside 2, beside a line 2, bend 4, cross 6, most bends 4, fallback bends 8, band 4, leg clearance 2.5 px, end clearance 5.8 px, budget 60000 states [E wire_routing.py:210-220]. Its `tries()` is computed from its own numbers, because `TRIES` is built once when the class body runs [E :214]. `is_beside_an_end` takes the clearance as an argument [E :175].
+- `GridSearch` is lifted once, in PR 15, when both sets of rules are known. Today's loop holds three assumptions a lift would freeze: one goal [E wire_routing.py:270], a start of one cell's weight [E :260] and `state[:2]` as the cell [E :356]. The perfboard's rules need a goal of any pad already in the net and the insulated jumper as one more edge [H tech-lead TL2-17]. The spike runs on a scratch loop.
+- The lift keeps the heap tuple `(f, g) + state`. The push order is free, because every tuple is distinct [E docs/observations/rows/p953-router.md:24, the refuter].
+- The counters: the tests pin `cut_short` at 0 per fixture and `expanded` at most 300000 on one fixture only [E tests/test_wire_routing.py:194-201]. PR 3 pins `expanded` for each fixture and proves the tie-break row with `tools/mutate.py --anchors`, before anything moves.
+- `JoinWeights` (names H, values from spike P1239): a pad of bare wire, a bridge, a bend, a pad beside another net along a run, a jumper's fixed part and its part per pitch, the budget. They share no field with `TrackWeights`.
+- A bare wire never crosses on the back; that is a rule in `PadLatticeRules`, not a weight [H brief.md ★C16, one hobby guide; C29].
 - The word is "weights". "Cost" means money in spark's rules [E brief.md C27].
-- `PadLatticeRules` needs two things the breadboard's rules do not: a goal of any pad already in the net, and the insulated jumper as one more edge of the same search [H tech-lead TL2-17]. Then one search picks bridge, bare wire or jumper by weight.
-- The breadboard's picture router stays in its scene, in px. On a breadboard the join is the jumper's two holes and the drawn way is a picture. On a perfboard the route is the join.
+- The breadboard's picture router stays in its scene, in px. On a perfboard the route is the join.
 
 ### The joins and the same-pins check
 
-- Today the check joins only the two groups of each jumper [E scripts/spark/breadboard/drawing_match.py:44-45]. A bare wire joins every pad it lies on. So `ConnectedGroups` takes each `Join` as a set of holes and unions all of them.
-- A part's inside contacts come from Wokwi's `joined_pins` today [E drawing_match.py:47]. A perfboard part has no Wokwi geometry, so the `Footprint` carries `contacts`, filled by its source: Wokwi's file for a Wokwi part, the record for a record part. Boards already have `physical.header.joined_pads` with one reader [E scripts/spark/records/board_pads.py:38-42].
-- `DisjointSets` is the one union-find. `wiring_steps.points` uses it too [E scripts/spark/breadboard/wiring_steps.py:311-323]. The scene's `_joined_groups` asks another question (which groups join anything) and stays a call on `ConnectedGroups`, not a merge of three jobs [E breadboard_scene.py:249-256; H brief.md ★C18].
-- The check's three codes are hyphenated strings [E drawing_match.py:18-20]. They become `Code` objects in snake_case in `layout_codes`, once, with docs/guide/agents/scripts.md in the same PR. This is a public change for agents (open question Q2).
-- The check has no off switch and no setting.
+- Today the check joins only the two groups of each jumper [E scripts/spark/breadboard/drawing_match.py:44-45]. A bare wire joins every pad it lies on. So `ConnectedGroups` takes each `Join` as a set of holes and unions all of them. `Join` enters with this change (PR 5).
+- One join seam: `JumperPlacement.place_jumpers(layout, ledger)` [E drawing.py:243] becomes `StepJumperJoinRouter`, a member of `JoinRouter` (PR 6), so two strategy bases never stand side by side.
+- A part's inside contacts come from Wokwi's `joined_pins` today [E drawing_match.py:47]. The `Footprint` carries `contacts`, filled by its source: Wokwi's file for a Wokwi part, the record for a record part. Boards already have `physical.header.joined_pads` with one reader [E scripts/spark/records/board_pads.py:38-42].
+- `DisjointSets` is the one union-find. `wiring_steps.points` uses it too [E wiring_steps.py:311-323]. The scene's `_joined_groups` asks another question and stays a call on `ConnectedGroups` [E breadboard_scene.py:249-256; H brief.md ★C18].
+- The check's three codes are hyphenated strings [E drawing_match.py:18-20]. They become `Code` objects in snake_case, once, with docs/guide/agents/scripts.md in the same PR. No golden prints them [E the refuter's grep of tests/golden-breadboard].
+- On one surface the check reports a net that spans two surfaces as not joined. P1367 decides what a net across surfaces is.
 
 ### The Sheet and the drawing
 
-- For the first done result no sheet and no picture is needed (D7). The plan prints as text and JSON.
-- What the perfboard needs from `sheet.py` at once is the read of the build: `_read_build` and its freshness check [E scripts/spark/breadboard/sheet.py:235-253], and from `wiring_steps.py` the ends and the points [E wiring_steps.py:44-50, :311-340]. They move to one module that both kinds import, in `spark.design`, which already imports `spark.records` and `spark.sourcing`. The breadboard's step model (`Anchor`, `RowAnchor`, `RailAnchor`, `BreadboardSteps`) stays [E wiring_steps.py:70-192].
-- The step sheet becomes `StepSheetService` with a `SurfaceSheet` per kind when the perfboard's first sheet is built, not before <sub>later</sub>. `sheet.py` has 515 lines and 18 imports.
-- The drawing: the scene maker's shared parts (captions, part pictures, pad labels through `LabelMeasure`) serve a perfboard scene; the board marks, the track router and both renderers are the breadboard's [E breadboard_scene.py:194-209]. The perfboard's two faces use the part pictures without pins and with soldered vias (D-e), the back mirrored left to right, with a line that says how to turn the board (D13) <sub>later</sub>.
+- The first done result needs no sheet and no picture (D7).
+- The build's read is split, not moved (PR 7). `wiring_steps._said` builds the ends, the breadboard's `rail` rule and the breadboard's sentence in one function [E wiring_steps.py:417-477, read by the refuter]. The ends per point go to one module in `spark.design`, which already imports `spark.records` and `spark.sourcing`. The `rail` rule and the sentence stay. `NotBuiltError` and its two codes move with their strings [E sheet.py:240-253]. `sheet._read_build` stays as the breadboard's thin name, so its 36 test sites do not change.
+- The step sheet becomes `StepSheetService` with a `SurfaceSheet` per kind when the perfboard's first sheet is built <sub>later</sub>.
+- The perfboard's two faces use the part pictures without pins and with soldered vias (D-e), the back mirrored left to right, with a line that says how to turn the board (D13). They are PR 19, before the page's drag.
 
 ### What moves where, and what stays breadboard-only
 
 | Today | Goes to | Note |
 | --- | --- | --- |
-| `drawing.py:543-599`: `WokwiBreadboardDiagram`, `_round_px` | `breadboard/wokwi_diagram.py`, `round_px` public | frees room: `drawing.py` has 599 of 600 lines [E `wc -l`, tools/measure.py:242] |
-| `drawing.py:28`, `:106-148`, `:189-217` | `layout/surface.py` | the breadboard's facts stay in `BreadboardSurface` |
+| `drawing.py:543-595`: `WokwiBreadboardDiagram` | `breadboard/wokwi_diagram.py` | `drawing.py` has 599 of 600 lines [E `wc -l`, tools/measure.py:242] |
+| `drawing.py:596-599`: `_round_px` | a leaf module of the breadboard area, public | the router must not import a Renderer [E wire_routing.py:27] |
+| `drawing.py:28`, `:106-148`, `:189-208` | `layout/surface.py` | `Hole` keeps `x y column` until PR 8 |
 | `drawing.py:229-325` | `layout/placement.py`, `layout/footprint.py` | the breadboard's bounds become its `allowed` |
-| `wire_routing.py:252-279`, `:352-358`, `:390-391` | `layout/grid_search.py` | tuples and push order kept |
 | `wire_routing.py:210-220` | `TrackWeights` in `wire_routing.py` | stays breadboard |
+| `wire_routing.py:252-279`, `:352-358`, `:390-391` | `layout/grid_search.py`, in PR 15 | the tuple kept |
 | `drawing_match.py:36-93` | `layout/connected.py` | `DrawnNets` becomes the breadboard's thin caller |
-| `sheet.py:235-253`, `wiring_steps.py:44-50`, `:305-340` | one module in `spark.design` | the destination's name is its PR's plan |
-| `kept_moves.py` (340 lines) | goes; its Wokwi reader stays as an importer at the edge | P1199 D4 |
+| the ends per point in `wiring_steps.py` and `sheet.py:235-253` | one module in `spark.design` | a split |
+| `kept_moves.py` (340 lines) | goes in PR 13; its Wokwi reader stays as an importer at the edge | P1199 D4 |
 
-Stays breadboard-only: `BreadboardPlanner` with its step order, resistor pass and rail seating [E drawing.py:328-455], `spacing.py`, `rails.py`, `TrackGrid`, `TrackRouting`'s rules, `LaneJumperRouter`, `BoardMarks`, both renderers, `BreadboardSteps`, `bench_changes.py`.
+Stays breadboard-only: `BreadboardPlanner` with its step order, resistor pass, rail seating and rail pick [E drawing.py:328-455], `spacing.py`, `rails.py`, `TrackGrid`, `TrackRouting`'s rules, `LaneJumperRouter`, `BoardMarks`, both renderers, `BreadboardSteps`, `bench_changes.py`.
 
 ### The Operations and the interfaces
 
 | Op | CLI | Arguments | Effects | Answers |
 | --- | --- | --- | --- | --- |
-| `show-layout` | `layout.py show` | `--project`, `--surface`, `--json` | `reads` | the surface (kind, holes across and down, pitch in mm, each hole's name and place in mm), each part (pin, hole, turn, its holes, placed by spark or by an edit), each join (kind, every hole, its ends), each edit, kept or its code |
-| `plan-layout` | `layout.py plan` | `--project`, `--surface`, `--board RECORD` (a perfboard; the person picks it each time, D9), `--goal`, `--dry-run` | `reads`, `writes` | the plan, and for a perfboard `board`, `parts`, `joins`, `weights`, `pins_kept` and `cut` in holes and mm |
-| `edit-layout` | `layout.py edit` | `--project`, `--surface`, `--part ID --pin PIN --hole HOLE --turn`, `--join END END --holes HOLE...`, `--edits FILE` (a payload), `--clear`, `--dry-run` | `reads`, `writes`; with `--dry-run` only `reads` | each refusal as a Finding with its code, the joins that change, `tell`, and the next step |
+| `show-layout` | `layout.py show` | `--project`, `--surface ID`, `--json` | `reads` | `surface` (its id, kind and perfboard), `surfaces` (the other ids), `names`, each hole (name, place in mm, and its point in the picture's own units when a picture exists), each part, each join, each edit (kept or its code), `assumptions` |
+| `plan-layout` | `layout.py plan` | `--project`, `--surface ID`, `--perfboard RECORD`, `--goal`, `--dry-run` | `reads`, `writes` | the plan; for a perfboard `perfboard`, `parts`, `joins`, `weights`, `pins_kept` and `cut` in holes and mm |
+| `edit-layout` | `layout.py edit` | `--project`, `--surface ID`, `--part ID --pin PIN --hole HOLE --turn {0,90,180,270}` (degrees), `--join END END --holes HOLE...`, `--edits FILE` (a payload), `--clear`, `--dry-run` | `reads`, `writes`; with `--dry-run` only `reads` | each refusal as a Finding with its code, `changed`, `tell`, and the next step |
 
-- The table is `OPERATIONS` in `spark/layout/layout_operations.py`, and `TABLES` gains `("layout", LAYOUT)` [E scripts/spark/operation_catalogue.py:27-28]. The catalogue's tests pin that every Operation is in it and builds with no argument [E tests/test_operation_catalogue.py:114, :122].
-- Each Operation takes `surface_for` in its constructor, with the real builder as default. The builder is the one place that lists the surface kinds, so the library never imports a kind.
-- `breadboard.py` parses its own arguments and calls `sheet.write` [E scripts/breadboard.py:22-25], and the build calls `sheet.write` too [E scripts/spark/build/kept_files.py:267]. Both become thin over the layout Operation's library when the sheet Service is built <sub>later</sub>.
-- A new package cycle is not allowed. Two exist: breadboard and build [E bench_changes.py:26, kept_files.py:16], and breadboard and sourcing [E sheet.py:20]. `spark.layout` imports neither, and a test pins that direction as the catalogue's does.
-- The journey: the perfboard is a greyed step today [E scripts/spark/flow/flow_codes.py:573-577]. The PR that lands the text plan updates the README's table and `tools/journey.py`.
+- **The surface id and its kind are two things.** `--surface` takes an id. The id defaults to `breadboard`. A perfboard surface is made by `plan-layout --perfboard RECORD`: its kind is read from the record's `kind`, and its id defaults to `perfboard`. A second one is `--surface perfboard-2 --perfboard RECORD`.
+- **Where the pick lives.** `plan-layout` writes the surface's entry (its kind and its perfboard record's id) into `.spark/layout-edits.json`, beside that surface's edits. `show` and `edit` read it. A plan on another perfboard for the same id first lists, on its dry run, the edits that would not be kept.
+- **`--perfboard`, never `--board`.** `--board` and the key `board` mean the dev board everywhere in spark [E scripts/assign_pins.py:29, emit_board.py:30, the lenses].
+- An END is an end's name as `show-layout` prints it. `--clear` with `--part` or `--join` removes that one edit; alone it removes the surface's edits.
+- **The top and the bottom of the area.** The library modules import `spark.core` only, and a test pins it from PR 4. `layout_operations`, the three Operation modules and `kind_for` are the top: they import the kinds, and a second test pins that no module of `spark.breadboard` or `spark.perfboard` imports them. Each Operation takes `kind_for` in its constructor, with the real builder as default, so every catalogue entry builds with no argument [E tests/test_operation_catalogue.py:114, :122].
+- **`SurfaceKind` is the planner seam.** `BreadboardKind` wraps what `sheet.py` holds privately today: the read, the drawing inputs and the plan [E sheet.py:235-335]. Those functions move to a module of the breadboard area that the sheet and the kind both call, so there is one way to plan.
+- **Before N-G, `plan-layout` on a breadboard plans and prints, and writes nothing.** Its next step is the build, which still writes the sheet. One way to plan, one way to write.
+- The table is `OPERATIONS` in `spark/layout/layout_operations.py`, and `TABLES` gains `("layout", LAYOUT)` [E scripts/spark/operation_catalogue.py:27-28].
+- `breadboard.py` calls `sheet.write` [E scripts/breadboard.py:64], and so does the build [E scripts/spark/build/kept_files.py:267]. Both become thin over the Operation's library in N-G <sub>later</sub>. `kept_files.py` has 600 of 600 lines, so any PR that adds to it first moves a part out.
+- Four package cycles exist today: breadboard and build, breadboard and sourcing, build and flow, build and design [E the refuter's import scan; bench_changes.py:26, kept_files.py:16, sheet.py:20]. The layout library joins none.
+- The journey: the perfboard is a greyed step today [E scripts/spark/flow/flow_codes.py:573-577]. PR 17 updates the README's table and `tools/journey.py`.
+
+### Exit codes
+
+The same for the three Operations, by the core's rule (`EXIT_FOR[status]`).
+
+| Exit | When |
+| --- | --- |
+| 0 | the layout is shown, planned or edited, and the same-pins check finds no difference |
+| 1 | a problem the person or Claude can act on: an edit refused by the predicate, a part that does not fit the board, a part off the pitch, a net left unjoined, a short (any difference of the same-pins check) |
+| 2 | could not run: nothing built, a stale build, a perfboard record with no hole facts, an unknown surface id, an unreadable layout record |
+
+On a perfboard a difference is exit 1, because the route is the join and a short gets soldered. The build's own exit code for a drawing that differs stays as it is today [E docs/guide/agents/scripts.md:221-223]. The write step after a dry run declares `writes`, and its `needs_yes` is false: the person asked for it, and `--clear` takes it back.
 
 ### Settings (name, default, layer)
 
 | Choice | Setting | Default | Layer |
 | --- | --- | --- | --- |
 | how parts use the board | `layout-placement`: `first-fit`, `spread`, later `smallest` | `first-fit` on a breadboard, `spread` on a perfboard (P1199 D7) | project, then user; `--goal` for one run |
-| the join router | `layout-join-router`: `step-jumpers`, `pad-lattice` | the surface kind's own | project |
+| the join router | `layout-join-router`: `step-jumpers`, `pad-lattice` | the kind's own | project |
 | the breadboard picture router's weights | `breadboard-track-weights` | `TrackWeights()`, today's numbers | spark (a code default) |
 | the perfboard join router's weights | `perfboard-join-weights` | `JoinWeights()`, from spike P1239 | spark (a code default) |
-| how the dev board sits | `perfboard.board_mount`: `headers`, `direct`, `off-board` | `headers` (D8, the PO's word for the name) | project |
+| how the dev board sits | `perfboard-board-mount`: `headers`, `direct`, `off-board` | `headers` (D8; his answer wrote it `perfboard.board_mount`, and the hyphens follow the 14 roles) | project |
 | the breadboard's wire drawing | `breadboard-wire-drawing`: `track`, `lane` | `track` | spark |
-| a part's lead span by kind | a table in code, each row marked assumed | none until a source is read | spark |
-| which perfboard | no setting: `--board`, required (D9) | none | one run |
-| which surface | no setting: `--surface` | `breadboard` | one run |
+| a part's lead span by kind | a table in code, each row with its source | none until N-I reads one | spark |
+| which perfboard | no setting: `--perfboard`, kept per surface (D9) | none | the layout record |
+| which surface | no setting: `--surface ID` | `breadboard` | one run |
 | the keep of edits, the same-pins check | no setting | always on | none |
 
-Until P1194 #1740 gives the layers, each default is a constructor default in code. That meets the PO's "at least as constants in the code" and not yet the layers rule; the rows go to #1740.
+Until P1194 #1740 gives the layers, each default is a constructor default in code. That meets "at least as constants in the code" and not yet the layers rule; the rows go to #1740.
 
 ## 2. The drag model
 
-One model for both editors (D11). A drag never becomes px and never becomes a rule in the page.
+One model for both editors (D11). A drag never becomes a rule in the page, and no request carries it.
 
-1. **The editor draws what `show-layout --json` gives.** The scene holds each hole's name and place in mm, each part's holes and each join's holes. The page turns mm into its own px. It snaps a dragged part to a named hole and knows nothing else.
-2. **A drop makes a layout edit, a fact in hole names.** `PartEdit(part, pin, hole, turn)` or `JoinEdit(ends, holes)`, the same Values that `edit-layout` takes on the CLI. A part is keyed by its component name. A join is keyed by its two ends, never by its step number, which renumbers; this reuses the step key spark already has [E scripts/spark/breadboard/bench_changes.py:14-16, :57-60].
-3. **One Operation judges it.** `edit-layout --dry-run --edits FILE --json` runs `why_not_here` for each edit, plans again with the edits, and answers with: each refusal as a Finding with its code; `changed`, the joins whose holes differ, by their ends; and `tell`, one sentence for Claude.
-4. **The first slice is that sentence with Copy** (P1360) <sub>drag</sub>. `tell` names the job and the place in the words the board prints, for example: "Move the buzzer to e12 on the breadboard, turned 90: 3 jumpers change." The words are a constant in `layout_codes`, filled with facts. The answer's next step is the same command without `--dry-run`, which Claude runs ("Spark plans, Claude changes", D-b).
-5. **The edit survives a rebuild** through P1237's record and Decorators: `.spark/layout-edits.json` is the only kept layout record (P1199 D4), and only edited parts and joins stay in place (P1199 D6).
+1. **The editor draws what spark wrote.** The page holds the picture and `show-layout`'s scene: each hole's name and its point in the picture's own units, each part's id and holes. The page snaps a dragged part to the nearest named hole and converts nothing. Today the SVG draws every hole as one path with no name [E svg_diagram.py:58-61, the refuter], so the names come from the scene's data, and the SVG's bytes stay.
+2. **A drop makes a layout edit, a fact in names.** `PartEdit(part, pin, hole, turn)` or `JoinEdit(ends, holes)`, the Values `edit-layout` takes. A part is keyed by its component name, a join by its two ends, never by a step number [E scripts/spark/breadboard/bench_changes.py:14-16, :57-60].
+3. **The page fills spark's own template** <sub>drag</sub>. The words and the command line are constants in `layout_codes`, handed to the page as its other words are. The page puts in only names that spark wrote into the scene: the surface id, the part id, the pin, the hole's name, the turn. Python offers the template for a name only when that name passes the rule of a line a person may paste (`shell_line.copyable`). The result stands under "Ask Claude" with Copy [E scripts/spark/flow/flow_codes.py:364, page_sections.py:374-381]:
+
+   "Move the buzzer to e12 on the breadboard, turned 90: `layout.py edit --project . --surface breadboard --part buzzer --pin 1 --hole 12t.e --turn 90 --dry-run`"
+
+4. **Claude runs the dry run.** `edit-layout --dry-run` checks the edit with `why_not_here`, plans again, and answers with each refusal as a Finding, `changed` (the joins that move, as `WiringChange` rows keyed by their ends [E bench_changes.py:11; H its body was not read]), the same `tell`, and `next`: the same line without `--dry-run`.
+5. **Claude writes, then rebuilds.** The write's next step is the build, so `breadboard.md` is never stale after an edit.
+6. **The edit survives a rebuild** through the record and the Decorators: `.spark/layout-edits.json` is the only kept layout record (P1199 D4), and only edited parts and joins stay (P1199 D6).
 
 ```mermaid
 sequenceDiagram
   participant P as Person
   participant E as Editor (page)
-  participant R as run-request
-  participant O as edit-layout
   participant C as Claude
+  participant O as edit-layout
   P->>E: drags the buzzer onto e12
-  E->>R: edit-layout, values {surface, edits}, dry run forced
-  R->>O: run, effects reads
-  O-->>R: findings, changed, tell
-  R-->>E: the answer row
-  E->>P: "Ask Claude" with the sentence and Copy
-  P->>C: pastes the sentence
-  C->>O: layout.py edit ... --dry-run, then without it
-  O-->>C: the edit is in .spark/layout-edits.json, the plan is made again
+  E->>E: fills spark's template with the dropped names
+  E->>P: "Ask Claude": the sentence and the command, with Copy
+  P->>C: pastes it
+  C->>O: layout.py edit ... --dry-run --json
+  O-->>C: findings, changed, tell, next
+  C->>O: the same line without --dry-run
+  O-->>C: the edit is in .spark/layout-edits.json; next: the build
+  C->>P: what changed, and the rebuilt sheet
 ```
+
+Why one hop: a page's request runs only when the person types /spark:page, and Claude then holds the answer before the page shows it [E commands/page.md:79-101]. With values in a request, a request's own text would also reach a sentence the person pastes into Claude, which run-request keeps out today [E scripts/spark/flow/run_request.py:142-143]. A page opened from disk works too, since nothing is sent.
 
 The interfaces, CLI first:
 
-- **CLI and agents**: `layout.py edit --edits drag.json --dry-run --json`. This is the whole feature. spark's commands, skills and agents name it and its next step.
-- **The page**: it sends the edits through its `RequestChannel` [E scripts/spark/flow/page_script.js:128-133]. run-request must then carry values for an allow-listed Operation, checked by that Operation's own `input_schema()`. The PO decided this (P1199 D5), and it changes the rule "The values of the step come from spark's own offers, never from the request" [E scripts/spark/flow/run_request.py:4-5, :46], which P1082 #1587 owns. For the first slice the page's run forces the dry run, so a page never writes a layout.
-- **The sentence's box** exists: "Ask Claude", "Copied: paste it in Claude Code." [E scripts/spark/flow/flow_codes.py:364, page_sections.py:374-381]. Today it words the next step; the drag reuses the box, not the offer table.
-
-`edit-layout` keeps `--dry-run`, the word of P1237's card and of P1199's synthesis. The brief's D-q7 said "dry run, then `--apply`"; one word must win, and the filed card's does.
+- **CLI and agents** (PR 18): `layout.py edit ... --dry-run --json`, on both surfaces. This is the whole feature. spark's commands, skills and agents name it and its next step.
+- **The page** (PR 20): a part's drag on both pictures, after the perfboard's faces exist (PR 19), so both editors come at once (D11). A wire's drag waits for the CLI's `--join`, so the page never does what the CLI cannot.
+- **Later, when the page itself writes** (P1163, P1082 #1587; the PO's P1199 D5): values travel in a request. That slice needs a small validator in `spark.core` that checks values against `Operation.input_schema()` (none exists: `input_schema` has one reader, which prints it [E core/describe_operations.py:72]). `project` comes from run-request, never from the request. `edits` arrives as an object. A request whose `effects_of(values)` holds `writes` is refused unless that slice's yes rule allows it. No text of a request reaches any answer.
 
 ## 3. Room for more surfaces and more controller boards
 
-P1367 [#1960](https://github.com/xmejkal/spark/issues/1960) studies this, and its branch holds no text yet [E `git log p1367-multi-board-discovery`, equal to main]. This design decides none of it. It names two seams.
+P1367 [#1960](https://github.com/xmejkal/spark/issues/1960) studies this, and its branch holds no text yet. This design decides none of it.
 
-**The surface id.** A project has two surfaces even with one board: the breadboard it was tested on and the perfboard it is soldered on. So the id is needed now, not only for P1367.
+**The surface id is the one seam written now.** A project has two surfaces even with one board: the breadboard it was tested on and the perfboard it is soldered on.
 
-- The layout record: `{"schema": 1, "surfaces": {"breadboard": {"kind": "breadboard", "parts": [...], "joins": [...]}, "perfboard": {"kind": "perfboard", "board": "<record id>", "parts": [...], "joins": [...]}}}`. A second perfboard is one more key.
+- The layout record: `{"schema": 1, "surfaces": {"breadboard": {"kind": "breadboard", "parts": [...], "joins": [...]}, "perfboard": {"kind": "perfboard", "perfboard": "<record id>", "parts": [...], "joins": [...]}}}`. A second perfboard is one more key.
 - `Layout`, `show-layout`'s JSON and every Operation's `--surface` carry the id. A hole name is unique inside its surface.
-- A join belongs to one surface. A link between two surfaces (a cable between two perfboards) would be a new join kind whose ends lie on two surfaces. P1367 decides whether it exists.
 
-**The controller id.** Today one controller is a constant in two places: `THE_BOARD = "board"` [E scripts/spark/breadboard/wiring_steps.py:33] and the circuit's "Mcu" [E scripts/spark/breadboard/sheet.py:41]. One requirements file names one board [E scripts/spark/design/loader.py:307, :466], and the build keeps one `firmware/pins.py` [E scripts/spark/build/kept_files.py:27].
+**Nothing is written for a second controller.** Today one controller is a constant in two places, `THE_BOARD = "board"` [E wiring_steps.py:33] and the circuit's "Mcu" [E sheet.py:41], and a third name is the loader's board id. One requirements file names one board [E scripts/spark/design/loader.py:307, :466], and the build keeps one `firmware/pins.py` [E kept_files.py:27]. A key on each `pins_kept` row can be added later without breaking a reader, so writing one now would only pick a name before P1367 does. The one rule kept: `spark.layout`'s library imports neither constant, and a controller is a part with an id.
 
-- `spark.layout` imports neither constant. A controller is a part with an id, like any other.
-- Each row of `pins_kept` names its controller: `{"controller": "board", "signal": ..., "pad": ...}`.
-- Whether two ESP32 boards are two requirements files, two firmware folders and two pin maps is P1367's.
+**What these seams do not carry.** Nothing says which part goes on which surface. One circuit per project is assumed throughout [E sheet.py:36]. A net across two surfaces, a cable between two perfboards, and two requirements files or two firmware folders are P1367's.
 
-**What leaving them out would cost.** Without the surface id: a schema 2 of the layout record with a migration, a changed `show-layout` JSON (an agents' contract with docs and tests), and a new argument on three Operations. Without the controller id: a changed `pins_kept` shape, and a sweep of `spark.layout` if it had special-cased the board. With them: one dict level and one key, both written in PR 8 and PR 12.
+**What leaving the surface id out would cost.** A nested record cannot be added later without a schema 2 and a migration, a changed `show-layout` JSON (an agents' contract) and a new argument on three Operations. With it: one dict level, written in PR 11.
 
 ## 4. The stages: an ordered list of PRs
 
-Each PR is small. "9 of 9" means `tests.test_golden_breadboard` keeps all nine files byte for byte [E tests/golden-breadboard/, 9 files]. Builders run only the touched modules' tests; the hook runs the rest.
+Each PR is small. "9 of 9" means `tests.test_golden_breadboard` keeps all nine files byte for byte. Builders run only the touched modules' tests; the hook runs the rest. "was" is the PR's number in the first version, which the council's reports use.
 
 ```mermaid
 flowchart LR
-  A["1-3: dry-outs in the breadboard area"] --> B["4-5: the layout area, whole holes"]
-  B --> C["6-8: the check, the read, P1237's edits and Operations"]
-  S["P1239 spike, scratch only"] --> D
-  C --> D["9-12: the perfboard skeleton, first done"]
-  D --> E["13-14: the drag's sentence"]
-  D --> F["later: faces drawn, sheet, page station"]
+  R["Ready first: P1351, P1353"] --> A["1-3: words, the renderer out, TrackWeights"]
+  A --> B["4-9: the layout area, joins, the read, whole holes"]
+  B --> C["10-13: the facts reader, the edits record, the Operations, kept moves gone"]
+  S["P1239 spike and N-I, scratch only"] --> D
+  C --> D["14-17: the perfboard skeleton on button-light, first done"]
+  D --> E["18: the drag's sentence on the CLI"]
+  E --> F["19: the perfboard's faces"]
+  F --> G["20: the page's drag, both editors"]
 ```
 
-| # | PR | Card | Bytes or tests |
-| --- | --- | --- | --- |
-| 1 | The Wokwi renderer and `round_px` leave `drawing.py` for `breadboard/wokwi_diagram.py` | P1357 #1946 | 9 of 9; a grep finds no `_round_px` [E wire_routing.py:27 imports it today] |
-| 2 | `TrackWeights` as one Value in `wire_routing.py`, `tries()` derived, `is_beside_an_end` takes the clearance | P1356 #1945, PR 1 | 9 of 9; tests/test_wire_routing.py with `cut_short` equal; one test pins each default; one test changes `most_bends` and reads the tries |
-| 3 | `GridSearch` and `SearchRules` in `layout/grid_search.py`; `TrackRules` keeps the breadboard's rules; the area's import-direction test | P1356 #1945, PR 2 | 9 of 9; `expanded` and `cut_short` equal on every fixture; the tie-break mutation row |
-| 4 | `Hole`, `Surface`, `HoleLedger` to `layout/surface.py`; `BreadboardSurface` keeps the breadboard's facts and px | new N-A (or P1237 #1790, PR 1) | 9 of 9; tests/test_breadboard_layout.py |
-| 5 | `Footprint`, `why_not_here`, the candidates, first fit on whole holes; kept moves call the same predicate; rail ties by rank | P1237 #1790, PR 2 | 9 of 9; a kept test of P1199's check: each fixture part and turn gives the same holes as today's px |
-| 6 | `DisjointSets` and `ConnectedGroups`; joins as sets of holes; the codes as `Code` objects; scripts.md | P1355 #1944 | 9 of 9; tests/test_breadboard_match.py; a test with a three-hole join over another point's pad; a grep finds one union-find |
-| 7 | The built circuit's read and its points move to one module in `spark.design` | new N-B | 9 of 9; tests/test_breadboard_steps.py, tests/test_breadboard.py |
-| 8 | `LayoutEdits` with the surface id, its Store, the part Decorator, `show-layout`, `edit-layout`, `layout.py`, the catalogue row, the docs | P1237 #1790, PR 3 | 8 of 9, the rebuild golden's diff read in the PR (P1199 D13); tests/test_operation_catalogue.py; an edit survives a rebuild on the FireBeetle full board |
-| - | The spike: Perfboard Designer's licence and router read first (D12), then a scratch pad-lattice search on the console's parts against a pass line set before the run | P1239 #1792 | no tree code; its finding gives `JoinWeights`' defaults and the free-hole rule's form |
-| 9 | The perfboard's hole facts: one Operation with a dry run writes `facts.hole_pitch_mm` and `facts.holes`, each with its origin, in the shape the FIT0193's record has | P1358 #1948 | its `--json`; a record with no hole facts is refused by a code, never filled in |
-| 10 | `spark.perfboard`: `PerfboardSurfaceMaker`, `SpreadPartPlacement`, the perfboard's `allowed`; `plan-layout --surface perfboard` prints `board`, `parts` and `cut` | P1359 #1949, PR 1 | a golden text plan; same input, same bytes; an off-pitch part refused by its code |
-| 11 | `PadLatticeRules`, `JoinWeights`, `PadLatticeJoinRouter`, `PerfboardPlanner` (power nets first) | P1359 #1949, PR 2 | no search cut short on the fixtures; a planted short is caught by `ConnectedGroups`; each net joined or named by a code |
-| 12 | The plan's `joins`, `weights` and `pins_kept` in text and JSON; the docs, the journey table and `tools/journey.py` | P1359 #1949, PR 3 | the same-pins check passes on the console; `pins_kept` equals `pins.py`; tests/test_journey.py. **The first done result (D7).** |
-| 13 | `edit-layout --dry-run --edits` answers `changed` and `tell` on both surfaces; the commands, skills and agents name it | P1360 #1950, PR 1 | one test per surface; the sentence is a constant filled with facts |
-| 14 | The page: run-request carries values for `edit-layout` with the dry run forced; a drag on the picture; the sentence with Copy | P1360 #1950, PR 2, with new N-F and P1082 #1587 | tests of run-request's refusals; the page looked at in Chrome against the canvas's LayoutDrag artboard |
+| # | was | PR | Card | Bytes or tests | Review |
+| --- | --- | --- | --- | --- | --- |
+| 1 | - | words.md rows: surface, surface id, layout, layout edit, join, footprint, weights | P1236 #1789 | docs only | refuter |
+| 2 | 1 | The Wokwi renderer leaves `drawing.py`; `round_px` to a leaf, public | P1357 #1946 | 9 of 9; no `_round_px` left; the rows of p691 and p267 re-anchored | refuter |
+| 3 | 2 | `TrackWeights`, `tries()` derived, `is_beside_an_end` takes the clearance | P1356 #1945, PR 1 | 9 of 9; `expanded` pinned per fixture; a test per default; the tie-break row proven with `mutate.py --anchors`; p953's 10 rows re-anchored | refuter |
+| 4 | 4 | The area is born: `Hole` (with `cell`; `x y column` kept until PR 8), `Surface`, `HoleLedger` with a role word, `LayoutError` that `NotDrawnError` subclasses with its strings unchanged; the library's import test | new N-A | 9 of 9; tests/test_breadboard_layout.py; no new baseline key | refuter |
+| 5 | 6 | `DisjointSets`, `ConnectedGroups`, `Join`; the codes as `Code` objects; scripts.md | P1355 #1944 | 9 of 9; tests/test_breadboard_match.py; a three-hole join over another point's pad; one union-find by grep; p279's 8 rows re-anchored | lens and refuter |
+| 6 | - | `JumperPlacement` becomes `JoinRouter` with `StepJumperJoinRouter` | new N-J | 9 of 9; tests/test_breadboard_keep_jumpers.py | refuter |
+| 7 | 7 | The ends per point split out of `wiring()` into `spark.design`; `NotBuiltError` and its two codes move with their strings; `sheet._read_build` stays a thin name | new N-B | 9 of 9; tests/test_breadboard_steps.py, tests/test_breadboard.py, unchanged | refuter |
+| 8 | 5a | `Footprint`, `why_not_here` with its facts, the candidates, first fit on whole holes; `Hole` loses its px in the library | P1237 #1790, PR 1 | 9 of 9; a kept test: each fixture part and turn gives today's holes; `_fit`'s R3 entry and the two R6 entries gone, none new | lens and refuter |
+| 9 | 5b | Kept moves call `why_not_here` with their own shorter rules; their five refusals keep their codes and facts | P1237 #1790, PR 2 | 9 of 9, the rebuild golden included; tests/test_breadboard_keep.py; the rows of p273 and p287 re-anchored | lens and refuter |
+| 10 | 9 | The perfboard's facts reader and its refusal; `fact-set` is the writer, unchanged | P1358 #1948 (its card updated) | a record with no hole facts is refused by its code, with `fact-set` as the fix | lens and refuter |
+| 11 | 8a | `LayoutEdits` with the surface id, its Store, `EditKeepingPartPlacement` | P1237 #1790, PR 3 | 9 of 9 with no record; an edit holds its part on the FireBeetle full board | lens and refuter |
+| 12 | 8b | `SurfaceKind`, `BreadboardKind`, `kind_for`, `show-layout`, `edit-layout`, `layout.py`, the catalogue row, the docs | P1237 #1790, PR 4 | 9 of 9; tests/test_operation_catalogue.py; the exit-code table as tests; the second import test | lens and refuter, with the architecture lens |
+| 13 | - | `kept_moves.py` goes; the Wokwi importer feeds `edit-layout`; only edited parts stay | new N-G1 | 8 of 9: the rebuild golden loses kept moves' words, its diff read in the PR (P1199 D13) | lens and refuter |
+| - | - | The spike: Perfboard Designer's licence and router read first (D12), then a scratch pad-lattice search on button-light against a pass line set before the run | P1239 #1792 | no tree code; gives `JoinWeights`' defaults and the free-hole rule's form | - |
+| - | - | One source for a through-hole resistor's lead span, with its page | new N-I | a finding with its source | - |
+| 14 | 10 | `spark.perfboard`: `PerfboardKind`, `PerfboardSurfaceMaker`, the perfboard's `allowed`; `SpreadPartPlacement`; `plan-layout` prints `perfboard`, `parts`, `cut`, `names`, `assumptions` | P1359 #1949, PR 1 | a golden text plan of button-light; same input, same bytes; does-not-fit and off-pitch refused by their codes, exit 1 | lens and refuter |
+| 15 | 3 | `GridSearch` and `SearchRules` lifted, `TrackRules` keeps the breadboard's rules | P1356 #1945, PR 2 | 9 of 9; `expanded` and `cut_short` equal on every fixture; the tie-break row | refuter |
+| 16 | 11 | `PadLatticeRules`, `JoinWeights`, `PadLatticeJoinRouter`, `PerfboardPlanner` (power nets first) | P1359 #1949, PR 2 | no search cut short; a planted short caught; each net joined or named by a code | lens and refuter |
+| 17 | 12 | The plan's `joins`, `weights` and `pins_kept`; the docs, the journey table and `tools/journey.py` | P1359 #1949, PR 3 | the same-pins check passes on button-light; `pins_kept` equals `pins.py`; tests/test_journey.py. **The first done result (D7).** | lens and refuter |
+| 18 | 13 | `edit-layout --dry-run` answers `changed`, `tell` and `next` on both surfaces; the write's next step is the build; the commands, skills and agents name it | P1360 #1950, PR 1 | one test per surface; `tell` is a constant filled with facts | lens and refuter |
+| 19 | - | The perfboard's two faces, with each hole's point in the scene | new N-D | a golden picture; the back mirrored left to right | lens and refuter |
+| 20 | 14 | The page: a part's drag on both pictures, spark's template filled for Copy | P1360 #1950, PR 2, with new N-F | a test that no name outside the scene reaches the line; the page looked at in Chrome against the canvas's LayoutDrag artboard | UX lens and refuter |
 
-After the first done result, one line each <sub>later</sub>: the perfboard's two faces (N-D); the step sheet Service with the perfboard's sheet (N-E); the build and `breadboard.py` through the Operation, and `kept_moves.py` gone (N-G); join edits and the Wokwi importer (a line in P1199); the `smallest` goal and a second routing pass, only if the spike asks (N-H); the page's station (P275); one half-pitch grid (N-C).
+After that, one line each <sub>later</sub>: the step sheet Service with the perfboard's sheet (N-E); the build and `breadboard.py` through the Operation (N-G2); join edits on the CLI, then a wire's drag; the console as a second fixture once P1361 has a requirements file; the `smallest` goal and a second routing pass, only if the spike asks (N-H); the page's station (P275); one half-pitch grid (N-C); the page that writes, with the core validator (P1163, P1082).
 
 Order rules:
 
-- PRs 1 to 7 change no behaviour, so each takes one refuter. PRs 8 to 14 add logic: one lens and the refuter. PR 14 changes an interface rule, so it adds the architecture lens.
-- P1353 #1940 and P1351 #1938 are in Ready and change `wire_routing.py`. Never two open PRs on that file. PRs 2 and 3 land first if they are pulled first, since they move no route; otherwise they rebase.
-- D24 holds: PR 8 lands before PR 10. PR 9 and the spike need no tree code from PRs 1 to 8 and can run beside them.
+- P1351 #1938 and P1353 #1940 are in Ready and move routes and `expanded`. They land before PR 3, so no pin is written twice. Never two open PRs on `wire_routing.py`.
+- Each move PR re-anchors the mutation rows of the lines it moves with `tools/mutate.py --anchors`, in the same PR. No ledger line exists yet for any file under `scripts/spark/breadboard` [E the refuter's count].
+- D24 holds: PRs 8 to 13 land before PR 14. PR 10, the spike and N-I need no tree code from the others and can run beside them.
+- PRs 10 and 12 both edit `operation_catalogue.py` only if PR 10 adds an Operation; it adds none now.
+- While PR 11's Decorator and kept moves both exist (PRs 11 and 12), the edit wins for an edited part, and every other part follows kept moves as today. PR 13 ends it.
 
 ## 5. Risks, claims and open questions
 
@@ -348,79 +467,90 @@ Order rules:
 
 | # | Risk | What limits it |
 | --- | --- | --- |
-| R1 | PR 5 is the unit change, and no whole-hole planner has run end to end (P1199's A2) | it changes the unit alone; 9 of 9 is its gate; P1199's scratch check becomes a kept test |
-| R2 | The lift of the search moves a tie and changes `cut_short` or a route | tuples and push order kept; the counters pinned on every fixture; the mutation row |
-| R3 | The pad-lattice search does not join the console within the budget, or needs many jumpers | the spike runs before PR 11 with a pass line set first; a second pass is a later member of the same seam |
-| R4 | The perfboard's free-hole rule has no measured form (C10, C28) | the spike measures it as a weight along a run; PR 11 takes its numbers |
-| R5 | A join plan joins two nets | the check reads every hole of every join; a planted-short test in PR 11 |
-| R6 | The console project does not exist when PR 10 is ready (D20: made during the walk) | Q4 |
-| R7 | The page slice waits on P1082's rule change | the CLI slice (PR 13) is whole without it |
-| R8 | The 8 GB Mac: twelve PRs in one lane | one lane session, at most two test agents, one push slot |
-| R9 | He may not solder soon (A1, accepted by D4) | PRs 1 to 8 serve the breadboard by themselves |
+| R1 | PR 8 is the unit change, and no whole-hole planner has run end to end (P1199's A2) | it changes the unit alone; kept moves keep their own rules in PR 9; the rail pick stays in px; P1199's scratch check becomes a kept test |
+| R2 | The lift of the search changes `cut_short`, `expanded` or a route | it lands once, with both rule sets known; the counters are pinned per fixture two PRs earlier |
+| R3 | The pad-lattice search needs many jumpers, or does not finish within the budget | the spike runs before PR 16 against a pass line set first; a second pass is a later member |
+| R4 | The perfboard's free-hole rule has no measured form (C10, C28) | the spike measures it as a weight along a run |
+| R5 | A join plan joins two nets | the check reads every hole of every join; a planted-short test; exit 1 |
+| R6 | No source gives a resistor's lead span in time | N-I blocks PR 14; without it button-light's resistor is refused and the gate fails loudly |
+| R7 | A hole named by spark does not match the board's print | `names` says which; the first hole's corner is in the plan; `assumptions` lists what is assumed |
+| R8 | The 8 GB Mac: twenty PRs in one lane | one lane session, at most two test agents, one push slot |
+| R9 | He may not solder soon (A1, accepted by D4) | PRs 1 to 13 serve the breadboard by themselves |
+| R10 | A soldered part cannot move, and only edited parts stay (P1199 D6): a new plan after a circuit change moves every part nobody edited | a plan's dry run on a surface that has a plan lists every part that would move; the rule for a soldered surface is not decided and needs a card |
+| R11 | The seams do not carry P1367's split of parts over surfaces | said in section 3; the console's fit is P1367's, so button-light is the gate |
+| R12 | P1199 D3 ("after the MVP") is read as superseded by the 21:58 order | the reading is recorded on the card, his to change; PRs 1 to 9 change no behaviour |
 
 ### Claims a decision rests on
 
-- E · P1350 is merged; its code is in `wire_routing.py` (`END_CLEARANCE_PX`, `is_beside_an_end`) · scripts/spark/breadboard/wire_routing.py:169-175, :218; #1937 closed. So the discovery's "nothing moves before P1350 merges" no longer blocks.
-- E · `drawing.py` has 599 lines, and the cap is 600 · `wc -l`, tools/measure.py:242.
-- E · The search loop, its start legs, goal test and estimate · wire_routing.py:252-290.
-- E · The weights are class attributes, and `TRIES` is built at class time · wire_routing.py:210-220.
+- E · P1350 is merged · scripts/spark/breadboard/wire_routing.py:169-175, :218; #1937 closed.
+- E · `drawing.py` has 599 lines, the cap is 600; `kept_files.py` has 600 · `wc -l`, tools/measure.py:242, the lenses.
+- E · The search loop, its one goal, its start weight and `state[:2]` · wire_routing.py:252-290, :260, :270, :356.
+- E · The weights are class attributes, `TRIES` is built at class time · wire_routing.py:210-220.
+- E · The counters' pins today · tests/test_wire_routing.py:194-201.
 - E · The check joins two groups per jumper and reads Wokwi's `joined_pins` · drawing_match.py:44-51.
-- E · The plan ends in the join seam, and the sheet checks the layout before any scene · drawing.py:371-372, sheet.py:300-314.
-- E · First fit's rules, and the free-hole rule · drawing.py:265-317.
-- E · The breadboard area has no Operation; two callers of `sheet.write` · operation_catalogue.py:27-28, scripts/breadboard.py:25, kept_files.py:267.
-- E · run-request takes no values from the request and allows three Operations · run_request.py:4-5, :46.
-- E · The "Ask Claude" words and box · flow_codes.py:364, page_sections.py:374-381.
+- E · `HoleLedger` raises `NotDrawnError` with breadboard codes and reads a px · drawing.py:197-226.
+- E · Kept moves' rule has none of first fit's four bounds, and its refusals carry facts · kept_moves.py:186-215 against drawing.py:273-317 (the tests lens, the refuter).
+- E · The sheet builds both keep strategies · sheet.py:325-326.
+- E · `wiring()` builds ends, the rail rule and the sentence in one function · wiring_steps.py:417-477 (the refuter).
+- E · The breadboard area has no Operation; two callers of `sheet.write` · operation_catalogue.py:27-28, scripts/breadboard.py:64, kept_files.py:267.
+- E · `fact-set` writes a record's `facts` with their source · sourcing/set_facts.py:1-5, :27-33.
+- E · A perfboard record shape exists, and no code reads the kind · the store's shelf/dfrobot-fit0193.json; a grep of `scripts/` finds only flow_codes.py:576.
+- E · A page's request runs only on /spark:page, and a request's text never reaches an answer · commands/page.md:79-101, run_request.py:142-143.
+- E · `input_schema` has one reader, which prints it · core/describe_operations.py:72 (the refuter's grep).
+- E · The SVG draws the holes as one unnamed path · svg_diagram.py:58-61 (the refuter).
+- E · `--board` is the dev board · scripts/assign_pins.py:29, emit_board.py:30.
 - E · A step is keyed by its subject, a join by its ends · bench_changes.py:14-16, :57-60.
-- E · One controller as a constant, one board per requirements file, one `pins.py` · wiring_steps.py:33, sheet.py:41, loader.py:307, kept_files.py:27.
-- E · A perfboard record shape exists in the store, and no code reads the kind · the store's shelf/dfrobot-fit0193.json (`kind`, `facts.hole_pitch_mm`, `facts.holes`); a grep of `scripts/` for "perfboard" finds only flow_codes.py:576.
-- E · The two blue boards are drawer entries whose hole counts are in prose only · the store's two drawer files, read 2026-11-28.
-- E · `spark.design` already imports `spark.records` and `spark.sourcing` · a grep of scripts/spark/design/*.py.
-- H · One footprint per part and turn explains every placement; rail ties by rank keep 9 of 9 · P1199 synthesis:84-85, measured there.
-- H · The goldens print none of the check's three codes · council/architecture.md:179.
+- E · One controller under three names, one board per requirements file, one `pins.py` · wiring_steps.py:33, sheet.py:41, loader.py:307, kept_files.py:27.
+- H · One footprint per part and turn explains every placement · P1199 synthesis:84, measured there.
+- H · Rail ties by rank differ from px floats in 123 of 625 exact-tie pairs, and no golden has one · P1199 synthesis:85. So the rail pick stays in px.
 - H · The join kinds and their rules · brief.md ★C16, one hobby guide.
 - D · A core on whole holes; edits only in `.spark/layout-edits.json`; only edited parts stay; roomy by default · the PO, 2026-11-26, P1199 D12, D4, D6, D7.
 - D · Text and JSON plan first; headers as a setting; he picks the board; both editors at once; P1237 first · the PO, 2026-11-28, D7, D8, D9, D11, D24.
-- D · A page's request carries values for an allow-listed Operation · the PO, 2026-11-26, P1199 D5.
 - D · Start now · the PO, 2026-11-28, 21:58 CET.
 
-### Open questions for the PO
+### Open questions
 
-Each has a recommendation. None blocks PRs 1 to 7.
+Each answer below is **proposed, for the delegated council (tech lead, architect, PO assistant), the PO's to change**. It is the design council's view; spark-main records the delegated answers later. None blocks PRs 1 to 9.
 
-- **Q1 · May the perfboard's text plan land before `edit-layout`?** Decides whether PR 8 stays before PR 10 (D24). (a) recommended: keep D24, since PR 8 is one PR and the drag needs it · (b) relax it for `edit-layout` only, so the first done result comes one PR sooner.
-- **Q2 · May the same-pins check's three codes change for agents** (`not-joined` to `not_joined`, and the two others)? Decides PR 6. (a) recommended: change once, with scripts.md · (b) keep the old strings as they are and add the new ones beside them.
-- **Q3 · Is the surface an argument and not a setting?** Decides a row on #1740: P1199's council named `layout-surface` a setting. (a) recommended: `--surface`, because a project has its breadboard and its perfboard at once · (b) keep the setting.
-- **Q4 · Which fixture pins the text plan before the walk makes the console?** Decides PR 10's tests (D20, D21). (a) recommended: a fixture from the console's parts as soon as P1361 has a requirements file, and button-light beside it from the start · (b) wait for the walk.
-- **Q5 · Are your boards' rails and edge pads joined inside the board?** Decides the groups of the FIT0193's two rails and the blue boards' oblong edge pads. (a) recommended: plan on the grid only and leave rails and edge pads out until a continuity check or a source says, with its origin · (b) you check one board with a multimeter now.
-- **Q6 · A part off the pitch, such as the 2.0 mm speaker terminal:** refuse it, or plan a 2.54 mm terminal in its place? Decides PR 10's refusal. (a) recommended: refuse with a code, and the sentence names a 2.54 mm terminal as the way out · (b) spark swaps it.
+- **Q1 · May the perfboard's text plan land before `edit-layout`?** Decides the order of PRs 11 to 13 against PR 14 (D24). Proposed: **(a) keep D24.** PR 10, the spike and N-I run beside PRs 1 to 13, so the wait is short, and the drag needs `edit-layout`.
+- **Q2 · May the same-pins check's three codes change for agents?** Decides PR 5. Proposed: **(a) change once**, with scripts.md in the same PR and a lens on it. No golden prints the three codes.
+- **Q3 · Is the surface an argument and not a setting?** Decides a row on #1740. Proposed: **(a) `--surface ID`, with the id apart from the kind**: the kind is read from the record, and the id defaults to the kind's name.
+- **Q4 · Which fixture pins the text plan?** Decides the gate of PRs 14 to 17. Proposed: **button-light first.** It exists in tests/data/breadboard. The console joins as a second fixture when P1361 has a requirements file, and whether it fits one board is P1367's.
+- **Q5 · Are his boards' rails and edge pads joined inside the board?** Decides the holes a plan may use. Proposed: **(a) plan on the grid only, and rail and edge holes are not offered at all** until a fact with its origin says how the copper joins them.
+- **Q6 · A part off the pitch, such as the 2.0 mm speaker terminal.** Decides PR 14's refusal. Proposed: **(a) refuse only that part**, plan the rest, and answer with problems. The next step is `parts.py --need`; spark names the fact and no part to buy. A swap would change the picks outside the parts step.
 
-Delegated, not for the PO: `--dry-run` for `edit-layout`; the names `GridSearch`, `SearchRules`, `TrackWeights`, `JoinWeights`, `ConnectedGroups`, `DisjointSets`; the destination module of PR 7; the join's key.
+Delegated, not for the PO: `--dry-run` for `edit-layout` (P1237's card); `pins_kept` and `--goal` against the UX lens's `pins_same` and `--placement`; `HoleLedger`'s role word; the names `GridSearch`, `SearchRules`, `TrackWeights`, `JoinWeights`, `ConnectedGroups`, `DisjointSets`, `SurfaceKind`, `LayoutError`; the module names of PRs 2 and 7.
 
 ## Decisions of this design, each with its reason and the option rejected
 
-1. Whole holes with a pitch in mm, mm derived. Reason: the PO's P1199 D12 and its measurements. Rejected: mm floats in the core (P1199 measured goldens changing), and px in the core.
-2. `spark.perfboard` as a sibling of `spark.breadboard` over `spark.layout`. Reason: neither kind imports the other. Rejected: the perfboard inside `spark.breadboard`, and a perfboard area that shares only the search (near-duplicates of the check and the sheet).
-3. One weights Value per router. Reason: the two share no field. Rejected: one class for both.
-4. A bare wire that never crosses is a rule, not a very large weight. Reason: a weight can be outbid; a rule cannot. Rejected: the routing spike's `BARE_CROSS` number.
-5. The drag's sentence is `edit-layout`'s dry run, not a new Operation. Reason: one predicate, one plan, nothing twice. Rejected: a `describe` Operation beside it, and a sentence written by the page's script (no CLI path).
-6. The page's first drag slice only reads. Reason: "Spark plans, Claude changes". Rejected: a drop that applies at once.
-7. The surface is `--surface` and a key in the record. Reason: two surfaces exist per project today. Rejected: the setting `layout-surface`.
-8. The perfboard's facts reuse the record shape already in the store. Reason: records grow by need, one fact in one place. Rejected: a new block of holes across, holes down and pitch on the drawer entry beside it.
-9. No default perfboard: `--board` is required. Reason: D9, and a null is not a value. Rejected: P1199's `perfboard-pick` (the smallest that fits).
-10. The build's read moves to `spark.design` before the perfboard reads it. Reason: the perfboard must not import the breadboard's sheet. Rejected: `spark.perfboard` importing `spark.breadboard.sheet`.
-11. D24 kept, P1237 as three small PRs. Reason: his decision, and the drag needs the record. Rejected: the perfboard first.
-12. The sheet Service waits for the perfboard's first sheet. Reason: a part with one caller is a guess at its shape. Rejected: the whole shared area first.
+1. Whole holes with a pitch in mm; an off-lattice hole keeps its offset. Reason: the PO's P1199 D12 and its measurements. Rejected: mm floats in the core, and px in the core.
+2. `spark.perfboard` as a sibling of `spark.breadboard` over `spark.layout`. Reason: neither kind imports the other. Rejected: the perfboard inside `spark.breadboard`, and a perfboard area that shares only the search.
+3. The search is lifted when its second caller is known. Reason: a part with one caller is a guess at its shape, and today's loop holds three grid assumptions. Rejected: the lift as the third PR.
+4. One weights Value per router. Reason: the two share no field. Rejected: one class for both.
+5. A bare wire that never crosses is a rule, not a very large weight. Reason: a weight can be outbid. Rejected: a `BARE_CROSS` number.
+6. The drag is one hop: the page fills spark's template, and Claude runs the dry run. Reason: a request would pass through Claude twice and carry its own text into a pasted sentence. Rejected: values in a request for the first slice, a new Operation for the sentence, and a sentence the page's script writes by its own rule.
+7. The surface is `--surface ID` and a key in the record, apart from its kind. Reason: two surfaces exist per project today, and a second perfboard needs an id. Rejected: the setting `layout-surface`, and the kind as the id.
+8. No controller key yet. Reason: it can be added later without breaking a reader, and three names compete. Rejected: `"controller": "board"` on each `pins_kept` row.
+9. The perfboard's facts reuse the record shape and `fact-set`. Reason: one writer, one fact in one place. Rejected: a second writer, and a new block on the drawer entry.
+10. The pick is kept in the surface's entry; `--perfboard` is required to make a surface. Reason: D9, `show` and `edit` must know the board, and a null is not a value. Rejected: P1199's `perfboard-pick`, and a pick given on every command.
+11. One predicate, two rule lists while kept moves live. Reason: kept moves' behaviour stays, and the difference is written in one place. Rejected: the stricter rules for kept moves now (a behaviour change that PR 13 would redo), and two copies of the rule.
+12. The rail pick by nearest x stays in the breadboard's planner in px. Reason: ties by rank differ in states no golden pins. Rejected: rail ties by rank in the shared ledger.
+13. Kept moves go straight after the Operations. Reason: two keeps with two rules are "almost the same" twice. Rejected: removal "later".
+14. D24 kept. Reason: his decision, and the drag needs the record. Rejected: the perfboard first.
+15. button-light is the first gate. Reason: it exists, and the console may not fit one board. Rejected: waiting for the walk.
+16. The sheet Service waits for the perfboard's first sheet. Reason: one caller. Rejected: the whole shared area first.
 
 ## What this design did not check
 
-- No test and no scratch run. Byte-neutral is each PR's gate, not a result here.
+- No test and no scratch run, by the architect or by the council. Byte-neutral is each PR's gate, not a result here.
 - P1199's measurements (the footprint check, the rail ties, the round trip). Cited only.
-- Whether `wiring_steps.wiring` splits cleanly between the points and the breadboard's steps (lines 417 to 455 were not read).
+- The council's E lines were read by the council. The architect re-read only `set_facts.py:1-33`, `commands/page.md:70-101`, `run_request.py:136-146` and `scripts.md:214-226` for this revision.
+- `changes_between`'s body, so `changed` as `WiringChange` rows is H.
+- Whether `parts.py --need` is the right next step for an off-pitch part (the UX lens's word).
 - Whether a part record's contacts fit `Footprint.contacts`; only the board's `joined_pads` reader was read.
-- `part_captions.py`, `part_pictures.py`, `label_measure.py`, `board_marks.py`, `svg_diagram.py` and `kept_moves.py` line by line.
-- The canvas artboards (Perfboard, LayoutPerfboard, LayoutDrag) and the console's parts; C28's numbers come from the brief.
-- Perfboard Designer's licence and router, perfwire and stripboard-py: the spike's job.
+- `part_captions.py`, `part_pictures.py`, `label_measure.py`, `board_marks.py` and `kept_moves.py` line by line.
+- The canvas artboards, and the page's behaviour from disk.
+- Perfboard Designer's licence and router, perfwire and stripboard-py: the spike's job. A resistor's lead span: N-I's.
 - Whether the FIT0193's rails and the blue boards' edge pads are joined inside the board.
-- The refuter's and the lenses' files beyond the brief's summary of them, and the user lens's JSON keys beyond `pins_kept`.
-- P1082 #1587's current state, and what P1194's layers will be.
-- No council has reviewed this design.
+- The cap of 50 critical mutation rows, P1082 #1587's state, and what P1194's layers will be.
+- The refuter has not read this revision.
