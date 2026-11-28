@@ -56,3 +56,22 @@ Words for finding a tool ([P1264](https://github.com/xmejkal/spark/issues/1823))
 | the PATH | the PATH that spark runs with, which is the person's shell's | `shutil.which` |
 | the tool's Python | the Python that holds a Python tool's module. It is the running Python first, else the one that the entry's `exe` on the PATH runs | `tool_python.ToolPython.python` |
 | `exe` | the executable that spark looks for on the PATH. Required for a `path` or `npm` entry, optional for a `python` one. An empty `exe` means no PATH lookup | `data/tools.json`, `KIND_NEEDS` |
+
+Words for the layout of a board of holes ([P1236](https://github.com/xmejkal/spark/issues/1789)). The design of
+[P1352](https://github.com/xmejkal/spark/issues/1939) (`docs/discovery/2026-11-28-perfboard-step/design.md`) chose them.
+Only `BreadboardLayout`, `PillLayout`, `PadLabelLayout`, `Jumper` and the breadboard's `Surface` are in the code today.
+Each other word is planned, and its row says so. "Cost" is not one of them, because cost means money.
+
+| Word | Means | It is not | Where |
+|---|---|---|---|
+| layout (the plan) | `BreadboardLayout` (`drawing.py`), the Value that `BreadboardPlanner.plan` gives: the breadboard, the parts, the jumpers, the geometry and the `crowded` names | a label's arrangement | `breadboard/drawing.py` |
+| layout (a label's) | where a label goes. `PillLayout` is the Service that places each jumper's pill, and `PadLabelLayout` the Strategy that places a pad's label | the plan, `BreadboardLayout` | `breadboard/wire_pills.py`, `breadboard/breadboard_scene.py` |
+| surface | one physical board of holes: its holes, their groups and one pitch in mm. Planned as `Surface` in `spark.layout` (P1352) | the breadboard's `drawing.Surface` today, which keeps px and is a breadboard type | planned: the module `surface` of `spark.layout` |
+| surface id | the name of one surface in a project, for example `perfboard-2`, apart from its kind. Planned: `--surface ID` | the surface kind | planned: the layout record |
+| surface kind | the sort of board: breadboard or perfboard. Planned as `SurfaceKind`, a Strategy, one member per kind | the surface id | planned: the module `surface_kind` of `spark.layout` |
+| layout record | the file `.spark/layout-edits.json`, which holds each surface's kind, its board's record and its layout edits. One word for the file, and the design dropped "edits record". Planned (`LayoutEdits`, `LayoutEditsStore`) | `.spark/<op>.json`, the check record | planned: the module `layout_edits` of `spark.layout`; it replaces `breadboard/kept_moves.py` |
+| layout edit | one change of the person to a plan, in hole names: a `PartEdit` or a `JoinEdit`. Planned | a kept step, a take-back | planned: `edit-layout` |
+| join | one connection between holes on a surface, of the kind `jumper`, `bare-wire` or `bridge`. Planned as `Join` and `JoinRouter` | a Python or string join; a net. Today the breadboard's `Jumper` is the one kind | planned: the module `joins` of `spark.layout`; `drawing.Jumper` |
+| footprint | a part's pins as whole-hole offsets per turn and the cells its body covers. Planned as `Footprint` in `spark.layout` | the KiCad footprint of a board (`footprint_emitter.py`, the footprint stage) | planned: the module `footprint` of `spark.layout` |
+| weights | the numbers that a router's search adds up (`TrackWeights`, `JoinWeights`). Planned | cost, which means money; `matching.WEIGHTS`, the match's word shares, a different thing | planned: `breadboard`, `perfboard` |
+| `show-layout`, `plan-layout`, `edit-layout` | the three Operations on a layout: read it, plan it, change it by a layout edit. Planned, in the catalogue when P1352's PRs land | `show` and `plan` of the build | planned: `operation_catalogue` |
