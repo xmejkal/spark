@@ -5,8 +5,8 @@ Step 5 of 8 in [the journey](../journey.md). Next: [Firmware](firmware.md).
 **One board per project.** Since 2026-10-19 ([P223](https://github.com/xmejkal/spark/issues/205)) a folder with two
 built designs, such as `dist/car/` and `dist/remote/`, gets a reason instead of a silent stop: spark handles one board
 per project today. The reason names the first design's absolute path for `--circuit`, or tells you to give each board
-its own folder with its own `parts/` and to run init in it. Many boards in one project come with v0.13
-([#94](https://github.com/xmejkal/spark/issues/94)).
+its own folder with its own `parts/` and to run init in it. Many boards in one project are planned in P1370
+([#1964](https://github.com/xmejkal/spark/issues/1964)), an idea not yet ordered.
 
 **Works.** After a build, running init again with `--force` names the rails from the board. Every run lists the fields
 still null in both files, answered ones left out ([P777](https://github.com/xmejkal/spark/issues/1075)); this run, from
