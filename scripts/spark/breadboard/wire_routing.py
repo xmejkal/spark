@@ -168,7 +168,8 @@ def _strictly_in(box, point, by):
 
 def is_beside_an_end(piece, end):
     """True when a wire's piece, two points in px, comes closer to a jumper's end than TrackRouting.END_CLEARANCE_PX:
-    the 4 cells beside it, never a diagonal (P1350). The router's rings and the tests read this one rule."""
+    On the grid, these are the 4 cells beside an end and never a diagonal (P1350). Off the grid, they are the cells
+    closer than that to the hole as drawn, a diagonal too (P1353). The router's rings and the tests read this one rule."""
     (x1, y1), (x2, y2) = piece
     length = (x2 - x1) ** 2 + (y2 - y1) ** 2
     share = min(1, max(0, ((end[0] - x1) * (x2 - x1) + (end[1] - y1) * (y2 - y1)) / length)) if length else 0
@@ -198,8 +199,8 @@ class TrackRouting:
     Value: one drawing's routing, worked out once when it is made: the grid, the cells each wire holds (`axes`, by
     axis), the cells a run along an axis may not enter (`near`: next to a run along that axis, end to end or side by
     side, so two runs keep a pitch apart), the cells a crossing may not take (`no_cross`, within a pitch of a bend or an
-    end), and the cells beside each end hole (`rings`: the cells closer than END_CLEARANCE_PX to the end's cell, which
-    only its own jumper may take, as a wire there would touch the end's dot). `paths` is {step: JumperPath};
+    end), and the cells beside each end hole (`rings`: the cells closer than END_CLEARANCE_PX to the end's hole as
+    drawn, and the hole's two legs, which only its own jumper may take, as a wire there would touch the end's dot). `paths` is {step: JumperPath};
     `expanded` counts the states the searches took, the budget a test pins in place of seconds; `cut_short` counts the
     searches BUDGET stopped before they found a way or ran out of states, since such a stop is no proof that there is
     no way.
@@ -237,12 +238,12 @@ class TrackRouting:
             self.paths.setdefault(jumper.step, JumperPath((), 0, NO_WAY))
 
     def _ring(self, hole):
-        """The cells beside an end hole that only its own jumper may take: each neighbour cell that is_beside_an_end
-        of the end's cell (P1350)."""
+        """The cells beside an end that only its own jumper may take: each neighbour cell that is_beside_an_end
+        of its hole as drawn, and the hole's two legs (P1350, P1353)."""
         u, v = self.grid.cell(hole.x, hole.y)
-        centre = self.grid.point((u, v))  # the end's cell, as the search sees it (P1350)
-        return [cell for cell in ((u + du, v + dv) for du in (-1, 0, 1) for dv in (-1, 0, 1) if du or dv)
-                if is_beside_an_end((self.grid.point(cell),) * 2, centre)]
+        legs = {(u, v - 1), (u, v + 1)}  # the hole's own way out along its column, as Search.legs
+        return legs | {cell for cell in ((u + du, v + dv) for du in (-1, 0, 1) for dv in (-1, 0, 1) if du or dv)
+                       if is_beside_an_end((self.grid.point(cell),) * 2, (hole.x, hole.y))}
 
     def _of(self, jumper, most, close):
         start, goal = self.grid.cell(jumper.one.x, jumper.one.y), self.grid.cell(jumper.other.x, jumper.other.y)

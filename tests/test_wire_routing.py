@@ -153,17 +153,20 @@ class TheRoutesTest(unittest.TestCase):
                 near = [end for piece in pieces(path.points) for end in ends if wire_routing.is_beside_an_end(piece, end)]
                 self.assertEqual(near, [])
 
-    def test_the_rings_hold_the_4_plus_cells_of_every_end(self):
-        # P1350: every end keeps the 4 cells beside it, never a diagonal, the XIAO's three off-grid rail ends too
+    def test_the_rings_hold_the_cells_beside_every_end(self):
+        # P1350, P1353: an end on the grid keeps the 4 cells beside it, never a diagonal. The XIAO's 3 off-grid rail
+        # ends (steps 7, 8 and 9, y 196.3) keep left 3.45 px, down 3.85, down-left 4.74, and up as their leg
         plus = {(1, 0), (0, 1), (-1, 0), (0, -1)}
+        off = {(-1, 0), (0, -1), (0, 1), (-1, 1)}
         for fixture, (layout, _, routing) in self.routed.items():
             for jumper in layout.jumpers:
                 for hole in (jumper.one, jumper.other):
                     u, v = routing.grid.cell(hole.x, hole.y)
                     held = {(du, dv) for du in range(-3, 4) for dv in range(-3, 4)
                             if (du or dv) and jumper.step in routing.rings.get((u + du, v + dv), set())}
+                    rail_end = fixture == "button-light-xiao" and jumper.step in (7, 8, 9) and hole.y == 196.3
                     with self.subTest(fixture=fixture, step=jumper.step):
-                        self.assertEqual(held, plus)
+                        self.assertEqual(held, off if rail_end else plus)
 
     def test_the_walk_s_result_is_pinned(self):
         # 7 wires around the parts with at most 4 bends, 4 dashed; none over a body (it was 7 before P953). P953 PR 3:
