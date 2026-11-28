@@ -66,7 +66,7 @@ def follow_up_cutoff(project, board):
     sheet, else the sheet's last change (`board.sheet_at`): with no record, one from before P1363 or one that cannot be
     read. It never raises."""
     try:
-        log = bench_changes.WiringLog.read(Path(project) / bench_changes.WiringLog.FILE_NAME)
+        log = bench_changes.WiringLog.read(bench_changes.WiringLogStore(project).path)
     except OSError:
         log = None
     return (log.base.listed_at if log is not None and log.base is not None else None) or board.sheet_at
@@ -77,7 +77,7 @@ def rewire_count(project, board, check):
     first sheet (P1270, P1363): None when the sheet cannot be read, lists none, or a follow-up is later than that sheet
     (`follow_up_cutoff`). A follow-up is the
     newest board log (`board.deploy_at`) or the check-firmware CheckRecord `check`, current or older (its `at`). It reads
-    only breadboard.md, from what it is given, and never a board log of its own."""
+    breadboard.md and wiring-record.json (`follow_up_cutoff`), from what it is given, and never a board log of its own."""
     try:
         count = bench_changes.listed_count((Path(project) / phase_readers.HELD_FILES[flow_codes.BREADBOARD]).read_text())
     except (OSError, ValueError):

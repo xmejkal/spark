@@ -298,7 +298,7 @@ LISTED = "\n".join(["## Wiring", "", "### Changes since the sheet spark wrote on
 
 
 class TheRewireCountTest(WiredTest):
-    """P1270: `rewire_count` is the count of the changes breadboard.md lists while no follow-up came after the sheet."""
+    """P1270: `rewire_count` is the count of the changes breadboard.md lists while no follow-up came after the list's first sheet."""
 
     def sheet(self, text=LISTED):
         project = a_sheet_at(a_built_project(), SHEET_AT)

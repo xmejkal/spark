@@ -1,6 +1,6 @@
 """
 What a rebuild asks a person to change on the bench (P300, #366). The last sheet for another design told the person to
-wire some steps. This library keeps what that sheet said, with its time, as the base of `wiring-record.json` (P875),
+wire some steps. This library keeps what that sheet said, with its time, as the base of `wiring-record.json` (P875) with `listed_at`, the time of the list's first sheet (P1363),
 compares it with the new steps, and says each difference as one bench action. It names jumpers by their ends and colors, never by holes: the person picks their own
 free rows. `sheet` calls it; nothing here knows a circuit.
 

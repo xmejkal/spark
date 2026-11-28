@@ -428,11 +428,11 @@ class BaseKeptTest(unittest.TestCase):
         third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), old, (), "2026-03-06T09:00:00+01:00")
         self.assertEqual(third.base.listed_at, "2026-03-05T11:47:00+01:00")
 
-    def test_an_old_base_reads_with_no_first_sheet_time(self):
+    def test_an_old_base_reads_with_no_list_s_first_sheet(self):
         old = changes.WiringLog.read(self.an_old_record())
         self.assertEqual((old.base.listed_at, old.why_unread), (None, None))
 
-    def test_a_first_sheet_time_that_is_no_time_is_a_record_that_cannot_be_read(self):
+    def test_a_list_s_first_sheet_that_is_no_time_is_a_record_that_cannot_be_read(self):
         path = self.an_old_record()
         held = json.loads(path.read_text())
         held["base"]["listed_at"] = "yesterday"
