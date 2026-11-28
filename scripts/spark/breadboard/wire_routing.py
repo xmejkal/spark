@@ -293,13 +293,14 @@ class TrackRouting:
 
     def _estimate(self, state, goal):
         """The least the rest of the way can cost: a cell for each cell to the goal and a bend for each bend it must
-        still take, since it comes into the goal along the goal's column."""
+        still take, since it comes into the goal along the goal's column: none at the goal or along its column toward
+        it, one across toward that column or on it, two along another column, three across away from it (P1351)."""
         u, v, came, *_ = state
         du, dv = goal[0] - u, goal[1] - v
         if came in (1, 3):
-            bends = 0 if du == 0 and dv * MOVES[came][1] > 0 else 2
+            bends = 0 if du == 0 and dv * MOVES[came][1] >= 0 else 2
         else:
-            bends = 1 if du * MOVES[came][0] > 0 else 3
+            bends = 1 if du * MOVES[came][0] >= 0 else 3
         return abs(du) + abs(dv) + self.BEND * bends
 
     def _moves(self, state, search):

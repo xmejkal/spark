@@ -44,6 +44,11 @@ def routed(fixture):
     return layout, bodies, wire_routing.TrackJumperRouter.routing(layout, _obstacles(layout, bodies))
 
 
+class Unrouted(wire_routing.TrackRouting):
+    """A routing that takes no search: its grid, rings and no_cross, with no wire taken."""
+    TRIES = ()
+
+
 def pieces(points):
     return list(zip(points, points[1:]))
 
@@ -176,9 +181,6 @@ class TheRoutesTest(unittest.TestCase):
     def test_no_cross_holds_every_end_s_pitch_before_any_wire(self):
         # P1353: with no wire taken, no_cross holds the cells less than a pitch (x plus y) from each hole as drawn.
         # On the XIAO, (-1, -1) of step 7's rail end lies at (88.4, 190.2), 9.3 px from the hole, so it is held
-        class Unrouted(wire_routing.TrackRouting):
-            TRIES = ()
-
         layout, bodies, _ = self.routed["button-light-xiao"]
         routing = Unrouted(layout, _obstacles(layout, bodies))
         held = {}
@@ -225,6 +227,48 @@ class TheRoutesTest(unittest.TestCase):
     def test_the_walk_routes_within_its_budget_of_states(self):
         # the states the searches took, in place of seconds: 233824 on 2026-11-20
         self.assertLessEqual(self.routed["walk-c6"][2].expanded, 300000)
+
+
+class TheEstimateTest(unittest.TestCase):
+    """P1351: the search's estimate never counts more than the rest of the way can cost."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.layout, bodies, _ = routed("button-light")
+        cls.routing = Unrouted(cls.layout, _obstacles(cls.layout, bodies))
+
+    def test_the_estimate_beside_the_goal_counts_one_bend(self):
+        # came: 0 right, 1 down, 2 left, 3 up. A run across that stands on the goal's column bends into it at once
+        # (1 bend), and the goal itself counts none. The cases: 4 beside the goal (main gave 13, 13, 17 and 8), then
+        # 5 elsewhere
+        goal = (10, 20)
+        expected = {(10, 19, 0): 5, (10, 21, 2): 5, (10, 15, 0): 9, (10, 20, 1): 0, (7, 19, 0): 8, (13, 19, 0): 16,
+                    (10, 17, 1): 3, (10, 23, 1): 11, (11, 15, 3): 14}
+        got = {key: self.routing._estimate(key + (0, 2, 2), goal) for key in expected}
+        self.assertEqual(got, expected)
+
+    def test_no_move_lowers_the_estimate_by_more_than_it_costs(self):
+        # the search closes a state for good, so it needs a consistent estimate: _estimate(state) <= extra +
+        # _estimate(next), and 0 at the goal. The first 3000 states of each jumper, breadth first from its two legs
+        for jumper in self.layout.jumpers:
+            search = self.routing._of(jumper, 4, False)
+            seen, queue = set(), []
+            for move in (1, 3):
+                leg = wire_routing._step(search.start, move)
+                if self.routing._leg_ok(leg, search):
+                    queue.append(leg + (move, 0, 1, 2))
+            while queue and len(seen) < 3000:
+                state = queue.pop(0)
+                if state in seen:
+                    continue
+                seen.add(state)
+                for nxt, extra in self.routing._moves(state, search):
+                    with self.subTest(step=jumper.step, state=state, nxt=nxt):
+                        self.assertLessEqual(self.routing._estimate(state, search.goal),
+                                             extra + self.routing._estimate(nxt, search.goal))
+                        if nxt[:2] == search.goal:
+                            self.assertEqual(self.routing._estimate(nxt, search.goal), 0)
+                    queue.append(nxt)
 
 
 class TheEndClearanceTest(unittest.TestCase):
