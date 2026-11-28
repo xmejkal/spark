@@ -30,13 +30,18 @@ NS = {"svg": "http://www.w3.org/2000/svg"}
 HALF_STROKE = wire_pills.WIRE_SIZES_PX.under_stroke / 2
 
 
+def _obstacles(layout, bodies):
+    """The Obstacles of one drawing: its bodies, with the board's marks."""
+    marks = board_marks.BoardMarks(layout.geometry.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
+    return marks.obstacles(bodies)
+
+
 def routed(fixture):
     """(layout, its BodyBoxes, its TrackRouting) of one fixture, planned in process with an empty store."""
     with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
         layout = sheet._plan_layout(sheet._read_build(DATA / fixture / "requirements.json"))
     bodies = [BodyBox.of(part, layout.geometry.part(part.type)) for part in layout.parts]
-    marks = board_marks.BoardMarks(layout.geometry.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
-    return layout, bodies, wire_routing.TrackJumperRouter.routing(layout, marks.obstacles(bodies))
+    return layout, bodies, wire_routing.TrackJumperRouter.routing(layout, _obstacles(layout, bodies))
 
 
 def pieces(points):
@@ -153,17 +158,38 @@ class TheRoutesTest(unittest.TestCase):
                 near = [end for piece in pieces(path.points) for end in ends if wire_routing.is_beside_an_end(piece, end)]
                 self.assertEqual(near, [])
 
-    def test_the_rings_hold_the_4_plus_cells_of_every_end(self):
-        # P1350: every end keeps the 4 cells beside it, never a diagonal, the XIAO's three off-grid rail ends too
+    def test_the_rings_hold_the_cells_beside_every_end(self):
+        # P1350, P1353: an end on the grid keeps the 4 cells beside it, never a diagonal. The XIAO's 3 off-grid rail
+        # ends (steps 7, 8 and 9, y 196.3) keep left 3.45 px, down 3.85, down-left 4.74, and up as their leg
         plus = {(1, 0), (0, 1), (-1, 0), (0, -1)}
+        off = {(-1, 0), (0, -1), (0, 1), (-1, 1)}
         for fixture, (layout, _, routing) in self.routed.items():
             for jumper in layout.jumpers:
                 for hole in (jumper.one, jumper.other):
                     u, v = routing.grid.cell(hole.x, hole.y)
                     held = {(du, dv) for du in range(-3, 4) for dv in range(-3, 4)
                             if (du or dv) and jumper.step in routing.rings.get((u + du, v + dv), set())}
+                    rail_end = fixture == "button-light-xiao" and jumper.step in (7, 8, 9) and hole.y == 196.3
                     with self.subTest(fixture=fixture, step=jumper.step):
-                        self.assertEqual(held, plus)
+                        self.assertEqual(held, off if rail_end else plus)
+
+    def test_no_cross_holds_every_end_s_pitch_before_any_wire(self):
+        # P1353: with no wire taken, no_cross holds the cells less than a pitch (x plus y) from each hole as drawn.
+        # On the XIAO, (-1, -1) of step 7's rail end lies at (88.4, 190.2), 9.3 px from the hole, so it is held
+        class Unrouted(wire_routing.TrackRouting):
+            TRIES = ()
+
+        layout, bodies, _ = self.routed["button-light-xiao"]
+        routing = Unrouted(layout, _obstacles(layout, bodies))
+        held = {}
+        for jumper in layout.jumpers:
+            for hole in (jumper.one, jumper.other):
+                u, v = routing.grid.cell(hole.x, hole.y)
+                held[jumper.step, hole.x, hole.y] = {(du, dv) for du in range(-2, 3) for dv in range(-2, 3)
+                                                     if (u + du, v + dv) in routing.no_cross}
+        self.assertEqual(held[5, 54.8, 156.6], {(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)})
+        rail = [cells for (step, _, y), cells in held.items() if step == 7 and y == 196.3]
+        self.assertEqual(rail, [{(-2, 0), (-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 0), (0, 1), (1, 0)}])
 
     def test_the_walk_s_result_is_pinned(self):
         # 7 wires around the parts with at most 4 bends, 4 dashed; none over a body (it was 7 before P953). P953 PR 3:
@@ -250,8 +276,7 @@ class TheFallbackTest(unittest.TestCase):
         layout, bodies, _ = routed("button-light-xiao")
         jumper = next(one for one in layout.jumpers if one.step == 5)
         wall = BodyBox(jumper.other.x - 12, jumper.other.y - 12, jumper.other.x + 12, jumper.other.y + 12)
-        marks = board_marks.BoardMarks(layout.geometry.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
-        routing = wire_routing.TrackJumperRouter.routing(layout, marks.obstacles(bodies + [wall]))
+        routing = wire_routing.TrackJumperRouter.routing(layout, _obstacles(layout, bodies + [wall]))
         self.assertEqual(routing.paths[5], wire_routing.JumperPath((), 0, "no_way"))
 
         class Walled(wire_routing.JumperRouter):

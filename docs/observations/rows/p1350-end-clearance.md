@@ -22,3 +22,4 @@ raised and rejected findings only. Written 2026-11-28 11:07 CET.
 | 14 | `TrackRouting.__init__` nested 4 deep (rule R2), so the first push's hook failed | push hook | acted | the ring of one end is the method `_ring`; the mutation row's find follows its line |
 | 15 | The `Search` comment ran past 120 characters | PR review, lens | acted | wrapped |
 | 16 | `END_CLEARANCE_PX`'s comment is inline, not a `#:` line like its neighbours | PR review, lens | rejected | dropped because the three mutation rows anchor on that whole line; a style change is not worth moving them |
+| 17 | Row 4 of the mutation rows ("the ring is measured from the hole") anchored on a line that P1353 removed | P1353 | acted | row 4 was deleted by [P1353 #1940](https://github.com/xmejkal/spark/issues/1940); its inverse is row 1 of `tests/mutations/p1353-off-grid-ends.json` |
