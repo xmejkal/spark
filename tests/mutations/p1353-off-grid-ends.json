@@ -1,0 +1,8 @@
+[
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the ring measures from the hole's cell", "find": "                       if is_beside_an_end((self.grid.point(cell),) * 2, (hole.x, hole.y))}", "replace": "                       if is_beside_an_end((self.grid.point(cell),) * 2, self.grid.point((u, v)))}"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the ring forgets the hole's legs", "find": "        legs = {(u, v - 1), (u, v + 1)}  # the hole's own way out along its column, as Search.legs", "replace": "        legs = set()"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the crossing guard is left out", "find": "                self.no_cross |= self._no_cross_near(hole, layout.geometry.surface.pitch)", "replace": "                pass"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the guard measures from the hole's cell", "find": "                if _round_px(abs(x - hole.x) + abs(y - hole.y)) < pitch}", "replace": "                if _round_px(abs(x - self.grid.point((u, v))[0]) + abs(y - self.grid.point((u, v))[1])) < pitch}"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "a crossing a pitch off counts as near", "find": "                if _round_px(abs(x - hole.x) + abs(y - hole.y)) < pitch}", "replace": "                if _round_px(abs(x - hole.x) + abs(y - hole.y)) <= pitch}"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the guard looks one cell round only", "find": "        cells = [(u + du, v + dv) for du in range(-2, 3) for dv in range(-2, 3)]", "replace": "        cells = [(u + du, v + dv) for du in range(-1, 2) for dv in range(-1, 2)]"}
+]
