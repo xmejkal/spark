@@ -16,10 +16,10 @@ e.g. `| 0 | Notice | the assignee gets one daily digest | job 1 | H ★C2 | the 
 | 0 walking skeleton <!-- REQUIRED:slices --> | Hear it does not fit | the plan says by how many holes and on which axis the parts do not fit, with each size's provenance, on the CLI with `--json` (`fit`) | J1, J2, J5 | E ★C5, ★C9 | the console's plan on the 5 x 7 cm board prints "7 rows short", read by the PO |
 | 0 | Take an offer | the refusal offers what he owns, in order: a bigger owned surface (the FIT0193, "fits tight"), two of the same, a part off the surface on its cable | J1, J2 | H Q3, Q7 | the console's offers list the FIT0193 first |
 | 0 | Hear it does not fit | `flow.py show` keeps a no-fit open, and the agents' fix names a command that runs | J5 | E ★C5 | flow's NOW names the open no-fit |
-| 0 | (seam) | the surface id apart from its kind in the layout record, the same-pins check keyed by (surface, group), one surface written as today | J3, J5 | E ★C8, ★C14 | 9 of 9 goldens byte for byte |
+| 0 | (seam) | the surface id apart from its kind in the layout record and `--surface ID` (D5); the check's keys with no surface prefix now | J3, J5 | E ★C14, D5 | the golden runs of P1352's PRs 5 and 11 |
 | 1 (a version) | Split over surfaces | the placer splits the parts over two surfaces with the fewest wires across | J3 | H TL-10 | a split of the console over two 5 x 7 cm boards, its wires counted |
 | 1 | Wire or solder each | one sheet, a section per surface, a table of the wires between them with both ends named | J3 | H UL-25 | the sheet of the split console |
-| 1 | Join and check | the same-pins check across surfaces; a cable as one connector join | J3 | E ★C8 | a test that catches a cable wire to the wrong pin |
+| 1 | Join and check | the same-pins check across surfaces, its keys qualified then (D5); a cable as one connector join | J3 | E ★C8 | a test that catches a cable wire to the wrong pin |
 | 2 (later) | Link a second controller | a thin project file lists the board folders (option A); one command builds and checks each | J4 | E ★C2, ★C3 | rc-car's two folders build from the link file |
 | 2 | Build, flash and deploy each | each deploy names its board by project and the last two MAC bytes; no image goes to the other's board | J4 | E ★C11 | two boards on USB, each deployed with its own image |
 | 2 | Test the two together | a check that the two pin maps agree on the facts the link names; the radio link itself stays the bench's (P833) | J4 | E ★C12 | — |
