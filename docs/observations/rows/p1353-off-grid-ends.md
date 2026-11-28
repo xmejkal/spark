@@ -19,13 +19,12 @@ only.
 
 ## The measured choice
 
-| variant | routes that move | crossing test | beside test | XIAO expanded |
-| --- | --- | --- | --- | --- |
-| main | none | holds | holds | 22141 |
-| A: ring from the hole only | XIAO 6, 7, 9 | fails (9.3 px) | holds | 21119 |
-| A plus the crossing guard | XIAO 6, 7, 9 | holds | holds | 21109 |
-| B: ring from the hole plus the legs | none | holds | holds | 22151 |
-| B plus the crossing guard (built) | none | holds | holds | 22151 |
+Each variant, with the XIAO's `expanded`:
+- main: no route moves, both tests hold, 22141.
+- A, the ring from the hole only: XIAO 6, 7 and 9 move, the crossing test fails (9.3 px), 21119.
+- A plus the crossing guard: XIAO 6, 7 and 9 move, both tests hold, 21109.
+- B, the ring from the hole plus the legs: no route moves, both tests hold, 22151.
+- B plus the crossing guard (built): no route moves, both tests hold, 22151.
 
 Done-when line 2 is held only by the Unrouted test's literal sets and rows 3 to 6. No behaviour test fails without the
 guard.
