@@ -300,10 +300,9 @@ Spark handles one board per project folder today. A gadget with two boards, such
 project folders, each with its own `init_project.py` run and its own `parts/`. Until a board folder has its own
 `.spark/`, the build and `check_all.py --project` both read its parent's rules and parts
 ([P319](https://github.com/xmejkal/spark/issues/403)). When `check_all.py --project` or `init_project.py` finds two
-built designs, `loader.one_board_message` says so and names a `--circuit` path. Many boards in one project are
-planned in P1370 ([#1964](https://github.com/xmejkal/spark/issues/1964)), an idea not yet ordered: a board is a folder,
-and the project lists the folders. The
-decision and its costs are in the P318 finding, in [PR #404](https://github.com/xmejkal/spark/pull/404).
+built designs, `loader.one_board_message` says so and names a `--circuit` path. Many boards wait for P1370
+([#1964](https://github.com/xmejkal/spark/issues/1964)), not yet ordered: each board a folder, which the project lists.
+The decision and its costs are in the P318 finding, in [PR #404](https://github.com/xmejkal/spark/pull/404).
 
 ## The docs name only what is there
 
