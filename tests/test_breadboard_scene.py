@@ -26,7 +26,7 @@ import suite_temp  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import board_marks, breadboard_scene, drawing, label_measure, part_pictures, sheet, svg_diagram, wire_routing, wiring_steps  # noqa: E402
+from spark.breadboard import board_marks, breadboard_scene, drawing, label_measure, part_pictures, sheet, svg_diagram, wire_routing, wiring_steps, wokwi_diagram  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
@@ -359,7 +359,7 @@ class TheSheetTest(unittest.TestCase):
     def test_the_diagram_and_the_sheet_s_colour_line_say_the_scene_s_colours(self):
         # the colours are picked once, in the scene: the Wokwi diagram and the sheet say its words, never their own
         scene = breadboard_scene.BreadboardSceneMaker(colors=AllWhite()).make(self.planned.layout)
-        drawn = json.loads(drawing.WokwiBreadboardDiagram().text(scene))
+        drawn = json.loads(wokwi_diagram.WokwiBreadboardDiagram().text(scene))
         self.assertEqual({wire[2] for wire in drawn["connections"]}, {"white"})
         with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
             text = sheet.sheet(self.requirements, read=self.read, planned=self.planned._replace(scene=scene))

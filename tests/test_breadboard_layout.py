@@ -29,6 +29,7 @@ from spark.breadboard import part_shape  # noqa: E402
 from spark.breadboard import rails  # noqa: E402
 from spark.breadboard import spacing  # noqa: E402
 from spark.breadboard import drawing_match  # noqa: E402
+from spark.breadboard import wokwi_diagram  # noqa: E402
 from spark.breadboard.drawing import HoleLedger, NotDrawnError, WokwiGeometry, rotate  # noqa: E402
 from spark.breadboard.breadboard_scene import BreadboardSceneMaker  # noqa: E402
 
@@ -48,7 +49,7 @@ def xiao_read():
 
 def drawing_text(requirements_path):
     """The Wokwi diagram's text as the sheet writes it: the planned layout's scene, made by the sheet's maker."""
-    return drawing.WokwiBreadboardDiagram().text(sheet.SCENE_MAKER.make(sheet._plan_layout(sheet._read_build(requirements_path))))
+    return wokwi_diagram.WokwiBreadboardDiagram().text(sheet.SCENE_MAKER.make(sheet._plan_layout(sheet._read_build(requirements_path))))
 
 
 class TheTurnTest(unittest.TestCase):
@@ -240,7 +241,7 @@ class TheXiaoLayoutTest(unittest.TestCase):
         jumper_steps = [number for number, one in enumerate(seated, 1)
                         if one.act == wiring_steps.JOIN and one.subject.kind != wiring_steps.RESISTOR]
         self.assertEqual([jumper.step for jumper in self.layout.jumpers], jumper_steps)
-        drawn = json.loads(drawing.WokwiBreadboardDiagram().text(BreadboardSceneMaker().make(self.layout)))
+        drawn = json.loads(wokwi_diagram.WokwiBreadboardDiagram().text(BreadboardSceneMaker().make(self.layout)))
         roles = {jumper.step: jumper.role for jumper in self.layout.jumpers}
         self.assertEqual([wire[2] for wire in drawn["connections"]],
                          [wiring_steps.JumperColors().of(roles)[number] for number in jumper_steps])
@@ -253,8 +254,8 @@ class TheXiaoLayoutTest(unittest.TestCase):
         self.assertEqual(min(hole.column for hole in button.holes.values()), 12)
 
     def test_the_same_build_gives_the_same_bytes(self):
-        once = drawing.WokwiBreadboardDiagram().text(BreadboardSceneMaker().make(self.layout))
-        self.assertEqual(once, drawing.WokwiBreadboardDiagram().text(BreadboardSceneMaker().make(sheet._plan_layout(xiao_read()))))
+        once = wokwi_diagram.WokwiBreadboardDiagram().text(BreadboardSceneMaker().make(self.layout))
+        self.assertEqual(once, wokwi_diagram.WokwiBreadboardDiagram().text(BreadboardSceneMaker().make(sheet._plan_layout(xiao_read()))))
 
     def test_the_drawing_keeps_the_bytes_wokwi_showed(self):
         # docs/discovery/2026-10-16-p267-wokwi-holes/button-light-xiao-6mm.png shows exactly these bytes in Wokwi (P1240,
@@ -267,7 +268,7 @@ class TheXiaoLayoutTest(unittest.TestCase):
                          "0409ac7ab08ffcd862cb777be7c59764a3f35d2cf1b2a5362408d130556d2faf")
 
     def test_every_hole_named_exists_on_a_half_board(self):
-        drawn = json.loads(drawing.WokwiBreadboardDiagram().text(BreadboardSceneMaker().make(self.layout)))
+        drawn = json.loads(wokwi_diagram.WokwiBreadboardDiagram().text(BreadboardSceneMaker().make(self.layout)))
         names = {"bb1:" + hole.name for hole in GEOMETRY.surface.holes}
         for wire in drawn["connections"]:
             self.assertLessEqual(set(wire[:2]), names)
@@ -765,7 +766,7 @@ class TheRailSeatingTest(unittest.TestCase):
         self.assertEqual(drawing_match.DrawnNets(layout, layout.geometry).differences(steps.points, catalog), [])
         self.assertEqual(drawing.StepHoles.of(layout, steps).get(10), "f27, then from g27 to bottom - rail, hole 22")
         # the Wokwi diagram has one wire per jumper
-        wokwi = json.loads(drawing.WokwiBreadboardDiagram().text(sheet.SCENE_MAKER.make(layout)))
+        wokwi = json.loads(wokwi_diagram.WokwiBreadboardDiagram().text(sheet.SCENE_MAKER.make(layout)))
         self.assertEqual((len(wokwi["connections"]), len(layout.jumpers)), (6, 6))
         self.assertEqual(under_a_resistor(layout), [])
 
@@ -833,7 +834,7 @@ class TheWokwiLineNamesTheCauseTest(unittest.TestCase):
         with in_store():
             read = sheet._read_build(EPAPER / "requirements.json")
         layout = drawing.BreadboardPlanner(*epaper_inputs(read)).plan(read.steps)
-        refused = drawing.WokwiBreadboardDiagram().why_not_written(layout)
+        refused = wokwi_diagram.WokwiBreadboardDiagram().why_not_written(layout)
         self.assertEqual((refused.code, refused.subject, refused.why),
                          ("no_wokwi_part", None, "Wokwi has no part for the board and e-paper"))
 
@@ -841,7 +842,7 @@ class TheWokwiLineNamesTheCauseTest(unittest.TestCase):
         with in_store():
             read = sheet._read_build(RECORD_BOARD / "requirements.json")
         layout = drawing.BreadboardPlanner(*record_inputs(read)).plan(read.steps)
-        self.assertEqual(drawing.WokwiBreadboardDiagram().why_not_written(layout).why,
+        self.assertEqual(wokwi_diagram.WokwiBreadboardDiagram().why_not_written(layout).why,
                          "Wokwi has no part for the board")
 
     def test_a_wokwi_board_with_a_module_drawn_from_its_record_names_the_module_alone(self):
@@ -852,9 +853,9 @@ class TheWokwiLineNamesTheCauseTest(unittest.TestCase):
                  drawing.PlacedPart("Led", "wokwi-led", {}, 0, 0, 0, {}),
                  drawing.PlacedPart("Sensor", "spark-module-y", {}, 0, 0, 0, {})]
         layout = drawing.BreadboardLayout("wokwi-breadboard-half", parts, [], geometry)
-        self.assertEqual(drawing.WokwiBreadboardDiagram().why_not_written(layout).why,
+        self.assertEqual(wokwi_diagram.WokwiBreadboardDiagram().why_not_written(layout).why,
                          "Wokwi has no part for e-paper and Sensor")
-        self.assertIsNone(drawing.WokwiBreadboardDiagram().why_not_written(
+        self.assertIsNone(wokwi_diagram.WokwiBreadboardDiagram().why_not_written(
             drawing.BreadboardLayout("wokwi-breadboard-half", [parts[0], parts[2]], [], geometry)))
 
     def test_the_sheet_says_the_same_cause(self):

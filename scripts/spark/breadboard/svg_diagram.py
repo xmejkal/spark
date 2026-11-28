@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ElementTree
 from spark.breadboard import part_pictures
 from spark.breadboard.board_marks import BoardPalette
 from spark.breadboard.breadboard_scene import PAD_FREE, PAD_HELD, PAD_USED
-from spark.breadboard.drawing import _round_px
+from spark.breadboard.pixels import round_px
 from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.wire_pills import WIRE_SIZES_PX
 
@@ -49,7 +49,7 @@ class BoardBackground:
         holes, then the marks at their baselines, each at the marks' sizes, in the palette's colours."""
         colors, sizes = self.palette.colors, marks.sizes
         surface, box = marks.surface, marks.box()
-        width, height = str(_round_px(box.right - box.left)), str(_round_px(box.bottom - box.top))
+        width, height = str(round_px(box.right - box.left)), str(round_px(box.bottom - box.top))
         _element(root, "rect", x=box.left, y=box.top, width=width, height=height, rx=sizes["board_rx"],
                  fill=colors["board"], stroke=colors["edge"], **{"stroke-width": sizes["edge_width"]})
         band = marks.gap_band()
@@ -58,7 +58,7 @@ class BoardBackground:
         for holes, color, size in ((surface.terminal, colors["hole"], sizes["hole"]),
                                    (marks.rail_holes(), colors["rail_hole"], sizes["rail_hole"])):
             if holes:
-                _element(root, "path", d="".join("M%s %sh0" % (_round_px(hole.x), _round_px(hole.y)) for hole in holes),
+                _element(root, "path", d="".join("M%s %sh0" % (round_px(hole.x), round_px(hole.y)) for hole in holes),
                          stroke=color, **{"stroke-width": size, "stroke-linecap": "square"})
         self._rails(root, marks)
         for text, x, y, size in marks.texts():
@@ -142,9 +142,9 @@ class SvgBreadboardDiagram:
         line of the note under it."""
         extent = scene.grid.extent
         left, top = extent.left - self.MARGIN_PX, extent.top - self.MARGIN_PX
-        width = _round_px(extent.right + self.MARGIN_PX - left)
-        height = _round_px(extent.bottom + self.MARGIN_PX - top + self.NOTE_PX * note_lines)
-        return _round_px(left), _round_px(top), width, height
+        width = round_px(extent.right + self.MARGIN_PX - left)
+        height = round_px(extent.bottom + self.MARGIN_PX - top + self.NOTE_PX * note_lines)
+        return round_px(left), round_px(top), width, height
 
     def _words(self, root, scene, notes, corner):
         """Each part's caption, its record's name in the title colour or an id muted, then the note's lines up from the
@@ -162,8 +162,8 @@ class SvgBreadboardDiagram:
     def _turn(part, part_px):
         """The transform that puts a part's own frame where Wokwi shows it: moved to its corner, turned about its center."""
         cx, cy = part_px["center"]
-        return "translate(%s %s) rotate(%s %s %s)" % (_round_px(part.left), _round_px(part.top), part.rotate,
-                                                      _round_px(cx), _round_px(cy))
+        return "translate(%s %s) rotate(%s %s %s)" % (round_px(part.left), round_px(part.top), part.rotate,
+                                                      round_px(cx), round_px(cy))
 
     def _part(self, root, part, geometry, picture):
         part_px = geometry.part(part.type)
@@ -171,7 +171,7 @@ class SvgBreadboardDiagram:
         width, height = part_px["size"]
         x, y, view_width, view_height = picture.view_box
         inner = ElementTree.SubElement(group, _svg("g"), {"transform": "scale(%s %s) translate(%s %s)" % (
-            _round_px(width / view_width), _round_px(height / view_height), _round_px(-x), _round_px(-y))})
+            round_px(width / view_width), round_px(height / view_height), round_px(-x), round_px(-y))})
         for child in ElementTree.fromstring('<g xmlns="%s">%s</g>' % (part_pictures.SVG_NAMESPACE, picture.markup)):
             inner.append(child)
         if picture.credit:
@@ -189,19 +189,19 @@ class SvgBreadboardDiagram:
             if label.doubtful:
                 x, y = part_px["pins"][label.pad]
                 ElementTree.SubElement(group, _svg("circle"), {
-                    "cx": str(_round_px(x)), "cy": str(_round_px(y)), "r": "4", "fill": "none", "stroke": "#e65100",
+                    "cx": str(round_px(x)), "cy": str(round_px(y)), "r": "4", "fill": "none", "stroke": "#e65100",
                     "stroke-width": "1", "stroke-dasharray": "2 1.5"})
             look = {"font-size": sizes["pad_label_used"], "font-weight": "700", "fill": colors["pad_used"]} if label.state == PAD_USED else {
                 "font-size": sizes["pad_label"], "fill": colors["pad_none" if label.no_net() else "pad_free"]}
             text = _element(group, "text", label.word, x=place.x, y=place.y, stroke=colors["pad_halo"], **dict(
                 look, **{"text-anchor": place.anchor, "stroke-width": sizes["pad_halo"], "paint-order": "stroke"}))
             if place.rotate:
-                text.set("transform", "rotate(%s %s %s)" % (place.rotate, _round_px(place.x), _round_px(place.y)))
+                text.set("transform", "rotate(%s %s %s)" % (place.rotate, round_px(place.x), round_px(place.y)))
         if part.usb_end:
             mark = part.usb_end.box
             ElementTree.SubElement(group, _svg("rect"), {
-                "x": str(_round_px(mark.left)), "y": str(_round_px(mark.top)), "width": str(_round_px(mark.right - mark.left)),
-                "height": str(_round_px(mark.bottom - mark.top)), "rx": "3", "fill": "#cfd8dc", "stroke": "#455a64",
+                "x": str(round_px(mark.left)), "y": str(round_px(mark.top)), "width": str(round_px(mark.right - mark.left)),
+                "height": str(round_px(mark.bottom - mark.top)), "rx": "3", "fill": "#cfd8dc", "stroke": "#455a64",
                 "stroke-width": "1"})
 
     def _label(self, root, part, geometry, sizes):
@@ -210,7 +210,7 @@ class SvgBreadboardDiagram:
             self._pad_labels(root, part, geometry.part(part.part.type), sizes)
         for pin, hole in part.part.holes.items():
             state = part.pads[pin]
-            ElementTree.SubElement(root, _svg("circle"), {"cx": str(_round_px(hole.x)), "cy": str(_round_px(hole.y)),
+            ElementTree.SubElement(root, _svg("circle"), {"cx": str(round_px(hole.x)), "cy": str(round_px(hole.y)),
                                                           "r": "2.5", "fill": PAD_MARKS[state].fill, "stroke": "#20262b",
                                                           "stroke-width": "0.6", "data-pad": state})
 
@@ -228,13 +228,13 @@ class SvgBreadboardDiagram:
         route = "M" + "L".join("%s %s" % point for point in path.points)
         for stroke, width in (("#ffffff", WIRE_SIZES_PX.under_stroke), (color, WIRE_SIZES_PX.stroke)) if path.points else ():
             drawn = ElementTree.SubElement(group, _svg("path"), {
-                "d": route, "fill": "none", "stroke": stroke, "stroke-width": str(_round_px(width)),
+                "d": route, "fill": "none", "stroke": stroke, "stroke-width": str(round_px(width)),
                 "stroke-linecap": "round", "stroke-linejoin": "round"})
             if path.fallback and stroke == color:
                 drawn.set("stroke-dasharray", self.DASHES)
         for hole in (jumper.one, jumper.other):
             ElementTree.SubElement(group, _svg("circle"), {
-                "cx": str(_round_px(hole.x)), "cy": str(_round_px(hole.y)), "r": str(_round_px(WIRE_SIZES_PX.end_dot)),
+                "cx": str(round_px(hole.x)), "cy": str(round_px(hole.y)), "r": str(round_px(WIRE_SIZES_PX.end_dot)),
                 "fill": color, "stroke": "#ffffff", "stroke-width": str(WIRE_SIZES_PX.end_ring)})
         self._pill(group, pill, color)
 
@@ -244,7 +244,7 @@ class SvgBreadboardDiagram:
         left, top = pill.x - pill.width / 2, pill.y - pill.height / 2
         drawn = _element(group, "g", **{"class": "pill"})
         if pill.turned:
-            drawn.set("transform", "rotate(-90 %s %s)" % (_round_px(pill.x), _round_px(pill.y)))
+            drawn.set("transform", "rotate(-90 %s %s)" % (round_px(pill.x), round_px(pill.y)))
         _element(drawn, "rect", x=left, y=top, width=pill.width, height=pill.height, rx=pill.height / 2, fill=color,
                  stroke="#ffffff", **{"stroke-width": 0.53})
         _element(drawn, "circle", cx=left + self.DISC_AT, cy=pill.y, r=self.DISC_R, fill="#ffffff")
@@ -259,9 +259,9 @@ def _svg(tag):
 
 
 def _element(parent, tag, text=None, **attributes):
-    """One SVG element under `parent`, each number rounded once (`_round_px`), with its text when it has one."""
+    """One SVG element under `parent`, each number rounded once (`round_px`), with its text when it has one."""
     element = ElementTree.SubElement(parent, _svg(tag), {
-        key: str(_round_px(value)) if isinstance(value, (int, float)) else value for key, value in attributes.items()})
+        key: str(round_px(value)) if isinstance(value, (int, float)) else value for key, value in attributes.items()})
     if text is not None:
         element.text = text
     return element
