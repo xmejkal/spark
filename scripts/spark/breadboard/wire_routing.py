@@ -219,8 +219,9 @@ class TrackRouting:
     #: width (2, P953's visual spec).
     LEG_CLEARANCE = 2.5
     END_CLEARANCE_PX = 5.8  # the drawn dot's 3.4 and half the wire's white edge, 2.0, are 5.4; +0.4 for the full ring
-    #: The most states one search may take before it gives up.
-    BUDGET = 60000
+    #: The most states one search can take before it gives up: the e-paper's wire 5 takes 73108 to find no way with 8
+    #: bends (P1351).
+    BUDGET = 80000
 
     def __init__(self, layout, obstacles):
         self.grid = TrackGrid(layout.geometry.surface, obstacles)
