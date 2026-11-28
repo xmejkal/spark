@@ -197,9 +197,10 @@ class TheRoutesTest(unittest.TestCase):
         # 7 wires around the parts with at most 4 bends, 4 dashed; none over a body (it was 7 before P953). P953 PR 3:
         # power and ground go through the rails, so the five rail wires (3, 4, 5, 8, 9) keep the rules and the four
         # dashed are signals (they were 7, 8, 9 and 11 of 9, now 6, 7, 10 and 11 of 11)
+        # P1351: the estimate's ties put wire 6 on 4 bends, so 3 are dashed
         _, _, routing = self.routed["walk-c6"]
         self.assertEqual({step: path.fallback for step, path in routing.paths.items()},
-                         {3: "", 4: "", 5: "", 8: "", 9: "", 12: "", 13: "", 6: "bends", 7: "bends", 10: "bends",
+                         {3: "", 4: "", 5: "", 6: "", 8: "", 9: "", 12: "", 13: "", 7: "bends", 10: "bends",
                           11: "bends"})
 
     def test_the_xiao_s_wire_7_is_no_longer_dashed_as_ground_goes_to_the_rail(self):
@@ -215,17 +216,18 @@ class TheRoutesTest(unittest.TestCase):
         # dashed are signals (they were 4 and 8 of 3 to 10, now 5, 11 and 12 of 3 to 12)
         self.assertEqual({step: path.fallback for step, path in self.routed["button-light"][2].paths.items()},
                          {5: "", 6: "", 7: "", 8: "", 9: ""})
-        # P1334: the swapped FireBeetle rows move the e-paper's routes (measured in P1350's S1, 2026-11-28)
+        # P1334: the swapped FireBeetle rows move the e-paper's routes (measured in P1350's S1, 2026-11-28); P1351: wire 4 is
+        # solid and wire 5 dashed (measured in P1351's S1)
         self.assertEqual({step: path.fallback for step, path in self.routed["epaper"][2].paths.items()},
-                         {3: "", 5: "", 7: "", 8: "", 9: "", 10: "", 4: "bends", 6: "bends", 11: "bends", 12: "bends"})
+                         {3: "", 4: "", 7: "", 8: "", 9: "", 10: "", 5: "bends", 6: "bends", 11: "bends", 12: "bends"})
 
     def test_no_search_is_cut_short_by_its_budget(self):
-        # a search the budget stops returns no way as a search with no way does; the largest that found one took 47497
+        # a search the budget stops returns no way as a search with no way does; the largest that found one took 35897, and the largest with no way 73108 (P1351)
         self.assertEqual({fixture: routing.cut_short for fixture, (_, _, routing) in self.routed.items()},
                          {fixture: 0 for fixture in FIXTURES})
 
     def test_the_walk_routes_within_its_budget_of_states(self):
-        # the states the searches took, in place of seconds: 233824 on 2026-11-20
+        # the states the searches took, in place of seconds: 233824 on 2026-11-20, 133191 on 2026-11-28 (P1351)
         self.assertLessEqual(self.routed["walk-c6"][2].expanded, 300000)
 
 
@@ -337,10 +339,10 @@ class TheFallbackTest(unittest.TestCase):
         self.assertEqual(notes, ["wire 5 finds no way around the parts and is not drawn"])
 
     def test_a_dashed_wire_is_dashed_in_its_colour_only(self):
-        # P953 PR 3: the XIAO has no dashed wire now (its 7 was), so the walk's dashed wire 6 and its solid wire 3
+        # P953 PR 3: the XIAO has no dashed wire now (its 7 was), so the walk's dashed wire 7 (P1351: wire 6 is solid now) and its solid wire 3
         layout, _, _ = routed("walk-c6")
         root = ElementTree.fromstring(svg_diagram.SvgBreadboardDiagram().text(breadboard_scene.BreadboardSceneMaker().make(layout)))
-        under, color = root.find("svg:g[@data-step='6']", NS).findall("svg:path", NS)
+        under, color = root.find("svg:g[@data-step='7']", NS).findall("svg:path", NS)
         self.assertEqual((under.get("stroke-dasharray"), color.get("stroke-dasharray")), (None, "4 2"))
         self.assertIsNone(root.find("svg:g[@data-step='3']", NS).findall("svg:path", NS)[1].get("stroke-dasharray"))
 
