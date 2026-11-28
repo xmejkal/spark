@@ -3653,9 +3653,7 @@ class TheStalePinNamesTest(FlowTest):
 
 class TheRewireTest(FlowTest):
     """P1270 (#1829): after a rebuild that changes the wiring, NOW says to rewire with the count of the changes the sheet lists,
-    until a check or a board log comes after the sheet. It is a fact that opens the breadboard, which keeps no status."""
-
-    THEN = datetime.datetime(2026, 11, 20, 9, 0).timestamp()  # before LOGGED_AT, so a board log is later than the sheet
+    until a check or a board log comes after the list's first sheet. It is a fact that opens the breadboard, which keeps no status."""
 
     def a_rebuilt_project(self):
         """A project with firmware and a check record of the button-only design, then rebuilt as button-light: its sheet lists
@@ -3666,13 +3664,31 @@ class TheRewireTest(FlowTest):
         sheet_module.write(project / "requirements.json", project / "breadboard.md")
         with contextlib.redirect_stdout(io.StringIO()):
             check_firmware.main(["--project", str(project)])
-        golden_breadboard.rebuild_as(project, "button-light-xiao")
+        return self.rebuilt_as(project, "button-light-xiao")
+
+    def rebuilt_as(self, project, fixture):
+        """`project` rebuilt as `fixture`: the sheet written again, pins.py and the build record too, as a `--keep` build does."""
+        golden_breadboard.rebuild_as(project, fixture)
         sheet_module.write(project / "requirements.json", project / "breadboard.md")
         (project / "firmware" / "pins.py").write_text(pin_assigner.pin_module_for(str(project / "requirements.json")).module)
         record = BuildRecordStore(project).read()  # the helper writes the record again after the last rebuild: else the sheet reads stale
         BuildRecordStore(project, clock=FakeClock()).write({key: value for key, value in dict(
             record, requirements_sha256=sha256_of(project / "requirements.json")).items() if key not in ("schema", "at")})
         return project
+
+    @staticmethod
+    def built_again(project):
+        """The same design built once more, as a `--keep` build does: the sheet and pins.py written again from the requirements."""
+        sheet_module.write(project / "requirements.json", project / "breadboard.md")
+        (project / "firmware" / "pins.py").write_text(pin_assigner.pin_module_for(str(project / "requirements.json")).module)
+
+    @staticmethod
+    def listed_at(project, moment):
+        """`base.listed_at` of the wiring record of `project` set to `moment`."""
+        path = project / "wiring-record.json"
+        held = json.loads(path.read_text())
+        held["base"]["listed_at"] = moment
+        path.write_text(json.dumps(held))
 
     def listing(self, project, *lines):
         """breadboard.md with a change section of `lines`, its time kept: what the sheet says is what the guide reads."""
@@ -3727,9 +3743,9 @@ class TheRewireTest(FlowTest):
         self.assertIn("If you have not made them yet", says_now)
         self.assertNotIn("changed the wiring", says_now)
 
-    def test_a_check_after_the_sheet_closes_the_rewire(self):
+    def test_a_check_after_the_list_s_first_sheet_closes_the_rewire(self):
         project = self.a_rebuilt_project()
-        os.utime(project / "breadboard.md", (self.THEN, self.THEN))  # the check below is stamped with the real clock: the same second closes nothing
+        self.listed_at(project, "2026-11-20T09:00:00+01:00")  # the check below is stamped with the real clock: the same second closes nothing
         check_firmware_main(project)
         guide = self.guide(project)
         self.assertNotEqual(guide["now"]["phase"], "breadboard")
@@ -3737,13 +3753,43 @@ class TheRewireTest(FlowTest):
         self.assertEqual(next(row for row in guide["stations"] if row["phase"] == "breadboard")["note"], "unseen")
         self.assertIsNone(statuses(show(project)[0])["firmware"])
 
-    def test_a_board_log_after_the_sheet_closes_the_rewire(self):
+    def test_a_board_log_after_the_list_s_first_sheet_closes_the_rewire(self):
         project = self.a_rebuilt_project()
-        os.utime(project / "breadboard.md", (self.THEN, self.THEN))  # a board log of LOGGED_AT (23 Nov) is later
+        self.listed_at(project, "2026-11-20T09:00:00+01:00")  # a board log of LOGGED_AT (23 Nov) is later, and the sheet's own time is the real clock
         self.record_at(project, "2026-11-19T09:00:00+01:00")  # and the check is earlier
         self.assertEqual(self.guide(project)["now"]["phase"], "breadboard")
         a_board_log(project, "ready seen", SEEN_SENTENCE)
         self.assertNotEqual(self.guide(project)["now"]["phase"], "breadboard")
+
+    def test_a_rebuild_of_the_same_design_after_a_check_names_no_rewire(self):
+        """P1363: the list's first sheet is old and the check came after it; building the same design again rewrites the sheet
+        (a newer mtime) but keeps the list's time. `listed_at` is set by hand: `sheet.write` makes its WiringLogStore with no clock,
+        and the real order (first sheet, check, rebuild) runs in one second, where a check is no follow-up."""
+        project = self.a_rebuilt_project()
+        self.listed_at(project, "2026-11-20T09:00:00+01:00")
+        check_firmware_main(project)
+        self.built_again(project)
+        self.assertGreater(bench_changes.listed_count((project / "breadboard.md").read_text()), 0)
+        self.assertEqual(json.loads((project / "wiring-record.json").read_text())["base"]["listed_at"], "2026-11-20T09:00:00+01:00")
+        guide = self.guide(project)
+        self.assertNotEqual(guide["now"]["phase"], "breadboard")
+        self.assertIsNone(guide["now"]["changes"])
+        self.assertEqual(next(row for row in guide["stations"] if row["phase"] == "breadboard")["place"], "done")
+        self.assertEqual([row for row in lines_of(project) if row.strip().startswith("NOW (breadboard)")], [])
+
+    def test_a_rebuild_of_another_design_after_a_check_names_the_rewire_with_the_count(self):
+        project = self.a_rebuilt_project()
+        self.listed_at(project, "2026-11-20T09:00:00+01:00")
+        check_firmware_main(project)
+        checked_at = json.loads((project / ".spark" / "check-firmware.json").read_text())["at"]
+        self.rebuilt_as(project, "button-only-xiao")
+        count = bench_changes.listed_count((project / "breadboard.md").read_text())
+        now = self.guide(project)["now"]
+        self.assertEqual((now["phase"], now["changes"]), ("breadboard", count))
+        self.assertGreater(count, 0)
+        self.assertTrue([row for row in lines_of(project) if row.strip().startswith("NOW (breadboard)") and "lists %d change" % count in row])
+        listed_at = json.loads((project / "wiring-record.json").read_text())["base"]["listed_at"]
+        self.assertFalse(datetime.datetime.fromisoformat(listed_at) < datetime.datetime.fromisoformat(checked_at))
 
     def test_no_firmware_keeps_the_two_jobs(self):
         project = self.a_rebuilt_project()

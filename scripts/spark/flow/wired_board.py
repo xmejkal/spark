@@ -7,7 +7,7 @@ board-only project has nothing to wire and gets neither. It reads and never writ
 the guide answers `data.guide.wired`.
 
 Two meanings stand apart (P1270): a *witness* (P1044) shows that the board can be wired, and a *follow-up* shows that someone
-acted after the sheet: a check record or a board log later than it (`rewire_count`). A follow-up is never a claim that the
+acted after the list's first sheet: a check record or a board log later than it (`rewire_count`). A follow-up is never a claim that the
 board is wired.
 """
 
@@ -61,19 +61,32 @@ def is_after(moment, since):
         return False
 
 
+def follow_up_cutoff(project, board):
+    """The time a follow-up must come after (P1363): `base.listed_at` of wiring-record.json, the time of the list's first
+    sheet, else the sheet's last change (`board.sheet_at`): with no record, one from before P1363 or one that cannot be
+    read. It never raises."""
+    try:
+        log = bench_changes.WiringLog.read(bench_changes.WiringLogStore(project).path)
+    except OSError:
+        log = None
+    return (log.base.listed_at if log is not None and log.base is not None else None) or board.sheet_at
+
+
 def rewire_count(project, board, check):
-    """The count of the changes breadboard.md lists (`bench_changes.listed_count`) while no follow-up came after the sheet
-    (P1270): None when the sheet cannot be read, lists none, or a follow-up is later than `board.sheet_at`. A follow-up is the
+    """The count of the changes breadboard.md lists (`bench_changes.listed_count`) while no follow-up came after the list's
+    first sheet (P1270, P1363): None when the sheet cannot be read, lists none, or a follow-up is later than that sheet
+    (`follow_up_cutoff`). A follow-up is the
     newest board log (`board.deploy_at`) or the check-firmware CheckRecord `check`, current or older (its `at`). It reads
-    only breadboard.md, from what it is given, and never a board log of its own."""
+    breadboard.md and wiring-record.json (`follow_up_cutoff`), from what it is given, and never a board log of its own."""
     try:
         count = bench_changes.listed_count((Path(project) / phase_readers.HELD_FILES[flow_codes.BREADBOARD]).read_text())
     except (OSError, ValueError):
         return None
-    follow_ups = [board.deploy_at, check.at if check.state == RECORDED else None]
-    if not count or not board.sheet_at or any(is_after(each, board.sheet_at) for each in follow_ups):
+    if not count or not board.sheet_at:
         return None
-    return count
+    cutoff = follow_up_cutoff(project, board)
+    follow_ups = [board.deploy_at, check.at if check.state == RECORDED else None]
+    return None if any(is_after(each, cutoff) for each in follow_ups) else count
 
 
 def day_of(iso):

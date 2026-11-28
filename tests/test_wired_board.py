@@ -298,7 +298,7 @@ LISTED = "\n".join(["## Wiring", "", "### Changes since the sheet spark wrote on
 
 
 class TheRewireCountTest(WiredTest):
-    """P1270: `rewire_count` is the count of the changes breadboard.md lists while no follow-up came after the sheet."""
+    """P1270: `rewire_count` is the count of the changes breadboard.md lists while no follow-up came after the list's first sheet."""
 
     def sheet(self, text=LISTED):
         project = a_sheet_at(a_built_project(), SHEET_AT)
@@ -348,6 +348,33 @@ class TheRewireCountTest(WiredTest):
     def test_it_reads_no_board_log_of_its_own(self):
         project = a_board_log(self.sheet(), "ready seen", SEEN_SENTENCE)  # a log the caller did not hand on
         self.assertEqual(self.count(project), 2)
+
+    def recorded(self, project, listed_at):
+        """A wiring-record.json beside the sheet whose base holds `listed_at` (None leaves the key out, as an old record does)."""
+        base = {"steps": [], "at": "2026-11-20T09:00:00+01:00"}
+        if listed_at:
+            base["listed_at"] = listed_at
+        (project / "wiring-record.json").write_text(json.dumps({"steps": [], "drawn_jumpers": [], "at": SHEET_ISO, "base": base}))
+        return project
+
+    BETWEEN_ISO = zone_time.stamp(datetime.datetime.fromtimestamp(SHEET_AT - 30))
+
+    def test_a_check_after_the_list_s_first_sheet_closes_though_the_sheet_is_newer(self):
+        project = self.recorded(self.sheet(), EARLIER_ISO)
+        self.assertIsNone(self.count(project, check_at=self.BETWEEN_ISO))
+
+    def test_a_check_before_the_list_s_first_sheet_leaves_it_open(self):
+        project = self.recorded(self.sheet(), SHEET_ISO)
+        self.assertEqual(self.count(project, check_at=EARLIER_ISO), 2)
+
+    def test_a_record_with_no_first_sheet_time_counts_from_the_sheet(self):
+        project = self.recorded(self.sheet(), None)
+        self.assertEqual(self.count(project, check_at=self.BETWEEN_ISO), 2)
+
+    def test_a_record_that_cannot_be_read_counts_from_the_sheet(self):
+        project = self.sheet()
+        (project / "wiring-record.json").write_text("{not json")
+        self.assertEqual(self.count(project, check_at=self.BETWEEN_ISO), 2)
 
     def test_the_sentence_says_one_change_or_many(self):
         self.assertTrue(wired_board.rewire_sentence(1).startswith("breadboard.md lists 1 change under"))

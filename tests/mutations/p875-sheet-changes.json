@@ -1,7 +1,7 @@
 [
  {"file": "scripts/spark/breadboard/bench_changes.py", "name": "P875: the base is always the earlier record", "find": "if usable and changes_between(usable, seated, colors):", "replace": "if usable:"},
- {"file": "scripts/spark/breadboard/bench_changes.py", "name": "P875: the base is the record before last", "find": "base = SheetBase(usable.steps, usable.at)", "replace": "base = usable.base or SheetBase(usable.steps, usable.at)"},
- {"file": "scripts/spark/breadboard/bench_changes.py", "name": "P875: the base's time is this build's time", "find": "base = SheetBase(usable.steps, usable.at)", "replace": "base = SheetBase(usable.steps, at)"},
+ {"file": "scripts/spark/breadboard/bench_changes.py", "name": "P875: the base is the record before last", "find": "base = SheetBase(usable.steps, usable.at, at)", "replace": "base = usable.base or SheetBase(usable.steps, usable.at, at)"},
+ {"file": "scripts/spark/breadboard/bench_changes.py", "name": "P875: the base's time is this build's time", "find": "base = SheetBase(usable.steps, usable.at, at)", "replace": "base = SheetBase(usable.steps, at, at)"},
  {"file": "scripts/spark/breadboard/bench_changes.py", "name": "P875: a carry-on takes this build's time", "find": "base = usable.base if usable else None", "replace": "base = usable.base._replace(at=at) if usable and usable.base else None"},
  {"file": "scripts/spark/breadboard/bench_changes.py", "name": "P875: a first design built twice gets a base", "find": "base = usable.base if usable else None", "replace": "base = SheetBase(usable.steps, usable.at) if usable else None"},
  {"file": "scripts/spark/breadboard/bench_changes.py", "name": "P875: a broken base is read as no base", "find": "held = data.get(\"base\")", "replace": "held = None"},
