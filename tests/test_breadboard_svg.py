@@ -1001,7 +1001,9 @@ class TheJumperLanesTest(unittest.TestCase):
         cls.pictures = dict(golden_svgs(), epaper=text)
 
     def test_every_golden_sheet_with_a_picture_is_read(self):
-        self.assertEqual(sorted(self.pictures), ["breadboard-ok-c6.txt", "breadboard-ok-firebeetle.txt", "breadboard-ok-module.txt",
+        # P1237 L3: the tenth golden, button-light with one kept layout edit, has a picture too
+        self.assertEqual(sorted(self.pictures), ["breadboard-ok-c6.txt", "breadboard-ok-firebeetle-edit.txt",
+                                                 "breadboard-ok-firebeetle.txt", "breadboard-ok-module.txt",
                                                  "breadboard-ok-rebuild.txt", "breadboard-ok-xiao.txt", "epaper"])
 
     def test_no_two_jumpers_share_a_drawn_line(self):

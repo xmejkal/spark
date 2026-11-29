@@ -87,7 +87,7 @@ class TheEditsNotKeptTest(unittest.TestCase):
             "R1", "resistor_not_editable", "your layout edit is not kept, so spark placed it: move the part R1 joins: "
             "spark puts the resistor's leg in that row", ".spark/layout-edits.json")])
         self.assertEqual([(one.subject, one.code, one.file) for one in
-                          name_edits_not_kept(edit_findings(edits, placement.refused, kept_moves.NO_ROOM))],
+                          name_edits_not_kept(edit_findings(edits, placement.refused, "no-room"))],
                          [("TactileButton", "no-room", ".spark/layout-edits.json"),
                           ("R1", "resistor_not_editable", ".spark/layout-edits.json")])
 

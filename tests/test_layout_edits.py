@@ -21,7 +21,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.core.errors import SparkError  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
-from spark.layout import layout_edits  # noqa: E402
 from spark.layout.layout_edits import (LayoutEdits, LayoutRecordError, PartEdit, claim_part_edits,  # noqa: E402
                                        read_layout_edits, scene_edits)
 from spark.layout.placement import NotHereResult, PlaceRules  # noqa: E402
@@ -37,7 +36,7 @@ def project_with(record):
     project = Path(tempfile.mkdtemp())
     (project / ".spark").mkdir()
     text = record if isinstance(record, str) else json.dumps(record)
-    (project / layout_edits.RECORD_FILE).write_text(text)
+    (project / ".spark" / "layout-edits.json").write_text(text)
     return project
 
 
