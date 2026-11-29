@@ -19,6 +19,7 @@ from pathlib import Path
 from spark.breadboard import rails, wiring_steps
 from spark.breadboard.spacing import BodyBox, BodySpacing, ends_toward_their_runs, rotate, tall_module_row
 from spark.core import codes
+from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
 
 WOKWI_GEOMETRY_FILE = Path(__file__).resolve().parents[3] / "data" / "wokwi-geometry.json"
 BREADBOARDS_FILE = Path(__file__).resolve().parents[3] / "data" / "breadboards.json"
@@ -49,7 +50,7 @@ NO_PIN_POSITION, NO_WOKWI_PIN = "no_pin_position", "no_wokwi_pin"
 #: The one code here that is a Code (P945): its fix, filled with the part record's id, says how to get the facts.
 NO_DRAWING_FACT = codes.Code("no_drawing_fact", "nothing says how to draw a part (no Wokwi part and no physical block in its "
                              "record) or the board; the subject is it", "research.py --part %s --project . asks for the physical facts that draw it")
-ROW_FULL, NOT_DRAWN_YET, PLANNER_FAULT = "row_full", "not_drawn_yet", "planner_fault"
+ROW_FULL, NOT_DRAWN_YET = "row_full", "not_drawn_yet"
 #: Each code with the one sentence that says what it means. Every refusal has one (P691).
 CODES = {
     NO_HEADER_FACT: "the board's or the module's record lacks a field its pads or its outline need; the subject is the first field",
@@ -82,16 +83,9 @@ NotWritten = collections.namedtuple("NotWritten", "path renderer code subject wh
 BY_DESIGN = (NO_WOKWI_PART, NOT_DRAWN_YET)
 
 
-class NotDrawnError(Exception):
-    """The steps cannot be drawn: a fact the drawing needs is missing, or the breadboard has no room. `code` (one of
-    CODES, required) and `subject` say which, so a caller never reads the message. `record` is the id of the part record
-    that lacks the fact, None when no record is known."""
-
-    def __init__(self, message, code, subject=None, record=None):
-        super().__init__(message)
-        self.code = code
-        self.subject = subject
-        self.record = record
+#: The old name of LayoutError, the same class and not a subclass (P1352 decision 17), so every `except NotDrawnError`
+#: catches a raise of the layout library. The rename is N-K.
+NotDrawnError = LayoutError
 
 
 class Catalog(dict):

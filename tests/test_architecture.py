@@ -715,6 +715,53 @@ class TheIdeaAreaTest(unittest.TestCase):
         each_module_imports_alone(self, "idea")
 
 
+def spark_areas_imported(tree):
+    """P1378: the `X` of every `spark.X...` import in the tree, in each form: `from spark.X.m import`, `from spark.X
+    import`, `import spark.X.m` and `from spark import X`. (`measure.imports_of` names none of the last two.)"""
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found |= {alias.name.split(".")[1] for alias in node.names if alias.name.startswith("spark.")}
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            parts = node.module.split(".")
+            if parts[0] == "spark" and len(parts) > 1:
+                found.add(parts[1])
+            elif node.module == "spark":
+                found |= {alias.name for alias in node.names}
+    return found
+
+
+class TheLayoutAreaTest(unittest.TestCase):
+    """P1378: the layout area's modules live in `scripts/spark/layout/`, its `__init__.py` imports nothing, each module
+    imports alone, and its library imports `spark.core` and itself only: the kinds of board import it, never the other
+    way."""
+    LAYOUT = ROOT / "scripts" / "spark" / "layout"
+    MODULES = ["layout_codes"]
+
+    def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
+        modules = sorted(path.stem for path in self.LAYOUT.glob("*.py") if path.name != "__init__.py")
+        self.assertEqual(modules, self.MODULES)
+        self.assertEqual(sorted(set(self.MODULES) & {path.stem for path in (ROOT / "scripts").glob("*.py")}), [])
+
+    def test_the_area_s_init_imports_nothing(self):
+        tree = ast.parse((self.LAYOUT / "__init__.py").read_text())
+        self.assertEqual([node.lineno for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))], [])
+
+    def test_each_layout_module_imports_alone(self):
+        each_module_imports_alone(self, "layout")
+
+    def test_the_library_imports_only_the_core_and_itself(self):
+        for module in sorted(self.LAYOUT.glob("*.py")):
+            with self.subTest(module=module.name):
+                self.assertEqual(spark_areas_imported(ast.parse(module.read_text())) - {"core", "layout"}, set())
+
+    def test_the_helper_sees_every_form_of_an_import_of_an_area(self):
+        for source in ("from spark.breadboard.drawing import Hole", "from spark.breadboard import drawing",
+                       "import spark.breadboard.drawing", "from spark import breadboard"):
+            with self.subTest(source=source):
+                self.assertEqual(spark_areas_imported(ast.parse(source)), {"breadboard"})
+
+
 class TheCoreImportsNoAreaTest(unittest.TestCase):
     """P1035 review (the lens, S1): the core is what every area shares, so no module of `scripts/spark/core/` imports an
     area. The follow-up is a Strategy of the core that the flow fills in, never the flow imported by the core."""
@@ -723,7 +770,7 @@ class TheCoreImportsNoAreaTest(unittest.TestCase):
         spark = ROOT / "scripts" / "spark"
         areas = {folder.name for folder in spark.iterdir() if (folder / "__init__.py").is_file()} - {"core"}
         self.assertTrue({"flow", "bench", "records"} <= areas, areas)
-        found = {path.name: sorted(measure.imports_of(ast.parse(path.read_text())) & areas) for path in sorted((spark / "core").glob("*.py"))}
+        found = {path.name: sorted(spark_areas_imported(ast.parse(path.read_text())) & areas) for path in sorted((spark / "core").glob("*.py"))}
         self.assertEqual({name: names for name, names in found.items() if names}, {})
 
 
