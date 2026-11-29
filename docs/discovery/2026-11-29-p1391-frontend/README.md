@@ -7,6 +7,8 @@
 > recommendation. Nothing is decided here. Ten questions for you are at the end, and your CV date comes first. In
 > every option the first work is in spark's Python core.
 
+The PO's answers of 2026-11-29 are in [decisions.md](decisions.md).
+
 The council had seven seats in two waves, then this synthesis, then the refuter. The options differ most in what
 they rule out, not in what they can draw. P1393 #1997 puts the epic's spikes after the perfboard plan (P1359
 #1949). In your words only the web app with LangGraph waits for the MVP.
