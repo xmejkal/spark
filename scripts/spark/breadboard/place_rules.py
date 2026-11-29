@@ -41,7 +41,7 @@ class BodyInBounds:
 
     def __init__(self, surface, part_px, after):
         self.surface, self.part_px, self.after = surface, part_px, after
-        self.right_end = max(hole.x for hole in surface.terminal) + surface.pitch / 2
+        self.right_end = max(hole.x for hole in surface.pin_holes) + surface.pitch / 2
         self.turned = {}
 
     def why_not(self, footprint, holes, ledger):
