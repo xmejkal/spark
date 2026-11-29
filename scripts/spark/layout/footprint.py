@@ -17,11 +17,6 @@ class Footprint:
         self.shapes = {turn: {pin: (dict(pins), frozenset(covered)) for pin, (pins, covered) in anchors.items()}
                        for turn, anchors in shapes.items()}
 
-    @property
-    def turns(self):
-        """The turns it holds, in degrees, in order."""
-        return tuple(sorted(self.shapes))
-
     def holes_of(self, turn, pin):
         """({pin: (columns, rows) or None}, frozenset of covered offsets): the part at `turn`, measured from `pin`."""
         return self.shapes[turn][pin]

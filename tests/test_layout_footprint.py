@@ -35,9 +35,6 @@ class TheFootprintTest(unittest.TestCase):
     def test_a_pin_off_the_pitch_has_no_offset(self):
         self.assertEqual(self.footprint.holes_of(90, "1"), ({"1": (0, 0), "2": None}, frozenset()))
 
-    def test_its_turns_are_the_turns_it_holds(self):
-        self.assertEqual(self.footprint.turns, (0, 90))
-
 
 class TheBreadboardFootprintTest(unittest.TestCase):
     """`BreadboardFootprints` makes a footprint from a Wokwi type's px, with the pitch and the tolerance (1.5 px): a pin
