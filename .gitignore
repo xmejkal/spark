@@ -7,3 +7,4 @@ __pycache__/
 .worktrees/
 # executing-plans workspaces: ledgers and briefs, not the record (git history is)
 .superpowers/
+screens/dist/
