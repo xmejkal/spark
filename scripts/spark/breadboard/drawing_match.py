@@ -38,18 +38,18 @@ class DrawnNets:
 
     def __init__(self, layout, geometry):
         self._placed = {part.id: part for part in layout.parts}
-        contacts = [(part, pins) for part in layout.parts
+        joined = [(part, pins) for part in layout.parts
                     for pins in (geometry.data["parts"].get(part.type) or {}).get("joined_pins", ())]
         #: {(part id, Wokwi pin): the pins joined with it inside the part, itself included}
-        self._contact = {(part.id, pin): set(pins) for part, pins in contacts for pin in pins}
+        self._contact = {(part.id, pin): set(pins) for part, pins in joined for pin in pins}
         self._groups = ConnectedGroups([Join(JUMPER, (jumper.one, jumper.other)) for jumper in layout.jumpers],
                                        [[part.holes[pin] for pin in pins if pin in part.holes]
-                                        for part, pins in contacts])
+                                        for part, pins in joined])
 
     def differences(self, points, catalog):
         """[DrawingDiffersResult], in the order of the points: each end not joined to its point's first end, then each
         end joined to an earlier point, one per pair of points; then each pin that no point names, nor its contact,
-        whose row is in a point's net. The layout was planned from the same points and catalog,
+        whose row is in a point's set. The layout was planned from the same points and catalog,
         so every end has a hole; `end_group` raises NotDrawnError if one does not."""
         ends = [[(end.name, drawing.end_group(end, self._placed, catalog)) for end in point.ends] for point in points]
         named = {(end.component, drawing.end_pin(end, catalog)) for point in points for end in point.ends}

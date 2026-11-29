@@ -13,7 +13,7 @@
  },
  {
   "file": "scripts/spark/layout/connected.py",
-  "name": "net_of follows one step only",
+  "name": "DisjointSets.find follows one step only",
   "find": "while self._parent.get(key, key) != key:",
   "replace": "if self._parent.get(key, key) != key:"
  },

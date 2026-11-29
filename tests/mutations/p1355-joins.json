@@ -32,7 +32,7 @@
  {
   "file": "scripts/spark/breadboard/drawing_match.py",
   "name": "P1355: the breadboard's check passes no part's contact (test_breadboard_match.TheCheckTest.test_a_wire_on_the_button_s_other_side_joins_its_contact)",
-  "find": "[[part.holes[pin] for pin in pins if pin in part.holes]\n                                        for part, pins in contacts]",
+  "find": "[[part.holes[pin] for pin in pins if pin in part.holes]\n                                        for part, pins in joined]",
   "replace": "[]"
  }
 ]

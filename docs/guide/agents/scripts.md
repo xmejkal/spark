@@ -215,8 +215,8 @@ These write:
   may hold moves; one that holds none, or is not readable, is left alone as an earlier build's (P1093). A board-only build removes it. Never read a missing `not kept` line as proof that a move was kept: read the file.
   The build checks the drawing against the points (P279, `spark/breadboard/drawing_match.py`). `DrawnNets` hands the layout's jumpers, each a two-hole `Join`, and the pins that are one inside a part (`joined_pins`
   in `data/wokwi-geometry.json`) to `ConnectedGroups` (`spark/layout/connected.py`, P1355). `PlannedLayout.differs` and `WriteResult.differs` list `DrawingDiffersResult(subject, code, why)`. The codes
-  (Codes in `layout_codes.py`) are `not_joined` (an end is not in its point's net), `joined_to_other` (two points share a
-  net, a short) and `joined_to_unused` (a point joined to a pin no point names, such as board 5V, a short). Until P1355
+  (Codes in `layout_codes.py`) are `not_joined` (an end is not in its point's set), `joined_to_other` (two points share a
+  set, a short) and `joined_to_unused` (a point joined to a pin no point names, such as board 5V, a short). Until P1355
   they were `not-joined`, `joined-to-other` and `joined-to-unused`.
   `breadboard.py` prints each as `drawing differs: …` on stderr, the sheet says the first and a count of the rest under the drawing's line, and
   `check_spine --keep` adds `{file: breadboard.json, did: "drawing differs", code, subject, why}`. The files are still
