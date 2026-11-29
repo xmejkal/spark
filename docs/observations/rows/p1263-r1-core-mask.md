@@ -28,3 +28,4 @@ council's, and rows 17 on are the build's. This file holds the acted, raised and
 | 19 | the dash refusal (M12) is caught by `-b` | build | acted | Python 3.10's argparse refuses `-b` itself, so the mutant survived it; the refusal test adds `-1`, which argparse takes as a value |
 | 20 | named templates for the six refusals | build | acted | rule V1 counts a template that is no string constant, and rule T2 a `mock.patch` in a test file: the templates are inline, and the stdin test swaps `sys.stdin` by hand |
 | 21 | a str for a counted or a repeated flag goes through as its characters | build | acted | `_argv_of` refuses a value that is no list for them (`argument %s: takes a list`) |
+| 22 | M1, M2, M3 and M13 are critical rows | plan | raised | the hook's test_ledger holds the PO's cap of 50 critical rows, and main has 50: the four rows are new rows with no tier. Which rows to drop for them is the PO's choice |
