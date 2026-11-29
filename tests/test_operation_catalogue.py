@@ -179,6 +179,12 @@ class TheOperationCatalogueTest(unittest.TestCase):
         self.assertEqual(imports_against_the_direction(root), ["bench/near.py: .", "bench/reader.py: spark.operation_catalogue",
                                                                "core/deep.py: spark.flow.guide"])
 
+    def test_every_positional_that_takes_one_value_is_required(self):
+        # P1263 (A3): argparse treats it so, and the input schema an MCP client reads then says so
+        loose = [(op, argument.dest) for op, operation in operation_catalogue.CATALOGUE.items() for argument in operation().arguments
+                 if not argument.flags[0].startswith("-") and argument.nargs is None and not argument.required]
+        self.assertEqual(loose, [])
+
     def test_parts_help_holds_describe_s_lines_in_order(self):
         lines = DescribeOperations(parts.OPERATIONS).run(outside=None).lines
         self.assertEqual(len(lines), len(parts.OPERATIONS))
@@ -191,6 +197,61 @@ class TheOperationCatalogueTest(unittest.TestCase):
         self.assertEqual(places, sorted(places))
 # --- end MVP ---
 
+
+
+#: P1263: the shapes the round trip must meet, so an empty catalogue or one that lost a shape cannot pass.
+SHAPES = ("positional", "counted flag", "repeated flag", "payload at 0", "payload at 1")
+
+
+def default_of(argument):
+    """What the parser gives for `argument` left out: False for a bool, else the Argument's own default."""
+    return False if argument.kind is bool else argument.default
+
+
+def value_of(argument):
+    """A value of `argument`'s kind, as a frontend hands it: its first choice, True for a bool, a list for a counted or a
+    repeated flag, and an object at a payload's index."""
+    one = argument.choices[0] if argument.choices else {str: "v", Path: Path("v"), int: 2, bool: True}[argument.kind]
+    if argument.repeats:
+        return ["a=x", "b"]
+    if argument.nargs in (None, "?"):
+        return {"k": "v"} if argument.payload == 0 else one
+    items = [one] * (argument.nargs if isinstance(argument.nargs, int) else 2)
+    if argument.payload is not None:
+        items[argument.payload] = {"k": [1]}
+    return items
+
+
+def shapes_of(argument):
+    """The SHAPES `argument` has."""
+    counted = argument.nargs not in (None, "?")
+    return {name for name, has in (("positional", not argument.flags[0].startswith("-")), ("repeated flag", argument.repeats),
+                                   ("counted flag", counted and argument.flags[0].startswith("-")),
+                                   ("payload at 0", argument.payload == 0), ("payload at 1", argument.payload == 1)) if has}
+
+
+class TheCheckedValuesRoundTripTest(unittest.TestCase):
+    """P1263: `checked_values` gives every Operation's values back, once with every Argument given (one per group) and once
+    with the required ones alone, and meets each shape of SHAPES on the way."""
+
+    def test_every_operation_s_values_come_back_as_they_went(self):
+        from spark.core.cli import checked_values
+        from spark.core.operation import JSON_DEST
+        met = set()
+        for op, entry in operation_catalogue.CATALOGUE.items():
+            arguments = [argument for argument in entry().arguments if argument.dest != JSON_DEST]
+            groups, full = set(), {}
+            for argument in arguments:
+                given = not argument.group or argument.group not in groups  # one per group
+                groups.add(argument.group)
+                full[argument.dest] = value_of(argument) if given else default_of(argument)
+                met |= shapes_of(argument)
+            required = {argument.dest: value_of(argument) if argument.required else default_of(argument) for argument in arguments}
+            for name, values in (("every one", full), ("the required ones", required)):
+                with self.subTest(op=op, given=name):
+                    self.assertEqual(checked_values(entry(), values), values)
+        self.assertEqual(sorted(met), sorted(SHAPES))
+        self.assertGreaterEqual(len(operation_catalogue.CATALOGUE), 54)
 
 if __name__ == "__main__":
     unittest.main()

@@ -58,6 +58,13 @@ RunOptions = namedtuple("RunOptions", "privacy trace clock follow_up reporter", 
 #: The token `_argv_of` writes where a payload goes (P1263): the frontend hands the object, so it names no file. Never "-",
 #: which `load_payloads` reads as stdin, and an MCP server's stdin is its channel.
 PAYLOAD_TOKEN = "<payload>"
+#: The refusals of `_argv_of` (P1263), each a BadArgumentError with the flag first, as argparse's sentences.
+UNKNOWN_KEY_MESSAGE = "no argument takes %s"
+NOT_A_BOOL_MESSAGE = "argument %s: takes true or false"
+NOT_A_LIST_MESSAGE = "argument %s: takes a list"
+NOT_ONE_VALUE_MESSAGE = "argument %s: takes one value, not a list or an object"
+NOT_A_PAYLOAD_MESSAGE = "argument %s: takes a JSON object or a list"
+DASH_TOKEN_MESSAGE = "argument %s: a value may not start with '-'"
 #: The run of any frontend: the Privacy step (pass-through unless the Operation has a `privacy_for`) and no trace.
 DEFAULT_RUN = RunOptions(Privacy(), None, SystemClock())
 
@@ -264,6 +271,73 @@ def values_of(operation, argv, text=None):
     left out keeps its own default object, and no payload is read. A bad argv raises BadArgumentError."""
     values = vars(parser_for(text or HelpText(operation.name), operation).parse_args(list(argv)))
     return values, values.pop(JSON_DEST, False)
+
+
+def checked_values(operation, values):
+    """The values `operation.run` takes for a frontend's `values` (P1263): the one public way from a frontend that is not
+    the CLI to a run. It writes the argv (`_argv_of`), parses it with the Operation's own parser (`values_of`), so a
+    value left out gets its default and a str gets the Argument's kind, then puts the payload objects back
+    (`_put_payloads`). It reads no payload and no stdin. A value the parser or `_argv_of` refuses raises
+    BadArgumentError."""
+    return _put_payloads(operation, values_of(operation, _argv_of(operation, values))[0], values)
+
+
+def _argv_of(operation, values):
+    """The argv that `values_of` parses back to `values` (P1263), the inverse of `values_of`. A key that no Argument takes,
+    `json` too, is refused. A value None, or the Argument's own default object, is left out. The positionals come first,
+    so a counted flag cannot take them. Each Argument's tokens are `_tokens_of`'s."""
+    taken = {argument.dest: argument for argument in operation.arguments if argument.dest != JSON_DEST}
+    unknown = sorted(str(key) for key in set(values) - set(taken))
+    if unknown:
+        raise outcomes.BadArgumentError(UNKNOWN_KEY_MESSAGE, ", ".join(unknown))
+    leading, flags = [], []
+    for argument in taken.values():
+        value = values.get(argument.dest)
+        if value is None or value is argument.default:
+            continue
+        positional = not argument.flags[0].startswith("-")
+        (leading if positional else flags).extend(_tokens_of(argument, value, positional))
+    return leading + flags
+
+
+def _tokens_of(argument, value, positional):
+    """The tokens of one Argument's `value`: a bool flag alone for True and none for False; a counted flag, then one token
+    per item; a repeated flag as `--flag=item` per item; a one-value flag as `--flag=value`, so a value that starts with a
+    dash parses; a positional as its bare tokens. A bare token that starts with a dash is refused, which Python 3.9 and
+    3.13 parse apart."""
+    flag = argument.flags[0]
+    if argument.kind is bool:
+        if not isinstance(value, bool):
+            raise outcomes.BadArgumentError(NOT_A_BOOL_MESSAGE, flag)
+        return [flag] if value else []
+    if argument.repeats or argument.nargs not in (None, "?"):
+        if not isinstance(value, (list, tuple)):
+            raise outcomes.BadArgumentError(NOT_A_LIST_MESSAGE, flag)
+        items = [_token_of(argument, item, index) for index, item in enumerate(value)]
+        if argument.repeats:
+            return ["%s=%s" % (flag, item) for item in items]
+        return ([] if positional else [flag]) + [_bare(flag, item) for item in items]
+    token = _token_of(argument, value, 0)
+    return [_bare(flag, token)] if positional else ["%s=%s" % (flag, token)]
+
+
+def _token_of(argument, item, index):
+    """The token of the item at `index`: PAYLOAD_TOKEN at the Argument's `payload` index, for an object or a list alone,
+    else the item's text, never a list or an object."""
+    if index == argument.payload:
+        if not isinstance(item, (dict, list)):
+            raise outcomes.BadArgumentError(NOT_A_PAYLOAD_MESSAGE, argument.flags[0])
+        return PAYLOAD_TOKEN
+    if isinstance(item, (dict, list, tuple)):
+        raise outcomes.BadArgumentError(NOT_ONE_VALUE_MESSAGE, argument.flags[0])
+    return str(item)
+
+
+def _bare(flag, token):
+    """`token` as a bare word of the argv, refused when it starts with a dash."""
+    if token.startswith("-"):
+        raise outcomes.BadArgumentError(DASH_TOKEN_MESSAGE, flag)
+    return token
 
 
 def load_payloads(operation, values, stdin):

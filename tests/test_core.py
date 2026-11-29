@@ -321,6 +321,63 @@ class ThePutPayloadsTest(unittest.TestCase):
         self.assertFalse(Path(PAYLOAD_TOKEN).exists())
 
 
+class TheCheckedValuesTest(unittest.TestCase):
+    """P1263: `checked_values` gives a frontend's values back as the Operation's own parser takes them, or refuses them
+    with `BadArgumentError`, and reads no payload."""
+
+    GIVEN = {"source": "src", "pair": ["a", "b"], "words": ["x", "y"], "labels": ["k=v", "-odd"], "loud": True, "count": 7,
+             "items": {"id": "a"}, "part_and_facts": ["led", {"pin": 2}], "project": Path("p")}
+
+    def checked(self, values, operation=None):
+        from spark.core.cli import checked_values
+        return checked_values(operation or Shapes(), values)
+
+    def test_every_shape_comes_back_as_it_went_and_the_payloads_are_the_objects_handed(self):
+        checked = self.checked(dict(self.GIVEN))
+        self.assertEqual(checked, self.GIVEN)
+        self.assertIs(checked["items"], self.GIVEN["items"])
+
+    def test_what_is_left_out_gets_the_parser_s_default(self):
+        self.assertEqual(self.checked({"source": "s"}), {"source": "s", "pair": None, "words": None, "labels": None, "loud": False,
+                                                         "count": 3, "items": None, "part_and_facts": None, "project": Path(".")})
+        self.assertEqual(self.checked({"source": "s", "loud": False, "count": None})["count"], 3)
+
+    def test_a_value_a_json_client_sends_parses_back_to_the_argument_s_kind(self):
+        checked = self.checked({"source": "s", "count": "8", "project": "here"})
+        self.assertEqual((checked["count"], checked["project"]), (8, Path("here")))
+
+    def test_an_argument_s_own_default_object_is_left_out_and_comes_back(self):
+        default = object()
+
+        class Kept(Toy):
+            arguments = (Argument(("--file",), "file", str, "a file", default), COMMON_ARGUMENTS["json"])
+        self.assertIs(self.checked({"file": default}, Kept())["file"], default)
+
+    def test_a_one_value_flag_takes_a_value_that_starts_with_a_dash(self):
+        self.assertEqual(self.checked({"source": "s", "project": "-weird"})["project"], Path("-weird"))
+
+    def test_each_refusal_is_a_bad_argument(self):
+        from spark.core.outcomes import BadArgumentError
+        refused = {"an unknown key": {"source": "s", "nonsense": 1}, "json": {"source": "s", "json": True},
+                   "a positional with a dash": {"source": "-s"}, "a counted item with a dash": {"source": "s", "words": ["-b"]},
+                   "a counted item that argparse takes as a number": {"source": "s", "words": ["-1"]},
+                   "a positional that argparse takes as a number": {"source": "-1"},
+                   "a bool given yes": {"source": "s", "loud": "yes"}, "a list for a one-value flag": {"source": "s", "count": [1]},
+                   "a dict for a one-value flag": {"source": "s", "project": {"a": 1}},
+                   "a str for a payload": {"source": "s", "items": "items.json"},
+                   "a str for a counted payload": {"source": "s", "part_and_facts": ["led", "facts.json"]},
+                   "a str for a counted flag": {"source": "s", "words": "xy"}, "a bad int": {"source": "s", "count": "many"}}
+        for why, values in refused.items():
+            with self.subTest(why=why), self.assertRaises(BadArgumentError):
+                self.checked(values)
+
+    def test_no_payload_is_read_from_stdin(self):
+        import io
+        from unittest import mock
+        with mock.patch("sys.stdin", io.StringIO('{"read": "from stdin"}')):
+            self.assertEqual(self.checked(dict(self.GIVEN))["items"], {"id": "a"})
+
+
 class RunCliTest(unittest.TestCase):
     def test_ok_prints_the_lines_without_json_and_the_envelope_with_it_and_exits_0(self):
         self.assertEqual(cli("--what", "ok", "--left"), (0, "  what   ok\n  left   True\n", ""))
