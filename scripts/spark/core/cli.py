@@ -1,7 +1,8 @@
 """
-The frontends of the core (P442, W3-3). `run_operation` runs one Operation for any frontend and turns a SparkError or a
-crash into a result. `run_cli` is the CLI frontend: it parses, runs, renders with one of the two Renderers and prints. A
-script's `main` calls `run_cli` and nothing else, so an agent or an MCP tool can call the core without it.
+The frontends of the core (P442, W3-3). `run_operation` runs one Operation for any frontend, masks it with the
+Operation's `privacy_for` (P1263), and turns a SparkError or a crash into a result. `run_cli` is the CLI frontend: it
+parses, runs, renders with one of the two Renderers and prints. A script's `main` calls `run_cli` and nothing else, so an
+agent or an MCP tool can call the core without it.
 """
 
 import argparse
@@ -48,22 +49,29 @@ FOLLOW_FAILED_MESSAGE = "follow-up: %s raised, the result stands"
 REFRESH_FAILED_MESSAGE = "refresh: %s raised, %s not written again, the result stands"
 #: The line of a refresh that wrote its file again (P1035 PR 2): its sentence, which is also its note's.
 REFRESHED_LINE = "  %s"
-#: Value: how one run is done (P605, a parameter object). `privacy` masks the result and the values, `trace` is called
+#: Value: how one run is done (P605, a parameter object). `privacy` masks the result and the values of an Operation with
+#: no `privacy_for` (the Operation's own wins, P1263), `trace` is called
 #: once per run with the name, the masked values, the masked result and the seconds, or None, `clock` times the run,
 #: `follow_up` (a `follow_up.FollowUp`, or None) adds its steps after an ok run that writes to a project (P1035), then
 #: its closing line (P1292), and `reporter` (or None: the base Reporter) gets the run's Events (P1263).
 RunOptions = namedtuple("RunOptions", "privacy trace clock follow_up reporter", defaults=(None, None))
-#: The run of a CLI: the Privacy step (pass-through unless the Operation has a `privacy_for`) and no trace.
+#: The run of any frontend: the Privacy step (pass-through unless the Operation has a `privacy_for`) and no trace.
 DEFAULT_RUN = RunOptions(Privacy(), None, SystemClock())
 
 
 def run_operation(operation, values, outside=None, build_outside=None, options=DEFAULT_RUN):
     """The OperationResult of `operation.run(**values, outside=outside)` (see `_guarded_result`), with the steps of
-    `options.follow_up` after its own (`_followed`, P1035), masked by `options.privacy` (P605). Then `options.trace`, when
-    given, sees the run once: the name, the masked values, the masked result and the seconds of `options.clock`, the
-    run's alone. A trace that raises adds one diagnostics line, and the result stands."""
+    `options.follow_up` after its own (`_followed`, P1035), masked by the run's Privacy (P605): the Operation's
+    `privacy_for(project)` when it has one, which also masks each Event and the consent question through the Reporter
+    `build_outside` gets (`_privacy_and_reporter`, P1263), else `options.privacy`. With `outside` given, the core builds
+    no world, so the run's Privacy masks the result and not the events, which go to the caller's `report`
+    (run_request.py:209, test_deploy_gate.py:582-583). A nested run of an Operation with a `privacy_for` answers masked.
+    Then `options.trace`, when given, sees the run once: the name, the masked values, the masked result and the seconds
+    of `options.clock`, the run's alone. A trace that raises adds one diagnostics line, and the result stands."""
+    privacy, reporter = _privacy_and_reporter(operation, values, options)
+    options = options._replace(privacy=privacy, reporter=reporter)
     started = options.clock.monotonic()
-    result = _guarded_result(operation, values, outside, build_outside, options.reporter or Reporter())
+    result = _guarded_result(operation, values, outside, build_outside, options.reporter)
     seconds = options.clock.monotonic() - started
     result = _followed(operation, values, result, options.follow_up)
     masked = options.privacy.mask_result(result)
@@ -74,6 +82,17 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
     except Exception as failed:  # noqa: BLE001  a tracer never changes the answer
         return masked._replace(diagnostics=list(masked.diagnostics) + [TRACE_FAILED_MESSAGE % printable(type(failed).__name__)])
     return masked
+
+
+def _privacy_and_reporter(operation, values, options):
+    """The run's Privacy and Reporter (P677, P1263): the Operation's `privacy_for(project)` masks the result and, through
+    a MaskingReporter around `options.reporter` (None: the base Reporter), each Event. It always wins over
+    `options.privacy`, so a frontend cannot switch the mask off. An Operation with none keeps both as they are given."""
+    privacy, reporter = options.privacy, options.reporter or Reporter()
+    if operation.privacy_for:
+        privacy = operation.privacy_for(values.get("project"))
+        reporter = MaskingReporter(reporter, privacy)
+    return privacy, reporter
 
 
 def runs_again(operation, values, step):
@@ -277,16 +296,6 @@ def view_for(operation, as_json, streams, environ=None, importer=import_rich):
                 lambda result, tool: operation.text_renderer.render(result, style, tool, painter))
 
 
-def _privacy_and_reporter(operation, values, reporter):
-    """The run's Privacy and Reporter: the Operation's `privacy_for(project)` masks the result and, through a
-    MaskingReporter around `reporter`, each Event (P677), else the default passes everything through."""
-    privacy = DEFAULT_RUN.privacy
-    if operation.privacy_for:
-        privacy = operation.privacy_for(values.get("project"))
-        reporter = MaskingReporter(reporter, privacy)
-    return privacy, reporter
-
-
 def _unreadable_payload(prog, unreadable):
     """The result of a payload the frontend could not read (P726 PR 3): one could-not-run Finding of
     `codes.INPUT_UNREADABLE`, the one code `load_payloads` raises, with its fix (P935), and the sentence as a diagnostics
@@ -312,7 +321,8 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
     Operation's arguments and answers a bad flag with the Renderer's `render_bad_argument` under --json, or the usage on
     stderr (P433). The envelope's `tool` is `text.tool`, or the Operation's name (P707). `view_for` makes the run's View
     (P478). Unless a test gave `outside`, it builds it with `outside_builder(project, effects, reporter, values)`: the
-    View's Reporter, masked by the Operation's `privacy_for(project)` (P677), and the parsed values plus `json` (P737).
+    View's Reporter, which `run_operation` masks with the Operation's `privacy_for(project)` (P677, P1263), and the
+    parsed values plus `json` (P737).
     It runs, finishes the Reporter, prints the View's rendering on stdout, flushed, then the diagnostics on stderr
     through `guard_lines`, and returns the exit code of the result's status. The one place in the core that prints (X2).
     """
@@ -328,10 +338,9 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
         print(line)
         return outcomes.EXIT_COULD_NOT_RUN
     view = view_for(operation, as_json, (sys.stdout, sys.stderr))
-    privacy, reporter = _privacy_and_reporter(operation, values, view.reporter)
     result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), outside, lambda effects, reporter: outside_builder(
-        values.get("project"), effects, reporter, dict(values, **{JSON_DEST: as_json})), DEFAULT_RUN._replace(privacy=privacy, reporter=reporter, follow_up=text.follow_up)),
-        text.prog, reporter)
+        values.get("project"), effects, reporter, dict(values, **{JSON_DEST: as_json})), DEFAULT_RUN._replace(reporter=view.reporter, follow_up=text.follow_up)),
+        text.prog, view.reporter)
     said = view.render(result, tool)
     if said:
         print(said, flush=True)  # P478: before the diagnostics, so a stop's lines come after the status line

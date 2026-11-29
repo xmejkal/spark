@@ -1,0 +1,7 @@
+[
+  {"file": "scripts/spark/core/cli.py", "name": "P1263 M1: the run never takes the Operation's Privacy (test_core.TheCoreMaskTest.test_a_core_run_answers_as_the_cli_does_and_neither_shows_the_project)", "find": "        privacy = operation.privacy_for(values.get(\"project\"))\n", "replace": "        privacy = options.privacy\n", "tier": "critical"},
+  {"file": "scripts/spark/core/cli.py", "name": "P1263 M2: a frontend's Privacy beats the Operation's (test_core.TheCoreMaskTest.test_a_privacy_the_frontend_hands_never_unmasks_the_operation_s_own)", "find": "    if operation.privacy_for:\n", "replace": "    if operation.privacy_for and options.privacy is DEFAULT_RUN.privacy:\n", "tier": "critical"},
+  {"file": "scripts/spark/core/cli.py", "name": "P1263 M3: the builder gets the unmasked Reporter (test_core.TheCoreMaskTest.test_the_builder_gets_a_reporter_that_masks_the_consent_question)", "find": "options = options._replace(privacy=privacy, reporter=reporter)", "replace": "options = options._replace(privacy=privacy)", "tier": "critical"},
+  {"file": "scripts/spark/core/cli.py", "name": "P1263 M4: no Reporter is handed as None (test_core.TheCoreMaskTest.test_with_no_reporter_handed_the_builder_gets_the_base_one_and_the_run_answers)", "find": "options.reporter or Reporter()", "replace": "options.reporter"},
+  {"file": "scripts/spark/core/cli.py", "name": "P1263 M5: run_cli keeps no Reporter for the run (test_core.TheWorldReportsTest, test_golden_bench)", "find": "reporter=view.reporter, ", "replace": ""}
+]
