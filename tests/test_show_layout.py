@@ -80,7 +80,7 @@ class FakeKind(SurfaceKind):
     def read(self, project):
         return "read"
 
-    def plan(self, project, read):
+    def plan(self, project, read, edits=None):
         return "plan"
 
     def scene(self, read, plan, all_holes, svg):
@@ -205,6 +205,30 @@ class TheHolesUnderABodyTest(unittest.TestCase):
         count = [line for line in default.splitlines() if line.endswith("holes taken")]
         self.assertEqual(count, [line for line in every.splitlines() if line.endswith("holes taken")])
         self.assertEqual(count[0].split(", ")[-1], "%d holes taken" % len(self.firebeetle_taken["holes"]))
+
+
+class TheSceneEditsTest(unittest.TestCase):
+    """P1237 L3 (D15): the scene holds the layout record's part edits of its surface, each with `kept`."""
+
+    def test_the_scene_holds_each_edit_with_kept_and_meets_the_schema(self):
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "button-light", project)
+        (project / ".spark").mkdir()
+        parts = [{"part": "TactileButton", "pin": "1.l", "hole": "50t.e", "turn": 90},
+                 {"part": "LedRed5mm", "pin": "A", "hole": "50t.e", "turn": 0}]
+        (project / ".spark" / "layout-edits.json").write_text(json.dumps({"schema": 1, "surfaces": {"breadboard": {
+            "kind": "breadboard", "record": None, "parts": parts}}}))
+        code, out, _ = run_cli(["show", "--project", str(project), "--json"])
+        data = json.loads(out)["data"]
+        self.assertEqual(code, 0)  # an edit not kept is a note, as a move not kept is
+        self.assertEqual(data["edits"], [dict(parts[0], kept=True), dict(parts[1], kept=False)])
+        self.assertEqual(tuple(data), tuple(key for key in ShowLayout.data_keys if key not in ("view_box", "svg")))
+        self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
+        tactile = next(part for part in data["parts"] if part["id"] == "TactileButton")
+        self.assertEqual(tactile["pins"][0], {"pin": "1.l", "hole": "50t.e"})
+
+    def test_with_no_record_the_scene_s_edits_are_empty(self):
+        self.assertEqual(run(ShowLayout(kind_for=lambda surface: FakeKind())).data["edits"], [])
 
 
 class TheBreadboardThroughTheCliTest(unittest.TestCase):

@@ -110,7 +110,8 @@ class TheSceneTest(unittest.TestCase):
                          (1, {"id": "breadboard", "kind": "breadboard", "record": None}, []))
 
     def test_the_svg_answer_adds_the_view_box_and_the_picture(self):
-        self.assertEqual(list(self.every), list(surface_kind.SCENE_SCHEMA["properties"]))
+        # P1237 L3 (D15): `edits` is the one key the top adds to the kind's scene (show_layout.plan_and_scene)
+        self.assertEqual(list(self.every), [key for key in surface_kind.SCENE_SCHEMA["properties"] if key != "edits"])
         self.assertEqual(len(self.every["view_box"]), 4)
         self.assertTrue(self.every["svg"].startswith("<svg"))
 
