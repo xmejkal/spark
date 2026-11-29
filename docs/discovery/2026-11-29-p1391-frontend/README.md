@@ -7,7 +7,7 @@
 > recommendation. Nothing is decided here. Ten questions for you are at the end, and your CV date comes first. In
 > every option the first work is in spark's Python core.
 
-The PO's answers of 2026-11-29 are in [decisions.md](decisions.md).
+The PO's answers of 2026-11-29 are in [decisions.md](decisions.md). Question 4 went against the lean.
 
 The council had seven seats in two waves, then this synthesis, then the refuter. The options differ most in what
 they rule out, not in what they can draw. P1393 #1997 puts the epic's spikes after the perfboard plan (P1359
@@ -167,7 +167,7 @@ Each lean is the council's lean. None is a decision.
 4. **The MCP server: the standard library, or the `mcp` SDK?** Example: spark's MCP server lists its tools from
    the catalogue. (a) The standard library only: spark stays on Python 3.9 and installs nothing, and spark owns
    the protocol's plumbing. (b) The official `mcp` SDK 2.3.0: less code to own. It needs Python 3.10 and 14
-   packages, the first pip packages of spark's Python. (c) Choice (a) for the spike, then decide by how much
+   direct requirements, 28 packages with their dependencies on a Mac, the first pip packages of spark's Python. (c) Choice (a) for the spike, then decide by how much
    plumbing the spike wrote. *Lean: (c).*
 5. **What does the first viewer look like?** Example: you open the breadboard. (a) The picture of today's sheet,
    drawn by Python, with a step player on top. Nothing is drawn twice. (b) The canvas look, drawn in TypeScript by

@@ -4,6 +4,8 @@
 > lines for cards that exist, most of them the spikes P1394 to P1397, P1302 and P1392. 12 are new cards. 5 wait
 > until after the MVP. Nothing is filed and nothing is ordered. The order is yours.
 
+The PO's answers of 2026-11-29 are in [decisions.md](decisions.md). Question 4 went against the lean.
+
 Each line is a candidate, written as "problem, then outcome". "New" means a new card under the epic P1393 #1997.
 A line mapped to a card that exists is a line to add to that card, not a second card.
 
@@ -22,7 +24,7 @@ A line mapped to a card that exists is a line to add to that card, not a second 
 
 | # | Candidate | Goes to |
 | --- | --- | --- |
-| 7 | The MCP server has two ways: the standard library alone, or the `mcp` SDK (Python 3.10, 14 packages). The PO answers question 4 of the README. The spike counts the plumbing it wrote by hand. | P1394 #1998 |
+| 7 | The MCP server has two ways: the standard library alone, or the `mcp` SDK (Python 3.10, 14 direct requirements, 28 packages with their dependencies on a Mac). The PO answers question 4 of the README. The spike counts the plumbing it wrote by hand. | P1394 #1998 |
 | 8 | Each effect maps to a tool hint: reads, writes, deletes, fetches, asks, board. A screen's helper tool is visible to the app only. | P1394 #1998 |
 | 9 | Every tool with a screen also returns the envelope as text, so a client that does not draw still gets the facts. | P1394 #1998 |
 | 10 | spark's Question reaches an MCP client as an elicitation form. Does that fit the seam of `replies`? | P1394 #1998, as a finding |

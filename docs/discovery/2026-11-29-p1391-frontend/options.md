@@ -7,6 +7,8 @@
 > option below has what it is, a diagram, its stack, its cost, what it rules out and its risks. The
 > recommendation is the last section, and it is marked as one.
 
+The PO's answers of 2026-11-29 are in [decisions.md](decisions.md). Question 4 went against the lean.
+
 The versions come from the seats, who read the registries on 2026-11-29 (the store's
 councils/frontend-2026-11-29/fe-apps.md section 9, ai.md section 10, mcp-apps.md). The synthesis checked again only
 the claims in "What the synthesis checked" at the end. Every time estimate is a seat's guess. Nobody measured one.
@@ -215,10 +217,10 @@ A Renderer decides nothing again. So the cost of the TypeScript drawing is the p
   `spark.operation_catalogue` and call `run_operation`.
 - **Stack.** `http.server` from the standard library. For MCP there are two ways, and the choice is yours
   (question 4 of the README). The standard library alone keeps Python 3.9 and installs nothing, and spark owns
-  the protocol's plumbing. The official `mcp` SDK 2.3.0 is less code to own. It needs Python 3.10 and 14 packages.
+  the protocol's plumbing. The official `mcp` SDK 2.3.0 is less code to own. It needs Python 3.10 and 14 direct requirements, 28 packages with their dependencies on a Mac.
 - **Time.** Small. The MCP server is P1394's spike.
 - **Money.** None.
-- **A user installs.** Nothing new with the standard library. 14 packages with the SDK.
+- **A user installs.** Nothing new with the standard library. 14 direct requirements, 28 packages with their dependencies on a Mac with the SDK.
 - **The hook and tests learn.** One contract test per route. A test that the tools match the catalogue.
 - **Needs first.** The privacy mask in the core's run (P1263 #1822). Today `run_operation`'s default masks
   nothing, and only the CLI picks an Operation's mask. 14 Operations have one, for home paths and account tokens.
@@ -331,21 +333,21 @@ P1298's decision stands: the local server first, a window later. Both wrap the w
 | The hook compiles one `.ts` and compares bytes | True | `tools/check_commit.py` (`TSC_VERSION`, `SCRIPT_SOURCES`) |
 | A committed bundle with npm code inside exists | True. Nine packages by its paths, four of them direct. No licence or copyright text in it (P414 #541, open). | `tools/circuit-to-wokwi/dist/converter.mjs`, `bundle.sh`, `tests/test_check_spine.py:2901-2908` |
 | About half of each canvas artboard is script | Between a third and a half. Markup and script lines: Breadboard 133 and 74, BbDiagram 71 and 72, LayoutDrag 61 and 57, Perfboard 137 and 125, Store 100 and 88. | the store's councils/hosts-2026-11-27/canvas, counted today |
-| The MCP Apps default CSP has no WebAssembly | True for the spec. Issue #605 and PR #667 are open. Claude's own CSP is not measured. | the stable spec of 2026-01-26, lines 278 to 283, and GitHub, read today |
-| Claude Code does not draw MCP Apps | True. Its cell is empty. | the official client matrix, read today |
+| The MCP Apps default CSP has no WebAssembly | True for the spec. Issue https://github.com/modelcontextprotocol/ext-apps/issues/605 and PR https://github.com/modelcontextprotocol/ext-apps/pull/667 are open. Claude's own CSP is not measured. | the stable spec of 2026-01-26, lines 278 to 283 (https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx), and GitHub, read today |
+| Claude Code does not draw MCP Apps | True. Its cell is empty. | the official client matrix (https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/extensions/client-matrix.mdx), read today |
 | A web app can host an MCP App | True. Both known hosts are React. `basic-host` has react 19.2 and a sandbox of two nested iframes. | https://vercel.com/kb/guide/ai-sdk-mcp-apps (2026-06-25), and `examples/basic-host` in ext-apps (its `package.json` and README) |
 | Zed's Claude adapter wraps the Agent SDK | True. The post says nothing on payment. Zed's docs name both ways to sign in. | https://zed.dev/blog/claude-code-via-acp (2025-09-03), the adapter's README, https://zed.dev/docs/ai/external-agents |
 | A plain `claude -p` uses the person's login | True by the page: only bare mode does not use the subscription login | https://code.claude.com/docs/en/headless, read today |
 | Only the CLI picks an Operation's privacy mask | True. `DEFAULT_RUN` passes everything through. | `scripts/spark/core/cli.py:57`, `:280-287`, and P1263 #1822 |
 | `show-layout` with holes, parts, joins and edits is already planned | True, as PR 4 of P1237 #1790 | `docs/discovery/2026-11-28-perfboard-step/design.md:340` |
-| The `mcp` SDK needs Python 3.10 and 14 packages | True. 16 requirement lines, 14 distinct packages. | https://pypi.org/pypi/mcp/json (2.3.0), read today |
+| The `mcp` SDK needs Python 3.10 and 14 direct requirements, 28 packages with their dependencies on a Mac | True. 16 requirement lines, 14 distinct packages. | https://pypi.org/pypi/mcp/json (2.3.0), read today |
 | A product cannot offer a person's Claude plan | True, "unless previously approved" | https://code.claude.com/docs/en/agent-sdk/overview, read today |
 | Svelte renders a component to a string on a server | True | https://svelte.dev/docs/svelte/svelte-server |
 
 Not checked by anyone: an MCP App drawn on this Mac, Claude's own iframe CSP, and option 0 inside an MCP App.
 Also not checked: any bundle size, any hook time with Vitest, the time estimates, and most versions the seats
 cite. Whether Anthropic allows route (d) is a question of terms. That claude.ai needs a public address is seen
-only in the steps of issue #513.
+only in the steps of issue https://github.com/modelcontextprotocol/ext-apps/issues/513.
 
 ---
 
