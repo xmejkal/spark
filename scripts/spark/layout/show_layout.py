@@ -4,8 +4,9 @@ schema 1 (`surface_kind.SCENE_SCHEMA`). It is thin over `kind_for` and the surfa
 build, plans as the next build does and writes the scene. It reads and never writes. `layout.py show` is its CLI.
 """
 
+from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
-from spark.core.result import OperationResult
+from spark.core.result import Finding, Headline, OperationResult
 from spark.core.text_guards import printable
 from spark.layout import kind_for as kind_for_module
 from spark.layout import surface_kind
@@ -18,6 +19,10 @@ TAKEN, ALL = "taken", "all"
 COUNT_LINE = "%s: %d parts, %d joins, %d holes taken"
 STOPPED_LINE = "%s: no layout planned"
 PART_LINE, JOIN_LINE = "  %s, %s: %s", "  step %d, %s: %s"
+#: The text view of a finding (its subject, when it has one, and its sentence, then its fix) and of a note.
+FINDING_LINE, FIX_LINE, NOTE_LINE = "  %s", "    fix: %s", "  %s"
+#: The status line of a run that could not read the project or its surface: the finding under it says why.
+REFUSED_HEADLINE = "no layout is shown: the project or its surface cannot be read"
 
 
 def text_lines(scene):
@@ -33,6 +38,17 @@ def text_lines(scene):
         pins = ", ".join("%s in %s" % (pin["pin"], pin["hole"]) for pin in part["pins"]) or "no pins"
         lines.append(PART_LINE % (part["id"], turned, pins))
     lines += [JOIN_LINE % (join["step"], " to ".join(join["ends"]), ", ".join(join["holes"])) for join in scene["joins"]]
+    return [printable(line) for line in lines]
+
+
+def said_lines(findings, notes):
+    """The text view of the findings and the notes of a run, under the scene's lines: each finding's subject and
+    sentence, then its fix, then each note's sentence, each through `printable`."""
+    lines = []
+    for found in findings:
+        lines.append(FINDING_LINE % ("%s: %s" % (found.subject, found.sentence) if found.subject else found.sentence))
+        lines += [FIX_LINE % found.fix] if found.fix else []
+    lines += [NOTE_LINE % note["sentence"] for note in notes]
     return [printable(line) for line in lines]
 
 
@@ -75,10 +91,15 @@ To wire the board, follow the steps in breadboard.md. To change where a part goe
         return surface_kind.SCENE_SCHEMA
 
     def run(self, project, surface="breadboard", holes=TAKEN, svg=False, *, outside):
-        kind = self.kind_for(surface)
-        read = kind.read(project)
-        plan = kind.plan(project, read)
+        try:
+            kind = self.kind_for(surface)
+            read = kind.read(project)
+            plan = kind.plan(project, read)
+        except SparkError as refused:  # its status line and its finding say why, also in the text view
+            found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
+            return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
         scene = kind.scene(read, plan, holes == ALL, svg)
-        notes = kind.notes(plan)
-        return OperationResult(scene, kind.findings(plan), lines=text_lines(scene), notes=notes or None)
+        findings, notes = kind.findings(plan), kind.notes(plan)
+        lines = text_lines(scene) + said_lines(findings, notes)
+        return OperationResult(scene, findings, lines=lines, notes=notes or None)
 # --- end MVP ---

@@ -136,6 +136,32 @@ class TheOperationTest(unittest.TestCase):
         self.assertEqual(layout_operations.OPERATIONS, {"show-layout": ShowLayout})
 
 
+class TheTextViewWhenItStopsTest(unittest.TestCase):
+    """The review of #2014: a run that stops says why in its text view, not 0 bytes or one bare line."""
+
+    def test_an_unbuilt_project_says_why_and_its_fix_in_the_text_view(self):
+        project = Path(tempfile.mkdtemp())
+        shutil.copy(DATA / "button-light-xiao" / "requirements.json", project / "requirements.json")
+        code, out, _ = run_cli(["show", "--project", str(project)])
+        self.assertEqual(code, 2)
+        self.assertIn("nothing is built at", out)
+        self.assertIn("check_spine.py", out)
+        self.assertNotIn(str(project), out)
+
+    def test_a_stopped_plan_and_a_note_are_in_the_text_view_with_the_fix(self):
+        class Stopped(FakeKind):
+            def scene(self, read, plan, all_holes, svg):
+                return dict(super().scene(read, plan, all_holes, svg), holes=None, parts=None, joins=None)
+
+        found = Finding(outcomes.COULD_NOT_RUN, "Motor", "no_drawing_fact", "nothing says how to draw Motor",
+                        "research.py --part dc-motor --project . asks for the physical facts that draw it")
+        note = {"subject": "LedRed5mm", "code": "pin-off-holes", "sentence": "LedRed5mm: its pin A is not over a hole"}
+        lines = run(ShowLayout(kind_for=lambda surface: Stopped([found], [note]))).lines
+        self.assertEqual(lines, ["fake: no layout planned", "  Motor: nothing says how to draw Motor",
+                                 "    fix: research.py --part dc-motor --project . asks for the physical facts that draw it",
+                                 "  LedRed5mm: its pin A is not over a hole"])
+
+
 class TheBreadboardThroughTheCliTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
