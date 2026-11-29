@@ -14,7 +14,7 @@ takes 12562 and leaves wire 8 with no way.
 | 2 | `is_beside_an_end` reads `TrackRouting.END_CLEARANCE_PX` | design | acted | the `clearance` argument |
 | 3 | `expanded` is pinned on one fixture only, and only as at most 300000 | design :295 | acted | exact per fixture, with the wake-button |
 | 4 | the design said p953's 10 rows, and the code moved 6 rows in 4 tables | plan | acted | p1350 0 and 1, p1351 2, p953-router 0 and 5, p1353 0 |
-| 5 | `DASHED_NOTE` says the default's most bends, also for a routing with other weights | plan | raised | P1194 #1740, the card of the setting that passes weights (or a new card) |
+| 5 | `DASHED_NOTE` says the default's most bends, also for a routing with other weights | plan | raised | P1194 #1740, the card of the setting that passes weights |
 | 6 | `TrackJumperRouter` passes no weights | plan | raised | P1194 #1740 |
 | 7 | no test guarded `leg_clearance_px` or `band`: two planted reads passed all 41 tests | council, refuter 1 | acted | the band and leg tests, rows 6 and 7 |
 | 8 | two lines still named `END_CLEARANCE_PX` | council, lens 1 | acted | `test_wire_routing.py`, `test_self_confirmation.py` |
