@@ -1,0 +1,151 @@
+"""
+The planned layout of one build (P1237, moved from `sheet.py`): the read of the build, the plan of its layout and the
+one scene maker and drawings of it. `plan_in(read, folder)` reads the earlier `breadboard.json` and wiring record in
+`folder` and plans as the next build does, so the sheet (`sheet.write`) and `show-layout` (the breadboard's
+`SurfaceKind`) plan in one way. Its refusals carry a code of `breadboard_codes`, or of `design_codes` for a build it
+cannot read (`built_circuit.NotBuiltError`). `sheet.py` keeps the old names as the same objects.
+"""
+
+import collections
+from pathlib import Path
+
+from spark.design import built_circuit
+from spark.design import loader
+from spark.records import store
+from spark.breadboard import bench_changes
+from spark.breadboard import breadboard_codes
+from spark.breadboard import breadboard_scene
+from spark.breadboard import drawing
+from spark.breadboard import drawing_catalog
+from spark.breadboard import drawing_match
+from spark.breadboard import kept_moves
+from spark.breadboard import part_pictures
+from spark.breadboard import part_shape
+from spark.breadboard import picture_makers
+from spark.breadboard import svg_diagram
+from spark.breadboard import wiring_steps
+from spark.breadboard import wokwi_diagram
+
+#: The one palette of jumper colors, by what each carries: the scene picks each jumper's color with it, once, and the
+#: sheet's color line, the record and both drawings say the scene's words.
+JUMPER_COLORS = wiring_steps.JumperColors()
+#: What makes the scene of the planned layout, once, before any drawing (P969): the colors above, the track router and
+#: the build's part pictures. Another router is another maker here, and no renderer changes.
+SCENE_MAKER = breadboard_scene.BreadboardSceneMaker(JUMPER_COLORS, pictures=picture_makers.MadePartPictures(
+    picture_makers.PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS),
+    part_pictures.PictogramPartPictures()))
+#: The drawings written beside the sheet, in order: each a renderer of the one scene of the planned layout (P270,
+#: P969). A new drawing is a new entry here, and nothing else changes.
+DRAWING_RENDERERS = (wokwi_diagram.WokwiBreadboardDiagram(), svg_diagram.SvgBreadboardDiagram())
+#: The drawing a person edits in Wokwi, whose moves a rebuild keeps (P273).
+EDITABLE_DRAWING = next(renderer for renderer in DRAWING_RENDERERS
+                        if isinstance(renderer, wokwi_diagram.WokwiBreadboardDiagram))
+
+
+# --- MVP ---
+#: Each error from outside that stops the sheet, with its code: the errors `main` catches, after a NotBuiltError.
+OUTSIDE_CODES = {loader.DesignError: breadboard_codes.REQUIREMENTS_UNUSABLE, store.StoreError: breadboard_codes.STORE_PROBLEM,
+                 OSError: breadboard_codes.FILE_UNUSABLE}
+REFUSALS = (built_circuit.NotBuiltError, *OUTSIDE_CODES)
+
+
+def refusal_code(stopped):
+    """Value: the code of one of REFUSALS (breadboard_codes, or design_codes for a NotBuiltError): a NotBuiltError's own,
+    else its outside error's. It never reads the message."""
+    if isinstance(stopped, built_circuit.NotBuiltError):
+        return stopped.code
+    return next(code for kind, code in OUTSIDE_CODES.items() if isinstance(stopped, kind))
+# --- end MVP ---
+
+
+#: What one build gives the sheet and the drawing: the design, its circuit, its resistors and its steps.
+Read = collections.namedtuple("Read", "built circuit resistors point_lines steps")
+
+
+def read_build(requirements_path, circuit_path=None):
+    """The built design and its steps, for a requirements file whose project has been built with --keep."""
+    read = built_circuit.read_built(requirements_path, circuit_path)
+    point_lines, steps = wiring_steps.wiring(read.design.board, read.circuit, read.design.parts, read.resistors,
+                                             built_circuit.BOARD_COMPONENT)
+    return Read(read.design, read.circuit, read.resistors, point_lines, steps)
+
+
+def load_drawing_inputs(read):
+    """(geometry, catalog) the layout is planned on. Wokwi's own geometry for a board it measured; for a board drawn
+    from its own record, a copy that holds its part_px and spark's 63-column breadboard (P412). A module drawn from its
+    record adds its part_px to either (P945)."""
+    wokwi = drawing.WokwiGeometry.load()
+    catalog = drawing_catalog.describe_parts(read, wokwi)
+    geometry = wokwi
+    for drawn_type, module_px in drawing_catalog.record_parts(read).items():
+        geometry = geometry.with_part(drawn_type, module_px)
+    board = read.built.board
+    part_px, _ = part_shape.find_part_px(board, part_shape.sources_for(wokwi.data["parts"]))
+    if not part_px.get("full_surface"):
+        return geometry, catalog
+    geometry = geometry.with_part(catalog[wiring_steps.THE_BOARD].type, part_px)
+    return geometry.with_surface(drawing.BreadboardSurface.load_full()), catalog
+
+
+def plan_layout(read):
+    geometry, catalog = load_drawing_inputs(read)
+    return drawing.BreadboardPlanner(geometry, catalog).plan(read.steps)
+
+
+#: One plan of the layout for a sheet and its drawings: the layout, or what stopped it (a NotDrawnError, with its code and
+#: subject), and the earlier parts it could not keep as the person left them ([NotKeptResult]), the fresh layout, each
+#: end the layout joins differently from the points ([DrawingDiffersResult], P279), and the scene the drawings were
+#: drawn from (P969; None until `write` made it, or when no drawing is drawn).
+PlannedLayout = collections.namedtuple("PlannedLayout", "layout stopped not_kept fresh differs scene",
+                                       defaults=(None, (), None))
+
+
+def plan_once(read, earlier_path=None, record=None):
+    """The layout planned fresh; then, when `earlier_path` is a diagram the person may have edited, planned again
+    keeping the parts they moved. The fresh plan's error stands. When the kept plan has no room, the fresh layout is
+    used and the moved parts are named. `record` is the earlier wiring record (None when there is none or it cannot be
+    read): it says which jumpers of the earlier file spark drew itself. The layout it returns is checked against the
+    points (P279)."""
+    try:
+        fresh = plan_layout(read)
+    except drawing.NotDrawnError as stopped:
+        return PlannedLayout(None, stopped, [])
+    geometry, catalog = load_drawing_inputs(read)
+
+    def checked(layout, not_kept):
+        differs = drawing_match.DrawnNets(layout, layout.geometry).differences(read.steps.points, catalog)
+        return PlannedLayout(layout, None, not_kept, fresh, differs)
+
+    if earlier_path is None or EDITABLE_DRAWING.why_not_written(fresh):
+        return checked(fresh, [])  # no Wokwi diagram is written, so no earlier one is kept
+    earlier = kept_moves.EarlierDiagram.read(earlier_path, geometry.surface.type)
+    if earlier is None:
+        return checked(fresh, [])
+    if earlier.why_unread:
+        return checked(fresh, [kept_moves.NotKeptResult(
+            Path(earlier_path).name, kept_moves.UNREADABLE,
+            kept_moves.MESSAGES[kept_moves.UNREADABLE] % earlier.why_unread)])
+    placement = kept_moves.KeepMovesFirstFitPartPlacement(geometry, earlier, catalog)
+    jumpers = kept_moves.KeepMovesJoinRouter(earlier)
+    try:
+        layout = drawing.BreadboardPlanner(geometry, catalog, placement, jumpers).plan(read.steps)
+        default = None
+    except drawing.NotDrawnError:
+        layout, default = fresh, kept_moves.NO_ROOM
+    drawn = record.drawn_jumpers if record and not record.why_unread else None
+    named = kept_moves.name_parts_not_kept(earlier, layout, fresh, placement.reasons, default)
+    named += kept_moves.name_jumpers_not_kept(earlier, layout, fresh, jumpers.reasons, geometry, drawn, default)
+    return checked(layout, named)
+
+
+#: What `plan_in` gives: the PlannedLayout, the path of the earlier diagram it read, and the earlier wiring record (a
+#: WiringLog, whose `why_unread` says when it could not be read).
+PlannedInFolder = collections.namedtuple("PlannedInFolder", "planned earlier_path record")
+
+
+def plan_in(read, folder):
+    """PlannedInFolder: the layout of `read` planned as the next build in `folder` plans it, keeping the person's moves
+    of the earlier `breadboard.json` there and reading its wiring record. It reads and writes nothing else."""
+    earlier_path = Path(folder) / EDITABLE_DRAWING.FILE_NAME
+    record = bench_changes.WiringLog.read(bench_changes.WiringLogStore(Path(folder)).path)
+    return PlannedInFolder(plan_once(read, earlier_path, record), earlier_path, record)

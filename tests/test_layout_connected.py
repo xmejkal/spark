@@ -20,7 +20,7 @@ from spark.core.codes import Code  # noqa: E402
 from spark.core.disjoint_sets import DisjointSets  # noqa: E402
 from spark.layout.connected import ConnectedGroups, DifferenceResult  # noqa: E402
 from spark.layout.joins import KINDS, Join  # noqa: E402
-from spark.layout.layout_codes import CODES, JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED  # noqa: E402
+from spark.layout.layout_codes import CODES, JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED, SAME_PINS_CODES, UNKNOWN_SURFACE  # noqa: E402
 from spark.layout.surface import Hole  # noqa: E402
 
 
@@ -95,7 +95,8 @@ class TheJoinTest(unittest.TestCase):
 
 class TheThreeCodesTest(unittest.TestCase):
     def test_the_check_s_codes_are_codes_in_snake_case(self):
-        self.assertEqual(sorted(CODES), ["joined_to_other", "joined_to_unused", "not_joined"])
+        self.assertEqual(sorted(SAME_PINS_CODES), ["joined_to_other", "joined_to_unused", "not_joined"])
+        self.assertEqual(sorted(CODES), sorted(SAME_PINS_CODES + (UNKNOWN_SURFACE,)))
         self.assertEqual([type(code) for code in (NOT_JOINED, JOINED_TO_OTHER, JOINED_TO_UNUSED)], [Code, Code, Code])
         self.assertEqual(NOT_JOINED.fix, "wire from the sheet's steps, not from the drawing")
 

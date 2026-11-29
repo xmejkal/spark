@@ -1153,5 +1153,18 @@ class TheSheetShowsItTest(unittest.TestCase):
         self.assertFalse((project / "breadboard.svg").exists())
 
 
+class TheViewBoxTest(unittest.TestCase):
+    """P1237 (F2): `view_box(scene)` is the picture's viewBox, public for show-layout's `--svg`, and it counts the note's
+    lines under the board itself."""
+
+    def test_the_view_box_is_the_svg_s_view_box_on_a_scene_with_notes(self):
+        from test_breadboard_scene import walk_scene
+        scene = walk_scene()
+        self.assertTrue(scene.notes())
+        diagram = svg_diagram.SvgBreadboardDiagram()
+        drawn = [float(number) for number in ElementTree.fromstring(diagram.text(scene)).get("viewBox").split()]
+        self.assertEqual([float(number) for number in diagram.view_box(scene)], drawn)
+
+
 if __name__ == "__main__":
     unittest.main()

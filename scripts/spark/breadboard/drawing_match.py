@@ -26,7 +26,7 @@ MESSAGES = {
 
 
 class DrawingDiffersResult(collections.namedtuple("DrawingDiffersResult", "subject code why")):
-    """Result: one end the drawing joins differently from the points, with a code from `layout_codes.CODES` and the
+    """Result: one end the drawing joins differently from the points, with a code from `layout_codes.SAME_PINS_CODES` and the
     reason a person reads."""
 
     __slots__ = ()

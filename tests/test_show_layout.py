@@ -1,0 +1,212 @@
+"""
+P1237 L1: `show-layout`, the read half of design row 12. `ShowLayout` is thin over `kind_for` and a `SurfaceKind`; it
+answers the scene of schema 1 (`surface_kind.SCENE_SCHEMA`), masks its paths through `privacy_for`, refuses a surface
+id the project has no surface of, and prints one line per part and per join in its text view.
+
+    SPARK_HOME=<scratch> python3 -m unittest tests.test_show_layout
+"""
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import layout  # noqa: E402
+from fakes import FakeOutsideWorld  # noqa: E402
+from spark import operation_catalogue  # noqa: E402
+from spark.core import outcomes  # noqa: E402
+from spark.core.result import Finding  # noqa: E402
+from spark.layout import layout_operations, surface_kind  # noqa: E402
+from spark.layout.kind_for import kind_for  # noqa: E402
+from spark.layout.show_layout import ShowLayout  # noqa: E402
+from spark.layout.surface_kind import SurfaceKind  # noqa: E402
+from spark.records.paths_privacy import paths_privacy  # noqa: E402
+
+DATA = ROOT / "tests" / "data" / "breadboard"
+#: The words of JSON Schema the walker knows: SCENE_SCHEMA uses no other.
+WORDS = {"type", "required", "properties", "items", "enum", "const", "minItems", "maxItems"}
+TYPES = {"object": dict, "array": list, "string": str, "integer": int, "number": (int, float), "boolean": bool,
+         "null": type(None)}
+
+
+def schema_errors(value, schema, at="data"):
+    """Each place where `value` breaks `schema`, read with the eight WORDS only; an unknown word is an error too."""
+    errors = ["%s: the schema word %s is not known" % (at, word) for word in set(schema) - WORDS]
+    kinds = schema.get("type")
+    if kinds is not None:
+        kinds = kinds if isinstance(kinds, list) else [kinds]
+        held = [kind for kind in kinds if isinstance(value, TYPES[kind])
+                and not (kind in ("integer", "number") and isinstance(value, bool))]
+        if not held:
+            return errors + ["%s: %r is no %s" % (at, value, "/".join(kinds))]
+    if "const" in schema and value != schema["const"]:
+        errors.append("%s: %r is not %r" % (at, value, schema["const"]))
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append("%s: %r is not one of %r" % (at, value, schema["enum"]))
+    if isinstance(value, dict):
+        errors += ["%s: %s is missing" % (at, key) for key in schema.get("required", ()) if key not in value]
+        for key, inner in schema.get("properties", {}).items():
+            errors += schema_errors(value[key], inner, "%s.%s" % (at, key)) if key in value else []
+    if isinstance(value, list):
+        errors += ["%s: %d items, fewer than %d" % (at, len(value), schema["minItems"])
+                   for _ in [0] if "minItems" in schema and len(value) < schema["minItems"]]
+        errors += ["%s: %d items, more than %d" % (at, len(value), schema["maxItems"])
+                   for _ in [0] if "maxItems" in schema and len(value) > schema["maxItems"]]
+        for index, item in enumerate(value):
+            errors += schema_errors(item, schema["items"], "%s[%d]" % (at, index)) if "items" in schema else []
+    return errors
+
+
+class FakeKind(SurfaceKind):
+    """A SurfaceKind with a scene of one part and one join, and the findings and notes a test gives."""
+
+    name = "fake"
+
+    def __init__(self, findings=(), notes=()):
+        self.given_findings, self.given_notes, self.asked = list(findings), list(notes), []
+
+    def read(self, project):
+        return "read"
+
+    def plan(self, project, read):
+        return "plan"
+
+    def scene(self, read, plan, all_holes, svg):
+        self.asked.append((all_holes, svg))
+        return {"schema": 1, "surface": {"id": "fake", "kind": "fake", "record": None}, "surfaces": [],
+                "holes": [{"name": "1t.a", "group": "1t", "at": [1.0, 2.0], "taken_by": {"part": "Btn"}}],
+                "parts": [{"id": "Btn", "step": 2, "turn": 90, "pins": [{"pin": "1.l", "hole": "1t.a"}]},
+                          {"id": "board", "step": 1, "turn": 0, "pins": []}],
+                "joins": [{"kind": "jumper", "holes": ["14t.a", "45b.f"], "ends": ["board A5", "R1 end 1"], "step": 7}],
+                "steps": [{"number": 1, "words": "place the board"}]}
+
+    def findings(self, plan):
+        return self.given_findings
+
+    def notes(self, plan):
+        return self.given_notes
+
+
+def run(operation, **values):
+    values = dict({"project": Path("."), "surface": "breadboard", "holes": "taken", "svg": False}, **values)
+    return operation.run(outside=FakeOutsideWorld(), **values)
+
+
+def run_cli(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), contextlib.redirect_stdout(out), \
+            contextlib.redirect_stderr(err):
+        code = layout.main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+class TheOperationTest(unittest.TestCase):
+    def test_it_hands_the_flags_to_the_kind_and_answers_its_scene(self):
+        kind = FakeKind()
+        result = run(ShowLayout(kind_for=lambda surface: kind), holes="all", svg=True)
+        self.assertEqual((kind.asked, result.status(), result.data["parts"][0]["id"]), ([(True, True)], outcomes.OK, "Btn"))
+
+    def test_the_text_view_lists_each_part_and_each_join(self):
+        lines = run(ShowLayout(kind_for=lambda surface: FakeKind())).lines
+        self.assertEqual(lines, ["fake: 2 parts, 1 joins, 1 holes taken", "  Btn, turned 90: 1.l in 1t.a",
+                                 "  board, not turned: no pins", "  step 7, board A5 to R1 end 1: 14t.a, 45b.f"])
+
+    def test_the_kind_s_findings_and_notes_reach_the_result(self):
+        found = Finding(outcomes.PROBLEMS, "R1 end 1", "not_joined", "R1 end 1 is not joined", "wire from the sheet's steps")
+        note = {"subject": "LedRed5mm", "code": "pin-off-holes", "sentence": "LedRed5mm: its pin A is not over a hole"}
+        result = run(ShowLayout(kind_for=lambda surface: FakeKind([found], [note])))
+        self.assertEqual((result.status(), result.notes), (outcomes.PROBLEMS, [note]))
+
+    def test_the_keys_are_the_schema_s_and_the_schema_is_the_data_schema(self):
+        self.assertEqual(ShowLayout.data_keys, tuple(surface_kind.SCENE_SCHEMA["properties"]))
+        self.assertIs(ShowLayout().data_schema(), surface_kind.SCENE_SCHEMA)
+        self.assertIs(operation_catalogue.CATALOGUE["show-layout"], ShowLayout)
+        self.assertEqual(layout_operations.OPERATIONS, {"show-layout": ShowLayout})
+
+
+class TheTextViewWhenItStopsTest(unittest.TestCase):
+    """The review of #2014: a run that stops says why in its text view, not 0 bytes or one bare line."""
+
+    def test_an_unbuilt_project_says_why_and_its_fix_in_the_text_view(self):
+        project = Path(tempfile.mkdtemp())
+        shutil.copy(DATA / "button-light-xiao" / "requirements.json", project / "requirements.json")
+        code, out, _ = run_cli(["show", "--project", str(project)])
+        self.assertEqual(code, 2)
+        self.assertIn("nothing is built at", out)
+        self.assertIn("check_spine.py", out)
+        self.assertNotIn(str(project), out)
+
+    def test_a_stopped_plan_and_a_note_are_in_the_text_view_with_the_fix(self):
+        class Stopped(FakeKind):
+            def scene(self, read, plan, all_holes, svg):
+                return dict(super().scene(read, plan, all_holes, svg), holes=None, parts=None, joins=None)
+
+        found = Finding(outcomes.COULD_NOT_RUN, "Motor", "no_drawing_fact", "nothing says how to draw Motor",
+                        "research.py --part dc-motor --project . asks for the physical facts that draw it")
+        note = {"subject": "LedRed5mm", "code": "pin-off-holes", "sentence": "LedRed5mm: its pin A is not over a hole"}
+        lines = run(ShowLayout(kind_for=lambda surface: Stopped([found], [note]))).lines
+        self.assertEqual(lines, ["fake: no layout planned", "  Motor: nothing says how to draw Motor",
+                                 "    fix: research.py --part dc-motor --project . asks for the physical facts that draw it",
+                                 "  LedRed5mm: its pin A is not over a hole"])
+
+
+class TheBreadboardThroughTheCliTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.project = Path(tempfile.mkdtemp()) / "button-light-xiao"
+        shutil.copytree(DATA / "button-light-xiao", cls.project)
+        cls.code, out, _ = run_cli(["show", "--project", str(cls.project), "--svg", "--json"])
+        cls.envelope = json.loads(out)
+
+    def test_a_real_svg_answer_holds_every_data_key_and_meets_the_schema(self):
+        self.assertEqual((self.code, self.envelope["status"], self.envelope["op"]), (0, "ok", "show-layout"))
+        self.assertEqual(tuple(self.envelope["data"]), ShowLayout.data_keys)
+        self.assertEqual(schema_errors(self.envelope["data"], surface_kind.SCENE_SCHEMA), [])
+
+    def test_the_walker_sees_a_broken_answer(self):
+        broken = dict(self.envelope["data"], schema=2, joins=[{"kind": "rope", "holes": [], "ends": [], "step": "7"}])
+        self.assertEqual(schema_errors(broken, surface_kind.SCENE_SCHEMA),
+                         ["data.schema: 2 is not 1", "data.joins[0].kind: 'rope' is not one of ['jumper', 'bare-wire', 'bridge']",
+                          "data.joins[0].ends: 0 items, fewer than 1", "data.joins[0].step: '7' is no integer"])
+
+    def test_an_absolute_project_with_no_build_shows_no_home_path_and_the_run_is_masked(self):
+        # D9: the CLI masks through privacy_for, the paths mask the audit and the flow share; a server reaches the
+        # Operation only through a runner that passes it (R1, R2)
+        self.assertIs(ShowLayout.privacy_for, paths_privacy)
+        project = Path(tempfile.mkdtemp())
+        shutil.copy(DATA / "button-light-xiao" / "requirements.json", project / "requirements.json")
+        code, out, _ = run_cli(["show", "--project", str(project), "--json"])
+        envelope = json.loads(out)
+        self.assertEqual((code, envelope["status"], [item["code"] for item in envelope["unchecked"]]),
+                         (2, "could-not-run", ["not_built"]))
+        self.assertNotIn(str(Path.home()), out)
+        self.assertNotIn(str(project), out)
+        masked = ShowLayout.privacy_for(project).mask_text("%s/dist/board/circuit.json" % project)
+        self.assertEqual(masked, "dist/board/circuit.json")
+
+    def test_an_unknown_surface_could_not_run_with_its_code(self):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--json"])
+        envelope = json.loads(out)
+        self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (2, ["unknown_surface"]))
+
+    def test_kind_for_gives_the_breadboard_and_refuses_another_id(self):
+        self.assertEqual(kind_for("breadboard").name, "breadboard")
+        with self.assertRaises(Exception) as raised:
+            kind_for("perfboard")
+        self.assertEqual((raised.exception.code, raised.exception.fix), ("unknown_surface", "give --surface one of: breadboard"))
+
+
+if __name__ == "__main__":
+    unittest.main()

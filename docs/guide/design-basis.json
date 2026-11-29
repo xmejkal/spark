@@ -736,6 +736,25 @@
    "network": false
   },
   {
+   "key": "op:show-layout",
+   "op": "show-layout",
+   "area": "layout",
+   "summary": "show the layout the next build draws as data: each part's holes and step, each join and each step (P1237)",
+   "effects": [],
+   "data_keys": [
+    "schema",
+    "surface",
+    "surfaces",
+    "holes",
+    "parts",
+    "joins",
+    "steps",
+    "view_box",
+    "svg"
+   ],
+   "network": false
+  },
+  {
    "key": "op:check-firmware",
    "op": "check-firmware",
    "area": "firmware",

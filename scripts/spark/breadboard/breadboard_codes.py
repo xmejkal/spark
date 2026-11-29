@@ -3,25 +3,31 @@ The reasons `sheet.write` writes no sheet that are the sheet's own, each a code 
 a part's picture breaks (P946, `PICTURE_CODES`), all in `CODES`. The four codes of a build that cannot be read are
 `design_codes`' since P1380.
 
-A leaf: it imports nothing of spark. Each refusal names its code, so an agent decides on the code and never on the English
-sentence (no magic strings, P260). A NotBuiltError carries its code, and `sheet.refusal_code` gives the code of each error
-`main` catches. breadboard.py has no `--json`, so the codes wait in the library for the Operation that comes later. A
-drawing not written has its own codes, in drawing.CODES.
+A leaf: it imports nothing of spark but the core's leaf `codes`. Each refusal names its code, so an agent decides on the
+code and never on the English sentence (no magic strings, P260). A NotBuiltError carries its code, and
+`planned_layout.refusal_code` gives the code of each error `main` catches. The three outside codes are Codes with their
+fix since `show-layout` answers them in its JSON (P1237); breadboard.py has no `--json`. A drawing not written has its
+own codes, in drawing.CODES.
 
 STORE_PROBLEM is also board_codes', as an equal literal in two leaves, with the same meaning.
 """
 
 
+from spark.core.codes import Code
+
 # --- MVP ---
 #: The errors from outside that main catches: each asks for another fix.
-REQUIREMENTS_UNUSABLE, STORE_PROBLEM, FILE_UNUSABLE = "requirements_unusable", "store_problem", "file_unusable"
+REQUIREMENTS_UNUSABLE = Code(
+    "requirements_unusable", "the requirements file cannot be loaded as a design: a part, a board or a field is wrong",
+    "fix the part, the board or the field that the sentence names in requirements.json, then run again")
+STORE_PROBLEM = Code("store_problem", "spark's store cannot be read or written",
+                     "check that spark's store (SPARK_HOME) can be read and written, then run again")
+FILE_UNUSABLE = Code(
+    "file_unusable", "a file the sheet reads or writes cannot be opened: its path, its folder or its permissions",
+    "check the path that the sentence names, its folder and its permissions, then run again")
 
 #: Each code and the one sentence that says what it means.
-CODES = {
-    REQUIREMENTS_UNUSABLE: "the requirements file cannot be loaded as a design: a part, a board or a field is wrong",
-    STORE_PROBLEM: "spark's store cannot be read or written",
-    FILE_UNUSABLE: "a file the sheet reads or writes cannot be opened: its path, its folder or its permissions",
-}
+CODES = {code: code.meaning for code in (REQUIREMENTS_UNUSABLE, STORE_PROBLEM, FILE_UNUSABLE)}
 
 #: The rules a part's picture breaks (P946, `picture_check.PictureCheck`): a picture that breaks one is not kept, and a
 #: kept one that breaks one is not drawn.

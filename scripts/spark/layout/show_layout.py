@@ -1,0 +1,105 @@
+"""
+`show-layout` (P1237, design row 12, the read half): the planned layout of a project's surface as data, the scene of
+schema 1 (`surface_kind.SCENE_SCHEMA`). It is thin over `kind_for` and the surface's `SurfaceKind`: the kind reads the
+build, plans as the next build does and writes the scene. It reads and never writes. `layout.py show` is its CLI.
+"""
+
+from spark.core.errors import SparkError
+from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
+from spark.core.result import Finding, Headline, OperationResult
+from spark.core.text_guards import printable
+from spark.layout import kind_for as kind_for_module
+from spark.layout import surface_kind
+from spark.records.paths_privacy import paths_privacy
+
+# --- MVP ---
+#: The values of --holes: only the holes a part or a join takes, or every hole of the surface.
+TAKEN, ALL = "taken", "all"
+#: The text view's lines (D12): the count, one line per part, one per join.
+COUNT_LINE = "%s: %d parts, %d joins, %d holes taken"
+STOPPED_LINE = "%s: no layout planned"
+PART_LINE, JOIN_LINE = "  %s, %s: %s", "  step %d, %s: %s"
+#: The text view of a finding (its subject, when it has one, and its sentence, then its fix) and of a note.
+FINDING_LINE, FIX_LINE, NOTE_LINE = "  %s", "    fix: %s", "  %s"
+#: The status line of a run that could not read the project or its surface: the finding under it says why.
+REFUSED_HEADLINE = "no layout is shown: the project or its surface cannot be read"
+
+
+def write_text_lines(scene):
+    """The text view of a scene, from its dict alone, so it knows no kind: the count, then each part's turn and pins,
+    then each join's step, ends and holes, each through `printable`."""
+    surface = scene["surface"]["id"]
+    if scene["parts"] is None:
+        return [printable(STOPPED_LINE % surface)]
+    taken = sum(1 for hole in scene["holes"] if hole["taken_by"])
+    lines = [COUNT_LINE % (surface, len(scene["parts"]), len(scene["joins"]), taken)]
+    for part in scene["parts"]:
+        turned = "turned %d" % part["turn"] if part["turn"] else "not turned"
+        pins = ", ".join("%s in %s" % (pin["pin"], pin["hole"]) for pin in part["pins"]) or "no pins"
+        lines.append(PART_LINE % (part["id"], turned, pins))
+    lines += [JOIN_LINE % (join["step"], " to ".join(join["ends"]), ", ".join(join["holes"])) for join in scene["joins"]]
+    return [printable(line) for line in lines]
+
+
+def write_finding_lines(findings, notes):
+    """The text view of the findings and the notes of a run, under the scene's lines: each finding's subject and
+    sentence, then its fix, then each note's sentence, each through `printable`."""
+    lines = []
+    for found in findings:
+        lines.append(FINDING_LINE % ("%s: %s" % (found.subject, found.sentence) if found.subject else found.sentence))
+        lines += [FIX_LINE % found.fix] if found.fix else []
+    lines += [NOTE_LINE % note["sentence"] for note in notes]
+    return [printable(line) for line in lines]
+
+
+class ShowLayout(Operation):
+    """
+    Operation: the planned layout of one surface of a project as the scene of schema 1, with the kind's findings (a
+    plan that stopped, a drawing that joins differently) and its notes (a person's move it could not keep). `kind_for`
+    gives the SurfaceKind of a surface id: the real one unless a test gives another.
+    """
+
+    name = "show-layout"
+    summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step "
+               "(P1237)")
+    details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins and steps,
+and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds). A hole's taken_by is
+{"part": ID}, {"join": STEP} or null. When the plan stops, holes, parts and joins are null.
+
+After you move a part in Wokwi and before the next build, this shows the moved part, as the next build will draw it.
+
+--holes all lists every hole, about 50 KB more; --svg adds the picture, 20 to 66 KB, and its view_box. A call for
+Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
+
+To wire the board, follow the steps in breadboard.md. To change where a part goes, layout.py edit comes later (P1237)."""
+    arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
+                 Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
+                          % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
+                 Argument(("--holes",), "holes", str, "taken: only the holes a part or a join takes (the default); all: "
+                          "every hole", TAKEN, choices=(TAKEN, ALL)),
+                 Argument(("--svg",), "svg", bool, "add the picture, the sheet's breadboard.svg, and its view_box"),
+                 COMMON_ARGUMENTS["json"])
+    effects = (READS,)
+    data_keys = tuple(surface_kind.SCENE_SCHEMA["properties"])
+    privacy_for = staticmethod(paths_privacy)
+
+    def __init__(self, kind_for=None):
+        self.kind_for = kind_for or kind_for_module.kind_for
+
+    def data_schema(self):
+        """The JSON Schema of `data` (C5): the scene of schema 1, for a frontend that describes the answer."""
+        return surface_kind.SCENE_SCHEMA
+
+    def run(self, project, surface=kind_for_module.DEFAULT_SURFACE, holes=TAKEN, svg=False, *, outside):
+        try:
+            kind = self.kind_for(surface)
+            read = kind.read(project)
+            plan = kind.plan(project, read)
+        except SparkError as refused:  # its status line and its finding say why, also in the text view
+            found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
+            return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
+        scene = kind.scene(read, plan, holes == ALL, svg)
+        findings, notes = kind.findings(plan), kind.notes(plan)
+        lines = write_text_lines(scene) + write_finding_lines(findings, notes)
+        return OperationResult(scene, findings, lines=lines, notes=notes or None)
+# --- end MVP ---

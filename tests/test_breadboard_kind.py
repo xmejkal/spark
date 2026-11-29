@@ -1,0 +1,205 @@
+"""
+P1237 L1: the breadboard's SurfaceKind, `BreadboardSurfaceKind`, and its Renderer `BreadboardJsonScene`. It reads a
+built project, plans its layout as the next build does (keeping the person's moves in Wokwi), and gives the scene as
+data, schema 1: the taken holes or all of them, each part's pins and step, each join's holes and step, the steps, and
+with `--svg` the view box and the sheet's own picture.
+
+    SPARK_HOME=<scratch> python3 -m unittest tests.test_breadboard_kind
+"""
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from spark.breadboard import drawing, drawing_match, planned_layout, wiring_steps  # noqa: E402
+from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
+from spark.breadboard.json_scene import BreadboardJsonScene  # noqa: E402
+from spark.core import outcomes  # noqa: E402
+from spark.core.errors import SparkError  # noqa: E402
+from spark.layout import surface_kind  # noqa: E402
+from spark.layout.layout_codes import NOT_JOINED  # noqa: E402
+from test_breadboard_keep import (BUTTON_ONLY, FULL, PITCH_PX, build, change_requirements, diagram, edit, holes_of,  # noqa: E402
+                                  move, new_project)
+from test_breadboard_match import moved  # noqa: E402
+
+DATA = ROOT / "tests" / "data" / "breadboard"
+
+
+def in_store():
+    return mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()})
+
+
+def shown(project, all_holes=False, svg=False, kind=None):
+    """(scene, findings, notes) of the breadboard's kind on `project`, in an empty store."""
+    kind = kind or BreadboardSurfaceKind()
+    with in_store():
+        read = kind.read(project)
+        plan = kind.plan(project, read)
+        return kind.scene(read, plan, all_holes, svg), kind.findings(plan), kind.notes(plan)
+
+
+def copied(fixture):
+    project = Path(tempfile.mkdtemp()) / fixture
+    shutil.copytree(DATA / fixture, project)
+    return project
+
+
+class TheKeptMoveTest(unittest.TestCase):
+    """D2: after a person's move in Wokwi and a change of the requirements, the kind shows what the next build draws:
+    each part's pins and each join are those of the rebuilt breadboard.json, and its picture is breadboard.svg."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = new_project(BUTTON_ONLY)
+        build(cls.project)
+        edit(cls.project, move("TactileButton", dx=4 * PITCH_PX))
+        change_requirements(cls.project, FULL)
+        cls.scene, cls.findings, cls.notes = shown(cls.project, svg=True)
+        with in_store():
+            cls.alone = planned_layout.plan_layout(planned_layout.read_build(cls.project / "requirements.json"))
+        cls.written = build(cls.project)
+
+    def test_each_part_s_pins_are_the_holes_of_the_rebuilt_breadboard_json(self):
+        self.assertEqual(self.written.not_kept, [])
+        for part in self.scene["parts"]:
+            with self.subTest(part=part["id"]):
+                self.assertEqual({pin["pin"]: pin["hole"] for pin in part["pins"]},
+                                 {pin: hole.name for pin, hole in holes_of(self.project, part["id"]).items()})
+
+    def test_each_join_s_holes_are_a_connection_of_the_rebuilt_breadboard_json(self):
+        drawn = {frozenset(end.split(":", 1)[1] for end in connection[:2]) for connection in diagram(self.project)["connections"]}
+        self.assertEqual({frozenset(join["holes"]) for join in self.scene["joins"]}, drawn)
+
+    def test_the_svg_is_the_sheet_s_breadboard_svg_byte_for_byte(self):
+        self.assertEqual(self.scene["svg"], (self.project / "breadboard.svg").read_text())
+
+    def test_the_moved_button_is_not_where_a_plan_made_alone_puts_it(self):
+        alone = next(part for part in self.alone.parts if part.id == "TactileButton")
+        shown_pins = next(part for part in self.scene["parts"] if part["id"] == "TactileButton")["pins"]
+        self.assertNotEqual({pin["pin"]: pin["hole"] for pin in shown_pins},
+                            {pin: hole.name for pin, hole in alone.holes.items()})
+
+    def test_the_plan_names_no_finding_and_no_note(self):
+        self.assertEqual((self.findings, self.notes), ([], []))
+
+
+class TheSceneTest(unittest.TestCase):
+    """D4: the keys of schema 1, the taken holes or all of them, a part's step and a join's step."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = copied("button-light-xiao")
+        cls.taken, _, _ = shown(cls.project)
+        cls.every, _, _ = shown(cls.project, all_holes=True, svg=True)
+
+    def test_the_default_answer_has_the_keys_of_schema_1_and_no_svg(self):
+        self.assertEqual(list(self.taken), ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps"])
+        self.assertEqual((self.taken["schema"], self.taken["surface"], self.taken["surfaces"]),
+                         (1, {"id": "breadboard", "kind": "breadboard", "record": None}, []))
+
+    def test_the_svg_answer_adds_the_view_box_and_the_picture(self):
+        self.assertEqual(list(self.every), list(surface_kind.SCENE_SCHEMA["properties"]))
+        self.assertEqual(len(self.every["view_box"]), 4)
+        self.assertTrue(self.every["svg"].startswith("<svg"))
+
+    def test_the_default_lists_only_the_taken_holes_and_all_holes_lists_every_one(self):
+        self.assertTrue(all(hole["taken_by"] for hole in self.taken["holes"]))
+        self.assertEqual(len(self.every["holes"]), 400)
+        self.assertEqual([hole for hole in self.every["holes"] if hole["taken_by"]], self.taken["holes"])
+
+    def test_a_part_s_hole_names_the_part_and_a_join_s_hole_names_its_step(self):
+        taken = {hole["name"]: hole["taken_by"] for hole in self.taken["holes"]}
+        for part in self.taken["parts"]:
+            self.assertTrue(all(taken[pin["hole"]] == {"part": part["id"]} for pin in part["pins"]), part["id"])
+        for join in self.taken["joins"]:
+            self.assertTrue(all(taken[hole] == {"join": join["step"]} for hole in join["holes"]), join["step"])
+        self.assertTrue(all(len(hole["at"]) == 2 for hole in self.taken["holes"]))
+
+    def test_each_part_carries_the_step_that_puts_it_in_and_the_steps_count_from_1(self):
+        steps = {part["id"]: part["step"] for part in self.taken["parts"]}
+        self.assertEqual(steps, {wiring_steps.THE_BOARD: 1, "TactileButton": 2, "LedRed5mm": 3, "R1": 4})
+        self.assertEqual([step["number"] for step in self.taken["steps"]], list(range(1, len(self.taken["steps"]) + 1)))
+        self.assertTrue(all(join["kind"] == "jumper" and 1 <= len(join["ends"]) <= 2 for join in self.taken["joins"]))
+
+
+class TheFindingsTest(unittest.TestCase):
+    """D11: a plan that stops, a drawing that joins differently, a move not kept and a build that cannot be read."""
+
+    def setUp(self):
+        self.project = copied("button-light-xiao")
+
+    def planned(self, layout=None, stopped=None):
+        """(read, a PlannedLayout made by hand): the layout given, or what stopped it, with each end it joins differently
+        from the points, as `plan_once` checks it."""
+        kind = BreadboardSurfaceKind()
+        with in_store():
+            read = kind.read(self.project)
+            if stopped:
+                return read, planned_layout.PlannedLayout(None, stopped, [])
+            _, catalog = planned_layout.load_drawing_inputs(read)
+            differs = drawing_match.DrawnNets(layout, layout.geometry).differences(read.steps.points, catalog)
+        return read, planned_layout.PlannedLayout(layout, None, [], layout, differs)
+
+    def test_no_hole_left_is_a_problem_and_its_layout_keys_are_null(self):
+        kind = BreadboardSurfaceKind()
+        read, plan = self.planned(stopped=drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT, "R1"))
+        self.assertEqual([(found.severity, found.code, found.subject) for found in kind.findings(plan)],
+                         [(outcomes.PROBLEMS, drawing.NO_HOLE_LEFT, "R1")])
+        scene = kind.scene(read, plan, False, True)
+        self.assertEqual([scene[key] for key in ("holes", "parts", "joins", "view_box", "svg")], [None] * 5)
+
+    def test_another_stop_could_not_run_and_a_missing_drawing_fact_names_its_record(self):
+        kind = BreadboardSurfaceKind()
+        _, plan = self.planned(stopped=drawing.NotDrawnError("no facts", drawing.NO_DRAWING_FACT, "Motor", "dc-motor"))
+        _, bare = self.planned(stopped=drawing.NotDrawnError("no facts", drawing.NO_DRAWING_FACT, "Motor"))
+        self.assertEqual([(found.severity, found.code, found.fix) for found in kind.findings(plan)],
+                         [(outcomes.COULD_NOT_RUN, drawing.NO_DRAWING_FACT, drawing.NO_DRAWING_FACT.fix % "dc-motor")])
+        self.assertEqual([found.fix for found in kind.findings(bare)], ["wire from the steps in breadboard.md: spark draws no layout of this circuit"])
+
+    def test_a_planted_difference_is_one_problem_with_its_code(self):
+        with in_store():
+            layout = planned_layout.plan_layout(planned_layout.read_build(self.project / "requirements.json"))
+        _, plan = self.planned(layout=moved(layout, 5, "29b.f"))
+        self.assertEqual([(found.severity, found.code, found.subject) for found in BreadboardSurfaceKind().findings(plan)],
+                         [(outcomes.PROBLEMS, NOT_JOINED, "R1 end 1")])
+
+    def test_a_move_that_cannot_stay_is_one_note_with_its_code(self):
+        build(self.project)
+        edit(self.project, move("LedRed5mm", dy=-500))
+        _, findings, notes = shown(self.project)
+        self.assertEqual(findings, [])
+        self.assertEqual([(note["subject"], note["code"]) for note in notes], [("LedRed5mm", "pin-off-holes")])
+        self.assertTrue(notes[0]["sentence"].startswith("LedRed5mm: "))
+
+    def test_a_project_with_no_build_could_not_run_with_its_code(self):
+        shutil.rmtree(self.project / "dist")
+        with self.assertRaises(SparkError) as raised:
+            shown(self.project)
+        self.assertEqual((raised.exception.code, raised.exception.status), ("not_built", outcomes.COULD_NOT_RUN))
+
+    def test_a_requirements_file_that_cannot_be_loaded_could_not_run_with_its_code(self):
+        (self.project / "requirements.json").write_text(json.dumps({"board": "no-such-board", "parts": []}))
+        with self.assertRaises(SparkError) as raised:
+            shown(self.project)
+        self.assertIn(raised.exception.code, ("requirements_unusable", "built_from_other_requirements"))
+        self.assertTrue(raised.exception.fix)
+
+
+class TheRendererTest(unittest.TestCase):
+    def test_the_renderer_draws_the_picture_with_the_sheet_s_svg_renderer(self):
+        self.assertIs(BreadboardJsonScene().picture, planned_layout.DRAWING_RENDERERS[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

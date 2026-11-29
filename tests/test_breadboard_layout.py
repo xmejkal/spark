@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import sheet  # noqa: E402
+from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard import drawing_catalog  # noqa: E402
 from spark.breadboard import drawing  # noqa: E402
 from spark.breadboard import wiring_steps  # noqa: E402
@@ -144,6 +145,19 @@ class TheSheetNamesTheWireColorsTest(unittest.TestCase):
         planned = planned._replace(layout=layout, scene=sheet.SCENE_MAKER.make(layout))
         self.assertIn("3 red, 4 gray (role not known), 5 green,",
                       sheet.sheet(EPAPER / "requirements.json", read=read, planned=planned))
+
+
+class ThePartAStepPutsInTest(unittest.TestCase):
+    """P1237 (F7): one function says which part a step puts in, for the sheet's holes (`StepHoles.of`) and for each
+    part's `step` in show-layout's scene."""
+
+    def test_the_board_at_step_1_a_resistor_s_leg_step_and_none_for_a_join_of_a_part_s_pin(self):
+        from spark.breadboard.drawing import find_part_put_in
+        steps = list(xiao_read().steps.anchored())
+        self.assertEqual(find_part_put_in(steps[0]), wiring_steps.THE_BOARD)
+        self.assertEqual((steps[3].act, find_part_put_in(steps[3])), ("setup", "R1"))
+        self.assertEqual((steps[9].act, find_part_put_in(steps[9])), (wiring_steps.JOIN, "R1"))
+        self.assertEqual((steps[7].subject.kind, find_part_put_in(steps[7])), ("part", None))
 
 
 class TheBreadboardTest(unittest.TestCase):
@@ -998,7 +1012,7 @@ class OnePlanPerWriteTest(unittest.TestCase):
         import shutil
         project = Path(tempfile.mkdtemp()) / "xiao"
         shutil.copytree(XIAO, project)
-        with in_store(), mock.patch.object(sheet, "_plan_layout", wraps=sheet._plan_layout) as planned:
+        with in_store(), mock.patch.object(planned_layout, "plan_layout", wraps=planned_layout.plan_layout) as planned:
             written = sheet.write(project / "requirements.json", project / "breadboard.md")
         self.assertEqual(planned.call_count, 1)
         self.assertEqual([path.name for path, _ in written.drawings],

@@ -78,13 +78,13 @@
   "replace": "        if False:\n            return None"
  },
  {
-  "file": "scripts/spark/breadboard/sheet.py",
+  "file": "scripts/spark/breadboard/planned_layout.py",
   "name": "an unreadable earlier file is not named",
   "find": "    if earlier.why_unread:",
   "replace": "    if False:"
  },
  {
-  "file": "scripts/spark/breadboard/sheet.py",
+  "file": "scripts/spark/breadboard/planned_layout.py",
   "name": "a kept plan with no room does not name the moved parts",
   "find": "layout, default = fresh, kept_moves.NO_ROOM",
   "replace": "layout, default = fresh, None"
