@@ -20,7 +20,6 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -280,12 +279,14 @@ class TheOutsideBuilderMapTest(unittest.TestCase):
         self.assertEqual([op for op in operation_catalogue.CATALOGUE if not callable(outside_builder_for(op))], [])
 
     def test_check_firmware_s_cli_hands_its_area_s_builder(self):
+        # read off the script's own call, so no mock patches run_cli (T2)
         import check_firmware
         from spark.records.tool_finder import build_tool_outside_world
-        handed = []
-        with mock.patch.object(check_firmware, "run_cli", lambda *given, **named: handed.append(named["outside_builder"]) or 0):
-            check_firmware.main([])
-        self.assertEqual(handed, [build_tool_outside_world])
+        tree = ast.parse((ROOT / "scripts" / "check_firmware.py").read_text())
+        handed = [keyword.value.id for node in ast.walk(tree) if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "run_cli"
+                  for keyword in node.keywords if keyword.arg == "outside_builder"]
+        self.assertEqual(handed, ["build_tool_outside_world"])
+        self.assertIs(check_firmware.build_tool_outside_world, build_tool_outside_world)
 
 
 def as_json(value):

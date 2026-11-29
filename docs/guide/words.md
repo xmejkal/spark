@@ -97,3 +97,14 @@ Words for the editors of the frontend epic ([P1393](https://github.com/xmejkal/s
 | layout editor | the screen that moves parts and joins on a breadboard or a perfboard | [P1397](https://github.com/xmejkal/spark/issues/2001) |
 | record editor | the screen that edits one record in the person's store, through one write Operation | [P1407](https://github.com/xmejkal/spark/issues/2019) |
 | code editor | the swappable text editor for JSON and code, a ready library behind spark's own wrapper | [P1409](https://github.com/xmejkal/spark/issues/2022) |
+
+Words for a frontend's run ([P1402](https://github.com/xmejkal/spark/issues/2009)), in `spark.core`. A frontend that is not the CLI, the MCP
+server or the local server, runs an Operation through them.
+
+| Word | Means | It is not | Where |
+|---|---|---|---|
+| runner | `CatalogueRunner(registry, outside_for, reporter, policy, tool)`, the Service that runs one Operation from its name and its JSON values: `run(op, values, yes)` gives the full envelope and the diagnostics, and `describe()` the tool list | `run_cli`, which runs from an argv and prints; `ProgramRunner`, the Adapter that runs a program | `core/catalogue_runner.py` |
+| policy | `RunPolicy`, the Strategy that says what a runner runs: `why_not` gives a refusal or None, and `make_consent` is None or the frontend's consent. The base is the MCP server's and refuses nothing. `LocalServerRunPolicy(project)` is the local server's | `Privacy`, which masks; a deploy grant | `core/catalogue_runner.py` |
+| registry | the frontend's slice of the catalogue, op to class: its allow-list. An op off it is not served | `CATALOGUE`, the whole list of every area | the frontend; `operation_catalogue.CATALOGUE` |
+| preset | the values a frontend sets itself, the local server's `project`. An Operation that takes no key of it is not served | a default, which the Operation's parser fills; a value of the request | `RunPolicy.preset` |
+| `not_served` | the core code of a run the frontend does not serve: an op off its list or with no preset key, a path in the values, or a write with no yes | `refused_no_grant` or `refused_pin`, the bench's refusals; `bad_argument`, a value the Operation cannot take | `core/codes.py` |
