@@ -5,6 +5,7 @@ imports no renderer.
 
 
 def round_px(value):
-    """A position as the file holds it: rounded once, here, and whole when it is whole."""
+    """A position as the file holds it, rounded once, here: an int when the value is whole, else a float rounded to 3
+    places."""
     value = round(value, 3)
     return int(value) if value == int(value) else value
