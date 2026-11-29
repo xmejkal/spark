@@ -347,6 +347,9 @@ class FindPassagesTest(ScratchStore):
         self.assertEqual(len(said["data"]["passages"]), 1)
         said, _ = run_parts(["--find-passages", "esp32", "sleep", "led"])
         self.assertEqual(len(said["data"]["passages"]), 10)
+        for limit in ("0", "-1"):
+            said, code = run_parts(["--find-passages", "esp32", "--limit", limit])
+            self.assertEqual((code, said["unchecked"][0]["code"], said["data"]), (2, "bad_argument", None))
 
     def test_a_project_with_its_own_parts_is_noted(self):
         run_parts(["--index-passages"])
