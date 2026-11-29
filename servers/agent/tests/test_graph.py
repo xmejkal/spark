@@ -1,11 +1,12 @@
 """
-The graph's tests (P1398 round 1): they import LangGraph, so they run only in the agent's venv (Python 3.12), from
+The graph's tests (P1398 rounds 1 and 2): they import LangGraph, so they run only in the agent's venv (Python 3.12), from
 servers/agent: `<venv>/bin/python -m unittest tests.test_graph`. On the system's Python 3.9 the import fails, and that
 failure is no skip and no pass.
 """
 
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -15,7 +16,7 @@ from pathlib import Path
 AGENT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(AGENT))
 
-from spark_agent import demo, graph, model, tools  # noqa: E402
+from spark_agent import graph, model, pending, runner, tools  # noqa: E402
 
 #: The runner's answer, as CatalogueRunner gives it.
 Answer = namedtuple("Answer", "envelope diagnostics")
@@ -76,38 +77,102 @@ class TheWalkTest(unittest.TestCase):
         self.assertEqual(walk.resume("thread-2"), [])
 
 
-class TheDemoWalkTest(unittest.TestCase):
-    """The demo's walk (P1398 step 3): the recorded model over spark's real core, on a copy of the fixture in a scratch
-    place of its own, with its own store."""
+#: The committed recording of the demo, the fixture it copies, its move and the layout record that edit-layout writes.
+WALK = AGENT / "recorded" / "button-light.json"
+FIXTURE = AGENT.parent.parent / "tests" / "data" / "breadboard" / "button-light"
+MOVE = {"part": "TactileButton", "pin": "1.l", "hole": "34t.e", "turn": 90}
+EDITS = Path(".spark") / "layout-edits.json"
 
-    @classmethod
-    def setUpClass(cls):
-        cls.scratch, cls.before = tempfile.TemporaryDirectory(), os.environ.get("SPARK_HOME")
-        cls.place = demo.DemoPlace(Path(cls.scratch.name) / demo.PLACE_NAME)
-        cls.walk, cls.messages = demo.run(cls.place, graph.Walk)
 
-    @classmethod
-    def tearDownClass(cls):
-        if cls.before is None:
+class CountingRunner:
+    """spark's real runner, counting each run as (op, values, yes)."""
+
+    def __init__(self, real):
+        self.real, self.runs = real, []
+
+    def run(self, op, values, yes=False):
+        self.runs.append((op, values, yes))
+        return self.real.run(op, values, yes)
+
+
+class TheYesTest(unittest.TestCase):
+    """The yes (P1398 round 2), on a copy of the fixture through spark's real core, with the checkpoint in SQLite: the
+    walk stops at the question with the dry run's lines, and a walk built again on the same file goes on."""
+
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.project, store = Path(self.scratch.name) / "project", Path(self.scratch.name) / "store"
+        shutil.copytree(str(FIXTURE), str(self.project))
+        store.mkdir()
+        self.runner = CountingRunner(runner.runner_for(self.project))
+        self.before, os.environ["SPARK_HOME"] = os.environ.get("SPARK_HOME"), str(store)
+        self.checkpoints, self.walks = store / "agent" / "checkpoints.sqlite", []
+
+    def tearDown(self):
+        for walk in self.walks:
+            walk.close()
+        if self.before is None:
             os.environ.pop("SPARK_HOME", None)
         else:
-            os.environ["SPARK_HOME"] = cls.before
-        cls.scratch.cleanup()
+            os.environ["SPARK_HOME"] = self.before
+        self.scratch.cleanup()
 
-    def test_the_walk_ends_with_the_recorded_answer_after_show_flow_and_show_layout_answered_ok(self):
-        recording = json.loads(demo.RECORDING.read_text())
-        self.assertEqual(self.messages[-1], {"role": "model", "answer": recording["turns"][-1]["answer"]})
-        self.assertEqual([(message["op"], message["envelope"]["status"]) for message in self.messages if message["role"] == "tool"],
-                         [("show-flow", "ok"), ("show-layout", "ok")])
+    def walk(self, recording=None):
+        """A Walk on the test's checkpoint file: a second one is built as a second process builds it."""
+        recorded = model.RecordedModel(json.loads(WALK.read_text()) if recording is None else recording)
+        built = graph.Walk.at(self.checkpoints, recorded, self.runner, tools.tools_of(self.runner.real))
+        self.walks.append(built)
+        return built
 
-    def test_the_walk_ran_with_the_demos_own_store(self):
-        self.assertEqual(os.environ["SPARK_HOME"], str(self.place.store))
+    def kept(self):
+        """The parts the layout record keeps, or None when edit-layout wrote none."""
+        record = self.project / EDITS
+        return json.loads(record.read_text())["surfaces"]["breadboard"]["parts"] if record.exists() else None
 
-    def test_a_second_run_from_the_same_checkpoint_adds_nothing(self):
-        self.assertEqual(self.walk.resume(demo.THREAD), self.messages)
+    def test_the_walk_stops_at_the_question_with_the_dry_runs_lines_and_writes_nothing(self):
+        messages = self.walk().start("move the button two holes along", "t")
+        waiting = self.walk().question("t")
+        self.assertEqual((messages[-1]["op"], messages[-1]["dry_run"]["status"], self.kept()), ("edit-layout", "ok", None))
+        self.assertEqual(waiting, pending.question_of(pending.pending_of({"id": "t3-1", "op": "edit-layout", "values": MOVE}, messages[-1]["dry_run"])))
+        self.assertEqual(waiting["why"], "Keep TactileButton, pin 1.l, in hole 34t.e on breadboard, turned 90.")
+        self.assertEqual(self.runner.runs[-2:], [("edit-layout", MOVE, False), ("edit-layout", dict(MOVE, dry_run=True), False)])
 
-    def test_the_layout_on_the_copy_is_the_fixtures_so_nothing_was_written(self):
-        self.assertFalse((self.place.project / ".spark" / "layout-edits.json").exists())
+    def test_a_yes_to_a_walk_built_again_writes_exactly_the_dry_runs_move_and_runs_nothing_else(self):
+        self.walk().start("move the button", "t")
+        runs = len(self.runner.runs)
+        messages = self.walk().resume("t", True)
+        self.assertEqual(self.runner.runs[runs:], [("edit-layout", dict(MOVE, dry_run=True), False), ("edit-layout", MOVE, True)])
+        self.assertEqual(self.kept(), [MOVE])
+        self.assertEqual([message.get("reply") or message.get("role") for message in messages[-3:]], ["yes", "tool", "model"])
+        self.assertEqual((messages[-2]["envelope"]["data"]["written"], messages[-1]["answer"]),
+                         (True, json.loads(WALK.read_text())["after_reply"]["yes"][-1]["answer"]))
+        self.assertIsNone(self.walk().question("t"))
+
+    def test_a_no_writes_nothing_and_the_model_answers_after_it(self):
+        self.walk().start("move the button", "t")
+        runs = len(self.runner.runs)
+        messages = self.walk().resume("t", False)
+        self.assertEqual((self.runner.runs[runs:], self.kept()), ([], None))
+        self.assertEqual((messages[-2]["reply"], messages[-1]["answer"]), ("no", json.loads(WALK.read_text())["after_reply"]["no"][-1]["answer"]))
+
+    def test_a_layout_changed_between_the_question_and_the_yes_refuses_the_write_and_asks_again(self):
+        self.walk().start("move the button", "t")
+        self.runner.real.run("edit-layout", dict(MOVE, hole="36t.e"), yes=True)  # another hand, between the two processes
+        messages = self.walk().resume("t", True)
+        self.assertEqual(self.kept(), [dict(MOVE, hole="36t.e")])
+        self.assertEqual((messages[-1]["changed_since"], self.walk().question("t")["why"]),
+                         (True, "Keep TactileButton, pin 1.l, in hole 34t.e on breadboard, turned 90."))
+        self.assertNotIn(("edit-layout", MOVE, True), self.runner.runs)
+
+    def test_one_write_per_model_turn(self):
+        led = {"part": "LedRed5mm", "pin": "A", "hole": "41b.f", "turn": 0}
+        recording = {"turns": [{"calls": [{"op": "edit-layout", "values": MOVE}, {"op": "edit-layout", "values": led}]}],
+                     "after_reply": {"yes": [{"answer": "done"}]}}
+        messages = self.walk(recording).start("move both", "t")
+        self.assertEqual(messages[-1], {"role": "tool", "id": "t1-2", "op": "edit-layout", "not_run": pending.ONE_WRITE})
+        self.walk(recording).resume("t", True)
+        self.assertEqual(self.kept(), [MOVE])
+        self.assertEqual([run for run in self.runner.runs if run[2]], [("edit-layout", MOVE, True)])
 
 
 if __name__ == "__main__":
