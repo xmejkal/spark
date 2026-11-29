@@ -68,7 +68,7 @@ class LocalServerRunPolicy(RunPolicy):
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_PATH, PATH_GIVEN_MESSAGE % (operation.name, ", ".join(paths)))
         if not set(effects) <= {READS, WRITES}:
             beyond = ", ".join(sorted(set(effects) - {READS, WRITES}))
-            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED, BEYOND_WRITES_MESSAGE % (operation.name, beyond))
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_BEYOND_WRITES, BEYOND_WRITES_MESSAGE % (operation.name, beyond))
         if set(effects) == {READS} or yes is True:
             return None
         return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_NEEDS_YES, NEEDS_YES_MESSAGE % operation.name)
@@ -102,7 +102,7 @@ class CatalogueRunner:
         operation = self.registry[op]()
         if set(self.policy.preset) - {argument.dest for argument in operation.arguments}:
             preset = ", ".join(sorted(self.policy.preset))
-            return operation, None, Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED, NO_PRESET_MESSAGE % (op, preset))
+            return operation, None, Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_NO_PRESET, NO_PRESET_MESSAGE % (op, preset))
         if not isinstance(values, dict):
             return operation, None, Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_AN_OBJECT_MESSAGE % op)
         try:

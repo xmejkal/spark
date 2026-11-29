@@ -167,10 +167,13 @@ class CodesTest(unittest.TestCase):
         # template, and none names a command or a route, since a core fix is every frontend's
         served, bad = "a run that this frontend does not serve", "an argument that the script cannot run with"
         self.assertEqual([(type(code), str(code), code.meaning, code.fix)
-                          for code in (codes.NOT_SERVED, codes.NOT_SERVED_PATH, codes.NOT_SERVED_NEEDS_YES, codes.BAD_ARGUMENT_VALUES)],
+                          for code in (codes.NOT_SERVED, codes.NOT_SERVED_PATH, codes.NOT_SERVED_NEEDS_YES, codes.NOT_SERVED_NO_PRESET,
+                                       codes.NOT_SERVED_BEYOND_WRITES, codes.BAD_ARGUMENT_VALUES)],
                          [(Code, "not_served", served, "pick one of the operations this frontend lists"),
                           (Code, "not_served", served, "leave out every path: this frontend sets the project and takes no other path"),
                           (Code, "not_served", served, "ask the person, then send the run again with yes set to true"),
+                          (Code, "not_served", served, "run the operation where you name its folder yourself: this frontend sets the project, and the operation takes none"),
+                          (Code, "not_served", served, "run the operation where it may run programs, touch a board or fetch: this frontend serves reads and writes only"),
                           (Code, "bad_argument", bad, "give the values as the operation's input schema lists them")])
 
 

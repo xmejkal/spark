@@ -81,6 +81,13 @@ NOT_SERVED = Code("not_served", "a run that this frontend does not serve", "pick
 NOT_SERVED_PATH = Code(NOT_SERVED, NOT_SERVED.meaning, "leave out every path: this frontend sets the project and takes no other path")
 #: A variant of NOT_SERVED: a run that writes, sent with no yes (P1402). Only the local server's policy gives it.
 NOT_SERVED_NEEDS_YES = Code(NOT_SERVED, NOT_SERVED.meaning, "ask the person, then send the run again with yes set to true")
+#: A variant of NOT_SERVED: the operation is listed, but it takes no value the frontend sets itself, the project (P1402).
+NOT_SERVED_NO_PRESET = Code(NOT_SERVED, NOT_SERVED.meaning, "run the operation where you name its folder yourself: this frontend "
+                            "sets the project, and the operation takes none")
+#: A variant of NOT_SERVED: the operation is listed, but this run reaches beyond reads and writes (P1402). Only the local
+#: server's policy gives it.
+NOT_SERVED_BEYOND_WRITES = Code(NOT_SERVED, NOT_SERVED.meaning, "run the operation where it may run programs, touch a board or "
+                                "fetch: this frontend serves reads and writes only")
 
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (BAD_ARGUMENT, CRASH, UNDECLARED_EFFECT, NEEDS_REPLY, UNKNOWN_REPLY, BAD_REPLY, INPUT_UNREADABLE,

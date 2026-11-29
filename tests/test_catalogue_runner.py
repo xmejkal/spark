@@ -40,6 +40,8 @@ NO_PATH = "leave out every path: this frontend sets the project and takes no oth
 SEND_WITH_YES = "ask the person, then send the run again with yes set to true"
 AS_THE_SCHEMA = "give the values as the operation's input schema lists them"
 REPORT_IT = "report this to the spark maintainers with the stderr traceback"
+NAME_ITS_FOLDER = "run the operation where you name its folder yourself: this frontend sets the project, and the operation takes none"
+SERVES_READS_AND_WRITES = "run the operation where it may run programs, touch a board or fetch: this frontend serves reads and writes only"
 
 
 class NoProject(Operation):
@@ -101,7 +103,7 @@ class TheRefusalsTest(unittest.TestCase):
     def test_an_op_that_takes_no_preset_key_is_not_served(self):
         item = self.refused(runner({"no-project": NoProject}, policy=preset()).run("no-project", {"where": "elsewhere"}),
                             NOT_SERVED, "no-project")
-        self.assertEqual(item["fix"], PICK_ONE)
+        self.assertEqual(item["fix"], NAME_ITS_FOLDER)
         self.assertIn("project", item["sentence"])
 
     def test_values_that_are_no_json_object_are_a_bad_argument_with_the_variant_s_fix(self):
@@ -284,7 +286,7 @@ class TheLocalServerPolicyTest(unittest.TestCase):
         for yes in (True, False):
             with self.subTest(yes=yes):
                 item = TheRefusalsTest.refused(self, self.local({"running": Running}).run("running", {}, yes=yes), NOT_SERVED, "running")
-                self.assertEqual(item["fix"], PICK_ONE)
+                self.assertEqual(item["fix"], SERVES_READS_AND_WRITES)
                 self.assertIn("runs", item["sentence"])
 
     def test_a_project_in_the_request_is_not_served_with_the_path_fix(self):
@@ -296,7 +298,7 @@ class TheLocalServerPolicyTest(unittest.TestCase):
 
     def test_an_operation_that_takes_no_project_is_not_served(self):
         item = TheRefusalsTest.refused(self, self.local({"no-project": NoProject}).run("no-project", {"where": "x"}), NOT_SERVED, "no-project")
-        self.assertEqual(item["fix"], PICK_ONE)
+        self.assertEqual(item["fix"], NAME_ITS_FOLDER)
 
 
 class TheConsentSeamTest(unittest.TestCase):
