@@ -25,6 +25,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import parts  # noqa: E402
+from spark import operation_catalogue  # noqa: E402
+from spark.core.catalogue_runner import CatalogueRunner, LocalServerRunPolicy  # noqa: E402
+from spark.core.events import TerminalReporter  # noqa: E402
+from spark.records.paths_privacy import paths_privacy  # noqa: E402
 from spark.sourcing import find_passages  # noqa: E402
 from spark.sourcing import passage_index  # noqa: E402
 from spark.sourcing import passages  # noqa: E402
@@ -361,6 +365,48 @@ class FindPassagesTest(ScratchStore):
         said, _ = run_parts(["--find-passages", "bag"])
         self.assertIn("<store>/index/passages.sqlite", said["unchecked"][0]["sentence"])
         self.assertNotIn(str(self.home.resolve()), said["unchecked"][0]["sentence"])
+
+
+class ThroughTheRunnerTest(ScratchStore):
+    """Step 5c: both Operations through CatalogueRunner under the local server's policy, as the agent and the MCP server
+    reach them: the project is preset, a read runs free, and a write needs the yes."""
+
+    def runner(self):
+        project = Path(tempfile.mkdtemp()) / "project"
+        project.mkdir()
+        return CatalogueRunner(operation_catalogue.CATALOGUE, operation_catalogue.outside_builder_for, TerminalReporter(io.StringIO()),
+                               LocalServerRunPolicy(project, privacy_for=paths_privacy), "spark-test")
+
+    def assert_no_store_path(self, envelope):
+        said = json.dumps(envelope)
+        self.assertEqual([form for form in (str(self.home), str(self.home.resolve())) if form in said], [])
+
+    def test_index_passages_needs_the_yes_and_its_dry_run_runs_with_none(self):
+        refused = self.runner().run("index-passages", {}).envelope
+        self.assertEqual((refused["status"], refused["unchecked"][0]["code"]), ("could-not-run", "needs_yes"))
+        dry = self.runner().run("index-passages", {"dry_run": True}).envelope
+        self.assertEqual((dry["status"], dry["data"]["written"]), ("ok", False))
+        self.assertFalse((self.home / "index").exists())
+        written = self.runner().run("index-passages", {}, yes=True).envelope
+        self.assertEqual((written["status"], written["data"]["written"]), ("ok", True))
+        for envelope in (refused, dry, written):
+            self.assert_no_store_path(envelope)
+
+    def test_find_passages_runs_free_with_the_preset_project(self):
+        before = self.runner().run("find-passages", {"words": ["esp32-s3"]}).envelope
+        self.assertEqual((before["status"], before["unchecked"][0]["code"], before["next"][0]["op"]), ("could-not-run", "no_passage_index", "index-passages"))
+        self.runner().run("index-passages", {}, yes=True)
+        found = self.runner().run("find-passages", {"words": ["esp32-s3", "deep", "sleep"]}).envelope
+        self.assertEqual(found["status"], "ok")
+        self.assertIn(["firebeetle2-esp32s3", "power.deep_sleep_ua"], [[hit["record"], hit["field"]] for hit in found["data"]["passages"]])
+        for envelope in (before, found):
+            self.assert_no_store_path(envelope)
+
+    def test_describe_hides_the_project(self):
+        rows = {row["op"]: row for row in self.runner().describe()["operations"]}
+        self.assertEqual(sorted(rows["find-passages"]["arguments"]), ["limit", "retriever", "words"])
+        self.assertEqual(sorted(rows["index-passages"]["arguments"]), ["dry_run"])  # the op's own bool flag is its name, as catalog's
+        self.assertEqual(rows["find-passages"]["arguments"]["retriever"]["enum"], ["keywords"])
 
 
 if __name__ == "__main__":
