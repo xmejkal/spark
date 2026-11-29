@@ -162,6 +162,51 @@ class TheTextViewWhenItStopsTest(unittest.TestCase):
                                  "  LedRed5mm: its pin A is not over a hole"])
 
 
+def shown_json(fixture, *flags):
+    """The scene of one copied fixture of tests/data/breadboard, through layout.py show --json."""
+    project = Path(tempfile.mkdtemp()) / fixture
+    shutil.copytree(DATA / fixture, project)
+    code, out, _ = run_cli(["show", "--project", str(project), "--json"] + list(flags))
+    return json.loads(out)["data"], project
+
+
+class TheHolesUnderABodyTest(unittest.TestCase):
+    """P1237 L2: with --holes all, each hole under a part's body is {"part": ID, "body": true}, rail holes too; the
+    default call lists none, and the text view's count is the same in both."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.firebeetle, cls.project = shown_json("button-light", "--holes", "all")
+        cls.firebeetle_taken, _ = shown_json("button-light")
+        cls.epaper, _ = shown_json("epaper", "--holes", "all")
+
+    @staticmethod
+    def bodies(scene):
+        return {hole["name"]: hole for hole in scene["holes"] if hole["taken_by"] and hole["taken_by"].get("body")}
+
+    def test_a_hole_under_the_board_s_body_is_marked_with_the_board(self):
+        pins = {pin["hole"] for part in self.firebeetle["parts"] for pin in part["pins"]}
+        under = self.bodies(self.firebeetle)
+        self.assertTrue(under)
+        self.assertIn({"part": "board", "body": True}, [hole["taken_by"] for hole in under.values()])
+        self.assertEqual(set(under) & pins, set())
+
+    def test_a_rail_hole_under_the_e_paper_is_marked_the_same_way(self):
+        rails = [hole for hole in self.bodies(self.epaper).values() if hole["group"] in ("tp", "tn", "bp", "bn")]
+        self.assertTrue(rails)
+        self.assertEqual(rails[0]["taken_by"], {"part": "Epaper2in9BwrMhEtLive", "body": True})
+
+    def test_the_default_call_holds_no_hole_under_a_body(self):
+        self.assertEqual(self.bodies(self.firebeetle_taken), {})
+
+    def test_the_text_view_counts_the_same_holes_in_both_modes(self):
+        _, default, _ = run_cli(["show", "--project", str(self.project)])
+        _, every, _ = run_cli(["show", "--project", str(self.project), "--holes", "all"])
+        count = [line for line in default.splitlines() if line.endswith("holes taken")]
+        self.assertEqual(count, [line for line in every.splitlines() if line.endswith("holes taken")])
+        self.assertEqual(count[0].split(", ")[-1], "%d holes taken" % len(self.firebeetle_taken["holes"]))
+
+
 class TheBreadboardThroughTheCliTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

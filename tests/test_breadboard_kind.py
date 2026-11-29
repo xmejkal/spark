@@ -116,7 +116,11 @@ class TheSceneTest(unittest.TestCase):
     def test_the_default_lists_only_the_taken_holes_and_all_holes_lists_every_one(self):
         self.assertTrue(all(hole["taken_by"] for hole in self.taken["holes"]))
         self.assertEqual(len(self.every["holes"]), 400)
-        self.assertEqual([hole for hole in self.every["holes"] if hole["taken_by"]], self.taken["holes"])
+        # P1237 L2: --holes all also marks the holes under a body ({"part": ID, "body": true}), which the default leaves out
+        self.assertEqual([hole for hole in self.every["holes"] if hole["taken_by"] and not hole["taken_by"].get("body")],
+                         self.taken["holes"])
+        self.assertTrue(any(hole["taken_by"] and hole["taken_by"].get("body") is True for hole in self.every["holes"]))
+        self.assertFalse(any("body" in hole["taken_by"] for hole in self.taken["holes"]))
 
     def test_a_part_s_hole_names_the_part_and_a_join_s_hole_names_its_step(self):
         taken = {hole["name"]: hole["taken_by"] for hole in self.taken["holes"]}

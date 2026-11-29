@@ -14,11 +14,31 @@ Hole = collections.namedtuple("Hole", "name x y group column cell", defaults=(No
 class Surface:
     """
     Value: the holes of one board and which are joined inside it. A group is the holes joined inside the board: on a
-    breadboard a row of five or a rail, on a perfboard one pad.
+    breadboard a row of five or a rail, on a perfboard one pad. `pin_holes` are the holes a part's pin may take, every
+    hole unless the board says fewer (a breadboard's terminal holes, P1237 L2). One {cell: hole} index serves both
+    lookups; two holes on one cell are a planner fault. A hole with no cell stays out of the index.
     """
 
-    def __init__(self, holes):
+    def __init__(self, holes, pin_holes=None):
         self.holes = list(holes)
+        self.pin_holes = self.holes if pin_holes is None else list(pin_holes)
+        self.cells = {}
+        for hole in self.holes:
+            if hole.cell is not None and hole.cell in self.cells:
+                raise LayoutError("holes %s and %s lie on one cell %s" % (self.cells[hole.cell].name, hole.name, hole.cell),
+                                  PLANNER_FAULT, hole.name)
+            if hole.cell is not None:
+                self.cells[hole.cell] = hole
+        self._takes_a_pin = {hole.name for hole in self.pin_holes}
+
+    def hole_at_cell(self, cell):
+        """The hole on one cell, of every hole (the holes under a body), else None."""
+        return self.cells.get(cell)
+
+    def pin_hole_at(self, cell):
+        """The hole on one cell when it takes a pin (`pin_holes`), else None."""
+        hole = self.cells.get(cell)
+        return hole if hole is not None and hole.name in self._takes_a_pin else None
 
 
 class HoleLedger:

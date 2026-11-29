@@ -20,12 +20,15 @@ until that build.
 | `schema` | `1`. A key added later keeps it; a key renamed, removed or given another meaning raises it. |
 | `surface` | `{id, kind, record}`. `id` is the surface's name in the project, `kind` the sort of board; on a breadboard both are `breadboard`, and `record` is `null`. |
 | `surfaces` | The project's other surface ids: `[]` until the layout record (L3). |
-| `holes` | `[{name, group, at, taken_by}]`. By default only the taken holes; with `--holes all`, every hole. `at` is `[x, y]`, the hole's centre in the picture's px; it holds with or without `view_box`. `taken_by` is `{"part": ID}`, `{"join": STEP}` or `null`. |
+| `holes` | `[{name, group, at, taken_by}]`. By default only the holes a pin or a join takes; with `--holes all`, every hole. `at` is `[x, y]`, the hole's centre in the picture's px, with or without `view_box`. `taken_by` is `{"part": ID}`, `{"join": STEP}` or `null`, and see below. |
 | `parts` | `[{id, step, turn, pins: [{pin, hole}]}]`. `step` is the number of the first step that puts the part in; `turn` is its turn in degrees. |
 | `joins` | `[{kind, holes, ends, step}]`. `kind` is the sort of join (`jumper` today). `ends` holds one or two names, of an end or a rail. `step` is the join's key. |
 | `steps` | `[{number, words}]`, every step from 1, as the sheet numbers them. |
 | `view_box` | `[left, top, width, height]` of the picture, in the same px as `at`, with `--svg` only. It holds the note lines under the board, so it is taller than the holes. |
 | `svg` | The picture's text, with `--svg` only: byte for byte the sheet's `breadboard.svg` after the next build. |
+
+With `--holes all`, a hole under a part's body has `taken_by` `{"part": ID, "body": true}` (P1237 L2); the default
+call leaves those holes out.
 
 `surface.id` is the name, `surface.kind` the sort of board: the same word on a breadboard, two words later. In the
 SVG, `data-part` matches `parts[].id` and `data-step` matches `joins[].step`.
@@ -35,8 +38,9 @@ with `--svg` so are `view_box` and `svg`; the `problems` or `unchecked` item say
 
 ## Size
 
-Claude's default call, the taken holes and no picture, is 4.7 to 8.2 KB of `data`. `--holes all` adds about 50 KB,
-and `--svg` adds 20 to 66 KB. A call for Claude leaves both out; the screen asks for both. `--holes` and `--svg`
+Claude's default call, the taken holes and no picture, is 4.8 to 8.3 KB on the four record fixtures (P1237 L2).
+`--holes all` makes it 29 to 64 KB, with 36 to 239 holes under a body marked, and `--svg` adds 20 to 66 KB. The text
+view's count leaves out the holes under a body, so it is the same in both modes. A call for Claude leaves both out; the screen asks for both. `--holes` and `--svg`
 change only the `--json` answer: the text view lists the parts and the joins.
 
 ## Findings, notes and exit codes

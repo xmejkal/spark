@@ -16,11 +16,13 @@ import copy
 import json
 from pathlib import Path
 
-from spark.breadboard import rails, wiring_steps
-from spark.breadboard.spacing import BodyBox, BodySpacing, ends_toward_their_runs, rotate, tall_module_row
+from spark.breadboard import place_rules, rails, wiring_steps
+from spark.breadboard.part_footprint import BreadboardFootprints
+from spark.breadboard.spacing import BodyBox, BodySpacing, covered_px, ends_toward_their_runs, rotate
 from spark.core import codes
 from spark.layout.joins import JUMPER, JoinRouter
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
+from spark.layout.placement import legal_places
 from spark.layout.surface import Hole, HoleLedger, Surface
 
 WOKWI_GEOMETRY_FILE = Path(__file__).resolve().parents[3] / "data" / "wokwi-geometry.json"
@@ -29,9 +31,10 @@ BREADBOARDS_FILE = Path(__file__).resolve().parents[3] / "data" / "breadboards.j
 #: What the planner draws for one component: its Wokwi type and attrs, {its pin as the steps name it: Wokwi pin}, and
 #: its record (the board's or the part's, None for a part with none), which its picture is looked up by (P946).
 DrawnPart = collections.namedtuple("DrawnPart", "type attrs pins record", defaults=(None,))
-#: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole} and its
-#: record, as its DrawnPart has it.
-PlacedPart = collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record", defaults=(None,))
+#: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole}, its
+#: record, as its DrawnPart has it, and `covered`, the holes under its body besides its pins, the rail holes claimed under
+#: it after all parts too (P1237 L2).
+PlacedPart = collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record covered", defaults=(None, ()))
 class Jumper(collections.namedtuple("Jumper", "one other step route role pill_words ends",
                                     defaults=((), wiring_steps.SIGNAL, "", ()))):
     """
@@ -133,9 +136,10 @@ class BreadboardSurface(Surface):
         #: Each hole's cell is rounded from px, while px is still this board's truth: Wokwi's half board draws its rails up
         #: to 1.6 px off the columns and 1.3 px off the rows, and those holes go off the lattice in PR 8 (P1352).
         left, least_y = min(hole.x for hole in self.holes), min(hole.y for hole in self.holes)
-        super().__init__([hole._replace(cell=(round((hole.x - left) / self.pitch), round((hole.y - least_y) / self.pitch)))
-                          for hole in self.holes])
-        self.terminal = [hole for hole in self.holes if hole.column]
+        holes = [hole._replace(cell=(round((hole.x - left) / self.pitch), round((hole.y - least_y) / self.pitch)))
+                 for hole in self.holes]
+        super().__init__(holes, pin_holes=[hole for hole in holes if hole.column])  # a pin takes only a terminal hole
+        self.terminal = self.pin_holes
         self.rails = list(board["rails_y"])
         self.letters_y = dict(board["letters_y"])
         self.top_letters = board["top_letters"]
@@ -243,9 +247,10 @@ class StepJumperJoinRouter(JoinRouter):
 
 class FirstFitPartPlacement(PartPlacement):
     """
-    The first turn and position, left to right, where every pin lies over a free hole, each pin in a group of its own
-    that holds nothing else, and every hole the part covers is free. A part that covers holes also leaves each of its pins
-    a free hole in its group, for a jumper (P412). A board that straddles the gap fits only when
+    Strategy: the first turn and position, left to right, that the one place check passes (`placement.legal_places`, P1237 L2):
+    every pin lies over a free hole, each pin in a group of its own that holds nothing else, and every hole the part
+    covers is free, with the breadboard's rules (`place_rules.breadboard_check`): a part that covers holes also leaves
+    each of its pins a free hole in its group, for a jumper (P412). A board that straddles the gap fits only when
     turned, because its pins in one line would share a group. `pinned` (pin, group) puts one pin in a group that already
     holds something: a resistor's leg in the group of the pin it joins. On a surface with `body_gap_columns` the whole
     body lies right of `after` too, and a tall module takes only the outermost row (`spacing.tall_module_row`, P953).
@@ -256,6 +261,7 @@ class FirstFitPartPlacement(PartPlacement):
 
     def __init__(self, geometry):
         self.geometry = geometry
+        self.footprints = BreadboardFootprints(geometry)
 
     def place(self, part_id, drawn, ledger, after=0, pinned=None):
         part_px = self.geometry.part(drawn.type)
@@ -263,65 +269,28 @@ class FirstFitPartPlacement(PartPlacement):
         if wanted:
             raise NotDrawnError("data/wokwi-geometry.json has no pin %s on %s" % (wanted[0], drawn.type), NO_PIN_POSITION,
                            drawn.type)
-        surface = self.geometry.surface
-        right_end = max(hole.x for hole in surface.terminal) + surface.pitch / 2  # a body may hang below, not past the end
-        for degrees in self.TURNS_DEGREES:
-            turned = rotate(part_px["pins"], part_px["center"], degrees)
-            first = pinned[0] if pinned else next(iter(turned))
-            row = None if pinned else tall_module_row(part_px, turned, degrees, surface)
-            candidates = [hole for hole in surface.by_gap if (not pinned or hole.group == pinned[1])
-                          and (row is None or hole.name.endswith("." + row))]
-            for start in candidates:
-                left, top = start.x - turned[first][0], start.y - turned[first][1]
-                box = BodyBox.at(part_px, degrees, left, top)
-                if surface.body_gap_columns and (min(box.columns(surface)) <= after or box.right > right_end):
-                    continue
-                holes = self._fit(turned, left, top, ledger, after, pinned)
-                if holes is None:
-                    continue
-                covered = self._covered(part_px, degrees, left, top, holes) if part_px.get("covers_holes") else []
-                if any(not ledger.is_free(hole) or (hole.column and hole.column <= after) for hole in covered):
-                    continue
-                if part_px.get("covers_holes") and not self._pins_keep_a_free_hole(holes, covered, ledger):
-                    continue
-                for pin, hole in holes.items():
-                    ledger.claim(hole, "%s %s" % (part_id, pin))
-                for hole in covered:
-                    ledger.claim(hole, "%s, which covers it" % part_id)
-                return PlacedPart(part_id, drawn.type, drawn.attrs, left, top, degrees, holes, drawn.record)
-        raise NotDrawnError("%s does not fit on the breadboard" % part_id, NO_HOLE_LEFT, part_id)
-
-    def _fit(self, turned, left, top, ledger, after, pinned):
-        holes = {}
-        for pin, (x, y) in turned.items():
-            hole = self.geometry.hole_at(left + x, top + y)
-            if hole is None or not ledger.is_free(hole) or (hole.column <= after and not pinned):
-                return None
-            if pinned and pin == pinned[0]:
-                holes[pin] = hole
-                continue
-            if not ledger.group_is_free(hole.group) or hole.group in {one.group for one in holes.values()}:
-                return None
-            holes[pin] = hole
-        return holes
-
-    def _pins_keep_a_free_hole(self, holes, covered, ledger):
-        """True when each pin's group keeps a hole that nothing takes and the body does not cover: a jumper needs it."""
-        taken = {hole.name for hole in list(holes.values()) + covered}
-        return all(any(hole.group == pin.group and ledger.is_free(hole) and hole.name not in taken
-                       for hole in self.geometry.surface.terminal) for pin in holes.values())
+        anchor = pinned[0] if pinned else next(iter(part_px["pins"]))
+        check = place_rules.breadboard_check(self.geometry, part_px, after, pinned)
+        places = place_rules.breadboard_places(anchor, self.geometry.surface, self.TURNS_DEGREES)
+        found = next(legal_places(self.footprints.of(drawn.type), places, ledger, check), None)
+        if found is None:
+            raise NotDrawnError("%s does not fit on the breadboard" % part_id, NO_HOLE_LEFT, part_id)
+        for pin, hole in found.pins.items():
+            ledger.claim(hole, "%s %s" % (part_id, pin))
+        for hole in found.covered:
+            ledger.claim(hole, "%s, which covers it" % part_id)
+        degrees, start = found.place.turn, found.place.hole
+        x, y = rotate(part_px["pins"], part_px["center"], degrees)[anchor]
+        return PlacedPart(part_id, drawn.type, drawn.attrs, start.x - x, start.y - y, degrees, found.pins, drawn.record,
+                          tuple(found.covered))
 
     def _covered(self, part_px, degrees, left, top, holes):
-        """The holes under the part's body, besides its own pins, rail holes too: its box, turned, about its center."""
-        cx, cy = part_px["center"]
-        half_w, half_h = (cy, cx) if degrees % 180 else (cx, cy)
-        mine = {hole.name for hole in holes.values()}
-        return [hole for hole in self.geometry.surface.holes if hole.name not in mine
-                and abs(hole.x - (left + cx)) < half_w and abs(hole.y - (top + cy)) < half_h]
+        """The holes under the part's body, besides its own pins, rail holes too (`spacing.covered_px`)."""
+        return covered_px(part_px, degrees, (left, top), self.geometry.surface.holes, {hole.name for hole in holes.values()})
 
 
 class BreadboardPlanner:
-    """Pure: the steps, the geometry and what to draw for each component in, a BreadboardLayout out. The space between
+    """Service: pure, the steps, the geometry and what to draw for each component in, a BreadboardLayout out. The space between
     part bodies is `spacing.BodySpacing`'s (P953): the layout names in `crowded` each part placed closer than it keeps."""
 
     def __init__(self, geometry, catalog, placement=None, join_router=None):
@@ -381,11 +350,15 @@ class BreadboardPlanner:
                                NOT_DRAWN_YET, step.subject)
 
     def _claim_rail_holes_under_bodies(self, placed, ledger):
-        """Claim each free rail hole that a placed part's body covers (`rails.rail_holes_under`)."""
-        for part in placed.values():
+        """Claim each free rail hole that a placed part's body covers (`rails.rail_holes_under`), and add it to the
+        part's `covered`."""
+        for part in list(placed.values()):
             box = BodyBox.of(part, self.geometry.part(part.type))
-            for hole in [one for one in rails.rail_holes_under([box], self.geometry.surface) if ledger.is_free(one)]:
+            under = [one for one in rails.rail_holes_under([box], self.geometry.surface) if ledger.is_free(one)]
+            for hole in under:
                 ledger.claim(hole, "%s, whose body lies over it" % part.id)
+            if under:
+                placed[part.id] = part._replace(covered=tuple(part.covered) + tuple(under))
 
     def _seat_rails(self, seated, placed):
         """{rail anchor: its rail group}: each point on a rail seated by `rails.RailSeating`, in step order, from the

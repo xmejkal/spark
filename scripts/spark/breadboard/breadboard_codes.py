@@ -62,4 +62,16 @@ FEATURE_CODES = {
     FEATURE_UNREADABLE: "the features file cannot be read: no JSON, a field missing, or a picture document the record does not hold",
 }
 CODES.update(FEATURE_CODES)  # the measured features' rules too (P956)
+
+#: The breadboard's rules of a place (P1237 L2, `place_rules`), asked after the layout library's four: the fix is a
+#: named template, `code.fix % result.facts`, and says "row", the word a person reads on a breadboard.
+LEFT_OF_BOUND = Code("left_of_bound", "a pin or a covered hole lies at or left of the column that the plan holds parts "
+                     "right of", "pick a hole right of column %(column)s")
+BODY_OFF_BOUNDS = Code("body_off_bounds", "the body comes too near the part before it, or hangs past the board's last "
+                       "column", "move the part %(side)s: %(why)s")
+TALL_ROW = Code("tall_row", "a tall module's pins are not in the outermost row that its body faces",
+                "put its pins in row %(row)s")
+NO_FREE_HOLE_IN_ROW = Code("no_free_hole_in_row", "a pin's row keeps no free hole for a jumper (P412)",
+                           "move the part, so that each pin's row keeps a free hole for a jumper")
+CODES.update({code: code.meaning for code in (LEFT_OF_BOUND, BODY_OFF_BOUNDS, TALL_ROW, NO_FREE_HOLE_IN_ROW)})
 # --- end MVP ---

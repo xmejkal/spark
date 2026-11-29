@@ -86,5 +86,34 @@ class TheHoleCellTest(unittest.TestCase):
         self.assertEqual(surface.by_gap[0].cell, (0, 11))
 
 
+class TheCellIndexTest(unittest.TestCase):
+    """P1237 L2: one {cell: hole} index of a surface; a pin takes only the holes of `pin_holes` (every hole by default)."""
+
+    def setUp(self):
+        self.row = Hole("1t.a", 0, 0, "1t", 1, (0, 0))
+        self.rail = Hole("tp.1", 0, 9.6, "tp", 0, (0, 1))
+        self.surface = Surface([self.row, self.rail], pin_holes=[self.row])
+
+    def test_a_cell_of_a_hole_that_takes_no_pin_gives_no_pin_hole(self):
+        self.assertEqual((self.surface.pin_hole_at((0, 0)), self.surface.pin_hole_at((0, 1))), (self.row, None))
+
+    def test_the_cell_lookup_gives_every_hole_and_none_for_an_empty_cell(self):
+        self.assertEqual((self.surface.hole_at_cell((0, 0)), self.surface.hole_at_cell((0, 1))), (self.row, self.rail))
+        self.assertIsNone(self.surface.hole_at_cell((5, 5)))
+
+    def test_every_hole_takes_a_pin_by_default(self):
+        surface = Surface([self.row, self.rail])
+        self.assertEqual((surface.pin_holes, surface.pin_hole_at((0, 1))), ([self.row, self.rail], self.rail))
+
+    def test_two_holes_on_one_cell_are_a_planner_fault(self):
+        with self.assertRaises(layout_codes.LayoutError) as raised:
+            Surface([self.row, self.rail._replace(cell=(0, 0))])
+        self.assertEqual((raised.exception.code, raised.exception.subject), ("planner_fault", "tp.1"))
+
+    def test_holes_made_by_hand_with_no_cell_stay_out_of_the_index(self):
+        surface = Surface([Hole("1t.a", 0, 0, "1t", 1), Hole("1t.b", 0, 9, "1t", 1)])
+        self.assertIsNone(surface.hole_at_cell(None))
+
+
 if __name__ == "__main__":
     unittest.main()
