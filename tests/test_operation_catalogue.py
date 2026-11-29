@@ -14,11 +14,13 @@ arguments, that the Operations with no `data_keys` (S3) only get fewer, and the 
 import ast
 import contextlib
 import io
+import json
 import re
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -32,8 +34,11 @@ import parts  # noqa: E402
 from fakes import FakeOutsideWorld  # noqa: E402
 from planted_tree import planted  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
+from spark.core import codes, outcomes  # noqa: E402
+from spark.core.catalogue_runner import CatalogueRunner, RunPolicy  # noqa: E402
 from spark.core.describe_operations import DescribeOperations, summary_of  # noqa: E402
 from spark.core.operation import Operation  # noqa: E402
+from spark.core.result import Finding  # noqa: E402
 from spark.flow import run_request  # noqa: E402
 from spark.idea.move_hold import MoveHold  # noqa: E402
 from spark.sourcing.research import research_part  # noqa: E402
@@ -251,6 +256,100 @@ class TheCheckedValuesRoundTripTest(unittest.TestCase):
                 with self.subTest(op=op, given=name):
                     self.assertEqual(checked_values(entry(), values), values)
         self.assertEqual(sorted(met), sorted(SHAPES))
+        self.assertGreaterEqual(len(operation_catalogue.CATALOGUE), 54)
+
+
+class TheOutsideBuilderMapTest(unittest.TestCase):
+    """P1402: `outside_builder_for(op)` gives the outside builder of the op's area, the builder its CLI hands `run_cli`."""
+
+    def test_each_area_s_op_gets_the_builder_its_cli_hands(self):
+        from spark.bench import build_project_outside_world
+        from spark.core.outside import build_bare_outside_world
+        from spark.operation_catalogue import outside_builder_for
+        from spark.records.tool_finder import build_tool_outside_world
+        from spark.sourcing.research import build_research_outside_world
+        table = {"look": build_project_outside_world, "deploy": build_project_outside_world,
+                 "research-part": build_research_outside_world, "run-scenario": build_tool_outside_world,
+                 "check-firmware": build_tool_outside_world, "show-layout": build_bare_outside_world,
+                 "list": build_bare_outside_world, "no-such-op": build_bare_outside_world}
+        self.assertEqual({op: outside_builder_for(op) for op in table}, table)
+
+    def test_every_op_of_the_catalogue_gets_a_callable(self):
+        from spark.operation_catalogue import AREA_OF, outside_builder_for
+        self.assertEqual(sorted(AREA_OF), sorted(operation_catalogue.CATALOGUE))
+        self.assertEqual([op for op in operation_catalogue.CATALOGUE if not callable(outside_builder_for(op))], [])
+
+    def test_check_firmware_s_cli_hands_its_area_s_builder(self):
+        import check_firmware
+        from spark.records.tool_finder import build_tool_outside_world
+        handed = []
+        with mock.patch.object(check_firmware, "run_cli", lambda *given, **named: handed.append(named["outside_builder"]) or 0):
+            check_firmware.main([])
+        self.assertEqual(handed, [build_tool_outside_world])
+
+
+def as_json(value):
+    """`value` as a frontend's JSON hands it: a Path as its str, in a list too."""
+    if isinstance(value, list):
+        return [as_json(item) for item in value]
+    return str(value) if isinstance(value, Path) else value
+
+
+class RefuseAll(RunPolicy):
+    """Strategy: a RunPolicy that refuses every run, so the runner builds no world."""
+
+    def why_not(self, operation, given, effects, yes):
+        return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED, "refused by the test")
+
+
+class TheRunnerRoundTripTest(unittest.TestCase):
+    """P1402: the CatalogueRunner answers as `run_cli --json` does over every Operation that only reads, and takes every
+    Operation's values up to its policy, which comes before any world is built."""
+
+    def test_the_runner_answers_as_the_cli_does_over_every_operation_that_only_reads(self):
+        import tempfile
+        from spark.core.cli import HelpText, _argv_of, run_cli
+        from spark.core.events import TerminalReporter
+        from spark.core.operation import JSON_DEST, READS
+        reads = [op for op, entry in operation_catalogue.CATALOGUE.items() if set(entry.effects) == {READS}]
+        project = Path(tempfile.mkdtemp())
+        for op in reads:
+            operation = operation_catalogue.CATALOGUE[op]()
+            values = {argument.dest: value_of(argument) for argument in operation.arguments if argument.required and argument.dest != JSON_DEST}
+            values.update({"project": project} if "project" in {argument.dest for argument in operation.arguments} else {})
+            out, err, events = io.StringIO(), io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                run_cli(HelpText(op), operation, _argv_of(operation, values) + ["--json"],
+                        outside_builder=operation_catalogue.outside_builder_for(op))
+            runner = CatalogueRunner(operation_catalogue.CATALOGUE, operation_catalogue.outside_builder_for, TerminalReporter(events),
+                                     RunPolicy(), "spark-test")
+            answer = runner.run(op, {key: as_json(value) for key, value in values.items()})
+            printed = json.loads(out.getvalue())
+            printed = dict(printed, **{key: [] for key in ("notes", "assumptions") if key not in printed})
+            with self.subTest(op=op):
+                self.assertEqual(dict(answer.envelope, tool=None), dict(printed, tool=None))
+                self.assertEqual(err.getvalue(), events.getvalue() + "".join(line + "\n" for line in answer.diagnostics))
+        self.assertGreaterEqual(len(reads), 19)
+
+    def test_a_refused_pass_takes_every_operation_s_values_and_builds_no_world(self):
+        from spark.core.events import Reporter
+        from spark.core.operation import JSON_DEST
+
+        def never_built(op):
+            raise AssertionError("the policy refused %s, and its world was built" % op)
+        runner = CatalogueRunner(operation_catalogue.CATALOGUE, never_built, Reporter(), RefuseAll(), "spark-test")
+        for op, entry in operation_catalogue.CATALOGUE.items():
+            groups, full = set(), {}
+            for argument in [argument for argument in entry().arguments if argument.dest != JSON_DEST]:
+                given = not argument.group or argument.group not in groups  # one per group, as R1's round trip
+                groups.add(argument.group)
+                full[argument.dest] = as_json(value_of(argument) if given else default_of(argument))
+            with self.subTest(op=op):
+                envelope = runner.run(op, full).envelope
+                self.assertEqual((len(envelope), envelope["op"], envelope["status"], [item["code"] for item in envelope["unchecked"]]),
+                                 (11, op, outcomes.COULD_NOT_RUN, [codes.NOT_SERVED]))
+                self.assertEqual(envelope["unchecked"][0]["sentence"], "refused by the test")
+        self.assertEqual([one["op"] for one in runner.describe()["operations"]], list(operation_catalogue.CATALOGUE))
         self.assertGreaterEqual(len(operation_catalogue.CATALOGUE), 54)
 
 if __name__ == "__main__":
