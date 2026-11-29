@@ -20,7 +20,7 @@
  {
   "file": "scripts/spark/breadboard/sheet.py",
   "name": "the parts table and the before-power list call a net the amplifier makes a supply again",
-  "find": "            for net in wiring_steps.off_board_supplies(point.nets, parts):",
+  "find": "            for net in circuit_ends.off_board_supplies(point.nets, parts):",
   "replace": "            for net in point.nets:"
  },
  {
