@@ -23,8 +23,9 @@ from spark.breadboard import board_marks, breadboard_scene, drawing, label_measu
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
-#: The walk's fixture and those of the golden sheets with a picture (the rebuild's runs as its golden only).
-FIXTURES = ("walk-c6", "button-light-xiao", "button-light", "epaper")
+#: The walk's fixture and those of the golden sheets with a picture (the rebuild's runs as its golden only), and the
+#: wake-button, whose states P1351 measured.
+FIXTURES = ("walk-c6", "button-light-xiao", "button-light", "epaper", "wake-button")
 NS = {"svg": "http://www.w3.org/2000/svg"}
 #: Half the white under-stroke, in px: how far a wire reaches either side of its line.
 HALF_STROKE = wire_pills.WIRE_SIZES_PX.under_stroke / 2
@@ -44,9 +45,19 @@ def routed(fixture):
     return layout, bodies, wire_routing.TrackJumperRouter.routing(layout, _obstacles(layout, bodies))
 
 
+class NoTries(wire_routing.TrackWeights):
+    """Today's weights with no try: a routing with its grid, rings and no_cross, and no wire taken."""
+    __slots__ = ()
+
+    def tries(self):
+        return ()
+
+
 class Unrouted(wire_routing.TrackRouting):
     """A routing that takes no search: its grid, rings and no_cross, with no wire taken."""
-    TRIES = ()
+
+    def __init__(self, layout, obstacles):
+        super().__init__(layout, obstacles, NoTries())
 
 
 def pieces(points):
@@ -154,7 +165,7 @@ class TheRoutesTest(unittest.TestCase):
 
     def test_no_wire_kept_to_the_rules_passes_beside_another_jumper_s_end(self):
         # an end's dot is 6.8 px wide with its ring, and a wire's white edge reaches 2 px, so a wire closer than
-        # END_CLEARANCE_PX touches it and looks joined
+        # `TrackWeights`' end clearance touches it and looks joined
         for fixture, layout, _, jumper, path in self.each_path():
             if path.fallback:
                 continue
@@ -227,9 +238,12 @@ class TheRoutesTest(unittest.TestCase):
         self.assertEqual({fixture: routing.cut_short for fixture, (_, _, routing) in self.routed.items()},
                          {fixture: 0 for fixture in FIXTURES})
 
-    def test_the_walk_routes_within_its_budget_of_states(self):
-        # the states the searches took, in place of seconds: 233824 on 2026-11-20, 133191 on 2026-11-28 (P1351)
-        self.assertLessEqual(self.routed["walk-c6"][2].expanded, 300000)
+    def test_each_fixture_s_searches_take_their_pinned_states(self):
+        # the states the searches took, in place of seconds: the walk's 233824 on 2026-11-20, 133191 on 2026-11-28
+        # (P1351). P1356: each fixture's, pinned before the search moves (the design's PR 15)
+        self.assertEqual({fixture: routing.expanded for fixture, (_, _, routing) in self.routed.items()},
+                         {"walk-c6": 133191, "button-light-xiao": 20111, "button-light": 12497, "epaper": 241253,
+                          "wake-button": 412})
 
 
 class TheEstimateTest(unittest.TestCase):
@@ -274,6 +288,58 @@ class TheEstimateTest(unittest.TestCase):
                     queue.append(nxt)
 
 
+class TheWeightsTest(unittest.TestCase):
+    """P1356: the router's weights, one Value with today's numbers."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.layout, bodies, _ = routed("button-light")
+        cls.obstacles = _obstacles(cls.layout, bodies)
+
+    def routing(self, weights):
+        return wire_routing.TrackRouting(self.layout, self.obstacles, weights)
+
+    def test_each_default_is_today_s_number(self):
+        self.assertEqual(wire_routing.TrackWeights()._asdict(),
+                         {"cell": 1, "outside": 2, "beside_a_line": 2, "bend": 4, "cross": 6, "most_bends": 4,
+                          "fallback_bends": 8, "band": 4, "leg_clearance_px": 2.5, "end_clearance_px": 5.8,
+                          "budget": 80000})
+
+    def test_the_tries_follow_the_value_s_own_bends(self):
+        self.assertEqual(wire_routing.TrackWeights(most_bends=3, fallback_bends=6).tries(),
+                         ((3, "", False), (6, "bends", False), (6, "bends", True)))
+
+    def test_a_routing_stops_each_search_at_its_own_budget(self):
+        # 5 jumpers, 3 tries each, each stopped after its one state
+        routing = self.routing(wire_routing.TrackWeights(budget=1))
+        self.assertEqual((routing.expanded, routing.cut_short, {path.fallback for path in routing.paths.values()}),
+                         (15, 15, {"no_way"}))
+
+    def test_the_rings_read_the_routing_s_own_clearance(self):
+        # at 7.0 px the diagonal cells (6.79 px) join the 4 plus cells, on every on-grid end of the FireBeetle board
+        routing = self.routing(NoTries(end_clearance_px=7.0))
+        around = {(du, dv) for du in (-1, 0, 1) for dv in (-1, 0, 1) if du or dv}
+        for jumper in self.layout.jumpers:
+            for hole in (jumper.one, jumper.other):
+                u, v = routing.grid.cell(hole.x, hole.y)
+                held = {(du, dv) for du in range(-3, 4) for dv in range(-3, 4)
+                        if (du or dv) and jumper.step in routing.rings.get((u + du, v + dv), set())}
+                with self.subTest(step=jumper.step):
+                    self.assertEqual(held, around)
+
+    def test_a_routing_keeps_its_own_band(self):
+        # P1356: a band of 1 wire changes button-light's searches (refuter 1): wire 5 needs 6 bends and is dashed
+        routing = self.routing(wire_routing.TrackWeights(band=1))
+        self.assertEqual((routing.expanded, {step: (path.fallback, path.bends) for step, path in routing.paths.items()}),
+                         (14635, {8: ("", 4), 7: ("", 4), 9: ("", 4), 6: ("", 4), 5: ("bends", 6)}))
+
+    def test_a_routing_keeps_its_own_leg_clearance(self):
+        # P1356: a leg clearance of 8 px changes button-light's routes (refuter 1): wire 8 finds no way
+        routing = self.routing(wire_routing.TrackWeights(leg_clearance_px=8))
+        self.assertEqual((routing.expanded, {step: (path.fallback, path.bends) for step, path in routing.paths.items()}),
+                         (12562, {7: ("", 4), 9: ("", 4), 6: ("", 4), 5: ("", 4), 8: ("no_way", 0)}))
+
+
 class TheEndClearanceTest(unittest.TestCase):
     """P1350: one rule for a wire beside another jumper's end, which the router's rings and the routes test share."""
 
@@ -287,11 +353,16 @@ class TheEndClearanceTest(unittest.TestCase):
         self.assertTrue(beside(((438.8, 113.4), (458.0, 113.4)), self.END))  # a piece that passes beside it
         self.assertFalse(beside(((458.0, 113.4), (468.0, 113.4)), self.END))  # a piece that ends short of it
 
+    def test_is_beside_an_end_reads_the_clearance_it_is_given(self):
+        # the plus cell lies 4.8 px off the end
+        self.assertEqual([wire_routing.is_beside_an_end(((448.4, 113.4),) * 2, self.END, clearance)
+                          for clearance in (4.7, 4.9)], [False, True])
+
     def test_the_end_clearance_covers_the_drawn_dot_and_the_wire_s_white_edge(self):
         sizes = wire_pills.WIRE_SIZES_PX
         reach = sizes.end_dot + sizes.end_ring / 2 + sizes.under_stroke / 2
         self.assertAlmostEqual(reach, 5.4)
-        self.assertGreaterEqual(wire_routing.TrackRouting.END_CLEARANCE_PX, reach)
+        self.assertGreaterEqual(wire_routing.TrackWeights().end_clearance_px, reach)
 
 
 def _overlap(one, other):
