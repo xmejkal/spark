@@ -1,0 +1,351 @@
+{
+  "//": "P1415 #2032: ten questions over spark's library alone, in an empty scratch store. `found` says whether the expected record is among the keyword retriever's top five, and the test pins it. `keyword_hits` are the top five as [record, field] at the commit named, for the embeddings story to compare with: no test pins them, since a new library record moves bm25. A meaning row's words are in no record of the library.",
+  "questions": [
+    {
+      "question": "esp32-s3 deep sleep current",
+      "words": [
+        "esp32-s3",
+        "deep",
+        "sleep",
+        "current"
+      ],
+      "expect": {
+        "record": "firebeetle2-esp32s3",
+        "field": "power.deep_sleep_ua"
+      },
+      "kind": "words",
+      "found": true,
+      "keyword_hits": {
+        "at": "7c551c21",
+        "top_five": [
+          [
+            "firebeetle2-esp32s3",
+            "power.deep_sleep_ua"
+          ],
+          [
+            "xiao-esp32-c6",
+            "power.deep_sleep_ua"
+          ],
+          [
+            "xiao-esp32-c6",
+            "//wake_capable_gpio"
+          ],
+          [
+            "xiao-esp32-c6",
+            "//deep_sleep"
+          ],
+          [
+            "xiao-esp32-c6",
+            "deep_sleep"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "i2s amplifier shutdown current",
+      "words": [
+        "i2s",
+        "amplifier",
+        "shutdown",
+        "current"
+      ],
+      "expect": {
+        "record": "max98357a-dfr0954",
+        "field": "facts.shutdown_current_ua"
+      },
+      "kind": "words",
+      "found": true,
+      "keyword_hits": {
+        "at": "7c551c21",
+        "top_five": [
+          [
+            "max98357a-dfr0954",
+            "needs"
+          ],
+          [
+            "max98357a-dfr0954",
+            "name"
+          ],
+          [
+            "max98357a-dfr0954",
+            "also_known_as"
+          ],
+          [
+            "max98357a-dfr0954",
+            "variant"
+          ],
+          [
+            "max98357a-dfr0954",
+            "simulation"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "i2c pull-ups",
+      "words": [
+        "i2c",
+        "pull-ups"
+      ],
+      "expect": {
+        "record": "vl6180x-breakout",
+        "field": "facts.module_has_i2c_pullups"
+      },
+      "kind": "words",
+      "found": true,
+      "keyword_hits": {
+        "at": "7c551c21",
+        "top_five": [
+          [
+            "vl6180x-breakout",
+            "host_requirements"
+          ],
+          [
+            "firebeetle2-esp32s3",
+            "hardware_revisions"
+          ],
+          [
+            "vl6180x-breakout",
+            "facts.i2c_address"
+          ],
+          [
+            "vl6180x-breakout",
+            "needs"
+          ],
+          [
+            "vl6180x-breakout",
+            "simulation"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "battery charge current",
+      "words": [
+        "battery",
+        "charge",
+        "current"
+      ],
+      "expect": {
+        "record": "firebeetle2-esp32s3",
+        "field": "power.charge_current_a"
+      },
+      "kind": "words",
+      "found": true,
+      "keyword_hits": {
+        "at": "7c551c21",
+        "top_five": [
+          [
+            "firebeetle2-esp32s3",
+            "power.feeding_vcc_charges_the_battery"
+          ],
+          [
+            "firebeetle2-esp32s3",
+            "power.charge_current_a"
+          ],
+          [
+            "xiao-esp32-c6",
+            "power.charge_current_a"
+          ],
+          [
+            "firebeetle2-esp32s3",
+            "power_pads"
+          ],
+          [
+            "xiao-esp32-c6",
+            "power.battery_input"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "distance sensor",
+      "words": [
+        "distance",
+        "sensor"
+      ],
+      "expect": {
+        "record": "vl6180x-breakout",
+        "field": "name"
+      },
+      "kind": "words",
+      "found": true,
+      "keyword_hits": {
+        "at": "7c551c21",
+        "top_five": [
+          [
+            "vl6180x-breakout",
+            "documents.pololu-2489-schematic"
+          ],
+          [
+            "vl6180x-breakout",
+            "facts.i2c_pullup_ohms"
+          ],
+          [
+            "vl6180x-breakout",
+            "facts.module_has_i2c_pullups"
+          ],
+          [
+            "vl6180x-breakout",
+            "facts.carrier_has_level_shifters"
+          ],
+          [
+            "vl6180x-breakout",
+            "facts.carrier_pulls_up_the_interrupt"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "motor driver",
+      "words": [
+        "motor",
+        "driver"
+      ],
+      "expect": {
+        "record": "l9110s-module",
+        "field": "kind"
+      },
+      "kind": "words",
+      "found": true,
+      "keyword_hits": {
+        "at": "7c551c21",
+        "top_five": [
+          [
+            "l9110s-module",
+            "kind"
+          ],
+          [
+            "l9110s-module",
+            "name"
+          ],
+          [
+            "l9110s-module",
+            "unused_pins"
+          ],
+          [
+            "l9110s-module",
+            "//facts"
+          ],
+          [
+            "jst-ph-2-power-inlet",
+            "host_requirements"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "led forward voltage",
+      "words": [
+        "led",
+        "forward",
+        "voltage"
+      ],
+      "expect": {
+        "record": "led-red-5mm",
+        "field": "facts.forward_voltage_v"
+      },
+      "kind": "words",
+      "found": true,
+      "keyword_hits": {
+        "at": "7c551c21",
+        "top_five": [
+          [
+            "led-red-5mm",
+            "simulation"
+          ],
+          [
+            "led-red-5mm",
+            "facts.forward_voltage_max_v"
+          ],
+          [
+            "led-red-5mm",
+            "facts.forward_voltage_v"
+          ],
+          [
+            "led-red-5mm",
+            "facts.max_continuous_current_ma"
+          ],
+          [
+            "led-red-5mm",
+            "name"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "button debounce",
+      "words": [
+        "button",
+        "debounce"
+      ],
+      "expect": {
+        "record": "tactile-button",
+        "field": "facts.debounce_ms_typical"
+      },
+      "kind": "words",
+      "found": true,
+      "keyword_hits": {
+        "at": "7c551c21",
+        "top_five": [
+          [
+            "tactile-button",
+            "facts.debounce_ms_typical"
+          ],
+          [
+            "tactile-button",
+            "kind"
+          ],
+          [
+            "tactile-button",
+            "name"
+          ],
+          [
+            "tactile-button",
+            "host_requirements"
+          ],
+          [
+            "tactile-button",
+            "host_parts"
+          ]
+        ]
+      }
+    },
+    {
+      "question": "boost the volume",
+      "words": [
+        "boost",
+        "the",
+        "volume"
+      ],
+      "expect": {
+        "record": "max98357a-dfr0954",
+        "field": null
+      },
+      "kind": "meaning",
+      "found": false,
+      "keyword_hits": {
+        "at": "7c551c21",
+        "top_five": []
+      }
+    },
+    {
+      "question": "spin the wheels",
+      "words": [
+        "spin",
+        "the",
+        "wheels"
+      ],
+      "expect": {
+        "record": "l9110s-module",
+        "field": null
+      },
+      "kind": "meaning",
+      "found": false,
+      "keyword_hits": {
+        "at": "7c551c21",
+        "top_five": []
+      }
+    }
+  ]
+}

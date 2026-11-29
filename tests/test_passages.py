@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -407,6 +408,37 @@ class ThroughTheRunnerTest(ScratchStore):
         self.assertEqual(sorted(rows["find-passages"]["arguments"]), ["limit", "retriever", "words"])
         self.assertEqual(sorted(rows["index-passages"]["arguments"]), ["dry_run"])  # the op's own bool flag is its name, as catalog's
         self.assertEqual(rows["find-passages"]["arguments"]["retriever"]["enum"], ["keywords"])
+
+
+class TenQuestionsTest(ScratchStore):
+    """Step 6: ten questions over spark's library alone, in an empty scratch store. The words answer eight; only meaning
+    answers the other two, and the test pins that the misses are exactly those (decision 7: `found`, never the hits)."""
+
+    QUESTIONS = json.loads((ROOT / "tests" / "data" / "passages" / "questions.json").read_text())["questions"]
+
+    def test_each_question_finds_its_record_as_the_fixture_says(self):
+        passage_index.PassageIndex().build()
+        connection, _ = passage_index.PassageIndex().open_current("keywords")
+        self.addCleanup(connection.close)
+        for row in self.QUESTIONS:
+            with self.subTest(question=row["question"]):
+                hits = retriever.KeywordRetriever().search(connection, row["words"], 5)
+                self.assertEqual(row["expect"]["record"] in [hit["record"] for hit in hits], row["found"])
+
+    def test_the_misses_are_exactly_the_meaning_rows(self):
+        self.assertEqual(len(self.QUESTIONS), 10)
+        self.assertEqual([row["question"] for row in self.QUESTIONS if not row["found"]],
+                         [row["question"] for row in self.QUESTIONS if row["kind"] == "meaning"])
+        self.assertEqual(len([row for row in self.QUESTIONS if row["kind"] == "meaning"]), 2)
+
+    def test_no_passage_of_a_meaning_row_s_record_holds_any_of_its_words(self):
+        now = passage_index.PassageIndex.sources_now()
+        for row in (row for row in self.QUESTIONS if row["kind"] == "meaning"):
+            name, (record_id, kind, layer, path) = next((name, source) for name, source in now.items() if source[0] == row["expect"]["record"])
+            words = {word.lower() for passage in passages.record_passages(passages.Source(record_id, kind, layer, name, ""), passages.read_record(path))
+                     for word in re.findall(r"\w+", passage.text)}
+            with self.subTest(question=row["question"]):
+                self.assertEqual({word.lower() for word in retriever.query_words(row["words"])} & words, set())
 
 
 if __name__ == "__main__":
