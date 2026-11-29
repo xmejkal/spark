@@ -5,7 +5,7 @@
  {"file": "scripts/spark/design/built_circuit.py", "name": "NotBuiltError drops its code", "find": "        self.code = code\n", "replace": "        self.code = None\n"},
  {"file": "scripts/spark/breadboard/planned_layout.py", "name": "a store problem is told as a file that cannot be opened", "find": "store.StoreError: breadboard_codes.STORE_PROBLEM", "replace": "store.StoreError: breadboard_codes.FILE_UNUSABLE"},
  {"file": "scripts/spark/breadboard/planned_layout.py", "name": "main stops catching the outside errors", "find": "REFUSALS = (built_circuit.NotBuiltError, *OUTSIDE_CODES)", "replace": "REFUSALS = (built_circuit.NotBuiltError,)"},
- {"file": "scripts/breadboard.py", "name": "a refusal exits 1, not 2", "find": "        print(\"breadboard.py: could not run — %s\" % stopped, file=sys.stderr)\n        return EXIT_COULD_NOT_RUN\n", "replace": "        print(\"breadboard.py: could not run — %s\" % stopped, file=sys.stderr)\n        return 1\n"},
+ {"file": "scripts/breadboard.py", "name": "a refusal exits 1, not 2", "find": "  # a fix: the layout record's (P1237 L3)\n        return EXIT_COULD_NOT_RUN\n", "replace": "  # a fix: the layout record's (P1237 L3)\n        return 1\n"},
  {"file": "scripts/spark/breadboard/breadboard_codes.py", "name": "CODES misses a constant", "find": "(REQUIREMENTS_UNUSABLE, STORE_PROBLEM, FILE_UNUSABLE)}", "replace": "(REQUIREMENTS_UNUSABLE, STORE_PROBLEM)}"},
  {"file": "scripts/spark/breadboard/breadboard_codes.py", "name": "the shared store code says another thing than board_codes'", "find": "Code(\"store_problem\", \"spark's store cannot be read or written\",", "replace": "Code(\"store_problem\", \"spark's store cannot be read\","}
 ]

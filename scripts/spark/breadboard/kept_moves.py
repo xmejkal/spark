@@ -25,6 +25,7 @@ from pathlib import Path
 from spark.breadboard import drawing
 from spark.breadboard.part_footprint import TURNS
 from spark.layout.joins import JoinRouter
+from spark.layout.layout_codes import BODY_CLAIM, PIN_CLAIM
 
 #: The codes of NotKeptResult. A code decides; the message beside it in MESSAGES is what a person reads.
 NOT_IN_CIRCUIT = "not-in-circuit"
@@ -212,9 +213,9 @@ class KeepMovesFirstFitPartPlacement(drawing.FirstFitPartPlacement):
         if len(set(groups)) < len(groups) or not all(ledger.group_is_free(group) for group in alone):
             return None, (ROW_SHARED, MESSAGES[ROW_SHARED])
         for pin, hole in holes.items():
-            ledger.claim(hole, "%s %s" % (part_id, pin))
+            ledger.claim(hole, PIN_CLAIM % (part_id, pin))  # the ledger's two words; the loop goes with row 13 (P1383)
         for hole in covered:
-            ledger.claim(hole, "%s, which covers it" % part_id)
+            ledger.claim(hole, BODY_CLAIM % part_id)
         return drawing.PlacedPart(part_id, drawn.type, drawn.attrs, left, top, turn, holes, drawn.record,
                                   tuple(covered)), None
 
