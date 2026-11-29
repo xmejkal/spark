@@ -25,7 +25,7 @@ FINDING_LINE, FIX_LINE, NOTE_LINE = "  %s", "    fix: %s", "  %s"
 REFUSED_HEADLINE = "no layout is shown: the project or its surface cannot be read"
 
 
-def text_lines(scene):
+def write_text_lines(scene):
     """The text view of a scene, from its dict alone, so it knows no kind: the count, then each part's turn and pins,
     then each join's step, ends and holes, each through `printable`."""
     surface = scene["surface"]["id"]
@@ -41,7 +41,7 @@ def text_lines(scene):
     return [printable(line) for line in lines]
 
 
-def said_lines(findings, notes):
+def write_finding_lines(findings, notes):
     """The text view of the findings and the notes of a run, under the scene's lines: each finding's subject and
     sentence, then its fix, then each note's sentence, each through `printable`."""
     lines = []
@@ -73,8 +73,8 @@ Claude leaves both out. --holes and --svg change only the --json answer: the tex
 
 To wire the board, follow the steps in breadboard.md. To change where a part goes, layout.py edit comes later (P1237)."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
-                 Argument(("--surface",), "surface", str, "the surface id (default: breadboard, the one a project has)",
-                          "breadboard", metavar="ID"),
+                 Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
+                          % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
                  Argument(("--holes",), "holes", str, "taken: only the holes a part or a join takes (the default); all: "
                           "every hole", TAKEN, choices=(TAKEN, ALL)),
                  Argument(("--svg",), "svg", bool, "add the picture, the sheet's breadboard.svg, and its view_box"),
@@ -90,7 +90,7 @@ To wire the board, follow the steps in breadboard.md. To change where a part goe
         """The JSON Schema of `data` (C5): the scene of schema 1, for a frontend that describes the answer."""
         return surface_kind.SCENE_SCHEMA
 
-    def run(self, project, surface="breadboard", holes=TAKEN, svg=False, *, outside):
+    def run(self, project, surface=kind_for_module.DEFAULT_SURFACE, holes=TAKEN, svg=False, *, outside):
         try:
             kind = self.kind_for(surface)
             read = kind.read(project)
@@ -100,6 +100,6 @@ To wire the board, follow the steps in breadboard.md. To change where a part goe
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
         scene = kind.scene(read, plan, holes == ALL, svg)
         findings, notes = kind.findings(plan), kind.notes(plan)
-        lines = text_lines(scene) + said_lines(findings, notes)
+        lines = write_text_lines(scene) + write_finding_lines(findings, notes)
         return OperationResult(scene, findings, lines=lines, notes=notes or None)
 # --- end MVP ---

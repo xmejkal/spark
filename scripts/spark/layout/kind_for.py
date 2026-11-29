@@ -9,13 +9,15 @@ from spark.layout.layout_codes import UNKNOWN_SURFACE
 
 # --- MVP ---
 #: Each kind by the surface id a project gives it: one breadboard per project until the layout record (L3).
-KINDS = {BreadboardSurfaceKind.name: BreadboardSurfaceKind}
+SURFACE_KINDS = {BreadboardSurfaceKind.name: BreadboardSurfaceKind}
+#: The surface id show-layout reads when none is given: the one surface a project has today.
+DEFAULT_SURFACE = BreadboardSurfaceKind.name
 
 
 def kind_for(surface_id):
     """The SurfaceKind of `surface_id`, or a SparkError with UNKNOWN_SURFACE (could-not-run) that names the ids."""
-    if surface_id not in KINDS:
-        raise SparkError("the project has no surface %s: it has %s", surface_id, ", ".join(KINDS),
-                         code=UNKNOWN_SURFACE, fix=UNKNOWN_SURFACE.fix % ", ".join(KINDS))
-    return KINDS[surface_id]()
+    if surface_id not in SURFACE_KINDS:
+        raise SparkError("the project has no surface %s: it has %s", surface_id, ", ".join(SURFACE_KINDS),
+                         code=UNKNOWN_SURFACE, fix=UNKNOWN_SURFACE.fix % ", ".join(SURFACE_KINDS))
+    return SURFACE_KINDS[surface_id]()
 # --- end MVP ---

@@ -16,7 +16,7 @@ from spark.layout import surface_kind
 BREADBOARD = "breadboard"
 
 
-def part_steps(steps):
+def find_first_steps(steps):
     """{part id: the number of the first step that puts it in} (`drawing.find_part_put_in`), numbered as
     `steps.numbered()` numbers them."""
     found = {}
@@ -63,7 +63,7 @@ class BreadboardJsonScene:
         holes = [{"name": hole.name, "group": hole.group, "at": [round_px(hole.x), round_px(hole.y)],
                   "taken_by": taken.get(hole.name)}
                  for hole in layout.geometry.surface.holes if all_holes or hole.name in taken]
-        first = part_steps(steps)
+        first = find_first_steps(steps)
         parts = [{"id": part.id, "step": first.get(part.id), "turn": part.rotate,
                   "pins": [{"pin": pin, "hole": hole.name} for pin, hole in part.holes.items()]} for part in layout.parts]
         joins = [{"kind": join.kind, "holes": [hole.name for hole in join.holes], "ends": list(join.ends),
