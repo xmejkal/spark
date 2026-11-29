@@ -120,8 +120,8 @@ EACH_TOOL = (("show-flow", {}), ("show-layout", {"holes": "all"}), ("needs", {})
 
 
 class TheToolListTest(unittest.TestCase):
-    """The tools of round 1 (P1398): Operations of the catalogue that only read, with no argument a model must not
-    set."""
+    """The agent's tools (P1398): Operations of the catalogue that only read, and the one named write, with no
+    argument a model must not set."""
 
     @classmethod
     def setUpClass(cls):
@@ -147,7 +147,7 @@ class TheToolListTest(unittest.TestCase):
 
 
 class TheRecordingTest(unittest.TestCase):
-    """The committed recording (P1398 round 1): it replays to its answer over the walk's tools."""
+    """The committed recording (P1398): it replays to the answer of each reply over the walk's tools."""
 
     def test_the_recording_replays_to_the_answer_of_each_reply_and_each_call_fits_its_tools_schema(self):
         walk_tools, recorded = tools.tools_of(runner.runner_for(FIXTURE)), model.RecordedModel.read(WALK)
