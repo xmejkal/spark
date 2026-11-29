@@ -44,9 +44,19 @@ def routed(fixture):
     return layout, bodies, wire_routing.TrackJumperRouter.routing(layout, _obstacles(layout, bodies))
 
 
+class NoTries(wire_routing.TrackWeights):
+    """Today's weights with no try: a routing with its grid, rings and no_cross, and no wire taken."""
+    __slots__ = ()
+
+    def tries(self):
+        return ()
+
+
 class Unrouted(wire_routing.TrackRouting):
     """A routing that takes no search: its grid, rings and no_cross, with no wire taken."""
-    TRIES = ()
+
+    def __init__(self, layout, obstacles):
+        super().__init__(layout, obstacles, NoTries())
 
 
 def pieces(points):
@@ -291,7 +301,7 @@ class TheEndClearanceTest(unittest.TestCase):
         sizes = wire_pills.WIRE_SIZES_PX
         reach = sizes.end_dot + sizes.end_ring / 2 + sizes.under_stroke / 2
         self.assertAlmostEqual(reach, 5.4)
-        self.assertGreaterEqual(wire_routing.TrackRouting.END_CLEARANCE_PX, reach)
+        self.assertGreaterEqual(wire_routing.TrackWeights().end_clearance_px, reach)
 
 
 def _overlap(one, other):

@@ -166,15 +166,41 @@ def _strictly_in(box, point, by):
     return box.left - by < x < box.right + by and box.top - by < y < box.bottom + by
 
 
+class TrackWeights(collections.namedtuple(
+        "TrackWeights", "cell outside beside_a_line bend cross most_bends fallback_bends band leg_clearance_px "
+        "end_clearance_px budget", defaults=(1, 2, 2, 4, 6, 4, 8, 4, 2.5, 5.8, 80000))):
+    """
+    Value: the numbers that tune TrackRouting's search (P1356). They stay a code default until P1194 (#1740) gives the
+    layers, with the setting `breadboard-track-weights`.
+
+    - `cell`, `outside`, `beside_a_line`, `bend`, `cross`: the costs of a cell on the board, a cell off it, a cell of a
+      run beside a rail's line, a bend and a crossing.
+    - `most_bends`, `fallback_bends`, `band`: the most bends of a wire, of a wire drawn dashed, and the most wires side
+      by side in one band.
+    - `leg_clearance_px`: how close to a part's body a wire's leg out of its hole may come, in px: more than the white
+      under-stroke's half width (2, P953's visual spec).
+    - `end_clearance_px`: the drawn dot's 3.4 and half the wire's white edge, 2.0, are 5.4; +0.4 covers the full ring
+      (P1350).
+    - `budget`: the most states one search can take before it gives up: the e-paper's wire 5 takes 73108 to find no way
+      with 8 bends (P1351).
+    """
+    __slots__ = ()
+
+    def tries(self):
+        """The tries for each jumper not yet routed, in order: (its most bends, its fallback, whether it may come
+        close)."""
+        return ((self.most_bends, "", False), (self.fallback_bends, BENDS, False), (self.fallback_bends, BENDS, True))
+
+
 def is_beside_an_end(piece, end):
-    """True when a wire's piece, two points in px, comes closer to a jumper's end than TrackRouting.END_CLEARANCE_PX.
+    """True when a wire's piece, two points in px, comes closer to a jumper's end than `TrackWeights().end_clearance_px`.
     On the grid, the cells it is True for are the 4 cells beside an end and never a diagonal (P1350). Off the grid,
     they are the cells closer than that to the hole as drawn, a diagonal too (P1353). The router's rings and the tests
     read this one rule."""
     (x1, y1), (x2, y2) = piece
     length = (x2 - x1) ** 2 + (y2 - y1) ** 2
     share = min(1, max(0, ((end[0] - x1) * (x2 - x1) + (end[1] - y1) * (y2 - y1)) / length)) if length else 0
-    return math.dist((x1 + share * (x2 - x1), y1 + share * (y2 - y1)), end) < TrackRouting.END_CLEARANCE_PX
+    return math.dist((x1 + share * (x2 - x1), y1 + share * (y2 - y1)), end) < TrackWeights().end_clearance_px
 
 
 class TrackJumperRouter(JumperRouter):
@@ -208,22 +234,8 @@ class TrackRouting:
     no way.
     """
 
-    #: The costs of the search: a cell on the board, a cell off it, a cell of a run beside a rail's line, a bend, a
-    #: crossing.
-    CELL, OUTSIDE, BESIDE_A_LINE, BEND, CROSS = 1, 2, 2, 4, 6
-    #: The most bends of a wire, of a wire drawn dashed, and the most wires side by side in one band.
-    MAX_BENDS, FALLBACK_BENDS, BAND = 4, 8, 4
-    #: The tries for each jumper not yet routed, in order: (its most bends, its fallback, whether it may come close).
-    TRIES = ((MAX_BENDS, "", False), (FALLBACK_BENDS, BENDS, False), (FALLBACK_BENDS, BENDS, True))
-    #: How close to a part's body a wire's leg out of its hole may come, in px: more than the white under-stroke's half
-    #: width (2, P953's visual spec).
-    LEG_CLEARANCE = 2.5
-    END_CLEARANCE_PX = 5.8  # the drawn dot's 3.4 and half the wire's white edge, 2.0, are 5.4; +0.4 for the full ring
-    #: The most states one search can take before it gives up: the e-paper's wire 5 takes 73108 to find no way with 8
-    #: bends (P1351).
-    BUDGET = 80000
-
-    def __init__(self, layout, obstacles):
+    def __init__(self, layout, obstacles, weights=None):
+        self.weights = weights or TrackWeights()
         self.grid = TrackGrid(layout.geometry.surface, obstacles)
         self.axes, self.near, self.no_cross, self.rings = {}, {}, set(), {}
         for jumper in layout.jumpers:
@@ -233,7 +245,7 @@ class TrackRouting:
                 self.no_cross |= self._no_cross_near(hole, layout.geometry.surface.pitch)
         self.expanded, self.cut_short, self.paths = 0, 0, {}
         order = sorted(layout.jumpers, key=lambda one: (abs(one.one.x - one.other.x), one.step))
-        for most, fallback, close in self.TRIES:
+        for most, fallback, close in self.weights.tries():
             for jumper in [one for one in order if one.step not in self.paths]:
                 cells = self._search(self._of(jumper, most, close))
                 if cells:
@@ -270,10 +282,11 @@ class TrackRouting:
             leg = _step(search.start, move)
             if self._leg_ok(leg, search):
                 state = leg + (move, 0, 1, 2)
-                parents[state], costs[state] = None, self.CELL
-                heapq.heappush(heap, (self.CELL + self._estimate(state, search.goal), self.CELL) + state)
+                parents[state], costs[state] = None, self.weights.cell
+                cell = self.weights.cell
+                heapq.heappush(heap, (cell + self._estimate(state, search.goal), cell) + state)
         taken = 0
-        while heap and taken < self.BUDGET:
+        while heap and taken < self.weights.budget:
             _, cost, *state = heapq.heappop(heap)
             state = tuple(state)
             if state in closed:
@@ -288,7 +301,7 @@ class TrackRouting:
                     parents[nxt], costs[nxt] = state, cost + extra
                     heapq.heappush(heap, (cost + extra + self._estimate(nxt, search.goal), cost + extra) + nxt)
         self.expanded += taken
-        self.cut_short += bool(heap) and taken >= self.BUDGET
+        self.cut_short += bool(heap) and taken >= self.weights.budget
         return None
 
     def _estimate(self, state, goal):
@@ -302,13 +315,14 @@ class TrackRouting:
             bends = 0 if du == 0 and dv * MOVES[came][1] >= 0 else 2
         else:
             bends = 1 if du * MOVES[came][0] >= 0 else 3
-        return abs(du) + abs(dv) + self.BEND * bends
+        return abs(du) + abs(dv) + self.weights.bend * bends
 
     def _moves(self, state, search):
         """Each next state and what it costs: straight on, or a bend onto a track; never back. A run across lies on an
         odd row of cells; a run along a column on an odd column, or on its hole's column out of its first hole before
         its first bend, or into its last hole."""
         u, v, came, bends, straight, crossed = state
+        weights = self.weights
         for move, (du, dv) in enumerate(MOVES):
             axis = HORIZONTAL if dv == 0 else VERTICAL
             on_its_column = axis == VERTICAL and (u == search.goal[0] or (u == search.start[0] and bends == 0))
@@ -320,7 +334,7 @@ class TrackRouting:
             nxt = (u + du, v + dv)
             if nxt == search.goal:
                 if axis == VERTICAL:
-                    yield nxt + (move, bends + turn, 1, 2), self.CELL + self.BEND * turn
+                    yield nxt + (move, bends + turn, 1, 2), weights.cell + weights.bend * turn
                 continue
             if not self._open(nxt, axis, search):
                 continue
@@ -328,8 +342,9 @@ class TrackRouting:
             crossing = bool(self.axes.get(nxt))
             if crossing and (nxt in self.no_cross or run < 2):
                 continue
-            extra = (self.OUTSIDE if self.grid.outside(nxt) else self.CELL) + self.BEND * turn + self.CROSS * crossing
-            extra += self.BESIDE_A_LINE * (axis == HORIZONTAL and self.grid.beside_a_line(nxt))
+            extra = (weights.outside if self.grid.outside(nxt) else weights.cell) + weights.bend * turn
+            extra += weights.cross * crossing
+            extra += weights.beside_a_line * (axis == HORIZONTAL and self.grid.beside_a_line(nxt))
             yield (u + du, v + dv, move, bends + turn, run, 0 if crossing else min(crossed + 1, 2)), extra
 
     def _open(self, cell, axis, search):
@@ -352,12 +367,13 @@ class TrackRouting:
             k = 1
             while axis in self.axes.get((cell[0] + sign * k * du, cell[1] + sign * k * dv), ()):
                 count, k = count + 1, k + 1
-        return count >= self.BAND
+        return count >= self.weights.band
 
     def _leg_ok(self, cell, search):
         """A leg out of a hole may cross this cell: on the grid, on no hole, clear of every body by LEG_CLEARANCE,
         beside no other jumper's end, and held by no wire."""
-        return (self.grid.within(cell) and cell not in self.grid.holes and not self.grid.touches_a_body(cell, self.LEG_CLEARANCE)
+        return (self.grid.within(cell) and cell not in self.grid.holes
+                and not self.grid.touches_a_body(cell, self.weights.leg_clearance_px)
                 and self._clear_of_ends(cell, search) and not self.axes.get(cell) and (search.close or not self.near.get(cell)))
 
     def _clear_of_ends(self, cell, search):
