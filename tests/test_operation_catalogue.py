@@ -278,15 +278,37 @@ class TheOutsideBuilderMapTest(unittest.TestCase):
         self.assertEqual(sorted(AREA_OF), sorted(operation_catalogue.CATALOGUE))
         self.assertEqual([op for op in operation_catalogue.CATALOGUE if not callable(outside_builder_for(op))], [])
 
-    def test_check_firmware_s_cli_hands_its_area_s_builder(self):
-        # read off the script's own call, so no mock patches run_cli (T2)
-        import check_firmware
-        from spark.records.tool_finder import build_tool_outside_world
-        tree = ast.parse((ROOT / "scripts" / "check_firmware.py").read_text())
-        handed = [keyword.value.id for node in ast.walk(tree) if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "run_cli"
-                  for keyword in node.keywords if keyword.arg == "outside_builder"]
-        self.assertEqual(handed, ["build_tool_outside_world"])
-        self.assertIs(check_firmware.build_tool_outside_world, build_tool_outside_world)
+    def test_every_cli_hands_the_builder_the_catalogue_gives_for_each_of_its_ops(self):
+        # read off each script's own run_cli call, so no mock patches run_cli (T2). A CLI's ops are the catalogue's classes
+        # it names, and the keys of its own OPERATIONS slice (parts.py). `outside_builder or build_tool_outside_world`
+        # (run_scenario.py, whose test hands its own) counts its default
+        import importlib
+        by_class = {}
+        for op, entry in operation_catalogue.CATALOGUE.items():
+            by_class.setdefault(entry.__name__, []).append(op)
+        handed = {}
+        for script in sorted((ROOT / "scripts").glob("*.py")):
+            tree = ast.parse(script.read_text())
+            builders = {(keyword.value.values[-1] if isinstance(keyword.value, ast.BoolOp) else keyword.value).id
+                        for node in ast.walk(tree) if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "run_cli"
+                        for keyword in node.keywords if keyword.arg == "outside_builder"}
+            if not builders:
+                continue
+            module = importlib.import_module(script.stem)
+            names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)} | \
+                    {alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) for alias in node.names}
+            ops = {op for name in names for op in by_class.get(name, [])}
+            ops |= set(getattr(module, "OPERATIONS", {})) & set(operation_catalogue.CATALOGUE)
+            self.assertEqual(len(builders), 1, script.name)
+            name = builders.pop()  # by the line that imports it, in a function too (boards.py)
+            source = next(node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and name in {alias.name for alias in node.names})
+            builder = getattr(importlib.import_module(source), name)
+            handed.update({op: builder for op in ops})
+            with self.subTest(script=script.name):
+                self.assertEqual([op for op in sorted(ops) if operation_catalogue.outside_builder_for(op) is not builder], [])
+        self.assertEqual((handed["check-firmware"].__name__, handed["run-scenario"].__name__),
+                         ("build_tool_outside_world", "build_tool_outside_world"))
+        self.assertGreaterEqual(len(handed), 30)
 
 
 def as_json(value):
