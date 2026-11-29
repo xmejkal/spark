@@ -29,3 +29,4 @@ and rows 15 on are the build's. This file holds the acted, raised and rejected f
 | 20 | a `make_consent` function set as a class attribute binds as a method, and gets the policy as `line` | build | acted | fixed: `RunPolicy`'s docstring says to set it on the instance or as a staticmethod, as the tests do |
 | 21 | the parity round trip's time is unmeasured, and an answer could hold a time | plan | acted | the 19 ran in about 1 s, and no answer differed between the two roads |
 | 22 | M1 to M18 are critical rows | plan | rejected | the PO's cap of 50 critical rows is full; the 18 rows have no tier, as R1's did |
+| 23 | a private `_refused(code, sentence)` builds each refusal | plan | acted | `EveryCodeHoldsItsFixTest` reads every `Finding.of` of the core and wants a Code of `codes` at the call, not a variable, so each refusal calls `Finding.of` itself and `_refused` is gone |

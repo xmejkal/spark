@@ -34,11 +34,6 @@ BEYOND_WRITES_MESSAGE = "%s: this frontend serves reads and writes only, and the
 NEEDS_YES_MESSAGE = "%s writes, and this frontend runs a write only with yes"
 
 
-def _refused(code, sentence):
-    """The could-not-run Finding of a refusal, with `code`'s fix."""
-    return Finding.of(outcomes.COULD_NOT_RUN, None, code, sentence)
-
-
 class RunPolicy:
     """Strategy: what a CatalogueRunner runs (P1402). The base is the MCP server's: the client asks the person before a
     tool that is not read-only, by its hints, so it refuses nothing. `preset` holds the values the frontend sets itself.
@@ -68,12 +63,13 @@ class LocalServerRunPolicy(RunPolicy):
     def why_not(self, operation, given, effects, yes):
         paths = sorted(argument.dest for argument in operation.arguments if argument.kind is Path and argument.dest in given)
         if paths:
-            return _refused(codes.NOT_SERVED_PATH, PATH_GIVEN_MESSAGE % (operation.name, ", ".join(paths)))
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_PATH, PATH_GIVEN_MESSAGE % (operation.name, ", ".join(paths)))
         if not set(effects) <= {READS, WRITES}:
-            return _refused(codes.NOT_SERVED, BEYOND_WRITES_MESSAGE % (operation.name, ", ".join(sorted(set(effects) - {READS, WRITES}))))
+            beyond = ", ".join(sorted(set(effects) - {READS, WRITES}))
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED, BEYOND_WRITES_MESSAGE % (operation.name, beyond))
         if set(effects) == {READS} or yes is True:
             return None
-        return _refused(codes.NOT_SERVED_NEEDS_YES, NEEDS_YES_MESSAGE % operation.name)
+        return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_NEEDS_YES, NEEDS_YES_MESSAGE % operation.name)
 
 
 class CatalogueRunner:
@@ -100,16 +96,17 @@ class CatalogueRunner:
     def _checked(self, op, values, yes):
         """(the Operation or None, its checked values or None, a refusal Finding or None): steps 1 to 4."""
         if not isinstance(op, str) or op not in self.registry:
-            return None, None, _refused(codes.NOT_SERVED, NOT_LISTED_MESSAGE % printable(str(op)))
+            return None, None, Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED, NOT_LISTED_MESSAGE % printable(str(op)))
         operation = self.registry[op]()
         if set(self.policy.preset) - {argument.dest for argument in operation.arguments}:
-            return operation, None, _refused(codes.NOT_SERVED, NO_PRESET_MESSAGE % (op, ", ".join(sorted(self.policy.preset))))
+            preset = ", ".join(sorted(self.policy.preset))
+            return operation, None, Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED, NO_PRESET_MESSAGE % (op, preset))
         if not isinstance(values, dict):
-            return operation, None, _refused(codes.BAD_ARGUMENT_VALUES, NOT_AN_OBJECT_MESSAGE % op)
+            return operation, None, Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_AN_OBJECT_MESSAGE % op)
         try:
             checked = checked_values(operation, dict(values, **self.policy.preset))
         except outcomes.BadArgumentError as bad:
-            return operation, None, _refused(codes.BAD_ARGUMENT_VALUES, str(bad))
+            return operation, None, Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, str(bad))
         refusal = self.policy.why_not(operation, values, operation.effects_of(checked), yes)
         return operation, checked, refusal
 
