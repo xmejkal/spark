@@ -5,6 +5,10 @@
   "turns": [
     {"calls": [{"op": "show-flow", "values": {}}]},
     {"calls": [{"op": "show-layout", "values": {}}]},
-    {"answer": "The button is TactileButton, step 2 of the sheet: its pin 1.l is in hole 32t.e and it is turned 90. Two holes along puts pin 1.l in 34t.e, turned 90, and the LED and R1 move two holes along with it. The move is edit-layout with part TactileButton, pin 1.l, hole 34t.e and turn 90. It writes your layout, so I ask you before I run it."}
-  ]
+    {"calls": [{"op": "edit-layout", "values": {"part": "TactileButton", "pin": "1.l", "hole": "34t.e", "turn": 90}}]}
+  ],
+  "after_reply": {
+    "yes": [{"answer": "Done: TactileButton's pin 1.l is in hole 34t.e, turned 90, and the LED and R1 moved two holes along with it. The next build draws the move on your breadboard sheet."}],
+    "no": [{"answer": "Nothing was written: the button stays with its pin 1.l in hole 32t.e. Ask again when you want it moved."}]
+  }
 }

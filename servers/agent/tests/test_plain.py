@@ -1,5 +1,5 @@
 """
-The agent's plain tests (P1398 round 1): the modules of `spark_agent` that import no LangGraph, on the system's Python
+The agent's plain tests (P1398 rounds 1 and 2): the modules of `spark_agent` that import no LangGraph, on the system's Python
 3.9 and the standard library alone. Run from servers/agent: `/usr/bin/python3 -m unittest tests.test_plain`. The
 graph's own tests are test_graph.py, which runs only in the agent's venv.
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 AGENT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(AGENT))
 
-from spark_agent import demo, environment, model, runner, tools  # noqa: E402
+from spark_agent import demo, environment, model, pending, runner, tools  # noqa: E402
 
 
 class TheScrubTest(unittest.TestCase):
@@ -115,7 +115,8 @@ FIXTURE = AGENT.parent.parent / "tests" / "data" / "breadboard" / "button-light"
 #: One call of each tool, with values a model could send: the walk's calls and the rest of the tool list.
 EACH_TOOL = (("show-flow", {}), ("show-layout", {"holes": "all"}), ("needs", {}), ("need", {"words": ["button"]}),
              ("match", {}), ("offer", {"key": "build"}), ("list-boards", {}), ("show", {"part_id": "TactileButton"}),
-             ("kept", {"words": ["button"]}), ("tally", {}))
+             ("kept", {"words": ["button"]}), ("tally", {}),
+             ("edit-layout", {"part": "TactileButton", "pin": "1.l", "hole": "34t.e", "turn": 90}))
 
 
 class TheToolListTest(unittest.TestCase):
@@ -126,11 +127,12 @@ class TheToolListTest(unittest.TestCase):
     def setUpClass(cls):
         cls.tools = tools.tools_of(runner.runner_for(FIXTURE))
 
-    def test_each_tool_is_an_operation_of_the_catalogue_whose_effects_are_reads_alone(self):
-        from spark.core.operation import READS
+    def test_each_tool_is_an_operation_of_the_catalogue_whose_effects_are_reads_alone_but_the_one_named_write(self):
+        from spark.core.operation import READS, WRITES
         from spark.operation_catalogue import CATALOGUE
+        self.assertEqual((runner.TOOLS, runner.WRITE_TOOLS), (runner.READ_TOOLS + ("edit-layout",), ("edit-layout",)))
         self.assertEqual({op: (op in CATALOGUE) and set(CATALOGUE[op]().effects) for op in runner.TOOLS},
-                         {op: {READS} for op in runner.TOOLS})
+                         dict({op: {READS} for op in runner.READ_TOOLS}, **{"edit-layout": {READS, WRITES}}))
 
     def test_the_model_sees_each_tool_and_no_project_and_no_path_in_any_schema(self):
         from spark.operation_catalogue import CATALOGUE
@@ -147,16 +149,130 @@ class TheToolListTest(unittest.TestCase):
 class TheRecordingTest(unittest.TestCase):
     """The committed recording (P1398 round 1): it replays to its answer over the walk's tools."""
 
-    def test_the_recording_replays_to_its_answer_and_each_call_fits_its_tools_schema(self):
-        walk_tools, recorded, messages = tools.tools_of(runner.runner_for(FIXTURE)), model.RecordedModel.read(WALK), said()
-        while not messages[-1].get("answer"):
-            messages.append(model.said(recorded.turn(messages, walk_tools)))  # raises on a call that does not fit
-        self.assertEqual(messages[-1]["answer"], json.loads(WALK.read_text())["turns"][-1]["answer"])
+    def test_the_recording_replays_to_the_answer_of_each_reply_and_each_call_fits_its_tools_schema(self):
+        walk_tools, recorded = tools.tools_of(runner.runner_for(FIXTURE)), model.RecordedModel.read(WALK)
+        recording = json.loads(WALK.read_text())
+        for reply in (pending.YES, pending.NO):
+            messages = said()
+            while not messages[-1].get("answer"):
+                if len(messages) == 1 + len(recording["turns"]):  # after the write's call, the person's reply
+                    messages.append({"role": "person", "reply": reply, "key": "edit-layout"})
+                messages.append(model.said(recorded.turn(messages, walk_tools)))  # raises on a call that does not fit
+            with self.subTest(reply=reply):
+                self.assertEqual(messages[-1]["answer"], recording["after_reply"][reply][-1]["answer"])
 
     def test_the_recording_names_its_goal_and_its_fixture_and_no_path_outside_the_repository(self):
         recording = json.loads(WALK.read_text())
         self.assertEqual((recording["goal"], recording["fixture"]), ("move the button two holes along", "tests/data/breadboard/button-light"))
         self.assertNotIn(str(Path.home()), WALK.read_text())
+
+
+#: The recorded walk's move, as edit-layout takes it.
+MOVE = {"part": "TactileButton", "pin": "1.l", "hole": "34t.e", "turn": 90}
+#: The layout record of a project, which edit-layout writes.
+EDITS = Path(".spark") / "layout-edits.json"
+
+
+class TheRecordedRepliesTest(unittest.TestCase):
+    """RecordedModel after the person's reply (P1398 round 2): past its turns it replays the turns of the last reply."""
+
+    RECORDING = {"turns": [{"calls": [{"op": "show-flow", "values": {}}]}],
+                 "after_reply": {"yes": [{"calls": [{"op": "show-flow", "values": {}}]}, {"answer": "written"}],
+                                 "no": [{"answer": "nothing written"}]}}
+
+    def test_the_turns_after_a_yes_are_the_yes_turns_and_after_a_no_the_no_turns(self):
+        recorded, first = model.RecordedModel(self.RECORDING), model.ModelTurn((model.ToolCall("t1-1", "show-flow", {}),), None)
+        after = said(first) + [{"role": "person", "reply": "no", "key": "x"}, {"role": "person", "reply": "yes", "key": "x"}]
+        second = recorded.turn(after, [FLOW])
+        self.assertEqual((second, recorded.turn(after + [model.said(second)], [FLOW])),
+                         (model.ModelTurn((model.ToolCall("t2-1", "show-flow", {}),), None), model.ModelTurn((), "written")))
+        self.assertEqual(recorded.turn(said(first) + [{"role": "person", "reply": "no", "key": "x"}], [FLOW]),
+                         model.ModelTurn((), "nothing written"))
+
+    def test_past_the_turns_with_no_reply_or_past_the_replys_turns_is_refused(self):
+        recorded, first = model.RecordedModel(self.RECORDING), model.ModelTurn((model.ToolCall("t1-1", "show-flow", {}),), None)
+        for messages in (said(first), said(first) + [{"role": "person", "reply": "no", "key": "x"}, model.said(model.ModelTurn((), "nothing written"))]):
+            with self.subTest(messages=len(messages)), self.assertRaises(model.RecordingError):
+                recorded.turn(messages, [FLOW])
+
+
+class ThePendingWriteTest(unittest.TestCase):
+    """The pending write (P1398 round 2), on a copy of the fixture through spark's real core: the core refuses a write
+    with no yes, the dry run is what the person is asked, and the write runs only when its dry run is the same again."""
+
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.project, store = Path(self.scratch.name) / "project", Path(self.scratch.name) / "store"
+        shutil.copytree(str(FIXTURE), str(self.project))
+        store.mkdir()
+        self.runner = runner.runner_for(self.project)  # first, as spark's store module sets a scratch SPARK_HOME at import
+        self.before, os.environ["SPARK_HOME"] = os.environ.get("SPARK_HOME"), str(store)
+
+    def tearDown(self):
+        if self.before is None:
+            os.environ.pop("SPARK_HOME", None)
+        else:
+            os.environ["SPARK_HOME"] = self.before
+        self.scratch.cleanup()
+
+    def call(self, number, values=None, op="edit-layout"):
+        return {"id": "t3-%d" % number, "op": op, "values": dict(MOVE) if values is None else values}
+
+    def test_a_write_is_refused_with_needs_yes_and_its_dry_run_is_the_pending_write_and_nothing_is_written(self):
+        messages, waiting = pending.answered(self.runner, [self.call(1)])
+        self.assertTrue(pending.needs_yes(messages[0]["envelope"]))
+        self.assertEqual((messages[0]["dry_run"]["status"], messages[0]["dry_run"]["data"]["written"]), ("ok", False))
+        self.assertEqual({key: waiting[key] for key in ("id", "op", "values", "tell")},
+                         {"id": "t3-1", "op": "edit-layout", "values": MOVE, "tell": "Keep TactileButton, pin 1.l, in hole 34t.e on breadboard, turned 90."})
+        self.assertEqual([part["id"] for part in waiting["changed"]["parts"]], ["TactileButton", "LedRed5mm", "R1"])
+        self.assertFalse((self.project / EDITS).exists())
+
+    def test_a_second_write_in_the_same_turn_is_not_run_and_the_reads_run_as_ever(self):
+        led = {"part": "LedRed5mm", "pin": "A", "hole": "41b.f", "turn": 0}
+        messages, waiting = pending.answered(self.runner, [self.call(1), self.call(2, {}, "show-flow"), self.call(3, led)])
+        self.assertEqual([sorted(message) for message in messages],
+                         [["dry_run", "envelope", "id", "op", "role"], ["envelope", "id", "op", "role"], ["id", "not_run", "op", "role"]])
+        self.assertEqual((messages[1]["envelope"]["status"], messages[2]["not_run"], waiting["values"]), ("ok", pending.ONE_WRITE, MOVE))
+
+    def test_a_write_whose_dry_run_does_not_stand_asks_nothing(self):
+        messages, waiting = pending.answered(self.runner, [self.call(1, dict(MOVE, hole="99t.e"))])
+        self.assertEqual((messages[0]["dry_run"]["status"] != "ok", waiting), (True, None))
+
+    def test_needs_yes_reads_the_code_and_never_the_prose(self):
+        refusal = {"status": "could-not-run", "problems": [], "unchecked": [{"code": "needs_yes", "sentence": "x"}]}
+        other = {"status": "could-not-run", "problems": [], "unchecked": [{"code": "not_served", "sentence": "writes, and needs yes"}]}
+        self.assertEqual((pending.needs_yes(refusal), pending.needs_yes(other), pending.needs_yes({"status": "ok"})), (True, False, False))
+
+    def test_the_question_is_the_cores_asked_of_the_person_yes_or_no_with_the_dry_runs_tell(self):
+        _, waiting = pending.answered(self.runner, [self.call(1)])
+        question = pending.question_of(waiting)
+        self.assertEqual({key: question[key] for key in ("key", "kind", "asked_of", "why")},
+                         {"key": "edit-layout", "kind": "yes_no", "asked_of": "person", "why": waiting["tell"]})
+        self.assertEqual(question["text"], pending.QUESTION % "edit-layout")
+
+    def test_only_true_is_a_yes_and_anything_else_drops_the_pending_write(self):
+        _, waiting = pending.answered(self.runner, [self.call(1)])
+        self.assertEqual(pending.replied(waiting, True), {"messages": [{"role": "person", "reply": "yes", "key": "edit-layout"}], "pending": waiting})
+        for reply in (False, "yes", 1, None):
+            with self.subTest(reply=reply):
+                self.assertEqual(pending.replied(waiting, reply), {"messages": [{"role": "person", "reply": "no", "key": "edit-layout"}], "pending": None})
+
+    def test_the_write_after_a_yes_writes_exactly_the_dry_runs_move(self):
+        _, waiting = pending.answered(self.runner, [self.call(1)])
+        message, again = pending.written(self.runner, waiting)
+        self.assertEqual((message["envelope"]["status"], message["envelope"]["data"]["written"], again), ("ok", True, None))
+        kept = json.loads((self.project / EDITS).read_text())["surfaces"]["breadboard"]["parts"]
+        self.assertEqual(kept, [{"hole": "34t.e", "part": "TactileButton", "pin": "1.l", "turn": 90}])
+
+    def test_a_layout_changed_since_the_question_writes_nothing_and_asks_again_with_the_new_dry_run(self):
+        _, waiting = pending.answered(self.runner, [self.call(1)])
+        self.runner.run("edit-layout", dict(MOVE, hole="36t.e"), yes=True)  # another hand moved the button meanwhile
+        record = (self.project / EDITS).read_text()
+        message, again = pending.written(self.runner, waiting)
+        self.assertEqual(((self.project / EDITS).read_text(), sorted(message), message["changed_since"]),
+                         (record, ["changed_since", "dry_run", "id", "op", "role"], True))
+        self.assertEqual((again["tell"], again["values"]), (waiting["tell"], MOVE))
+        self.assertNotEqual(again["changed"], waiting["changed"])
 
 
 class TheMaskTest(unittest.TestCase):
@@ -176,6 +292,7 @@ class TheMaskTest(unittest.TestCase):
         recorded = [call for turn in json.loads(WALK.read_text())["turns"] for call in turn.get("calls", [])]
         cls.answers = [(call["op"], walk_runner.run(call["op"], call["values"]).envelope) for call in recorded]
         cls.each = [(op, walk_runner.run(op, values).envelope) for op, values in EACH_TOOL]
+        cls.dry = pending.dry_run(walk_runner, {"op": "edit-layout", "values": MOVE})
 
     @classmethod
     def tearDownClass(cls):
@@ -193,8 +310,12 @@ class TheMaskTest(unittest.TestCase):
     def test_the_walks_calls_ran_and_their_envelopes_hold_no_raw_path(self):
         self.assertEqual(self.home, self.store)
         self.assertEqual(([op for op, _ in self.answers], [envelope["status"] for _, envelope in self.answers]),
-                         (["show-flow", "show-layout"], ["ok", "ok"]))
-        self.assertEqual(self.raw(self.answers), {"show-flow": [], "show-layout": []})
+                         (["show-flow", "show-layout", "edit-layout"], ["ok", "ok", "could-not-run"]))
+        self.assertEqual(self.raw(self.answers), {"show-flow": [], "show-layout": [], "edit-layout": []})
+
+    def test_the_writes_dry_run_holds_no_raw_path_and_its_next_names_the_masked_project(self):
+        self.assertEqual((self.raw([("edit-layout", self.dry)]), self.dry["status"]), ({"edit-layout": []}, "ok"))
+        self.assertIn("<project>", self.dry["next"][0]["argv"])
 
     def test_no_envelope_of_any_tool_holds_a_raw_path(self):
         self.assertEqual(self.raw(self.each), {op: [] for op in runner.TOOLS})

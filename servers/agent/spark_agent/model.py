@@ -44,13 +44,14 @@ class ModelStrategy:
 
 
 class RecordedModel(ModelStrategy):
-    """ModelStrategy: replays `recording["turns"]`, each `{"calls": [{"op", "values"}]}` or `{"answer": text}`. The
+    """ModelStrategy: replays `recording["turns"]`, each `{"calls": [{"op", "values"}]}` or `{"answer": text}`, then
+    the turns of `recording["after_reply"]` under the person's last reply in the messages ("yes" or "no", round 2). The
     turn it gives is the one after the model's turns in the messages, so it holds no state and a checkpoint resumes
-    it. It refuses a recorded call that the walk's tools would not take, so a recording never runs what a model could
-    not have asked for."""
+    it, in another process too. It refuses a recorded call that the walk's tools would not take, so a recording never
+    runs what a model could not have asked for."""
 
     def __init__(self, recording):
-        self.turns = recording["turns"]
+        self.turns, self.after_reply = recording["turns"], recording.get("after_reply", {})
 
     @classmethod
     def read(cls, file):
@@ -59,9 +60,10 @@ class RecordedModel(ModelStrategy):
 
     def turn(self, messages, tools):
         number = 1 + sum(1 for message in messages if message.get("role") == "model")
-        if number > len(self.turns):
-            raise RecordingError(PAST_THE_END % (number, len(self.turns)))
-        recorded = self.turns[number - 1]
+        turns = self.turns + self.after_reply.get(last_reply(messages), [])
+        if number > len(turns):
+            raise RecordingError(PAST_THE_END % (number, len(turns)))
+        recorded = turns[number - 1]
         if ("calls" in recorded) == ("answer" in recorded):
             raise RecordingError(CALLS_OR_ANSWER % number)
         if "answer" in recorded:
@@ -76,4 +78,9 @@ class RecordedModel(ModelStrategy):
                 raise RecordingError(MISFIT % (number, call["op"], "; ".join(misfits)))
             calls.append(ToolCall("t%d-%d" % (number, index), call["op"], call["values"]))
         return ModelTurn(tuple(calls), None)
+
+
+def last_reply(messages):
+    """The person's last reply in `messages` ("yes" or "no"), or None before any."""
+    return next((message["reply"] for message in reversed(messages) if "reply" in message), None)
 # --- end MVP ---
