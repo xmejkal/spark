@@ -227,19 +227,20 @@ class TheArgumentsTest(unittest.TestCase):
 
 class StubKind:
     """A SurfaceKind whose plan with the edit ("after") has the findings and notes a test gives, and the plan without
-    it ("before") none: a difference after a passed place check is a planner fault, which no fixture makes."""
+    it ("before") none, or the same with `both`: a difference after a passed place check is a planner fault, which no
+    fixture makes."""
 
-    def __init__(self, findings=(), notes=()):
-        self.given_findings, self.given_notes = list(findings), list(notes)
+    def __init__(self, findings=(), notes=(), both=False):
+        self.given_findings, self.given_notes, self.both = list(findings), list(notes), both
 
     def refused_edits(self, plan):
         return {}
 
     def findings(self, plan):
-        return self.given_findings if plan == "after" else []
+        return self.given_findings if plan == "after" or self.both else []
 
     def notes(self, plan):
-        return self.given_notes if plan == "after" else []
+        return self.given_notes if plan == "after" or self.both else []
 
 
 class TheStandRuleTest(unittest.TestCase):
@@ -252,6 +253,13 @@ class TheStandRuleTest(unittest.TestCase):
         found = why_not_standing(StubKind([differs]), "TactileButton", self.BEFORE, self.AFTER)
         self.assertEqual((found.code, found.subject), ("not_joined", "R1 end 1"))
         self.assertIsNone(why_not_standing(StubKind(), "TactileButton", self.BEFORE, self.AFTER))
+
+    def test_a_difference_and_a_move_not_kept_the_plan_without_the_edit_holds_too_let_it_stand(self):
+        # the review of #2031: the comparison with the plan without the edit is pinned
+        differs = Finding.of("problems", "R1 end 1", "not_joined", "an end is joined elsewhere", "wire from the steps")
+        note = {"subject": "LedRed5mm", "code": "hole-taken", "sentence": "LedRed5mm: hole 20t.e is taken"}
+        self.assertIsNone(why_not_standing(StubKind([differs], [note], both=True), "TactileButton", self.BEFORE,
+                                           self.AFTER))
 
     def test_an_edit_that_adds_a_move_not_kept_does_not_stand(self):
         note = {"subject": "LedRed5mm", "code": "hole-taken", "sentence": "LedRed5mm: hole 20t.e is taken"}
