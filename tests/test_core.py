@@ -158,20 +158,22 @@ class CodesTest(unittest.TestCase):
         self.assertEqual(len(set(sentences)), len(sentences))
 
     def test_the_core_codes_are_its_own_crash_bad_argument_undeclared_effect_and_the_reply_codes(self):
-        self.assertEqual(sorted(codes.CODES), ["bad_argument", "bad_reply", "crash", "input_unreadable", "needs_reply", "not_served",
-                                               "undeclared_effect", "unknown_reply"])
+        self.assertEqual(sorted(codes.CODES), ["bad_argument", "bad_reply", "crash", "input_unreadable", "needs_reply", "needs_yes",
+                                               "not_served", "undeclared_effect", "unknown_reply"])
 
     def test_a_frontend_s_refusals_are_codes_with_their_fix_and_the_variants_share_their_parent_s_word(self):
         # P1402: a run that a frontend does not serve, and values that are no JSON object or that no Argument takes. Each
         # is pinned to its literal word, meaning and fix: a variant keeps its parent's word and meaning, no fix is a
-        # template, and none names a command or a route, since a core fix is every frontend's
+        # template, and none names a command or a route, since a core fix is every frontend's. P1430: a write sent with
+        # no yes has its own word, so an agent tells it from the other refusals by the code and never by the fix's prose
         served, bad = "a run that this frontend does not serve", "an argument that the script cannot run with"
         self.assertEqual([(type(code), str(code), code.meaning, code.fix)
-                          for code in (codes.NOT_SERVED, codes.NOT_SERVED_PATH, codes.NOT_SERVED_NEEDS_YES, codes.NOT_SERVED_NO_PRESET,
+                          for code in (codes.NOT_SERVED, codes.NOT_SERVED_PATH, codes.NEEDS_YES, codes.NOT_SERVED_NO_PRESET,
                                        codes.NOT_SERVED_BEYOND_WRITES, codes.BAD_ARGUMENT_VALUES)],
                          [(Code, "not_served", served, "pick one of the operations this frontend lists"),
                           (Code, "not_served", served, "leave out every path: this frontend sets the project and takes no other path"),
-                          (Code, "not_served", served, "ask the person, then send the run again with yes set to true"),
+                          (Code, "needs_yes", "a run that writes, which this frontend runs only with the person's yes",
+                           "ask the person, then send the run again with yes set to true"),
                           (Code, "not_served", served, "run the operation where you name its folder yourself: this frontend sets the project, and the operation takes none"),
                           (Code, "not_served", served, "run the operation where it may run programs, touch a board or fetch: this frontend serves reads and writes only"),
                           (Code, "bad_argument", bad, "give the values as the operation's input schema lists them")])
