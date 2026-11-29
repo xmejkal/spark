@@ -2,7 +2,7 @@
 
 > **The short version.**
 > 1. Three throwaway spikes run today: a viewer mock, a thin MCP server and an MCP App that steps through the breadboard sheet.
-> 2. The App drew and stepped in the reference host and in the desktop app's Code tab on your Mac. The Chat tab is not yet checked.
+> 2. The App drew and stepped in the reference host, and drew and stepped through steps 5 to 10 in the desktop app's Code tab on your Mac. The Chat tab is not yet checked.
 > 3. The App's six messages are plain JSON-RPC, so a hand-written bridge (131 lines in the spike) beats the SDK.
 > 4. No layout screen can be served before R1 (the mask in the core run) and R2 (the runner). Then the editor needs P1237's four PRs on main.
 > 5. Waiting on you: the Chat tab look, and the spending cap for the LangGraph spike P1398.
@@ -51,7 +51,7 @@ parts carry no step number and no step sentence shows. They went to the plan of 
 **MCP Apps: who draws them.** The community client matrix and Claude's support article list Claude Desktop, Claude on
 the web and the phone apps. Claude Code is not in the list, and its session got text only. Yet on 2026-11-29 you called `show-breadboard-mock` in a
 Claude Code session in the desktop app's Code tab. You saw the screen and stepped it ("looks good, only steps 5 to step 10
-worked"), and the model saw text only. So the Code tab draws the App in your pane. Steps 1 to 4 did not work because the
+worked"), and the model saw text only. So the Code tab draws the App in your pane. At 12:59 CET a Code tab session had called the step 0 example's get-time, and its model also saw text only, but nobody reported what the pane showed then. Steps 1 to 4 did not work because the
 SVG's parts carry no `data-step`. L1's scene gives each part its step, and [P1404 #2016](https://github.com/xmejkal/spark/issues/2016) keys the SVG.
 Every spark tool still returns its facts as text too. One open risk: a Windows report
 (ext-apps issue 671, 2026-11-23) says Desktop never reads the screen of a local stdio server. The Code tab result is a Mac result, and the Chat tab is not yet checked.
