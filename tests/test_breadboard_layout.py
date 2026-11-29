@@ -147,6 +147,19 @@ class TheSheetNamesTheWireColorsTest(unittest.TestCase):
                       sheet.sheet(EPAPER / "requirements.json", read=read, planned=planned))
 
 
+class ThePartAStepPutsInTest(unittest.TestCase):
+    """P1237 (F7): one function says which part a step puts in, for the sheet's holes (`StepHoles.of`) and for each
+    part's `step` in show-layout's scene."""
+
+    def test_the_board_at_step_1_a_resistor_s_leg_step_and_none_for_a_join_of_a_part_s_pin(self):
+        from spark.breadboard.drawing import find_part_put_in
+        steps = list(xiao_read().steps.anchored())
+        self.assertEqual(find_part_put_in(steps[0]), wiring_steps.THE_BOARD)
+        self.assertEqual((steps[3].act, find_part_put_in(steps[3])), (wiring_steps.SETUP, "R1"))
+        self.assertEqual((steps[9].act, find_part_put_in(steps[9])), (wiring_steps.JOIN, "R1"))
+        self.assertEqual((steps[7].subject.kind, find_part_put_in(steps[7])), ("part", None))
+
+
 class TheBreadboardTest(unittest.TestCase):
     def test_the_half_board_has_300_holes_in_rows_of_five_and_four_rails_of_25(self):
         self.assertEqual(len(GEOMETRY.surface.terminal), 300)

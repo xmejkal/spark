@@ -489,6 +489,14 @@ def hole_label(hole):
     return "%s%d" % (letter, hole.column) if hole.column else rails.hole_words(hole) or hole.name
 
 
+def find_part_put_in(seated):
+    """The id of the part one anchored step puts in (P1237): the part a PLACE step places, the resistor whose leg a SETUP
+    or JOIN step puts in, else None. The sheet's holes (`StepHoles.of`) and each part's `step` in show-layout read it."""
+    if seated.act in (wiring_steps.SETUP, wiring_steps.JOIN) and seated.subject.kind == wiring_steps.RESISTOR:
+        return seated.subject.component
+    return seated.subject if seated.act == wiring_steps.PLACE else None
+
+
 class StepHoles:
     """
     Value: the holes each numbered step uses in one planned layout (P945), {step number: words}, which the step list
@@ -525,12 +533,12 @@ class StepHoles:
         jumpers = {jumper.step: jumper for jumper in layout.jumpers}
         words = {}
         for number, seated in enumerate(steps.anchored(), 1):
-            if seated.act in (wiring_steps.SETUP, wiring_steps.JOIN) and seated.subject.kind == wiring_steps.RESISTOR \
-                    and seated.subject.component in placed:
-                hole = placed[seated.subject.component].holes.get(seated.subject.pin)
+            part = find_part_put_in(seated)
+            if part in placed and seated.act == wiring_steps.PLACE:
+                words[number] = cls._span(placed[part].holes.values())
+            elif part in placed:
+                hole = placed[part].holes.get(seated.subject.pin)
                 words[number] = hole_label(hole) if hole else None
-            elif seated.act == wiring_steps.PLACE and seated.subject in placed:
-                words[number] = cls._span(placed[seated.subject].holes.values())
             if number in jumpers:
                 words[number] = ", then ".join(filter(None, [words.get(number),
                     "from %s to %s" % (hole_label(jumpers[number].one), hole_label(jumpers[number].other))]))
