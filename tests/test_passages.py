@@ -7,6 +7,7 @@ Operations, `parts.py --index-passages` and `parts.py --find-passages`.
 """
 
 import json
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -19,6 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.sourcing import passages  # noqa: E402
+from spark.sourcing import retriever  # noqa: E402
 
 BOARD = ROOT / "boards" / "firebeetle2-esp32s3.json"
 #: A record of every shape the passage rule knows: a nested fact, a top-level fact, a document, a comment, a null value.
@@ -90,6 +92,66 @@ class RecordPassagesTest(unittest.TestCase):
         listed.write_text("[1, 2]\n")
         self.assertEqual([passages.read_record(broken), passages.read_record(listed)], [None, None])
         self.assertEqual(passages.record_passages("a-part", "part", "library", "spark:parts/a-part.json", "f" * 64, None), [])
+
+
+def a_passage(record, field, text):
+    """A Passage of a library part with `text`, cited by the record's sources."""
+    return passages.Passage(record, "part", "library", "spark:parts/%s.json" % record, "e" * 64, field, None, text,
+                            {"sources": {"datasheet": "https://example.com/%s.pdf" % record}})
+
+
+def keyword_search(words, limit=10):
+    """The keyword retriever's hits for `words` over four passages in a `:memory:` database, as [record, field]."""
+    connection = sqlite3.connect(":memory:")
+    found = retriever.KeywordRetriever()
+    found.build(connection, [a_passage("esp-board", "chip", "ESP32-S3 dual core"), a_passage("esp-board", "power.deep_sleep_ua", "power deep sleep ua 8"),
+                             a_passage("tlacitko", "name", "Tlačítko na desce"), a_passage("led", "name", "a red LED, what's lit")])
+    return [[hit["record"], hit["field"]] for hit in found.search(connection, words, limit)]
+
+
+class KeywordRetrieverTest(unittest.TestCase):
+    """Step 3: the keyword retriever quotes each word, joins them with OR, ranks by bm25 and folds the diacritics."""
+
+    def test_a_word_with_a_hyphen_finds_its_passage(self):
+        self.assertEqual(keyword_search(["esp32-s3"]), [["esp-board", "chip"]])
+
+    def test_a_word_with_an_apostrophe_runs_with_no_error(self):
+        self.assertEqual(keyword_search(["what's"]), [["led", "name"]])
+
+    def test_one_of_two_words_still_finds(self):
+        self.assertEqual(keyword_search(["sleep", "zigbee"]), [["esp-board", "power.deep_sleep_ua"]])
+
+    def test_a_filler_word_alone_leaves_no_word(self):
+        self.assertEqual([retriever.query_words(["the"]), retriever.query_words(["The", "sleep", "of"])], [[], ["sleep"]])
+        with self.assertRaises(ValueError):
+            keyword_search(["the"])
+
+    def test_the_limit_holds(self):
+        self.assertEqual(len(keyword_search(["esp32", "sleep", "led"], limit=2)), 2)
+
+    def test_a_word_with_no_diacritics_finds_one_with_them(self):
+        self.assertEqual(keyword_search(["tlacitko"]), [["tlacitko", "name"]])
+
+    def test_a_hit_carries_its_citation_and_a_snippet(self):
+        connection = sqlite3.connect(":memory:")
+        retriever.KeywordRetriever().build(connection, [a_passage("led", "name", "a red LED")])
+        hit = retriever.KeywordRetriever().search(connection, ["red"], 5)[0]
+        self.assertEqual({key: hit[key] for key in ("record", "kind", "layer", "field", "page", "file", "sha256", "origin")},
+                         {"record": "led", "kind": "part", "layer": "library", "field": "name", "page": None,
+                          "file": "spark:parts/led.json", "sha256": "e" * 64,
+                          "origin": {"sources": {"datasheet": "https://example.com/led.pdf"}}})
+        self.assertIn("red", hit["snippet"])
+
+    def test_a_connect_with_no_fts5_gives_false(self):
+        class NoFts5:
+            def execute(self, sql, *values):
+                raise sqlite3.OperationalError("no such module: fts5")
+
+            def close(self):
+                pass
+
+        self.assertEqual([retriever.has_fts5(lambda name: NoFts5()), retriever.has_fts5()], [False, True])
+        self.assertEqual(retriever.RETRIEVERS, {"keywords": retriever.KeywordRetriever})
 
 
 if __name__ == "__main__":
