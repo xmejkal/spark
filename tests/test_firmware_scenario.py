@@ -226,8 +226,8 @@ class ThePaidRunTest(RunScenarioCase):
         # the later MCP server's door: the catalogue's class, its values and a world
         values = {"scenario": Path("sim/scenarios/s.scenario.yaml"), "project": self.project, "timeout_ms": 60000,
                   "micropython": self.micropython, "dry_run": True}
-        result = run_operation(CATALOGUE["run-scenario"](), values, build_outside=lambda effects: self.build(None)(
-            self.project, effects, FakeReporter()))
+        result = run_operation(CATALOGUE["run-scenario"](), values, build_outside=lambda effects, reporter: self.build(None)(
+            self.project, effects, reporter))
         self.assertEqual((result.status(), result.next[0].op), ("ok", "run-scenario"))
 
 

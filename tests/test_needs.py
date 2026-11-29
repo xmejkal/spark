@@ -2112,7 +2112,7 @@ class TheNeedsDropTest(unittest.TestCase):
                 raise OSError("disk full")
 
         result = run_operation(DropNeed(drawer_store=FullDrawer), {"project": self.project, "need": "alarm", "dry_run": False},
-                               build_outside=lambda effects: None)
+                               build_outside=lambda effects, reporter: None)
         self.assertEqual((result.status(), self.need_ids()), ("could-not-run", ["soil", "alarm", "input"]))
         run(["--needs-drop", str(self.project), "alarm"])
         self.assertEqual((self.need_ids(), self.entry("speaker")["used_in"]), (["soil", "input"], {}))
@@ -2146,7 +2146,7 @@ class TheNeedsDropTest(unittest.TestCase):
                 raise OSError("disk full")
 
         result = run_operation(DropNeed(needs_file=FullNeeds()), {"project": self.project, "need": "alarm", "dry_run": False},
-                               build_outside=lambda effects: None)
+                               build_outside=lambda effects, reporter: None)
         self.assertEqual((result.status(), self.need_ids(), self.entry("speaker")["used_in"]), ("could-not-run", ["soil", "alarm", "input"], {}))
         self.assertEqual(result.findings[0].code, "drop_unwritten")
         self.assertEqual(result.findings[0].fix, UNWRITTEN_FIX)
@@ -2354,7 +2354,7 @@ class TheMoveHoldTest(unittest.TestCase):
                 raise OSError("disk full")
 
         values = {"move": [str(self.project), str(self.other), "chime=speaker"], "apply": True}
-        result = run_operation(MoveHold(picker=FullStore()), values, build_outside=lambda effects: None)
+        result = run_operation(MoveHold(picker=FullStore()), values, build_outside=lambda effects, reporter: None)
         self.assertEqual((result.status(), result.findings[-1].code), ("could-not-run", "move_unwritten"))
         self.assertEqual((self.picks(self.project)["alarm"], self.entry("speaker").get("used_in")), ([{"entry": "speaker"}], {}))
         said, code = self.move("chime=speaker", "--apply")
@@ -2372,7 +2372,7 @@ class TheMoveHoldTest(unittest.TestCase):
                 raise OSError("disk full")
 
         values = {"move": [str(self.project), str(self.other), "chime=speaker"], "apply": True}
-        result = run_operation(MoveHold(needs_file=FullNeeds()), values, build_outside=lambda effects: None)
+        result = run_operation(MoveHold(needs_file=FullNeeds()), values, build_outside=lambda effects, reporter: None)
         self.assertEqual((result.status(), result.findings[0].code), ("could-not-run", "move_unwritten"))
         self.assertEqual((self.picks(self.project)["alarm"], self.picks(self.other)["chime"], self.entry("speaker")["used_in"]),
                          ([{"entry": "speaker"}], [{"entry": "speaker"}], {"door-bell": 1}))
