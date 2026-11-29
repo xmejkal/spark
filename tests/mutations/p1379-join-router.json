@@ -1,8 +1,32 @@
 [
  {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "P1379: a step jumper names no ends (test_breadboard_steps.test_a_jumper_s_ends_are_its_step_s_edge_or_its_end_alone)",
+  "find": "return seated.step.edge or (seated.subject.name,)",
+  "replace": "return ()"
+ },
+ {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "P1379: a jumper to a free row names no end (test_breadboard_steps and test_breadboard_layout.test_a_jumper_to_a_free_row_names_its_one_end)",
+  "find": "return seated.step.edge or (seated.subject.name,)",
+  "replace": "return seated.step.edge or ()"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1379: the planner hands the router jumpers with no ends (test_breadboard_layout, wake-button step 4)",
+  "find": "end_names = wiring_steps.join_ends(step)",
+  "replace": "end_names = ()"
+ },
+ {
   "file": "scripts/spark/breadboard/drawing.py",
   "name": "P1379: a jumper's holes are its first end twice (test_join_router_contract.TheJumperTest, test_breadboard_match.TheCheckTest)",
   "find": "return (self.one, self.other)",
   "replace": "return (self.one, self.one)"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1379: a jumper to a free row is made with no ends (test_breadboard_layout.test_a_jumper_to_a_free_row_names_its_one_end)",
+  "find": "pill_words=wiring_steps.pill_words(step), ends=end_names)\n",
+  "replace": "pill_words=wiring_steps.pill_words(step))\n"
  }
 ]

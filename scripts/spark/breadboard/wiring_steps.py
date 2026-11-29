@@ -162,6 +162,12 @@ def needs_jumper(end):
     return end.kind != RESISTOR
 
 
+def join_ends(seated):
+    """The names of the ends a step's jumper joins (P1379): the step's edge, or the end alone for a jumper to a free
+    row, whose step has no edge. They keep no order to the jumper's holes."""
+    return seated.step.edge or (seated.subject.name,)
+
+
 def pill_words(seated):
     """What the pill of a step's jumper says (P953): the end it moves, "to", then where it goes: the anchor's end, the
     board's last ("SDI to D11"), a rail by its sign ("3V3 to + rail"), or a free row."""

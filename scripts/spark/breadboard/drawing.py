@@ -350,10 +350,11 @@ class BreadboardPlanner:
             end = step.subject
             if not step.jumper:
                 continue
+            end_names = wiring_steps.join_ends(step)
             if step.act == wiring_steps.SETUP:
                 jumper = Jumper(ledger.claim_free_hole(self._group_of(end, placed, groups), end.name),
                                 ledger.claim_free_group(spacing.free_after(ledger), end.name), number, role=step.role,
-                                pill_words=wiring_steps.pill_words(step))
+                                pill_words=wiring_steps.pill_words(step), ends=end_names)
                 groups[end.name] = jumper.other.group
                 jumpers.append(jumper)
             else:
@@ -361,7 +362,8 @@ class BreadboardPlanner:
                 anchor = step.anchor.seat().end
                 other = (ledger.claim_free_hole(seated_rails[step.anchor], end.name, one.x) if anchor is None
                          else ledger.claim_free_hole(self._group_of(anchor, placed, groups), anchor.name))
-                jumpers.append(Jumper(one, other, number, role=step.role, pill_words=wiring_steps.pill_words(step)))
+                jumpers.append(Jumper(one, other, number, role=step.role, pill_words=wiring_steps.pill_words(step),
+                                      ends=end_names))
         if spacing.gap:  # spark's own board; Wokwi's half board keeps the holes Wokwi was shown
             jumpers = ends_toward_their_runs(jumpers)
         return self.jumper_placement.place_jumpers(BreadboardLayout(
