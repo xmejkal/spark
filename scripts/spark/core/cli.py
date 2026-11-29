@@ -92,6 +92,12 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
     return masked
 
 
+def bound_builder(outside_builder, values, as_json):
+    """The two-argument builder `run_operation` takes, from a frontend's four-argument one: the run's project and its
+    values with `json` bound (P737, P1402). `as_json` true keeps every terminal out of the world."""
+    return lambda effects, reporter: outside_builder(values.get("project"), effects, reporter, dict(values, **{JSON_DEST: as_json}))
+
+
 def _privacy_and_reporter(operation, values, options):
     """The run's Privacy and Reporter (P677, P1263): the Operation's `privacy_for(project)` masks the result and, through
     a MaskingReporter around `options.reporter` (None: the base Reporter), each Event. It always wins over
@@ -442,9 +448,8 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
         print(line)
         return outcomes.EXIT_COULD_NOT_RUN
     view = view_for(operation, as_json, (sys.stdout, sys.stderr))
-    result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), outside, lambda effects, reporter: outside_builder(
-        values.get("project"), effects, reporter, dict(values, **{JSON_DEST: as_json})), DEFAULT_RUN._replace(reporter=view.reporter, follow_up=text.follow_up)),
-        text.prog, view.reporter)
+    result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), outside, bound_builder(outside_builder, values, as_json),
+                                             DEFAULT_RUN._replace(reporter=view.reporter, follow_up=text.follow_up)), text.prog, view.reporter)
     said = view.render(result, tool)
     if said:
         print(said, flush=True)  # P478: before the diagnostics, so a stop's lines come after the status line

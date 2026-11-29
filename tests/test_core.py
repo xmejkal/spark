@@ -158,7 +158,23 @@ class CodesTest(unittest.TestCase):
         self.assertEqual(len(set(sentences)), len(sentences))
 
     def test_the_core_codes_are_its_own_crash_bad_argument_undeclared_effect_and_the_reply_codes(self):
-        self.assertEqual(sorted(codes.CODES), ["bad_argument", "bad_reply", "crash", "input_unreadable", "needs_reply", "undeclared_effect", "unknown_reply"])
+        self.assertEqual(sorted(codes.CODES), ["bad_argument", "bad_reply", "crash", "input_unreadable", "needs_reply", "not_served",
+                                               "undeclared_effect", "unknown_reply"])
+
+    def test_a_frontend_s_refusals_are_codes_with_their_fix_and_the_variants_share_their_parent_s_word(self):
+        # P1402: a run that a frontend does not serve, and values that are no JSON object or that no Argument takes. Each
+        # is pinned to its literal word, meaning and fix: a variant keeps its parent's word and meaning, no fix is a
+        # template, and none names a command or a route, since a core fix is every frontend's
+        served, bad = "a run that this frontend does not serve", "an argument that the script cannot run with"
+        self.assertEqual([(type(code), str(code), code.meaning, code.fix)
+                          for code in (codes.NOT_SERVED, codes.NOT_SERVED_PATH, codes.NOT_SERVED_NEEDS_YES, codes.NOT_SERVED_NO_PRESET,
+                                       codes.NOT_SERVED_BEYOND_WRITES, codes.BAD_ARGUMENT_VALUES)],
+                         [(Code, "not_served", served, "pick one of the operations this frontend lists"),
+                          (Code, "not_served", served, "leave out every path: this frontend sets the project and takes no other path"),
+                          (Code, "not_served", served, "ask the person, then send the run again with yes set to true"),
+                          (Code, "not_served", served, "run the operation where you name its folder yourself: this frontend sets the project, and the operation takes none"),
+                          (Code, "not_served", served, "run the operation where it may run programs, touch a board or fetch: this frontend serves reads and writes only"),
+                          (Code, "bad_argument", bad, "give the values as the operation's input schema lists them")])
 
 
 class CodeTest(unittest.TestCase):
@@ -492,6 +508,26 @@ class RunCliTest(unittest.TestCase):
                 return (RUNS,) if values["left"] else self.effects
         run_operation(Narrow(), toy_values("ok") | {"left": True}, None, lambda effects, reporter: asked.append(effects) or FakeOutsideWorld(find_tool={"flasher": TOOL}.get))
         self.assertEqual(asked, [(RUNS,)])
+
+
+class TheBoundBuilderTest(unittest.TestCase):
+    """P1402: `bound_builder` gives the two-argument builder `run_operation` takes from a frontend's four-argument one."""
+
+    def test_it_hands_the_project_the_effects_the_reporter_and_the_values_with_json_as_given(self):
+        from spark.core.cli import bound_builder
+        asked, reporter, values = [], FakeReporter(), {"project": Path("here"), "what": "ok"}
+        for as_json in (True, False):
+            built = bound_builder(lambda *given: asked.append(given) or "world", values, as_json)((READS,), reporter)
+            self.assertEqual(built, "world")
+        self.assertEqual(asked, [(Path("here"), (READS,), reporter, {"project": Path("here"), "what": "ok", "json": True}),
+                                 (Path("here"), (READS,), reporter, {"project": Path("here"), "what": "ok", "json": False})])
+        self.assertEqual(values, {"project": Path("here"), "what": "ok"})
+
+    def test_values_with_no_project_hand_none(self):
+        from spark.core.cli import bound_builder
+        asked = []
+        bound_builder(lambda *given: asked.append(given[0]), {}, True)((READS,), FakeReporter())
+        self.assertEqual(asked, [None])
 
 
 class RunOperationTest(unittest.TestCase):

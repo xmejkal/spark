@@ -1,0 +1,123 @@
+"""
+The one run of a frontend that is not the CLI (P1402): `CatalogueRunner` runs one Operation of the frontend's
+registry from its name and its JSON values, as `run_cli` runs one from an argv, and answers with the full envelope.
+The MCP server and the local server call it. `RunPolicy` says what a frontend runs. The core does not import the
+catalogue: the frontend hands its slice and `operation_catalogue.outside_builder_for`.
+"""
+
+from collections import namedtuple
+from pathlib import Path
+from typing import Optional
+
+from spark.core import codes, outcomes
+from spark.core.cli import DEFAULT_RUN, bound_builder, checked_values, run_operation
+from spark.core.describe_operations import DescribeOperations
+from spark.core.operation import ASKS, READS, WRITES
+from spark.core.renderers import full_envelope
+from spark.core.result import Finding, OperationResult
+from spark.core.text_guards import guard_lines, printable
+
+# --- MVP ---
+#: Result: the full envelope of one run (`renderers.full_envelope`), and the diagnostics lines for the frontend's log,
+#: each through `guard_lines`, as run_cli prints them on stderr.
+EnvelopeResult = namedtuple("EnvelopeResult", "envelope diagnostics")
+#: The sentence of an op that the registry does not hold, or that is no str.
+NOT_LISTED_MESSAGE = "%s: no operation of this frontend"
+#: The sentence of an op that takes no key of the policy's preset, so it could run on a project the request names.
+NO_PRESET_MESSAGE = "%s takes no %s, which this frontend sets itself"
+#: The sentence of values that are no JSON object.
+NOT_AN_OBJECT_MESSAGE = "%s: the values are no JSON object"
+#: The sentence of a request that names a path, which the local server never takes: the op and the paths' names.
+PATH_GIVEN_MESSAGE = "%s: this frontend takes no path, and the values give %s"
+#: The sentence of a run whose effects reach beyond reads and writes: the op and the effects beyond.
+BEYOND_WRITES_MESSAGE = "%s: this frontend serves reads and writes only, and the run also %s"
+#: The sentence of a write sent with no yes.
+NEEDS_YES_MESSAGE = "%s writes, and this frontend runs a write only with yes"
+
+
+class RunPolicy:
+    """Strategy: what a CatalogueRunner runs (P1402). The base is the MCP server's: the client asks the person before a
+    tool that is not read-only, by its hints, so it refuses nothing. `preset` holds the values the frontend sets itself
+    (None: none). `make_consent(line)` gives the ConsentStrategy that asks the person in the frontend, or is None: the
+    area's own consent stays. Both are the instance's, never the class's. `make_consent` never raises when it is
+    called, because deploy calls it before it looks for a grant (deploy_image.py) and issue-grant reads any SparkError
+    as its kept record or replies file (issue_grant.py). A strategy that cannot ask refuses in its `ask`, as
+    TerminalConsentStrategy does."""
+
+    def __init__(self, preset=None, make_consent=None):
+        self.preset = {} if preset is None else preset  # never changed: run merges it into a new dict
+        self.make_consent = make_consent
+
+    def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
+        """A could-not-run Finding with a NOT_SERVED code, or None when the run goes on. The base: None."""
+        return None
+
+
+class LocalServerRunPolicy(RunPolicy):
+    """Strategy: the local server's rules (P1402, seam 5, rules 2 and 3). The project is fixed at the start. A Path
+    value from the request is refused. A run beyond reads and writes is refused. Reads alone run free, and a write runs
+    with `yes` true. The registry is the real guard: a str argument that names a file (keep's `file`, requirements'
+    `project`) passes this rule, so the local server's slice holds no Operation that takes one."""
+
+    def __init__(self, project, make_consent=None):
+        super().__init__({"project": project}, make_consent)
+
+    def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
+        paths = sorted(argument.dest for argument in operation.arguments if argument.kind is Path and argument.dest in given)
+        if paths:
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_PATH, PATH_GIVEN_MESSAGE % (operation.name, ", ".join(paths)))
+        if not set(effects) <= {READS, WRITES}:
+            beyond = ", ".join(sorted(set(effects) - {READS, WRITES}))
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_BEYOND_WRITES, BEYOND_WRITES_MESSAGE % (operation.name, beyond))
+        if set(effects) == {READS} or yes is True:
+            return None
+        return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_NEEDS_YES, NEEDS_YES_MESSAGE % operation.name)
+
+
+class CatalogueRunner:
+    """Service: runs one Operation of `registry` (op to class: the frontend's slice of the catalogue) for a frontend
+    that is not the CLI, from its name and its JSON values (P1402). `outside_for(op)` gives the area's outside builder,
+    `policy` (a RunPolicy) says what runs, and `tool` is the envelope's. `reporter` gets every run's Events: it is
+    shared by every run and holds no run state, so no run calls its `finish`. The runner holds no run state either."""
+
+    def __init__(self, registry, outside_for, reporter, policy, tool):
+        self.registry, self.outside_for, self.reporter, self.policy, self.tool = registry, outside_for, reporter, policy, tool
+
+    def describe(self):
+        """DescribeOperations' data over the registry: the one tool list of every frontend."""
+        return DescribeOperations(self.registry).run(outside=None).data
+
+    def run(self, op, values, yes=False):
+        """The EnvelopeResult of `op` with `values`: a refusal of `_checked`, or the run through `run_operation`."""
+        operation, checked, refusal = self._checked(op, {} if values is None else values, yes)
+        result = OperationResult(findings=[refusal]) if refusal else run_operation(
+            operation, checked, None, self._builder(operation, checked), DEFAULT_RUN._replace(reporter=self.reporter))
+        lines = guard_lines("\n".join(result.diagnostics)).split("\n") if result.diagnostics else []
+        return EnvelopeResult(full_envelope(result, self.tool, operation.name if operation else printable(str(op))), lines)
+
+    def _checked(self, op, values, yes):
+        """(the Operation or None, its checked values or None, a refusal Finding or None): steps 1 to 4."""
+        if not isinstance(op, str) or op not in self.registry:
+            return None, None, Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED, NOT_LISTED_MESSAGE % printable(str(op)))
+        operation = self.registry[op]()
+        if set(self.policy.preset) - {argument.dest for argument in operation.arguments}:
+            preset = ", ".join(sorted(self.policy.preset))
+            return operation, None, Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_NO_PRESET, NO_PRESET_MESSAGE % (op, preset))
+        if not isinstance(values, dict):
+            return operation, None, Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_AN_OBJECT_MESSAGE % op)
+        try:
+            checked = checked_values(operation, dict(values, **self.policy.preset))
+        except outcomes.BadArgumentError as bad:
+            return operation, None, Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, str(bad))
+        refusal = self.policy.why_not(operation, values, operation.effects_of(checked), yes)
+        return operation, checked, refusal
+
+    def _builder(self, operation, checked):
+        """The two-argument builder of the run: the area's, bound with `json` true, and the policy's `make_consent` put
+        into the world when the run's effects hold `asks`."""
+        bound = bound_builder(self.outside_for(operation.name), checked, True)
+        consent = self.policy.make_consent
+        if consent is None:
+            return bound
+        return lambda effects, reporter: bound(effects, reporter)._replace(make_consent=consent) if ASKS in effects else bound(effects, reporter)
+# --- end MVP ---

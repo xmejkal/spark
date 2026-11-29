@@ -21,9 +21,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from spark.core.cli import HelpText, run_cli  # noqa: E402
-from spark.core.outside import build_bare_outside_world  # noqa: E402
 from spark.firmware.firmware_check import CheckFirmware  # noqa: E402
 from spark.flow.now_follow_up import PageFollowUp  # noqa: E402
+from spark.records.tool_finder import build_tool_outside_world  # noqa: E402
 
 #: The CLI's own text in `--help`, after the Operation's details: its exit codes.
 EPILOG = """Exit codes: 0 every module imported, every test passed and every pin name is in the pin map, or the project has no tests/;
@@ -36,7 +36,7 @@ def main(argv=None, outside=None, operation=None):
     """Run the free checks and print the text, or with --json the envelope. `outside` is the OutsideWorld a test gives,
     `operation` the CheckFirmware a test gives with its own timeouts. Returns the exit code."""
     return run_cli(HelpText("check_firmware.py", epilog=EPILOG, follow_up=PageFollowUp()), operation or CheckFirmware(), argv,
-                   outside_builder=build_bare_outside_world, outside=outside)
+                   outside_builder=build_tool_outside_world, outside=outside)
 
 
 if __name__ == "__main__":
