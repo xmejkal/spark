@@ -87,3 +87,11 @@ Each other word is planned, and its row says so. "Cost" is not one of them, beca
 | footprint | a part's pins as whole-hole offsets per turn and the cells its body covers. Planned as `Footprint` in `spark.layout` | the KiCad footprint of a board (`footprint_emitter.py`, the footprint stage) | planned: the module `footprint` of `spark.layout` |
 | weights | the numbers that tune a router's search (`TrackWeights` also holds clearances and a budget; `JoinWeights`). `TrackWeights` is in the code (P1356); `JoinWeights` is planned | cost, which means money; a font weight (`PartCaption.WEIGHT`, `part_captions.py:37`); `matching.WEIGHTS`, the match's word shares, a different thing | `breadboard/wire_routing.py`, and planned: `perfboard` |
 | `show-layout`, `plan-layout`, `edit-layout` | the three Operations on a layout: read it, plan it, change it by a layout edit. `show-layout` is in the catalogue (P1237, `layout.py show`); `plan-layout` and `edit-layout` are planned, for P1352's PRs | `show` (`parts.py --show`, a part record, `sourcing/show_part.py:23`), `show-bench`, `show-flow` | planned: `operation_catalogue` |
+
+Words for the editors of the frontend epic ([P1393](https://github.com/xmejkal/spark/issues/1997)). They name screens that are planned.
+
+| Word | Means | Card |
+|---|---|---|
+| layout editor | the screen that moves parts and joins on a breadboard or a perfboard | [P1397](https://github.com/xmejkal/spark/issues/2001) |
+| record editor | the screen that edits one record in the person's store, through one write Operation | [P1407](https://github.com/xmejkal/spark/issues/2019) |
+| code editor | the swappable text editor for JSON and code, a ready library behind spark's own wrapper | [P1409](https://github.com/xmejkal/spark/issues/2022) |

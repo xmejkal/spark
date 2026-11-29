@@ -2,10 +2,10 @@
 
 > **The short version.**
 > 1. Three throwaway spikes run today: a viewer mock, a thin MCP server and an MCP App that steps through the breadboard sheet.
-> 2. The App drew and stepped in the reference host. Claude Desktop's Chat tab is not yet seen to draw it. That is your check.
+> 2. The App drew and stepped in the reference host, and drew and stepped through steps 5 to 10 in the desktop app's Code tab on your Mac. The Chat tab is not yet checked.
 > 3. The App's six messages are plain JSON-RPC, so a hand-written bridge (131 lines in the spike) beats the SDK.
 > 4. No layout screen can be served before R1 (the mask in the core run) and R2 (the runner). Then the editor needs P1237's four PRs on main.
-> 5. Waiting on you: the look in Claude Desktop, and the spending cap for the LangGraph spike P1398.
+> 5. Waiting on you: the Chat tab look, and the spending cap for the LangGraph spike P1398.
 
 Wave 1 is research and proof of concept, as you asked at 12:18 CET. Three draft spikes show that a screen can run
 from spark's core through an MCP server, and that it draws in the MCP App reference host. The research found the
@@ -49,9 +49,12 @@ parts carry no step number and no step sentence shows. They went to the plan of 
 ## What the research found
 
 **MCP Apps: who draws them.** The community client matrix and Claude's support article list Claude Desktop, Claude on
-the web and the phone apps. Claude Code is not in the list, so it shows the text of a tool's answer and nothing else.
-Every spark tool therefore returns its facts as text too. One open risk: a Windows report
-(ext-apps issue 671, 2026-11-23) says Desktop never reads the screen of a local stdio server. No Mac result exists yet. At 12:59 CET Claude Code inside the desktop app called get-time and got text only.
+the web and the phone apps. Claude Code is not in the list, and its session got text only. Yet on 2026-11-29 you called `show-breadboard-mock` in a
+Claude Code session in the desktop app's Code tab. You saw the screen and stepped it ("looks good, only steps 5 to step 10
+worked"), and the model saw text only. So the Code tab draws the App in your pane. At 12:59 CET a Code tab session had called the step 0 example's get-time, and its model also saw text only, but nobody reported what the pane showed then. Steps 1 to 4 did not work because the
+SVG's parts carry no `data-step`. L1's scene gives each part its step, and [P1404 #2016](https://github.com/xmejkal/spark/issues/2016) keys the SVG.
+Every spark tool still returns its facts as text too. One open risk: a Windows report
+(ext-apps issue 671, 2026-11-23) says Desktop never reads the screen of a local stdio server. The Code tab result is a Mac result, and the Chat tab is not yet checked.
 
 **The reference host check.** On 2026-11-29 the unchanged ext-apps example drew in `basic-host` in Chrome. A click in
 the screen reached the server and the new time came back at once. The step is in the store's councils folder.
@@ -188,10 +191,10 @@ Each is delegated in auto mode, and each is yours to change. "The wave 1 plan's 
 
 ## What waits on you
 
-- **The Chat tab look.** Does Claude Desktop's Chat tab draw an MCP App from a local server on your Mac? The entry is
+- **The Chat tab look.** The Code tab draws the App. Does the Chat tab too? The entry is
   already added. Open a new chat in the Chat tab and ask "Use the get-time tool of spark-step0-basic-app". The
-  four-button screen means yes. Only the time as text means Desktop called the tool and did not draw the screen, and
-  then demo 2 stays in `basic-host`. A reboot can clear its temporary folder. Remove the entry after the test.
+  four-button screen means yes. Only the time as text means the Chat tab did not draw it, and
+  demo 2 then runs in the Code tab or `basic-host`. A reboot can clear its temporary folder. Remove the entry after the test.
   Result goes to [#1872](https://github.com/xmejkal/spark/issues/1872).
 - **The spending cap for [P1398 #2004](https://github.com/xmejkal/spark/issues/2004).** The LangGraph spike needs an
   API key with a hard limit that you set in Anthropic's console. The amount is yours. Nothing in this wave spends.
