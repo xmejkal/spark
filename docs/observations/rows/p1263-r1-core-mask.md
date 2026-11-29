@@ -29,3 +29,8 @@ council's, and rows 17 on are the build's. This file holds the acted, raised and
 | 20 | named templates for the six refusals | build | acted | rule V1 counts a template that is no string constant, and rule T2 a `mock.patch` in a test file: the templates are inline, and the stdin test swaps `sys.stdin` by hand |
 | 21 | a str for a counted or a repeated flag goes through as its characters | build | acted | `_argv_of` refuses a value that is no list for them (`argument %s: takes a list`) |
 | 22 | M1, M2, M3 and M13 are critical rows | plan | raised | the hook's test_ledger holds the PO's cap of 50 critical rows, and main has 50, so the four rows went in with no tier. Dropped because the PO chose (2026-11-29, about 16:43 CET) to keep M1, M2, M3 and M13 with no tier |
+| 23 | row 22 names no destination | review, A | acted | fixed: row 22 now says the PO chose to keep the four rows with no tier |
+| 24 | no mutation row for the refusals "takes true or false" and "takes a list" | review, A | acted | fixed: two rows, each caught by `TheCheckedValuesTest.test_each_refusal_is_a_bad_argument` |
+| 25 | a JSON bool passes as text for a value that is no bool (`build-board`, `{"requirements": True}` gave `'True'`) | review, R | acted | fixed: `_token_of` refuses it, with a red-first subtest and one row |
+| 26 | the body's "One place masks every run" leaves out a run given `outside=` | review, A | acted | fixed in the PR body: "every run the core builds the outside for" |
+| 27 | the renderers.py module docstring has a line of 194 characters | review, A | acted | fixed: rewrapped at 118 characters, the same words |
