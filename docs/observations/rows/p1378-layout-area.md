@@ -19,3 +19,4 @@ findings only. 2026-11-29.
 | 11 | the AGENTS.md line is forced by `test_agents_md_names_the_areas_that_the_code_has` | plan council | acted | one line in the code-structure paragraph |
 | 12 | row 5's near set holds test_layout_surface, which does not catch it | plan council | acted | the row's name says the whole suite decides |
 | 13 | R3 at cli.py:184 alone | plan council (lens) | rejected | seven lines of core/cli.py print a class name, so R3 stays unchecked and the PR names it |
+| 14 | the new area has no golden net, so the push's quick run failed `test_every_area_of_the_tree_has_a_golden_net_that_exists`; the plan said no `GOLDEN_NET_ELSEWHERE` entry was needed | the hook | acted | `tools/story_tests.py`: `"layout": "breadboard"` |
