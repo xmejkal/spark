@@ -1,8 +1,8 @@
-# The layout as data: `layout.py show`
+# The layout as data: `layout.py show` and `layout.py edit`
 
 `layout.py show` (op `show-layout`, P1237) gives the layout the next build draws on a project's breadboard, as data:
-each part's holes and step, each join and each step. It reads the project and writes nothing. It is the read half
-of design row 12; `layout.py edit` comes later.
+each part's holes and step, each join and each step. It reads the project and writes nothing. `layout.py edit`
+(op `edit-layout`, L3) keeps one part where you put it, in the layout record `.spark/layout-edits.json`; see below.
 
 ```
 python3 scripts/layout.py show --project . --json
@@ -26,6 +26,7 @@ until that build.
 | `steps` | `[{number, words}]`, every step from 1, as the sheet numbers them. |
 | `view_box` | `[left, top, width, height]` of the picture, in the same px as `at`, with `--svg` only. It holds the note lines under the board, so it is taller than the holes. |
 | `svg` | The picture's text, with `--svg` only: byte for byte the sheet's `breadboard.svg` after the next build. |
+| `edits` | `[{part, pin, hole, turn, kept}]`, the layout record's part edits of the surface in its order (L3). `kept` is `true` or `false`, and `null` when the plan stopped. `[]` with no record. |
 
 With `--holes all`, a hole under a part's body has `taken_by` `{"part": ID, "body": true}` (P1237 L2); the default
 call leaves those holes out.
@@ -55,5 +56,39 @@ change only the `--json` answer: the text view lists the parts and the joins.
 - A move of yours that the next build cannot keep is one `notes` entry: `{subject, code, sentence}`, with the code of
   the sheet's kept moves, such as `pin-off-holes`. It changes no status.
 
+- A layout edit the next build cannot keep is one `notes` entry too, with its place code (`hole_taken` and the rest)
+  and the sentence `your layout edit is not kept, so spark placed it:` and the filled fix. A layout record that cannot
+  be read is exit 2 (`layout_record_unreadable`, `layout_record_newer`, `layout_record_key_unknown`); its fix says to
+  move `.spark/layout-edits.json` aside, never to delete it.
+
 Its paths are masked as the audit's and the flow's are: the project as `<project>`, the store as `<store>` and the
 home folder as `~`.
+
+## `layout.py edit`: keep a part where you put it
+
+```
+python3 scripts/layout.py edit --project . --part TactileButton --pin 1.l --hole 50t.e --turn 90 --dry-run --json
+python3 scripts/layout.py edit --project . --clear --part TactileButton --dry-run --json
+```
+
+A move needs `--part`, `--pin` and `--hole` (`--turn` 0, 90, 180 or 270, default 0). `--clear --part` puts one part
+back in spark's place, `--clear` alone every part. Run with `--dry-run` first: it reads only, and `next[0]` is the
+exact write, the same values with no `--dry-run` (`needs_yes` false). After a write, `next[0]` is the build, and
+`notes` says "The sheet is not rebuilt yet." It plans twice, without and with the edit, 0.8 s on walk-c6.
+
+`data` holds `scene` (the scene above, with the edit when it stands, else the scene before), `edit` (the values),
+`changed` (`{parts: [{id, before, after}], joins: [{step, ends, before, after}]}`, the hole names of each part and join
+that moves), `tell` and `written`. A move stands when the place check keeps it, it adds no problem and it moves no
+other kept part; `--clear` always stands. Only a move that stands is written.
+
+`tell` is one sentence for Claude, ids only, the same bytes as the text view's line: `Keep TactileButton, pin 1.l, in
+hole 50t.e on breadboard, turned 90.` on a dry run, `I kept ...` after the write, `Put TactileButton back in spark's
+place on breadboard.` or `Put every part on breadboard back in spark's place.` for a clear, and `null` when nothing
+stands. Claude does not know an edit until it reads `tell`; [Keep it] and [Not now] are the words of the editor's
+screen ([P1397](https://github.com/xmejkal/spark/issues/2001)). `context` for the MCP App comes with P1412.
+
+Exit 1, `problems`: the place check's codes (`pin_off_hole`, `pin_off_group`, `hole_taken`, `group_shared`,
+`left_of_bound`, `body_off_bounds`, `tall_row`, `no_free_hole_in_row`), `part_not_in_plan`, `pin_unknown`,
+`hole_unknown`, `no_kept_edit` and `resistor_not_editable`. Exit 2: `bad_argument` for a mix that is no move and no
+clear, and the three record codes. Edits are claimed before spark's own parts, so a move loses a hole only to an
+older edit.

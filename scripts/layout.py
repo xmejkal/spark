@@ -16,7 +16,7 @@ from spark.layout.show_layout import ShowLayout
 #: The verbs, each the Operation it runs. With no verb word, layout.py shows.
 VERBS = {"show": ShowLayout, "edit": EditLayout}
 
-EPILOG = """Verbs: show (the default) and edit. With --json it prints one envelope (docs/guide/agents/layout.md). show
+EPILOG = """Verbs: {show,edit}, show by default. With --json it prints one envelope (docs/guide/agents/layout.md). show
 reads the project and writes nothing. edit writes one file, .spark/layout-edits.json, the layout record: run it with
 --dry-run first, which writes nothing, and its next is the exact write.
 
