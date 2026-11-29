@@ -17,7 +17,7 @@ Place = collections.namedtuple("Place", "pin hole turn")
 #: Value: what a kind asks of a place besides the library's four: `allowed`, its rules in order, each with
 #: `why_not(footprint, holes, ledger)` giving a NotHereResult or None, and `joins`, the group the place's own pin must
 #: lie in, which may hold other pins (a resistor's leg in the row it joins), else None.
-PlaceCheck = collections.namedtuple("PlaceCheck", "allowed joins", defaults=((), None))
+PlaceRules = collections.namedtuple("PlaceRules", "allowed joins", defaults=((), None))
 #: Value: the holes of one place: {pin: Hole} and `covered`, the holes under the body, besides the pins'.
 PlaceHoles = collections.namedtuple("PlaceHoles", "place pins covered")
 #: Value: why a part may not go at a place: its Code and the facts its fix is filled with, {name: value}.

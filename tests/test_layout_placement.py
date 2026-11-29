@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.core.codes import Code  # noqa: E402
 from spark.layout.layout_codes import CODES, PLACE_CODES  # noqa: E402
 from spark.layout.footprint import Footprint  # noqa: E402
-from spark.layout.placement import (NotHereResult, Place, PlaceCheck, PlaceHoles, legal_places,  # noqa: E402
+from spark.layout.placement import (NotHereResult, Place, PlaceRules, PlaceHoles, legal_places,  # noqa: E402
                                     why_not_here)
 from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
 
@@ -61,11 +61,11 @@ class WhyNotHereTest(unittest.TestCase):
         self.ledger = HoleLedger(self.surface)
         self.holes = {hole.name: hole for hole in self.surface.holes}
 
-    def why(self, pin, hole, turn=0, check=PlaceCheck((), None)):
+    def why(self, pin, hole, turn=0, check=PlaceRules((), None)):
         return why_not_here(FOOTPRINT, Place(pin, self.holes[hole], turn), self.ledger, check)
 
     def test_a_place_where_every_rule_holds_has_no_reason(self):
-        self.assertIsNone(self.why("1", "1.a", check=PlaceCheck((Passes(),), None)))
+        self.assertIsNone(self.why("1", "1.a", check=PlaceRules((Passes(),), None)))
 
     def test_a_pin_past_the_board_lies_on_no_hole(self):
         self.assertEqual(self.why("1", "4.a"), NotHereResult("pin_off_hole", {"pin": "2"}))
@@ -74,7 +74,7 @@ class WhyNotHereTest(unittest.TestCase):
         self.assertEqual(self.why("1", "rail.1"), NotHereResult("pin_off_hole", {"pin": "1"}))
 
     def test_the_pin_that_joins_a_group_lies_in_it(self):
-        self.assertEqual(self.why("1", "2.a", check=PlaceCheck((), "1")),
+        self.assertEqual(self.why("1", "2.a", check=PlaceRules((), "1")),
                          NotHereResult("pin_off_group", {"pin": "1", "group": "1"}))
 
     def test_a_pin_s_hole_that_is_taken_is_named_with_what_holds_it(self):
@@ -99,23 +99,23 @@ class WhyNotHereTest(unittest.TestCase):
 
     def test_the_pin_that_joins_a_group_shares_it_and_no_other_pin_does(self):
         self.ledger.claim(self.holes["1.c"], "LED A")
-        self.assertIsNone(self.why("1", "1.a", check=PlaceCheck((), "1")))
+        self.assertIsNone(self.why("1", "1.a", check=PlaceRules((), "1")))
         self.ledger.claim(self.holes["3.c"], "LED B")
-        self.assertEqual(self.why("1", "1.a", check=PlaceCheck((), "1")),
+        self.assertEqual(self.why("1", "1.a", check=PlaceRules((), "1")),
                          NotHereResult("group_shared", {"pin": "2", "group": "3"}))
 
     def test_the_place_s_own_pin_joins_the_group_and_not_the_first_pin(self):
         self.ledger.claim(self.holes["3.c"], "LED A")
-        self.assertIsNone(self.why("2", "3.a", check=PlaceCheck((), "3")))
+        self.assertIsNone(self.why("2", "3.a", check=PlaceRules((), "3")))
 
     def test_of_two_reasons_the_first_in_the_codes_order_is_given(self):
         self.ledger.claim(self.holes["3.a"], "LED A")  # the hole is taken, and so its group holds another part
         self.assertEqual(self.why("1", "1.a").code, "hole_taken")
-        check = PlaceCheck((Passes(), Refuses("first"), Refuses("second")), None)
+        check = PlaceRules((Passes(), Refuses("first"), Refuses("second")), None)
         self.assertEqual(self.why("1", "2.b", check=check), NotHereResult("first", {}))
 
     def test_the_kind_s_rules_come_after_the_library_s(self):
-        self.assertEqual(self.why("1", "4.a", check=PlaceCheck((Refuses("first"),), None)).code,
+        self.assertEqual(self.why("1", "4.a", check=PlaceRules((Refuses("first"),), None)).code,
                          "pin_off_hole")
 
 
@@ -135,7 +135,7 @@ class EveryFixIsFilledFromItsFactsTest(unittest.TestCase):
     setUp, why = WhyNotHereTest.setUp, WhyNotHereTest.why
 
     def test_the_fix_of_each_library_refusal_is_filled_from_its_facts(self):
-        refusals = [self.why("1", "4.a"), self.why("1", "2.a", check=PlaceCheck((), "1")),
+        refusals = [self.why("1", "4.a"), self.why("1", "2.a", check=PlaceRules((), "1")),
                     self.why("1", "1.a", 90)]
         self.ledger.claim(self.holes["3.a"], "LED A")
         refusals.append(self.why("1", "1.a"))
@@ -150,14 +150,14 @@ class LegalPlacesTest(unittest.TestCase):
         surface = hand_surface()
         holes = {hole.name: hole for hole in surface.holes}
         places = [Place("1", holes[name], turn) for name, turn in (("4.a", 0), ("1.c", 270), ("2.b", 0))]
-        found = list(legal_places(FOOTPRINT, places, HoleLedger(surface), PlaceCheck((), None)))
+        found = list(legal_places(FOOTPRINT, places, HoleLedger(surface), PlaceRules((), None)))
         self.assertEqual(found, [PlaceHoles(places[1], {"1": holes["1.c"], "2": holes["2.c"]}, (holes["rail.1"],)),
                                  PlaceHoles(places[2], {"1": holes["2.b"], "2": holes["4.b"]}, (holes["3.b"],))])
 
     def test_it_is_lazy_so_first_fit_stops_at_the_first(self):
         surface = hand_surface()
         places = iter([Place("1", surface.holes[0], 0), "never read"])
-        found = legal_places(FOOTPRINT, places, HoleLedger(surface), PlaceCheck((), None))
+        found = legal_places(FOOTPRINT, places, HoleLedger(surface), PlaceRules((), None))
         self.assertEqual(next(found).place, Place("1", surface.holes[0], 0))
 
 

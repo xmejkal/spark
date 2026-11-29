@@ -1,15 +1,15 @@
 """
 The breadboard's rules of a place (P1237 L2, D7): what a breadboard asks of a place besides the layout library's four
-(`spark.layout.placement`). `breadboard_check` gives the one list of them, as a `PlaceCheck`, which first fit and L3's
+(`spark.layout.placement`). `breadboard_check` gives the one list of them, as a `PlaceRules`, which first fit and L3's
 edit both use, and `breadboard_places` gives the places in first fit's order. The px stay here. Nothing here imports
 `drawing`.
 
-    breadboard_check(geometry, part_px, after, pinned)  ->  PlaceCheck  ->  placement.legal_places(...)
+    breadboard_check(geometry, part_px, after, pinned)  ->  PlaceRules  ->  placement.legal_places(...)
 """
 
 from spark.breadboard.breadboard_codes import BODY_OFF_BOUNDS, LEFT_OF_BOUND, NO_FREE_HOLE_IN_ROW, TALL_ROW
 from spark.breadboard.spacing import BodyBox, rotate, tall_module_row
-from spark.layout.placement import NotHereResult, Place, PlaceCheck
+from spark.layout.placement import NotHereResult, Place, PlaceRules
 
 
 class PinsRightOf:
@@ -88,7 +88,7 @@ class PinsKeepAFreeHole:
 
 
 def breadboard_check(geometry, part_px, after, pinned=None):
-    """The PlaceCheck of one part on `geometry`'s surface, its rules in first fit's order. `pinned` (pin, group) puts
+    """The PlaceRules of one part on `geometry`'s surface, its rules in first fit's order. `pinned` (pin, group) puts
     that pin in a group that already holds something, a resistor's leg in the row it joins: it has no bound and is no
     tall module."""
     surface = geometry.surface
@@ -102,7 +102,7 @@ def breadboard_check(geometry, part_px, after, pinned=None):
         allowed.append(TallModuleRow(part_px, surface))
     if part_px.get("covers_holes"):
         allowed.append(PinsKeepAFreeHole())
-    return PlaceCheck(tuple(allowed), pinned[1] if pinned else None)
+    return PlaceRules(tuple(allowed), pinned[1] if pinned else None)
 
 
 def breadboard_places(anchor, surface, turns):
