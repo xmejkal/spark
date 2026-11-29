@@ -18,12 +18,21 @@ from spark.core.outside import build_bare_outside_world  # noqa: E402
 from spark.core.renderers import FullEnvelope  # noqa: E402
 from spark.core.result import Finding, OperationResult  # noqa: E402
 
-from spark_mcp.tools import tools_of  # noqa: E402
+from spark_mcp.tools import hints_of, tools_of  # noqa: E402
 
 #: The ops this step serves: each is in the catalogue, has `reads` alone and no `privacy_for` (a test pins all three).
 ALLOW = ("list-boards", "needs")
 #: The envelope's `tool`, as parts.py names it.
 TOOL = "parts"
+
+# The spike's screen (P1302 C4): one tool that returns a fixed mock, never a spark call.
+SCREENS = Path(__file__).resolve().parents[3] / "screens"
+MOCK_TOOL = "show-breadboard-mock"
+MOCK_SVG = SCREENS / "tests" / "fixtures" / "button-light-xiao.svg"
+APP_URI = "ui://spark/screens.html"
+APP_MIME = "text/html;profile=mcp-app"
+APP_HTML = SCREENS / "dist" / "app.html"
+MOCK_TEXT = "A mock breadboard sheet of the button-light-xiao fixture. It is a mock, no spark call was made."
 
 
 def allowed():
@@ -70,3 +79,25 @@ def call(name, given):
     reporter = TerminalReporter(sys.stderr)
     result = run_operation(operation, values, build_outside=lambda effects: build_bare_outside_world(None, effects, reporter))
     return FullEnvelope.render(result, TOOL, name), result.status() == outcomes.COULD_NOT_RUN
+
+
+def spike_tools():
+    """The spike's one tool beside the allow-list: no arguments, read only, bound to the App's `ui://` resource."""
+    return [{"name": MOCK_TOOL, "description": "Show a mock breadboard sheet in an App (a fixture, no spark call).",
+             "inputSchema": {"type": "object", "properties": {}}, "annotations": hints_of(("reads",)),
+             "_meta": {"ui": {"resourceUri": APP_URI}}}]
+
+
+def result_of(name, given):
+    """(text, structured content or None, is_error) of one call: the mock tool, else `call` for the allow-list."""
+    if name == MOCK_TOOL:
+        return MOCK_TEXT, {"svg": MOCK_SVG.read_text(encoding="utf-8")}, False
+    text, is_error = call(name, given)
+    return text, None, is_error
+
+
+def screens_html():
+    """The App's one built file (`bun screens/build_app.ts` writes it)."""
+    if not APP_HTML.is_file():
+        raise FileNotFoundError("build it first: bun screens/build_app.ts")
+    return APP_HTML.read_text(encoding="utf-8")

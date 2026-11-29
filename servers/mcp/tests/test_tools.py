@@ -6,6 +6,7 @@ They live outside tests/, so spark's own suite never collects them. The round tr
 
 import asyncio
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -109,7 +110,7 @@ class RoundTripTest(unittest.TestCase):
                 called = await client.call_tool("list-boards", {})
                 return listed, called
         listed, called = asyncio.run(go())
-        self.assertEqual([tool.name for tool in listed.tools], list(calls.ALLOW))
+        self.assertEqual([tool.name for tool in listed.tools], list(calls.ALLOW) + [calls.MOCK_TOOL])
         self.assertTrue(listed.tools[0].annotations.read_only_hint)
         self.assertIs(listed.tools[0].annotations.destructive_hint, False)
         self.assertEqual(len(called.content), 1)
@@ -118,6 +119,79 @@ class RoundTripTest(unittest.TestCase):
         envelope = json.loads(called.content[0].text)
         self.assertEqual((envelope["op"], envelope["status"]), ("list-boards", "ok"))
         self.assertIn("boards", envelope["data"])
+
+
+def build_app():
+    """The App's one html file: bun screens/build_app.ts. None if bun is not here."""
+    return subprocess.run(["bun", str(calls.SCREENS / "build_app.ts")], capture_output=True).returncode == 0
+
+
+@unittest.skipIf(Client is None, "the mcp SDK is not installed here")
+class AppTest(unittest.TestCase):
+    """P1302 C4: the mock tool and the App's resource, over stdio."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not build_app():
+            raise unittest.SkipTest("bun cannot build screens/dist/app.html here")
+
+        async def go():
+            params = StdioServerParameters(command=sys.executable, args=["-m", "spark_mcp"], cwd=str(HERE))
+            async with Client(params) as client:
+                return (await client.list_tools(), await client.list_resources(),
+                        await client.read_resource(calls.APP_URI), await client.call_tool(calls.MOCK_TOOL, {}))
+        cls.tools, cls.resources, cls.read, cls.called = asyncio.run(go())
+
+    def test_the_tool_is_listed_read_only_with_no_arguments_and_the_resource_uri(self):
+        tool = next(tool for tool in self.tools.tools if tool.name == calls.MOCK_TOOL)
+        self.assertTrue(tool.annotations.read_only_hint)
+        self.assertEqual(tool.input_schema.get("properties"), {})
+        self.assertEqual(tool.meta["ui"]["resourceUri"], "ui://spark/screens.html")
+
+    def test_the_resource_is_listed_with_the_app_mime_type(self):
+        self.assertEqual([(str(r.uri), r.mime_type) for r in self.resources.resources], [("ui://spark/screens.html", "text/html;profile=mcp-app")])
+
+    def test_read_returns_the_built_html_with_the_right_mime_type_and_no_csp(self):
+        (contents,) = self.read.contents
+        self.assertEqual(contents.mime_type, "text/html;profile=mcp-app")
+        self.assertEqual(contents.text, calls.APP_HTML.read_text(encoding="utf-8"))
+        self.assertIn("A mock, no spark call", contents.text)
+        self.assertNotIn("csp", json.dumps(contents.model_dump(by_alias=True)).lower())
+
+    def test_the_result_has_one_text_item_naming_the_mock_and_the_svg(self):
+        (item,) = self.called.content
+        self.assertEqual(item.type, "text")
+        self.assertIn("button-light-xiao", item.text)
+        self.assertIn("mock", item.text)
+        self.assertFalse(self.called.is_error)
+        self.assertEqual(self.called.structured_content, {"svg": calls.MOCK_SVG.read_text(encoding="utf-8")})
+
+    def test_an_unknown_resource_is_refused(self):
+        async def go():
+            params = StdioServerParameters(command=sys.executable, args=["-m", "spark_mcp"], cwd=str(HERE))
+            async with Client(params) as client:
+                return await client.read_resource("ui://spark/other.html")
+        with self.assertRaises(Exception):
+            asyncio.run(go())
+
+
+class SpikeToolTest(unittest.TestCase):
+    def test_spike_tools_is_one_read_only_tool_with_the_resource_in_meta(self):
+        (tool,) = calls.spike_tools()
+        self.assertEqual(tool["name"], "show-breadboard-mock")
+        self.assertTrue(tool["annotations"]["readOnlyHint"])
+        self.assertEqual(tool["_meta"], {"ui": {"resourceUri": calls.APP_URI}})
+
+    def test_result_of_the_mock_is_text_and_the_fixture_bytes(self):
+        text, structured, is_error = calls.result_of(calls.MOCK_TOOL, {})
+        self.assertFalse(is_error)
+        self.assertEqual(structured["svg"].encode("utf-8"), calls.MOCK_SVG.read_bytes())
+        self.assertIn("mock", text)
+
+    def test_result_of_an_allowed_op_has_no_structured_content(self):
+        text, structured, is_error = calls.result_of("list-boards", {})
+        self.assertIsNone(structured)
+        self.assertEqual(json.loads(text)["op"], "list-boards")
 
 
 if __name__ == "__main__":
