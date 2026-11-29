@@ -25,7 +25,9 @@ python3 -m http.server 8765 --bind 127.0.0.1 --directory screens
 ```
 
 Then open `http://127.0.0.1:8765/shells/page.html?scene=fixtures/button-light-xiao.scene.json`. The `scene` path
-is read from `tests/`. Back, Next and the arrow keys walk the steps from step 1.
+is read from `tests/`. Back, Next and the arrow keys walk the steps from step 1. The bundle, `dist/page.js`, is
+not committed (`.gitignore`). The page caps the picture at 78% of the window's height, so Back and Next stay in
+view; the viewer itself only fills the width.
 
 ## The parts
 
