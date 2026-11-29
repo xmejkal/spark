@@ -9,6 +9,7 @@ from spark.sourcing.find_documents import FindDocuments
 from spark.sourcing.import_drawer import ImportDrawer
 from spark.sourcing.index_passages import IndexPassages
 from spark.sourcing.find_kept import FindKept
+from spark.sourcing.find_passages import FindPassages
 from spark.sourcing.keep_file import KeepFile
 from spark.sourcing.keep_picture import KeepPicture
 from spark.sourcing.list_catalog import ListCatalog
@@ -33,5 +34,5 @@ from spark.sourcing.write_skeleton import WriteSkeleton
 OPERATIONS = {operation.name: operation for operation in (
     ListParts, ShowPart, ValidateParts, ListSignals, ListUnverified, WriteSkeleton, ResolveSources, FetchDocuments, FindDocuments, KeepFile,
     KeepPicture, DrawPictureFrame,
-    ReadDatasheet, FindKept, IndexPassages, PromoteRecord, ListCatalog, ListDrawer, MarkStep, SetDrawer, ImportDrawer, SetFunction, SetFacts, SetFeatures)}
+    ReadDatasheet, FindKept, IndexPassages, FindPassages, PromoteRecord, ListCatalog, ListDrawer, MarkStep, SetDrawer, ImportDrawer, SetFunction, SetFacts, SetFeatures)}
 # --- end MVP ---

@@ -6,13 +6,15 @@ per retriever (`retriever.Retriever.build`).
 
 A search never runs over a passage index it cannot trust. `open_current` refuses with a code, in this order: no FTS5 in
 this Python's SQLite, no file (or an empty one, which a killed build leaves), and an older one, whose sources no longer
-hash to what the records hash to now. Current and older are the words of `docs/guide/words.md`.
+hash to what the records hash to now. Current and older are the words of `docs/guide/words.md`. The store's and the
+home folder's paths in a passage are masked when it is indexed (`paths_privacy`), since a snippet may start inside one.
 """
 
 import sqlite3
 
 from spark.core.errors import CodedMessageError
 from spark.records import check_record, store
+from spark.records.paths_privacy import paths_privacy
 from spark.sourcing import drawer, sourcing_codes
 from spark.sourcing.passages import Source, read_record, record_passages
 from spark.sourcing.retriever import RETRIEVERS, has_fts5
@@ -60,6 +62,8 @@ class PassageIndex:
             record = read_record(path)
             not_indexed += [name] if record is None else []
             found += record_passages(Source(record_id, kind, layer, name, hashes[name]), record)
+        privacy = paths_privacy(None)  # a snippet cuts at a word, so a path in it is masked before it is indexed
+        found = [passage._replace(text=privacy.mask_text(passage.text), origin=privacy.masked(passage.origin)) for passage in found]
         if not dry_run:
             self._write(found, hashes)
         return {"retrievers": sorted(self.retrievers), "sources": len(now), "passages": len(found),

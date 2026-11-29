@@ -7,6 +7,7 @@ Operations, `parts.py --index-passages` and `parts.py --find-passages`.
 """
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -24,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import parts  # noqa: E402
+from spark.sourcing import find_passages  # noqa: E402
 from spark.sourcing import passage_index  # noqa: E402
 from spark.sourcing import passages  # noqa: E402
 from spark.sourcing import retriever  # noqa: E402
@@ -289,6 +291,76 @@ class IndexPassagesTest(ScratchStore):
         text, code = run_parts(["--help"], as_json=False)
         self.assertEqual(code, 0)
         self.assertIn("Then search it with parts.py --find-passages WORD...", " ".join(text.split()))
+
+
+class FindPassagesTest(ScratchStore):
+    """Step 5b: `parts.py --find-passages WORD...`, which reads and cites."""
+
+    def test_before_the_index_it_could_not_run_with_no_passage_index_and_the_next_step(self):
+        said, code = run_parts(["--find-passages", "esp32-s3"])
+        self.assertEqual((code, said["status"], said["op"], said["unchecked"][0]["code"]), (2, "could-not-run", "find-passages", "no_passage_index"))
+        self.assertEqual(said["unchecked"][0]["fix"], "parts.py --index-passages")
+        step, = said["next"]
+        self.assertEqual((step["op"], step["argv"], step["effects"], step["needs_yes"]), ("index-passages", ["--index-passages"], ["reads", "writes"], True))
+        self.assertEqual(step["env"], {"SPARK_HOME": str(self.home.resolve())})
+
+    def test_after_it_the_words_cite_the_field_its_file_its_sha256_and_no_page(self):
+        run_parts(["--index-passages"])
+        said, code = run_parts(["--find-passages", "esp32-s3", "deep", "sleep"])
+        self.assertEqual((code, said["status"], list(said["data"])), (0, "ok", ["words", "retriever", "passages", "searched"]))
+        self.assertEqual((said["data"]["words"], said["data"]["retriever"]), (["esp32-s3", "deep", "sleep"], "keywords"))
+        self.assertEqual(said["data"]["searched"], len(passage_index.PassageIndex.sources_now()))
+        cited = [hit for hit in said["data"]["passages"] if (hit["record"], hit["field"]) == ("firebeetle2-esp32s3", "power.deep_sleep_ua")]
+        self.assertEqual(len(cited), 1)
+        self.assertEqual(list(cited[0]), ["record", "kind", "layer", "field", "page", "file", "sha256", "snippet", "origin"])
+        self.assertEqual((cited[0]["file"], cited[0]["page"], cited[0]["layer"]), ("spark:boards/firebeetle2-esp32s3.json", None, "library"))
+        self.assertEqual(cited[0]["sha256"], hashlib.sha256(BOARD.read_bytes()).hexdigest())
+        text, _ = run_parts(["--find-passages", "esp32-s3", "deep", "sleep"], as_json=False)
+        self.assertIn("firebeetle2-esp32s3 power.deep_sleep_ua", text)
+        self.assertIn("spark:boards/firebeetle2-esp32s3.json, no page", text)
+
+    def test_a_filler_word_alone_is_a_bad_argument_and_no_hit_is_ok(self):
+        run_parts(["--index-passages"])
+        said, code = run_parts(["--find-passages", "the"])
+        self.assertEqual((code, said["unchecked"][0]["code"], said["next"]), (2, "bad_argument", []))
+        said = find_passages.FindPassages().run(outside=None, words=None, limit=10, retriever="keywords", project=None)
+        self.assertEqual([finding.code for finding in said.findings], ["bad_argument"])
+        said, code = run_parts(["--find-passages", "zzqxv"])
+        self.assertEqual((code, said["status"], said["data"]["passages"]), (0, "ok", []))
+        text, _ = run_parts(["--find-passages", "zzqxv"], as_json=False)
+        self.assertIn("no passage holds any of the words", text)
+
+    def test_the_limit_holds(self):
+        run_parts(["--index-passages"])
+        said, _ = run_parts(["--find-passages", "esp32", "sleep", "led", "--limit", "1"])
+        self.assertEqual(len(said["data"]["passages"]), 1)
+        said, _ = run_parts(["--find-passages", "esp32", "sleep", "led"])
+        self.assertEqual(len(said["data"]["passages"]), 10)
+
+    def test_a_project_with_its_own_parts_is_noted(self):
+        run_parts(["--index-passages"])
+        project = Path(tempfile.mkdtemp()) / "project"
+        (project / "parts").mkdir(parents=True)
+        said, _ = run_parts(["--find-passages", "led", "--project", str(project)])
+        self.assertIn("its own records are not in the passage index", " ".join(note["sentence"] for note in said["notes"]))
+        said, _ = run_parts(["--find-passages", "led"])
+        self.assertEqual(said["notes"], [])
+
+    def test_through_the_cli_a_shelf_record_that_names_the_store_s_path_shows_it_masked(self):
+        self.shelve("shelf-path", "kept under %s/shelf, in its bag" % self.home.resolve())
+        run_parts(["--index-passages"])
+        said, code = run_parts(["--find-passages", "bag"])
+        self.assertEqual(code, 0)
+        hit, = [hit for hit in said["data"]["passages"] if hit["record"] == "shelf-path"]
+        self.assertEqual(hit["file"], "store:shelf/shelf-path.json")
+        self.assertNotIn(str(self.home.resolve()), json.dumps(said["data"]))
+        self.assertIn("<store>/shelf, in its [bag]", hit["snippet"])
+        self.assertNotIn("private", hit["snippet"])
+
+    def test_through_the_cli_a_refusal_shows_the_store_s_path_masked(self):
+        said, _ = run_parts(["--find-passages", "bag"])
+        self.assertIn("<store>/index/passages.sqlite", said["unchecked"][0]["sentence"])
+        self.assertNotIn(str(self.home.resolve()), said["unchecked"][0]["sentence"])
 
 
 if __name__ == "__main__":
