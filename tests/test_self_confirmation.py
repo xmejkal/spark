@@ -41,6 +41,9 @@ RELATION = ("a relation between tuning numbers (this costs less than that), whic
             "decision itself; the numbers' values are not the expectation")
 PINNED = "pinned to the literal in the same assertion: the literal is the expectation, the name is read to be checked"
 MAY_READ = {
+    "surface_kind.SCENE_SCHEMA": AGREEMENT + " (P1237: a real show-layout answer is walked against it, and data_keys and the kind's keys are compared with its keys)",
+    "layout_operations.OPERATIONS": STRUCTURE + " (P1237: the layout area's table of Operations, which the catalogue walks)",
+    "planned_layout.DRAWING_RENDERERS": SAMENESS + " (P1237: the JSON scene draws with the sheet's own SVG renderer)",
     "outcomes.RECORDED": PINNED, "outcomes.NONE_RECORDED": PINNED, "outcomes.NOT_CHECKED": PINNED,
     "outcomes.NOT_CHECKED_MESSAGE": PINNED,
     "drawing.CODES": PINNED,

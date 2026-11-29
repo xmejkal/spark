@@ -22,12 +22,11 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import breadboard_codes, breadboard_kind, drawing, drawing_match, kept_moves, planned_layout, wiring_steps  # noqa: E402
+from spark.breadboard import drawing, drawing_match, planned_layout, wiring_steps  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.breadboard.json_scene import BreadboardJsonScene  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
-from spark.design import design_codes  # noqa: E402
 from spark.layout import surface_kind  # noqa: E402
 from spark.layout.layout_codes import NOT_JOINED  # noqa: E402
 from test_breadboard_keep import (BUTTON_ONLY, FULL, PITCH_PX, build, change_requirements, diagram, edit, holes_of,  # noqa: E402
@@ -166,7 +165,7 @@ class TheFindingsTest(unittest.TestCase):
         _, bare = self.planned(stopped=drawing.NotDrawnError("no facts", drawing.NO_DRAWING_FACT, "Motor"))
         self.assertEqual([(found.severity, found.code, found.fix) for found in kind.findings(plan)],
                          [(outcomes.COULD_NOT_RUN, drawing.NO_DRAWING_FACT, drawing.NO_DRAWING_FACT.fix % "dc-motor")])
-        self.assertEqual([found.fix for found in kind.findings(bare)], [breadboard_kind.PLAN_STOPPED_FIX])
+        self.assertEqual([found.fix for found in kind.findings(bare)], ["wire from the steps in breadboard.md: spark draws no layout of this circuit"])
 
     def test_a_planted_difference_is_one_problem_with_its_code(self):
         with in_store():
@@ -180,20 +179,20 @@ class TheFindingsTest(unittest.TestCase):
         edit(self.project, move("LedRed5mm", dy=-500))
         _, findings, notes = shown(self.project)
         self.assertEqual(findings, [])
-        self.assertEqual([(note["subject"], note["code"]) for note in notes], [("LedRed5mm", kept_moves.PIN_OFF_HOLES)])
+        self.assertEqual([(note["subject"], note["code"]) for note in notes], [("LedRed5mm", "pin-off-holes")])
         self.assertTrue(notes[0]["sentence"].startswith("LedRed5mm: "))
 
     def test_a_project_with_no_build_could_not_run_with_its_code(self):
         shutil.rmtree(self.project / "dist")
         with self.assertRaises(SparkError) as raised:
             shown(self.project)
-        self.assertEqual((raised.exception.code, raised.exception.status), (design_codes.NOT_BUILT, outcomes.COULD_NOT_RUN))
+        self.assertEqual((raised.exception.code, raised.exception.status), ("not_built", outcomes.COULD_NOT_RUN))
 
     def test_a_requirements_file_that_cannot_be_loaded_could_not_run_with_its_code(self):
         (self.project / "requirements.json").write_text(json.dumps({"board": "no-such-board", "parts": []}))
         with self.assertRaises(SparkError) as raised:
             shown(self.project)
-        self.assertIn(raised.exception.code, (breadboard_codes.REQUIREMENTS_UNUSABLE, design_codes.BUILT_FROM_OTHER_REQUIREMENTS))
+        self.assertIn(raised.exception.code, ("requirements_unusable", "built_from_other_requirements"))
         self.assertTrue(raised.exception.fix)
 
 

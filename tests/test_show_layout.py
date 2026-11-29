@@ -28,7 +28,7 @@ from fakes import FakeOutsideWorld  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
-from spark.layout import layout_codes, surface_kind  # noqa: E402
+from spark.layout import layout_operations, surface_kind  # noqa: E402
 from spark.layout.kind_for import kind_for  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind  # noqa: E402
@@ -124,7 +124,7 @@ class TheOperationTest(unittest.TestCase):
                                  "  board, not turned: no pins", "  step 7, board A5 to R1 end 1: 14t.a, 45b.f"])
 
     def test_the_kind_s_findings_and_notes_reach_the_result(self):
-        found = Finding.of(outcomes.PROBLEMS, "R1 end 1", layout_codes.NOT_JOINED, "R1 end 1 is not joined")
+        found = Finding(outcomes.PROBLEMS, "R1 end 1", "not_joined", "R1 end 1 is not joined", "wire from the sheet's steps")
         note = {"subject": "LedRed5mm", "code": "pin-off-holes", "sentence": "LedRed5mm: its pin A is not over a hole"}
         result = run(ShowLayout(kind_for=lambda surface: FakeKind([found], [note])))
         self.assertEqual((result.status(), result.notes), (outcomes.PROBLEMS, [note]))
@@ -133,6 +133,7 @@ class TheOperationTest(unittest.TestCase):
         self.assertEqual(ShowLayout.data_keys, tuple(surface_kind.SCENE_SCHEMA["properties"]))
         self.assertIs(ShowLayout().data_schema(), surface_kind.SCENE_SCHEMA)
         self.assertIs(operation_catalogue.CATALOGUE["show-layout"], ShowLayout)
+        self.assertEqual(layout_operations.OPERATIONS, {"show-layout": ShowLayout})
 
 
 class TheBreadboardThroughTheCliTest(unittest.TestCase):
@@ -172,13 +173,13 @@ class TheBreadboardThroughTheCliTest(unittest.TestCase):
     def test_an_unknown_surface_could_not_run_with_its_code(self):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--json"])
         envelope = json.loads(out)
-        self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (2, [layout_codes.UNKNOWN_SURFACE]))
+        self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (2, ["unknown_surface"]))
 
     def test_kind_for_gives_the_breadboard_and_refuses_another_id(self):
         self.assertEqual(kind_for("breadboard").name, "breadboard")
         with self.assertRaises(Exception) as raised:
             kind_for("perfboard")
-        self.assertEqual(raised.exception.code, layout_codes.UNKNOWN_SURFACE)
+        self.assertEqual((raised.exception.code, raised.exception.fix), ("unknown_surface", "give --surface one of: breadboard"))
 
 
 if __name__ == "__main__":

@@ -155,7 +155,7 @@ class ThePartAStepPutsInTest(unittest.TestCase):
         from spark.breadboard.drawing import find_part_put_in
         steps = list(xiao_read().steps.anchored())
         self.assertEqual(find_part_put_in(steps[0]), wiring_steps.THE_BOARD)
-        self.assertEqual((steps[3].act, find_part_put_in(steps[3])), (wiring_steps.SETUP, "R1"))
+        self.assertEqual((steps[3].act, find_part_put_in(steps[3])), ("setup", "R1"))
         self.assertEqual((steps[9].act, find_part_put_in(steps[9])), (wiring_steps.JOIN, "R1"))
         self.assertEqual((steps[7].subject.kind, find_part_put_in(steps[7])), ("part", None))
 
