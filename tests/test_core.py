@@ -158,7 +158,20 @@ class CodesTest(unittest.TestCase):
         self.assertEqual(len(set(sentences)), len(sentences))
 
     def test_the_core_codes_are_its_own_crash_bad_argument_undeclared_effect_and_the_reply_codes(self):
-        self.assertEqual(sorted(codes.CODES), ["bad_argument", "bad_reply", "crash", "input_unreadable", "needs_reply", "undeclared_effect", "unknown_reply"])
+        self.assertEqual(sorted(codes.CODES), ["bad_argument", "bad_reply", "crash", "input_unreadable", "needs_reply", "not_served",
+                                               "undeclared_effect", "unknown_reply"])
+
+    def test_a_frontend_s_refusals_are_codes_with_their_fix_and_the_variants_share_their_parent_s_word(self):
+        # P1402: a run that a frontend does not serve, and a value that is no JSON object or that no Argument takes
+        variants = ((codes.NOT_SERVED_PATH, codes.NOT_SERVED), (codes.NOT_SERVED_NEEDS_YES, codes.NOT_SERVED),
+                    (codes.BAD_ARGUMENT_VALUES, codes.BAD_ARGUMENT))
+        for code in (codes.NOT_SERVED,) + tuple(variant for variant, _ in variants):
+            self.assertEqual((type(code), codes.fix_of(code) == code.fix, "%" in code.fix), (Code, True, False), code)
+        self.assertEqual([(str(variant), variant.meaning) for variant, _ in variants], [(str(parent), parent.meaning) for _, parent in variants])
+        self.assertEqual(len({code.fix for code in (codes.NOT_SERVED, codes.NOT_SERVED_PATH, codes.NOT_SERVED_NEEDS_YES)}), 3)
+        self.assertIn("yes set to true", codes.NOT_SERVED_NEEDS_YES.fix)
+        self.assertEqual([code for code in (codes.NOT_SERVED, codes.NOT_SERVED_PATH, codes.NOT_SERVED_NEEDS_YES, codes.BAD_ARGUMENT_VALUES)
+                          if "describe" in code.fix or "/api" in code.fix], [])
 
 
 class CodeTest(unittest.TestCase):

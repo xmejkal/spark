@@ -71,7 +71,18 @@ BAD_REPLY_AS_ASKED = Code(BAD_REPLY, BAD_REPLY.meaning, "answer as the question 
 #: The JSON a payload Argument names, a file or stdin, cannot be read or is not JSON (P726 PR 3; it was sourcing_codes' since P717).
 INPUT_UNREADABLE = Code("input_unreadable", "the JSON a write reads, from a file or from stdin, cannot be read or is not JSON",
                         "make the file or the stdin that the sentence names hold JSON, then run again")
+#: A variant of BAD_ARGUMENT: a frontend that is not the CLI gave values that are no JSON object or that no Argument takes
+#: (P1402, `catalogue_runner.CatalogueRunner`). BAD_ARGUMENT's own fix names a CLI.
+BAD_ARGUMENT_VALUES = Code(BAD_ARGUMENT, BAD_ARGUMENT.meaning, "give the values as the operation's input schema lists them")
+#: A run that the frontend does not serve (P1402): an operation off its list, or one that takes no value the frontend sets
+#: itself, or a run its policy refuses. A core fix is every frontend's, so it names no command and no route.
+NOT_SERVED = Code("not_served", "a run that this frontend does not serve", "pick one of the operations this frontend lists")
+#: A variant of NOT_SERVED: the values hold a path, and this frontend sets the project and takes no other path (P1402).
+NOT_SERVED_PATH = Code(NOT_SERVED, NOT_SERVED.meaning, "leave out every path: this frontend sets the project and takes no other path")
+#: A variant of NOT_SERVED: a run that writes, sent with no yes (P1402). Only the local server's policy gives it.
+NOT_SERVED_NEEDS_YES = Code(NOT_SERVED, NOT_SERVED.meaning, "ask the person, then send the run again with yes set to true")
 
 #: Each code and the one sentence that says what it means.
-CODES = {code: code.meaning for code in (BAD_ARGUMENT, CRASH, UNDECLARED_EFFECT, NEEDS_REPLY, UNKNOWN_REPLY, BAD_REPLY, INPUT_UNREADABLE)}
+CODES = {code: code.meaning for code in (BAD_ARGUMENT, CRASH, UNDECLARED_EFFECT, NEEDS_REPLY, UNKNOWN_REPLY, BAD_REPLY, INPUT_UNREADABLE,
+                                         NOT_SERVED)}
 # --- end MVP ---
