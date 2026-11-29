@@ -7,6 +7,7 @@ failure is no skip and no pass.
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,7 +17,7 @@ from pathlib import Path
 AGENT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(AGENT))
 
-from spark_agent import graph, model, pending, runner, tools  # noqa: E402
+from spark_agent import demo, graph, model, pending, runner, tools  # noqa: E402
 
 #: The runner's answer, as CatalogueRunner gives it.
 Answer = namedtuple("Answer", "envelope diagnostics")
@@ -173,6 +174,72 @@ class TheYesTest(unittest.TestCase):
         self.walk(recording).resume("t", True)
         self.assertEqual(self.kept(), [MOVE])
         self.assertEqual([run for run in self.runner.runs if run[2]], [("edit-layout", MOVE, True)])
+
+
+class TheDemoTest(unittest.TestCase):
+    """The demo (P1398 round 2): `python -m spark_agent demo` stops at the question and prints the resume command, and
+    `demo --resume <thread> yes`, in a second process, writes the move on the demo's copy; a no writes nothing. Each
+    process runs with the temp folder in the test's scratch, so the demo's place is there, and with a SPARK_HOME of
+    its own that stands for the person's store, which the demo never touches."""
+
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.place = demo.DemoPlace(Path(self.scratch.name) / demo.PLACE_NAME)
+        self.persons = Path(self.scratch.name) / "the-persons-store"
+        self.persons.mkdir()
+
+    def tearDown(self):
+        self.scratch.cleanup()
+
+    def demo(self, *arguments):
+        env = dict(os.environ, TMPDIR=self.scratch.name, PYTHONPATH=str(AGENT), SPARK_HOME=str(self.persons))
+        return subprocess.run([sys.executable, "-m", "spark_agent", "demo"] + list(arguments), cwd=self.scratch.name, env=env,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=120)
+
+    def kept(self):
+        record = self.place.project / EDITS
+        return json.loads(record.read_text())["surfaces"]["breadboard"]["parts"] if record.exists() else None
+
+    def test_the_demo_stops_at_the_question_and_prints_the_resume_command_with_the_thread(self):
+        first = self.demo()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        lines = first.stdout.splitlines()
+        self.assertIn("spark asks you: May spark run edit-layout and write this to the project? "
+                      "Keep TactileButton, pin 1.l, in hole 34t.e on breadboard, turned 90.", lines)
+        self.assertEqual(lines[-2:], [demo.RESUME % (demo.THREAD, "yes"), demo.RESUME_NO])
+        self.assertEqual((self.kept(), self.place.checkpoints.is_file(), list(self.persons.iterdir())), (None, True, []))
+
+    def test_a_yes_in_a_second_process_writes_the_move_and_shows_the_moved_parts_new_line(self):
+        self.demo()
+        second = self.demo("--resume", demo.THREAD, "yes")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(self.kept(), [MOVE])
+        self.assertIn(demo.NOW % "TactileButton, turned 90: 1.l in 34t.e, 2.l in 32t.e, 1.r in 34b.f, 2.r in 32b.f", second.stdout.splitlines())
+        self.assertIn("you: yes", second.stdout.splitlines())
+        self.assertEqual(list(self.persons.iterdir()), [])
+
+    def test_a_no_in_a_second_process_writes_nothing(self):
+        self.demo()
+        second = self.demo("--resume", demo.THREAD, "no")
+        self.assertEqual((second.returncode, self.kept()), (0, None), second.stderr)
+        self.assertIn("model: " + json.loads(WALK.read_text())["after_reply"]["no"][-1]["answer"], second.stdout.splitlines())
+
+    def test_a_resume_of_a_thread_that_waits_on_nothing_says_so_and_writes_nothing(self):
+        self.demo()
+        other = self.demo("--resume", "another-thread", "yes")
+        self.assertEqual((other.returncode, other.stderr.strip(), self.kept()), (1, demo.NOTHING_WAITS % "another-thread", None))
+
+    def test_the_walk_ran_with_the_demos_own_store(self):
+        before = os.environ.get("SPARK_HOME")
+        try:
+            walk, _ = demo.start(self.place, graph.Walk)
+            walk.close()
+            self.assertEqual(os.environ["SPARK_HOME"], str(self.place.store))
+        finally:
+            if before is None:
+                os.environ.pop("SPARK_HOME", None)
+            else:
+                os.environ["SPARK_HOME"] = before
 
 
 if __name__ == "__main__":

@@ -356,6 +356,15 @@ class TheDemoPlaceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             demo.DemoPlace(Path(self.scratch.name) / "project")
 
+    def test_the_checkpoints_are_a_file_in_the_places_own_store(self):
+        self.assertEqual(self.place.checkpoints, self.place.store / "agent" / "checkpoints.sqlite")
+
+    def test_the_moved_parts_line_is_show_layouts_own_line_of_it(self):
+        self.place.prepare(FIXTURE)
+        agent_runner = runner.runner_for(self.place.project)
+        self.assertEqual(demo.part_line(agent_runner, "TactileButton"), "TactileButton, turned 90: 1.l in 32t.e, 2.l in 30t.e, 1.r in 32b.f, 2.r in 30b.f")
+        self.assertIsNone(demo.part_line(agent_runner, "NoSuchPart"))
+
 
 class TheTranscriptTest(unittest.TestCase):
     """The demo's transcript (P1398 step 3): each message as one line, each tool's answer from its masked envelope."""
@@ -377,6 +386,22 @@ class TheTranscriptTest(unittest.TestCase):
             'model calls show {"part_id": "x"}',
             "  show: problems; no part x",
             "model: done"])
+
+    def test_the_write_the_reply_and_what_was_not_run_have_lines_of_their_own(self):
+        refusal = {"status": "could-not-run", "data": None, "problems": [], "next": [],
+                   "unchecked": [{"code": "needs_yes", "sentence": "edit-layout writes, and this frontend runs a write only with yes"}]}
+        dry = {"status": "ok", "problems": [], "unchecked": [], "next": [],
+               "data": {"tell": "Keep B in 34t.e.", "changed": {"parts": [{"id": "B"}, {"id": "R1"}], "joins": []}}}
+        messages = [{"role": "tool", "id": "t3-1", "op": "edit-layout", "envelope": refusal, "dry_run": dry},
+                    {"role": "tool", "id": "t3-2", "op": "edit-layout", "not_run": pending.ONE_WRITE},
+                    {"role": "person", "reply": "yes", "key": "edit-layout"},
+                    {"role": "tool", "id": "t3-1", "op": "edit-layout", "dry_run": dry, "changed_since": True}]
+        self.assertEqual(demo.transcript(messages), [
+            "  edit-layout: could-not-run; edit-layout writes, and this frontend runs a write only with yes",
+            "  edit-layout, dry run: ok; Keep B in 34t.e.; moves B, R1",
+            "  edit-layout: " + pending.ONE_WRITE,
+            "you: yes",
+            "  edit-layout, dry run again, as the project changed since the question: ok; Keep B in 34t.e.; moves B, R1"])
 
 
 if __name__ == "__main__":
