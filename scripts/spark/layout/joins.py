@@ -6,7 +6,7 @@ JUMPER, BARE_WIRE, BRIDGE = "jumper", "bare-wire", "bridge"
 KINDS = (JUMPER, BARE_WIRE, BRIDGE)
 
 #: Value: one join, its kind (one of KINDS), the holes it touches, each once, in its order, and `ends`, the names of one
-#: or two ends it joins, in no order to `holes`. The check reads every hole as joined with the others. A kind's member
+#: or two ends, or the rail, it joins, in no order to `holes`. The check reads every hole as joined with the others. A kind's member
 #: can give its own Value with these three names, such as `breadboard.drawing.Jumper`, and the library reads a join
 #: through them only.
 Join = collections.namedtuple("Join", "kind holes ends", defaults=((),))
@@ -14,7 +14,7 @@ Join = collections.namedtuple("Join", "kind holes ends", defaults=((),))
 
 class JoinRouter:
     """
-    Strategy: which holes each join of a plan takes, once its kind has placed the parts and first placed each join.
+    Strategy: gives a plan's joins and the holes each takes, once its kind has placed the parts and each join.
     `wanted` is the plan's joins as its kind first placed them, each read through `kind`, `holes` and `ends`. `ledger`
     holds the holes the parts take, and a member can claim in it and use its kind's methods. The answer is the plan's
     joins: each one's kind is in KINDS, the groups of each wanted join are connected in it, no hole is in two joins, and

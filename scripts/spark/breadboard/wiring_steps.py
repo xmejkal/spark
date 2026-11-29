@@ -163,8 +163,8 @@ def needs_jumper(end):
 
 
 def join_ends(seated):
-    """The names of the ends a step's jumper joins (P1379): the step's edge, or the end alone for a jumper to a free
-    row, whose step has no edge. They keep no order to the jumper's holes."""
+    """The names of the ends, or the rail, a step's jumper joins (P1379): the step's edge, or the end alone for a
+    jumper to a free row, whose step has no edge. They keep no order to the jumper's holes."""
     return seated.step.edge or (seated.subject.name,)
 
 

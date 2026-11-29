@@ -28,5 +28,11 @@
   "name": "P1379: a jumper to a free row is made with no ends (test_breadboard_layout.test_a_jumper_to_a_free_row_names_its_one_end)",
   "find": "pill_words=wiring_steps.pill_words(step), ends=end_names)\n",
   "replace": "pill_words=wiring_steps.pill_words(step))\n"
+ },
+ {
+  "file": "scripts/spark/breadboard/kept_moves.py",
+  "name": "P1379: a jumper that is not kept keeps its planned first hole, so two joins share a hole (test_join_router_contract.TheJoinRouterContractTest.test_no_hole_is_in_two_joins)",
+  "find": "one=ledger.claim_free_hole(planned.one.group, by, planned.one.x)",
+  "replace": "one=planned.one"
  }
 ]

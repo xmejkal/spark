@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from spark.breadboard import drawing, kept_moves  # noqa: E402
 from spark.layout.connected import ConnectedGroups  # noqa: E402
-from spark.layout.joins import JoinRouter  # noqa: E402
+from spark.layout.joins import KINDS, JoinRouter  # noqa: E402
 
 SURFACE = drawing.BreadboardSurface.load_full()
 HOLES = {hole.name: hole for hole in SURFACE.holes}
@@ -28,20 +28,30 @@ def breadboard_case():
                     drawing.Jumper(HOLES["30t.a"], HOLES["40t.a"], 2, ends=("board D4",))]
 
 
+def crossing_case():
+    """(ledger, wanted): two jumpers that end in one row (10t and 20t), as a point of three ends gives."""
+    ledger = drawing.BreadboardHoleLedger(SURFACE, {"10t.c": "R1"})
+    return ledger, [drawing.Jumper(HOLES["10t.a"], HOLES["20t.b"], 1, ends=("R1 end 2", "board D3")),
+                    drawing.Jumper(HOLES["20t.a"], HOLES["40t.a"], 2, ends=("board D4",))]
+
+
 def earlier(*jumpers):
     return kept_moves.EarlierDiagram({}, jumpers=[kept_moves.EarlierJumper(*one, ()) for one in jumpers])
 
 
-#: (make_router, make_case) of each member: a perfboard's member brings its own pair and runs the same shared cases.
-MEMBERS = [
+def kept(*jumpers):
+    return lambda: kept_moves.KeepMovesJoinRouter(earlier(*jumpers))
+
+
+#: (name, make_router, make_case) of each breadboard member. A perfboard's member brings its own pair of factories.
+BREADBOARD_MEMBERS = [
     ("the step jumpers as planned", drawing.StepJumperJoinRouter, breadboard_case),
-    ("kept moves, no earlier jumper", lambda: kept_moves.KeepMovesJoinRouter(earlier()), breadboard_case),
-    ("kept moves, an earlier jumper on a taken hole",
-     lambda: kept_moves.KeepMovesJoinRouter(earlier(("10t.c", "20t.b"))), breadboard_case),
-    ("kept moves, an earlier jumper the other way",
-     lambda: kept_moves.KeepMovesJoinRouter(earlier(("20t.b", "10t.b"))), breadboard_case),
+    ("kept moves, no earlier jumper", kept(), breadboard_case),
+    ("kept moves, an earlier jumper on a taken hole", kept(("10t.c", "20t.b")), breadboard_case),
+    ("kept moves, an earlier jumper the other way", kept(("20t.b", "10t.b")), breadboard_case),
+    ("kept moves, jumpers that end in one row", kept(("20t.a", "10t.b")), crossing_case),
 ]
-BREADBOARD_MEMBERS = MEMBERS
+MEMBERS = list(BREADBOARD_MEMBERS)
 
 
 class TheJumperTest(unittest.TestCase):
@@ -60,15 +70,17 @@ class TheJumperTest(unittest.TestCase):
 
 class TheJoinRouterContractTest(unittest.TestCase):
     """What every member of `JoinRouter` keeps, read through `kind`, `holes` and `ends` only. The step jumpers and the
-    first two kept-moves members give `wanted` back, so they pass by their shape. The fourth kept-moves member moves a
-    jumper and claims again, so it is the one that can fail cases 3 to 5."""
+    first two kept-moves members give `wanted` back, so they pass by their shape. The last two kept-moves members move
+    a jumper and claim again, so they are the ones that can fail cases 3 to 5."""
 
-    def each_member(self):
+    def answers(self):
+        """[(name, answer, wanted, the names of the holes the ledger held)] for each member, on a fresh router and case."""
+        found = []
         for name, make_router, make_case in MEMBERS:
             ledger, wanted = make_case()
             before = set(ledger.taken)
-            with self.subTest(name):
-                yield make_router().route(wanted, ledger), wanted, before
+            found.append((name, make_router().route(wanted, ledger), wanted, before))
+        return found
 
     def test_the_base_has_no_route_of_its_own(self):
         with self.assertRaises(NotImplementedError):
@@ -80,22 +92,29 @@ class TheJoinRouterContractTest(unittest.TestCase):
                 self.assertEqual(list(make_router().route([], make_case()[0])), [])
 
     def test_each_join_s_kind_is_a_kind(self):
-        for answer, wanted, before in self.each_member():
-            self.assertTrue(all(join.kind in ("jumper", "bare-wire", "bridge") for join in answer))
+        """Guards a future member that picks its own kind: today a Jumper's kind is a class attribute."""
+        for name, answer, wanted, before in self.answers():
+            with self.subTest(name):
+                self.assertTrue(all(join.kind in KINDS for join in answer))
 
     def test_the_groups_of_each_wanted_join_are_connected_in_the_answer(self):
-        for answer, wanted, before in self.each_member():
-            points = [[(hole.name, hole.group) for hole in join.holes] for join in wanted]
-            self.assertEqual(ConnectedGroups(answer).differences(points, []), [])
+        """Each wanted join is one point. Two wanted joins may end in one row, so only a `not_joined` is a fault."""
+        for name, answer, wanted, before in self.answers():
+            with self.subTest(name):
+                points = [[(hole.name, hole.group) for hole in join.holes] for join in wanted]
+                self.assertEqual([found for found in ConnectedGroups(answer).differences(points, [])
+                                  if found.code == "not_joined"], [])
 
     def test_no_hole_is_in_two_joins(self):
-        for answer, wanted, before in self.each_member():
-            names = [hole.name for join in answer for hole in join.holes]
-            self.assertEqual(len(names), len(set(names)))
+        for name, answer, wanted, before in self.answers():
+            with self.subTest(name):
+                names = [hole.name for join in answer for hole in join.holes]
+                self.assertEqual(len(names), len(set(names)))
 
     def test_no_join_takes_a_hole_the_ledger_held(self):
-        for answer, wanted, before in self.each_member():
-            self.assertEqual({hole.name for join in answer for hole in join.holes} & before, set())
+        for name, answer, wanted, before in self.answers():
+            with self.subTest(name):
+                self.assertEqual({hole.name for join in answer for hole in join.holes} & before, set())
 
 
 class TheBreadboardRoutersTest(unittest.TestCase):
@@ -108,11 +127,11 @@ class TheBreadboardRoutersTest(unittest.TestCase):
             with self.subTest(name):
                 answer = make_router().route(wanted, ledger)
                 self.assertEqual([(join.kind, join.ends) for join in answer],
-                                 [("jumper", ("R1 end 2", "board D3")), ("jumper", ("board D4",))])
+                                 [("jumper", join.ends) for join in wanted])
 
     def test_a_kept_jumper_runs_the_earlier_way_and_the_next_takes_a_free_hole_of_its_rows(self):
         ledger, wanted = breadboard_case()
-        answer = MEMBERS[3][1]().route(wanted, ledger)
+        answer = BREADBOARD_MEMBERS[3][1]().route(wanted, ledger)
         self.assertEqual([hole.name for hole in answer[0].holes], ["20t.b", "10t.b"])
         self.assertEqual([hole.group for hole in answer[1].holes], ["30t", "40t"])
         self.assertEqual(answer[0].ends, ("R1 end 2", "board D3"))

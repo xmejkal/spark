@@ -7,8 +7,8 @@ write which holes it joins, and names each end that differs. `sheet` calls it; n
 
 The check is `spark.layout.connected.ConnectedGroups` (P1355); this module turns the breadboard into it. Its joins are
 the jumpers, read through a join's names (`kind`, `holes`, `ends`), and its contacts are the pins that are one inside
-a part (`joined_pins` in data/wokwi-geometry.json, the pushbutton's two sides of one contact). A pin that no point names (board 5V on a
-button-and-LED board) is checked too: a point joined to it is a short.
+a part (`joined_pins` in data/wokwi-geometry.json, the pushbutton's two sides of one contact). A pin that no point
+names (board 5V on a button-and-LED board) is checked too: a point joined to it is a short.
 """
 
 import collections
