@@ -756,12 +756,13 @@ class TheLayoutAreaTest(unittest.TestCase):
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
     #: The library, which imports spark.core and the layout only, and no module of the top; `layout_edits` came in L3.
     LIBRARY = ["connected", "footprint", "joins", "layout_codes", "layout_edits", "placement", "surface", "surface_kind"]
-    #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction).
-    TOP = ["kind_for", "layout_operations", "show_layout"]
+    #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction);
+    #: `edit_layout` came in L3.
+    TOP = ["edit_layout", "kind_for", "layout_operations", "show_layout"]
     MODULES = sorted(LIBRARY + TOP)
     #: What each top module may import, by package under spark. A kind joins kind_for's before kind_for imports it.
     TOP_IMPORTS = {"kind_for": {"core", "layout", "breadboard"}, "show_layout": {"core", "layout", "records"},
-                   "layout_operations": {"layout"}}
+                   "layout_operations": {"layout"}, "edit_layout": {"core", "layout", "records", "flow"}}
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         modules = sorted(path.stem for path in self.LAYOUT.glob("*.py") if path.name != "__init__.py")

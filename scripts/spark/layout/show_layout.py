@@ -94,7 +94,8 @@ After you move a part in Wokwi and before the next build, this shows the moved p
 --holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB, and its view_box. A call for
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
 
-To wire the board, follow the steps in breadboard.md. To change where a part goes, layout.py edit comes later (P1237)."""
+To wire the board, follow the steps in breadboard.md. To change where a part goes, run layout.py edit --dry-run first:
+its next is the one write, to .spark/layout-edits.json."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
                  Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
                           % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
