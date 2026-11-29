@@ -17,6 +17,8 @@ from spark.sourcing import part_facts
 BOARD, PART, RESISTOR = "board", "part", "resistor"
 #: The board, as an End's component names it. (The circuit calls the same board `built_circuit.BOARD_COMPONENT`, "Mcu".)
 THE_BOARD = "board"
+#: What each kind of passive a part asks for does, said the way a person reads it.
+PURPOSE = {"pullup": "pull-up on", "pulldown": "pull-down on", "series": "in series with", "divider": "divider on"}
 
 #: One end of a connection: its kind, the component it belongs to (one diagram box each), its end label (in the
 #: diagram, and where another end joins it), the full words that say where the end is on the bench, and its pin on the
@@ -126,6 +128,28 @@ def joined_as_one(ends, joined):
     return [first._replace(words="%s (joined to %s inside the board)" % (first.words, " and ".join(pins[1:])))
             if len(pins) > 1 else first for first, pins in others.values()]
 # --- end MVP ---
+
+
+def passives(design_parts):
+    """{component name of a passive a part asks for: what it is for, the part said by its short name}, from the parts'
+    records."""
+    found, shorts = {}, board_components.short_names(design_parts)
+    for part in design_parts:
+        for host_part in part.get("host_parts") or []:
+            phrase = PURPOSE.get(host_part["kind"], host_part["kind"] + " on")
+            for name in board_components.host_part_names(part, host_part):
+                found[name] = "%s %s %s" % (phrase, shorts[board_components.component_name(part)], host_part["pin"])
+    return found
+
+
+def resistors_of(circuit, design_parts):
+    """{component name of a resistor in the circuit: (its tag R1, R2 and so on, its value, what it is for)}, in the order of
+    the circuit. The purpose is empty for a resistor no part asks for."""
+    purposes = passives(design_parts)
+    return collections.OrderedDict(
+        (c["name"], ("R%d" % number, c.get("display_resistance") or "", purposes.get(c["name"], "")))
+        for number, c in enumerate((c for c in circuit if c.get("type") == "source_component"
+                                    and c.get("ftype") == "simple_resistor"), 1))
 
 
 def ends_of(point, end, joined):

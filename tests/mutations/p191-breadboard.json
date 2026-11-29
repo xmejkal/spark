@@ -54,19 +54,19 @@
   "replace": "        if False:\n            continue"
  },
  {
-  "file": "scripts/spark/breadboard/sheet.py",
+  "file": "scripts/spark/design/built_circuit.py",
   "name": "a project with nothing built gets no word of how to build it",
   "find": "    if not circuit_path.is_file():",
   "replace": "    if False:"
  },
  {
-  "file": "scripts/spark/breadboard/sheet.py",
+  "file": "scripts/spark/design/built_circuit.py",
   "name": "a failed build is read as a good one",
   "find": "    if failed:",
   "replace": "    if False:"
  },
  {
-  "file": "scripts/spark/breadboard/sheet.py",
+  "file": "scripts/spark/design/built_circuit.py",
   "name": "a build of other requirements is read as this one's",
   "find": "    if wanted != built:",
   "replace": "    if False:"
@@ -126,13 +126,13 @@
   "replace": "    ends = [end(component, port) for component, port in point.members]"
  },
  {
-  "file": "scripts/spark/breadboard/sheet.py",
+  "file": "scripts/spark/design/built_circuit.py",
   "name": "a build that recorded nothing is read as finished",
   "find": "    if not built_from.is_file():",
   "replace": "    if False:"
  },
  {
-  "file": "scripts/spark/breadboard/sheet.py",
+  "file": "scripts/spark/design/built_circuit.py",
   "name": "a build of other requirements (the board swapped) is read as this one's",
   "find": "    if recorded != current:",
   "replace": "    if False:"

@@ -1,5 +1,11 @@
 [
  {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1380: the old name of the sheet is a subclass, so a raise of the read slips past `except sheet.REFUSALS` (test_built_circuit.TheOldNamesTest, test_breadboard.AStaleOrFailedBuildIsRefusedTest)",
+  "find": "NotBuiltError = built_circuit.NotBuiltError\n",
+  "replace": "NotBuiltError = type(\"NotBuiltError\", (built_circuit.NotBuiltError,), {})\n"
+ },
+ {
   "file": "scripts/spark/design/circuit_ends.py",
   "name": "P1380: a design module imports the breadboard (test_architecture.TheDesignAreaTest; a near test misses it, the whole suite decides)",
   "find": "import collections\n",

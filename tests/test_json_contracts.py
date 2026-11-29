@@ -428,7 +428,7 @@ CAUGHT_FIXES = {("research/research_source.py", "DfrobotWikiSource._problem", "c
 CODED_ERRORS = {"SparkError", "CodedMessageError", "StoreError", "DesignError"}
 #: P935 PR 4b: the forms that take their code by position, by name, with the code's place among the arguments (a `code=`
 #: keyword counts too): the core's Refusal, the errors of design and checks that are no CodedMessageError, compare_design's helper.
-CODE_AT = {"Refusal": 1, "ImpossibleError": 1, "RefusedInputError": 2, "CouldNotKeepError": 1, "PackageError": 1, "could_not_run": 1}
+CODE_AT = {"Refusal": 1, "ImpossibleError": 1, "RefusedInputError": 2, "NotBuiltError": 1, "CouldNotKeepError": 1, "PackageError": 1, "could_not_run": 1}
 #: P935 PR 4b: each code passed on from a site the scan reads, by the site (the file in its area, the class.method or function) and
 #: the code's source text.
 #: P1208 review A2: the codes check_firmware's import findings pass on from the import check's entries and refusals, each a Code of
