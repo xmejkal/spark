@@ -21,9 +21,13 @@ class Tool(namedtuple("Tool", "name summary schema")):
         """The sentences of each value in `values` that does not fit `schema`, in the order of `values`: [] fits."""
         if not isinstance(values, dict):
             return [WRONG_TYPE % ("the values", "object")]
-        properties = self.schema.get("properties", {})
-        return [sentence for key, value in values.items()
-                for sentence in ([NOT_AN_ARGUMENT % (key, self.name)] if key not in properties else misfits_of(key, value, properties[key]))]
+        properties, sentences = self.schema.get("properties", {}), []
+        for key, value in values.items():
+            if key not in properties:
+                sentences.append(NOT_AN_ARGUMENT % (key, self.name))
+            else:
+                sentences.extend(misfits_of(key, value, properties[key]))
+        return sentences
 
 
 def misfits_of(key, value, schema):
