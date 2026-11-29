@@ -12,8 +12,10 @@ JOINED_TO_OTHER = Code("joined_to_other", "two points are joined, a short",
                        "wire from the sheet's steps, not from the drawing")
 JOINED_TO_UNUSED = Code("joined_to_unused", "a point is joined to a pin that no point names, such as board 5V, a short",
                         "wire from the sheet's steps, not from the drawing")
+#: show-layout's refusal of a surface id the project has no surface of (P1237): `kind_for` gives it.
+UNKNOWN_SURFACE = Code("unknown_surface", "the project has no surface of that id", "give --surface one of: breadboard")
 #: Each Code of the layout area and the one sentence that says what it means (PLANNER_FAULT's is in drawing.CODES).
-CODES = {code: code.meaning for code in (NOT_JOINED, JOINED_TO_OTHER, JOINED_TO_UNUSED)}
+CODES = {code: code.meaning for code in (NOT_JOINED, JOINED_TO_OTHER, JOINED_TO_UNUSED, UNKNOWN_SURFACE)}
 
 
 class LayoutError(Exception):

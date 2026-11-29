@@ -285,11 +285,12 @@ class PathsPrivacyTest(unittest.TestCase):
 
     def test_the_audit_masks_the_project_the_store_and_the_home_through_paths_privacy(self):
         from spark.design.audit_records import AuditRecords
-        from spark.records import store
-        self.assertIs(AuditRecords.privacy_for, store.paths_privacy)
-        with mock.patch.dict(os.environ, {"SPARK_HOME": STORE}), mock.patch.object(Path, "home", return_value=Path(HOME)):
-            masked = AuditRecords.privacy_for(Path(PROJECT)).mask_text(
-                "%s/sim, %s/catalog, %s/notes" % (PROJECT, STORE, HOME))
+        from spark.records.paths_privacy import paths_privacy
+        self.assertIs(AuditRecords.privacy_for, paths_privacy)
+        home = Path.home()
+        project, store_path = home / "gadgets" / "lamp", home / "stores" / "spark"
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(store_path)}):
+            masked = AuditRecords.privacy_for(project).mask_text("%s/sim, %s/catalog, %s/notes" % (project, store_path, home))
         self.assertEqual(masked, "sim, <store>/catalog, ~/notes")
 
 

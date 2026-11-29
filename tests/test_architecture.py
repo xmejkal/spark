@@ -26,6 +26,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import measure  # noqa: E402
 from planted_tree import function_of, planted  # noqa: E402
+from test_operation_catalogue import imported_modules  # noqa: E402  (P1237, C8: one copy of the helper)
 
 # --- MVP ---
 ROOT = Path(__file__).resolve().parent.parent
@@ -586,7 +587,7 @@ class TheRecordsAreaTest(unittest.TestCase):
     RECORDS = ROOT / "scripts" / "spark" / "records"
     #: The modules of the area so far, by the names of its page (`areas/records.md`).
     MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "check_record", "chip_table", "deploy_record_store", "fact_needs", "folder_walk", "launcher",
-               "missing_facts", "onboard_parts", "project_commit", "provenance", "record_kind", "records_codes", "registered_project_store",
+               "missing_facts", "onboard_parts", "paths_privacy", "project_commit", "provenance", "record_kind", "records_codes", "registered_project_store",
                "storage", "store", "tool_choices",
                "tool_finder", "tool_python", "versions"]
     #: Each CLI's own top-level functions: `main` and what only it uses to print (`_validate_all` and `print_status`).
@@ -738,12 +739,27 @@ def spark_areas_imported(tree):
     return found
 
 
+def imports_of_the_top(tree, top):
+    """P1237: each dotted name an import in `tree` gives (`imported_modules`) that is a module of the layout's `top`, or a
+    name under one, in the order of the statements."""
+    names = ["spark.layout." + module for module in top]
+    return [name for statement in imported_modules(tree) for name in statement
+            if any(name == one or name.startswith(one + ".") for one in names)]
+
+
 class TheLayoutAreaTest(unittest.TestCase):
     """P1378: the layout area's modules live in `scripts/spark/layout/`, its `__init__.py` imports nothing, each module
     imports alone, and its library imports `spark.core` and itself only: the kinds of board import it, never the other
-    way."""
+    way. P1237: the top (its Operations, their table and `kind_for`) imports the kinds, and nothing but the catalogue
+    imports the top (design.md's import direction)."""
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
-    MODULES = ["connected", "joins", "layout_codes", "surface"]
+    #: The library, which imports spark.core and the layout only, and no module of the top.
+    LIBRARY = ["connected", "joins", "layout_codes", "surface", "surface_kind"]
+    #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction).
+    TOP = []
+    MODULES = sorted(LIBRARY + TOP)
+    #: What a top module may import, by package under spark. A kind joins here before kind_for imports it.
+    TOP_IMPORTS = {"core", "layout", "records", "breadboard"}
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         modules = sorted(path.stem for path in self.LAYOUT.glob("*.py") if path.name != "__init__.py")
@@ -757,10 +773,37 @@ class TheLayoutAreaTest(unittest.TestCase):
     def test_each_layout_module_imports_alone(self):
         each_module_imports_alone(self, "layout")
 
-    def test_the_library_imports_only_the_core_and_itself(self):
-        for module in sorted(self.LAYOUT.glob("*.py")):
-            with self.subTest(module=module.name):
-                self.assertEqual(spark_areas_imported(ast.parse(module.read_text())) - {"core", "layout"}, set())
+    def test_the_library_imports_only_the_core_and_itself_and_no_module_of_the_top(self):
+        for module in ["__init__"] + self.LIBRARY:
+            with self.subTest(module=module):
+                tree = ast.parse((self.LAYOUT / (module + ".py")).read_text())
+                self.assertEqual(spark_areas_imported(tree) - {"core", "layout"}, set())
+                self.assertEqual(imports_of_the_top(tree, self.TOP), [])
+
+    def test_no_module_outside_the_top_imports_it(self):
+        # P1237 (A4, R4): every module of scripts/spark but the top and the catalogue, so a module of build or flow that
+        # imports the top makes no cycle through the breadboard
+        spark = ROOT / "scripts" / "spark"
+        outside = [found for found in sorted(spark.rglob("*.py"))
+                   if not (found.parent == self.LAYOUT and found.stem in self.TOP) and found.name != "operation_catalogue.py"]
+        said = ["%s: %s" % (found.relative_to(spark).as_posix(), name) for found in outside
+                for name in imports_of_the_top(ast.parse(found.read_text()), self.TOP)]
+        self.assertEqual(said, [])
+
+    def test_the_scan_sees_each_form_of_an_import_of_the_top(self):
+        top = ["kind_for", "layout_operations", "show_layout"]
+        for source, name in (("from spark.layout.kind_for import kind_for", "spark.layout.kind_for"),
+                             ("from spark.layout import show_layout", "spark.layout.show_layout"),
+                             ("import spark.layout.layout_operations", "spark.layout.layout_operations")):
+            with self.subTest(source=source):
+                self.assertIn(name, imports_of_the_top(ast.parse(source), top))
+        self.assertEqual(imports_of_the_top(ast.parse("from spark.layout import surface_kind"), top), [])
+
+    def test_the_top_imports_only_its_allowed_packages(self):
+        for module in self.TOP:
+            with self.subTest(module=module):
+                tree = ast.parse((self.LAYOUT / (module + ".py")).read_text())
+                self.assertEqual(spark_areas_imported(tree) - self.TOP_IMPORTS, set())
 
     def test_the_helper_sees_every_form_of_an_import_of_an_area(self):
         for source in ("from spark.breadboard.drawing import Hole", "from spark.breadboard import drawing",

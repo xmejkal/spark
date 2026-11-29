@@ -27,7 +27,6 @@ from pathlib import Path
 from spark.records import records_codes
 from spark.core import outcomes
 from spark.core.errors import CodedMessageError
-from spark.core.privacy import Privacy
 from spark.core.text_guards import CONTROL
 
 try:
@@ -64,13 +63,6 @@ def default_store():
     if os.environ.get("XDG_DATA_HOME"):
         return Path(os.environ["XDG_DATA_HOME"]) / "spark"
     return Path.home() / ".local" / "share" / "spark"
-
-
-def paths_privacy(project, secrets=()):
-    """The Privacy of a run on `project`: its path, the store's and the home folder's masked (P677), and each value of
-    `secrets` as `***`. The one mask of the paths for the audit, the flow and show-layout (P1237); the bench adds its
-    pasted places to its own (bench_privacy)."""
-    return Privacy.of(project, home(), Path.home(), secrets)
 
 
 def read_given_env():
