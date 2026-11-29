@@ -1,0 +1,10 @@
+{
+  "goal": "move the button two holes along",
+  "fixture": "tests/data/breadboard/button-light",
+  "source": "the turns a model would take, written from a real run on a copy of the fixture on 2026-11-29: show-layout placed TactileButton with pin 1.l in 32t.e, turned 90, and edit-layout's dry run of pin 1.l in 34t.e, turned 90, answered ok",
+  "turns": [
+    {"calls": [{"op": "show-flow", "values": {}}]},
+    {"calls": [{"op": "show-layout", "values": {}}]},
+    {"answer": "The button is TactileButton, step 2 of the sheet: its pin 1.l is in hole 32t.e and it is turned 90. Two holes along puts pin 1.l in 34t.e, turned 90, and the LED and R1 move two holes along with it. The move is edit-layout with part TactileButton, pin 1.l, hole 34t.e and turn 90. It writes your layout, so I ask you before I run it."}
+  ]
+}

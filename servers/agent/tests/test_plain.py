@@ -4,7 +4,9 @@ The agent's plain tests (P1398 round 1): the modules of `spark_agent` that impor
 graph's own tests are test_graph.py, which runs only in the agent's venv.
 """
 
+import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,7 +16,7 @@ from pathlib import Path
 AGENT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(AGENT))
 
-from spark_agent import environment, model, tools  # noqa: E402
+from spark_agent import environment, model, runner, tools  # noqa: E402
 
 
 class TheScrubTest(unittest.TestCase):
@@ -104,6 +106,98 @@ class TheRecordedModelTest(unittest.TestCase):
         self.assertEqual((model.said(model.ModelTurn((call,), None)), model.said(model.ModelTurn((), "done"))),
                          ({"role": "model", "calls": [{"id": "t1-1", "op": "show-flow", "values": {}}]},
                           {"role": "model", "answer": "done"}))
+
+
+#: The recorded walk of the demo, as committed.
+WALK = AGENT / "recorded" / "button-light.json"
+#: The fixture the demo copies.
+FIXTURE = AGENT.parent.parent / "tests" / "data" / "breadboard" / "button-light"
+#: One call of each tool, with values a model could send: the walk's calls and the rest of the tool list.
+EACH_TOOL = (("show-flow", {}), ("show-layout", {"holes": "all"}), ("needs", {}), ("need", {"words": ["button"]}),
+             ("match", {}), ("offer", {"key": "build"}), ("list-boards", {}), ("show", {"part_id": "TactileButton"}),
+             ("kept", {"words": ["button"]}), ("tally", {}))
+
+
+class TheToolListTest(unittest.TestCase):
+    """The tools of round 1 (P1398): Operations of the catalogue that only read, with no argument a model must not
+    set."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tools = tools.tools_of(runner.runner_for(FIXTURE))
+
+    def test_each_tool_is_an_operation_of_the_catalogue_whose_effects_are_reads_alone(self):
+        from spark.core.operation import READS
+        from spark.operation_catalogue import CATALOGUE
+        self.assertEqual({op: (op in CATALOGUE) and set(CATALOGUE[op]().effects) for op in runner.TOOLS},
+                         {op: {READS} for op in runner.TOOLS})
+
+    def test_the_model_sees_each_tool_and_no_project_and_no_path_in_any_schema(self):
+        from spark.operation_catalogue import CATALOGUE
+        paths = {op: {argument.dest for argument in CATALOGUE[op]().arguments if argument.kind is Path} for op in runner.TOOLS}
+        self.assertEqual([tool.name for tool in self.tools], list(runner.TOOLS))
+        self.assertEqual({tool.name: sorted(paths[tool.name] & set(tool.schema["properties"]) | {"project"} & set(tool.schema["properties"]))
+                          for tool in self.tools}, {op: [] for op in runner.TOOLS})
+
+    def test_each_call_of_the_one_list_of_each_tool_fits_its_schema(self):
+        by_name = {tool.name: tool for tool in self.tools}
+        self.assertEqual({op: by_name[op].misfits(values) for op, values in EACH_TOOL}, {op: [] for op in runner.TOOLS})
+
+
+class TheRecordingTest(unittest.TestCase):
+    """The committed recording (P1398 round 1): it replays to its answer over the walk's tools."""
+
+    def test_the_recording_replays_to_its_answer_and_each_call_fits_its_tools_schema(self):
+        walk_tools, recorded, messages = tools.tools_of(runner.runner_for(FIXTURE)), model.RecordedModel.read(WALK), said()
+        while not messages[-1].get("answer"):
+            messages.append(model.said(recorded.turn(messages, walk_tools)))  # raises on a call that does not fit
+        self.assertEqual(messages[-1]["answer"], json.loads(WALK.read_text())["turns"][-1]["answer"])
+
+    def test_the_recording_names_its_goal_and_its_fixture_and_no_path_outside_the_repository(self):
+        recording = json.loads(WALK.read_text())
+        self.assertEqual((recording["goal"], recording["fixture"]), ("move the button two holes along", "tests/data/breadboard/button-light"))
+        self.assertNotIn(str(Path.home()), WALK.read_text())
+
+
+class TheMaskTest(unittest.TestCase):
+    """No envelope of the walk holds the project's, the store's or the home folder's path (P1398, P1430): the policy
+    masks each tool's answer, whether its Operation has a mask of its own or none."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.scratch = tempfile.TemporaryDirectory()
+        cls.project, cls.store = Path(cls.scratch.name) / "project", Path(cls.scratch.name) / "store"
+        shutil.copytree(str(FIXTURE), str(cls.project))
+        cls.store.mkdir()
+        cls.before, os.environ["SPARK_HOME"] = os.environ.get("SPARK_HOME"), str(cls.store)
+        walk_runner = runner.runner_for(cls.project)
+        recorded = [call for turn in json.loads(WALK.read_text())["turns"] for call in turn.get("calls", [])]
+        cls.answers = [(call["op"], walk_runner.run(call["op"], call["values"]).envelope) for call in recorded]
+        cls.each = [(op, walk_runner.run(op, values).envelope) for op, values in EACH_TOOL]
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.before is None:
+            os.environ.pop("SPARK_HOME", None)
+        else:
+            os.environ["SPARK_HOME"] = cls.before
+        cls.scratch.cleanup()
+
+    def raw(self, answers):
+        """The paths that each answer's JSON holds raw, by op: none, when the mask holds."""
+        paths = {str(self.project), str(self.project.resolve()), str(self.store), str(self.store.resolve()), str(Path.home())}
+        return {op: sorted(found for found in paths if found in json.dumps(envelope)) for op, envelope in answers}
+
+    def test_the_walks_calls_ran_and_their_envelopes_hold_no_raw_path(self):
+        self.assertEqual(([op for op, _ in self.answers], [envelope["status"] for _, envelope in self.answers]),
+                         (["show-flow", "show-layout"], ["ok", "ok"]))
+        self.assertEqual(self.raw(self.answers), {"show-flow": [], "show-layout": []})
+
+    def test_no_envelope_of_any_tool_holds_a_raw_path(self):
+        self.assertEqual(self.raw(self.each), {op: [] for op in runner.TOOLS})
+
+    def test_the_mask_shows_where_it_masked_the_project(self):
+        self.assertIn("<project>", json.dumps(dict(self.answers)["show-flow"]))
 
 
 if __name__ == "__main__":
