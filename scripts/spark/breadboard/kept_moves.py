@@ -23,6 +23,7 @@ import math
 from pathlib import Path
 
 from spark.breadboard import drawing
+from spark.breadboard.part_footprint import TURNS
 from spark.layout.joins import JoinRouter
 
 #: The codes of NotKeptResult. A code decides; the message beside it in MESSAGES is what a person reads.
@@ -55,8 +56,8 @@ MESSAGES = {
 
 #: The Wokwi type of a resistor: its id is its order in the circuit, so it is never kept.
 RESISTOR_TYPE = "wokwi-resistor"
-#: The turns whose pins `rotate()` can place.
-QUARTER_TURNS_DEGREES = (0, 90, 180, 270)
+#: The turns whose pins `rotate()` can place: the footprint's own (`part_footprint.TURNS`), one list.
+QUARTER_TURNS_DEGREES = TURNS
 #: Positions are compared as the file holds them, rounded to the thousandth of a px.
 PLACE_DIGITS = 3
 
