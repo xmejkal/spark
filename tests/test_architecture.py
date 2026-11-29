@@ -758,8 +758,9 @@ class TheLayoutAreaTest(unittest.TestCase):
     #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction).
     TOP = ["kind_for", "layout_operations", "show_layout"]
     MODULES = sorted(LIBRARY + TOP)
-    #: What a top module may import, by package under spark. A kind joins here before kind_for imports it.
-    TOP_IMPORTS = {"core", "layout", "records", "breadboard"}
+    #: What each top module may import, by package under spark. A kind joins kind_for's before kind_for imports it.
+    TOP_IMPORTS = {"kind_for": {"core", "layout", "breadboard"}, "show_layout": {"core", "layout", "records"},
+                   "layout_operations": {"layout"}}
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         modules = sorted(path.stem for path in self.LAYOUT.glob("*.py") if path.name != "__init__.py")
@@ -800,10 +801,11 @@ class TheLayoutAreaTest(unittest.TestCase):
         self.assertEqual(imports_of_the_top(ast.parse("from spark.layout import surface_kind"), top), [])
 
     def test_the_top_imports_only_its_allowed_packages(self):
+        self.assertEqual(sorted(self.TOP_IMPORTS), sorted(self.TOP))
         for module in self.TOP:
             with self.subTest(module=module):
                 tree = ast.parse((self.LAYOUT / (module + ".py")).read_text())
-                self.assertEqual(spark_areas_imported(tree) - self.TOP_IMPORTS, set())
+                self.assertEqual(spark_areas_imported(tree) - self.TOP_IMPORTS[module], set())
 
     def test_the_helper_sees_every_form_of_an_import_of_an_area(self):
         for source in ("from spark.breadboard.drawing import Hole", "from spark.breadboard import drawing",
