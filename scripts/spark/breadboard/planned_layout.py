@@ -52,13 +52,14 @@ RECORD_KINDS = {BREADBOARD: BREADBOARD}
 #: Each error from outside that stops the sheet, with its code: the errors `main` catches, after a NotBuiltError.
 OUTSIDE_CODES = {loader.DesignError: breadboard_codes.REQUIREMENTS_UNUSABLE, store.StoreError: breadboard_codes.STORE_PROBLEM,
                  OSError: breadboard_codes.FILE_UNUSABLE}
-REFUSALS = (built_circuit.NotBuiltError, *OUTSIDE_CODES)
+REFUSALS = (built_circuit.NotBuiltError, layout_edits.LayoutRecordError, *OUTSIDE_CODES)
 
 
 def refusal_code(stopped):
-    """Value: the code of one of REFUSALS (breadboard_codes, or design_codes for a NotBuiltError): a NotBuiltError's own,
-    else its outside error's. It never reads the message."""
-    if isinstance(stopped, built_circuit.NotBuiltError):
+    """Value: the code of one of REFUSALS (breadboard_codes, design_codes for a NotBuiltError, layout_codes for a layout
+    record that cannot be used, P1237 L3): a NotBuiltError's or a LayoutRecordError's own, else its outside error's. It
+    never reads the message."""
+    if isinstance(stopped, (built_circuit.NotBuiltError, layout_edits.LayoutRecordError)):
         return stopped.code
     return next(code for kind, code in OUTSIDE_CODES.items() if isinstance(stopped, kind))
 # --- end MVP ---

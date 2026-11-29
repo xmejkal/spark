@@ -410,6 +410,26 @@ class TheLayoutEditsTest(unittest.TestCase):
                          [("LedRed5mm", "hole_taken", str(project / ".spark" / "layout-edits.json"))])
 
 
+    def test_a_broken_record_stops_the_sheet_with_its_code_and_never_crashes(self):
+        # the council's open choice 7, approved by spark-main: the sheet stops, breadboard.py exits 2
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "button-light", project)
+        (project / ".spark").mkdir()
+        (project / ".spark" / "layout-edits.json").write_text("{")
+        errors = io.StringIO()
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), redirect_stderr(errors), \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(breadboard.main([str(project / "requirements.json")]), 2)
+        self.assertIn("it is no JSON", errors.getvalue())
+        stages = [Stage("build", check_spine.OK, "built")]
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            entries = kept_files.keep_breadboard(project / "requirements.json", project, stages)
+        self.assertEqual([(entry["did"], entry["code"]) for entry in entries if entry["file"].endswith("breadboard.md")],
+                         [("not written", "layout_record_unreadable")])
+
+
 def _px(value):
     return str(int(value)) if value == int(value) else str(value)
 

@@ -22,7 +22,10 @@ PLAN_STOPPED_FIX = "wire from the steps in breadboard.md: spark draws no layout 
 
 
 def refused(stopped):
-    """The SparkError of one of `planned_layout.REFUSALS`, with its Code: could-not-run."""
+    """The SparkError of one of `planned_layout.REFUSALS`, with its Code: could-not-run. A SparkError (the layout
+    record's) is given back as it is, so its filled fix stays."""
+    if isinstance(stopped, SparkError):
+        return stopped
     return SparkError("%s", str(stopped), code=planned_layout.refusal_code(stopped), status=COULD_NOT_RUN)
 
 
@@ -44,7 +47,10 @@ class BreadboardSurfaceKind(SurfaceKind):
         try:
             return planned_layout.plan_in(read, project, edits).planned
         except planned_layout.REFUSALS as stopped:
-            raise refused(stopped) from stopped
+            found = refused(stopped)
+            if found is stopped:
+                raise
+            raise found from stopped
 
     def scene(self, read, plan, all_holes, svg):
         return self.json_scene.render(plan.layout, read.steps, all_holes, svg)

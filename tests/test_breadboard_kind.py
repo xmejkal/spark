@@ -220,6 +220,17 @@ class TheRefusedEditsTest(unittest.TestCase):
         self.assertEqual(kind.notes(plan)[0]["sentence"], "LedRed5mm: your layout edit is not kept, so spark placed it: "
                          "pick a free hole: 50t.e holds TactileButton 1.l")
 
+    def test_a_broken_record_read_by_the_kind_could_not_run_with_its_filled_fix(self):
+        project = copied("button-light")
+        (project / ".spark").mkdir()
+        (project / ".spark" / "layout-edits.json").write_text("[]")
+        kind = BreadboardSurfaceKind()
+        with in_store(), self.assertRaises(SparkError) as raised:
+            kind.plan(project, kind.read(project))
+        self.assertEqual((raised.exception.code, raised.exception.status), ("layout_record_unreadable", outcomes.COULD_NOT_RUN))
+        self.assertEqual(raised.exception.fix, "move .spark/layout-edits.json aside, and spark plans without your edits: "
+                         "it is no object")
+
     def test_edits_given_to_the_plan_stand_for_the_record_in_the_folder(self):
         project = copied("button-light")
         kind = BreadboardSurfaceKind()
