@@ -14,6 +14,7 @@ arguments, that the Operations with no `data_keys` (S3) only get fewer, and the 
 import ast
 import contextlib
 import io
+import json
 import re
 import subprocess
 import sys
@@ -32,8 +33,11 @@ import parts  # noqa: E402
 from fakes import FakeOutsideWorld  # noqa: E402
 from planted_tree import planted  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
+from spark.core import outcomes  # noqa: E402
+from spark.core.catalogue_runner import CatalogueRunner, RunPolicy  # noqa: E402
 from spark.core.describe_operations import DescribeOperations, summary_of  # noqa: E402
 from spark.core.operation import Operation  # noqa: E402
+from spark.core.result import Finding  # noqa: E402
 from spark.flow import run_request  # noqa: E402
 from spark.idea.move_hold import MoveHold  # noqa: E402
 from spark.sourcing.research import research_part  # noqa: E402
@@ -104,7 +108,7 @@ class TheOperationCatalogueTest(unittest.TestCase):
     def test_every_table_s_operations_are_in_the_catalogue_once(self):
         tables = operation_catalogue.TABLES
         self.assertEqual([package for package, _ in tables],
-                         ["idea", "sourcing", "sourcing.research", "design", "build", "checks", "firmware", "bench", "flow"])
+                         ["idea", "sourcing", "sourcing.research", "design", "build", "checks", "layout", "firmware", "bench", "flow"])
         for package, table in tables:
             for op, cls in table.items():
                 self.assertIs(operation_catalogue.CATALOGUE.get(op), cls, (package, op))
@@ -179,6 +183,12 @@ class TheOperationCatalogueTest(unittest.TestCase):
         self.assertEqual(imports_against_the_direction(root), ["bench/near.py: .", "bench/reader.py: spark.operation_catalogue",
                                                                "core/deep.py: spark.flow.guide"])
 
+    def test_every_positional_that_takes_one_value_is_required(self):
+        # P1263 (A3): argparse treats it so, and the input schema an MCP client reads then says so
+        loose = [(op, argument.dest) for op, operation in operation_catalogue.CATALOGUE.items() for argument in operation().arguments
+                 if not argument.flags[0].startswith("-") and argument.nargs is None and not argument.required]
+        self.assertEqual(loose, [])
+
     def test_parts_help_holds_describe_s_lines_in_order(self):
         lines = DescribeOperations(parts.OPERATIONS).run(outside=None).lines
         self.assertEqual(len(lines), len(parts.OPERATIONS))
@@ -191,6 +201,184 @@ class TheOperationCatalogueTest(unittest.TestCase):
         self.assertEqual(places, sorted(places))
 # --- end MVP ---
 
+
+
+#: P1263: the shapes the round trip must meet, so an empty catalogue or one that lost a shape cannot pass.
+SHAPES = ("positional", "counted flag", "repeated flag", "payload at 0", "payload at 1")
+
+
+def default_of(argument):
+    """What the parser gives for `argument` left out: False for a bool, else the Argument's own default."""
+    return False if argument.kind is bool else argument.default
+
+
+def value_of(argument):
+    """A value of `argument`'s kind, as a frontend hands it: its first choice, True for a bool, a list for a counted or a
+    repeated flag, and an object at a payload's index."""
+    one = argument.choices[0] if argument.choices else {str: "v", Path: Path("v"), int: 2, bool: True}[argument.kind]
+    if argument.repeats:
+        return ["a=x", "b"]
+    if argument.nargs in (None, "?"):
+        return {"k": "v"} if argument.payload == 0 else one
+    items = [one] * (argument.nargs if isinstance(argument.nargs, int) else 2)
+    if argument.payload is not None:
+        items[argument.payload] = {"k": [1]}
+    return items
+
+
+def shapes_of(argument):
+    """The SHAPES `argument` has."""
+    counted = argument.nargs not in (None, "?")
+    return {name for name, has in (("positional", not argument.flags[0].startswith("-")), ("repeated flag", argument.repeats),
+                                   ("counted flag", counted and argument.flags[0].startswith("-")),
+                                   ("payload at 0", argument.payload == 0), ("payload at 1", argument.payload == 1)) if has}
+
+
+class TheCheckedValuesRoundTripTest(unittest.TestCase):
+    """P1263: `checked_values` gives every Operation's values back, once with every Argument given (one per group) and once
+    with the required ones alone, and meets each shape of SHAPES on the way."""
+
+    def test_every_operation_s_values_come_back_as_they_went(self):
+        from spark.core.cli import checked_values
+        from spark.core.operation import JSON_DEST
+        met = set()
+        for op, entry in operation_catalogue.CATALOGUE.items():
+            arguments = [argument for argument in entry().arguments if argument.dest != JSON_DEST]
+            groups, full = set(), {}
+            for argument in arguments:
+                given = not argument.group or argument.group not in groups  # one per group
+                groups.add(argument.group)
+                full[argument.dest] = value_of(argument) if given else default_of(argument)
+                met |= shapes_of(argument)
+            required = {argument.dest: value_of(argument) if argument.required else default_of(argument) for argument in arguments}
+            for name, values in (("every one", full), ("the required ones", required)):
+                with self.subTest(op=op, given=name):
+                    self.assertEqual(checked_values(entry(), values), values)
+        self.assertEqual(sorted(met), sorted(SHAPES))
+        self.assertGreaterEqual(len(operation_catalogue.CATALOGUE), 54)
+
+
+class TheOutsideBuilderMapTest(unittest.TestCase):
+    """P1402: `outside_builder_for(op)` gives the outside builder of the op's area, the builder its CLI hands `run_cli`."""
+
+    def test_each_area_s_op_gets_the_builder_its_cli_hands(self):
+        from spark.bench import build_project_outside_world
+        from spark.core.outside import build_bare_outside_world
+        from spark.operation_catalogue import outside_builder_for
+        from spark.records.tool_finder import build_tool_outside_world
+        from spark.sourcing.research import build_research_outside_world
+        table = {"look": build_project_outside_world, "deploy": build_project_outside_world,
+                 "research-part": build_research_outside_world, "run-scenario": build_tool_outside_world,
+                 "check-firmware": build_tool_outside_world, "show-layout": build_bare_outside_world,
+                 "list": build_bare_outside_world, "no-such-op": build_bare_outside_world}
+        self.assertEqual({op: outside_builder_for(op) for op in table}, table)
+
+    def test_every_op_of_the_catalogue_gets_a_callable(self):
+        from spark.operation_catalogue import AREA_OF, outside_builder_for
+        self.assertEqual(sorted(AREA_OF), sorted(operation_catalogue.CATALOGUE))
+        self.assertEqual([op for op in operation_catalogue.CATALOGUE if not callable(outside_builder_for(op))], [])
+
+    def test_every_cli_hands_the_builder_the_catalogue_gives_for_each_of_its_ops(self):
+        # read off each script's own run_cli call, so no mock patches run_cli (T2). A CLI's ops are the catalogue's classes
+        # it names, and the keys of its own OPERATIONS slice (parts.py). `outside_builder or build_tool_outside_world`
+        # (run_scenario.py, whose test hands its own) counts its default
+        import importlib
+        by_class = {}
+        for op, entry in operation_catalogue.CATALOGUE.items():
+            by_class.setdefault(entry.__name__, []).append(op)
+        handed = {}
+        for script in sorted((ROOT / "scripts").glob("*.py")):
+            tree = ast.parse(script.read_text())
+            builders = {(keyword.value.values[-1] if isinstance(keyword.value, ast.BoolOp) else keyword.value).id
+                        for node in ast.walk(tree) if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "run_cli"
+                        for keyword in node.keywords if keyword.arg == "outside_builder"}
+            if not builders:
+                continue
+            module = importlib.import_module(script.stem)
+            names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)} | \
+                    {alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) for alias in node.names}
+            ops = {op for name in names for op in by_class.get(name, [])}
+            ops |= set(getattr(module, "OPERATIONS", {})) & set(operation_catalogue.CATALOGUE)
+            self.assertEqual(len(builders), 1, script.name)
+            name = builders.pop()  # by the line that imports it, in a function too (boards.py)
+            source = next(node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and name in {alias.name for alias in node.names})
+            builder = getattr(importlib.import_module(source), name)
+            handed.update({op: builder for op in ops})
+            with self.subTest(script=script.name):
+                self.assertEqual([op for op in sorted(ops) if operation_catalogue.outside_builder_for(op) is not builder], [])
+        self.assertEqual((handed["check-firmware"].__name__, handed["run-scenario"].__name__),
+                         ("build_tool_outside_world", "build_tool_outside_world"))
+        self.assertGreaterEqual(len(handed), 30)
+
+
+def as_json(value):
+    """`value` as a frontend's JSON hands it: a Path as its str, in a list too."""
+    if isinstance(value, list):
+        return [as_json(item) for item in value]
+    return str(value) if isinstance(value, Path) else value
+
+
+class RefuseAll(RunPolicy):
+    """Strategy: a RunPolicy that refuses every run, so the runner builds no world."""
+
+    def why_not(self, operation, given, effects, yes):
+        return Finding.of(outcomes.COULD_NOT_RUN, None, "not_served", "refused by the test", "the test's fix")
+
+
+class TheRunnerRoundTripTest(unittest.TestCase):
+    """P1402: the CatalogueRunner answers as `run_cli --json` does over every Operation that only reads, and takes every
+    Operation's values up to its policy, which comes before any world is built."""
+
+    def test_the_runner_answers_as_the_cli_does_over_every_operation_that_only_reads(self):
+        import tempfile
+        from spark.core.cli import HelpText, _argv_of, run_cli
+        from spark.core.events import TerminalReporter
+        from spark.core.operation import JSON_DEST, READS
+        reads = [op for op, entry in operation_catalogue.CATALOGUE.items() if set(entry.effects) == {READS}]
+        project, crashed = Path(tempfile.mkdtemp()), []
+        for op in reads:
+            operation = operation_catalogue.CATALOGUE[op]()
+            values = {argument.dest: value_of(argument) for argument in operation.arguments if argument.required and argument.dest != JSON_DEST}
+            values.update({"project": project} if "project" in {argument.dest for argument in operation.arguments} else {})
+            out, err, events = io.StringIO(), io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                run_cli(HelpText(op), operation, _argv_of(operation, values) + ["--json"],
+                        outside_builder=operation_catalogue.outside_builder_for(op))
+            runner = CatalogueRunner(operation_catalogue.CATALOGUE, operation_catalogue.outside_builder_for, TerminalReporter(events),
+                                     RunPolicy(), "spark-test")
+            answer = runner.run(op, {key: as_json(value) for key, value in values.items()})
+            printed = json.loads(out.getvalue())
+            printed = dict(printed, **{key: [] for key in ("notes", "assumptions") if key not in printed})
+            with self.subTest(op=op):
+                self.assertEqual(dict(answer.envelope, tool=None), dict(printed, tool=None))
+                self.assertEqual(err.getvalue(), events.getvalue() + "".join(line + "\n" for line in answer.diagnostics))
+            if "crash" in [item["code"] for item in answer.envelope["unchecked"]]:
+                crashed.append(op)
+        # a crash on both roads is no parity of a real answer: these four crash on their own flag left out (P1414 #2030)
+        self.assertEqual(sorted(crashed), ["kept", "need", "signals", "unverified"],
+                         "P1414 #2030: only these ops crash with their own flag left out; any other op must answer, not crash")
+        self.assertGreaterEqual(len(reads), 19)
+
+    def test_a_refused_pass_takes_every_operation_s_values_and_builds_no_world(self):
+        from spark.core.events import Reporter
+        from spark.core.operation import JSON_DEST
+
+        def never_built(op):
+            raise AssertionError("the policy refused %s, and its world was built" % op)
+        runner = CatalogueRunner(operation_catalogue.CATALOGUE, never_built, Reporter(), RefuseAll(), "spark-test")
+        for op, entry in operation_catalogue.CATALOGUE.items():
+            groups, full = set(), {}
+            for argument in [argument for argument in entry().arguments if argument.dest != JSON_DEST]:
+                given = not argument.group or argument.group not in groups  # one per group, as R1's round trip
+                groups.add(argument.group)
+                full[argument.dest] = as_json(value_of(argument) if given else default_of(argument))
+            with self.subTest(op=op):
+                envelope = runner.run(op, full).envelope
+                self.assertEqual((len(envelope), envelope["op"], envelope["status"], [item["code"] for item in envelope["unchecked"]]),
+                                 (11, op, outcomes.COULD_NOT_RUN, ["not_served"]))
+                self.assertEqual(envelope["unchecked"][0]["sentence"], "refused by the test")
+        self.assertEqual([one["op"] for one in runner.describe()["operations"]], list(operation_catalogue.CATALOGUE))
+        self.assertGreaterEqual(len(operation_catalogue.CATALOGUE), 54)
 
 if __name__ == "__main__":
     unittest.main()

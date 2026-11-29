@@ -61,13 +61,13 @@ Words for a built circuit ([P1380](https://github.com/xmejkal/spark/issues/1984)
 
 | Word | Means | It is not | Where |
 |---|---|---|---|
-| built circuit | `BuiltCircuit(design, circuit, resistors)`, which `read_built` gives: one finished build of a design. `design` is the loaded requirements, `circuit` the elements of circuit.json, `resistors` their tags | the build's run or a build stage. `sheet.Read`, which adds the breadboard's steps | `design/built_circuit.py` |
+| built circuit | `BuiltCircuit(design, circuit, resistors)`, which `read_built` gives: one finished build of a design. `design` is the loaded requirements, `circuit` the elements of circuit.json, `resistors` their tags | the build's run or a build stage. `planned_layout.Read`, which adds the breadboard's steps | `design/built_circuit.py` |
 | point | `Point(members, nets)`: the ports that the traces and nets of the circuit join (`circuit_ends.points`) | a connected group or a hole. `StepPoint`, the breadboard's point with its named ends, its supply and its rail flag | `design/circuit_ends.py` |
 | end | `End`: one end of a point as a person finds it on the bench. Its kind is `board`, `part` or `resistor`. A join's `ends` hold its `name` | a hole, or a jumper's `one` and `other`. Its kind is no surface kind and no join's kind (`jumper`, `bare-wire`, `bridge`) | `design/circuit_ends.py` |
 
 Words for the layout of a board of holes ([P1236](https://github.com/xmejkal/spark/issues/1789)). The design of
 [P1352](https://github.com/xmejkal/spark/issues/1939) (`docs/discovery/2026-11-28-perfboard-step/design.md`) chose them.
-Only `BreadboardLayout`, `PillLayout`, `PadLabelLayout`, `Jumper`, `TrackWeights`, `LayoutError`, `HoleLedger`, `Surface`, `Hole`, `Join`, `JoinRouter` and `ConnectedGroups` in `spark.layout`, `DisjointSets` in `spark.core` (P1380) and `BreadboardSurface` in `drawing.py` are in the code today.
+Only `BreadboardLayout`, `PillLayout`, `PadLabelLayout`, `Jumper`, `TrackWeights`, `LayoutError`, `HoleLedger`, `Surface`, `Hole`, `Join`, `JoinRouter` and `ConnectedGroups` in `spark.layout`, `DisjointSets` in `spark.core` (P1380), `BreadboardSurface` in `drawing.py`, and since P1237 `SurfaceKind`, `BreadboardSurfaceKind` and the top's `kind_for`, `show_layout` and `layout_operations` are in the code today.
 Each other word is planned, and its row says so. "Cost" is not one of them, because cost means money.
 
 | Word | Means | It is not | Where |
@@ -76,13 +76,35 @@ Each other word is planned, and its row says so. "Cost" is not one of them, beca
 | layout (a label's) | where a label goes. `PillLayout` is the Service that places each jumper's pill, and `PadLabelLayout` the Strategy that places a pad's label | the plan, `BreadboardLayout`; the core's `layout(...)`; a result's printed lines; the PCB's first-draft layout | `breadboard/wire_pills.py`, `breadboard/breadboard_scene.py` |
 | surface | one physical board of holes: its holes and their groups. `Surface` is in `spark.layout.surface` (P1378). The breadboard's `BreadboardSurface` keeps its pitch in px (9.6), and the mm come with the design's PR 8 | "surface-mount" (`checks/build_check.py:298`) | `layout/surface.py` |
 | cell | `Hole.cell`, a hole's place on its surface's lattice, as (column, row) in whole pitches from the least x and y | `TrackGrid.cell(x, y)`, the router's half-pitch cell (`wire_routing.py:133`); `TrackWeights.cell` either, the weight of one step into a free cell (`wire_routing.py:290`, `:342`, `:350`); `Hole.column` (from 1, 0 for a rail); the breadboard's row (a group) | `layout/surface.py`, `Hole.cell` |
-| surface id | the name of one surface in a project, for example `perfboard-2`, apart from its kind. Planned: `--surface ID` | the surface kind | planned: the layout record |
-| surface kind | the sort of board: breadboard or perfboard. Planned as `SurfaceKind`, a Strategy, one member per kind | the surface id | planned: the module `surface_kind` of `spark.layout` |
+| surface id | the name of one surface in a project, for example `perfboard-2`, apart from its kind: `--surface ID` of `show-layout`, and `surface.id` in its scene | the surface kind | `layout.kind_for`; more ids with the layout record |
+| surface kind | the sort of board: breadboard or perfboard. `SurfaceKind`, a Strategy, one member per kind (`BreadboardSurfaceKind`), and `surface.kind` in the scene | the surface id, a join's kind | `spark.layout.surface_kind` |
+| scene | everything a view of one board draws. Its forms are `BreadboardScene` (px, `breadboard_scene`) and the JSON of `show-layout`, schema 1 (`BreadboardJsonScene`) | the layout, which is the plan | `breadboard_scene`, `json_scene`, `surface_kind.SCENE_SCHEMA` |
 | layout record | the file `.spark/layout-edits.json`, which holds each surface's kind, its board's record and its layout edits. One word for the file, and the design dropped "edits record". Planned (`LayoutEdits`, `LayoutEditsStore`) | `.spark/<op>.json`, the check record | planned: the module `layout_edits` of `spark.layout`; it replaces `breadboard/kept_moves.py` |
 | layout edit | one change of the person to a plan, in hole names: a `PartEdit` or a `JoinEdit`. Planned | a kept step, a take-back | planned: `edit-layout` |
 | join | one connection between holes on a surface, of the kind `jumper`, `bare-wire` or `bridge`. `Join(kind, holes, ends)` is in `spark.layout.joins` (P1355), read as every hole it touches. `ends` are the names of one or two ends, or the rail, never holes. A `JoinRouter` gives a plan's joins (P1379) | a string join; a net; pads joined inside a board (`JoinedPads`, `records/board_pads.py:40`; `JoinedPins`, `design/pin_assigner.py:177`; a surface's group). `bridge` is no USB-serial chip (`bench/known_board.py:47`), no H-bridge (`design/netlist.py:18`). | `layout/joins.py`; the breadboard's `drawing.Jumper` (a Join's three names) and its routers `StepJumperJoinRouter` and `kept_moves.KeepMovesJoinRouter` |
 | join router | the Strategy `JoinRouter` that gives a plan's joins: `route(wanted, ledger)` (P1379) | the picture's jumper router (`wire_routing.JumperRouter`, each jumper's drawn path in px); a jumper's `route`, Wokwi's bends | `layout/joins.py` |
 | connected groups | the groups of one surface that its joins and its parts' contacts connect: `ConnectedGroups` in `spark.layout.connected` (P1355), over `DisjointSets`, the one union-find in scripts/spark | a surface's group (the holes joined inside the board); a point of the circuit (`circuit_ends.points`) | `layout/connected.py`; `DisjointSets` in `core/disjoint_sets.py` |
-| footprint | a part's pins as whole-hole offsets per turn and the cells its body covers. Planned as `Footprint` in `spark.layout` | the KiCad footprint of a board (`footprint_emitter.py`, the footprint stage) | planned: the module `footprint` of `spark.layout` |
+| footprint | a part's pins as whole-hole offsets for each turn and anchor pin, and the cells its body covers: `Footprint` (P1237 L2). The breadboard makes one from px (`BreadboardFootprints`) | the KiCad footprint of a board (`footprint_emitter.py`, the footprint stage) | `layout/footprint.py`, `breadboard/part_footprint.py` |
+| place | one pin of a part in one hole, the part turned: `Place(pin, hole, turn)`. `why_not_here` says why a part may not go there, `legal_places` yields the places it passes (P1237 L2) | a seat (`wiring_steps.Seat`, where an end is wired); the PLACE step | `layout/placement.py` |
+| place holes | the holes of one place: each pin's and the holes under the body, `PlaceHoles(place, pins, covered)` | a part's holes in a plan (`PlacedPart.holes`, the pins' only) | `layout/placement.py` |
 | weights | the numbers that tune a router's search (`TrackWeights` also holds clearances and a budget; `JoinWeights`). `TrackWeights` is in the code (P1356); `JoinWeights` is planned | cost, which means money; a font weight (`PartCaption.WEIGHT`, `part_captions.py:37`); `matching.WEIGHTS`, the match's word shares, a different thing | `breadboard/wire_routing.py`, and planned: `perfboard` |
-| `show-layout`, `plan-layout`, `edit-layout` | the three Operations on a layout: read it, plan it, change it by a layout edit. Planned, in the catalogue when P1352's PRs land | `show` (`parts.py --show`, a part record, `sourcing/show_part.py:23`), `show-bench`, `show-flow` | planned: `operation_catalogue` |
+| `show-layout`, `plan-layout`, `edit-layout` | the three Operations on a layout: read it, plan it, change it by a layout edit. `show-layout` is in the catalogue (P1237, `layout.py show`); `plan-layout` and `edit-layout` are planned, for P1352's PRs | `show` (`parts.py --show`, a part record, `sourcing/show_part.py:23`), `show-bench`, `show-flow` | planned: `operation_catalogue` |
+
+Words for the editors of the frontend epic ([P1393](https://github.com/xmejkal/spark/issues/1997)). They name screens that are planned.
+
+| Word | Means | Card |
+|---|---|---|
+| layout editor | the screen that moves parts and joins on a breadboard or a perfboard | [P1397](https://github.com/xmejkal/spark/issues/2001) |
+| record editor | the screen that edits one record in the person's store, through one write Operation | [P1407](https://github.com/xmejkal/spark/issues/2019) |
+| code editor | the swappable text editor for JSON and code, a ready library behind spark's own wrapper | [P1409](https://github.com/xmejkal/spark/issues/2022) |
+
+Words for a frontend's run ([P1402](https://github.com/xmejkal/spark/issues/2009)), in `spark.core`. A frontend that is not the CLI, the MCP
+server or the local server, runs an Operation through them.
+
+| Word | Means | It is not | Where |
+|---|---|---|---|
+| runner | `CatalogueRunner(registry, outside_for, reporter, policy, tool)`, the Service that runs one Operation from its name and its JSON values: `run(op, values, yes)` gives the full envelope and the diagnostics, and `describe()` the tool list | `run_cli`, which runs from an argv and prints; `ProgramRunner`, the Adapter that runs a program | `core/catalogue_runner.py` |
+| policy | `RunPolicy`, the Strategy that says what a runner runs: `why_not` gives a refusal or None, and `make_consent` is None or the frontend's consent. The base is the MCP server's and refuses nothing. `LocalServerRunPolicy(project)` is the local server's | `Privacy`, which masks; a deploy grant | `core/catalogue_runner.py` |
+| registry | the frontend's slice of the catalogue, op to class: its allow-list. An op off it is not served | `CATALOGUE`, the whole list of every area | the frontend; `operation_catalogue.CATALOGUE` |
+| preset | the values a frontend sets itself, the local server's `project`. An Operation that takes no key of it is not served | a default, which the Operation's parser fills; a value of the request | `RunPolicy.preset` |
+| `not_served` | the core code of a run the frontend does not serve: an op off its list or with no preset key, a path in the values, a run beyond reads and writes, or a write with no yes | `refused_no_grant` or `refused_pin`, the bench's refusals; `bad_argument`, a value the Operation cannot take | `core/codes.py` |

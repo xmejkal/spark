@@ -196,6 +196,12 @@ How to read this page:
   - Effects: writes. Data keys: tool, status, unmeasured, resolved, results, project, written, not_written.
   - Summary: Run every deterministic check and answer once.
 
+### layout
+
+- `op:show-layout`
+  - Effects: none, it only reads. Data keys: schema, surface, surfaces, holes, parts, joins, steps, view_box, svg.
+  - Summary: show the layout the next build draws as data: each part's holes and step, each join and each step (P1237)
+
 ### firmware
 
 - `op:check-firmware`

@@ -41,7 +41,7 @@ flowchart TB
     GS["GridSearch (enters with its second caller)"]
   end
   subgraph KINDS["surface kinds, each a SurfaceKind"]
-    BB["spark.breadboard: BreadboardKind, BreadboardSurface, step order, rails, step jumpers, TrackRouting and TrackWeights, scene, SVG, Wokwi"]
+    BB["spark.breadboard: BreadboardSurfaceKind, BreadboardSurface, step order, rails, step jumpers, TrackRouting and TrackWeights, scene, SVG, Wokwi"]
     PB["spark.perfboard: PerfboardKind, PerfboardSurfaceMaker, PerfboardPlanner, PadLatticeRules and JoinWeights"]
     PCB["PCB draft: a seam only, later"]
   end
@@ -201,9 +201,10 @@ classDiagram
   class SurfaceKind {
     <<Strategy>>
     read(project)
-    surface(read, entry)
-    plan(read, surface, placement, join_router)
-    hole_words(hole)
+    plan(project, read)
+    scene(read, plan, all_holes, svg)
+    findings(plan)
+    notes(plan)
   }
   class Footprint {
     <<Value>>
@@ -244,7 +245,7 @@ classDiagram
     estimate(state)
     is_goal(state)
   }
-  SurfaceKind <|-- BreadboardKind
+  SurfaceKind <|-- BreadboardSurfaceKind
   SurfaceKind <|-- PerfboardKind
   PartPlacement <|-- FirstFitPartPlacement
   PartPlacement <|-- SpreadPartPlacement
@@ -265,6 +266,8 @@ classDiagram
   ConnectedGroups ..> Join
   PartPlacement ..> Footprint
 ```
+
+`SurfaceKind` holds L1's five methods (P1237): `read(project)`, `plan(project, read)`, `scene(read, plan, all_holes, svg)`, `findings(plan)` and `notes(plan)`. The other three of this design, `surface(read, entry)`, `plan(read, surface, placement, join_router)` and `hole_words(hole)`, come with row 14, the perfboard.
 
 ### The Surface
 
@@ -337,7 +340,7 @@ Stays breadboard-only: `BreadboardPlanner` with its step order, resistor pass, r
 
 | Op | CLI | Arguments | Effects | Answers |
 | --- | --- | --- | --- | --- |
-| `show-layout` | `layout.py show` | `--project`, `--surface ID`, `--json` | `reads` | `surface` (its id, kind and record), `surfaces` (the other ids), `names`, each hole (name, place in mm, and its point in the picture's own units when a picture exists), each part, each join, each edit (kept or its code), `assumptions` |
+| `show-layout` | `layout.py show` | `--project`, `--surface ID`, `--holes {taken,all}`, `--svg`, `--json` | `reads` | the scene of schema 1, whose keys row 12 lists (P1237, L1); `names`, a hole's place in mm and `assumptions` come with the perfboard, each edit with L3 |
 | `plan-layout` | `layout.py plan` | `--project`, `--surface ID`, `--perfboard RECORD`, `--goal`, `--dry-run` | `reads`, `writes` | the plan, with `surface` and, when the parts do not fit, `fit`; for a perfboard `parts`, `joins`, `weights`, `pins_kept` and `cut` in holes and mm |
 | `edit-layout` | `layout.py edit` | `--project`, `--surface ID`, `--part ID --pin PIN --hole HOLE --turn {0,90,180,270}` (degrees), `--join END END --holes HOLE...`, `--edits FILE` (a payload), `--clear`, `--dry-run` | `reads`, `writes`; with `--dry-run` only `reads` | each refusal as a Finding with its code, `changed`, `tell`, and the next step |
 
@@ -348,7 +351,7 @@ Stays breadboard-only: `BreadboardPlanner` with its step order, resistor pass, r
 - **`--perfboard`, never `--board`.** `--board` and the key `board` mean the dev board everywhere in spark [E scripts/assign_pins.py:29, emit_board.py:30, the lenses]. The flag stays `--perfboard` and refuses a record of another kind. The key in the record and in the JSON is `record`, because a breadboard's record needs the same key later.
 - An END is an end's name as `show-layout` prints it. `--clear` with `--part` or `--join` removes that one edit; alone it removes the surface's edits.
 - **The top and the bottom of the area.** The library modules import `spark.core` only, and a test pins it from PR 4. `layout_operations`, the three Operation modules and `kind_for` are the top: they import the kinds, and a second test pins that no module of `spark.breadboard` or `spark.perfboard` imports them. Each Operation takes `kind_for` in its constructor, with the real builder as default, so every catalogue entry builds with no argument [E tests/test_operation_catalogue.py:114, :122].
-- **`SurfaceKind` is the planner seam.** `BreadboardKind` wraps what `sheet.py` holds privately today: the read, the drawing inputs and the plan [E sheet.py:235-335]. Those functions move to a module of the breadboard area that the sheet and the kind both call, so there is one way to plan.
+- **`SurfaceKind` is the planner seam.** `BreadboardSurfaceKind` wraps what `sheet.py` holds privately today: the read, the drawing inputs and the plan [E sheet.py:235-335]. Those functions move to a module of the breadboard area that the sheet and the kind both call, so there is one way to plan.
 - **Before N-G2, `plan-layout` on a breadboard plans and prints, and writes nothing.** Its next step is the build, which still writes the sheet. One way to plan, one way to write.
 - The table is `OPERATIONS` in `spark/layout/layout_operations.py`, and `TABLES` gains `("layout", LAYOUT)` [E scripts/spark/operation_catalogue.py:27-28].
 - `breadboard.py` calls `sheet.write` [E scripts/breadboard.py:64], and so does the build [E scripts/spark/build/kept_files.py:267]. Both become thin over the Operation's library in N-G2 <sub>later</sub>. `kept_files.py` has 600 of 600 lines, so any PR that adds to it first moves a part out.
@@ -469,11 +472,11 @@ flowchart LR
 | 5 | 6 | `DisjointSets` with opaque keys, `ConnectedGroups`, `Join`; the three codes as `Code` objects in snake_case, with no alias; scripts.md | P1355 #1944 | 9 of 9; tests/test_breadboard_match.py; a three-hole join over another point's pad; one test with tuple keys; one union-find by grep; p279's 8 rows re-anchored | lens and refuter |
 | 6 | - | `JumperPlacement` becomes `JoinRouter` with `StepJumperJoinRouter` | new N-J | 9 of 9; tests/test_breadboard_keep_jumpers.py | refuter |
 | 7 | 7 | The ends per point split out of `wiring()` into `spark.design`; `NotBuiltError` and its two codes move with their strings; `sheet._read_build` stays a thin name | new N-B | 9 of 9; tests/test_breadboard_steps.py, tests/test_breadboard.py, unchanged | refuter |
-| 8 | 5a | `Footprint`, `why_not_here` with its facts, the candidates, first fit on whole holes. `Hole` loses its px in the library, and `BreadboardHole` keeps `x y column` in the breadboard area, so the breadboard's 42 reads stay. `_covered` and `rotate` stay reachable in px for kept moves. The does-not-fit sentence takes its surface's word from the kind and keeps its bytes | P1237 #1790, PR 1 | 9 of 9; a kept test: each fixture part and turn gives today's holes; `_fit`'s R3 entry and the two R6 entries gone, none new | lens and refuter |
+| 8 | 5a | Built in P1237 L2, with four changes: `Place(pin, hole, turn)` and `PlaceRules(allowed, joins)` replace the anchor and the five parameters; `Surface.pin_holes`, one cell index and `legal_places` are added; the sentence's word waits for PR 14 (D10); `Hole` keeps its px for a later PR (D12). The plan: `Footprint`, `why_not_here` with its facts, the candidates, first fit on whole holes. `Hole` loses its px in the library, and `BreadboardHole` keeps `x y column` in the breadboard area, so the breadboard's 42 reads stay. `_covered` and `rotate` stay reachable in px for kept moves. The does-not-fit sentence takes its surface's word from the kind and keeps its bytes | P1237 #1790, PR 1 | 9 of 9; a kept test: each fixture part and turn gives today's holes; `_fit`'s R3 entry and the two R6 entries gone, none new | lens and refuter |
 | 9 | 5b | Kept moves call `why_not_here` with their own shorter rules. `_keep`'s six codes keep their strings and facts: type and turn are checked before the predicate, and the predicate's four come in kept moves' order (a pin off a hole, the pinned row, a hole taken, a row shared). A kept part keeps the file's own `left` and `top` | P1237 #1790, PR 2 | 9 of 9, the rebuild golden included; tests/test_breadboard_keep.py; a test where two refusals apply and today's code is printed; the rows of p273 and p287 re-anchored | lens and refuter |
 | 10 | 9 | The perfboard's facts reader and its refusal; `fact-set` is the writer, unchanged | P1358 #1948 (its card updated) | a record with no hole facts is refused by its code, with `fact-set` as the fix | lens and refuter |
 | 11 | 8a | The layout record: `LayoutEdits` with the surface id, `PartEdit`, its Store, `EditKeepingPartPlacement`. Its three contract points: an entry is one board that holds the whole circuit; the board's record is under `record`; the reader refuses a higher schema or an unknown key by a code, exit 2 | P1237 #1790, PR 3 | 9 of 9 with no record; an edit holds its part on the FireBeetle full board; a test per refusal of the reader | lens and refuter |
-| 12 | 8b | `SurfaceKind`, `BreadboardKind`, `kind_for`, `show-layout`, `edit-layout`, `layout.py`, the catalogue row, the docs | P1237 #1790, PR 4 | 9 of 9; tests/test_operation_catalogue.py; the exit-code table as tests, a difference on a breadboard among them; the second import test | lens and refuter, with the architecture lens |
+| 12 | 8b | `SurfaceKind`, `BreadboardSurfaceKind`, `kind_for`, `show-layout`, `edit-layout`, `layout.py`, the catalogue row, the docs. The read half, L1, is built: `show-layout` gives the scene of schema 1, `schema`, `surface`, `surfaces`, `holes` (`name`, `group`, `at`, `taken_by`), `parts` (`id`, `step`, `turn`, `pins`), `joins` (`kind`, `holes`, `ends`, `step`), `steps` (`number`, `words`), and `view_box` and `svg` with `--svg` (`surface_kind.SCENE_SCHEMA`, docs/guide/agents/layout.md) | P1237 #1790, PR 4 | 9 of 9; tests/test_operation_catalogue.py; the exit-code table as tests, a difference on a breadboard among them; the second import test | lens and refuter, with the architecture lens |
 | 12b | - | Join edits: `JoinEdit`, `EditKeepingJoinRouter`, `edit-layout --join END END --holes HOLE...` | P1237 #1790, PR 5 | 9 of 9 with no record; an edit holds a jumper's holes over a rebuild; a join edit on a taken hole is refused by its code | lens and refuter |
 | 13 | - | `kept_moves.py` goes; the Wokwi importer feeds `edit-layout` with the moved parts and the moved jumpers; only edited parts and joins stay. A moved jumper keeps its holes and no longer its drawn bends, because the layout record holds holes and no px (P1199 D12); `breadboard.py`'s help and the docs say so | new N-G1 | 8 of 9: the rebuild golden loses kept moves' words, its diff read in the PR (P1199 D13); the 37 rows of p273 (16) and p287 (21) are deleted with the file, and those tables' other 11 rows, which anchor in sheet.py, breadboard.py, kept_files.py and drawing.py, are retired or re-anchored, each with the reason in the PR, which names the rows of PRs 11 and 12b that guard the same rules | lens and refuter |
 | - | - | The spike: Perfboard Designer's licence and router read first (D12), then a scratch pad-lattice search on button-light against a pass line set before the run | P1239 #1792 | no tree code; gives `JoinWeights`' defaults and the free-hole rule's form | - |

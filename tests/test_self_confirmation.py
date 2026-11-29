@@ -41,6 +41,9 @@ RELATION = ("a relation between tuning numbers (this costs less than that), whic
             "decision itself; the numbers' values are not the expectation")
 PINNED = "pinned to the literal in the same assertion: the literal is the expectation, the name is read to be checked"
 MAY_READ = {
+    "surface_kind.SCENE_SCHEMA": AGREEMENT + " (P1237: a real show-layout answer is walked against it, and data_keys and the kind's keys are compared with its keys)",
+    "layout_operations.OPERATIONS": STRUCTURE + " (P1237: the layout area's table of Operations, which the catalogue walks)",
+    "planned_layout.DRAWING_RENDERERS": SAMENESS + " (P1237: the JSON scene draws with the sheet's own SVG renderer)",
     "outcomes.RECORDED": PINNED, "outcomes.NONE_RECORDED": PINNED, "outcomes.NOT_CHECKED": PINNED,
     "outcomes.NOT_CHECKED_MESSAGE": PINNED,
     "drawing.CODES": PINNED,
@@ -70,6 +73,12 @@ MAY_READ = {
     "bench.OPERATIONS": STRUCTURE + " (P919: scripts/bench.py made `bench` a scripts/ name, and the look's test walks the bench area's ops)",
     "sourcing_operations.OPERATIONS": STRUCTURE + " (P726 PR 2: the fifteen part ops on the core, each checked against its parts.OPERATIONS row)",
     "codes.INPUT_UNREADABLE": "a code's NAME, the word an agent decides on — vocabulary, not a value",
+    "codes.NOT_SERVED": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
+    "codes.NOT_SERVED_PATH": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
+    "codes.NOT_SERVED_NEEDS_YES": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
+    "codes.BAD_ARGUMENT_VALUES": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
+    "codes.NOT_SERVED_NO_PRESET": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
+    "codes.NOT_SERVED_BEYOND_WRITES": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
     "parts.HELP": "parts.py's own HelpText, given to run_cli so a test prints as parts.py prints — a fixture, not a value",
     "board_console.READ_CONSOLE": "the script the test runs against a fake serial module: the code under test, not the expectation",
     "board_connection.QUIET_MPREMOTE": "the script the quiet connection runs, which a test compiles and finds in the commands run: the code under test, not the expectation (P1007)",

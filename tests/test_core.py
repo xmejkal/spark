@@ -24,7 +24,7 @@ from spark.core.cli import (DEFAULT_RUN, FOLLOW_FAILED_MESSAGE, REFRESH_FAILED_M
                              refreshes, run_cli, run_operation)
 from spark.core.renderers import FlatJsonLine, FixFlatJsonLine, FullEnvelope, JsonEnvelope, copy_line, shell_word, step_command  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
-from spark.core.events import BEGIN, LINE, Event, TerminalReporter  # noqa: E402
+from spark.core.events import BEGIN, LINE, Event, Reporter, TerminalReporter  # noqa: E402
 from spark.core.view_reporter import TextViewReporter  # noqa: E402
 from spark.core.operation import ASKS, COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation  # noqa: E402
 from spark.core.follow_up import STEP_LINE, FollowUp  # noqa: E402
@@ -158,7 +158,23 @@ class CodesTest(unittest.TestCase):
         self.assertEqual(len(set(sentences)), len(sentences))
 
     def test_the_core_codes_are_its_own_crash_bad_argument_undeclared_effect_and_the_reply_codes(self):
-        self.assertEqual(sorted(codes.CODES), ["bad_argument", "bad_reply", "crash", "input_unreadable", "needs_reply", "undeclared_effect", "unknown_reply"])
+        self.assertEqual(sorted(codes.CODES), ["bad_argument", "bad_reply", "crash", "input_unreadable", "needs_reply", "not_served",
+                                               "undeclared_effect", "unknown_reply"])
+
+    def test_a_frontend_s_refusals_are_codes_with_their_fix_and_the_variants_share_their_parent_s_word(self):
+        # P1402: a run that a frontend does not serve, and values that are no JSON object or that no Argument takes. Each
+        # is pinned to its literal word, meaning and fix: a variant keeps its parent's word and meaning, no fix is a
+        # template, and none names a command or a route, since a core fix is every frontend's
+        served, bad = "a run that this frontend does not serve", "an argument that the script cannot run with"
+        self.assertEqual([(type(code), str(code), code.meaning, code.fix)
+                          for code in (codes.NOT_SERVED, codes.NOT_SERVED_PATH, codes.NOT_SERVED_NEEDS_YES, codes.NOT_SERVED_NO_PRESET,
+                                       codes.NOT_SERVED_BEYOND_WRITES, codes.BAD_ARGUMENT_VALUES)],
+                         [(Code, "not_served", served, "pick one of the operations this frontend lists"),
+                          (Code, "not_served", served, "leave out every path: this frontend sets the project and takes no other path"),
+                          (Code, "not_served", served, "ask the person, then send the run again with yes set to true"),
+                          (Code, "not_served", served, "run the operation where you name its folder yourself: this frontend sets the project, and the operation takes none"),
+                          (Code, "not_served", served, "run the operation where it may run programs, touch a board or fetch: this frontend serves reads and writes only"),
+                          (Code, "bad_argument", bad, "give the values as the operation's input schema lists them")])
 
 
 class CodeTest(unittest.TestCase):
@@ -283,6 +299,105 @@ class TheValuesOfTest(unittest.TestCase):
             values_of(Toy(), ["--nonsense"])
 
 
+class Shapes(Toy):
+    """Operation: the toy of each argument shape a frontend's values take (P1263): a positional, a counted flag of two and
+    one of one or more, a repeated flag, a bool, an int with a default, and a payload at index 0 and at index 1."""
+
+    name = "shapes"
+    arguments = (Argument(("source",), "source", str, "a positional", required=True),
+                 Argument(("--pair",), "pair", str, "a counted flag of two", nargs=2),
+                 Argument(("--words",), "words", str, "a counted flag of one or more", nargs="+"),
+                 Argument(("--label",), "labels", str, "a repeated flag", repeats=True),
+                 Argument(("--loud",), "loud", bool, "a bool"),
+                 Argument(("--count",), "count", int, "an int", 3),
+                 Argument(("--items",), "items", str, "a payload at index 0", payload=0),
+                 Argument(("--part-and-facts",), "part_and_facts", str, "a payload at index 1", nargs=2, payload=1),
+                 COMMON_ARGUMENTS["project"], COMMON_ARGUMENTS["json"])
+
+
+class ThePutPayloadsTest(unittest.TestCase):
+    """P1263: `_put_payloads` puts each payload object back where `_argv_of` wrote its token, and only there."""
+
+    def test_each_token_gets_the_object_at_its_index(self):
+        from spark.core.cli import PAYLOAD_TOKEN, _put_payloads
+        parsed = {"source": "s", "items": PAYLOAD_TOKEN, "part_and_facts": ["led", PAYLOAD_TOKEN], "count": 3}
+        given = {"items": {"id": "a"}, "part_and_facts": ["led", {"pin": 2}]}
+        self.assertEqual(_put_payloads(Shapes(), parsed, given),
+                         {"source": "s", "items": {"id": "a"}, "part_and_facts": ["led", {"pin": 2}], "count": 3})
+
+    def test_a_token_that_is_not_the_payload_token_stays(self):
+        from spark.core.cli import _put_payloads
+        parsed = {"source": "s", "items": "items.json", "part_and_facts": ["led", "facts.json"]}
+        given = {"items": {"id": "a"}, "part_and_facts": ["led", {"pin": 2}]}
+        self.assertEqual(_put_payloads(Shapes(), dict(parsed, part_and_facts=["led", "facts.json"]), given), parsed)
+
+    def test_the_payload_token_names_no_file_and_is_not_stdin(self):
+        from spark.core.cli import PAYLOAD_TOKEN
+        self.assertNotEqual(PAYLOAD_TOKEN, "-")
+        self.assertFalse(Path(PAYLOAD_TOKEN).exists())
+
+
+class TheCheckedValuesTest(unittest.TestCase):
+    """P1263: `checked_values` gives a frontend's values back as the Operation's own parser takes them, or refuses them
+    with `BadArgumentError`, and reads no payload."""
+
+    GIVEN = {"source": "src", "pair": ["a", "b"], "words": ["x", "y"], "labels": ["k=v", "-odd"], "loud": True, "count": 7,
+             "items": {"id": "a"}, "part_and_facts": ["led", {"pin": 2}], "project": Path("p")}
+
+    def checked(self, values, operation=None):
+        from spark.core.cli import checked_values
+        return checked_values(operation or Shapes(), values)
+
+    def test_every_shape_comes_back_as_it_went_and_the_payloads_are_the_objects_handed(self):
+        checked = self.checked(dict(self.GIVEN))
+        self.assertEqual(checked, self.GIVEN)
+        self.assertIs(checked["items"], self.GIVEN["items"])
+
+    def test_what_is_left_out_gets_the_parser_s_default(self):
+        self.assertEqual(self.checked({"source": "s"}), {"source": "s", "pair": None, "words": None, "labels": None, "loud": False,
+                                                         "count": 3, "items": None, "part_and_facts": None, "project": Path(".")})
+        self.assertEqual(self.checked({"source": "s", "loud": False, "count": None})["count"], 3)
+
+    def test_a_value_a_json_client_sends_parses_back_to_the_argument_s_kind(self):
+        checked = self.checked({"source": "s", "count": "8", "project": "here"})
+        self.assertEqual((checked["count"], checked["project"]), (8, Path("here")))
+
+    def test_an_argument_s_own_default_object_is_left_out_and_comes_back(self):
+        default = object()
+
+        class Kept(Toy):
+            arguments = (Argument(("--file",), "file", str, "a file", default), COMMON_ARGUMENTS["json"])
+        self.assertIs(self.checked({"file": default}, Kept())["file"], default)
+
+    def test_a_one_value_flag_takes_a_value_that_starts_with_a_dash(self):
+        self.assertEqual(self.checked({"source": "s", "project": "-weird"})["project"], Path("-weird"))
+
+    def test_each_refusal_is_a_bad_argument(self):
+        from spark.core.outcomes import BadArgumentError
+        refused = {"an unknown key": {"source": "s", "nonsense": 1}, "json": {"source": "s", "json": True},
+                   "a positional with a dash": {"source": "-s"}, "a counted item with a dash": {"source": "s", "words": ["-b"]},
+                   "a counted item that argparse takes as a number": {"source": "s", "words": ["-1"]},
+                   "a positional that argparse takes as a number": {"source": "-1"},
+                   "a bool given yes": {"source": "s", "loud": "yes"},
+                   "a JSON bool for a value that is no bool": {"source": True}, "a list for a one-value flag": {"source": "s", "count": [1]},
+                   "a dict for a one-value flag": {"source": "s", "project": {"a": 1}},
+                   "a str for a payload": {"source": "s", "items": "items.json"},
+                   "a str for a counted payload": {"source": "s", "part_and_facts": ["led", "facts.json"]},
+                   "a str for a counted flag": {"source": "s", "words": "xy"}, "a bad int": {"source": "s", "count": "many"}}
+        for why, values in refused.items():
+            with self.subTest(why=why), self.assertRaises(BadArgumentError):
+                self.checked(values)
+
+    def test_no_payload_is_read_from_stdin(self):
+        import io
+        stdin, sys.stdin = sys.stdin, io.StringIO('{"read": "from stdin"}')
+        try:
+            checked, left = self.checked(dict(self.GIVEN)), sys.stdin.read()
+        finally:
+            sys.stdin = stdin
+        self.assertEqual((checked["items"], left), ({"id": "a"}, '{"read": "from stdin"}'))
+
+
 class RunCliTest(unittest.TestCase):
     def test_ok_prints_the_lines_without_json_and_the_envelope_with_it_and_exits_0(self):
         self.assertEqual(cli("--what", "ok", "--left"), (0, "  what   ok\n  left   True\n", ""))
@@ -391,8 +506,28 @@ class RunCliTest(unittest.TestCase):
 
             def effects_of(self, values):
                 return (RUNS,) if values["left"] else self.effects
-        run_operation(Narrow(), toy_values("ok") | {"left": True}, None, lambda effects: asked.append(effects) or FakeOutsideWorld(find_tool={"flasher": TOOL}.get))
+        run_operation(Narrow(), toy_values("ok") | {"left": True}, None, lambda effects, reporter: asked.append(effects) or FakeOutsideWorld(find_tool={"flasher": TOOL}.get))
         self.assertEqual(asked, [(RUNS,)])
+
+
+class TheBoundBuilderTest(unittest.TestCase):
+    """P1402: `bound_builder` gives the two-argument builder `run_operation` takes from a frontend's four-argument one."""
+
+    def test_it_hands_the_project_the_effects_the_reporter_and_the_values_with_json_as_given(self):
+        from spark.core.cli import bound_builder
+        asked, reporter, values = [], FakeReporter(), {"project": Path("here"), "what": "ok"}
+        for as_json in (True, False):
+            built = bound_builder(lambda *given: asked.append(given) or "world", values, as_json)((READS,), reporter)
+            self.assertEqual(built, "world")
+        self.assertEqual(asked, [(Path("here"), (READS,), reporter, {"project": Path("here"), "what": "ok", "json": True}),
+                                 (Path("here"), (READS,), reporter, {"project": Path("here"), "what": "ok", "json": False})])
+        self.assertEqual(values, {"project": Path("here"), "what": "ok"})
+
+    def test_values_with_no_project_hand_none(self):
+        from spark.core.cli import bound_builder
+        asked = []
+        bound_builder(lambda *given: asked.append(given[0]), {}, True)((READS,), FakeReporter())
+        self.assertEqual(asked, [None])
 
 
 class RunOperationTest(unittest.TestCase):
@@ -421,7 +556,7 @@ class RunOperationTest(unittest.TestCase):
             def run(self, project, what, left, right, *, outside):
                 return OperationResult({"outside": outside})
 
-        self.assertEqual(run_operation(Unreached(), toy_values("ok"), None, lambda effects: None).data, {"outside": None})
+        self.assertEqual(run_operation(Unreached(), toy_values("ok"), None, lambda effects, reporter: None).data, {"outside": None})
 
     def test_a_crash_is_the_whole_envelope_in_key_order_exit_2_and_the_traceback_in_diagnostics(self):
         code, out, err = cli("--what", "crash", "--json")
@@ -685,7 +820,7 @@ class RunOptionsTest(unittest.TestCase):
                 result, calls = self.run_traced(what)
                 self.assertEqual(calls, [("toy", toy_values(what), result, 2.5)])
         calls = []
-        result = run_operation(Toy(), toy_values("ok"), None, lambda effects: 1 / 0, RunOptions(Privacy(), lambda *call: calls.append(call), TickingClock()))
+        result = run_operation(Toy(), toy_values("ok"), None, lambda effects, reporter: 1 / 0, RunOptions(Privacy(), lambda *call: calls.append(call), TickingClock()))
         self.assertEqual((result.findings[0].code, calls), ("crash", [("toy", toy_values("ok"), result, 2.5)]), "a builder that crashes")
 
     def test_a_tracer_that_raises_leaves_the_result_standing(self):
@@ -711,6 +846,92 @@ class RunOptionsTest(unittest.TestCase):
         self.assertEqual(DEFAULT_RUN.privacy.mask_values({"a": 1}), {"a": 1})
         outside = FakeOutsideWorld(find_tool={"flasher": TOOL}.get)
         self.assertEqual(run_operation(Toy(), toy_values("problems"), outside), Toy().run(**toy_values("problems"), outside=outside))
+
+
+#: P1263: the project of the masked toy, as its `privacy_for` names it.
+SOMEONE = Path("/opt/someone/p")
+
+
+class Masked(Operation):
+    """Operation: a toy with a `privacy_for` (P1263) that puts its project into its data, a Finding, a line and an Event."""
+
+    name = "masked"
+    arguments = (COMMON_ARGUMENTS["project"], COMMON_ARGUMENTS["json"])
+    effects = (READS,)
+    privacy_for = staticmethod(lambda project: Privacy.of(SOMEONE, Path("/opt/store"), Path("/opt/home"), ()))
+
+    def run(self, project, *, outside):
+        outside.report(Event.line("masked", "reading %s" % project))
+        found = Finding(outcomes.PROBLEMS, str(project), "odd", "odd at %s" % project, "look at %s" % project)
+        return OperationResult({"project": str(project)}, [found], lines=["  in %s" % project])
+
+
+class TheCoreMaskTest(unittest.TestCase):
+    """P1263: `run_operation` masks the result and the Events of an Operation with a `privacy_for`, for every frontend."""
+
+    @staticmethod
+    def builder(asked):
+        """The builder of a world on the Reporter it is handed, which keeps the consent question as that Reporter masks it."""
+        def build(effects, reporter):
+            asked.append(reporter.mask("flash %s?" % SOMEONE))
+            return build_outside_world(effects, reporter)
+        return build
+
+    def test_a_core_run_answers_as_the_cli_does_and_neither_shows_the_project(self):
+        # the card's test: the same envelope line and event lines as `run_cli --json`, through the core alone
+        import contextlib
+        import io
+        out, err, stream = io.StringIO(), io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = run_cli(HelpText("masked.py"), Masked(), ["--project", str(SOMEONE), "--json"],
+                           outside_builder=lambda project, effects, reporter, values: build_outside_world(effects, reporter))
+        result = run_operation(Masked(), {"project": SOMEONE}, None, self.builder([]),
+                               RunOptions(Privacy(), None, TickingClock(), reporter=TerminalReporter(stream)))
+        said = (JsonEnvelope.render(result, "masked", "masked") + "\n", stream.getvalue())
+        self.assertNotIn("/opt/someone", "".join(said))
+        self.assertEqual((code, said), (1, (out.getvalue(), err.getvalue())))
+        self.assertNotIn("/opt/someone", out.getvalue() + err.getvalue())
+        self.assertEqual(list(result.lines), ["  in <project>"])
+
+    def test_a_privacy_the_frontend_hands_never_unmasks_the_operation_s_own(self):
+        result = run_operation(Masked(), {"project": SOMEONE}, None, self.builder([]), RunOptions(Privacy(), None, TickingClock()))
+        self.assertEqual((result.data, result.findings[0].subject), ({"project": "<project>"}, "<project>"))
+
+    def test_the_builder_gets_a_reporter_that_masks_the_consent_question(self):
+        asked, reporter = [], FakeReporter()
+        run_operation(Masked(), {"project": SOMEONE}, None, self.builder(asked), RunOptions(Privacy(), None, TickingClock(), reporter=reporter))
+        self.assertEqual((asked, [event.text for event in reporter.events]), (["flash <project>?"], ["reading <project>"]))
+
+    def test_with_no_reporter_handed_the_builder_gets_the_base_one_and_the_run_answers(self):
+        handed = []
+        result = run_operation(Masked(), {"project": SOMEONE}, None,
+                               lambda effects, reporter: handed.append(reporter) or build_outside_world(effects, reporter))
+        self.assertEqual((result.status(), result.data), (outcomes.PROBLEMS, {"project": "<project>"}))
+        self.assertIs(type(handed[0].inner), Reporter)
+
+    def test_a_privacy_for_that_raises_fails_closed_with_no_run_and_no_trace(self):
+        # P1263 (L4, A4, R4): the crash Finding at once; no tracer sees values that nothing masked
+        from spark.core.cli import CRASH_MESSAGE
+        from spark.core.errors import CodedMessageError
+        for broken in (OSError("no tools list at /opt/someone/p"), CodedMessageError("%s is unreadable", "/opt/someone/p", code="input_unreadable")):
+            ran, traced, asked = [], [], []
+
+            def privacy_for(project, broken=broken):
+                raise broken
+
+            class Broken(Masked):
+                def run(self, project, *, outside):
+                    ran.append(project)
+                    return super().run(project, outside=outside)
+            Broken.privacy_for = staticmethod(privacy_for)
+            with self.subTest(raised=type(broken).__name__):
+                result = run_operation(Broken(), {"project": SOMEONE}, None, self.builder(asked),
+                                       RunOptions(Privacy(), lambda *call: traced.append(call), TickingClock()))
+                name = type(broken).__name__
+                self.assertEqual([(found.severity, found.code, found.sentence) for found in result.findings],
+                                 [(outcomes.COULD_NOT_RUN, codes.CRASH, CRASH_MESSAGE % name)])
+                self.assertEqual((ran, traced, asked), ([], [], []))
+                self.assertEqual(list(result.diagnostics[:2]), ["masked: crashed, %s" % name, codes.CRASH.fix])
 
 
 class SchemaTest(unittest.TestCase):
@@ -1081,6 +1302,19 @@ class AMultiOperationCliTest(unittest.TestCase):
         _, said = self.run_cli(TEXT, Toy(), "--what", "error", "--json")
         self.assertNotIn("notes", said, "JsonEnvelope keeps today's keys")
 
+    def test_full_envelope_is_the_dict_that_the_full_envelope_line_prints(self):
+        # P1263: the one envelope a non-CLI frontend answers with, the CLI's line by construction, in the same key order
+        from spark.core.renderers import full_envelope
+        outside = FakeOutsideWorld(find_tool={"flasher": TOOL}.get)
+        for what in ("ok", "error", "crash"):
+            with self.subTest(what=what):
+                result = run_operation(Toy(), toy_values(what), outside)
+                said, printed = full_envelope(result, "toys", "toy"), FullEnvelope.render(result, "toys", "toy")
+                self.assertEqual((list(said), json.loads(outcomes.dumps(said))), (list(json.loads(printed)), json.loads(printed)))
+                self.assertEqual((outcomes.dumps(said), said["notes"], said["assumptions"]), (printed, [], []))
+        noted = OperationResult({"a": 1}, notes=[{"subject": "x", "sentence": "kept"}], assumptions=[{"fact": "y"}])
+        self.assertEqual(full_envelope(noted, "toys", "toy"), noted.to_envelope("toys", "toy"), "a result's own notes stay")
+
     def test_the_bare_builder_takes_run_cli_s_four_arguments_and_refuses_a_program(self):
         outside = build_bare_outside_world(Path("."), (READS,), FakeReporter(), {"json": False})
         with self.assertRaises(SparkError) as refused:
@@ -1446,7 +1680,7 @@ class TheFollowUpTest(unittest.TestCase):
         self.assertEqual(list(self.followed(Writing(), FollowUp()).lines), ["  done"])
 
     def test_the_closing_line_is_masked_by_the_operation_s_privacy_alone(self):
-        # P1292 review (refuter 1): run_cli masks a run with its Operation's `privacy_for`. check_spine's BuildBoard has
+        # P1292 review (refuter 1), P1263: the core run masks a run with its Operation's `privacy_for`. BuildBoard has
         # none, so the CLI prints the closing line as the follow-up gave it, and FlowFollowUp masks it with show's own mask
         # (test_flow's TheClosingLineTest). An Operation with a `privacy_for` masks it as any line: it is a plain str.
         import contextlib

@@ -19,9 +19,9 @@ from spark.flow.flow_codes import picked_sentence
 from spark.flow.phase_readers import MARKS, READERS, DeployReader, pick_need
 from spark.firmware.project_secrets import ProjectSecrets
 from spark.records import store
+from spark.records.paths_privacy import paths_privacy
 from spark.core.operation import COMMON_ARGUMENTS, READS, Operation
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
-from spark.core.privacy import Privacy
 from spark.core.renderers import SCRIPTS, copy_line
 from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import printable
@@ -54,7 +54,7 @@ def privacy_for(project, secrets=None):
     secrets files as `***` (P1060): `secrets`, else `ProjectSecrets.read`'s. With `secrets=()` it masks the paths only."""
     if secrets is None:
         secrets = ProjectSecrets.read(project).values
-    return Privacy.of(project, store.home(), Path.home(), secrets)
+    return paths_privacy(project, secrets)
 
 
 def said_of(items):

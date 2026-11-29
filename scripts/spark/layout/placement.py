@@ -1,0 +1,91 @@
+"""
+The one place check (P1237 L2, design row 8): may a part go at one place on a board of holes, and if not, why.
+`why_not_here(footprint, place, ledger, check)` gives the first reason as a `NotHereResult`, or None, and
+`legal_places(footprint, places, ledger, check)` yields the `PlaceHoles` of each place it passes, in the order given,
+so first fit takes the first. The library asks its four codes (`layout_codes.PLACE_CODES`) in their order, then each
+rule of the kind in `check.allowed`. It reads a hole's name, group and cell only, and holds no px.
+
+    legal_places(footprint, places, ledger, check)  ->  PlaceHoles, ...   (first fit: the first; L3's edit: one place)
+"""
+
+import collections
+
+from spark.layout.layout_codes import GROUP_SHARED, HOLE_TAKEN, PIN_OFF_GROUP, PIN_OFF_HOLE
+
+#: Value: pin `pin` of a part in hole `hole`, the part turned `turn` degrees.
+Place = collections.namedtuple("Place", "pin hole turn")
+#: Value: what a kind asks of a place besides the library's four: `allowed`, its rules in order, each with
+#: `why_not(footprint, holes, ledger)` giving a NotHereResult or None, and `joins`, the group the place's own pin must
+#: lie in, which may hold other pins (a resistor's leg in the row it joins), else None.
+PlaceRules = collections.namedtuple("PlaceRules", "allowed joins", defaults=((), None))
+#: Value: the holes of one place: {pin: Hole} and `covered`, the holes under the body, besides the pins'.
+PlaceHoles = collections.namedtuple("PlaceHoles", "place pins covered")
+#: Value: why a part may not go at a place: its Code and the facts its fix is filled with, {name: value}.
+NotHereResult = collections.namedtuple("NotHereResult", "code facts")
+
+
+def why_not_here(footprint, place, ledger, check):
+    """The first reason the part may not go at `place`, a NotHereResult, or None when it may."""
+    return _checked(footprint, place, ledger, check)[1]
+
+
+def legal_places(footprint, places, ledger, check):
+    """The PlaceHoles of each of `places` that `why_not_here` passes, in the order given, one at a time."""
+    for place in places:
+        holes, refused = _checked(footprint, place, ledger, check)
+        if refused is None:
+            yield holes
+
+
+def find_place_holes(footprint, place, surface):
+    """(PlaceHoles, None), or (None, pin_off_hole) for the first pin on no hole of `surface` that takes a pin."""
+    offsets, covered = footprint.holes_of(place.turn, place.pin)
+    column, row = place.hole.cell
+    pins = {}
+    for pin, offset in offsets.items():
+        hole = surface.pin_hole_at((column + offset[0], row + offset[1])) if offset else None
+        if hole is None:
+            return None, NotHereResult(PIN_OFF_HOLE, {"pin": pin})
+        pins[pin] = hole
+    under = [surface.hole_at_cell((column + columns, row + rows)) for columns, rows in sorted(covered)]
+    return PlaceHoles(place, pins, tuple(hole for hole in under if hole)), None
+
+
+def _checked(footprint, place, ledger, check):
+    holes, refused = find_place_holes(footprint, place, ledger.surface)
+    if refused:
+        return None, refused
+    refused = _off_group(holes, check) or _taken(holes, ledger) or _shared(holes, ledger, check)
+    if refused:
+        return holes, refused
+    refusals = (rule.why_not(footprint, holes, ledger) for rule in check.allowed)
+    return holes, next((found for found in refusals if found), None)
+
+
+def _off_group(holes, check):
+    """pin_off_group: the place's own pin lies outside the group it must join."""
+    pin = holes.place.pin
+    if check.joins is not None and holes.pins[pin].group != check.joins:
+        return NotHereResult(PIN_OFF_GROUP, {"pin": pin, "group": check.joins})
+    return None
+
+
+def _taken(holes, ledger):
+    """hole_taken: a pin's hole or a hole under the body is taken."""
+    for hole in list(holes.pins.values()) + list(holes.covered):
+        if not ledger.is_free(hole):
+            return NotHereResult(HOLE_TAKEN, {"hole": hole.name, "by": ledger.taken[hole.name]})
+    return None
+
+
+def _shared(holes, ledger, check):
+    """group_shared: two pins in one group, or a pin's group holds something, besides the group the place's pin joins."""
+    groups = set()
+    for pin, hole in holes.pins.items():
+        joins = check.joins is not None and pin == holes.place.pin
+        if hole.group in groups:
+            return NotHereResult(GROUP_SHARED, {"pin": pin, "group": hole.group})
+        if not joins and not ledger.group_is_free(hole.group):
+            return NotHereResult(GROUP_SHARED, {"pin": pin, "group": hole.group})
+        groups.add(hole.group)
+    return None

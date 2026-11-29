@@ -43,7 +43,7 @@ class RecordDeploy(Operation):
     name = "record-deploy"
     summary = ("record one deploy of a registered project in spark's store, for the board on USB; it opens no port and reads "
                "nothing from the board")
-    arguments = (Argument(("name",), "name", str, NAME_HELP, metavar="NAME"), COMMON_ARGUMENTS["port"],
+    arguments = (Argument(("name",), "name", str, NAME_HELP, metavar="NAME", required=True), COMMON_ARGUMENTS["port"],
                  COMMON_ARGUMENTS["project"]._replace(help="the folder whose tools list names mpremote (default: here; any folder runs)"),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, RUNS, WRITES)

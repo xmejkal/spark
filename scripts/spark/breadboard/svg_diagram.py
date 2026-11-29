@@ -123,7 +123,7 @@ class SvgBreadboardDiagram:
         ElementTree.register_namespace("", part_pictures.SVG_NAMESPACE)
         layout = scene.layout
         notes = scene.notes()
-        left, top, width, height = self._canvas(scene, len(notes))
+        left, top, width, height = self.view_box(scene)
         root = ElementTree.Element(_svg("svg"), {"width": str(width), "height": str(height),
                                                    "viewBox": "%s %s %s %s" % (left, top, width, height),
                                                    "font-family": self.FONT})
@@ -137,13 +137,14 @@ class SvgBreadboardDiagram:
         self._words(root, scene, notes, (left + self.MARGIN_PX, top + height))
         return ElementTree.tostring(root, encoding="unicode") + "\n"
 
-    def _canvas(self, scene, note_lines):
-        """(left, top, width, height) of the canvas, rounded: the scene's extent, with MARGIN_PX round it, and NOTE_PX a
-        line of the note under it."""
+    def view_box(self, scene):
+        """(left, top, width, height) of the canvas, rounded, the picture's viewBox in the px of its holes: the scene's
+        extent, with MARGIN_PX round it, and NOTE_PX a line of the scene's note (`scene.notes()`) under it, so it is
+        taller than the holes. show-layout's `--svg` answers it as `view_box` (P1237)."""
         extent = scene.grid.extent
         left, top = extent.left - self.MARGIN_PX, extent.top - self.MARGIN_PX
         width = round_px(extent.right + self.MARGIN_PX - left)
-        height = round_px(extent.bottom + self.MARGIN_PX - top + self.NOTE_PX * note_lines)
+        height = round_px(extent.bottom + self.MARGIN_PX - top + self.NOTE_PX * len(scene.notes()))
         return round_px(left), round_px(top), width, height
 
     def _words(self, root, scene, notes, corner):

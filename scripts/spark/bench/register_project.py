@@ -45,7 +45,7 @@ class RegisterProject(Operation):
     name = "register-project"
     summary = ("register a project that is not spark's, once, so that its own tool records its deploys with bench.py record; "
                "it touches no board")
-    arguments = (Argument(("name",), "name", str, NAME_HELP, metavar="NAME"),
+    arguments = (Argument(("name",), "name", str, NAME_HELP, metavar="NAME", required=True),
                  Argument(("--origin",), "origin", str, ORIGIN_HELP, required=True),
                  Argument(("--tool",), "tool", str, TOOL_HELP, required=True),
                  COMMON_ARGUMENTS["json"])

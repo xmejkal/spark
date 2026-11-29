@@ -664,6 +664,14 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
                 self.assertEqual((type(code), code.meaning), (Code, meaning))
                 self.assertTrue(code.fix.strip(), code)
 
+    def test_the_sheet_s_three_outside_codes_are_codes_with_a_fix(self):
+        # P1237 (C3): show-layout refuses a build it cannot read with a SparkError, which takes its fix from the code
+        for word in ("requirements_unusable", "store_problem", "file_unusable"):
+            code = next(code for code in breadboard_codes.CODES if code == word)
+            with self.subTest(code=code):
+                self.assertTrue(code.fix.strip())
+                self.assertEqual((type(code), code.meaning), (Code, breadboard_codes.CODES[code]))
+
     #: P935 PR 4: the fix of each of the checks' 19 codes, as the PO read it (the plan check changed seven)
     CHECK_FIXES = {
         "no_circuit":

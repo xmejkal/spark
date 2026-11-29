@@ -1,0 +1,76 @@
+"""
+The kind of a board of holes (P1237): a Strategy that reads a project's build, plans its layout as the next build
+does, and gives that layout as data, the scene of schema 1. `show-layout` runs a member through `kind_for`; the
+breadboard's member is `breadboard.breadboard_kind.BreadboardSurfaceKind`, and a perfboard's comes with it. The library
+holds the interface and the one list of the scene's keys, `SCENE_SCHEMA`, and imports the core and the layout only.
+"""
+
+from spark.layout import joins
+
+# --- MVP ---
+#: The scene's schema. A key added later keeps it; a key renamed, removed or given another meaning raises it.
+SCHEMA = 1
+
+
+class SurfaceKind:
+    """
+    Strategy: one sort of board of holes, as show-layout reads it. `name` is its `surface.kind` (and the surface id a
+    project gives it while it has one surface). `read(project)` reads the project's build, or raises a SparkError with
+    its Code. `plan(project, read)` plans the layout as the next build plans it, keeping the person's moves.
+    `scene(read, plan, all_holes, svg)` gives the scene as a dict of `SCENE_SCHEMA`: only the taken holes unless
+    `all_holes`, and `view_box` and `svg` only with `svg`; `holes`, `parts` and `joins` are None when the plan stopped.
+    `findings(plan)` gives the plan's Findings, and `notes(plan)` the envelope's notes, each a dict with `subject`,
+    `code` and `sentence`.
+    """
+
+    name = None
+
+    def read(self, project):
+        raise NotImplementedError
+
+    def plan(self, project, read):
+        raise NotImplementedError
+
+    def scene(self, read, plan, all_holes, svg):
+        raise NotImplementedError
+
+    def findings(self, plan):
+        raise NotImplementedError
+
+    def notes(self, plan):
+        raise NotImplementedError
+
+
+_STRING = {"type": "string"}
+_NUMBERS = {"type": "array", "items": {"type": "number"}}
+_HOLE = {"type": "object", "required": ["name", "group", "at", "taken_by"], "properties": {
+    "name": _STRING, "group": _STRING, "at": dict(_NUMBERS, minItems=2, maxItems=2),
+    "taken_by": {"type": ["object", "null"], "properties": {"part": _STRING, "join": {"type": "integer"}, "body": {"type": "boolean"}}}}}
+_PART = {"type": "object", "required": ["id", "step", "turn", "pins"], "properties": {
+    "id": _STRING, "step": {"type": ["integer", "null"]}, "turn": {"type": "integer"},
+    "pins": {"type": "array", "items": {"type": "object", "required": ["pin", "hole"],
+                                        "properties": {"pin": _STRING, "hole": _STRING}}}}}
+_JOIN = {"type": "object", "required": ["kind", "holes", "ends", "step"], "properties": {
+    "kind": {"enum": list(joins.KINDS)}, "holes": {"type": "array", "items": _STRING},
+    "ends": {"type": "array", "items": _STRING, "minItems": 1, "maxItems": 2}, "step": {"type": "integer"}}}
+_STEP = {"type": "object", "required": ["number", "words"], "properties": {"number": {"type": "integer"}, "words": _STRING}}
+
+#: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
+#: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`.
+SCENE_SCHEMA = {
+    "type": "object",
+    "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps"],
+    "properties": {
+        "schema": {"const": SCHEMA},
+        "surface": {"type": "object", "required": ["id", "kind", "record"],
+                    "properties": {"id": _STRING, "kind": _STRING, "record": {"type": ["string", "null"]}}},
+        "surfaces": {"type": "array", "items": _STRING},
+        "holes": {"type": ["array", "null"], "items": _HOLE},
+        "parts": {"type": ["array", "null"], "items": _PART},
+        "joins": {"type": ["array", "null"], "items": _JOIN},
+        "steps": {"type": "array", "items": _STEP},
+        "view_box": dict(_NUMBERS, type=["array", "null"], minItems=4, maxItems=4),
+        "svg": {"type": ["string", "null"]},
+    },
+}
+# --- end MVP ---

@@ -292,7 +292,7 @@ or imports come first. It runs only each command's `--help` and writes nothing. 
 ## Patterns and names in spark's core
 
 New code is small classes with one job each, and `main()` only parses and prints. The patterns, the names table and the
-role words (Operation, Strategy, Adapter, Value, Renderer and the rest) live in [patterns-and-names.md](patterns-and-names.md). `run_cli` traces nothing. A frontend that traces a run (P417, Langfuse) calls `run_operation` with its `trace` in a `RunOptions`.
+role words (Operation, Strategy, Adapter, Value, Renderer and the rest) live in [patterns-and-names.md](patterns-and-names.md). `run_cli` traces nothing. A frontend that traces a run (P417, Langfuse) calls `run_operation` with its `trace` and its `reporter` in a `RunOptions` (P1263). A frontend that is not the CLI calls `CatalogueRunner` (P1402).
 
 ## One board per project
 

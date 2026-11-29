@@ -234,7 +234,7 @@ class MoveHold(Operation):
         """The three writes of a planned move, in their order; the result that stops the move when TO's pick did not finish."""
         self.drawer.apply(plan.release.changes)
         values = {"project_and_picks": [str(plan.target.folder), given], "passed_over": NO_PASSED_OVER, "dry_run": False}
-        result = run_operation(self.picker, values, outside=outside, build_outside=lambda effects: outside)
+        result = run_operation(self.picker, values, outside=outside, build_outside=lambda effects, reporter: outside)
         if result.status() != outcomes.OK:
             stopped = Finding.of(outcomes.COULD_NOT_RUN, None, idea_codes.MOVE_UNWRITTEN,
                                  STOPPED_SENTENCE % (plan.target.name, plan.source.name, given.partition("=")[2]))

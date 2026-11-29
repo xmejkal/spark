@@ -1,12 +1,12 @@
 [
  {
-"file": "scripts/spark/breadboard/drawing.py",
+"file": "scripts/spark/breadboard/place_rules.py",
 "name": "the free-hole rule is dropped",
-"find": "if part_px.get(\"covers_holes\") and not self._pins_keep_a_free_hole(holes, covered, ledger):",
-"replace": "if False and not self._pins_keep_a_free_hole(holes, covered, ledger):"
+"find": "if part_px.get(\"covers_holes\"):\n        allowed.append(PinsKeepAFreeHole())",
+"replace": "if False:\n        allowed.append(PinsKeepAFreeHole())"
 },
  {
-"file": "scripts/spark/breadboard/drawing.py",
+"file": "scripts/spark/breadboard/place_rules.py",
 "name": "a hole the body covers counts as free (the boundary)",
 "find": "hole.group == pin.group and ledger.is_free(hole) and hole.name not in taken",
 "replace": "hole.group == pin.group and ledger.is_free(hole)"
@@ -90,7 +90,7 @@
 "replace": "    for refused in not_written:\n        pass"
 },
  {
-"file": "scripts/spark/breadboard/sheet.py",
+"file": "scripts/spark/breadboard/planned_layout.py",
 "name": "the keep step runs although Wokwi declines",
 "find": "if earlier_path is None or EDITABLE_DRAWING.why_not_written(fresh):",
 "replace": "if earlier_path is None:"

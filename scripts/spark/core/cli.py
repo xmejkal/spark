@@ -1,7 +1,8 @@
 """
-The frontends of the core (P442, W3-3). `run_operation` runs one Operation for any frontend and turns a SparkError or a
-crash into a result. `run_cli` is the CLI frontend: it parses, runs, renders with one of the two Renderers and prints. A
-script's `main` calls `run_cli` and nothing else, so an agent or an MCP tool can call the core without it.
+The frontends of the core (P442, W3-3). `run_operation` runs one Operation for any frontend, masks it with the
+Operation's `privacy_for` (P1263), and turns a SparkError or a crash into a result. `run_cli` is the CLI frontend: it
+parses, runs, renders with one of the two Renderers and prints. A script's `main` calls `run_cli` and nothing else, so an
+agent or an MCP tool can call the core without it.
 """
 
 import argparse
@@ -14,7 +15,7 @@ from collections import namedtuple
 from spark.core import codes, outcomes
 from spark.core.clock import SystemClock
 from spark.core.errors import CodedMessageError, SparkError
-from spark.core.events import TerminalReporter
+from spark.core.events import Reporter, TerminalReporter
 from spark.core.operation import JSON_DEST, JSON_FLAG, WRITES
 from spark.core.privacy import MaskingReporter, Privacy
 from spark.core.renderers import PlainPainter, TextReport, import_rich, painter_for  # noqa: F401  (test_core reads TextReport here)
@@ -48,22 +49,37 @@ FOLLOW_FAILED_MESSAGE = "follow-up: %s raised, the result stands"
 REFRESH_FAILED_MESSAGE = "refresh: %s raised, %s not written again, the result stands"
 #: The line of a refresh that wrote its file again (P1035 PR 2): its sentence, which is also its note's.
 REFRESHED_LINE = "  %s"
-#: Value: how one run is done (P605, a parameter object). `privacy` masks the result and the values, `trace` is called
+#: Value: how one run is done (P605, a parameter object). `privacy` masks the result and the values of an Operation with
+#: no `privacy_for` (the Operation's own wins, P1263), `trace` is called
 #: once per run with the name, the masked values, the masked result and the seconds, or None, `clock` times the run,
-#: and `follow_up` (a `follow_up.FollowUp`, or None) adds its steps after an ok run that writes to a project (P1035),
-#: then its closing line (P1292).
-RunOptions = namedtuple("RunOptions", "privacy trace clock follow_up", defaults=(None,))
-#: The run of a CLI: the Privacy step (pass-through unless the Operation has a `privacy_for`) and no trace.
+#: `follow_up` (a `follow_up.FollowUp`, or None) adds its steps after an ok run that writes to a project (P1035), then
+#: its closing line (P1292), and `reporter` (or None: the base Reporter) gets the run's Events (P1263).
+RunOptions = namedtuple("RunOptions", "privacy trace clock follow_up reporter", defaults=(None, None))
+#: The token `_argv_of` writes where a payload goes (P1263): the frontend hands the object, so it names no file. Never "-",
+#: which `load_payloads` reads as stdin, and an MCP server's stdin is its channel.
+PAYLOAD_TOKEN = "<payload>"
+#: The run of any frontend: the Privacy step (pass-through unless the Operation has a `privacy_for`) and no trace.
 DEFAULT_RUN = RunOptions(Privacy(), None, SystemClock())
 
 
 def run_operation(operation, values, outside=None, build_outside=None, options=DEFAULT_RUN):
     """The OperationResult of `operation.run(**values, outside=outside)` (see `_guarded_result`), with the steps of
-    `options.follow_up` after its own (`_followed`, P1035), masked by `options.privacy` (P605). Then `options.trace`, when
-    given, sees the run once: the name, the masked values, the masked result and the seconds of `options.clock`, the
-    run's alone. A trace that raises adds one diagnostics line, and the result stands."""
+    `options.follow_up` after its own (`_followed`, P1035), masked by the run's Privacy (P605): the Operation's
+    `privacy_for(project)` when it has one, which also masks each Event and the consent question through the Reporter
+    `build_outside` gets (`_privacy_and_reporter`, P1263), else `options.privacy`. With `outside` given, the core builds
+    no world, so the run's Privacy masks the result and not the events, which go to the caller's `report`
+    (run_request.py:209, test_deploy_gate.py:582-583). A nested run of an Operation with a `privacy_for` answers masked.
+    Then `options.trace`, when given, sees the run once: the name, the masked values, the masked result and the seconds
+    of `options.clock`, the run's alone. A trace that raises adds one diagnostics line, and the result stands. A
+    `privacy_for` that raises fails closed: the crash's result (`_crash_result`) at once, with no run and no trace, masked
+    by `options.privacy`; its traceback lines keep their raw paths, as stderr shows them."""
+    try:
+        privacy, reporter = _privacy_and_reporter(operation, values, options)
+    except Exception as crashed:  # noqa: BLE001  fail closed: no run, and no trace of values nothing masked
+        return options.privacy.mask_result(_crash_result(operation, crashed))
+    options = options._replace(privacy=privacy, reporter=reporter)
     started = options.clock.monotonic()
-    result = _guarded_result(operation, values, outside, build_outside)
+    result = _guarded_result(operation, values, outside, build_outside, options.reporter)
     seconds = options.clock.monotonic() - started
     result = _followed(operation, values, result, options.follow_up)
     masked = options.privacy.mask_result(result)
@@ -74,6 +90,23 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
     except Exception as failed:  # noqa: BLE001  a tracer never changes the answer
         return masked._replace(diagnostics=list(masked.diagnostics) + [TRACE_FAILED_MESSAGE % printable(type(failed).__name__)])
     return masked
+
+
+def bound_builder(outside_builder, values, as_json):
+    """The two-argument builder `run_operation` takes, from a frontend's four-argument one: the run's project and its
+    values with `json` bound (P737, P1402). `as_json` true keeps every terminal out of the world."""
+    return lambda effects, reporter: outside_builder(values.get("project"), effects, reporter, dict(values, **{JSON_DEST: as_json}))
+
+
+def _privacy_and_reporter(operation, values, options):
+    """The run's Privacy and Reporter (P677, P1263): the Operation's `privacy_for(project)` masks the result and, through
+    a MaskingReporter around `options.reporter` (None: the base Reporter), each Event. It always wins over
+    `options.privacy`, so a frontend cannot switch the mask off. An Operation with none keeps both as they are given."""
+    privacy, reporter = options.privacy, options.reporter or Reporter()
+    if operation.privacy_for:
+        privacy = operation.privacy_for(values.get("project"))
+        reporter = MaskingReporter(reporter, privacy)
+    return privacy, reporter
 
 
 def runs_again(operation, values, step):
@@ -166,9 +199,9 @@ def _followed(operation, values, result, follow_up):
     return _refreshed(follow_up, project, followed) if refresh_due and project is not None else followed
 
 
-def _guarded_result(operation, values, outside, build_outside):
+def _guarded_result(operation, values, outside, build_outside, reporter):
     """The OperationResult of `operation.run(**values, outside=outside)`, `outside` built by
-    `build_outside(operation.effects_of(values))` when None. A
+    `build_outside(operation.effects_of(values), reporter)` when None. A
     SparkError is one Finding of its status. Any other exception, the builder's too, is a crash: one unchecked Finding with
     code `crash` and the class in its sentence, and in `diagnostics` the op and the class, the fix, and the traceback,
     never in the envelope (an exception's message can carry a home path, so it goes to stderr, on one line). The world's
@@ -176,15 +209,22 @@ def _guarded_result(operation, values, outside, build_outside):
     the builder gives as None stays None."""
     added = []
     try:
-        world = outside or build_outside(operation.effects_of(values))
+        world = outside or build_outside(operation.effects_of(values), reporter)
         result = operation.run(**values, outside=world if world is None else world._replace(add_diagnostics=added.extend))
     except SparkError as refused:
         result = OperationResult(findings=[Finding.of(refused.status, None, refused.code, str(refused), refused.fix)])
-    except Exception as crashed:  # noqa: BLE001  the core's one catch-all: a crash is answered as could-not-run, never hidden
-        name = printable(type(crashed).__name__)
-        result = OperationResult(findings=[Finding.of(outcomes.COULD_NOT_RUN, None, codes.CRASH, CRASH_MESSAGE % name)],
-                                 diagnostics=[CRASHED_MESSAGE % (operation.name, name), codes.CRASH.fix] + traceback_lines(crashed))
+    except Exception as crashed:  # noqa: BLE001  the core's catch-all of a run: a crash is answered as could-not-run, never hidden
+        result = _crash_result(operation, crashed)
     return result._replace(diagnostics=added + list(result.diagnostics)) if added else result
+
+
+def _crash_result(operation, crashed):
+    """The OperationResult of a crash: one unchecked Finding with code `crash` and the class in its sentence, and in
+    `diagnostics` the op and the class, the fix, and the traceback (P442, shared with `run_operation`'s fail-closed
+    Privacy step, P1263)."""
+    name = printable(type(crashed).__name__)
+    return OperationResult(findings=[Finding.of(outcomes.COULD_NOT_RUN, None, codes.CRASH, CRASH_MESSAGE % name)],
+                           diagnostics=[CRASHED_MESSAGE % (operation.name, name), codes.CRASH.fix] + traceback_lines(crashed))
 
 
 def traceback_lines(crashed):
@@ -232,6 +272,75 @@ def values_of(operation, argv, text=None):
     return values, values.pop(JSON_DEST, False)
 
 
+def checked_values(operation, values):
+    """The values `operation.run` takes for a frontend's `values` (P1263): the one public way from a frontend that is not
+    the CLI to a run. It writes the argv (`_argv_of`), parses it with the Operation's own parser (`values_of`), so a
+    value left out gets its default and a str gets the Argument's kind, then puts the payload objects back
+    (`_put_payloads`). It reads no payload and no stdin. A value the parser or `_argv_of` refuses raises
+    BadArgumentError."""
+    return _put_payloads(operation, values_of(operation, _argv_of(operation, values))[0], values)
+
+
+def _argv_of(operation, values):
+    """The argv that `values_of` parses back to `values` (P1263), the inverse of `values_of`. A key that no Argument takes,
+    `json` too, is refused. A value None, or the Argument's own default object, is left out. The positionals come first,
+    so a counted flag cannot take them. Each Argument's tokens are `_tokens_of`'s."""
+    taken = {argument.dest: argument for argument in operation.arguments if argument.dest != JSON_DEST}
+    unknown = sorted(str(key) for key in set(values) - set(taken))
+    if unknown:
+        raise outcomes.BadArgumentError("no argument takes %s", ", ".join(unknown))
+    leading, flags = [], []
+    for argument in taken.values():
+        value = values.get(argument.dest)
+        if value is None or value is argument.default:
+            continue
+        positional = not argument.flags[0].startswith("-")
+        (leading if positional else flags).extend(_tokens_of(argument, value, positional))
+    return leading + flags
+
+
+def _tokens_of(argument, value, positional):
+    """The tokens of one Argument's `value`: a bool flag alone for True and none for False; a counted flag, then one token
+    per item; a repeated flag as `--flag=item` per item; a one-value flag as `--flag=value`, so a value that starts with a
+    dash parses; a positional as its bare tokens. A bare token that starts with a dash is refused, which Python 3.9 and
+    3.13 parse apart."""
+    flag = argument.flags[0]
+    if argument.kind is bool:
+        if not isinstance(value, bool):
+            raise outcomes.BadArgumentError("argument %s: takes true or false", flag)
+        return [flag] if value else []
+    if argument.repeats or argument.nargs not in (None, "?"):
+        if not isinstance(value, (list, tuple)):
+            raise outcomes.BadArgumentError("argument %s: takes a list", flag)
+        items = [_token_of(argument, item, index) for index, item in enumerate(value)]
+        if argument.repeats:
+            return ["%s=%s" % (flag, item) for item in items]
+        return ([] if positional else [flag]) + [_bare(flag, item) for item in items]
+    token = _token_of(argument, value, 0)
+    return [_bare(flag, token)] if positional else ["%s=%s" % (flag, token)]
+
+
+def _token_of(argument, item, index):
+    """The token of the item at `index`: PAYLOAD_TOKEN at the Argument's `payload` index, for an object or a list alone,
+    else the item's text, never a list, an object or a bool, which a JSON client sends for a flag that is no bool."""
+    if index == argument.payload:
+        if not isinstance(item, (dict, list)):
+            raise outcomes.BadArgumentError("argument %s: takes a JSON object or a list", argument.flags[0])
+        return PAYLOAD_TOKEN
+    if isinstance(item, (dict, list, tuple)):
+        raise outcomes.BadArgumentError("argument %s: takes one value, not a list or an object", argument.flags[0])
+    if isinstance(item, bool):
+        raise outcomes.BadArgumentError("argument %s: takes a value, not true or false", argument.flags[0])
+    return str(item)
+
+
+def _bare(flag, token):
+    """`token` as a bare word of the argv, refused when it starts with a dash."""
+    if token.startswith("-"):
+        raise outcomes.BadArgumentError("argument %s: a value may not start with '-'", flag)
+    return token
+
+
 def load_payloads(operation, values, stdin):
     """
     The parsed `values` with each payload token replaced by the JSON it names (P726 PR 3): for an Argument with `payload`,
@@ -240,19 +349,39 @@ def load_payloads(operation, values, stdin):
     Operation takes a value: reading stdin is the interface's job (P721 row 6). A file that cannot be read or is not JSON
     raises `CodedMessageError` with `codes.INPUT_UNREADABLE`.
     """
-    for argument in operation.arguments:
-        if argument.payload is None or values.get(argument.dest) is None or values[argument.dest] is argument.default:
-            continue  # the flag was not given (None, or the Argument's own default object)
-        token = values[argument.dest] if argument.nargs is None else values[argument.dest][argument.payload]
+    for _, (held, key) in _payload_slots(operation, values):
+        token = held[key]
         try:
             loaded = json.loads(stdin.read() if token == "-" else Path(token).read_text())
         except (OSError, ValueError) as broken:
             raise CodedMessageError("%s is not readable JSON: %s", "stdin" if token == "-" else token, broken, code=codes.INPUT_UNREADABLE) from None
-        if argument.nargs is None:
-            values[argument.dest] = loaded
-        else:
-            values[argument.dest][argument.payload] = loaded
+        held[key] = loaded
     return values
+
+
+def _payload_slots(operation, values):
+    """(the Argument, and (the container, the key) of its token) for each payload that `values` holds (P726 PR 3, P1263):
+    a one-value flag (`nargs` None) holds the token itself, a counted flag a list with the token at the index `payload`.
+    A None, or the Argument's own default object, is a flag not given, and has no slot."""
+    for argument in operation.arguments:
+        if argument.payload is None or values.get(argument.dest) is None or values[argument.dest] is argument.default:
+            continue  # the flag was not given (None, or the Argument's own default object)
+        yield argument, _slot(argument, values)
+
+
+def _put_payloads(operation, parsed, values):
+    """`parsed` with each PAYLOAD_TOKEN put back as the object `values` holds at the same place (P1263), the mirror of
+    `load_payloads`: a token that is not PAYLOAD_TOKEN stays, so a wrong argv cannot hide."""
+    for argument, (held, key) in _payload_slots(operation, parsed):
+        if held[key] == PAYLOAD_TOKEN:
+            given, at = _slot(argument, values)
+            held[key] = given[at]
+    return parsed
+
+
+def _slot(argument, values):
+    """(the container, the key) of the payload token of `argument` in `values`."""
+    return (values, argument.dest) if argument.nargs is None else (values[argument.dest], argument.payload)
 
 
 #: Value: how one CLI run shows itself (P478), made once by `view_for`: the `style` of its stdout, the `painter` chosen
@@ -275,16 +404,6 @@ def view_for(operation, as_json, streams, environ=None, importer=import_rich):
     spinner = TerminalSpinner(stdout, painter, style, SystemClock(), ThreadTicker()) if style.motion else NO_SPINNER
     return View(style, painter, TextViewReporter(stdout, painter, operation.stages, spinner),
                 lambda result, tool: operation.text_renderer.render(result, style, tool, painter))
-
-
-def _privacy_and_reporter(operation, values, reporter):
-    """The run's Privacy and Reporter: the Operation's `privacy_for(project)` masks the result and, through a
-    MaskingReporter around `reporter`, each Event (P677), else the default passes everything through."""
-    privacy = DEFAULT_RUN.privacy
-    if operation.privacy_for:
-        privacy = operation.privacy_for(values.get("project"))
-        reporter = MaskingReporter(reporter, privacy)
-    return privacy, reporter
 
 
 def _unreadable_payload(prog, unreadable):
@@ -312,7 +431,8 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
     Operation's arguments and answers a bad flag with the Renderer's `render_bad_argument` under --json, or the usage on
     stderr (P433). The envelope's `tool` is `text.tool`, or the Operation's name (P707). `view_for` makes the run's View
     (P478). Unless a test gave `outside`, it builds it with `outside_builder(project, effects, reporter, values)`: the
-    View's Reporter, masked by the Operation's `privacy_for(project)` (P677), and the parsed values plus `json` (P737).
+    View's Reporter, which `run_operation` masks with the Operation's `privacy_for(project)` (P677, P1263), and the
+    parsed values plus `json` (P737).
     It runs, finishes the Reporter, prints the View's rendering on stdout, flushed, then the diagnostics on stderr
     through `guard_lines`, and returns the exit code of the result's status. The one place in the core that prints (X2).
     """
@@ -328,10 +448,8 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
         print(line)
         return outcomes.EXIT_COULD_NOT_RUN
     view = view_for(operation, as_json, (sys.stdout, sys.stderr))
-    privacy, reporter = _privacy_and_reporter(operation, values, view.reporter)
-    result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), outside, lambda effects: outside_builder(
-        values.get("project"), effects, reporter, dict(values, **{JSON_DEST: as_json})), DEFAULT_RUN._replace(privacy=privacy, follow_up=text.follow_up)),
-        text.prog, reporter)
+    result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), outside, bound_builder(outside_builder, values, as_json),
+                                             DEFAULT_RUN._replace(reporter=view.reporter, follow_up=text.follow_up)), text.prog, view.reporter)
     said = view.render(result, tool)
     if said:
         print(said, flush=True)  # P478: before the diagnostics, so a stop's lines come after the status line

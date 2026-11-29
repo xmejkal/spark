@@ -2,9 +2,10 @@
 The Renderers of an OperationResult (P657): `JsonEnvelope`, the default of `Operation.json_renderer`, `FlatJsonLine`,
 which the bench scripts keep, `FixFlatJsonLine`, which adds `fix` for grant, live and reach (P1055), `JsonDocument`,
 FlatJsonLine's indented sibling, which check_all keeps (P804), and `FullEnvelope`, parts.py's envelope with every key
-(P707), each a `--json` line; and `TextReport`, the text view a person reads (P1032): a result with a headline as a
-status line, the facts, the findings with their fix, a Note and the next step, painted plain or, through rich when it
-imports, in colour, and `StatusLine`, the status line alone (P478).
+(P707), each a `--json` line, `full_envelope`, the dict a frontend that is not the CLI answers with (P1263); and
+`TextReport`, the text view a person reads (P1032): a result with a headline as a status line, the facts, the findings
+with their fix, a Note and the next step, painted plain or, through rich when it imports, in colour, and `StatusLine`,
+the status line alone (P478).
 """
 
 import io
@@ -33,15 +34,33 @@ class JsonEnvelope:
         return JsonEnvelope.render(result, tool, op)
 
 
+def full_envelope(result, tool, op):
+    """The envelope of `result` as a dict, with `notes` and `assumptions` as `[]` when the result has none (P707, P1263):
+    the one envelope a frontend that is not the CLI answers with, and the dict `FullEnvelope` prints. 32 Operations print
+    it with `--json`, and 16 print `JsonEnvelope`'s, which only leaves out the two empty keys. Six print another form:
+
+        Operation    | its --json                          | what full_envelope gives a frontend that is not the CLI
+        build-board  | FlatJsonLine: data, then next       | data as the line's object, next as the envelope's key
+        issue-grant  | FlatJsonLine                        | the same
+        check-grant  | FixFlatJsonLine: data, fix, next    | data without fix: each Finding's fix is in problems or unchecked
+        live         | FixFlatJsonLine                     | the same
+        reach        | FixFlatJsonLine                     | the same
+        check-design | JsonDocument: data, indented        | data as the document's object
+
+    With `data` None a flat line prints nothing, and the envelope still answers with its status and its Findings. None of
+    the six holds `next` inside its `data`."""
+    said = result.to_envelope(tool, op)
+    return dict(said, **{key: [] for key in ("notes", "assumptions") if key not in said})
+
+
 class FullEnvelope:
-    """Renderer: `JsonEnvelope`'s line with `notes` and `assumptions` as `[]` when the result has none, on a bad argument
-    too (P707). parts.py's contract (P124): an agent reads the same eleven keys from every answer, a refusal or a crash
-    included, which `run_cli` builds without notes."""
+    """Renderer: `full_envelope`'s line, `JsonEnvelope`'s with `notes` and `assumptions` as `[]` when the result has
+    none, on a bad argument too (P707). parts.py's contract (P124): an agent reads the same eleven keys from every
+    answer, a refusal or a crash included, which `run_cli` builds without notes."""
 
     @staticmethod
     def render(result, tool, op):
-        said = result.to_envelope(tool, op)
-        return outcomes.dumps(dict(said, **{key: [] for key in ("notes", "assumptions") if key not in said}))
+        return outcomes.dumps(full_envelope(result, tool, op))
 
     @staticmethod
     def render_bad_argument(result, tool, op):

@@ -26,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import breadboard  # noqa: E402
 
 from spark.breadboard import sheet  # noqa: E402
+from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard import bench_changes  # noqa: E402
 import check_spine  # noqa: E402
 from spark.build import build_codes  # noqa: E402
@@ -181,7 +182,7 @@ class WriteOrderTest(unittest.TestCase):
 
     def test_a_circuit_that_cannot_be_drawn_still_keeps_a_record_without_colors(self):
         project = new_project(LED_ONLY)
-        with mock.patch.object(sheet, "_plan_layout", side_effect=sheet.drawing.NotDrawnError("no room", sheet.drawing.NO_HOLE_LEFT)):
+        with mock.patch.object(planned_layout, "plan_layout", side_effect=sheet.drawing.NotDrawnError("no room", sheet.drawing.NO_HOLE_LEFT)):
             build(project)
         self.assertTrue(all(step["color"] is None for step in record(project)["steps"]))
 
