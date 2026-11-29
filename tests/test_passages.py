@@ -1,0 +1,96 @@
+"""
+Keyword search over the store (P1415, #2032): the passages of a record (`spark.sourcing.passages`), the keyword retriever
+over SQLite FTS5 (`spark.sourcing.retriever`), the passage index in the store (`spark.sourcing.passage_index`) and the two
+Operations, `parts.py --index-passages` and `parts.py --find-passages`.
+
+    python3 -m unittest tests.test_passages
+"""
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from spark.sourcing import passages  # noqa: E402
+
+BOARD = ROOT / "boards" / "firebeetle2-esp32s3.json"
+#: A record of every shape the passage rule knows: a nested fact, a top-level fact, a document, a comment, a null value.
+RECORD = {
+    "schema": 1, "id": "a-part", "name": "A small part", "//": "a comment of the record",
+    "power": {"sleep_ua": {"value": 8, "verified": True, "source": "the datasheet, page 15", "cites": {"document": "doc-a"},
+                           "note": "with the radio off"},
+              "rail": "3V3"},
+    "flash_mb": {"value": None, "verified": False, "source": "nobody measured it", "why_it_matters": "the firmware's size"},
+    "documents": {"doc-a": {"url": "https://example.com/a.pdf", "title": "Part A datasheet", "file": "a.pdf",
+                            "version": "1.2", "sha256": "0" * 64}},
+    "vendor": None,
+    "sources": {"datasheet": "https://example.com/a.pdf"},
+}
+
+
+def passages_of(record, **keywords):
+    """{field: Passage} of `record`, read as a library part."""
+    given = dict(record_id="a-part", kind="part", layer="library", file="spark:parts/a-part.json", sha256="f" * 64)
+    given.update(keywords)
+    return {passage.field: passage for passage in passages.record_passages(record=record, **given)}
+
+
+class RecordPassagesTest(unittest.TestCase):
+    """Step 2: a passage is one field of one record, and each passage cites."""
+
+    def test_a_nested_fact_is_its_own_passage_with_its_source_as_origin(self):
+        found = passages_of(json.loads(BOARD.read_text()), record_id="firebeetle2-esp32s3", kind="board")
+        fact = found["power.deep_sleep_ua"]
+        self.assertEqual((fact.record, fact.kind, fact.layer, fact.page), ("firebeetle2-esp32s3", "board", "library", None))
+        self.assertIn("deep sleep", fact.text)
+        self.assertIn("Deep-sleep 8 uA", fact.origin["source"])
+
+    def test_a_fact_s_text_is_its_path_value_source_and_note_and_its_origin_its_source_and_cites(self):
+        fact = passages_of(RECORD)["power.sleep_ua"]
+        for word in ("power", "sleep", "ua", "8", "the datasheet, page 15", "with the radio off"):
+            self.assertIn(word, fact.text)
+        self.assertEqual(fact.origin, {"source": "the datasheet, page 15", "cites": {"document": "doc-a"}})
+        self.assertEqual((fact.file, fact.sha256), ("spark:parts/a-part.json", "f" * 64))
+
+    def test_a_document_entry_is_its_own_passage_with_its_url_and_version_as_origin(self):
+        document = passages_of(RECORD)["documents.doc-a"]
+        for word in ("Part A datasheet", "a.pdf", "1.2", "https://example.com/a.pdf"):
+            self.assertIn(word, document.text)
+        self.assertNotIn("0" * 64, document.text)
+        self.assertEqual(document.origin, {"url": "https://example.com/a.pdf", "version": "1.2"})
+
+    def test_another_top_level_key_cites_the_record_s_sources_and_none_when_the_record_has_none(self):
+        found = passages_of(RECORD)
+        self.assertEqual(found["name"].origin, {"sources": {"datasheet": "https://example.com/a.pdf"}})
+        self.assertIn("A small part", found["name"].text)
+        self.assertIn("rail", found["power"].text)
+        self.assertNotIn("sleep_ua", found["power"].text)
+        self.assertIn("a comment of the record", found["//"].text)
+        bare = dict(RECORD)
+        del bare["sources"]
+        self.assertIsNone(passages_of(bare)["name"].origin)
+
+    def test_a_null_value_adds_no_word_and_schema_and_id_are_no_passage(self):
+        found = passages_of(RECORD)
+        self.assertNotIn("vendor", found)
+        self.assertNotIn("None", found["flash_mb"].text)
+        self.assertEqual({"schema", "id"} & set(found), set())
+
+    def test_a_file_that_does_not_parse_gives_no_passage(self):
+        broken = Path(tempfile.mkdtemp()) / "broken.json"
+        broken.write_text("{ not json\n")
+        listed = Path(tempfile.mkdtemp()) / "listed.json"
+        listed.write_text("[1, 2]\n")
+        self.assertEqual([passages.read_record(broken), passages.read_record(listed)], [None, None])
+        self.assertEqual(passages.record_passages("a-part", "part", "library", "spark:parts/a-part.json", "f" * 64, None), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
