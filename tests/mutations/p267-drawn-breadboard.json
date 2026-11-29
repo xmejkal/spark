@@ -24,7 +24,7 @@
   "replace": "or False"
  },
  {
-  "file": "scripts/spark/breadboard/drawing.py",
+  "file": "scripts/spark/breadboard/spacing.py",
   "name": "covered box not turned",
   "find": "(cy, cx) if degrees % 180",
   "replace": "(cx, cy) if degrees % 180"

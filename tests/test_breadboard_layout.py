@@ -5,6 +5,7 @@ Wokwi diagram. The geometry is the one measured in Wokwi (docs/discovery/2026-10
     python3 -m unittest tests.test_breadboard_layout
 """
 
+import ast
 import collections
 import hashlib
 import json
@@ -31,6 +32,7 @@ from spark.breadboard import rails  # noqa: E402
 from spark.breadboard import spacing  # noqa: E402
 from spark.breadboard import drawing_match  # noqa: E402
 from spark.breadboard import wokwi_diagram  # noqa: E402
+from spark.breadboard import part_footprint  # noqa: E402
 from spark.breadboard.drawing import BreadboardHoleLedger, NotDrawnError, WokwiGeometry, rotate  # noqa: E402
 from spark.breadboard.breadboard_scene import BreadboardSceneMaker  # noqa: E402
 
@@ -205,6 +207,72 @@ class ThePinHolesTest(unittest.TestCase):
         with self.assertRaises(NotDrawnError) as refused:
             drawing.FirstFitPartPlacement(GEOMETRY.with_surface(full)).place("R1", resistor, ledger, 0, ("1", "10t"))
         self.assertEqual((refused.exception.code, refused.exception.subject), ("no_hole_left", "R1"))
+
+
+class TheNewModulesTest(unittest.TestCase):
+    """P1237 L2 (A6): the breadboard's footprint maker imports no `drawing`, so `drawing` can import it with no cycle."""
+
+    MODULES = ("part_footprint",)
+
+    def test_none_imports_drawing(self):
+        for module in self.MODULES:
+            tree = ast.parse((ROOT / "scripts" / "spark" / "breadboard" / (module + ".py")).read_text())
+            names = [alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
+                     for alias in node.names] + [node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
+            names += [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
+            with self.subTest(module=module):
+                self.assertEqual([name for name in names if name and name.split(".")[-1] == "drawing"], [])
+
+
+class FootprintPinsTodayTest(unittest.TestCase):
+    """
+    P1237 L2 (step 2): for each part the fixtures draw, at each turn and each terminal start, the footprint gives the
+    holes that the px gives today: each pin's (`hole_at`, up to the first pin on no hole, where `_fit` stops) and, when
+    every pin lies on a hole, the body's (`_covered`). A small part is measured from each of its pins, a board from its
+    first pin, the anchor first fit takes.
+    """
+
+    FIXTURES = ("button-light-xiao", "button-light", "epaper", "walk-c6", "wake-button")
+
+    def test_the_footprint_gives_today_s_holes(self):
+        for fixture in self.FIXTURES:
+            with in_store():
+                read = sheet._read_build(ROOT / "tests" / "data" / "breadboard" / fixture / "requirements.json")
+            geometry, catalog = sheet._drawing_inputs(read)
+            placement, footprints = drawing.FirstFitPartPlacement(geometry), part_footprint.BreadboardFootprints(geometry)
+            for wokwi_type in sorted({drawn.type for drawn in catalog.values()}):
+                part_px = geometry.part(wokwi_type)
+                anchors = list(part_px["pins"]) if len(part_px["pins"]) <= 4 else list(part_px["pins"])[:1]
+                with self.subTest(fixture=fixture, type=wokwi_type):
+                    self.assertEqual(self._differences(geometry, placement, footprints.of(wokwi_type), part_px, anchors),
+                                     [])
+
+    @staticmethod
+    def _differences(geometry, placement, footprint, part_px, anchors):
+        surface, found = geometry.surface, []
+        for degrees in (0, 90, 180, 270):
+            turned = rotate(part_px["pins"], part_px["center"], degrees)
+            for anchor in anchors:
+                offsets, covered = footprint.holes_of(degrees, anchor)
+                for start in surface.terminal:
+                    left, top = start.x - turned[anchor][0], start.y - turned[anchor][1]
+                    today, ours = {}, {}
+                    for pin, (x, y) in turned.items():
+                        today[pin] = geometry.hole_at(left + x, top + y)
+                        offset = offsets[pin]
+                        ours[pin] = None if offset is None else surface.pin_hole_at(
+                            (start.cell[0] + offset[0], start.cell[1] + offset[1]))
+                        if today[pin] is None:
+                            break
+                    if today != ours:
+                        found.append((degrees, anchor, start.name, "pins"))
+                    elif None not in today.values() and part_px.get("covers_holes"):
+                        under = {hole.name for hole in placement._covered(part_px, degrees, left, top, today)}
+                        cells = [surface.hole_at_cell((start.cell[0] + column, start.cell[1] + row))
+                                 for column, row in covered]
+                        if under != {hole.name for hole in cells if hole}:
+                            found.append((degrees, anchor, start.name, "covered"))
+        return found
 
 
 class TheLedgerTest(unittest.TestCase):

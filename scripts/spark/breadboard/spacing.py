@@ -1,7 +1,8 @@
 """
 The room on the drawn breadboard (P953, #1359): a part's body as it lies (`BodyBox`), the free columns the planner keeps
-between bodies (`BodySpacing`), the one row a tall module takes, and which hole of a row each of two jumpers takes.
-`drawing`'s planner reads them, and `svg_diagram`'s canvas holds every BodyBox. Nothing here imports `drawing`.
+between bodies (`BodySpacing`), the one row a tall module takes, which hole of a row each of two jumpers takes, and
+the holes under a body (`covered_px`). `drawing`'s planner reads them, and `svg_diagram`'s canvas holds every BodyBox.
+Nothing here imports `drawing`.
 """
 
 import collections
@@ -16,6 +17,16 @@ def rotate(pins, center, degrees):
             x, y = cx + cy - y, cy - cx + x
         turned[pin] = (x, y)
     return turned
+
+
+def covered_px(part_px, degrees, corner, holes, mine):
+    """The holes of `holes` under a part's body, besides those named in `mine` (its own pins'): its box, turned by
+    `degrees` about its center, with its corner at `corner`, (left, top). The one body rule: first fit's `_covered` asks
+    it with the surface's holes, rail holes too, and `part_footprint` with a lattice around a pin (P1237 L2)."""
+    (left, top), (cx, cy) = corner, part_px["center"]
+    half_w, half_h = (cy, cx) if degrees % 180 else (cx, cy)
+    return [hole for hole in holes if hole.name not in mine
+            and abs(hole.x - (left + cx)) < half_w and abs(hole.y - (top + cy)) < half_h]
 
 
 class BodyBox(collections.namedtuple("BodyBox", "left top right bottom")):

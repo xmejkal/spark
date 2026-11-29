@@ -17,7 +17,8 @@ import json
 from pathlib import Path
 
 from spark.breadboard import rails, wiring_steps
-from spark.breadboard.spacing import BodyBox, BodySpacing, ends_toward_their_runs, rotate, tall_module_row
+from spark.breadboard.spacing import (BodyBox, BodySpacing, covered_px, ends_toward_their_runs, rotate,
+                                      tall_module_row)
 from spark.core import codes
 from spark.layout.joins import JUMPER, JoinRouter
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
@@ -313,12 +314,8 @@ class FirstFitPartPlacement(PartPlacement):
                        for hole in self.geometry.surface.terminal) for pin in holes.values())
 
     def _covered(self, part_px, degrees, left, top, holes):
-        """The holes under the part's body, besides its own pins, rail holes too: its box, turned, about its center."""
-        cx, cy = part_px["center"]
-        half_w, half_h = (cy, cx) if degrees % 180 else (cx, cy)
-        mine = {hole.name for hole in holes.values()}
-        return [hole for hole in self.geometry.surface.holes if hole.name not in mine
-                and abs(hole.x - (left + cx)) < half_w and abs(hole.y - (top + cy)) < half_h]
+        """The holes under the part's body, besides its own pins, rail holes too (`spacing.covered_px`)."""
+        return covered_px(part_px, degrees, (left, top), self.geometry.surface.holes, {hole.name for hole in holes.values()})
 
 
 class BreadboardPlanner:
