@@ -289,6 +289,13 @@ class TheRootInputsTest(unittest.TestCase):
             roots["store"]() / "shelf" / "boards" / "own-board.json", Path(tempfile.mkdtemp()) / "elsewhere.json")],
             ["firmware/main.py", "spark:boards/lib-board.json", "store:shelf/boards/own-board.json", None])
 
+    def test_input_name_with_no_project_tries_the_roots_alone(self):
+        """P1415: the passage index names a record file with no project, by its root name."""
+        roots = two_roots()
+        self.assertEqual([input_name(None, where, roots) for where in (
+            roots["spark"]() / "boards" / "lib-board.json", roots["store"]() / "shelf" / "boards" / "own-board.json",
+            Path(tempfile.mkdtemp()) / "elsewhere.json")], ["spark:boards/lib-board.json", "store:shelf/boards/own-board.json", None])
+
     def test_input_name_resolves_a_project_given_through_a_link(self):
         """macOS maps /var to /private/var: a folder given one way and a file found the other way are still the project."""
         project = a_project()

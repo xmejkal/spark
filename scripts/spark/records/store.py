@@ -107,11 +107,13 @@ def format_rerun_line(script, arguments):
 #: `known-boards`: one record per project folder, the board its looks read after the person's yes (P865).
 #: `registered-projects`: the projects that are not spark's and record their deploys, by name (P920).
 #: `launcher`: the file a tool outside spark runs to reach `bench.py` (P920).
+#: `passage-index`: the passage index, derived from the records and rebuilt by `parts.py --index-passages` (P1415).
 #: A new place is classified in `storage.py` too: served or outside (P1036).
 PLACES = {"sources": "sources", "catalog": "catalog", "downloads": "downloads", "tools": "tools.json",
           "drawer": "drawer", "drawer-import": "drawer-import", "shelf": "shelf", "projects": "projects.json",
           "history": "history.jsonl", "boards": "boards", "grants": "grants", "known-boards": "known-boards",
-          "registered-projects": "registered-projects.json", "launcher": "launcher/bench.py", "board-shelf": "shelf/boards"}
+          "registered-projects": "registered-projects.json", "launcher": "launcher/bench.py", "board-shelf": "shelf/boards",
+          "passage-index": "index/passages.sqlite"}
 
 
 def place(name):
@@ -146,7 +148,7 @@ def records(kind, library, project=None, drafts=False, skip=()):
 #: The places only the person should see (§5.8): files 0600 in folders 0700, and never inside a git work tree,
 #: where one `git add .` would publish them.
 PRIVATE = ("drawer", "drawer-import", "shelf", "projects", "history", "boards", "grants", "known-boards",
-           "registered-projects", "launcher", "board-shelf")
+           "registered-projects", "launcher", "board-shelf", "passage-index")
 
 #: A key names one file inside a place, and only that: lower-case letters, digits and '-'.
 PLAIN = re.compile(r"[a-z0-9][a-z0-9-]*")
@@ -354,8 +356,7 @@ def locked():
     moment, an empty folder above it can stay. The operating system lets go of the lock when its holder exits. A
     `locked()` inside a `locked()` of the same store, in the same thread, passes through and only the outermost lets
     go: a second `flock` on a second open folder would wait behind the first for ever. Where the system has no
-    `flock`, nothing is held.
-    """
+    `flock`, nothing is held."""
     holder = (threading.get_ident(), str(home().resolve()))
     if holder in _HELD or not fcntl:
         yield
@@ -540,8 +541,7 @@ def fetch(url, method="GET"):
     spark's one door to the network (§6.5): one download — or, with HEAD, only whether the URL answers, and then the body
     is never read. Nothing else in spark's code opens a URL, and each call is counted from the session's transcript (§6.7).
     It opens http and https URLs only, and follows a redirect only to the same. A URL that does not answer is a
-    StoreError, never empty bytes.
-    """
+    StoreError, never empty bytes."""
     import urllib.request
     try:
         _must_be_web(url)
@@ -559,8 +559,7 @@ def file_name_problem(name):
     Why `name` is not a plain file name — one name in the folder it is written to, not a path out of it, with no control
     character in it and short enough to be kept (`name.part` is written first) — or None when it is one. `keep` refuses such
     a name; a caller that knows its names before it starts (`--fetch` and a dry run do) asks first, so one bad name stops
-    everything rather than the work half done.
-    """
+    everything rather than the work half done."""
     if Path(name).name != name or name in ("", ".", ".."):
         return "%r is not a file name, so it could leave the store's sources" % name
     if CONTROL.search(name):

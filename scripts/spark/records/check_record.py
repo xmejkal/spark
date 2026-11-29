@@ -81,9 +81,10 @@ def where_of(project, name, roots=ROOTS):
 def input_name(project, path, roots=ROOTS):
     """The name a record gives the file or folder `path`: its path in `project`, else `<root>:<path>` in the first of
     `roots` that holds it, else None. Both sides are resolved, so a folder given through a link (`/var` and `/private/var`)
-    is still the project. A name that is no plain input (the project itself, a colon in a name) is None."""
+    is still the project. A name that is no plain input (the project itself, a colon in a name) is None. With no
+    project (None), the roots alone are tried (P1415: the passage index)."""
     path = Path(path).resolve()
-    for prefix, folder in [("", Path(project))] + [(root + ":", Path(found())) for root, found in roots.items()]:
+    for prefix, folder in ([("", Path(project))] if project is not None else []) + [(root + ":", Path(found())) for root, found in roots.items()]:
         try:
             name = prefix + path.relative_to(folder.resolve()).as_posix()
         except ValueError:
