@@ -316,13 +316,15 @@ def _tokens_of(argument, value, positional):
 
 def _token_of(argument, item, index):
     """The token of the item at `index`: PAYLOAD_TOKEN at the Argument's `payload` index, for an object or a list alone,
-    else the item's text, never a list or an object."""
+    else the item's text, never a list, an object or a bool, which a JSON client sends for a flag that is no bool."""
     if index == argument.payload:
         if not isinstance(item, (dict, list)):
             raise outcomes.BadArgumentError("argument %s: takes a JSON object or a list", argument.flags[0])
         return PAYLOAD_TOKEN
     if isinstance(item, (dict, list, tuple)):
         raise outcomes.BadArgumentError("argument %s: takes one value, not a list or an object", argument.flags[0])
+    if isinstance(item, bool):
+        raise outcomes.BadArgumentError("argument %s: takes a value, not true or false", argument.flags[0])
     return str(item)
 
 
