@@ -19,7 +19,7 @@ from pathlib import Path
 from spark.breadboard import rails, wiring_steps
 from spark.breadboard.spacing import BodyBox, BodySpacing, ends_toward_their_runs, rotate, tall_module_row
 from spark.core import codes
-from spark.layout.joins import JUMPER
+from spark.layout.joins import JUMPER, JoinRouter
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
 from spark.layout.surface import Hole, HoleLedger, Surface
 
@@ -233,13 +233,12 @@ class PartPlacement:
         raise NotImplementedError
 
 
-class JumperPlacement:
-    """Strategy: which holes the jumpers take, once the parts are placed and each jumper has its two rows."""
+class StepJumperJoinRouter(JoinRouter):
+    """Strategy: the step jumpers in the holes the planner took, with the ends it named."""
 
-    def place_jumpers(self, layout, ledger):
-        """The layout with its jumpers' holes chosen. `ledger` holds the holes the parts take and no jumper's. The
-        default keeps the holes the planner took."""
-        return layout
+    def route(self, wanted, ledger):
+        """`wanted` as it is. `ledger` holds the holes the parts take and no jumper's."""
+        return wanted
 
 
 class FirstFitPartPlacement(PartPlacement):
@@ -325,11 +324,11 @@ class BreadboardPlanner:
     """Pure: the steps, the geometry and what to draw for each component in, a BreadboardLayout out. The space between
     part bodies is `spacing.BodySpacing`'s (P953): the layout names in `crowded` each part placed closer than it keeps."""
 
-    def __init__(self, geometry, catalog, placement=None, jumper_placement=None):
+    def __init__(self, geometry, catalog, placement=None, join_router=None):
         self.geometry = geometry
         self.catalog = catalog
         self.placement = placement or FirstFitPartPlacement(geometry)
-        self.jumper_placement = jumper_placement or JumperPlacement()
+        self.join_router = join_router or StepJumperJoinRouter()
 
     def plan(self, steps):
         """Each part placed in step order, then each resistor with a leg in the row it joins, then each jumper."""
@@ -366,8 +365,8 @@ class BreadboardPlanner:
                                       ends=end_names))
         if spacing.gap:  # spark's own board; Wokwi's half board keeps the holes Wokwi was shown
             jumpers = ends_toward_their_runs(jumpers)
-        return self.jumper_placement.place_jumpers(BreadboardLayout(
-            self.geometry.surface.type, list(placed.values()), jumpers, self.geometry, tuple(spacing.crowded)), parts_only)
+        return BreadboardLayout(self.geometry.surface.type, list(placed.values()),
+                                self.join_router.route(jumpers, parts_only), self.geometry, tuple(spacing.crowded))
 
     def _refuse_what_is_not_drawn(self, seated):
         """NotDrawnError for the first step the planner does not draw: a rail with no sign or on a breadboard with no

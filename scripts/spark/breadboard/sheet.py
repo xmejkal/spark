@@ -324,7 +324,7 @@ def _plan_once(read, earlier_path=None, record=None):
             Path(earlier_path).name, kept_moves.UNREADABLE,
             kept_moves.MESSAGES[kept_moves.UNREADABLE] % earlier.why_unread)])
     placement = kept_moves.KeepMovesFirstFitPartPlacement(geometry, earlier, catalog)
-    jumpers = kept_moves.KeepMovesJumperPlacement(geometry, earlier)
+    jumpers = kept_moves.KeepMovesJoinRouter(earlier)
     try:
         layout = drawing.BreadboardPlanner(geometry, catalog, placement, jumpers).plan(read.steps)
         default = None

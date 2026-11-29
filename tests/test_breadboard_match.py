@@ -51,10 +51,14 @@ def with_jumpers(layout, *pairs, drop=()):
     return layout._replace(jumpers=kept + [Jumper(HOLES[one], HOLES[other], 99) for one, other in pairs])
 
 
+def moved_jumpers(jumpers, step, other):
+    """The jumpers with the far end of one step's jumper in another hole."""
+    return [jumper._replace(other=HOLES[other]) if jumper.step == step else jumper for jumper in jumpers]
+
+
 def moved(layout, step, other):
     """The layout with the far end of one step's jumper in another hole."""
-    return layout._replace(jumpers=[jumper._replace(other=HOLES[other]) if jumper.step == step else jumper
-                                    for jumper in layout.jumpers])
+    return layout._replace(jumpers=moved_jumpers(layout.jumpers, step, other))
 
 
 class TheCheckTest(unittest.TestCase):
@@ -157,12 +161,12 @@ class TheBuildSaysItTest(unittest.TestCase):
         self.plan.stop()  # the first build plans for real, so the second one keeps its layout
         with in_store():
             sheet.write(self.project / "requirements.json", self.project / "breadboard.md")
-        keep = kept_moves.KeepMovesJumperPlacement.place_jumpers
+        keep = kept_moves.KeepMovesJoinRouter.route
 
-        def keep_then_move(placement, layout, ledger):
-            return moved(keep(placement, layout, ledger), 5, "29b.f")
+        def keep_then_move(router, wanted, ledger):
+            return moved_jumpers(keep(router, wanted, ledger), 5, "29b.f")
 
-        with in_store(), mock.patch.object(kept_moves.KeepMovesJumperPlacement, "place_jumpers", keep_then_move):
+        with in_store(), mock.patch.object(kept_moves.KeepMovesJoinRouter, "route", keep_then_move):
             written = sheet.write(self.project / "requirements.json", self.project / "breadboard.md")
         self.assertEqual([(one.code, one.subject) for one in written.differs], [(NOT_JOINED, "R1 end 1")])
 

@@ -207,7 +207,7 @@ These write:
   earlier file before it writes, and a part keeps its place if its pins are over free holes, one
   row each. A resistor is checked when it is placed (P287): its joined pin must still lie in the row it joins and its other pin
   in a free row. A jumper keeps its holes, route and direction (not its color) when its two rows are the two rows of a jumper
-  the new layout draws (`KeepMovesJumperPlacement`), so a kept jumper never changes what is connected.
+  the new layout draws (`KeepMovesJoinRouter`), so a kept jumper never changes what is connected.
   `WriteResult.not_kept` lists `NotKeptResult(subject, code, why)` for each part or jumper (`jumper 4b.j-24b.f`) it could not
   keep (codes in `kept_moves.CODES`), printed on stderr as `not kept: …`; `check_spine --keep --json` lists each under
   `kept` with `did` `move not kept`, `subject`, `code` and `why`. Spark never names a jumper it drew itself (the record `wiring-record.json` lists them as `drawn_jumpers`) when a new circuit leaves it out. It always names a jumper the person moved when the build cannot keep it. With no record, it names no jumper for rows that no planned jumper joins. A build
