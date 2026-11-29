@@ -1,6 +1,6 @@
 """
 The bench's Privacy (S10, P677): what a bench run may show outside spark. Each bench Operation names `privacy_for` as its
-own, so `run_cli` masks its result and its Events: its paths, the store's and the home folder's, and the account tokens
+own, so `run_operation` masks its result and its Events: its paths, the store's and the home folder's, and the account tokens
 of the tools lists, but the lines a person pastes (`board_codes.PASTED_CODES`, `board_envelope.PASTED_KEYS`). A new
 bench Operation declares it as the six do:
 

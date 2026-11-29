@@ -58,13 +58,6 @@ RunOptions = namedtuple("RunOptions", "privacy trace clock follow_up reporter", 
 #: The token `_argv_of` writes where a payload goes (P1263): the frontend hands the object, so it names no file. Never "-",
 #: which `load_payloads` reads as stdin, and an MCP server's stdin is its channel.
 PAYLOAD_TOKEN = "<payload>"
-#: The refusals of `_argv_of` (P1263), each a BadArgumentError with the flag first, as argparse's sentences.
-UNKNOWN_KEY_MESSAGE = "no argument takes %s"
-NOT_A_BOOL_MESSAGE = "argument %s: takes true or false"
-NOT_A_LIST_MESSAGE = "argument %s: takes a list"
-NOT_ONE_VALUE_MESSAGE = "argument %s: takes one value, not a list or an object"
-NOT_A_PAYLOAD_MESSAGE = "argument %s: takes a JSON object or a list"
-DASH_TOKEN_MESSAGE = "argument %s: a value may not start with '-'"
 #: The run of any frontend: the Privacy step (pass-through unless the Operation has a `privacy_for`) and no trace.
 DEFAULT_RUN = RunOptions(Privacy(), None, SystemClock())
 
@@ -289,7 +282,7 @@ def _argv_of(operation, values):
     taken = {argument.dest: argument for argument in operation.arguments if argument.dest != JSON_DEST}
     unknown = sorted(str(key) for key in set(values) - set(taken))
     if unknown:
-        raise outcomes.BadArgumentError(UNKNOWN_KEY_MESSAGE, ", ".join(unknown))
+        raise outcomes.BadArgumentError("no argument takes %s", ", ".join(unknown))
     leading, flags = [], []
     for argument in taken.values():
         value = values.get(argument.dest)
@@ -308,11 +301,11 @@ def _tokens_of(argument, value, positional):
     flag = argument.flags[0]
     if argument.kind is bool:
         if not isinstance(value, bool):
-            raise outcomes.BadArgumentError(NOT_A_BOOL_MESSAGE, flag)
+            raise outcomes.BadArgumentError("argument %s: takes true or false", flag)
         return [flag] if value else []
     if argument.repeats or argument.nargs not in (None, "?"):
         if not isinstance(value, (list, tuple)):
-            raise outcomes.BadArgumentError(NOT_A_LIST_MESSAGE, flag)
+            raise outcomes.BadArgumentError("argument %s: takes a list", flag)
         items = [_token_of(argument, item, index) for index, item in enumerate(value)]
         if argument.repeats:
             return ["%s=%s" % (flag, item) for item in items]
@@ -326,17 +319,17 @@ def _token_of(argument, item, index):
     else the item's text, never a list or an object."""
     if index == argument.payload:
         if not isinstance(item, (dict, list)):
-            raise outcomes.BadArgumentError(NOT_A_PAYLOAD_MESSAGE, argument.flags[0])
+            raise outcomes.BadArgumentError("argument %s: takes a JSON object or a list", argument.flags[0])
         return PAYLOAD_TOKEN
     if isinstance(item, (dict, list, tuple)):
-        raise outcomes.BadArgumentError(NOT_ONE_VALUE_MESSAGE, argument.flags[0])
+        raise outcomes.BadArgumentError("argument %s: takes one value, not a list or an object", argument.flags[0])
     return str(item)
 
 
 def _bare(flag, token):
     """`token` as a bare word of the argv, refused when it starts with a dash."""
     if token.startswith("-"):
-        raise outcomes.BadArgumentError(DASH_TOKEN_MESSAGE, flag)
+        raise outcomes.BadArgumentError("argument %s: a value may not start with '-'", flag)
     return token
 
 

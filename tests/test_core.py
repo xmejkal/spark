@@ -373,9 +373,12 @@ class TheCheckedValuesTest(unittest.TestCase):
 
     def test_no_payload_is_read_from_stdin(self):
         import io
-        from unittest import mock
-        with mock.patch("sys.stdin", io.StringIO('{"read": "from stdin"}')):
-            self.assertEqual(self.checked(dict(self.GIVEN))["items"], {"id": "a"})
+        stdin, sys.stdin = sys.stdin, io.StringIO('{"read": "from stdin"}')
+        try:
+            checked, left = self.checked(dict(self.GIVEN)), sys.stdin.read()
+        finally:
+            sys.stdin = stdin
+        self.assertEqual((checked["items"], left), ({"id": "a"}, '{"read": "from stdin"}'))
 
 
 class RunCliTest(unittest.TestCase):
@@ -1640,7 +1643,7 @@ class TheFollowUpTest(unittest.TestCase):
         self.assertEqual(list(self.followed(Writing(), FollowUp()).lines), ["  done"])
 
     def test_the_closing_line_is_masked_by_the_operation_s_privacy_alone(self):
-        # P1292 review (refuter 1): run_cli masks a run with its Operation's `privacy_for`. check_spine's BuildBoard has
+        # P1292 review (refuter 1), P1263: the core run masks a run with its Operation's `privacy_for`. BuildBoard has
         # none, so the CLI prints the closing line as the follow-up gave it, and FlowFollowUp masks it with show's own mask
         # (test_flow's TheClosingLineTest). An Operation with a `privacy_for` masks it as any line: it is a plain str.
         import contextlib
