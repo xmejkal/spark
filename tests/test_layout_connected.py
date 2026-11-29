@@ -1,0 +1,103 @@
+"""
+P1355: the joins and the same-pins check of the layout area: the one union-find, the groups a surface's joins connect
+and the three codes of the check.
+
+    python3 -m unittest tests.test_layout_connected
+"""
+
+import re
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from spark.core.codes import Code  # noqa: E402
+from spark.layout.connected import ConnectedGroups, DifferenceResult, DisjointSets  # noqa: E402
+from spark.layout.joins import KINDS, Join  # noqa: E402
+from spark.layout.layout_codes import CODES, JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED  # noqa: E402
+from spark.layout.surface import Hole  # noqa: E402
+
+
+def hole(group):
+    return Hole(group + ".a", 0, 0, group, 0)
+
+
+class TheDisjointSetsTest(unittest.TestCase):
+    def test_a_key_joined_through_another_has_the_first_key_s_root(self):
+        sets = DisjointSets([("a", "b"), ("c", "a")])
+        self.assertEqual((sets.find("b"), sets.find("a"), sets.find("c")), ("c", "c", "c"))
+
+    def test_a_key_no_pair_named_is_its_own_root_and_not_in_the_sets(self):
+        sets = DisjointSets([("a", "b")])
+        self.assertEqual((sets.find("z"), "z" in sets, "a" in sets), ("z", False, True))
+
+    def test_two_keys_no_pair_joins_stay_apart(self):
+        sets = DisjointSets([("a", "b"), ("c", "d")])
+        self.assertNotEqual(sets.find("a"), sets.find("c"))
+        self.assertEqual(DisjointSets([("a", "a")]).find("a"), "a")
+
+    def test_a_key_is_any_hashable_value_and_never_parsed(self):
+        sets = DisjointSets([(("perfboard-2", "12t"), ("perfboard-2", "13t"))])
+        self.assertEqual(sets.find(("perfboard-2", "13t")), ("perfboard-2", "12t"))
+        self.assertNotIn("('perfboard-2', '12t')", sets)
+        self.assertNotIn(("breadboard", "12t"), sets)
+
+    def test_the_one_union_find_in_scripts_spark_is_here(self):
+        found = sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "scripts" / "spark").rglob("*.py")
+                       if re.search(r"parent\[", path.read_text()))
+        self.assertEqual(found, ["scripts/spark/layout/connected.py"])
+
+
+class TheConnectedGroupsTest(unittest.TestCase):
+    def test_a_jumper_joins_its_two_groups(self):
+        groups = ConnectedGroups([Join("jumper", (hole("1t"), hole("5t")))])
+        self.assertEqual(groups.differences([[("A", "1t"), ("B", "5t")]], []), [])
+
+    def test_an_end_no_join_reaches_is_not_joined(self):
+        self.assertEqual(ConnectedGroups([]).differences([[("A", "1t"), ("B", "5t")]], []),
+                         [DifferenceResult("not_joined", "B", "A")])
+
+    def test_a_part_s_contact_joins_its_groups(self):
+        groups = ConnectedGroups([], [[hole("14t"), hole("14b")]])
+        self.assertEqual(groups.differences([[("button A", "14t"), ("LED A", "14b")]], []), [])
+
+    def test_a_short_between_two_points_is_named_once(self):
+        groups = ConnectedGroups([Join("jumper", (hole("1t"), hole("2t")))])
+        self.assertEqual(groups.differences([[("A", "1t")], [("B", "2t"), ("C", "2t")]], []),
+                         [DifferenceResult("joined_to_other", "B", "A")])
+
+    def test_a_bare_wire_over_another_point_s_pad_is_a_short(self):
+        # read by its two ends only, the wire joins A to B and misses C's pad under it
+        wire = Join("bare-wire", (hole("p1"), hole("p2"), hole("p3")))
+        self.assertEqual(ConnectedGroups([wire]).differences([[("A", "p1"), ("B", "p3")], [("C", "p2")]], []),
+                         [DifferenceResult("joined_to_other", "C", "A")])
+
+    def test_a_point_joined_to_a_pin_no_point_names_is_a_short(self):
+        groups = ConnectedGroups([Join("jumper", (hole("17b"), hole("3t")))])
+        self.assertEqual(groups.differences([[("board GND", "17b")]], [("board 5V", "3t")]),
+                         [DifferenceResult("joined_to_unused", "board GND", "board 5V")])
+
+    def test_a_point_with_no_ends_says_nothing(self):
+        self.assertEqual(ConnectedGroups([]).differences([[]], [("board 5V", "3t")]), [])
+
+
+class TheJoinTest(unittest.TestCase):
+    def test_a_join_s_ends_are_empty_until_a_router_names_them(self):
+        self.assertEqual(Join("jumper", (hole("1t"), hole("5t"))).ends, ())
+        self.assertEqual(KINDS, ("jumper", "bare-wire", "bridge"))
+
+
+class TheThreeCodesTest(unittest.TestCase):
+    def test_the_check_s_codes_are_codes_in_snake_case(self):
+        self.assertEqual(sorted(CODES), ["joined_to_other", "joined_to_unused", "not_joined"])
+        self.assertEqual([type(code) for code in (NOT_JOINED, JOINED_TO_OTHER, JOINED_TO_UNUSED)], [Code, Code, Code])
+        self.assertEqual(NOT_JOINED.fix, "wire from the sheet's steps, not from the drawing")
+
+
+if __name__ == "__main__":
+    unittest.main()

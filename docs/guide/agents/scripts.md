@@ -213,11 +213,11 @@ These write:
   `kept` with `did` `move not kept`, `subject`, `code` and `why`. Spark never names a jumper it drew itself (the record `wiring-record.json` lists them as `drawn_jumpers`) when a new circuit leaves it out. It always names a jumper the person moved when the build cannot keep it. With no record, it names no jumper for rows that no planned jumper joins. A build
   that did not finish (failed or refused) leaves a `breadboard.json` that holds parts, with a `left alone` entry, since it
   may hold moves; one that holds none, or is not readable, is left alone as an earlier build's (P1093). A board-only build removes it. Never read a missing `not kept` line as proof that a move was kept: read the file.
-  The build checks the drawing against the points (P279, `spark/breadboard/drawing_match.py`). `DrawnNets` joins the rows of each
-  jumper and the pins that are one inside a part (`joined_pins` in `data/wokwi-geometry.json`, the pushbutton's two sides
-  of a contact). `PlannedLayout.differs` and `WriteResult.differs` list `DrawingDiffersResult(subject, code, why)`. The
-  codes are `not-joined` (an end is not in its point's net), `joined-to-other` (two points share a net, a short) and
-  `joined-to-unused` (a point is joined to a pin no point names, such as board 5V, also a short).
+  The build checks the drawing against the points (P279, `spark/breadboard/drawing_match.py`). `DrawnNets` hands the layout's jumpers, each a two-hole `Join`, and the pins that are one inside a part (`joined_pins`
+  in `data/wokwi-geometry.json`) to `ConnectedGroups` (`spark/layout/connected.py`, P1355). `PlannedLayout.differs` and `WriteResult.differs` list `DrawingDiffersResult(subject, code, why)`. The codes
+  (Codes in `layout_codes.py`) are `not_joined` (an end is not in its point's set), `joined_to_other` (two points share a
+  set, a short) and `joined_to_unused` (a point joined to a pin no point names, such as board 5V, a short). Until P1355
+  they were `not-joined`, `joined-to-other` and `joined-to-unused`.
   `breadboard.py` prints each as `drawing differs: …` on stderr, the sheet says the first and a count of the rest under the drawing's line, and
   `check_spine --keep` adds `{file: breadboard.json, did: "drawing differs", code, subject, why}`. The files are still
   written and the exit code does not change: wire from the steps, not from the drawing. A pin of the contact a point

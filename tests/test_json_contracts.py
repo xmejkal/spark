@@ -59,6 +59,7 @@ from spark.bench import deploy_gate  # noqa: E402
 import emit_footprint  # noqa: E402
 from spark.firmware import firmware_codes  # noqa: E402
 from spark.flow import request_codes  # noqa: E402
+from spark.layout import layout_codes  # noqa: E402
 import grant  # noqa: E402
 import check_firmware  # noqa: E402
 from spark.core import outcomes  # noqa: E402
@@ -405,9 +406,10 @@ class TheBenchCodesTableTest(unittest.TestCase):
 #: P853: each area whose codes are Codes, with its table. An area joins when its codes take their fix (P935).
 AREAS_WITH_FIXES = {"idea": idea_codes, "core": codes, "records": records_codes, "sourcing": sourcing_codes, "design": design_codes,
                    "checks": check_codes, "build": build_codes}
-#: P829: a table of Codes in an area whose other codes are plain words yet (the flow's `flow_codes`), so the scan of the
-#: area's Findings would name those: each Code holds its meaning and its fix, as an area's in AREAS_WITH_FIXES does.
-TABLES_OUTSIDE_THE_SCAN = {"flow": request_codes}
+#: P829: a table of Codes in an area whose other codes are plain words yet (the flow's `flow_codes`, the layout area's
+#: `layout_codes`, P1355), so the scan of the area's Findings would name those: each Code holds its meaning and its fix,
+#: as an area's in AREAS_WITH_FIXES does.
+TABLES_OUTSIDE_THE_SCAN = {"flow": request_codes, "layout": layout_codes}
 #: P935: the tables whose Codes an area names besides its own: the core's, which every Operation writes, and the records'.
 NAMED_TOO = {"records": (codes,), "sourcing": (records_codes, codes), "design": (records_codes, codes), "checks": (codes,)}
 #: P935 PR 4b: the foreign Codes an area names one by one, by table: checks names two of the records' (vendor_pins_check.py) and one of

@@ -736,7 +736,7 @@ class TheLayoutAreaTest(unittest.TestCase):
     imports alone, and its library imports `spark.core` and itself only: the kinds of board import it, never the other
     way."""
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
-    MODULES = ["layout_codes", "surface"]
+    MODULES = ["connected", "joins", "layout_codes", "surface"]
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         modules = sorted(path.stem for path in self.LAYOUT.glob("*.py") if path.name != "__init__.py")

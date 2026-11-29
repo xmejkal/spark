@@ -1,0 +1,38 @@
+[
+ {
+  "file": "scripts/spark/layout/connected.py",
+  "name": "P1355: DisjointSets reads a key by its printed form, so a str that prints like a tuple key is in the sets (test_layout_connected.TheDisjointSetsTest.test_a_key_is_any_hashable_value_and_never_parsed)",
+  "find": "return key in self._parent",
+  "replace": "return str(key) in map(str, self._parent)"
+ },
+ {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "P1355: a trace joins its first member with its second only (test_breadboard.py:352-364, a trace of 5 members)",
+  "find": "pairs += [(joined[0], other) for other in joined[1:]]",
+  "replace": "pairs += [(joined[0], other) for other in joined[1:2]]"
+ },
+ {
+  "file": "scripts/spark/layout/connected.py",
+  "name": "P1355: a join is read by its first and last hole only, so a bare wire over another point's pad is missed (test_layout_connected.TheConnectedGroupsTest.test_a_bare_wire_over_another_point_s_pad_is_a_short)",
+  "find": "for hole in holes[1:]]",
+  "replace": "for hole in holes[-1:]]"
+ },
+ {
+  "file": "scripts/spark/layout/connected.py",
+  "name": "P1355: a pin no point names is said as the subject, and the point's end as the other (test_layout_connected.TheConnectedGroupsTest.test_a_point_joined_to_a_pin_no_point_names_is_a_short)",
+  "find": "DifferenceResult(JOINED_TO_UNUSED, owner[root][1], name)",
+  "replace": "DifferenceResult(JOINED_TO_UNUSED, name, owner[root][1])"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing_match.py",
+  "name": "P1355: the breadboard's check passes no jumper as a join (test_breadboard_match.TheCheckTest)",
+  "find": "[Join(JUMPER, (jumper.one, jumper.other)) for jumper in layout.jumpers]",
+  "replace": "[]"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing_match.py",
+  "name": "P1355: the breadboard's check passes no part's contact (test_breadboard_match.TheCheckTest.test_a_wire_on_the_button_s_other_side_joins_its_contact)",
+  "find": "[[part.holes[pin] for pin in pins if pin in part.holes]\n                                        for part, pins in joined]",
+  "replace": "[]"
+ }
+]

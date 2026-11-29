@@ -1,6 +1,19 @@
-"""The words of the layout area: a leaf, which imports nothing of spark, so that every reader can use it."""
+"""The words of the layout area: a leaf, which imports nothing of spark but the core's leaf `codes`, so that
+every reader can use it."""
+
+from spark.core.codes import Code
 
 PLANNER_FAULT = "planner_fault"
+
+#: The same-pins check's codes (P279; Codes since P1355, DC2): what a join plan connects differently from the points.
+NOT_JOINED = Code("not_joined", "an end is not joined to the other ends of its point",
+                  "wire from the sheet's steps, not from the drawing")
+JOINED_TO_OTHER = Code("joined_to_other", "two points are joined, a short",
+                       "wire from the sheet's steps, not from the drawing")
+JOINED_TO_UNUSED = Code("joined_to_unused", "a point is joined to a pin that no point names, such as board 5V, a short",
+                        "wire from the sheet's steps, not from the drawing")
+#: Each Code of the layout area and the one sentence that says what it means (PLANNER_FAULT's is in drawing.CODES).
+CODES = {code: code.meaning for code in (NOT_JOINED, JOINED_TO_OTHER, JOINED_TO_UNUSED)}
 
 
 class LayoutError(Exception):

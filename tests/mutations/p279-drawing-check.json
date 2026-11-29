@@ -1,36 +1,36 @@
 [
  {
-  "file": "scripts/spark/breadboard/drawing_match.py",
+  "file": "scripts/spark/layout/connected.py",
   "name": "drop joined_pins union",
-  "find": "self._join(groups[0], group)",
-  "replace": "pass"
+  "find": "+ [pair for holes in contacts for pair in _pairs(holes)]",
+  "replace": "+ []"
  },
  {
-  "file": "scripts/spark/breadboard/drawing_match.py",
+  "file": "scripts/spark/layout/connected.py",
   "name": "drop jumper union",
-  "find": "self._join(jumper.one.group, jumper.other.group)",
-  "replace": "pass"
+  "find": "[pair for join in joins for pair in _pairs(join.holes)]",
+  "replace": "[]"
  },
  {
-  "file": "scripts/spark/breadboard/drawing_match.py",
-  "name": "net_of follows one step only",
-  "find": "while self._parent.get(group, group) != group:",
-  "replace": "if self._parent.get(group, group) != group:"
+  "file": "scripts/spark/layout/connected.py",
+  "name": "DisjointSets.find follows one step only",
+  "find": "while self._parent.get(key, key) != key:",
+  "replace": "if self._parent.get(key, key) != key:"
  },
  {
-  "file": "scripts/spark/breadboard/drawing_match.py",
+  "file": "scripts/spark/layout/connected.py",
   "name": "join never merges",
   "find": "if one != other:",
   "replace": "if False:"
  },
  {
-  "file": "scripts/spark/breadboard/drawing_match.py",
-  "name": "not-joined inverted",
-  "find": "for end, net in ends[1:] if net != first_net]",
-  "replace": "for end, net in ends[1:] if net == first_net]"
+  "file": "scripts/spark/layout/connected.py",
+  "name": "not_joined inverted",
+  "find": "for name, root in ends[1:] if root != first_root]",
+  "replace": "for name, root in ends[1:] if root == first_root]"
  },
  {
-  "file": "scripts/spark/breadboard/drawing_match.py",
+  "file": "scripts/spark/layout/connected.py",
   "name": "no pair dedup",
   "find": "if other != number and (other, number) not in said:",
   "replace": "if other != number:"
@@ -72,10 +72,10 @@
   "replace": "if False:"
  },
  {
-  "file": "scripts/spark/breadboard/drawing_match.py",
+  "file": "scripts/spark/layout/connected.py",
   "name": "a pin no point names is never checked",
-  "find": "                if net in owner:\n                    end = owner[net][1]",
-  "replace": "                if False:\n                    end = owner[net][1]"
+  "find": "for name, root in roots if root in owner]",
+  "replace": "for name, root in roots if False]"
  },
  {
   "file": "scripts/spark/breadboard/drawing_match.py",
