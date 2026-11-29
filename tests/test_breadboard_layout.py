@@ -36,7 +36,7 @@ from spark.breadboard import part_footprint  # noqa: E402
 from spark.breadboard import place_rules  # noqa: E402
 from spark.breadboard.breadboard_codes import CODES as BREADBOARD_CODES  # noqa: E402
 from spark.core.codes import Code  # noqa: E402
-from spark.layout.placement import NotHereResult, Place, PlaceHoles  # noqa: E402
+from spark.layout.placement import NotHereResult, Place, PlaceHoles, why_not_here  # noqa: E402
 from spark.breadboard.drawing import BreadboardHoleLedger, NotDrawnError, WokwiGeometry, rotate  # noqa: E402
 from spark.breadboard.breadboard_scene import BreadboardSceneMaker  # noqa: E402
 
@@ -211,6 +211,12 @@ class ThePinHolesTest(unittest.TestCase):
         with self.assertRaises(NotDrawnError) as refused:
             drawing.FirstFitPartPlacement(GEOMETRY.with_surface(full)).place("R1", resistor, ledger, 0, ("1", "10t"))
         self.assertEqual((refused.exception.code, refused.exception.subject), ("no_hole_left", "R1"))
+        # the review of #2027: that place is refused because its leg lies on no hole that takes a pin, not by a later rule
+        geometry = GEOMETRY.with_surface(full)
+        footprint = part_footprint.BreadboardFootprints(geometry).of("wokwi-resistor")
+        check = place_rules.breadboard_check(geometry, geometry.part("wokwi-resistor"), 0, ("1", "10t"))
+        here = Place("1", next(hole for hole in full.holes if hole.name == "10t.c"), 270)
+        self.assertEqual(why_not_here(footprint, here, ledger, check), NotHereResult("pin_off_hole", {"pin": "2"}))
 
 
 class TheNewModulesTest(unittest.TestCase):
