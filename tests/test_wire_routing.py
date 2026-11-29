@@ -431,7 +431,7 @@ class TheTrackGridTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.surface = drawing.Surface.load_full()
+        cls.surface = drawing.BreadboardSurface.load_full()
         cls.marks = board_marks.BoardMarks(cls.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
 
     def grid(self, bodies=()):

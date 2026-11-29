@@ -282,7 +282,7 @@ def _drawing_inputs(read):
     if not part_px.get("full_surface"):
         return geometry, catalog
     geometry = geometry.with_part(catalog[wiring_steps.THE_BOARD].type, part_px)
-    return geometry.with_surface(drawing.Surface.load_full()), catalog
+    return geometry.with_surface(drawing.BreadboardSurface.load_full()), catalog
 
 
 def _plan_layout(read):

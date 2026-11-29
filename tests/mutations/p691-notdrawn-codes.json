@@ -1,6 +1,6 @@
 [
  {"file": "scripts/spark/breadboard/drawing.py", "name": "a Wokwi type with no pin positions is told as a planner fault", "find": "wokwi_type, NO_PIN_POSITION,", "replace": "wokwi_type, PLANNER_FAULT,"},
- {"file": "scripts/spark/breadboard/drawing.py", "name": "a hole claimed twice drops its code", "find": "by),\n                           PLANNER_FAULT, hole.name)", "replace": "by),\n                           None, hole.name)"},
+ {"file": "scripts/spark/layout/surface.py", "name": "a hole claimed twice drops its code", "find": "by),\n                           PLANNER_FAULT, hole.name)", "replace": "by),\n                           None, hole.name)"},
  {"file": "scripts/spark/breadboard/drawing.py", "name": "a full row is told as a full board", "find": "% (group, by), ROW_FULL, group)", "replace": "% (group, by), NO_HOLE_LEFT, group)"},
  {"file": "scripts/spark/breadboard/drawing.py", "name": "a full board drops its code", "find": "% by, NO_HOLE_LEFT, by)", "replace": "% by, None, by)"},
  {"file": "scripts/spark/breadboard/drawing.py", "name": "a pin with no position is told as no drawing fact", "find": "(wanted[0], drawn.type), NO_PIN_POSITION,", "replace": "(wanted[0], drawn.type), NO_DRAWING_FACT,"},

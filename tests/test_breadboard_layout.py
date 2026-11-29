@@ -30,7 +30,7 @@ from spark.breadboard import rails  # noqa: E402
 from spark.breadboard import spacing  # noqa: E402
 from spark.breadboard import drawing_match  # noqa: E402
 from spark.breadboard import wokwi_diagram  # noqa: E402
-from spark.breadboard.drawing import HoleLedger, NotDrawnError, WokwiGeometry, rotate  # noqa: E402
+from spark.breadboard.drawing import BreadboardHoleLedger, NotDrawnError, WokwiGeometry, rotate  # noqa: E402
 from spark.breadboard.breadboard_scene import BreadboardSceneMaker  # noqa: E402
 
 XIAO = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
@@ -169,7 +169,7 @@ class TheBreadboardTest(unittest.TestCase):
 
 class TheLedgerTest(unittest.TestCase):
     def test_a_taken_hole_is_refused_and_named(self):
-        ledger = HoleLedger(GEOMETRY.surface)
+        ledger = BreadboardHoleLedger(GEOMETRY.surface)
         hole = GEOMETRY.surface.terminal[0]
         ledger.claim(hole, "board D0")
         with self.assertRaisesRegex(NotDrawnError, "hole 1t.a is taken by board D0") as refused:
@@ -177,10 +177,10 @@ class TheLedgerTest(unittest.TestCase):
         self.assertEqual((refused.exception.code, refused.exception.subject), ("planner_fault", "1t.a"))
 
     def test_a_free_group_lies_right_of_the_column_it_is_given(self):
-        self.assertEqual(HoleLedger(GEOMETRY.surface).claim_free_group(5, "a jumper").column, 6)
+        self.assertEqual(BreadboardHoleLedger(GEOMETRY.surface).claim_free_group(5, "a jumper").column, 6)
 
     def test_a_full_group_and_a_full_board_are_refused(self):
-        ledger = HoleLedger(GEOMETRY.surface)
+        ledger = BreadboardHoleLedger(GEOMETRY.surface)
         for _ in range(5):
             ledger.claim_free_hole("1t", "a jumper")
         with self.assertRaisesRegex(NotDrawnError, "row 1t has no free hole") as full_row:
@@ -279,7 +279,7 @@ def record_inputs(read, surface=None, board=None):
     `board` is a changed copy of the build's board record, `surface` another breadboard."""
     board = board or read.built.board
     part_px, _ = part_shape.find_part_px(board)
-    geometry = GEOMETRY.with_part(board["wokwi_part_type"], part_px).with_surface(surface or drawing.Surface.load_full())
+    geometry = GEOMETRY.with_part(board["wokwi_part_type"], part_px).with_surface(surface or drawing.BreadboardSurface.load_full())
     return geometry, drawing_catalog.describe_parts(read, GEOMETRY)
 
 
@@ -295,7 +295,7 @@ class TheGeometryCopiesTest(unittest.TestCase):
         self.assertEqual((refused.exception.code, refused.exception.subject), ("no_pin_position", "board-x"))
 
     def test_with_surface_returns_a_copy_with_other_holes(self):
-        full = drawing.Surface.load_full()
+        full = drawing.BreadboardSurface.load_full()
         copied = GEOMETRY.with_surface(full)
         self.assertEqual((copied.surface.type, GEOMETRY.surface.type), ("spark-breadboard-full", "wokwi-breadboard-half"))
         self.assertEqual((len(full.terminal), full.rails, full.pitch), (630, ["tp", "tn", "bp", "bn"], 9.6))
@@ -350,7 +350,7 @@ class TheRecordBoardLayoutTest(unittest.TestCase):
         placement = drawing.FirstFitPartPlacement(geometry)
 
         def place(also_taken):
-            ledger = HoleLedger(geometry.surface)
+            ledger = BreadboardHoleLedger(geometry.surface)
             for hole in geometry.surface.terminal:
                 if hole.name.split(".")[1] in "aj" and (not 44 <= hole.column <= 61 or hole.name in also_taken):
                     ledger.claim(hole, "taken")
@@ -392,7 +392,7 @@ class TheRecordBoardLayoutTest(unittest.TestCase):
 
     def test_a_30_column_surface_fits_the_button_and_refuses_the_led(self):
         full = json.loads((ROOT / "data" / "breadboards.json").read_text())["full"]
-        thirty = drawing.Surface(dict(full, columns=30))
+        thirty = drawing.BreadboardSurface(dict(full, columns=30))
         with self.assertRaises(NotDrawnError) as refused:
             drawing.BreadboardPlanner(*record_inputs(self.read, thirty)).plan(self.read.steps)
         self.assertEqual((refused.exception.code, refused.exception.subject), ("no_hole_left", "LedRed5mm"))
@@ -584,7 +584,7 @@ class TheSpaceBetweenPartsTest(unittest.TestCase):
     def test_the_rail_holes_under_a_body_are_taken_and_do_not_refuse_its_place(self):
         # a rail hole has no column (0), so "past the last part" never refuses it (the refuter's defect)
         geometry, catalog = sheet._drawing_inputs(self._read())
-        ledger = HoleLedger(geometry.surface)
+        ledger = BreadboardHoleLedger(geometry.surface)
         placed = drawing.FirstFitPartPlacement(geometry).place("Epaper2in9BwrMhEtLive", catalog["Epaper2in9BwrMhEtLive"],
                                                                ledger, after=29)
         rails = sorted(int(name.split(".")[1]) for name, by in ledger.taken.items()
@@ -603,7 +603,7 @@ class TheSpaceBetweenPartsTest(unittest.TestCase):
     def test_two_jumpers_into_one_row_take_the_hole_toward_their_other_end(self):
         # the jumper from row a takes the upper hole and the one from row j the lower, so their legs never overlap: the
         # walk's two jumpers into the e-paper's VCC before P953, handed the wrong holes; a rail's holes are not handed out
-        holes = {hole.name: hole for hole in drawing.Surface.load_full().holes}
+        holes = {hole.name: hole for hole in drawing.BreadboardSurface.load_full().holes}
         jumpers = [drawing.Jumper(holes["7b.j"], holes["49b.f"], 3), drawing.Jumper(holes["11t.a"], holes["49b.g"], 4),
                    drawing.Jumper(holes["9b.j"], holes["bp.7"], 5), drawing.Jumper(holes["12t.a"], holes["bp.3"], 6)]
         ends = {jumper.step: (jumper.one.name, jumper.other.name) for jumper in spacing.ends_toward_their_runs(jumpers)}
@@ -616,7 +616,7 @@ class TheSpaceBetweenPartsTest(unittest.TestCase):
         # on 40 columns the button still keeps its 4 columns from the board, and the LED does not: it goes in by the old
         # rule, 2 columns after the button's last pin. P960: a resistor covers the holes between its legs, so R1 no
         # longer stands over the LED's A leg. It lies flat, closer than 4 columns, and is named crowded too.
-        layout = drawing.BreadboardPlanner(*record_inputs(read, drawing.Surface(dict(full, columns=40)))).plan(read.steps)
+        layout = drawing.BreadboardPlanner(*record_inputs(read, drawing.BreadboardSurface(dict(full, columns=40)))).plan(read.steps)
         self.assertEqual(layout.crowded, ("LedRed5mm", "R1"))
         with in_store():
             crowded = sheet.sheet(RECORD_BOARD / "requirements.json", read=read,
@@ -633,7 +633,7 @@ class TheSpaceBetweenPartsTest(unittest.TestCase):
         read = self._read()
         geometry, catalog = sheet._drawing_inputs(read)
         for columns in (60, 58):
-            surface = drawing.Surface(dict(full, columns=columns))
+            surface = drawing.BreadboardSurface(dict(full, columns=columns))
             planner = drawing.BreadboardPlanner(geometry.with_surface(surface), catalog)
             with self.subTest(columns=columns):
                 if columns == 58:
@@ -649,12 +649,12 @@ class TheSpaceBetweenPartsTest(unittest.TestCase):
                 self.assertLessEqual(box.right, max(hole.x for hole in surface.terminal) + surface.pitch / 2)
 
     def test_a_free_row_for_a_jumper_lies_right_of_the_space_or_by_the_old_rule_when_none_is_left(self):
-        geometry = GEOMETRY.with_surface(drawing.Surface.load_full())
+        geometry = GEOMETRY.with_surface(drawing.BreadboardSurface.load_full())
         room = spacing.BodySpacing(geometry)
         room.after, room.close = 50, 40
-        self.assertEqual(room.free_after(HoleLedger(geometry.surface)), 50)
+        self.assertEqual(room.free_after(BreadboardHoleLedger(geometry.surface)), 50)
         room.after = 63  # no column lies right of the last one
-        self.assertEqual(room.free_after(HoleLedger(geometry.surface)), 40)
+        self.assertEqual(room.free_after(BreadboardHoleLedger(geometry.surface)), 40)
 
     def _read(self):
         with in_store():
@@ -677,7 +677,7 @@ class TheRailSeatingTest(unittest.TestCase):
                 if not jumper.other.column}
 
     def test_power_takes_the_plus_rail_of_the_side_of_most_ends(self):
-        surface = drawing.Surface.load_full()
+        surface = drawing.BreadboardSurface.load_full()
         self.assertEqual(rails.RailSeating(surface).group("3V3", "+", ["b", "t", "b"]), "bp")
         # the walk: board 3V3 in row j, 3V3_2 in row a, the e-paper's VCC in row j: all three to the bottom + rail
         walk = self.rail_jumpers("walk-c6")
@@ -685,25 +685,25 @@ class TheRailSeatingTest(unittest.TestCase):
                          {3: "bp", 4: "bp", 5: "bp", 8: "bn", 9: "bn"})
 
     def test_a_tie_takes_the_first_end_s_side(self):
-        surface = drawing.Surface.load_full()
+        surface = drawing.BreadboardSurface.load_full()
         self.assertEqual(rails.RailSeating(surface).group("3V3", "+", ["t", "b"]), "tp")
         self.assertEqual(rails.RailSeating(surface).group("GND", "-", ["b", "t"]), "bn")
         # the e-paper fixture: board 3V3 in row j (P1334: the 14-pin row on the left), the e-paper's VCC in row f, so the bottom + rail
         self.assertEqual({one.split(".")[0] for _, one in self.rail_jumpers("epaper").values()}, {"bp", "bn"})
 
     def test_a_second_power_mark_takes_the_other_side(self):
-        seating = rails.RailSeating(drawing.Surface.load_full())
+        seating = rails.RailSeating(drawing.BreadboardSurface.load_full())
         self.assertEqual([seating.group("3V3", "+", ["b"]), seating.group("5V", "+", ["b"]),
                           seating.group("GND", "-", ["t"])], ["bp", "tp", "tn"])
 
     def test_a_third_power_mark_is_not_drawn_yet(self):
-        seating = rails.RailSeating(drawing.Surface.load_full())
+        seating = rails.RailSeating(drawing.BreadboardSurface.load_full())
         seating.group("3V3", "+", ["b"])
         seating.group("5V", "+", ["t"])
         self.assertIsNone(seating.group("VBAT", "+", ["b"]))
         # the planner says so by name: the XIAO on a half board whose only rails are + rails, so GND has none
         read = xiao_read()
-        surface = drawing.Surface(dict(GEOMETRY.data["breadboard"], rails_y={"tp": 12.3, "bp": 186.3}))
+        surface = drawing.BreadboardSurface(dict(GEOMETRY.data["breadboard"], rails_y={"tp": 12.3, "bp": 186.3}))
         planner = drawing.BreadboardPlanner(GEOMETRY.with_surface(surface), drawing_catalog.describe_parts(read, GEOMETRY))
         with self.assertRaises(NotDrawnError) as refused:
             planner.plan(read.steps)
@@ -778,7 +778,7 @@ class TheRailSeatingTest(unittest.TestCase):
         catalog = drawing_catalog.describe_parts(read, GEOMETRY)
         catalog["R2"] = catalog["R1"]
         steps = pulled_down(read, also="TactileButton A")
-        narrow = GEOMETRY.with_surface(drawing.Surface(dict(GEOMETRY.data["breadboard"], columns=26)))
+        narrow = GEOMETRY.with_surface(drawing.BreadboardSurface(dict(GEOMETRY.data["breadboard"], columns=26)))
         layout = drawing.BreadboardPlanner(narrow, catalog).plan(steps)
         self.assertLessEqual({"R1", "R2"}, {part.id for part in layout.parts})
         self.assertEqual(drawing_match.DrawnNets(layout, layout.geometry).differences(steps.points, catalog), [])
@@ -1069,7 +1069,7 @@ class WhatIsNotDrawnTest(unittest.TestCase):
         end = wiring_steps.End("part", "X", "X 9", "X, pin 9", "9")
         catalog = {"X": drawing.DrawnPart("board-x", {}, {"9": "P9"})}
         for refuse, expected in (
-                (lambda: drawing.FirstFitPartPlacement(geometry).place("X", catalog["X"], HoleLedger(geometry.surface)),
+                (lambda: drawing.FirstFitPartPlacement(geometry).place("X", catalog["X"], BreadboardHoleLedger(geometry.surface)),
                  ("no_pin_position", "board-x")),
                 (lambda: drawing.end_pin(end, {"X": drawing.DrawnPart("board-x", {}, {})}), ("no_wokwi_pin", "X 9")),
                 (lambda: drawing.end_group(end, {}, catalog), ("planner_fault", "X 9"))):
@@ -1084,7 +1084,7 @@ class WhatIsNotDrawnTest(unittest.TestCase):
                     if step.act == wiring_steps.JOIN)
         planner = drawing.BreadboardPlanner(GEOMETRY, drawing_catalog.describe_parts(read, GEOMETRY))
         with self.assertRaisesRegex(NotDrawnError, "R1 joins a row that is never placed") as refused:
-            planner._place_resistors([step], {}, HoleLedger(GEOMETRY.surface), 1)
+            planner._place_resistors([step], {}, BreadboardHoleLedger(GEOMETRY.surface), 1)
         self.assertEqual((refused.exception.code, refused.exception.subject), ("planner_fault", "R1"))
 
     def test_a_resistor_value_is_in_ohms(self):
@@ -1134,7 +1134,7 @@ class TheBodySpanTest(unittest.TestCase):
                 continue
             one = mock.Mock(built=mock.Mock(board=read.built.board, parts=[record]), resistors={})
             catalog = drawing_catalog.describe_parts(one, GEOMETRY)
-            geometry = GEOMETRY.with_surface(drawing.Surface.load_full())
+            geometry = GEOMETRY.with_surface(drawing.BreadboardSurface.load_full())
             try:
                 for wokwi_type, part_px in drawing_catalog.record_parts(one).items():
                     geometry = geometry.with_part(wokwi_type, part_px)
@@ -1145,7 +1145,7 @@ class TheBodySpanTest(unittest.TestCase):
             if not component:
                 undrawn[record["id"]] = NO_ROAD
                 continue
-            ledger = HoleLedger(geometry.surface)
+            ledger = BreadboardHoleLedger(geometry.surface)
             try:
                 placed[record["id"]] = (drawing.FirstFitPartPlacement(geometry).place(record["id"], catalog[component[0]], ledger),
                                         record)
