@@ -201,9 +201,10 @@ classDiagram
   class SurfaceKind {
     <<Strategy>>
     read(project)
-    surface(read, entry)
-    plan(read, surface, placement, join_router)
-    hole_words(hole)
+    plan(project, read)
+    scene(read, plan, all_holes, svg)
+    findings(plan)
+    notes(plan)
   }
   class Footprint {
     <<Value>>
@@ -265,6 +266,8 @@ classDiagram
   ConnectedGroups ..> Join
   PartPlacement ..> Footprint
 ```
+
+`SurfaceKind` holds L1's five methods (P1237): `read(project)`, `plan(project, read)`, `scene(read, plan, all_holes, svg)`, `findings(plan)` and `notes(plan)`. The other three of this design, `surface(read, entry)`, `plan(read, surface, placement, join_router)` and `hole_words(hole)`, come with row 14, the perfboard.
 
 ### The Surface
 
