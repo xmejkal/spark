@@ -764,6 +764,15 @@ class RunOperationTest(unittest.TestCase):
             code = run_cli(TEXT, NoJson(), [], outside_builder=None, outside=FakeOutsideWorld())
         self.assertEqual((code, out.getvalue()), (0, "a line\n"))
 
+    def test_a_note_of_subject_and_sentence_shows_its_sentence_in_the_text_view(self):
+        # P1237 L3, the review of #2031: a note is a str or {subject, code, sentence} (C2); the text view says the sentence
+        result = OperationResult({}, notes=[{"subject": "breadboard.md", "sentence": "The sheet is not rebuilt yet."}, "plain"],
+                                 headline=Headline("kept", Headline.of_status("ok")))
+        text = TextReport.render(result)
+        self.assertIn("    The sheet is not rebuilt yet.", text.splitlines())
+        self.assertIn("    plain", text.splitlines())
+        self.assertNotIn("subject", text)
+
     def test_the_renderers_decide_nothing_again(self):
         result = OperationResult({"a": 1}, [PROBLEM], lines=["one", "two"])
         self.assertEqual(TextReport.render(result), "one\ntwo")

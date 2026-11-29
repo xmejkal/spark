@@ -13,7 +13,7 @@ from pathlib import Path
 from spark.core.codes import BAD_ARGUMENT
 from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
-from spark.core.outcomes import PROBLEMS
+from spark.core.outcomes import OK, PROBLEMS
 from spark.core.result import Finding, Headline, NextStep, OperationResult
 from spark.core.text_guards import printable
 from spark.flow.offer_steps import build_step, whole
@@ -32,6 +32,9 @@ TURNS = (0, 90, 180, 270)
 MIX_FIX = "move a part with --part, --pin, --hole and --turn, or put it back with --clear (with --part for one part)"
 #: The status line of a proposal that does not stand: the finding under it says why.
 REFUSED_EDIT_HEADLINE = "nothing is kept: the place check refuses this edit"
+#: The status lines of a standing proposal: a dry run's, whose Next is the write, and a write's, whose Next is the build.
+STANDS_HEADLINE = "the edit stands: the next line keeps it in .spark/layout-edits.json"
+WRITTEN_HEADLINE = "the edit is kept in .spark/layout-edits.json: the next build draws it"
 
 
 def save(project, edits):
@@ -182,7 +185,8 @@ layout.py show."""
                 "written": not dry_run}
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit), words.KEEP_WHY, (READS, WRITES), False)
-            return OperationResult(data, [], next=[step], lines=[tell])
+            return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))
         notes = [{"subject": "breadboard.md", "sentence": words.NOT_REBUILT}]
-        return OperationResult(data, [], next=[build_step(project)], lines=[tell, words.NOT_REBUILT], notes=notes)
+        return OperationResult(data, [], next=[build_step(project)], lines=[tell], notes=notes,
+                               headline=Headline(WRITTEN_HEADLINE, Headline.of_status(OK)))
 # --- end MVP ---

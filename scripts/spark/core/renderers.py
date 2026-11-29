@@ -265,7 +265,8 @@ class TextReport:
         headline = result.headline
         lines = [cls.status_line(result, style, tool), []]
         lines += [[(line, "fact")] for line in result.lines]
-        notes = list(result.notes or ()) + list(headline.text_notes)
+        # a note is a str or {subject, code, sentence} (C2): the text view says its sentence (P1237 L3)
+        notes = [note["sentence"] if isinstance(note, dict) else note for note in result.notes or ()] + list(headline.text_notes)
         blocks = [TextReport.findings_block(result.findings, headline),
                   TextReport.section("Note", [[("    " + printable(note), "quiet")] for note in notes]), TextReport.next_block(result)]
         for block in blocks:

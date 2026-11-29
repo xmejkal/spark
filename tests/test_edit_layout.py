@@ -103,6 +103,16 @@ class ADryRunTest(unittest.TestCase):
         self.assertEqual(moved["TactileButton"]["after"], ["50t.e", "48t.e", "50b.f", "48b.f"])
         self.assertTrue({6, 9} <= {join["step"] for join in data["changed"]["joins"]})
 
+    def test_the_text_view_ends_with_the_write_with_no_dry_run(self):
+        # the review of #2031: the text view shows the exact write in its Next block
+        lines = [line.strip() for line in text_of(["edit", "--project", str(self.project), "--dry-run"] + MOVE).splitlines()
+                 if line.strip()]
+        self.assertTrue(lines[-1].endswith("layout.py edit --project %s --surface breadboard --part TactileButton --pin 1.l "
+                                           "--hole 50t.e --turn 90" % self.project.resolve()) or
+                        lines[-1].endswith("--part TactileButton --pin 1.l --hole 50t.e --turn 90"), lines[-1])
+        self.assertIn("layout.py edit", lines[-1])
+        self.assertNotIn("--dry-run", lines[-1])
+
     def test_the_text_view_s_tell_line_is_data_tell_byte_for_byte(self):
         lines = text_of(["edit", "--project", str(self.project), "--dry-run"] + MOVE).splitlines()
         self.assertIn(self.envelope["data"]["tell"], lines)
