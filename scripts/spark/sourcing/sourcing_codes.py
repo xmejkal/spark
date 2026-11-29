@@ -67,10 +67,18 @@ NO_TOP_VIEW = codes.Code("no_top_view", "the maker's page has no picture in its 
                    NO_VENDOR_FINDER.fix)
 NO_DIMENSION_DRAWING = codes.Code("no_dimension_drawing", "the maker's page lists no document named \"Dimension\" on dfrobot.com, so no dimension drawing was kept",
                             "keep a dimension drawing from another page of the maker with parts.py --keep FILE --url URL")
+#: passage_index: why a search over the passage index does not run (P1415). Each fix rebuilds it, but the one of a
+#: Python with no FTS5.
+NO_PASSAGE_INDEX = codes.Code("no_passage_index", "the store holds no passage index, or an empty one",
+                        "parts.py --index-passages")
+PASSAGE_INDEX_OLDER = codes.Code("passage_index_older", "the passage index is older: a record changed, came or went since it was built",
+                           "parts.py --index-passages")
+NO_FTS5 = codes.Code("no_fts5", "this Python's SQLite has no FTS5, so no keyword search runs",
+               "run spark with a Python whose sqlite3 has FTS5 (macOS's own and python.org's have it)")
 
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (
     NO_SUCH_PART, LIBRARY_RECORD, OTHER_PROJECT_RECORD, PART_CONTRACT_BROKEN, PROMOTION_WOULD_OVERWRITE, STEP_LINE_BROKEN, NO_STEP_MARKED, STEP_WITHOUT_SESSION,
     NO_TRANSCRIPT, TRANSCRIPT_UNREADABLE, TRANSCRIPT_ENDS_EARLY, UNKNOWN_MATCHER, NO_SKU, NO_DOCUMENT_LIST, MORE_DOCUMENTS,
-    NO_VENDOR_FINDER, NO_TOP_VIEW, NO_DIMENSION_DRAWING)}
+    NO_VENDOR_FINDER, NO_TOP_VIEW, NO_DIMENSION_DRAWING, NO_PASSAGE_INDEX, PASSAGE_INDEX_OLDER, NO_FTS5)}
 # --- end MVP ---
