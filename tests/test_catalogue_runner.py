@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from fakes import FakeReporter  # noqa: E402
 from test_core import SOMEONE, TOOL, Masked, ReadsOnly, Reporting, Toy, Writing  # noqa: E402
-from spark.core import codes, outcomes  # noqa: E402
+from spark.core import outcomes  # noqa: E402
 from spark.core.catalogue_runner import CatalogueRunner, EnvelopeResult, LocalServerRunPolicy, RunPolicy  # noqa: E402
 from spark.core.describe_operations import DescribeOperations  # noqa: E402
 from spark.core.events import BEGIN, LINE  # noqa: E402
@@ -33,6 +33,13 @@ from spark.core.text_guards import guard_lines  # noqa: E402
 
 #: The keys of the full envelope, which every answer of the runner holds, a refusal too.
 KEYS = sorted(full_envelope(OperationResult(), "t", "o"))
+#: The words and the fixes of the refusals, as an agent reads them: literals, so a test never takes the code's own text.
+NOT_SERVED, BAD_ARGUMENT = "not_served", "bad_argument"
+PICK_ONE = "pick one of the operations this frontend lists"
+NO_PATH = "leave out every path: this frontend sets the project and takes no other path"
+SEND_WITH_YES = "ask the person, then send the run again with yes set to true"
+AS_THE_SCHEMA = "give the values as the operation's input schema lists them"
+REPORT_IT = "report this to the spark maintainers with the stderr traceback"
 
 
 class NoProject(Operation):
@@ -83,37 +90,37 @@ class TheRefusalsTest(unittest.TestCase):
         return envelope["unchecked"][0]
 
     def test_an_op_off_the_registry_is_not_served(self):
-        item = self.refused(runner().run("deploy", {}), codes.NOT_SERVED, "deploy")
-        self.assertEqual(item["fix"], codes.NOT_SERVED.fix)
+        item = self.refused(runner().run("deploy", {}), NOT_SERVED, "deploy")
+        self.assertEqual(item["fix"], PICK_ONE)
         self.assertIn("deploy", item["sentence"])
 
     def test_an_op_that_is_no_str_is_not_served(self):
         for op in (["toy"], 3, None):
             with self.subTest(op=op):
-                self.refused(runner().run(op, {}), codes.NOT_SERVED, str(op))
+                self.refused(runner().run(op, {}), NOT_SERVED, str(op))
 
     def test_an_op_that_takes_no_preset_key_is_not_served(self):
         item = self.refused(runner({"no-project": NoProject}, policy=Preset()).run("no-project", {"where": "elsewhere"}),
-                            codes.NOT_SERVED, "no-project")
-        self.assertEqual(item["fix"], codes.NOT_SERVED.fix)
+                            NOT_SERVED, "no-project")
+        self.assertEqual(item["fix"], PICK_ONE)
         self.assertIn("project", item["sentence"])
 
     def test_values_that_are_no_json_object_are_a_bad_argument_with_the_variant_s_fix(self):
         for values in (["--what", "ok"], "what=ok", 3):
             with self.subTest(values=values):
-                item = self.refused(runner().run("toy", values), codes.BAD_ARGUMENT, "toy")
-                self.assertEqual(item["fix"], codes.BAD_ARGUMENT_VALUES.fix)
+                item = self.refused(runner().run("toy", values), BAD_ARGUMENT, "toy")
+                self.assertEqual(item["fix"], AS_THE_SCHEMA)
 
     def test_a_key_no_argument_takes_is_a_bad_argument_with_the_variant_s_fix(self):
         for values in ({"colour": "red"}, {"json": True}):
             with self.subTest(values=values):
-                item = self.refused(runner().run("toy", values), codes.BAD_ARGUMENT, "toy")
-                self.assertEqual(item["fix"], codes.BAD_ARGUMENT_VALUES.fix)
+                item = self.refused(runner().run("toy", values), BAD_ARGUMENT, "toy")
+                self.assertEqual(item["fix"], AS_THE_SCHEMA)
                 self.assertIn(sorted(values)[0], item["sentence"])
 
     def test_a_value_the_parser_refuses_is_a_bad_argument(self):
-        item = self.refused(runner().run("toy", {"left": True, "right": True}), codes.BAD_ARGUMENT, "toy")
-        self.assertEqual(item["fix"], codes.BAD_ARGUMENT_VALUES.fix)
+        item = self.refused(runner().run("toy", {"left": True, "right": True}), BAD_ARGUMENT, "toy")
+        self.assertEqual(item["fix"], AS_THE_SCHEMA)
 
     def test_values_none_are_no_values(self):
         asked = []
@@ -179,8 +186,8 @@ class TheRunTest(unittest.TestCase):
 
     def test_a_crash_s_traceback_is_in_the_diagnostics_guarded_and_never_in_the_envelope(self):
         answer = runner(outside_for=the_toy_s_builder([])).run("toy", {"what": "crash"})
-        self.assertEqual(answer.envelope["unchecked"][0]["code"], codes.CRASH)
-        self.assertEqual(answer.diagnostics[:2], ["toy: crashed, RuntimeError", codes.CRASH.fix])
+        self.assertEqual(answer.envelope["unchecked"][0]["code"], "crash")
+        self.assertEqual(answer.diagnostics[:2], ["toy: crashed, RuntimeError", REPORT_IT])
         self.assertIn("RuntimeError: boom at /opt/someone/project", answer.diagnostics)
         self.assertEqual(answer.diagnostics, guard_lines("\n".join(answer.diagnostics)).split("\n"))
         self.assertNotIn("boom", json.dumps(answer.envelope))
@@ -264,8 +271,8 @@ class TheLocalServerPolicyTest(unittest.TestCase):
     def test_a_write_with_no_yes_or_a_yes_that_is_not_true_is_not_served_with_the_yes_fix(self):
         for yes in (False, "true", 1, None):
             with self.subTest(yes=yes):
-                item = TheRefusalsTest.refused(self, self.local({"writing": Writing}).run("writing", {}, yes=yes), codes.NOT_SERVED, "writing")
-                self.assertEqual(item["fix"], codes.NOT_SERVED_NEEDS_YES.fix)
+                item = TheRefusalsTest.refused(self, self.local({"writing": Writing}).run("writing", {}, yes=yes), NOT_SERVED, "writing")
+                self.assertEqual(item["fix"], SEND_WITH_YES)
 
     def test_a_write_with_yes_true_runs(self):
         asked = []
@@ -279,20 +286,20 @@ class TheLocalServerPolicyTest(unittest.TestCase):
     def test_a_run_beyond_reads_and_writes_is_not_served_with_yes_true_too(self):
         for yes in (True, False):
             with self.subTest(yes=yes):
-                item = TheRefusalsTest.refused(self, self.local({"running": Running}).run("running", {}, yes=yes), codes.NOT_SERVED, "running")
-                self.assertEqual(item["fix"], codes.NOT_SERVED.fix)
+                item = TheRefusalsTest.refused(self, self.local({"running": Running}).run("running", {}, yes=yes), NOT_SERVED, "running")
+                self.assertEqual(item["fix"], PICK_ONE)
                 self.assertIn("runs", item["sentence"])
 
     def test_a_project_in_the_request_is_not_served_with_the_path_fix(self):
         for project in ("elsewhere", "server-p"):
             with self.subTest(project=project):
-                item = TheRefusalsTest.refused(self, self.local({"toy": Toy}).run("toy", {"project": project}), codes.NOT_SERVED, "toy")
-                self.assertEqual(item["fix"], codes.NOT_SERVED_PATH.fix)
+                item = TheRefusalsTest.refused(self, self.local({"toy": Toy}).run("toy", {"project": project}), NOT_SERVED, "toy")
+                self.assertEqual(item["fix"], NO_PATH)
                 self.assertIn("project", item["sentence"])
 
     def test_an_operation_that_takes_no_project_is_not_served(self):
-        item = TheRefusalsTest.refused(self, self.local({"no-project": NoProject}).run("no-project", {"where": "x"}), codes.NOT_SERVED, "no-project")
-        self.assertEqual(item["fix"], codes.NOT_SERVED.fix)
+        item = TheRefusalsTest.refused(self, self.local({"no-project": NoProject}).run("no-project", {"where": "x"}), NOT_SERVED, "no-project")
+        self.assertEqual(item["fix"], PICK_ONE)
 
 
 class TheConsentSeamTest(unittest.TestCase):

@@ -162,16 +162,16 @@ class CodesTest(unittest.TestCase):
                                                "undeclared_effect", "unknown_reply"])
 
     def test_a_frontend_s_refusals_are_codes_with_their_fix_and_the_variants_share_their_parent_s_word(self):
-        # P1402: a run that a frontend does not serve, and a value that is no JSON object or that no Argument takes
-        variants = ((codes.NOT_SERVED_PATH, codes.NOT_SERVED), (codes.NOT_SERVED_NEEDS_YES, codes.NOT_SERVED),
-                    (codes.BAD_ARGUMENT_VALUES, codes.BAD_ARGUMENT))
-        for code in (codes.NOT_SERVED,) + tuple(variant for variant, _ in variants):
-            self.assertEqual((type(code), codes.fix_of(code) == code.fix, "%" in code.fix), (Code, True, False), code)
-        self.assertEqual([(str(variant), variant.meaning) for variant, _ in variants], [(str(parent), parent.meaning) for _, parent in variants])
-        self.assertEqual(len({code.fix for code in (codes.NOT_SERVED, codes.NOT_SERVED_PATH, codes.NOT_SERVED_NEEDS_YES)}), 3)
-        self.assertIn("yes set to true", codes.NOT_SERVED_NEEDS_YES.fix)
-        self.assertEqual([code for code in (codes.NOT_SERVED, codes.NOT_SERVED_PATH, codes.NOT_SERVED_NEEDS_YES, codes.BAD_ARGUMENT_VALUES)
-                          if "describe" in code.fix or "/api" in code.fix], [])
+        # P1402: a run that a frontend does not serve, and values that are no JSON object or that no Argument takes. Each
+        # is pinned to its literal word, meaning and fix: a variant keeps its parent's word and meaning, no fix is a
+        # template, and none names a command or a route, since a core fix is every frontend's
+        served, bad = "a run that this frontend does not serve", "an argument that the script cannot run with"
+        self.assertEqual([(type(code), str(code), code.meaning, code.fix)
+                          for code in (codes.NOT_SERVED, codes.NOT_SERVED_PATH, codes.NOT_SERVED_NEEDS_YES, codes.BAD_ARGUMENT_VALUES)],
+                         [(Code, "not_served", served, "pick one of the operations this frontend lists"),
+                          (Code, "not_served", served, "leave out every path: this frontend sets the project and takes no other path"),
+                          (Code, "not_served", served, "ask the person, then send the run again with yes set to true"),
+                          (Code, "bad_argument", bad, "give the values as the operation's input schema lists them")])
 
 
 class CodeTest(unittest.TestCase):

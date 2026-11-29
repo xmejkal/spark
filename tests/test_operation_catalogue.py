@@ -33,7 +33,7 @@ import parts  # noqa: E402
 from fakes import FakeOutsideWorld  # noqa: E402
 from planted_tree import planted  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
-from spark.core import codes, outcomes  # noqa: E402
+from spark.core import outcomes  # noqa: E402
 from spark.core.catalogue_runner import CatalogueRunner, RunPolicy  # noqa: E402
 from spark.core.describe_operations import DescribeOperations, summary_of  # noqa: E402
 from spark.core.operation import Operation  # noqa: E402
@@ -300,7 +300,7 @@ class RefuseAll(RunPolicy):
     """Strategy: a RunPolicy that refuses every run, so the runner builds no world."""
 
     def why_not(self, operation, given, effects, yes):
-        return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED, "refused by the test")
+        return Finding.of(outcomes.COULD_NOT_RUN, None, "not_served", "refused by the test", "the test's fix")
 
 
 class TheRunnerRoundTripTest(unittest.TestCase):
@@ -348,7 +348,7 @@ class TheRunnerRoundTripTest(unittest.TestCase):
             with self.subTest(op=op):
                 envelope = runner.run(op, full).envelope
                 self.assertEqual((len(envelope), envelope["op"], envelope["status"], [item["code"] for item in envelope["unchecked"]]),
-                                 (11, op, outcomes.COULD_NOT_RUN, [codes.NOT_SERVED]))
+                                 (11, op, outcomes.COULD_NOT_RUN, ["not_served"]))
                 self.assertEqual(envelope["unchecked"][0]["sentence"], "refused by the test")
         self.assertEqual([one["op"] for one in runner.describe()["operations"]], list(operation_catalogue.CATALOGUE))
         self.assertGreaterEqual(len(operation_catalogue.CATALOGUE), 54)
