@@ -30,7 +30,7 @@ Wokwi was shown.
 
 Each wire in the picture goes around the parts, never over a part's body (P953): out of its hole along the column,
 then only on tracks half a pitch between the rows and columns of holes, with at most 4 bends, one pitch from the wire
-beside it, and across another only at a right angle. It keeps off the track spots closer than `END_CLEARANCE_PX` (5.8 px) to another wire's end, where the picture
+beside it, and across another only at a right angle. It keeps off the track spots closer than `TrackWeights`' end clearance (5.8 px) to another wire's end, where the picture
 draws it, because a wire there would touch the end's dot. It also keeps off the 2 spots along that end's column. On
 the grid, these are the 4 spots beside the end, and a turn at a diagonal spot is allowed. Off the grid, a diagonal spot
 that close is kept too. A crossing stays a pitch from every end, also from a rail end off the grid. A

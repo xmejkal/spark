@@ -59,7 +59,7 @@ Words for finding a tool ([P1264](https://github.com/xmejkal/spark/issues/1823))
 
 Words for the layout of a board of holes ([P1236](https://github.com/xmejkal/spark/issues/1789)). The design of
 [P1352](https://github.com/xmejkal/spark/issues/1939) (`docs/discovery/2026-11-28-perfboard-step/design.md`) chose them.
-Only `BreadboardLayout`, `PillLayout`, `PadLabelLayout`, `Jumper` and the breadboard's `Surface` are in the code today.
+Only `BreadboardLayout`, `PillLayout`, `PadLabelLayout`, `Jumper`, `TrackWeights` and the breadboard's `Surface` are in the code today.
 Each other word is planned, and its row says so. "Cost" is not one of them, because cost means money.
 
 | Word | Means | It is not | Where |
@@ -73,5 +73,5 @@ Each other word is planned, and its row says so. "Cost" is not one of them, beca
 | layout edit | one change of the person to a plan, in hole names: a `PartEdit` or a `JoinEdit`. Planned | a kept step, a take-back | planned: `edit-layout` |
 | join | one connection between holes on a surface, of the kind `jumper`, `bare-wire` or `bridge`. Planned as `Join` and `JoinRouter` | a string join; a net; pads joined inside a board (`JoinedPads`, `records/board_pads.py:40`; `JoinedPins`, `design/pin_assigner.py:177`; a surface's group). `bridge` is no USB-serial chip (`bench/known_board.py:47`), no H-bridge (`design/netlist.py:18`). | planned: the module `joins` of `spark.layout`; `drawing.Jumper` |
 | footprint | a part's pins as whole-hole offsets per turn and the cells its body covers. Planned as `Footprint` in `spark.layout` | the KiCad footprint of a board (`footprint_emitter.py`, the footprint stage) | planned: the module `footprint` of `spark.layout` |
-| weights | the numbers that tune a router's search (`TrackWeights` also holds clearances and a budget; `JoinWeights`). Planned | cost, which means money; a font weight (`PartCaption.WEIGHT`, `part_captions.py:37`); `matching.WEIGHTS`, the match's word shares, a different thing | planned: `breadboard`, `perfboard` |
+| weights | the numbers that tune a router's search (`TrackWeights` also holds clearances and a budget; `JoinWeights`). `TrackWeights` is in the code (P1356); `JoinWeights` is planned | cost, which means money; a font weight (`PartCaption.WEIGHT`, `part_captions.py:37`); `matching.WEIGHTS`, the match's word shares, a different thing | `breadboard/wire_routing.py`, and planned: `perfboard` |
 | `show-layout`, `plan-layout`, `edit-layout` | the three Operations on a layout: read it, plan it, change it by a layout edit. Planned, in the catalogue when P1352's PRs land | `show` (`parts.py --show`, a part record, `sourcing/show_part.py:23`), `show-bench`, `show-flow` | planned: `operation_catalogue` |

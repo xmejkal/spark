@@ -165,7 +165,7 @@ class TheRoutesTest(unittest.TestCase):
 
     def test_no_wire_kept_to_the_rules_passes_beside_another_jumper_s_end(self):
         # an end's dot is 6.8 px wide with its ring, and a wire's white edge reaches 2 px, so a wire closer than
-        # END_CLEARANCE_PX touches it and looks joined
+        # `TrackWeights`' end clearance touches it and looks joined
         for fixture, layout, _, jumper, path in self.each_path():
             if path.fallback:
                 continue
