@@ -57,9 +57,17 @@ Words for finding a tool ([P1264](https://github.com/xmejkal/spark/issues/1823))
 | the tool's Python | the Python that holds a Python tool's module. It is the running Python first, else the one that the entry's `exe` on the PATH runs | `tool_python.ToolPython.python` |
 | `exe` | the executable that spark looks for on the PATH. Required for a `path` or `npm` entry, optional for a `python` one. An empty `exe` means no PATH lookup | `data/tools.json`, `KIND_NEEDS` |
 
+Words for a built circuit ([P1380](https://github.com/xmejkal/spark/issues/1984)), in `spark.design`.
+
+| Word | Means | It is not | Where |
+|---|---|---|---|
+| built circuit | `BuiltCircuit(design, circuit, resistors)`, which `read_built` gives: one finished build of a design. `design` is the loaded requirements, `circuit` the elements of circuit.json, `resistors` their tags | the build's run or a build stage. `sheet.Read`, which adds the breadboard's steps | `design/built_circuit.py` |
+| point | `Point(members, nets)`: the ports that the traces and nets of the circuit join (`circuit_ends.points`) | a connected group or a hole. `StepPoint`, the breadboard's point with its named ends, its supply and its rail flag | `design/circuit_ends.py` |
+| end | `End`: one end of a point as a person finds it on the bench. Its kind is `board`, `part` or `resistor`. A join's `ends` hold its `name` | a hole, or a jumper's `one` and `other`. Its kind is no surface kind and no join's kind (`jumper`, `bare-wire`, `bridge`) | `design/circuit_ends.py` |
+
 Words for the layout of a board of holes ([P1236](https://github.com/xmejkal/spark/issues/1789)). The design of
 [P1352](https://github.com/xmejkal/spark/issues/1939) (`docs/discovery/2026-11-28-perfboard-step/design.md`) chose them.
-Only `BreadboardLayout`, `PillLayout`, `PadLabelLayout`, `Jumper`, `TrackWeights`, `LayoutError`, `HoleLedger`, `Surface`, `Hole`, `Join`, `JoinRouter`, `ConnectedGroups` and `DisjointSets` in `spark.layout` and `BreadboardSurface` in `drawing.py` are in the code today.
+Only `BreadboardLayout`, `PillLayout`, `PadLabelLayout`, `Jumper`, `TrackWeights`, `LayoutError`, `HoleLedger`, `Surface`, `Hole`, `Join`, `JoinRouter` and `ConnectedGroups` in `spark.layout`, `DisjointSets` in `spark.core` (P1380) and `BreadboardSurface` in `drawing.py` are in the code today.
 Each other word is planned, and its row says so. "Cost" is not one of them, because cost means money.
 
 | Word | Means | It is not | Where |
@@ -74,7 +82,7 @@ Each other word is planned, and its row says so. "Cost" is not one of them, beca
 | layout edit | one change of the person to a plan, in hole names: a `PartEdit` or a `JoinEdit`. Planned | a kept step, a take-back | planned: `edit-layout` |
 | join | one connection between holes on a surface, of the kind `jumper`, `bare-wire` or `bridge`. `Join(kind, holes, ends)` is in `spark.layout.joins` (P1355), read as every hole it touches. `ends` are the names of one or two ends, or the rail, never holes. A `JoinRouter` gives a plan's joins (P1379) | a string join; a net; pads joined inside a board (`JoinedPads`, `records/board_pads.py:40`; `JoinedPins`, `design/pin_assigner.py:177`; a surface's group). `bridge` is no USB-serial chip (`bench/known_board.py:47`), no H-bridge (`design/netlist.py:18`). | `layout/joins.py`; the breadboard's `drawing.Jumper` (a Join's three names) and its routers `StepJumperJoinRouter` and `kept_moves.KeepMovesJoinRouter` |
 | join router | the Strategy `JoinRouter` that gives a plan's joins: `route(wanted, ledger)` (P1379) | the picture's jumper router (`wire_routing.JumperRouter`, each jumper's drawn path in px); a jumper's `route`, Wokwi's bends | `layout/joins.py` |
-| connected groups | the groups of one surface that its joins and its parts' contacts connect: `ConnectedGroups` in `spark.layout.connected` (P1355), over `DisjointSets`, the one union-find in scripts/spark | a surface's group (the holes joined inside the board); a point of the circuit (`wiring_steps.points`) | `layout/connected.py` |
+| connected groups | the groups of one surface that its joins and its parts' contacts connect: `ConnectedGroups` in `spark.layout.connected` (P1355), over `DisjointSets`, the one union-find in scripts/spark | a surface's group (the holes joined inside the board); a point of the circuit (`circuit_ends.points`) | `layout/connected.py`; `DisjointSets` in `core/disjoint_sets.py` |
 | footprint | a part's pins as whole-hole offsets per turn and the cells its body covers. Planned as `Footprint` in `spark.layout` | the KiCad footprint of a board (`footprint_emitter.py`, the footprint stage) | planned: the module `footprint` of `spark.layout` |
 | weights | the numbers that tune a router's search (`TrackWeights` also holds clearances and a budget; `JoinWeights`). `TrackWeights` is in the code (P1356); `JoinWeights` is planned | cost, which means money; a font weight (`PartCaption.WEIGHT`, `part_captions.py:37`); `matching.WEIGHTS`, the match's word shares, a different thing | `breadboard/wire_routing.py`, and planned: `perfboard` |
 | `show-layout`, `plan-layout`, `edit-layout` | the three Operations on a layout: read it, plan it, change it by a layout edit. Planned, in the catalogue when P1352's PRs land | `show` (`parts.py --show`, a part record, `sourcing/show_part.py:23`), `show-bench`, `show-flow` | planned: `operation_catalogue` |

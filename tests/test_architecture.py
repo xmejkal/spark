@@ -482,7 +482,7 @@ class TheDesignAreaTest(unittest.TestCase):
     `scripts/` keeps the three CLIs."""
     DESIGN = ROOT / "scripts" / "spark" / "design"
     #: The modules of the area so far, by the names of its page (`areas/design.md`).
-    MODULES = ["audit_records", "board_components", "board_emitter", "board_sections", "copper", "design_codes", "design_operations", "entry_origin", "fab",
+    MODULES = ["audit_records", "board_components", "board_emitter", "board_sections", "built_circuit", "circuit_ends", "copper", "design_codes", "design_operations", "entry_origin", "fab",
                "find_offers", "footprint_emitter", "list_boards", "list_needs", "loader", "match_needs", "need_requirements",
                "needs", "needs_basis", "netlist", "pad_order", "pick_parts", "pin_assigner", "power_rails", "restricted_pins", "set_needs", "show_offer", "tally_cost",
                "write_requirements"]
@@ -510,6 +510,13 @@ class TheDesignAreaTest(unittest.TestCase):
 
     def test_each_design_module_imports_alone(self):
         each_module_imports_alone(self, "design")
+
+    def test_no_design_module_imports_the_layout_or_a_kind_of_board(self):
+        # P1380: the layout's top reads the built circuit, and a kind of board (breadboard, perfboard) reads the design
+        for module in sorted(self.DESIGN.glob("*.py")):
+            with self.subTest(module=module.name):
+                self.assertEqual(spark_areas_imported(ast.parse(module.read_text())) & {"layout", "breadboard", "perfboard"},
+                                 set())
 
     def test_the_operations_table_maps_each_op_to_its_operation_class(self):
         # P707 (N19): the table is a module, because the area's __init__ imports nothing; a frontend reads it as bench.OPERATIONS

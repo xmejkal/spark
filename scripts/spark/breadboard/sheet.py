@@ -1,7 +1,8 @@
 """
 The breadboard sheet from a built design (P191): the parts, each resistor they ask for, the numbered wiring steps, the
 drawings and the changes on the bench, written beside the requirements file. The CLI `breadboard.py` calls `write`.
-Its refusals carry the codes of `breadboard_codes`. The sheet plans the layout once and makes its scene once
+Its refusals carry a code of `breadboard_codes`, or of `design_codes` for a build it cannot read
+(`built_circuit.NotBuiltError`). The sheet plans the layout once and makes its scene once
 (`SCENE_MAKER`, P969), so it chooses the router, and each drawing in `DRAWING_RENDERERS` draws that one scene.
 """
 
@@ -9,9 +10,10 @@ import collections
 import errno
 import json
 import os
-import re
 from pathlib import Path
 
+from spark.design import built_circuit
+from spark.design import circuit_ends
 from spark.design import pin_assigner
 from spark.records import board_pads
 from spark.design import loader
@@ -33,15 +35,10 @@ from spark.breadboard import kept_moves
 from spark.breadboard import wiring_steps
 from spark.breadboard import wokwi_diagram
 
-#: Where the build keeps what it built, relative to the project (`check_spine.py … --keep .`).
-CIRCUIT = Path("dist") / "board" / "circuit.json"
-#: What a build that finished was built from, written beside its circuit by `check_spine --keep` (the refuter, P191).
-BUILT_FROM = CIRCUIT.parent / "built-from.json"
 SHEET = "breadboard.md"
-#: The component every generated design calls its dev board (emit_board, the converter's BOARD mapping).
-BOARD_COMPONENT = "Mcu"
-#: What each kind of passive a part asks for does, said the way a person reads it.
-PURPOSE = {"pullup": "pull-up on", "pulldown": "pull-down on", "series": "in series with", "divider": "divider on"}
+# The same objects, until N-K (P1386) renames their callers: the read of a build moved to spark.design (P1380).
+CIRCUIT, BUILT_FROM, BOARD_COMPONENT = built_circuit.CIRCUIT, built_circuit.BUILT_FROM, built_circuit.BOARD_COMPONENT
+NotBuiltError = built_circuit.NotBuiltError
 LEGEND = ("*have*: yours = your drawer holds it for this project · in your drawer = you own it, not held here · "
           "to get = not in your drawer · blank = this project is not on your list (`/spark:init` puts it there)")
 
@@ -81,14 +78,6 @@ EDITABLE_DRAWING = next(renderer for renderer in DRAWING_RENDERERS
                         if isinstance(renderer, wokwi_diagram.WokwiBreadboardDiagram))
 
 
-class NotBuiltError(Exception):
-    """Error: there is no built circuit to read, or it is not this design's. `code` (breadboard_codes) says which."""
-
-    def __init__(self, message, code):
-        super().__init__(message)
-        self.code = code
-
-
 # --- MVP ---
 #: Each error from outside that stops the sheet, with its code: the errors `main` catches, after a NotBuiltError.
 OUTSIDE_CODES = {loader.DesignError: breadboard_codes.REQUIREMENTS_UNUSABLE, store.StoreError: breadboard_codes.STORE_PROBLEM,
@@ -97,62 +86,17 @@ REFUSALS = (NotBuiltError, *OUTSIDE_CODES)
 
 
 def refusal_code(stopped):
-    """Value: the code (breadboard_codes) of one of REFUSALS: a NotBuiltError's own, else its outside error's. It never reads
-    the message."""
+    """Value: the code of one of REFUSALS (breadboard_codes, or design_codes for a NotBuiltError): a NotBuiltError's own,
+    else its outside error's. It never reads the message."""
     if isinstance(stopped, NotBuiltError):
         return stopped.code
     return next(code for kind, code in OUTSIDE_CODES.items() if isinstance(stopped, kind))
 # --- end MVP ---
 
 
-def _passives(design_parts):
-    """{component name of a passive a part asks for: what it is for, the part said by its short name}, from the parts'
-    records."""
-    found, shorts = {}, board_components.short_names(design_parts)
-    for part in design_parts:
-        for host_part in part.get("host_parts") or []:
-            phrase = PURPOSE.get(host_part["kind"], host_part["kind"] + " on")
-            for name in board_components.host_part_names(part, host_part):
-                found[name] = "%s %s %s" % (phrase, shorts[board_components.component_name(part)], host_part["pin"])
-    return found
-
-
 def record_built_from(requirements_path, out):
     """Write what a build that finished was built from; `check_spine --keep` calls it, and the sheet compares it."""
     Path(out).write_text(json.dumps({"requirements": json.loads(Path(requirements_path).read_text())}, indent=1) + "\n")
-
-
-def _check_fresh(circuit, design_parts, circuit_path, requirements_path):
-    """Refuse a circuit that is not a finished build of this design: not a circuit, a failed build, a build of other
-    requirements (the board swapped, a part added), or one that never recorded what it was built from."""
-    again = "build again: `check_spine.py %s --keep .`" % requirements_path.name
-    built_from = circuit_path.parent / BUILT_FROM.name
-    if not built_from.is_file():
-        raise NotBuiltError("%s records no finished build (no %s beside it): %s" % (circuit_path, BUILT_FROM.name, again),
-                       breadboard_codes.NOT_BUILT)
-    try:
-        recorded = json.loads(built_from.read_text()).get("requirements")
-        current = json.loads(requirements_path.read_text())
-    except (ValueError, AttributeError) as broken:
-        raise NotBuiltError("%s cannot be read (%s): %s" % (built_from, broken, again),
-                       breadboard_codes.BUILD_UNREADABLE) from broken
-    if recorded != current:
-        raise NotBuiltError("%s was built from other requirements than %s: %s" % (circuit_path, requirements_path.name, again),
-                       breadboard_codes.BUILT_FROM_OTHER_REQUIREMENTS)
-    if not isinstance(circuit, list) or not all(isinstance(element, dict) for element in circuit):
-        raise NotBuiltError("%s is not a built circuit: %s" % (circuit_path, again), breadboard_codes.BUILD_UNREADABLE)
-    failed = sorted({e["type"] for e in circuit if re.fullmatch(r"source_\w+_error", e.get("type") or "")})
-    if failed:
-        raise NotBuiltError("the last build failed (%s): %s" % (", ".join(failed), again), breadboard_codes.BUILD_FAILED)
-    wanted = ({BOARD_COMPONENT} | {board_components.component_name(part) for part in design_parts}
-              | set(_passives(design_parts)))
-    built = {e["name"] for e in circuit if e.get("type") == "source_component"
-             and e.get("ftype") in ("simple_chip", "simple_resistor")}
-    if wanted != built:
-        raise NotBuiltError("%s was built from other requirements (in the build only: %s; in the file only: %s): %s"
-                       % (circuit_path, ", ".join(sorted(built - wanted)) or "nothing",
-                          ", ".join(sorted(wanted - built)) or "nothing", again),
-                       breadboard_codes.BUILT_FROM_OTHER_REQUIREMENTS)
 
 
 #: What the parts table's `have` column says of a part: the words the sheet prints, and the codes `_have` decides on.
@@ -209,11 +153,11 @@ def _parts_table(board, design_parts, resistors, supplies, have):
 
 def _supplies(circuit, parts):
     """{net name: the parts on it} for each point with a named net and no board pin: a supply from off the board,
-    unless a part makes that net on the board (`wiring_steps.off_board_supplies`, P860)."""
+    unless a part makes that net on the board (`circuit_ends.off_board_supplies`, P860)."""
     found = {}
-    for point in wiring_steps.points(circuit):
+    for point in circuit_ends.points(circuit):
         if point.nets and not any(component["name"] == BOARD_COMPONENT for component, _ in point.members):
-            for net in wiring_steps.off_board_supplies(point.nets, parts):
+            for net in circuit_ends.off_board_supplies(point.nets, parts):
                 found.setdefault(net, set()).update(component["name"] for component, _ in point.members)
     return found
 
@@ -235,24 +179,10 @@ Read = collections.namedtuple("Read", "built circuit resistors point_lines steps
 
 def _read_build(requirements_path, circuit_path=None):
     """The built design and its steps, for a requirements file whose project has been built with --keep."""
-    requirements_path = Path(requirements_path)
-    circuit_path = Path(circuit_path) if circuit_path else requirements_path.resolve().parent / CIRCUIT
-    if not circuit_path.is_file():
-        raise NotBuiltError("nothing is built at %s yet: run `check_spine.py %s --keep .` first"
-                       % (circuit_path, requirements_path.name), breadboard_codes.NOT_BUILT)
-    built = loader.load(requirements_path)
-    try:
-        circuit = json.loads(circuit_path.read_text())
-    except ValueError as broken:
-        raise NotBuiltError("%s is not JSON (%s): build again" % (circuit_path, broken), breadboard_codes.BUILD_UNREADABLE) from broken
-    _check_fresh(circuit, built.parts, circuit_path, requirements_path)
-    passives = _passives(built.parts)
-    resistors = collections.OrderedDict(
-        (c["name"], ("R%d" % number, c.get("display_resistance") or "", passives.get(c["name"], "")))
-        for number, c in enumerate((c for c in circuit if c.get("type") == "source_component"
-                                    and c.get("ftype") == "simple_resistor"), 1))
-    point_lines, steps = wiring_steps.wiring(built.board, circuit, built.parts, resistors, BOARD_COMPONENT)
-    return Read(built, circuit, resistors, point_lines, steps)
+    read = built_circuit.read_built(requirements_path, circuit_path)
+    point_lines, steps = wiring_steps.wiring(read.design.board, read.circuit, read.design.parts, read.resistors,
+                                             BOARD_COMPONENT)
+    return Read(read.design, read.circuit, read.resistors, point_lines, steps)
 
 
 #: The wiring of one build as data, for a page (P826): its steps ([wiring_steps.NumberedStep]) and what must be true before

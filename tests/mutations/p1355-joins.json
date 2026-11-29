@@ -1,12 +1,12 @@
 [
  {
-  "file": "scripts/spark/layout/connected.py",
+  "file": "scripts/spark/core/disjoint_sets.py",
   "name": "P1355: DisjointSets reads a key by its printed form, so a str that prints like a tuple key is in the sets (test_layout_connected.TheDisjointSetsTest.test_a_key_is_any_hashable_value_and_never_parsed)",
   "find": "return key in self._parent",
   "replace": "return str(key) in map(str, self._parent)"
  },
  {
-  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "file": "scripts/spark/design/circuit_ends.py",
   "name": "P1355: a trace joins its first member with its second only (test_breadboard.py:352-364, a trace of 5 members)",
   "find": "pairs += [(joined[0], other) for other in joined[1:]]",
   "replace": "pairs += [(joined[0], other) for other in joined[1:2]]"

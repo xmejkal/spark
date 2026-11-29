@@ -4,13 +4,15 @@ A tree planted in a temp folder, for the tests that read code with `ast` (P440):
 It is not named `test_*.py`, so the suite never loads it as tests.
 """
 
+import sys
 import tempfile
 from pathlib import Path
 
-#: The modules that import nothing of spark. A planted tree holds them, or rule U1 reports each one as missing.
-LEAF_NAMES = ("board_codes", "breadboard_codes", "build_codes", "check_codes", "codes", "deploy_stages", "design_codes",
-              "firmware_codes", "flow_codes", "idea_codes", "layout_codes", "outcomes", "provenance", "records_codes", "request_codes", "sourcing_codes",
-              "shell_line", "text_guards", "zone_time")
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+from measure import LEAVES  # noqa: E402
+
+#: The modules that import nothing of spark: tools/measure.py's own list, so there is one. A planted tree holds them, or rule U1 reports each one as missing.
+LEAF_NAMES = LEAVES
 
 
 def planted(files, leaves=True):

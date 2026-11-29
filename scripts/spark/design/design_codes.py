@@ -1,6 +1,6 @@
 """
 The reasons a design cannot be loaded, placed or emitted, each a Code with its meaning and its fix (P700, W6-D2, P935): loader.load,
-pin_assigner, board_emitter and footprint_emitter, and the design's own Operations.
+pin_assigner, board_emitter and footprint_emitter, `built_circuit.read_built`, and the design's own Operations.
 
 A leaf: it imports nothing of spark but `spark.core.codes`. Each refusal names its code, so an agent decides on the code and never
 on the English sentence (no magic strings, P260). A refusal that raises gives its error a `code` (DesignError, ImpossibleError,
@@ -92,6 +92,21 @@ BAD_ARGUMENT_REQUIREMENTS_REPLIES = codes.Code(codes.BAD_ARGUMENT, codes.BAD_ARG
 #: record in its `subject`, no file (audit_records).
 RECORD_FILE_BROKEN_AUDIT = codes.Code("record_file_broken", "a file spark reads a record from is not JSON, or not in its shape: fix it by hand",
                                       "fix the record that `subject` names, then run `parts.py --audit` again")
+#: built_circuit.read_built (P1380): a NotBuiltError, the build that a plan reads is missing, stale, failed or unreadable. Each
+#: asks to build again, but a failed build first asks to fix what failed.
+NOT_BUILT = codes.Code("not_built", "nothing is built yet, or the build did not finish, so there is no circuit to wire",
+                       "build again: `check_spine.py` with the requirements file and `--keep .`, or /spark:build in Claude Code, then run again")
+BUILT_FROM_OTHER_REQUIREMENTS = codes.Code(
+    "built_from_other_requirements", "the built circuit was built from other requirements than the file names now",
+    "build again from the requirements file as it is now: `check_spine.py` with the requirements file and `--keep .`, or /spark:build")
+BUILD_FAILED = codes.Code(
+    "build_failed", "the last build failed, so its circuit is not a board to wire",
+    "fix each error type that the message lists from the last build, then build again: `check_spine.py` with the requirements file "
+    "and `--keep .`, or /spark:build")
+BUILD_UNREADABLE = codes.Code(
+    "build_unreadable", "the built circuit, or the record of what it was built from, cannot be read",
+    "build again, so that the circuit and built-from.json beside it are written whole: `check_spine.py` with the requirements file "
+    "and `--keep .`, or /spark:build")
 
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (
@@ -99,5 +114,5 @@ CODES = {code: code.meaning for code in (
     BOARD_UNUSABLE, RULES_REFUSED, ENTRY_PICK_GONE, UNKNOWN_BUS, NOT_A_BUS_LINE, BUS_LINE_NOT_ON_BOARD, UNKNOWN_NEED,
     NO_SUCH_PIN, NAMED_PIN_UNSUITABLE, PIN_TAKEN, NO_PIN_LEFT, SIGNAL_NAME_UNUSABLE, NO_PART_FOOTPRINT, NO_PIN_ORDER,
     NO_OUTLINE, SERIES_RESISTOR_UNSIZED, BOARD_LACKS_FOOTPRINT, BOARD_DISAGREES, DRAWER_ENTRY_DANGLING, RECORD_UNREADABLE,
-    PROJECT_NOT_LISTED, OFFER_UNKNOWN, NO_NEEDS_YET)}
+    PROJECT_NOT_LISTED, OFFER_UNKNOWN, NO_NEEDS_YET, NOT_BUILT, BUILT_FROM_OTHER_REQUIREMENTS, BUILD_FAILED, BUILD_UNREADABLE)}
 # --- end MVP ---

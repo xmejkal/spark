@@ -1,6 +1,7 @@
 """
-The reasons `sheet.write` writes no sheet, each a code with one sentence (P692, W6-B2), and the rules a part's picture
-breaks (P946, `PICTURE_CODES`), all in `CODES`.
+The reasons `sheet.write` writes no sheet that are the sheet's own, each a code with one sentence (P692, W6-B2), and the rules
+a part's picture breaks (P946, `PICTURE_CODES`), all in `CODES`. The four codes of a build that cannot be read are
+`design_codes`' since P1380.
 
 A leaf: it imports nothing of spark. Each refusal names its code, so an agent decides on the code and never on the English
 sentence (no magic strings, P260). A NotBuiltError carries its code, and `sheet.refusal_code` gives the code of each error
@@ -12,19 +13,11 @@ STORE_PROBLEM is also board_codes', as an equal literal in two leaves, with the 
 
 
 # --- MVP ---
-#: NotBuiltError: the built circuit is missing, stale, failed or cannot be read. Each asks to build again, but a failed
-#: build first asks to fix what failed.
-NOT_BUILT, BUILT_FROM_OTHER_REQUIREMENTS = "not_built", "built_from_other_requirements"
-BUILD_FAILED, BUILD_UNREADABLE = "build_failed", "build_unreadable"
 #: The errors from outside that main catches: each asks for another fix.
 REQUIREMENTS_UNUSABLE, STORE_PROBLEM, FILE_UNUSABLE = "requirements_unusable", "store_problem", "file_unusable"
 
 #: Each code and the one sentence that says what it means.
 CODES = {
-    NOT_BUILT: "nothing is built yet, or the build did not finish, so there is no circuit to wire",
-    BUILT_FROM_OTHER_REQUIREMENTS: "the built circuit was built from other requirements than the file names now",
-    BUILD_FAILED: "the last build failed, so its circuit is not a board to wire",
-    BUILD_UNREADABLE: "the built circuit, or the record of what it was built from, cannot be read",
     REQUIREMENTS_UNUSABLE: "the requirements file cannot be loaded as a design: a part, a board or a field is wrong",
     STORE_PROBLEM: "spark's store cannot be read or written",
     FILE_UNUSABLE: "a file the sheet reads or writes cannot be opened: its path, its folder or its permissions",
