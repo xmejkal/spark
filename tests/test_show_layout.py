@@ -283,6 +283,13 @@ class TheBreadboardThroughTheCliTest(unittest.TestCase):
         envelope = json.loads(out)
         self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (2, ["unknown_surface"]))
 
+    def test_the_breadboard_reads_the_record_with_the_top_s_kinds(self):
+        # the review of #2031: the breadboard cannot import kind_for, so its map of the record's kinds is pinned to the top's
+        from spark.breadboard import planned_layout
+        from spark.layout import kind_for as kind_for_module
+        self.assertEqual(planned_layout.RECORD_KINDS,
+                         {surface: kind.name for surface, kind in kind_for_module.SURFACE_KINDS.items()})
+
     def test_kind_for_gives_the_breadboard_and_refuses_another_id(self):
         self.assertEqual(kind_for("breadboard").name, "breadboard")
         with self.assertRaises(Exception) as raised:
