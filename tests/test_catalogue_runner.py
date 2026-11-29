@@ -338,8 +338,8 @@ class OwnMasked(Leaky):
 
 
 class ThePolicyPrivacyTest(unittest.TestCase):
-    """P1430: the policy hands the frontend's `privacy_for`, and the runner masks with it the run's options, its Events and
-    the answered result, and under a preset a NextStep's `argv` and `env` too."""
+    """P1430: the policy hands the frontend's `privacy_for`, and the runner masks with it a run's Events, the answered result
+    and a refusal, and under a preset a NextStep's `argv` and `env` too."""
 
     def setUp(self):
         Leaky.ran.clear()
@@ -388,6 +388,18 @@ class ThePolicyPrivacyTest(unittest.TestCase):
         self.assertEqual((envelope["status"], [item["code"] for item in envelope["unchecked"]]), (outcomes.COULD_NOT_RUN, ["crash"]))
         self.assertEqual((asked, Leaky.ran), ([], []))
         self.assertNotIn("/opt/someone", json.dumps(envelope))
+
+    def test_a_refusal_that_quotes_the_request_is_masked_too(self):
+        # the review of P1430: a refusal skips the run, and its sentence and its op can quote a path and a token
+        quoted = "%s/x %s" % (HERE, TOKEN)
+        policy = LocalServerRunPolicy(HERE, privacy_for=the_policy_s_privacy)
+        for op, values in (("leaky", {quoted: 1}), (quoted, {})):
+            with self.subTest(op=op):
+                envelope = runner({"leaky": Leaky}, never_built, policy).run(op, values).envelope
+                said = json.dumps(envelope)
+                self.assertEqual((envelope["status"], len(envelope["unchecked"]), Leaky.ran), (outcomes.COULD_NOT_RUN, 1, []))
+                self.assertIn("x ***", envelope["unchecked"][0]["sentence"])
+                self.assertEqual([part for part in ("/opt/someone", TOKEN) if part in said], [])
 
     def test_a_policy_with_no_privacy_for_answers_as_today(self):
         asked, reporter = [], FakeReporter()

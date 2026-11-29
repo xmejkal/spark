@@ -13,7 +13,7 @@ from typing import Optional
 from spark.core import codes, outcomes
 from spark.core.cli import DEFAULT_RUN, _crash_result, bound_builder, checked_values, run_operation
 from spark.core.describe_operations import DescribeOperations
-from spark.core.operation import ASKS, READS, WRITES
+from spark.core.operation import ASKS, READS, WRITES, Operation
 from spark.core.privacy import MaskingReporter
 from spark.core.renderers import full_envelope
 from spark.core.result import Finding, OperationResult
@@ -106,25 +106,37 @@ class CatalogueRunner:
         return data
 
     def run(self, op, values, yes=False):
-        """The EnvelopeResult of `op` with `values`: a refusal of `_checked`, or the run of `_run`."""
+        """The EnvelopeResult of `op` with `values`: a refusal of `_checked`, or the run of `_run`. When the policy hands a
+        `privacy_for`, its Privacy of the run's project (the preset's for a refusal with no checked values) masks a refusal
+        and the op's name too, since they can quote the request (P1430 review). A `privacy_for` that raises fails closed,
+        as the core run's: the crash's result, and nothing runs."""
         operation, checked, refusal = self._checked(op, {} if values is None else values, yes)
-        result = OperationResult(findings=[refusal]) if refusal else self._run(operation, checked)
-        lines = guard_lines("\n".join(result.diagnostics)).split("\n") if result.diagnostics else []
-        return EnvelopeResult(full_envelope(result, self.tool, operation.name if operation else printable(str(op))), lines)
-
-    def _run(self, operation, checked):
-        """The OperationResult of the run through `run_operation`, masked by the policy's `privacy_for(project)` when it
-        has one (P1430): around the Reporter, so each Event and the consent question, and over the answer after the core
-        run, which masks with the Operation's own mask when it has one, so a token only the frontend knows goes too. Under
-        a preset each NextStep's `argv` and `env` are masked as well: this frontend runs an op by name and never pastes an
-        argv. A `privacy_for` that raises fails closed, as the core run's: the crash's result, and nothing runs."""
-        options = DEFAULT_RUN._replace(reporter=self.reporter)
-        if self.policy.privacy_for is None:
-            return run_operation(operation, checked, None, self._builder(operation, checked), options)
+        name = operation.name if operation else printable(str(op))
+        project = self.policy.preset.get("project") if checked is None else checked.get("project")
         try:
-            privacy = self.policy.privacy_for(checked.get("project"))
-        except Exception as crashed:  # noqa: BLE001  fail closed: no run of values that nothing masks
-            return _crash_result(operation, crashed)
+            privacy = None if self.policy.privacy_for is None else self.policy.privacy_for(project)
+        except Exception as crashed:  # noqa: BLE001  fail closed: nothing runs, and no refusal quotes what nothing masks
+            result = _crash_result(operation or Operation(), crashed)
+        else:
+            result = self._refused(refusal, privacy) if refusal else self._run(operation, checked, privacy)
+            name = name if privacy is None else privacy.mask_text(name)
+        lines = guard_lines("\n".join(result.diagnostics)).split("\n") if result.diagnostics else []
+        return EnvelopeResult(full_envelope(result, self.tool, name), lines)
+
+    @staticmethod
+    def _refused(refusal, privacy):
+        """The OperationResult of a refusal, masked by the policy's Privacy when it has one (P1430 review)."""
+        result = OperationResult(findings=[refusal])
+        return result if privacy is None else privacy.mask_result(result)
+
+    def _run(self, operation, checked, privacy):
+        """The OperationResult of the run through `run_operation`, masked by the policy's Privacy when it has one (P1430):
+        around the Reporter, so each Event and the consent question, and over the answer after the core run, which masks
+        with the Operation's own mask when it has one, so a token only the frontend knows goes too. Under a preset each
+        NextStep's `argv` and `env` are masked as well: this frontend runs an op by name and never pastes an argv."""
+        options = DEFAULT_RUN._replace(reporter=self.reporter)
+        if privacy is None:
+            return run_operation(operation, checked, None, self._builder(operation, checked), options)
         options = options._replace(reporter=MaskingReporter(self.reporter, privacy))
         result = privacy.mask_result(run_operation(operation, checked, None, self._builder(operation, checked), options))
         if not self.policy.preset:

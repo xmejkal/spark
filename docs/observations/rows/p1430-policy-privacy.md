@@ -3,7 +3,8 @@
 Card: [P1430 #2047](https://github.com/xmejkal/spark/issues/2047), step 1 of the LangGraph plan (P1398
 [#2004](https://github.com/xmejkal/spark/issues/2004), version 2). The plan was revised after its council: the
 architecture lens (A, Opus) and the refuter (R, Opus, deciding). spark-main decided the open choice on `privacy_for`.
-Rows 1 to 7 are the council's and rows 8 on the build's. This file holds the acted, raised and rejected findings only.
+Rows 1 to 7 are the council's, rows 8 to 14 the build's, and rows 15 on the review's (the architecture lens and the
+refuter, Opus). This file holds the acted, raised and rejected findings only.
 2026-11-29.
 
 | # | claim | source | status | evidence / where it went |
@@ -21,4 +22,11 @@ Rows 1 to 7 are the council's and rows 8 on the build's. This file holds the act
 | 11 | test_self_confirmation's allow-list names `codes.NOT_SERVED_NEEDS_YES` | build | acted | the plan's "fix each reader": the key is `codes.NEEDS_YES`, its reason kept; no assertion changed |
 | 12 | the own-flag describe test is red first | plan | acted | it pins what `DescribeOperations` already does and was green from the start; the two others were red |
 | 13 | the ten rows are critical | plan | acted | no tier: the PO's cap of 50 critical rows is full; all ten planted by hand and caught |
-| 14 | the mask over the answer also masks the paths of a pasted Finding that an Operation's own Privacy keeps raw | build | raised | for the review: a frontend that hands `privacy_for` runs an op by name and pastes no line, so the builder leans to keep it |
+| 14 | the mask over the answer also masks the paths of a pasted Finding that an Operation's own Privacy keeps raw | build | rejected | dropped because unreachable today: of the Operations with a pasted-code Privacy (bench_privacy), only register-project passes the local server's effects rule, and it writes no pasted code or key; masking more is the safe direction (the architecture lens and spark-main, 2026-11-29) |
+| 15 | a refusal of `_checked` skips the mask: a key or an op that quotes a path and a token comes back raw (edit-layout's `turn`, match's `start`) | review | acted | fixed: `run()` masks the refusal and the op's name with the policy's Privacy, red first; row M11 |
+| 16 | `ThePolicyPrivacyTest`'s docstring names the run's options, which the runner no longer masks | review | acted | fixed |
+| 17 | the home-path scan reads every file under `servers/`, an untracked venv or node_modules too | review | acted | fixed: it skips node_modules and any dot folder, checked with planted files |
+| 18 | words.md's preset row says `argv` and `env` are masked under any preset | review | acted | fixed: "when the policy hands a `privacy_for`" |
+| 19 | the PR body says test_self_confirmation's reason was kept | review | acted | fixed: the reason gained "P1430" |
+| 20 | a later trace on the runner sees values and refusals that `RunOptions.privacy` no longer masks (row 8) | review | raised | P1416 [#2033](https://github.com/xmejkal/spark/issues/2033): a trace must build its Privacy in `run()` and mask refusals and values, written on the card |
+| 21 | a `privacy_for` that raises on an op off the registry leaves that op's text raw in the envelope's `op` | build | rejected | dropped because only a frontend's bug reaches it (a privacy_for that raises), and the crash Finding names that bug; spark-main, 2026-11-29 |
