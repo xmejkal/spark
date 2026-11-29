@@ -755,7 +755,7 @@ class TheLayoutAreaTest(unittest.TestCase):
     imports the top (design.md's import direction)."""
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
     #: The library, which imports spark.core and the layout only, and no module of the top.
-    LIBRARY = ["connected", "footprint", "joins", "layout_codes", "surface", "surface_kind"]
+    LIBRARY = ["connected", "footprint", "joins", "layout_codes", "placement", "surface", "surface_kind"]
     #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction).
     TOP = ["kind_for", "layout_operations", "show_layout"]
     MODULES = sorted(LIBRARY + TOP)
