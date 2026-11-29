@@ -132,7 +132,7 @@
   "replace": "BreadboardPlanner(geometry, catalog, placement).plan(read.steps)"
  },
  {
-  "file": "scripts/spark/breadboard/drawing.py",
+  "file": "scripts/spark/breadboard/wokwi_diagram.py",
   "name": "the renderer writes no route",
   "find": "colors[jumper.step], list(jumper.route)]",
   "replace": "colors[jumper.step], []]"

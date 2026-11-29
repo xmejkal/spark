@@ -18,7 +18,7 @@
 "replace": "        self.data[\"parts\"][wokwi_type] = part_px\n        copied.data = self.data"
 },
  {
-"file": "scripts/spark/breadboard/drawing.py",
+"file": "scripts/spark/breadboard/wokwi_diagram.py",
 "name": "Wokwi is not asked, so a board drawn from its record gets a Wokwi diagram",
 "find": "missing = [part for part in layout.parts if not layout.geometry.part(part.type).get(\"wokwi_part\", True)]",
 "replace": "missing = []"

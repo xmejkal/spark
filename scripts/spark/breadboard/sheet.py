@@ -31,6 +31,7 @@ from spark.breadboard import picture_makers
 from spark.breadboard import svg_diagram
 from spark.breadboard import kept_moves
 from spark.breadboard import wiring_steps
+from spark.breadboard import wokwi_diagram
 
 #: Where the build keeps what it built, relative to the project (`check_spine.py … --keep .`).
 CIRCUIT = Path("dist") / "board" / "circuit.json"
@@ -66,7 +67,7 @@ SCENE_MAKER = breadboard_scene.BreadboardSceneMaker(JUMPER_COLORS, pictures=pict
     part_pictures.PictogramPartPictures()))
 #: The drawings written beside the sheet, in order: each a renderer of the one scene of the planned layout (P270,
 #: P969). A new drawing is a new entry here, and nothing else changes.
-DRAWING_RENDERERS = (drawing.WokwiBreadboardDiagram(), svg_diagram.SvgBreadboardDiagram())
+DRAWING_RENDERERS = (wokwi_diagram.WokwiBreadboardDiagram(), svg_diagram.SvgBreadboardDiagram())
 #: What the sheet says once when a part sits closer to the part before it than the free columns the planner keeps (P953).
 CROWDED_MESSAGE = "The parts are closer than %d columns because the breadboard is full."
 #: What the sheet says before power is applied, from `wiring_data`'s before_power.
@@ -77,7 +78,7 @@ CHANGE_LIST = bench_changes.ChangeList()
 LAST_BUILD_HEADING = "Changes since the last build"
 #: The drawing a person edits in Wokwi, whose moves a rebuild keeps (P273).
 EDITABLE_DRAWING = next(renderer for renderer in DRAWING_RENDERERS
-                        if isinstance(renderer, drawing.WokwiBreadboardDiagram))
+                        if isinstance(renderer, wokwi_diagram.WokwiBreadboardDiagram))
 
 
 class NotBuiltError(Exception):
@@ -357,7 +358,7 @@ def _drawing_lines(planned):
     lines += [line for renderer in others for line in ("", renderer.SHEET_MESSAGE)]
     declined = EDITABLE_DRAWING.why_not_written(planned.layout)
     if declined:
-        lines += ["", drawing.WokwiBreadboardDiagram.SHEET_DECLINED_MESSAGE % declined.why]
+        lines += ["", wokwi_diagram.WokwiBreadboardDiagram.SHEET_DECLINED_MESSAGE % declined.why]
     lines += [line for one in drawing_catalog.board_lines(planned.layout) for line in ("", one)]
     if planned.layout.crowded:
         lines += ["", CROWDED_MESSAGE % planned.layout.geometry.surface.body_gap_columns]

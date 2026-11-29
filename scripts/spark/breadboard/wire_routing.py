@@ -24,7 +24,7 @@ import collections
 import heapq
 import math
 
-from spark.breadboard.drawing import _round_px
+from spark.breadboard.pixels import round_px
 from spark.breadboard.spacing import BodyBox
 
 #: Value: one jumper's drawn way, its points in px from its first hole to its other (rounded once), the number of its
@@ -62,7 +62,7 @@ class LaneJumperRouter(JumperRouter):
 
     def route(self, layout, obstacles):
         across = self.lines(layout.jumpers, layout.geometry.surface.pitch)
-        return {jumper.step: JumperPath(tuple((_round_px(x), _round_px(y)) for x, y in (
+        return {jumper.step: JumperPath(tuple((round_px(x), round_px(y)) for x, y in (
             (jumper.one.x, jumper.one.y), (jumper.one.x, across[jumper.step]), (jumper.other.x, across[jumper.step]),
             (jumper.other.x, jumper.other.y))), 2, "") for jumper in layout.jumpers}
 
@@ -255,7 +255,7 @@ class TrackRouting:
         u, v = self.grid.cell(hole.x, hole.y)
         cells = [(u + du, v + dv) for du in range(-2, 3) for dv in range(-2, 3)]
         return {cell for cell, (x, y) in zip(cells, map(self.grid.point, cells))
-                if _round_px(abs(x - hole.x) + abs(y - hole.y)) < pitch}
+                if round_px(abs(x - hole.x) + abs(y - hole.y)) < pitch}
 
     def _of(self, jumper, most, close):
         start, goal = self.grid.cell(jumper.one.x, jumper.one.y), self.grid.cell(jumper.other.x, jumper.other.y)
@@ -387,7 +387,7 @@ class TrackRouting:
             self.no_cross |= {(u + du, v + dv) for du in (-1, 0, 1) for dv in (-1, 0, 1)}
         points = self._along_the_holes([(jumper.one.x, jumper.one.y)] + [self.grid.point(cell) for cell in corners]
                                        + [(jumper.other.x, jumper.other.y)], self.grid.point(cells[1])[1])
-        return JumperPath(tuple((_round_px(x), _round_px(y)) for x, y in points), len(points) - 2, fallback)
+        return JumperPath(tuple((round_px(x), round_px(y)) for x, y in points), len(points) - 2, fallback)
 
     @staticmethod
     def _along_the_holes(points, first_track):
