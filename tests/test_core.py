@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.records import deploy_record_store, tool_finder  # noqa: E402
 from fakes import FakeDeployRecordStore, FakeFollowUp, FakeOutsideWorld, FakeReporter, FakeToolFinder  # noqa: E402
-from spark.core import codes, outcomes  # noqa: E402
+from spark.core import codes, outcomes, renderers  # noqa: E402
 from spark.core.codes import Code  # noqa: E402
 from spark.core.cli import (DEFAULT_RUN, FOLLOW_FAILED_MESSAGE, REFRESH_FAILED_MESSAGE, HelpText, RunOptions, TextReport,  # noqa: E402
                              refreshes, run_cli, run_operation)
@@ -1402,6 +1402,17 @@ class TheCopyLineTest(unittest.TestCase):
 
     def test_with_no_homes_the_line_keeps_its_bytes(self):
         self.assertTrue(step_command(THEN).endswith("/then.py --project /opt/someone/p"), step_command(THEN))
+
+    def test_a_step_of_an_op_with_a_verb_writes_the_verb_after_its_script(self):
+        # P1237 L3: edit-layout is `layout.py edit`; the verb is the CLI's fact, beside OP_SCRIPTS, never in argv
+        step = NextStep("edit-layout", ["--project", "/opt/someone/p", "--part", "TactileButton"], "keep it")
+        self.assertTrue(step_command(step).endswith("/layout.py edit --project /opt/someone/p --part TactileButton"),
+                        step_command(step))
+        self.assertEqual(renderers.verb_of("show-layout"), [])
+
+    def test_each_op_with_a_verb_has_its_script(self):
+        self.assertEqual(sorted(set(renderers.OP_VERBS) - set(renderers.OP_SCRIPTS)), [])
+        self.assertEqual(renderers.OP_SCRIPTS["edit-layout"], "layout.py")
 
     def test_a_word_equal_to_or_under_a_home_starts_with_the_home_variable(self):
         homes = {str(self.home)}

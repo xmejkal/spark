@@ -118,7 +118,11 @@ SCRIPTS = Path(__file__).resolve().parents[2]
 #: fact, which the Operation catalogue does not hold (P1077): `step_command` reads it through `script_of`, and the build's
 #: and the follow-up's `next:` lines are `step_command`'s (P1256).
 OP_SCRIPTS = {"check-firmware": "check_firmware.py", "pick": "parts.py", "requirements": "parts.py", "needs-drop": "parts.py", "move-hold": "parts.py",
-              "build-board": "check_spine.py", "research-part": "research.py", "run-scenario": "run_scenario.py"}
+              "build-board": "check_spine.py", "research-part": "research.py", "run-scenario": "run_scenario.py",
+              "edit-layout": "layout.py"}
+#: The verb word of each step op whose script runs several Operations by a verb (P1237 L3: `layout.py edit`), written
+#: after the script and before the argv. A CLI fact, as OP_SCRIPTS is: each key is one of OP_SCRIPTS'.
+OP_VERBS = {"edit-layout": "edit"}
 #: The symbol of each mark on the status line, when the stream can encode it.
 MARK_SYMBOLS = {MARK_OK: "✓", MARK_STOP: "✗", MARK_WARNING: "!", MARK_UNCHECKED: "?"}
 #: The ASCII word of each mark, for a stream whose encoding cannot encode the symbols (D8).
@@ -141,6 +145,11 @@ def script_of(op):
     return OP_SCRIPTS.get(op, "%s.py" % op)
 
 
+def verb_of(op):
+    """[the verb word] of a step whose op is `op` (OP_VERBS), else []."""
+    return [OP_VERBS[op]] if op in OP_VERBS else []
+
+
 def shell_word(word, homes=()):
     """`word` quoted for bash and zsh: `shlex.quote`, and in single quotes a word that starts with `=`, which shlex leaves
     bare and zsh reads as the path of a command (P1256, the review). A word equal to or under one of `homes`, the person's
@@ -156,7 +165,8 @@ def step_command(step, homes=(), scripts=SCRIPTS):
     its argv, all shell-quoted (`shell_word`, with `homes` in the `"$HOME"` form) and through `printable`, so a newline in an
     argument shows as `?` and never breaks the line. With no `homes` it writes whole paths: the `next:` lines."""
     names = ["%s=%s" % (name, shlex.quote(str(value))) for name, value in sorted((step.env or {}).items())]
-    return printable(" ".join(names + [shell_word(str(each), homes) for each in [scripts / script_of(step.op)] + list(step.argv)]))
+    words = [scripts / script_of(step.op)] + verb_of(step.op) + list(step.argv)
+    return printable(" ".join(names + [shell_word(str(each), homes) for each in words]))
 
 
 def copy_line(step, home, privacy, scripts=SCRIPTS):
