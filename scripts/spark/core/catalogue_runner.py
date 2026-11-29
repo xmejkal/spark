@@ -1,8 +1,8 @@
 """
-The one run of a frontend that is not the CLI (P1402): `CatalogueRunner` runs one Operation of the frontend's registry
-from its name and its JSON values, as `run_cli` runs one from an argv, and answers with the full envelope. The MCP server
-and the local server call it. `RunPolicy` says what a frontend runs. The core does not import the catalogue: the
-frontend hands its slice and `operation_catalogue.outside_builder_for`.
+The one run of a frontend that is not the CLI (P1402): `CatalogueRunner` runs one Operation of the frontend's
+registry from its name and its JSON values, as `run_cli` runs one from an argv, and answers with the full envelope.
+The MCP server and the local server call it. `RunPolicy` says what a frontend runs. The core does not import the
+catalogue: the frontend hands its slice and `operation_catalogue.outside_builder_for`.
 """
 
 from collections import namedtuple
@@ -43,9 +43,10 @@ class RunPolicy:
     """Strategy: what a CatalogueRunner runs (P1402). The base is the MCP server's: the client asks the person before a
     tool that is not read-only, by its hints, so it refuses nothing. `preset` holds the values the frontend sets itself.
     `make_consent(line)` gives the ConsentStrategy that asks the person in the frontend, or is None: the area's own
-    consent stays. A frontend's `make_consent` never raises when it is called, because deploy calls it before it looks
-    for a grant (deploy_image.py) and issue-grant reads any SparkError as its kept record or replies file
-    (issue_grant.py). A strategy that cannot ask refuses in its `ask`, as TerminalConsentStrategy does."""
+    consent stays. A frontend sets it on its instance, or as a staticmethod, so it is never bound as a method. It never
+    raises when it is called, because deploy calls it before it looks for a grant (deploy_image.py) and issue-grant
+    reads any SparkError as its kept record or replies file (issue_grant.py). A strategy that cannot ask refuses in its
+    `ask`, as TerminalConsentStrategy does."""
 
     preset = {}  # never changed: run merges it into a new dict
     make_consent = None
@@ -56,9 +57,9 @@ class RunPolicy:
 
 
 class LocalServerRunPolicy(RunPolicy):
-    """Strategy: the local server's rules (P1402, seam 5, rules 2 and 3). The project is fixed at the start. A Path value
-    from the request is refused. A run beyond reads and writes is refused. Reads alone run free, and a write runs with
-    `yes` true. The registry is the real guard: a str argument that names a file (keep's `file`, requirements'
+    """Strategy: the local server's rules (P1402, seam 5, rules 2 and 3). The project is fixed at the start. A Path
+    value from the request is refused. A run beyond reads and writes is refused. Reads alone run free, and a write runs
+    with `yes` true. The registry is the real guard: a str argument that names a file (keep's `file`, requirements'
     `project`) passes this rule, so the local server's slice holds no Operation that takes one."""
 
     def __init__(self, project):
@@ -76,8 +77,8 @@ class LocalServerRunPolicy(RunPolicy):
 
 
 class CatalogueRunner:
-    """Service: runs one Operation of `registry` (op to class: the frontend's slice of the catalogue) for a frontend that
-    is not the CLI, from its name and its JSON values (P1402). `outside_for(op)` gives the area's outside builder,
+    """Service: runs one Operation of `registry` (op to class: the frontend's slice of the catalogue) for a frontend
+    that is not the CLI, from its name and its JSON values (P1402). `outside_for(op)` gives the area's outside builder,
     `policy` (a RunPolicy) says what runs, and `tool` is the envelope's. `reporter` gets every run's Events: it is
     shared by every run and holds no run state, so no run calls its `finish`. The runner holds no run state either."""
 
