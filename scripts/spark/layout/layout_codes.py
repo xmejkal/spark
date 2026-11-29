@@ -26,8 +26,47 @@ HOLE_TAKEN = Code("hole_taken", "a hole that a pin or the body needs is taken", 
 GROUP_SHARED = Code("group_shared", "two pins share a group, or a pin's group holds another part",
                     "move or turn the part, so that pin %(pin)s has a group of its own")
 PLACE_CODES = (PIN_OFF_HOLE, PIN_OFF_GROUP, HOLE_TAKEN, GROUP_SHARED)
+#: An edit's refusals (P1237 L3, `layout_edits.claim_part_edits` and `edit-layout`), problems, and the layout record's
+#: (`layout_edits.read_layout_edits`), could-not-run. Each fix is a named template; none names a command.
+PART_NOT_IN_PLAN = Code("part_not_in_plan", "the edit names a part the plan does not hold",
+                        "pick one of the parts the plan holds: %(parts)s")
+PIN_UNKNOWN = Code("pin_unknown", "the edit names a pin the part does not have", "pick one of the part's pins: %(pins)s")
+HOLE_UNKNOWN = Code("hole_unknown", "the edit names a hole the surface does not hold",
+                    "pick a hole the surface holds, such as 12t.e: %(hole)s is none")
+NO_KEPT_EDIT = Code("no_kept_edit", "there is no kept edit to put back",
+                    "nothing to put back: %(part)s has no kept edit on %(surface)s")
+LAYOUT_RECORD_UNREADABLE = Code(
+    "layout_record_unreadable", "the layout record .spark/layout-edits.json cannot be read",
+    "move .spark/layout-edits.json aside, and spark plans without your edits: %(why)s")
+LAYOUT_RECORD_NEWER = Code(
+    "layout_record_newer", "the layout record has a schema newer than this spark reads",
+    "update spark, or move .spark/layout-edits.json aside to plan without your edits: schema %(schema)s")
+LAYOUT_RECORD_KEY_UNKNOWN = Code(
+    "layout_record_key_unknown", "the layout record holds a key this spark does not know",
+    "update spark, or move .spark/layout-edits.json aside to plan without your edits: %(key)s")
+EDIT_CODES = (PART_NOT_IN_PLAN, PIN_UNKNOWN, HOLE_UNKNOWN, NO_KEPT_EDIT, LAYOUT_RECORD_UNREADABLE, LAYOUT_RECORD_NEWER,
+              LAYOUT_RECORD_KEY_UNKNOWN)
 #: Each Code of the layout area and the one sentence that says what it means (PLANNER_FAULT's is in drawing.CODES).
-CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES}
+CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES}
+
+#: A part's turn in words, for show-layout's text view and an edit's tell.
+TURNED, NOT_TURNED = "turned %d", "not turned"
+#: edit-layout's `tell` (P1237 L3, D11): one sentence for Claude that states a kept fact, ids only, a dry run's and a
+#: write's, of a move, of one part put back and of every part put back.
+KEEP_TELL, KEPT_TELL = "Keep %s, pin %s, in hole %s on %s, %s.", "I kept %s, pin %s, in hole %s on %s, %s."
+BACK_TELL, BACK_DONE_TELL = "Put %s back in spark's place on %s.", "I put %s back in spark's place on %s."
+ALL_BACK_TELL, ALL_BACK_DONE_TELL = "Put every part on %s back in spark's place.", "I put every part on %s back in spark's place."
+#: The why of a dry run's next step, the write; the note of a write; the fix of a move that moves another kept part.
+KEEP_WHY = "keep this layout edit in .spark/layout-edits.json"
+NOT_REBUILT = "The sheet is not rebuilt yet."
+ADDS_NOT_KEPT_FIX = "pick another place for %s: this one moves a part the person keeps"
+#: What a hole of a plan's ledger is claimed by: a part's pin, and a hole under its body (`placement.claim_place`).
+PIN_CLAIM, BODY_CLAIM = "%s %s", "%s, which covers it"
+
+
+def turn_words(turn):
+    """`turned 90`, or `not turned` for 0."""
+    return TURNED % turn if turn else NOT_TURNED
 
 
 class LayoutError(Exception):

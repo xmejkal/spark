@@ -19,8 +19,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.core.codes import Code  # noqa: E402
 from spark.layout.layout_codes import CODES, PLACE_CODES  # noqa: E402
 from spark.layout.footprint import Footprint  # noqa: E402
-from spark.layout.placement import (NotHereResult, Place, PlaceRules, PlaceHoles, legal_places,  # noqa: E402
-                                    why_not_here)
+from spark.layout.placement import (NotHereResult, Place, PlaceRules, PlaceHoles, check_place,  # noqa: E402
+                                    claim_place, legal_places, why_not_here)
 from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
 
 #: Two pins two columns apart with the hole between them under the body; turned 90 the pins share a column; turned 270
@@ -159,6 +159,33 @@ class LegalPlacesTest(unittest.TestCase):
         places = iter([Place("1", surface.holes[0], 0), "never read"])
         found = legal_places(FOOTPRINT, places, HoleLedger(surface), PlaceRules((), None))
         self.assertEqual(next(found).place, Place("1", surface.holes[0], 0))
+
+
+class CheckAndClaimTest(unittest.TestCase):
+    """P1237 L3 (D5): `check_place` gives the holes of a place and its reason, and `claim_place` claims them with the
+    ledger's two words, so first fit and an edit claim in one way."""
+
+    def setUp(self):
+        self.surface = hand_surface()
+        self.ledger = HoleLedger(self.surface)
+        self.holes = {hole.name: hole for hole in self.surface.holes}
+
+    def test_check_place_gives_the_holes_and_no_reason_or_the_reason(self):
+        holes, refused = check_place(FOOTPRINT, Place("1", self.holes["1.a"], 0), self.ledger, PlaceRules((), None))
+        self.assertEqual((holes.pins, holes.covered, refused), ({"1": self.holes["1.a"], "2": self.holes["3.a"]},
+                                                                 (self.holes["2.a"],), None))
+        self.ledger.claim(self.holes["2.a"], "a jumper")
+        holes, refused = check_place(FOOTPRINT, Place("1", self.holes["1.a"], 0), self.ledger, PlaceRules((), None))
+        self.assertEqual((holes.pins["2"], refused),
+                         (self.holes["3.a"], NotHereResult("hole_taken", {"hole": "2.a", "by": "a jumper"})))
+
+    def test_claim_place_claims_each_pin_and_each_covered_hole_with_its_words(self):
+        holes, _ = check_place(FOOTPRINT, Place("1", self.holes["1.a"], 0), self.ledger, PlaceRules((), None))
+        claim_place(self.ledger, "Btn", holes)
+        self.assertEqual(self.ledger.taken, {"1.a": "Btn 1", "3.a": "Btn 2", "2.a": "Btn, which covers it"})
+
+    def test_a_footprint_names_its_pins(self):
+        self.assertEqual(sorted(FOOTPRINT.pins), ["1", "2"])
 
 
 if __name__ == "__main__":

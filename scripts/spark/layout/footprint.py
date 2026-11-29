@@ -6,6 +6,11 @@ from what it measures (the breadboard from px, `breadboard.part_footprint`); the
 """
 
 
+#: Each quarter turn a footprint holds, in degrees: the one list, which the breadboard's footprints, the layout record
+#: and edit-layout's --turn read.
+TURNS = (0, 90, 180, 270)
+
+
 class Footprint:
     """
     Value: {turn: {anchor pin: (pins, covered)}}. `pins` is {pin: (columns, rows), or None for a pin that lies off the
@@ -16,6 +21,11 @@ class Footprint:
     def __init__(self, shapes):
         self.shapes = {turn: {pin: (dict(pins), frozenset(covered)) for pin, (pins, covered) in anchors.items()}
                        for turn, anchors in shapes.items()}
+
+    @property
+    def pins(self):
+        """The part's pins, as each anchor's offsets name them."""
+        return tuple(next(iter(next(iter(self.shapes.values())).values()))[0])
 
     def holes_of(self, turn, pin):
         """({pin: (columns, rows) or None}, frozenset of covered offsets): the part at `turn`, measured from `pin`."""

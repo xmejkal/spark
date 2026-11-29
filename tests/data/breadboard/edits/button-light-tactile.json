@@ -1,0 +1,17 @@
+{
+ "schema": 1,
+ "surfaces": {
+  "breadboard": {
+   "kind": "breadboard",
+   "parts": [
+    {
+     "hole": "50t.e",
+     "part": "TactileButton",
+     "pin": "1.l",
+     "turn": 90
+    }
+   ],
+   "record": null
+  }
+ }
+}

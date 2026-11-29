@@ -749,8 +749,26 @@
     "parts",
     "joins",
     "steps",
+    "edits",
     "view_box",
     "svg"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:edit-layout",
+   "op": "edit-layout",
+   "area": "layout",
+   "summary": "move or turn one part on the project's breadboard, or put it back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237)",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "scene",
+    "edit",
+    "changed",
+    "tell",
+    "written"
    ],
    "network": false
   },

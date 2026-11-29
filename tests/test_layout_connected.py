@@ -20,8 +20,9 @@ from spark.core.codes import Code  # noqa: E402
 from spark.core.disjoint_sets import DisjointSets  # noqa: E402
 from spark.layout.connected import ConnectedGroups, DifferenceResult  # noqa: E402
 from spark.layout.joins import KINDS, Join  # noqa: E402
-from spark.layout.layout_codes import (CODES, JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED, PLACE_CODES,  # noqa: E402
-                                        SAME_PINS_CODES, UNKNOWN_SURFACE)
+from spark.layout.layout_codes import (CODES, EDIT_CODES, JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED,  # noqa: E402
+                                        PLACE_CODES, SAME_PINS_CODES, UNKNOWN_SURFACE, turn_words)
+from spark.breadboard.breadboard_codes import RESISTOR_NOT_EDITABLE  # noqa: E402
 from spark.layout.surface import Hole  # noqa: E402
 
 
@@ -97,10 +98,31 @@ class TheJoinTest(unittest.TestCase):
 class TheThreeCodesTest(unittest.TestCase):
     def test_the_check_s_codes_are_codes_in_snake_case(self):
         self.assertEqual(sorted(SAME_PINS_CODES), ["joined_to_other", "joined_to_unused", "not_joined"])
-        # P1237 L2: the table grows by the place check's four codes
-        self.assertEqual(sorted(CODES), sorted(SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES))
+        # P1237 L2: the table grows by the place check's four codes; L3 (a contract change: the layout record and
+        # edit-layout) by the seven codes of an edit and of the record
+        self.assertEqual(sorted(CODES), sorted(SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES))
         self.assertEqual([type(code) for code in (NOT_JOINED, JOINED_TO_OTHER, JOINED_TO_UNUSED)], [Code, Code, Code])
         self.assertEqual(NOT_JOINED.fix, "wire from the sheet's steps, not from the drawing")
+
+
+class TheEditWordsTest(unittest.TestCase):
+    """P1237 L3: the words of an edit: the turn as the text view and the tell say it, and the seven new codes."""
+
+    def test_a_turn_is_said_in_words(self):
+        self.assertEqual(turn_words(0), "not turned")
+        self.assertEqual(turn_words(90), "turned 90")
+        self.assertEqual(turn_words(270), "turned 270")
+
+    def test_the_seven_codes_are_codes_with_a_fix(self):
+        self.assertEqual(sorted(EDIT_CODES), ["hole_unknown", "layout_record_key_unknown", "layout_record_newer",
+                                              "layout_record_unreadable", "no_kept_edit", "part_not_in_plan",
+                                              "pin_unknown"])
+        for code in EDIT_CODES + (RESISTOR_NOT_EDITABLE,):
+            with self.subTest(code=code):
+                self.assertIsInstance(code, Code)
+                self.assertTrue(code.meaning and code.fix)
+        self.assertNotIn("delete", " ".join(code.fix for code in EDIT_CODES))
+        self.assertIn("move .spark/layout-edits.json aside", EDIT_CODES[4].fix)
 
 
 if __name__ == "__main__":

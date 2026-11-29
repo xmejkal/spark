@@ -1,7 +1,7 @@
 """
 The planned layout of one build (P1237, moved from `sheet.py`): the read of the build, the plan of its layout and the
-one scene maker and drawings of it. `plan_in(read, folder)` reads the earlier `breadboard.json` and wiring record in
-`folder` and plans as the next build does, so the sheet (`sheet.write`) and `show-layout` (the breadboard's
+one scene maker and drawings of it. `plan_in(read, folder, edits)` reads the earlier `breadboard.json` and wiring record in
+`folder`, keeps the layout record's part edits (P1237 L3, `kept_edits`) and plans as the next build does, so the sheet (`sheet.write`) and `show-layout` (the breadboard's
 `SurfaceKind`) plan in one way. Its refusals carry a code of `breadboard_codes`, or of `design_codes` for a build it
 cannot read (`built_circuit.NotBuiltError`). `sheet.py` keeps the old names as the same objects.
 """
@@ -11,6 +11,7 @@ from pathlib import Path
 
 from spark.design import built_circuit
 from spark.design import loader
+from spark.layout import layout_edits
 from spark.records import store
 from spark.breadboard import bench_changes
 from spark.breadboard import breadboard_codes
@@ -18,6 +19,7 @@ from spark.breadboard import breadboard_scene
 from spark.breadboard import drawing
 from spark.breadboard import drawing_catalog
 from spark.breadboard import drawing_match
+from spark.breadboard import kept_edits
 from spark.breadboard import kept_moves
 from spark.breadboard import part_pictures
 from spark.breadboard import part_shape
@@ -43,16 +45,21 @@ EDITABLE_DRAWING = next(renderer for renderer in DRAWING_RENDERERS
 
 
 # --- MVP ---
+#: The id and the kind of the one surface a breadboard build plans (the scene's `surface`), and the layout record's
+#: entries it reads.
+BREADBOARD = "breadboard"
+RECORD_KINDS = {BREADBOARD: BREADBOARD}
 #: Each error from outside that stops the sheet, with its code: the errors `main` catches, after a NotBuiltError.
 OUTSIDE_CODES = {loader.DesignError: breadboard_codes.REQUIREMENTS_UNUSABLE, store.StoreError: breadboard_codes.STORE_PROBLEM,
                  OSError: breadboard_codes.FILE_UNUSABLE}
-REFUSALS = (built_circuit.NotBuiltError, *OUTSIDE_CODES)
+REFUSALS = (built_circuit.NotBuiltError, *OUTSIDE_CODES) + (layout_edits.LayoutRecordError,)
 
 
 def refusal_code(stopped):
-    """Value: the code of one of REFUSALS (breadboard_codes, or design_codes for a NotBuiltError): a NotBuiltError's own,
-    else its outside error's. It never reads the message."""
-    if isinstance(stopped, built_circuit.NotBuiltError):
+    """Value: the code of one of REFUSALS (breadboard_codes, design_codes for a NotBuiltError, layout_codes for a layout
+    record that cannot be used, P1237 L3): a NotBuiltError's or a LayoutRecordError's own, else its outside error's. It
+    never reads the message."""
+    if isinstance(stopped, (built_circuit.NotBuiltError, layout_edits.LayoutRecordError)):
         return stopped.code
     return next(code for kind, code in OUTSIDE_CODES.items() if isinstance(stopped, kind))
 # --- end MVP ---
@@ -93,49 +100,68 @@ def plan_layout(read):
 
 
 #: One plan of the layout for a sheet and its drawings: the layout, or what stopped it (a NotDrawnError, with its code and
-#: subject), and the earlier parts it could not keep as the person left them ([NotKeptResult]), the fresh layout, each
-#: end the layout joins differently from the points ([DrawingDiffersResult], P279), and the scene the drawings were
-#: drawn from (P969; None until `write` made it, or when no drawing is drawn).
-PlannedLayout = collections.namedtuple("PlannedLayout", "layout stopped not_kept fresh differs scene",
-                                       defaults=(None, (), None))
+#: subject), and the earlier parts and the layout edits it could not keep as the person left them ([NotKeptResult]), the
+#: fresh layout, each end the layout joins differently from the points ([DrawingDiffersResult], P279), the scene the
+#: drawings were drawn from (P969; None until `write` made it, or when no drawing is drawn), the part edits of the
+#: layout record it was planned with, and {part: Finding} of each of them it did not keep (P1237 L3).
+PlannedLayout = collections.namedtuple("PlannedLayout", "layout stopped not_kept fresh differs scene edits edit_findings",
+                                       defaults=(None, (), None, (), None))
 
 
-def plan_once(read, earlier_path=None, record=None):
-    """The layout planned fresh; then, when `earlier_path` is a diagram the person may have edited, planned again
-    keeping the parts they moved. The fresh plan's error stands. When the kept plan has no room, the fresh layout is
-    used and the moved parts are named. `record` is the earlier wiring record (None when there is none or it cannot be
-    read): it says which jumpers of the earlier file spark drew itself. The layout it returns is checked against the
-    points (P279)."""
+def plan_once(read, earlier_path=None, record=None, part_edits=()):
+    """The layout planned fresh; then planned again keeping the layout record's `part_edits` (PartEdits, first) and,
+    when `earlier_path` is a diagram the person may have edited, the parts they moved there, but the edited ones. The
+    fresh plan's error stands. When the kept plan has no room, the fresh layout is used and the moved parts and each edit
+    are named. `record` is the earlier wiring record (None when there is none or it cannot be read): it says which
+    jumpers of the earlier file spark drew itself. The layout it returns is checked against the points (P279)."""
+    part_edits = tuple(part_edits)
     try:
         fresh = plan_layout(read)
     except drawing.NotDrawnError as stopped:
-        return PlannedLayout(None, stopped, [])
+        return PlannedLayout(None, stopped, [], edits=part_edits)
     geometry, catalog = load_drawing_inputs(read)
 
     def checked(layout, not_kept):
         differs = drawing_match.DrawnNets(layout, layout.geometry).differences(read.steps.points, catalog)
-        return PlannedLayout(layout, None, not_kept, fresh, differs)
+        return PlannedLayout(layout, None, not_kept, fresh, differs, edits=part_edits)
 
-    if earlier_path is None or EDITABLE_DRAWING.why_not_written(fresh):
-        return checked(fresh, [])  # no Wokwi diagram is written, so no earlier one is kept
-    earlier = kept_moves.EarlierDiagram.read(earlier_path, geometry.surface.type)
-    if earlier is None:
-        return checked(fresh, [])
-    if earlier.why_unread:
-        return checked(fresh, [kept_moves.NotKeptResult(
-            Path(earlier_path).name, kept_moves.UNREADABLE,
-            kept_moves.MESSAGES[kept_moves.UNREADABLE] % earlier.why_unread)])
-    placement = kept_moves.KeepMovesFirstFitPartPlacement(geometry, earlier, catalog)
-    jumpers = kept_moves.KeepMovesJoinRouter(earlier)
+    earlier, notes = _earlier_diagram(earlier_path, fresh, geometry.surface.type, {edit.part for edit in part_edits})
+    if earlier is None and not part_edits:
+        return checked(fresh, notes)
+    moves = kept_moves.KeepMovesFirstFitPartPlacement(geometry, earlier, catalog) if earlier else None
+    placement = moves or drawing.FirstFitPartPlacement(geometry)
+    if part_edits:
+        placement = kept_edits.EditKeepingPartPlacement(placement, part_edits, geometry, catalog)
+    jumpers = kept_moves.KeepMovesJoinRouter(earlier) if earlier else None
     try:
         layout = drawing.BreadboardPlanner(geometry, catalog, placement, jumpers).plan(read.steps)
         default = None
     except drawing.NotDrawnError:
         layout, default = fresh, kept_moves.NO_ROOM
-    drawn = record.drawn_jumpers if record and not record.why_unread else None
-    named = kept_moves.name_parts_not_kept(earlier, layout, fresh, placement.reasons, default)
-    named += kept_moves.name_jumpers_not_kept(earlier, layout, fresh, jumpers.reasons, geometry, drawn, default)
-    return checked(layout, named)
+    named = list(notes)
+    if earlier:
+        drawn = record.drawn_jumpers if record and not record.why_unread else None
+        named += kept_moves.name_parts_not_kept(earlier, layout, fresh, moves.reasons, default)
+        named += kept_moves.name_jumpers_not_kept(earlier, layout, fresh, jumpers.reasons, geometry, drawn, default)
+    findings = kept_edits.edit_findings(part_edits, placement.refused, default) if part_edits else {}
+    named += kept_edits.name_edits_not_kept(findings)
+    return checked(layout, named)._replace(edit_findings=findings)
+
+
+def _earlier_diagram(earlier_path, fresh, surface_type, edited):
+    """(the earlier diagram whose moves a plan keeps, or None, [its note]): None with no path, when no Wokwi diagram is
+    written or there is no file, and None with a note when it cannot be read. The parts in `edited`, the ids of the
+    layout record's edits, leave it, so an edited part is never named a move not kept."""
+    if earlier_path is None or EDITABLE_DRAWING.why_not_written(fresh):
+        return None, []  # no Wokwi diagram is written, so no earlier one is kept
+    earlier = kept_moves.EarlierDiagram.read(earlier_path, surface_type)
+    if earlier is None:
+        return None, []
+    if earlier.why_unread:
+        return None, [kept_moves.NotKeptResult(Path(earlier_path).name, kept_moves.UNREADABLE,
+                                               kept_moves.MESSAGES[kept_moves.UNREADABLE] % earlier.why_unread)]
+    return kept_moves.EarlierDiagram(parts={key: one for key, one in earlier.parts.items() if key not in edited},
+                                     jumpers=earlier.jumpers), []
 
 
 #: What `plan_in` gives: the PlannedLayout, the path of the earlier diagram it read, and the earlier wiring record (a
@@ -143,9 +169,16 @@ def plan_once(read, earlier_path=None, record=None):
 PlannedInFolder = collections.namedtuple("PlannedInFolder", "planned earlier_path record")
 
 
-def plan_in(read, folder):
+def read_edits(folder):
+    """The layout record of project `folder` (`layout_edits.read_layout_edits`), or its LayoutRecordError."""
+    return layout_edits.read_layout_edits(folder, RECORD_KINDS)
+
+
+def plan_in(read, folder, edits=None):
     """PlannedInFolder: the layout of `read` planned as the next build in `folder` plans it, keeping the person's moves
-    of the earlier `breadboard.json` there and reading its wiring record. It reads and writes nothing else."""
+    of the earlier `breadboard.json` there, reading its wiring record, and keeping the part edits of `edits` (a
+    LayoutEdits; None reads the layout record in `folder`). It writes nothing."""
+    edits = read_edits(folder) if edits is None else edits
     earlier_path = Path(folder) / EDITABLE_DRAWING.FILE_NAME
     record = bench_changes.WiringLog.read(bench_changes.WiringLogStore(Path(folder)).path)
-    return PlannedInFolder(plan_once(read, earlier_path, record), earlier_path, record)
+    return PlannedInFolder(plan_once(read, earlier_path, record, edits.parts_of(BREADBOARD)), earlier_path, record)

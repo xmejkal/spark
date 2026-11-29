@@ -4,12 +4,16 @@ schema 1 (`surface_kind.SCENE_SCHEMA`). It is thin over `kind_for` and the surfa
 build, plans as the next build does and writes the scene. It reads and never writes. `layout.py show` is its CLI.
 """
 
+import collections
+
 from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
 from spark.core.result import Finding, Headline, OperationResult
 from spark.core.text_guards import printable
 from spark.layout import kind_for as kind_for_module
 from spark.layout import surface_kind
+from spark.layout.layout_codes import turn_words
+from spark.layout.layout_edits import read_layout_edits, scene_edits
 from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
@@ -22,6 +26,8 @@ STOPPED_LINE = "%s: no layout planned"
 PART_LINE, JOIN_LINE = "  %s, %s: %s", "  step %d, %s: %s"
 #: The text view of a finding (its subject, when it has one, and its sentence, then its fix) and of a note.
 FINDING_LINE, FIX_LINE, NOTE_LINE = "  %s", "    fix: %s", "  %s"
+#: Value: what a scene shows: the surface id, every hole or the taken ones, and the picture or not.
+View = collections.namedtuple("View", "surface all_holes svg", defaults=(False, False))
 #: The status line of a run that could not read the project or its surface: the finding under it says why.
 REFUSED_HEADLINE = "no layout is shown: the project or its surface cannot be read"
 
@@ -36,9 +42,8 @@ def write_text_lines(scene):
     taken = sum(1 for hole in scene["holes"] if hole["taken_by"] and not hole["taken_by"].get("body"))
     lines = [COUNT_LINE % (surface, len(scene["parts"]), len(scene["joins"]), taken)]
     for part in scene["parts"]:
-        turned = "turned %d" % part["turn"] if part["turn"] else "not turned"
         pins = ", ".join("%s in %s" % (pin["pin"], pin["hole"]) for pin in part["pins"]) or "no pins"
-        lines.append(PART_LINE % (part["id"], turned, pins))
+        lines.append(PART_LINE % (part["id"], turn_words(part["turn"]), pins))
     lines += [JOIN_LINE % (join["step"], " to ".join(join["ends"]), ", ".join(join["holes"])) for join in scene["joins"]]
     return [printable(line) for line in lines]
 
@@ -54,6 +59,21 @@ def write_finding_lines(findings, notes):
     return [printable(line) for line in lines]
 
 
+def read_edits(project):
+    """The layout record of `project`, each entry read against the kind of its surface id, or a LayoutRecordError."""
+    return read_layout_edits(project, {surface: kind.name for surface, kind in kind_for_module.SURFACE_KINDS.items()})
+
+
+def plan_and_scene(kind, project, read, edits, view):
+    """(plan, scene) of one surface: the kind plans with the layout record `edits` and makes the scene as `view` (a
+    View) asks, and the scene gains `edits`, the record's part edits of the surface with `kept`
+    (`layout_edits.scene_edits`), in the schema's order. show-layout and edit-layout plan through it."""
+    plan = kind.plan(project, read, edits)
+    scene = kind.scene(read, plan, view.all_holes, view.svg)
+    scene["edits"] = scene_edits(edits.parts_of(view.surface), kind.refused_edits(plan), scene["parts"] is None)
+    return plan, {key: scene[key] for key in surface_kind.SCENE_SCHEMA["properties"] if key in scene}
+
+
 class ShowLayout(Operation):
     """
     Operation: the planned layout of one surface of a project as the scene of schema 1, with the kind's findings (a
@@ -64,8 +84,8 @@ class ShowLayout(Operation):
     name = "show-layout"
     summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step "
                "(P1237)")
-    details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins and steps,
-and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds). A hole's taken_by is
+    details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins, steps and
+edits (each part edit of .spark/layout-edits.json with kept), and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds). A hole's taken_by is
 {"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
 {"part": ID, "body": true}. When the plan stops, holes, parts and joins are null.
 
@@ -74,7 +94,8 @@ After you move a part in Wokwi and before the next build, this shows the moved p
 --holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB, and its view_box. A call for
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
 
-To wire the board, follow the steps in breadboard.md. To change where a part goes, layout.py edit comes later (P1237)."""
+To wire the board, follow the steps in breadboard.md. To change where a part goes, run layout.py edit --dry-run first:
+its next is the one write, to .spark/layout-edits.json."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
                  Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
                           % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
@@ -97,11 +118,10 @@ To wire the board, follow the steps in breadboard.md. To change where a part goe
         try:
             kind = self.kind_for(surface)
             read = kind.read(project)
-            plan = kind.plan(project, read)
+            plan, scene = plan_and_scene(kind, project, read, read_edits(project), View(surface, holes == ALL, svg))
         except SparkError as refused:  # its status line and its finding say why, also in the text view
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
-        scene = kind.scene(read, plan, holes == ALL, svg)
         findings, notes = kind.findings(plan), kind.notes(plan)
         lines = write_text_lines(scene) + write_finding_lines(findings, notes)
         return OperationResult(scene, findings, lines=lines, notes=notes or None)

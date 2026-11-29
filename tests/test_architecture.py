@@ -414,9 +414,9 @@ class TheBreadboardAreaTest(unittest.TestCase):
     #: `before_power` in P826, `svg_diagram` in P945, `picture_check` and `picture_makers` in P946, `feature_check`,
     #: `feature_measure` and `features_picture` in P956, `spacing`, `wire_routing` and `part_captions` in P953, `board_marks`, `wire_pills`, `breadboard_scene` and `label_measure` in P969,
     #: `pixels` and `wokwi_diagram` in P1357, `planned_layout`, `breadboard_kind` and `json_scene` in P1237, `part_footprint`
-    #: and `place_rules` in P1237 L2.
+    #: and `place_rules` in P1237 L2, `kept_edits` in L3.
     MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_kind", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "feature_check",
-               "feature_measure", "features_picture", "json_scene", "kept_moves", "label_measure", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "pixels", "place_rules", "planned_layout", "rails", "sheet", "spacing",
+               "feature_measure", "features_picture", "json_scene", "kept_edits", "kept_moves", "label_measure", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "pixels", "place_rules", "planned_layout", "rails", "sheet", "spacing",
                "svg_diagram", "tabbed_page", "wire_pills", "wire_routing", "wiring_steps", "wokwi_diagram"]
 
     def test_scripts_holds_the_cli_and_no_breadboard_library_module(self):
@@ -754,14 +754,15 @@ class TheLayoutAreaTest(unittest.TestCase):
     way. P1237: the top (its Operations, their table and `kind_for`) imports the kinds, and nothing but the catalogue
     imports the top (design.md's import direction)."""
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
-    #: The library, which imports spark.core and the layout only, and no module of the top.
-    LIBRARY = ["connected", "footprint", "joins", "layout_codes", "placement", "surface", "surface_kind"]
-    #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction).
-    TOP = ["kind_for", "layout_operations", "show_layout"]
+    #: The library, which imports spark.core and the layout only, and no module of the top; `layout_edits` came in L3.
+    LIBRARY = ["connected", "footprint", "joins", "layout_codes", "layout_edits", "placement", "surface", "surface_kind"]
+    #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction);
+    #: `edit_layout` came in L3.
+    TOP = ["edit_layout", "kind_for", "layout_operations", "show_layout"]
     MODULES = sorted(LIBRARY + TOP)
     #: What each top module may import, by package under spark. A kind joins kind_for's before kind_for imports it.
     TOP_IMPORTS = {"kind_for": {"core", "layout", "breadboard"}, "show_layout": {"core", "layout", "records"},
-                   "layout_operations": {"layout"}}
+                   "layout_operations": {"layout"}, "edit_layout": {"core", "layout", "records", "flow"}}
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         modules = sorted(path.stem for path in self.LAYOUT.glob("*.py") if path.name != "__init__.py")

@@ -1,0 +1,191 @@
+"""
+`edit-layout` (P1237 L3, design row 12, the write half): move or turn one part on a project's surface, or put it back in
+spark's place, through the one place check. It plans twice, without and with the proposal (`show_layout.plan_and_scene`),
+and a move stands when the plan keeps it, adds no difference and adds no move not kept; `--clear` always stands. Only a
+standing proposal is written, to `.spark/layout-edits.json` through `store.write_file`; `--dry-run` reads only.
+`layout.py edit` is its CLI.
+
+    EditLayout().run(project, part, pin, hole, turn, dry_run)  ->  data: scene, edit, changed, tell, written
+"""
+
+from pathlib import Path
+
+from spark.core.codes import BAD_ARGUMENT
+from spark.core.errors import SparkError
+from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
+from spark.core.outcomes import OK, PROBLEMS
+from spark.core.result import Finding, Headline, NextStep, OperationResult
+from spark.core.text_guards import printable
+from spark.flow.offer_steps import build_step, whole
+from spark.layout import kind_for as kind_for_module
+from spark.layout import layout_codes as words
+from spark.layout.footprint import TURNS
+from spark.layout.layout_codes import NO_KEPT_EDIT, turn_words
+from spark.layout.layout_edits import RECORD_FILE, PartEdit
+from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
+from spark.records import store
+from spark.records.paths_privacy import paths_privacy
+
+# --- MVP ---
+#: The one fix of a bad mix of the arguments (the core's bad_argument): its two forms.
+MIX_FIX = "move a part with --part, --pin, --hole and --turn, or put it back with --clear (with --part for one part)"
+#: The status line of a proposal that does not stand: the finding under it says why.
+REFUSED_EDIT_HEADLINE = "nothing is kept: the place check refuses this edit"
+#: The status lines of a standing proposal: a dry run's, whose Next is the write, and a write's, whose Next is the build.
+STANDS_HEADLINE = "the edit stands: the next line keeps it in .spark/layout-edits.json"
+WRITTEN_HEADLINE = "the edit is kept in .spark/layout-edits.json: the next build draws it"
+
+
+def save(project, edits):
+    """Write the layout record `edits` in `project`: `.spark` made when it is new, then the whole file (`store.write_file`)."""
+    path = Path(project) / RECORD_FILE
+    path.parent.mkdir(exist_ok=True)
+    store.write_file(path, edits.text())
+
+
+def changed_between(before, after):
+    """{parts, joins}: each part and each join (by its step) of scene `after` whose holes differ from scene `before`,
+    with both lists of hole names, in the scene's order."""
+    def holes(scene, key, name, of):
+        return {one[name]: of(one) for one in scene[key] or ()}
+    parts_before = holes(before, "parts", "id", lambda part: [pin["hole"] for pin in part["pins"]])
+    joins_before = holes(before, "joins", "step", lambda join: list(join["holes"]))
+    parts = [{"id": part["id"], "before": parts_before.get(part["id"]), "after": [pin["hole"] for pin in part["pins"]]}
+             for part in after["parts"] or () if parts_before.get(part["id"]) != [pin["hole"] for pin in part["pins"]]]
+    joins = [{"step": join["step"], "ends": join["ends"], "before": joins_before.get(join["step"]), "after": list(join["holes"])}
+             for join in after["joins"] or () if joins_before.get(join["step"]) != list(join["holes"])]
+    return {"parts": parts, "joins": joins}
+
+
+def tell_of(edit, written):
+    """The one sentence for Claude of a proposal that stands, ids only, each through `printable`."""
+    if edit["clear"] and edit["part"] is None:
+        return printable((words.ALL_BACK_DONE_TELL if written else words.ALL_BACK_TELL) % edit["surface"])
+    if edit["clear"]:
+        return printable((words.BACK_DONE_TELL if written else words.BACK_TELL) % (edit["part"], edit["surface"]))
+    return printable((words.KEPT_TELL if written else words.KEEP_TELL) % (
+        edit["part"], edit["pin"], edit["hole"], edit["surface"], turn_words(edit["turn"])))
+
+
+def argv_of(project, edit):
+    """The argv of the write of `edit`, the same values with no --dry-run."""
+    argv = ["--project", str(whole(project)), "--surface", edit["surface"]]
+    if edit["clear"]:
+        return argv + ["--clear"] + (["--part", edit["part"]] if edit["part"] else [])
+    return argv + ["--part", edit["part"], "--pin", edit["pin"], "--hole", edit["hole"], "--turn", str(edit["turn"])]
+
+
+def proposal_of(edits, kind, edit):
+    """The layout record with `edit` in it: the move last in its surface's entry, or the part's edit, or every part edit
+    of the surface, taken out. A SparkError (no_kept_edit, a problem) when --clear --part names no kept edit."""
+    surface, part = edit["surface"], edit["part"]
+    if not edit["clear"]:
+        return edits.with_part(surface, kind.name, PartEdit(part, edit["pin"], edit["hole"], edit["turn"]))
+    if part is not None and part not in [one.part for one in edits.parts_of(surface)]:
+        raise SparkError("%s has no kept edit on %s", part, surface, code=NO_KEPT_EDIT, status=PROBLEMS,
+                         fix=NO_KEPT_EDIT.fix % {"part": part, "surface": surface})
+    return edits.without(surface, part)
+
+
+def why_not_standing(kind, part, before, after):
+    """The Finding that says why a move does not stand, else None: the plan refused the edit, or stopped, or the plan
+    with it adds a difference or a move not kept that the plan without it lacks, each compared by code and subject."""
+    after_refused = kind.refused_edits(after[0])
+    if part in after_refused:
+        return after_refused[part]
+    if after[1]["parts"] is None:
+        return kind.findings(after[0])[0]
+    found = {(one.code, one.subject): one for one in kind.findings(after[0])}
+    before_problems = {(one.code, one.subject) for one in kind.findings(before[0])}
+    after_problems = set(found)
+    added = after_problems - before_problems
+    if added:
+        return found[sorted(added)[0]]
+    notes = {(note["code"], note["subject"]): note for note in kind.notes(after[0])}
+    before_not_kept = {(note["code"], note["subject"]) for note in kind.notes(before[0])}
+    after_not_kept = set(notes)
+    not_kept = after_not_kept - before_not_kept
+    if not_kept:
+        note = notes[sorted(not_kept)[0]]
+        return Finding.of(PROBLEMS, note["subject"], note["code"], note["sentence"], words.ADDS_NOT_KEPT_FIX % part)
+    return None
+
+
+class EditLayout(Operation):
+    """
+    Operation: keep one part where the person puts it on a surface, or put it back in spark's place, in the layout
+    record, through the one place check. `kind_for` gives the SurfaceKind of a surface id: the real one unless a test
+    gives another.
+    """
+
+    name = "edit-layout"
+    summary = ("move or turn one part on the project's breadboard, or put it back in spark's place, through the one "
+               "place check: run with --dry-run first, its next is the exact write (P1237)")
+    details = """A move needs --part, --pin and --hole, and --turn (default 0). --clear --part puts one part back in
+spark's place, and --clear alone every part of the surface. Run with --dry-run first: it reads only, and its next is
+the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record; the next
+build draws it, and its next is that build.
+
+With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
+holes move), tell (one sentence for Claude, or null when nothing stands) and written. A move stands when the place check
+keeps it, it adds no difference and it moves no other kept part; --clear always stands. To see the layout, run
+layout.py show."""
+    arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
+                 Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
+                          % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
+                 Argument(("--part",), "part", str, "the part's id, as show-layout names it (TactileButton)", metavar="ID"),
+                 Argument(("--pin",), "pin", str, "the part's pin that goes in --hole (1.l)", metavar="PIN"),
+                 Argument(("--hole",), "hole", str, "the hole the pin goes in (50t.e)", metavar="HOLE"),
+                 Argument(("--turn",), "turn", int, "the part's turn in degrees: 0, 90, 180 or 270", 0, choices=TURNS),
+                 Argument(("--clear",), "clear", bool, "put --part, or every part, back in spark's place"),
+                 Argument(("--dry-run",), "dry_run", bool, "check the edit and write nothing; its next is the write"),
+                 COMMON_ARGUMENTS["json"])
+    effects = (READS, WRITES)
+    data_keys = ("scene", "edit", "changed", "tell", "written")
+    privacy_for = staticmethod(paths_privacy)
+
+    def __init__(self, kind_for=None):
+        self.kind_for = kind_for or kind_for_module.kind_for
+
+    def effects_of(self, values):
+        return (READS,) if values.get("dry_run") else (READS, WRITES)
+
+    def run(self, *, outside, **values):
+        edit = {key: values.get(key) for key in ("surface", "part", "pin", "hole", "turn", "clear")}
+        edit["surface"], edit["turn"] = edit["surface"] or kind_for_module.DEFAULT_SURFACE, edit["turn"] or 0
+        project, dry_run, clear, pin, hole = values.get("project", Path(".")), values.get("dry_run"), edit["clear"], edit["pin"], edit["hole"]
+        if clear and (pin or hole):
+            raise SparkError("--clear takes no --pin and no --hole", code=BAD_ARGUMENT, fix=MIX_FIX)
+        if not clear and not (edit["part"] and pin and hole):
+            raise SparkError("a move needs --part, --pin and --hole", code=BAD_ARGUMENT, fix=MIX_FIX)
+        try:
+            kind = self.kind_for(edit["surface"])
+            read, edits = kind.read(project), read_edits(project)
+            proposal = proposal_of(edits, kind, edit)
+            before = plan_and_scene(kind, project, read, edits, View(edit["surface"]))
+            after = plan_and_scene(kind, project, read, proposal, View(edit["surface"]))
+        except SparkError as refused:
+            found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
+            return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
+        refusal = None if clear else why_not_standing(kind, edit["part"], before, after)
+        return self._answer(project, edit, (proposal, before, after), refusal, dry_run)
+
+    def _answer(self, project, edit, planned, refusal, dry_run):
+        proposal, before, after = planned
+        stands = refusal is None
+        if stands and not dry_run:
+            save(project, proposal)
+        if not stands:
+            data = {"scene": before[1], "edit": edit, "changed": {"parts": [], "joins": []}, "tell": None, "written": False}
+            return OperationResult(data, [refusal], headline=Headline(REFUSED_EDIT_HEADLINE, Headline.of_status(PROBLEMS),
+                                                                      blocker=refusal.code))
+        tell = tell_of(edit, not dry_run)
+        data = {"scene": after[1], "edit": edit, "changed": changed_between(before[1], after[1]), "tell": tell,
+                "written": not dry_run}
+        if dry_run:
+            step = NextStep(self.name, argv_of(project, edit), words.KEEP_WHY, (READS, WRITES), False)
+            return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))
+        notes = [{"subject": "breadboard.md", "sentence": words.NOT_REBUILT}]
+        return OperationResult(data, [], next=[build_step(project)], lines=[tell], notes=notes,
+                               headline=Headline(WRITTEN_HEADLINE, Headline.of_status(OK)))
+# --- end MVP ---

@@ -305,7 +305,9 @@ def write(requirements_path, out, circuit_path=None):
     paths = [(Path(out).parent / renderer.FILE_NAME, renderer) for renderer in DRAWING_RENDERERS]
     store = bench_changes.WiringLogStore(Path(out).parent)
     # the earlier breadboard.json and record are read here, before the new ones overwrite them
-    planned, earlier_path, record = planned_layout.plan_in(read, Path(out).parent)
+    # the layout record is the project's, beside the requirements file, wherever the sheet goes (P1237 L3)
+    edits = planned_layout.read_edits(Path(requirements_path).resolve().parent)
+    planned, earlier_path, record = planned_layout.plan_in(read, Path(out).parent, edits)
     drawn, not_written = _drawn_or_not(paths, planned)
     scene, texts = _texts(drawn, paths, planned, SCENE_MAKER)
     planned, seated, colors = planned._replace(scene=scene), read.steps.anchored(), scene.colors() if scene else {}

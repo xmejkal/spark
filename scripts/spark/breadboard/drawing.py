@@ -22,7 +22,7 @@ from spark.breadboard.spacing import BodyBox, BodySpacing, covered_px, ends_towa
 from spark.core import codes
 from spark.layout.joins import JUMPER, JoinRouter
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
-from spark.layout.placement import legal_places
+from spark.layout.placement import claim_place, legal_places
 from spark.layout.surface import Hole, HoleLedger, Surface
 
 WOKWI_GEOMETRY_FILE = Path(__file__).resolve().parents[3] / "data" / "wokwi-geometry.json"
@@ -226,6 +226,15 @@ class BreadboardHoleLedger(HoleLedger):
         raise NotDrawnError("the breadboard has no free row left for %s" % by, NO_HOLE_LEFT, by)
 
 
+def placed_part(part_id, drawn, part_px, holes):
+    """The PlacedPart of `drawn` at one place (a `placement.PlaceHoles`): its corner from its anchor pin's hole and the
+    part's px (P1237 L3: first fit and a kept layout edit make it in one way)."""
+    degrees, start = holes.place.turn, holes.place.hole
+    x, y = rotate(part_px["pins"], part_px["center"], degrees)[holes.place.pin]
+    return PlacedPart(part_id, drawn.type, drawn.attrs, start.x - x, start.y - y, degrees, holes.pins, drawn.record,
+                      tuple(holes.covered))
+
+
 class PartPlacement:
     """Strategy: where one part goes, and how it is turned."""
 
@@ -275,14 +284,8 @@ class FirstFitPartPlacement(PartPlacement):
         found = next(legal_places(self.footprints.of(drawn.type), places, ledger, check), None)
         if found is None:
             raise NotDrawnError("%s does not fit on the breadboard" % part_id, NO_HOLE_LEFT, part_id)
-        for pin, hole in found.pins.items():
-            ledger.claim(hole, "%s %s" % (part_id, pin))
-        for hole in found.covered:
-            ledger.claim(hole, "%s, which covers it" % part_id)
-        degrees, start = found.place.turn, found.place.hole
-        x, y = rotate(part_px["pins"], part_px["center"], degrees)[anchor]
-        return PlacedPart(part_id, drawn.type, drawn.attrs, start.x - x, start.y - y, degrees, found.pins, drawn.record,
-                          tuple(found.covered))
+        claim_place(ledger, part_id, found)
+        return placed_part(part_id, drawn, part_px, found)
 
     def _covered(self, part_px, degrees, left, top, holes):
         """The holes under the part's body, besides its own pins, rail holes too (`spacing.covered_px`)."""

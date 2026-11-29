@@ -63,7 +63,7 @@ def main(argv=None):
     try:
         written = write(requirements, out)
     except REFUSALS as stopped:  # each has a code (refusal_code), library-only until an Operation writes JSON
-        print("breadboard.py: could not run — %s" % stopped, file=sys.stderr)
+        print("breadboard.py: could not run — %s%s" % (stopped, "\n  fix: %s" % stopped.fix if getattr(stopped, "fix", None) else ""), file=sys.stderr)  # a fix: the layout record's (P1237 L3)
         return EXIT_COULD_NOT_RUN
     print(written.sheet.read_text(), end="")
     print("wrote %s" % written.sheet, file=sys.stderr)

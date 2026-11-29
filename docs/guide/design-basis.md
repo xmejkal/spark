@@ -199,8 +199,11 @@ How to read this page:
 ### layout
 
 - `op:show-layout`
-  - Effects: none, it only reads. Data keys: schema, surface, surfaces, holes, parts, joins, steps, view_box, svg.
+  - Effects: none, it only reads. Data keys: schema, surface, surfaces, holes, parts, joins, steps, edits, view_box, svg.
   - Summary: show the layout the next build draws as data: each part's holes and step, each join and each step (P1237)
+- `op:edit-layout`
+  - Effects: writes. Data keys: scene, edit, changed, tell, written.
+  - Summary: move or turn one part on the project's breadboard, or put it back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237)
 
 ### firmware
 

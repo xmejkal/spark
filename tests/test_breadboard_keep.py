@@ -25,6 +25,8 @@ import breadboard  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 from spark.breadboard import drawing  # noqa: E402
 from spark.breadboard import kept_moves  # noqa: E402
+from spark.breadboard import planned_layout  # noqa: E402
+from spark.layout.layout_edits import PartEdit  # noqa: E402
 import check_spine  # noqa: E402
 from spark.build import kept_files  # noqa: E402
 from spark.build.stages import Stage  # noqa: E402
@@ -333,6 +335,102 @@ class TheBuildSaysItTest(unittest.TestCase):
             self.assertEqual(breadboard.main([str(project / "requirements.json")]), breadboard.EXIT_OK)
         self.assertIn("LedRed5mm", errors.getvalue())
         self.assertIn("its pin", errors.getvalue())
+
+
+def keep_edits(project, *edits):
+    """What `edit-layout` writes: the layout record with one part edit per (part, pin, hole, turn)."""
+    parts = [{"part": part, "pin": pin, "hole": hole, "turn": turn} for part, pin, hole, turn in edits]
+    (project / ".spark").mkdir(exist_ok=True)
+    (project / ".spark" / "layout-edits.json").write_text(json.dumps(
+        {"schema": 1, "surfaces": {"breadboard": {"kind": "breadboard", "record": None, "parts": parts}}}))
+
+
+def planned_holes(project, part_id):
+    """{Wokwi pin: hole name} of one part as the next build plans it in `project`."""
+    planned = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned
+    found = next(one for one in planned.layout.parts if one.id == part_id)
+    return {pin: hole.name for pin, hole in found.holes.items()}
+
+
+class TheLayoutEditsTest(unittest.TestCase):
+    """P1237 L3 (D8): the plan keeps the layout record's part edits, also where no Wokwi diagram is written, keeps
+    them across a rebuild, and never names an edited part as a move not kept."""
+
+    def test_an_edit_is_kept_on_button_light_which_declines_the_wokwi_diagram(self):
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "button-light", project)
+        keep_edits(project, ("TactileButton", "1.l", "50t.e", 90))
+        planned = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned
+        self.assertEqual(planned.edits, (PartEdit("TactileButton", "1.l", "50t.e", 90),))
+        self.assertEqual(planned.not_kept, [])
+        self.assertEqual(planned_holes(project, "TactileButton"),
+                         {"1.l": "50t.e", "2.l": "48t.e", "1.r": "50b.f", "2.r": "48b.f"})
+
+    def test_an_edit_holds_its_part_after_a_second_rebuild(self):
+        project = new_project(FULL)
+        keep_edits(project, ("TactileButton", "1.l", "28t.e", 90))
+        build(project)
+        written = build(project)
+        self.assertEqual(written.not_kept, [])
+        self.assertEqual({pin: hole.name for pin, hole in holes_of(project, "TactileButton").items()},
+                         {"1.l": "28t.e", "2.l": "26t.e", "1.r": "28b.f", "2.r": "26b.f"})
+
+    def test_an_edited_part_with_an_earlier_wokwi_place_is_not_named_as_a_move_not_kept(self):
+        project = new_project(FULL)
+        build(project)
+        edit(project, move("TactileButton", dx=4 * PITCH_PX))
+        moved = planned_holes(project, "TactileButton")
+        self.assertEqual(moved["1.l"], "18t.e")
+        keep_edits(project, ("TactileButton", "1.l", moved["1.l"], 90))
+        written = build(project)
+        self.assertNotIn("TactileButton", part_codes(written))
+        self.assertEqual(planned_holes(project, "TactileButton"), moved)
+
+
+
+    def test_a_kept_plan_with_no_room_names_each_edit_in_the_layout_record(self):
+        # on the half board, the button kept at 28t.e leaves the LED, refused on its hole, and R1 no room
+        project = new_project(FULL)
+        keep_edits(project, ("TactileButton", "1.l", "28t.e", 90), ("LedRed5mm", "A", "28b.f", 0))
+        planned = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned
+        self.assertIs(planned.layout, planned.fresh)
+        self.assertEqual([(one.subject, one.code, one.file) for one in planned.not_kept],
+                         [("TactileButton", "no-room", ".spark/layout-edits.json"),
+                          ("LedRed5mm", "hole_taken", ".spark/layout-edits.json")])
+
+    def test_the_build_s_entry_of_an_edit_not_kept_names_the_layout_record(self):
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "button-light", project)
+        keep_edits(project, ("TactileButton", "1.l", "50t.e", 90), ("LedRed5mm", "A", "50t.e", 0))
+        stages = [Stage("build", check_spine.OK, "built")]
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            entries = kept_files.keep_breadboard(project / "requirements.json", project, stages)
+        named = [entry for entry in entries if entry["did"] == "move not kept"]
+        self.assertEqual([(entry["subject"], entry["code"], entry["file"]) for entry in named],
+                         [("LedRed5mm", "hole_taken", str(project / ".spark" / "layout-edits.json"))])
+
+
+    def test_a_broken_record_stops_the_sheet_with_its_code_and_never_crashes(self):
+        # the council's open choice 7, approved by spark-main: the sheet stops, breadboard.py exits 2
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "button-light", project)
+        (project / ".spark").mkdir()
+        (project / ".spark" / "layout-edits.json").write_text("{")
+        errors = io.StringIO()
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), redirect_stderr(errors), \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(breadboard.main([str(project / "requirements.json")]), 2)
+        # the review of #2031: the message names the file, and the fix says to move it aside
+        self.assertIn(".spark/layout-edits.json is no JSON", errors.getvalue())
+        self.assertIn("fix: move .spark/layout-edits.json aside", errors.getvalue())
+        stages = [Stage("build", check_spine.OK, "built")]
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            entries = kept_files.keep_breadboard(project / "requirements.json", project, stages)
+        self.assertEqual([(entry["did"], entry["code"]) for entry in entries if entry["file"].endswith("breadboard.md")],
+                         [("not written", "layout_record_unreadable")])
+        self.assertIn(".spark/layout-edits.json", next(entry["why"] for entry in entries if entry["file"].endswith("breadboard.md")))
 
 
 def _px(value):
