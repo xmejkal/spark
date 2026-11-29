@@ -294,6 +294,24 @@ class ThePlaceRulesTest(unittest.TestCase):
         self.assertEqual(kinds(GEOMETRY, GEOMETRY.part("wokwi-led")), (["PinsRightOf", "CoveredRightOf", "TallModuleRow"],
                                                                        None))
 
+    def test_the_fix_of_each_breadboard_refusal_is_filled_from_its_facts(self):
+        # the review of #2027: each fix is a named template, so code.fix % result.facts fills it whole
+        self.ledger.claim(self.holes["10t.e"], "a jumper")
+        refusals = [place_rules.PinsRightOf(5).why_not(None, self.holes_at("5t.a"), self.ledger),
+                    place_rules.CoveredRightOf(5).why_not(None, self.holes_at("9t.a", covered=("4t.a",)), self.ledger),
+                    place_rules.BodyInBounds(self.full, self.geometry.part("wokwi-resistor"), 5).why_not(
+                        None, self.holes_at("4t.a"), self.ledger),
+                    place_rules.BodyInBounds(self.full, self.geometry.part("wokwi-resistor"), 5).why_not(
+                        None, self.holes_at("60t.a"), self.ledger),
+                    place_rules.TallModuleRow(self.TALL, self.full).why_not(None, self.holes_at("10t.a"), self.ledger),
+                    place_rules.PinsKeepAFreeHole().why_not(
+                        None, self.holes_at("10t.a", covered=("10t.b", "10t.c", "10t.d")), self.ledger)]
+        self.assertEqual([found.code for found in refusals], ["left_of_bound", "left_of_bound", "body_off_bounds",
+                                                              "body_off_bounds", "tall_row", "no_free_hole_in_row"])
+        for found in refusals:
+            with self.subTest(code=found.code, facts=found.facts):
+                self.assertEqual([mark for mark in "%{" if mark in found.code.fix % found.facts], [])
+
     def test_the_places_are_each_turn_s_holes_nearest_the_gap_first(self):
         places = place_rules.breadboard_places("1", self.full, (0, 180, 90, 270))
         first = [next(places) for _ in range(3)]

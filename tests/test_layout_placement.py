@@ -129,6 +129,22 @@ class ThePlaceCodesTest(unittest.TestCase):
                 self.assertEqual(CODES[code], code.meaning)
 
 
+class EveryFixIsFilledFromItsFactsTest(unittest.TestCase):
+    """The review of #2027: each refusal's fix is a named template, so `code.fix % result.facts` fills it whole."""
+
+    setUp, why = WhyNotHereTest.setUp, WhyNotHereTest.why
+
+    def test_the_fix_of_each_library_refusal_is_filled_from_its_facts(self):
+        refusals = [self.why("1", "4.a"), self.why("1", "2.a", check=PlaceCheck((), "1")),
+                    self.why("1", "1.a", 90)]
+        self.ledger.claim(self.holes["3.a"], "LED A")
+        refusals.append(self.why("1", "1.a"))
+        self.assertEqual([found.code for found in refusals], ["pin_off_hole", "pin_off_group", "group_shared", "hole_taken"])
+        for found in refusals:
+            with self.subTest(code=found.code):
+                self.assertEqual([mark for mark in "%{" if mark in found.code.fix % found.facts], [])
+
+
 class LegalPlacesTest(unittest.TestCase):
     def test_it_yields_each_place_that_passes_with_its_holes_in_the_order_given(self):
         surface = hand_surface()
