@@ -1,6 +1,6 @@
 """
 The wiring of one build as numbered steps, one connection each, and as a mermaid diagram whose edges are those steps
-(P202, #161). `wiring()` builds it from the built circuit's points (`points()`), with each end named as a person finds
+(P202, #161). `wiring()` builds it from the built circuit's points (`circuit_ends.points()`), with each end named as a person finds
 it on the bench: the board's printed label, a part's pin and leg, a resistor's tag. The steps know nothing of circuits,
 records or the drawer.
 

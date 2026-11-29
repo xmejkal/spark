@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 
 from spark.design import built_circuit
+from spark.design import circuit_ends
 from spark.design import pin_assigner
 from spark.records import board_pads
 from spark.design import loader
@@ -152,11 +153,11 @@ def _parts_table(board, design_parts, resistors, supplies, have):
 
 def _supplies(circuit, parts):
     """{net name: the parts on it} for each point with a named net and no board pin: a supply from off the board,
-    unless a part makes that net on the board (`wiring_steps.off_board_supplies`, P860)."""
+    unless a part makes that net on the board (`circuit_ends.off_board_supplies`, P860)."""
     found = {}
-    for point in wiring_steps.points(circuit):
+    for point in circuit_ends.points(circuit):
         if point.nets and not any(component["name"] == BOARD_COMPONENT for component, _ in point.members):
-            for net in wiring_steps.off_board_supplies(point.nets, parts):
+            for net in circuit_ends.off_board_supplies(point.nets, parts):
                 found.setdefault(net, set()).update(component["name"] for component, _ in point.members)
     return found
 
