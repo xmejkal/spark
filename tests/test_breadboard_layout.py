@@ -181,6 +181,32 @@ class TheBreadboardTest(unittest.TestCase):
             self.assertEqual(found[name], at, name)
 
 
+class ThePinHolesTest(unittest.TestCase):
+    """P1237 L2 (A1, R1): a pin takes only a breadboard's terminal holes, and no two of its holes share a cell."""
+
+    def test_a_breadboard_s_pin_holes_are_its_terminal_holes_and_each_hole_has_a_cell_of_its_own(self):
+        for surface in (GEOMETRY.surface, drawing.BreadboardSurface.load_full()):
+            with self.subTest(surface=surface.type):
+                self.assertEqual(surface.pin_holes, surface.terminal)
+                self.assertEqual(len({hole.cell for hole in surface.holes}), len(surface.holes))
+                self.assertEqual([surface.pin_hole_at(hole.cell) for hole in surface.holes],
+                                 [hole if hole.column else None for hole in surface.holes])
+
+    def test_a_pinned_resistor_beside_the_rails_never_takes_a_rail_hole(self):
+        # every other row is taken, so the one place left for the leg that is not pinned lies over the rails: turned up
+        # from 10t.c, its other leg lies 1.2 px from tp.8, which takes no pin
+        full = drawing.BreadboardSurface.load_full()
+        ledger = BreadboardHoleLedger(full)
+        ledger.claim(next(hole for hole in full.holes if hole.name == "10t.e"), "board D8")
+        for hole in full.terminal:
+            if hole.group != "10t" and hole.name.endswith((".a", ".j")):
+                ledger.claim(hole, "a part")
+        resistor = drawing.DrawnPart("wokwi-resistor", {}, {"1": "1", "2": "2"})
+        with self.assertRaises(NotDrawnError) as refused:
+            drawing.FirstFitPartPlacement(GEOMETRY.with_surface(full)).place("R1", resistor, ledger, 0, ("1", "10t"))
+        self.assertEqual((refused.exception.code, refused.exception.subject), ("no_hole_left", "R1"))
+
+
 class TheLedgerTest(unittest.TestCase):
     def test_a_taken_hole_is_refused_and_named(self):
         ledger = BreadboardHoleLedger(GEOMETRY.surface)
