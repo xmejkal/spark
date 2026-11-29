@@ -55,6 +55,11 @@ class RunPolicy:
         """A could-not-run Finding with a NOT_SERVED or a NEEDS_YES code, or None when the run goes on. The base: None."""
         return None
 
+    def hidden(self, operation):
+        """The dests of `operation`'s arguments that `describe()` leaves out (P1430), because this policy sets them or
+        refuses them, so a model never fills one: the base's, its preset keys."""
+        return set(self.preset)
+
 
 class LocalServerRunPolicy(RunPolicy):
     """Strategy: the local server's rules (P1402, seam 5, rules 2 and 3). The project is fixed at the start. A Path
@@ -65,6 +70,10 @@ class LocalServerRunPolicy(RunPolicy):
 
     def __init__(self, project, make_consent=None, privacy_for=None):
         super().__init__({"project": project}, make_consent, privacy_for)
+
+    def hidden(self, operation):
+        """The preset keys and every Path, which `why_not` refuses (P1430)."""
+        return super().hidden(operation) | {argument.dest for argument in operation.arguments if argument.kind is Path}
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
         paths = sorted(argument.dest for argument in operation.arguments if argument.kind is Path and argument.dest in given)
@@ -88,8 +97,13 @@ class CatalogueRunner:
         self.registry, self.outside_for, self.reporter, self.policy, self.tool = registry, outside_for, reporter, policy, tool
 
     def describe(self):
-        """DescribeOperations' data over the registry: the one tool list of every frontend."""
-        return DescribeOperations(self.registry).run(outside=None).data
+        """DescribeOperations' data over the registry: the one tool list of every frontend, each row's `arguments` without
+        those the policy hides (`RunPolicy.hidden`, P1430)."""
+        data = DescribeOperations(self.registry).run(outside=None).data
+        for row in data["operations"]:
+            hidden = self.policy.hidden(self.registry[row["op"]])
+            row["arguments"] = {dest: schema for dest, schema in row["arguments"].items() if dest not in hidden}
+        return data
 
     def run(self, op, values, yes=False):
         """The EnvelopeResult of `op` with `values`: a refusal of `_checked`, or the run of `_run`."""

@@ -396,6 +396,44 @@ class ThePolicyPrivacyTest(unittest.TestCase):
         self.assertEqual((RunPolicy().privacy_for, LocalServerRunPolicy(HERE).privacy_for, asked[0][2]), (None, None, reporter))
 
 
+class Pathy(Operation):
+    """Operation: a toy with a Path beside the project (a replies file), a str and its own flag that carries a value."""
+
+    name = "pathy"
+    arguments = (COMMON_ARGUMENTS["project"], Argument(("--replies",), "replies", Path, "a replies file"),
+                 Argument(("--pathy",), "words", str, "the words it looks for", nargs="*"), COMMON_ARGUMENTS["json"])
+    effects = (READS,)
+
+
+class OwnFlag(Pathy):
+    """Operation: the same toy with its own bool flag."""
+
+    name = "own-flag"
+    arguments = (COMMON_ARGUMENTS["project"], Argument(("--own-flag",), "own_flag", bool, "this list"), COMMON_ARGUMENTS["json"])
+
+
+class TheDescribeHidesTest(unittest.TestCase):
+    """P1430: `describe()` lists no argument the policy sets or refuses, so a model never fills one: the preset keys, and
+    under the local server's policy every Path."""
+
+    REGISTRY = {"toy": Toy, "writing": Writing, "pathy": Pathy, "own-flag": OwnFlag}
+
+    def arguments(self, policy):
+        return {row["op"]: sorted(row["arguments"]) for row in runner(self.REGISTRY, policy=policy).describe()["operations"]}
+
+    def test_a_policy_with_a_preset_hides_its_keys_in_each_row(self):
+        self.assertEqual(self.arguments(preset()), {"toy": ["left", "right", "what"], "writing": ["found"], "pathy": ["replies", "words"],
+                                                    "own-flag": []})
+
+    def test_the_local_server_s_policy_hides_every_path(self):
+        self.assertEqual(self.arguments(LocalServerRunPolicy(HERE)), {"toy": ["left", "right", "what"], "writing": ["found"],
+                                                                      "pathy": ["words"], "own-flag": []})
+
+    def test_an_operation_s_own_bool_flag_is_not_in_its_row_and_its_own_flag_with_a_value_stays(self):
+        self.assertEqual(self.arguments(RunPolicy()), {"toy": ["left", "project", "right", "what"], "writing": ["found", "project"],
+                                                       "pathy": ["project", "replies", "words"], "own-flag": ["project"]})
+
+
 class TheConsentSeamTest(unittest.TestCase):
     """P1402 step 4: a policy's `make_consent` goes into the world of a run whose effects hold `asks`, and only there."""
 
