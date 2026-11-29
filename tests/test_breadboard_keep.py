@@ -422,12 +422,15 @@ class TheLayoutEditsTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), redirect_stderr(errors), \
                 redirect_stdout(io.StringIO()):
             self.assertEqual(breadboard.main([str(project / "requirements.json")]), 2)
-        self.assertIn("it is no JSON", errors.getvalue())
+        # the review of #2031: the message names the file, and the fix says to move it aside
+        self.assertIn(".spark/layout-edits.json is no JSON", errors.getvalue())
+        self.assertIn("fix: move .spark/layout-edits.json aside", errors.getvalue())
         stages = [Stage("build", check_spine.OK, "built")]
         with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
             entries = kept_files.keep_breadboard(project / "requirements.json", project, stages)
         self.assertEqual([(entry["did"], entry["code"]) for entry in entries if entry["file"].endswith("breadboard.md")],
                          [("not written", "layout_record_unreadable")])
+        self.assertIn(".spark/layout-edits.json", next(entry["why"] for entry in entries if entry["file"].endswith("breadboard.md")))
 
 
 def _px(value):

@@ -229,7 +229,7 @@ class TheRefusedEditsTest(unittest.TestCase):
             kind.plan(project, kind.read(project))
         self.assertEqual((raised.exception.code, raised.exception.status), ("layout_record_unreadable", outcomes.COULD_NOT_RUN))
         self.assertEqual(raised.exception.fix, "move .spark/layout-edits.json aside, and spark plans without your edits: "
-                         "it is no object")
+                         ".spark/layout-edits.json is no object")
 
     def test_edits_given_to_the_plan_stand_for_the_record_in_the_folder(self):
         project = copied("button-light")
