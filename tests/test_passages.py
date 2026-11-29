@@ -31,6 +31,7 @@ from spark.core.catalogue_runner import CatalogueRunner, LocalServerRunPolicy  #
 from spark.core.events import TerminalReporter  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 from spark.sourcing import find_passages  # noqa: E402
+from spark.sourcing import index_passages  # noqa: E402
 from spark.sourcing import passage_index  # noqa: E402
 from spark.sourcing import passages  # noqa: E402
 from spark.sourcing import retriever  # noqa: E402
@@ -291,6 +292,11 @@ class IndexPassagesTest(ScratchStore):
         self.assertTrue((self.home / "index" / "passages.sqlite").is_file())
         text, _ = run_parts(["--index-passages"], as_json=False)
         self.assertIn("the passage index holds", text)
+
+    def test_a_dry_run_only_reads(self):
+        operation = index_passages.IndexPassages()
+        self.assertEqual([operation.effects_of({"dry_run": True}), operation.effects_of({"dry_run": False})],
+                         [("reads",), ("reads", "writes")])
 
     def test_the_help_names_the_next_step(self):
         text, code = run_parts(["--help"], as_json=False)

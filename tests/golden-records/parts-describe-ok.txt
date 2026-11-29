@@ -13,6 +13,8 @@
   --picture-frame    the frame a part's picture is drawn on: an SVG in mm of its outline and its pads, from its record or its board's
   --read             read a datasheet page by page and stop where every --want fact is on a table row
   --kept             find a kept document by every word, with no network, and every fact resting on it
+  --index-passages   rebuild the passage index from the records of the library, the shelf and the catalog. Then search it with parts.py --find-passages WORD...  [writes]
+  --find-passages    find the passages of the records that hold any of the words, each with its record, field and source. It needs the passage index first: run parts.py --index-passages
   --promote          catalog → the project's parts/, or the project's parts/ → the plugin's library  [writes]
   --catalog          every record research has kept, chosen or not
   --drawer           what you own: each entry's key, label, count, the record it is, unsure, skip — 20 at a time

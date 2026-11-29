@@ -2,7 +2,7 @@
 <title>The spark journey: eight steps from an idea to a working gadget, and how far each works today</title>
 <rect width="1600" height="4288" rx="24" fill="#ffffff"/>
 <text x="48" y="96" font-size="44" font-weight="bold" fill="#1a1a1a" text-anchor="start">From an idea to a working gadget</text>
-<text x="48" y="140" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">The spark journey, and how far each step worked in the runs up to 2026-11-29.</text>
+<text x="48" y="140" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">The spark journey, and how far each step worked in the runs up to 2026-11-30.</text>
 <circle cx="58" cy="180" r="10" fill="#2dc75c"/>
 <text x="78" y="188" font-size="22" font-weight="normal" fill="#595959" text-anchor="start">works: it ran end to end for the docs or in a walk</text>
 <circle cx="690" cy="180" r="10" fill="#ffdc4a"/>
@@ -78,14 +78,18 @@
 <text x="832" y="1140" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">DFRobot board's top view</text>
 <text x="832" y="1174" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">and dimension drawing from</text>
 <text x="832" y="1208" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">its wiki page, 2026-11-21</text>
-<text x="832" y="1242" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">(P952). The parts-</text>
-<text x="832" y="1276" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">researcher agent ran in</text>
-<text x="832" y="1310" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">walk 4, 2026-11-01, and in</text>
-<text x="832" y="1344" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">/spark:identify on an</text>
-<text x="832" y="1378" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">e-paper module from photos,</text>
-<text x="832" y="1412" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">2026-11-19 (P934). The</text>
-<text x="832" y="1446" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">part-finder and datasheet-</text>
-<text x="832" y="1480" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">reader agents were not run.</text>
+<text x="832" y="1242" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">(P952). parts.py --find-</text>
+<text x="832" y="1276" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">passages cites the field of</text>
+<text x="832" y="1310" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">a record that holds the</text>
+<text x="832" y="1344" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">words, 2026-11-30 (P1415).</text>
+<text x="832" y="1378" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">The parts-researcher agent</text>
+<text x="832" y="1412" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">ran in walk 4, 2026-11-01,</text>
+<text x="832" y="1446" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">and in /spark:identify on</text>
+<text x="832" y="1480" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">an e-paper module from</text>
+<text x="832" y="1514" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">photos, 2026-11-19 (P934).</text>
+<text x="832" y="1548" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">The part-finder and</text>
+<text x="832" y="1582" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">datasheet-reader agents</text>
+<text x="832" y="1616" font-size="24" font-weight="normal" fill="#595959" text-anchor="start">were not run.</text>
 <circle cx="1373" cy="276" r="36" fill="#2dc75c"/>
 <text x="1373" y="287" font-size="30" font-weight="bold" fill="#1a1a1a" text-anchor="middle">4</text>
 <text x="1373" y="358" font-size="30" font-weight="bold" fill="#1a1a1a" text-anchor="middle">Build</text>
