@@ -51,7 +51,7 @@ class Walk:
         built.add_conditional_edges(MODEL, self.after_model, [TOOLS, END])
         built.add_conditional_edges(TOOLS, self.waits, [ASK, MODEL])
         built.add_conditional_edges(ASK, self.after_ask, [WRITE, MODEL])
-        built.add_conditional_edges(WRITE, self.waits, [ASK, MODEL])
+        built.add_conditional_edges(WRITE, self.after_write, [ASK, MODEL, END])
         self.graph = built.compile(checkpointer=self.checkpointer)
 
     @classmethod
@@ -82,9 +82,11 @@ class Walk:
         return pending.replied(state["pending"], interrupt(pending.question_of(state["pending"])))
 
     def write(self, state):
-        """The write node: the dry run again, and the write with yes when it is the same; when not, pending again."""
+        """The write node: the dry run again, and the write with yes when it is the same; when not, pending again. When
+        the write did not run or wrote nothing, spark's own last message ends the walk, never a model's turn."""
         message, again = pending.written(self.runner, state["pending"])
-        return {"messages": [message], "pending": again}
+        closing = pending.closing(message, again)
+        return {"messages": [message] + ([closing] if closing else []), "pending": again}
 
     @staticmethod
     def after_model(state):
@@ -95,6 +97,13 @@ class Walk:
     def waits(state):
         """`ask` when a write waits on the person's yes, else back to the model."""
         return ASK if state.get("pending") else MODEL
+
+    @staticmethod
+    def after_write(state):
+        """`ask` when the person is asked again, the end after spark's own last message, else back to the model."""
+        if state.get("pending"):
+            return ASK
+        return END if state["messages"][-1].get("role") == pending.SPARK else MODEL
 
     @staticmethod
     def after_ask(state):

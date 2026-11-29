@@ -12,7 +12,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-from spark_agent import model, runner, tools
+from spark_agent import model, pending, runner, tools
 
 # --- MVP ---
 #: The demo's scratch place: one fixed name, under the system's temp folder.
@@ -126,6 +126,8 @@ def message_lines(message):
         return ["model calls %s %s" % (call["op"], json.dumps(call["values"])) for call in message["calls"]]
     if message["role"] == "model":
         return ["model: " + message["answer"]]
+    if message["role"] == pending.SPARK:
+        return ["spark: " + message["answer"]]
     if "not_run" in message:
         return ["  %s: %s" % (message["op"], message["not_run"])]
     lines = ["  %s: %s" % (message["op"], "; ".join(envelope_parts(message["envelope"])))] if "envelope" in message else []

@@ -17,6 +17,11 @@ ONE_WRITE = "not run: one write per model turn, and this turn's first write wait
 QUESTION = "May spark run %s and write this to the project?"
 #: The words of the person's reply in the walk's messages.
 YES, NO = "yes", "no"
+#: The role of spark's own message, which ends a walk whose write did not run: no model's turn says it.
+SPARK = "spark"
+#: spark's answer when the write did not run or wrote nothing, then each refusal's sentence, with its fix when the
+#: sentence does not hold it.
+NOT_WRITTEN, WITH_FIX = "Nothing was written: %s", "%s (fix: %s)"
 
 
 def needs_yes(envelope):
@@ -80,4 +85,19 @@ def written(agent_runner, pending):
         return {"role": "tool", "id": pending["id"], "op": pending["op"], "dry_run": dry, "changed_since": True}, again
     envelope = agent_runner.run(pending["op"], pending["values"], yes=True).envelope
     return {"role": "tool", "id": pending["id"], "op": pending["op"], "envelope": envelope}, None
+
+
+def closing(message, again):
+    """spark's own last message after the write node's `message`, or None. None when the person is asked `again` or
+    the write ran and wrote, so the model goes on. Otherwise the write did not run (its dry run no longer stands) or
+    wrote nothing: the walk ends with "Nothing was written" and the refusal's sentences, so no recorded or later
+    model turn can claim the move was made."""
+    envelope = message.get("envelope") or message.get("dry_run") or {}
+    data = envelope.get("data") if isinstance(envelope.get("data"), dict) else {}
+    if again is not None or ("envelope" in message and envelope.get("status") == outcomes.OK and data.get("written")):
+        return None
+    found = envelope.get("problems", []) + envelope.get("unchecked", [])
+    said = [WITH_FIX % (item["sentence"], item["fix"]) if item.get("fix") and item["fix"] not in item["sentence"] else item["sentence"]
+            for item in found] or [envelope.get("status", outcomes.COULD_NOT_RUN)]
+    return {"role": SPARK, "answer": NOT_WRITTEN % "; ".join(said)}
 # --- end MVP ---

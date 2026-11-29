@@ -80,6 +80,7 @@ flowchart LR
   ask -->|no| model
   write["write: dry run again, the same? then yes=True"] -->|differs| ask
   write --> model
+  write -->|did not write| said["spark: Nothing was written"]
   subgraph core["spark's core, in the same process"]
     runner["CatalogueRunner with LocalServerRunPolicy(project, privacy_for)"]
   end
@@ -99,7 +100,9 @@ flowchart LR
 - `ask` holds only LangGraph's `interrupt` with the core's `Question` (asked of the person, yes or no, its why the dry
   run's tell). It reads nothing and runs nothing, because a node runs again from its top when the walk resumes.
 - `write` runs the dry run again, as the yes may be days old. When it is the same, it writes with `yes=True`. When the
-  project changed since the question, it writes nothing and asks again with the new dry run.
+  project changed since the question, it writes nothing and asks again with the new dry run. When the new dry run no
+  longer stands, or the write wrote nothing, the walk ends with spark's own message, "Nothing was written:" and the
+  refusal's sentence, never with a model's turn, so no answer claims a move that was not made.
 - The policy masks every answer: the project's path, the store's, the home folder's and the project's secrets never
   reach the model or the checkpoint.
 - `__main__` removes every `ANTHROPIC_*`, `LANGSMITH_*` and `LANGCHAIN_*` variable and sets `LANGSMITH_TRACING=false`

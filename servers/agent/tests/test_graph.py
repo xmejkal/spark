@@ -165,6 +165,19 @@ class TheYesTest(unittest.TestCase):
                          (True, "Keep TactileButton, pin 1.l, in hole 34t.e on breadboard, turned 90."))
         self.assertNotIn(("edit-layout", MOVE, True), self.runner.runs)
 
+    def test_a_layout_changed_so_the_move_no_longer_stands_writes_nothing_and_ends_with_spark_saying_so(self):
+        self.walk().start("move the button", "t")
+        led = {"part": "LedRed5mm", "pin": "A", "hole": "35b.f", "turn": 0}
+        self.runner.real.run("edit-layout", led, yes=True)  # another hand: the LED's C now holds 34b.f, which the move needs
+        messages = self.walk().resume("t", True)
+        self.assertEqual(self.kept(), [led])
+        self.assertNotIn(("edit-layout", MOVE, True), self.runner.runs)
+        self.assertEqual((messages[-1]["role"], self.walk().question("t")), ("spark", None))
+        self.assertTrue(messages[-1]["answer"].startswith("Nothing was written: "), messages[-1])
+        self.assertIn("34b.f holds LedRed5mm C", messages[-1]["answer"])
+        self.assertNotIn("Done", messages[-1]["answer"])
+        self.assertFalse(any(message.get("role") == "model" and "Done" in message.get("answer", "") for message in messages))
+
     def test_one_write_per_model_turn(self):
         led = {"part": "LedRed5mm", "pin": "A", "hole": "41b.f", "turn": 0}
         recording = {"turns": [{"calls": [{"op": "edit-layout", "values": MOVE}, {"op": "edit-layout", "values": led}]}],

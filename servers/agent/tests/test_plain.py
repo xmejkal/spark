@@ -274,6 +274,24 @@ class ThePendingWriteTest(unittest.TestCase):
         self.assertEqual((again["tell"], again["values"]), (waiting["tell"], MOVE))
         self.assertNotEqual(again["changed"], waiting["changed"])
 
+    def test_a_recheck_that_no_longer_stands_closes_the_walk_with_sparks_own_nothing_was_written(self):
+        _, waiting = pending.answered(self.runner, [self.call(1)])
+        self.runner.run("edit-layout", {"part": "LedRed5mm", "pin": "A", "hole": "35b.f", "turn": 0}, yes=True)
+        message, again = pending.written(self.runner, waiting)
+        closing = pending.closing(message, again)
+        self.assertEqual((again, closing["role"]), (None, pending.SPARK))
+        self.assertEqual(closing["answer"], "Nothing was written: your layout edit is not kept, so spark placed it: pick a free "
+                                            "hole: 34b.f holds LedRed5mm C")
+
+    def test_a_write_that_wrote_or_a_question_asked_again_closes_nothing(self):
+        _, waiting = pending.answered(self.runner, [self.call(1)])
+        self.assertIsNone(pending.closing({"role": "tool", "dry_run": {}, "changed_since": True}, waiting))
+        self.assertIsNone(pending.closing(*pending.written(self.runner, waiting)))
+        refused = {"status": "problems", "data": {"written": False},
+                   "problems": [{"code": "x", "sentence": "the hole is taken", "fix": "pick a free hole"}], "unchecked": []}
+        self.assertEqual(pending.closing({"role": "tool", "envelope": refused}, None)["answer"],
+                         "Nothing was written: the hole is taken (fix: pick a free hole)")
+
 
 class TheMaskTest(unittest.TestCase):
     """No envelope of the walk holds the project's, the store's or the home folder's path (P1398, P1430): the policy
@@ -395,13 +413,15 @@ class TheTranscriptTest(unittest.TestCase):
         messages = [{"role": "tool", "id": "t3-1", "op": "edit-layout", "envelope": refusal, "dry_run": dry},
                     {"role": "tool", "id": "t3-2", "op": "edit-layout", "not_run": pending.ONE_WRITE},
                     {"role": "person", "reply": "yes", "key": "edit-layout"},
-                    {"role": "tool", "id": "t3-1", "op": "edit-layout", "dry_run": dry, "changed_since": True}]
+                    {"role": "tool", "id": "t3-1", "op": "edit-layout", "dry_run": dry, "changed_since": True},
+                    {"role": "spark", "answer": "Nothing was written: the hole is taken"}]
         self.assertEqual(demo.transcript(messages), [
             "  edit-layout: could-not-run; edit-layout writes, and this frontend runs a write only with yes",
             "  edit-layout, dry run: ok; Keep B in 34t.e.; moves B, R1",
             "  edit-layout: " + pending.ONE_WRITE,
             "you: yes",
-            "  edit-layout, dry run again, as the project changed since the question: ok; Keep B in 34t.e.; moves B, R1"])
+            "  edit-layout, dry run again, as the project changed since the question: ok; Keep B in 34t.e.; moves B, R1",
+            "spark: Nothing was written: the hole is taken"])
 
 
 if __name__ == "__main__":
