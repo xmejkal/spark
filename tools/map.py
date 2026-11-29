@@ -38,7 +38,8 @@ REGISTRIES = (
     Registry("spark.operation_catalogue.NETWORK", "spark.operation_catalogue", "NETWORK", str),
     Registry("parts.OPERATIONS", "parts", "OPERATIONS", str),
     Registry("spark.breadboard.sheet.WIRING_VIEWS", "spark.breadboard.sheet", "WIRING_VIEWS", operator.itemgetter(0)),
-    Registry("spark.breadboard.sheet.DRAWING_RENDERERS", "spark.breadboard.sheet", "DRAWING_RENDERERS", operator.attrgetter("FILE_NAME")),
+    Registry("spark.breadboard.planned_layout.DRAWING_RENDERERS", "spark.breadboard.planned_layout", "DRAWING_RENDERERS",
+             operator.attrgetter("FILE_NAME")),
 )
 
 

@@ -126,7 +126,7 @@
   "replace": "(None, None)"
  },
  {
-  "file": "scripts/spark/breadboard/sheet.py",
+  "file": "scripts/spark/breadboard/planned_layout.py",
   "name": "the build keeps no jumper",
   "find": "BreadboardPlanner(geometry, catalog, placement, jumpers).plan(read.steps)",
   "replace": "BreadboardPlanner(geometry, catalog, placement).plan(read.steps)"

@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import breadboard  # noqa: E402
 
 from spark.breadboard import sheet  # noqa: E402
+from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard import drawing_catalog  # noqa: E402
 from spark.breadboard import drawing  # noqa: E402
 from spark.breadboard import kept_moves  # noqa: E402
@@ -134,7 +135,7 @@ class TheBuildSaysItTest(unittest.TestCase):
         with in_store():
             layout = sheet._plan_layout(sheet._read_build(XIAO / "requirements.json"))
         self.planted = moved(layout, 5, "29b.f")
-        self.plan = mock.patch.object(sheet, "_plan_layout", return_value=self.planted)
+        self.plan = mock.patch.object(planned_layout, "plan_layout", return_value=self.planted)
         self.plan.start()
         self.addCleanup(mock.patch.stopall)
 
@@ -151,7 +152,7 @@ class TheBuildSaysItTest(unittest.TestCase):
 
     def test_two_differences_give_the_first_and_a_count_on_the_sheet(self):
         both = moved(self.planted, 6, "30b.f")
-        with in_store(), mock.patch.object(sheet, "_plan_layout", return_value=both):
+        with in_store(), mock.patch.object(planned_layout, "plan_layout", return_value=both):
             written = sheet.write(self.project / "requirements.json", self.project / "breadboard.md")
         self.assertEqual([one.subject for one in written.differs], ["R1 end 1", "TactileButton A"])
         self.assertIn("in the drawing, and 1 more. Wire from the steps above.",

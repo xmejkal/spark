@@ -90,7 +90,7 @@
 "replace": "    for refused in not_written:\n        pass"
 },
  {
-"file": "scripts/spark/breadboard/sheet.py",
+"file": "scripts/spark/breadboard/planned_layout.py",
 "name": "the keep step runs although Wokwi declines",
 "find": "if earlier_path is None or EDITABLE_DRAWING.why_not_written(fresh):",
 "replace": "if earlier_path is None:"
