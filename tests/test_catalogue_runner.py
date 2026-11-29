@@ -19,13 +19,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from fakes import FakeReporter  # noqa: E402
-from test_core import SOMEONE, TOOL, Masked, Reporting, Toy, Writing  # noqa: E402
+from test_core import SOMEONE, TOOL, Masked, ReadsOnly, Reporting, Toy, Writing  # noqa: E402
 from spark.core import codes, outcomes  # noqa: E402
-from spark.core.catalogue_runner import CatalogueRunner, EnvelopeResult, RunPolicy  # noqa: E402
+from spark.core.catalogue_runner import CatalogueRunner, EnvelopeResult, LocalServerRunPolicy, RunPolicy  # noqa: E402
 from spark.core.describe_operations import DescribeOperations  # noqa: E402
 from spark.core.events import BEGIN, LINE  # noqa: E402
-from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation  # noqa: E402
-from spark.core.outside import build_outside_world  # noqa: E402
+from spark.core.operation import ASKS, COMMON_ARGUMENTS, READS, RUNS, WRITES, Argument, Operation  # noqa: E402
+from spark.core.outside import build_outside_world, refuse_consent  # noqa: E402
 from spark.core.privacy import MaskingReporter  # noqa: E402
 from spark.core.renderers import full_envelope  # noqa: E402
 from spark.core.result import OperationResult  # noqa: E402
@@ -197,6 +197,122 @@ class TheRunTest(unittest.TestCase):
         registry = {"toy": Toy, "writing": Writing, "masked": Masked}
         self.assertEqual(runner(registry).describe(), DescribeOperations(registry).run(outside=None).data)
         self.assertEqual([one["op"] for one in runner(registry).describe()["operations"]], ["toy", "writing", "masked"])
+
+
+class Asking(Operation):
+    """Operation: a toy that declares `asks` (or not, in the subclass) and keeps the `make_consent` of each world it gets."""
+
+    name = "asking"
+    arguments = (COMMON_ARGUMENTS["project"], COMMON_ARGUMENTS["json"])
+    effects = (READS, ASKS)
+    seen = []
+
+    def run(self, project, *, outside):
+        type(self).seen.append(outside.make_consent)
+        return OperationResult({"asked": True})
+
+
+class NotAsking(Asking):
+    """Operation: the same toy, with no `asks`."""
+
+    name = "not-asking"
+    effects = (READS,)
+    seen = []
+
+
+class Running(Toy):
+    """Operation: the toy that declares `runs` and `writes`."""
+
+    name = "running"
+    effects = (READS, RUNS, WRITES)
+
+
+def own_consent(line):
+    """The consent of the area's own builder."""
+    return "the area's own"
+
+
+def relayed(line):
+    """The consent a frontend relays to the person."""
+    return "relayed"
+
+
+def with_consent():
+    """The base policy with a `make_consent` the frontend sets."""
+    policy = RunPolicy()
+    policy.make_consent = relayed
+    return policy
+
+
+def the_asking_builder(project, effects, reporter, values):
+    """An area's builder that hands its own consent, as the bench's does."""
+    return build_outside_world(effects, reporter, make_consent=own_consent)
+
+
+class TheLocalServerPolicyTest(unittest.TestCase):
+    """P1402 step 4: the local server sets the project, refuses a path from the request and a run beyond reads and writes,
+    and runs a write only with `yes` true."""
+
+    def local(self, registry, asked=None):
+        return runner(registry, the_toy_s_builder([] if asked is None else asked), LocalServerRunPolicy(Path("server-p")))
+
+    def test_reads_run_free_with_the_server_s_project(self):
+        asked = []
+        answer = self.local({"toy": Toy}, asked).run("toy", {"what": "ok"})
+        self.assertEqual((answer.envelope["status"], [given[0] for given in asked]), (outcomes.OK, [Path("server-p")]))
+
+    def test_a_write_with_no_yes_or_a_yes_that_is_not_true_is_not_served_with_the_yes_fix(self):
+        for yes in (False, "true", 1, None):
+            with self.subTest(yes=yes):
+                item = TheRefusalsTest.refused(self, self.local({"writing": Writing}).run("writing", {}, yes=yes), codes.NOT_SERVED, "writing")
+                self.assertEqual(item["fix"], codes.NOT_SERVED_NEEDS_YES.fix)
+
+    def test_a_write_with_yes_true_runs(self):
+        asked = []
+        answer = self.local({"writing": Writing}, asked).run("writing", {}, yes=True)
+        self.assertEqual((answer.envelope["status"], answer.envelope["data"], len(asked)), (outcomes.OK, {"project": "server-p"}, 1))
+
+    def test_a_dry_run_that_narrows_to_reads_runs_free(self):
+        answer = self.local({"writing": ReadsOnly}).run("writing", {})
+        self.assertEqual(answer.envelope["status"], outcomes.OK)
+
+    def test_a_run_beyond_reads_and_writes_is_not_served_with_yes_true_too(self):
+        for yes in (True, False):
+            with self.subTest(yes=yes):
+                item = TheRefusalsTest.refused(self, self.local({"running": Running}).run("running", {}, yes=yes), codes.NOT_SERVED, "running")
+                self.assertEqual(item["fix"], codes.NOT_SERVED.fix)
+                self.assertIn("runs", item["sentence"])
+
+    def test_a_project_in_the_request_is_not_served_with_the_path_fix(self):
+        for project in ("elsewhere", "server-p"):
+            with self.subTest(project=project):
+                item = TheRefusalsTest.refused(self, self.local({"toy": Toy}).run("toy", {"project": project}), codes.NOT_SERVED, "toy")
+                self.assertEqual(item["fix"], codes.NOT_SERVED_PATH.fix)
+                self.assertIn("project", item["sentence"])
+
+    def test_an_operation_that_takes_no_project_is_not_served(self):
+        item = TheRefusalsTest.refused(self, self.local({"no-project": NoProject}).run("no-project", {"where": "x"}), codes.NOT_SERVED, "no-project")
+        self.assertEqual(item["fix"], codes.NOT_SERVED.fix)
+
+
+class TheConsentSeamTest(unittest.TestCase):
+    """P1402 step 4: a policy's `make_consent` goes into the world of a run whose effects hold `asks`, and only there."""
+
+    def setUp(self):
+        Asking.seen.clear()
+        NotAsking.seen.clear()
+
+    def test_a_run_that_asks_gets_the_policy_s_consent(self):
+        answer = runner({"asking": Asking}, lambda op: the_asking_builder, with_consent()).run("asking", {})
+        self.assertEqual((answer.envelope["status"], Asking.seen), (outcomes.OK, [relayed]))
+
+    def test_a_run_with_no_asks_keeps_refuse_consent(self):
+        runner({"not-asking": NotAsking}, lambda op: the_asking_builder, with_consent()).run("not-asking", {})
+        self.assertEqual(NotAsking.seen, [refuse_consent])
+
+    def test_a_run_that_asks_under_the_base_policy_keeps_the_area_s_own_consent(self):
+        runner({"asking": Asking}, lambda op: the_asking_builder).run("asking", {})
+        self.assertEqual((RunPolicy.make_consent, Asking.seen), (None, [own_consent]))
 
 
 if __name__ == "__main__":

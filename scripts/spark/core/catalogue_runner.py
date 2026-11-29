@@ -6,10 +6,12 @@ frontend hands its slice and `operation_catalogue.outside_builder_for`.
 """
 
 from collections import namedtuple
+from pathlib import Path
 
 from spark.core import codes, outcomes
 from spark.core.cli import DEFAULT_RUN, bound_builder, checked_values, run_operation
 from spark.core.describe_operations import DescribeOperations
+from spark.core.operation import ASKS, READS, WRITES
 from spark.core.renderers import full_envelope
 from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import guard_lines, printable
@@ -24,6 +26,12 @@ NOT_LISTED_MESSAGE = "%s: no operation of this frontend"
 NO_PRESET_MESSAGE = "%s takes no %s, which this frontend sets itself"
 #: The sentence of values that are no JSON object.
 NOT_AN_OBJECT_MESSAGE = "%s: the values are no JSON object"
+#: The sentence of a request that names a path, which the local server never takes: the op and the paths' names.
+PATH_GIVEN_MESSAGE = "%s: this frontend takes no path, and the values give %s"
+#: The sentence of a run whose effects reach beyond reads and writes: the op and the effects beyond.
+BEYOND_WRITES_MESSAGE = "%s: this frontend serves reads and writes only, and the run also %s"
+#: The sentence of a write sent with no yes.
+NEEDS_YES_MESSAGE = "%s writes, and this frontend runs a write only with yes"
 
 
 def _refused(code, sentence):
@@ -33,13 +41,38 @@ def _refused(code, sentence):
 
 class RunPolicy:
     """Strategy: what a CatalogueRunner runs (P1402). The base is the MCP server's: the client asks the person before a
-    tool that is not read-only, by its hints, so it refuses nothing. `preset` holds the values the frontend sets itself."""
+    tool that is not read-only, by its hints, so it refuses nothing. `preset` holds the values the frontend sets itself.
+    `make_consent(line)` gives the ConsentStrategy that asks the person in the frontend, or is None: the area's own
+    consent stays. A frontend's `make_consent` never raises when it is called, because deploy calls it before it looks
+    for a grant (deploy_image.py) and issue-grant reads any SparkError as its kept record or replies file
+    (issue_grant.py). A strategy that cannot ask refuses in its `ask`, as TerminalConsentStrategy does."""
 
     preset = {}  # never changed: run merges it into a new dict
+    make_consent = None
 
     def why_not(self, operation, given, effects, yes):
         """A could-not-run Finding with a NOT_SERVED code, or None when the run goes on. The base: None."""
         return None
+
+
+class LocalServerRunPolicy(RunPolicy):
+    """Strategy: the local server's rules (P1402, seam 5, rules 2 and 3). The project is fixed at the start. A Path value
+    from the request is refused. A run beyond reads and writes is refused. Reads alone run free, and a write runs with
+    `yes` true. The registry is the real guard: a str argument that names a file (keep's `file`, requirements'
+    `project`) passes this rule, so the local server's slice holds no Operation that takes one."""
+
+    def __init__(self, project):
+        self.preset = {"project": project}
+
+    def why_not(self, operation, given, effects, yes):
+        paths = sorted(argument.dest for argument in operation.arguments if argument.kind is Path and argument.dest in given)
+        if paths:
+            return _refused(codes.NOT_SERVED_PATH, PATH_GIVEN_MESSAGE % (operation.name, ", ".join(paths)))
+        if not set(effects) <= {READS, WRITES}:
+            return _refused(codes.NOT_SERVED, BEYOND_WRITES_MESSAGE % (operation.name, ", ".join(sorted(set(effects) - {READS, WRITES}))))
+        if set(effects) == {READS} or yes is True:
+            return None
+        return _refused(codes.NOT_SERVED_NEEDS_YES, NEEDS_YES_MESSAGE % operation.name)
 
 
 class CatalogueRunner:
@@ -80,6 +113,11 @@ class CatalogueRunner:
         return operation, checked, refusal
 
     def _builder(self, operation, checked):
-        """The two-argument builder of the run: the area's, bound with `json` true."""
-        return bound_builder(self.outside_for(operation.name), checked, True)
+        """The two-argument builder of the run: the area's, bound with `json` true, and the policy's `make_consent` put
+        into the world when the run's effects hold `asks`."""
+        bound = bound_builder(self.outside_for(operation.name), checked, True)
+        consent = self.policy.make_consent
+        if consent is None:
+            return bound
+        return lambda effects, reporter: bound(effects, reporter)._replace(make_consent=consent) if ASKS in effects else bound(effects, reporter)
 # --- end MVP ---
