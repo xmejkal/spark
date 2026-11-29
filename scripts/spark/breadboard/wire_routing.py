@@ -192,15 +192,16 @@ class TrackWeights(collections.namedtuple(
         return ((self.most_bends, "", False), (self.fallback_bends, BENDS, False), (self.fallback_bends, BENDS, True))
 
 
-def is_beside_an_end(piece, end):
-    """True when a wire's piece, two points in px, comes closer to a jumper's end than `TrackWeights().end_clearance_px`.
+def is_beside_an_end(piece, end, clearance=TrackWeights().end_clearance_px):
+    """True when a wire's piece, two points in px, comes closer to a jumper's end than `clearance`, TrackWeights' end
+    clearance by default.
     On the grid, the cells it is True for are the 4 cells beside an end and never a diagonal (P1350). Off the grid,
     they are the cells closer than that to the hole as drawn, a diagonal too (P1353). The router's rings and the tests
     read this one rule."""
     (x1, y1), (x2, y2) = piece
     length = (x2 - x1) ** 2 + (y2 - y1) ** 2
     share = min(1, max(0, ((end[0] - x1) * (x2 - x1) + (end[1] - y1) * (y2 - y1)) / length)) if length else 0
-    return math.dist((x1 + share * (x2 - x1), y1 + share * (y2 - y1)), end) < TrackWeights().end_clearance_px
+    return math.dist((x1 + share * (x2 - x1), y1 + share * (y2 - y1)), end) < clearance
 
 
 class TrackJumperRouter(JumperRouter):
@@ -256,10 +257,11 @@ class TrackRouting:
     def _ring(self, hole):
         """The cells beside an end that only its own jumper may take: each neighbour cell that is_beside_an_end
         of its hole as drawn, and the hole's two legs (P1350, P1353)."""
+        clearance = self.weights.end_clearance_px
         u, v = self.grid.cell(hole.x, hole.y)
         legs = {(u, v - 1), (u, v + 1)}  # the hole's own way out along its column, as Search.legs
         return legs | {cell for cell in ((u + du, v + dv) for du in (-1, 0, 1) for dv in (-1, 0, 1) if du or dv)
-                       if is_beside_an_end((self.grid.point(cell),) * 2, (hole.x, hole.y))}
+                       if is_beside_an_end((self.grid.point(cell),) * 2, (hole.x, hole.y), clearance)}
 
     def _no_cross_near(self, hole, pitch):
         """The cells where a crossing lies less than a pitch from an end's hole as drawn, x plus y, as the routes
