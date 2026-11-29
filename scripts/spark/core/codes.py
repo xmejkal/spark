@@ -79,8 +79,10 @@ BAD_ARGUMENT_VALUES = Code(BAD_ARGUMENT, BAD_ARGUMENT.meaning, "give the values 
 NOT_SERVED = Code("not_served", "a run that this frontend does not serve", "pick one of the operations this frontend lists")
 #: A variant of NOT_SERVED: the values hold a path, and this frontend sets the project and takes no other path (P1402).
 NOT_SERVED_PATH = Code(NOT_SERVED, NOT_SERVED.meaning, "leave out every path: this frontend sets the project and takes no other path")
-#: A variant of NOT_SERVED: a run that writes, sent with no yes (P1402). Only the local server's policy gives it.
-NOT_SERVED_NEEDS_YES = Code(NOT_SERVED, NOT_SERVED.meaning, "ask the person, then send the run again with yes set to true")
+#: A run that writes, sent with no yes (P1402). Only the local server's policy gives it. Its own word (P1430), so a
+#: frontend tells it from the other refusals by the code and never by the fix's prose.
+NEEDS_YES = Code("needs_yes", "a run that writes, which this frontend runs only with the person's yes",
+                 "ask the person, then send the run again with yes set to true")
 #: A variant of NOT_SERVED: the operation is listed, but it takes no value the frontend sets itself, the project (P1402).
 NOT_SERVED_NO_PRESET = Code(NOT_SERVED, NOT_SERVED.meaning, "run the operation where you name its folder yourself: this frontend "
                             "sets the project, and the operation takes none")
@@ -91,5 +93,5 @@ NOT_SERVED_BEYOND_WRITES = Code(NOT_SERVED, NOT_SERVED.meaning, "run the operati
 
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (BAD_ARGUMENT, CRASH, UNDECLARED_EFFECT, NEEDS_REPLY, UNKNOWN_REPLY, BAD_REPLY, INPUT_UNREADABLE,
-                                         NOT_SERVED)}
+                                         NOT_SERVED, NEEDS_YES)}
 # --- end MVP ---

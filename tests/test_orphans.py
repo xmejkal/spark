@@ -124,10 +124,11 @@ class NothingShipsUnusedTest(unittest.TestCase):
 
     def test_nothing_shipped_names_one_persons_home(self):
         # P44: an agent file named a path in its author's home for the catalog; on anyone else's machine that
-        # is a path to nothing. docs/ and scrum/ are records of what happened, and may quote one.
+        # is a path to nothing. docs/ and scrum/ are records of what happened, and may quote one. servers/ holds the
+        # frontends that are not the CLI and their recordings (P1430).
         home = re.compile(r"/Users/[A-Za-z]|/home/[A-Za-z]|[A-Z]:\\\\Users")
         named = ["%s:%d" % (path.relative_to(ROOT), number)
-                 for folder in ("commands", "skills", "agents", "scripts", "boards", "catalog", "data", "tests")
+                 for folder in ("commands", "skills", "agents", "scripts", "boards", "catalog", "data", "tests", "servers")
                  for path in sorted((ROOT / folder).rglob("*")) if path.is_file() and path.suffix in (".md", ".py", ".json", ".ts")
                  and "mutations" not in path.parts  # a mutation table plants the defect on purpose
                  for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1) if home.search(line)]
