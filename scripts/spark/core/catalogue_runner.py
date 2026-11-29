@@ -59,7 +59,7 @@ class CatalogueRunner:
         """The EnvelopeResult of `op` with `values`: a refusal of `_checked`, or the run through `run_operation`."""
         operation, checked, refusal = self._checked(op, {} if values is None else values, yes)
         result = OperationResult(findings=[refusal]) if refusal else run_operation(
-            operation, checked, None, self._builder(operation, checked), DEFAULT_RUN)
+            operation, checked, None, self._builder(operation, checked), DEFAULT_RUN._replace(reporter=self.reporter))
         lines = guard_lines("\n".join(result.diagnostics)).split("\n") if result.diagnostics else []
         return EnvelopeResult(full_envelope(result, self.tool, operation.name if operation else printable(str(op))), lines)
 
