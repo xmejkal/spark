@@ -774,6 +774,30 @@ class TheCoreMaskTest(unittest.TestCase):
         self.assertEqual((result.status(), result.data), (outcomes.PROBLEMS, {"project": "<project>"}))
         self.assertIs(type(handed[0].inner), Reporter)
 
+    def test_a_privacy_for_that_raises_fails_closed_with_no_run_and_no_trace(self):
+        # P1263 (L4, A4, R4): the crash Finding at once; no tracer sees values that nothing masked
+        from spark.core.cli import CRASH_MESSAGE
+        from spark.core.errors import CodedMessageError
+        for broken in (OSError("no tools list at /opt/someone/p"), CodedMessageError("%s is unreadable", "/opt/someone/p", code="input_unreadable")):
+            ran, traced, asked = [], [], []
+
+            def privacy_for(project, broken=broken):
+                raise broken
+
+            class Broken(Masked):
+                def run(self, project, *, outside):
+                    ran.append(project)
+                    return super().run(project, outside=outside)
+            Broken.privacy_for = staticmethod(privacy_for)
+            with self.subTest(raised=type(broken).__name__):
+                result = run_operation(Broken(), {"project": SOMEONE}, None, self.builder(asked),
+                                       RunOptions(Privacy(), lambda *call: traced.append(call), TickingClock()))
+                name = type(broken).__name__
+                self.assertEqual([(found.severity, found.code, found.sentence) for found in result.findings],
+                                 [(outcomes.COULD_NOT_RUN, codes.CRASH, CRASH_MESSAGE % name)])
+                self.assertEqual((ran, traced, asked), ([], [], []))
+                self.assertEqual(list(result.diagnostics[:2]), ["masked: crashed, %s" % name, codes.CRASH.fix])
+
 
 class SchemaTest(unittest.TestCase):
     """P605: an Operation's input and output as JSON Schemas, for an MCP tool or a LangGraph node (P417)."""

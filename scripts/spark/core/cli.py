@@ -67,8 +67,13 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
     no world, so the run's Privacy masks the result and not the events, which go to the caller's `report`
     (run_request.py:209, test_deploy_gate.py:582-583). A nested run of an Operation with a `privacy_for` answers masked.
     Then `options.trace`, when given, sees the run once: the name, the masked values, the masked result and the seconds
-    of `options.clock`, the run's alone. A trace that raises adds one diagnostics line, and the result stands."""
-    privacy, reporter = _privacy_and_reporter(operation, values, options)
+    of `options.clock`, the run's alone. A trace that raises adds one diagnostics line, and the result stands. A
+    `privacy_for` that raises fails closed: the crash's result (`_crash_result`) at once, with no run and no trace, masked
+    by `options.privacy`; its traceback lines keep their raw paths, as stderr shows them."""
+    try:
+        privacy, reporter = _privacy_and_reporter(operation, values, options)
+    except Exception as crashed:  # noqa: BLE001  fail closed: no run, and no trace of values nothing masked
+        return options.privacy.mask_result(_crash_result(operation, crashed))
     options = options._replace(privacy=privacy, reporter=reporter)
     started = options.clock.monotonic()
     result = _guarded_result(operation, values, outside, build_outside, options.reporter)
@@ -199,11 +204,18 @@ def _guarded_result(operation, values, outside, build_outside, reporter):
         result = operation.run(**values, outside=world if world is None else world._replace(add_diagnostics=added.extend))
     except SparkError as refused:
         result = OperationResult(findings=[Finding.of(refused.status, None, refused.code, str(refused), refused.fix)])
-    except Exception as crashed:  # noqa: BLE001  the core's one catch-all: a crash is answered as could-not-run, never hidden
-        name = printable(type(crashed).__name__)
-        result = OperationResult(findings=[Finding.of(outcomes.COULD_NOT_RUN, None, codes.CRASH, CRASH_MESSAGE % name)],
-                                 diagnostics=[CRASHED_MESSAGE % (operation.name, name), codes.CRASH.fix] + traceback_lines(crashed))
+    except Exception as crashed:  # noqa: BLE001  the core's catch-all of a run: a crash is answered as could-not-run, never hidden
+        result = _crash_result(operation, crashed)
     return result._replace(diagnostics=added + list(result.diagnostics)) if added else result
+
+
+def _crash_result(operation, crashed):
+    """The OperationResult of a crash: one unchecked Finding with code `crash` and the class in its sentence, and in
+    `diagnostics` the op and the class, the fix, and the traceback (P442, shared with `run_operation`'s fail-closed
+    Privacy step, P1263)."""
+    name = printable(type(crashed).__name__)
+    return OperationResult(findings=[Finding.of(outcomes.COULD_NOT_RUN, None, codes.CRASH, CRASH_MESSAGE % name)],
+                           diagnostics=[CRASHED_MESSAGE % (operation.name, name), codes.CRASH.fix] + traceback_lines(crashed))
 
 
 def traceback_lines(crashed):
