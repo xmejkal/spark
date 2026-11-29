@@ -36,15 +36,15 @@ NEEDS_YES_MESSAGE = "%s writes, and this frontend runs a write only with yes"
 
 class RunPolicy:
     """Strategy: what a CatalogueRunner runs (P1402). The base is the MCP server's: the client asks the person before a
-    tool that is not read-only, by its hints, so it refuses nothing. `preset` holds the values the frontend sets itself.
-    `make_consent(line)` gives the ConsentStrategy that asks the person in the frontend, or is None: the area's own
-    consent stays. A frontend sets it on its instance, or as a staticmethod, so it is never bound as a method. It never
-    raises when it is called, because deploy calls it before it looks for a grant (deploy_image.py) and issue-grant
+    tool that is not read-only, by its hints, so it refuses nothing. `preset` holds the values the frontend sets itself
+    (None: none). `make_consent(line)` gives the ConsentStrategy that asks the person in the frontend, or is None: the
+    area's own consent stays. Both are the instance's, never the class's. `make_consent` never raises when it is called, because deploy calls it before it looks for a grant (deploy_image.py) and issue-grant
     reads any SparkError as its kept record or replies file (issue_grant.py). A strategy that cannot ask refuses in its
     `ask`, as TerminalConsentStrategy does."""
 
-    preset = {}  # never changed: run merges it into a new dict
-    make_consent = None
+    def __init__(self, preset=None, make_consent=None):
+        self.preset = {} if preset is None else preset  # never changed: run merges it into a new dict
+        self.make_consent = make_consent
 
     def why_not(self, operation, given, effects, yes):
         """A could-not-run Finding with a NOT_SERVED code, or None when the run goes on. The base: None."""
@@ -57,8 +57,8 @@ class LocalServerRunPolicy(RunPolicy):
     with `yes` true. The registry is the real guard: a str argument that names a file (keep's `file`, requirements'
     `project`) passes this rule, so the local server's slice holds no Operation that takes one."""
 
-    def __init__(self, project):
-        self.preset = {"project": project}
+    def __init__(self, project, make_consent=None):
+        super().__init__({"project": project}, make_consent)
 
     def why_not(self, operation, given, effects, yes):
         paths = sorted(argument.dest for argument in operation.arguments if argument.kind is Path and argument.dest in given)

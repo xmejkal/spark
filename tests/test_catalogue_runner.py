@@ -53,10 +53,9 @@ class NoProject(Operation):
         return OperationResult({"where": where})
 
 
-class Preset(RunPolicy):
-    """Strategy: a policy that sets the project itself and refuses nothing."""
-
-    preset = {"project": Path("fixed")}
+def preset():
+    """A policy that sets the project itself and refuses nothing."""
+    return RunPolicy({"project": Path("fixed")})
 
 
 def never_built(op):
@@ -100,7 +99,7 @@ class TheRefusalsTest(unittest.TestCase):
                 self.refused(runner().run(op, {}), NOT_SERVED, str(op))
 
     def test_an_op_that_takes_no_preset_key_is_not_served(self):
-        item = self.refused(runner({"no-project": NoProject}, policy=Preset()).run("no-project", {"where": "elsewhere"}),
+        item = self.refused(runner({"no-project": NoProject}, policy=preset()).run("no-project", {"where": "elsewhere"}),
                             NOT_SERVED, "no-project")
         self.assertEqual(item["fix"], PICK_ONE)
         self.assertIn("project", item["sentence"])
@@ -246,9 +245,7 @@ def relayed(line):
 
 def with_consent():
     """The base policy with a `make_consent` the frontend sets."""
-    policy = RunPolicy()
-    policy.make_consent = relayed
-    return policy
+    return RunPolicy(make_consent=relayed)
 
 
 def the_asking_builder(project, effects, reporter, values):
@@ -317,9 +314,23 @@ class TheConsentSeamTest(unittest.TestCase):
         runner({"not-asking": NotAsking}, lambda op: the_asking_builder, with_consent()).run("not-asking", {})
         self.assertEqual(NotAsking.seen, [refuse_consent])
 
+    def test_a_plain_function_handed_as_make_consent_is_called_with_the_line_alone(self):
+        # the review: a function set as a class attribute binds as a method, and gets the policy as `line`
+        class Calling(Asking):
+            """Operation: the asking toy that calls the world's consent with its line."""
+
+            def run(self, project, *, outside):
+                type(self).seen.append(outside.make_consent("run it again"))
+                return OperationResult({"asked": True})
+        Calling.seen = []
+        lines = []
+        policy = RunPolicy(make_consent=lambda line: lines.append(line) or "relayed")
+        answer = runner({"asking": Calling}, lambda op: the_asking_builder, policy).run("asking", {})
+        self.assertEqual((answer.envelope["status"], Calling.seen, lines), (outcomes.OK, ["relayed"], ["run it again"]))
+
     def test_a_run_that_asks_under_the_base_policy_keeps_the_area_s_own_consent(self):
         runner({"asking": Asking}, lambda op: the_asking_builder).run("asking", {})
-        self.assertEqual((RunPolicy.make_consent, Asking.seen), (None, [own_consent]))
+        self.assertEqual((RunPolicy().make_consent, Asking.seen), (None, [own_consent]))
 
 
 if __name__ == "__main__":
