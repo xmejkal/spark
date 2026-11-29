@@ -19,13 +19,12 @@ from pathlib import Path
 from spark.breadboard import rails, wiring_steps
 from spark.breadboard.spacing import BodyBox, BodySpacing, ends_toward_their_runs, rotate, tall_module_row
 from spark.core import codes
+from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
+from spark.layout.surface import Hole, HoleLedger, Surface
 
 WOKWI_GEOMETRY_FILE = Path(__file__).resolve().parents[3] / "data" / "wokwi-geometry.json"
 BREADBOARDS_FILE = Path(__file__).resolve().parents[3] / "data" / "breadboards.json"
 
-#: Value: one hole, its Wokwi name (12t.a, tp.3), its center in px, its group (the holes joined with it inside the
-#: board: a breadboard row such as 12t, or a rail such as tp), and its column (from 1; a rail hole has none, 0).
-Hole = collections.namedtuple("Hole", "name x y group column")
 #: What the planner draws for one component: its Wokwi type and attrs, {its pin as the steps name it: Wokwi pin}, and
 #: its record (the board's or the part's, None for a part with none), which its picture is looked up by (P946).
 DrawnPart = collections.namedtuple("DrawnPart", "type attrs pins record", defaults=(None,))
@@ -49,7 +48,7 @@ NO_PIN_POSITION, NO_WOKWI_PIN = "no_pin_position", "no_wokwi_pin"
 #: The one code here that is a Code (P945): its fix, filled with the part record's id, says how to get the facts.
 NO_DRAWING_FACT = codes.Code("no_drawing_fact", "nothing says how to draw a part (no Wokwi part and no physical block in its "
                              "record) or the board; the subject is it", "research.py --part %s --project . asks for the physical facts that draw it")
-ROW_FULL, NOT_DRAWN_YET, PLANNER_FAULT = "row_full", "not_drawn_yet", "planner_fault"
+ROW_FULL, NOT_DRAWN_YET = "row_full", "not_drawn_yet"
 #: Each code with the one sentence that says what it means. Every refusal has one (P691).
 CODES = {
     NO_HEADER_FACT: "the board's or the module's record lacks a field its pads or its outline need; the subject is the first field",
@@ -82,16 +81,9 @@ NotWritten = collections.namedtuple("NotWritten", "path renderer code subject wh
 BY_DESIGN = (NO_WOKWI_PART, NOT_DRAWN_YET)
 
 
-class NotDrawnError(Exception):
-    """The steps cannot be drawn: a fact the drawing needs is missing, or the breadboard has no room. `code` (one of
-    CODES, required) and `subject` say which, so a caller never reads the message. `record` is the id of the part record
-    that lacks the fact, None when no record is known."""
-
-    def __init__(self, message, code, subject=None, record=None):
-        super().__init__(message)
-        self.code = code
-        self.subject = subject
-        self.record = record
+#: The old name of LayoutError, the same class and not a subclass (P1352 decision 17), so every `except NotDrawnError`
+#: catches a raise of the layout library. The rename is N-K.
+NotDrawnError = LayoutError
 
 
 class Catalog(dict):
@@ -103,11 +95,10 @@ class Catalog(dict):
         self.undrawn = dict(undrawn or {})
 
 
-class Surface:
+class BreadboardSurface(Surface):
     """
-    Value: the holes of a board and which are joined inside it, from data/wokwi-geometry.json. A group is the holes
-    joined inside the board: on a breadboard a row of five or a rail, on a perfboard later a single hole. (netlist.py
-    says net only once something is wired.)
+    Value: a breadboard's holes and which are joined inside it, from data/wokwi-geometry.json or data/breadboards.json,
+    with its rails, its letters and its pitch in px. (netlist.py says net only once something is wired.)
     """
 
     def __init__(self, board):
@@ -123,6 +114,11 @@ class Surface:
             for number in range(1, board["rail_holes"] + 1):
                 x = board["first_rail_x"] + board["pitch"] * (number - 1 + (number - 1) // board["rail_block"])
                 self.holes.append(Hole("%s.%d" % (rail, number), x, y, rail, 0))
+        #: Each hole's cell is rounded from px, while px is still this board's truth: Wokwi's half board draws its rails up
+        #: to 1.6 px off the columns and 1.3 px off the rows, and those holes go off the lattice in PR 8 (P1352).
+        left, least_y = min(hole.x for hole in self.holes), min(hole.y for hole in self.holes)
+        super().__init__([hole._replace(cell=(round((hole.x - left) / self.pitch), round((hole.y - least_y) / self.pitch)))
+                          for hole in self.holes])
         self.terminal = [hole for hole in self.holes if hole.column]
         self.rails = list(board["rails_y"])
         self.letters_y = dict(board["letters_y"])
@@ -154,7 +150,7 @@ class WokwiGeometry:
 
     def __init__(self, data):
         self.data = data
-        self.surface = Surface(data["breadboard"])
+        self.surface = BreadboardSurface(data["breadboard"])
         self.tolerance = data["tolerance_px"]
 
     @classmethod
@@ -186,25 +182,9 @@ class WokwiGeometry:
         return self.surface.hole_at(x, y, self.tolerance)
 
 
-class HoleLedger:
-    """The taken holes of one surface. A claim of a taken hole is refused and names it. (Its messages say row, the word
-    a person reads on the sheet.)"""
-
-    def __init__(self, surface, taken=None):
-        self.surface = surface
-        self.taken = dict(taken or {})
-
-    def claim(self, hole, by):
-        if hole.name in self.taken:
-            raise NotDrawnError("hole %s is taken by %s, and %s needs it too" % (hole.name, self.taken[hole.name], by),
-                           PLANNER_FAULT, hole.name)
-        self.taken[hole.name] = by
-
-    def is_free(self, hole):
-        return hole.name not in self.taken
-
-    def group_is_free(self, group):
-        return all(self.is_free(hole) for hole in self.surface.holes if hole.group == group)
+class BreadboardHoleLedger(HoleLedger):
+    """Service: a breadboard plan's hole ledger, with the breadboard's two picks: a free hole of a group, and a hole in
+    a row with nothing in it. (Its messages say row, the word a person reads on the sheet.)"""
 
     def claim_free_hole(self, group, by, x=None):
         """Claim the first free hole of one group, or with `x` the one nearest to it (on a tie the first, P953: a rail
@@ -337,7 +317,7 @@ class BreadboardPlanner:
 
     def plan(self, steps):
         """Each part placed in step order, then each resistor with a leg in the row it joins, then each jumper."""
-        ledger = HoleLedger(self.geometry.surface)
+        ledger = BreadboardHoleLedger(self.geometry.surface)
         self.placement.reserve_first(ledger)
         seated = list(steps.anchored())
         placed, spacing = {}, BodySpacing(self.geometry)
@@ -348,7 +328,7 @@ class BreadboardPlanner:
         self._place_resistors(seated, placed, ledger, spacing)
         self._claim_rail_holes_under_bodies(placed, ledger)
         seated_rails = self._seat_rails(seated, placed)
-        parts_only = HoleLedger(self.geometry.surface, ledger.taken)
+        parts_only = BreadboardHoleLedger(self.geometry.surface, ledger.taken)
         groups, jumpers = {}, []
         for number, step in enumerate(seated, 1):
             end = step.subject

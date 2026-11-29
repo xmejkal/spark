@@ -138,7 +138,7 @@
   "replace": "colors[jumper.step], []]"
  },
  {
-  "file": "scripts/spark/breadboard/drawing.py",
+  "file": "scripts/spark/layout/surface.py",
   "name": "the jumper ledger starts empty",
   "find": "        self.taken = dict(taken or {})",
   "replace": "        self.taken = {}"
@@ -146,7 +146,7 @@
  {
   "file": "scripts/spark/breadboard/drawing.py",
   "name": "the jumpers' ledger holds no part",
-  "find": "parts_only = HoleLedger(self.geometry.surface, ledger.taken)",
-  "replace": "parts_only = HoleLedger(self.geometry.surface)"
+  "find": "parts_only = BreadboardHoleLedger(self.geometry.surface, ledger.taken)",
+  "replace": "parts_only = BreadboardHoleLedger(self.geometry.surface)"
  }
 ]
