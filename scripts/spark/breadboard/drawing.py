@@ -19,6 +19,7 @@ from pathlib import Path
 from spark.breadboard import rails, wiring_steps
 from spark.breadboard.spacing import BodyBox, BodySpacing, ends_toward_their_runs, rotate, tall_module_row
 from spark.core import codes
+from spark.layout.joins import JUMPER
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
 from spark.layout.surface import Hole, HoleLedger, Surface
 
@@ -31,10 +32,25 @@ DrawnPart = collections.namedtuple("DrawnPart", "type attrs pins record", defaul
 #: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole} and its
 #: record, as its DrawnPart has it.
 PlacedPart = collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record", defaults=(None,))
-#: One jumper between two holes, for the step it belongs to, with the bends of its route as Wokwi writes them (strings
-#: such as "v-20"), empty when it runs straight, what it carries (`wiring_steps.role_of`), from which the scene picks its
-#: colour (P969), and the words of its pill in a picture (`wiring_steps.pill_words`, P953).
-Jumper = collections.namedtuple("Jumper", "one other step route role pill_words", defaults=((), wiring_steps.SIGNAL, ""))
+class Jumper(collections.namedtuple("Jumper", "one other step route role pill_words ends",
+                                    defaults=((), wiring_steps.SIGNAL, "", ()))):
+    """
+    Value: one jumper between two holes, for the step it belongs to, with the bends of its route as Wokwi writes them
+    (strings such as "v-20"), empty when it runs straight, what it carries (`wiring_steps.role_of`), from which the
+    scene picks its colour (P969), the words of its pill in a picture (`wiring_steps.pill_words`, P953) and `ends`, the
+    names of the ends its step joins (`wiring_steps.join_ends`, P1379). It has a `Join`'s three names
+    (`spark.layout.joins`): its kind a jumper, its holes its two ends, and `ends`. The library reads a jumper through
+    them only. Its holes are set through `one` and `other`.
+    """
+
+    __slots__ = ()
+    kind = JUMPER
+
+    @property
+    def holes(self):
+        return (self.one, self.other)
+
+
 #: Value: the whole drawing as holes, the `geometry` it was planned on, which the scene maker reads, and `crowded`, the id
 #: of each part placed closer to the part before it than its surface's `body_gap_columns`, since the board had no room.
 BreadboardLayout = collections.namedtuple("BreadboardLayout", "breadboard parts jumpers geometry crowded", defaults=((),))

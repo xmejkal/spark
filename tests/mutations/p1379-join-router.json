@@ -1,0 +1,8 @@
+[
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1379: a jumper's holes are its first end twice (test_join_router_contract.TheJumperTest, test_breadboard_match.TheCheckTest)",
+  "find": "return (self.one, self.other)",
+  "replace": "return (self.one, self.one)"
+ }
+]
