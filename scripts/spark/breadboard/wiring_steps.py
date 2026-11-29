@@ -20,10 +20,10 @@ decides the wiring again, and a new one needs no change here.
 import collections
 import re
 
+from spark.core.disjoint_sets import DisjointSets
 from spark.records import board_pads
 from spark.design import board_components
 from spark.design import power_rails
-from spark.layout.connected import DisjointSets
 from spark.sourcing import part_facts
 
 #: What an end is: a pad of the board, a pin of a part, or one end of a resistor a part asks for.

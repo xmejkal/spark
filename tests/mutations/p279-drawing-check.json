@@ -12,13 +12,13 @@
   "replace": "[]"
  },
  {
-  "file": "scripts/spark/layout/connected.py",
+  "file": "scripts/spark/core/disjoint_sets.py",
   "name": "DisjointSets.find follows one step only",
   "find": "while self._parent.get(key, key) != key:",
   "replace": "if self._parent.get(key, key) != key:"
  },
  {
-  "file": "scripts/spark/layout/connected.py",
+  "file": "scripts/spark/core/disjoint_sets.py",
   "name": "join never merges",
   "find": "if one != other:",
   "replace": "if False:"
