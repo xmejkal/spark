@@ -45,7 +45,7 @@ _STRING = {"type": "string"}
 _NUMBERS = {"type": "array", "items": {"type": "number"}}
 _HOLE = {"type": "object", "required": ["name", "group", "at", "taken_by"], "properties": {
     "name": _STRING, "group": _STRING, "at": dict(_NUMBERS, minItems=2, maxItems=2),
-    "taken_by": {"type": ["object", "null"], "properties": {"part": _STRING, "join": {"type": "integer"}}}}}
+    "taken_by": {"type": ["object", "null"], "properties": {"part": _STRING, "join": {"type": "integer"}, "body": {"type": "boolean"}}}}}
 _PART = {"type": "object", "required": ["id", "step", "turn", "pins"], "properties": {
     "id": _STRING, "step": {"type": ["integer", "null"]}, "turn": {"type": "integer"},
     "pins": {"type": "array", "items": {"type": "object", "required": ["pin", "hole"],

@@ -13,7 +13,8 @@ from spark.layout import surface_kind
 from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
-#: The values of --holes: only the holes a part or a join takes, or every hole of the surface.
+#: The values of --holes: only the holes a pin or a join takes, or every hole of the surface, the holes under a body
+#: marked too.
 TAKEN, ALL = "taken", "all"
 #: The text view's lines (D12): the count, one line per part, one per join.
 COUNT_LINE = "%s: %d parts, %d joins, %d holes taken"
@@ -27,11 +28,12 @@ REFUSED_HEADLINE = "no layout is shown: the project or its surface cannot be rea
 
 def write_text_lines(scene):
     """The text view of a scene, from its dict alone, so it knows no kind: the count, then each part's turn and pins,
-    then each join's step, ends and holes, each through `printable`."""
+    then each join's step, ends and holes, each through `printable`. The count leaves out the holes under a body, so it
+    is the same with --holes all."""
     surface = scene["surface"]["id"]
     if scene["parts"] is None:
         return [printable(STOPPED_LINE % surface)]
-    taken = sum(1 for hole in scene["holes"] if hole["taken_by"])
+    taken = sum(1 for hole in scene["holes"] if hole["taken_by"] and not hole["taken_by"].get("body"))
     lines = [COUNT_LINE % (surface, len(scene["parts"]), len(scene["joins"]), taken)]
     for part in scene["parts"]:
         turned = "turned %d" % part["turn"] if part["turn"] else "not turned"
@@ -64,19 +66,20 @@ class ShowLayout(Operation):
                "(P1237)")
     details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins and steps,
 and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds). A hole's taken_by is
-{"part": ID}, {"join": STEP} or null. When the plan stops, holes, parts and joins are null.
+{"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
+{"part": ID, "body": true}. When the plan stops, holes, parts and joins are null.
 
 After you move a part in Wokwi and before the next build, this shows the moved part, as the next build will draw it.
 
---holes all lists every hole, about 50 KB more; --svg adds the picture, 20 to 66 KB, and its view_box. A call for
+--holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB, and its view_box. A call for
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
 
 To wire the board, follow the steps in breadboard.md. To change where a part goes, layout.py edit comes later (P1237)."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
                  Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
                           % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
-                 Argument(("--holes",), "holes", str, "taken: only the holes a part or a join takes (the default); all: "
-                          "every hole", TAKEN, choices=(TAKEN, ALL)),
+                 Argument(("--holes",), "holes", str, "taken: only the holes a pin or a join takes (the default), or all: "
+                          "every hole, and the holes under a body are marked too", TAKEN, choices=(TAKEN, ALL)),
                  Argument(("--svg",), "svg", bool, "add the picture, the sheet's breadboard.svg, and its view_box"),
                  COMMON_ARGUMENTS["json"])
     effects = (READS,)

@@ -30,7 +30,8 @@ class BreadboardJsonScene:
     """
     Renderer: one planned breadboard layout as the scene of schema 1. `render(layout, steps, all_holes, svg)` gives the
     dict: with a layout of None (the plan stopped), `holes`, `parts` and `joins` are None, and with `svg` so are
-    `view_box` and `svg`. Only the taken holes unless `all_holes`. `maker` makes the scene the picture draws, and
+    `view_box` and `svg`. Only the holes a pin or a join takes unless `all_holes`, which lists every hole and marks each
+    hole under a body {"part": ID, "body": true} (P1237 L2). `maker` makes the scene the picture draws, and
     `picture` draws it: the sheet's own (`planned_layout.SCENE_MAKER` and its SVG renderer).
     """
 
@@ -53,10 +54,14 @@ class BreadboardJsonScene:
 
     @staticmethod
     def _layout(layout, steps, all_holes):
-        """The holes, parts and joins of one layout: a part's pins first claim their holes, then each join's."""
+        """The holes, parts and joins of one layout: a part's pins first claim their holes, then with `all_holes` the
+        holes under each body, then each join's."""
         taken = {}
         for part in layout.parts:
             taken.update({hole.name: {"part": part.id} for hole in part.holes.values()})
+        for part in layout.parts if all_holes else ():
+            for hole in part.covered:
+                taken.setdefault(hole.name, {"part": part.id, "body": True})
         for join in layout.jumpers:
             for hole in join.holes:
                 taken.setdefault(hole.name, {"join": join.step})

@@ -31,9 +31,10 @@ BREADBOARDS_FILE = Path(__file__).resolve().parents[3] / "data" / "breadboards.j
 #: What the planner draws for one component: its Wokwi type and attrs, {its pin as the steps name it: Wokwi pin}, and
 #: its record (the board's or the part's, None for a part with none), which its picture is looked up by (P946).
 DrawnPart = collections.namedtuple("DrawnPart", "type attrs pins record", defaults=(None,))
-#: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole} and its
-#: record, as its DrawnPart has it.
-PlacedPart = collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record", defaults=(None,))
+#: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole}, its
+#: record, as its DrawnPart has it, and `covered`, the holes under its body besides its pins, the rail holes claimed under
+#: it after all parts too (P1237 L2).
+PlacedPart = collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record covered", defaults=(None, ()))
 class Jumper(collections.namedtuple("Jumper", "one other step route role pill_words ends",
                                     defaults=((), wiring_steps.SIGNAL, "", ()))):
     """
@@ -280,7 +281,8 @@ class FirstFitPartPlacement(PartPlacement):
             ledger.claim(hole, "%s, which covers it" % part_id)
         degrees, start = found.place.turn, found.place.hole
         x, y = rotate(part_px["pins"], part_px["center"], degrees)[anchor]
-        return PlacedPart(part_id, drawn.type, drawn.attrs, start.x - x, start.y - y, degrees, found.pins, drawn.record)
+        return PlacedPart(part_id, drawn.type, drawn.attrs, start.x - x, start.y - y, degrees, found.pins, drawn.record,
+                          tuple(found.covered))
 
     def _covered(self, part_px, degrees, left, top, holes):
         """The holes under the part's body, besides its own pins, rail holes too (`spacing.covered_px`)."""
@@ -348,11 +350,15 @@ class BreadboardPlanner:
                                NOT_DRAWN_YET, step.subject)
 
     def _claim_rail_holes_under_bodies(self, placed, ledger):
-        """Claim each free rail hole that a placed part's body covers (`rails.rail_holes_under`)."""
-        for part in placed.values():
+        """Claim each free rail hole that a placed part's body covers (`rails.rail_holes_under`), and add it to the
+        part's `covered`."""
+        for part in list(placed.values()):
             box = BodyBox.of(part, self.geometry.part(part.type))
-            for hole in [one for one in rails.rail_holes_under([box], self.geometry.surface) if ledger.is_free(one)]:
+            under = [one for one in rails.rail_holes_under([box], self.geometry.surface) if ledger.is_free(one)]
+            for hole in under:
                 ledger.claim(hole, "%s, whose body lies over it" % part.id)
+            if under:
+                placed[part.id] = part._replace(covered=tuple(part.covered) + tuple(under))
 
     def _seat_rails(self, seated, placed):
         """{rail anchor: its rail group}: each point on a rail seated by `rails.RailSeating`, in step order, from the
