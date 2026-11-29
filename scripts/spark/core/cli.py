@@ -14,7 +14,7 @@ from collections import namedtuple
 from spark.core import codes, outcomes
 from spark.core.clock import SystemClock
 from spark.core.errors import CodedMessageError, SparkError
-from spark.core.events import TerminalReporter
+from spark.core.events import Reporter, TerminalReporter
 from spark.core.operation import JSON_DEST, JSON_FLAG, WRITES
 from spark.core.privacy import MaskingReporter, Privacy
 from spark.core.renderers import PlainPainter, TextReport, import_rich, painter_for  # noqa: F401  (test_core reads TextReport here)
@@ -50,9 +50,9 @@ REFRESH_FAILED_MESSAGE = "refresh: %s raised, %s not written again, the result s
 REFRESHED_LINE = "  %s"
 #: Value: how one run is done (P605, a parameter object). `privacy` masks the result and the values, `trace` is called
 #: once per run with the name, the masked values, the masked result and the seconds, or None, `clock` times the run,
-#: and `follow_up` (a `follow_up.FollowUp`, or None) adds its steps after an ok run that writes to a project (P1035),
-#: then its closing line (P1292).
-RunOptions = namedtuple("RunOptions", "privacy trace clock follow_up", defaults=(None,))
+#: `follow_up` (a `follow_up.FollowUp`, or None) adds its steps after an ok run that writes to a project (P1035), then
+#: its closing line (P1292), and `reporter` (or None: the base Reporter) gets the run's Events (P1263).
+RunOptions = namedtuple("RunOptions", "privacy trace clock follow_up reporter", defaults=(None, None))
 #: The run of a CLI: the Privacy step (pass-through unless the Operation has a `privacy_for`) and no trace.
 DEFAULT_RUN = RunOptions(Privacy(), None, SystemClock())
 
@@ -63,7 +63,7 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
     given, sees the run once: the name, the masked values, the masked result and the seconds of `options.clock`, the
     run's alone. A trace that raises adds one diagnostics line, and the result stands."""
     started = options.clock.monotonic()
-    result = _guarded_result(operation, values, outside, build_outside)
+    result = _guarded_result(operation, values, outside, build_outside, options.reporter or Reporter())
     seconds = options.clock.monotonic() - started
     result = _followed(operation, values, result, options.follow_up)
     masked = options.privacy.mask_result(result)
@@ -166,9 +166,9 @@ def _followed(operation, values, result, follow_up):
     return _refreshed(follow_up, project, followed) if refresh_due and project is not None else followed
 
 
-def _guarded_result(operation, values, outside, build_outside):
+def _guarded_result(operation, values, outside, build_outside, reporter):
     """The OperationResult of `operation.run(**values, outside=outside)`, `outside` built by
-    `build_outside(operation.effects_of(values))` when None. A
+    `build_outside(operation.effects_of(values), reporter)` when None. A
     SparkError is one Finding of its status. Any other exception, the builder's too, is a crash: one unchecked Finding with
     code `crash` and the class in its sentence, and in `diagnostics` the op and the class, the fix, and the traceback,
     never in the envelope (an exception's message can carry a home path, so it goes to stderr, on one line). The world's
@@ -176,7 +176,7 @@ def _guarded_result(operation, values, outside, build_outside):
     the builder gives as None stays None."""
     added = []
     try:
-        world = outside or build_outside(operation.effects_of(values))
+        world = outside or build_outside(operation.effects_of(values), reporter)
         result = operation.run(**values, outside=world if world is None else world._replace(add_diagnostics=added.extend))
     except SparkError as refused:
         result = OperationResult(findings=[Finding.of(refused.status, None, refused.code, str(refused), refused.fix)])
@@ -329,8 +329,8 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
         return outcomes.EXIT_COULD_NOT_RUN
     view = view_for(operation, as_json, (sys.stdout, sys.stderr))
     privacy, reporter = _privacy_and_reporter(operation, values, view.reporter)
-    result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), outside, lambda effects: outside_builder(
-        values.get("project"), effects, reporter, dict(values, **{JSON_DEST: as_json})), DEFAULT_RUN._replace(privacy=privacy, follow_up=text.follow_up)),
+    result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), outside, lambda effects, reporter: outside_builder(
+        values.get("project"), effects, reporter, dict(values, **{JSON_DEST: as_json})), DEFAULT_RUN._replace(privacy=privacy, reporter=reporter, follow_up=text.follow_up)),
         text.prog, reporter)
     said = view.render(result, tool)
     if said:

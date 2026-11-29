@@ -391,7 +391,7 @@ class RunCliTest(unittest.TestCase):
 
             def effects_of(self, values):
                 return (RUNS,) if values["left"] else self.effects
-        run_operation(Narrow(), toy_values("ok") | {"left": True}, None, lambda effects: asked.append(effects) or FakeOutsideWorld(find_tool={"flasher": TOOL}.get))
+        run_operation(Narrow(), toy_values("ok") | {"left": True}, None, lambda effects, reporter: asked.append(effects) or FakeOutsideWorld(find_tool={"flasher": TOOL}.get))
         self.assertEqual(asked, [(RUNS,)])
 
 
@@ -421,7 +421,7 @@ class RunOperationTest(unittest.TestCase):
             def run(self, project, what, left, right, *, outside):
                 return OperationResult({"outside": outside})
 
-        self.assertEqual(run_operation(Unreached(), toy_values("ok"), None, lambda effects: None).data, {"outside": None})
+        self.assertEqual(run_operation(Unreached(), toy_values("ok"), None, lambda effects, reporter: None).data, {"outside": None})
 
     def test_a_crash_is_the_whole_envelope_in_key_order_exit_2_and_the_traceback_in_diagnostics(self):
         code, out, err = cli("--what", "crash", "--json")
@@ -685,7 +685,7 @@ class RunOptionsTest(unittest.TestCase):
                 result, calls = self.run_traced(what)
                 self.assertEqual(calls, [("toy", toy_values(what), result, 2.5)])
         calls = []
-        result = run_operation(Toy(), toy_values("ok"), None, lambda effects: 1 / 0, RunOptions(Privacy(), lambda *call: calls.append(call), TickingClock()))
+        result = run_operation(Toy(), toy_values("ok"), None, lambda effects, reporter: 1 / 0, RunOptions(Privacy(), lambda *call: calls.append(call), TickingClock()))
         self.assertEqual((result.findings[0].code, calls), ("crash", [("toy", toy_values("ok"), result, 2.5)]), "a builder that crashes")
 
     def test_a_tracer_that_raises_leaves_the_result_standing(self):
