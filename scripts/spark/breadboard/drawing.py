@@ -246,7 +246,7 @@ class StepJumperJoinRouter(JoinRouter):
 
 class FirstFitPartPlacement(PartPlacement):
     """
-    The first turn and position, left to right, that the one place check passes (`placement.legal_places`, P1237 L2):
+    Strategy: the first turn and position, left to right, that the one place check passes (`placement.legal_places`, P1237 L2):
     every pin lies over a free hole, each pin in a group of its own that holds nothing else, and every hole the part
     covers is free, with the breadboard's rules (`place_rules.breadboard_check`): a part that covers holes also leaves
     each of its pins a free hole in its group, for a jumper (P412). A board that straddles the gap fits only when
@@ -288,7 +288,7 @@ class FirstFitPartPlacement(PartPlacement):
 
 
 class BreadboardPlanner:
-    """Pure: the steps, the geometry and what to draw for each component in, a BreadboardLayout out. The space between
+    """Service: pure, the steps, the geometry and what to draw for each component in, a BreadboardLayout out. The space between
     part bodies is `spacing.BodySpacing`'s (P953): the layout names in `crowded` each part placed closer than it keeps."""
 
     def __init__(self, geometry, catalog, placement=None, join_router=None):
