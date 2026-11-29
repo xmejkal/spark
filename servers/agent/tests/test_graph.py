@@ -4,7 +4,10 @@ servers/agent: `<venv>/bin/python -m unittest tests.test_graph`. On the system's
 failure is no skip and no pass.
 """
 
+import json
+import os
 import sys
+import tempfile
 import unittest
 from collections import namedtuple
 from pathlib import Path
@@ -12,7 +15,7 @@ from pathlib import Path
 AGENT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(AGENT))
 
-from spark_agent import graph, model, tools  # noqa: E402
+from spark_agent import demo, graph, model, tools  # noqa: E402
 
 #: The runner's answer, as CatalogueRunner gives it.
 Answer = namedtuple("Answer", "envelope diagnostics")
@@ -71,6 +74,40 @@ class TheWalkTest(unittest.TestCase):
     def test_a_walk_on_another_thread_starts_from_its_own_goal(self):
         walk, _, _, _ = self.walked()
         self.assertEqual(walk.resume("thread-2"), [])
+
+
+class TheDemoWalkTest(unittest.TestCase):
+    """The demo's walk (P1398 step 3): the recorded model over spark's real core, on a copy of the fixture in a scratch
+    place of its own, with its own store."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.scratch, cls.before = tempfile.TemporaryDirectory(), os.environ.get("SPARK_HOME")
+        cls.place = demo.DemoPlace(Path(cls.scratch.name) / demo.PLACE_NAME)
+        cls.walk, cls.messages = demo.run(cls.place, graph.Walk)
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.before is None:
+            os.environ.pop("SPARK_HOME", None)
+        else:
+            os.environ["SPARK_HOME"] = cls.before
+        cls.scratch.cleanup()
+
+    def test_the_walk_ends_with_the_recorded_answer_after_show_flow_and_show_layout_answered_ok(self):
+        recording = json.loads(demo.RECORDING.read_text())
+        self.assertEqual(self.messages[-1], {"role": "model", "answer": recording["turns"][-1]["answer"]})
+        self.assertEqual([(message["op"], message["envelope"]["status"]) for message in self.messages if message["role"] == "tool"],
+                         [("show-flow", "ok"), ("show-layout", "ok")])
+
+    def test_the_walk_ran_with_the_demos_own_store(self):
+        self.assertEqual(os.environ["SPARK_HOME"], str(self.place.store))
+
+    def test_a_second_run_from_the_same_checkpoint_adds_nothing(self):
+        self.assertEqual(self.walk.resume(demo.THREAD), self.messages)
+
+    def test_the_layout_on_the_copy_is_the_fixtures_so_nothing_was_written(self):
+        self.assertFalse((self.place.project / ".spark" / "layout-edits.json").exists())
 
 
 if __name__ == "__main__":

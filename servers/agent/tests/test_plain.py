@@ -16,7 +16,7 @@ from pathlib import Path
 AGENT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(AGENT))
 
-from spark_agent import environment, model, runner, tools  # noqa: E402
+from spark_agent import demo, environment, model, runner, tools  # noqa: E402
 
 
 class TheScrubTest(unittest.TestCase):
@@ -169,8 +169,10 @@ class TheMaskTest(unittest.TestCase):
         cls.project, cls.store = Path(cls.scratch.name) / "project", Path(cls.scratch.name) / "store"
         shutil.copytree(str(FIXTURE), str(cls.project))
         cls.store.mkdir()
+        walk_runner = runner.runner_for(cls.project)  # first, as spark's store module sets a scratch SPARK_HOME at import
         cls.before, os.environ["SPARK_HOME"] = os.environ.get("SPARK_HOME"), str(cls.store)
-        walk_runner = runner.runner_for(cls.project)
+        from spark.records import store
+        cls.home = store.home()
         recorded = [call for turn in json.loads(WALK.read_text())["turns"] for call in turn.get("calls", [])]
         cls.answers = [(call["op"], walk_runner.run(call["op"], call["values"]).envelope) for call in recorded]
         cls.each = [(op, walk_runner.run(op, values).envelope) for op, values in EACH_TOOL]
@@ -189,6 +191,7 @@ class TheMaskTest(unittest.TestCase):
         return {op: sorted(found for found in paths if found in json.dumps(envelope)) for op, envelope in answers}
 
     def test_the_walks_calls_ran_and_their_envelopes_hold_no_raw_path(self):
+        self.assertEqual(self.home, self.store)
         self.assertEqual(([op for op, _ in self.answers], [envelope["status"] for _, envelope in self.answers]),
                          (["show-flow", "show-layout"], ["ok", "ok"]))
         self.assertEqual(self.raw(self.answers), {"show-flow": [], "show-layout": []})
@@ -198,6 +201,61 @@ class TheMaskTest(unittest.TestCase):
 
     def test_the_mask_shows_where_it_masked_the_project(self):
         self.assertIn("<project>", json.dumps(dict(self.answers)["show-flow"]))
+
+
+class TheDemoPlaceTest(unittest.TestCase):
+    """The demo's scratch place (P1398 step 3): a copy of the fixture and a store of its own, never the person's."""
+
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.place = demo.DemoPlace(Path(self.scratch.name) / demo.PLACE_NAME)
+
+    def tearDown(self):
+        self.scratch.cleanup()
+
+    def test_the_place_is_under_the_systems_temp_folder_by_a_fixed_name(self):
+        self.assertEqual(demo.PLACE, Path(tempfile.gettempdir()) / "spark-agent-demo")
+
+    def test_prepare_copies_the_fixture_into_project_and_makes_an_empty_store_beside_it(self):
+        self.place.prepare(FIXTURE)
+        self.assertEqual((sorted(entry.name for entry in self.place.project.iterdir()), list(self.place.store.iterdir())),
+                         (sorted(entry.name for entry in FIXTURE.iterdir()), []))
+
+    def test_prepare_again_starts_from_a_fresh_copy(self):
+        self.place.prepare(FIXTURE)
+        (self.place.project / "left-over").write_text("x")
+        self.place.prepare(FIXTURE)
+        self.assertFalse((self.place.project / "left-over").exists())
+
+    def test_clean_removes_the_place_and_says_whether_there_was_one(self):
+        self.place.prepare(FIXTURE)
+        self.assertEqual((self.place.clean(), self.place.root.exists(), self.place.clean()), (True, False, False))
+
+    def test_a_place_by_another_name_is_refused_so_clean_never_removes_a_folder_of_the_persons(self):
+        with self.assertRaises(ValueError):
+            demo.DemoPlace(Path(self.scratch.name) / "project")
+
+
+class TheTranscriptTest(unittest.TestCase):
+    """The demo's transcript (P1398 step 3): each message as one line, each tool's answer from its masked envelope."""
+
+    def test_each_message_is_one_line_and_a_tools_line_says_its_status_data_and_next_steps(self):
+        messages = [{"role": "person", "text": "move it"},
+                    {"role": "model", "calls": [{"id": "t1-1", "op": "show-flow", "values": {}}]},
+                    {"role": "tool", "id": "t1-1", "op": "show-flow", "envelope": {
+                        "status": "ok", "data": {"phases": []}, "problems": [], "unchecked": [],
+                        "next": [{"op": "build-board", "argv": ["requirements.json", "--keep", "<project>"], "env": {"SPARK_HOME": "<store>"}}]}},
+                    {"role": "model", "calls": [{"id": "t2-1", "op": "show", "values": {"part_id": "x"}}]},
+                    {"role": "tool", "id": "t2-1", "op": "show", "envelope": {
+                        "status": "problems", "data": None, "problems": [{"sentence": "no part x"}], "unchecked": [], "next": []}},
+                    {"role": "model", "answer": "done"}]
+        self.assertEqual(demo.transcript(messages), [
+            "you: move it",
+            "model calls show-flow {}",
+            "  show-flow: ok; data: phases; next: build-board requirements.json --keep <project> (SPARK_HOME=<store>)",
+            'model calls show {"part_id": "x"}',
+            "  show: problems; no part x",
+            "model: done"])
 
 
 if __name__ == "__main__":

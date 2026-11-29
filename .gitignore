@@ -7,3 +7,5 @@ __pycache__/
 .worktrees/
 # executing-plans workspaces: ledgers and briefs, not the record (git history is)
 .superpowers/
+# the agent's venv, made by the command in servers/agent/README.md (P1398)
+.venv-agent/
