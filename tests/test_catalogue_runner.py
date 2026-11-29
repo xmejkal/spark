@@ -34,7 +34,7 @@ from spark.core.text_guards import guard_lines  # noqa: E402
 #: The keys of the full envelope, which every answer of the runner holds, a refusal too.
 KEYS = sorted(full_envelope(OperationResult(), "t", "o"))
 #: The words and the fixes of the refusals, as an agent reads them: literals, so a test never takes the code's own text.
-NOT_SERVED, BAD_ARGUMENT = "not_served", "bad_argument"
+NOT_SERVED, NEEDS_YES, BAD_ARGUMENT = "not_served", "needs_yes", "bad_argument"
 PICK_ONE = "pick one of the operations this frontend lists"
 NO_PATH = "leave out every path: this frontend sets the project and takes no other path"
 SEND_WITH_YES = "ask the person, then send the run again with yes set to true"
@@ -268,9 +268,10 @@ class TheLocalServerPolicyTest(unittest.TestCase):
         self.assertEqual((answer.envelope["status"], [given[0] for given in asked]), (outcomes.OK, [Path("server-p")]))
 
     def test_a_write_with_no_yes_or_a_yes_that_is_not_true_is_not_served_with_the_yes_fix(self):
+        # P1430: its own word, needs_yes (was not_served, which three other refusals share)
         for yes in (False, "true", 1, None):
             with self.subTest(yes=yes):
-                item = TheRefusalsTest.refused(self, self.local({"writing": Writing}).run("writing", {}, yes=yes), NOT_SERVED, "writing")
+                item = TheRefusalsTest.refused(self, self.local({"writing": Writing}).run("writing", {}, yes=yes), NEEDS_YES, "writing")
                 self.assertEqual(item["fix"], SEND_WITH_YES)
 
     def test_a_write_with_yes_true_runs(self):

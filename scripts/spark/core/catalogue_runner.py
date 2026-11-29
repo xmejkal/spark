@@ -52,7 +52,7 @@ class RunPolicy:
         self.make_consent, self.privacy_for = make_consent, privacy_for
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
-        """A could-not-run Finding with a NOT_SERVED code, or None when the run goes on. The base: None."""
+        """A could-not-run Finding with a NOT_SERVED or a NEEDS_YES code, or None when the run goes on. The base: None."""
         return None
 
 
@@ -75,7 +75,7 @@ class LocalServerRunPolicy(RunPolicy):
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_BEYOND_WRITES, BEYOND_WRITES_MESSAGE % (operation.name, beyond))
         if set(effects) == {READS} or yes is True:
             return None
-        return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_NEEDS_YES, NEEDS_YES_MESSAGE % operation.name)
+        return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NEEDS_YES, NEEDS_YES_MESSAGE % operation.name)
 
 
 class CatalogueRunner:

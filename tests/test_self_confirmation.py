@@ -79,7 +79,7 @@ MAY_READ = {
     "codes.INPUT_UNREADABLE": "a code's NAME, the word an agent decides on — vocabulary, not a value",
     "codes.NOT_SERVED": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
     "codes.NOT_SERVED_PATH": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
-    "codes.NOT_SERVED_NEEDS_YES": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
+    "codes.NEEDS_YES": PINNED + " (P1402, P1430: its word, meaning and fix, in test_core's one assertion)",
     "codes.BAD_ARGUMENT_VALUES": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
     "codes.NOT_SERVED_NO_PRESET": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
     "codes.NOT_SERVED_BEYOND_WRITES": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
