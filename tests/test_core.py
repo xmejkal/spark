@@ -24,7 +24,7 @@ from spark.core.cli import (DEFAULT_RUN, FOLLOW_FAILED_MESSAGE, REFRESH_FAILED_M
                              refreshes, run_cli, run_operation)
 from spark.core.renderers import FlatJsonLine, FixFlatJsonLine, FullEnvelope, JsonEnvelope, copy_line, shell_word, step_command  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
-from spark.core.events import BEGIN, LINE, Event, TerminalReporter  # noqa: E402
+from spark.core.events import BEGIN, LINE, Event, Reporter, TerminalReporter  # noqa: E402
 from spark.core.view_reporter import TextViewReporter  # noqa: E402
 from spark.core.operation import ASKS, COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation  # noqa: E402
 from spark.core.follow_up import STEP_LINE, FollowUp  # noqa: E402
@@ -711,6 +711,68 @@ class RunOptionsTest(unittest.TestCase):
         self.assertEqual(DEFAULT_RUN.privacy.mask_values({"a": 1}), {"a": 1})
         outside = FakeOutsideWorld(find_tool={"flasher": TOOL}.get)
         self.assertEqual(run_operation(Toy(), toy_values("problems"), outside), Toy().run(**toy_values("problems"), outside=outside))
+
+
+#: P1263: the project of the masked toy, as its `privacy_for` names it.
+SOMEONE = Path("/opt/someone/p")
+
+
+class Masked(Operation):
+    """Operation: a toy with a `privacy_for` (P1263) that puts its project into its data, a Finding, a line and an Event."""
+
+    name = "masked"
+    arguments = (COMMON_ARGUMENTS["project"], COMMON_ARGUMENTS["json"])
+    effects = (READS,)
+    privacy_for = staticmethod(lambda project: Privacy.of(SOMEONE, Path("/opt/store"), Path("/opt/home"), ()))
+
+    def run(self, project, *, outside):
+        outside.report(Event.line("masked", "reading %s" % project))
+        found = Finding(outcomes.PROBLEMS, str(project), "odd", "odd at %s" % project, "look at %s" % project)
+        return OperationResult({"project": str(project)}, [found], lines=["  in %s" % project])
+
+
+class TheCoreMaskTest(unittest.TestCase):
+    """P1263: `run_operation` masks the result and the Events of an Operation with a `privacy_for`, for every frontend."""
+
+    @staticmethod
+    def builder(asked):
+        """The builder of a world on the Reporter it is handed, which keeps the consent question as that Reporter masks it."""
+        def build(effects, reporter):
+            asked.append(reporter.mask("flash %s?" % SOMEONE))
+            return build_outside_world(effects, reporter)
+        return build
+
+    def test_a_core_run_answers_as_the_cli_does_and_neither_shows_the_project(self):
+        # the card's test: the same envelope line and event lines as `run_cli --json`, through the core alone
+        import contextlib
+        import io
+        out, err, stream = io.StringIO(), io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = run_cli(HelpText("masked.py"), Masked(), ["--project", str(SOMEONE), "--json"],
+                           outside_builder=lambda project, effects, reporter, values: build_outside_world(effects, reporter))
+        result = run_operation(Masked(), {"project": SOMEONE}, None, self.builder([]),
+                               RunOptions(Privacy(), None, TickingClock(), reporter=TerminalReporter(stream)))
+        said = (JsonEnvelope.render(result, "masked", "masked") + "\n", stream.getvalue())
+        self.assertNotIn("/opt/someone", "".join(said))
+        self.assertEqual((code, said), (1, (out.getvalue(), err.getvalue())))
+        self.assertNotIn("/opt/someone", out.getvalue() + err.getvalue())
+        self.assertEqual(list(result.lines), ["  in <project>"])
+
+    def test_a_privacy_the_frontend_hands_never_unmasks_the_operation_s_own(self):
+        result = run_operation(Masked(), {"project": SOMEONE}, None, self.builder([]), RunOptions(Privacy(), None, TickingClock()))
+        self.assertEqual((result.data, result.findings[0].subject), ({"project": "<project>"}, "<project>"))
+
+    def test_the_builder_gets_a_reporter_that_masks_the_consent_question(self):
+        asked, reporter = [], FakeReporter()
+        run_operation(Masked(), {"project": SOMEONE}, None, self.builder(asked), RunOptions(Privacy(), None, TickingClock(), reporter=reporter))
+        self.assertEqual((asked, [event.text for event in reporter.events]), (["flash <project>?"], ["reading <project>"]))
+
+    def test_with_no_reporter_handed_the_builder_gets_the_base_one_and_the_run_answers(self):
+        handed = []
+        result = run_operation(Masked(), {"project": SOMEONE}, None,
+                               lambda effects, reporter: handed.append(reporter) or build_outside_world(effects, reporter))
+        self.assertEqual((result.status(), result.data), (outcomes.PROBLEMS, {"project": "<project>"}))
+        self.assertIs(type(handed[0].inner), Reporter)
 
 
 class SchemaTest(unittest.TestCase):
