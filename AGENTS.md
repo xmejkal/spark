@@ -38,7 +38,7 @@ holds the JSON records and the person's store. `scripts/spark/idea` holds a proj
 the design and the pin of each signal. `scripts/spark/build` holds the run from a requirements file to a board that
 builds. `scripts/spark/checks` holds the checks of a built design against facts in records.
 `scripts/spark/layout` holds what every board of holes shares: its holes, their groups, the claims of one plan, its
-joins and which groups they connect.
+joins and which groups they connect, and `show-layout`, which shows a planned layout as data.
 `scripts/spark/breadboard` holds the sheet that a person wires from. `scripts/spark/firmware` holds the flash
 image, the import check and a scenario's run. `scripts/spark/bench` holds the Operations on a board on USB.
 `scripts/spark/flow` says where a project stands. The module `spark.operation_catalogue`, beside the areas and
