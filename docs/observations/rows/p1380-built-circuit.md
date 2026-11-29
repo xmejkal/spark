@@ -12,7 +12,7 @@ raised and rejected findings only. 2026-11-29.
 | 4 | the fix texts repeat `again` and name no command that Claude Code runs | plan council (architecture lens, everyday lens) | acted | each fix names /spark:build and `check_spine.py` with `--keep .` |
 | 5 | `BuiltCircuit.built` held the loaded design, not something built | plan council | acted | the field is `design`. `sheet.Read` keeps `built` |
 | 6 | `PURPOSE` and the `R%d` tags are how an end is said | plan council (architecture lens) | acted | `PURPOSE`, `passives` and `resistors_of` are in `circuit_ends` |
-| 7 | every caller hands over `ends.end` and `ends.joined` | plan council (architecture lens) | acted | `CircuitEnds.of(point)` |
+| 7 | every caller hands over `ends.end` and `ends.joined` | plan council (architecture lens) | acted | `CircuitEnds.of(point)` is there for a second caller. The one product caller, `wiring()` (wiring_steps.py:308), does not use it: it passes `ends.end` and `ends.joined` to `_said`, and only a test calls `of`. Wiring is unchanged |
 | 8 | breadboard words came into `spark.design` with the moved lines | plan council (architecture lens) | acted | comments and docstrings reworded, no output byte moves |
 | 9 | the words row did not tell an end's kind from a surface kind, nor `Point` from `StepPoint` | plan council (everyday lens) | acted | three rows in words.md |
 | 10 | the old names are nine names with "a new card" | plan council (architecture lens) | acted | folded into N-K P1386 #1990 |
@@ -33,6 +33,13 @@ raised and rejected findings only. 2026-11-29.
 | 25 | `role_of` and the lone board pad rule stay in the breadboard | plan council | raised | design PR 14 (P1359 #1949): the perfboard's planner moves them into `circuit_ends` with their second caller |
 | 26 | test_layout_connected.py:50-54 pinned the union-find's file as layout/connected.py, which the plan did not name | build | acted | the expected file is now `scripts/spark/core/disjoint_sets.py`; the test still requires exactly one union-find. Approved by spark-main |
 | 27 | tests/planted_tree.py `LEAF_NAMES` was red with the new leaf, and the plan did not name it | build | acted | `disjoint_sets` is added. Approved by spark-main |
-| 28 | tests/planted_tree.py `LEAF_NAMES` copies tools/measure.py `LEAVES`, two places for one list | build | raised | the PR's architecture lens: fixed or dropped with a reason |
+| 28 | tests/planted_tree.py `LEAF_NAMES` copied tools/measure.py `LEAVES`, two places for one list | build | acted | it reads `measure.LEAVES` now. Found by the architecture lens |
 | 29 | the identity test of `CIRCUIT` and `BUILT_FROM` is read by tests.test_self_confirmation as the code's own number | build | acted | the test compares the two names with the literal paths, so the old and the new name are both pinned |
 | 30 | the p692 row 1 find holds the raise's continuation indent, which the move changed | build | acted | its find holds 28 spaces now, as built_circuit.py indents it |
+| 31 | `_supplies` and the module docstrings read `points` and `off_board_supplies` through `wiring_steps` | PR review (architecture lens) | acted | sheet.py reads `circuit_ends`; so do wiring_steps.py's docstring and docs/guide/agents/breadboard-codes.md |
+| 32 | the callers that still read through `wiring_steps`: bench_changes.py:56-105, drawing.py:424 and :528, wokwi_diagram.py:46, drawing_catalog.py:40 and :70 | PR review (architecture lens) | raised | N-K P1386 #1990, as a comment on the card, for `points`, `off_board_supplies`, `THE_BOARD`, `BOARD` and `RESISTOR` |
+| 33 | the 38 rows on circuit_ends.py and built_circuit.py have near tests that miss them (`leg`, `pins[1:2]`, `wanted != built`, `recorded != current` are green on the near test and killed by test_breadboard) | PR review (refuter) | raised | the next sweep runs them fail-fast at full cost, until the ledger records test_breadboard as a catcher |
+| 34 | `built-from.json` is written in the breadboard and read in design | PR review (architecture lens) | raised | P1400 #2007 |
+| 35 | the string "Mcu" stands in six places | PR review (architecture lens) | raised | P1401 #2008 |
+| 36 | pyright: a `set` against a `frozenset` at wiring_steps.py:444 | PR review (refuter) | rejected | it predates this PR |
+| 37 | the literal paths in test_built_circuit hide the identity of the old and the new name | PR review (refuter) | rejected | each module is compared with the literal, so both names are pinned, and `assertIs` was flagged by test_self_confirmation |
