@@ -494,6 +494,26 @@ class RunCliTest(unittest.TestCase):
         self.assertEqual(asked, [(RUNS,)])
 
 
+class TheBoundBuilderTest(unittest.TestCase):
+    """P1402: `bound_builder` gives the two-argument builder `run_operation` takes from a frontend's four-argument one."""
+
+    def test_it_hands_the_project_the_effects_the_reporter_and_the_values_with_json_as_given(self):
+        from spark.core.cli import bound_builder
+        asked, reporter, values = [], FakeReporter(), {"project": Path("here"), "what": "ok"}
+        for as_json in (True, False):
+            built = bound_builder(lambda *given: asked.append(given) or "world", values, as_json)((READS,), reporter)
+            self.assertEqual(built, "world")
+        self.assertEqual(asked, [(Path("here"), (READS,), reporter, {"project": Path("here"), "what": "ok", "json": True}),
+                                 (Path("here"), (READS,), reporter, {"project": Path("here"), "what": "ok", "json": False})])
+        self.assertEqual(values, {"project": Path("here"), "what": "ok"})
+
+    def test_values_with_no_project_hand_none(self):
+        from spark.core.cli import bound_builder
+        asked = []
+        bound_builder(lambda *given: asked.append(given[0]), {}, True)((READS,), FakeReporter())
+        self.assertEqual(asked, [None])
+
+
 class RunOperationTest(unittest.TestCase):
     def test_a_spark_error_is_one_finding_with_its_status(self):
         result = run_operation(Toy(), {"project": Path("p"), "what": "error", "left": False, "right": False}, FakeOutsideWorld())
