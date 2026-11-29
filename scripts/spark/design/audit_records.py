@@ -12,7 +12,7 @@ from spark.core import codes, outcomes
 from spark.core.errors import CodedMessageError
 from spark.core.operation import JSON_DEST, COMMON_ARGUMENTS, READS, Argument, Operation
 from spark.core.renderers import FullEnvelope
-from spark.core.privacy import PastedLine, Privacy
+from spark.core.privacy import PastedLine
 from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import guard_lines
 from spark.records import board_records, record_kind, store
@@ -94,11 +94,6 @@ def refused(sentence, code, fix):
     return Answer(unchecked=[_cannot(sentence, fix, code)]).to_result()
 
 
-def privacy_for(project):
-    """The Privacy of an audit on `project`: its path, the store's and the home folder's masked (P985, P677)."""
-    return Privacy.of(project, store.home(), Path.home(), ())
-
-
 class AuditRecords(Operation):
     """
     Operation: `audit` as parts.py answers it: the counts per layer, the records that owe facts (paged from `--from`), the
@@ -115,7 +110,7 @@ class AuditRecords(Operation):
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS,)
     json_renderer = FullEnvelope
-    privacy_for = staticmethod(privacy_for)
+    privacy_for = staticmethod(store.paths_privacy)  # its path, the store's and the home folder's masked (P985)
 
     def run(self, project, start, *, outside, audit=True):
         if start < 0:
