@@ -34,8 +34,9 @@ from spark.breadboard import drawing_match  # noqa: E402
 from spark.breadboard import wokwi_diagram  # noqa: E402
 from spark.breadboard import part_footprint  # noqa: E402
 from spark.breadboard import place_rules  # noqa: E402
-from spark.breadboard import breadboard_codes  # noqa: E402
-from spark.layout.placement import NotHereResult, Place, PlaceHoles, why_not_here  # noqa: E402
+from spark.breadboard.breadboard_codes import CODES as BREADBOARD_CODES  # noqa: E402
+from spark.core.codes import Code  # noqa: E402
+from spark.layout.placement import NotHereResult, Place, PlaceHoles  # noqa: E402
 from spark.breadboard.drawing import BreadboardHoleLedger, NotDrawnError, WokwiGeometry, rotate  # noqa: E402
 from spark.breadboard.breadboard_scene import BreadboardSceneMaker  # noqa: E402
 
@@ -247,28 +248,28 @@ class ThePlaceRulesTest(unittest.TestCase):
     def test_a_pin_at_or_left_of_the_bound_is_refused(self):
         rule = place_rules.PinsRightOf(5)
         self.assertEqual(rule.why_not(None, self.holes_at("5t.a"), self.ledger),
-                         NotHereResult(breadboard_codes.LEFT_OF_BOUND, {"hole": "5t.a", "column": 5}))
+                         NotHereResult("left_of_bound", {"hole": "5t.a", "column": 5}))
         self.assertIsNone(rule.why_not(None, self.holes_at("6t.a"), self.ledger))
 
     def test_a_covered_terminal_hole_left_of_the_bound_is_refused_and_a_rail_hole_is_not(self):
         rule = place_rules.CoveredRightOf(5)
         self.assertEqual(rule.why_not(None, self.holes_at("9t.a", covered=("tn.1", "4t.a")), self.ledger),
-                         NotHereResult(breadboard_codes.LEFT_OF_BOUND, {"hole": "4t.a", "column": 5}))
+                         NotHereResult("left_of_bound", {"hole": "4t.a", "column": 5}))
         self.assertIsNone(rule.why_not(None, self.holes_at("9t.a", covered=("tn.1", "6t.a")), self.ledger))
 
     def test_a_body_near_the_part_before_it_or_past_the_last_column_is_refused(self):
         rule = place_rules.BodyInBounds(self.full, self.geometry.part("wokwi-resistor"), 5)
         self.assertEqual(rule.why_not(None, self.holes_at("4t.a"), self.ledger),
-                         NotHereResult(breadboard_codes.BODY_OFF_BOUNDS,
+                         NotHereResult("body_off_bounds",
                                        {"side": "right", "why": "the gap after the part before it"}))
         self.assertEqual(rule.why_not(None, self.holes_at("60t.a"), self.ledger),
-                         NotHereResult(breadboard_codes.BODY_OFF_BOUNDS, {"side": "left", "why": "the board's last column"}))
+                         NotHereResult("body_off_bounds", {"side": "left", "why": "the board's last column"}))
         self.assertIsNone(rule.why_not(None, self.holes_at("10t.a"), self.ledger))
 
     def test_a_tall_module_takes_the_outermost_row_its_body_faces(self):
         rule = place_rules.TallModuleRow(self.TALL, self.full)
         self.assertEqual(rule.why_not(None, self.holes_at("10t.a"), self.ledger),
-                         NotHereResult(breadboard_codes.TALL_ROW, {"row": "j"}))
+                         NotHereResult("tall_row", {"row": "j"}))
         self.assertIsNone(rule.why_not(None, self.holes_at("10b.j"), self.ledger))
         self.assertIsNone(rule.why_not(None, self.holes_at("10t.a", 90), self.ledger))  # turned, its pins are a column
 
@@ -278,7 +279,7 @@ class ThePlaceRulesTest(unittest.TestCase):
         self.assertIsNone(rule.why_not(None, under, self.ledger))
         self.ledger.claim(self.holes["10t.e"], "a jumper")
         self.assertEqual(rule.why_not(None, under, self.ledger),
-                         NotHereResult(breadboard_codes.NO_FREE_HOLE_IN_ROW, {"pin": "1", "group": "10t"}))
+                         NotHereResult("no_free_hole_in_row", {"pin": "1", "group": "10t"}))
 
     def test_the_rules_of_a_part_in_first_fit_s_order(self):
         # a pinned leg (a resistor's) goes in the row it joins wherever the bound lies, and is no tall module
@@ -301,12 +302,14 @@ class ThePlaceRulesTest(unittest.TestCase):
         self.assertEqual(len(list(places)) + 3, 4 * 630)
 
     def test_the_four_codes_are_codes_with_a_meaning_and_a_fix_in_the_area_s_table(self):
-        for code in (breadboard_codes.LEFT_OF_BOUND, breadboard_codes.BODY_OFF_BOUNDS, breadboard_codes.TALL_ROW,
-                     breadboard_codes.NO_FREE_HOLE_IN_ROW):
+        words = ("left_of_bound", "body_off_bounds", "tall_row", "no_free_hole_in_row")
+        found = [code for code in BREADBOARD_CODES if code in words]
+        self.assertEqual(sorted(found), sorted(words))
+        for code in found:
             with self.subTest(code=code):
-                self.assertIsInstance(code, breadboard_codes.Code)
+                self.assertIsInstance(code, Code)
                 self.assertTrue(code.meaning and code.fix)
-                self.assertEqual(breadboard_codes.CODES[code], code.meaning)
+                self.assertEqual(BREADBOARD_CODES[code], code.meaning)
 
 
 class FootprintPinsTodayTest(unittest.TestCase):

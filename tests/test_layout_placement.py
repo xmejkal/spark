@@ -16,7 +16,8 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.layout import layout_codes  # noqa: E402
+from spark.core.codes import Code  # noqa: E402
+from spark.layout.layout_codes import CODES, PLACE_CODES  # noqa: E402
 from spark.layout.footprint import Footprint  # noqa: E402
 from spark.layout.placement import (NotHereResult, Place, PlaceCheck, PlaceHoles, legal_places,  # noqa: E402
                                     why_not_here)
@@ -67,41 +68,41 @@ class WhyNotHereTest(unittest.TestCase):
         self.assertIsNone(self.why("1", "1.a", check=PlaceCheck((Passes(),), None)))
 
     def test_a_pin_past_the_board_lies_on_no_hole(self):
-        self.assertEqual(self.why("1", "4.a"), NotHereResult(layout_codes.PIN_OFF_HOLE, {"pin": "2"}))
+        self.assertEqual(self.why("1", "4.a"), NotHereResult("pin_off_hole", {"pin": "2"}))
 
     def test_a_hole_that_takes_no_pin_is_no_hole_for_a_pin(self):
-        self.assertEqual(self.why("1", "rail.1"), NotHereResult(layout_codes.PIN_OFF_HOLE, {"pin": "1"}))
+        self.assertEqual(self.why("1", "rail.1"), NotHereResult("pin_off_hole", {"pin": "1"}))
 
     def test_the_pin_that_joins_a_group_lies_in_it(self):
         self.assertEqual(self.why("1", "2.a", check=PlaceCheck((), "1")),
-                         NotHereResult(layout_codes.PIN_OFF_GROUP, {"pin": "1", "group": "1"}))
+                         NotHereResult("pin_off_group", {"pin": "1", "group": "1"}))
 
     def test_a_pin_s_hole_that_is_taken_is_named_with_what_holds_it(self):
         self.ledger.claim(self.holes["3.a"], "LED A")
-        self.assertEqual(self.why("1", "1.a"), NotHereResult(layout_codes.HOLE_TAKEN, {"hole": "3.a", "by": "LED A"}))
+        self.assertEqual(self.why("1", "1.a"), NotHereResult("hole_taken", {"hole": "3.a", "by": "LED A"}))
 
     def test_a_body_over_a_taken_hole_is_refused(self):
         self.ledger.claim(self.holes["2.a"], "a jumper")
-        self.assertEqual(self.why("1", "1.a"), NotHereResult(layout_codes.HOLE_TAKEN, {"hole": "2.a", "by": "a jumper"}))
+        self.assertEqual(self.why("1", "1.a"), NotHereResult("hole_taken", {"hole": "2.a", "by": "a jumper"}))
 
     def test_a_covered_hole_may_be_one_that_takes_no_pin(self):
         self.ledger.claim(self.holes["rail.1"], "a jumper")
         self.assertEqual(self.why("1", "1.c", 270),
-                         NotHereResult(layout_codes.HOLE_TAKEN, {"hole": "rail.1", "by": "a jumper"}))
+                         NotHereResult("hole_taken", {"hole": "rail.1", "by": "a jumper"}))
 
     def test_two_pins_in_one_group_share_it(self):
-        self.assertEqual(self.why("1", "1.a", 90), NotHereResult(layout_codes.GROUP_SHARED, {"pin": "2", "group": "1"}))
+        self.assertEqual(self.why("1", "1.a", 90), NotHereResult("group_shared", {"pin": "2", "group": "1"}))
 
     def test_a_pin_s_group_that_holds_another_part_is_shared(self):
         self.ledger.claim(self.holes["3.c"], "LED A")
-        self.assertEqual(self.why("1", "1.a"), NotHereResult(layout_codes.GROUP_SHARED, {"pin": "2", "group": "3"}))
+        self.assertEqual(self.why("1", "1.a"), NotHereResult("group_shared", {"pin": "2", "group": "3"}))
 
     def test_the_pin_that_joins_a_group_shares_it_and_no_other_pin_does(self):
         self.ledger.claim(self.holes["1.c"], "LED A")
         self.assertIsNone(self.why("1", "1.a", check=PlaceCheck((), "1")))
         self.ledger.claim(self.holes["3.c"], "LED B")
         self.assertEqual(self.why("1", "1.a", check=PlaceCheck((), "1")),
-                         NotHereResult(layout_codes.GROUP_SHARED, {"pin": "2", "group": "3"}))
+                         NotHereResult("group_shared", {"pin": "2", "group": "3"}))
 
     def test_the_place_s_own_pin_joins_the_group_and_not_the_first_pin(self):
         self.ledger.claim(self.holes["3.c"], "LED A")
@@ -109,23 +110,23 @@ class WhyNotHereTest(unittest.TestCase):
 
     def test_of_two_reasons_the_first_in_the_codes_order_is_given(self):
         self.ledger.claim(self.holes["3.a"], "LED A")  # the hole is taken, and so its group holds another part
-        self.assertEqual(self.why("1", "1.a").code, layout_codes.HOLE_TAKEN)
+        self.assertEqual(self.why("1", "1.a").code, "hole_taken")
         check = PlaceCheck((Passes(), Refuses("first"), Refuses("second")), None)
         self.assertEqual(self.why("1", "2.b", check=check), NotHereResult("first", {}))
 
     def test_the_kind_s_rules_come_after_the_library_s(self):
         self.assertEqual(self.why("1", "4.a", check=PlaceCheck((Refuses("first"),), None)).code,
-                         layout_codes.PIN_OFF_HOLE)
+                         "pin_off_hole")
 
 
 class ThePlaceCodesTest(unittest.TestCase):
     def test_the_four_codes_are_codes_with_a_meaning_and_a_fix_in_the_layout_s_table(self):
-        self.assertEqual(list(layout_codes.PLACE_CODES), ["pin_off_hole", "pin_off_group", "hole_taken", "group_shared"])
-        for code in layout_codes.PLACE_CODES:
+        self.assertEqual(list(PLACE_CODES), ["pin_off_hole", "pin_off_group", "hole_taken", "group_shared"])
+        for code in PLACE_CODES:
             with self.subTest(code=code):
-                self.assertIsInstance(code, layout_codes.Code)
+                self.assertIsInstance(code, Code)
                 self.assertTrue(code.meaning and code.fix)
-                self.assertEqual(layout_codes.CODES[code], code.meaning)
+                self.assertEqual(CODES[code], code.meaning)
 
 
 class LegalPlacesTest(unittest.TestCase):
