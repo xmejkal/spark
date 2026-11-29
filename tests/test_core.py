@@ -283,6 +283,44 @@ class TheValuesOfTest(unittest.TestCase):
             values_of(Toy(), ["--nonsense"])
 
 
+class Shapes(Toy):
+    """Operation: the toy of each argument shape a frontend's values take (P1263): a positional, a counted flag of two and
+    one of one or more, a repeated flag, a bool, an int with a default, and a payload at index 0 and at index 1."""
+
+    name = "shapes"
+    arguments = (Argument(("source",), "source", str, "a positional", required=True),
+                 Argument(("--pair",), "pair", str, "a counted flag of two", nargs=2),
+                 Argument(("--words",), "words", str, "a counted flag of one or more", nargs="+"),
+                 Argument(("--label",), "labels", str, "a repeated flag", repeats=True),
+                 Argument(("--loud",), "loud", bool, "a bool"),
+                 Argument(("--count",), "count", int, "an int", 3),
+                 Argument(("--items",), "items", str, "a payload at index 0", payload=0),
+                 Argument(("--part-and-facts",), "part_and_facts", str, "a payload at index 1", nargs=2, payload=1),
+                 COMMON_ARGUMENTS["project"], COMMON_ARGUMENTS["json"])
+
+
+class ThePutPayloadsTest(unittest.TestCase):
+    """P1263: `_put_payloads` puts each payload object back where `_argv_of` wrote its token, and only there."""
+
+    def test_each_token_gets_the_object_at_its_index(self):
+        from spark.core.cli import PAYLOAD_TOKEN, _put_payloads
+        parsed = {"source": "s", "items": PAYLOAD_TOKEN, "part_and_facts": ["led", PAYLOAD_TOKEN], "count": 3}
+        given = {"items": {"id": "a"}, "part_and_facts": ["led", {"pin": 2}]}
+        self.assertEqual(_put_payloads(Shapes(), parsed, given),
+                         {"source": "s", "items": {"id": "a"}, "part_and_facts": ["led", {"pin": 2}], "count": 3})
+
+    def test_a_token_that_is_not_the_payload_token_stays(self):
+        from spark.core.cli import _put_payloads
+        parsed = {"source": "s", "items": "items.json", "part_and_facts": ["led", "facts.json"]}
+        given = {"items": {"id": "a"}, "part_and_facts": ["led", {"pin": 2}]}
+        self.assertEqual(_put_payloads(Shapes(), dict(parsed, part_and_facts=["led", "facts.json"]), given), parsed)
+
+    def test_the_payload_token_names_no_file_and_is_not_stdin(self):
+        from spark.core.cli import PAYLOAD_TOKEN
+        self.assertNotEqual(PAYLOAD_TOKEN, "-")
+        self.assertFalse(Path(PAYLOAD_TOKEN).exists())
+
+
 class RunCliTest(unittest.TestCase):
     def test_ok_prints_the_lines_without_json_and_the_envelope_with_it_and_exits_0(self):
         self.assertEqual(cli("--what", "ok", "--left"), (0, "  what   ok\n  left   True\n", ""))

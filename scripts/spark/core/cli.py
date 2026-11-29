@@ -55,6 +55,9 @@ REFRESHED_LINE = "  %s"
 #: `follow_up` (a `follow_up.FollowUp`, or None) adds its steps after an ok run that writes to a project (P1035), then
 #: its closing line (P1292), and `reporter` (or None: the base Reporter) gets the run's Events (P1263).
 RunOptions = namedtuple("RunOptions", "privacy trace clock follow_up reporter", defaults=(None, None))
+#: The token `_argv_of` writes where a payload goes (P1263): the frontend hands the object, so it names no file. Never "-",
+#: which `load_payloads` reads as stdin, and an MCP server's stdin is its channel.
+PAYLOAD_TOKEN = "<payload>"
 #: The run of any frontend: the Privacy step (pass-through unless the Operation has a `privacy_for`) and no trace.
 DEFAULT_RUN = RunOptions(Privacy(), None, SystemClock())
 
@@ -271,19 +274,39 @@ def load_payloads(operation, values, stdin):
     Operation takes a value: reading stdin is the interface's job (P721 row 6). A file that cannot be read or is not JSON
     raises `CodedMessageError` with `codes.INPUT_UNREADABLE`.
     """
-    for argument in operation.arguments:
-        if argument.payload is None or values.get(argument.dest) is None or values[argument.dest] is argument.default:
-            continue  # the flag was not given (None, or the Argument's own default object)
-        token = values[argument.dest] if argument.nargs is None else values[argument.dest][argument.payload]
+    for _, (held, key) in _payload_slots(operation, values):
+        token = held[key]
         try:
             loaded = json.loads(stdin.read() if token == "-" else Path(token).read_text())
         except (OSError, ValueError) as broken:
             raise CodedMessageError("%s is not readable JSON: %s", "stdin" if token == "-" else token, broken, code=codes.INPUT_UNREADABLE) from None
-        if argument.nargs is None:
-            values[argument.dest] = loaded
-        else:
-            values[argument.dest][argument.payload] = loaded
+        held[key] = loaded
     return values
+
+
+def _payload_slots(operation, values):
+    """(the Argument, and (the container, the key) of its token) for each payload that `values` holds (P726 PR 3, P1263):
+    a one-value flag (`nargs` None) holds the token itself, a counted flag a list with the token at the index `payload`.
+    A None, or the Argument's own default object, is a flag not given, and has no slot."""
+    for argument in operation.arguments:
+        if argument.payload is None or values.get(argument.dest) is None or values[argument.dest] is argument.default:
+            continue  # the flag was not given (None, or the Argument's own default object)
+        yield argument, _slot(argument, values)
+
+
+def _put_payloads(operation, parsed, values):
+    """`parsed` with each PAYLOAD_TOKEN put back as the object `values` holds at the same place (P1263), the mirror of
+    `load_payloads`: a token that is not PAYLOAD_TOKEN stays, so a wrong argv cannot hide."""
+    for argument, (held, key) in _payload_slots(operation, parsed):
+        if held[key] == PAYLOAD_TOKEN:
+            given, at = _slot(argument, values)
+            held[key] = given[at]
+    return parsed
+
+
+def _slot(argument, values):
+    """(the container, the key) of the payload token of `argument` in `values`."""
+    return (values, argument.dest) if argument.nargs is None else (values[argument.dest], argument.payload)
 
 
 #: Value: how one CLI run shows itself (P478), made once by `view_for`: the `style` of its stdout, the `painter` chosen
