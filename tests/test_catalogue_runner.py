@@ -23,12 +23,12 @@ from test_core import SOMEONE, TOOL, Masked, ReadsOnly, Reporting, Toy, Writing 
 from spark.core import outcomes  # noqa: E402
 from spark.core.catalogue_runner import CatalogueRunner, EnvelopeResult, LocalServerRunPolicy, RunPolicy  # noqa: E402
 from spark.core.describe_operations import DescribeOperations  # noqa: E402
-from spark.core.events import BEGIN, LINE  # noqa: E402
+from spark.core.events import BEGIN, LINE, Event  # noqa: E402
 from spark.core.operation import ASKS, COMMON_ARGUMENTS, READS, RUNS, WRITES, Argument, Operation  # noqa: E402
 from spark.core.outside import build_outside_world, refuse_consent  # noqa: E402
-from spark.core.privacy import MaskingReporter  # noqa: E402
+from spark.core.privacy import MaskingReporter, Privacy  # noqa: E402
 from spark.core.renderers import full_envelope  # noqa: E402
-from spark.core.result import OperationResult  # noqa: E402
+from spark.core.result import Finding, NextStep, OperationResult  # noqa: E402
 from spark.core.text_guards import guard_lines  # noqa: E402
 
 #: The keys of the full envelope, which every answer of the runner holds, a refusal too.
@@ -299,6 +299,100 @@ class TheLocalServerPolicyTest(unittest.TestCase):
     def test_an_operation_that_takes_no_project_is_not_served(self):
         item = TheRefusalsTest.refused(self, self.local({"no-project": NoProject}).run("no-project", {"where": "x"}), NOT_SERVED, "no-project")
         self.assertEqual(item["fix"], NAME_ITS_FOLDER)
+
+
+#: P1430: the places of the policy's mask, and an account token that only the policy knows.
+HERE, STORE, HOME, TOKEN = Path("/opt/someone/p"), Path("/opt/someone/store"), Path("/opt/someone"), "tok-1430-secret"
+
+
+def the_policy_s_privacy(project):
+    """The `privacy_for` a frontend hands its policy, as `show_flow.privacy_for` builds one: paths and a token."""
+    return Privacy.of(project, STORE, HOME, [TOKEN])
+
+
+class Leaky(Operation):
+    """Operation: a toy with no `privacy_for` that answers paths under the project, the store and the home, and the token,
+    in its data, a Finding, an Event and a NextStep's `argv` and `env`."""
+
+    name = "leaky"
+    arguments = (COMMON_ARGUMENTS["project"], COMMON_ARGUMENTS["json"])
+    effects = (READS,)
+    ran = []
+
+    def run(self, project, *, outside):
+        type(self).ran.append(project)
+        outside.report(Event.line("leaky", "reading %s with %s" % (project, TOKEN)))
+        found = Finding(outcomes.PROBLEMS, str(project), "odd", "odd at %s" % project, "look at %s" % (STORE / "parts"))
+        step = NextStep("show-flow", ["--project", str(project), "--token", TOKEN], "look at %s" % project, env={"SPARK_HOME": str(STORE)})
+        return OperationResult({"project": str(project), "store": str(STORE / "parts"), "home": str(HOME / "notes"), "token": TOKEN},
+                               [found], [step])
+
+
+class OwnMasked(Leaky):
+    """Operation: the same toy with a `privacy_for` of its own, of the paths alone: it knows no token."""
+
+    name = "own-masked"
+    privacy_for = staticmethod(lambda project: Privacy.of(project, STORE, HOME, ()))
+
+
+class ThePolicyPrivacyTest(unittest.TestCase):
+    """P1430: the policy hands the frontend's `privacy_for`, and the runner masks with it the run's options, its Events and
+    the answered result, and under a preset a NextStep's `argv` and `env` too."""
+
+    def setUp(self):
+        Leaky.ran.clear()
+
+    def answer(self, op, policy, reporter=None, asked=None):
+        registry = {"leaky": Leaky, "own-masked": OwnMasked}
+        values = {} if policy.preset else {"project": str(HERE)}
+        return runner(registry, the_toy_s_builder([] if asked is None else asked), policy, reporter).run(op, values).envelope
+
+    def test_an_operation_with_no_privacy_for_is_masked_by_the_policy_s(self):
+        envelope = self.answer("leaky", RunPolicy(privacy_for=the_policy_s_privacy))
+        self.assertEqual(envelope["data"], {"project": "<project>", "store": "<store>/parts", "home": "~/notes", "token": "***"})
+        self.assertEqual([(item["subject"], item["sentence"], item["fix"]) for item in envelope["problems"]],
+                         [("<project>", "odd at <project>", "look at <store>/parts")])
+        self.assertEqual(envelope["next"][0]["why"], "look at <project>")
+
+    def test_its_events_are_masked_too(self):
+        reporter = FakeReporter()
+        self.answer("leaky", RunPolicy(privacy_for=the_policy_s_privacy), reporter)
+        self.assertEqual([event.text for event in reporter.events], ["reading <project> with ***"])
+
+    def test_an_operation_with_its_own_privacy_for_is_masked_by_both(self):
+        reporter = FakeReporter()
+        envelope = self.answer("own-masked", RunPolicy(privacy_for=the_policy_s_privacy), reporter)
+        self.assertEqual(envelope["data"], {"project": "<project>", "store": "<store>/parts", "home": "~/notes", "token": "***"})
+        self.assertEqual([event.text for event in reporter.events], ["reading <project> with ***"])
+        self.assertNotIn(TOKEN, json.dumps(envelope))
+
+    def test_under_a_preset_a_next_step_s_argv_and_env_are_masked(self):
+        for op in ("leaky", "own-masked"):
+            with self.subTest(op=op):
+                envelope = self.answer(op, LocalServerRunPolicy(HERE, privacy_for=the_policy_s_privacy))
+                step = envelope["next"][0]
+                self.assertEqual((step["argv"], step["env"]), (["--project", "<project>", "--token", "***"], {"SPARK_HOME": "<store>"}))
+                self.assertNotIn("/opt/someone", json.dumps(envelope))
+
+    def test_with_no_preset_a_next_step_s_argv_and_env_stay_raw_but_their_tokens(self):
+        step = self.answer("leaky", RunPolicy(privacy_for=the_policy_s_privacy))["next"][0]
+        self.assertEqual((step["argv"], step["env"]), (["--project", str(HERE), "--token", "***"], {"SPARK_HOME": str(STORE)}))
+
+    def test_a_privacy_for_that_raises_answers_a_crash_and_runs_nothing(self):
+        def broken(project):
+            raise OSError("no secrets file at %s" % project)
+        asked = []
+        envelope = self.answer("leaky", RunPolicy(privacy_for=broken), asked=asked)
+        self.assertEqual((envelope["status"], [item["code"] for item in envelope["unchecked"]]), (outcomes.COULD_NOT_RUN, ["crash"]))
+        self.assertEqual((asked, Leaky.ran), ([], []))
+        self.assertNotIn("/opt/someone", json.dumps(envelope))
+
+    def test_a_policy_with_no_privacy_for_answers_as_today(self):
+        asked, reporter = [], FakeReporter()
+        envelope = self.answer("leaky", RunPolicy(), reporter, asked)
+        self.assertEqual((envelope["data"]["project"], envelope["data"]["token"], envelope["problems"][0]["sentence"]),
+                         (str(HERE), TOKEN, "odd at %s" % HERE))
+        self.assertEqual((RunPolicy().privacy_for, LocalServerRunPolicy(HERE).privacy_for, asked[0][2]), (None, None, reporter))
 
 
 class TheConsentSeamTest(unittest.TestCase):
