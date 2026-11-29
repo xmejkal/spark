@@ -340,8 +340,8 @@ class FootprintPinsTodayTest(unittest.TestCase):
     """
     P1237 L2 (step 2): for each part the fixtures draw, at each turn and each terminal start, the footprint gives the
     holes that the px gives today: each pin's (`hole_at`, up to the first pin on no hole, where `_fit` stops) and, when
-    every pin lies on a hole, the body's (`_covered`). A small part is measured from each of its pins, a board from its
-    first pin, the anchor first fit takes.
+    every pin lies on a hole, the body's (`_covered`). A small part is measured from each of its pins. A board is measured
+    from its first pin, the anchor first fit takes, and from every pin on the first 10 starts (the review of #2027).
     """
 
     FIXTURES = ("button-light-xiao", "button-light", "epaper", "walk-c6", "wake-button")
@@ -354,19 +354,21 @@ class FootprintPinsTodayTest(unittest.TestCase):
             placement, footprints = drawing.FirstFitPartPlacement(geometry), part_footprint.BreadboardFootprints(geometry)
             for wokwi_type in sorted({drawn.type for drawn in catalog.values()}):
                 part_px = geometry.part(wokwi_type)
-                anchors = list(part_px["pins"]) if len(part_px["pins"]) <= 4 else list(part_px["pins"])[:1]
+                pins, footprint = list(part_px["pins"]), footprints.of(wokwi_type)
+                tries = [(pins, geometry.surface.terminal)] if len(pins) <= 4 else [
+                    (pins[:1], geometry.surface.terminal), (pins, geometry.surface.by_gap[:10])]
                 with self.subTest(fixture=fixture, type=wokwi_type):
-                    self.assertEqual(self._differences(geometry, placement, footprints.of(wokwi_type), part_px, anchors),
-                                     [])
+                    for anchors, starts in tries:
+                        self.assertEqual(self._differences(geometry, placement, footprint, part_px, (anchors, starts)), [])
 
     @staticmethod
-    def _differences(geometry, placement, footprint, part_px, anchors):
-        surface, found = geometry.surface, []
+    def _differences(geometry, placement, footprint, part_px, tried):
+        (anchors, starts), surface, found = tried, geometry.surface, []
         for degrees in (0, 90, 180, 270):
             turned = rotate(part_px["pins"], part_px["center"], degrees)
             for anchor in anchors:
                 offsets, covered = footprint.holes_of(degrees, anchor)
-                for start in surface.terminal:
+                for start in starts:
                     left, top = start.x - turned[anchor][0], start.y - turned[anchor][1]
                     today, ours = {}, {}
                     for pin, (x, y) in turned.items():
