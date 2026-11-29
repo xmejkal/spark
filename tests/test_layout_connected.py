@@ -87,7 +87,7 @@ class TheConnectedGroupsTest(unittest.TestCase):
 
 
 class TheJoinTest(unittest.TestCase):
-    def test_a_join_s_ends_are_empty_until_a_router_names_them(self):
+    def test_a_join_names_no_ends_unless_it_is_given_them(self):
         self.assertEqual(Join("jumper", (hole("1t"), hole("5t"))).ends, ())
         self.assertEqual(KINDS, ("jumper", "bare-wire", "bridge"))
 

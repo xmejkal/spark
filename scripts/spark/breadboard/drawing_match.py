@@ -6,16 +6,15 @@ write which holes it joins, and names each end that differs. `sheet` calls it; n
     DrawnNets(layout, geometry).differences(points, catalog)    [DrawingDiffersResult], empty when they match
 
 The check is `spark.layout.connected.ConnectedGroups` (P1355); this module turns the breadboard into it. Its joins are
-the jumpers, each a two-hole `Join`, and its contacts are the pins that are one inside a part (`joined_pins` in
-data/wokwi-geometry.json, the pushbutton's two sides of one contact). A pin that no point names (board 5V on a
-button-and-LED board) is checked too: a point joined to it is a short.
+the jumpers, read through a join's names (`kind`, `holes`, `ends`), and its contacts are the pins that are one inside
+a part (`joined_pins` in data/wokwi-geometry.json, the pushbutton's two sides of one contact). A pin that no point
+names (board 5V on a button-and-LED board) is checked too: a point joined to it is a short.
 """
 
 import collections
 
 from spark.breadboard import drawing
 from spark.layout.connected import ConnectedGroups
-from spark.layout.joins import JUMPER, Join
 from spark.layout.layout_codes import JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED
 
 #: What a person reads beside each code of DrawingDiffersResult: the code decides, the message is "in the drawing".
@@ -42,8 +41,7 @@ class DrawnNets:
                     for pins in (geometry.data["parts"].get(part.type) or {}).get("joined_pins", ())]
         #: {(part id, Wokwi pin): the pins joined with it inside the part, itself included}
         self._contact = {(part.id, pin): set(pins) for part, pins in joined for pin in pins}
-        self._groups = ConnectedGroups([Join(JUMPER, (jumper.one, jumper.other)) for jumper in layout.jumpers],
-                                       [[part.holes[pin] for pin in pins if pin in part.holes]
+        self._groups = ConnectedGroups(layout.jumpers, [[part.holes[pin] for pin in pins if pin in part.holes]
                                         for part, pins in joined])
 
     def differences(self, points, catalog):

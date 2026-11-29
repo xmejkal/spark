@@ -495,6 +495,14 @@ def pulled_down(read, also=None, bleeder=False):
     return wiring_steps.BreadboardSteps(read.steps.placed, points + [ground._replace(ends=ground.ends + legs)])
 
 
+def with_board_pair(read):
+    """The XIAO fixture's steps with one more point, board D3 and board D4: the planner sets D3 up in a free row, and the
+    jumper of D4 joins that row (P1379)."""
+    d8 = next(end for point in read.steps.points for end in point.ends if end.name == "board D8")
+    pair = [d8._replace(name="board " + pad, words="board " + pad, pin=pad, label=pad) for pad in ("D3", "D4")]
+    return wiring_steps.BreadboardSteps(read.steps.placed, read.steps.points + [wiring_steps.StepPoint(pair, None, False)])
+
+
 def under_a_resistor(layout):
     """[(resistor, hole, what took it)]: each hole on the line between a resistor's two legs that another part's pin or
     a jumper's end takes. A drawing a person wires from has none (P960)."""
@@ -745,6 +753,7 @@ class TheRailSeatingTest(unittest.TestCase):
         jumper = next(jumper for jumper in layout.jumpers if jumper.step == 4)
         self.assertEqual({jumper.one.group, jumper.other.group} - {r1.holes["2"].group}, {"bp"})
         self.assertEqual((jumper.role, jumper.pill_words), ("power", "R1 end 2 to + rail"))
+        self.assertEqual(jumper.ends, ("R1 end 2", "3V3 rail"))
         with in_store():
             read = sheet._read_build(WAKE / "requirements.json")
         self.assertEqual(read.steps.numbered()[3].words, "Put R1 (10kΩ pull-up on WakeButton A), end 2, in a free row "
@@ -769,6 +778,16 @@ class TheRailSeatingTest(unittest.TestCase):
         wokwi = json.loads(wokwi_diagram.WokwiBreadboardDiagram().text(sheet.SCENE_MAKER.make(layout)))
         self.assertEqual((len(wokwi["connections"]), len(layout.jumpers)), (6, 6))
         self.assertEqual(under_a_resistor(layout), [])
+
+    def test_a_jumper_to_a_free_row_names_its_one_end(self):
+        # P1379: step 11 sets board D3 up in a free row, and step 12 joins board D4 to that row
+        read = xiao_read()
+        steps = with_board_pair(read)
+        catalog = drawing_catalog.describe_parts(read, GEOMETRY)
+        layout = drawing.BreadboardPlanner(GEOMETRY, catalog).plan(steps)
+        setup, join = (next(jumper for jumper in layout.jumpers if jumper.step == number) for number in (11, 12))
+        self.assertEqual((setup.ends, setup.pill_words), (("board D3",), "D3 to a free row"))
+        self.assertEqual(join.ends, ("board D4", "board D3"))
 
     def test_two_pull_downs_are_drawn_right_or_refused_by_name(self):
         # the refuter of the plan: with two rail-leg resistors, a jumper landed under the other resistor's body, with

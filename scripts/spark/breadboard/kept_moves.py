@@ -6,7 +6,7 @@ here writes a file.
 
     EarlierDiagram.read(path, surface_type)                         the file as parts and jumpers by id
     KeepMovesFirstFitPartPlacement(geometry, earlier, catalog)      a Strategy for BreadboardPlanner
-    KeepMovesJumperPlacement(geometry, earlier)                     a Strategy for BreadboardPlanner
+    KeepMovesJoinRouter(earlier)                                    a Strategy for BreadboardPlanner
     name_parts_not_kept(earlier, layout, fresh, reasons, default_code)                [NotKeptResult]
     name_jumpers_not_kept(earlier, layout, fresh, reasons, geometry, drawn, default_code)  [NotKeptResult]
 
@@ -23,6 +23,7 @@ import math
 from pathlib import Path
 
 from spark.breadboard import drawing
+from spark.layout.joins import JoinRouter
 
 #: The codes of NotKeptResult. A code decides; the message beside it in MESSAGES is what a person reads.
 NOT_IN_CIRCUIT = "not-in-circuit"
@@ -259,22 +260,22 @@ def _place(left, top, turn):
     return round(float(left), PLACE_DIGITS), round(float(top), PLACE_DIGITS), turn
 
 
-class KeepMovesJumperPlacement(drawing.JumperPlacement):
+class KeepMovesJoinRouter(JoinRouter):
     """
     Strategy: an earlier jumper keeps its holes, route and direction when its two rows are the two rows of a planned
     jumper that no earlier jumper has taken yet and both its holes are free. The first in the file wins a pair of rows
     and a hole. Every other jumper takes the free hole of its own rows nearest its planned one (in a row of holes the
     first free, on a rail one near its other end), so no jumper changes a row, and nothing
-    kept leaves the layout as it was. `reasons` is {EarlierJumper.subject: (code, message)} for each earlier jumper
+    kept leaves `wanted` as it was. It gives one jumper per wanted one, in its order, with its kind, step and ends
+    (P1379). `reasons` is {EarlierJumper.subject: (code, message)} for each earlier jumper
     that is not in the layout; two earlier jumpers with the same ends share one entry. Built for one plan.
     """
 
-    def __init__(self, geometry, earlier):
-        self.geometry = geometry
+    def __init__(self, earlier):
         self.earlier = earlier
         self.reasons = {}
 
-    def place_jumpers(self, layout, ledger):
+    def route(self, wanted, ledger):
         holes = {hole.name: hole for hole in ledger.surface.holes}
         kept = {}
         for wire in self.earlier.jumpers:
@@ -283,7 +284,7 @@ class KeepMovesJumperPlacement(drawing.JumperPlacement):
                 self.reasons[wire.subject] = (JUMPER_NOT_ON_BOARD, MESSAGES[JUMPER_NOT_ON_BOARD])
                 continue
             rows = {end.group for end in ends}
-            index = next((i for i, planned in enumerate(layout.jumpers)
+            index = next((i for i, planned in enumerate(wanted)
                           if i not in kept and {planned.one.group, planned.other.group} == rows), None)
             taken = next((end for end in ends if not ledger.is_free(end)), None)
             if index is None:
@@ -296,9 +297,9 @@ class KeepMovesJumperPlacement(drawing.JumperPlacement):
                     ledger.claim(end, wire.subject)
                 kept[index] = (wire, ends)
         if not kept:
-            return layout
+            return wanted
         jumpers = []
-        for index, planned in enumerate(layout.jumpers):
+        for index, planned in enumerate(wanted):
             if index in kept:
                 wire, ends = kept[index]
                 jumpers.append(planned._replace(one=ends[0], other=ends[1], route=wire.route))
@@ -307,7 +308,7 @@ class KeepMovesJumperPlacement(drawing.JumperPlacement):
                 # the free hole nearest the planned one: in a row the first free, on a rail one near its other end (P953)
                 jumpers.append(planned._replace(one=ledger.claim_free_hole(planned.one.group, by, planned.one.x),
                                                 other=ledger.claim_free_hole(planned.other.group, by, planned.other.x)))
-        return layout._replace(jumpers=jumpers)
+        return jumpers
 
 
 def name_jumpers_not_kept(earlier, layout, fresh, reasons, geometry, drawn, default_code=None):

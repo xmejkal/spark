@@ -41,7 +41,7 @@ def _pairs(holes):
 
 
 class ConnectedGroups:
-    """Value: which groups of one surface its joins (`joins.Join`, each read as every hole it touches) and its parts'
+    """Value: which groups of one surface its joins (anything with `kind`, `holes` and `ends`, such as `joins.Join`, each read as every hole it touches) and its parts'
     contacts (the holes of the pins joined inside one part) connect, and where that differs from the points."""
 
     def __init__(self, joins, contacts=()):

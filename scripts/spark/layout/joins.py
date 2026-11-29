@@ -5,7 +5,22 @@ import collections
 JUMPER, BARE_WIRE, BRIDGE = "jumper", "bare-wire", "bridge"
 KINDS = (JUMPER, BARE_WIRE, BRIDGE)
 
-#: Value: one join, its kind (one of KINDS), the holes it touches, each once, in its order, and `ends`, the names of the
-#: two ends it joins as its router names them. The check reads every hole as joined with the others. `ends` is empty
-#: from the breadboard's check, and fills from P1352's PR 6 (decision 1 of P1355).
+#: Value: one join, its kind (one of KINDS), the holes it touches, each once, in its order, and `ends`, the names of one
+#: or two ends, or the rail, it joins, in no order to `holes`. The check reads every hole as joined with the others. A kind's member
+#: can give its own Value with these three names, such as `breadboard.drawing.Jumper`, and the library reads a join
+#: through them only.
 Join = collections.namedtuple("Join", "kind holes ends", defaults=((),))
+
+
+class JoinRouter:
+    """
+    Strategy: gives a plan's joins and the holes each takes, once its kind has placed the parts and each join.
+    `wanted` is the plan's joins as its kind first placed them, each read through `kind`, `holes` and `ends`. `ledger`
+    holds the holes the parts take, and a member can claim in it and use its kind's methods. The answer is the plan's
+    joins: each one's kind is in KINDS, the groups of each wanted join are connected in it, no hole is in two joins, and
+    none is a hole `ledger` held before the call. A member can take other holes, pick another kind, or give more or
+    fewer joins. The breadboard's members keep more: one join per wanted one, in its order, with its kind and ends.
+    """
+
+    def route(self, wanted, ledger):
+        raise NotImplementedError

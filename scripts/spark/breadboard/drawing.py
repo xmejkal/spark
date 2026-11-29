@@ -19,6 +19,7 @@ from pathlib import Path
 from spark.breadboard import rails, wiring_steps
 from spark.breadboard.spacing import BodyBox, BodySpacing, ends_toward_their_runs, rotate, tall_module_row
 from spark.core import codes
+from spark.layout.joins import JUMPER, JoinRouter
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
 from spark.layout.surface import Hole, HoleLedger, Surface
 
@@ -31,10 +32,25 @@ DrawnPart = collections.namedtuple("DrawnPart", "type attrs pins record", defaul
 #: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole} and its
 #: record, as its DrawnPart has it.
 PlacedPart = collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record", defaults=(None,))
-#: One jumper between two holes, for the step it belongs to, with the bends of its route as Wokwi writes them (strings
-#: such as "v-20"), empty when it runs straight, what it carries (`wiring_steps.role_of`), from which the scene picks its
-#: colour (P969), and the words of its pill in a picture (`wiring_steps.pill_words`, P953).
-Jumper = collections.namedtuple("Jumper", "one other step route role pill_words", defaults=((), wiring_steps.SIGNAL, ""))
+class Jumper(collections.namedtuple("Jumper", "one other step route role pill_words ends",
+                                    defaults=((), wiring_steps.SIGNAL, "", ()))):
+    """
+    Value: one jumper between two holes, for the step it belongs to, with the bends of its route as Wokwi writes them
+    (strings such as "v-20"), empty when it runs straight, what it carries (`wiring_steps.role_of`), from which the
+    scene picks its colour (P969), the words of its pill in a picture (`wiring_steps.pill_words`, P953) and `ends`, the
+    names of the ends its step joins (`wiring_steps.join_ends`, P1379). It has a `Join`'s three names
+    (`spark.layout.joins`): its kind a jumper, its holes its two ends, and `ends`. The library reads a jumper through
+    them only. Its holes are set through `one` and `other`.
+    """
+
+    __slots__ = ()
+    kind = JUMPER
+
+    @property
+    def holes(self):
+        return (self.one, self.other)
+
+
 #: Value: the whole drawing as holes, the `geometry` it was planned on, which the scene maker reads, and `crowded`, the id
 #: of each part placed closer to the part before it than its surface's `body_gap_columns`, since the board had no room.
 BreadboardLayout = collections.namedtuple("BreadboardLayout", "breadboard parts jumpers geometry crowded", defaults=((),))
@@ -217,13 +233,12 @@ class PartPlacement:
         raise NotImplementedError
 
 
-class JumperPlacement:
-    """Strategy: which holes the jumpers take, once the parts are placed and each jumper has its two rows."""
+class StepJumperJoinRouter(JoinRouter):
+    """Strategy: the step jumpers in the holes the planner took, with the ends it named."""
 
-    def place_jumpers(self, layout, ledger):
-        """The layout with its jumpers' holes chosen. `ledger` holds the holes the parts take and no jumper's. The
-        default keeps the holes the planner took."""
-        return layout
+    def route(self, wanted, ledger):
+        """`wanted` as it is. `ledger` holds the holes the parts take and no jumper's."""
+        return wanted
 
 
 class FirstFitPartPlacement(PartPlacement):
@@ -309,11 +324,11 @@ class BreadboardPlanner:
     """Pure: the steps, the geometry and what to draw for each component in, a BreadboardLayout out. The space between
     part bodies is `spacing.BodySpacing`'s (P953): the layout names in `crowded` each part placed closer than it keeps."""
 
-    def __init__(self, geometry, catalog, placement=None, jumper_placement=None):
+    def __init__(self, geometry, catalog, placement=None, join_router=None):
         self.geometry = geometry
         self.catalog = catalog
         self.placement = placement or FirstFitPartPlacement(geometry)
-        self.jumper_placement = jumper_placement or JumperPlacement()
+        self.join_router = join_router or StepJumperJoinRouter()
 
     def plan(self, steps):
         """Each part placed in step order, then each resistor with a leg in the row it joins, then each jumper."""
@@ -334,10 +349,11 @@ class BreadboardPlanner:
             end = step.subject
             if not step.jumper:
                 continue
+            end_names = wiring_steps.join_ends(step)
             if step.act == wiring_steps.SETUP:
                 jumper = Jumper(ledger.claim_free_hole(self._group_of(end, placed, groups), end.name),
                                 ledger.claim_free_group(spacing.free_after(ledger), end.name), number, role=step.role,
-                                pill_words=wiring_steps.pill_words(step))
+                                pill_words=wiring_steps.pill_words(step), ends=end_names)
                 groups[end.name] = jumper.other.group
                 jumpers.append(jumper)
             else:
@@ -345,11 +361,12 @@ class BreadboardPlanner:
                 anchor = step.anchor.seat().end
                 other = (ledger.claim_free_hole(seated_rails[step.anchor], end.name, one.x) if anchor is None
                          else ledger.claim_free_hole(self._group_of(anchor, placed, groups), anchor.name))
-                jumpers.append(Jumper(one, other, number, role=step.role, pill_words=wiring_steps.pill_words(step)))
+                jumpers.append(Jumper(one, other, number, role=step.role, pill_words=wiring_steps.pill_words(step),
+                                      ends=end_names))
         if spacing.gap:  # spark's own board; Wokwi's half board keeps the holes Wokwi was shown
             jumpers = ends_toward_their_runs(jumpers)
-        return self.jumper_placement.place_jumpers(BreadboardLayout(
-            self.geometry.surface.type, list(placed.values()), jumpers, self.geometry, tuple(spacing.crowded)), parts_only)
+        return BreadboardLayout(self.geometry.surface.type, list(placed.values()),
+                                self.join_router.route(jumpers, parts_only), self.geometry, tuple(spacing.crowded))
 
     def _refuse_what_is_not_drawn(self, seated):
         """NotDrawnError for the first step the planner does not draw: a rail with no sign or on a breadboard with no

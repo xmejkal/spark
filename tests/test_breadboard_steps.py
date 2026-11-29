@@ -112,6 +112,12 @@ class TheStepsTest(unittest.TestCase):
         self.assertEqual(steps, ["1. Run a jumper from board D3 to a free row.",
                                  "2. Run a jumper from board D4 to the row of the jumper from board D3."])
 
+    def test_a_jumper_s_ends_are_its_step_s_edge_or_its_end_alone(self):
+        # P1379: a join jumper names the two ends its step joins, a jumper to a free row names its one end
+        steps = BreadboardSteps([], [StepPoint([board("D3"), board("D4")], None, False)])
+        self.assertEqual([wiring_steps.join_ends(one) for one in steps.anchored() if one.jumper],
+                         [("board D3",), ("board D4", "board D3")])
+
 
 class TheDiagramTest(unittest.TestCase):
     def setUp(self):
