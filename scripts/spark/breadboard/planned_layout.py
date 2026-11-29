@@ -120,9 +120,9 @@ def plan_once(read, earlier_path=None, record=None, part_edits=()):
         return PlannedLayout(None, stopped, [], edits=part_edits)
     geometry, catalog = load_drawing_inputs(read)
 
-    def checked(layout, not_kept, edit_findings=None):
+    def checked(layout, not_kept):
         differs = drawing_match.DrawnNets(layout, layout.geometry).differences(read.steps.points, catalog)
-        return PlannedLayout(layout, None, not_kept, fresh, differs, edits=part_edits, edit_findings=edit_findings)
+        return PlannedLayout(layout, None, not_kept, fresh, differs, edits=part_edits)
 
     earlier, notes = _earlier_diagram(earlier_path, fresh, geometry.surface.type, {edit.part for edit in part_edits})
     if earlier is None and not part_edits:
@@ -143,7 +143,8 @@ def plan_once(read, earlier_path=None, record=None, part_edits=()):
         named += kept_moves.name_parts_not_kept(earlier, layout, fresh, moves.reasons, default)
         named += kept_moves.name_jumpers_not_kept(earlier, layout, fresh, jumpers.reasons, geometry, drawn, default)
     findings = kept_edits.edit_findings(part_edits, placement.refused, default) if part_edits else {}
-    return checked(layout, named + kept_edits.name_edits_not_kept(findings), findings)
+    named += kept_edits.name_edits_not_kept(findings)
+    return checked(layout, named)._replace(edit_findings=findings)
 
 
 def _earlier_diagram(earlier_path, fresh, surface_type, edited):
