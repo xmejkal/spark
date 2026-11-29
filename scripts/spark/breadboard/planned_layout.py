@@ -52,7 +52,7 @@ RECORD_KINDS = {BREADBOARD: BREADBOARD}
 #: Each error from outside that stops the sheet, with its code: the errors `main` catches, after a NotBuiltError.
 OUTSIDE_CODES = {loader.DesignError: breadboard_codes.REQUIREMENTS_UNUSABLE, store.StoreError: breadboard_codes.STORE_PROBLEM,
                  OSError: breadboard_codes.FILE_UNUSABLE}
-REFUSALS = (built_circuit.NotBuiltError, layout_edits.LayoutRecordError, *OUTSIDE_CODES)
+REFUSALS = (built_circuit.NotBuiltError, *OUTSIDE_CODES) + (layout_edits.LayoutRecordError,)
 
 
 def refusal_code(stopped):
