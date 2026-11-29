@@ -5,7 +5,8 @@ write which holes it joins, and names each end that differs. `sheet` calls it; n
 
     DrawnNets(layout, geometry).differences(points, catalog)    [DrawingDiffersResult], empty when they match
 
-A net here is the groups the drawing joins: by a jumper, or inside one part (`joined_pins` in
+The check is `spark.layout.connected.ConnectedGroups` (P1355); this module turns the breadboard into it. Its joins are
+the jumpers, each a two-hole `Join`, and its contacts are the pins that are one inside a part (`joined_pins` in
 data/wokwi-geometry.json, the pushbutton's two sides of one contact). A pin that no point names (board 5V on a
 button-and-LED board) is checked too: a point joined to it is a short.
 """
@@ -13,12 +14,11 @@ button-and-LED board) is checked too: a point joined to it is a short.
 import collections
 
 from spark.breadboard import drawing
+from spark.layout.connected import ConnectedGroups
+from spark.layout.joins import JUMPER, Join
+from spark.layout.layout_codes import JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED
 
-#: The codes of DrawingDiffersResult. A code decides; the message beside it in MESSAGES is what a person reads.
-NOT_JOINED = "not-joined"
-JOINED_TO_OTHER = "joined-to-other"
-JOINED_TO_UNUSED = "joined-to-unused"
-CODES = (NOT_JOINED, JOINED_TO_OTHER, JOINED_TO_UNUSED)
+#: What a person reads beside each code of DrawingDiffersResult: the code decides, the message is "in the drawing".
 MESSAGES = {
     NOT_JOINED: "%s is not joined to %s in the drawing",
     JOINED_TO_OTHER: "%s is joined to %s in the drawing, and they are two points",
@@ -27,8 +27,8 @@ MESSAGES = {
 
 
 class DrawingDiffersResult(collections.namedtuple("DrawingDiffersResult", "subject code why")):
-    """Result: one end the drawing joins differently from the points, with a code from CODES and the reason a person
-    reads."""
+    """Result: one end the drawing joins differently from the points, with a code from `layout_codes.CODES` and the
+    reason a person reads."""
 
     __slots__ = ()
 
@@ -38,56 +38,23 @@ class DrawnNets:
 
     def __init__(self, layout, geometry):
         self._placed = {part.id: part for part in layout.parts}
-        self._parent = {}
+        contacts = [(part, pins) for part in layout.parts
+                    for pins in (geometry.data["parts"].get(part.type) or {}).get("joined_pins", ())]
         #: {(part id, Wokwi pin): the pins joined with it inside the part, itself included}
-        self._contact = {}
-        for jumper in layout.jumpers:
-            self._join(jumper.one.group, jumper.other.group)
-        for part in layout.parts:
-            for pins in (geometry.data["parts"].get(part.type) or {}).get("joined_pins", ()):
-                groups = [part.holes[pin].group for pin in pins if pin in part.holes]
-                for group in groups[1:]:
-                    self._join(groups[0], group)
-                self._contact.update(((part.id, pin), set(pins)) for pin in pins)
-
-    def net_of(self, group):
-        """The net of one group: the same value for every group joined with it."""
-        while self._parent.get(group, group) != group:
-            group = self._parent[group]
-        return group
-
-    def _join(self, one, other):
-        one, other = self.net_of(one), self.net_of(other)
-        if one != other:
-            self._parent[other] = one
+        self._contact = {(part.id, pin): set(pins) for part, pins in contacts for pin in pins}
+        self._groups = ConnectedGroups([Join(JUMPER, (jumper.one, jumper.other)) for jumper in layout.jumpers],
+                                       [[part.holes[pin] for pin in pins if pin in part.holes]
+                                        for part, pins in contacts])
 
     def differences(self, points, catalog):
         """[DrawingDiffersResult], in the order of the points: each end not joined to its point's first end, then each
         end joined to an earlier point, one per pair of points; then each pin that no point names, nor its contact,
         whose row is in a point's net. The layout was planned from the same points and catalog,
         so every end has a hole; `end_group` raises NotDrawnError if one does not."""
-        found, owner, said = [], {}, set()
-        for number, point in enumerate(points):
-            ends = [(end, self.net_of(drawing.end_group(end, self._placed, catalog))) for end in point.ends]
-            if not ends:
-                continue
-            first, first_net = ends[0]
-            found += [DrawingDiffersResult(end.name, NOT_JOINED, MESSAGES[NOT_JOINED] % (end.name, first.name))
-                      for end, net in ends[1:] if net != first_net]
-            for end, net in ends:
-                other, other_end = owner.setdefault(net, (number, end))
-                if other != number and (other, number) not in said:
-                    said.add((other, number))
-                    found.append(DrawingDiffersResult(end.name, JOINED_TO_OTHER,
-                                                      MESSAGES[JOINED_TO_OTHER] % (end.name, other_end.name)))
+        ends = [[(end.name, drawing.end_group(end, self._placed, catalog)) for end in point.ends] for point in points]
         named = {(end.component, drawing.end_pin(end, catalog)) for point in points for end in point.ends}
-        for part in self._placed.values():
-            for pin, hole in part.holes.items():
-                if named & {(part.id, one) for one in self._contact.get((part.id, pin), {pin})}:
-                    continue
-                net = self.net_of(hole.group)
-                if net in owner:
-                    end = owner[net][1]
-                    found.append(DrawingDiffersResult(end.name, JOINED_TO_UNUSED, MESSAGES[JOINED_TO_UNUSED]
-                                                      % (end.name, "%s %s" % (part.id, pin))))
-        return found
+        unnamed = [("%s %s" % (part.id, pin), hole.group) for part in self._placed.values()
+                   for pin, hole in part.holes.items()
+                   if not named & {(part.id, one) for one in self._contact.get((part.id, pin), {pin})}]
+        return [DrawingDiffersResult(found.subject, found.code, MESSAGES[found.code] % (found.subject, found.other))
+                for found in self._groups.differences(ends, unnamed)]

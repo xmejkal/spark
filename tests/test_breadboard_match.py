@@ -33,7 +33,8 @@ import check_spine  # noqa: E402
 from spark.build import kept_files  # noqa: E402
 from spark.build.stages import Stage  # noqa: E402
 from spark.breadboard.drawing import Jumper, WokwiGeometry  # noqa: E402
-from spark.breadboard.drawing_match import JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED, DrawnNets  # noqa: E402
+from spark.breadboard.drawing_match import DrawnNets  # noqa: E402
+from spark.layout.layout_codes import JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED  # noqa: E402
 
 XIAO = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
 GEOMETRY = WokwiGeometry.load()
@@ -171,6 +172,7 @@ class TheBuildSaysItTest(unittest.TestCase):
                                                [Stage("build", check_spine.OK)])
         differs = [entry for entry in kept if entry["did"] == "drawing differs"]
         self.assertEqual([(entry["code"], entry["subject"]) for entry in differs], [(NOT_JOINED, "R1 end 1")])
+        self.assertEqual(differs[0]["code"], "not_joined")
         self.assertEqual(differs[0]["line"], "drawing differs: R1 end 1 is not joined to board D8 in the drawing")
 
 
