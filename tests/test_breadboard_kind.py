@@ -29,8 +29,9 @@ from spark.core import outcomes  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.layout import surface_kind  # noqa: E402
 from spark.layout.layout_codes import NOT_JOINED  # noqa: E402
+from spark.layout.layout_edits import LayoutEdits, PartEdit  # noqa: E402
 from test_breadboard_keep import (BUTTON_ONLY, FULL, PITCH_PX, build, change_requirements, diagram, edit, holes_of,  # noqa: E402
-                                  move, new_project)
+                                  keep_edits, move, new_project)
 from test_breadboard_match import moved  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
@@ -198,6 +199,34 @@ class TheFindingsTest(unittest.TestCase):
             shown(self.project)
         self.assertIn(raised.exception.code, ("requirements_unusable", "built_from_other_requirements"))
         self.assertTrue(raised.exception.fix)
+
+
+class TheRefusedEditsTest(unittest.TestCase):
+    """P1237 L3 (D9): the kind gives a Finding per layout edit the plan did not keep, with its Code and filled fix, and
+    a rebuild's note names it in the layout record."""
+
+    def test_an_edit_on_another_edit_s_hole_is_one_finding_and_one_note(self):
+        project = copied("button-light")
+        keep_edits(project, ("TactileButton", "1.l", "50t.e", 90), ("LedRed5mm", "A", "50t.e", 0))
+        kind = BreadboardSurfaceKind()
+        with in_store():
+            plan = kind.plan(project, kind.read(project))
+        refused = kind.refused_edits(plan)
+        self.assertEqual(list(refused), ["LedRed5mm"])
+        self.assertEqual((refused["LedRed5mm"].severity, refused["LedRed5mm"].code, refused["LedRed5mm"].fix),
+                         (outcomes.PROBLEMS, "hole_taken", "pick a free hole: 50t.e holds TactileButton 1.l"))
+        self.assertEqual([(note["subject"], note["code"]) for note in kind.notes(plan)], [("LedRed5mm", "hole_taken")])
+        self.assertEqual(kind.notes(plan)[0]["sentence"], "LedRed5mm: your layout edit is not kept, so spark placed it: "
+                         "pick a free hole: 50t.e holds TactileButton 1.l")
+
+    def test_edits_given_to_the_plan_stand_for_the_record_in_the_folder(self):
+        project = copied("button-light")
+        kind = BreadboardSurfaceKind()
+        edits = LayoutEdits({}).with_part("breadboard", "breadboard", PartEdit("TactileButton", "1.l", "50t.e", 90))
+        with in_store():
+            plan = kind.plan(project, kind.read(project), edits)
+        self.assertEqual(plan.edits, (PartEdit("TactileButton", "1.l", "50t.e", 90),))
+        self.assertEqual(kind.refused_edits(plan), {})
 
 
 class TheRendererTest(unittest.TestCase):

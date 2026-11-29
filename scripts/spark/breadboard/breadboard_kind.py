@@ -40,9 +40,9 @@ class BreadboardSurfaceKind(SurfaceKind):
         except planned_layout.REFUSALS as stopped:
             raise refused(stopped) from stopped
 
-    def plan(self, project, read):
+    def plan(self, project, read, edits=None):
         try:
-            return planned_layout.plan_in(read, project).planned
+            return planned_layout.plan_in(read, project, edits).planned
         except planned_layout.REFUSALS as stopped:
             raise refused(stopped) from stopped
 
@@ -61,7 +61,12 @@ class BreadboardSurfaceKind(SurfaceKind):
             return [Finding.of(severity, stopped.subject, stopped.code, str(stopped), fix)]
         return [Finding.of(PROBLEMS, differs.subject, differs.code, differs.why) for differs in plan.differs]
 
+    def refused_edits(self, plan):
+        """{part: Finding} of each layout edit the plan did not keep (`kept_edits.edit_findings`)."""
+        return dict(plan.edit_findings or {})
+
     def notes(self, plan):
-        """One note per earlier move the plan could not keep as the person left it, with its code (C2)."""
+        """One note per earlier move and per layout edit the plan could not keep as the person left it, with its code
+        (C2)."""
         return [{"subject": named.subject, "code": named.code, "sentence": named.line} for named in plan.not_kept]
 # --- end MVP ---

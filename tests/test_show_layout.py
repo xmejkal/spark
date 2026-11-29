@@ -241,6 +241,17 @@ class TheBreadboardThroughTheCliTest(unittest.TestCase):
         masked = ShowLayout.privacy_for(project).mask_text("%s/dist/board/circuit.json" % project)
         self.assertEqual(masked, "dist/board/circuit.json")
 
+    def test_an_unreadable_layout_record_could_not_run_by_its_code_with_its_filled_fix(self):
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "button-light", project)
+        (project / ".spark").mkdir()
+        (project / ".spark" / "layout-edits.json").write_text("{")
+        code, out, _ = run_cli(["show", "--project", str(project), "--json"])
+        envelope = json.loads(out)
+        self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "layout_record_unreadable"))
+        self.assertIn("move .spark/layout-edits.json aside", envelope["unchecked"][0]["fix"])
+        self.assertNotIn("%(", envelope["unchecked"][0]["fix"])
+
     def test_an_unknown_surface_could_not_run_with_its_code(self):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--json"])
         envelope = json.loads(out)

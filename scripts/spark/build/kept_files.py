@@ -277,7 +277,7 @@ def keep_breadboard(requirements, destination, stages=(), kept=None):
     kept += [{"file": str(written.sheet), "did": CHANGED, "code": change.code, "subject": change.name,  # what the person changes on the bench since the last sheet (P300)
               "color": change.color, "why": sheet.CHANGE_LIST.line(change),
               "line": "%s: %s" % (CHANGED, sheet.CHANGE_LIST.line(change))} for change in written.changes]
-    kept += [{"file": str(Path(destination) / sheet.EDITABLE_DRAWING.FILE_NAME), "did": MOVE_NOT_KEPT,  # a part the person moved in breadboard.json that the build could not keep (P273)
+    kept += [{"file": str(Path(destination) / (named.file or sheet.EDITABLE_DRAWING.FILE_NAME)), "did": MOVE_NOT_KEPT,  # a move in breadboard.json, or a layout edit (P1237 L3), the build could not keep (P273)
               "subject": named.subject, "code": named.code, "why": named.why,
               "line": "move not kept: %s" % named.line} for named in written.not_kept]
     kept += [{"file": str(Path(destination) / sheet.EDITABLE_DRAWING.FILE_NAME), "did": DRAWING_DIFFERS,  # an end the drawing joins differently from the points (P279): the sheet's steps stand, the drawing is wrong

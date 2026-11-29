@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.breadboard import drawing  # noqa: E402
 from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard import kept_moves  # noqa: E402
-from spark.breadboard.kept_edits import EditKeepingPartPlacement, name_edits_not_kept  # noqa: E402
+from spark.breadboard.kept_edits import EditKeepingPartPlacement, edit_findings, name_edits_not_kept  # noqa: E402
 from spark.layout.layout_edits import PartEdit  # noqa: E402
 
 BUTTON_LIGHT = ROOT / "tests" / "data" / "breadboard" / "button-light"
@@ -83,11 +83,11 @@ class TheEditsNotKeptTest(unittest.TestCase):
         edits = (PartEdit("TactileButton", "1.l", "50t.e", 90), PartEdit("R1", "1", "50t.e", 0))
         placement = EditKeepingPartPlacement(drawing.FirstFitPartPlacement(geometry), edits, geometry, catalog)
         drawing.BreadboardPlanner(geometry, catalog, placement).plan(read.steps)
-        self.assertEqual(name_edits_not_kept(edits, placement.refused), [kept_moves.NotKeptResult(
+        self.assertEqual(name_edits_not_kept(edit_findings(edits, placement.refused)), [kept_moves.NotKeptResult(
             "R1", "resistor_not_editable", "your layout edit is not kept, so spark placed it: move the part R1 joins: "
             "spark puts the resistor's leg in that row", ".spark/layout-edits.json")])
         self.assertEqual([(one.subject, one.code, one.file) for one in
-                          name_edits_not_kept(edits, placement.refused, kept_moves.NO_ROOM)],
+                          name_edits_not_kept(edit_findings(edits, placement.refused, kept_moves.NO_ROOM))],
                          [("TactileButton", "no-room", ".spark/layout-edits.json"),
                           ("R1", "resistor_not_editable", ".spark/layout-edits.json")])
 

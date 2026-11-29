@@ -6,7 +6,8 @@ edit, so a person may put a part anywhere spark's rules allow; the body bound, t
 stay. A resistor is not editable: its id is its order in the circuit, and its row is known only at its place.
 
     EditKeepingPartPlacement(placement, edits, geometry, catalog)   a Strategy for BreadboardPlanner
-    name_edits_not_kept(edits, refused, default_code)               [NotKeptResult], each in the layout record
+    edit_findings(edits, refused, default_code)                     {part: Finding} of each edit not kept
+    name_edits_not_kept(findings)                                   [NotKeptResult], each in the layout record
 """
 
 from collections.abc import Mapping
@@ -16,12 +17,16 @@ from spark.breadboard import place_rules
 from spark.breadboard.breadboard_codes import RESISTOR_NOT_EDITABLE
 from spark.breadboard.kept_moves import MESSAGES, RESISTOR_TYPE, NotKeptResult
 from spark.breadboard.part_footprint import BreadboardFootprints
+from spark.core.outcomes import PROBLEMS
+from spark.core.result import Finding
 from spark.layout.layout_edits import RECORD_FILE, claim_part_edits
 from spark.layout.placement import NotHereResult
 
 
-#: What a rebuild says of a layout edit it did not keep, filled with the reason's fix.
+#: What a rebuild says of a layout edit it did not keep, filled with the reason's fix, and the fix of an edit kept in a
+#: plan that had no room.
 EDIT_NOT_KEPT = "your layout edit is not kept, so spark placed it: %s"
+EDIT_NO_ROOM_FIX = "pick another place, or put a part back in spark's place: the breadboard has no room with your edits"
 
 
 class _PlanFootprints(Mapping):
@@ -82,15 +87,21 @@ class EditKeepingPartPlacement(drawing.PartPlacement):
         return kept if kept is not None else self.placement.place(part_id, drawn, ledger, after, pinned)
 
 
-def name_edits_not_kept(edits, refused, default_code=None):
-    """[NotKeptResult], in the record's order, for each of `edits` the plan did not keep, in the layout record: one in
-    `refused` ({part: NotHereResult}) with its Code and filled fix, every other with `default_code` (a plan with no
-    room, kept_moves.NO_ROOM), or none when it is None."""
-    named = []
+def edit_findings(edits, refused, default_code=None):
+    """{part: Finding}, a problem, in the record's order, for each of `edits` the plan did not keep: one in `refused`
+    ({part: NotHereResult}) with its Code and filled fix, every other with `default_code` (kept_moves.NO_ROOM, a plan
+    with no room), or none when it is None."""
+    found = {}
     for edit in edits:
-        found = refused.get(edit.part)
-        if found is not None:
-            named.append(NotKeptResult(edit.part, found.code, EDIT_NOT_KEPT % (found.code.fix % found.facts), str(RECORD_FILE)))
+        why = refused.get(edit.part)
+        if why is not None:
+            fix = why.code.fix % why.facts
+            found[edit.part] = Finding.of(PROBLEMS, edit.part, why.code, EDIT_NOT_KEPT % fix, fix)
         elif default_code:
-            named.append(NotKeptResult(edit.part, default_code, MESSAGES[default_code], str(RECORD_FILE)))
-    return named
+            found[edit.part] = Finding.of(PROBLEMS, edit.part, default_code, MESSAGES[default_code], EDIT_NO_ROOM_FIX)
+    return found
+
+
+def name_edits_not_kept(findings):
+    """[NotKeptResult] of `edit_findings`, each in the layout record, as a rebuild names a move not kept."""
+    return [NotKeptResult(found.subject, found.code, found.sentence, str(RECORD_FILE)) for found in findings.values()]

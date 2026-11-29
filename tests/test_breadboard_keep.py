@@ -389,6 +389,28 @@ class TheLayoutEditsTest(unittest.TestCase):
 
 
 
+    def test_a_kept_plan_with_no_room_names_each_edit_in_the_layout_record(self):
+        # on the half board, the button kept at 28t.e leaves the LED, refused on its hole, and R1 no room
+        project = new_project(FULL)
+        keep_edits(project, ("TactileButton", "1.l", "28t.e", 90), ("LedRed5mm", "A", "28b.f", 0))
+        planned = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned
+        self.assertIs(planned.layout, planned.fresh)
+        self.assertEqual([(one.subject, one.code, one.file) for one in planned.not_kept],
+                         [("TactileButton", "no-room", ".spark/layout-edits.json"),
+                          ("LedRed5mm", "hole_taken", ".spark/layout-edits.json")])
+
+    def test_the_build_s_entry_of_an_edit_not_kept_names_the_layout_record(self):
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "button-light", project)
+        keep_edits(project, ("TactileButton", "1.l", "50t.e", 90), ("LedRed5mm", "A", "50t.e", 0))
+        stages = [Stage("build", check_spine.OK, "built")]
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            entries = kept_files.keep_breadboard(project / "requirements.json", project, stages)
+        named = [entry for entry in entries if entry["did"] == "move not kept"]
+        self.assertEqual([(entry["subject"], entry["code"], entry["file"]) for entry in named],
+                         [("LedRed5mm", "hole_taken", str(project / ".spark" / "layout-edits.json"))])
+
+
 def _px(value):
     return str(int(value)) if value == int(value) else str(value)
 
