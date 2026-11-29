@@ -24,7 +24,7 @@
   "replace": "            for net in point.nets:"
  },
  {
-  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "file": "scripts/spark/design/circuit_ends.py",
   "name": "no net of a point is a supply from off the board, an inlet's neither",
   "find": "    return [net for net in nets if net not in made]",
   "replace": "    return []"

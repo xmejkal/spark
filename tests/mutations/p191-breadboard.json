@@ -1,30 +1,30 @@
 [
  {
-  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "file": "scripts/spark/design/circuit_ends.py",
   "name": "a point is not followed through a named net, so ground splits into many lines",
   "find": "                      + [\"net:\" + n for n in element.get(\"connected_source_net_ids\") or []])",
   "replace": "                      )"
  },
  {
-  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "file": "scripts/spark/design/circuit_ends.py",
   "name": "a part alone on an off-board supply vanishes",
   "find": "if len(found) > 1 or nets[root]]",
   "replace": "if len(found) > 1]"
  },
  {
-  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "file": "scripts/spark/design/circuit_ends.py",
   "name": "each ground pad is its own point",
   "find": "    return pad_word(label)",
   "replace": "    return label"
  },
  {
-  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "file": "scripts/spark/design/circuit_ends.py",
   "name": "a leg the record names is not said",
   "find": "\" (%s)\" % leg if leg else \"\"",
   "replace": "\"\""
  },
  {
-  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "file": "scripts/spark/design/circuit_ends.py",
   "name": "a resistor's end does not say which resistor or what it is for",
   "find": "\"%s (%s %s), end %s\" % (tag, value, purpose, number),",
   "replace": "\"%s, end %s\" % (value, number),"
@@ -104,7 +104,7 @@
  {
   "file": "scripts/spark/breadboard/wiring_steps.py",
   "name": "board lines sort as text, D10 before D3",
-  "find": "    said.sort(key=lambda one: (not one[0], _natural(one[1])))",
+  "find": "    said.sort(key=lambda one: (not one[0], natural_key(one[1])))",
   "replace": "    said.sort(key=lambda one: (not one[0], one[1]))"
  },
  {
@@ -120,7 +120,7 @@
   "replace": "        if True:"
  },
  {
-  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "file": "scripts/spark/design/circuit_ends.py",
   "name": "the board's ground pads are said once per pad",
   "find": "    ends = list(dict.fromkeys(end(component, port) for component, port in point.members))",
   "replace": "    ends = [end(component, port) for component, port in point.members]"

@@ -1,0 +1,14 @@
+[
+ {
+  "file": "scripts/spark/design/circuit_ends.py",
+  "name": "P1380: a design module imports the breadboard (test_architecture.TheDesignAreaTest; a near test misses it, the whole suite decides)",
+  "find": "import collections\n",
+  "replace": "import collections\nfrom spark.breadboard import breadboard_codes  # noqa: F401\n"
+ },
+ {
+  "file": "scripts/spark/design/circuit_ends.py",
+  "name": "P1380: a design module imports the layout again (test_architecture.TheDesignAreaTest; a near test misses it, the whole suite decides)",
+  "find": "import collections\n",
+  "replace": "import collections\nfrom spark.layout import connected  # noqa: F401\n"
+ }
+]
