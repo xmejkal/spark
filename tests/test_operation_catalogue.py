@@ -313,7 +313,7 @@ class TheRunnerRoundTripTest(unittest.TestCase):
         from spark.core.events import TerminalReporter
         from spark.core.operation import JSON_DEST, READS
         reads = [op for op, entry in operation_catalogue.CATALOGUE.items() if set(entry.effects) == {READS}]
-        project = Path(tempfile.mkdtemp())
+        project, crashed = Path(tempfile.mkdtemp()), []
         for op in reads:
             operation = operation_catalogue.CATALOGUE[op]()
             values = {argument.dest: value_of(argument) for argument in operation.arguments if argument.required and argument.dest != JSON_DEST}
@@ -330,6 +330,11 @@ class TheRunnerRoundTripTest(unittest.TestCase):
             with self.subTest(op=op):
                 self.assertEqual(dict(answer.envelope, tool=None), dict(printed, tool=None))
                 self.assertEqual(err.getvalue(), events.getvalue() + "".join(line + "\n" for line in answer.diagnostics))
+            if "crash" in [item["code"] for item in answer.envelope["unchecked"]]:
+                crashed.append(op)
+        # a crash on both roads is no parity of a real answer: these four crash on their own flag left out (P1414 #2030)
+        self.assertEqual(sorted(crashed), ["kept", "need", "signals", "unverified"],
+                         "P1414 #2030: only these ops crash with their own flag left out; any other op must answer, not crash")
         self.assertGreaterEqual(len(reads), 19)
 
     def test_a_refused_pass_takes_every_operation_s_values_and_builds_no_world(self):
