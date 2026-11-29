@@ -44,7 +44,6 @@
 "R3:scripts/spark/bench/board_live.py:LiveTryService.__init__": 6,
 "R3:scripts/spark/bench/board_look.py:LookReport.__init__": 9,
 "R3:scripts/spark/bench/deploy_image.py:DeployImage.run": 7,
-"R3:scripts/spark/breadboard/drawing.py:FirstFitPartPlacement._fit": 6,
 "R3:scripts/spark/breadboard/kept_moves.py:name_jumpers_not_kept": 7,
 "R3:scripts/spark/build/project_setup.py:write": 6,
 "R3:scripts/spark/core/outcomes.py:envelope": 9,

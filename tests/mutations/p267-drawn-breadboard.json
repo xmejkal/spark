@@ -18,10 +18,10 @@
   "replace": "hole.column >= after and self.group_is_free"
  },
  {
-  "file": "scripts/spark/breadboard/drawing.py",
+  "file": "scripts/spark/layout/placement.py",
   "name": "pins may share a group",
-  "find": "or hole.group in {one.group for one in holes.values()}",
-  "replace": "or False"
+  "find": "        if hole.group in groups:\n",
+  "replace": "        if False:\n"
  },
  {
   "file": "scripts/spark/breadboard/spacing.py",
