@@ -24,7 +24,10 @@ import breadboard  # noqa: E402
 
 from spark.breadboard import sheet  # noqa: E402
 from spark.breadboard import drawing  # noqa: E402
+from spark.breadboard import kept_edits  # noqa: E402
 from spark.breadboard import kept_moves  # noqa: E402
+from spark.breadboard import planned_layout  # noqa: E402
+from spark.layout.layout_edits import PartEdit  # noqa: E402
 import check_spine  # noqa: E402
 from spark.build import kept_files  # noqa: E402
 from spark.build.stages import Stage  # noqa: E402
@@ -333,6 +336,57 @@ class TheBuildSaysItTest(unittest.TestCase):
             self.assertEqual(breadboard.main([str(project / "requirements.json")]), breadboard.EXIT_OK)
         self.assertIn("LedRed5mm", errors.getvalue())
         self.assertIn("its pin", errors.getvalue())
+
+
+def keep_edits(project, *edits):
+    """What `edit-layout` writes: the layout record with one part edit per (part, pin, hole, turn)."""
+    parts = [{"part": part, "pin": pin, "hole": hole, "turn": turn} for part, pin, hole, turn in edits]
+    (project / ".spark").mkdir(exist_ok=True)
+    (project / ".spark" / "layout-edits.json").write_text(json.dumps(
+        {"schema": 1, "surfaces": {"breadboard": {"kind": "breadboard", "record": None, "parts": parts}}}))
+
+
+def planned_holes(project, part_id):
+    """{Wokwi pin: hole name} of one part as the next build plans it in `project`."""
+    planned = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned
+    found = next(one for one in planned.layout.parts if one.id == part_id)
+    return {pin: hole.name for pin, hole in found.holes.items()}
+
+
+class TheLayoutEditsTest(unittest.TestCase):
+    """P1237 L3 (D8): the plan keeps the layout record's part edits, also where no Wokwi diagram is written, keeps
+    them across a rebuild, and never names an edited part as a move not kept."""
+
+    def test_an_edit_is_kept_on_button_light_which_declines_the_wokwi_diagram(self):
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "button-light", project)
+        keep_edits(project, ("TactileButton", "1.l", "50t.e", 90))
+        planned = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned
+        self.assertEqual(planned.edits, (PartEdit("TactileButton", "1.l", "50t.e", 90),))
+        self.assertEqual(planned.not_kept, [])
+        self.assertEqual(planned_holes(project, "TactileButton"),
+                         {"1.l": "50t.e", "2.l": "48t.e", "1.r": "50b.f", "2.r": "48b.f"})
+
+    def test_an_edit_holds_its_part_after_a_second_rebuild(self):
+        project = new_project(FULL)
+        keep_edits(project, ("TactileButton", "1.l", "28t.e", 90))
+        build(project)
+        written = build(project)
+        self.assertEqual(written.not_kept, [])
+        self.assertEqual({pin: hole.name for pin, hole in holes_of(project, "TactileButton").items()},
+                         {"1.l": "28t.e", "2.l": "26t.e", "1.r": "28b.f", "2.r": "26b.f"})
+
+    def test_an_edited_part_with_an_earlier_wokwi_place_is_not_named_as_a_move_not_kept(self):
+        project = new_project(FULL)
+        build(project)
+        edit(project, move("TactileButton", dx=4 * PITCH_PX))
+        moved = planned_holes(project, "TactileButton")
+        self.assertEqual(moved["1.l"], "18t.e")
+        keep_edits(project, ("TactileButton", "1.l", moved["1.l"], 90))
+        written = build(project)
+        self.assertNotIn("TactileButton", part_codes(written))
+        self.assertEqual(planned_holes(project, "TactileButton"), moved)
+
 
 
 def _px(value):

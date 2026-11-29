@@ -18,7 +18,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import drawing  # noqa: E402
 from spark.breadboard import planned_layout  # noqa: E402
-from spark.breadboard.kept_edits import EditKeepingPartPlacement  # noqa: E402
+from spark.breadboard import kept_moves  # noqa: E402
+from spark.breadboard.kept_edits import EditKeepingPartPlacement, name_edits_not_kept  # noqa: E402
 from spark.layout.layout_edits import PartEdit  # noqa: E402
 
 BUTTON_LIGHT = ROOT / "tests" / "data" / "breadboard" / "button-light"
@@ -70,6 +71,25 @@ class TheDecoratorTest(unittest.TestCase):
         self.assertEqual(placement.refused["LedRed5mm"].code, "hole_taken")
         self.assertEqual(placement.refused["LedRed5mm"].facts, {"hole": "50t.e", "by": "TactileButton 1.l"})
         self.assertNotIn("50t.e", holes_of(layout, "LedRed5mm").values())
+
+
+class TheEditsNotKeptTest(unittest.TestCase):
+    """Each edit a plan did not keep is named in the layout record: a refused one by its reason's Code and filled fix,
+    and with a plan that had no room, each other one no-room (kept moves' code)."""
+
+    def test_a_refused_edit_and_a_plan_with_no_room_name_each_edit_in_the_record(self):
+        read = planned_layout.read_build(BUTTON_LIGHT / "requirements.json")
+        geometry, catalog = planned_layout.load_drawing_inputs(read)
+        edits = (PartEdit("TactileButton", "1.l", "50t.e", 90), PartEdit("R1", "1", "50t.e", 0))
+        placement = EditKeepingPartPlacement(drawing.FirstFitPartPlacement(geometry), edits, geometry, catalog)
+        drawing.BreadboardPlanner(geometry, catalog, placement).plan(read.steps)
+        self.assertEqual(name_edits_not_kept(edits, placement.refused), [kept_moves.NotKeptResult(
+            "R1", "resistor_not_editable", "your layout edit is not kept, so spark placed it: move the part R1 joins: "
+            "spark puts the resistor's leg in that row", ".spark/layout-edits.json")])
+        self.assertEqual([(one.subject, one.code, one.file) for one in
+                          name_edits_not_kept(edits, placement.refused, kept_moves.NO_ROOM)],
+                         [("TactileButton", "no-room", ".spark/layout-edits.json"),
+                          ("R1", "resistor_not_editable", ".spark/layout-edits.json")])
 
 
 if __name__ == "__main__":

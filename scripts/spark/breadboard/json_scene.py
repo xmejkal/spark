@@ -13,7 +13,7 @@ from spark.layout import surface_kind
 
 # --- MVP ---
 #: The id and the kind of the one surface a breadboard project has, until the layout record names others (L3).
-BREADBOARD = "breadboard"
+BREADBOARD = planned_layout.BREADBOARD
 
 
 def find_first_steps(steps):

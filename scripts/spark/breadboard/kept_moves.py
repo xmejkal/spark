@@ -62,9 +62,10 @@ QUARTER_TURNS_DEGREES = TURNS
 PLACE_DIGITS = 3
 
 
-class NotKeptResult(collections.namedtuple("NotKeptResult", "subject code why")):
+class NotKeptResult(collections.namedtuple("NotKeptResult", "subject code why file", defaults=(None,))):
     """Result: one part (or the whole file) that a rebuild could not keep as the person left it, with a code from
-    CODES and the reason a person reads."""
+    CODES and the reason a person reads. `file` is the file the person's change is in, relative to the project, when it
+    is not breadboard.json: the layout record for a layout edit (P1237 L3)."""
 
     __slots__ = ()
 
