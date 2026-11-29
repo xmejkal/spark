@@ -1167,6 +1167,19 @@ class AMultiOperationCliTest(unittest.TestCase):
         _, said = self.run_cli(TEXT, Toy(), "--what", "error", "--json")
         self.assertNotIn("notes", said, "JsonEnvelope keeps today's keys")
 
+    def test_full_envelope_is_the_dict_that_the_full_envelope_line_prints(self):
+        # P1263: the one envelope a non-CLI frontend answers with, the CLI's line by construction, in the same key order
+        from spark.core.renderers import full_envelope
+        outside = FakeOutsideWorld(find_tool={"flasher": TOOL}.get)
+        for what in ("ok", "error", "crash"):
+            with self.subTest(what=what):
+                result = run_operation(Toy(), toy_values(what), outside)
+                said, printed = full_envelope(result, "toys", "toy"), FullEnvelope.render(result, "toys", "toy")
+                self.assertEqual((list(said), json.loads(outcomes.dumps(said))), (list(json.loads(printed)), json.loads(printed)))
+                self.assertEqual((outcomes.dumps(said), said["notes"], said["assumptions"]), (printed, [], []))
+        noted = OperationResult({"a": 1}, notes=[{"subject": "x", "sentence": "kept"}], assumptions=[{"fact": "y"}])
+        self.assertEqual(full_envelope(noted, "toys", "toy"), noted.to_envelope("toys", "toy"), "a result's own notes stay")
+
     def test_the_bare_builder_takes_run_cli_s_four_arguments_and_refuses_a_program(self):
         outside = build_bare_outside_world(Path("."), (READS,), FakeReporter(), {"json": False})
         with self.assertRaises(SparkError) as refused:

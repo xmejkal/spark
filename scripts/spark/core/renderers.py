@@ -33,15 +33,21 @@ class JsonEnvelope:
         return JsonEnvelope.render(result, tool, op)
 
 
+def full_envelope(result, tool, op):
+    """The envelope of `result` as a dict, with `notes` and `assumptions` as `[]` when the result has none (P707, P1263):
+    the one envelope a frontend that is not the CLI answers with, and the dict `FullEnvelope` prints."""
+    said = result.to_envelope(tool, op)
+    return dict(said, **{key: [] for key in ("notes", "assumptions") if key not in said})
+
+
 class FullEnvelope:
-    """Renderer: `JsonEnvelope`'s line with `notes` and `assumptions` as `[]` when the result has none, on a bad argument
-    too (P707). parts.py's contract (P124): an agent reads the same eleven keys from every answer, a refusal or a crash
-    included, which `run_cli` builds without notes."""
+    """Renderer: `full_envelope`'s line, `JsonEnvelope`'s with `notes` and `assumptions` as `[]` when the result has
+    none, on a bad argument too (P707). parts.py's contract (P124): an agent reads the same eleven keys from every
+    answer, a refusal or a crash included, which `run_cli` builds without notes."""
 
     @staticmethod
     def render(result, tool, op):
-        said = result.to_envelope(tool, op)
-        return outcomes.dumps(dict(said, **{key: [] for key in ("notes", "assumptions") if key not in said}))
+        return outcomes.dumps(full_envelope(result, tool, op))
 
     @staticmethod
     def render_bad_argument(result, tool, op):
