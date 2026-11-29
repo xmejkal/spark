@@ -23,6 +23,7 @@ import re
 from spark.records import board_pads
 from spark.design import board_components
 from spark.design import power_rails
+from spark.layout.connected import DisjointSets
 from spark.sourcing import part_facts
 
 #: What an end is: a pad of the board, a pin of a part, or one end of a resistor a part asks for.
@@ -313,29 +314,21 @@ def points(circuit):
     both (netlist.py keeps a pin-to-pin trace's net apart from a named one on purpose; a breadboard row does not). A port
     alone on a named net is a point too: a supply that comes from off the board, unless a part makes that net
     (`off_board_supplies`)."""
-    parent = {}
-
-    def find(node):
-        parent.setdefault(node, node)
-        while parent[node] != node:
-            parent[node] = parent[parent[node]]
-            node = parent[node]
-        return node
-
+    pairs = []
     for element in circuit:
         if element.get("type") == "source_trace":
             joined = (["port:" + p for p in element.get("connected_source_port_ids") or []]
                       + ["net:" + n for n in element.get("connected_source_net_ids") or []])
-            for other in joined[1:]:
-                parent[find(other)] = find(joined[0])
+            pairs += [(joined[0], other) for other in joined[1:]]
+    sets = DisjointSets(pairs)
     components = {e["source_component_id"]: e for e in circuit if e.get("type") == "source_component"}
     members, nets = collections.defaultdict(list), collections.defaultdict(list)
     for port in (e for e in circuit if e.get("type") == "source_port"):
-        if "port:" + port["source_port_id"] in parent:
-            members[find("port:" + port["source_port_id"])].append((components[port["source_component_id"]], port))
+        if "port:" + port["source_port_id"] in sets:
+            members[sets.find("port:" + port["source_port_id"])].append((components[port["source_component_id"]], port))
     for net in (e for e in circuit if e.get("type") == "source_net"):
-        if "net:" + net["source_net_id"] in parent and net.get("name"):
-            nets[find("net:" + net["source_net_id"])].append(net["name"])
+        if "net:" + net["source_net_id"] in sets and net.get("name"):
+            nets[sets.find("net:" + net["source_net_id"])].append(net["name"])
     return [Point(found, sorted(nets[root])) for root, found in members.items() if len(found) > 1 or nets[root]]
 
 
