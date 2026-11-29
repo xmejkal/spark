@@ -27,7 +27,8 @@ import layout  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark.core.cli import values_of  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402
-from spark.layout.edit_layout import EditLayout  # noqa: E402
+from spark.core.result import Finding  # noqa: E402
+from spark.layout.edit_layout import EditLayout, why_not_standing  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 from test_breadboard_keep import FULL, build, edit, move, new_project  # noqa: E402
 
@@ -222,6 +223,41 @@ class TheArgumentsTest(unittest.TestCase):
             layout.main(["edit", "--project", str(project), "--dry-run", "--json"] + MOVE)
         self.assertNotIn(str(Path.home()), out.getvalue())
         self.assertNotIn(str(project), json.dumps(json.loads(out.getvalue())["data"]))
+
+
+class StubKind:
+    """A SurfaceKind whose plan with the edit ("after") has the findings and notes a test gives, and the plan without
+    it ("before") none: a difference after a passed place check is a planner fault, which no fixture makes."""
+
+    def __init__(self, findings=(), notes=()):
+        self.given_findings, self.given_notes = list(findings), list(notes)
+
+    def refused_edits(self, plan):
+        return {}
+
+    def findings(self, plan):
+        return self.given_findings if plan == "after" else []
+
+    def notes(self, plan):
+        return self.given_notes if plan == "after" else []
+
+
+class TheStandRuleTest(unittest.TestCase):
+    """D9: a move stands only when the plan with it adds no difference and no move not kept, by code and subject."""
+
+    BEFORE, AFTER = ("before", {"parts": []}), ("after", {"parts": []})
+
+    def test_an_edit_that_adds_a_difference_does_not_stand(self):
+        differs = Finding.of("problems", "R1 end 1", "not_joined", "an end is joined elsewhere", "wire from the steps")
+        found = why_not_standing(StubKind([differs]), "TactileButton", self.BEFORE, self.AFTER)
+        self.assertEqual((found.code, found.subject), ("not_joined", "R1 end 1"))
+        self.assertIsNone(why_not_standing(StubKind(), "TactileButton", self.BEFORE, self.AFTER))
+
+    def test_an_edit_that_adds_a_move_not_kept_does_not_stand(self):
+        note = {"subject": "LedRed5mm", "code": "hole-taken", "sentence": "LedRed5mm: hole 20t.e is taken"}
+        found = why_not_standing(StubKind(notes=[note]), "TactileButton", self.BEFORE, self.AFTER)
+        self.assertEqual((found.code, found.subject, found.fix), ("hole-taken", "LedRed5mm",
+                         "pick another place for TactileButton: this one moves a part the person keeps"))
 
 
 class TheCatalogueTest(unittest.TestCase):

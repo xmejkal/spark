@@ -1,4 +1,5 @@
 [
+ {"file": "scripts/spark/breadboard/breadboard_kind.py", "name": "P1237 L3: refused() wraps the layout record's SparkError again, a TypeError for its template fix (test_breadboard_kind.TheRefusedEditsTest)", "find": "    if isinstance(stopped, SparkError):", "replace": "    if False:"},
  {"file": "scripts/spark/layout/layout_edits.py", "name": "P1237 L3: a schema of true reads as 1 (test_layout_edits.TheReaderTest)", "find": "if type(schema) is not int or schema > SCHEMA:", "replace": "if schema > SCHEMA:"},
  {"file": "scripts/spark/layout/layout_edits.py", "name": "P1237 L3: an unknown top key is read (test_layout_edits.TheReaderTest)", "find": "_refuse_unknown(record, RECORD_KEYS)", "replace": "None"},
  {"file": "scripts/spark/layout/layout_edits.py", "name": "P1237 L3: an unknown entry key is read (test_layout_edits.TheReaderTest)", "find": "_refuse_unknown(entry, ENTRY_KEYS)", "replace": "None"},
@@ -14,8 +15,8 @@
  {"file": "scripts/spark/layout/edit_layout.py", "name": "P1237 L3: a dry run declares a write (test_edit_layout.TheArgumentsTest)", "find": "return (READS,) if values.get(\"dry_run\") else (READS, WRITES)", "replace": "return (READS, WRITES)"},
  {"file": "scripts/spark/layout/edit_layout.py", "name": "P1237 L3: a refused edit is written (test_edit_layout.ARefusalTest)", "find": "if stands and not dry_run:", "replace": "if not dry_run:"},
  {"file": "scripts/spark/layout/edit_layout.py", "name": "P1237 L3: an edit the plan refused stands (test_edit_layout.ARefusalTest)", "find": "if part in after_refused:", "replace": "if False:"},
- {"file": "scripts/spark/layout/edit_layout.py", "name": "P1237 L3: an edit that adds a difference stands (no fixture adds one yet: see the rows file)", "find": "added = after_problems - before_problems", "replace": "added = set()"},
- {"file": "scripts/spark/layout/edit_layout.py", "name": "P1237 L3: an edit that moves a part kept in Wokwi stands (test_edit_layout.ARefusalTest)", "find": "not_kept = after_not_kept - before_not_kept", "replace": "not_kept = set()"},
+ {"file": "scripts/spark/layout/edit_layout.py", "name": "P1237 L3: an edit that adds a difference stands (test_edit_layout.TheStandRuleTest)", "find": "added = after_problems - before_problems", "replace": "added = set()"},
+ {"file": "scripts/spark/layout/edit_layout.py", "name": "P1237 L3: an edit that moves a part kept in Wokwi stands (test_edit_layout.ARefusalTest, TheStandRuleTest)", "find": "not_kept = after_not_kept - before_not_kept", "replace": "not_kept = set()"},
  {"file": "scripts/spark/layout/edit_layout.py", "name": "P1237 L3: --clear with --pin is a clear (test_edit_layout.TheArgumentsTest)", "find": "if clear and (pin or hole):", "replace": "if False:"},
  {"file": "scripts/spark/layout/layout_codes.py", "name": "P1237 L3: no turn reads turned 0 (test_layout_connected.TheEditWordsTest)", "find": "return TURNED % turn if turn else NOT_TURNED", "replace": "return TURNED % turn"},
  {"file": "scripts/spark/core/renderers.py", "name": "P1237 L3: a step's verb is left out of its line (test_core.TheCopyLineTest)", "find": "[scripts / script_of(step.op)] + verb_of(step.op) + list(step.argv)", "replace": "[scripts / script_of(step.op)] + list(step.argv)"}
