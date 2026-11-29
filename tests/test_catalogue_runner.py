@@ -2,7 +2,8 @@
 P1402 (#2009, R2): `CatalogueRunner`, the core Service that runs one Operation of a frontend's registry from its name and
 its JSON values, for a frontend that is not the CLI (the MCP server, the local server). These tests hold its refusals,
 each the full envelope with one `unchecked` item, its run through `run_operation` with the frontend's Reporter and the
-area's builder bound with `json` true, and its two policies with the `make_consent` seam. The toys are test_core's.
+area's builder bound with `json` true, and its two policies with the `make_consent` seam. P1430 (#2047) adds the policy's
+`privacy_for` and what `describe()` hides. The toys are test_core's, and this file's own.
 
     SPARK_HOME=<scratch> python3 -m unittest tests.test_catalogue_runner
 """
