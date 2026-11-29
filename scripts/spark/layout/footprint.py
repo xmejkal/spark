@@ -6,6 +6,11 @@ from what it measures (the breadboard from px, `breadboard.part_footprint`); the
 """
 
 
+#: Each quarter turn a footprint holds, in degrees: the one list, which the breadboard's footprints, the layout record
+#: and edit-layout's --turn read.
+TURNS = (0, 90, 180, 270)
+
+
 class Footprint:
     """
     Value: {turn: {anchor pin: (pins, covered)}}. `pins` is {pin: (columns, rows), or None for a pin that lies off the

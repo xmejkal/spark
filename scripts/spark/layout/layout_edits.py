@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 from spark.core.errors import SparkError
+from spark.layout.footprint import TURNS
 from spark.layout.layout_codes import (HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN, LAYOUT_RECORD_NEWER,
                                        LAYOUT_RECORD_UNREADABLE, PART_NOT_IN_PLAN, PIN_UNKNOWN)
 from spark.layout.placement import NotHereResult, Place, check_place, claim_place
@@ -24,8 +25,6 @@ RECORD_FILE = Path(".spark") / "layout-edits.json"
 SCHEMA = 1
 #: The keys the reader knows, at the top, in a surface's entry and in a part edit.
 RECORD_KEYS, ENTRY_KEYS, PART_EDIT_KEYS = {"schema", "surfaces"}, {"kind", "record", "parts"}, {"part", "pin", "hole", "turn"}
-#: The turns a part edit holds, in degrees.
-TURNS = (0, 90, 180, 270)
 
 #: Value: one part kept by the person, its pin `pin` in hole `hole`, the part turned `turn` degrees.
 PartEdit = collections.namedtuple("PartEdit", "part pin hole turn")
@@ -40,9 +39,6 @@ class LayoutRecordError(SparkError):
     def __init__(self, template, *values, code, **facts):
         super().__init__(template, *values, code=code, fix="")
         self.fix = code.fix % dict(facts, why=str(self))
-
-
-UNREADABLE = LAYOUT_RECORD_UNREADABLE
 
 
 class LayoutEdits:
@@ -89,42 +85,42 @@ def read_layout_edits(folder, kinds):
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, ValueError) as broken:
-        raise LayoutRecordError(".spark/layout-edits.json is no JSON (%s)", broken, code=UNREADABLE) from broken
+        raise LayoutRecordError(".spark/layout-edits.json is no JSON (%s)", broken, code=LAYOUT_RECORD_UNREADABLE) from broken
     if not isinstance(record, dict):
-        raise LayoutRecordError(".spark/layout-edits.json is no object", code=UNREADABLE)
+        raise LayoutRecordError(".spark/layout-edits.json is no object", code=LAYOUT_RECORD_UNREADABLE)
     schema = record.get("schema")
     if type(schema) is not int or schema > SCHEMA:
         if type(schema) is int:
             raise LayoutRecordError(".spark/layout-edits.json has schema %d, newer than this spark reads", schema, code=LAYOUT_RECORD_NEWER, schema=schema)
-        raise LayoutRecordError(".spark/layout-edits.json has the schema %r, which is no whole number", schema, code=UNREADABLE)
+        raise LayoutRecordError(".spark/layout-edits.json has the schema %r, which is no whole number", schema, code=LAYOUT_RECORD_UNREADABLE)
     _refuse_unknown(record, RECORD_KEYS)
     surfaces = record.get("surfaces", {})
     if not isinstance(surfaces, dict):
-        raise LayoutRecordError("the surfaces of .spark/layout-edits.json are no object", code=UNREADABLE)
+        raise LayoutRecordError("the surfaces of .spark/layout-edits.json are no object", code=LAYOUT_RECORD_UNREADABLE)
     return LayoutEdits({surface: _entry(surface, entry, kinds) for surface, entry in surfaces.items()})
 
 
 def _entry(surface, entry, kinds):
     if not isinstance(entry, dict):
-        raise LayoutRecordError("the entry %s of .spark/layout-edits.json is no object", surface, code=UNREADABLE)
+        raise LayoutRecordError("the entry %s of .spark/layout-edits.json is no object", surface, code=LAYOUT_RECORD_UNREADABLE)
     _refuse_unknown(entry, ENTRY_KEYS)
     kind, record, parts = entry.get("kind"), entry.get("record"), entry.get("parts", [])
     if kind != kinds.get(surface):
-        raise LayoutRecordError("the entry %s of .spark/layout-edits.json is of kind %r, not %r", surface, kind, kinds.get(surface), code=UNREADABLE)
+        raise LayoutRecordError("the entry %s of .spark/layout-edits.json is of kind %r, not %r", surface, kind, kinds.get(surface), code=LAYOUT_RECORD_UNREADABLE)
     if not (record is None or isinstance(record, str)) or not isinstance(parts, list):
-        raise LayoutRecordError("the entry %s of .spark/layout-edits.json holds a value of the wrong type", surface, code=UNREADABLE)
+        raise LayoutRecordError("the entry %s of .spark/layout-edits.json holds a value of the wrong type", surface, code=LAYOUT_RECORD_UNREADABLE)
     edits = []
     for one in parts:
         if not isinstance(one, dict):
-            raise LayoutRecordError("a part edit of %s in .spark/layout-edits.json is no object", surface, code=UNREADABLE)
+            raise LayoutRecordError("a part edit of %s in .spark/layout-edits.json is no object", surface, code=LAYOUT_RECORD_UNREADABLE)
         _refuse_unknown(one, PART_EDIT_KEYS)
         edit = PartEdit(*(one.get(key) for key in PartEdit._fields))
         if not all(isinstance(value, str) for value in edit[:3]) or type(edit.turn) is not int:
-            raise LayoutRecordError("a part edit of %s in .spark/layout-edits.json holds a value of the wrong type", surface, code=UNREADABLE)
+            raise LayoutRecordError("a part edit of %s in .spark/layout-edits.json holds a value of the wrong type", surface, code=LAYOUT_RECORD_UNREADABLE)
         if edit.turn not in TURNS:
-            raise LayoutRecordError("the turn %d of %s in .spark/layout-edits.json is no quarter turn", edit.turn, edit.part, code=UNREADABLE)
+            raise LayoutRecordError("the turn %d of %s in .spark/layout-edits.json is no quarter turn", edit.turn, edit.part, code=LAYOUT_RECORD_UNREADABLE)
         if any(earlier.part == edit.part for earlier in edits):
-            raise LayoutRecordError("%s has two edits on %s in .spark/layout-edits.json", edit.part, surface, code=UNREADABLE)
+            raise LayoutRecordError("%s has two edits on %s in .spark/layout-edits.json", edit.part, surface, code=LAYOUT_RECORD_UNREADABLE)
         edits.append(edit)
     return SurfaceEdits(kind, record, tuple(edits))
 

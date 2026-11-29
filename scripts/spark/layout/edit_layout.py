@@ -19,6 +19,7 @@ from spark.core.text_guards import printable
 from spark.flow.offer_steps import build_step, whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
+from spark.layout.footprint import TURNS
 from spark.layout.layout_codes import NO_KEPT_EDIT, turn_words
 from spark.layout.layout_edits import RECORD_FILE, PartEdit
 from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
@@ -26,8 +27,6 @@ from spark.records import store
 from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
-#: The turns a part edit takes, in degrees.
-TURNS = (0, 90, 180, 270)
 #: The one fix of a bad mix of the arguments (the core's bad_argument): its two forms.
 MIX_FIX = "move a part with --part, --pin, --hole and --turn, or put it back with --clear (with --part for one part)"
 #: The status line of a proposal that does not stand: the finding under it says why.

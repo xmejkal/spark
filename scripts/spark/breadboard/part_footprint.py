@@ -7,11 +7,11 @@ its measured tolerance. The px stay here: the library holds whole-hole offsets o
 import math
 
 from spark.breadboard.spacing import covered_px, rotate
-from spark.layout.footprint import Footprint
+from spark.layout.footprint import TURNS, Footprint
 from spark.layout.surface import Hole
 
-#: Each quarter turn a footprint holds, in degrees.
-TURNS = (0, 90, 180, 270)
+#: Each quarter turn a footprint holds (`footprint.TURNS`), which kept moves read from here.
+__all__ = ("TURNS", "BreadboardFootprints")
 
 
 class BreadboardFootprints:
