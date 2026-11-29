@@ -2,7 +2,8 @@
 The one run of a frontend that is not the CLI (P1402): `CatalogueRunner` runs one Operation of the frontend's
 registry from its name and its JSON values, as `run_cli` runs one from an argv, and answers with the full envelope.
 The MCP server and the local server call it. `RunPolicy` says what a frontend runs. The core does not import the
-catalogue: the frontend hands its slice and `operation_catalogue.outside_builder_for`.
+catalogue or the store: the frontend hands its slice, `operation_catalogue.outside_builder_for` and, in its policy, the
+`privacy_for` that masks every run (P1430).
 """
 
 from collections import namedtuple
@@ -10,9 +11,10 @@ from pathlib import Path
 from typing import Optional
 
 from spark.core import codes, outcomes
-from spark.core.cli import DEFAULT_RUN, bound_builder, checked_values, run_operation
+from spark.core.cli import DEFAULT_RUN, _crash_result, bound_builder, checked_values, run_operation
 from spark.core.describe_operations import DescribeOperations
 from spark.core.operation import ASKS, READS, WRITES
+from spark.core.privacy import MaskingReporter
 from spark.core.renderers import full_envelope
 from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import guard_lines, printable
@@ -42,11 +44,12 @@ class RunPolicy:
     area's own consent stays. Both are the instance's, never the class's. `make_consent` never raises when it is
     called, because deploy calls it before it looks for a grant (deploy_image.py) and issue-grant reads any SparkError
     as its kept record or replies file (issue_grant.py). A strategy that cannot ask refuses in its `ask`, as
-    TerminalConsentStrategy does."""
+    TerminalConsentStrategy does. `privacy_for(project)` gives the Privacy that masks every run of this frontend, an
+    Operation with a `privacy_for` of its own too (P1430), or is None: each Operation's own mask alone, as the CLI's."""
 
-    def __init__(self, preset=None, make_consent=None):
+    def __init__(self, preset=None, make_consent=None, privacy_for=None):
         self.preset = {} if preset is None else preset  # never changed: run merges it into a new dict
-        self.make_consent = make_consent
+        self.make_consent, self.privacy_for = make_consent, privacy_for
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
         """A could-not-run Finding with a NOT_SERVED code, or None when the run goes on. The base: None."""
@@ -57,10 +60,11 @@ class LocalServerRunPolicy(RunPolicy):
     """Strategy: the local server's rules (P1402, seam 5, rules 2 and 3). The project is fixed at the start. A Path
     value from the request is refused. A run beyond reads and writes is refused. Reads alone run free, and a write runs
     with `yes` true. The registry is the real guard: a str argument that names a file (keep's `file`, requirements'
-    `project`) passes this rule, so the local server's slice holds no Operation that takes one."""
+    `project`) passes this rule, so the local server's slice holds no Operation that takes one. `privacy_for` is the
+    base's, and optional: a frontend hands one (P1430)."""
 
-    def __init__(self, project, make_consent=None):
-        super().__init__({"project": project}, make_consent)
+    def __init__(self, project, make_consent=None, privacy_for=None):
+        super().__init__({"project": project}, make_consent, privacy_for)
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
         paths = sorted(argument.dest for argument in operation.arguments if argument.kind is Path and argument.dest in given)
@@ -88,12 +92,30 @@ class CatalogueRunner:
         return DescribeOperations(self.registry).run(outside=None).data
 
     def run(self, op, values, yes=False):
-        """The EnvelopeResult of `op` with `values`: a refusal of `_checked`, or the run through `run_operation`."""
+        """The EnvelopeResult of `op` with `values`: a refusal of `_checked`, or the run of `_run`."""
         operation, checked, refusal = self._checked(op, {} if values is None else values, yes)
-        result = OperationResult(findings=[refusal]) if refusal else run_operation(
-            operation, checked, None, self._builder(operation, checked), DEFAULT_RUN._replace(reporter=self.reporter))
+        result = OperationResult(findings=[refusal]) if refusal else self._run(operation, checked)
         lines = guard_lines("\n".join(result.diagnostics)).split("\n") if result.diagnostics else []
         return EnvelopeResult(full_envelope(result, self.tool, operation.name if operation else printable(str(op))), lines)
+
+    def _run(self, operation, checked):
+        """The OperationResult of the run through `run_operation`, masked by the policy's `privacy_for(project)` when it
+        has one (P1430): around the Reporter, so each Event and the consent question, and over the answer after the core
+        run, which masks with the Operation's own mask when it has one, so a token only the frontend knows goes too. Under
+        a preset each NextStep's `argv` and `env` are masked as well: this frontend runs an op by name and never pastes an
+        argv. A `privacy_for` that raises fails closed, as the core run's: the crash's result, and nothing runs."""
+        options = DEFAULT_RUN._replace(reporter=self.reporter)
+        if self.policy.privacy_for is None:
+            return run_operation(operation, checked, None, self._builder(operation, checked), options)
+        try:
+            privacy = self.policy.privacy_for(checked.get("project"))
+        except Exception as crashed:  # noqa: BLE001  fail closed: no run of values that nothing masks
+            return _crash_result(operation, crashed)
+        options = options._replace(reporter=MaskingReporter(self.reporter, privacy))
+        result = privacy.mask_result(run_operation(operation, checked, None, self._builder(operation, checked), options))
+        if not self.policy.preset:
+            return result
+        return result._replace(next=[step._replace(argv=privacy.masked(step.argv), env=privacy.masked(step.env)) for step in result.next])
 
     def _checked(self, op, values, yes):
         """(the Operation or None, its checked values or None, a refusal Finding or None): steps 1 to 4."""
