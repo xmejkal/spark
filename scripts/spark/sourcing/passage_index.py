@@ -14,14 +14,12 @@ import sqlite3
 from spark.core.errors import CodedMessageError
 from spark.records import check_record, store
 from spark.sourcing import drawer, sourcing_codes
-from spark.sourcing.passages import read_record, record_passages
+from spark.sourcing.passages import Source, read_record, record_passages
 from spark.sourcing.retriever import RETRIEVERS, has_fts5
 
 # --- MVP ---
 #: The schema of the file: a passage index of another schema reads as older.
 SCHEMA = 1
-#: The sentence of an older passage index: what changed, came and went since the build, by name.
-OLDER_SENTENCE = "the passage index is older than the records: %d changed (%s), %d new (%s), %d gone (%s)"
 
 
 class PassageIndexError(CodedMessageError):
@@ -61,7 +59,7 @@ class PassageIndex:
         for name, (record_id, kind, layer, path) in now.items():
             record = read_record(path)
             not_indexed += [name] if record is None else []
-            found += record_passages(record_id, kind, layer, name, hashes[name], record)
+            found += record_passages(Source(record_id, kind, layer, name, hashes[name]), record)
         if not dry_run:
             self._write(found, hashes)
         return {"retrievers": sorted(self.retrievers), "sources": len(now), "passages": len(found),
@@ -102,7 +100,7 @@ class PassageIndex:
             connection.close()
             changed = sorted(name for name in held.keys() & now.keys() if held[name] != now[name])
             new, gone = sorted(now.keys() - held.keys()), sorted(held.keys() - now.keys())
-            raise PassageIndexError(OLDER_SENTENCE, len(changed), ", ".join(changed), len(new), ", ".join(new), len(gone),
+            raise PassageIndexError("the passage index is older than the records: %d changed (%s), %d new (%s), %d gone (%s)", len(changed), ", ".join(changed), len(new), ", ".join(new), len(gone),
                                     ", ".join(gone), code=sourcing_codes.PASSAGE_INDEX_OLDER)
         return connection, len(held)
 

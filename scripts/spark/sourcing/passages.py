@@ -22,7 +22,11 @@ LEFT_OUT = ("schema", "id")
 NAME_SPLIT = re.compile(r"[._/\-]+")
 
 
-class Passage(namedtuple("Passage", "record kind layer file sha256 field page text origin")):
+class Source(namedtuple("Source", "record kind layer file sha256")):
+    """Value: one record file as a passage cites it: the record's id, its kind and layer, its root name and sha256."""
+
+
+class Passage(namedtuple("Passage", Source._fields + ("field", "page", "text", "origin"))):
     """Value: one field of one record, its `text` the words a search reads, `origin` the dict it cites or None."""
 
 
@@ -35,11 +39,11 @@ def read_record(path):
     return record if isinstance(record, dict) else None
 
 
-def record_passages(record_id, kind, layer, file, sha256, record):
-    """Every Passage of `record` (None gives none), each naming `record_id`, `kind`, `layer`, `file` and `sha256`."""
+def record_passages(source, record):
+    """Every Passage of `record` (None gives none), each citing `source`, a Source."""
     if not isinstance(record, dict):
         return []
-    made = lambda field, words, origin: Passage(record_id, kind, layer, file, sha256, field, None, " ".join(words), origin)  # noqa: E731
+    made = lambda field, words, origin: Passage(*source, field, None, " ".join(words), origin)  # noqa: E731
     found = []
     for key, value in record.items():
         if key in LEFT_OUT or value is None:

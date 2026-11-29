@@ -6,6 +6,8 @@ Operations, `parts.py --index-passages` and `parts.py --find-passages`.
     python3 -m unittest tests.test_passages
 """
 
+import contextlib
+import io
 import json
 import os
 import sqlite3
@@ -21,6 +23,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import parts  # noqa: E402
 from spark.sourcing import passage_index  # noqa: E402
 from spark.sourcing import passages  # noqa: E402
 from spark.sourcing import retriever  # noqa: E402
@@ -41,18 +44,18 @@ RECORD = {
 }
 
 
-def passages_of(record, **keywords):
-    """{field: Passage} of `record`, read as a library part."""
-    given = dict(record_id="a-part", kind="part", layer="library", file="spark:parts/a-part.json", sha256="f" * 64)
+def passages_of(body, **keywords):
+    """{field: Passage} of the record `body`, read as a library part unless `keywords` say otherwise."""
+    given = dict(record="a-part", kind="part", layer="library", file="spark:parts/a-part.json", sha256="f" * 64)
     given.update(keywords)
-    return {passage.field: passage for passage in passages.record_passages(record=record, **given)}
+    return {passage.field: passage for passage in passages.record_passages(passages.Source(**given), body)}
 
 
 class RecordPassagesTest(unittest.TestCase):
     """Step 2: a passage is one field of one record, and each passage cites."""
 
     def test_a_nested_fact_is_its_own_passage_with_its_source_as_origin(self):
-        found = passages_of(json.loads(BOARD.read_text()), record_id="firebeetle2-esp32s3", kind="board")
+        found = passages_of(json.loads(BOARD.read_text()), record="firebeetle2-esp32s3", kind="board")
         fact = found["power.deep_sleep_ua"]
         self.assertEqual((fact.record, fact.kind, fact.layer, fact.page), ("firebeetle2-esp32s3", "board", "library", None))
         self.assertIn("deep sleep", fact.text)
@@ -95,7 +98,7 @@ class RecordPassagesTest(unittest.TestCase):
         listed = Path(tempfile.mkdtemp()) / "listed.json"
         listed.write_text("[1, 2]\n")
         self.assertEqual([passages.read_record(broken), passages.read_record(listed)], [None, None])
-        self.assertEqual(passages.record_passages("a-part", "part", "library", "spark:parts/a-part.json", "f" * 64, None), [])
+        self.assertEqual(passages.record_passages(passages.Source("a-part", "part", "library", "spark:parts/a-part.json", "f" * 64), None), [])
 
 
 def a_passage(record, field, text):
@@ -253,6 +256,39 @@ class PassageIndexTest(ScratchStore):
         with self.assertRaises(passage_index.PassageIndexError) as refused:
             index.build()
         self.assertEqual(refused.exception.code, sourcing_codes.NO_FTS5)
+
+
+def run_parts(argv, as_json=True):
+    """parts.py in this process: (the envelope with --json, else the text it printed, its exit code)."""
+    with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+        try:
+            code = parts.main(argv + (["--json"] if as_json else []))
+        except SystemExit as exited:
+            code = exited.code
+    return (json.loads(out.getvalue()) if as_json else out.getvalue()), code
+
+
+class IndexPassagesTest(ScratchStore):
+    """Step 5a: `parts.py --index-passages`, with its dry run."""
+
+    def test_a_dry_run_writes_nothing_and_says_the_counts(self):
+        said, code = run_parts(["--index-passages", "--dry-run"])
+        self.assertEqual((code, said["status"], said["op"], said["data"]["written"]), (0, "ok", "index-passages", False))
+        self.assertEqual(list(said["data"]), ["retrievers", "sources", "passages", "not_indexed", "written"])
+        self.assertGreater(said["data"]["passages"], 100)
+        self.assertFalse((self.home / "index").exists())
+
+    def test_a_run_writes_and_says_written(self):
+        said, code = run_parts(["--index-passages"])
+        self.assertEqual((code, said["status"], said["data"]["written"], said["data"]["retrievers"]), (0, "ok", True, ["keywords"]))
+        self.assertTrue((self.home / "index" / "passages.sqlite").is_file())
+        text, _ = run_parts(["--index-passages"], as_json=False)
+        self.assertIn("the passage index holds", text)
+
+    def test_the_help_names_the_next_step(self):
+        text, code = run_parts(["--help"], as_json=False)
+        self.assertEqual(code, 0)
+        self.assertIn("Then search it with parts.py --find-passages WORD...", " ".join(text.split()))
 
 
 if __name__ == "__main__":
