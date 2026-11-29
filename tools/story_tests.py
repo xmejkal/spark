@@ -50,6 +50,10 @@ AREA_NET_FOLDER = re.compile(r"tests/golden-([^/]+)/")
 GOLDEN_NET = "test_golden_%s"
 CONVERTER_FOLDER = "tools/circuit-to-wokwi/"
 CONVERTER_TEST = "test_converter"
+#: The agent's folder and the hook's test of it (P1398): a stem of the agent's (graph, model, runner) names other tests
+#: as a word, so its own rule picks it, and the venv's graph tests are quoted in the PR.
+AGENT_FOLDER = "servers/agent/"
+AGENT_TEST = "test_agent_frontend"
 #: The mutation tables and the ledger: test_ledger reads them, and it holds the PO's cap on critical rows (P1023).
 MUTATION_FOLDER = "tests/mutations/"
 LEDGER_TEST = "test_ledger"
@@ -175,6 +179,8 @@ def _tests_for(name, test_texts, golden_texts, walk):
         return {BENCH_NET}
     if name.startswith(CONVERTER_FOLDER):
         return {CONVERTER_TEST}
+    if name.startswith(AGENT_FOLDER):
+        return {AGENT_TEST}
     if name.startswith(MUTATION_FOLDER):
         return {LEDGER_TEST}
     area_net = AREA_NET_FOLDER.match(name)

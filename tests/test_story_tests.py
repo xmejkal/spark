@@ -84,6 +84,13 @@ class TheChangedFilesChooseTheTestsTest(unittest.TestCase):
     def test_the_converter_s_files_run_the_converter_s_test(self):
         self.assert_runs(chosen("tools/circuit-to-wokwi/lib/geometry.ts"), "test_converter")
 
+    def test_the_agents_files_run_the_agents_frontend_test_and_not_a_test_that_names_their_stem(self):
+        # P1398: by the stem rule graph.py would pick a test that says "graph", and the run would look green
+        tests = dict(TESTS, test_agent_frontend="", test_research="reads the graph of a part\n")
+        for name in ("servers/agent/spark_agent/graph.py", "servers/agent/README.md", "servers/agent/tests/test_plain.py"):
+            with self.subTest(name=name):
+                self.assert_runs(chosen(name, tests=tests), "test_agent_frontend")
+
     def test_a_mutation_table_and_the_ledger_run_test_ledger(self):
         # P1023: main went red when two PRs added critical rows past the PO's cap, and no story run read the tables.
         for name in ("tests/mutations/p1017-story-imports.json", "tests/mutations/ledger.jsonl"):
