@@ -74,4 +74,8 @@ TALL_ROW = Code("tall_row", "a tall module's pins are not in the outermost row t
 NO_FREE_HOLE_IN_ROW = Code("no_free_hole_in_row", "a pin's row keeps no free hole for a jumper (P412)",
                            "move the part, so that each pin's row keeps a free hole for a jumper")
 CODES.update({code: code.meaning for code in (LEFT_OF_BOUND, BODY_OFF_BOUNDS, TALL_ROW, NO_FREE_HOLE_IN_ROW)})
+#: A layout edit of a resistor (P1237 L3): its id is its order in the circuit, and its pinned row is known only at its place.
+RESISTOR_NOT_EDITABLE = Code("resistor_not_editable", "a resistor's place is not a layout edit: spark places it by the row "
+                             "it joins", "move the part %(part)s joins: spark puts the resistor's leg in that row")
+CODES[RESISTOR_NOT_EDITABLE] = RESISTOR_NOT_EDITABLE.meaning
 # --- end MVP ---
