@@ -195,7 +195,7 @@ writes:
 - a page with the breadboard, schematic and PCB in three tabs ([P271](https://github.com/xmejkal/spark/issues/307)). Since 2026-11-17, in a project folder, it is the flow page: each phase with its status word and a mark, then the three pictures ([P827](https://github.com/xmejkal/spark/issues/1185)). The breadboard stands in the page, with a key on each wire and part and a legend of its pads ([P949](https://github.com/xmejkal/spark/issues/1353))
 
 A rebuild keeps the parts, jumpers and resistors you moved in `breadboard.json`. It names those it cannot keep
-([P273](https://github.com/xmejkal/spark/issues/309), [P287](https://github.com/xmejkal/spark/issues/340)). A rebuild lists what to change on the bench, by each jumper's ends and color
+([P273](https://github.com/xmejkal/spark/issues/309), [P287](https://github.com/xmejkal/spark/issues/340)). `layout.py edit` moves or turns one part after one place check and keeps it in `.spark/layout-edits.json` for the next build: on 2026-11-29 it kept a moved button on the XIAO ESP32-C6, and the next build drew it there ([P1237](https://github.com/xmejkal/spark/issues/1790), [its keys](../agents/layout.md)). A rebuild lists what to change on the bench, by each jumper's ends and color
 ([P300](https://github.com/xmejkal/spark/issues/366)). The build names an end that the drawing joins differently from the circuit ([P279](https://github.com/xmejkal/spark/issues/317)). With
 `"board_only": true`, the build skips the parts, schematic, footprint and build stages and simulates the board alone,
 for firmware that uses only the board's own LED and button ([P236](https://github.com/xmejkal/spark/issues/233)). Where a fact is missing, the build names its stand-in in `board.tsx`: a placeholder outline in its

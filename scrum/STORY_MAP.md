@@ -20,7 +20,7 @@ one epic each. The rows below are read by release. The rows v0.10 to v0.12 are t
 | 7 | See it | `tsci dev`, Wokwi for VS Code (P65, P67) | — |
 | 8 | Simulate | `check_spine` → Wokwi (paid minutes) | — |
 | 9 | Firmware | `pins.py` only | nothing tests firmware against the board (P59, P74) |
-| 10 | **Breadboard** — through-hole parts, wired from a table, the firmware tested on it | `breadboard.md` from `/spark:build --keep` (P191): the parts and how to wire them | the safe deploy: the read-only bench (P228, done), the check and the gate in the core (P219), the flash through it (P215), `/spark:deploy` and `--json` (P213). Then the first walk to a lit LED (P100, round A); the bin's `bringup/01..06` after it (P73) |
+| 10 | **Breadboard** — through-hole parts, wired from a table, the firmware tested on it | `breadboard.md` from `/spark:build --keep` (P191): the parts and how to wire them. `layout.py show` gives the layout as data, and `layout.py edit` keeps a part you moved or turned for the next build (P1237 #1790, 2026-11-29) | the safe deploy: the read-only bench (P228, done), the check and the gate in the core (P219), the flash through it (P215), `/spark:deploy` and `--json` (P213). Then the first walk to a lit LED (P100, round A); the bin's `bringup/01..06` after it (P73) |
 | 11 | PCB and fab — offered once the breadboard works | `emit_board` → tscircuit, `fab.py`, `check_bom`, the review's fab gate | optional, and only after the circuit and the firmware are proven (a later version) |
 | 12 | Enclosure — 3D export, Fusion 360, printed parts | `tsci export -f glb` only | everything past the board's own model (a later version) |
 
@@ -42,7 +42,7 @@ generator. Steps 9–11 hold almost nothing from spark yet.
 | **4** | **Checks on two named projects** (stale: the old v1 is now the basic journey, v0.10; its open cards wait, none is in v0.10; the board's Slice is "4 Checks on two projects") | hobbyist | the documented example and irrigation: `check_spine` exits 0; `check_all` shows no `[FAIL]`; every `????` names its fact | **P64a** (#12), **P39** (#10), P38 (#9, closed), P78 (#14, closed), P80 (done), P83 (done), B13 (done), P43 (#11, closed), **P77** (#13) (its place is the council's) |
 | **5** | **A real stranger, to running firmware** | hobbyist, tested | a person outside the project, README only, own machine and board, keeps a diary nobody helps with; someone else scores it | R2.6 (#15, done); later, after v0.10: a stranger's first install |
 | **Live 0** | **Live on the board, the walking skeleton**: Claude runs a line of code on the PO's running board | hobbyist | on the bare XIAO C6 with P246's project, the PO types one grant in his terminal, and Claude's live call (sketch name `spark live --code ... --json`) reaches the board, cures a silent console after a power-on when one occurs, refuses the USB and flash pins, ends with the chosen reset, and keeps a log (`docs/discovery/2026-10-15-p235-live-on-board/story-map.md`) | P252 #263, P251 #264, P253 #265, P254 #266, P246 #260, P247 #267; beside it P256 #268, P255 #269; later P248 #270, P249 #271, P250 #272 |
-| **v0.13 and later** | **Later versions** — v0.13 is one core (P158 #94, on the board still in the Slice 1b), then a LangGraph spike (P417 #545) and a RAG spike (P419 #548) in the PO's big scheme of 2026-10-26, the rest one epic each: live on the board beyond Live 0 (P235 #224: WebREPL and OTA, D31), breadboard to perfboard to PCB, a board you can order, an enclosure, the store shared | hobbyist | one epic each, in the PO's words: [VISION.md's *Versions*](VISION.md#versions) | P79 (#16) stays the breadboard's epic, met by v0.10's walk |
+| **v0.13 and later** | **Later versions** — v0.13 is one core (P158 #94, on the board still in the Slice 1b), then a LangGraph spike (P417 #545) and a RAG spike (P419 #548) in the PO's big scheme of 2026-10-26, the rest one epic each: live on the board beyond Live 0 (P235 #224: WebREPL and OTA, D31), breadboard to perfboard to PCB, a board you can order, an enclosure, the store shared | hobbyist | one epic each, in the PO's words: [VISION.md's *Versions*](VISION.md#versions) | P79 (#16) stays the breadboard's epic, met by v0.10's walk. The epics of 2026-11-29 sit here for now, and the PO's order runs them before v0.10's walk ends: [the list below](#the-epics-of-2026-11-29-in-the-pos-order) |
 | **6** | **Shared, not copied** | everyone | the bin builds with spark's converter, and its CI runs every check against public spark; claims checked against their sources | **P32b** (bin #6), P64b (parked), P64c (parked), B12 (done) |
 
 **The PO, 2026-10-03 — an overview, not a process:** slice 1b comes straight after going public — *"we first need to make it
@@ -56,6 +56,22 @@ P102b to draw.
 **Team tools:** **P102** (#24), the tools chore, with its stories P102a–f and **P103** (#32); P919 (#1301), `bench.py show`, which lists each board on USB with the projects that use it (slice 0 of P917 #1298); P920 (#1302), `bench.py register` and `bench.py record`, with which a project that is not spark's records its deploys (slice 1 of P917). P921 (#1303) is `box.py` of pixel-games, which records each deploy through the launcher (pixel-games PR #114). **Desk lane:** **P72** (#31).
 **Parked** (each with what pulls it back, in the archive): P66, P68, P49, P50, R10, F1, F2, F5, P64b, P64c, P84, P86.
 **Merged:** P2 into P59, P70 into P102, P101 into P102e. **Deleted:** P17.
+
+### The epics of 2026-11-29, in the PO's order
+
+They sit in the row "v0.13 and later", because this file has no release before v0.10's walk ends. Their place in a
+release is open for the PO. His decisions set the order. His CV date moves the MCP App and LangGraph ahead of the
+walk (decision 1 on #1997, 09:51 CET). The walk's first sitting comes after the layout editor's first demo (16:37
+CET). LangGraph comes first, then keyword search, then embeddings, and the work in flight is finished first (#2004,
+20:55 CET and later). Agents and interfaces are not steps of the person's journey, so they show here, not in the
+README's "What works today" table.
+
+1. [P1393](https://github.com/xmejkal/spark/issues/1997), one frontend: the viewer, the layout editor, the MCP App and a local server, from the same shared code. Merged on 2026-11-29: show-layout, the place check and edit-layout (P1237 #1790, L1 to L3), and the core mask and CatalogueRunner (P1263 #1822, R1; P1402 #2009, R2). The viewer, the thin MCP server and the MCP App are draft spikes (PRs #2010, #2011, #2012). The PO's walk P100 (#6) has its first sitting after the editor's first demo.
+2. [P1398](https://github.com/xmejkal/spark/issues/2004), the LangGraph agent: a graph that runs spark's Operations through CatalogueRunner, with a fake model first and Claude once the PO sets a spending cap. For his job application, within a few weeks. The older spike P417 (#545) is still open beside it.
+3. [P1422](https://github.com/xmejkal/spark/issues/2039), the core fully separated: every journey step, the five design checks and the two file writers as Operations, and a page for code callers. It runs beside P1398 and carries on v0.13's one core (P158 #94, closed).
+4. [P1415](https://github.com/xmejkal/spark/issues/2032), search over the store: keywords first, then embeddings, on the same index and the same questions, so the two are compared. The older spike P419 (#548) is still open beside it.
+5. [P1423](https://github.com/xmejkal/spark/issues/2040), the record pipeline: every step from research to the kept record as an Operation, research that asks named sources from fast and cheap to slow and thorough, and a record quality check. Its first slices come after the keyword search, and a discovery and a full council come before any build. Its cards carry the board's Slice "10 The store", which has no row here.
+6. [P1416](https://github.com/xmejkal/spark/issues/2033), the AI engineering of spark's agents: tracing, evaluations and a measure across changes, found by a discovery first. It runs beside P1398 and P1415, and its place in the order is open.
 
 ### Journeys, by release
 
