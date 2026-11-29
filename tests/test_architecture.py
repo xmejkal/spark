@@ -717,7 +717,7 @@ class TheIdeaAreaTest(unittest.TestCase):
 
 def spark_areas_imported(tree):
     """P1378: the `X` of every `spark.X...` import in the tree, in each form: `from spark.X.m import`, `from spark.X
-    import`, `import spark.X.m` and `from spark import X`. (`measure.imports_of` names none of the last two.)"""
+    import`, `import spark.X.m` and `from spark import X`. (`measure.imports_of` misses the first and the third.)"""
     found = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -770,7 +770,7 @@ class TheCoreImportsNoAreaTest(unittest.TestCase):
         spark = ROOT / "scripts" / "spark"
         areas = {folder.name for folder in spark.iterdir() if (folder / "__init__.py").is_file()} - {"core"}
         self.assertTrue({"flow", "bench", "records"} <= areas, areas)
-        found = {path.name: sorted(spark_areas_imported(ast.parse(path.read_text())) & areas) for path in sorted((spark / "core").glob("*.py"))}
+        found = {path.name: sorted((spark_areas_imported(ast.parse(path.read_text())) | measure.imports_of(ast.parse(path.read_text()))) & areas) for path in sorted((spark / "core").glob("*.py"))}
         self.assertEqual({name: names for name, names in found.items() if names}, {})
 
 

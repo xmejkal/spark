@@ -116,8 +116,8 @@ class BreadboardSurface(Surface):
                 self.holes.append(Hole("%s.%d" % (rail, number), x, y, rail, 0))
         #: Each hole's cell is rounded from px, while px is still this board's truth: Wokwi's half board draws its rails up
         #: to 1.6 px off the columns and 1.3 px off the rows, and those holes go off the lattice in PR 8 (P1352).
-        left, top = min(hole.x for hole in self.holes), min(hole.y for hole in self.holes)
-        super().__init__([hole._replace(cell=(round((hole.x - left) / self.pitch), round((hole.y - top) / self.pitch)))
+        left, least_y = min(hole.x for hole in self.holes), min(hole.y for hole in self.holes)
+        super().__init__([hole._replace(cell=(round((hole.x - left) / self.pitch), round((hole.y - least_y) / self.pitch)))
                           for hole in self.holes])
         self.terminal = [hole for hole in self.holes if hole.column]
         self.rails = list(board["rails_y"])

@@ -321,7 +321,7 @@ classDiagram
 | --- | --- | --- |
 | `drawing.py:543-595`: `WokwiBreadboardDiagram` | `breadboard/wokwi_diagram.py` | `drawing.py` has 599 of 600 lines [E `wc -l`, tools/measure.py:242] |
 | `drawing.py:596-599`: `_round_px` | a leaf module of the breadboard area, public | the router must not import a Renderer [E wire_routing.py:27] |
-| `drawing.py:28`, `:106-148`, `:189-208` | `layout/surface.py` | `Hole` keeps `x y column` until PR 8; from then `BreadboardHole` holds them in the breadboard area. PR 4 (P1378) moved `Surface(holes)` and `HoleLedger` only, and the breadboard's half of `:106-148` stays in `drawing.py` as `BreadboardSurface`, as "The Surface" says |
+| `drawing.py:28`, `:106-148`, `:189-208` | `layout/surface.py` | `Hole` keeps `x y column` until PR 8; from then `BreadboardHole` holds them in the breadboard area. PR 4 (P1378) moved `Hole`, `Surface(holes)` and `HoleLedger` only, and the breadboard's half of `:106-148` stays in `drawing.py` as `BreadboardSurface`, as "The Surface" says |
 | `drawing.py:85`: `NotDrawnError` | `layout/layout_codes.py`, as `LayoutError` | one class; the old name stays in `drawing.py` until N-K |
 | `drawing.py:209-226`: `claim_free_hole`, `claim_free_group` | a ledger of the breadboard area that extends `HoleLedger` | stays breadboard, with its px and its words "row" and "breadboard" |
 | `drawing.py:229-325` | `layout/placement.py`, `layout/footprint.py` | the breadboard's bounds become its `allowed` |

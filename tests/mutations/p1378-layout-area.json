@@ -20,8 +20,8 @@
  {
   "file": "scripts/spark/breadboard/drawing.py",
   "name": "P1378: a cell is (row, column), not (column, row) (test_layout_surface.TheHoleCellTest)",
-  "find": "cell=(round((hole.x - left) / self.pitch), round((hole.y - top) / self.pitch))",
-  "replace": "cell=(round((hole.y - top) / self.pitch), round((hole.x - left) / self.pitch))"
+  "find": "cell=(round((hole.x - left) / self.pitch), round((hole.y - least_y) / self.pitch))",
+  "replace": "cell=(round((hole.y - least_y) / self.pitch), round((hole.x - left) / self.pitch))"
  },
  {
   "file": "scripts/spark/layout/surface.py",

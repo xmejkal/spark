@@ -83,7 +83,7 @@ class TheHoleCellTest(unittest.TestCase):
     def test_the_terminal_holes_hold_the_cells_too(self):
         surface = drawing.BreadboardSurface.load_full()
         self.assertEqual((surface.terminal[0].name, surface.terminal[0].cell), ("1t.a", (0, 4)))
-        self.assertEqual(surface.by_gap[0].cell, surface.terminal[surface.terminal.index(surface.by_gap[0])].cell)
+        self.assertEqual(surface.by_gap[0].cell, (0, 11))
 
 
 if __name__ == "__main__":
