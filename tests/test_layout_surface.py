@@ -64,5 +64,27 @@ class TheHoleLedgerTest(unittest.TestCase):
         self.assertIsNone(Hole("1t.a", 0, 0, "1t", 1).cell)
 
 
+class TheHoleCellTest(unittest.TestCase):
+    """P1378: a hole's cell is its (column, row) in whole pitches from the least x and y of its surface."""
+
+    def test_wokwi_s_half_board_has_each_hole_in_its_own_cell(self):
+        surface = drawing.WokwiGeometry.load().surface
+        cells = {hole.name: hole.cell for hole in surface.holes}
+        self.assertEqual((len(cells), len(set(cells.values()))), (400, 400))
+        self.assertEqual((cells["1t.a"], cells["tp.1"], cells["bn.1"]), ((0, 4), (1, 0), (1, 19)))
+
+    def test_spark_s_full_board_has_each_hole_at_its_cell_times_the_pitch(self):
+        surface = drawing.BreadboardSurface.load_full()
+        self.assertEqual(len(surface.holes), 830)
+        for hole in surface.holes:
+            self.assertAlmostEqual(hole.x, hole.cell[0] * 9.6 + 26, delta=1e-9)
+            self.assertAlmostEqual(hole.y, hole.cell[1] * 9.6 + 12.6, delta=1e-9)
+
+    def test_the_terminal_holes_hold_the_cells_too(self):
+        surface = drawing.BreadboardSurface.load_full()
+        self.assertEqual((surface.terminal[0].name, surface.terminal[0].cell), ("1t.a", (0, 4)))
+        self.assertEqual(surface.by_gap[0].cell, surface.terminal[surface.terminal.index(surface.by_gap[0])].cell)
+
+
 if __name__ == "__main__":
     unittest.main()

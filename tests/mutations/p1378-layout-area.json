@@ -1,0 +1,32 @@
+[
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1378: NotDrawnError is a subclass of LayoutError again, so a library raise slips past its old name (test_layout_surface.TheLayoutErrorTest, test_breadboard_layout)",
+  "find": "NotDrawnError = LayoutError",
+  "replace": "NotDrawnError = type(\"NotDrawnError\", (LayoutError,), {})"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1378: the top of the lattice is the first hole's y, not the least (test_layout_surface.TheHoleCellTest)",
+  "find": "min(hole.y for hole in self.holes)",
+  "replace": "self.holes[0].y"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1378: a column's cell is cut, not rounded, so a rail hole 1.6 px off falls a cell short (test_layout_surface.TheHoleCellTest)",
+  "find": "round((hole.x - left) / self.pitch)",
+  "replace": "int((hole.x - left) / self.pitch)"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1378: a cell is (row, column), not (column, row) (test_layout_surface.TheHoleCellTest)",
+  "find": "cell=(round((hole.x - left) / self.pitch), round((hole.y - top) / self.pitch))",
+  "replace": "cell=(round((hole.y - top) / self.pitch), round((hole.x - left) / self.pitch))"
+ },
+ {
+  "file": "scripts/spark/layout/surface.py",
+  "name": "P1378: the layout library imports a kind of board (test_architecture.TheLayoutAreaTest; test_layout_surface is a near test that misses it, the whole suite decides)",
+  "find": "import collections\n",
+  "replace": "import collections\nfrom spark.breadboard import breadboard_codes  # noqa: F401\n"
+ }
+]
