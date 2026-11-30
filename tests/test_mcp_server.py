@@ -26,13 +26,13 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by its stem, as tools/mutate.py imports it
 
 import calls  # noqa: E402
-from check_commit import mcp_python  # noqa: E402  (the one venv Python the gate names)
+from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 
 GOLDEN = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
 #: The venv is in the default store: a test process runs with a scratch SPARK_HOME (store.py), never the person's.
-VENV_PYTHON = mcp_python()
+VENV_PYTHON = venv_python()
 
 
 def cli_envelope(project):
@@ -86,17 +86,39 @@ class SparkSideTest(ScratchStore):
         self.assertLess(len(text), len(json.dumps(structured)) // 2)
         self.assertNotIn(str(self.store.name), text)
 
-    def test_a_call_with_no_project_is_refused_with_a_fix_and_never_reads_the_working_folder(self):
+    def test_a_call_with_no_absolute_project_is_refused_with_a_fix_and_never_reads_the_working_folder(self):
         here = os.getcwd()
         os.chdir(str(GOLDEN))
         self.addCleanup(os.chdir, here)
-        for given in (None, {}, {"project": ""}):
+        for given in (None, {}, {"project": ""}, {"project": "."}, {"project": "button-light-xiao"}, {"project": "../x"}, {"project": 7}):
             with self.subTest(given=given):
                 text, structured, is_error = calls.result_of("show-layout", given)
                 self.assertTrue(is_error)
                 self.assertEqual(structured["status"], "could-not-run")
                 self.assertIsNone(structured["data"])
                 self.assertIn("project", structured["unchecked"][0]["fix"])
+
+    def test_the_refusal_goes_through_the_core_so_the_core_masks_it(self):
+        envelope = calls.runner().run("show-layout", {"project": "."}).envelope
+        self.assertEqual(envelope["unchecked"][0]["code"], "bad_argument")
+        self.assertEqual(envelope["tool"], calls.TOOL)
+
+    def test_the_list_says_project_has_no_default_and_never_lists_svg(self):
+        properties = calls.listed()[0]["inputSchema"]["properties"]
+        self.assertNotIn("default", properties["project"])
+        self.assertNotIn("default: here", properties["project"]["description"])
+        self.assertNotIn("svg", properties)
+
+    def test_a_call_that_says_svg_false_still_gets_the_picture_the_server_sets_itself(self):
+        _, structured, is_error = calls.result_of("show-layout", {"project": str(GOLDEN), "svg": False})
+        self.assertFalse(is_error)
+        self.assertIn("<svg", structured["data"]["svg"])
+
+    def test_the_policy_sets_svg_for_the_app_s_operations_only(self):
+        policy = calls.policy()
+        self.assertEqual(policy.values_for("show-layout", {"project": "/p"}), {"project": "/p", "svg": True})
+        self.assertEqual(policy.values_for("edit-layout", {"project": "/p"}), {"project": "/p"})
+        self.assertEqual(policy.values_for("show-layout", None), None)
 
     def test_a_project_that_is_not_built_is_an_error_whose_finding_the_app_can_show(self):
         text, structured, is_error = calls.result_of("show-layout", {"project": self.store.name})
@@ -110,6 +132,9 @@ class SparkSideTest(ScratchStore):
                 _, structured, is_error = calls.result_of(name, {"project": str(GOLDEN)})
                 self.assertTrue(is_error)
                 self.assertEqual((structured["status"], structured["unchecked"][0]["code"]), ("could-not-run", "not_served"))
+
+    def test_resources_are_listed_over_the_app_files_of_the_map(self):
+        self.assertEqual(list(dict.fromkeys(calls.APP_FOR.values())), [calls.APP_URI])
 
     def test_the_app_is_served_for_its_uri_only(self):
         with self.assertRaises(ValueError):
@@ -205,8 +230,13 @@ class RoundTripTest(ScratchStore):
         self.assertEqual(contents["mimeType"], calls.APP_MIME)
         self.assertEqual(contents["text"], calls.APP_HTML.read_text(encoding="utf-8"))
 
-    def test_an_unknown_resource_is_an_error(self):
-        self.assertIn("error", self.client.request("resources/read", {"uri": "ui://spark/other.html"}))
+    def test_an_unknown_resource_is_resource_not_found(self):
+        frame = self.client.request("resources/read", {"uri": "ui://spark/other.html"})
+        self.assertEqual(frame["error"]["code"], -32002)
+
+    def test_resources_read_answers_with_the_uri_asked_for(self):
+        contents = self.client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
+        self.assertEqual(contents["uri"], calls.APP_URI)
 
     def test_tools_call_gives_text_without_the_svg_and_the_whole_envelope_as_structured_content(self):
         result = self.client.request("tools/call", {"name": "show-layout", "arguments": {"project": str(GOLDEN)}})["result"]
