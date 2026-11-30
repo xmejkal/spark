@@ -55,12 +55,12 @@ SPARK = board.to_items(project(
     node(15, "R2.6 — A fourth cold test", "Idea", waiting="the PO", since="2026-10-05"),
     {"content": {}, "status": None}))
 BIN = board.to_items(project(node(1, "B1 — Identify the audio module", "Idea", waiting="the PO", since="2026-09-25")))
-# Spark's seven cards in flight are the cap (P146, P978, P1037); an eighth, flying on the bin's board, breaks it.
+# Spark's eight cards in flight are the cap (P146, P978, P1037, the PO 2026-11-30); a ninth, flying on the bin's board, breaks it.
 SPARK_AT_THE_CAP = board.to_items(project(node(1, "P1 — a", "Discovery"), node(2, "P2 — b", "Design"),
                                           node(3, "P3 — c", "Build"), node(4, "P4 — d", "Review"),
                                           node(5, "P5 — f", "Build"), node(6, "P6 — g", "Build"),
-                                          node(7, "P7 — h", "Review")))
-BIN_EIGHTH = board.to_items(project(node(19, "B19 — e", "Build")))
+                                          node(7, "P7 — h", "Review"), node(8, "P8 — i", "Build")))
+BIN_NINTH = board.to_items(project(node(19, "B19 — e", "Build")))
 
 
 class FixedToday(dt.date):
@@ -168,14 +168,14 @@ class TheCoreTest(unittest.TestCase):
         self.assertIn("  in flight: Build P1 (#1) 2 d (expedite), Design P2 (#2) 2 d", lines)
 
     def test_a_bench_session_is_listed_and_marked_though_the_flight_total_leaves_it_out(self):
-        # Seven cards are the cap; the bin's bench card is an eighth in the list and not in the count, on purpose
+        # Eight cards are the cap; the bin's bench card is a ninth in the list and not in the count, on purpose
         # (check_backlog.BENCH: the PO's own hands sit outside the limits), so the line says why the two differ.
         bench = board.to_items(project(node(7, "B7 — c", "Build", labels=("bench",))))
         lines = board.status_lines([("spark", SPARK_AT_THE_CAP), ("bin", bench)], [], [], set(), TODAY)
         self.assertEqual(lines[:2], [
-            "spark — 7 open, the limits hold · trial check 2026-11-02",
+            "spark — 8 open, the limits hold · trial check 2026-11-02",
             "  in flight: Discovery P1 (#1) 2 d, Design P2 (#2) 2 d, Build P3 (#3) 2 d, Review P4 (#4) 2 d, Build P5 (#5) 2 d, "
-            "Build P6 (#6) 2 d, Review P7 (#7) 2 d, bin Build B7 (#7) 2 d (bench)"])
+            "Build P6 (#6) 2 d, Review P7 (#7) 2 d, Build P8 (#8) 2 d, bin Build B7 (#7) 2 d (bench)"])
 
     def test_a_card_in_flight_that_waits_on_the_po_is_marked_and_one_that_waits_on_hardware_is_not(self):
         # P928's first slice: the gate counts such a card apart (check_backlog.waits_apart), so the line says which they are.
@@ -276,12 +276,12 @@ class TheCoreTest(unittest.TestCase):
             "  ! the day of 2026-10-06 has no close — write it first"])
 
     def test_the_status_counts_the_bin_s_cards_in_the_same_flight_total(self):
-        lines = board.status_lines([("spark", SPARK_AT_THE_CAP), ("bin", BIN_EIGHTH)], [], [], set(), TODAY)
+        lines = board.status_lines([("spark", SPARK_AT_THE_CAP), ("bin", BIN_NINTH)], [], [], set(), TODAY)
         self.assertEqual(lines[:3], [
-            "spark — 7 open, 1 problem(s) · trial check 2026-11-02",
-            "  ! In flight (spark) holds 8 (#1, #2, #3, #4, #5, #6, #7, bin #19) — its limit is 7: the spark lane finishes one before starting another",
+            "spark — 8 open, 1 problem(s) · trial check 2026-11-02",
+            "  ! In flight (spark) holds 9 (#1, #2, #3, #4, #5, #6, #7, #8, bin #19) — its limit is 8: the spark lane finishes one before starting another",
             "  in flight: Discovery P1 (#1) 2 d, Design P2 (#2) 2 d, Build P3 (#3) 2 d, Review P4 (#4) 2 d, Build P5 (#5) 2 d, "
-            "Build P6 (#6) 2 d, Review P7 (#7) 2 d, bin Build B19 (#19) 2 d"])
+            "Build P6 (#6) 2 d, Review P7 (#7) 2 d, Build P8 (#8) 2 d, bin Build B19 (#19) 2 d"])
 
     def test_the_status_says_when_the_bin_board_was_not_given(self):
         lines = board.status_lines([("spark", SPARK)], [], [], set(), TODAY)
@@ -328,9 +328,9 @@ class TheCoreTest(unittest.TestCase):
 
     def test_a_close_is_at_risk_when_the_bin_s_cards_break_the_flight_total(self):
         # The close reads the verdict the status prints (the session-status design: no second rule).
-        state, _ = board.close_update("eight in flight", [("spark", SPARK_AT_THE_CAP), ("bin", BIN_EIGHTH)], set(), TODAY, TODAY)
+        state, _ = board.close_update("nine in flight", [("spark", SPARK_AT_THE_CAP), ("bin", BIN_NINTH)], set(), TODAY, TODAY)
         self.assertEqual(state, "AT_RISK")
-        state, _ = board.close_update("seven in flight", [("spark", SPARK_AT_THE_CAP), ("bin", [])], set(), TODAY, TODAY)
+        state, _ = board.close_update("eight in flight", [("spark", SPARK_AT_THE_CAP), ("bin", [])], set(), TODAY, TODAY)
         self.assertEqual(state, "ON_TRACK")
 
     def test_status_offline_says_why_and_exits_zero(self):
@@ -880,12 +880,12 @@ class TheMoveTest(unittest.TestCase):
     def test_a_fifth_card_into_spark_s_build_is_not_refused(self):
         self.assertEqual(self.refusals(boards_of(*(card(n, "Build") for n in range(1, 5)), card(6, "Ready")), 6, "Build"), [])
 
-    def test_an_eighth_card_into_spark_s_flight_is_refused(self):
+    def test_a_ninth_card_into_spark_s_flight_is_refused(self):
         boards = boards_of(card(1, "Discovery"), card(2, "Design"), card(3, "Build"), card(4, "Review"),
-                           card(5, "Build"), card(6, "Build"), card(7, "Review"), card(8, "Ready"))
-        said = self.refusals(boards, 8, "Build")
+                           card(5, "Build"), card(6, "Build"), card(7, "Review"), card(8, "Build"), card(9, "Ready"))
+        said = self.refusals(boards, 9, "Build")
         self.assertEqual(len(said), 1)
-        self.assertTrue(said[0].startswith("In flight (spark) holds 8"), said)
+        self.assertTrue(said[0].startswith("In flight (spark) holds 9"), said)
 
     def test_a_fourth_card_into_review_is_refused_across_both_lanes(self):
         boards = boards_of(card(1, "Review"), card(2, "Review", slice_="pixel-games"), card(3, "Review"), card(4, "Build"))
@@ -929,7 +929,7 @@ class TheMoveTest(unittest.TestCase):
         self.assertTrue(board.names_card(1488, "Build (spark) holds 2 (#1, #1488) — its limit is 5"))
         self.assertTrue(board.names_card(1488, "#1488 P1021 — x: on no slice of the story map"))
         self.assertFalse(board.names_card(1488, "Build (spark) holds 2 (#1, #14880) — its limit is 5"))
-        self.assertFalse(board.names_card(1488, "In flight (spark) holds 8 (#1, bin #1488) — its limit is 7"))
+        self.assertFalse(board.names_card(1488, "In flight (spark) holds 9 (#1, bin #1488) — its limit is 8"))
         self.assertFalse(board.names_card(148, "#1488 P1021 — x: on no slice of the story map"))
 
     def test_a_card_of_another_repository_with_the_same_number_or_none_is_not_found(self):
@@ -1069,10 +1069,10 @@ class TheMoveTest(unittest.TestCase):
 
     def test_the_bin_s_cards_fill_spark_s_flight_for_the_move(self):
         spark = (card(1, "Discovery"), card(2, "Design"), card(3, "Build"), card(4, "Review"), card(5, "Build"),
-                 card(7, "Review"), card(6, "Ready"))
+                 card(7, "Review"), card(8, "Build"), card(6, "Ready"))
         said = self.refusals(boards_of(*spark, bin_cards=[card(19, "Build")]), 6, "Build")
         self.assertEqual(len(said), 1)
-        self.assertTrue(said[0].startswith("In flight (spark) holds 8 (#1, #2, #3, #4, #5, #7, #6, bin #19)"), said)
+        self.assertTrue(said[0].startswith("In flight (spark) holds 9 (#1, #2, #3, #4, #5, #7, #8, #6, bin #19)"), said)
 
     def test_a_flight_over_its_limit_with_the_bin_s_cards_does_not_refuse_a_move_inside_it(self):
         spark = (card(1, "Discovery"), card(2, "Design"), card(3, "Build"), card(4, "Review"), card(5, "Build"),

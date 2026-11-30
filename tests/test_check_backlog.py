@@ -68,7 +68,7 @@ import board_read  # noqa: E402
 import check_backlog  # noqa: E402
 
 BODY = "### Needed by\n\n%s\n\n### Value proven by\n\nx\n\n### Proof\n\n_No response_\n"
-IN_FLIGHT_SAYS = "its limit is 7: the spark lane finishes one before starting another"
+IN_FLIGHT_SAYS = "its limit is 8: the spark lane finishes one before starting another"
 #: A draft on a board, as board_read.QUERY answers it: no issue content, a Status all the same.
 DRAFT = {"content": {}, "status": {"name": "Build", "updatedAt": "2026-11-13T10:00:00Z"}, "slice": None, "waitingOn": None,
          "waitingSince": None}
@@ -81,10 +81,10 @@ def item(number, status="Ready", slice_="10 The store", needed="the PO's walking
             "content": {"number": number, "title": "P%d — x" % number, "body": BODY % needed, "repository": repository}}
 
 
-def seven():
-    """Spark's flight at its limit of 7 (P1037), each stage within its own, with room left for the sound lane's: 1 in Discovery, 1 in Design, 3 in Build, 2 in Review."""
+def eight():
+    """Spark's flight at its limit of 8 (P1037; the PO, 2026-11-30: 8), each stage within its own, with room left for the sound lane's: 1 in Discovery, 1 in Design, 4 in Build, 2 in Review."""
     return [item(1, "Discovery"), item(2, "Design"), item(3, "Build"), item(4, "Build"), item(5, "Build"),
-            item(6, "Review"), item(7, "Review")]
+            item(6, "Build"), item(7, "Review"), item(8, "Review")]
 
 
 def as_node(entry):
@@ -257,14 +257,14 @@ class TheBacklogCheckTest(unittest.TestCase):
         self.assertEqual(said, ["Build (spark) holds 6 (#1, #2, #3, #4, #5, #6) — its limit is 5: finish one before starting another"])
 
     def test_each_lane_has_its_own_flight_and_both_full_pass(self):
-        # P918 (the PO, 2026-11-18: "A flight total per lane"): spark flies 7 (P1037) and sound 2. On one total of 7 this board failed.
-        spark = seven()
+        # P918 (the PO, 2026-11-18: "A flight total per lane"): spark flies 8 (the PO, 2026-11-30) and sound 2. On one total of 8 this board failed.
+        spark = eight()
         sound = [item(10, "Discovery", slice_="pixel-games"), item(11, "Build", slice_="graphics library")]
         self.assertEqual(check_backlog.problems(spark + sound), [])
 
-    def test_a_full_sound_lane_does_not_fail_beside_seven_spark_cards(self):
+    def test_a_full_sound_lane_does_not_fail_beside_eight_spark_cards(self):
         sound = [item(10, "Discovery", slice_="pixel-games"), item(11, "Build", slice_="graphics library")]
-        self.assertEqual(check_backlog.problems(seven() + sound), [])
+        self.assertEqual(check_backlog.problems(eight() + sound), [])
 
     def test_a_third_sound_card_in_flight_is_named_with_its_lane(self):
         sound = [item(10, "Discovery", slice_="pixel-games"), item(11, "Design", slice_="pixel-games"),
@@ -273,19 +273,19 @@ class TheBacklogCheckTest(unittest.TestCase):
                          ["In flight (sound) holds 3 (#10, #11, #12) — its limit is 2: the sound lane finishes one before "
                           "starting another"])
 
-    def test_an_eighth_spark_card_in_flight_is_named_with_its_lane_and_sound_s_cards_are_not_in_it(self):
-        spark = seven()
+    def test_a_ninth_spark_card_in_flight_is_named_with_its_lane_and_sound_s_cards_are_not_in_it(self):
+        spark = eight()
         self.assertEqual(check_backlog.problems(spark + [item(10, "Review", slice_="pixel-games")]), [])
-        spark.append(item(8, "Build"))
+        spark.append(item(9, "Build"))
         self.assertEqual(check_backlog.problems(spark + [item(10, "Review", slice_="pixel-games")]),
-                         ["In flight (spark) holds 8 (#1, #2, #3, #4, #5, #6, #7, #8) — " + IN_FLIGHT_SAYS])
+                         ["In flight (spark) holds 9 (#1, #2, #3, #4, #5, #6, #7, #8, #9) — " + IN_FLIGHT_SAYS])
 
     def test_a_card_with_no_slice_flies_in_the_spark_lane(self):
         spark = [item(1, "Discovery"), item(2, "Design"), item(3, "Build"), item(7, "Build"), item(8, "Review"),
-                 item(9, "Design"), item(4, "Review", slice_="pixel-games")]
+                 item(9, "Design"), item(4, "Review", slice_="pixel-games"), item(10, "Build")]
         self.assertEqual(check_backlog.problems(spark + [item(5, "Discovery", slice_=None)]), [])
         self.assertEqual(check_backlog.problems(spark + [item(5, "Discovery", slice_=None), item(6, "Build")]),
-                         ["In flight (spark) holds 8 (#1, #2, #3, #7, #8, #9, #5, #6) — " + IN_FLIGHT_SAYS])
+                         ["In flight (spark) holds 9 (#1, #2, #3, #7, #8, #9, #10, #5, #6) — " + IN_FLIGHT_SAYS])
 
     def test_a_bin_card_flies_in_the_spark_lane_whatever_its_slice(self):
         # The bin's board has no sound slice today; the rule does not lean on that (P918: a bin card is spark's).
@@ -293,16 +293,16 @@ class TheBacklogCheckTest(unittest.TestCase):
         on_a_sound_slice = item(19, "Build", slice_="pixel-games")
         self.assertEqual(check_backlog.lane_of(dict(on_a_sound_slice, board=check_backlog.BIN_BOARD)).name, "spark")
         self.assertEqual(check_backlog.problems(sound, bin_items=[on_a_sound_slice]), [])
-        self.assertEqual(check_backlog.problems(seven(), bin_items=[on_a_sound_slice]),
-                         ["In flight (spark) holds 8 (#1, #2, #3, #4, #5, #6, #7, bin #19) — " + IN_FLIGHT_SAYS])
+        self.assertEqual(check_backlog.problems(eight(), bin_items=[on_a_sound_slice]),
+                         ["In flight (spark) holds 9 (#1, #2, #3, #4, #5, #6, #7, #8, bin #19) — " + IN_FLIGHT_SAYS])
 
     def test_an_expedite_lends_its_own_lane_s_flight_one_place_and_the_other_none(self):
         rushed = item(12, "Review", slice_="pixel-games", labels=("story", "expedite"))
         sound = [item(10, "Discovery", slice_="pixel-games"), item(11, "Build", slice_="graphics library")]
         self.assertEqual(check_backlog.problems(sound + [rushed]), [])
-        spark = seven() + [item(8, "Build")]
+        spark = eight() + [item(9, "Build")]
         self.assertEqual(check_backlog.problems(spark + [rushed]),
-                         ["In flight (spark) holds 8 (#1, #2, #3, #4, #5, #6, #7, #8) — " + IN_FLIGHT_SAYS])
+                         ["In flight (spark) holds 9 (#1, #2, #3, #4, #5, #6, #7, #8, #9) — " + IN_FLIGHT_SAYS])
 
     # P928's first slice (the PO, 2026-11-19: "optimize the board and lets go"): a card in a working stage that waits on
     # the PO leaves its stage limit and its lane's flight, and counts in its lane's waiting total, 2 for each lane.
@@ -416,12 +416,12 @@ class TheBacklogCheckTest(unittest.TestCase):
         self.assertEqual(said, ["#8 P8 — x: no `Needed by` — W14: an item names the design that needs it",
                                 "#8 P8 — x: on no slice of the story map"])
 
-    def test_seven_in_flight_is_the_cap_and_passes(self):
-        self.assertEqual(check_backlog.problems(seven()), [])
+    def test_eight_in_flight_is_the_cap_and_passes(self):
+        self.assertEqual(check_backlog.problems(eight()), [])
 
     def test_eight_in_flight_is_too_many_even_with_no_stage_over_its_limit(self):
-        self.assertEqual(check_backlog.problems(seven() + [item(8, "Build")]),
-                         ["In flight (spark) holds 8 (#1, #2, #3, #4, #5, #6, #7, #8) — " + IN_FLIGHT_SAYS])
+        self.assertEqual(check_backlog.problems(eight() + [item(9, "Build")]),
+                         ["In flight (spark) holds 9 (#1, #2, #3, #4, #5, #6, #7, #8, #9) — " + IN_FLIGHT_SAYS])
 
     def test_an_epic_in_discovery_or_design_rides_on_its_stories(self):
         # R9's experiment A (the PO, 2026-10-18, broad form): an epic takes no slot in any stage. An epic and two
@@ -435,14 +435,14 @@ class TheBacklogCheckTest(unittest.TestCase):
                                                          item(3, stage), item(4, stage)]),
                                  ["%s holds 3 (#2, #3, #4) — its limit is 2: finish one before starting another" % stage])
 
-    def test_an_epic_in_discovery_is_not_an_eighth_card_in_flight(self):
-        # Seven stories fill the flight; the epic beside them is no eighth. Before R9 this board failed (P136 and P94).
+    def test_an_epic_in_discovery_is_not_a_ninth_card_in_flight(self):
+        # Eight stories fill the flight; the epic beside them is no ninth. Before R9 this board failed (P136 and P94).
         stories = [item(2, "Discovery"), item(3, "Discovery"), item(4, "Design"), item(5, "Design"), item(6, "Build"),
-                   item(7, "Build"), item(8, "Review")]
+                   item(7, "Build"), item(8, "Review"), item(10, "Review")]
         self.assertEqual(check_backlog.problems([item(1, "Discovery", labels=("epic",))] + stories), [])
-        # The other side: an eighth story beside the epic is still named.
+        # The other side: a ninth story beside the epic is still named.
         self.assertEqual(check_backlog.problems([item(1, "Discovery", labels=("epic",))] + stories + [item(9, "Build")]),
-                         ["In flight (spark) holds 8 (#2, #3, #4, #5, #6, #7, #8, #9) — " + IN_FLIGHT_SAYS])
+                         ["In flight (spark) holds 9 (#2, #3, #4, #5, #6, #7, #8, #10, #9) — " + IN_FLIGHT_SAYS])
 
     def test_an_epic_in_ready_is_not_counted_there(self):
         # An epic counts in no stage (R9's experiment A), and Ready is a queue, not work.
@@ -486,7 +486,7 @@ class TheBacklogCheckTest(unittest.TestCase):
                          ["2 cards labelled expedite (#1, #3) — one at a time, on the PO's word"])
 
     def test_an_expedite_lets_eight_fly(self):
-        cards = seven() + [item(9, "Build", labels=("story", "expedite"))]
+        cards = eight() + [item(9, "Build", labels=("story", "expedite"))]
         self.assertEqual(check_backlog.problems(cards), [])
 
     def test_an_expedite_epic_in_build_is_not_the_work_and_allows_nothing(self):
@@ -527,8 +527,8 @@ class TheBacklogCheckTest(unittest.TestCase):
 
     def test_the_bin_s_cards_in_flight_count_in_the_same_total(self):
         bin_cards = [item(19, "Build")]
-        said = check_backlog.problems(seven(), bin_items=bin_cards)
-        self.assertEqual(said, ["In flight (spark) holds 8 (#1, #2, #3, #4, #5, #6, #7, bin #19) — its limit is 7: the spark lane finishes one before starting another"])
+        said = check_backlog.problems(eight(), bin_items=bin_cards)
+        self.assertEqual(said, ["In flight (spark) holds 9 (#1, #2, #3, #4, #5, #6, #7, #8, bin #19) — its limit is 8: the spark lane finishes one before starting another"])
 
     def test_the_bin_s_cards_do_not_fill_spark_s_stages(self):
         said = check_backlog.problems([item(n, "Build") for n in range(1, 6)], bin_items=[item(19, "Build")])
@@ -538,9 +538,9 @@ class TheBacklogCheckTest(unittest.TestCase):
         self.assertEqual(check_backlog.problems([item(1, "Build")], bin_items=None), [])
 
     def test_the_bin_s_cards_outside_a_working_stage_or_riding_on_a_story_do_not_fly(self):
-        # Spark's seven are the cap. Not one of the bin's six is an eighth: a card in Idea, Ready or Done is no work in flight,
+        # Spark's eight are the cap. Not one of the bin's six is a ninth: a card in Idea, Ready or Done is no work in flight,
         # neither is one with no Status, a task under its story rides on it, and an epic in Build is its stories' (counts()).
-        spark = seven()
+        spark = eight()
         bin_cards = [item(20, "Idea"), item(21, "Ready"), item(22, "Done"), item(23, None),
                      item(24, "Build", labels=("task",), parent=19), item(25, "Build", labels=("epic",))]
         self.assertEqual(check_backlog.problems(spark, bin_items=bin_cards), [])
@@ -550,7 +550,7 @@ class TheBacklogCheckTest(unittest.TestCase):
         self.assertEqual(check_backlog.problems([], bin_items=[item(19, "Ready", slice_=None, needed="")]), [])
 
     def test_a_bin_expedite_lends_the_flight_its_one_extra_place(self):
-        spark = seven()
+        spark = eight()
         self.assertEqual(check_backlog.problems(spark, bin_items=[item(19, "Build", labels=("story", "expedite"))]), [])
 
     def test_a_bin_expedite_lends_none_of_spark_s_stages_a_place(self):
@@ -564,32 +564,32 @@ class TheBacklogCheckTest(unittest.TestCase):
         self.assertEqual(said, ["2 cards labelled expedite (#1, bin #19) — one at a time, on the PO's word"])
 
     def test_two_expedites_in_the_flight_across_both_boards_get_no_extra_place(self):
-        spark = seven()
+        spark = eight()
         spark[4] = item(5, "Build", labels=("story", "expedite"))
         said = check_backlog.problems(spark, bin_items=[item(19, "Build", labels=("story", "expedite"))])
         self.assertEqual(said, ["2 cards labelled expedite (#5, bin #19) — one at a time, on the PO's word",
-                                "In flight (spark) holds 8 (#1, #2, #3, #4, #5, #6, #7, bin #19) — its limit is 7: the spark lane finishes one before starting another"])
+                                "In flight (spark) holds 9 (#1, #2, #3, #4, #5, #6, #7, #8, bin #19) — its limit is 8: the spark lane finishes one before starting another"])
 
     def test_a_done_bin_card_keeps_its_label_and_is_not_counted_as_an_expedite(self):
         finished = item(19, "Done", labels=("story", "expedite"))
         self.assertEqual(check_backlog.problems([item(1, "Build", labels=("story", "expedite"))], bin_items=[finished]), [])
 
-    def test_the_bin_s_eighth_card_flies_in_every_working_stage_but_an_epic_does_not(self):
-        spark = seven()
+    def test_the_bin_s_ninth_card_flies_in_every_working_stage_but_an_epic_does_not(self):
+        spark = eight()
         for stage in ("Discovery", "Design", "Build", "Review"):
             with self.subTest(status=stage):
                 self.assertEqual(check_backlog.problems(spark, bin_items=[item(19, stage)]),
-                                 ["In flight (spark) holds 8 (#1, #2, #3, #4, #5, #6, #7, bin #19) — its limit is 7: the spark lane finishes one before starting another"])
+                                 ["In flight (spark) holds 9 (#1, #2, #3, #4, #5, #6, #7, #8, bin #19) — its limit is 8: the spark lane finishes one before starting another"])
         # R9's experiment A: the bin's epic counts nowhere, as spark's does not.
         self.assertEqual(check_backlog.problems(spark, bin_items=[item(19, "Discovery", labels=("epic",))]), [])
 
     def test_a_bench_card_of_the_bin_sits_outside_the_flight_total(self):
         # The spec §1: "A bench session is your hands, so it sits outside them" — the labelled card alone, not the bin's others.
-        spark = seven()
+        spark = eight()
         bench = item(19, "Build", labels=("story", "bench"))
         self.assertEqual(check_backlog.problems(spark, bin_items=[bench]), [])
         self.assertEqual(check_backlog.problems(spark, bin_items=[bench, item(20, "Build")]),
-                         ["In flight (spark) holds 8 (#1, #2, #3, #4, #5, #6, #7, bin #20) — its limit is 7: the spark lane finishes one before starting another"])
+                         ["In flight (spark) holds 9 (#1, #2, #3, #4, #5, #6, #7, #8, bin #20) — its limit is 8: the spark lane finishes one before starting another"])
 
     def test_the_bin_s_undated_wait_is_named_apart_from_spark_s(self):
         said = check_backlog.problems([item(3, "Discovery", waiting="the PO")], bin_items=[item(19, "Idea", waiting="the PO")])
@@ -783,12 +783,12 @@ class TheBacklogCheckTest(unittest.TestCase):
 
     def test_main_counts_the_bin_s_cards_in_flight_and_a_bin_task_under_its_story_rides_on_it(self):
         bin_repository = "xmejkal/sisuo-brain-transplant"
-        spark_cards = seven()
+        spark_cards = eight()
         bin_cards = [item(19, "Build", repository=bin_repository), item(20, "Build", labels=("task",), parent=19, repository=bin_repository)]
         code, printed = self.said(gh_pages(spark_cards, bin_cards)[0])
         self.assertEqual(code, 1)
-        self.assertIn("  backlog: 7 open, 1 problem(s); the bin: 2 open", printed)
-        self.assertIn("    In flight (spark) holds 8 (#1, #2, #3, #4, #5, #6, #7, bin #19) — its limit is 7: the spark lane finishes one before starting another", printed)
+        self.assertIn("  backlog: 8 open, 1 problem(s); the bin: 2 open", printed)
+        self.assertIn("    In flight (spark) holds 9 (#1, #2, #3, #4, #5, #6, #7, #8, bin #19) — its limit is 8: the spark lane finishes one before starting another", printed)
         self.assertNotIn("could not be read", printed)
 
     def test_a_spark_board_that_cannot_be_listed_skips_the_look_and_passes(self):
@@ -1091,7 +1091,7 @@ class TheGateSaysWhatItIsTest(unittest.TestCase):
         said = " ".join(done.stdout.split())  # argparse wraps to the terminal; the words are what is pinned
         self.assertEqual((done.returncode, asked), (0, ""), "--help ran the gate: " + done.stdout)
         for words in ("Discovery 2, Design 2, Review 3", "spark: Ready 4, Build 5; sound: Ready 1, Build 1",
-                      "a lane with too many cards in flight, Discovery, Design, Build and Review together: spark 7, sound 2",
+                      "a lane with too many cards in flight, Discovery, Design, Build and Review together: spark 8, sound 2",
                       "sound is pixel-games, graphics library", "every card of the bin's are the spark lane's",
                       "a lane with too many cards that wait on the PO in a working stage: spark 2, sound 2",
                       "in neither its stage nor its lane's flight", "expedite",
