@@ -3,7 +3,7 @@
 A thin second frontend over the core. It serves one tool, `show-layout`, and one resource, `ui://spark/viewer.html`.
 Claude Desktop shows the resource as an App: the breadboard sheet, with Back and Next from step 1, and the name of the
 part or join under the pointer. It is off until you add its entry to Claude Desktop's config. P1394 widens it to the
-whole catalogue by editing `ALLOW` and `APP_FOR` in `spark_mcp/calls.py`.
+whole catalogue by editing `ALLOW` and `APP_FOR` in `spark_mcp/calls.py`. The rules of every call (an absolute `project`, and `svg` set for an App's operation) are `McpRunPolicy` in `spark_mcp/policy.py`.
 
 ```mermaid
 flowchart LR
@@ -15,6 +15,8 @@ flowchart LR
 ```
 
 ## Set up
+
+It needs uv or Python 3.12 (and a `python3` to ask the venv's path, `spark_mcp/venv.py`, the one owner of it).
 
 ```
 sh servers/mcp/setup.sh
@@ -33,7 +35,7 @@ Desktop's config, with this checkout's paths:
 ```
 
 It edits no config. You paste the entry and restart Claude Desktop. Add `"SPARK_HOME": "<a store>"` to `env` to give the
-server another store than the default.
+server another store than the default. The venv stays in the default store whatever `SPARK_HOME` the entry sets.
 
 ## Settings
 
@@ -42,13 +44,13 @@ server another store than the default.
 | the server's Python | `<store>/venvs/mcp/bin/python` | your machine, never the repo |
 | the entry | absent: off | your Claude Desktop config |
 | `SPARK_HOME` of the server | spark's default store | the entry's `env` |
-| the project | none: each call names `project`; a call with none is refused, and the server's working folder is never read | each call |
+| the project | none: each call names `project`; a call with none, or a relative one (`.` too), is refused, and the server's working folder is never read | each call |
 | the served tools | `ALLOW` in `calls.py` | code |
 | the transport | stdio only | code |
 
 ## What a call sends
 
-One run of `show-layout` with `svg` on. `content` is the envelope without `data.svg`, the text for Claude: 5 to 8 KB.
+One run of `show-layout`, with `svg` set by the server (the listed schema has no `svg`, and a call's own is ignored). The envelope's `tool` is `spark-mcp`, the frontend that ran it, as the CLI's names its script; the server's own name is `spark`. The envelope always carries empty `notes` and `assumptions`. `content` is the envelope without `data.svg`, the text for Claude: 5 to 8 KB.
 `structuredContent` is the whole envelope, 25 KB, for the App. Whether Claude Desktop keeps `structuredContent` out of
 Claude's context is checked by a person (the PR's checklist). The App calls no tool and sends nothing to Claude.
 
@@ -56,14 +58,14 @@ Claude's context is checked by a person (the PR's checklist). The App calls no t
 
 | What | What you see | The fix |
 | --- | --- | --- |
-| no venv | Claude Desktop lists the server as failed; `tools/check_commit.py` says `could not run` for `test_mcp_server` | `sh servers/mcp/setup.sh` |
+| no venv | Claude Desktop lists the server as failed (expected, and checked in the PO's step); `tools/check_commit.py` says `could not run` for `test_mcp_server` | `sh servers/mcp/setup.sh` |
 | no `mcp` package in the venv | the server exits at once; Desktop's log for it shows `No module named 'mcp'` | `sh servers/mcp/setup.sh` after removing the venv, or `uv pip install --python <venv>/bin/python -r servers/mcp/requirements.txt` |
 | a missing bundle | `resources/read` fails, so the host shows no App; the error names the command | `bun screens/build_app.ts` |
 | no project in the call | an error result, `could-not-run`, with a fix that names `project`; the App shows it | Claude calls again with `project` |
 | a project that is not built | an error result with the finding's sentence and fix (`not_built`); the App shows them | build the project (`check_spine.py --keep .`) |
-| a store problem (`store_problem`, `breadboard/planned_layout.py`) | an error result with that finding; the App shows it. Not reproduced: `show-layout` on the golden projects never reads the store | the fix in the finding |
+| a store problem (`store_problem`, `breadboard/planned_layout.py`) | an error result with that finding; the App shows it. Untested: it was not reproduced, because `show-layout` on the golden projects never reads the store | the fix in the finding |
 
-The App shows the envelope's finding whenever the call is an error, never a blank frame.
+The App shows every finding of the envelope, in the envelope's own order, whenever the call is an error. Two sentences are fallbacks only, for a frame that would otherwise be blank: "The call failed and gave no finding." (an error result with no finding) and "Not connected: " (a host that never connected).
 
 ## Tests
 

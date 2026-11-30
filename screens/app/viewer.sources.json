@@ -9,7 +9,7 @@
     "src/player.ts": "fff0276f25a2b236aa97082e3fe2ce80c9207c0fc95c4b1ebf680ff8e36466fa",
     "src/scene.ts": "1a493834d86c72e6ee5ffe7454748b678538dc37590bfea5734333fc9d5b0177",
     "src/screen.ts": "8b83be1f498afe1c2eda4c85e93bcdc3cdb97cbd65db31536082671ef9d475e0",
-    "src/viewer.ts": "3cd06a4e83da88ba63aaacf16042db1efcbef51fc1d604d9993da9b99955460e",
+    "src/viewer.ts": "78750d637c56b5a17dfd6400972763dd516f03a105a1c79040770c4b4f51342e",
     "shells/app.html": "8512052922a967a6960a11f654d8bfce12675fe657369d8d8bb453b275ab6c7f",
     "build_app.ts": "084dc9509eaaa086114d5ec8a91c66fc8f6acf12d1fc1d0f84d8c65fce9ad388"
   },
