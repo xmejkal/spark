@@ -4,9 +4,14 @@ only: every diagnostic goes to stderr."""
 import anyio
 import mcp_types as types
 from mcp.server import Server
+from mcp.shared.exceptions import MCPError
 from mcp.server.stdio import stdio_server
 
 from spark_mcp import calls
+
+
+#: MCP's code for a resource that is not there (the spec's "resource not found"), not the SDK's 0 for any other error.
+RESOURCE_NOT_FOUND = -32002
 
 
 async def list_tools(ctx, params):
@@ -19,12 +24,17 @@ async def call_tool(ctx, params):
 
 
 async def list_resources(ctx, params):
-    return types.ListResourcesResult(resources=[types.Resource(uri=calls.APP_URI, name="spark viewer", mime_type=calls.APP_MIME)])
+    return types.ListResourcesResult(resources=[types.Resource(uri=uri, name="spark viewer", mime_type=calls.APP_MIME)
+                                                for uri in dict.fromkeys(calls.APP_FOR.values())])
 
 
 async def read_resource(ctx, params):
-    html = calls.app_html(str(params.uri))
-    return types.ReadResourceResult(contents=[types.TextResourceContents(uri=calls.APP_URI, mime_type=calls.APP_MIME, text=html)])
+    uri = str(params.uri)
+    try:
+        html = calls.app_html(uri)
+    except ValueError as unknown:
+        raise MCPError(RESOURCE_NOT_FOUND, str(unknown)) from unknown
+    return types.ReadResourceResult(contents=[types.TextResourceContents(uri=uri, mime_type=calls.APP_MIME, text=html)])
 
 
 def make_server():
