@@ -91,7 +91,7 @@ class SvgBreadboardDiagram:
     same bytes. The canvas holds the scene's extent (its grid's `extent`), with MARGIN_PX round it, in Wokwi's px, so
     its view box may start left of or above 0. The root sets the font once. Each jumper's group carries `data-step`, its step's
     number, and holds its pill; each part's group, its caption, its pad labels and its pin dots carry
-    `data-part`, its id, so a player finds them (P949, P1404); a key is never an `id`. The caption, the labels and the
+    `data-part`, its id, so a player finds them (P949, P1404), and each pin dot also `data-pin`, its pin (P1464); a key is never an `id`. The caption, the labels and the
     dots are keyed one by one, not put in one group per part, because they are drawn after the wires so that no wire
     covers a pin: a group per part would change the draw order (P1404).
     """
@@ -220,7 +220,8 @@ class SvgBreadboardDiagram:
             state = part.pads[pin]
             ElementTree.SubElement(root, _svg("circle"), {"cx": str(round_px(hole.x)), "cy": str(round_px(hole.y)),
                                                           "r": "2.5", "fill": PAD_MARKS[state].fill, "stroke": "#20262b",
-                                                          "stroke-width": "0.6", part_pictures.DATA_PAD: state,
+                                                          "stroke-width": "0.6", part_pictures.DATA_PIN: pin,
+                                                          part_pictures.DATA_PAD: state,
                                                           part_pictures.DATA_PART: part.part.id})
 
     def _wires(self, root, scene):

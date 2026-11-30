@@ -22,17 +22,19 @@ SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 #: The plain shapes: the only elements a picture that stands in a page may hold (P949). None runs a script, loads a
 #: file or holds a style; the pictograms use svg, g, path, rect and circle.
 PLAIN_SHAPES = ("svg", "g", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan", "title")
-#: The breadboard's three keys, as data attributes (never an `id`): a jumper's group holds its step, and a part's body
+#: The breadboard's keys, as data attributes (never an `id`): a jumper's group holds its step, and a part's body
 #: group, caption, pad labels and pin dots each hold the part's id, so a player finds each (P949, P1404). A pin dot's pad
-#: key holds the pad's state.
+#: key holds the pad's state, and its pin key the pin (P1464).
 DATA_STEP, DATA_PART, DATA_PAD = "data-step", "data-part", "data-pad"
+#: A pin dot's fourth key (P1464): the pin it marks, as `parts[].pins[].pin` of the scene, so a player shows it from its pin's step.
+DATA_PIN = "data-pin"
 #: The only attributes such a picture may hold, by lowercase name: the geometry and the presentation that spark's
 #: breadboard and its pictograms draw with, and the breadboard's keys. No `style`, no `href`, no handler.
 PLAIN_ATTRIBUTES = ("x", "y", "width", "height", "viewbox", "cx", "cy", "r", "rx", "ry", "d", "points", "x1", "y1", "x2",
                     "y2", "transform", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
                     "stroke-dasharray", "opacity", "fill-opacity", "stroke-opacity", "paint-order", "font-size",
                     "font-family", "font-weight", "text-anchor", "dominant-baseline", "class", DATA_STEP, DATA_PART,
-                    DATA_PAD)
+                    DATA_PAD, DATA_PIN)
 #: The only attributes an embedded photo's <image> may hold (P946), by lowercase name: its place and size, and its href,
 #: which must be a JPEG embedded as base64 (`picture_check.is_embedded_jpeg`).
 IMAGE_ATTRIBUTES = ("x", "y", "width", "height", "preserveaspectratio", "transform", "opacity", "href")

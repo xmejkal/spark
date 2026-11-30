@@ -170,7 +170,8 @@ function list(key, v, ok, nullable) {
   return v;
 }
 var okHole = (x) => isObj2(x) && isStr(x.name) && isStr(x.group) && Array.isArray(x.at) && x.at.length === 2 && x.at.every((n) => typeof n === "number") && (x.taken_by === null || isObj2(x.taken_by));
-var okPart = (x) => isObj2(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins);
+var okPin = (x) => isObj2(x) && isStr(x.pin) && isStr(x.hole) && (x.step === null || isInt(x.step));
+var okPart = (x) => isObj2(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin);
 var okJoin = (x) => isObj2(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
 var okEdit = (x) => isObj2(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) && (x.kept === null || typeof x.kept === "boolean");
 var okStep = (x) => isObj2(x) && isInt(x.number) && isStr(x.words);
@@ -230,7 +231,13 @@ function stepFrom(scene, n, d) {
   return all[Math.min(all.length - 1, Math.max(0, at + d))];
 }
 function partsAt(scene, n) {
-  return (scene.parts ?? []).filter((p) => p.step !== null && p.step <= n).map((p) => p.id);
+  return (scene.parts ?? []).filter((p) => p.step !== null && p.step <= n && p.pins.every((pin) => pin.step !== null && pin.step <= n)).map((p) => p.id);
+}
+function isShown(scene, n, partId, pin, parts = new Set(partsAt(scene, n))) {
+  if (pin === undefined)
+    return parts.has(partId);
+  const step = (scene.parts ?? []).find((p) => p.id === partId)?.pins.find((q) => q.pin === pin)?.step;
+  return step !== undefined && step !== null && step <= n;
 }
 function joinsAt(scene, n) {
   return shown((scene.joins ?? []).map((j) => j.step), n);
@@ -287,7 +294,7 @@ function show(mounted, scene, n) {
   const joins = new Set(joinsAt(scene, n));
   for (const [id, groups] of mounted.parts) {
     for (const g of groups)
-      g.style.display = parts.has(id) ? "" : "none";
+      g.style.display = isShown(scene, n, id, g.dataset.pin, parts) ? "" : "none";
   }
   for (const [step, groups] of mounted.joins) {
     for (const g of groups)

@@ -1,5 +1,5 @@
 // The scene's picture in a page: the DOM half of the viewer. What a step shows is player.ts's.
-import { joinsAt, partsAt } from "./player";
+import { isShown, joinsAt, partsAt } from "./player";
 import { type Join, type Part, type Scene, SceneError } from "./scene";
 
 export interface Mounted {
@@ -52,12 +52,12 @@ export function watch(mounted: Mounted, scene: Scene, named: (record: Part | Joi
   });
 }
 
-// Show what step n shows, and hide the rest.
+// Show what step n shows, and hide the rest: a pin dot by its pin's step, every other element of a part by the part's.
 export function show(mounted: Mounted, scene: Scene, n: number): void {
   const parts = new Set(partsAt(scene, n));
   const joins = new Set(joinsAt(scene, n));
   for (const [id, groups] of mounted.parts) {
-    for (const g of groups) g.style.display = parts.has(id) ? "" : "none";
+    for (const g of groups) g.style.display = isShown(scene, n, id, g.dataset.pin, parts) ? "" : "none";
   }
   for (const [step, groups] of mounted.joins) {
     for (const g of groups) g.style.display = joins.has(step) ? "" : "none";

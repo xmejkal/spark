@@ -13,7 +13,7 @@ export interface Part {
   id: string;
   step: number | null;
   turn: number;
-  pins: { pin: string; hole: string }[];
+  pins: { pin: string; hole: string; step: number | null }[];
 }
 export interface Join {
   kind: string;
@@ -66,8 +66,9 @@ function list<T>(key: string, v: unknown, ok: (x: unknown) => boolean, nullable:
 const okHole = (x: unknown): boolean =>
   isObj(x) && isStr(x.name) && isStr(x.group) && Array.isArray(x.at) && x.at.length === 2 && x.at.every((n) => typeof n === "number") &&
   (x.taken_by === null || isObj(x.taken_by));
+const okPin = (x: unknown): boolean => isObj(x) && isStr(x.pin) && isStr(x.hole) && (x.step === null || isInt(x.step));
 const okPart = (x: unknown): boolean =>
-  isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins);
+  isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin);
 const okJoin = (x: unknown): boolean =>
   isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
 const okEdit = (x: unknown): boolean =>

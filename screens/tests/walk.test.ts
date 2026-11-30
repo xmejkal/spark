@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { firstStep, joinsAt, lastStep, partsAt, stepFrom, wordsAt } from "../src/player";
+import { firstStep, isShown, joinsAt, lastStep, partsAt, stepFrom, wordsAt } from "../src/player";
 import { sceneOf } from "../src/scene";
 
 const scene = sceneOf(
@@ -15,8 +15,8 @@ describe("the walk of button-light-xiao's scene", () => {
     expect(joinsAt(scene, 1)).toEqual([]);
     expect(wordsAt(scene, 1)).toBe("Put the board in the breadboard, each pin in its own row.");
   });
-  test("step 4 shows the four parts and no wire", () => {
-    expect(partsAt(scene, 4)).toEqual(["board", "TactileButton", "LedRed5mm", "R1"]);
+  test("step 4 shows three parts and no wire: R1 waits for its second leg", () => {
+    expect(partsAt(scene, 4)).toEqual(["board", "TactileButton", "LedRed5mm"]);
     expect(joinsAt(scene, 4)).toEqual([]);
   });
   test("step 7 shows the wires of steps 5 to 7", () => {
@@ -38,7 +38,30 @@ describe("the walk of button-light-xiao's scene", () => {
   });
 });
 
+describe("what each element of R1 shows (P1464)", () => {
+  test("its pin 1 dot shows from step 4, its pin 2 dot from step 10", () => {
+    expect(isShown(scene, 4, "R1", "1")).toBe(true);
+    expect(isShown(scene, 3, "R1", "1")).toBe(false);
+    expect(isShown(scene, 9, "R1", "2")).toBe(false);
+    expect(isShown(scene, 10, "R1", "2")).toBe(true);
+  });
+  test("its body, caption and pad labels show from step 10, with the last leg", () => {
+    expect(isShown(scene, 9, "R1")).toBe(false);
+    expect(isShown(scene, 10, "R1")).toBe(true);
+  });
+  test("a pin the scene does not hold is not shown", () => {
+    expect(isShown(scene, 10, "R1", "3")).toBe(false);
+    expect(isShown(scene, 10, "nobody", "1")).toBe(false);
+  });
+});
+
 describe("what the walk does not fill in", () => {
+  test("a pin with no step keeps its part out, and a part with no pins shows by its own step", () => {
+    const pinless = scene.parts!.map((p) => (p.id === "R1" ? { ...p, pins: p.pins.map((q) => ({ ...q, step: null })) } : p));
+    expect(partsAt({ ...scene, parts: pinless }, 10)).toEqual(["board", "TactileButton", "LedRed5mm"]);
+    const none = scene.parts!.map((p) => (p.id === "R1" ? { ...p, pins: [] } : p));
+    expect(partsAt({ ...scene, parts: none }, 4)).toEqual(["board", "TactileButton", "LedRed5mm", "R1"]);
+  });
   test("a part with no step shows at no step", () => {
     const parts = scene.parts!.map((p) => (p.id === "R1" ? { ...p, step: null } : p));
     expect(partsAt({ ...scene, parts }, 10)).toEqual(["board", "TactileButton", "LedRed5mm"]);
