@@ -445,7 +445,7 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
     changed = None if full else changed_files(root, commit)
     story = None if full else story_tests_in(scratch, changed)
     compiles = needs_tsc(scratch, changed, full)
-    refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which) or mcp_refusal(story) or (compiles and tsc_refusal(which, run))
+    refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which) or (compiles and tsc_refusal(which, run)) or mcp_refusal(story)
     if refused:
         print(refused)
         return EXIT_COULD_NOT_RUN
