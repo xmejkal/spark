@@ -1124,7 +1124,7 @@ class TheInitOperationTest(unittest.TestCase):
         code, out, _ = self._cli(home, "--project", str(root), "--json")
         envelope = json.loads(out)
         self.assertEqual((code, envelope["status"], [item["code"] for item in envelope["problems"]]),
-                         (init_project.EXIT_NOTHING_TO_DO, "problems", ["nothing_to_do"]))
+                         (1, "problems", ["nothing_to_do"]))
 
     def test_a_missing_folder_is_could_not_run_with_the_raw_sentence_on_stderr(self):
         gone, home = Path(tempfile.mkdtemp()) / "no-such-folder", Path(tempfile.mkdtemp())
@@ -1205,7 +1205,7 @@ class TheDryRunTest(unittest.TestCase):
         code, out, _ = self._cli(self.home, "--project", str(self.root), "--dry-run", "--json")
         envelope = json.loads(out)
         self.assertEqual((code, [item["code"] for item in envelope["problems"]], envelope["next"]),
-                         (init_project.EXIT_NOTHING_TO_DO, ["nothing_to_do"], []))
+                         (1, ["nothing_to_do"], []))
         self.assertEqual(self.tree(self.root), before)
 # --- end MVP ---
 
