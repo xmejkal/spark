@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>spark breadboard sheet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 1rem; }
+  #words { font-size: 1.05rem; min-height: 3em; margin: 0 0 1rem; }
+  #words.refused { color: #b00020; }
+  #sheet svg { max-width: 100%; height: auto; }
+  #name { color: #666; font-size: 0.85rem; min-height: 1.2em; }
+  nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
+  #step { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<p id="words" aria-live="polite">Waiting for the sheet.</p>
+<div id="sheet"></div>
+<p id="name"></p>
+<nav>
+  <button id="back" type="button">Back</button>
+  <span id="step"></span>
+  <button id="next" type="button">Next</button>
+</nav>
+<!--APP_SCRIPT-->
+</body>
+</html>

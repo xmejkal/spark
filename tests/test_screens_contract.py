@@ -12,8 +12,10 @@ converter's. A missing tool is a skip, which the hook reports as could-not-run (
 that is not the gate's pinned version fails.
 """
 
+import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -36,6 +38,8 @@ SCHEMA_FILE = SCREENS / "schema" / "scene-1.json"
 FIXTURES = SCREENS / "tests" / "fixtures"
 PROJECTS = ("button-light-xiao", "button-light")
 REWRITE = "python3 tests/test_screens_contract.py --write"
+APP = SCREENS / "app"
+REBUILD = "bun screens/build_app.ts"
 
 
 def schema_text():
@@ -92,6 +96,47 @@ class TheContractIsPinnedTest(unittest.TestCase):
     def test_no_fixture_holds_a_home_path(self):
         for path in FIXTURES.glob("*.json"):
             self.assertNotIn("/Users/", path.read_text(), path.name)
+
+
+class TheAppBundleIsCurrentTest(unittest.TestCase):
+    """P1302: the MCP server serves one committed file, screens/app/viewer.html, so a person with no bun can serve it. The
+    manifest beside it holds the sha256 of every source it was built from."""
+
+    def manifest(self):
+        return json.loads((APP / "viewer.sources.json").read_text())
+
+    def test_the_sources_are_the_ones_the_bundle_was_built_from(self):
+        sources = self.manifest()["sources"]
+        on_disk = sorted(["src/" + path.name for path in (SCREENS / "src").iterdir()] + ["shells/app.html", "build_app.ts"])
+        self.assertEqual(sorted(sources), on_disk, "a source was added or removed; rebuild with: %s" % REBUILD)
+        for name, digest in sources.items():
+            with self.subTest(source=name):
+                self.assertEqual(hashlib.sha256((SCREENS / name).read_bytes()).hexdigest(), digest,
+                                 "%s changed after the bundle was built; rebuild with: %s" % (name, REBUILD))
+
+    @unittest.skipUnless(shutil.which("bun"), "bun is not installed; check_commit.screens_refusal stops the gate")
+    def test_a_rebuild_gives_the_committed_bytes(self):
+        manifest = self.manifest()
+        said = subprocess.run(["bun", "--version"], capture_output=True, text=True).stdout.strip()
+        if said != manifest["bun"]:
+            self.skipTest("the manifest was built with bun %s and this is bun %s: another bun can write other bytes" % (manifest["bun"], said))
+        with tempfile.TemporaryDirectory() as out:
+            result = subprocess.run(["bun", str(SCREENS / "build_app.ts"), out], capture_output=True, text=True, timeout=120)
+            self.assertEqual(result.returncode, 0, result.stderr[-1000:])
+            for name in ("viewer.html", "viewer.sources.json"):
+                self.assertEqual((Path(out) / name).read_bytes(), (APP / name).read_bytes(), "rebuild with: %s" % REBUILD)
+
+    def test_the_bundle_has_no_outside_address(self):
+        html = (APP / "viewer.html").read_text()
+        self.assertEqual(re.findall(r"\bsrc\s*=|\bhref\s*=|@import|url\(", html), [])
+        self.assertEqual(re.findall(r"https?://", html), [])
+        self.assertIn("<script>", html)
+        self.assertNotIn("<!--APP_SCRIPT-->", html)
+
+    def test_the_bundle_and_its_manifest_hold_no_home_path(self):
+        for name in ("viewer.html", "viewer.sources.json"):
+            self.assertNotIn("/Users/", (APP / name).read_text(), name)
+            self.assertNotIn("/home/", (APP / name).read_text(), name)
 
 
 class ThePackageOwnChecksTest(unittest.TestCase):

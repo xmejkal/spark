@@ -1,0 +1,26 @@
+// bun screens/build_app.ts [outdir]: bundle src/app.ts into ONE file, app/viewer.html, with the script inline, and write
+// app/viewer.sources.json: the bun version and the sha256 of each source, so a check can tell a stale bundle without bun.
+// With an outdir, both files go there (the test that rebuilds into a temp folder).
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+
+const here = dirname(new URL(import.meta.url).pathname);
+const out = resolve(process.argv[2] ?? join(here, "app"));
+process.chdir(here); // the bundle names each source by its path from the cwd, so the bytes must not depend on it
+const sha = (path: string): string => createHash("sha256").update(readFileSync(join(here, path))).digest("hex");
+
+const built = await Bun.build({ entrypoints: [join(here, "src/app.ts")], target: "browser" });
+if (!built.success) {
+  console.error(built.logs.join("\n"));
+  process.exit(1);
+}
+// A "</script" inside the code would end the tag.
+const code = (await built.outputs[0].text()).replace(/<\/script/gi, "<\\/script");
+const shell = readFileSync(join(here, "shells/app.html"), "utf8");
+mkdirSync(out, { recursive: true });
+writeFileSync(join(out, "viewer.html"), shell.replace("<!--APP_SCRIPT-->", () => "<script>\n" + code + "\n</script>"));
+
+const sources = [...readdirSync(join(here, "src")).sort().map((name) => "src/" + name), "shells/app.html", "build_app.ts"];
+const manifest = { bun: Bun.version, sources: Object.fromEntries(sources.map((path) => [path, sha(path)])), packages: [] };
+writeFileSync(join(out, "viewer.sources.json"), JSON.stringify(manifest, null, 2) + "\n");
