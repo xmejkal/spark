@@ -1,0 +1,132 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { readScene, sceneOf, SceneError } from "../src/scene";
+
+const schema = JSON.parse(readFileSync(join(import.meta.dir, "..", "schema", "scene-1.json"), "utf8"));
+
+const answer = (name: string): any =>
+  JSON.parse(readFileSync(join(import.meta.dir, "fixtures", `${name}.scene.json`), "utf8"));
+
+describe("the scene of button-light-xiao", () => {
+  const scene = sceneOf(answer("button-light-xiao"));
+  test("schema 1 on a breadboard", () => {
+    expect(scene.schema).toBe(1);
+    expect(scene.surface).toEqual({ id: "breadboard", kind: "breadboard", record: null });
+  });
+  test("each part with its step, the board first", () => {
+    expect(scene.parts?.map((p) => [p.id, p.step])).toEqual([
+      ["board", 1], ["TactileButton", 2], ["LedRed5mm", 3], ["R1", 4],
+    ]);
+  });
+  test("every step from 1 with spark's words", () => {
+    expect(scene.steps.map((s) => s.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(scene.steps[0].words).toBe("Put the board in the breadboard, each pin in its own row.");
+  });
+  test("each join with its step", () => {
+    expect(scene.joins?.map((j) => j.step)).toEqual([5, 6, 7, 8, 9]);
+  });
+  test("the picture and its view box", () => {
+    expect(scene.view_box).toEqual([-17.2, -26.1, 360, 269.1]);
+    expect(scene.svg?.startsWith("<svg ")).toBe(true);
+  });
+});
+
+describe("the scene of button-light", () => {
+  const scene = sceneOf(answer("button-light"));
+  test("its own view box and steps", () => {
+    expect(scene.view_box).toEqual([-12.4, -25.8, 672, 268.8]);
+    expect(scene.steps.length).toBe(10);
+    expect(scene.parts?.length).toBe(4);
+  });
+});
+
+describe("the SVG's keys match the scene", () => {
+  for (const name of ["button-light-xiao", "button-light"]) {
+    test(name, () => {
+      const scene = sceneOf(answer(name));
+      const svg = scene.svg as string;
+      const parts = [...svg.matchAll(/<g [^>]*data-part="([^"]+)"/g)].map((m) => m[1]);
+      const joins = [...svg.matchAll(/<g [^>]*data-step="(\d+)"/g)].map((m) => Number(m[1]));
+      expect(parts).toEqual(scene.parts!.map((p) => p.id));
+      expect(joins).toEqual(scene.joins!.map((j) => j.step));
+    });
+  }
+});
+
+describe("what the reader refuses", () => {
+  const data = (): any => answer("button-light-xiao").data;
+  test("an unknown schema, with its number", () => {
+    expect(() => readScene({ ...data(), schema: 2 })).toThrow(SceneError);
+    expect(() => readScene({ ...data(), schema: 2 })).toThrow("schema 2");
+  });
+  test("a scene with no schema", () => {
+    const { schema, ...rest } = data();
+    expect(() => readScene(rest)).toThrow("schema undefined");
+  });
+  test("not an object", () => {
+    expect(() => readScene("<svg/>")).toThrow(SceneError);
+    expect(() => readScene(null)).toThrow(SceneError);
+  });
+  test("steps that are not a list", () => {
+    expect(() => readScene({ ...data(), steps: null })).toThrow("steps");
+  });
+  test("a part with no id", () => {
+    const d = data();
+    d.parts[0] = { ...d.parts[0], id: 7 };
+    expect(() => readScene(d)).toThrow("parts");
+  });
+  test("an answer of another operation", () => {
+    expect(() => sceneOf({ ...answer("button-light-xiao"), op: "show-flow" })).toThrow("show-flow");
+  });
+});
+
+describe("what the reader keeps", () => {
+  test("a stopped plan's nulls stay null", () => {
+    const d = answer("button-light-xiao").data;
+    const scene = readScene({ ...d, holes: null, parts: null, joins: null, view_box: null, svg: null });
+    expect(scene.parts).toBeNull();
+    expect(scene.joins).toBeNull();
+    expect(scene.svg).toBeNull();
+  });
+  test("a part with no step keeps null", () => {
+    const d = answer("button-light-xiao").data;
+    d.parts[3] = { ...d.parts[3], step: null };
+    expect(readScene(d).parts![3].step).toBeNull();
+  });
+});
+
+describe("schema 1, as Python writes it to schema/scene-1.json", () => {
+  for (const name of ["button-light-xiao", "button-light"]) {
+    test(`the keys readScene returns for ${name} are the schema's properties`, () => {
+      expect(Object.keys(sceneOf(answer(name))).sort()).toEqual(Object.keys(schema.properties).sort());
+    });
+    test(`the fixture ${name} has every required key`, () => {
+      for (const key of schema.required) expect(Object.keys(answer(name).data)).toContain(key);
+    });
+  }
+});
+
+describe("the edits and the record", () => {
+  test("a layout's edits are read", () => {
+    const d = answer("button-light-xiao").data;
+    const edit = { part: "R1", pin: "1", hole: "g27", turn: 0, kept: true };
+    expect(readScene({ ...d, edits: [edit] }).edits).toEqual([edit]);
+  });
+  test("both fixtures carry no edit", () => {
+    expect(sceneOf(answer("button-light")).edits).toEqual([]);
+  });
+  test("edits that are not a list", () => {
+    expect(() => readScene({ ...answer("button-light-xiao").data, edits: null })).toThrow("edits");
+  });
+  test("a record is text or null", () => {
+    const d = answer("button-light-xiao").data;
+    expect(readScene({ ...d, surface: { ...d.surface, record: "board.json" } }).surface.record).toBe("board.json");
+    expect(() => readScene({ ...d, surface: { ...d.surface, record: 3 } })).toThrow("surface");
+  });
+  test("a hole's place is two numbers", () => {
+    const d = answer("button-light-xiao").data;
+    d.holes[0] = { ...d.holes[0], at: ["1", "2"] };
+    expect(() => readScene(d)).toThrow("holes");
+  });
+});

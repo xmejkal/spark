@@ -50,6 +50,8 @@ AREA_NET_FOLDER = re.compile(r"tests/golden-([^/]+)/")
 GOLDEN_NET = "test_golden_%s"
 CONVERTER_FOLDER = "tools/circuit-to-wokwi/"
 CONVERTER_TEST = "test_converter"
+SCREENS_FOLDER = "screens/"
+SCREENS_TEST = "test_screens_contract"
 #: The mutation tables and the ledger: test_ledger reads them, and it holds the PO's cap on critical rows (P1023).
 MUTATION_FOLDER = "tests/mutations/"
 LEDGER_TEST = "test_ledger"
@@ -175,6 +177,8 @@ def _tests_for(name, test_texts, golden_texts, walk):
         return {BENCH_NET}
     if name.startswith(CONVERTER_FOLDER):
         return {CONVERTER_TEST}
+    if name.startswith(SCREENS_FOLDER):
+        return {SCREENS_TEST}
     if name.startswith(MUTATION_FOLDER):
         return {LEDGER_TEST}
     area_net = AREA_NET_FOLDER.match(name)
