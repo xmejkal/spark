@@ -1,5 +1,5 @@
 [
-  {"file": "scripts/init_project.py", "name": "the closing list reads nothing from disk again (G5, G21): a second run lists no field",
+  {"file": "scripts/spark/build/project_init.py", "name": "the closing list reads nothing from disk again (G5, G21): a second run lists no field",
    "find": "    unanswered, unread = unanswered_fields(project)", "replace": "    unanswered, unread = [], []"},
   {"file": "scripts/spark/build/project_setup.py", "name": "the brief wins over the answers: a goal said again is not written",
    "find": "    payload = merged(merged(answers, existing), PROJECT_TEMPLATE)", "replace": "    payload = merged(merged(existing, answers), PROJECT_TEMPLATE)"},

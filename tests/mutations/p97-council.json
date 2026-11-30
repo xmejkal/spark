@@ -606,10 +606,10 @@
   "replace": "        if False:  # F15: what drives a side of a pair"
  },
  {
-  "file": "scripts/init_project.py",
+  "file": "scripts/spark/build/project_init.py",
   "name": "F12 follow-up: init --board writes a board that stops without a word",
-  "find": "        notes += [\"board %s: %s\" % (args.board, stop)] if stop else []",
-  "replace": "        notes += []"
+  "find": "notes += [\"board %s: %s\" % (board, stop)] if stop else []",
+  "replace": "notes += []"
  },
  {
   "file": "scripts/spark/records/board_rules.py",

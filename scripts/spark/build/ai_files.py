@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 
 from spark.build.spark_section import SparkSection
+from spark.core.privacy import PastedLine
 from spark.records import store
 
 #: The markers in a person's AGENTS.md are a contract: an old section is found by these, whatever its first line says.
@@ -24,17 +25,23 @@ SECTION = (Path(__file__).resolve().parents[3] / "data" / "agents-section.md").r
 IMPORT = "@AGENTS.md"
 CLAUDE_MD = "<!-- /spark:init wrote this file. It is yours now: spark never rewrites it. -->\n%s\n" % IMPORT
 LOCAL = "CLAUDE.local.md"
+#: The three files, in the order `write` writes them.
+FILES = ("AGENTS.md", "CLAUDE.md", LOCAL)
 
 
 class AiFiles:
-    """Service: the three files for one project. `write()` returns whether anything changed, and one note per file."""
+    """Service: the three files for one project. `write()` returns whether anything changed, and one note per file; then
+    `changed` names the files that changed. A note that tells the person to write, remove or add something at a path is a
+    PastedLine, so its path stays real (P1419)."""
 
     def __init__(self, project, store_home=None):
         self.project = Path(project)
         self.rules = Path(store_home if store_home is not None else store.home()).absolute() / "rules.md"
+        self.changed = []
 
     def write(self):
         results = [self.agents_md(), self.claude_md(), self.claude_local_md()]
+        self.changed = [name for name, (did, _) in zip(FILES, results) if did]
         return any(did for did, _ in results), [note for _, note in results]
 
     def agents_md(self):
@@ -81,13 +88,13 @@ class AiFiles:
         if path.is_symlink():
             if path.resolve() == self.rules.resolve():
                 return self.excluded(False, "%s already links your rules in %s" % (LOCAL, self.rules))
-            return False, ("%s links to %s, not to your rules in %s: remove it and run init again"
-                           % (LOCAL, os.readlink(path), self.rules))
+            return False, PastedLine("%s links to %s, not to your rules in %s: remove it and run init again"
+                                     % (LOCAL, os.readlink(path), self.rules))
         if os.path.lexists(path):
-            return False, "%s is yours, so it is left alone. Spark would link your rules in %s" % (LOCAL, self.rules)
+            return False, PastedLine("%s is yours, so it is left alone. Spark would link your rules in %s" % (LOCAL, self.rules))
         if not self.rules.is_file():
-            return False, ("no rules file at %s, so no %s: write your rules for spark projects there and run init "
-                           "again" % (self.rules, LOCAL))
+            return False, PastedLine("no rules file at %s, so no %s: write your rules for spark projects there and run init "
+                                     "again" % (self.rules, LOCAL))
         path.symlink_to(self.rules)
         return self.excluded(True, "linked %s to your rules in %s" % (LOCAL, self.rules))
 
@@ -97,7 +104,7 @@ class AiFiles:
         if top is None:
             return did, note
         if not (top / ".git").is_dir():
-            return did, note + ". Add %s to your .gitignore: %s/.git is not a folder" % (LOCAL, top)
+            return did, PastedLine(note + ". Add %s to your .gitignore: %s/.git is not a folder" % (LOCAL, top))
         exclude = top / ".git" / "info" / "exclude"
         lines = exclude.read_text().splitlines() if exclude.exists() else []
         if LOCAL in lines:

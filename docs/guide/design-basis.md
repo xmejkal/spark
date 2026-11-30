@@ -195,6 +195,9 @@ How to read this page:
 - `op:build-board`
   - Effects: writes. Data keys: none.
   - Summary: The one thing that has to work: a module list in, a board that builds out.
+- `op:init-project`
+  - Effects: writes. Data keys: project, board, rails, unanswered, written.
+  - Summary: Create the files every check and reviewer needs, with nothing guessed.
 
 ### checks
 

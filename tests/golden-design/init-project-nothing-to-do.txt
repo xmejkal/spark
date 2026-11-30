@@ -1,4 +1,4 @@
-spark init in <project-dir>
+spark init in <project>
   on your projects list as 'button light'
   rules.json already exists, left alone
   project.json already exists, left alone

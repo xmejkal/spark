@@ -1069,6 +1069,69 @@ class TheBriefWriteIsOneCommitTest(unittest.TestCase):
         code, text, _ = self._init(root, "--answers", self._answers(root, {"must": [BATTERY]}))
         self.assertEqual((code, self._brief(root)["must"]), (init_project.EXIT_OK, [BATTERY]))
         self.assertIn("  not committed: your change is written, only the commit failed. Git said: the hook says no\n", text)
+
+
+class TheInitOperationTest(unittest.TestCase):
+    """P1419 #2036: init is the Operation `init-project` in the build's table. init_project.py is one run_cli call, a
+    program reaches the same class through CatalogueRunner, and each answer is masked by `paths_privacy`."""
+
+    def _cli(self, home, *argv):
+        """(exit code, stdout, stderr) of init_project.main with `argv`, on the store `home`."""
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(home)}), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = init_project.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_the_catalogue_holds_it_with_its_effects_and_its_mask(self):
+        from spark import operation_catalogue
+        from spark.build.project_init import InitProject
+        from spark.records.paths_privacy import paths_privacy
+        self.assertIs(operation_catalogue.CATALOGUE["init-project"], InitProject)
+        self.assertEqual(InitProject.effects, ("reads", "runs", "writes"))
+        self.assertIs(InitProject.privacy_for, paths_privacy)
+
+    def test_a_program_runs_it_through_the_catalogue_runner_and_gets_the_masked_envelope(self):
+        from spark import operation_catalogue
+        from spark.build.project_init import InitProject
+        from spark.core.catalogue_runner import CatalogueRunner, RunPolicy
+        from spark.core.events import Reporter
+        root, home = a_project(), Path(tempfile.mkdtemp())
+        runner = CatalogueRunner(operation_catalogue.CATALOGUE, operation_catalogue.outside_builder_for, Reporter(), RunPolicy(), "spark-test")
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(home)}):
+            envelope = runner.run("init-project", {"project": str(root)}).envelope
+        self.assertEqual((envelope["op"], envelope["status"]), ("init-project", "ok"))
+        self.assertTrue((root / ".spark" / "rules.json").is_file())
+        self.assertEqual(sorted(envelope["data"]), sorted(InitProject.data_keys))
+        self.assertEqual(envelope["data"]["project"], "<project>")
+        self.assertEqual(envelope["data"]["rails"], ["GND", "MOTOR6V", "SCL", "SDA", "V33"])
+        self.assertIn(".spark/rules.json", envelope["data"]["written"])
+        self.assertIn("wrote rules.json", envelope["notes"])
+
+    def test_json_prints_one_envelope_with_the_notes_and_the_text_keeps_its_lines(self):
+        root, home = a_project(), Path(tempfile.mkdtemp())
+        code, out, err = self._cli(home, "--project", str(root), "--json")
+        envelope = json.loads(out)
+        self.assertEqual((code, envelope["op"], envelope["status"]), (init_project.EXIT_OK, "init-project", "ok"))
+        self.assertIn("wrote project.json", envelope["notes"])
+        self.assertNotIn(str(root.resolve()), out)
+        code, text, _ = self._cli(home, "--project", str(root), "--force")
+        self.assertEqual(code, init_project.EXIT_OK)
+        self.assertTrue(text.startswith("spark init in <project>\n  on your projects list as %r\n" % root.name), text)
+
+    def test_nothing_to_do_is_a_problem_with_its_code_and_exit_1(self):
+        root, home = a_project(), Path(tempfile.mkdtemp())
+        self._cli(home, "--project", str(root))
+        code, out, _ = self._cli(home, "--project", str(root), "--json")
+        envelope = json.loads(out)
+        self.assertEqual((code, envelope["status"], [item["code"] for item in envelope["problems"]]),
+                         (init_project.EXIT_NOTHING_TO_DO, "problems", ["nothing_to_do"]))
+
+    def test_a_missing_folder_is_could_not_run_with_the_raw_sentence_on_stderr(self):
+        gone, home = Path(tempfile.mkdtemp()) / "no-such-folder", Path(tempfile.mkdtemp())
+        code, out, err = self._cli(home, "--project", str(gone), "--json")
+        envelope = json.loads(out)
+        self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (init_project.EXIT_COULD_NOT_RUN, ["no_project_folder"]))
+        self.assertEqual(err, "no directory at %s\n" % gone.resolve())
 # --- end MVP ---
 
 
