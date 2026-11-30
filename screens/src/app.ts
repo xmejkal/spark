@@ -22,7 +22,13 @@ bridge.onToolResult((result) => {
   // The frame's size: told once after the first render, and again whenever the content changes size.
   if (!sized) {
     sized = true;
-    bridge.reportSize(document.body);
+    bridge.reportSize(document);
   }
 });
-bridge.connect().catch((e: Error) => refuse(document, "Not connected: " + e.message));
+bridge.connect().catch((e: Error) => {
+  refuse(document, "Not connected: " + e.message);
+  if (!sized) {
+    sized = true;
+    bridge.reportSize(document);
+  }
+});

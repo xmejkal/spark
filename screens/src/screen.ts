@@ -4,8 +4,35 @@
 import { firstStep, lastStep, stepFrom, stepLine, wordsAt } from "./player";
 import type { Scene } from "./scene";
 import { mount, show, watch } from "./viewer";
+import { WordsBox } from "./words_box";
 
 const byId = (doc: Document, id: string): HTMLElement => doc.getElementById(id) as HTMLElement;
+
+// One height for the words box: the tallest step's at the box's width, measured in an offscreen copy of the box, on load
+// and again on each width change.
+function fitWords(doc: Document, words: HTMLElement, scene: Scene): void {
+  const ghost = words.cloneNode(false) as HTMLElement;
+  ghost.removeAttribute("id");
+  ghost.style.cssText = "position:absolute;visibility:hidden;left:0;height:auto;min-height:0;";
+  const box = new WordsBox(
+    scene.steps.map((s) => s.words),
+    (text, width) => {
+      ghost.style.width = width + "px";
+      ghost.textContent = text;
+      doc.body.appendChild(ghost);
+      const height = ghost.offsetHeight;
+      ghost.remove();
+      return height;
+    },
+  );
+  const fit = (): void => {
+    const height = box.heightAt(words.clientWidth);
+    if (height !== null) words.style.height = height + "px";
+  };
+  fit();
+  const Observer = (doc.defaultView as (Window & typeof globalThis) | null)?.ResizeObserver;
+  if (Observer) new Observer(fit).observe(words);
+}
 
 // Draw `scene` in the shell and open on its first step. Throws a SceneError when the scene cannot be drawn.
 export function open(scene: Scene, doc: Document): void {
@@ -38,12 +65,14 @@ export function open(scene: Scene, doc: Document): void {
     if (e.key === "ArrowLeft") go(-1);
     if (e.key === "ArrowRight") go(1);
   };
+  fitWords(doc, words, scene);
   render();
 }
 
 // Put a refusal's words where the step's words go, never a blank frame.
 export function refuse(doc: Document, text: string): void {
   const words = byId(doc, "words");
+  words.style.height = "";
   words.textContent = text;
   words.classList.add("refused");
 }

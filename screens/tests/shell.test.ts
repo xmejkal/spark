@@ -4,9 +4,10 @@ import { join } from "node:path";
 
 for (const name of ["app.html", "page.html"]) {
   const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8");
-  test(`${name}: the step line stands above the words, and the words have a fixed height`, () => {
+  test(`${name}: the step line stands above the words, in 17 px bold, and nothing is clamped`, () => {
     expect(html.indexOf('id="step"')).toBeGreaterThan(-1);
     expect(html.indexOf('id="step"')).toBeLessThan(html.indexOf('id="words"'));
-    expect(html).toMatch(/#words \{[^}]*font-size: 17px;[^}]*font-weight: bold;[^}]*height: 72px;[^}]*overflow: hidden/);
+    expect(html).toMatch(/#words \{[^}]*font-size: 17px;[^}]*font-weight: bold;/);
+    expect(html).not.toMatch(/line-clamp|ellipsis/);
   });
 }

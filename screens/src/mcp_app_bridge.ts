@@ -22,10 +22,9 @@ interface Pending {
   timer: ReturnType<typeof setTimeout>;
 }
 
-// What reportSize needs of the document's body, and of a ResizeObserver: tests pass fakes.
-export interface SizedBody {
-  scrollWidth: number;
-  scrollHeight: number;
+// What reportSize needs of the document (its root element holds the body's margins), and of a ResizeObserver: tests pass fakes.
+export interface SizedDocument {
+  documentElement: { scrollWidth: number; scrollHeight: number };
 }
 type ObserverCtor = new (callback: () => void) => { observe(target: Element): void };
 
@@ -102,17 +101,19 @@ export class McpAppBridge {
 
   // Tell the host the document's size, so it sizes the frame: once now, and again whenever the content's size changes.
   // The same size is never sent twice.
-  reportSize(body: SizedBody, observe: ObserverCtor | undefined = globalThis.ResizeObserver): void {
+  reportSize(doc: SizedDocument, observe: ObserverCtor | undefined = globalThis.ResizeObserver): void {
     let last = "";
     const report = (): void => {
-      const size = { width: Math.ceil(body.scrollWidth), height: Math.ceil(body.scrollHeight) };
+      // The root element, not the body: the body's own height leaves out its margins.
+      const root = doc.documentElement;
+      const size = { width: Math.ceil(root.scrollWidth), height: Math.ceil(root.scrollHeight) };
       const key = size.width + "x" + size.height;
       if (key === last) return;
       last = key;
       this.send({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: size });
     };
     report();
-    if (observe) new observe(report).observe(body as unknown as Element);
+    if (observe) new observe(report).observe(doc.documentElement as unknown as Element);
   }
 
   // A request from the host: teardown gets {}, any other method is unknown.

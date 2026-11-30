@@ -7,8 +7,8 @@
 <style>
   body { font-family: system-ui, sans-serif; margin: 1rem; }
   #step { font-variant-numeric: tabular-nums; color: #666; font-size: 0.85rem; margin: 0 0 0.25rem; }
-  /* a box of three lines, so the sheet never moves between steps; a longer step ends in an ellipsis */
-  #words { font-size: 17px; font-weight: bold; line-height: 24px; height: 72px; overflow: hidden; margin: 0 0 1rem; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  /* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
+  #words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
   #words.refused { color: #b00020; }
   #sheet svg { max-width: 100%; height: auto; }
   #name { color: #666; font-size: 0.85rem; min-height: 1.2em; }
@@ -119,10 +119,11 @@ class McpAppBridge {
       this.onError(new Error("malformed message"));
     }
   }
-  reportSize(body, observe = globalThis.ResizeObserver) {
+  reportSize(doc, observe = globalThis.ResizeObserver) {
     let last = "";
     const report = () => {
-      const size = { width: Math.ceil(body.scrollWidth), height: Math.ceil(body.scrollHeight) };
+      const root = doc.documentElement;
+      const size = { width: Math.ceil(root.scrollWidth), height: Math.ceil(root.scrollHeight) };
       const key = size.width + "x" + size.height;
       if (key === last)
         return;
@@ -131,7 +132,7 @@ class McpAppBridge {
     };
     report();
     if (observe)
-      new observe(report).observe(body);
+      new observe(report).observe(doc.documentElement);
   }
   answer(m) {
     if (m.method === "ui/resource-teardown")
@@ -287,8 +288,51 @@ function show(mounted, scene, n) {
   }
 }
 
+// src/words_box.ts
+function tallest(heights) {
+  return heights.reduce((a, b) => Math.max(a, b), 0);
+}
+
+class WordsBox {
+  texts;
+  measure;
+  width = null;
+  constructor(texts, measure) {
+    this.texts = texts;
+    this.measure = measure;
+  }
+  heightAt(width) {
+    if (width === this.width)
+      return null;
+    this.width = width;
+    return tallest(this.texts.map((t) => this.measure(t, width)));
+  }
+}
+
 // src/screen.ts
 var byId = (doc, id) => doc.getElementById(id);
+function fitWords(doc, words, scene) {
+  const ghost = words.cloneNode(false);
+  ghost.removeAttribute("id");
+  ghost.style.cssText = "position:absolute;visibility:hidden;left:0;height:auto;min-height:0;";
+  const box = new WordsBox(scene.steps.map((s) => s.words), (text, width) => {
+    ghost.style.width = width + "px";
+    ghost.textContent = text;
+    doc.body.appendChild(ghost);
+    const height = ghost.offsetHeight;
+    ghost.remove();
+    return height;
+  });
+  const fit = () => {
+    const height = box.heightAt(words.clientWidth);
+    if (height !== null)
+      words.style.height = height + "px";
+  };
+  fit();
+  const Observer = doc.defaultView?.ResizeObserver;
+  if (Observer)
+    new Observer(fit).observe(words);
+}
 function open(scene, doc) {
   const words = byId(doc, "words");
   const mounted = mount(byId(doc, "sheet"), scene);
@@ -321,10 +365,12 @@ function open(scene, doc) {
     if (e.key === "ArrowRight")
       go(1);
   };
+  fitWords(doc, words, scene);
   render();
 }
 function refuse(doc, text) {
   const words = byId(doc, "words");
+  words.style.height = "";
   words.textContent = text;
   words.classList.add("refused");
 }
@@ -345,10 +391,16 @@ bridge.onToolResult((result) => {
   }
   if (!sized) {
     sized = true;
-    bridge.reportSize(document.body);
+    bridge.reportSize(document);
   }
 });
-bridge.connect().catch((e) => refuse(document, "Not connected: " + e.message));
+bridge.connect().catch((e) => {
+  refuse(document, "Not connected: " + e.message);
+  if (!sized) {
+    sized = true;
+    bridge.reportSize(document);
+  }
+});
 
 </script>
 </body>

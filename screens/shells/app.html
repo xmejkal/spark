@@ -7,8 +7,8 @@
 <style>
   body { font-family: system-ui, sans-serif; margin: 1rem; }
   #step { font-variant-numeric: tabular-nums; color: #666; font-size: 0.85rem; margin: 0 0 0.25rem; }
-  /* a box of three lines, so the sheet never moves between steps; a longer step ends in an ellipsis */
-  #words { font-size: 17px; font-weight: bold; line-height: 24px; height: 72px; overflow: hidden; margin: 0 0 1rem; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  /* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
+  #words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
   #words.refused { color: #b00020; }
   #sheet svg { max-width: 100%; height: auto; }
   #name { color: #666; font-size: 0.85rem; min-height: 1.2em; }

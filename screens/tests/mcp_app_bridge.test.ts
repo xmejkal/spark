@@ -93,7 +93,10 @@ test("a host that never answers times out", async () => {
 
 test("reportSize posts one size-changed with the body's size, then one more only when it changes", async () => {
   const { sent, bridge } = await connected();
+  // the body's own height is short by its margins: the root element's is what is reported
   const body = { scrollWidth: 400, scrollHeight: 300.4 };
+  const root = { scrollWidth: 400, scrollHeight: 332.4 };
+  const doc = { body, documentElement: root };
   let fire = () => {};
   class FakeObserver {
     constructor(cb: () => void) {
@@ -102,13 +105,13 @@ test("reportSize posts one size-changed with the body's size, then one more only
     observe() {}
   }
   const before = sent.length;
-  bridge.reportSize(body, FakeObserver);
+  bridge.reportSize(doc, FakeObserver);
   expect(sent.slice(before)).toEqual([
-    { jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { width: 400, height: 301 } },
+    { jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { width: 400, height: 333 } },
   ]);
   fire(); // the same size: nothing
   expect(sent.length).toBe(before + 1);
-  body.scrollHeight = 500;
+  root.scrollHeight = 500;
   fire();
   expect(sent[sent.length - 1].params).toEqual({ width: 400, height: 500 });
 });

@@ -65,7 +65,7 @@ Claude's context is checked by a person (the PR's checklist). The App calls no t
 | a project that is not built | an error result with the finding's sentence and fix (`not_built`); the App shows them | build the project (`check_spine.py --keep .`) |
 | a store problem (`store_problem`, `breadboard/planned_layout.py`) | an error result with that finding; the App shows it. Untested: it was not reproduced, because `show-layout` on the golden projects never reads the store | the fix in the finding |
 
-The App tells the host its size (`ui/notifications/size-changed`, `{ width, height }`) once after the first render and again when its content changes size, so the host can size the frame. The step line "Step N of M" stands above the words, and the words have a fixed box of three lines, so the sheet does not move between steps.
+The App tells the host the document's size (`ui/notifications/size-changed`, `{ width, height }`) once after the first render and again when its content changes size, so the host can size the frame. The step line "Step N of M" stands above the words, and the words box is sized once per width to the tallest step's words, so nothing is cut and the sheet does not move between steps.
 
 The App shows every finding of the envelope, in the envelope's own order, whenever the call is an error. Two sentences are fallbacks only, for a frame that would otherwise be blank: "The call failed and gave no finding." (an error result with no finding) and "Not connected: " (a host that never connected).
 
