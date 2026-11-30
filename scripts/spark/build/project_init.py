@@ -215,5 +215,5 @@ class InitProject(Operation):
         if dry_run and not nothing:
             lines.append(DRY_LAST_LINE)
             steps = [NextStep(self.name, yes_argv(project, given), DRY_WHY, (READS, RUNS, WRITES), True)]
-        return OperationResult(data, findings, steps, lines=lines, notes=[str(note) for note in notes])
+        return OperationResult(data, findings, steps, lines=lines, notes=list(notes))
 # --- end MVP ---
