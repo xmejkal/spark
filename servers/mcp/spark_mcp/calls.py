@@ -17,6 +17,9 @@ from spark.records.paths_privacy import paths_privacy
 from spark_mcp.policy import REQUIRED, SVG_KEY, McpRunPolicy
 from spark_mcp.tools import hints_of
 
+#: The checkout this server runs from: the folder that holds `scripts/`, `servers/` and `screens/`. The policy's fix names a
+#: project folder inside it.
+CHECKOUT = Path(__file__).resolve().parents[3]
 #: The Operations this server serves, by name. P1394 widens the server by editing this one tuple.
 ALLOW = ("show-layout",)
 #: The App that draws an Operation's answer, by Operation: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
@@ -28,15 +31,15 @@ APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the pe
 APP_URI = APP_FOR["show-layout"]
 APP_MIME = "text/html;profile=mcp-app"
 #: The App's one committed file (`bun screens/build_app.ts` writes it): a person with no bun still serves it.
-APP_HTML = Path(__file__).resolve().parents[3] / "screens" / "app" / "viewer.html"
+APP_HTML = CHECKOUT / "screens" / "app" / "viewer.html"
 #: The envelope's `tool` names the frontend that ran the Operation, as the CLI's names its script: `spark-mcp`. The MCP
 #: server's own name, `spark` (`__main__.make_server`, and the key of Claude Desktop's entry), names the product.
 TOOL = "spark-mcp"
 
 
 def policy():
-    """The McpRunPolicy of this server: the paths' mask, and `svg` set on the Operations of APP_FOR only."""
-    return McpRunPolicy(paths_privacy, tuple(APP_FOR))
+    """The McpRunPolicy of this server: the paths' mask, and `svg` set on the Operations of APP_FOR only, and the checkout for the fix of a relative path."""
+    return McpRunPolicy(paths_privacy, tuple(APP_FOR), CHECKOUT)
 
 
 def runner():
