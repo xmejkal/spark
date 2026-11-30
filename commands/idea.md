@@ -24,7 +24,8 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --step '<project>' S
 
 0. Read the brief first. Pick the project's folder with the person: their project's folder, or a new one. S is
    marked now. If the folder holds no `.spark/project.json`, run `/spark:init` in it with no board first
-   ([P516](https://github.com/xmejkal/spark/issues/712)). It writes the brief with `goal: null` and lists the project.
+   ([P516](https://github.com/xmejkal/spark/issues/712)): its dry run first, then the run on the person's yes (P1419,
+   [P1143](https://github.com/xmejkal/spark/issues/1678)). It writes the brief with `goal: null` and lists the project.
    The board comes at step L, whose init keeps the brief. Then read the brief's `goal` and its `must` list with the
    Read tool ([P402](https://github.com/xmejkal/spark/issues/519)). A `goal`
    that is set is the goal: say it back in one line, and do not ask for it again. Each `must` line is a promise that

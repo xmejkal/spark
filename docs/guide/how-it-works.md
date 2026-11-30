@@ -136,7 +136,7 @@ Each by its name in check_all's answer:
   value, a source and whether anyone checked; `--unverified` lists what nobody has. It also keeps the drawer and the
   needs, writes the picks and the requirements file from them, and marks a project's steps and tallies what they cost
   (`--step`, `--tally`; `cost.py` below does the counting).
-- `init_project.py`: everything a project needs before any check can run, with nothing guessed. Its library is `spark/build/project_setup.py`.
+- `init_project.py`: everything a project needs before any check can run, with nothing guessed. It is the Operation `project_init.InitProject` (op `init-project`, P1419), with `--dry-run`, and its library is `spark/build/project_setup.py`.
 - `tools.py`: the tools spark depends on, found from one merged list. `/spark:setup` runs it. Its library is `spark/records/tool_finder.py`, whose `ToolFinder(project).find` is the `find_tool` an Operation gets (P725).
 
 ### The libraries
