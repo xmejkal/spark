@@ -18,7 +18,12 @@ Card: [P1464 #2090](https://github.com/xmejkal/spark/issues/2090), under the vie
 | 10 | (R4) more doc lines name the keys | refuter | acted | `flow.md` "four keys", the comments in `part_pictures.py`, `svg_diagram.py` and `player.ts` |
 | 11 | (R6) the card's test holds wake-button too | refuter | acted | `test_wake_button_s_resistor_carries_pin_1_at_step_6_and_pin_2_at_step_4` |
 | 12 | (R2) rows 6 and 7 (`.ts` rows) | refuter | acted | dropped: a change to `player.ts` fails `TheAppBundleIsCurrentTest` by the bundle hash, so a `.ts` row cannot fail for the right reason; the bun tests pin the viewer |
-| 13 | (R3) no test covers `viewer.ts` `show()`, so the DOM half of choice A rests on the Chrome look | refuter | raised | a card, filed by spark-main |
+| 13 | (R3) no test covers `viewer.ts` `show()`, so the DOM half of choice A rests on the Chrome look | refuter | acted | fixed in this PR by the walk.test.ts show() case; closes P1476 #2105 |
 | 14 | (L2) one function gives the part and the pin | lens | rejected | `find_part_put_in` has its own callers and a P1237 row anchors on it; two small functions with one job each repeat nothing |
 | 15 | (L9) rename `isShown` | lens | rejected | a boolean predicate named `is...` is the usual TypeScript name, and the names table has no rule against it |
 | 16 | `test_show_layout.TheSceneEditsTest` expected a pin as `{pin, hole}`, and the plan did not name it | build (the hook) | acted | the assertion now expects the pin with its `step` (the part's own, which is a PLACE step); no assertion weaker |
+| 17 | (refuter 3) the schema refuses a pin with no `step` | refuter (review) | acted | `test_show_layout.TheSceneEditsTest.test_the_schema_refuses_a_pin_with_no_step`, with the Python validator `schema_errors` |
+| 18 | (lens 7) one pass over the steps for both maps | lens (review) | rejected | dropped because the code is correct |
+| 19 | (lens 8) long doc lines | lens (review) | rejected | dropped because the lines read fine |
+| 20 | (refuter 7) a `shownAt(scene, n)` that returns a check | refuter (review) | rejected | dropped because `isShown` has one caller and its lazy set removes the cost |
+| 21 | (refuter 1, lens) the Chrome look, the hash comments, the literal step 2, the `partsAt` comment, the lazy set, the docstring wording | review | acted | fixed in the review commit |

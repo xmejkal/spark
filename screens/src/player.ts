@@ -28,14 +28,15 @@ export function stepFrom(scene: Scene, n: number, d: number): number {
 
 // The ids of the parts that step n shows (the scene's own `step` fields, not the SVG's data-step): each part whose step is <= n and whose pins are every one in by n. A pin with no step is not in, so it keeps its part out. A part with no step shows at no step; a part with no pins shows by its own step.
 export function partsAt(scene: Scene, n: number): string[] {
+  // the pin test alone would show a part with no pins and no step (`every([])` is true), so the part's own step stays
   return (scene.parts ?? [])
     .filter((p) => p.step !== null && p.step <= n && p.pins.every((pin) => pin.step !== null && pin.step <= n))
     .map((p) => p.id);
 }
 
 // Whether one element of a part shows at step n (P1464): a pin dot (`pin` given) from its own pin's step, every other element (body, caption, pad labels) once the whole part shows. `parts` is partsAt(scene, n) when the caller has it already.
-export function isShown(scene: Scene, n: number, partId: string, pin?: string, parts: ReadonlySet<string> = new Set(partsAt(scene, n))): boolean {
-  if (pin === undefined) return parts.has(partId);
+export function isShown(scene: Scene, n: number, partId: string, pin?: string, parts?: ReadonlySet<string>): boolean {
+  if (pin === undefined) return (parts ?? new Set(partsAt(scene, n))).has(partId);
   const step = (scene.parts ?? []).find((p) => p.id === partId)?.pins.find((q) => q.pin === pin)?.step;
   return step !== undefined && step !== null && step <= n;
 }

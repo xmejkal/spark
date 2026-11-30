@@ -1,12 +1,12 @@
 {
   "bun": "1.4.2",
-  "bundle": "4f4f41633b9c525bfb0dd8fb3b5de173ec412bb8caea9693767b06bc4fc5c70d",
+  "bundle": "5713d60a9dd73825960ec5dac12a47f18fd7fea529ecb321e2aa08ce8c264e7b",
   "sources": {
     "src/app.ts": "dedf84df70cfa244addd6455b6155a15cd9269295d785e07693c0bfc958e9847",
     "src/envelope.ts": "8f273c90730f45d6c0a223d13b4c75cb1ed4e78ac831e00495d72c52bd87f000",
     "src/mcp_app_bridge.ts": "d3d9e5c6dabf37d0e18e0c11165bf29ed81f52111832cd2e2dbb123f97f6b9bf",
     "src/page.ts": "9ac6a310b0c70349b4efe4e8056f30fa3786e84c5c136dbad0e6b908f0127b01",
-    "src/player.ts": "0835792c09bb7f45aad9c84575d5f02db1046e42c756d174218098f50538284f",
+    "src/player.ts": "bbcd54b6104252c815a7509d196e6ebae787af0156bce78e059fd9f7a3c90836",
     "src/scene.ts": "e5023210900575f695a50016cdef88851ae0174e5cf0e5de6354dd411970cce3",
     "src/screen.ts": "88dcea3e9dcb00188b776c91f7bf45fecdcea0041f40b6bd0920849fa433749d",
     "src/viewer.ts": "c26c272d87890984655cbe67deefd8c283ec194e49bb277cce2c4d620875d088",

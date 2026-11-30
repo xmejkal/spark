@@ -233,9 +233,9 @@ function stepFrom(scene, n, d) {
 function partsAt(scene, n) {
   return (scene.parts ?? []).filter((p) => p.step !== null && p.step <= n && p.pins.every((pin) => pin.step !== null && pin.step <= n)).map((p) => p.id);
 }
-function isShown(scene, n, partId, pin, parts = new Set(partsAt(scene, n))) {
+function isShown(scene, n, partId, pin, parts) {
   if (pin === undefined)
-    return parts.has(partId);
+    return (parts ?? new Set(partsAt(scene, n))).has(partId);
   const step = (scene.parts ?? []).find((p) => p.id === partId)?.pins.find((q) => q.pin === pin)?.step;
   return step !== undefined && step !== null && step <= n;
 }

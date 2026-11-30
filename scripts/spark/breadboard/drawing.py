@@ -476,7 +476,7 @@ def find_part_put_in(seated):
 def find_pin_put_in(seated):
     """The pin one anchored step puts in (P1464), or None: a resistor's SETUP or JOIN step gives its end's pin, and a
     PLACE step (every pin goes in with the part) or a step that puts in no part gives None. A resistor's end number is
-    its Wokwi pin, so it is the hole key (`end_pin` maps an end to its pin, `drawing_catalog.py` the pin map). The
+    its Wokwi pin, so it is the hole key (`end_pin` maps an end to its pin; the pin map is in `drawing_catalog.py`). The
     sheet's holes (`StepHoles.of`) and each pin's `step` in show-layout read it."""
     if seated.act != wiring_steps.PLACE and find_part_put_in(seated):
         return seated.subject.pin

@@ -227,7 +227,14 @@ class TheSceneEditsTest(unittest.TestCase):
         self.assertEqual(tuple(data), tuple(key for key in ShowLayout.data_keys if key not in ("view_box", "svg")))
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
         tactile = next(part for part in data["parts"] if part["id"] == "TactileButton")
-        self.assertEqual(tactile["pins"][0], {"pin": "1.l", "hole": "50t.e", "step": tactile["step"]})
+        self.assertEqual(tactile["pins"][0], {"pin": "1.l", "hole": "50t.e", "step": 2})
+
+    def test_the_schema_refuses_a_pin_with_no_step(self):
+        # P1464: a pin's step is required (it may be null, but it is there)
+        part = {"id": "R1", "step": 4, "turn": 0, "pins": [{"pin": "1", "hole": "24b.g", "step": None}]}
+        self.assertEqual(schema_errors(part, surface_kind._PART), [])
+        del part["pins"][0]["step"]
+        self.assertEqual(schema_errors(part, surface_kind._PART), ["data.pins[0]: step is missing"])
 
     def test_with_no_record_the_scene_s_edits_are_empty(self):
         self.assertEqual(run(ShowLayout(kind_for=lambda surface: FakeKind())).data["edits"], [])
