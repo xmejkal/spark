@@ -88,6 +88,13 @@ and labels over it: the build asks the makers in the order `picture_makers.BUILD
 spark's drawing of the measured features, below), then
 spark's pictograms in `data/pictograms/`, the one named by the record's id before the one named by its Wokwi type.
 
+A picture that holds its pins is placed by them ([P1450](https://github.com/xmejkal/spark/issues/2075)): at true scale, 96
+px to the inch, its pins' mean on the mean of the part's holes and turned with the part, where a picture with none fills
+Wokwi's box. A kept picture's pins are its record's frame pins. They must be the part's hole names, and each lies within
+1 mm of its hole once placed, else the part gets its pictogram and the note `<part>: picture not shown (<why>)`. The
+makers are asked for every part. A kept picture on a record with no frame reads `<part>: kept picture not shown (the
+record has no frame; the record holds no measured features)`.
+
 A part's picture is checked by `picture_check.PictureCheck`
 against the part's frame before `parts.py --keep-picture` keeps it, and again before the build draws it. Each problem
 names its code and the element, as a path from the root: `svg/g[0]/image[0]`. A refused picture is not kept. A kept
