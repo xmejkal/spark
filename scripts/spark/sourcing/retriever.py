@@ -6,6 +6,7 @@ retriever and a table, and no caller changes. `query_words` is the one filter of
 """
 
 import json
+import re
 import sqlite3
 
 from spark.sourcing.matching import FILLER
@@ -18,8 +19,9 @@ SNIPPET = ("[", "]", "...", 16)
 
 
 def query_words(words):
-    """The words a search keeps: each word that is no filler word (matching.FILLER), in the order given."""
-    return [word for word in words if word.lower() not in FILLER]
+    """The words a search keeps: each word that is no filler word (matching.FILLER) and holds a letter or a digit, in the
+    order given. A word of spaces or marks alone is no word, so a search for it is refused, never answered ok."""
+    return [word for word in words if word.lower() not in FILLER and re.search(r"\w", word)]
 
 
 def has_fts5(connect=sqlite3.connect):

@@ -340,6 +340,13 @@ class FindPassagesTest(ScratchStore):
         text, _ = run_parts(["--find-passages", "zzqxv"], as_json=False)
         self.assertIn("no passage holds any of the words", text)
 
+    def test_a_word_with_no_letter_or_digit_is_no_word(self):
+        run_parts(["--index-passages"])
+        for word in ("", "   ", "-", "*", '"'):
+            with self.subTest(word=word):
+                said, code = run_parts(["--find-passages", word])
+                self.assertEqual((code, said["unchecked"][0]["code"], said["data"]), (2, "bad_argument", None))
+
     def test_the_limit_holds(self):
         run_parts(["--index-passages"])
         said, _ = run_parts(["--find-passages", "esp32", "sleep", "led", "--limit", "1"])

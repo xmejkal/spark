@@ -14,7 +14,7 @@
  {
   "file": "scripts/spark/sourcing/retriever.py",
   "name": "the filler words stay, so 'the' alone is searched",
-  "find": "return [word for word in words if word.lower() not in FILLER]",
+  "find": "return [word for word in words if word.lower() not in FILLER and re.search(r\"\\w\", word)]",
   "replace": "return list(words)"
  },
  {
