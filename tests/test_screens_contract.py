@@ -8,7 +8,8 @@ command that rewrites them: `python3 tests/test_screens_contract.py --write`. Sp
 purpose, as `tests/test_breadboard.py` does for its sheet.
 
 The package's own tests (`bun test`) and its types (`tsc --noEmit`) run here too, as `tests/test_converter.py` runs the
-converter's. A missing tool is a skip, which the hook reports as could-not-run, never a pass.
+converter's. A missing tool is a skip, which the hook reports as could-not-run (`check_commit.screens_refusal`), never a pass. A tsc
+that is not the gate's pinned version fails.
 """
 
 import json
@@ -26,6 +27,8 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+sys.path.insert(0, str(ROOT / "tools"))
+from check_commit import TSC_VERSION  # noqa: E402  (the one tsc the gate pins, P1061)
 from spark.layout.surface_kind import SCENE_SCHEMA  # noqa: E402
 
 SCREENS = ROOT / "screens"
@@ -92,13 +95,16 @@ class TheContractIsPinnedTest(unittest.TestCase):
 
 
 class ThePackageOwnChecksTest(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("bun"), "bun is not installed; check_commit.py insists on it")
+    @unittest.skipUnless(shutil.which("bun"), "bun is not installed; check_commit.screens_refusal stops the gate")
     def test_bun_test_passes(self):
         result = subprocess.run(["bun", "test"], cwd=str(SCREENS), capture_output=True, text=True, timeout=300)
         self.assertEqual(result.returncode, 0, "the viewer's own tests are red:\n%s" % (result.stdout + result.stderr)[-2000:])
 
-    @unittest.skipUnless(shutil.which("tsc"), "tsc is not installed; check_commit.py insists on it")
+    @unittest.skipUnless(shutil.which("tsc"), "tsc is not installed; check_commit.screens_refusal stops the gate")
     def test_tsc_passes_on_src(self):
+        said = subprocess.run(["tsc", "--version"], capture_output=True, text=True).stdout.strip()
+        self.assertTrue(said.startswith("Version %s." % TSC_VERSION),
+                        "the tsc on this PATH says %r; the gate pins tsc %s" % (said, TSC_VERSION))
         result = subprocess.run(["tsc", "--noEmit", "-p", "screens"], cwd=str(ROOT), capture_output=True, text=True,
                                 timeout=300)
         self.assertEqual(result.returncode, 0, "the viewer's types are red:\n%s" % (result.stdout + result.stderr)[-2000:])
