@@ -473,6 +473,16 @@ def find_part_put_in(seated):
     return seated.subject if seated.act == wiring_steps.PLACE else None
 
 
+def find_pin_put_in(seated):
+    """The pin one anchored step puts in (P1464), or None: a resistor's SETUP or JOIN step gives its end's pin, and a
+    PLACE step (every pin goes in with the part) or a step that puts in no part gives None. A resistor's end number is
+    its Wokwi pin, so it is the hole key (`end_pin` maps an end to its pin, `drawing_catalog.py` the pin map). The
+    sheet's holes (`StepHoles.of`) and each pin's `step` in show-layout read it."""
+    if seated.act != wiring_steps.PLACE and find_part_put_in(seated):
+        return seated.subject.pin
+    return None
+
+
 class StepHoles:
     """
     Value: the holes each numbered step uses in one planned layout (P945), {step number: words}, which the step list
@@ -513,7 +523,7 @@ class StepHoles:
             if part in placed and seated.act == wiring_steps.PLACE:
                 words[number] = cls._span(placed[part].holes.values())
             elif part in placed:
-                hole = placed[part].holes.get(seated.subject.pin)
+                hole = placed[part].holes.get(find_pin_put_in(seated))
                 words[number] = hole_label(hole) if hole else None
             if number in jumpers:
                 words[number] = ", then ".join(filter(None, [words.get(number),

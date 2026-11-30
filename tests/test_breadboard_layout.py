@@ -165,6 +165,12 @@ class ThePartAStepPutsInTest(unittest.TestCase):
         self.assertEqual((steps[9].act, find_part_put_in(steps[9])), (wiring_steps.JOIN, "R1"))
         self.assertEqual((steps[7].subject.kind, find_part_put_in(steps[7])), ("part", None))
 
+    def test_a_resistor_s_leg_step_puts_in_its_own_pin_and_a_place_or_a_join_of_a_part_none(self):
+        from spark.breadboard.drawing import find_pin_put_in
+        steps = list(xiao_read().steps.anchored())
+        self.assertEqual((find_pin_put_in(steps[3]), find_pin_put_in(steps[9])), ("1", "2"))
+        self.assertEqual((find_pin_put_in(steps[0]), find_pin_put_in(steps[7])), (None, None))
+
 
 class TheBreadboardTest(unittest.TestCase):
     def test_the_half_board_has_300_holes_in_rows_of_five_and_four_rails_of_25(self):
