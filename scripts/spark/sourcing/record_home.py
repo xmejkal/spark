@@ -134,10 +134,15 @@ def adopted_ids(found):
     return [one for one, said in found if said in (REFRESHED, WOULD_REFRESH)]
 
 
-def listing_notes(folder):
-    """The init's sentences of `list_project`: the name on the list, then each orphan copy. store.StoreError says why not."""
-    name, found = list_project(folder)
-    return ["on your projects list as %r" % name] + [line.strip() for line in adoption_lines(found)]
+#: init's line of the name on the list, and a dry run's (P1419).
+LISTED, WOULD_LIST = "on your projects list as %r", "would be on your projects list as %r"
+
+
+def listing_notes(folder, dry_run=False):
+    """The init's sentences of `list_project`: the name on the list, then each orphan copy. store.StoreError says why not.
+    A dry run lists nothing and says what a run would (P1419)."""
+    name, found = list_project(folder, dry_run=dry_run)
+    return [(WOULD_LIST if dry_run else LISTED) % name] + [line.strip() for line in adoption_lines(found)]
 
 
 def merge_values(record, values):

@@ -307,12 +307,13 @@ def merged(existing, derived):
     return result
 
 
-def write(path, payload, force, brief=False, merge=False, unstated=None):
+def write(path, payload, force, brief=False, merge=None, dry_run=False):
     """
     Write, or say why not. `--force` rewrites what this tool derived — never a brief with
     answers in it: `init --force` was the only way to re-seed the rails from a new build, and it
     replaced the hand-written `project.json` with the blank template on the way (intake R13; the
-    person who hit it had a backup from one command earlier).
+    person who hit it had a backup from one command earlier). `merge`, a list, merges into a file
+    that exists and gets the fields it did not state yet. A dry run writes nothing and says the same (P1419).
     """
     if path.exists():
         if brief and has_answers(path, payload):
@@ -320,15 +321,16 @@ def write(path, payload, force, brief=False, merge=False, unstated=None):
                            "rewrites only what this tool derived" % path.name)
         if not force:
             return False, "%s already exists, left alone" % path.name
-        if merge:
+        if merge is not None:
             was = json.loads(path.read_text())
-            if unstated is not None:
-                unstated.extend(not_yet_stated(was, payload))
+            merge.extend(not_yet_stated(was, payload))
             payload = merged(was, payload)
-            path.write_text(json.dumps(payload, indent=2) + "\n")
+            if not dry_run:
+                path.write_text(json.dumps(payload, indent=2) + "\n")
             return True, ("merged into %s — every answer already in it was kept" % path.name)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2) + "\n")
+    if not dry_run:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload, indent=2) + "\n")
     return True, "wrote %s" % path.name
 
 
@@ -389,6 +391,8 @@ NOT_COMMITTED = {
     project_commit.NOT_ON_BRANCH: ("not committed: git is not on a branch now (a detached HEAD or a rebase that stopped), and "
                                    "a commit made now can be lost. Your change is written")}
 COMMIT_FAILED = "not committed: your change is written, only the commit failed. Git said: %s"
+#: The commit line of a dry run (P1419): the commit a run makes, or the first sentence of why it makes none.
+WOULD_COMMIT = "would be written and %s"
 UNFINISHED_SAID = "git did not finish in %d s"
 
 
@@ -403,7 +407,7 @@ def commit_line(committer, why, stated):
     return COMMIT_FAILED % (UNFINISHED_SAID % committer.timeout if said == project_commit.UNFINISHED else said)
 
 
-def write_brief(path, answers, answers_name):
+def write_brief(path, answers, answers_name, dry_run=False):
     """
     Writes the brief at `path` as `merged(merged(answers, existing), PROJECT_TEMPLATE)`, in the template's key order: a field
     the answers state wins, one they leave out or state as null is kept from the brief (the template when there is none), an
@@ -411,7 +415,7 @@ def write_brief(path, answers, answers_name):
     fields the answers stated and `answers_name`, the answers file's name, then the commit line]), or (False, a note) when
     the brief says it already and nothing was written. When git holds the brief as it is, on a branch, the write is one
     commit (P1027, slice 2). `answers_in` has checked both files, so the brief is read here without a guard, and
-    `write(path, payload, force=True)` writes the payload as it is.
+    `write(path, payload, force=True)` writes the payload as it is. A dry run writes and commits nothing (P1419).
     """
     existing = json.loads(path.read_text()) if path.exists() else PROJECT_TEMPLATE
     payload = merged(merged(answers, existing), PROJECT_TEMPLATE)
@@ -420,10 +424,10 @@ def write_brief(path, answers, answers_name):
         return False, "%s already says what %s says" % (path.name, answers_name)
     committer = project_commit.ProjectCommit(path.parent.parent)
     why = committer.held_as_is(BRIEF_FILE)
-    did, note = write(path, payload, force=True)
+    did, note = write(path, payload, force=True, dry_run=dry_run)
     stated = ", ".join(key for key, value in answers.items() if value is not None)
-    return did, ["wrote %s into %s from %s" % (stated, path.name, answers_name) if stated else note,
-                 commit_line(committer, why, stated)]
+    said = WOULD_COMMIT % (NOT_COMMITTED[why].split(". ")[0] if why else "committed") if dry_run else commit_line(committer, why, stated)
+    return did, ["wrote %s into %s from %s" % (stated, path.name, answers_name) if stated else note, said]
 
 
 def unanswered_fields(project):

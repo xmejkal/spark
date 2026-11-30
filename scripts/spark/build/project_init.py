@@ -3,8 +3,12 @@
 nothing guessed. The library is `project_setup` (P705), `ai_files`, `ignore_list` and `record_home`; this holds the run
 in today's order, and `init_project.py` is its CLI. `init_step` is the flow's brief step, which names this op.
 
-    InitProject().run(outside=..., project=..., board=..., circuit=..., force=..., answers=...)
-        ->  data: project, board, rails, unanswered, written
+    InitProject().run(outside=..., project=..., board=..., circuit=..., force=..., answers=..., dry_run=...)
+        ->  data: project, board, rails, unanswered, written, would_write, dry_run
+
+A dry run (P1143 #1678) writes nothing: no file, no link, no line in the repository's exclude file, no projects list and
+no commit. Each writer has a dry mode that says what a run changes; `would_say` turns its past tense into `would`. Its
+next is the same run without --dry-run, which needs the person's yes.
 """
 
 from collections import namedtuple
@@ -47,6 +51,13 @@ NO_BOARD_LINE = "  no board chosen. Available: %s"
 UNANSWERED_LINE = ("\n%d field(s) nobody has answered. Nothing here is guessed, and a check reading a null\nreports it as "
                    "unverifiable rather than passing it:\n")
 FIELD_LINE = "  %s  %s"
+#: A dry run's heading and last line, the why of its next step (P1419, P1143), and each past tense a writer's note starts
+#: with, as a dry run says it.
+DRY_HEADING_LINE = "spark init in %s (a dry run: nothing is written)"
+DRY_LAST_LINE = "to write: run the same command without --dry-run"
+DRY_WHY = "write what the dry run named, on the person's yes"
+WOULD = {"wrote": "would write", "rewrote": "would rewrite", "added": "would add", "linked": "would link",
+         "merged": "would merge"}
 #: Value: what the writes of one run said: the notes, the brief's paths written (`written`), every file under the project
 #: the run wrote (`would`, in the project's own form), the circuit and its nets, the two designs' Refusal or None, whether
 #: the AI files and the ignore list changed, and the fields nobody answered.
@@ -64,6 +75,23 @@ def note_line(note):
     return PastedLine(NOTE_LINE % note) if isinstance(note, PastedLine) else NOTE_LINE % note
 
 
+def would_say(note):
+    """`note` as a dry run says it: a first word of WOULD becomes `would` and the verb. A PastedLine stays one."""
+    first, _, rest = note.partition(" ")
+    if first not in WOULD:
+        return note
+    said = "%s %s" % (WOULD[first], rest)
+    return PastedLine(said) if isinstance(note, PastedLine) else said
+
+
+def yes_argv(project, given):
+    """The argv of the run that a dry run names: its own values without --dry-run, each path made whole."""
+    argv = ["--project", str(project)] + (["--board", given["board"]] if given.get("board") else [])
+    argv += ["--circuit", str(Path(given["circuit"]).resolve())] if given.get("circuit") else []
+    argv += ["--force"] if given.get("force") else []
+    return argv + (["--answers", str(Path(given["answers"]).resolve())] if given.get("answers") else [])
+
+
 def init_step(project, answers, why, env):
     """The flow's brief step (phase_steps.brief_step): init-project with `--answers`, on the person's yes."""
     return NextStep(InitProject.name, ["--project", str(project), "--answers", answers], why, (READS, RUNS, WRITES), True, None, env)
@@ -75,6 +103,7 @@ class InitProject(Operation):
     section of the .gitignore, the projects list and, with --board, the selection. It asks git on every run, and with
     --answers commits the brief, so it runs a program. A refusal before any write writes nothing; a board nobody has is
     refused after the files, as before. Every value it cannot know stays null, and the unanswered fields are its data.
+    A dry run only reads and asks git: its data names the files a run writes, and its next is that run.
     """
 
     name = "init-project"
@@ -85,10 +114,14 @@ class InitProject(Operation):
                  Argument(("--circuit",), "circuit", Path, "a built netlist to name the rails from"),
                  Argument(("--force",), "force", bool, FORCE_HELP),
                  Argument(("--answers",), "answers", Path, ANSWERS_HELP, metavar="FILE"),
+                 Argument(("--dry-run",), "dry_run", bool, "say what init is going to write, and write nothing"),
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, RUNS, WRITES)
-    data_keys = ("project", "board", "rails", "unanswered", "written")
+    data_keys = ("project", "board", "rails", "unanswered", "written", "would_write", "dry_run")
     privacy_for = staticmethod(paths_privacy)
+
+    def effects_of(self, values):
+        return (READS, RUNS) if values.get("dry_run") else self.effects
 
     def run(self, *, outside, **given):
         project = Path(given.get("project") or ".").resolve()
@@ -113,8 +146,9 @@ class InitProject(Operation):
     def _files(self, project, given, answers):
         """The InitFiles of the writes, in today's order: the projects list, the rules and the brief, the package file,
         the AI files and the ignore list."""
+        dry_run = given.get("dry_run")
         try:
-            listed = record_home.listing_notes(project)
+            listed = record_home.listing_notes(project, dry_run=dry_run)
         except store.StoreError as refused:
             listed = ["not on your projects list: %s" % refused]
         circuit = given.get("circuit")
@@ -125,18 +159,18 @@ class InitProject(Operation):
         if ambiguous:
             notes.append(PastedLine(ambiguous))
         unstated, written = [], []
-        for path, payload, brief, merge in ((project / ".spark" / "rules.json", rules_for(nets, part_list), False, True),
-                                            (project / ".spark" / "project.json", PROJECT_TEMPLATE, True, False)):
-            did, note = (write_brief(path, answers, Path(given["answers"]).name) if brief and answers is not None
-                         else write(path, payload, given.get("force"), brief=brief, merge=merge, unstated=unstated))
+        for path, payload, brief, merge in ((project / ".spark" / "rules.json", rules_for(nets, part_list), False, unstated),
+                                            (project / ".spark" / "project.json", PROJECT_TEMPLATE, True, None)):
+            did, note = (write_brief(path, answers, Path(given["answers"]).name, dry_run) if brief and answers is not None
+                         else write(path, payload, given.get("force"), brief=brief, merge=merge, dry_run=dry_run))
             notes += [note] if isinstance(note, str) else note
             written += [path] if did else []
-        package_did, package_note = write(project / "package.json", package_file(project), force=False)
+        package_did, package_note = write(project / "package.json", package_file(project), force=False, dry_run=dry_run)
         notes.append(package_note)
         notes.extend(unstated)
         unanswered, unread = unanswered_fields(project)
         notes.extend(unread)
-        ai, ignore = ai_files.AiFiles(project), ignore_list.IgnoreList(project)
+        ai, ignore = ai_files.AiFiles(project, dry_run=dry_run), ignore_list.IgnoreList(project, dry_run=dry_run)
         (ai_did, ai_notes), (ignore_did, ignore_notes) = ai.write(), ignore.write()
         notes.extend(ai_notes + ignore_notes)
         would = [str(path.relative_to(project)) for path in written] + (["package.json"] if package_did else [])
@@ -150,7 +184,7 @@ class InitProject(Operation):
             return None, [], []
         if (refused := why_board_refused(board, project)):
             return refused, [], []
-        did, note = write(project / "boards" / "active.json", {"schema": 1, "board": board}, given.get("force"))
+        did, note = write(project / "boards" / "active.json", {"schema": 1, "board": board}, given.get("force"), dry_run=given.get("dry_run"))
         notes = []
         notes += [note] + board_differs(project)
         stop = footprint_emitter.footprint_stop(board, project)  # F12: said where a board is chosen, never refused
@@ -158,22 +192,28 @@ class InitProject(Operation):
         return None, notes, ["boards/active.json"] if did else []
 
     def _answer(self, project, given, files, board_notes):
-        """The answer: today's lines, the notes for --json, nothing to do as a problem, two designs as could-not-run."""
-        board, answers = given.get("board"), given.get("answers")
-        notes = files.notes + board_notes
-        lines = [HEADING_LINE % project] + [note_line(note) for note in notes]
+        """The answer: today's lines, the notes for --json, nothing to do as a problem, two designs as could-not-run. A dry
+        run says `would`, ends with the line that says how to write, and names that run as its next step."""
+        board, answers, dry_run = given.get("board"), given.get("answers"), bool(given.get("dry_run"))
+        notes = [would_say(note) for note in files.notes + board_notes] if dry_run else files.notes + board_notes
+        lines = [(DRY_HEADING_LINE if dry_run else HEADING_LINE) % project] + [note_line(note) for note in notes]
         lines.append(RAILS_LINE % (len(files.nets), Path(files.circuit).name) if files.circuit else NO_RAILS_LINE)
         lines += [] if board else [NO_BOARD_LINE % boards_offered(project)]
         if files.unanswered:
             lines += [UNANSWERED_LINE % len(files.unanswered)] + [FIELD_LINE % pair for pair in files.unanswered]
         written, ai_did, ignore_did, ambiguous = files.written, files.ai_did, files.ignore_did, files.ambiguous
         data = {"project": str(project), "board": board, "rails": list(files.nets),
-                "unanswered": [{"file": name, "field": field} for name, field in files.unanswered], "written": files.would}
+                "unanswered": [{"file": name, "field": field} for name, field in files.unanswered],
+                "written": [] if dry_run else files.would, "would_write": files.would if dry_run else [], "dry_run": dry_run}
         nothing = not written and not board and not ai_did and not ignore_did and answers is None
+        steps = []
         if nothing:  # with --answers the brief says it: done
             lines.append(NOTHING_TO_DO)
             findings = [Finding.of(PROBLEMS, None, build_codes.NOTHING_TO_DO, NOTHING_TO_DO.strip())]
         else:  # W1: the rails are unseeded and the status says so, though everything else was written
             findings = [Finding.of(COULD_NOT_RUN, None, ambiguous.code, str(ambiguous).split("\n", 1)[0])] if ambiguous else []
-        return OperationResult(data, findings, lines=lines, notes=[str(note) for note in notes])
+        if dry_run and not nothing:
+            lines.append(DRY_LAST_LINE)
+            steps = [NextStep(self.name, yes_argv(project, given), DRY_WHY, (READS, RUNS, WRITES), True)]
+        return OperationResult(data, findings, steps, lines=lines, notes=[str(note) for note in notes])
 # --- end MVP ---

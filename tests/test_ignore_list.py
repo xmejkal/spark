@@ -238,5 +238,14 @@ class WhereGitLooksTest(IgnoreListCase):
         self.assertIn(".gitignore", tracked)
 
 
+class ADryRunTest(IgnoreListCase):
+    """P1419 (P1143 #1678): `IgnoreList(dry_run=True)` still asks git, writes nothing and says that a run writes."""
+
+    def test_a_dry_run_writes_no_gitignore_and_says_a_run_would(self):
+        did, notes = ignore_list.IgnoreList(self.project, dry_run=True).write()
+        self.assertEqual((did, notes), (True, ["wrote .gitignore with spark's section"]))
+        self.assertFalse((self.project / ".gitignore").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

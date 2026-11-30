@@ -8,7 +8,7 @@
  {
   "file": "scripts/spark/build/project_init.py",
   "name": "--force rewrites a package file someone added to",
-  "find": "package_file(project), force=False)",
-  "replace": "package_file(project), force=given.get(\"force\"))"
+  "find": "package_file(project), force=False, dry_run=dry_run)",
+  "replace": "package_file(project), force=given.get(\"force\"), dry_run=dry_run)"
  }
 ]

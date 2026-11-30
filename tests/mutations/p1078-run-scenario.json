@@ -74,8 +74,8 @@
  {
   "file": "scripts/spark/core/renderers.py",
   "name": "P1078: script_of loses run-scenario (test_flow.TheFollowUpTest.test_every_catalogue_op_a_step_names_has_its_script)",
-  "find": "\"research-part\": \"research.py\", \"run-scenario\": \"run_scenario.py\"}",
-  "replace": "\"research-part\": \"research.py\"}"
+  "find": "\"research-part\": \"research.py\", \"run-scenario\": \"run_scenario.py\",",
+  "replace": "\"research-part\": \"research.py\","
  },
  {
   "file": "scripts/spark/core/renderers.py",

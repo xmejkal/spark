@@ -2,7 +2,7 @@
  {
   "file": "scripts/spark/build/project_setup.py",
   "name": "--force destroys a hand-filled rules file again",
-  "find": "        if merge:\n            was = json.loads(path.read_text())",
+  "find": "        if merge is not None:\n            was = json.loads(path.read_text())",
   "replace": "        if False:\n            was = json.loads(path.read_text())"
  },
  {

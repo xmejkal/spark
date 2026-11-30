@@ -21,8 +21,8 @@ from spark.core.outcomes import EXIT_OK, EXIT_COULD_NOT_RUN, EXIT_PROBLEMS as EX
 from spark.core.outside import build_bare_outside_world  # noqa: E402
 
 #: The CLI's own text in `--help`, after the Operation's details: its exit codes.
-EPILOG = """Exit codes: 0 set up. 1 nothing to do: every file is there, and neither --board nor --answers was given. 2 refused,
-two built designs that leave the rails empty, or a crash."""
+EPILOG = """Exit codes: 0 set up, or a dry run with something to write. 1 nothing to do: every file is there, and neither --board
+nor --answers was given. 2 refused, two built designs that leave the rails empty, or a crash."""
 
 
 def main(argv=None):
