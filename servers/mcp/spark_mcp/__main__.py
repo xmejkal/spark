@@ -19,8 +19,8 @@ async def list_tools(ctx, params):
 
 
 async def call_tool(ctx, params):
-    text, envelope, is_error = calls.result_of(params.name, params.arguments)
-    return types.CallToolResult(content=[types.TextContent(text=text)], structured_content=envelope, is_error=is_error)
+    texts, envelope, is_error = calls.result_of(params.name, params.arguments)
+    return types.CallToolResult(content=[types.TextContent(text=text) for text in texts], structured_content=envelope, is_error=is_error)
 
 
 async def list_resources(ctx, params):

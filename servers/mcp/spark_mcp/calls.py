@@ -22,6 +22,9 @@ ALLOW = ("show-layout",)
 #: The App that draws an Operation's answer, by Operation: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
 #: server edits both and nothing else.
 APP_FOR = {"show-layout": "ui://spark/viewer.html"}
+#: What each App does, as a fact for Claude, by Operation. It is appended to the tool's description and put before the
+#: text of a call that the App drew, because Claude reads only those.
+APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the person, drawn from the sheet's breadboard.svg, and plays its steps."}
 APP_URI = APP_FOR["show-layout"]
 APP_MIME = "text/html;profile=mcp-app"
 #: The App's one committed file (`bun screens/build_app.ts` writes it): a person with no bun still serves it.
@@ -51,7 +54,8 @@ def listed():
     tools = []
     for row in runner().describe()["operations"]:
         schema = {"type": "object", "properties": McpRunPolicy.listed_schema(row["arguments"]), "additionalProperties": False, "required": list(REQUIRED)}
-        tool = {"name": row["op"], "description": row["summary"], "inputSchema": schema, "annotations": hints_of(classes[row["op"]].effects)}
+        says = " " + APP_SAYS[row["op"]] if row["op"] in APP_SAYS else ""
+        tool = {"name": row["op"], "description": row["summary"] + says, "inputSchema": schema, "annotations": hints_of(classes[row["op"]].effects)}
         if row["op"] in APP_FOR:
             tool["_meta"] = {"ui": {"resourceUri": APP_FOR[row["op"]]}}
         tools.append(tool)
@@ -67,15 +71,19 @@ def _for_claude(envelope):
 
 
 def result_of(name, given):
-    """(the text for Claude, the full envelope for the App, is_error) of one call. The text is the envelope without
-    `data.svg`; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
+    """(the texts for Claude, the full envelope for the App, is_error) of one call. The texts are the envelope without
+    `data.svg`, and before it the App's sentence (APP_SAYS) when the envelope carries the picture; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
     is true on could-not-run. A call with no absolute project is refused with a fix by the policy, before any run."""
     served = runner()
     answer = served.run(name, served.policy.values_for(name, {} if given is None else given))
     for line in answer.diagnostics:
         print(line, file=sys.stderr)
     envelope = answer.envelope
-    return outcomes.dumps(_for_claude(envelope)), envelope, envelope["status"] == outcomes.COULD_NOT_RUN
+    data = envelope.get("data")
+    drawn = (name in APP_SAYS and isinstance(data, dict) and isinstance(data.get(SVG_KEY), str)
+             and envelope["status"] != outcomes.COULD_NOT_RUN)
+    texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(_for_claude(envelope))]
+    return texts, envelope, envelope["status"] == outcomes.COULD_NOT_RUN
 
 
 def app_html(uri, bundle=APP_HTML):
