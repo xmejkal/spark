@@ -157,7 +157,7 @@ class TheSvgTest(unittest.TestCase):
         # Seen in a render on 2026-10-16 (P268): a change to the picture is a decision, made by updating this number.
         # P949: the keys data-step and data-part, and the dot of each pin used or free, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "3a804635f651ab378fc47aa90a843deff18227db9b3d2ae3da0f26c3c8f008ad")  # P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
+                         "8f95d234c492b382a3d780335caa471cd9a7c85ccadb021a6e3c1907f0ea9917")  # P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
 
     def test_no_jumper_bends_on_a_hole(self):
         # The refuter (P268): a bend on a hole of another group looks like a joint that is not there.
@@ -270,7 +270,7 @@ class TheRecordBoardSvgTest(unittest.TestCase):
         # and the dot of each pin used or free, seen in a render on 2026-11-20. P946: the FireBeetle drawn from the old
         # page's group (no glow, each word upright or sideways on the sheet), BAT then on the RX edge (P1334 moved RX to the other edge, 2026-11-28), and no "row side not verified" in the note, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "8e42134742375355a21a3a6769c2a628ea046f3d9604a4c6e9ef006fdbed22f9")  # P1351: the wires' ties break another way, wire 5 two tracks lower (y 94.2 to 113.4), seen in Chrome on 2026-11-29. Before it, P1334: the FireBeetle's 14-pin row and BAT on one edge, D10 farthest from USB-C, RX on the other, seen in Chrome on 2026-11-28. Before it, P1240: the 6 mm button over the gap in e30, e32, f30, f32, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex; PR 4b: the pads in the steps' words read bottom to top, a caption per part and its note line, seen in a render on 2026-11-20
+                         "6a10fabed6d2cc1201bb54648e61d886db311d618da0490a2a9b1065d262b798")  # P1351: the wires' ties break another way, wire 5 two tracks lower (y 94.2 to 113.4), seen in Chrome on 2026-11-29. Before it, P1334: the FireBeetle's 14-pin row and BAT on one edge, D10 farthest from USB-C, RX on the other, seen in Chrome on 2026-11-28. Before it, P1240: the 6 mm button over the gap in e30, e32, f30, f32, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex; PR 4b: the pads in the steps' words read bottom to top, a caption per part and its note line, seen in a render on 2026-11-20
 
     def test_the_board_is_drawn_from_its_record_s_picture_with_its_credit(self):
         board = next(group for group in self.root.findall("svg:g", NS) if group.get("data-part") == wiring_steps.THE_BOARD)
@@ -440,7 +440,7 @@ class TheBoardLookTest(unittest.TestCase):
         # a part's own picture may set its own font; every text spark writes takes the root's
         self.assertEqual(self.root.get("font-family"), "Helvetica,Arial,sans-serif")
         own = ElementTree.fromstring(self.text)
-        for group in own.findall("svg:g[@data-part]", NS):
+        for group in own.findall("svg:g[@class='part'][@data-part]", NS):
             own.remove(group)
         self.assertEqual(ElementTree.tostring(own, encoding="unicode").count("font-family="), 1)
 
@@ -1085,14 +1085,31 @@ class TheKeysTest(unittest.TestCase):
     def test_each_part_is_one_group_keyed_by_its_id_once(self):
         for name, (text, layout) in self.drawn.items():
             with self.subTest(name):
-                groups = ElementTree.fromstring(text).findall(".//*[@data-part]")
+                groups = ElementTree.fromstring(text).findall(".//svg:g[@class='part'][@data-part]", NS)
                 self.assertEqual(sorted(group.get("data-part") for group in groups),
                                  sorted(part.id for part in layout.parts))
                 self.assertGreaterEqual(len(groups), 2)
-        board = [group for group in ElementTree.fromstring(self.drawn["xiao"][0]).findall(".//*[@data-part]")
+        board = [group for group in ElementTree.fromstring(self.drawn["xiao"][0]).findall(".//svg:g[@class='part'][@data-part]", NS)
                  if group.get("data-part") == wiring_steps.THE_BOARD]
         self.assertEqual(len(board), 1)
         self.assertIn("rotate(90 34 44)", board[0].get("transform"))
+
+    def test_a_part_s_caption_pad_labels_and_pin_dots_carry_its_key(self):
+        # P1404: drawn after the wires, so keyed one by one, not in one group per part
+        keyed_labels = 0
+        for name, (text, layout) in dict(self.drawn, record=record_svg()).items():
+            with self.subTest(name):
+                root = ElementTree.fromstring(text)
+                ids = sorted(part.id for part in layout.parts)
+                captions = root.findall(".//svg:text[@class='caption']", NS)
+                self.assertEqual(sorted(caption.get("data-part") for caption in captions), ids)
+                labels = root.findall(".//svg:g[@class='pad-labels']", NS)
+                self.assertTrue(all(group.get("data-part") in ids for group in labels))
+                keyed_labels += len(labels)
+                dots = root.findall(".//svg:circle[@data-pad]", NS)
+                self.assertEqual(sorted(dot.get("data-part") for dot in dots),
+                                 sorted(part.id for part in layout.parts for _pin in part.holes))
+        self.assertGreaterEqual(keyed_labels, 1)
 
     def test_no_key_is_an_id(self):
         for name, (text, _layout) in self.drawn.items():

@@ -90,7 +90,8 @@ class SvgBreadboardDiagram:
     scene's lines (`notes()`). Built with ElementTree, so every text is escaped, and rounded once, so the same layout gives the
     same bytes. The canvas holds the scene's extent (its grid's `extent`), with MARGIN_PX round it, in Wokwi's px, so
     its view box may start left of or above 0. The root sets the font once. Each jumper's group carries `data-step`, its step's
-    number, and holds its pill; each part's group carries `data-part`, its id, so a player finds them (P949); a key is never an `id`.
+    number, and holds its pill; each part's group, its caption, its pad labels and its pin dots carry `data-part`, its id, so a player finds them (P949, P1404); a key is never an `id`. The caption, the labels and the dots are keyed one by one, not put in one group per part, because they
+    are drawn after the wires so that no wire covers a pin: a group per part would change the draw order (P1404).
     """
 
     FILE_NAME = "breadboard.svg"
@@ -151,10 +152,11 @@ class SvgBreadboardDiagram:
         """Each part's caption, its record's name in the title colour or an id muted, then the note's lines up from the
         canvas's bottom left `corner`, its margin in: the parts' lines, then the wires', at the scene's sizes."""
         colors, sizes = self.palette.colors, scene.marks.sizes
-        for caption in (part.caption for part in scene.parts):
+        for part in scene.parts:
+            caption = part.caption
             _element(root, "text", caption.words, x=caption.x, y=caption.y,
                      fill=colors["title" if caption.named else "grid_text"],
-                     **{"class": "caption", "font-size": caption.size, "font-weight": PartCaption.WEIGHT})
+                     **{"class": "caption", part_pictures.DATA_PART: part.part.id, "font-size": caption.size, "font-weight": PartCaption.WEIGHT})
         for index, line in enumerate(notes):
             _element(root, "text", line, x=corner[0], y=corner[1] - 4 - self.NOTE_PX * (len(notes) - 1 - index),
                      fill=colors["grid_text"], **{"class": "note", "font-size": sizes["note"]})
@@ -168,7 +170,8 @@ class SvgBreadboardDiagram:
 
     def _part(self, root, part, geometry, picture):
         part_px = geometry.part(part.type)
-        group = ElementTree.SubElement(root, _svg("g"), {"transform": self._turn(part, part_px), "data-part": part.id})
+        group = ElementTree.SubElement(root, _svg("g"), {"transform": self._turn(part, part_px), "class": "part",
+                                                   part_pictures.DATA_PART: part.id})
         width, height = part_px["size"]
         x, y, view_width, view_height = picture.view_box
         inner = ElementTree.SubElement(group, _svg("g"), {"transform": "scale(%s %s) translate(%s %s)" % (
@@ -184,7 +187,8 @@ class SvgBreadboardDiagram:
         bold yellow on a pad in use, muted on a pad with no net (NC), else dim, each with the palette's thin dark
         outline, at the scene's `sizes`."""
         colors = self.palette.colors
-        group = ElementTree.SubElement(root, _svg("g"), {"transform": self._turn(part.part, part_px), "class": "pad-labels"})
+        group = ElementTree.SubElement(root, _svg("g"), {"transform": self._turn(part.part, part_px), "class": "pad-labels",
+                                                                part_pictures.DATA_PART: part.part.id})
         for label in part.labels:
             place = label.place
             if label.doubtful:
@@ -213,7 +217,8 @@ class SvgBreadboardDiagram:
             state = part.pads[pin]
             ElementTree.SubElement(root, _svg("circle"), {"cx": str(round_px(hole.x)), "cy": str(round_px(hole.y)),
                                                           "r": "2.5", "fill": PAD_MARKS[state].fill, "stroke": "#20262b",
-                                                          "stroke-width": "0.6", "data-pad": state})
+                                                          "stroke-width": "0.6", part_pictures.DATA_PAD: state,
+                                                          part_pictures.DATA_PART: part.part.id})
 
     def _wires(self, root, scene):
         """Each jumper of the scene on its way, its colour's word drawn in the palette's hex (`wires`), with its pill."""
@@ -225,7 +230,7 @@ class SvgBreadboardDiagram:
         """One jumper as one group: its way from its first hole to its other, drawn twice (white under, its color on top,
         dashed when it bends more than a wire may), with a dot at each end, then its pill. A jumper with no way gets its
         dots and its pill alone."""
-        group = ElementTree.SubElement(root, _svg("g"), {"class": "wire", "data-step": str(jumper.step)})
+        group = ElementTree.SubElement(root, _svg("g"), {"class": "wire", part_pictures.DATA_STEP: str(jumper.step)})
         route = "M" + "L".join("%s %s" % point for point in path.points)
         for stroke, width in (("#ffffff", WIRE_SIZES_PX.under_stroke), (color, WIRE_SIZES_PX.stroke)) if path.points else ():
             drawn = ElementTree.SubElement(group, _svg("path"), {

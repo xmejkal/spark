@@ -1002,7 +1002,7 @@ class TheInlinePictureTest(unittest.TestCase):
         for step in (5, 6, 7, 8, 9):
             self.assertEqual(text.count('data-step="%d"' % step), 1, step)
         self.assertEqual(text.count("data-step="), 5)
-        self.assertEqual(sorted(re.findall(r'data-part="([^"]*)"', text)), ["LedRed5mm", "R1", "TactileButton", "board"])
+        self.assertEqual(sorted(re.findall(r'class="part" data-part="([^"]*)"', text)), ["LedRed5mm", "R1", "TactileButton", "board"])
 
     def test_an_svg_with_anything_but_plain_shapes_stays_an_img(self):
         guards = {
