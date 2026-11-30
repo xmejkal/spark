@@ -35,7 +35,6 @@ from spark.sourcing import index_passages  # noqa: E402
 from spark.sourcing import passage_index  # noqa: E402
 from spark.sourcing import passages  # noqa: E402
 from spark.sourcing import retriever  # noqa: E402
-from spark.sourcing import sourcing_codes  # noqa: E402
 
 BOARD = ROOT / "boards" / "firebeetle2-esp32s3.json"
 #: A record of every shape the passage rule knows: a nested fact, a top-level fact, a document, a comment, a null value.
@@ -166,7 +165,7 @@ class KeywordRetrieverTest(unittest.TestCase):
                 pass
 
         self.assertEqual([retriever.has_fts5(lambda name: NoFts5()), retriever.has_fts5()], [False, True])
-        self.assertEqual(retriever.RETRIEVERS, {"keywords": retriever.KeywordRetriever})
+        self.assertEqual(retriever.KeywordRetriever.name, "keywords")
 
 
 class ScratchStore(unittest.TestCase):
@@ -216,25 +215,25 @@ class PassageIndexTest(ScratchStore):
         self.assertFalse((self.home / "index").exists())
 
     def test_no_file_and_an_empty_file_are_no_passage_index(self):
-        self.assertEqual(self.refused_code(), sourcing_codes.NO_PASSAGE_INDEX)
+        self.assertEqual(self.refused_code(), "no_passage_index")
         (self.home / "index").mkdir(parents=True)
         (self.home / "index" / "passages.sqlite").write_text("")
-        self.assertEqual(self.refused_code(), sourcing_codes.NO_PASSAGE_INDEX)
+        self.assertEqual(self.refused_code(), "no_passage_index")
 
     def test_an_edited_a_new_and_a_gone_record_each_make_it_older(self):
         edited = self.shelve("shelf-one")
         passage_index.PassageIndex().build()
         edited.write_text(json.dumps({"schema": 1, "id": "shelf-one", "name": "edited"}) + "\n")
-        self.assertEqual(self.refused_code(), sourcing_codes.PASSAGE_INDEX_OLDER)
+        self.assertEqual(self.refused_code(), "passage_index_older")
         passage_index.PassageIndex().build()
         self.shelve("shelf-two")
-        self.assertEqual(self.refused_code(), sourcing_codes.PASSAGE_INDEX_OLDER)
+        self.assertEqual(self.refused_code(), "passage_index_older")
         passage_index.PassageIndex().build()
         edited.unlink()
         try:
             passage_index.PassageIndex().open_current("keywords")
         except passage_index.PassageIndexError as refused:
-            self.assertEqual(refused.code, sourcing_codes.PASSAGE_INDEX_OLDER)
+            self.assertEqual(refused.code, "passage_index_older")
             self.assertIn("older", str(refused))
             self.assertIn("store:shelf/shelf-one.json", str(refused))
             self.assertNotIn("stale", str(refused))
@@ -248,7 +247,7 @@ class PassageIndexTest(ScratchStore):
         self.assertEqual(said["not_indexed"], ["store:shelf/shelf-broken.json"])
         self.assertIsNone(self.refused_code())
         self.shelve("shelf-broken")
-        self.assertEqual(self.refused_code(), sourcing_codes.PASSAGE_INDEX_OLDER)
+        self.assertEqual(self.refused_code(), "passage_index_older")
 
     def test_a_sqlite_with_no_fts5_is_no_fts5_for_the_build_and_the_search(self):
         class NoFts5Connection:
@@ -260,10 +259,10 @@ class PassageIndexTest(ScratchStore):
 
         passage_index.PassageIndex().build()
         index = passage_index.PassageIndex(connect=lambda database, *rest: NoFts5Connection() if database == ":memory:" else sqlite3.connect(database))
-        self.assertEqual(self.refused_code(index), sourcing_codes.NO_FTS5)
+        self.assertEqual(self.refused_code(index), "no_fts5")
         with self.assertRaises(passage_index.PassageIndexError) as refused:
             index.build()
-        self.assertEqual(refused.exception.code, sourcing_codes.NO_FTS5)
+        self.assertEqual(refused.exception.code, "no_fts5")
 
 
 def run_parts(argv, as_json=True):
