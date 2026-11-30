@@ -1,8 +1,6 @@
 """The one owner of the MCP venv's path (P1302 review), with no `mcp` package needed: the gate (`tools/check_commit.py`), the
 test and `servers/mcp/setup.sh` all ask it, and `python3 -m spark_mcp.venv` prints the folder for the shell."""
 
-from pathlib import Path
-
 from spark.records import store
 
 

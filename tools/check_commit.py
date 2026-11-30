@@ -57,7 +57,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.append(str(ROOT / "tests"))  # after the rest: only suite_runs is wanted, and no test helper may shadow a module
 
 sys.path.append(str(ROOT / "servers" / "mcp"))  # spark_mcp.venv, the one owner of the MCP venv's path, which needs no `mcp` package
-from spark.records import store  # noqa: E402
 from spark_mcp import venv  # noqa: E402
 from spark.core.outcomes import EXIT_FOR, EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, status_of  # noqa: E402
 from suite_runs import GATE_ARCHIVE, GATE_TREE, SLOW_PREFIX  # noqa: E402
