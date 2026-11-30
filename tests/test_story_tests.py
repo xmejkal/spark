@@ -90,6 +90,16 @@ class TheChangedFilesChooseTheTestsTest(unittest.TestCase):
         self.assert_runs(chosen("screens/src/player.ts", tests=tests), "test_screens_contract")
         self.assert_runs(chosen("screens/schema/scene-1.json", tests=tests), "test_screens_contract")
 
+    def test_a_file_that_writes_the_scene_runs_the_viewer_s_contract_test(self):
+        # P1395: the scene's Python side changes the fixtures the bun tests read
+        tests = dict(TESTS, test_screens_contract="", test_scene="svg_diagram json_scene wiring_steps show_layout surface_kind")
+        for name in story_tests.SCENE_WRITERS:
+            with self.subTest(name=name):
+                self.assertEqual(chosen(name, tests=tests).modules, ("test_docs", "test_scene", "test_screens_contract"))
+
+    def test_every_scene_writer_is_a_file_that_exists(self):
+        self.assertEqual([name for name in story_tests.SCENE_WRITERS if not (ROOT / name).is_file()], [])
+
     def test_a_mutation_table_and_the_ledger_run_test_ledger(self):
         # P1023: main went red when two PRs added critical rows past the PO's cap, and no story run read the tables.
         for name in ("tests/mutations/p1017-story-imports.json", "tests/mutations/ledger.jsonl"):

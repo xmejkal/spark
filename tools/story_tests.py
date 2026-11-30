@@ -52,6 +52,10 @@ CONVERTER_FOLDER = "tools/circuit-to-wokwi/"
 CONVERTER_TEST = "test_converter"
 SCREENS_FOLDER = "screens/"
 SCREENS_TEST = "test_screens_contract"
+#: The Python files that write the scene the viewer reads (P1395): a change to one runs the contract test, which pins
+#: the scene's schema and two fixtures, as a change to screens/ does.
+SCENE_WRITERS = tuple("scripts/spark/%s.py" % name for name in (
+    "breadboard/svg_diagram", "breadboard/json_scene", "breadboard/wiring_steps", "layout/show_layout", "layout/surface_kind"))
 #: The mutation tables and the ledger: test_ledger reads them, and it holds the PO's cap on critical rows (P1023).
 MUTATION_FOLDER = "tests/mutations/"
 LEDGER_TEST = "test_ledger"
@@ -214,7 +218,7 @@ def select(changed, test_texts, golden_texts, script_texts=None):
         tests = _tests_for(name, test_texts, golden_texts, walk)
         if tests is None:
             return _quick_run(WHY_UNNAMED % name)
-        chosen |= tests
+        chosen |= tests | ({SCREENS_TEST} if name in SCENE_WRITERS else set())
     modules = tuple(sorted(chosen & set(test_texts)))  # a test the rules name may not exist: a run of it would fail
     if not modules:
         return _quick_run(WHY_NOTHING_LEFT)
