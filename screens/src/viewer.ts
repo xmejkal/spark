@@ -1,6 +1,6 @@
 // The scene's picture in a page: the DOM half of the viewer. What a step shows is player.ts's.
 import { joinsAt, partsAt } from "./player";
-import { type Scene, SceneError } from "./scene";
+import { type Join, type Part, type Scene, SceneError } from "./scene";
 
 export interface Mounted {
   svg: SVGSVGElement;
@@ -9,7 +9,7 @@ export interface Mounted {
 }
 
 // Parse the scene's SVG (never innerHTML), put it in root at the root's full width, and return its groups:
-// each part's by data-part, each join's by data-step.
+// each part's by its partId (data-part), each join's by data-step.
 export function mount(root: HTMLElement, scene: Scene): Mounted {
   if (scene.svg === null) throw new SceneError("The scene has no svg: show-layout gives it with --svg.");
   const doc = new DOMParser().parseFromString(scene.svg, "image/svg+xml");
@@ -29,6 +29,24 @@ export function mount(root: HTMLElement, scene: Scene): Mounted {
     joins.set(n, [...(joins.get(n) ?? []), g]);
   }
   return { svg, parts, joins };
+}
+
+// The record under the pointer, as Python wrote it: a part's by its partId, a join's by its step. Spark's words for it
+// wait for A2 (P1404); the page shows the record's own fields. Null when the scene has none.
+export function nameAt(scene: Scene, target: string | number): Part | Join | null {
+  if (typeof target === "string") return (scene.parts ?? []).find((p) => p.id === target) ?? null;
+  return (scene.joins ?? []).find((j) => j.step === target) ?? null;
+}
+
+// Call `named` with the record under the pointer, or null once it is over nothing. One listener, on the SVG; no
+// keyboard focus in A1 (A3, the first host, adds it).
+export function watch(mounted: Mounted, scene: Scene, named: (record: Part | Join | null) => void): void {
+  mounted.svg.addEventListener("pointerover", (e) => {
+    const from = e.target as Element;
+    const part = from.closest<SVGGElement>("g[data-part]");
+    const join = from.closest<SVGGElement>("g[data-step]");
+    named(part ? nameAt(scene, part.dataset.part as string) : join ? nameAt(scene, Number(join.dataset.step)) : null);
+  });
 }
 
 // Show what step n shows, and hide the rest.

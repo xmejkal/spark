@@ -2,7 +2,7 @@
 // words are the scene's; the page writes none of its own.
 import { firstStep, stepFrom, wordsAt } from "./player";
 import { sceneOf } from "./scene";
-import { mount, show } from "./viewer";
+import { mount, show, watch } from "./viewer";
 
 const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
 
@@ -20,6 +20,9 @@ async function main(): Promise<void> {
   if (first === null) throw new Error("The scene has no steps.");
   const last = scene.steps[scene.steps.length - 1].number;
   let n = first;
+  watch(mounted, scene, (record) => {
+    byId("name").textContent = record === null ? "" : JSON.stringify(record);
+  });
 
   function render(): void {
     show(mounted, scene, n);
