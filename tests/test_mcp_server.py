@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by it
 
 import calls  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
+from spark.core import outcomes  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 
@@ -62,7 +63,8 @@ class SparkSideTest(ScratchStore):
     def test_the_list_is_exactly_show_layout_with_the_catalogue_s_own_words(self):
         tools = calls.listed()
         self.assertEqual([tool["name"] for tool in tools], ["show-layout"])
-        self.assertEqual(tools[0]["description"], summary_of(ShowLayout))
+        self.assertEqual(tools[0]["description"], summary_of(ShowLayout) + " " + calls.APP_SAYS["show-layout"])
+        self.assertTrue(tools[0]["description"].endswith("Do not draw another picture of it."))
         self.assertEqual(tools[0]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
         self.assertIn("project", tools[0]["inputSchema"]["properties"])
         self.assertNotIn("json", tools[0]["inputSchema"]["properties"])
@@ -72,13 +74,14 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(calls.listed()[0]["_meta"], {"ui": {"resourceUri": calls.APP_URI}})
 
     def test_a_call_answers_what_the_cli_prints(self):
-        text, structured, is_error = calls.result_of("show-layout", {"project": str(GOLDEN)})
+        texts, structured, is_error = calls.result_of("show-layout", {"project": str(GOLDEN)})
         self.assertFalse(is_error)
         self.assertEqual(structured["status"], "ok")
         self.assertEqual(without_tool(structured), without_tool(cli_envelope(GOLDEN)))
 
     def test_claude_gets_the_envelope_without_the_svg_and_the_app_gets_it_whole(self):
-        text, structured, _ = calls.result_of("show-layout", {"project": str(GOLDEN)})
+        texts, structured, _ = calls.result_of("show-layout", {"project": str(GOLDEN)})
+        text = texts[-1]
         said = json.loads(text)
         self.assertIsNone(said["data"].get("svg"))
         self.assertIn("<svg", structured["data"]["svg"])
@@ -86,14 +89,23 @@ class SparkSideTest(ScratchStore):
         self.assertLess(len(text), len(json.dumps(structured)) // 2)
         self.assertNotIn(str(self.store.name), text)
 
+    def test_a_call_the_viewer_drew_starts_with_the_sentence_and_the_json_text_is_unchanged(self):
+        texts, structured, _ = calls.result_of("show-layout", {"project": str(GOLDEN)})
+        self.assertEqual(len(texts), 2)
+        self.assertEqual(texts[0], calls.APP_SAYS["show-layout"])
+        self.assertEqual(texts[1], outcomes.dumps(calls._for_claude(structured)))
+        self.assertEqual(json.loads(texts[1])["status"], "ok")
+
     def test_a_call_with_no_absolute_project_is_refused_with_a_fix_and_never_reads_the_working_folder(self):
         here = os.getcwd()
         os.chdir(str(GOLDEN))
         self.addCleanup(os.chdir, here)
         for given in (None, {}, {"project": ""}, {"project": "."}, {"project": "button-light-xiao"}, {"project": "../x"}, {"project": 7}):
             with self.subTest(given=given):
-                text, structured, is_error = calls.result_of("show-layout", given)
+                texts, structured, is_error = calls.result_of("show-layout", given)
                 self.assertTrue(is_error)
+                self.assertEqual(len(texts), 1)
+                self.assertNotIn(calls.APP_SAYS["show-layout"], texts)
                 self.assertEqual(structured["status"], "could-not-run")
                 self.assertIsNone(structured["data"])
                 self.assertIn("project", structured["unchecked"][0]["fix"])
@@ -121,10 +133,11 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(policy.values_for("show-layout", None), None)
 
     def test_a_project_that_is_not_built_is_an_error_whose_finding_the_app_can_show(self):
-        text, structured, is_error = calls.result_of("show-layout", {"project": self.store.name})
+        texts, structured, is_error = calls.result_of("show-layout", {"project": self.store.name})
         self.assertTrue(is_error)
         self.assertEqual(structured["unchecked"][0]["code"], "not_built")
-        self.assertNotIn(self.store.name, text)
+        self.assertEqual(len(texts), 1)
+        self.assertNotIn(self.store.name, texts[0])
 
     def test_an_operation_off_the_list_is_could_not_run_and_an_error(self):
         for name in ("edit-layout", "deploy", 7):
@@ -241,7 +254,8 @@ class RoundTripTest(ScratchStore):
     def test_tools_call_gives_text_without_the_svg_and_the_whole_envelope_as_structured_content(self):
         result = self.client.request("tools/call", {"name": "show-layout", "arguments": {"project": str(GOLDEN)}})["result"]
         self.assertFalse(result["isError"])
-        said = json.loads(result["content"][0]["text"])
+        self.assertEqual([part["text"] for part in result["content"]][0], calls.APP_SAYS["show-layout"])
+        said = json.loads(result["content"][1]["text"])
         self.assertIsNone(said["data"].get("svg"))
         self.assertIn("<svg", result["structuredContent"]["data"]["svg"])
         self.assertEqual(without_tool(result["structuredContent"]), without_tool(cli_envelope(GOLDEN)))
