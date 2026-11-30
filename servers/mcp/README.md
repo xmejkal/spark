@@ -50,7 +50,7 @@ server another store than the default. The venv stays in the default store whate
 
 ## What a call sends
 
-One run of `show-layout`, with `svg` set by the server (the listed schema has no `svg`, and a call's own is ignored). The envelope's `tool` is `spark-mcp`, the frontend that ran it, as the CLI's names its script; the server's own name is `spark`. The envelope always carries empty `notes` and `assumptions`. `content` is the envelope without `data.svg`, the text for Claude: 5 to 8 KB.
+One run of `show-layout`, with `svg` set by the server (the listed schema has no `svg`, and a call's own is ignored). The envelope's `tool` is `spark-mcp`, the frontend that ran it, as the CLI's names its script; the server's own name is `spark`. The envelope always carries empty `notes` and `assumptions`. `content` is the text for Claude. Its last part is the envelope without `data.svg`: 5 to 8 KB. A call that the viewer drew starts with one more part, the sentence `APP_SAYS` in `calls.py` holds: the viewer shows this layout and plays its steps, so Claude draws no other picture. The tool's description ends with the same sentence. A refused call, or a run with no picture, has the envelope only.
 `structuredContent` is the whole envelope, 25 KB, for the App. Whether Claude Desktop keeps `structuredContent` out of
 Claude's context is checked by a person (the PR's checklist). The App calls no tool and sends nothing to Claude.
 

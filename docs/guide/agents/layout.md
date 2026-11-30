@@ -88,7 +88,7 @@ place on breadboard.` or `Put every part on breadboard back in spark's place.` f
 stands. Claude does not know an edit until it reads `tell`; [Keep it] and [Not now] are the words of the editor's
 screen ([P1397](https://github.com/xmejkal/spark/issues/2001)). `context` for the MCP App comes with P1412.
 
-In Claude Desktop, spark's MCP server runs `show-layout` once with `svg` and shows the sheet as an App; Claude's text is the envelope without `data.svg`, and the App gets the whole one ([the server](../../../servers/mcp/README.md)).
+In Claude Desktop, spark's MCP server runs `show-layout` once with `svg` and shows the sheet as an App; Claude's text is the envelope without `data.svg`, and the App gets the whole one. The tool's description, and the text of a call the viewer drew, say that the viewer shows the layout, so Claude draws no other picture ([the server](../../../servers/mcp/README.md)).
 
 Exit 1, `problems`: the place check's codes (`pin_off_hole`, `pin_off_group`, `hole_taken`, `group_shared`,
 `left_of_bound`, `body_off_bounds`, `tall_row`, `no_free_hole_in_row`), `part_not_in_plan`, `pin_unknown`,
