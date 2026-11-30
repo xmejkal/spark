@@ -90,3 +90,38 @@ test("a host that never answers times out", async () => {
   const bridge = new McpAppBridge(f.win, undefined, 20);
   await expect(bridge.connect()).rejects.toThrow("no answer");
 });
+
+test("reportSize reports the content's height, not the frame's, and a smaller content sends a smaller height", async () => {
+  const { sent, bridge } = await connected();
+  // a root element as Chrome lays it out: its height is never less than the frame's (1113), unless max-content is set
+  const frame = 1113;
+  let content = 332.4;
+  const style = { height: "" };
+  const root = {
+    style,
+    getBoundingClientRect: () => ({ height: style.height === "max-content" ? content : Math.max(frame, content) }),
+  };
+  const doc = { body: {}, documentElement: root };
+  let fire = () => {};
+  const watched: unknown[] = [];
+  class FakeObserver {
+    constructor(cb: () => void) {
+      fire = cb;
+    }
+    observe(t: unknown) {
+      watched.push(t);
+    }
+  }
+  const before = sent.length;
+  bridge.reportSize(doc, () => 400.2, FakeObserver);
+  expect(sent.slice(before)).toEqual([
+    { jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { width: 401, height: 333 } },
+  ]);
+  expect(style.height).toBe(""); // restored
+  expect(watched).toEqual([root, doc.body]);
+  fire(); // the same size: nothing
+  expect(sent.length).toBe(before + 1);
+  content = 120;
+  fire();
+  expect(sent[sent.length - 1].params).toEqual({ width: 401, height: 120 });
+});

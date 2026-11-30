@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { shown } from "../src/player";
+import { shown, stepLine } from "../src/player";
 
 test("steps that do not start at 1", () => {
   expect(shown([5, 6, 7, 8, 9], 7)).toEqual([5, 6, 7]);
@@ -12,4 +12,8 @@ test("the last step shows all", () => {
 });
 test("empty", () => {
   expect(shown([], 3)).toEqual([]);
+});
+
+test("the step line reads Step N of M", () => {
+  expect(stepLine(7, 10)).toBe("Step 7 of 10");
 });

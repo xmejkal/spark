@@ -1,6 +1,6 @@
 // The App side of MCP Apps (protocol 2026-01-26) by hand: JSON-RPC 2.0 over window.parent.postMessage. It does what
-// the viewer needs and no more: ui/initialize, ui/notifications/initialized, the tool-result the host sends, and the
-// teardown. The App calls no tool and sends nothing to Claude's context: Claude reads the text of the tool's answer.
+// the viewer needs and no more: ui/initialize, ui/notifications/initialized, the tool-result the host sends, the size
+// of the document (ui/notifications/size-changed) and the teardown. The App calls no tool and sends nothing to Claude's context: Claude reads the text of the tool's answer.
 
 export const PROTOCOL = "2026-01-26";
 
@@ -21,6 +21,13 @@ interface Pending {
   reject(error: Error): void;
   timer: ReturnType<typeof setTimeout>;
 }
+
+// What reportSize needs of the document (its root element holds the body's margins), and of a ResizeObserver: tests pass fakes.
+export interface SizedDocument {
+  documentElement: { style: { height: string }; getBoundingClientRect(): { height: number } };
+  body: unknown;
+}
+type ObserverCtor = new (callback: () => void) => { observe(target: Element): void };
 
 type Handler = (params: ToolResult) => void;
 
@@ -90,6 +97,32 @@ export class McpAppBridge {
       else p.resolve(m.result);
     } else {
       this.onError(new Error("malformed message"));
+    }
+  }
+
+  // Tell the host the document's size, so it sizes the frame: once now, and again whenever the content's size changes.
+  // The same size is never sent twice. As the ext-apps SDK does (setupSizeChangedNotifications): the root element is
+  // set to max-content for the read, because its height is never less than the frame's own, and the frame could then
+  // never shrink; the root element holds the body's margins, which the body's own height leaves out.
+  reportSize(doc: SizedDocument, width: () => number, observe: ObserverCtor | undefined = globalThis.ResizeObserver): void {
+    let last = "";
+    const report = (): void => {
+      const root = doc.documentElement;
+      const before = root.style.height;
+      root.style.height = "max-content";
+      const height = Math.ceil(root.getBoundingClientRect().height);
+      root.style.height = before;
+      const size = { width: Math.ceil(width()), height };
+      const key = size.width + "x" + size.height;
+      if (key === last) return;
+      last = key;
+      this.send({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: size });
+    };
+    report();
+    if (observe) {
+      const watcher = new observe(report);
+      watcher.observe(doc.documentElement as unknown as Element);
+      watcher.observe(doc.body as unknown as Element);
     }
   }
 
