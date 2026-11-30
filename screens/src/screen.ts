@@ -10,9 +10,9 @@ const byId = (doc: Document, id: string): HTMLElement => doc.getElementById(id) 
 
 // One height for the words box: the tallest step's at the box's width, measured in an offscreen copy of the box, on load
 // and again on each width change.
-function fitWords(doc: Document, words: HTMLElement, scene: Scene): void {
+export function fitWords(doc: Document, words: HTMLElement, scene: Scene): void {
   const ghost = words.cloneNode(false) as HTMLElement;
-  ghost.removeAttribute("id");
+  ghost.removeAttribute("id"); // the class stays: the words' font and line height are the class's, so the ghost lays out as the box does
   ghost.style.cssText = "position:absolute;visibility:hidden;left:0;height:auto;min-height:0;";
   const box = new WordsBox(
     scene.steps.map((s) => s.words),

@@ -9,7 +9,7 @@
   .label { color: #666; font-size: 0.9rem; margin: 0 0 1rem; }
   #step { font-variant-numeric: tabular-nums; color: #666; font-size: 0.85rem; margin: 0 0 0.25rem; }
   /* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
-  #words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; }
+  .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; }
   #words.refused { color: #b00020; }
   #sheet { width: 100%; }
   #sheet svg { max-height: 78vh; }
@@ -19,7 +19,7 @@
 <body>
 <p class="label">The viewer's dev shell, for the Chrome check only</p>
 <p id="step"></p>
-<p id="words" aria-live="polite"></p>
+<p id="words" class="words" aria-live="polite"></p>
 <div id="sheet"></div>
 <p id="name" class="label"></p>
 <nav>

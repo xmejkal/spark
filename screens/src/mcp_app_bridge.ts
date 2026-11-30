@@ -24,7 +24,8 @@ interface Pending {
 
 // What reportSize needs of the document (its root element holds the body's margins), and of a ResizeObserver: tests pass fakes.
 export interface SizedDocument {
-  documentElement: { scrollWidth: number; scrollHeight: number };
+  documentElement: { style: { height: string }; getBoundingClientRect(): { height: number } };
+  body: unknown;
 }
 type ObserverCtor = new (callback: () => void) => { observe(target: Element): void };
 
@@ -100,20 +101,29 @@ export class McpAppBridge {
   }
 
   // Tell the host the document's size, so it sizes the frame: once now, and again whenever the content's size changes.
-  // The same size is never sent twice.
-  reportSize(doc: SizedDocument, observe: ObserverCtor | undefined = globalThis.ResizeObserver): void {
+  // The same size is never sent twice. As the ext-apps SDK does (setupSizeChangedNotifications): the root element is
+  // set to max-content for the read, because its height is never less than the frame's own, and the frame could then
+  // never shrink; the root element holds the body's margins, which the body's own height leaves out.
+  reportSize(doc: SizedDocument, width: () => number, observe: ObserverCtor | undefined = globalThis.ResizeObserver): void {
     let last = "";
     const report = (): void => {
-      // The root element, not the body: the body's own height leaves out its margins.
       const root = doc.documentElement;
-      const size = { width: Math.ceil(root.scrollWidth), height: Math.ceil(root.scrollHeight) };
+      const before = root.style.height;
+      root.style.height = "max-content";
+      const height = Math.ceil(root.getBoundingClientRect().height);
+      root.style.height = before;
+      const size = { width: Math.ceil(width()), height };
       const key = size.width + "x" + size.height;
       if (key === last) return;
       last = key;
       this.send({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: size });
     };
     report();
-    if (observe) new observe(report).observe(doc.documentElement as unknown as Element);
+    if (observe) {
+      const watcher = new observe(report);
+      watcher.observe(doc.documentElement as unknown as Element);
+      watcher.observe(doc.body as unknown as Element);
+    }
   }
 
   // A request from the host: teardown gets {}, any other method is unknown.

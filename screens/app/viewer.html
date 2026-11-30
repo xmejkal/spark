@@ -8,7 +8,7 @@
   body { font-family: system-ui, sans-serif; margin: 1rem; }
   #step { font-variant-numeric: tabular-nums; color: #666; font-size: 0.85rem; margin: 0 0 0.25rem; }
   /* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
-  #words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
+  .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
   #words.refused { color: #b00020; }
   #sheet svg { max-width: 100%; height: auto; }
   #name { color: #666; font-size: 0.85rem; min-height: 1.2em; }
@@ -17,7 +17,7 @@
 </head>
 <body>
 <p id="step"></p>
-<p id="words" aria-live="polite">Waiting for the sheet.</p>
+<p id="words" class="words" aria-live="polite">Waiting for the sheet.</p>
 <div id="sheet"></div>
 <p id="name"></p>
 <nav>
@@ -119,11 +119,15 @@ class McpAppBridge {
       this.onError(new Error("malformed message"));
     }
   }
-  reportSize(doc, observe = globalThis.ResizeObserver) {
+  reportSize(doc, width, observe = globalThis.ResizeObserver) {
     let last = "";
     const report = () => {
       const root = doc.documentElement;
-      const size = { width: Math.ceil(root.scrollWidth), height: Math.ceil(root.scrollHeight) };
+      const before = root.style.height;
+      root.style.height = "max-content";
+      const height = Math.ceil(root.getBoundingClientRect().height);
+      root.style.height = before;
+      const size = { width: Math.ceil(width()), height };
       const key = size.width + "x" + size.height;
       if (key === last)
         return;
@@ -131,8 +135,11 @@ class McpAppBridge {
       this.send({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: size });
     };
     report();
-    if (observe)
-      new observe(report).observe(doc.documentElement);
+    if (observe) {
+      const watcher = new observe(report);
+      watcher.observe(doc.documentElement);
+      watcher.observe(doc.body);
+    }
   }
   answer(m) {
     if (m.method === "ui/resource-teardown")
@@ -391,14 +398,14 @@ bridge.onToolResult((result) => {
   }
   if (!sized) {
     sized = true;
-    bridge.reportSize(document);
+    bridge.reportSize(document, () => window.innerWidth);
   }
 });
 bridge.connect().catch((e) => {
   refuse(document, "Not connected: " + e.message);
   if (!sized) {
     sized = true;
-    bridge.reportSize(document);
+    bridge.reportSize(document, () => window.innerWidth);
   }
 });
 
