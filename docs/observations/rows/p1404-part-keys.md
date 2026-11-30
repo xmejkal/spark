@@ -17,7 +17,7 @@ refuter on Opus, last. This file holds the acted, raised and rejected findings o
 | 8 | the plan's golden check (remove the keys from the new file, `cmp` with the old) cannot pass: the old body group already held `data-part` | build | acted | the keys are removed from both files before the `cmp`; the not-drawn golden is unchanged |
 | 9 | three tests pin the whole picture's sha256 (`test_breadboard_svg` two, `test_breadboard_scene` one), and the plan did not name them | build | acted | the pins take the new hashes; the scene pin hashes the same SVG, and the refuter showed it byte-equal to main's after removing the added attributes (finding 8) |
 | 10 | `screens/tests/scene.test.ts:49` matched every `<g data-part>`, so the pad-labels groups joined the list | build | acted | it matches `class="part"` first, as finding 1 orders |
-| 11 | a part's human name ("Red LED") in the scene | plan | raised | open for the PO, recommendation no: the caption in the picture holds it; a key added later keeps schema 1 |
+| 11 | a part's human name ("Red LED") in the scene | plan | raised | dropped because the PO said "not necessarily" on 2026-11-30 (#2016 comment): the caption in the picture holds it; a key added later keeps schema 1 |
 | 12 | a docstring line of 287 characters and one of 146 in `svg_diagram.py` | lens (review) | acted | fixed: wrapped to 120 |
 | 13 | the board lookup in `test_breadboard_svg.py` also matches the pad-labels group | lens (review) | acted | fixed: it selects `class="part"`, so it does not depend on draw order |
 | 14 | the three new sha256 pins carry no card in their comments | lens (review) | acted | fixed: each comment starts with "P1404: the keys on caption, labels and dots" |
