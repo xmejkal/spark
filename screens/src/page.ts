@@ -1,6 +1,6 @@
 // The page shell: reads a scene file named by ?scene=, draws it, and walks its steps from step 1. Every step's
 // words are the scene's; the page writes none of its own.
-import { firstStep, stepFrom, wordsAt } from "./player";
+import { firstStep, lastStep, stepFrom, wordsAt } from "./player";
 import { sceneOf } from "./scene";
 import { mount, show, watch } from "./viewer";
 
@@ -18,7 +18,7 @@ async function main(): Promise<void> {
   const mounted = mount(byId("sheet"), scene);
   const first = firstStep(scene);
   if (first === null) throw new Error("The scene has no steps.");
-  const last = scene.steps[scene.steps.length - 1].number;
+  const last = lastStep(scene) ?? first;
   let n = first;
   watch(mounted, scene, (record) => {
     byId("name").textContent = record === null ? "" : JSON.stringify(record);

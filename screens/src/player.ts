@@ -14,6 +14,11 @@ export function firstStep(scene: Scene): number | null {
   return numbers(scene)[0] ?? null;
 }
 
+// The step a walk ends on: the scene's last, or null when it has none.
+export function lastStep(scene: Scene): number | null {
+  return numbers(scene).at(-1) ?? null;
+}
+
 // The step d steps away from n, kept inside the scene's steps.
 export function stepFrom(scene: Scene, n: number, d: number): number {
   const all = numbers(scene);
@@ -21,12 +26,12 @@ export function stepFrom(scene: Scene, n: number, d: number): number {
   return all[Math.min(all.length - 1, Math.max(0, at + d))];
 }
 
-// The ids of the parts that step n shows: each part whose step is <= n. A part with no step shows at no step.
+// The ids of the parts that step n shows (the scene's own `step` field of each part, not the SVG's data-step): each part whose step is <= n. A part with no step shows at no step.
 export function partsAt(scene: Scene, n: number): string[] {
   return (scene.parts ?? []).filter((p) => p.step !== null && p.step <= n).map((p) => p.id);
 }
 
-// The steps of the joins that step n shows.
+// The steps of the joins that step n shows (the scene's own `step` field of each join).
 export function joinsAt(scene: Scene, n: number): number[] {
   return shown((scene.joins ?? []).map((j) => j.step), n);
 }

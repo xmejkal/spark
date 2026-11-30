@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { firstStep, joinsAt, partsAt, stepFrom, wordsAt } from "../src/player";
+import { firstStep, joinsAt, lastStep, partsAt, stepFrom, wordsAt } from "../src/player";
 import { sceneOf } from "../src/scene";
 
 const scene = sceneOf(
@@ -47,6 +47,10 @@ describe("what the walk does not fill in", () => {
     const stopped = { ...scene, parts: null, joins: null };
     expect(partsAt(stopped, 10)).toEqual([]);
     expect(joinsAt(stopped, 10)).toEqual([]);
+  });
+  test("the last step is the highest number, whatever the order of the steps", () => {
+    expect(lastStep({ ...scene, steps: [...scene.steps].reverse() })).toBe(Math.max(...scene.steps.map((s) => s.number)));
+    expect(lastStep({ ...scene, steps: [] })).toBeNull();
   });
   test("a scene with no steps has no first step", () => {
     expect(firstStep({ ...scene, steps: [] })).toBeNull();

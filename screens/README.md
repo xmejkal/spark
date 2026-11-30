@@ -15,10 +15,11 @@ There is no host yet: the MCP App (A3, P1302) is the first one.
 ## The parts
 
 - `src/scene.ts`: `sceneOf(answer)` and `readScene(data)` read a scene of schema 1 and refuse any other.
-- `src/player.ts`: pure functions with no DOM. `firstStep`, `stepFrom`, `partsAt`, `joinsAt` and `wordsAt`.
+- `src/player.ts`: pure functions with no DOM. `firstStep`, `lastStep`, `stepFrom`, `partsAt`, `joinsAt` and `wordsAt`. A part shows once its step is at most n, and
+  that is the scene's own `step` field of the part, never the SVG's `data-step`.
 - `src/viewer.ts`: `mount(root, scene)` puts the scene's SVG in the page; `show(mounted, scene, n)` shows step n;
   `nameAt(scene, partId or step)` returns the part's or join's own record; `watch` calls it from one pointer listener.
-  No keyboard focus yet (A3). Words for a record wait for A2 (P1404).
+  `watch` and `mount` are checked only by the Chrome check, because no DOM library is added. No keyboard focus yet (A3). Words for a record wait for A2 (P1404).
 - `src/page.ts` and `shells/page.html`: a dev shell, for the Chrome check only. It is not a host.
 
 ## Test and look
