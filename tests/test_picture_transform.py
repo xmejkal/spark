@@ -51,7 +51,8 @@ def on_the_sheet(text, part, x, y, center=CENTER):
 class ThePictureTransformTest(unittest.TestCase):
     def test_a_five_millimetre_circle_is_18_9_px_across(self):
         transform = PictureTransform.by_pins(PINS, part_turned(0))
-        self.assertAlmostEqual(transform.scale * 5.0, 18.9, delta=0.1)
+        across = transform.point(0.0, 0.0), transform.point(5.0, 0.0)
+        self.assertAlmostEqual(across[1][0] - across[0][0], 18.9, delta=0.1)
         self.assertIn("scale(3.78 3.78)", transform.svg(part_turned(0), CENTER))
 
     def test_the_pins_mean_lands_on_the_holes_mean_at_each_turn(self):

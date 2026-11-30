@@ -8,16 +8,15 @@ lands, to hold it to its hole.
 """
 
 import collections
-import math
 
 from spark.breadboard.part_shape import PX_PER_MM
 from spark.breadboard.pixels import round_px
+from spark.breadboard.spacing import rotate
 
 
 def _turned(x, y, degrees):
-    """(x, y) turned clockwise, y down, by `degrees` about the origin: SVG's rotate."""
-    radians = math.radians(degrees)
-    return x * math.cos(radians) - y * math.sin(radians), x * math.sin(radians) + y * math.cos(radians)
+    """(x, y) turned clockwise by `degrees` about the origin, as Wokwi turns a part (`spacing.rotate`)."""
+    return rotate({"point": (x, y)}, (0, 0), degrees)["point"]
 
 
 def _mean(points):
@@ -25,11 +24,11 @@ def _mean(points):
     return sum(x for x, _ in points) / len(points), sum(y for _, y in points) / len(points)
 
 
-class PictureTransform(collections.namedtuple("PictureTransform", "scale mean holes rotate")):
+class PictureTransform(collections.namedtuple("PictureTransform", "pin_mean hole_mean rotate")):
     """
-    Value: how a picture's mm sit on the sheet. `scale` is px per mm, `mean` the mean of the picture's pins (mm), `holes`
-    the mean of the part's holes on the sheet (px) and `rotate` the part's turn in degrees. The centre of the part's own
-    frame cancels from where a pin lands, so no part_px is read here.
+    Value: how a picture's mm sit on the sheet, at `part_shape.PX_PER_MM`. `pin_mean` is the mean of the picture's pins
+    (mm), `hole_mean` the mean of the part's holes on the sheet (px) and `rotate` the part's turn in degrees. The centre of
+    the part's own frame cancels from where a pin lands, so no part_px is read here.
     """
 
     __slots__ = ()
@@ -38,19 +37,19 @@ class PictureTransform(collections.namedtuple("PictureTransform", "scale mean ho
     def by_pins(cls, pins, part):
         """The transform of a picture whose `pins` ({name: (x, y)} in mm) a PlacedPart `part` is drawn by: its holes'
         names are the pins' names."""
-        return cls(PX_PER_MM, _mean(pins.values()), _mean((hole.x, hole.y) for hole in part.holes.values()), part.rotate)
+        return cls(_mean(pins.values()), _mean((hole.x, hole.y) for hole in part.holes.values()), part.rotate)
 
     def point(self, x, y):
         """Where the picture's point (x, y) in mm lands on the sheet: the holes' mean, plus the pin's offset from the
         pins' mean, scaled and turned with the part."""
-        turned = _turned(self.scale * (x - self.mean[0]), self.scale * (y - self.mean[1]), self.rotate)
-        return self.holes[0] + turned[0], self.holes[1] + turned[1]
+        turned = _turned(PX_PER_MM * (x - self.pin_mean[0]), PX_PER_MM * (y - self.pin_mean[1]), self.rotate)
+        return self.hole_mean[0] + turned[0], self.hole_mean[1] + turned[1]
 
     def svg(self, part, center):
         """The `transform` of the picture's group in the part's own frame (`center` its turn's centre, px): the holes'
         mean moved into that frame, the inverse of the part's own transform (corner, then turn about its centre)."""
         cx, cy = center
-        x, y = _turned(self.holes[0] - part.left - cx, self.holes[1] - part.top - cy, -self.rotate)
+        x, y = _turned(self.hole_mean[0] - part.left - cx, self.hole_mean[1] - part.top - cy, -self.rotate)
         return "translate(%s %s) scale(%s %s) translate(%s %s)" % (
-            round_px(cx + x), round_px(cy + y), round_px(self.scale), round_px(self.scale), round_px(-self.mean[0]),
-            round_px(-self.mean[1]))
+            round_px(cx + x), round_px(cy + y), round_px(PX_PER_MM), round_px(PX_PER_MM), round_px(-self.pin_mean[0]),
+            round_px(-self.pin_mean[1]))

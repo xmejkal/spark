@@ -372,9 +372,11 @@ class ThePinsRuleTest(unittest.TestCase):
         self.assertEqual(picture.pins, None)
         self.assertEqual(picture.note, "the thing: picture not shown (its pins ['A', 'D'] are not the part's holes ['A', 'C'])")
 
-    def test_a_hole_the_pins_lack_gives_the_pictogram_too(self):
-        picture = self.picture({"A": (1.0, 1.0)})
-        self.assertIn("picture not shown", picture.note)
+    def test_a_hole_the_pins_lack_gives_the_pictogram_and_the_exact_note(self):
+        # the holes lie 0.26 mm apart, so pin A (placed by its own mean) is on its hole: only the names rule refuses it
+        picture = self.picture({"A": (1.0, 1.0)}, holes_of(A=(100, 100), C=(101, 100)))
+        self.assertEqual((picture.pins, picture.note),
+                         (None, "the thing: picture not shown (its pins ['A'] are not the part's holes ['A', 'C'])"))
 
     def test_a_candidate_with_no_pins_is_kept_as_it_is(self):
         picture = self.picture(None)
