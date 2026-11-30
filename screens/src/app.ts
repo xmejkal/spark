@@ -6,6 +6,8 @@ import { McpAppBridge } from "./mcp_app_bridge";
 import { sceneOf } from "./scene";
 import { open, refuse } from "./screen";
 
+// The envelope's findings, in its own order, are what an error shows. The two sentences below are fallbacks only, for a
+// frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
 const bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 bridge.onToolResult((result) => {

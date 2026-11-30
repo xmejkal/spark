@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   body { font-family: system-ui, sans-serif; margin: 1rem; }
-  #words { font-size: 1.05rem; min-height: 3em; margin: 0 0 1rem; }
+  #words { font-size: 1.05rem; min-height: 3em; margin: 0 0 1rem; white-space: pre-line; }
   #words.refused { color: #b00020; }
   #sheet svg { max-width: 100%; height: auto; }
   #name { color: #666; font-size: 0.85rem; min-height: 1.2em; }
@@ -26,17 +26,23 @@
 <script>
 // src/envelope.ts
 var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var FINDING_KEYS = ["problems", "unchecked"];
 function findingWords(envelope) {
   if (!isObj(envelope))
     return null;
-  for (const key of ["problems", "unchecked"]) {
+  const lines = [];
+  for (const key of Object.keys(envelope).filter((k) => FINDING_KEYS.includes(k))) {
     const found = envelope[key];
-    const first = Array.isArray(found) ? found.find(isObj) : undefined;
-    if (first !== undefined && typeof first.sentence === "string") {
-      return typeof first.fix === "string" ? `${first.sentence} ${first.fix}` : first.sentence;
+    if (!Array.isArray(found))
+      continue;
+    for (const item of found) {
+      if (isObj(item) && typeof item.sentence === "string") {
+        lines.push(typeof item.fix === "string" ? `${item.sentence} ${item.fix}` : item.sentence);
+      }
     }
   }
-  return null;
+  return lines.length === 0 ? null : lines.join(`
+`);
 }
 
 // src/mcp_app_bridge.ts

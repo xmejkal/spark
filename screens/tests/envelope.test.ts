@@ -6,9 +6,9 @@ test("a could-not-run envelope gives its sentence and its fix", () => {
   expect(findingWords(envelope)).toBe("nothing is built build again");
 });
 
-test("a problem comes before an unchecked", () => {
-  const envelope = { problems: [{ sentence: "a problem" }], unchecked: [{ sentence: "an unchecked", fix: "x" }] };
-  expect(findingWords(envelope)).toBe("a problem");
+test("every finding shows, in the envelope's own order: nothing ranks a problem over an unchecked", () => {
+  const envelope = { unchecked: [{ sentence: "an unchecked", fix: "x" }], problems: [{ sentence: "a problem" }, { sentence: "another", fix: "y" }] };
+  expect(findingWords(envelope)).toBe("an unchecked x\na problem\nanother y");
 });
 
 test("no finding, or no envelope, gives null", () => {

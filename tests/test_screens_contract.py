@@ -114,6 +114,10 @@ class TheAppBundleIsCurrentTest(unittest.TestCase):
                 self.assertEqual(hashlib.sha256((SCREENS / name).read_bytes()).hexdigest(), digest,
                                  "%s changed after the bundle was built; rebuild with: %s" % (name, REBUILD))
 
+    def test_the_bundle_is_the_one_the_manifest_names(self):
+        self.assertEqual(hashlib.sha256((APP / "viewer.html").read_bytes()).hexdigest(), self.manifest()["bundle"],
+                         "viewer.html changed after the manifest was written; rebuild with: %s" % REBUILD)
+
     @unittest.skipUnless(shutil.which("bun"), "bun is not installed; check_commit.screens_refusal stops the gate")
     def test_a_rebuild_gives_the_committed_bytes(self):
         manifest = self.manifest()

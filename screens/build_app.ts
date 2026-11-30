@@ -1,5 +1,5 @@
 // bun screens/build_app.ts [outdir]: bundle src/app.ts into ONE file, app/viewer.html, with the script inline, and write
-// app/viewer.sources.json: the bun version and the sha256 of each source, so a check can tell a stale bundle without bun.
+// app/viewer.sources.json: the bun version, the sha256 of each source and of the bundle, so a check can tell a stale bundle without bun.
 // With an outdir, both files go there (the test that rebuilds into a temp folder).
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -22,5 +22,6 @@ mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "viewer.html"), shell.replace("<!--APP_SCRIPT-->", () => "<script>\n" + code + "\n</script>"));
 
 const sources = [...readdirSync(join(here, "src")).sort().map((name) => "src/" + name), "shells/app.html", "build_app.ts"];
-const manifest = { bun: Bun.version, sources: Object.fromEntries(sources.map((path) => [path, sha(path)])), packages: [] };
+const bundle = createHash("sha256").update(readFileSync(join(out, "viewer.html"))).digest("hex");
+const manifest = { bun: Bun.version, bundle, sources: Object.fromEntries(sources.map((path) => [path, sha(path)])), packages: [] };
 writeFileSync(join(out, "viewer.sources.json"), JSON.stringify(manifest, null, 2) + "\n");
