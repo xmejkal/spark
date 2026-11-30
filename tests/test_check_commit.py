@@ -235,7 +235,7 @@ class TheGateNeedsTheMcpVenvForTheServerTest(unittest.TestCase):
 
     def test_the_venv_is_under_the_default_store_and_never_a_scratch_one(self):
         with mock.patch.dict(os.environ, {"XDG_DATA_HOME": "/scratch/data", "SPARK_HOME": "/scratch/suite"}):
-            self.assertEqual(check_commit.mcp_python(), Path("/scratch/data/spark/venvs/mcp/bin/python"))
+            self.assertEqual(check_commit.venv.venv_python(), Path("/scratch/data/spark/venvs/mcp/bin/python"))
 
 
 #: The page script's four files (P1061), each from the root, and what a tree holds of them in the tests below.

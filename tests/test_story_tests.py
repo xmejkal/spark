@@ -96,6 +96,14 @@ class TheChangedFilesChooseTheTestsTest(unittest.TestCase):
         self.assert_runs(chosen("servers/mcp/spark_mcp/calls.py", tests=tests), "test_mcp_server")
         self.assert_runs(chosen("servers/mcp/requirements.txt", tests=tests), "test_mcp_server")
 
+    def test_the_files_the_server_runs_through_run_the_server_s_test(self):
+        # P1302 review: operation_catalogue.py is no core file and no test names it by what the server uses; the core's
+        # catalogue_runner.py is a quick run, which discovers every test, this one too
+        tests = dict(TESTS, test_mcp_server="", test_catalogue="operation_catalogue")
+        self.assert_runs(chosen("scripts/spark/operation_catalogue.py", tests=tests), "test_mcp_server", "test_catalogue")
+        story = chosen("scripts/spark/core/catalogue_runner.py", tests=tests)
+        self.assertEqual((story.state, story.run_word()), ("quick_run", "quick"))
+
     def test_a_file_that_writes_the_scene_runs_the_viewer_s_contract_test(self):
         # P1395: the scene's Python side changes the fixtures the bun tests read
         tests = dict(TESTS, test_screens_contract="", test_scene="svg_diagram json_scene wiring_steps show_layout surface_kind")

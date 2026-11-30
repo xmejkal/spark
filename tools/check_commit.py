@@ -56,7 +56,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.append(str(ROOT / "tests"))  # after the rest: only suite_runs is wanted, and no test helper may shadow a module
 
+sys.path.append(str(ROOT / "servers" / "mcp"))  # spark_mcp.venv, the one owner of the MCP venv's path, which needs no `mcp` package
 from spark.records import store  # noqa: E402
+from spark_mcp import venv  # noqa: E402
 from spark.core.outcomes import EXIT_FOR, EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, status_of  # noqa: E402
 from suite_runs import GATE_ARCHIVE, GATE_TREE, SLOW_PREFIX  # noqa: E402
 import story_tests  # noqa: E402  (beside this file)
@@ -114,17 +116,11 @@ def screens_refusal(story, which=shutil.which):
 
 
 #: The test module that starts the MCP server and speaks JSON-RPC to it (P1302): it skips a missing venv, and a skip is no pass.
-MCP_TEST = "test_mcp_server"
+MCP_TEST = story_tests.SERVERS_TEST
 NO_MCP_VENV_LINE = "could not run: the story run holds %s, which starts the MCP server with %s, and that Python is not there: run servers/mcp/setup.sh"
 
 
-def mcp_python():
-    """The Python of the `mcp` venv, in the default store, the one Claude Desktop's entry names (`servers/mcp/setup.sh` makes
-    it). The default store, never SPARK_HOME: a test run sets SPARK_HOME to a scratch store (`store`, P88)."""
-    return store.default_store() / "venvs" / "mcp" / "bin" / "python"
-
-
-def mcp_refusal(story, python=mcp_python):
+def mcp_refusal(story, python=venv.venv_python):
     """The line that stops the gate when `story` is a story run that holds MCP_TEST and `python()` (a test's swap) is no
     file, else None. The line names the venv under the store, never a home path."""
     if story is not None and MCP_TEST in story.modules and not python().is_file():
