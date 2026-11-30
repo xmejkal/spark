@@ -99,6 +99,19 @@ def shell_refusal(story, which=shutil.which):
     return NO_SHELL_LINE % (PASTE_TEST, missing[0], missing[0]) if missing else None
 
 
+#: The test module that runs the viewer package's bun tests and tsc (P1395): it skips a missing tool, and a skip is no pass.
+SCREENS_TEST = "test_screens_contract"
+SCREENS_TOOLS = ("bun", "tsc")
+NO_SCREENS_TOOL_LINE = "could not run: the story run holds %s, which runs the viewer's tests with bun and its types with tsc, and %s is not installed"
+
+
+def screens_refusal(story, which=shutil.which):
+    """The line that stops the gate when `story` is a story run that holds SCREENS_TEST and `which` (a test's swap) finds
+    one of SCREENS_TOOLS missing, else None."""
+    missing = [name for name in SCREENS_TOOLS if which(name) is None] if story is not None and SCREENS_TEST in story.modules else []
+    return NO_SCREENS_TOOL_LINE % (SCREENS_TEST, missing[0]) if missing else None
+
+
 #: The pinned major.minor of tsc, TypeScript's compiler, that compiles the page script (P1061, D29).
 TSC_VERSION = "7.0"
 #: The page script's folder, from the root; `tsc -p` reads its tsconfig.json.
@@ -412,7 +425,7 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
     changed = None if full else changed_files(root, commit)
     story = None if full else story_tests_in(scratch, changed)
     compiles = needs_tsc(scratch, changed, full)
-    refused = node_refusal(story, which) or shell_refusal(story, which) or (compiles and tsc_refusal(which, run))
+    refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which) or (compiles and tsc_refusal(which, run))
     if refused:
         print(refused)
         return EXIT_COULD_NOT_RUN

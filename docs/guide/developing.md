@@ -60,15 +60,15 @@ The suite still reads source for rules about the code itself:
   import suite_temp
   ```
 
-  `tests/suite_temp.py` gives the test process one temp folder and removes it when the process exits, so a test's
-  `tempfile.mkdtemp()` needs no cleanup of its own. The first line lets `SPARK_HOME=<scratch> python3 -m unittest tests.test_x` find it.
-  A run that was killed never reaches that clean-up, so at start `suite_temp` also removes the `spark-tests-*` folders
-  older than a day in the temp folder it inherited, through `tools/scratch.py` ([P435](https://github.com/xmejkal/spark/issues/579)).
-  `scratch.remove_old_folders` removes only a plain directory that is the user's own, whose name starts with the prefix
-  and whose own mtime is a day old (it does not look inside), and it never follows a link. It lists a name only when
-  the folder is really gone, and a read-only folder inside does not stop it. It is standard library only.
+  `tests/suite_temp.py` gives the test process one temp folder and removes it at exit, so a test needs no cleanup of its
+  own. The first line lets `SPARK_HOME=<scratch> python3 -m unittest tests.test_x` find it. A run that was killed never
+  reaches that clean-up, so at start `suite_temp` also removes the day-old `spark-tests-*` folders in the temp folder it
+  inherited ([P435](https://github.com/xmejkal/spark/issues/579)). `tools/scratch.py` removes only the user's own plain
+  directory with the prefix, never follows a link, and lists a name only when the folder is really gone.
 
 `test_converter.py` also checks the converter's TypeScript, comments stripped, for default paths it must not have.
+
+The viewer package `screens/` (P1395) is pinned by `tests/test_screens_contract.py`; see [its README](../../screens/README.md).
 
 A golden is a file with the expected output of one script run. `tests/test_golden_bench.py` keeps the goldens in
 `tests/golden/`, for `look.py`, `deploy.py`, `grant.py --check`, `live.py` and `reach.py`

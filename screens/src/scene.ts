@@ -1,0 +1,117 @@
+// The scene of schema 1: show-layout's `data` (scripts/spark/layout/surface_kind.py SCENE_SCHEMA,
+// docs/guide/agents/layout.md). Python writes it; this file only reads it. A null stays null.
+
+export const SCHEMA = 1;
+
+export interface Hole {
+  name: string;
+  group: string;
+  at: [number, number];
+  taken_by: { part?: string; join?: number; body?: boolean } | null;
+}
+export interface Part {
+  id: string;
+  step: number | null;
+  turn: number;
+  pins: { pin: string; hole: string }[];
+}
+export interface Join {
+  kind: string;
+  holes: string[];
+  ends: string[];
+  step: number;
+}
+export interface Step {
+  number: number;
+  words: string;
+}
+export interface Edit {
+  part: string;
+  pin: string;
+  hole: string;
+  turn: number;
+  kept: boolean | null;
+}
+export interface Scene {
+  schema: typeof SCHEMA;
+  surface: { id: string; kind: string; record: string | null };
+  surfaces: string[];
+  holes: Hole[] | null;
+  parts: Part[] | null;
+  joins: Join[] | null;
+  steps: Step[];
+  edits: Edit[];
+  view_box: [number, number, number, number] | null;
+  svg: string | null;
+}
+
+export class SceneError extends Error {
+  override name = "SceneError";
+}
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+const isInt = (v: unknown): v is number => Number.isInteger(v);
+const isStr = (v: unknown): v is string => typeof v === "string";
+
+function list<T>(key: string, v: unknown, ok: (x: unknown) => boolean, nullable: boolean): T[] | null {
+  if (v === null && nullable) return null;
+  if (!Array.isArray(v)) throw new SceneError(`The scene's ${key} is not a list.`);
+  v.forEach((x, i) => {
+    if (!ok(x)) throw new SceneError(`The scene's ${key}[${i}] does not fit schema 1.`);
+  });
+  return v as T[];
+}
+
+const okHole = (x: unknown): boolean =>
+  isObj(x) && isStr(x.name) && isStr(x.group) && Array.isArray(x.at) && x.at.length === 2 && x.at.every((n) => typeof n === "number") &&
+  (x.taken_by === null || isObj(x.taken_by));
+const okPart = (x: unknown): boolean =>
+  isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins);
+const okJoin = (x: unknown): boolean =>
+  isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
+const okEdit = (x: unknown): boolean =>
+  isObj(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) &&
+  (x.kept === null || typeof x.kept === "boolean");
+const okStep = (x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words);
+
+// Read a scene of schema 1, or throw a SceneError that says what does not fit.
+export function readScene(value: unknown): Scene {
+  if (!isObj(value)) throw new SceneError("The scene is not an object.");
+  if (value.schema !== SCHEMA) {
+    throw new SceneError(`The scene has schema ${String(value.schema)}; this viewer reads schema ${SCHEMA} only.`);
+  }
+  const surface = value.surface;
+  if (!isObj(surface) || !isStr(surface.id) || !isStr(surface.kind) ||
+      !(surface.record === null || isStr(surface.record))) {
+    throw new SceneError("The scene's surface does not fit schema 1.");
+  }
+  const viewBox = value.view_box;
+  if (viewBox !== null && viewBox !== undefined &&
+      !(Array.isArray(viewBox) && viewBox.length === 4 && viewBox.every((n) => typeof n === "number"))) {
+    throw new SceneError("The scene's view_box is not four numbers.");
+  }
+  const svg = value.svg;
+  if (svg !== null && svg !== undefined && !isStr(svg)) throw new SceneError("The scene's svg is not text.");
+  return {
+    schema: SCHEMA,
+    surface: surface as Scene["surface"],
+    surfaces: list<string>("surfaces", value.surfaces, isStr, false) as string[],
+    holes: list<Hole>("holes", value.holes, okHole, true),
+    parts: list<Part>("parts", value.parts, okPart, true),
+    joins: list<Join>("joins", value.joins, okJoin, true),
+    steps: list<Step>("steps", value.steps, okStep, false) as Step[],
+    edits: list<Edit>("edits", value.edits, okEdit, false) as Edit[],
+    view_box: (viewBox ?? null) as Scene["view_box"],
+    svg: (svg ?? null) as string | null,
+  };
+}
+
+// The scene of one show-layout answer, the envelope that the CLI prints with --json.
+export function sceneOf(answer: unknown): Scene {
+  if (!isObj(answer)) throw new SceneError("The answer is not an object.");
+  if (answer.op !== "show-layout") {
+    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout.`);
+  }
+  return readScene(answer.data);
+}

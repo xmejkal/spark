@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The viewer's dev shell</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 1.5rem; }
+  .label { color: #666; font-size: 0.9rem; margin: 0 0 1rem; }
+  #words { font-size: 1.15rem; min-height: 3em; margin: 0 0 1rem; }
+  #words.refused { color: #b00020; }
+  #sheet { width: 100%; }
+  #sheet svg { max-height: 78vh; }
+  nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
+  #step { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<p class="label">The viewer's dev shell, for the Chrome check only</p>
+<p id="words" aria-live="polite"></p>
+<div id="sheet"></div>
+<p id="name" class="label"></p>
+<nav>
+  <button id="back" type="button">Back</button>
+  <span id="step"></span>
+  <button id="next" type="button">Next</button>
+</nav>
+<script src="../dist/page.js"></script>
+</body>
+</html>

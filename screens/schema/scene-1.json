@@ -1,0 +1,250 @@
+{
+  "type": "object",
+  "required": [
+    "schema",
+    "surface",
+    "surfaces",
+    "holes",
+    "parts",
+    "joins",
+    "steps",
+    "edits"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "surface": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "record"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "record": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "surfaces": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "holes": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "group",
+          "at",
+          "taken_by"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "at": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "taken_by": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "part": {
+                "type": "string"
+              },
+              "join": {
+                "type": "integer"
+              },
+              "body": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "parts": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "step",
+          "turn",
+          "pins"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "step": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "turn": {
+            "type": "integer"
+          },
+          "pins": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "pin",
+                "hole"
+              ],
+              "properties": {
+                "pin": {
+                  "type": "string"
+                },
+                "hole": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "joins": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "holes",
+          "ends",
+          "step"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "jumper",
+              "bare-wire",
+              "bridge"
+            ]
+          },
+          "holes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ends": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 2
+          },
+          "step": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "number",
+          "words"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "words": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "edits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "part",
+          "pin",
+          "hole",
+          "turn",
+          "kept"
+        ],
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "pin": {
+            "type": "string"
+          },
+          "hole": {
+            "type": "string"
+          },
+          "turn": {
+            "type": "integer"
+          },
+          "kept": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "view_box": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "number"
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "svg": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

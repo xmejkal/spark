@@ -189,6 +189,27 @@ class TheGateNeedsTheShellsForThePasteTest(unittest.TestCase):
         self.assertIsNone(check_commit.shell_refusal(None, lambda _name: None), "the full run")
 
 
+class TheGateNeedsBunAndTscForTheViewerTest(unittest.TestCase):
+    """P1395: test_screens_contract skips a missing bun or tsc, and a skip is no pass, so a story run that holds it stops."""
+
+    story = staticmethod(TheGateNeedsNodeForThePageScriptTest.story)
+
+    def test_without_bun_a_story_run_that_holds_the_contract_test_could_not_run(self):
+        self.assertEqual(check_commit.screens_refusal(self.story("test_core", "test_screens_contract"),
+                                                      lambda name: None if name == "bun" else "/bin/" + name),
+                         "could not run: the story run holds test_screens_contract, which runs the viewer's tests with "
+                         "bun and its types with tsc, and bun is not installed")
+
+    def test_without_tsc_it_names_tsc(self):
+        self.assertIn("tsc is not installed", check_commit.screens_refusal(self.story("test_screens_contract"),
+                                                                           lambda name: None if name == "tsc" else "/bin/" + name))
+
+    def test_with_both_tools_or_without_the_contract_test_the_story_runs(self):
+        self.assertIsNone(check_commit.screens_refusal(self.story("test_screens_contract"), lambda name: "/bin/" + name))
+        self.assertIsNone(check_commit.screens_refusal(self.story("test_core"), lambda _name: None))
+        self.assertIsNone(check_commit.screens_refusal(None, lambda _name: None), "the full run")
+
+
 #: The page script's four files (P1061), each from the root, and what a tree holds of them in the tests below.
 FLOW = "scripts/spark/flow/"
 PAGE_TS = {FLOW + "page_script.ts": "const a: number = 1;\n", FLOW + "page_script.js": "const a = 1;\n"}
