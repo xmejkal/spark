@@ -27,7 +27,6 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by it
 
 import calls  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
-from unittest import mock  # noqa: E402
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes  # noqa: E402
@@ -101,8 +100,9 @@ class SparkSideTest(ScratchStore):
 
     def test_a_stopped_plan_has_no_picture_so_its_call_gets_no_sentence(self):
         stopped = planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT, "R1"), [])
-        with mock.patch.object(BreadboardSurfaceKind, "plan", return_value=stopped):
-            texts, structured, _ = calls.result_of("show-layout", {"project": str(GOLDEN)})
+        self.addCleanup(setattr, BreadboardSurfaceKind, "plan", BreadboardSurfaceKind.plan)
+        BreadboardSurfaceKind.plan = lambda kind, project, read, edits=None: stopped
+        texts, structured, _ = calls.result_of("show-layout", {"project": str(GOLDEN)})
         self.assertIsNone(structured["data"]["svg"])
         self.assertEqual(len(texts), 1)
         self.assertNotIn(calls.APP_SAYS["show-layout"], texts)
