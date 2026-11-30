@@ -53,8 +53,9 @@ _HOLE = {"type": "object", "required": ["name", "group", "at", "taken_by"], "pro
     "taken_by": {"type": ["object", "null"], "properties": {"part": _STRING, "join": {"type": "integer"}, "body": {"type": "boolean"}}}}}
 _PART = {"type": "object", "required": ["id", "step", "turn", "pins"], "properties": {
     "id": _STRING, "step": {"type": ["integer", "null"]}, "turn": {"type": "integer"},
-    "pins": {"type": "array", "items": {"type": "object", "required": ["pin", "hole"],
-                                        "properties": {"pin": _STRING, "hole": _STRING}}}}}
+    "pins": {"type": "array", "items": {"type": "object", "required": ["pin", "hole", "step"],
+                                        "properties": {"pin": _STRING, "hole": _STRING,
+                                                       "step": {"type": ["integer", "null"]}}}}}}
 _JOIN = {"type": "object", "required": ["kind", "holes", "ends", "step"], "properties": {
     "kind": {"enum": list(joins.KINDS)}, "holes": {"type": "array", "items": _STRING},
     "ends": {"type": "array", "items": _STRING, "minItems": 1, "maxItems": 2}, "step": {"type": "integer"}}}

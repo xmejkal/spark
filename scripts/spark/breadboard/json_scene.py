@@ -16,14 +16,13 @@ from spark.layout import surface_kind
 BREADBOARD = planned_layout.BREADBOARD
 
 
-def find_first_steps(steps):
-    """{part id: the number of the first step that puts it in} (`drawing.find_part_put_in`), numbered as
-    `steps.numbered()` numbers them."""
+def find_put_in_steps(steps):
+    """{(part id, pin): the number of the first step that puts it in} (`drawing.find_part_put_in`, `find_pin_put_in`),
+    numbered as `steps.numbered()` numbers them. The pin is None for a PLACE step, which puts in every pin of the part."""
     found = {}
     for number, seated in enumerate(steps.anchored(), 1):
-        found.setdefault(drawing.find_part_put_in(seated), number)
-    found.pop(None, None)
-    return found
+        found.setdefault((drawing.find_part_put_in(seated), drawing.find_pin_put_in(seated)), number)
+    return {key: number for key, number in found.items() if key[0] is not None}
 
 
 class BreadboardJsonScene:
@@ -68,9 +67,13 @@ class BreadboardJsonScene:
         holes = [{"name": hole.name, "group": hole.group, "at": [round_px(hole.x), round_px(hole.y)],
                   "taken_by": taken.get(hole.name)}
                  for hole in layout.geometry.surface.holes if all_holes or hole.name in taken]
-        first = find_first_steps(steps)
-        parts = [{"id": part.id, "step": first.get(part.id), "turn": part.rotate,
-                  "pins": [{"pin": pin, "hole": hole.name} for pin, hole in part.holes.items()]} for part in layout.parts]
+        put_in = find_put_in_steps(steps)
+        parts = []
+        for part in layout.parts:
+            pins = [{"pin": pin, "hole": hole.name, "step": put_in.get((part.id, pin), put_in.get((part.id, None)))}
+                    for pin, hole in part.holes.items()]
+            numbers = [number for (id_, _), number in put_in.items() if id_ == part.id]
+            parts.append({"id": part.id, "step": min(numbers, default=None), "turn": part.rotate, "pins": pins})
         joins = [{"kind": join.kind, "holes": [hole.name for hole in join.holes], "ends": list(join.ends),
                   "step": join.step} for join in layout.jumpers]
         return {"holes": holes, "parts": parts, "joins": joins}

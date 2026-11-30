@@ -15,11 +15,11 @@ Two shells host it: the dev page and the MCP App (A3, P1302), which Claude Deskt
 ## The parts
 
 - `src/scene.ts`: `sceneOf(answer)` and `readScene(data)` read a scene of schema 1 and refuse any other.
-- `src/player.ts`: pure functions with no DOM. `firstStep`, `lastStep`, `stepFrom`, `partsAt`, `joinsAt` and `wordsAt`. A part shows once its step is at most n, and
-  that is the scene's own `step` field of the part, never the SVG's `data-step`.
+- `src/player.ts`: pure functions with no DOM. `firstStep`, `lastStep`, `stepFrom`, `partsAt`, `isShown`, `joinsAt` and `wordsAt`. A part shows once its step and the step of each of its pins are at most n, and
+  those are the scene's own `step` fields, never the SVG's `data-step`. A pin dot (`data-pin`) shows from its pin's step (`isShown`); the rest of a part, from the step of its last pin.
 - `src/viewer.ts`: `mount(root, scene)` puts the scene's SVG in the page; `show(mounted, scene, n)` shows step n;
   `nameAt(scene, partId or step)` returns the part's or join's own record; `watch` calls it from one pointer listener.
-  `watch` and `mount` are checked only by the Chrome check, because no DOM library is added. No keyboard focus yet (a card under P1438, after release B). Words for a record wait for A2 (P1404).
+  `show` is checked by bun (`walk.test.ts` runs it over the fixture's elements, with plain objects for the DOM elements). `watch` and `mount` are checked only by the Chrome check, because no DOM library is added. No keyboard focus yet (a card under P1438, after release B). Words for a record wait for A2 (P1404).
 - `src/screen.ts`: `open(scene, document)` draws the scene and walks its steps from step 1 (Back, Next, the arrow keys); `refuse(document, text)` puts a refusal where the step's words go. Both shells use it.
 - `src/page.ts` and `shells/page.html`: the dev shell, for the Chrome check only. It reads `?scene=` and calls `open`.
 - `src/app.ts`, `shells/app.html`, `src/mcp_app_bridge.ts` and `src/envelope.ts`: the App. `mcp_app_bridge.ts` is the host's

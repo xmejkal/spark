@@ -138,6 +138,20 @@ class TheSceneTest(unittest.TestCase):
         self.assertEqual([step["number"] for step in self.taken["steps"]], list(range(1, len(self.taken["steps"]) + 1)))
         self.assertTrue(all(join["kind"] == "jumper" and 1 <= len(join["ends"]) <= 2 for join in self.taken["joins"]))
 
+    def test_each_pin_carries_the_step_that_puts_it_in(self):
+        # P1464: a resistor's legs go in at two steps, so its pins carry two; every other part's pins carry its own
+        pins = {part["id"]: {pin["pin"]: pin["step"] for pin in part["pins"]} for part in self.taken["parts"]}
+        self.assertEqual(pins["R1"], {"1": 4, "2": 10})
+        for part in self.taken["parts"]:
+            if part["id"] != "R1":
+                self.assertEqual(set(pins[part["id"]].values()), {part["step"]}, part["id"])
+        self.assertEqual({part["id"]: part["step"] for part in self.taken["parts"]}["R1"], 4)
+
+    def test_wake_button_s_resistor_carries_pin_1_at_step_6_and_pin_2_at_step_4(self):
+        scene, _, _ = shown(copied("wake-button"))
+        r1 = next(part for part in scene["parts"] if part["id"] == "R1")
+        self.assertEqual(({pin["pin"]: pin["step"] for pin in r1["pins"]}, r1["step"]), ({"1": 6, "2": 4}, 4))
+
 
 class TheFindingsTest(unittest.TestCase):
     """D11: a plan that stops, a drawing that joins differently, a move not kept and a build that cannot be read."""

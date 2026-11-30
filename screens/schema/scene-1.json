@@ -122,7 +122,8 @@
               "type": "object",
               "required": [
                 "pin",
-                "hole"
+                "hole",
+                "step"
               ],
               "properties": {
                 "pin": {
@@ -130,6 +131,12 @@
                 },
                 "hole": {
                   "type": "string"
+                },
+                "step": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 }
               }
             }

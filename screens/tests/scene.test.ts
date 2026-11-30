@@ -19,6 +19,15 @@ describe("the scene of button-light-xiao", () => {
       ["board", 1], ["TactileButton", 2], ["LedRed5mm", 3], ["R1", 4],
     ]);
   });
+  test("each pin with the step that puts it in: R1's two legs go in at 4 and 10", () => {
+    const r1 = scene.parts?.find((p) => p.id === "R1");
+    expect(r1?.pins.map((q) => [q.pin, q.step])).toEqual([["1", 4], ["2", 10]]);
+  });
+  test("a pin step that is text is refused", () => {
+    const bad = answer("button-light-xiao");
+    bad.data.parts[3].pins[0].step = "4";
+    expect(() => sceneOf(bad)).toThrow(SceneError);
+  });
   test("every step from 1 with spark's words", () => {
     expect(scene.steps.map((s) => s.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(scene.steps[0].words).toBe("Put the board in the breadboard, each pin in its own row.");
