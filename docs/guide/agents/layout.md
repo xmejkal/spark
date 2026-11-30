@@ -21,12 +21,14 @@ until that build.
 | `surface` | `{id, kind, record}`. `id` is the surface's name in the project, `kind` the sort of board; on a breadboard both are `breadboard`, and `record` is `null`. |
 | `surfaces` | The project's other surface ids: `[]` until the layout record (L3). |
 | `holes` | `[{name, group, at, taken_by}]`. By default only the holes a pin or a join takes; with `--holes all`, every hole. `at` is `[x, y]`, the hole's centre in the picture's px, with or without `view_box`. `taken_by` is `{"part": ID}`, `{"join": STEP}` or `null`, and see below. |
-| `parts` | `[{id, step, turn, pins: [{pin, hole, step}]}]`. `step` is the number of the first step that puts the part in; `turn` is its turn in degrees. A pin's `step` is the number of the first step that puts that pin in (P1464): a resistor's two legs go in at two steps, and every pin of another part has the part's step. With no such step it is `null`, never filled from the part's. |
+| `parts` | `[{id, step, turn, pins: [{pin, hole, step}]}]`. `step` is the number of the first step that puts the part in; `turn` is its turn in degrees. Each pin has its own `step`, see below. |
 | `joins` | `[{kind, holes, ends, step}]`. `kind` is the sort of join (`jumper` today). `ends` holds one or two names, of an end or a rail. `step` is the join's key. |
 | `steps` | `[{number, words}]`, every step from 1, as the sheet numbers them. |
 | `view_box` | `[left, top, width, height]` of the picture, in the same px as `at`, with `--svg` only. It holds the note lines under the board, so it is taller than the holes. |
 | `svg` | The picture's text, with `--svg` only: byte for byte the sheet's `breadboard.svg` after the next build. |
 | `edits` | `[{part, pin, hole, turn, kept}]`, the layout record's part edits of the surface in its order (L3). `kept` is `true` or `false`, and `null` when the plan stopped. `[]` with no record. |
+
+A pin's `step` (P1464) is the number of the first step that puts that pin in: a resistor's two legs go in at two steps, and every pin of another part has the part's step. With no such step it is `null`, never filled from the part's.
 
 With `--holes all`, a hole under a part's body has `taken_by` `{"part": ID, "body": true}` (P1237 L2); the default
 call leaves those holes out.

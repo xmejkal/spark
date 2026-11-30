@@ -227,7 +227,7 @@ class TheSceneEditsTest(unittest.TestCase):
         self.assertEqual(tuple(data), tuple(key for key in ShowLayout.data_keys if key not in ("view_box", "svg")))
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
         tactile = next(part for part in data["parts"] if part["id"] == "TactileButton")
-        self.assertEqual(tactile["pins"][0], {"pin": "1.l", "hole": "50t.e"})
+        self.assertEqual(tactile["pins"][0], {"pin": "1.l", "hole": "50t.e", "step": tactile["step"]})
 
     def test_with_no_record_the_scene_s_edits_are_empty(self):
         self.assertEqual(run(ShowLayout(kind_for=lambda surface: FakeKind())).data["edits"], [])
