@@ -9,13 +9,12 @@ import sys
 from pathlib import Path
 
 from spark import operation_catalogue
-from spark.core import codes, outcomes
-from spark.core.catalogue_runner import CatalogueRunner, RunPolicy
+from spark.core import outcomes
+from spark.core.catalogue_runner import CatalogueRunner
 from spark.core.events import TerminalReporter
-from spark.core.renderers import full_envelope
-from spark.core.result import Finding, OperationResult
 from spark.records.paths_privacy import paths_privacy
 
+from spark_mcp.policy import REQUIRED, SVG_KEY, McpRunPolicy
 from spark_mcp.tools import hints_of
 
 #: The Operations this server serves, by name. P1394 widens the server by editing this one tuple.
@@ -27,14 +26,14 @@ APP_URI = APP_FOR["show-layout"]
 APP_MIME = "text/html;profile=mcp-app"
 #: The App's one committed file (`bun screens/build_app.ts` writes it): a person with no bun still serves it.
 APP_HTML = Path(__file__).resolve().parents[3] / "screens" / "app" / "viewer.html"
-#: The envelope's `tool`: this server's name.
+#: The envelope's `tool` names the frontend that ran the Operation, as the CLI's names its script: `spark-mcp`. The MCP
+#: server's own name, `spark` (`__main__.make_server`, and the key of Claude Desktop's entry), names the product.
 TOOL = "spark-mcp"
-#: The one argument a call must give: there is no default project, and the server's working folder is never read.
-REQUIRED = ("project",)
-#: The key of the picture in the envelope's data. Claude's text leaves it out, because it is 20 to 66 KB.
-SVG_KEY = "svg"
-NO_PROJECT_SENTENCE = "%s: the call names no project, and this server never reads its own working folder"
-NO_PROJECT_FIX = "call again with `project`: the absolute path of the project folder, the one that holds requirements.json"
+
+
+def policy():
+    """The McpRunPolicy of this server: the paths' mask, and `svg` set on the Operations of APP_FOR only."""
+    return McpRunPolicy(paths_privacy, tuple(APP_FOR))
 
 
 def runner():
@@ -42,7 +41,7 @@ def runner():
     the paths' mask on every run."""
     registry = {op: operation_catalogue.CATALOGUE[op] for op in ALLOW}
     return CatalogueRunner(registry, operation_catalogue.outside_builder_for, TerminalReporter(sys.stderr),
-                           RunPolicy(privacy_for=paths_privacy), TOOL)
+                           policy(), TOOL)
 
 
 def listed():
@@ -51,7 +50,7 @@ def listed():
     classes = runner().registry
     tools = []
     for row in runner().describe()["operations"]:
-        schema = {"type": "object", "properties": row["arguments"], "additionalProperties": False, "required": list(REQUIRED)}
+        schema = {"type": "object", "properties": McpRunPolicy.listed_schema(row["arguments"]), "additionalProperties": False, "required": list(REQUIRED)}
         tool = {"name": row["op"], "description": row["summary"], "inputSchema": schema, "annotations": hints_of(classes[row["op"]].effects)}
         if row["op"] in APP_FOR:
             tool["_meta"] = {"ui": {"resourceUri": APP_FOR[row["op"]]}}
@@ -59,13 +58,8 @@ def listed():
     return tools
 
 
-def _refused(name, sentence, fix):
-    result = OperationResult(findings=[Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, sentence, fix)])
-    return full_envelope(result, TOOL, name)
-
-
 def _for_claude(envelope):
-    """The envelope without `data.svg`: the text Claude reads."""
+    """The envelope without `data.svg` (SVG_KEY, 20 to 66 KB): the text Claude reads."""
     data = envelope.get("data")
     if not isinstance(data, dict):
         return envelope
@@ -74,18 +68,13 @@ def _for_claude(envelope):
 
 def result_of(name, given):
     """(the text for Claude, the full envelope for the App, is_error) of one call. The text is the envelope without
-    `data.svg`; the App gets the picture too, from the one run, which asks for it. `is_error` is true on could-not-run.
-    A call with no project is refused with a fix, before any run."""
-    values = {} if given is None else given
-    if name in ALLOW and isinstance(values, dict) and not all(values.get(key) for key in REQUIRED):
-        envelope = _refused(name, NO_PROJECT_SENTENCE % name, NO_PROJECT_FIX)
-    else:
-        if name in ALLOW and isinstance(values, dict):
-            values = dict(values, **{SVG_KEY: True})
-        answer = runner().run(name, values)
-        for line in answer.diagnostics:
-            print(line, file=sys.stderr)
-        envelope = answer.envelope
+    `data.svg`; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
+    is true on could-not-run. A call with no absolute project is refused with a fix by the policy, before any run."""
+    served = runner()
+    answer = served.run(name, served.policy.values_for(name, {} if given is None else given))
+    for line in answer.diagnostics:
+        print(line, file=sys.stderr)
+    envelope = answer.envelope
     return outcomes.dumps(_for_claude(envelope)), envelope, envelope["status"] == outcomes.COULD_NOT_RUN
 
 
