@@ -328,6 +328,11 @@ class FindPassagesTest(ScratchStore):
         text, _ = run_parts(["--find-passages", "esp32-s3", "deep", "sleep"], as_json=False)
         self.assertIn("firebeetle2-esp32s3 power.deep_sleep_ua", text)
         self.assertIn("spark:boards/firebeetle2-esp32s3.json sha256 %s, no page" % cited[0]["sha256"][:12], text)
+        origin = [line for line in text.splitlines() if "spark:boards/firebeetle2-esp32s3.json sha256" in line and "Deep-sleep" in line]
+        self.assertEqual(len(origin), 1)
+        self.assertTrue(origin[0].endswith("..."))
+        self.assertLess(len(origin[0].split("; ", 1)[1]), 210)
+        self.assertGreater(len(cited[0]["origin"]["source"]), 200)
 
     def test_a_filler_word_alone_is_a_bad_argument_and_no_hit_is_ok(self):
         run_parts(["--index-passages"])
