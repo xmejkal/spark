@@ -405,6 +405,37 @@
    "network": false
   },
   {
+   "key": "op:index-passages",
+   "op": "index-passages",
+   "area": "sourcing",
+   "summary": "rebuild the passage index from the records of the library, the shelf and the catalog. Then search it with parts.py --find-passages WORD...",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "retrievers",
+    "sources",
+    "passages",
+    "not_indexed",
+    "written"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:find-passages",
+   "op": "find-passages",
+   "area": "sourcing",
+   "summary": "find the passages of the records that hold any of the words, each with its record, field and source. It needs the passage index first: run parts.py --index-passages",
+   "effects": [],
+   "data_keys": [
+    "words",
+    "retriever",
+    "passages",
+    "searched"
+   ],
+   "network": false
+  },
+  {
    "key": "op:promote",
    "op": "promote",
    "area": "sourcing",

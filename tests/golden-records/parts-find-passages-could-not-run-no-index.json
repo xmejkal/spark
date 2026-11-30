@@ -1,0 +1,3 @@
+{"envelope":1,"tool":"parts","op":"find-passages","status":"could-not-run","data":null,"problems":[],"unchecked":[{"code":"no_passage_index","sentence":"the store holds no passage index at <store>/index/passages.sqlite","fix":"parts.py --index-passages"}],"next":[{"op":"index-passages","argv":["--index-passages"],"why":"rebuild the passage index from the records, then search again","effects":["reads","writes"],"needs_yes":true,"env":{"SPARK_HOME":"<spark-home>"}}],"truncated":null,"notes":[],"assumptions":[]}
+--- stderr ---
+parts.py: the store holds no passage index at <store>/index/passages.sqlite — parts.py --index-passages

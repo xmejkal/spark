@@ -9,8 +9,8 @@
  {
   "file": "scripts/spark/records/store.py",
   "name": "P989: the board shelf is not private",
-  "find": "           \"registered-projects\", \"launcher\", \"board-shelf\")",
-  "replace": "           \"registered-projects\", \"launcher\")"
+  "find": "           \"registered-projects\", \"launcher\", \"board-shelf\", \"passage-index\")",
+  "replace": "           \"registered-projects\", \"launcher\", \"passage-index\")"
  },
  {
   "file": "scripts/spark/sourcing/part_facts.py",

@@ -117,6 +117,12 @@ How to read this page:
 - `op:kept`
   - Effects: none, it only reads. Data keys: found.
   - Summary: find a kept document by every word, with no network, and every fact resting on it
+- `op:index-passages`
+  - Effects: writes. Data keys: retrievers, sources, passages, not_indexed, written.
+  - Summary: rebuild the passage index from the records of the library, the shelf and the catalog. Then search it with parts.py --find-passages WORD...
+- `op:find-passages`
+  - Effects: none, it only reads. Data keys: words, retriever, passages, searched.
+  - Summary: find the passages of the records that hold any of the words, each with its record, field and source. It needs the passage index first: run parts.py --index-passages
 - `op:promote`
   - Effects: writes. Data keys: path, written.
   - Summary: catalog → the project's parts/, or the project's parts/ → the plugin's library

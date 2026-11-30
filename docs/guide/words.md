@@ -42,6 +42,9 @@ Words for a check's kept answer ([P1209](https://github.com/xmejkal/spark/issues
 | Design checks | the line of check-design's record (P1255), which the build phase says, and NOW, in full as "the design checks", while no record is current (P1341); the journey step is "Checks", and the page names the build phase "Board files" | "Free checks", check-firmware's | `flow/checks_reading.DESIGN_CHECKS_LABEL` |
 | root input | an input that a check record names as `spark:<path>` (in spark's folder) or `store:<path>` (in the store), never a whole path | an input in the project | `check_record.ROOTS`, `input_name` |
 | current, older | the record's inputs hash to its kept sha256, or they do not | "stale", a phase status word | `CheckRecord.current` |
+| passage | one field of one record (a fact at its dotted path, a `documents` entry, or another top-level key), cited by its record, field, file and sha256 | a page, a chunk | `sourcing/passages.Passage` |
+| passage index | the one derived SQLite file `<store>/index/passages.sqlite`, rebuilt by `--index-passages`; current when every source file still hashes to what it held, else older ([P1415](https://github.com/xmejkal/spark/issues/2032)). "Index" stands bare only in `index-passages`: git has the word | the records, which stay the truth; "stale" | `sourcing/passage_index.PassageIndexStore` |
+| retriever | one way to search the passage index, by the name `--retriever` takes: `keywords` today, embeddings later | a matcher, which ranks a need's offers | `sourcing/retriever.RETRIEVERS` |
 | pin map, use | the pin map is `firmware/pins.py`; a use is one pin name at one file and line, compared by `PinMapUses` (`pin_map_uses.py`), whose kept data `checks_reading.missing_pin_line` reads | "pin name" (a part's pin), "unseen" | `PinMapUses`, `data.pin_map` |
 | grey | the page's `muted` style of the simulation line, `guide.simulation.grey` | a status | `checks_reading.simulation_of` |
 

@@ -173,6 +173,10 @@ CASES = [
     Case("parts-read-problems-not-found.txt", "parts.py", ["--read", "sheet.pdf", "--want", "peak_wavelength_nm"], 1,
          (SHEET,)),
     Case("parts-kept-ok.txt", "parts.py", ["--kept", "kingbright"], 0),
+    # P1415: the dry run counts the passages of the case's store and writes nothing; a search before any build answers
+    # no_passage_index, with its next step
+    Case("parts-index-passages-ok-dry-run.txt", "parts.py", ["--index-passages", "--dry-run"], 0),
+    Case("parts-find-passages-could-not-run-no-index.json", "parts.py", ["--find-passages", "esp32-s3", "--json"], 2),
     Case("parts-promote-ok.txt", "parts.py", ["--promote", "golden-led"] + WITH, 0, (CATALOG,),
          written=("parts/golden-led.json",)),
     # A project's record goes up to the plugin's library, the repository itself: only ever with --dry-run.

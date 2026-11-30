@@ -1,6 +1,6 @@
 ---
 description: Research a part or module the library lacks. Reuse first, then find the exact part, then read only the datasheet pages a decision needs. Write it down as a record with every fact cited, so the chain can use it and the next project finds it.
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --need *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --kept *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --keep *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --skeleton *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --read *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --validate *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --unverified *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --promote *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --catalog), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --catalog *)
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --need *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --kept *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --find-passages *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --keep *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --skeleton *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --read *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --validate *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --unverified *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --promote *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --catalog), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --catalog *)
 ---
 
 # spark:research
@@ -18,6 +18,7 @@ drawing or a distributor, and `why_it_matters` says what rests on it.
 ```
 ${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --need '<word>' '<word>' … --project .
 ${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --kept '<word>' '<word>' … --project .
+${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --find-passages '<word>' '<word>' …
 ```
 
 `--need` searches what the person owns and what spark knows: every part and board record (the project, the shelf, the library, the
@@ -27,6 +28,9 @@ person's store, which includes a datasheet that another project kept or that an 
 is never fetched again. If you already have a file, put it in with `parts.py --keep <file> --url <url> --part <id> --project .`:
 `--part` lists it in that record's `documents`, so `--kept` finds it by its URL and its record (without `--part` no record
 lists it, and `--kept` finds it by its file name alone). A project's records are read only with `--project`.
+`--find-passages` says which field of which record holds the words, with the record's file, its sha256 and the source
+the field cites, over the library, the shelf and the catalog. A `no_passage_index` or a `passage_index_older` is no
+answer: its `next` step is `parts.py --index-passages`, which writes the store, so ask the person first.
 
 Before you research, ask whether the person already has one: in the thing they rebuild, in the drawer, in the kit. The
 first run of the finder looked for a 4×AA holder that the bin's own lid already had (2026-10-03). Put what they have in

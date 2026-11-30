@@ -21,9 +21,10 @@ PRIVATE, PUBLIC = "private", "public"
 #: The store's places behind the seam (P1036).
 NAMESPACES = ("registered-projects", "boards")
 #: Every other place of the store, refused by every Storage: the grants (a put could make a valid deploy grant), the
-#: launcher's text, the history's lines, the kept documents, the downloads, and the places that no Store moved yet.
+#: launcher's text, the history's lines, the kept documents, the downloads, the passage index (an SQLite file, P1415)
+#: and the places that no Store moved yet.
 OUTSIDE = ("sources", "catalog", "downloads", "tools", "drawer", "drawer-import", "shelf", "projects", "history",
-           "grants", "known-boards", "launcher", "board-shelf")
+           "grants", "known-boards", "launcher", "board-shelf", "passage-index")
 #: For tests only: what `MemoryStorage.plant` keeps for an entry that cannot be read, as a folder in a file's place.
 UNREADABLE = object()
 

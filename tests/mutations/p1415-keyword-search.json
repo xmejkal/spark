@@ -1,0 +1,56 @@
+[
+ {
+  "file": "scripts/spark/sourcing/retriever.py",
+  "name": "a word with a hyphen is the query's syntax, not a word",
+  "find": "quoted = ['\"%s\"' % word.replace('\"', '\"\"') for word in query_words(words)]",
+  "replace": "quoted = list(query_words(words))"
+ },
+ {
+  "file": "scripts/spark/sourcing/retriever.py",
+  "name": "a search needs every word, so one of two no longer finds",
+  "find": "query = \" OR \".join(quoted)",
+  "replace": "query = \" AND \".join(quoted)"
+ },
+ {
+  "file": "scripts/spark/sourcing/retriever.py",
+  "name": "the filler words stay, so 'the' alone is searched",
+  "find": "return [word for word in words if word.lower() not in FILLER and re.search(r\"\\w\", word)]",
+  "replace": "return list(words)"
+ },
+ {
+  "file": "scripts/spark/sourcing/retriever.py",
+  "name": "the search ignores --limit",
+  "find": "LIMIT ?",
+  "replace": "LIMIT max(?, 1000)"
+ },
+ {
+  "file": "scripts/spark/sourcing/retriever.py",
+  "name": "a SQLite with no FTS5 reads as one with it",
+  "find": "    except sqlite3.OperationalError:\n        return False",
+  "replace": "    except sqlite3.OperationalError:\n        return True"
+ },
+ {
+  "file": "scripts/spark/sourcing/passage_index.py",
+  "name": "an older passage index is searched as current",
+  "find": "if held != now:",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/sourcing/passages.py",
+  "name": "a fact is no passage of its own",
+  "find": "if set(REQUIRED_FACT_KEYS) <= set(value):",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/sourcing/find_passages.py",
+  "name": "find-passages shows the store's path unmasked",
+  "find": "privacy_for = staticmethod(paths_privacy)",
+  "replace": "privacy_for = None"
+ },
+ {
+  "file": "scripts/spark/sourcing/index_passages.py",
+  "name": "index-passages' dry run needs the yes, as a write",
+  "find": "return (READS,) if values.get(\"dry_run\") else self.effects",
+  "replace": "return self.effects"
+ }
+]
