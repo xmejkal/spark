@@ -15,7 +15,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -54,9 +53,9 @@ class ScratchStore(unittest.TestCase):
     def setUp(self):
         self.store = tempfile.TemporaryDirectory()
         self.addCleanup(self.store.cleanup)
-        patch = mock.patch.dict(os.environ, {"SPARK_HOME": self.store.name})
-        patch.start()
-        self.addCleanup(patch.stop)
+        before = os.environ.get("SPARK_HOME")
+        os.environ["SPARK_HOME"] = self.store.name
+        self.addCleanup(lambda: os.environ.pop("SPARK_HOME", None) if before is None else os.environ.update(SPARK_HOME=before))
 
 
 class SparkSideTest(ScratchStore):
