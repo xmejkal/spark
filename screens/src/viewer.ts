@@ -4,7 +4,7 @@ import { type Join, type Part, type Scene, SceneError } from "./scene";
 
 export interface Mounted {
   svg: SVGSVGElement;
-  parts: Map<string, SVGGElement>;
+  parts: Map<string, SVGElement[]>;
   joins: Map<number, SVGGElement[]>;
 }
 
@@ -21,9 +21,12 @@ export function mount(root: HTMLElement, scene: Scene): Mounted {
   svg.style.height = "auto";
   svg.style.display = "block";
   root.replaceChildren(svg);
-  const parts = new Map<string, SVGGElement>();
+  const parts = new Map<string, SVGElement[]>();
   const joins = new Map<number, SVGGElement[]>();
-  for (const g of svg.querySelectorAll<SVGGElement>("g[data-part]")) parts.set(g.dataset.part as string, g);
+  for (const g of svg.querySelectorAll<SVGElement>("[data-part]")) {
+    const id = g.dataset.part as string;
+    parts.set(id, [...(parts.get(id) ?? []), g]);
+  }
   for (const g of svg.querySelectorAll<SVGGElement>("g[data-step]")) {
     const n = Number(g.dataset.step);
     joins.set(n, [...(joins.get(n) ?? []), g]);
@@ -43,8 +46,8 @@ export function nameAt(scene: Scene, target: string | number): Part | Join | nul
 export function watch(mounted: Mounted, scene: Scene, named: (record: Part | Join | null) => void): void {
   mounted.svg.addEventListener("pointerover", (e) => {
     const from = e.target as Element;
-    const part = from.closest<SVGGElement>("g[data-part]");
-    const join = from.closest<SVGGElement>("g[data-step]");
+    const part = from.closest<SVGElement>("[data-part]");
+    const join = from.closest<SVGElement>("[data-step]");
     named(part ? nameAt(scene, part.dataset.part as string) : join ? nameAt(scene, Number(join.dataset.step)) : null);
   });
 }
@@ -53,7 +56,9 @@ export function watch(mounted: Mounted, scene: Scene, named: (record: Part | Joi
 export function show(mounted: Mounted, scene: Scene, n: number): void {
   const parts = new Set(partsAt(scene, n));
   const joins = new Set(joinsAt(scene, n));
-  for (const [id, g] of mounted.parts) g.style.display = parts.has(id) ? "" : "none";
+  for (const [id, groups] of mounted.parts) {
+    for (const g of groups) g.style.display = parts.has(id) ? "" : "none";
+  }
   for (const [step, groups] of mounted.joins) {
     for (const g of groups) g.style.display = joins.has(step) ? "" : "none";
   }
