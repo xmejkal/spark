@@ -46,7 +46,7 @@ describe("the SVG's keys match the scene", () => {
     test(name, () => {
       const scene = sceneOf(answer(name));
       const svg = scene.svg as string;
-      const parts = [...svg.matchAll(/<g [^>]*data-part="([^"]+)"/g)].map((m) => m[1]);
+      const parts = [...svg.matchAll(/<g [^>]*class="part"[^>]*data-part="([^"]+)"/g)].map((m) => m[1]);
       const joins = [...svg.matchAll(/<g [^>]*data-step="(\d+)"/g)].map((m) => Number(m[1]));
       expect(parts).toEqual(scene.parts!.map((p) => p.id));
       expect(joins).toEqual(scene.joins!.map((j) => j.step));

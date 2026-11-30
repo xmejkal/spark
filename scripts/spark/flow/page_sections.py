@@ -165,7 +165,7 @@ class SvgInliner:
             markup = ElementTree.tostring(root, encoding="unicode")
         except Exception:  # noqa: BLE001  a hand-edited file can hold anything: whatever it raises, the page shows an <img>
             return None
-        drawn = {element.get("data-pad") for element in root.iter()}
+        drawn = {element.get(part_pictures.DATA_PAD) for element in root.iter()}
         return InlineSvg(markup, [state for state in PAD_MARKS if state in drawn])
 
     @staticmethod
