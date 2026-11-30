@@ -90,8 +90,10 @@ class SvgBreadboardDiagram:
     scene's lines (`notes()`). Built with ElementTree, so every text is escaped, and rounded once, so the same layout gives the
     same bytes. The canvas holds the scene's extent (its grid's `extent`), with MARGIN_PX round it, in Wokwi's px, so
     its view box may start left of or above 0. The root sets the font once. Each jumper's group carries `data-step`, its step's
-    number, and holds its pill; each part's group, its caption, its pad labels and its pin dots carry `data-part`, its id, so a player finds them (P949, P1404); a key is never an `id`. The caption, the labels and the dots are keyed one by one, not put in one group per part, because they
-    are drawn after the wires so that no wire covers a pin: a group per part would change the draw order (P1404).
+    number, and holds its pill; each part's group, its caption, its pad labels and its pin dots carry
+    `data-part`, its id, so a player finds them (P949, P1404); a key is never an `id`. The caption, the labels and the
+    dots are keyed one by one, not put in one group per part, because they are drawn after the wires so that no wire
+    covers a pin: a group per part would change the draw order (P1404).
     """
 
     FILE_NAME = "breadboard.svg"
@@ -156,7 +158,8 @@ class SvgBreadboardDiagram:
             caption = part.caption
             _element(root, "text", caption.words, x=caption.x, y=caption.y,
                      fill=colors["title" if caption.named else "grid_text"],
-                     **{"class": "caption", part_pictures.DATA_PART: part.part.id, "font-size": caption.size, "font-weight": PartCaption.WEIGHT})
+                     **{"class": "caption", part_pictures.DATA_PART: part.part.id, "font-size": caption.size,
+                        "font-weight": PartCaption.WEIGHT})
         for index, line in enumerate(notes):
             _element(root, "text", line, x=corner[0], y=corner[1] - 4 - self.NOTE_PX * (len(notes) - 1 - index),
                      fill=colors["grid_text"], **{"class": "note", "font-size": sizes["note"]})

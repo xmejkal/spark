@@ -161,7 +161,7 @@ class TheSceneTest(unittest.TestCase):
         self.assertIn("#", self.rough)
         self.assertEqual(self.router.calls, 1)
         self.assertEqual(hashlib.sha256(text.encode()).hexdigest(),
-                         "caa92e51be61caa8399bcf49b75c3703511844570c24fc01287f169b8c45f7d9")  # P1351's picture
+                         "caa92e51be61caa8399bcf49b75c3703511844570c24fc01287f169b8c45f7d9")  # P1404: the keys on caption, labels and dots. P1351's picture
 
     def test_each_jumper_s_step_is_at_its_pill_and_the_dashed_wires_are_dotted(self):
         # (2) the rough view places nothing: each step at its pill's cell, as the scene placed it
