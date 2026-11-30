@@ -68,7 +68,7 @@ The suite still reads source for rules about the code itself:
 
 `test_converter.py` also checks the converter's TypeScript, comments stripped, for default paths it must not have.
 
-The viewer package `screens/` (P1395) is pinned by `tests/test_screens_contract.py`; see [its README](../../screens/README.md).
+The viewer `screens/` and the MCP server `servers/mcp` (P1395, P1302) are tested by `tests/test_screens_contract.py` and `tests/test_mcp_server.py` (it needs the store's `mcp` venv); see [the README](../../screens/README.md).
 
 A golden is a file with the expected output of one script run. `tests/test_golden_bench.py` keeps the goldens in
 `tests/golden/`, for `look.py`, `deploy.py`, `grant.py --check`, `live.py` and `reach.py`

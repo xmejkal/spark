@@ -130,6 +130,25 @@ class SparkSideTest(ScratchStore):
         self.assertEqual((said.returncode, said.stdout), (0, ""), said.stderr[-500:])
 
 
+class SetupTest(unittest.TestCase):
+    """servers/mcp/setup.sh makes the venv when it is missing and prints the Claude Desktop entry; it edits no config."""
+
+    def test_with_a_venv_it_prints_the_entry_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as data:
+            python = Path(data) / "spark" / "venvs" / "mcp" / "bin" / "python"
+            python.parent.mkdir(parents=True)
+            python.write_text("#!/bin/sh\n")
+            python.chmod(0o755)
+            said = subprocess.run(["sh", str(ROOT / "servers" / "mcp" / "setup.sh")], capture_output=True, text=True, timeout=60,
+                                  env=dict(os.environ, XDG_DATA_HOME=data, HOME=data))
+            entry = json.loads("{" + said.stdout + "}")["spark"]
+            self.assertEqual(said.returncode, 0, said.stderr)
+            self.assertEqual(entry, {"command": str(python), "args": ["-m", "spark_mcp"],
+                                     "env": {"PYTHONPATH": str(ROOT / "servers" / "mcp")}})
+            self.assertEqual(sorted(str(path.relative_to(data)) for path in Path(data).rglob("*") if path.is_file()),
+                             ["spark/venvs/mcp/bin/python"])
+
+
 class Client:
     """A JSON-RPC 2.0 client of one MCP server on stdio, standard library only: one JSON object per line."""
 

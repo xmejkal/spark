@@ -12,6 +12,10 @@ what was checked on 2026-10-03.
 | **jlcpcb** — `npx -y @jlcpcb/mcp` | `part-finder` | `component_search`: candidates with a datasheet link and an LCSC code in one call (distributor data — it finds a part; the maker's datasheet is the fact source) | Node | answered `tools/list` with 6 tools, on Node 18 and later |
 | **espressif-docs** — `npx -y mcp-remote https://mcp.espressif.com/docs` | `datasheet-reader` | `search_espressif_sources`: semantic search over Espressif's official documentation, for facts about the ESP32 itself | **Node 20 or newer** — `mcp-remote` fails on Node 18 with `ReferenceError: File is not defined` | "Espressif Documentation" 3.3.1 answered on Node 24 |
 
+spark's own server, `servers/mcp` (P1302), is not in `.mcp.json`: it is for Claude Desktop, off until you add its entry
+(`servers/mcp/setup.sh` prints it), and it serves one tool, `show-layout`, with the breadboard sheet as an App. See
+[its README](../servers/mcp/README.md).
+
 If `/mcp` shows espressif-docs failing, check which Node your shell starts: `node --version`. With
 nvm, `nvm alias default 22` makes new sessions use Node 22.
 

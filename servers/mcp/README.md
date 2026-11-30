@@ -1,0 +1,71 @@
+# servers/mcp: spark's MCP server and its App (P1302)
+
+A thin second frontend over the core. It serves one tool, `show-layout`, and one resource, `ui://spark/viewer.html`.
+Claude Desktop shows the resource as an App: the breadboard sheet, with Back and Next from step 1, and the name of the
+part or join under the pointer. It is off until you add its entry to Claude Desktop's config. P1394 widens it to the
+whole catalogue by editing `ALLOW` and `APP_FOR` in `spark_mcp/calls.py`.
+
+```mermaid
+flowchart LR
+    D[Claude Desktop] -- tools/call show-layout --> S[spark_mcp]
+    S --> R[CatalogueRunner] --> L[ShowLayout]
+    S -- content: envelope without data.svg --> D
+    S -- structuredContent: the whole envelope --> A[the App, viewer.html]
+    D -- resources/read --> S
+```
+
+## Set up
+
+```
+sh servers/mcp/setup.sh
+```
+
+It makes the venv `<store>/venvs/mcp` if it is missing (the default store: `XDG_DATA_HOME/spark`, else
+`~/.local/share/spark`; `uv` or `python3.12`, and `mcp==2.3.0`), and prints the entry for the `mcpServers` of Claude
+Desktop's config, with this checkout's paths:
+
+```
+"spark": {
+  "command": "<store>/venvs/mcp/bin/python",
+  "args": ["-m", "spark_mcp"],
+  "env": {"PYTHONPATH": "<repo>/servers/mcp"}
+}
+```
+
+It edits no config. You paste the entry and restart Claude Desktop. Add `"SPARK_HOME": "<a store>"` to `env` to give the
+server another store than the default.
+
+## Settings
+
+| Setting | Default | Layer |
+| --- | --- | --- |
+| the server's Python | `<store>/venvs/mcp/bin/python` | your machine, never the repo |
+| the entry | absent: off | your Claude Desktop config |
+| `SPARK_HOME` of the server | spark's default store | the entry's `env` |
+| the project | none: each call names `project`; a call with none is refused, and the server's working folder is never read | each call |
+| the served tools | `ALLOW` in `calls.py` | code |
+| the transport | stdio only | code |
+
+## What a call sends
+
+One run of `show-layout` with `svg` on. `content` is the envelope without `data.svg`, the text for Claude: 5 to 8 KB.
+`structuredContent` is the whole envelope, 25 KB, for the App. Whether Claude Desktop keeps `structuredContent` out of
+Claude's context is checked by a person (the PR's checklist). The App calls no tool and sends nothing to Claude.
+
+## When it fails
+
+| What | What you see | The fix |
+| --- | --- | --- |
+| no venv | Claude Desktop lists the server as failed; `tools/check_commit.py` says `could not run` for `test_mcp_server` | `sh servers/mcp/setup.sh` |
+| no `mcp` package in the venv | the server exits at once; Desktop's log for it shows `No module named 'mcp'` | `sh servers/mcp/setup.sh` after removing the venv, or `uv pip install --python <venv>/bin/python -r servers/mcp/requirements.txt` |
+| a missing bundle | `resources/read` fails, so the host shows no App; the error names the command | `bun screens/build_app.ts` |
+| no project in the call | an error result, `could-not-run`, with a fix that names `project`; the App shows it | Claude calls again with `project` |
+| a project that is not built | an error result with the finding's sentence and fix (`not_built`); the App shows them | build the project (`check_spine.py --keep .`) |
+| a store problem (`store_problem`, `breadboard/planned_layout.py`) | an error result with that finding; the App shows it. Not reproduced: `show-layout` on the golden projects never reads the store | the fix in the finding |
+
+The App shows the envelope's finding whenever the call is an error, never a blank frame.
+
+## Tests
+
+`tests/test_mcp_server.py`: the spark side with no SDK, and a round trip that starts the server with the store's venv and
+speaks JSON-RPC to it over stdio. Without the venv the gate stops (`check_commit.mcp_refusal`).

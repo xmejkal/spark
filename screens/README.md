@@ -2,7 +2,7 @@
 
 Plain TypeScript, no framework. It **reads** the scene that Python writes (`layout.py show --json --svg`, schema 1) and
 nothing more: it writes no sentence, plans nothing and checks no rule. bun tests it; `tsc` checks the types of `src/`.
-There is no host yet: the MCP App (A3, P1302) is the first one.
+Two shells host it: the dev page and the MCP App (A3, P1302), which Claude Desktop shows ([the server](../servers/mcp/README.md)).
 
 ## The contract
 
@@ -19,8 +19,13 @@ There is no host yet: the MCP App (A3, P1302) is the first one.
   that is the scene's own `step` field of the part, never the SVG's `data-step`.
 - `src/viewer.ts`: `mount(root, scene)` puts the scene's SVG in the page; `show(mounted, scene, n)` shows step n;
   `nameAt(scene, partId or step)` returns the part's or join's own record; `watch` calls it from one pointer listener.
-  `watch` and `mount` are checked only by the Chrome check, because no DOM library is added. No keyboard focus yet (A3). Words for a record wait for A2 (P1404).
-- `src/page.ts` and `shells/page.html`: a dev shell, for the Chrome check only. It is not a host.
+  `watch` and `mount` are checked only by the Chrome check, because no DOM library is added. No keyboard focus yet (a card under P1438, after release B). Words for a record wait for A2 (P1404).
+- `src/screen.ts`: `open(scene, document)` draws the scene and walks its steps from step 1 (Back, Next, the arrow keys); `refuse(document, text)` puts a refusal where the step's words go. Both shells use it.
+- `src/page.ts` and `shells/page.html`: the dev shell, for the Chrome check only. It reads `?scene=` and calls `open`.
+- `src/app.ts`, `shells/app.html`, `src/mcp_app_bridge.ts` and `src/envelope.ts`: the App. `mcp_app_bridge.ts` is the host's
+  JSON-RPC over `postMessage` (the handshake and the tool-result, by hand, no package); `app.ts` draws the envelope in
+  `structuredContent` with `open`, or shows the envelope's finding (`findingWords`) when the call is an error. It calls no
+  tool and sends nothing to Claude.
 
 ## Test and look
 
@@ -36,3 +41,11 @@ python3 -m http.server 8765 --bind 127.0.0.1
 
 Then open `http://127.0.0.1:8765/shells/page.html?scene=fixtures/button-light-xiao.scene.json`. Back, Next and the arrow
 keys walk the steps from step 1; the record under the pointer shows below the picture. `dist/` is not committed.
+
+## The App's bundle
+
+`bun screens/build_app.ts` writes two committed files in `app/`: `viewer.html`, the App with its script inline and no
+outside address, and `viewer.sources.json`, the bun version and the sha256 of each source (`src/`, `shells/app.html` and
+`build_app.ts`; no npm package). The MCP server serves `viewer.html`, so a person with no bun can serve the App.
+`tests/test_screens_contract.py` fails when a source changed and the bundle did not (it needs no bun), and rebuilds into a
+temp folder to compare bytes when bun is the manifest's version. Rebuild with the command above after any source change.
