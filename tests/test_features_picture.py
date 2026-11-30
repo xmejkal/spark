@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401
 import features_fixture  # noqa: E402
+from fakes import placed_part  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -161,7 +162,7 @@ class TheBuildTest(unittest.TestCase):
     def picture(self, record):
         pictures = picture_makers.MadePartPictures(picture_makers.PictureMakerChain(
             picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS), _Pictogram())
-        return pictures.picture("board-x", record)
+        return pictures.picture(placed_part("board-x", record))
 
     def test_a_board_with_features_is_drawn_from_them(self):
         picture = self.picture(measured_board())
@@ -180,7 +181,7 @@ class TheBuildTest(unittest.TestCase):
 
 
 class _Pictogram:
-    def picture(self, wokwi_type, record=None):
+    def picture(self, part):
         from spark.breadboard.part_pictures import Picture
         return Picture("pictogram", (0, 0, 1, 1), "")
 

@@ -356,10 +356,17 @@ class FakePartPictures:
     """Fake: stands in for part_pictures.PartPictures, giving every type the same marked square, so a test sees which
     parts of a drawing come from the pictures source and which do not."""
 
-    def picture(self, wokwi_type, record=None):
+    def picture(self, part):
         from spark.breadboard import part_pictures
         return part_pictures.Picture('<rect width="10" height="10" fill="#123456"/>', (0.0, 0.0, 10.0, 10.0),
-                                     "fake picture of %s" % wokwi_type)
+                                     "fake picture of %s" % part.type)
+
+
+def placed_part(wokwi_type, record=None, holes=None, left=0, top=0, rotate=0):
+    """A drawing.PlacedPart of one Wokwi type with the given record and holes {pin: Hole}, for a test of what a picture
+    source gives a part (P1450 L1)."""
+    from spark.breadboard import drawing
+    return drawing.PlacedPart("part1", wokwi_type, {}, left, top, rotate, holes or {}, record)
 
 
 def amplifier_alone(circuit):

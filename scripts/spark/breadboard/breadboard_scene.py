@@ -212,7 +212,7 @@ class BreadboardSceneMaker:
     def _part(self, part, part_px, body, caption, joined):
         """The ScenePart of one part: its picture and its line of the note, each pin's state (in use when its hole's
         group joins something), its pad labels and its USB end's mark."""
-        picture = self.pictures.picture(part.type, part.record)
+        picture = self.pictures.picture(part)
         pads = {pin: PAD_USED if hole.group in joined else PAD_FREE for pin, hole in part.holes.items()}
         return ScenePart(part, body, caption, picture, PartNotes.line(part, part_px, picture), pads,
                          self._labels(part, part_px, pads), self._usb_end(part_px))

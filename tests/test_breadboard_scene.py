@@ -76,9 +76,9 @@ class NotedPictures(part_pictures.PictogramPartPictures):
 
     NOTE = "FireBeetle 2 ESP32-C6: kept picture not shown (no frame)"
 
-    def picture(self, wokwi_type, record=None):
-        picture = super().picture(wokwi_type, record)
-        return picture._replace(note=self.NOTE) if isinstance(record, dict) and "c6" in record.get("id", "") else picture
+    def picture(self, part):
+        picture = super().picture(part)
+        return picture._replace(note=self.NOTE) if isinstance(part.record, dict) and "c6" in part.record.get("id", "") else picture
 
 
 #: The rough view's character of a pad in use and of a free pad.

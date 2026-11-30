@@ -2,7 +2,11 @@
 Pictures of parts (P268, #302): what a drawing shows for one part. A part's picture is looked up by its record id first,
 then by its Wokwi type (P946): the FireBeetle's type is a stand-in that other boards share.
 
-    PictogramPartPictures().picture("wokwi-led", record)  ->  Picture(markup, view_box, credit, note)
+    PictogramPartPictures().picture(part)  ->  Picture(markup, view_box, credit, note, pins)
+
+`part` is the PlacedPart the picture is for: its Wokwi type, its record and its holes (P1450 L1). `pins` is None for a
+picture that fills Wokwi's box, or {pin: (x, y)} in the picture's mm for one that is placed by its pins at true scale
+(`picture_transform`).
 
 A pictogram is a plain SVG in data/pictograms/, named by the record's id or by the part's Wokwi type, with a viewBox and
 plain shapes only (`PLAIN_SHAPES`): no id, defs, style, use or url(, so one file can be pasted many times into one
@@ -42,15 +46,17 @@ IMAGE_ATTRIBUTES = ("x", "y", "width", "height", "preserveaspectratio", "transfo
 UNPLAIN_VALUES = ("url(", "image-set", "javascript:", "expression", "\\")
 
 #: Value: one part's picture: its inner SVG markup, its viewBox as (x, y, width, height), the credit a drawing prints
-#: for it ("" for spark's own pictograms), and the note the drawing adds under it ("" for none, P946).
-Picture = collections.namedtuple("Picture", "markup view_box credit note", defaults=("",))
+#: for it ("" for spark's own pictograms), the note the drawing adds under it ("" for none, P946) and its `pins`, {pin: (x, y)}
+#: in the viewBox's units (mm), keyed by the names of the part's holes, None for a picture with no pins (P1450 L1).
+Picture = collections.namedtuple("Picture", "markup view_box credit note pins", defaults=("", None))
 
 
 class PartPictures:
     """Strategy: where a part's picture comes from."""
 
-    def picture(self, wokwi_type, record=None):
-        """Picture for a part of this Wokwi type and this record (None for a part with none)."""
+    def picture(self, part):
+        """Picture for a `drawing.PlacedPart`: its Wokwi type is `part.type` and its record `part.record` (None for a part
+        with none)."""
         raise NotImplementedError
 
 
@@ -62,7 +68,8 @@ class PictogramPartPictures(PartPictures):
         self.folder = Path(folder)
         self.pictures_by_name = {}
 
-    def picture(self, wokwi_type, record=None):
+    def picture(self, part):
+        wokwi_type, record = part.type, part.record
         record_id = record.get("id") if isinstance(record, dict) else None
         names = ([record_id] if isinstance(record_id, str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]*", record_id) else []) + [
             wokwi_type, FALLBACK]
