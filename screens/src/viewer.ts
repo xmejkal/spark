@@ -34,8 +34,8 @@ export function mount(root: HTMLElement, scene: Scene): Mounted {
   return { svg, parts, joins };
 }
 
-// The record under the pointer, as Python wrote it: a part's by its partId, a join's by its step. Spark's words for it
-// wait for A2 (P1404); the page shows the record's own fields. Null when the scene has none.
+// The record under the pointer, as Python wrote it: a part's by its partId, a join's by its step. The scene needs no human name (the PO,
+// 2026-11-30): a part's name is its id, and its caption shows the human name. Null when the scene has none.
 export function nameAt(scene: Scene, target: string | number): Part | Join | null {
   if (typeof target === "string") return (scene.parts ?? []).find((p) => p.id === target) ?? null;
   return (scene.joins ?? []).find((j) => j.step === target) ?? null;

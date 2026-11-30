@@ -32,7 +32,8 @@ With `--holes all`, a hole under a part's body has `taken_by` `{"part": ID, "bod
 call leaves those holes out.
 
 `surface.id` is the name, `surface.kind` the sort of board: the same word on a breadboard, two words later. In the
-SVG, `data-part` matches `parts[].id` and `data-step` matches `joins[].step`.
+SVG, `data-part` matches `parts[].id` and `data-step` matches `joins[].step`. A part's body group (`class="part"`),
+its caption, its pad labels and each of its pin dots carry `data-part`, so pick the body with `g.part[data-part]`.
 
 A `null` is not a value to fill in. When the plan stops, `holes`, `parts` and `joins` are `null`, never `[]`, and
 with `--svg` so are `view_box` and `svg`; the `problems` or `unchecked` item says why.
