@@ -66,8 +66,7 @@ def note_line(note):
 
 def init_step(project, answers, why, env):
     """The flow's brief step (phase_steps.brief_step): init-project with `--answers`, on the person's yes."""
-    argv = ["--project", str(project), "--answers", answers]
-    return NextStep(InitProject.name, argv, why, (READS, RUNS, WRITES), True, None, env)
+    return NextStep(InitProject.name, ["--project", str(project), "--answers", answers], why, (READS, RUNS, WRITES), True, None, env)
 
 
 class InitProject(Operation):

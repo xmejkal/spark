@@ -2480,7 +2480,7 @@ class TheNextOnlyStepTest(FlowTest):
         project = self.open_needs("soil")
         guide = {"now": {"phase": "idea"}, "no_simulation": None}
         stale, fresh = Phase("idea", STALE, None, [], [], []), Phase("idea", "ok", None, [], [], [])
-        self.assertEqual([step.op for step in phase_steps.steps_of(project, [stale], guide)], ["init_project"])
+        self.assertEqual([step.op for step in phase_steps.steps_of(project, [stale], guide)], ["init-project"])
         self.assertEqual(phase_steps.steps_of(project, [fresh], guide), [])
         self.assertEqual(phase_steps.steps_of(project, [fresh], {"now": None, "no_simulation": None}), [])
 
@@ -2748,7 +2748,7 @@ class TheFollowUpTest(FlowTest):
     def test_every_op_a_flow_step_names_has_its_script(self):
         from spark.core.renderers import script_of
         ops = self.flow_step_ops()
-        self.assertTrue({"pick", "requirements", "build-board", "needs-drop", "init_project", "run-scenario", "look"} <= ops, ops)
+        self.assertTrue({"pick", "requirements", "build-board", "needs-drop", "init-project", "run-scenario", "look"} <= ops, ops)
         for op in sorted(ops):
             with self.subTest(op=op):
                 self.assertTrue((ROOT / "scripts" / script_of(op)).is_file())
@@ -2797,7 +2797,7 @@ class TheFollowUpTest(FlowTest):
                     ops.add(consts[first.id])
                 elif isinstance(first, ast.Attribute) and isinstance(first.value, ast.Name) and first.value.id != "self":
                     ops.add(consts.get(first.value.id + ".name"))
-        self.assertTrue({"look", "move-hold", "research-part", "run-scenario", "pick", "init_project"} <= ops, ops)
+        self.assertTrue({"look", "move-hold", "research-part", "run-scenario", "pick", "init-project"} <= ops, ops)
         for op in sorted(ops):
             with self.subTest(op=op):
                 self.assertTrue((ROOT / "scripts" / script_of(op)).is_file(), script_of(op))
