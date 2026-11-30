@@ -90,6 +90,12 @@ class TheChangedFilesChooseTheTestsTest(unittest.TestCase):
         self.assert_runs(chosen("screens/src/player.ts", tests=tests), "test_screens_contract")
         self.assert_runs(chosen("screens/schema/scene-1.json", tests=tests), "test_screens_contract")
 
+    def test_the_mcp_server_s_files_run_the_server_s_test(self):
+        # P1302: the server's spark side and its round trip are one test module, beside the viewer's
+        tests = dict(TESTS, test_mcp_server="")
+        self.assert_runs(chosen("servers/mcp/spark_mcp/calls.py", tests=tests), "test_mcp_server")
+        self.assert_runs(chosen("servers/mcp/requirements.txt", tests=tests), "test_mcp_server")
+
     def test_a_file_that_writes_the_scene_runs_the_viewer_s_contract_test(self):
         # P1395: the scene's Python side changes the fixtures the bun tests read
         tests = dict(TESTS, test_screens_contract="", test_scene="svg_diagram json_scene wiring_steps show_layout surface_kind")

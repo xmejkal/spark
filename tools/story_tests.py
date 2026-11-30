@@ -52,6 +52,8 @@ CONVERTER_FOLDER = "tools/circuit-to-wokwi/"
 CONVERTER_TEST = "test_converter"
 SCREENS_FOLDER = "screens/"
 SCREENS_TEST = "test_screens_contract"
+SERVERS_FOLDER = "servers/mcp/"
+SERVERS_TEST = "test_mcp_server"
 #: The Python files that write the scene the viewer reads (P1395): a change to one runs the contract test, which pins
 #: the scene's schema and two fixtures, as a change to screens/ does.
 SCENE_WRITERS = tuple("scripts/spark/%s.py" % name for name in (
@@ -183,6 +185,8 @@ def _tests_for(name, test_texts, golden_texts, walk):
         return {CONVERTER_TEST}
     if name.startswith(SCREENS_FOLDER):
         return {SCREENS_TEST}
+    if name.startswith(SERVERS_FOLDER):
+        return {SERVERS_TEST}
     if name.startswith(MUTATION_FOLDER):
         return {LEDGER_TEST}
     area_net = AREA_NET_FOLDER.match(name)

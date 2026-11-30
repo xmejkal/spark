@@ -1,0 +1,214 @@
+"""
+spark's MCP server (P1302, slice A3 of P1438): one tool, `show-layout`, run through the core's CatalogueRunner, and the
+App that draws its answer. Two parts. `SparkSideTest` runs the server's spark side with no SDK: the tool list, the one
+call, the refusals and the App's file. `RoundTripTest` starts the server as Claude Desktop does, with the store's `mcp`
+venv, and speaks JSON-RPC to it over stdio with the standard library only. A missing venv is a skip, which the hook
+reports as could-not-run (`check_commit.mcp_refusal`), never a pass.
+
+    python3 -m unittest tests.test_mcp_server
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "servers" / "mcp"))
+sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by its stem, as tools/mutate.py imports it
+
+import calls  # noqa: E402
+from check_commit import mcp_python  # noqa: E402  (the one venv Python the gate names)
+from spark.core.describe_operations import summary_of  # noqa: E402
+from spark.layout.show_layout import ShowLayout  # noqa: E402
+
+GOLDEN = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
+#: The venv is in the default store: a test process runs with a scratch SPARK_HOME (store.py), never the person's.
+VENV_PYTHON = mcp_python()
+
+
+def cli_envelope(project):
+    """What `layout.py show --json --svg` prints on `project`, as a dict, in a scratch store."""
+    with tempfile.TemporaryDirectory() as store:
+        said = subprocess.run([sys.executable, "scripts/layout.py", "show", "--project", str(project), "--svg", "--json"],
+                              cwd=str(ROOT), capture_output=True, text=True, timeout=120, env=dict(os.environ, SPARK_HOME=store))
+    return json.loads(said.stdout)
+
+
+def without_tool(envelope):
+    """The envelope without `tool` (this server's name, not the CLI's) and without the empty `notes` and `assumptions`, which
+    `full_envelope` always holds and the CLI's `--json` leaves out (`renderers.full_envelope`). Nothing else differs."""
+    return {key: value for key, value in envelope.items() if key != "tool" and not (key in ("notes", "assumptions") and value == [])}
+
+
+class ScratchStore(unittest.TestCase):
+    def setUp(self):
+        self.store = tempfile.TemporaryDirectory()
+        self.addCleanup(self.store.cleanup)
+        patch = mock.patch.dict(os.environ, {"SPARK_HOME": self.store.name})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+
+class SparkSideTest(ScratchStore):
+    def test_the_list_is_exactly_show_layout_with_the_catalogue_s_own_words(self):
+        tools = calls.listed()
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout"])
+        self.assertEqual(tools[0]["description"], summary_of(ShowLayout))
+        self.assertEqual(tools[0]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
+        self.assertIn("project", tools[0]["inputSchema"]["properties"])
+        self.assertNotIn("json", tools[0]["inputSchema"]["properties"])
+        self.assertEqual(tools[0]["inputSchema"]["required"], ["project"])
+
+    def test_the_tool_links_the_app(self):
+        self.assertEqual(calls.listed()[0]["_meta"], {"ui": {"resourceUri": calls.APP_URI}})
+
+    def test_a_call_answers_what_the_cli_prints(self):
+        text, structured, is_error = calls.result_of("show-layout", {"project": str(GOLDEN)})
+        self.assertFalse(is_error)
+        self.assertEqual(structured["status"], "ok")
+        self.assertEqual(without_tool(structured), without_tool(cli_envelope(GOLDEN)))
+
+    def test_claude_gets_the_envelope_without_the_svg_and_the_app_gets_it_whole(self):
+        text, structured, _ = calls.result_of("show-layout", {"project": str(GOLDEN)})
+        said = json.loads(text)
+        self.assertIsNone(said["data"].get("svg"))
+        self.assertIn("<svg", structured["data"]["svg"])
+        self.assertEqual(said["data"]["steps"], structured["data"]["steps"])
+        self.assertLess(len(text), len(json.dumps(structured)) // 2)
+        self.assertNotIn(str(self.store.name), text)
+
+    def test_a_call_with_no_project_is_refused_with_a_fix_and_never_reads_the_working_folder(self):
+        here = os.getcwd()
+        os.chdir(str(GOLDEN))
+        self.addCleanup(os.chdir, here)
+        for given in (None, {}, {"project": ""}):
+            with self.subTest(given=given):
+                text, structured, is_error = calls.result_of("show-layout", given)
+                self.assertTrue(is_error)
+                self.assertEqual(structured["status"], "could-not-run")
+                self.assertIsNone(structured["data"])
+                self.assertIn("project", structured["unchecked"][0]["fix"])
+
+    def test_a_project_that_is_not_built_is_an_error_whose_finding_the_app_can_show(self):
+        text, structured, is_error = calls.result_of("show-layout", {"project": self.store.name})
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "not_built")
+        self.assertNotIn(self.store.name, text)
+
+    def test_an_operation_off_the_list_is_could_not_run_and_an_error(self):
+        for name in ("edit-layout", "deploy", 7):
+            with self.subTest(name=name):
+                _, structured, is_error = calls.result_of(name, {"project": str(GOLDEN)})
+                self.assertTrue(is_error)
+                self.assertEqual((structured["status"], structured["unchecked"][0]["code"]), ("could-not-run", "not_served"))
+
+    def test_the_app_is_served_for_its_uri_only(self):
+        with self.assertRaises(ValueError):
+            calls.app_html("ui://spark/other.html")
+
+    def test_the_app_is_the_committed_bundle_and_a_missing_one_says_how_to_build_it(self):
+        self.assertEqual(calls.app_html(calls.APP_URI), calls.APP_HTML.read_text(encoding="utf-8"))
+        with mock.patch.object(calls, "APP_HTML", Path(self.store.name) / "none.html"):
+            with self.assertRaises(FileNotFoundError) as caught:
+                calls.app_html(calls.APP_URI)
+        self.assertIn("bun screens/build_app.ts", str(caught.exception))
+
+    def test_diagnostics_never_go_to_stdout(self):
+        said = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = %r; from spark_mcp import calls; calls.result_of('show-layout', "
+                               "{'project': %r})" % ([str(ROOT / "servers" / "mcp")], str(GOLDEN))],
+                              capture_output=True, text=True, timeout=120, env=dict(os.environ))
+        self.assertEqual((said.returncode, said.stdout), (0, ""), said.stderr[-500:])
+
+
+class Client:
+    """A JSON-RPC 2.0 client of one MCP server on stdio, standard library only: one JSON object per line."""
+
+    def __init__(self, store):
+        env = dict(os.environ, SPARK_HOME=store, PYTHONPATH=str(ROOT / "servers" / "mcp"))
+        self.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.PIPE, text=True, env=env, cwd=str(ROOT))
+        self.frames, self.next_id = [], 1
+
+    def request(self, method, params=None):
+        self.send({"jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params or {}})
+        self.next_id += 1
+        line = self.process.stdout.readline()
+        if not line:
+            raise AssertionError("the server closed stdout: %s" % self.process.stderr.read()[-1500:])
+        frame = json.loads(line)  # a line that is no JSON fails here: stdout carries protocol frames only
+        self.frames.append(frame)
+        return frame
+
+    def send(self, message):
+        self.process.stdin.write(json.dumps(message) + "\n")
+        self.process.stdin.flush()
+
+    def close(self):
+        self.process.stdin.close()
+        try:
+            self.process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+        self.process.stdout.close()
+        self.process.stderr.close()
+
+
+@unittest.skipUnless(VENV_PYTHON.is_file(), "the store's mcp venv is not there; check_commit.mcp_refusal stops the gate")
+class RoundTripTest(ScratchStore):
+    def setUp(self):
+        super().setUp()
+        self.client = Client(self.store.name)
+        self.addCleanup(self.client.close)
+        first = self.client.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                   "clientInfo": {"name": "test", "version": "0"}})
+        self.assertIn("result", first)
+        self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def test_tools_list_holds_show_layout_with_its_meta(self):
+        tools = self.client.request("tools/list")["result"]["tools"]
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout"])
+        self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
+        self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
+
+    def test_resources_read_gives_the_bundle_with_the_app_s_mime(self):
+        listed = self.client.request("resources/list")["result"]["resources"]
+        self.assertEqual([resource["uri"] for resource in listed], [calls.APP_URI])
+        contents = self.client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
+        self.assertEqual(contents["mimeType"], calls.APP_MIME)
+        self.assertEqual(contents["text"], calls.APP_HTML.read_text(encoding="utf-8"))
+
+    def test_an_unknown_resource_is_an_error(self):
+        self.assertIn("error", self.client.request("resources/read", {"uri": "ui://spark/other.html"}))
+
+    def test_tools_call_gives_text_without_the_svg_and_the_whole_envelope_as_structured_content(self):
+        result = self.client.request("tools/call", {"name": "show-layout", "arguments": {"project": str(GOLDEN)}})["result"]
+        self.assertFalse(result["isError"])
+        said = json.loads(result["content"][0]["text"])
+        self.assertIsNone(said["data"].get("svg"))
+        self.assertIn("<svg", result["structuredContent"]["data"]["svg"])
+        self.assertEqual(without_tool(result["structuredContent"]), without_tool(cli_envelope(GOLDEN)))
+
+    def test_a_refused_call_is_an_error_with_the_finding_in_both(self):
+        result = self.client.request("tools/call", {"name": "show-layout", "arguments": {}})["result"]
+        self.assertTrue(result["isError"])
+        self.assertEqual(result["structuredContent"]["status"], "could-not-run")
+        self.assertIn("project", result["content"][0]["text"])
+
+    def test_stdout_held_protocol_frames_only(self):
+        self.client.request("tools/call", {"name": "show-layout", "arguments": {"project": str(GOLDEN)}})
+        self.assertTrue(self.client.frames and all(frame.get("jsonrpc") == "2.0" for frame in self.client.frames))
+
+
+if __name__ == "__main__":
+    unittest.main()
