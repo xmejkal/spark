@@ -122,10 +122,10 @@ class SparkSideTest(ScratchStore):
                 self.assertIn("project", structured["unchecked"][0]["fix"])
 
     def _with_home(self, home):
-        """HOME set for the test, and the working folder moved off the checkout: the core masks the folder that a relative
-        `project` names from the working folder, and in the checkout that is the folder the fix names."""
+        """HOME set for the test, and the working folder at `/`, where Claude Desktop starts the server: the core makes a relative
+        `project` absolute from it, and the mask must not take that path for the end of the checkout's."""
         here = os.getcwd()
-        os.chdir(self.store.name)
+        os.chdir("/")
         self.addCleanup(os.chdir, here)
         before = os.environ.get("HOME")
         os.environ["HOME"] = str(home)

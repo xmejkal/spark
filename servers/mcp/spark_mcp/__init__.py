@@ -4,4 +4,6 @@
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+#: The checkout this server runs from: the folder that holds `scripts/`, `servers/` and `screens/`.
+CHECKOUT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(CHECKOUT / "scripts"))

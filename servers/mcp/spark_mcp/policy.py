@@ -44,8 +44,8 @@ class McpRunPolicy(RunPolicy):
 
     def _fix_for(self, value):
         """The fix of a refusal: the absolute path of the checkout's folder named `value` when it holds requirements.json
-        (a fact checked here), else the general fix."""
-        if self.checkout is not None and isinstance(value, str) and value:
+        (a fact checked here; the checkout holds no requirements.json itself, so an empty value gets none), else the general fix."""
+        if self.checkout is not None and isinstance(value, str):
             named = self.checkout / value
             if (named / "requirements.json").is_file():
                 return NAMED_FIX % named

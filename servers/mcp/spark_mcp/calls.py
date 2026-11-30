@@ -14,12 +14,10 @@ from spark.core.catalogue_runner import CatalogueRunner
 from spark.core.events import TerminalReporter
 from spark.records.paths_privacy import paths_privacy
 
+from spark_mcp import CHECKOUT
 from spark_mcp.policy import REQUIRED, SVG_KEY, McpRunPolicy
 from spark_mcp.tools import hints_of
 
-#: The checkout this server runs from: the folder that holds `scripts/`, `servers/` and `screens/`. The policy's fix names a
-#: project folder inside it.
-CHECKOUT = Path(__file__).resolve().parents[3]
 #: The Operations this server serves, by name. P1394 widens the server by editing this one tuple.
 ALLOW = ("show-layout",)
 #: The App that draws an Operation's answer, by Operation: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
@@ -37,9 +35,15 @@ APP_HTML = CHECKOUT / "screens" / "app" / "viewer.html"
 TOOL = "spark-mcp"
 
 
+def _privacy_of(project):
+    """The paths' mask of a run. A relative `project` is refused, and the core would make it absolute from the working folder
+    (`/` in Claude Desktop), so the mask gets only an absolute one, and the checkout's path in the fix is masked right."""
+    return paths_privacy(project if project is not None and Path(project).is_absolute() else None)
+
+
 def policy():
     """The McpRunPolicy of this server: the paths' mask, and `svg` set on the Operations of APP_FOR only, and the checkout for the fix of a relative path."""
-    return McpRunPolicy(paths_privacy, tuple(APP_FOR), CHECKOUT)
+    return McpRunPolicy(_privacy_of, tuple(APP_FOR), CHECKOUT)
 
 
 def runner():

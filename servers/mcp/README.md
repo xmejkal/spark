@@ -44,7 +44,7 @@ server another store than the default. The venv stays in the default store whate
 | the server's Python | `<store>/venvs/mcp/bin/python` | your machine, never the repo |
 | the entry | absent: off | your Claude Desktop config |
 | `SPARK_HOME` of the server | spark's default store | the entry's `env` |
-| the project | none: each call names `project`; `project` is an absolute path or one that starts with `~` (the form that spark's answers show); a call with none, or a relative one (`.` too), is refused, and the server's working folder is never read. When the checkout this server runs from holds a folder of the relative name, the refusal's fix names its path | each call |
+| the project | none: each call names `project`; `project` is an absolute path or one that starts with `~` (the form that spark's answers show); a call with none, or a relative one (`.` too), is refused, and the server's working folder is never read. When the checkout this server runs from holds a folder of the relative name that holds `requirements.json`, the refusal's fix names its path | each call |
 | the served tools | `ALLOW` in `calls.py` | code |
 | the transport | stdio only | code |
 
