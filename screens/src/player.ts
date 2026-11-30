@@ -40,3 +40,8 @@ export function joinsAt(scene: Scene, n: number): number[] {
 export function wordsAt(scene: Scene, n: number): string | null {
   return scene.steps.find((s) => s.number === n)?.words ?? null;
 }
+
+// The step line above the words: "Step N of M".
+export function stepLine(n: number, last: number): string {
+  return `Step ${n} of ${last}`;
+}

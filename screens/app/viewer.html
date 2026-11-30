@@ -6,21 +6,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   body { font-family: system-ui, sans-serif; margin: 1rem; }
-  #words { font-size: 1.05rem; min-height: 3em; margin: 0 0 1rem; white-space: pre-line; }
+  #step { font-variant-numeric: tabular-nums; color: #666; font-size: 0.85rem; margin: 0 0 0.25rem; }
+  /* a box of three lines, so the sheet never moves between steps; a longer step ends in an ellipsis */
+  #words { font-size: 17px; font-weight: bold; line-height: 24px; height: 72px; overflow: hidden; margin: 0 0 1rem; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
   #words.refused { color: #b00020; }
   #sheet svg { max-width: 100%; height: auto; }
   #name { color: #666; font-size: 0.85rem; min-height: 1.2em; }
   nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
-  #step { font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
+<p id="step"></p>
 <p id="words" aria-live="polite">Waiting for the sheet.</p>
 <div id="sheet"></div>
 <p id="name"></p>
 <nav>
   <button id="back" type="button">Back</button>
-  <span id="step"></span>
   <button id="next" type="button">Next</button>
 </nav>
 <script>
@@ -117,6 +118,20 @@ class McpAppBridge {
     } else {
       this.onError(new Error("malformed message"));
     }
+  }
+  reportSize(body, observe = globalThis.ResizeObserver) {
+    let last = "";
+    const report = () => {
+      const size = { width: Math.ceil(body.scrollWidth), height: Math.ceil(body.scrollHeight) };
+      const key = size.width + "x" + size.height;
+      if (key === last)
+        return;
+      last = key;
+      this.send({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: size });
+    };
+    report();
+    if (observe)
+      new observe(report).observe(body);
   }
   answer(m) {
     if (m.method === "ui/resource-teardown")
@@ -215,6 +230,9 @@ function joinsAt(scene, n) {
 function wordsAt(scene, n) {
   return scene.steps.find((s) => s.number === n)?.words ?? null;
 }
+function stepLine(n, last) {
+  return `Step ${n} of ${last}`;
+}
 
 // src/viewer.ts
 function mount(root, scene) {
@@ -286,7 +304,7 @@ function open(scene, doc) {
   function render() {
     show(mounted, scene, n);
     words.textContent = wordsAt(scene, n);
-    byId(doc, "step").textContent = `${n} / ${last}`;
+    byId(doc, "step").textContent = stepLine(n, last);
     byId(doc, "back").disabled = n === first;
     byId(doc, "next").disabled = n === last;
     doc.body.dataset.step = String(n);
@@ -314,6 +332,7 @@ function refuse(doc, text) {
 // src/app.ts
 var bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
+var sized = false;
 bridge.onToolResult((result) => {
   const envelope = result.structuredContent;
   try {
@@ -323,6 +342,10 @@ bridge.onToolResult((result) => {
       open(sceneOf(envelope), document);
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
+  }
+  if (!sized) {
+    sized = true;
+    bridge.reportSize(document.body);
   }
 });
 bridge.connect().catch((e) => refuse(document, "Not connected: " + e.message));

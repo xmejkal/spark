@@ -1,6 +1,6 @@
 // The App side of MCP Apps (protocol 2026-01-26) by hand: JSON-RPC 2.0 over window.parent.postMessage. It does what
-// the viewer needs and no more: ui/initialize, ui/notifications/initialized, the tool-result the host sends, and the
-// teardown. The App calls no tool and sends nothing to Claude's context: Claude reads the text of the tool's answer.
+// the viewer needs and no more: ui/initialize, ui/notifications/initialized, the tool-result the host sends, the size
+// of the document (ui/notifications/size-changed) and the teardown. The App calls no tool and sends nothing to Claude's context: Claude reads the text of the tool's answer.
 
 export const PROTOCOL = "2026-01-26";
 
@@ -21,6 +21,13 @@ interface Pending {
   reject(error: Error): void;
   timer: ReturnType<typeof setTimeout>;
 }
+
+// What reportSize needs of the document's body, and of a ResizeObserver: tests pass fakes.
+export interface SizedBody {
+  scrollWidth: number;
+  scrollHeight: number;
+}
+type ObserverCtor = new (callback: () => void) => { observe(target: Element): void };
 
 type Handler = (params: ToolResult) => void;
 
@@ -91,6 +98,21 @@ export class McpAppBridge {
     } else {
       this.onError(new Error("malformed message"));
     }
+  }
+
+  // Tell the host the document's size, so it sizes the frame: once now, and again whenever the content's size changes.
+  // The same size is never sent twice.
+  reportSize(body: SizedBody, observe: ObserverCtor | undefined = globalThis.ResizeObserver): void {
+    let last = "";
+    const report = (): void => {
+      const size = { width: Math.ceil(body.scrollWidth), height: Math.ceil(body.scrollHeight) };
+      const key = size.width + "x" + size.height;
+      if (key === last) return;
+      last = key;
+      this.send({ jsonrpc: "2.0", method: "ui/notifications/size-changed", params: size });
+    };
+    report();
+    if (observe) new observe(report).observe(body as unknown as Element);
   }
 
   // A request from the host: teardown gets {}, any other method is unknown.

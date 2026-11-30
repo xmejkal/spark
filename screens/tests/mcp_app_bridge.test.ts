@@ -90,3 +90,25 @@ test("a host that never answers times out", async () => {
   const bridge = new McpAppBridge(f.win, undefined, 20);
   await expect(bridge.connect()).rejects.toThrow("no answer");
 });
+
+test("reportSize posts one size-changed with the body's size, then one more only when it changes", async () => {
+  const { sent, bridge } = await connected();
+  const body = { scrollWidth: 400, scrollHeight: 300.4 };
+  let fire = () => {};
+  class FakeObserver {
+    constructor(cb: () => void) {
+      fire = cb;
+    }
+    observe() {}
+  }
+  const before = sent.length;
+  bridge.reportSize(body, FakeObserver);
+  expect(sent.slice(before)).toEqual([
+    { jsonrpc: "2.0", method: "ui/notifications/size-changed", params: { width: 400, height: 301 } },
+  ]);
+  fire(); // the same size: nothing
+  expect(sent.length).toBe(before + 1);
+  body.scrollHeight = 500;
+  fire();
+  expect(sent[sent.length - 1].params).toEqual({ width: 400, height: 500 });
+});

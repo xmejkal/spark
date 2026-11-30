@@ -10,6 +10,7 @@ import { open, refuse } from "./screen";
 // frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
 const bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
+let sized = false;
 bridge.onToolResult((result) => {
   const envelope = result.structuredContent;
   try {
@@ -17,6 +18,11 @@ bridge.onToolResult((result) => {
     else open(sceneOf(envelope), document);
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
+  }
+  // The frame's size: told once after the first render, and again whenever the content changes size.
+  if (!sized) {
+    sized = true;
+    bridge.reportSize(document.body);
   }
 });
 bridge.connect().catch((e: Error) => refuse(document, "Not connected: " + e.message));

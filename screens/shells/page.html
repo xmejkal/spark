@@ -7,22 +7,23 @@
 <style>
   body { font-family: system-ui, sans-serif; margin: 1.5rem; }
   .label { color: #666; font-size: 0.9rem; margin: 0 0 1rem; }
-  #words { font-size: 1.15rem; min-height: 3em; margin: 0 0 1rem; }
+  #step { font-variant-numeric: tabular-nums; color: #666; font-size: 0.85rem; margin: 0 0 0.25rem; }
+  /* a box of three lines, so the sheet never moves between steps; a longer step ends in an ellipsis */
+  #words { font-size: 17px; font-weight: bold; line-height: 24px; height: 72px; overflow: hidden; margin: 0 0 1rem; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
   #words.refused { color: #b00020; }
   #sheet { width: 100%; }
   #sheet svg { max-height: 78vh; }
   nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
-  #step { font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
 <p class="label">The viewer's dev shell, for the Chrome check only</p>
+<p id="step"></p>
 <p id="words" aria-live="polite"></p>
 <div id="sheet"></div>
 <p id="name" class="label"></p>
 <nav>
   <button id="back" type="button">Back</button>
-  <span id="step"></span>
   <button id="next" type="button">Next</button>
 </nav>
 <script src="../dist/page.js"></script>

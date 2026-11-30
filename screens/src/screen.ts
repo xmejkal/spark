@@ -1,7 +1,7 @@
 // The one walk of both shells (the dev page and the MCP App): draw the scene, then Back, Next and the arrow keys from
 // step 1. Every step's words are the scene's; a shell writes none of its own. A shell holds the ids sheet, words, step,
 // name, back and next.
-import { firstStep, lastStep, stepFrom, wordsAt } from "./player";
+import { firstStep, lastStep, stepFrom, stepLine, wordsAt } from "./player";
 import type { Scene } from "./scene";
 import { mount, show, watch } from "./viewer";
 
@@ -23,7 +23,7 @@ export function open(scene: Scene, doc: Document): void {
   function render(): void {
     show(mounted, scene, n);
     words.textContent = wordsAt(scene, n);
-    byId(doc, "step").textContent = `${n} / ${last}`;
+    byId(doc, "step").textContent = stepLine(n, last);
     (byId(doc, "back") as HTMLButtonElement).disabled = n === first;
     (byId(doc, "next") as HTMLButtonElement).disabled = n === last;
     doc.body.dataset.step = String(n);
