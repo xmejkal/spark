@@ -69,8 +69,8 @@ class Lane:
 #: slices "pixel-games" and "graphics library", 1 and 1. The flight since P918 (the PO, 2026-11-18): spark 4, the number
 #: that was the whole board's since 2026-10-06 evening (P146), and sound 2. The cards that wait on the PO since P928's
 #: first slice (2026-11-19, the plan council's number, the PO's to change): 2 in each lane. P978, the PO, 2026-11-21: Build 3
-#: and flight 5 for spark. P1037, the PO, 2026-11-23: Build 5, flight 7, Review 3.
-LANES = (Lane("spark", (), (("Ready", 4), ("Build", 5)), 7, 2),
+#: and flight 5 for spark. P1037, the PO, 2026-11-23: Build 5, flight 7, Review 3. The PO, 2026-11-30, for the spike P1469: flight 8.
+LANES = (Lane("spark", (), (("Ready", 4), ("Build", 5)), 8, 2),
          Lane("sound", ("pixel-games", "graphics library"), (("Ready", 1), ("Build", 1)), 2, 2))
 #: The stages held across the whole board (§3); Idea and Done carry no limit. Discovery and Design take 2, the PO's call of
 #: 2026-10-06 evening (P146). Ready and Build are not here: LANES holds them (P730).

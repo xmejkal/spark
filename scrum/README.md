@@ -150,7 +150,7 @@ time, labelled `expedite`. It may take a stage one over its limit, and the gate 
 a check that lies or a gate that breaks. The gate lets the expedite's working stage, and its own lane's flight, hold one
 over; Ready never, because the expedite enters Build. One card carries it across both boards.
 
-**The bin.** The bin's cards in flight count in the spark lane's seven; a bench session is the PO's hands and sits outside them:
+**The bin.** The bin's cards in flight count in the spark lane's eight; a bench session is the PO's hands and sits outside them:
 a bin card labelled `bench` is left out of the total. The bin's cards fill none of spark's stages and are asked for no
 *Needed by* or slice. With no `gh` or network the gate prints could-not-run and lets the push through, the exception
 the design writes into W1; a bin board or parent stories it could not read are said with their cause, and do not stop
@@ -293,7 +293,7 @@ that merges a design or closes an epic takes the full council even when it is on
   2 (a), his choice of 2026-10-06: *"with no question asked, one run per card in flight, sized to its question, and at
   most one full council a day. Anything bigger is asked first, with its estimate."*
 - **Reported daily.** The day-close states the day's agent tokens (no tool counts them yet; card C1).
-- **Capped by the limits.** One run per in-flight card means at most seven at once in the spark lane and two in the sound lane, and
+- **Capped by the limits.** One run per in-flight card means at most eight at once in the spark lane and two in the sound lane, and
   one more while the expedite lane is in use.
 
 ## Asks to the PO
