@@ -223,7 +223,7 @@ to the rules we set". New code follows them now. Today's names change in the nam
    |---|---|---|---|
    | CLI | one topic for a person and Claude, with one subcommand per job | a noun | `parts.py`, with `parts.py show` |
    | Operation | one job, with one public method, `run()` | a verb, then its object | `LookAtBoard`, `ShowPart` |
-   | helper | one thing, with several methods about it | an `-er` noun or a plain noun | `BoardReader`, `PortFinder`; in TypeScript (`screens/src/`, P1395): `scene.ts` reads schema 1, `player.ts` walks the steps with no DOM, `viewer.ts` puts spark's SVG in a page, and a part's `data-part` value is its `partId` (`key` means a schema key only) |
+   | helper | one thing, with several methods about it | an `-er` noun or a plain noun | `BoardReader`, `PortFinder`; TypeScript viewer modules (`screens/src/`): `scene`, `player`, `viewer`; a `data-part` value is a `partId` |
 
 4. An Operation's module, class and op name (printed as `op` in the JSON) use the same words: the module `show_part`,
    the class `ShowPart`, the op `"show-part"`. Its subcommand is the verb alone, because the CLI's topic noun gives

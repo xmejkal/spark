@@ -68,7 +68,14 @@ The suite still reads source for rules about the code itself:
   and whose own mtime is a day old (it does not look inside), and it never follows a link. It lists a name only when
   the folder is really gone, and a read-only folder inside does not stop it. It is standard library only.
 
-`test_converter.py` also checks the converter's TypeScript, comments stripped, for default paths it must not have. The viewer package `screens/` ([P1395](https://github.com/xmejkal/spark/issues/1999)) reads the scene and writes nothing: `tests/test_screens_contract.py` compares `screens/schema/scene-1.json` and two fixtures with what Python writes, and runs `bun test` and `tsc --noEmit -p screens` (a missing tool is a skip, could-not-run in the hook). Rewrite the three files on purpose with `python3 tests/test_screens_contract.py --write`; run bun from `screens/`, and see [its README](../../screens/README.md).
+`test_converter.py` also checks the converter's TypeScript, comments stripped, for default paths it must not have.
+
+The viewer package `screens/` ([P1395](https://github.com/xmejkal/spark/issues/1999)) reads the scene and writes
+nothing: `tests/test_screens_contract.py` compares `screens/schema/scene-1.json` and two fixtures with what Python
+writes, and runs `bun test` and `tsc --noEmit -p screens` (a missing bun or tsc is a skip in the test and `could not
+run` in the hook, `check_commit.screens_refusal`; a tsc other than the pinned version fails the test). Rewrite the
+three files on purpose with `python3 tests/test_screens_contract.py --write`; run bun from `screens/`, and see [its
+README](../../screens/README.md).
 
 A golden is a file with the expected output of one script run. `tests/test_golden_bench.py` keeps the goldens in
 `tests/golden/`, for `look.py`, `deploy.py`, `grant.py --check`, `live.py` and `reach.py`
