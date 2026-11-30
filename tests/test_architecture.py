@@ -416,7 +416,7 @@ class TheBreadboardAreaTest(unittest.TestCase):
     #: `pixels` and `wokwi_diagram` in P1357, `planned_layout`, `breadboard_kind` and `json_scene` in P1237, `part_footprint`
     #: and `place_rules` in P1237 L2, `kept_edits` in L3.
     MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_kind", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "feature_check",
-               "feature_measure", "features_picture", "json_scene", "kept_edits", "kept_moves", "label_measure", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "pixels", "place_rules", "planned_layout", "rails", "sheet", "spacing",
+               "feature_measure", "features_picture", "json_scene", "kept_edits", "kept_moves", "label_measure", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails", "sheet", "spacing",
                "svg_diagram", "tabbed_page", "wire_pills", "wire_routing", "wiring_steps", "wokwi_diagram"]
 
     def test_scripts_holds_the_cli_and_no_breadboard_library_module(self):
