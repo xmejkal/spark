@@ -70,6 +70,14 @@ The suite still reads source for rules about the code itself:
 
 `test_converter.py` also checks the converter's TypeScript, comments stripped, for default paths it must not have.
 
+The viewer package, `screens/` ([P1395](https://github.com/xmejkal/spark/issues/1999)), is TypeScript that reads the
+scene and writes nothing. `tests/test_screens_contract.py` pins both sides: it compares `screens/schema/scene-1.json`
+(`SCENE_SCHEMA`) and the two fixtures (`layout.py show --json --svg` on two golden projects) byte for byte, and it runs
+`bun test` in `screens/` and `tsc --noEmit -p screens` (a missing tool is a skip, which the hook reports as
+could-not-run). A change under `screens/` runs that test in the story run. When Python's scene changes on purpose,
+rewrite the three files with `python3 tests/test_screens_contract.py --write`. By hand: `cd screens && bun test`, run
+from `screens/` because the fixtures are paths from the test's folder. The `tsc` check covers `src/` only.
+
 A golden is a file with the expected output of one script run. `tests/test_golden_bench.py` keeps the goldens in
 `tests/golden/`, for `look.py`, `deploy.py`, `grant.py --check`, `live.py` and `reach.py`
 ([P380](https://github.com/xmejkal/spark/issues/487)), and `tests/test_golden_firmware.py` those of `run_scenario.py`,
