@@ -6,3 +6,4 @@ the acted, raised and rejected findings of the review. 2026-11-30.
 
 | # | claim | source | status | evidence / where it went |
 | --- | --- | --- | --- | --- |
+| 1 | the round-trip test read `content[0]` as the JSON, which is now the sentence | build | acted | the test reads the sentence at `content[0]` and the JSON at `content[1]`; no assertion was weakened |
