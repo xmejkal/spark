@@ -27,6 +27,9 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by it
 
 import calls  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
+from unittest import mock  # noqa: E402
+from spark.breadboard import drawing, planned_layout  # noqa: E402
+from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
@@ -64,7 +67,7 @@ class SparkSideTest(ScratchStore):
         tools = calls.listed()
         self.assertEqual([tool["name"] for tool in tools], ["show-layout"])
         self.assertEqual(tools[0]["description"], summary_of(ShowLayout) + " " + calls.APP_SAYS["show-layout"])
-        self.assertTrue(tools[0]["description"].endswith("Do not draw another picture of it."))
+        self.assertTrue(tools[0]["description"].endswith("and plays its steps."))
         self.assertEqual(tools[0]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
         self.assertIn("project", tools[0]["inputSchema"]["properties"])
         self.assertNotIn("json", tools[0]["inputSchema"]["properties"])
@@ -95,6 +98,14 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(texts[0], calls.APP_SAYS["show-layout"])
         self.assertEqual(texts[1], outcomes.dumps(calls._for_claude(structured)))
         self.assertEqual(json.loads(texts[1])["status"], "ok")
+
+    def test_a_stopped_plan_has_no_picture_so_its_call_gets_no_sentence(self):
+        stopped = planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT, "R1"), [])
+        with mock.patch.object(BreadboardSurfaceKind, "plan", return_value=stopped):
+            texts, structured, _ = calls.result_of("show-layout", {"project": str(GOLDEN)})
+        self.assertIsNone(structured["data"]["svg"])
+        self.assertEqual(len(texts), 1)
+        self.assertNotIn(calls.APP_SAYS["show-layout"], texts)
 
     def test_a_call_with_no_absolute_project_is_refused_with_a_fix_and_never_reads_the_working_folder(self):
         here = os.getcwd()
