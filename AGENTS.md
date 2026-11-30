@@ -32,7 +32,8 @@ firmware, PCB and 3D.
 The scripts in `scripts/` are the CLIs. A thin one only parses arguments and prints, and the others get there as
 each area moves onto the core ([#94](https://github.com/xmejkal/spark/issues/94)). The code is in areas, here in
 the journey's order. `scripts/spark/core` holds the contract that every area and frontend shares. An Operation is
-one job that a frontend runs through the core, and the CLI is the only frontend today. `scripts/spark/records`
+one job that a frontend runs through the core. The CLI is the frontend of every Operation, and the MCP server
+(`servers/mcp`, [P1302](https://github.com/xmejkal/spark/issues/1872)) is the second, for one screen. `scripts/spark/records`
 holds the JSON records and the person's store. `scripts/spark/idea` holds a project's needs.
 `scripts/spark/sourcing` holds what the person owns and what spark knows of each part. `scripts/spark/design` holds
 the design and the pin of each signal. `scripts/spark/build` holds the run from a requirements file to a board that
@@ -43,7 +44,9 @@ joins and which groups they connect, and `show-layout`, which shows a planned la
 image, the import check and a scenario's run. `scripts/spark/bench` holds the Operations on a board on USB.
 `scripts/spark/flow` says where a project stands. The module `spark.operation_catalogue`, beside the areas and
 outside the core, lists every Operation of every area and each area's outside builder: `--describe`, the docs and
-a later MCP server read this one list. See [the map](docs/guide/map.md) and [how it works](docs/guide/how-it-works.md).
+the MCP server read this one list. Beside `scripts/`, `screens/` holds the viewer (TypeScript, which reads the scene
+that `show-layout` writes and writes no sentence), and `servers/mcp` holds spark's MCP server and the App that shows
+the viewer in Claude Desktop ([its README](servers/mcp/README.md)). See [the map](docs/guide/map.md) and [how it works](docs/guide/how-it-works.md).
 
 ## Principles for changing spark
 

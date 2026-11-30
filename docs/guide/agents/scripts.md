@@ -1,6 +1,6 @@
 # The scripts, for AI agents
 
-Part of the [guide for AI agents](../agents.md).
+Part of the [guide for AI agents](../agents.md). Claude Desktop reaches `show-layout` through [spark's MCP server](../../../servers/mcp/README.md), not these scripts.
 
 ## Anywhere else: the scripts
 

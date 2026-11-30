@@ -1,0 +1,17 @@
+{
+  "bun": "1.4.2",
+  "bundle": "eeb5b675a88871794e84cb944b79105ee861cf536f4bbab586af94ceea3f71e4",
+  "sources": {
+    "src/app.ts": "dbc135946f9660ddb662d2f9cf0e30dd9ba577aea1ef92d9e90e050db3dd78e2",
+    "src/envelope.ts": "8f273c90730f45d6c0a223d13b4c75cb1ed4e78ac831e00495d72c52bd87f000",
+    "src/mcp_app_bridge.ts": "68fe45d5616e4884e4c6057f34db79982ab0b29d186d6b80621d3f1d27a49e79",
+    "src/page.ts": "9ac6a310b0c70349b4efe4e8056f30fa3786e84c5c136dbad0e6b908f0127b01",
+    "src/player.ts": "fff0276f25a2b236aa97082e3fe2ce80c9207c0fc95c4b1ebf680ff8e36466fa",
+    "src/scene.ts": "1a493834d86c72e6ee5ffe7454748b678538dc37590bfea5734333fc9d5b0177",
+    "src/screen.ts": "8b83be1f498afe1c2eda4c85e93bcdc3cdb97cbd65db31536082671ef9d475e0",
+    "src/viewer.ts": "78750d637c56b5a17dfd6400972763dd516f03a105a1c79040770c4b4f51342e",
+    "shells/app.html": "8512052922a967a6960a11f654d8bfce12675fe657369d8d8bb453b275ab6c7f",
+    "build_app.ts": "084dc9509eaaa086114d5ec8a91c66fc8f6acf12d1fc1d0f84d8c65fce9ad388"
+  },
+  "packages": []
+}

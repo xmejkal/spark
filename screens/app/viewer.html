@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>spark breadboard sheet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 1rem; }
+  #words { font-size: 1.05rem; min-height: 3em; margin: 0 0 1rem; white-space: pre-line; }
+  #words.refused { color: #b00020; }
+  #sheet svg { max-width: 100%; height: auto; }
+  #name { color: #666; font-size: 0.85rem; min-height: 1.2em; }
+  nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
+  #step { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<p id="words" aria-live="polite">Waiting for the sheet.</p>
+<div id="sheet"></div>
+<p id="name"></p>
+<nav>
+  <button id="back" type="button">Back</button>
+  <span id="step"></span>
+  <button id="next" type="button">Next</button>
+</nav>
+<script>
+// src/envelope.ts
+var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var FINDING_KEYS = ["problems", "unchecked"];
+function findingWords(envelope) {
+  if (!isObj(envelope))
+    return null;
+  const lines = [];
+  for (const key of Object.keys(envelope).filter((k) => FINDING_KEYS.includes(k))) {
+    const found = envelope[key];
+    if (!Array.isArray(found))
+      continue;
+    for (const item of found) {
+      if (isObj(item) && typeof item.sentence === "string") {
+        lines.push(typeof item.fix === "string" ? `${item.sentence} ${item.fix}` : item.sentence);
+      }
+    }
+  }
+  return lines.length === 0 ? null : lines.join(`
+`);
+}
+
+// src/mcp_app_bridge.ts
+var PROTOCOL = "2026-01-26";
+
+class McpAppBridge {
+  win;
+  appInfo;
+  timeoutMs;
+  nextId = 1;
+  pending = new Map;
+  handler = () => {};
+  onError = () => {};
+  constructor(win, appInfo = { name: "spark-viewer", version: "0.1.0" }, timeoutMs = 30000) {
+    this.win = win;
+    this.appInfo = appInfo;
+    this.timeoutMs = timeoutMs;
+    win.addEventListener("message", (event) => this.receive(event));
+  }
+  onToolResult(handler) {
+    this.handler = handler;
+  }
+  async connect() {
+    const result = await this.request("ui/initialize", {
+      appInfo: this.appInfo,
+      appCapabilities: {},
+      protocolVersion: PROTOCOL
+    });
+    this.send({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
+    return result;
+  }
+  request(method, params) {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(method + ": no answer in " + this.timeoutMs + " ms"));
+      }, this.timeoutMs);
+      this.pending.set(id, { resolve, reject, timer });
+      this.send({ jsonrpc: "2.0", id, method, params });
+    });
+  }
+  send(message) {
+    this.win.parent.postMessage(message, "*");
+  }
+  receive(event) {
+    if (event.source !== this.win.parent)
+      return;
+    const m = event.data;
+    if (!m || typeof m !== "object" || !("jsonrpc" in m))
+      return;
+    if (m.jsonrpc !== "2.0") {
+      this.onError(new Error("bad jsonrpc version"));
+      return;
+    }
+    const hasId = typeof m.id === "number" || typeof m.id === "string";
+    if (typeof m.method === "string") {
+      if (hasId)
+        this.answer(m);
+      else if (m.method === "ui/notifications/tool-result")
+        this.handler(m.params);
+    } else if (hasId && (("result" in m) || ("error" in m))) {
+      const p = this.pending.get(m.id);
+      if (!p)
+        return;
+      this.pending.delete(m.id);
+      clearTimeout(p.timer);
+      if (m.error)
+        p.reject(new Error(m.error.message ?? "error " + m.error.code));
+      else
+        p.resolve(m.result);
+    } else {
+      this.onError(new Error("malformed message"));
+    }
+  }
+  answer(m) {
+    if (m.method === "ui/resource-teardown")
+      this.send({ jsonrpc: "2.0", id: m.id, result: {} });
+    else
+      this.send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "method not found" } });
+  }
+}
+
+// src/scene.ts
+var SCHEMA = 1;
+
+class SceneError extends Error {
+  name = "SceneError";
+}
+var isObj2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isInt = (v) => Number.isInteger(v);
+var isStr = (v) => typeof v === "string";
+function list(key, v, ok, nullable) {
+  if (v === null && nullable)
+    return null;
+  if (!Array.isArray(v))
+    throw new SceneError(`The scene's ${key} is not a list.`);
+  v.forEach((x, i) => {
+    if (!ok(x))
+      throw new SceneError(`The scene's ${key}[${i}] does not fit schema 1.`);
+  });
+  return v;
+}
+var okHole = (x) => isObj2(x) && isStr(x.name) && isStr(x.group) && Array.isArray(x.at) && x.at.length === 2 && x.at.every((n) => typeof n === "number") && (x.taken_by === null || isObj2(x.taken_by));
+var okPart = (x) => isObj2(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins);
+var okJoin = (x) => isObj2(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
+var okEdit = (x) => isObj2(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) && (x.kept === null || typeof x.kept === "boolean");
+var okStep = (x) => isObj2(x) && isInt(x.number) && isStr(x.words);
+function readScene(value) {
+  if (!isObj2(value))
+    throw new SceneError("The scene is not an object.");
+  if (value.schema !== SCHEMA) {
+    throw new SceneError(`The scene has schema ${String(value.schema)}; this viewer reads schema ${SCHEMA} only.`);
+  }
+  const surface = value.surface;
+  if (!isObj2(surface) || !isStr(surface.id) || !isStr(surface.kind) || !(surface.record === null || isStr(surface.record))) {
+    throw new SceneError("The scene's surface does not fit schema 1.");
+  }
+  const viewBox = value.view_box;
+  if (viewBox !== null && viewBox !== undefined && !(Array.isArray(viewBox) && viewBox.length === 4 && viewBox.every((n) => typeof n === "number"))) {
+    throw new SceneError("The scene's view_box is not four numbers.");
+  }
+  const svg = value.svg;
+  if (svg !== null && svg !== undefined && !isStr(svg))
+    throw new SceneError("The scene's svg is not text.");
+  return {
+    schema: SCHEMA,
+    surface,
+    surfaces: list("surfaces", value.surfaces, isStr, false),
+    holes: list("holes", value.holes, okHole, true),
+    parts: list("parts", value.parts, okPart, true),
+    joins: list("joins", value.joins, okJoin, true),
+    steps: list("steps", value.steps, okStep, false),
+    edits: list("edits", value.edits, okEdit, false),
+    view_box: viewBox ?? null,
+    svg: svg ?? null
+  };
+}
+function sceneOf(answer) {
+  if (!isObj2(answer))
+    throw new SceneError("The answer is not an object.");
+  if (answer.op !== "show-layout") {
+    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout.`);
+  }
+  return readScene(answer.data);
+}
+
+// src/player.ts
+function shown(numbers, n) {
+  return numbers.filter((x) => x <= n);
+}
+var numbers = (scene) => scene.steps.map((s) => s.number).sort((a, b) => a - b);
+function firstStep(scene) {
+  return numbers(scene)[0] ?? null;
+}
+function lastStep(scene) {
+  return numbers(scene).at(-1) ?? null;
+}
+function stepFrom(scene, n, d) {
+  const all = numbers(scene);
+  const at = Math.max(0, all.indexOf(n));
+  return all[Math.min(all.length - 1, Math.max(0, at + d))];
+}
+function partsAt(scene, n) {
+  return (scene.parts ?? []).filter((p) => p.step !== null && p.step <= n).map((p) => p.id);
+}
+function joinsAt(scene, n) {
+  return shown((scene.joins ?? []).map((j) => j.step), n);
+}
+function wordsAt(scene, n) {
+  return scene.steps.find((s) => s.number === n)?.words ?? null;
+}
+
+// src/viewer.ts
+function mount(root, scene) {
+  if (scene.svg === null)
+    throw new SceneError("The scene has no svg: show-layout gives it with --svg.");
+  const doc = new DOMParser().parseFromString(scene.svg, "image/svg+xml");
+  if (doc.getElementsByTagName("parsererror").length > 0)
+    throw new SceneError("The scene's svg does not parse.");
+  const svg = document.importNode(doc.documentElement, true);
+  if (!svg.hasAttribute("viewBox") && scene.view_box !== null)
+    svg.setAttribute("viewBox", scene.view_box.join(" "));
+  svg.setAttribute("width", "100%");
+  svg.removeAttribute("height");
+  svg.style.height = "auto";
+  svg.style.display = "block";
+  root.replaceChildren(svg);
+  const parts = new Map;
+  const joins = new Map;
+  for (const g of svg.querySelectorAll("[data-part]")) {
+    const id = g.dataset.part;
+    parts.set(id, [...parts.get(id) ?? [], g]);
+  }
+  for (const g of svg.querySelectorAll("g[data-step]")) {
+    const n = Number(g.dataset.step);
+    joins.set(n, [...joins.get(n) ?? [], g]);
+  }
+  return { svg, parts, joins };
+}
+function nameAt(scene, target) {
+  if (typeof target === "string")
+    return (scene.parts ?? []).find((p) => p.id === target) ?? null;
+  return (scene.joins ?? []).find((j) => j.step === target) ?? null;
+}
+function watch(mounted, scene, named) {
+  mounted.svg.addEventListener("pointerover", (e) => {
+    const from = e.target;
+    const part = from.closest("[data-part]");
+    const join = from.closest("[data-step]");
+    named(part ? nameAt(scene, part.dataset.part) : join ? nameAt(scene, Number(join.dataset.step)) : null);
+  });
+}
+function show(mounted, scene, n) {
+  const parts = new Set(partsAt(scene, n));
+  const joins = new Set(joinsAt(scene, n));
+  for (const [id, groups] of mounted.parts) {
+    for (const g of groups)
+      g.style.display = parts.has(id) ? "" : "none";
+  }
+  for (const [step, groups] of mounted.joins) {
+    for (const g of groups)
+      g.style.display = joins.has(step) ? "" : "none";
+  }
+}
+
+// src/screen.ts
+var byId = (doc, id) => doc.getElementById(id);
+function open(scene, doc) {
+  const words = byId(doc, "words");
+  const mounted = mount(byId(doc, "sheet"), scene);
+  const first = firstStep(scene);
+  if (first === null)
+    throw new Error("The scene has no steps.");
+  const last = lastStep(scene) ?? first;
+  let n = first;
+  words.classList.remove("refused");
+  watch(mounted, scene, (record) => {
+    byId(doc, "name").textContent = record === null ? "" : JSON.stringify(record);
+  });
+  function render() {
+    show(mounted, scene, n);
+    words.textContent = wordsAt(scene, n);
+    byId(doc, "step").textContent = `${n} / ${last}`;
+    byId(doc, "back").disabled = n === first;
+    byId(doc, "next").disabled = n === last;
+    doc.body.dataset.step = String(n);
+  }
+  const go = (d) => {
+    n = stepFrom(scene, n, d);
+    render();
+  };
+  byId(doc, "back").onclick = () => go(-1);
+  byId(doc, "next").onclick = () => go(1);
+  doc.onkeydown = (e) => {
+    if (e.key === "ArrowLeft")
+      go(-1);
+    if (e.key === "ArrowRight")
+      go(1);
+  };
+  render();
+}
+function refuse(doc, text) {
+  const words = byId(doc, "words");
+  words.textContent = text;
+  words.classList.add("refused");
+}
+
+// src/app.ts
+var bridge = new McpAppBridge(window);
+bridge.onError = (e) => console.warn("spark-viewer:", e.message);
+bridge.onToolResult((result) => {
+  const envelope = result.structuredContent;
+  try {
+    if (result.isError)
+      refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
+    else
+      open(sceneOf(envelope), document);
+  } catch (e) {
+    refuse(document, e instanceof Error ? e.message : String(e));
+  }
+});
+bridge.connect().catch((e) => refuse(document, "Not connected: " + e.message));
+
+</script>
+</body>
+</html>

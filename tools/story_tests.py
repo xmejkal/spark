@@ -52,6 +52,11 @@ CONVERTER_FOLDER = "tools/circuit-to-wokwi/"
 CONVERTER_TEST = "test_converter"
 SCREENS_FOLDER = "screens/"
 SCREENS_TEST = "test_screens_contract"
+SERVERS_FOLDER = "servers/mcp/"
+SERVERS_TEST = "test_mcp_server"
+#: The files the MCP server runs through (P1302): a change to one runs the server's test, which no test names by stem.
+#: `catalogue_runner.py` is in the core, so its change is a quick run, which discovers every test, this one too.
+SERVER_DEPENDENCIES = ("scripts/spark/core/catalogue_runner.py", "scripts/spark/operation_catalogue.py")
 #: The Python files that write the scene the viewer reads (P1395): a change to one runs the contract test, which pins
 #: the scene's schema and two fixtures, as a change to screens/ does.
 SCENE_WRITERS = tuple("scripts/spark/%s.py" % name for name in (
@@ -183,6 +188,8 @@ def _tests_for(name, test_texts, golden_texts, walk):
         return {CONVERTER_TEST}
     if name.startswith(SCREENS_FOLDER):
         return {SCREENS_TEST}
+    if name.startswith(SERVERS_FOLDER):
+        return {SERVERS_TEST}
     if name.startswith(MUTATION_FOLDER):
         return {LEDGER_TEST}
     area_net = AREA_NET_FOLDER.match(name)
@@ -218,7 +225,7 @@ def select(changed, test_texts, golden_texts, script_texts=None):
         tests = _tests_for(name, test_texts, golden_texts, walk)
         if tests is None:
             return _quick_run(WHY_UNNAMED % name)
-        chosen |= tests | ({SCREENS_TEST} if name in SCENE_WRITERS else set())
+        chosen |= tests | ({SCREENS_TEST} if name in SCENE_WRITERS else set()) | ({SERVERS_TEST} if name in SERVER_DEPENDENCIES else set())
     modules = tuple(sorted(chosen & set(test_texts)))  # a test the rules name may not exist: a run of it would fail
     if not modules:
         return _quick_run(WHY_NOTHING_LEFT)

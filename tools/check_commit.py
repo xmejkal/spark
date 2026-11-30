@@ -56,6 +56,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.append(str(ROOT / "tests"))  # after the rest: only suite_runs is wanted, and no test helper may shadow a module
 
+sys.path.append(str(ROOT / "servers" / "mcp"))  # spark_mcp.venv, the one owner of the MCP venv's path, which needs no `mcp` package
+from spark_mcp import venv  # noqa: E402
 from spark.core.outcomes import EXIT_FOR, EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, status_of  # noqa: E402
 from suite_runs import GATE_ARCHIVE, GATE_TREE, SLOW_PREFIX  # noqa: E402
 import story_tests  # noqa: E402  (beside this file)
@@ -110,6 +112,19 @@ def screens_refusal(story, which=shutil.which):
     one of SCREENS_TOOLS missing, else None."""
     missing = [name for name in SCREENS_TOOLS if which(name) is None] if story is not None and SCREENS_TEST in story.modules else []
     return NO_SCREENS_TOOL_LINE % (SCREENS_TEST, missing[0]) if missing else None
+
+
+#: The test module that starts the MCP server and speaks JSON-RPC to it (P1302): it skips a missing venv, and a skip is no pass.
+MCP_TEST = story_tests.SERVERS_TEST
+NO_MCP_VENV_LINE = "could not run: the story run holds %s, which starts the MCP server with %s, and that Python is not there: run servers/mcp/setup.sh"
+
+
+def mcp_refusal(story, python=venv.venv_python):
+    """The line that stops the gate when `story` is a story run that holds MCP_TEST and `python()` (a test's swap) is no
+    file, else None. The line names the venv under the store, never a home path."""
+    if story is not None and MCP_TEST in story.modules and not python().is_file():
+        return NO_MCP_VENV_LINE % (MCP_TEST, "<store>/venvs/mcp/bin/python")
+    return None
 
 
 #: The pinned major.minor of tsc, TypeScript's compiler, that compiles the page script (P1061, D29).
@@ -425,7 +440,7 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
     changed = None if full else changed_files(root, commit)
     story = None if full else story_tests_in(scratch, changed)
     compiles = needs_tsc(scratch, changed, full)
-    refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which) or (compiles and tsc_refusal(which, run))
+    refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which) or (compiles and tsc_refusal(which, run)) or mcp_refusal(story)
     if refused:
         print(refused)
         return EXIT_COULD_NOT_RUN

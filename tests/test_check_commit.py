@@ -210,6 +210,34 @@ class TheGateNeedsBunAndTscForTheViewerTest(unittest.TestCase):
         self.assertIsNone(check_commit.screens_refusal(None, lambda _name: None), "the full run")
 
 
+class TheGateNeedsTheMcpVenvForTheServerTest(unittest.TestCase):
+    """P1302: test_mcp_server skips a missing venv, and a skip is no pass, so a story run that holds it stops."""
+
+    story = staticmethod(TheGateNeedsNodeForThePageScriptTest.story)
+
+    class Python:
+        def __init__(self, there):
+            self.there = there
+
+        def is_file(self):
+            return self.there
+
+    def test_without_the_venv_a_story_run_that_holds_the_server_test_could_not_run(self):
+        line = check_commit.mcp_refusal(self.story("test_core", "test_mcp_server"), lambda: self.Python(False))
+        self.assertEqual(line, "could not run: the story run holds test_mcp_server, which starts the MCP server with "
+                               "<store>/venvs/mcp/bin/python, and that Python is not there: run servers/mcp/setup.sh")
+        self.assertNotIn("/Users/", line)
+
+    def test_with_the_venv_or_without_the_server_test_the_story_runs(self):
+        self.assertIsNone(check_commit.mcp_refusal(self.story("test_mcp_server"), lambda: self.Python(True)))
+        self.assertIsNone(check_commit.mcp_refusal(self.story("test_core"), lambda: self.Python(False)))
+        self.assertIsNone(check_commit.mcp_refusal(None, lambda: self.Python(False)), "the full run")
+
+    def test_the_venv_is_under_the_default_store_and_never_a_scratch_one(self):
+        with mock.patch.dict(os.environ, {"XDG_DATA_HOME": "/scratch/data", "SPARK_HOME": "/scratch/suite"}):
+            self.assertEqual(check_commit.venv.venv_python(), Path("/scratch/data/spark/venvs/mcp/bin/python"))
+
+
 #: The page script's four files (P1061), each from the root, and what a tree holds of them in the tests below.
 FLOW = "scripts/spark/flow/"
 PAGE_TS = {FLOW + "page_script.ts": "const a: number = 1;\n", FLOW + "page_script.js": "const a = 1;\n"}
