@@ -21,7 +21,7 @@ until that build.
 | `surface` | `{id, kind, record}`. `id` is the surface's name in the project, `kind` the sort of board; on a breadboard both are `breadboard`, and `record` is `null`. |
 | `surfaces` | The project's other surface ids: `[]` until the layout record (L3). |
 | `holes` | `[{name, group, at, taken_by}]`. By default only the holes a pin or a join takes; with `--holes all`, every hole. `at` is `[x, y]`, the hole's centre in the picture's px, with or without `view_box`. `taken_by` is `{"part": ID}`, `{"join": STEP}` or `null`, and see below. |
-| `parts` | `[{id, step, turn, pins: [{pin, hole}]}]`. `step` is the number of the first step that puts the part in; `turn` is its turn in degrees. |
+| `parts` | `[{id, step, turn, pins: [{pin, hole, step}]}]`. `step` is the number of the first step that puts the part in; `turn` is its turn in degrees. A pin's `step` is the number of the first step that puts that pin in (P1464): a resistor's two legs go in at two steps, and every pin of another part has the part's step. With no such step it is `null`, never filled from the part's. |
 | `joins` | `[{kind, holes, ends, step}]`. `kind` is the sort of join (`jumper` today). `ends` holds one or two names, of an end or a rail. `step` is the join's key. |
 | `steps` | `[{number, words}]`, every step from 1, as the sheet numbers them. |
 | `view_box` | `[left, top, width, height]` of the picture, in the same px as `at`, with `--svg` only. It holds the note lines under the board, so it is taller than the holes. |
@@ -33,7 +33,7 @@ call leaves those holes out.
 
 `surface.id` is the name, `surface.kind` the sort of board: the same word on a breadboard, two words later. In the
 SVG, `data-part` matches `parts[].id` and `data-step` matches `joins[].step`. A part's body group (`class="part"`),
-its caption, its pad labels and each of its pin dots carry `data-part`, so pick the body with `g.part[data-part]`.
+its caption, its pad labels and each of its pin dots carry `data-part`, so pick the body with `g.part[data-part]`. Each pin dot also carries `data-pin`, which matches `parts[].pins[].pin`.
 
 A `null` is not a value to fill in. When the plan stops, `holes`, `parts` and `joins` are `null`, never `[]`, and
 with `--svg` so are `view_box` and `svg`; the `problems` or `unchecked` item says why.

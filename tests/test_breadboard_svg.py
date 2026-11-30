@@ -157,7 +157,7 @@ class TheSvgTest(unittest.TestCase):
         # Seen in a render on 2026-10-16 (P268): a change to the picture is a decision, made by updating this number.
         # P949: the keys data-step and data-part, and the dot of each pin used or free, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "8f95d234c492b382a3d780335caa471cd9a7c85ccadb021a6e3c1907f0ea9917")  # P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
+                         "48e3daa34cd2b22f50e1188ce04141c023d986a0360c9faea3cb7d19ede66f16")  # P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); not looked at in Chrome. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
 
     def test_no_jumper_bends_on_a_hole(self):
         # The refuter (P268): a bend on a hole of another group looks like a joint that is not there.
@@ -270,7 +270,7 @@ class TheRecordBoardSvgTest(unittest.TestCase):
         # and the dot of each pin used or free, seen in a render on 2026-11-20. P946: the FireBeetle drawn from the old
         # page's group (no glow, each word upright or sideways on the sheet), BAT then on the RX edge (P1334 moved RX to the other edge, 2026-11-28), and no "row side not verified" in the note, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "6a10fabed6d2cc1201bb54648e61d886db311d618da0490a2a9b1065d262b798")  # P1404: the keys on caption, labels and dots. P1351: the wires' ties break another way, wire 5 two tracks lower (y 94.2 to 113.4), seen in Chrome on 2026-11-29. Before it, P1334: the FireBeetle's 14-pin row and BAT on one edge, D10 farthest from USB-C, RX on the other, seen in Chrome on 2026-11-28. Before it, P1240: the 6 mm button over the gap in e30, e32, f30, f32, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex; PR 4b: the pads in the steps' words read bottom to top, a caption per part and its note line, seen in a render on 2026-11-20
+                         "55d15265079a05227af1b06b9777d766d41a81ad5f441c9685b693f755f04cec")  # P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); not looked at in Chrome. Before it, P1404: the keys on caption, labels and dots. P1351: the wires' ties break another way, wire 5 two tracks lower (y 94.2 to 113.4), seen in Chrome on 2026-11-29. Before it, P1334: the FireBeetle's 14-pin row and BAT on one edge, D10 farthest from USB-C, RX on the other, seen in Chrome on 2026-11-28. Before it, P1240: the 6 mm button over the gap in e30, e32, f30, f32, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex; PR 4b: the pads in the steps' words read bottom to top, a caption per part and its note line, seen in a render on 2026-11-20
 
     def test_the_board_is_drawn_from_its_record_s_picture_with_its_credit(self):
         board = next(group for group in self.root.findall("svg:g", NS) if group.get("data-part") == wiring_steps.THE_BOARD and group.get("class") == "part")
@@ -1111,6 +1111,9 @@ class TheKeysTest(unittest.TestCase):
                 dots = root.findall(".//svg:circle[@data-pad]", NS)
                 self.assertEqual(sorted(dot.get("data-part") for dot in dots),
                                  sorted(part.id for part in layout.parts for _pin in part.holes))
+                # P1464: each dot also holds its pin, so a player shows it from its pin's step
+                self.assertEqual(sorted((dot.get("data-part"), dot.get("data-pin")) for dot in dots),
+                                 sorted((part.id, pin) for part in layout.parts for pin in part.holes))
         self.assertGreaterEqual(keyed_labels, 1)
 
     def test_no_key_is_an_id(self):

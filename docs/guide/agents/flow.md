@@ -188,11 +188,11 @@ its own result and lists one `not written` entry. An ok `parts.py --pick` writes
 The breadboard stands in the page as inline SVG ([P949](https://github.com/xmejkal/spark/issues/1353)), so a player can
 find its parts. Each jumper's group carries `data-step`, the number of its step, and holds its wire, its end dots and
 its pill (`class="pill"`: the number and the two pads it joins, P953), and each part's body group
-(`class="part"`), its caption, its pad labels and its pin dots carry `data-part`, the part's id in the steps (the three keys
-are `DATA_STEP`, `DATA_PART` and `DATA_PAD` in `part_pictures.py`). A step that places a part has no jumper, so it has no `data-step`: the step's
+(`class="part"`), its caption, its pad labels and its pin dots carry `data-part`, the part's id in the steps (the four keys
+are `DATA_STEP`, `DATA_PART`, `DATA_PAD` and `DATA_PIN` in `part_pictures.py`; a pin dot also carries `data-pin`, its pin). A step that places a part has no jumper, so it has no `data-step`: the step's
 part comes from the guide's own data. No key is an `id`. The page inlines the breadboard only when it is plain shapes:
 it parses, has no DOCTYPE, uses only `svg`, `g`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`,
-`text`, `tspan` and `title`, and only attributes of geometry and colour that spark draws with, and its three keys
+`text`, `tspan` and `title`, and only attributes of geometry and colour that spark draws with, and its four keys
 (`part_pictures.PLAIN_ATTRIBUTES`; no `style`, no `href`, no handler). No value may hold `url(`, `image-set`,
 `javascript:`, `expression` or a backslash, read after the parse in any case. One more element may stand
 ([P946](https://github.com/xmejkal/spark/issues/1349)): an `image` whose one `href` is a JPEG embedded as base64
