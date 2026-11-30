@@ -3,7 +3,7 @@
 A thin second frontend over the core. It serves one tool, `show-layout`, and one resource, `ui://spark/viewer.html`.
 Claude Desktop shows the resource as an App: the breadboard sheet, with Back and Next from step 1, and the name of the
 part or join under the pointer. It is off until you add its entry to Claude Desktop's config. P1394 widens it to the
-whole catalogue by editing `ALLOW` and `APP_FOR` in `spark_mcp/calls.py`. The rules of every call (an absolute `project`, and `svg` set for an App's operation) are `McpRunPolicy` in `spark_mcp/policy.py`.
+whole catalogue by editing `ALLOW` and `APP_FOR` in `spark_mcp/calls.py`. The rules of every call (an absolute `project`, whose leading `~` the server expands, and `svg` set for an App's operation) are `McpRunPolicy` in `spark_mcp/policy.py`.
 
 ```mermaid
 flowchart LR
@@ -44,7 +44,7 @@ server another store than the default. The venv stays in the default store whate
 | the server's Python | `<store>/venvs/mcp/bin/python` | your machine, never the repo |
 | the entry | absent: off | your Claude Desktop config |
 | `SPARK_HOME` of the server | spark's default store | the entry's `env` |
-| the project | none: each call names `project`; a call with none, or a relative one (`.` too), is refused, and the server's working folder is never read | each call |
+| the project | none: each call names `project`; `project` is an absolute path or one that starts with `~` (the form that spark's answers show); a call with none, or a relative one (`.` too), is refused, and the server's working folder is never read. When the checkout this server runs from holds a folder of the relative name that holds `requirements.json`, the refusal's fix names its path | each call |
 | the served tools | `ALLOW` in `calls.py` | code |
 | the transport | stdio only | code |
 
@@ -61,7 +61,7 @@ Claude's context is checked by a person (the PR's checklist). The App calls no t
 | no venv | Claude Desktop lists the server as failed (expected, and checked in the PO's step); `tools/check_commit.py` says `could not run` for `test_mcp_server` | `sh servers/mcp/setup.sh` |
 | no `mcp` package in the venv | the server exits at once; Desktop's log for it shows `No module named 'mcp'` | `sh servers/mcp/setup.sh` after removing the venv, or `uv pip install --python <venv>/bin/python -r servers/mcp/requirements.txt` |
 | a missing bundle | `resources/read` fails, so the host shows no App; the error names the command | `bun screens/build_app.ts` |
-| no project in the call | an error result, `could-not-run`, with a fix that names `project`; the App shows it | Claude calls again with `project` |
+| no project in the call | an error result, `could-not-run`, with a fix that names `project` (and the checkout's folder of that name, when there is one); the App shows it | Claude calls again with `project` |
 | a project that is not built | an error result with the finding's sentence and fix (`not_built`); the App shows them | build the project (`check_spine.py --keep .`) |
 | a store problem (`store_problem`, `breadboard/planned_layout.py`) | an error result with that finding; the App shows it. Untested: it was not reproduced, because `show-layout` on the golden projects never reads the store | the fix in the finding |
 

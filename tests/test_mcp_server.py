@@ -121,6 +121,49 @@ class SparkSideTest(ScratchStore):
                 self.assertIsNone(structured["data"])
                 self.assertIn("project", structured["unchecked"][0]["fix"])
 
+    def _with_home(self, home):
+        """HOME set for the test, and the working folder at `/`, where Claude Desktop starts the server: the core makes a relative
+        `project` absolute from it, and the mask must not take that path for the end of the checkout's."""
+        here = os.getcwd()
+        os.chdir("/")
+        self.addCleanup(os.chdir, here)
+        before = os.environ.get("HOME")
+        os.environ["HOME"] = str(home)
+        self.addCleanup(lambda: os.environ.pop("HOME", None) if before is None else os.environ.update(HOME=before))
+
+    def test_a_project_that_starts_with_a_tilde_runs_with_the_expanded_path(self):
+        self._with_home(GOLDEN.parent)
+        policy = calls.policy()
+        self.assertEqual(policy.values_for("edit-layout", {"project": "~/button-light-xiao"})["project"], str(GOLDEN))
+        self.assertEqual(policy.values_for("show-layout", {"project": 7})["project"], 7)
+        texts, structured, is_error = calls.result_of("show-layout", {"project": "~/button-light-xiao"})
+        self.assertFalse(is_error)
+        self.assertEqual(structured["status"], "ok")
+
+    def test_a_relative_path_of_the_checkout_is_refused_and_the_fix_names_the_path_to_use(self):
+        self._with_home(ROOT)
+        _, structured, is_error = calls.result_of("show-layout", {"project": "tests/data/breadboard/button-light-xiao"})
+        self.assertTrue(is_error)
+        self.assertIn("call again with `project` ~/tests/data/breadboard/button-light-xiao,", structured["unchecked"][0]["fix"])
+
+    def test_a_checkout_outside_home_has_the_absolute_path_in_the_fix(self):
+        self._with_home(self.store.name)
+        _, structured, _ = calls.result_of("show-layout", {"project": "tests/data/breadboard/button-light-xiao"})
+        self.assertIn("`project` %s," % GOLDEN, structured["unchecked"][0]["fix"])
+
+    def test_a_relative_path_that_names_no_folder_of_the_checkout_keeps_the_general_fix(self):
+        for given in ("no/such/folder", "tests/data/breadboard", "", "~nobody-has-this-name/x"):
+            with self.subTest(given=given):
+                _, structured, is_error = calls.result_of("show-layout", {"project": given})
+                self.assertTrue(is_error)
+                fix = structured["unchecked"][0]["fix"]
+                self.assertIn("a path that starts with `~` works", fix)
+                self.assertNotIn("the folder of that name", fix)
+
+    def test_the_list_says_that_project_may_start_with_a_tilde(self):
+        description = calls.listed()[0]["inputSchema"]["properties"]["project"]["description"]
+        self.assertIn("an absolute path, or one that starts with ~", description)
+
     def test_the_refusal_goes_through_the_core_so_the_core_masks_it(self):
         envelope = calls.runner().run("show-layout", {"project": "."}).envelope
         self.assertEqual(envelope["unchecked"][0]["code"], "bad_argument")
