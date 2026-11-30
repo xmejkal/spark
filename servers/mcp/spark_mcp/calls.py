@@ -89,10 +89,10 @@ def result_of(name, given):
     return outcomes.dumps(_for_claude(envelope)), envelope, envelope["status"] == outcomes.COULD_NOT_RUN
 
 
-def app_html(uri):
-    """The App's file for `uri`, or a ValueError for any other uri."""
+def app_html(uri, bundle=APP_HTML):
+    """The App's file for `uri` (`bundle`, a test's swap), or a ValueError for any other uri."""
     if uri not in APP_FOR.values():
         raise ValueError("no such resource: %s" % uri)
-    if not APP_HTML.is_file():
+    if not bundle.is_file():
         raise FileNotFoundError("the App's bundle is missing: build it with `bun screens/build_app.ts`")
-    return APP_HTML.read_text(encoding="utf-8")
+    return bundle.read_text(encoding="utf-8")

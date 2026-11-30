@@ -118,9 +118,8 @@ class SparkSideTest(ScratchStore):
 
     def test_the_app_is_the_committed_bundle_and_a_missing_one_says_how_to_build_it(self):
         self.assertEqual(calls.app_html(calls.APP_URI), calls.APP_HTML.read_text(encoding="utf-8"))
-        with mock.patch.object(calls, "APP_HTML", Path(self.store.name) / "none.html"):
-            with self.assertRaises(FileNotFoundError) as caught:
-                calls.app_html(calls.APP_URI)
+        with self.assertRaises(FileNotFoundError) as caught:
+            calls.app_html(calls.APP_URI, Path(self.store.name) / "none.html")
         self.assertIn("bun screens/build_app.ts", str(caught.exception))
 
     def test_diagnostics_never_go_to_stdout(self):
