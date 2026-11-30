@@ -9,7 +9,7 @@ from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.paths_privacy import paths_privacy
 from spark.records.record_kind import Answer, _cannot
 from spark.sourcing.part_operation import PartOperation
-from spark.sourcing.passage_index import PassageIndex, PassageIndexError
+from spark.sourcing.passage_index import PassageIndexStore, PassageIndexError
 
 # --- MVP ---
 #: The help, which names the next step.
@@ -20,7 +20,7 @@ NOT_INDEXED_NOTE = "does not parse, so it gives no passage; fix it and run --ind
 
 
 class IndexPassages(PartOperation):
-    """Operation: `index-passages`, the passage index rebuilt whole from the records (`PassageIndex.build`)."""
+    """Operation: `index-passages`, the passage index rebuilt whole from the records (`PassageIndexStore.build`)."""
 
     name = "index-passages"
     data_keys = ("retrievers", "sources", "passages", "not_indexed", "written")
@@ -34,7 +34,7 @@ class IndexPassages(PartOperation):
 
     def build_answer(self, index_passages, project, dry_run):
         try:
-            said = PassageIndex().build(dry_run)
+            said = PassageIndexStore().build(dry_run)
         except PassageIndexError as refused:
             return Answer(unchecked=[_cannot(str(refused), refused.fix, code=refused.code)])
         line = "the passage index %s %d passages from %d record files (retrievers: %s)%s" % (

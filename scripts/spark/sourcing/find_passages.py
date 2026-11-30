@@ -13,7 +13,7 @@ from spark.records.paths_privacy import paths_privacy
 from spark.records.record_kind import Answer, _cannot
 from spark.sourcing import sourcing_codes
 from spark.sourcing.part_operation import PartOperation
-from spark.sourcing.passage_index import PassageIndex, PassageIndexError
+from spark.sourcing.passage_index import PassageIndexStore, PassageIndexError
 from spark.sourcing.passages import origin_line
 from spark.sourcing.retriever import RETRIEVERS, query_words
 
@@ -52,7 +52,7 @@ class FindPassages(PartOperation):
         if limit < 1:  # SQLite reads a negative LIMIT as none
             return Answer(unchecked=[_cannot("--limit %d: a search shows one passage or more" % limit, BAD_ARGUMENT_FIX, code=codes.BAD_ARGUMENT)])
         try:
-            connection, searched = PassageIndex().open_current(retriever)
+            connection, searched = PassageIndexStore().open_current(retriever)
         except PassageIndexError as refused:
             steps = [outcomes.add_env(outcomes.step("index-passages", ["--index-passages"], REBUILD_WHY, [READS, WRITES], needs_yes=True),
                                       store.read_given_env())] if refused.code in REBUILT else []

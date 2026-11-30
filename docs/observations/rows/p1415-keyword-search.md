@@ -23,5 +23,5 @@ findings of the council and the build. The PR's review adds its own rows. 2026-1
 | 15 | the pinned lists of the sourcing ops, modules and writers, the `--describe` golden and "every op has a case" | build, test_architecture, test_parts, test_golden_records | acted | each grows by the new names alone; two new golden cases |
 | 16 | P989's mutation row found the `PRIVATE` line that gained `passage-index` | build, `tools/mutate.py --anchors` | acted | its find and replace hold `passage-index`; the mutant is the same (the board shelf leaves `PRIVATE`) |
 | 17 | no test named `index_passages.py`, so a change to it ran no test of its own in a story run | build, `tools/map.py` | acted | `test_a_dry_run_only_reads` imports it |
-| 18 | `PassageIndex` is a Store whose name does not end in `Store`, as the names table asks | build | raised | for the PR review: rename it `PassageIndexStore`, or keep the plan's name with the reason given in patterns-and-names.md |
+| 18 | `PassageIndex` is a Store whose name does not end in `Store`, as the names table asks | build, PR review | acted | renamed `PassageIndexStore`, as the 14 other Stores are named; fixed in this PR |
 | 19 | the drawer, the kept PDF pages, the embeddings, the project's own records and `need` over the passage index | plan's follow-ups | raised | P1432 to P1435, spark-main's cards under #2032 |

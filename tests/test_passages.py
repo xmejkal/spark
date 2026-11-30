@@ -187,7 +187,7 @@ class ScratchStore(unittest.TestCase):
     def refused_code(self, index=None):
         """The code `open_current` refuses with, or None when it opens."""
         try:
-            connection, _ = (index or passage_index.PassageIndex()).open_current("keywords")
+            connection, _ = (index or passage_index.PassageIndexStore()).open_current("keywords")
         except passage_index.PassageIndexError as refused:
             return refused.code
         connection.close()
@@ -198,18 +198,18 @@ class PassageIndexTest(ScratchStore):
     """Step 4: the passage index in the store, rebuilt whole, and never searched when it is missing or older."""
 
     def test_a_second_build_after_the_first_one_succeeds_and_the_file_is_private(self):
-        first = passage_index.PassageIndex().build()
-        second = passage_index.PassageIndex().build()
+        first = passage_index.PassageIndexStore().build()
+        second = passage_index.PassageIndexStore().build()
         self.assertEqual((first["written"], second["written"]), (True, True))
         self.assertEqual(first["passages"], second["passages"])
-        self.assertEqual(second["sources"], len(passage_index.PassageIndex.sources_now()))
+        self.assertEqual(second["sources"], len(passage_index.PassageIndexStore.sources_now()))
         self.assertGreater(second["sources"], 0)
         target = self.home / "index" / "passages.sqlite"
         self.assertEqual((target.stat().st_mode & 0o777, target.parent.stat().st_mode & 0o777), (0o600, 0o700))
         self.assertIsNone(self.refused_code())
 
     def test_a_dry_run_says_the_counts_and_leaves_no_file(self):
-        said = passage_index.PassageIndex().build(dry_run=True)
+        said = passage_index.PassageIndexStore().build(dry_run=True)
         self.assertEqual(said["written"], False)
         self.assertGreater(said["passages"], 100)
         self.assertFalse((self.home / "index").exists())
@@ -222,16 +222,16 @@ class PassageIndexTest(ScratchStore):
 
     def test_an_edited_a_new_and_a_gone_record_each_make_it_older(self):
         edited = self.shelve("shelf-one")
-        passage_index.PassageIndex().build()
+        passage_index.PassageIndexStore().build()
         edited.write_text(json.dumps({"schema": 1, "id": "shelf-one", "name": "edited"}) + "\n")
         self.assertEqual(self.refused_code(), "passage_index_older")
-        passage_index.PassageIndex().build()
+        passage_index.PassageIndexStore().build()
         self.shelve("shelf-two")
         self.assertEqual(self.refused_code(), "passage_index_older")
-        passage_index.PassageIndex().build()
+        passage_index.PassageIndexStore().build()
         edited.unlink()
         try:
-            passage_index.PassageIndex().open_current("keywords")
+            passage_index.PassageIndexStore().open_current("keywords")
         except passage_index.PassageIndexError as refused:
             self.assertEqual(refused.code, "passage_index_older")
             self.assertIn("older", str(refused))
@@ -243,7 +243,7 @@ class PassageIndexTest(ScratchStore):
     def test_a_file_that_does_not_parse_is_named_and_stays_a_source(self):
         broken = self.shelve("shelf-broken")
         broken.write_text("{ not json\n")
-        said = passage_index.PassageIndex().build()
+        said = passage_index.PassageIndexStore().build()
         self.assertEqual(said["not_indexed"], ["store:shelf/shelf-broken.json"])
         self.assertIsNone(self.refused_code())
         self.shelve("shelf-broken")
@@ -257,8 +257,8 @@ class PassageIndexTest(ScratchStore):
             def close(self):
                 pass
 
-        passage_index.PassageIndex().build()
-        index = passage_index.PassageIndex(connect=lambda database, *rest: NoFts5Connection() if database == ":memory:" else sqlite3.connect(database))
+        passage_index.PassageIndexStore().build()
+        index = passage_index.PassageIndexStore(connect=lambda database, *rest: NoFts5Connection() if database == ":memory:" else sqlite3.connect(database))
         self.assertEqual(self.refused_code(index), "no_fts5")
         with self.assertRaises(passage_index.PassageIndexError) as refused:
             index.build()
@@ -319,7 +319,7 @@ class FindPassagesTest(ScratchStore):
         said, code = run_parts(["--find-passages", "esp32-s3", "deep", "sleep"])
         self.assertEqual((code, said["status"], list(said["data"])), (0, "ok", ["words", "retriever", "passages", "searched"]))
         self.assertEqual((said["data"]["words"], said["data"]["retriever"]), (["esp32-s3", "deep", "sleep"], "keywords"))
-        self.assertEqual(said["data"]["searched"], len(passage_index.PassageIndex.sources_now()))
+        self.assertEqual(said["data"]["searched"], len(passage_index.PassageIndexStore.sources_now()))
         cited = [hit for hit in said["data"]["passages"] if (hit["record"], hit["field"]) == ("firebeetle2-esp32s3", "power.deep_sleep_ua")]
         self.assertEqual(len(cited), 1)
         self.assertEqual(list(cited[0]), ["record", "kind", "layer", "field", "page", "file", "sha256", "snippet", "origin"])
@@ -432,8 +432,8 @@ class TenQuestionsTest(ScratchStore):
     QUESTIONS = json.loads((ROOT / "tests" / "data" / "passages" / "questions.json").read_text())["questions"]
 
     def test_each_question_finds_its_record_as_the_fixture_says(self):
-        passage_index.PassageIndex().build()
-        connection, _ = passage_index.PassageIndex().open_current("keywords")
+        passage_index.PassageIndexStore().build()
+        connection, _ = passage_index.PassageIndexStore().open_current("keywords")
         self.addCleanup(connection.close)
         for row in self.QUESTIONS:
             with self.subTest(question=row["question"]):
@@ -447,7 +447,7 @@ class TenQuestionsTest(ScratchStore):
         self.assertEqual(len([row for row in self.QUESTIONS if row["kind"] == "meaning"]), 2)
 
     def test_no_passage_of_a_meaning_row_s_record_holds_any_of_its_words(self):
-        now = passage_index.PassageIndex.sources_now()
+        now = passage_index.PassageIndexStore.sources_now()
         for row in (row for row in self.QUESTIONS if row["kind"] == "meaning"):
             name, (record_id, kind, layer, path) = next((name, source) for name, source in now.items() if source[0] == row["expect"]["record"])
             words = {word.lower() for passage in passages.record_passages(passages.Source(record_id, kind, layer, name, ""), passages.read_record(path))

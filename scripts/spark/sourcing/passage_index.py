@@ -32,7 +32,7 @@ class PassageIndexError(CodedMessageError):
         return self.code.fix
 
 
-class PassageIndex:
+class PassageIndexStore:
     """Store: the passage index of the store. `connect` opens an SQLite database (a test hands one with no FTS5), and
     `retrievers` are the Retriever classes a build writes a table for, by name."""
 
