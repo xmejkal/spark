@@ -25,3 +25,10 @@ findings of the council and the build. The PR's review adds its own rows. 2026-1
 | 17 | no test named `index_passages.py`, so a change to it ran no test of its own in a story run | build, `tools/map.py` | acted | `test_a_dry_run_only_reads` imports it |
 | 18 | `PassageIndex` is a Store whose name does not end in `Store`, as the names table asks | build, PR review | acted | renamed `PassageIndexStore`, as the 14 other Stores are named; fixed in this PR |
 | 19 | the drawer, the kept PDF pages, the embeddings, the project's own records and `need` over the passage index | plan's follow-ups | raised | P1432 to P1435, spark-main's cards under #2032 |
+| 20 | `--find-passages` with "", "   ", "-", "*" or a lone quote mark answered ok | PR review | acted | `query_words` drops a word with no letter or digit, so each is `bad_argument`; a test of the five, red first; mutation row 3's find follows its line |
+| 21 | the text answer named the file but not its sha256, which commands/research.md promises | PR review | acted | the second line gives `sha256` and its first 12 characters (`SHA256_SHOWN`) |
+| 22 | a long origin filled the text answer | PR review | acted | the text cuts it at 200 characters with "..." (`ORIGIN_SHOWN`); the JSON keeps it whole |
+| 23 | the join of two lines of json.md (the `assumptions` bullet) was unrelated to this PR | PR review | acted | reverted; the `--find-passages` text ends the `--keep` bullet's line instead, so the page stays at its budget |
+| 24 | the lens's other points on the docs | PR review lens | rejected | the PR refuter rejected them; its reasons are in the review that spark-main holds |
+| 25 | the lens's point on the help template | PR review lens | rejected | the PR refuter rejected it; its reasons are in the review that spark-main holds |
+| 26 | the text answer prints the `next` step before the could-not-run item | PR review lens | rejected | dropped because the order is the shared printer's (`Answer.text_lines`), not this PR's |
