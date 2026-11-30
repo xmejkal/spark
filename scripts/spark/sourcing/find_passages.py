@@ -25,6 +25,8 @@ HELP = ("find the passages of the records that hold any of the words, each with 
 #: a rebuild refuses it too.
 REBUILT = (sourcing_codes.NO_PASSAGE_INDEX, sourcing_codes.PASSAGE_INDEX_OLDER)
 REBUILD_WHY = "rebuild the passage index from the records, then search again"
+#: How many characters of a file's sha256 the text answer shows; the JSON holds it whole.
+SHA256_SHOWN = 12
 #: The note of a project with records of its own.
 PROJECT_NOTE = "the project has records of its own (parts/ or boards/), and its own records are not in the passage index"
 
@@ -60,8 +62,8 @@ class FindPassages(PartOperation):
         finally:
             connection.close()
         notes = [{"subject": None, "sentence": PROJECT_NOTE}] if project and any((project / kind).is_dir() for kind in ("parts", "boards")) else []
-        lines = [line for hit in found for line in ("%s %s: %s" % (hit["record"], hit["field"], hit["snippet"]), "  %s, %s; %s" % (
-            hit["file"], "no page" if hit["page"] is None else "page %s" % hit["page"], origin_line(hit["origin"])))]
+        lines = [line for hit in found for line in ("%s %s: %s" % (hit["record"], hit["field"], hit["snippet"]), "  %s sha256 %s, %s; %s" % (
+            hit["file"], hit["sha256"][:SHA256_SHOWN], "no page" if hit["page"] is None else "page %s" % hit["page"], origin_line(hit["origin"])))]
         lines = lines or ["no passage holds any of the words, in the %d record files searched" % searched]
         return Answer({"words": words, "retriever": retriever, "passages": found, "searched": searched}, lines, notes=notes)
 # --- end MVP ---
