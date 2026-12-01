@@ -60,7 +60,8 @@ class LegsClear:
     """
     Value: which holes a wire cannot leave. A wire leaves its hole half a pitch up or down its column (`wire_routing`), so
     a hole with a part's body over both of those points is walled in (P1506). A rail hole has no column to leave along
-    and is never walled.
+    and is never walled. The test is approximate: it uses the bare body box, not the router's leg clearance, so a hole
+    a hair outside a body is not called walled (the review of #2150).
     """
 
     def __init__(self, boxes, pitch):
