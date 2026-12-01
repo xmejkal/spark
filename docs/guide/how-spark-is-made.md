@@ -59,6 +59,15 @@ when the limits allow it, and posts the day close.
 *The large breadboard viewer in Claude Design (P1438, not built). Every word on it is the scene's own: the nine steps
 of the button-light-xiao project that spark planned.*
 
+![The perfboard viewer design in the chat: both faces of a FIT0193 perfboard side by side, the back face mirrored, the solder trails, a jumper inset and a legend, at step 8 of 8](../images/readme/design-perfboard.png)
+
+*The perfboard viewer as an MCP App in Claude Desktop, in Claude Design (P1438 release B, not built).*
+
+![The Built board: what is built and what is not, with 2 built, 16 partly built, 21 not built and 1 not chosen, and the first row of its table](../images/readme/design-built.png)
+
+*The Built board in Claude Design holds each designed screen against the page spark writes today, and says what is
+built, partly built or only designed.*
+
 One card is one branch and one pull request, with a commit for each step. The PR says `Closes #N`:
 
 ```mermaid
