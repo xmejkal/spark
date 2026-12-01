@@ -4,6 +4,8 @@ each its own group, and the rail holes +1 to +34 and -1 to -34, which are holes 
 makes it from the board's part record, at the breadboard's pitch in px, so that a part's picture fits later.
 """
 
+import collections
+
 from spark.core.errors import SparkError
 from spark.layout.surface import Hole, Surface
 from spark.perfboard import perfboard_codes as words
@@ -16,13 +18,24 @@ PX_PER_MM = PITCH_PX / PITCH_MM
 MOST_ROWS = 26
 
 
+#: Value: the pads' `columns` and `rows`.
+PadGrid = collections.namedtuple("PadGrid", "columns rows")
+#: Value: the board's body in px, `width` and `height`.
+BodySize = collections.namedtuple("BodySize", "width height")
+
+
 class PerfboardSurface(Surface):
     """Value: a perfboard's holes in px from the board's top left, `pitch` in px (`PITCH_PX`), the `record` id and `name` of the
-    board it was made from, and the `columns` and `rows` of its pads."""
+    board it was made from, the `columns` and `rows` of its pads (from `grid`) and the `body` it is cut from (a BodySize in px)."""
 
-    def __init__(self, holes, record, name, columns, rows):
+    def __init__(self, holes, record, name, grid, body):
         super().__init__(holes, pin_holes=[hole for hole in holes if hole.column])  # a rail hole takes no pin
-        self.pitch, self.record, self.name, self.columns, self.rows = PITCH_PX, record, name, columns, rows
+        self.pitch, self.record, self.name, self.body = PITCH_PX, record, name, body
+        self.columns, self.rows = grid
+
+    @property
+    def grid(self):
+        return PadGrid(self.columns, self.rows)
 
 
 class PerfboardSurfaceMaker:
@@ -40,8 +53,17 @@ class PerfboardSurfaceMaker:
         holes = [Hole(name, x * PX_PER_MM, y * PX_PER_MM, name, column,
                       (round((x - least_x) / pitch_mm), round((y - least_y) / pitch_mm)))
                  for name, column, x, y in rows]
-        return PerfboardSurface(holes, record["id"], record.get("name", record["id"]),
-                                grid["columns"], grid["rows"])
+        return PerfboardSurface(holes, record["id"], record.get("name", record["id"]), PadGrid(grid["columns"], grid["rows"]),
+                                self._body(record, holes, least_x))
+
+    @classmethod
+    def _body(cls, record, holes, margin_mm):
+        """The body in px: the record's `body_mm`, or, when it has none, the holes' extent with the first hole's margin round it."""
+        body = record.get("body_mm")
+        if isinstance(body, dict) and cls._is_number(body.get("width")) and cls._is_number(body.get("height")):
+            return BodySize(body["width"] * PX_PER_MM, body["height"] * PX_PER_MM)
+        margin = margin_mm * PX_PER_MM
+        return BodySize(max(hole.x for hole in holes) + margin, max(hole.y for hole in holes) + margin)
 
     @classmethod
     def _facts(cls, record):
