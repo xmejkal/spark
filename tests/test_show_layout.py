@@ -29,7 +29,8 @@ from spark import operation_catalogue  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
 from spark.layout import layout_operations, surface_kind  # noqa: E402
-from spark.layout.kind_for import kind_for  # noqa: E402
+from spark.layout.kind_for import kind_for, kind_name_of  # noqa: E402
+from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind  # noqa: E402
@@ -290,12 +291,29 @@ class TheBreadboardThroughTheCliTest(unittest.TestCase):
         envelope = json.loads(out)
         self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (2, ["unknown_surface"]))
 
-    def test_the_breadboard_reads_the_record_with_the_top_s_kinds(self):
-        # the review of #2031: the breadboard cannot import kind_for, so its map of the record's kinds is pinned to the top's
+    def test_a_record_entry_of_another_kind_does_not_stop_the_breadboard_build(self):
+        # P1499: the breadboard cannot import kind_for, so it reads the record without a map of kinds and keeps to its entry
         from spark.breadboard import planned_layout
-        from spark.layout import kind_for as kind_for_module
-        self.assertEqual(planned_layout.RECORD_KINDS,
-                         {surface: kind.name for surface, kind in kind_for_module.SURFACE_KINDS.items()})
+        project = Path(tempfile.mkdtemp())
+        (project / ".spark").mkdir()
+        (project / ".spark" / "layout-edits.json").write_text(json.dumps({"schema": 1, "surfaces": {
+            "perfboard-2": {"kind": "perfboard", "record": "a-board", "parts": []}}}))
+        self.assertEqual(planned_layout.read_edits(project).surfaces["perfboard-2"].kind, "perfboard")
+
+    def test_the_top_reads_the_kind_of_a_surface_id_from_the_record_else_the_id(self):
+        edits = LayoutEdits({"perfboard-2": SurfaceEdits("perfboard", "a-board", ())})
+        self.assertEqual(kind_name_of(edits, "perfboard-2"), "perfboard")
+        self.assertEqual(kind_name_of(edits, "breadboard"), "breadboard")
+        self.assertEqual(kind_name_of(LayoutEdits({}), "perfboard"), "perfboard")
+
+    def test_the_top_refuses_an_entry_of_a_kind_it_has_not_in_its_map(self):
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "button-light", project)
+        (project / ".spark").mkdir()
+        (project / ".spark" / "layout-edits.json").write_text(json.dumps({"schema": 1, "surfaces": {
+            "perfboard-2": {"kind": "perfboard", "record": None, "parts": []}}}))
+        code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard-2", "--json"])
+        self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "layout_record_unreadable"))
 
     def test_kind_for_gives_the_breadboard_and_refuses_another_id(self):
         self.assertEqual(kind_for("breadboard").name, "breadboard")

@@ -76,8 +76,10 @@ python3 scripts/layout.py edit --project . --clear --part TactileButton --dry-ru
 
 A move needs `--part`, `--pin` and `--hole` (`--turn` 0, 90, 180 or 270, default 0). `--clear --part` puts one part
 back in spark's place, `--clear` alone every part. Run with `--dry-run` first: it reads only, and `next[0]` is the
-exact write, the same values with no `--dry-run` (`needs_yes` false). After a write, `next[0]` is the build, and
-`notes` says "The sheet is not rebuilt yet." It plans twice, without and with the edit, 0.8 s on walk-c6.
+exact write, the same values with no `--dry-run` (`needs_yes` false). After a write, `next[0]` is `show-layout` (it reads the layout record, so its picture and data hold the edit at once, and
+spark's MCP server serves it) and `next[1]` is the build, which the MCP server does not serve; `notes` says "show-layout
+draws this edit already; the sheet's files (breadboard.md, breadboard.svg and the Wokwi diagram) are not rebuilt until the
+build runs". It plans twice, without and with the edit, 0.8 s on walk-c6.
 
 `data` holds `scene` (the scene above, with the edit when it stands, else the scene before), `edit` (the values),
 `changed` (`{parts: [{id, before, after}], joins: [{step, ends, before, after}]}`, the hole names of each part and join
@@ -97,3 +99,10 @@ Exit 1, `problems`: the place check's codes (`pin_off_hole`, `pin_off_group`, `h
 `hole_unknown`, `no_kept_edit` and `resistor_not_editable`. Exit 2: `bad_argument` for a mix that is no move and no
 clear, and the three record codes. Edits are claimed before spark's own parts, so a move loses a hole only to an
 older edit.
+
+A refusal of `edit-layout` says "this edit is refused and the layout record is unchanged:" and the fix, since an earlier
+edit of the part stays kept. For `hole_unknown` the fix names the rows (`a` to `e` on the top half `t`, `f` to `j` on the
+bottom half `b`), and ends with a hole that is free and that the plan keeps for the pin (the nearest in column to the
+hole named, at most six tried): `... 18b.e is none; the rows are a to e on the top half t and f to j on the bottom half b;
+18b.i is free and the plan keeps it for pin A`. A rebuild's note keeps "your layout edit is not kept, so spark placed
+it:", which is true there.

@@ -106,7 +106,7 @@ class TheChangedFilesChooseTheTestsTest(unittest.TestCase):
 
     def test_a_file_that_writes_the_scene_runs_the_viewer_s_contract_test(self):
         # P1395: the scene's Python side changes the fixtures the bun tests read
-        tests = dict(TESTS, test_screens_contract="", test_scene="svg_diagram json_scene wiring_steps show_layout surface_kind")
+        tests = dict(TESTS, test_screens_contract="", test_scene="svg_diagram json_scene breadboard_json_scene wiring_steps show_layout surface_kind")
         for name in story_tests.SCENE_WRITERS:
             with self.subTest(name=name):
                 self.assertEqual(chosen(name, tests=tests).modules, ("test_docs", "test_scene", "test_screens_contract"))

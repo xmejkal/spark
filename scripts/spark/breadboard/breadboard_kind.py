@@ -8,7 +8,7 @@ from pathlib import Path
 
 from spark.breadboard import drawing
 from spark.breadboard import planned_layout
-from spark.breadboard.json_scene import BREADBOARD, BreadboardJsonScene
+from spark.breadboard.breadboard_json_scene import BREADBOARD, BreadboardJsonScene
 from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding

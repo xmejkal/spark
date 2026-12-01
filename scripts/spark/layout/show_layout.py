@@ -60,8 +60,9 @@ def write_finding_lines(findings, notes):
 
 
 def read_edits(project):
-    """The layout record of `project`, each entry read against the kind of its surface id, or a LayoutRecordError."""
-    return read_layout_edits(project, {surface: kind.name for surface, kind in kind_for_module.SURFACE_KINDS.items()})
+    """The layout record of `project`, each entry read against the kind names of `kind_for.SURFACE_KINDS`, or a
+    LayoutRecordError."""
+    return read_layout_edits(project, kind_for_module.SURFACE_KINDS)
 
 
 def plan_and_scene(kind, project, read, edits, view):
@@ -116,9 +117,10 @@ its next is the one write, to .spark/layout-edits.json."""
 
     def run(self, project, surface=kind_for_module.DEFAULT_SURFACE, holes=TAKEN, svg=False, *, outside):
         try:
-            kind = self.kind_for(surface)
+            edits = read_edits(project)
+            kind = self.kind_for(kind_for_module.kind_name_of(edits, surface))
             read = kind.read(project)
-            plan, scene = plan_and_scene(kind, project, read, read_edits(project), View(surface, holes == ALL, svg))
+            plan, scene = plan_and_scene(kind, project, read, edits, View(surface, holes == ALL, svg))
         except SparkError as refused:  # its status line and its finding say why, also in the text view
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))

@@ -8,6 +8,7 @@ standing proposal is written, to `.spark/layout-edits.json` through `store.write
     EditLayout().run(project, part, pin, hole, turn, dry_run)  ->  data: scene, edit, changed, tell, written
 """
 
+import re
 from pathlib import Path
 
 from spark.core.codes import BAD_ARGUMENT
@@ -20,8 +21,9 @@ from spark.flow.offer_steps import build_step, whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.footprint import TURNS
-from spark.layout.layout_codes import NO_KEPT_EDIT, turn_words
+from spark.layout.layout_codes import HOLE_UNKNOWN, NO_KEPT_EDIT, turn_words
 from spark.layout.layout_edits import RECORD_FILE, PartEdit
+from spark.layout import show_layout
 from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
 from spark.records import store
 from spark.records.paths_privacy import paths_privacy
@@ -29,11 +31,14 @@ from spark.records.paths_privacy import paths_privacy
 # --- MVP ---
 #: The one fix of a bad mix of the arguments (the core's bad_argument): its two forms.
 MIX_FIX = "move a part with --part, --pin, --hole and --turn, or put it back with --clear (with --part for one part)"
+#: A terminal hole's name (12t.e), and the most holes that edit-layout tries, nearest the named one first, to name a hole
+#: that stands in the fix of a hole the surface does not hold (P1507).
+TERMINAL_HOLE, MOST_TRIES = re.compile(r"(\d+)[a-z]+\.[a-z]$"), 6
 #: The status line of a proposal that does not stand: the finding under it says why.
 REFUSED_EDIT_HEADLINE = "nothing is kept: the place check refuses this edit"
-#: The status lines of a standing proposal: a dry run's, whose Next is the write, and a write's, whose Next is the build.
+#: The status lines of a standing proposal: a dry run's, whose Next is the write, and a write's, whose Next is show-layout and then the build.
 STANDS_HEADLINE = "the edit stands: the next line keeps it in .spark/layout-edits.json"
-WRITTEN_HEADLINE = "the edit is kept in .spark/layout-edits.json: the next build draws it"
+WRITTEN_HEADLINE = "the edit is kept in .spark/layout-edits.json: show-layout draws it now, the next build draws the sheet"
 
 
 def save(project, edits):
@@ -92,7 +97,8 @@ def why_not_standing(kind, part, before, after):
     with it adds a difference or a move not kept that the plan without it lacks, each compared by code and subject."""
     after_refused = kind.refused_edits(after[0])
     if part in after_refused:
-        return after_refused[part]
+        refused = after_refused[part]
+        return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % refused.fix, refused.fix)
     if after[1]["parts"] is None:
         return kind.findings(after[0])[0]
     found = {(one.code, one.subject): one for one in kind.findings(after[0])}
@@ -114,7 +120,7 @@ def why_not_standing(kind, part, before, after):
 class EditLayout(Operation):
     """
     Operation: keep one part where the person puts it on a surface, or put it back in spark's place, in the layout
-    record, through the one place check. `kind_for` gives the SurfaceKind of a surface id: the real one unless a test
+    record, through the one place check. `kind_for` gives the SurfaceKind of a kind name (`kind_name_of` reads it from the record): the real one unless a test
     gives another.
     """
 
@@ -124,7 +130,7 @@ class EditLayout(Operation):
     details = """A move needs --part, --pin and --hole, and --turn (default 0). --clear --part puts one part back in
 spark's place, and --clear alone every part of the surface. Run with --dry-run first: it reads only, and its next is
 the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record; the next
-build draws it, and its next is that build.
+build draws the sheet from it. After a write, its next is layout.py show (the picture is current now) and then that build.
 
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
 holes move), tell (one sentence for Claude, or null when nothing stands) and written. A move stands when the place check
@@ -159,8 +165,9 @@ layout.py show."""
         if not clear and not (edit["part"] and pin and hole):
             raise SparkError("a move needs --part, --pin and --hole", code=BAD_ARGUMENT, fix=MIX_FIX)
         try:
-            kind = self.kind_for(edit["surface"])
-            read, edits = kind.read(project), read_edits(project)
+            edits = read_edits(project)
+            kind = self.kind_for(kind_for_module.kind_name_of(edits, edit["surface"]))
+            read = kind.read(project)
             proposal = proposal_of(edits, kind, edit)
             before = plan_and_scene(kind, project, read, edits, View(edit["surface"]))
             after = plan_and_scene(kind, project, read, proposal, View(edit["surface"]))
@@ -168,7 +175,28 @@ layout.py show."""
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
         refusal = None if clear else why_not_standing(kind, edit["part"], before, after)
+        if refusal is not None and refusal.code == HOLE_UNKNOWN:
+            refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
         return self._answer(project, edit, (proposal, before, after), refusal, dry_run)
+
+    @staticmethod
+    def _with_hole_that_stands(kind, planned, edit, before, refusal):
+        """`refusal` (hole_unknown) with a hole in its fix that the plan keeps for this edit: the free terminal holes of the
+        plan without the edit, nearest in column to the hole named, each planned as the edit's, the first that stands (at
+        most MOST_TRIES). The refusal as it is when none stands."""
+        project, read, edits = planned
+        asked = TERMINAL_HOLE.match(edit["hole"])
+        wanted = int(asked.group(1)) if asked else 0
+        free = [(abs(int(found.group(1)) - wanted), hole["name"]) for hole in kind.scene(read, before[0], True, False)["holes"] or ()
+                if hole["taken_by"] is None and (found := TERMINAL_HOLE.match(hole["name"]))]
+        for _, name in sorted(free)[:MOST_TRIES]:
+            moved = dict(edit, hole=name)
+            proposal = proposal_of(edits, kind, moved)
+            after = plan_and_scene(kind, project, read, proposal, View(edit["surface"]))
+            if why_not_standing(kind, edit["part"], before, after) is None:
+                fix = words.HOLE_THAT_STANDS % (refusal.fix, name, edit["pin"])
+                return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % fix, fix)
+        return refusal
 
     def _answer(self, project, edit, planned, refusal, dry_run):
         proposal, before, after = planned
@@ -186,6 +214,8 @@ layout.py show."""
             step = NextStep(self.name, argv_of(project, edit), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))
         notes = [{"subject": "breadboard.md", "sentence": words.NOT_REBUILT}]
-        return OperationResult(data, [], next=[build_step(project)], lines=[tell], notes=notes,
+        show = NextStep(show_layout.ShowLayout.name, ["--project", str(whole(project)), "--surface", edit["surface"]],
+                        words.SHOW_WHY, (READS,), False)
+        return OperationResult(data, [], next=[show, build_step(project)], lines=[tell], notes=notes,
                                headline=Headline(WRITTEN_HEADLINE, Headline.of_status(OK)))
 # --- end MVP ---

@@ -413,10 +413,10 @@ class TheBreadboardAreaTest(unittest.TestCase):
     #: The thirty-six modules of the area, by the names of its page (`areas/breadboard.md`); `part_shape` came in W6-D3b,
     #: `before_power` in P826, `svg_diagram` in P945, `picture_check` and `picture_makers` in P946, `feature_check`,
     #: `feature_measure` and `features_picture` in P956, `spacing`, `wire_routing` and `part_captions` in P953, `board_marks`, `wire_pills`, `breadboard_scene` and `label_measure` in P969,
-    #: `pixels` and `wokwi_diagram` in P1357, `planned_layout`, `breadboard_kind` and `json_scene` in P1237, `part_footprint`
+    #: `pixels` and `wokwi_diagram` in P1357, `planned_layout`, `breadboard_kind` and `breadboard_json_scene` in P1237, `part_footprint`
     #: and `place_rules` in P1237 L2, `kept_edits` in L3, `family_drawings` in P1467 F1.
-    MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_kind", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "family_drawings", "feature_check",
-               "feature_measure", "features_picture", "json_scene", "kept_edits", "kept_moves", "label_measure", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails", "sheet", "spacing",
+    MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_json_scene", "breadboard_kind", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "family_drawings", "feature_check",
+               "feature_measure", "features_picture", "kept_edits", "kept_moves", "label_measure", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails", "sheet", "spacing",
                "svg_diagram", "tabbed_page", "wire_pills", "wire_routing", "wiring_steps", "wokwi_diagram"]
 
     def test_scripts_holds_the_cli_and_no_breadboard_library_module(self):
@@ -755,7 +755,7 @@ class TheLayoutAreaTest(unittest.TestCase):
     imports the top (design.md's import direction)."""
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
     #: The library, which imports spark.core and the layout only, and no module of the top; `layout_edits` came in L3.
-    LIBRARY = ["connected", "footprint", "joins", "layout_codes", "layout_edits", "placement", "surface", "surface_kind"]
+    LIBRARY = ["connected", "footprint", "joins", "json_scene", "layout_codes", "layout_edits", "placement", "surface", "surface_kind"]
     #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction);
     #: `edit_layout` came in L3.
     TOP = ["edit_layout", "kind_for", "layout_operations", "show_layout"]
