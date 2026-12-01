@@ -70,13 +70,15 @@ The PO's boards: DigiKey lists the FIT0193 "ProtoBoard Pro - Double Sided" as pl
 5 x 7 cm boards are plated is not read (H: most boards of that look are).
 
 What it means for spark (H, from the geometry): on a plated board, a hole is one point on both faces. Two trails that
-run hole to hole on the grid and cross must share a hole, so they short on either face. A second face of bare trails
-therefore gives no crossing that spark's `jumper` kind does not already give. The real gain of a second face is:
+run hole to hole along the grid and cross must share a hole, so they short on either face. P1352's council keeps
+trails on the grid, "never diagonally" (E `docs/discovery/2026-11-28-perfboard-step/council/tech-lead.md:29`). Two
+diagonal trails, one on each face, can cross without a shared hole, but spark draws none. So a second face of bare
+trails gives no crossing that spark's `jumper` kind does not already give. The real gain of a second face is:
 
 - Room for bodies: a part on the back can lie under a part on the front, where no pin needs the hole.
 - Room for wires that lie over holes without touching them, such as an insulated jumper on the back, under the board.
-- Room in height: a part on taller headers above another part (the console's display, the PO's Q13 answer of
-  2026-11-29).
+- Room in height: a part on taller headers above another part (the console's display. That is the PO's Q13 answer of
+  2026-11-29, about 15:49 CET, which spark-main recorded. It is not in the tree).
 
 On a board that is not plated, the two pads of one hole are two points until a leg or a wire joins them. That is a
 different model, and the proposed MVP of two faces refuses it.
@@ -85,22 +87,22 @@ different model, and the proposed MVP of two faces refuses it.
 
 - A placed part has a surface id, a hole and a turn, and no face. E `layout_edits.PartEdit = (part, pin, hole, turn)`
   (`scripts/spark/layout/layout_edits.py:30`). The scene's `parts[]` holds `id`, `step`, `turn`, `pins`
-  (`scripts/spark/layout/surface_kind.py:62`).
+  (`scripts/spark/layout/surface_kind.py:55`).
 - One ledger holds every claim. A pin's hole and a hole under a body are claimed alike, so a body takes its holes on
-  both faces. E `placement.claim_place` (`scripts/spark/layout/placement.py:70`), `HoleLedger`
+  both faces. E `placement.claim_place` (`scripts/spark/layout/placement.py:69`, the check at `:85`), `HoleLedger`
   (`scripts/spark/layout/surface.py:44`).
 - A footprint has four turns and no mirror. E `footprint.TURNS = (0, 90, 180, 270)`
-  (`scripts/spark/layout/footprint.py:12`). A part on the back is a mirror image, so it needs the mirror.
+  (`scripts/spark/layout/footprint.py:11`). A part on the back is a mirror image, so it needs the mirror.
 - A join has a kind (`jumper`, `bare-wire`, `bridge`), its holes and its ends, and no face. E
   `scripts/spark/layout/joins.py:5` to `:13`. The face is implied by the kind today: P1359's legend says "Solder trail, on
   the back".
 - `JoinRouter` is a Strategy, and a member "can take other holes, pick another kind, or give more or fewer joins". E
-  `scripts/spark/layout/joins.py:16`. So a second router is a new member, not a new seam.
+  `scripts/spark/layout/joins.py:21`. So a second router is a new member, not a new seam.
 - When a key is added, the scene's schema keeps its number. E `surface_kind.SCHEMA` comment
   (`scripts/spark/layout/surface_kind.py:12`). The layout record reader refuses an unknown key (design decision 22),
   so an older spark refuses a record with `face` and says to update.
 - "face" is already a spark word for the same idea on a module: a header on the module's front or back. E
-  `OneRowHeaderPlacer.FRONT`, `.BACK` (`scripts/spark/breadboard/part_shape.py:259`, `:308`). KiCad uses front and
+  `OneRowHeaderPlacer.FRONT`, `.BACK` (`scripts/spark/breadboard/part_shape.py:249`). KiCad uses front and
   back too (`F.Cu`, `B.Cu`, a footprint flipped to the back). So `face: front | back` is one word for one thing, from
   perfboard to PCB.
 - Several boards: P1367 [#1960](https://github.com/xmejkal/spark/issues/1960) answered most of it (delegated, the PO's
@@ -109,7 +111,7 @@ different model, and the proposed MVP of two faces refuses it.
   project folders (P318). E [the P1367 summary](../2026-11-28-p1367-more-boards/README.md).
 - No record holds a 3D body, and 3 of 40 records hold a body height as a field. E
   [P1197 brief, C1](../2026-11-26-p1197-3d/brief.md). The viewer draws SVG and uses no WebGL. E `screens/src`
-  (no `three`, no `WebGL`), `screens/app` is 20 KB.
+  (no `three`, no `WebGL`), `screens/app/viewer.html` is 14,265 bytes.
 
 ## 3. The proposed model
 
@@ -120,16 +122,25 @@ A placed part's address grows from (surface, hole, turn) to (surface, face, hole
 | surface id | `breadboard`, later `perfboard`, `perfboard-2` | unchanged | the one surface |
 | face | none | `front` or `back` | `front` for a part, and a join's face from its kind |
 | hole, turn | exist | the turn reads the face: a back part is mirrored, so 8 shapes, not 4 | turn as today |
-| height band | none | `z_from_mm`, `z_to_mm` above the face, from the record and the mount | flat on the face, the record's height or "not known" |
+| height band | none | `z_min_mm`, `z_max_mm`, the names P1197 chose (its Q14): z is 0 at the face, up is positive, and a socket height is its own fact | flat on the face, the record's height or "not known" |
 
 The ledger keeps two sorts of claim (proposed):
 
 - A hole claim: a pin, or a soldered end of a join. On a plated board it holds the hole on both faces.
 - A cover claim: a body, or a wire that lies over holes without touching them. It holds a cell on one face and in one
   height band. When two cover claims have the same face and their bands overlap, they meet.
+- A hole claim and a cover claim on the same hole meet on both faces, because a pin's leg comes out on both. The one
+  exception is a band that starts above what stands in the hole, such as the display on taller headers above the
+  FireBeetle.
 
-With one face and no heights, every cover claim is on the front and flat. Then the ledger refuses exactly what it
-refuses today, so the golden files stay byte for byte (H, to prove in the build).
+With one face and no heights, every cover claim is on the front and flat. Then the ledger refuses what `_taken`
+refuses today: a pin's hole or a hole under a body (`placement.py:85`). So the golden files stay byte for byte (H, to
+prove in the build).
+
+The scene's `holes[].taken_by` holds one object per hole (`surface_kind.py:53`). A hole under a front body and a back
+body needs two. So `taken_by` keeps today's meaning (the hole claim, or the front body), and a new key
+`holes[].covers` lists each cover claim with its part, face and band. A key added keeps schema 1. Giving `taken_by` a
+second meaning instead raises the schema (`surface_kind.py:11`).
 
 The connected-groups check needs no change on a plated board: a hole is one point. A board that is not plated says so
 with `plated: false` on its record. Until a project needs it, the two-face router refuses that board with a code.
@@ -142,27 +153,29 @@ with `plated: false` on its record. Until a project needs it, the two-face route
 | `Footprint` | 4 turns | a mirror for the back: `holes_of(turn, pin, face)` | unchanged |
 | `HoleLedger` | one sort of claim | hole claims and cover claims (face, band) | one ledger per surface |
 | `PartEdit`, layout record | `part pin hole turn` | `+ face`, a key the reader learns | a surface id, exists |
-| `Join` | `kind holes ends` | `+ face`, which the kind no longer implies | per surface, and a cable is two legs and a connector |
+| `Join` | `kind holes ends` | `+ face`, which the kind no longer implies | per surface. Whether the connector between two surfaces is a part is open (P1367) |
 | `JoinRouter` | the one-face member | a second member, chosen by the setting | per surface |
 | placer | front only | the front first, then the back | splits with the fewest wires across (P1373) |
-| scene, schema 1 | `parts[]`, `joins[]` | `+ face`, `+ z_from_mm`, `z_to_mm` | `surface.id`, exists |
+| scene, schema 1 | `parts[]`, `joins[]`, `holes[].taken_by` | `+ face`, `+ z_min_mm`, `z_max_mm`, `+ holes[].covers` | `surface.id`, exists |
 | sheet | one solder side | the order changes: back parts are soldered from the front, so they go first, and a step says "turn the board over" | a section per surface |
 | checks | same pins | heat note for plated joints (H), height clearance in the case | across surfaces, its keys qualified (P1367 D5) |
 | PCB (later) | front copper | `face` maps to `F.Cu` and `B.Cu`, and a part to the back layer | one board per folder |
 
-The settings (proposed names, each on the settings layer of P1194 #1740):
+The settings (proposed names with hyphens, as P1352's design writes them, each on the settings layer of P1194 #1740):
 
-- `perfboard.join_faces`: `back` (default, the MVP) or `both`. With `both`, the second router can put a jumper or a
+- `perfboard-join-faces`: `back` (default, the MVP) or `both`. With `both`, the second router can put a jumper or a
   trail on the front.
-- `perfboard.part_faces`: `front` (default) or `both`. With `both`, the placer can put a part on the back.
-- `perfboard.board_mount` exists (P1352 D8) and becomes the first source of a height band.
+- `perfboard-part-faces`: `front` (default) or `both`. With `both`, the placer can put a part on the back.
+- `perfboard-board-mount` is designed (P1352 D8, design.md:385, written with hyphens there) and becomes the first
+  source of a part's socket height, a fact apart from its body's band.
 
 ## 5. What we would miss: screens and steps
 
 - The editors (LayoutEditor, the perfboard editor): a face switch for the view, a "move to the back" action on a part,
   and a back part drawn faintly from the front.
-- The viewer: Turn over exists (ViewerPerfboard). It shows the back parts and the back joins at full strength, mirrored
-  (D13 of P1352).
+- The viewer: the canvas artboard ViewerPerfboard (design only, not in the tree) draws Turn over. It then shows the
+  back parts and the back joins at full strength, mirrored left to right, as the PO turns a board "Like a page" (P1352
+  D13).
 - The refusal that says by how much (P1372 #1966) gains one offer: "route on both faces" or "parts on both faces", with
   the setting it turns on.
 - The settings screen shows the two settings with their defaults.
@@ -191,7 +204,7 @@ What gets worse or costs (E where cited, else H):
 - Labels: SVG text is crisp, selectable and readable by a screen reader. Text in WebGL is a texture or an overlay.
 - Tests: the breadboard's golden files compare bytes (9 of 9). A WebGL picture needs screenshot comparison with a
   tolerance, and headless WebGL needs a software renderer.
-- Size: the viewer App is 20 KB today. three.js adds several hundred KB (H, not measured), in every MCP App load.
+- Size: the viewer App is about 14 KB today. three.js adds several hundred KB (H, not measured), in every MCP App load.
 - The paper sheet and the Wokwi diagram stay 2D whatever the screen draws.
 - Claude reads the scene JSON, not the picture, so 3D changes nothing for Claude as long as the scene stays the
   contract.
@@ -210,9 +223,11 @@ Proposed, smallest first:
 
 1. Nothing in code before a project needs two faces, except the words: a words.md row for `face` and `height band`, and
    this finding linked from P1367 and P1352.
-2. When the perfboard's layout record is written (P1352's PR 11 or its successor), add `face` with the default `front`.
-   The reader learns the key now, so a later record with `face` is no schema change.
-3. When the scene gains mm (P1352's PR 8), add `face` and the height band to `parts[]` and `joins[]` at the same time.
+2. The layout record is built (P1237 L3, P1352's PR 11), and its reader refuses an unknown key. With the first PR that
+   writes a perfboard entry, the reader learns an optional `face`, default `front`. A later record with `face` is then
+   no schema change.
+3. P1352's PR 19, "The perfboard's two faces, with each hole's point in the scene", is the stage where `face`, the
+   band and `holes[].covers` enter the scene. The scene still gives `at` in px today (`docs/guide/agents/layout.md:23`).
 4. Later, on a project that does not fit (P1372's offer): the cover claims in the ledger, the mirror in `Footprint`,
    the second `JoinRouter` member and the two settings.
 5. Later: the three.js renderer as a second Strategy (P1475).
