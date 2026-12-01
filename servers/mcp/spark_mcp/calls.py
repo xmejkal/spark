@@ -20,7 +20,7 @@ from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
 #: gets APP_FOR and APP_SAYS.
-ALLOW = ("show-layout", "edit-layout")
+ALLOW = ("show-layout", "edit-layout", "add-surface")
 #: The App that draws an Operation's answer, by Operation: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
 #: server edits both and nothing else.
 APP_FOR = {"show-layout": "ui://spark/viewer.html"}

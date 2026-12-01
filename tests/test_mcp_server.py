@@ -41,6 +41,7 @@ from spark.core.operation import DELETES, FETCHES, READS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
 from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
 from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
+from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 
@@ -108,7 +109,7 @@ class HttpTransportSettingsTest(unittest.TestCase):
 class SparkSideTest(ScratchStore):
     def test_the_list_is_exactly_the_allow_list_with_the_catalogue_s_own_words(self):
         tools = calls.listed()
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout"])
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "add-surface"])
         self.assertEqual(tools[0]["description"], summary_of(ShowLayout) + " " + calls.APP_SAYS["show-layout"])
         self.assertTrue(tools[0]["description"].endswith("and plays its steps."))
         self.assertEqual(tools[0]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
@@ -126,6 +127,27 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "surface", "part", "pin", "hole", "turn", "clear", "dry_run"]))
         self.assertEqual(tool["inputSchema"]["required"], ["project"])
         self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
+
+    def test_add_surface_is_listed_with_write_hints_for_the_model_only_and_its_write_next_is_served(self):
+        tool = calls.listed()[2]
+        self.assertEqual((tool["name"], tool["description"]), ("add-surface", summary_of(AddSurface)))
+        self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "record", "surface", "dry_run"]))
+        self.assertEqual(tool["inputSchema"]["required"], ["project"])
+        _, structured, _ = calls.result_of("add-surface", {"project": str(GOLDEN)})
+        self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+        self.assertTrue(tool["annotations"]["destructiveHint"])
+        self.assertEqual(tool["_meta"], {"ui": {"visibility": ["model"]}})
+        copy = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, copy)
+        (copy / "parts").mkdir(exist_ok=True)
+        shutil.copy(ROOT / "tests" / "data" / "perfboard" / "dfrobot-fit0193.json", copy / "parts")
+        _, structured, is_error = calls.result_of("add-surface", {"project": str(copy), "record": "dfrobot-fit0193", "dry_run": True})
+        self.assertFalse(is_error)
+        self.assertEqual(structured["next"][0]["op"], "add-surface")
+        self.assertIn(structured["next"][0]["op"], calls.ALLOW)
+        _, structured, _ = calls.result_of("add-surface", {"project": str(copy), "record": "dfrobot-fit0193"})
+        self.assertEqual((structured["data"]["written"], structured["next"][0]["op"]), (True, "show-layout"))
+        self.assertIn(structured["next"][0]["op"], calls.ALLOW)
 
     def test_a_tool_that_is_not_read_only_is_for_the_model_only_and_a_read_is_not_restricted(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
@@ -575,7 +597,7 @@ class RoundTripTest(ScratchStore):
 
     def test_tools_list_holds_both_tools_and_only_show_layout_has_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout"])
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "add-surface"])
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
         self.assertNotIn("resourceUri", tools[1]["_meta"]["ui"])

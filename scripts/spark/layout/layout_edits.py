@@ -55,6 +55,10 @@ class LayoutEdits:
         entry = self.surfaces.get(surface)
         return entry.parts if entry else ()
 
+    def with_surface(self, surface, kind, record):
+        """The record with a new entry `surface` of `kind` for the board `record`, holding no part edit."""
+        return LayoutEdits(dict(self.surfaces, **{surface: SurfaceEdits(kind, record, ())}))
+
     def with_part(self, surface, kind, edit):
         """The record with `edit` last in its surface's entry, the part's older edit dropped first."""
         entry = self.surfaces.get(surface) or SurfaceEdits(kind, None, ())

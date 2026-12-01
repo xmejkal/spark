@@ -758,11 +758,12 @@ class TheLayoutAreaTest(unittest.TestCase):
     LIBRARY = ["connected", "footprint", "joins", "json_scene", "layout_codes", "layout_edits", "placement", "surface", "surface_kind"]
     #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction);
     #: `edit_layout` came in L3.
-    TOP = ["edit_layout", "kind_for", "layout_operations", "show_layout"]
+    TOP = ["add_surface", "edit_layout", "kind_for", "layout_operations", "show_layout"]
     MODULES = sorted(LIBRARY + TOP)
     #: What each top module may import, by package under spark. A kind joins kind_for's before kind_for imports it.
     TOP_IMPORTS = {"kind_for": {"core", "layout", "breadboard", "perfboard"}, "show_layout": {"core", "layout", "records"},
-                   "layout_operations": {"layout"}, "edit_layout": {"core", "layout", "records", "flow"}}
+                   "layout_operations": {"layout"}, "edit_layout": {"core", "layout", "records", "flow"},
+                   "add_surface": {"core", "layout", "records", "sourcing", "flow"}}
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         modules = sorted(path.stem for path in self.LAYOUT.glob("*.py") if path.name != "__init__.py")

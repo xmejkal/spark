@@ -31,6 +31,7 @@ from spark.core.result import Finding  # noqa: E402
 from spark.layout import layout_operations, surface_kind  # noqa: E402
 from spark.layout.kind_for import kind_for, surface_of  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
+from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind, SurfaceRef  # noqa: E402
@@ -136,7 +137,7 @@ class TheOperationTest(unittest.TestCase):
         self.assertIs(ShowLayout().data_schema(), surface_kind.SCENE_SCHEMA)
         self.assertIs(operation_catalogue.CATALOGUE["show-layout"], ShowLayout)
         # P1237 L3: the table gains edit-layout, which test_operation_catalogue asks of every Operation
-        self.assertEqual(layout_operations.OPERATIONS, {"show-layout": ShowLayout, "edit-layout": EditLayout})
+        self.assertEqual(layout_operations.OPERATIONS, {"show-layout": ShowLayout, "edit-layout": EditLayout, "add-surface": AddSurface})
 
 
 class TheTextViewWhenItStopsTest(unittest.TestCase):
