@@ -11,8 +11,8 @@ from spark.breadboard.part_pictures import SVG_NAMESPACE
 from spark.breadboard.pixels import round_px
 
 # --- MVP ---
-#: Value: the picture's colours.
-COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4"}
+#: Value: the picture's colours: the `label` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
+COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c"}
 
 
 class SvgPerfboardDiagram:
@@ -47,7 +47,7 @@ class SvgPerfboardDiagram:
 
     def _marks(self, root, surface):
         """The row letters at the left, the column numbers above the first row and below the last, and each rail's sign."""
-        marks = _element(root, "g", fill=COLORS["mark"], **{"font-size": self.FONT_PX, "text-anchor": "middle"})
+        marks = _element(root, "g", fill=COLORS["label"], **{"font-size": self.FONT_PX, "text-anchor": "middle"})
         pads = [hole for hole in surface.holes if hole.column]
         for hole in (hole for hole in pads if hole.column == 1):
             _element(marks, "text", hole.group[0], x=-self.MARGIN_PX / 2, y=hole.y + self.FONT_PX / 3)
@@ -60,7 +60,7 @@ class SvgPerfboardDiagram:
         for sign, rail in (("+", "+1"), ("-", "-1")):
             first = next((hole for hole in surface.holes if hole.name == rail), None)
             if first is not None:
-                _element(marks, "text", sign, x=first.x - surface.pitch, y=first.y + self.FONT_PX / 3)
+                _element(marks, "text", sign, x=first.x - surface.pitch, y=first.y + self.FONT_PX / 3, fill=COLORS["mark"])
 
     def _numbered(self, column):
         return column == 1 or column % self.NUMBERS_EVERY == 0
