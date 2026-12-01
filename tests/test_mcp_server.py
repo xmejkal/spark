@@ -33,6 +33,7 @@ from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.core.operation import DELETES, FETCHES, READS, WRITES  # noqa: E402
+from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
 from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
 from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
@@ -64,6 +65,35 @@ class ScratchStore(unittest.TestCase):
         before = os.environ.get("SPARK_HOME")
         os.environ["SPARK_HOME"] = self.store.name
         self.addCleanup(lambda: os.environ.pop("SPARK_HOME", None) if before is None else os.environ.update(SPARK_HOME=before))
+
+
+class HttpTransportSettingsTest(unittest.TestCase):
+    """P1451: the rules of the HTTP transport, with no SDK."""
+
+    def test_a_loopback_host_has_no_refusal_and_any_other_gets_the_sentence(self):
+        for host in HttpTransportSettings.LOOPBACK:
+            self.assertIsNone(HttpTransportSettings(host=host).refusal(), host)
+        for host in ("0.0.0.0", "192.168.1.10", "example.com"):
+            self.assertIn("binds only to 127.0.0.1", HttpTransportSettings(host=host).refusal(), host)
+
+    def test_two_settings_have_different_secret_paths_of_at_least_32_characters(self):
+        first, second = HttpTransportSettings(), HttpTransportSettings()
+        self.assertNotEqual(first.path, second.path)
+        self.assertTrue(first.path.startswith("/") and first.path.endswith("/mcp"))
+        self.assertGreaterEqual(len(first.path) - len("//mcp"), 32)
+
+    def test_a_given_secret_is_in_the_path(self):
+        self.assertEqual(HttpTransportSettings(secret="abc").path, "/abc/mcp")
+
+    def test_allowed_hosts_are_the_loopback_list_plus_the_given_hosts_in_order(self):
+        loopback = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+        self.assertEqual(HttpTransportSettings().allowed_hosts(), loopback)
+        self.assertEqual(HttpTransportSettings(allowed_hosts=("a.example", "b.example")).allowed_hosts(), loopback + ["a.example", "b.example"])
+
+    def test_the_urls(self):
+        settings = HttpTransportSettings(port=4000, secret="abc")
+        self.assertEqual(settings.local_url(), "http://127.0.0.1:4000/abc/mcp")
+        self.assertEqual(settings.connector_url("x.example"), "https://x.example/abc/mcp")
 
 
 class SparkSideTest(ScratchStore):

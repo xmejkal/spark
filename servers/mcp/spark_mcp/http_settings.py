@@ -1,0 +1,38 @@
+"""The rules of the MCP server's second transport, Streamable HTTP (P1451), with no SDK: `McpRunPolicy` holds the rules of a
+call, this holds the rules of the address. It serves loopback only, because it has no auth yet. Its one guard against a
+tunnel is the secret path, new on each start. The SDK's Host check is a DNS-rebinding guard, not a tunnel guard."""
+
+import secrets
+
+#: The SDK's own loopback list (mcp/server/lowlevel/server.py), which `allowed_hosts` extends.
+LOOPBACK_PATTERNS = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+
+
+class HttpTransportSettings:
+    LOOPBACK = ("127.0.0.1", "localhost", "::1")
+
+    def __init__(self, host="127.0.0.1", port=3917, allowed_hosts=(), secret=None):
+        self.host = host
+        self.port = port
+        self.extra_hosts = tuple(allowed_hosts)
+        self.secret = secrets.token_urlsafe(24) if secret is None else secret
+
+    def refusal(self):
+        """None for a loopback host, else the one sentence that says why no other address is served."""
+        if self.host in self.LOOPBACK:
+            return None
+        return ("spark's MCP server binds only to 127.0.0.1, localhost or ::1. It has no auth yet, so it serves no other address. "
+                "Run a tunnel to reach it from claude.ai (servers/mcp/README.md)")
+
+    @property
+    def path(self):
+        return "/" + self.secret + "/mcp"
+
+    def allowed_hosts(self):
+        return LOOPBACK_PATTERNS + list(self.extra_hosts)
+
+    def local_url(self):
+        return "http://127.0.0.1:%d%s" % (self.port, self.path)
+
+    def connector_url(self, host):
+        return "https://%s%s" % (host, self.path)
