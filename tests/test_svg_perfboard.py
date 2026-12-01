@@ -63,8 +63,20 @@ class TheDiagramTest(unittest.TestCase):
         self.assertEqual([word for word in words if word.isalpha() and word.islower()], [chr(97 + i) for i in range(26)])
         self.assertEqual([word for word in words if word.isdigit()], ["1", "5", "10", "15", "20", "25", "30", "35"] * 2)
 
-    def test_the_rails_are_signed(self):
-        self.assertIn("+", [text.text for text in self.root.iter(NS + "text")])
+    def test_each_rail_is_signed_at_both_ends_by_its_first_and_last_hole(self):
+        signs = sorted((text.text, float(text.get("x"))) for text in self.root.iter(NS + "text") if text.text in ("+", "-"))
+        by_name = {hole.name: hole for hole in self.surface.holes}
+        pitch = self.surface.pitch
+        expected = sorted([("+", round(by_name["+1"].x - pitch, 3)), ("+", round(by_name["+34"].x + pitch, 3)),
+                           ("-", round(by_name["-1"].x - pitch, 3)), ("-", round(by_name["-34"].x + pitch, 3))])
+        self.assertEqual(signs, expected)
+
+    def test_a_rail_with_another_name_is_signed_too(self):
+        other = json.loads(json.dumps(RECORD))
+        for rail, name in zip(other["facts"]["holes"]["value"]["rails"], ("VCC", "GND")):
+            rail["name"] = name
+        root = ElementTree.fromstring(self.diagram.text(PerfboardSurfaceMaker().make(other)))
+        self.assertEqual(sorted(text.text for text in root.iter(NS + "text") if text.text in ("VCC", "GND")), ["GND", "GND", "VCC", "VCC"])
 
     def test_the_same_surface_gives_the_same_bytes(self):
         self.assertEqual(self.diagram.text(PerfboardSurfaceMaker().make(RECORD)), self.text)
@@ -76,7 +88,9 @@ class TheDiagramTest(unittest.TestCase):
         bare = {key: value for key, value in RECORD.items() if key != "body_mm"}
         surface = PerfboardSurfaceMaker().make(bare)
         root = ElementTree.fromstring(self.diagram.text(surface))
-        self.assertGreater(float(body_of(root).get("width")), max(hole.x for hole in surface.holes))
+        body = body_of(root)
+        self.assertAlmostEqual(float(body.get("width")), max(hole.x for hole in surface.holes) + 5.55 * PX_PER_MM, places=2)
+        self.assertAlmostEqual(float(body.get("height")), max(hole.y for hole in surface.holes) + 3.21 * PX_PER_MM, places=2)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "0889688b54de7cb9c7e2fd784f834745f3fb31ac7322bdac34b64173a06140b3",
+  "bundle": "87b3b6635582313f182cbf67003f79f313335c39371d915cafdb4e248a4d4cfb",
   "sources": {
     "src/app.ts": "dedf84df70cfa244addd6455b6155a15cd9269295d785e07693c0bfc958e9847",
     "src/envelope.ts": "8f273c90730f45d6c0a223d13b4c75cb1ed4e78ac831e00495d72c52bd87f000",
@@ -11,7 +11,7 @@
     "src/screen.ts": "88dcea3e9dcb00188b776c91f7bf45fecdcea0041f40b6bd0920849fa433749d",
     "src/viewer.ts": "c26c272d87890984655cbe67deefd8c283ec194e49bb277cce2c4d620875d088",
     "src/words_box.ts": "47528e991008fa10d9159e0949ac9b3b17ca71e050f9913fac48fc8fef1fc41d",
-    "shells/app.html": "28af211dbe866d40c7c3d6791e3f69f84b90f071e3b4a4f1a030621f411d830a",
+    "shells/app.html": "65f26d5a8ab11691a4b532aa3619887144a025e035c9fa1083cb8c5ea2ea07df",
     "build_app.ts": "084dc9509eaaa086114d5ec8a91c66fc8f6acf12d1fc1d0f84d8c65fce9ad388"
   },
   "packages": []

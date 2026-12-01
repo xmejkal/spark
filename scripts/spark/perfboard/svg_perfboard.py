@@ -46,7 +46,7 @@ class SvgPerfboardDiagram:
         return ElementTree.tostring(root, encoding="unicode")
 
     def _marks(self, root, surface):
-        """The row letters at the left, the column numbers above the first row and below the last, and each rail's sign."""
+        """The row letters at the left, the column numbers above the first row and below the last, and each rail's sign at both ends (the rail's first and last hole)."""
         marks = _element(root, "g", fill=COLORS["label"], **{"font-size": self.FONT_PX, "text-anchor": "middle"})
         pads = [hole for hole in surface.holes if hole.column]
         for hole in (hole for hole in pads if hole.column == 1):
@@ -57,10 +57,13 @@ class SvgPerfboardDiagram:
         for edge, y in ((numbered, -self.MARGIN_PX / 4), (low, surface.body.height + self.MARGIN_PX / 2)):
             for hole in edge:
                 _element(marks, "text", str(hole.column), x=hole.x, y=y)
-        for sign, rail in (("+", "+1"), ("-", "-1")):
-            first = next((hole for hole in surface.holes if hole.name == rail), None)
-            if first is not None:
-                _element(marks, "text", sign, x=first.x - surface.pitch, y=first.y + self.FONT_PX / 3, fill=COLORS["mark"])
+        rails = {}
+        for hole in surface.holes:
+            if not hole.column:
+                rails.setdefault(hole.name.rstrip("0123456789"), []).append(hole)
+        for sign, holes in rails.items():
+            for hole, side in ((holes[0], -1), (holes[-1], 1)):
+                _element(marks, "text", sign, x=hole.x + side * surface.pitch, y=hole.y + self.FONT_PX / 3, fill=COLORS["mark"])
 
     def _numbered(self, column):
         return column == 1 or column % self.NUMBERS_EVERY == 0

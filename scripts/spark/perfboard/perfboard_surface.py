@@ -54,16 +54,16 @@ class PerfboardSurfaceMaker:
                       (round((x - least_x) / pitch_mm), round((y - least_y) / pitch_mm)))
                  for name, column, x, y in rows]
         return PerfboardSurface(holes, record["id"], record.get("name", record["id"]), PadGrid(grid["columns"], grid["rows"]),
-                                self._body(record, holes, least_x))
+                                self._body(record, holes, (least_x, least_y)))
 
     @classmethod
-    def _body(cls, record, holes, margin_mm):
-        """The body in px: the record's `body_mm`, or, when it has none, the holes' extent with the first hole's margin round it."""
+    def _body(cls, record, holes, margins_mm):
+        """The body in px: the record's `body_mm`, or, when it has none, the holes' extent with the first hole's margins (left, top) at the right and the bottom."""
         body = record.get("body_mm")
         if isinstance(body, dict) and cls._is_number(body.get("width")) and cls._is_number(body.get("height")):
             return BodySize(body["width"] * PX_PER_MM, body["height"] * PX_PER_MM)
-        margin = margin_mm * PX_PER_MM
-        return BodySize(max(hole.x for hole in holes) + margin, max(hole.y for hole in holes) + margin)
+        right, bottom = (margin * PX_PER_MM for margin in margins_mm)
+        return BodySize(max(hole.x for hole in holes) + right, max(hole.y for hole in holes) + bottom)
 
     @classmethod
     def _facts(cls, record):
