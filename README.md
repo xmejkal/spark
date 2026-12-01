@@ -26,6 +26,25 @@ and a 3D model.
 spark is for a hobbyist with an ESP32 dev board and a drawer of modules, not for chip-down boards made in volume. The
 vision is the product owner's, in his words, in [scrum/VISION.md](scrum/VISION.md).
 
+## Where it stands
+
+spark is at version 0.9.0, an MVP that is not launched. Measured on 2026-12-01 with `git`, `gh` and the code:
+
+| fact | count | how it was counted |
+| --- | --- | --- |
+| days since the first commit | 69 (2026-09-23) | `git log --reverse` |
+| commits on `main` | 5,469 | `git rev-list --count HEAD` |
+| merged pull requests | 698 | `gh pr list --state merged` |
+| issues filed, of them open | 1,453, 747 | `gh issue list`, `tools/board.py status` |
+| Operations in the catalogue | 58, in 10 areas | `len(CATALOGUE)` in `spark.operation_catalogue` |
+| Python test functions | 8,266 | `def test_` in `tests/` |
+| mutation rows | 5,946, in 499 files | `tests/mutations/*.json` |
+| rows files of review findings | 302 | `docs/observations/rows/` |
+
+The basic journey runs: a goal in words becomes needs, parts, a requirements file, a board that builds, a breadboard
+sheet, checks, a Wokwi simulation and a flash to the board. Some steps work only in part.
+[What works today](#what-works-today) gives each step's status, with the date of the run that proved it.
+
 ## spark in 60 seconds
 
 Name the dev board and the parts in `requirements.json`:
