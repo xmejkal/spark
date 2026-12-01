@@ -176,7 +176,7 @@ class TheJumpersTest(unittest.TestCase):
         pads = {hole.name: hole for hole in cls.surface.holes}
         cls.trail = Trail("bridge", (pads["a1"], pads["a2"]), ("A", "B"), 6)
         cls.jumper = JumperWire("jumper", (pads["c3"], pads["f9"]), ("C", "D"), 7)
-        cls.root = ElementTree.fromstring(SvgPerfboardDiagram().text(cls.surface, (), (cls.trail, cls.jumper)))
+        cls.root = ElementTree.fromstring(SvgPerfboardDiagram().text(cls.surface, (), (cls.jumper, cls.trail)))
 
     def test_a_jumper_is_one_faint_dashed_line_from_joint_to_joint_with_its_step_and_its_colour(self):
         group, = [one for one in self.root.iter(NS + "g") if one.get("class") == "jumper"]
