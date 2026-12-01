@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1507: an unknown hole's fix names no hole that stands (test_edit_layout.TheUnknownHoleWordsTest.test_the_hole_it_suggests_is_free_and_stands_as_the_edit)",
+  "find": "        if refusal is not None and refusal.code == HOLE_UNKNOWN:",
+  "replace": "        if False and refusal.code == HOLE_UNKNOWN:"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1507: the holes are tried farthest first, so the hole is far from the one named (test_edit_layout.TheUnknownHoleWordsTest.test_the_hole_it_suggests_is_free_and_stands_as_the_edit)",
+  "find": "for _, name in sorted(free)[:MOST_TRIES]:",
+  "replace": "for _, name in sorted(free, reverse=True)[:MOST_TRIES]:"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1507: a hole is named without asking the plan whether it stands (test_edit_layout.TheUnknownHoleWordsTest.test_the_hole_it_suggests_is_free_and_stands_as_the_edit)",
+  "find": "            if why_not_standing(kind, edit[\"part\"], before, after) is None:\n                fix = words.HOLE_THAT_STANDS",
+  "replace": "            if True:\n                fix = words.HOLE_THAT_STANDS"
+ },
+ {
+  "file": "scripts/spark/layout/layout_codes.py",
+  "name": "P1507: the refusal says the edit is not kept, as a rebuild does (test_edit_layout.TheUnknownHoleWordsTest.test_it_does_not_say_the_edit_is_not_kept_when_an_earlier_edit_is_kept)",
+  "find": "this edit is refused and the layout record is unchanged: %s",
+  "replace": "your layout edit is not kept, so spark placed it: %s"
+ },
+ {
+  "file": "scripts/spark/layout/layout_codes.py",
+  "name": "P1507: the unknown hole's fix leaves out the valid rows (test_edit_layout.TheUnknownHoleWordsTest.test_it_names_the_valid_rows)",
+  "find": "; the rows are a to e on the top half t and f to j on the \"\n                    \"bottom half b\"",
+  "replace": "\""
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1508: a kept edit's next is the build only, which the MCP server does not serve (test_edit_layout.AWriteTest.test_its_tell_its_note_and_its_next_the_build, test_mcp_server)",
+  "find": "next=[show, build_step(project)]",
+  "replace": "next=[build_step(project)]"
+ },
+ {
+  "file": "scripts/spark/core/renderers.py",
+  "name": "P1508: a show-layout step has no script, so it prints show-layout.py (test_edit_layout.AWriteTest.test_its_first_next_is_show_layout_and_runs_as_layout_py_with_the_kept_edit)",
+  "find": "\"show-layout\": \"layout.py\", ",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/layout/layout_codes.py",
+  "name": "P1508: the note says the sheet is not rebuilt, as if the picture were stale (test_edit_layout.AWriteTest.test_its_tell_its_note_and_its_next_the_build)",
+  "find": "show-layout draws this edit already; the sheet's files",
+  "replace": "The sheet's files"
+ }
+]
