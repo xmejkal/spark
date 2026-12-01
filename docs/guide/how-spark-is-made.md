@@ -182,6 +182,10 @@ caught 3 (`tools/mutate.py --ledger` counts it).
 
 ## Where it stands, in numbers
 
+![The Miro roadmap of 2026-12-01: the big scheme (the MVP, one core, LangGraph, a RAG spike) with each one's state, two quotes of the PO, the journey's eight step statuses and what is proved so far](../images/readme/miro-roadmap.png)
+
+*The roadmap on the Miro board, updated 2026-12-01: the MVP now, one core in progress, LangGraph in build, RAG left.*
+
 spark is at version 0.9.0, an MVP that is not launched. Measured on 2026-12-01 with `git`, `gh` and the code:
 
 | fact | count | how it was counted |
