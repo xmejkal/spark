@@ -93,12 +93,13 @@ edits (each part edit of .spark/layout-edits.json with kept), and view_box and s
 
 After you move a part in Wokwi and before the next build, this shows the moved part, as the next build will draw it.
 
---holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a bare perfboard's is 46 KB), and its view_box. A call for
+--holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's with its parts is 56 KB), and its view_box. A call for
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
 
 To wire the board, follow the steps in breadboard.md. To change where a part goes, run layout.py edit --dry-run first:
 its next is the one write, to .spark/layout-edits.json. --surface perfboard draws a perfboard that layout.py add put in
-that record: its bare board, every hole free (it places no part yet), and with --svg the picture of its front face: its body, its pads a1 to z36 and its two rails."""
+that record, for a project built with check_spine.py --keep: each part of the build on its pads, the board first, with one step to lay the perfboard
+and one for each part (no join yet), and with --svg the picture of its front face: its body, its pads a1 to z36, its two rails, each part and a dot on each pin."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
                  Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has; a perfboard added by layout.py add has its own)"
                           % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),

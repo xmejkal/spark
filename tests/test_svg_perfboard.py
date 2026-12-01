@@ -1,6 +1,7 @@
 """
-P1500 S1b PR 2: `SvgPerfboardDiagram`, the picture of a bare perfboard: its body, a circle for each of the 1004 holes
+P1500 S1b PR 2: `SvgPerfboardDiagram`, the picture of a perfboard: its body, a circle for each of the 1004 holes
 (936 pads and 68 rail holes), the row letters a to z and every fifth column number, at the breadboard's 9.6 px per 2.54 mm.
+P1359 S2 PR 2 adds the parts on its pads (`ThePartsTest`).
 
     SPARK_HOME=<scratch> python3 -m unittest tests.test_svg_perfboard
 """

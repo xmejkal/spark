@@ -3,8 +3,8 @@
 `layout.py show` (op `show-layout`, P1237) gives the layout the next build draws on a project's breadboard, as data:
 each part's holes and step, each join and each step. It reads the project and writes nothing. `layout.py edit`
 (op `edit-layout`, L3) keeps one part where you put it, in the layout record `.spark/layout-edits.json`; see below.
-`layout.py add` (op `add-surface`, P1500) adds a perfboard to that record as one more surface, and `show --surface ID` then draws
-the bare board; see the last section.
+`layout.py add` (op `add-surface`, P1500) adds a perfboard to that record as one more surface, and `show --surface ID` then places each part
+of the build on its pads; see the last section.
 
 ```
 python3 scripts/layout.py show --project . --json
@@ -130,13 +130,26 @@ for another `--surface`. Exit 2, `unchecked`: `record_not_a_surface` (the record
 the kinds), `no_hole_facts` (the record lacks the pitch or the grid; the fix names `parts.py --fact-set`), `no_such_part`,
 a part record that breaks the contract, `layout_record_unreadable` and its two siblings, or `bad_argument` (no `--record`).
 
-`show --surface perfboard` gives the bare board: schema 1 as above, with `surface` `{id, kind: perfboard, record: the
-board's id}`, `holes` the 936 pads `a1` to `z36` (rows `a` to `z` from the top, columns 1 to 36 from the left) and the 68
-rail holes `+1` to `+34` and `-1` to `-34`, every `taken_by` `null`, `parts` and `joins` `[]`, and one step that says to lay
-the board on the bench. A rail hole is a hole and takes no pin; each hole is its own `group`. With `--svg` the `view_box`
-and `svg` give the front face of the bare board (46 KB for the FIT0193): its body at 9.6 px per 2.54 mm, a circle for each of the 1004 holes, the
-row letters, every fifth column number and the rails' signs, with no part and no `data-step`. Exit 0, with one `notes` entry (`not_placed`: spark places no part on a
-perfboard yet, so no same-pins check ran) and two `assumptions` (the pad kind and the rails' copper are not stated). Exit 0
-means only that the board is drawn. `edit-layout` on a perfboard is refused (`part_not_in_plan`) and writes nothing, and
-a perfboard entry in the record does not stop the breadboard build. A board whose record is gone or broken is refused by
-that record's own code, never a crash.
+`show --surface perfboard` places each part of the build on the board's pads (P1359 S2): schema 1 as above, with `surface`
+`{id, kind: perfboard, record: the board's id}`, `holes` the 936 pads `a1` to `z36` (rows `a` to `z` from the top, columns
+1 to 36 from the left) and the 68 rail holes `+1` to `+34` and `-1` to `-34`, and `parts` one entry for each component of
+the build, in the catalog's order (the dev board `board`, the modules, the resistors), each with its `turn` and its pins in
+pads. A rail hole is a hole and takes no pin; each hole is its own `group`. The scale is the breadboard's, 9.6 px per 2.54 mm.
+It needs the build: a project that is not built with `--keep` is refused as the breadboard's view is, with `not_built` (exit 2;
+the board's record is read first, so a missing record is named first). `joins` is `[]`: spark plans no join on a perfboard yet.
+`steps` holds step 1, which says to lay the perfboard on the bench, then one step for each part in the order placed ("Put R1
+on the perfboard, its pins on the pads a22, a28."); each part's `step` and each of its pins' `step` is that part's step.
+Spark places a part by first fit: the first turn of 0, 90, 180 and 270 and the first pads, row by row, where every pin lies
+on a free pad, the body lies on the board and a pitch (9.6 px) from the body of every part placed before it. A part that fits
+nowhere stops the plan: exit 1, `problems`, `part_does_not_fit` (its subject is the part; the fix says to use a perfboard
+with more room), with `holes`, `parts` and `joins` `null`. A part with no drawing stops it as the breadboard's does, exit 2,
+`no_drawing_fact`; a pin the geometry does not know is `no_pin_position`. A body off the board or too near another is the one
+`body_off_bounds` of the place check, on both kinds. With `--svg` the `view_box` and `svg` give the front face (56 KB for
+button-light on the FIT0193): the board's body, a circle for each of the 1004 holes, the row letters, every fifth column number
+and the rails' signs, each part's picture as its `g.part[data-part]` (a resistor at true scale by its pins, the others filling
+Wokwi's box) and a dot on each pin with `data-part` and `data-pin`, and no `data-step`. Exit 0, with one `notes` entry
+(`not_joined_yet`: no join is planned, so no same-pins check ran) and four `assumptions` (the pad kind and the rails' copper
+are not stated, a resistor's legs are bent to Wokwi's span of 6 pitches, and a body's size is its drawing's box, not measured).
+Exit 0 means only that the parts are placed. `edit-layout` on a perfboard is refused (`edit_not_kept`, exit 1) and writes
+nothing, and a kept edit of a perfboard shows `kept` false in `edits`. A perfboard entry in the record does not stop the
+breadboard build. A board whose record is gone or broken is refused by that record's own code, never a crash.
