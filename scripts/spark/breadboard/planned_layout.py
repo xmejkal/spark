@@ -75,20 +75,27 @@ def read_build(requirements_path, circuit_path=None):
     return Read(read.design, read.circuit, read.resistors, point_lines, steps)
 
 
-def load_drawing_inputs(read):
-    """(geometry, catalog) the layout is planned on. Wokwi's own geometry for a board it measured; for a board drawn
-    from its own record, a copy that holds its part_px and spark's 63-column breadboard (P412). A module drawn from its
-    record adds its part_px to either (P945)."""
+def load_part_inputs(read):
+    """(geometry, catalog) the parts are drawn on, whatever the surface (P1359 S2): Wokwi's own geometry, with the part_px
+    of each module drawn from its record (P945), and of the board when it is drawn from its record on the whole breadboard
+    (`full_surface`, P412). It chooses no surface: the breadboard's is `load_drawing_inputs`'s."""
     wokwi = drawing.WokwiGeometry.load()
     catalog = drawing_catalog.describe_parts(read, wokwi)
     geometry = wokwi
     for drawn_type, module_px in drawing_catalog.record_parts(read).items():
         geometry = geometry.with_part(drawn_type, module_px)
-    board = read.built.board
-    part_px, _ = part_shape.find_part_px(board, part_shape.sources_for(wokwi.data["parts"]))
-    if not part_px.get("full_surface"):
+    part_px, _ = part_shape.find_part_px(read.built.board, part_shape.sources_for(wokwi.data["parts"]))
+    if part_px.get("full_surface"):
+        geometry = geometry.with_part(catalog[wiring_steps.THE_BOARD].type, part_px)
+    return geometry, catalog
+
+
+def load_drawing_inputs(read):
+    """(geometry, catalog) the layout is planned on: the part inputs, and for a board drawn from its own record, spark's
+    63-column breadboard (P412), else Wokwi's half board."""
+    geometry, catalog = load_part_inputs(read)
+    if not geometry.part(catalog[wiring_steps.THE_BOARD].type).get("full_surface"):
         return geometry, catalog
-    geometry = geometry.with_part(catalog[wiring_steps.THE_BOARD].type, part_px)
     return geometry.with_surface(drawing.BreadboardSurface.load_full()), catalog
 
 
