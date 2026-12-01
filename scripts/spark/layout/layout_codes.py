@@ -32,7 +32,8 @@ PART_NOT_IN_PLAN = Code("part_not_in_plan", "the edit names a part the plan does
                         "pick one of the parts the plan holds: %(parts)s")
 PIN_UNKNOWN = Code("pin_unknown", "the edit names a pin the part does not have", "pick one of the part's pins: %(pins)s")
 HOLE_UNKNOWN = Code("hole_unknown", "the edit names a hole the surface does not hold",
-                    "pick a hole the surface holds, such as 12t.e: %(hole)s is none")
+                    "pick a hole the surface holds: %(hole)s is none; the rows are a to e on the top half t and f to j on the "
+                    "bottom half b")
 NO_KEPT_EDIT = Code("no_kept_edit", "there is no kept edit to put back",
                     "nothing to put back: %(part)s has no kept edit on %(surface)s")
 LAYOUT_RECORD_UNREADABLE = Code(
@@ -59,6 +60,9 @@ ALL_BACK_TELL, ALL_BACK_DONE_TELL = "Put every part on %s back in spark's place.
 #: The why of a dry run's next step, the write; the note of a write; the fix of a move that moves another kept part.
 KEEP_WHY = "keep this layout edit in .spark/layout-edits.json"
 NOT_REBUILT = "The sheet is not rebuilt yet."
+#: What edit-layout adds to an unknown hole's fix: a hole it tried, which is free and which the plan keeps (P1507).
+HOLE_THAT_STANDS = "%s; %s is free and the plan keeps it for pin %s"
+EDIT_REFUSED = "this edit is refused and the layout record is unchanged: %s"
 ADDS_NOT_KEPT_FIX = "pick another place for %s: this one moves a part the person keeps"
 #: What a hole of a plan's ledger is claimed by: a part's pin, and a hole under its body (`placement.claim_place`).
 PIN_CLAIM, BODY_CLAIM = "%s %s", "%s, which covers it"

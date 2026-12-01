@@ -97,3 +97,10 @@ Exit 1, `problems`: the place check's codes (`pin_off_hole`, `pin_off_group`, `h
 `hole_unknown`, `no_kept_edit` and `resistor_not_editable`. Exit 2: `bad_argument` for a mix that is no move and no
 clear, and the three record codes. Edits are claimed before spark's own parts, so a move loses a hole only to an
 older edit.
+
+A refusal of `edit-layout` says "this edit is refused and the layout record is unchanged:" and the fix, since an earlier
+edit of the part stays kept. For `hole_unknown` the fix names the rows (`a` to `e` on the top half `t`, `f` to `j` on the
+bottom half `b`), and ends with a hole that is free and that the plan keeps for the pin (the nearest in column to the
+hole named, at most six tried): `... 18b.e is none; the rows are a to e on the top half t and f to j on the bottom half b;
+18b.i is free and the plan keeps it for pin A`. A rebuild's note keeps "your layout edit is not kept, so spark placed
+it:", which is true there.

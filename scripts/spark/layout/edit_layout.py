@@ -8,6 +8,7 @@ standing proposal is written, to `.spark/layout-edits.json` through `store.write
     EditLayout().run(project, part, pin, hole, turn, dry_run)  ->  data: scene, edit, changed, tell, written
 """
 
+import re
 from pathlib import Path
 
 from spark.core.codes import BAD_ARGUMENT
@@ -20,7 +21,7 @@ from spark.flow.offer_steps import build_step, whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.footprint import TURNS
-from spark.layout.layout_codes import NO_KEPT_EDIT, turn_words
+from spark.layout.layout_codes import HOLE_UNKNOWN, NO_KEPT_EDIT, turn_words
 from spark.layout.layout_edits import RECORD_FILE, PartEdit
 from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
 from spark.records import store
@@ -29,6 +30,9 @@ from spark.records.paths_privacy import paths_privacy
 # --- MVP ---
 #: The one fix of a bad mix of the arguments (the core's bad_argument): its two forms.
 MIX_FIX = "move a part with --part, --pin, --hole and --turn, or put it back with --clear (with --part for one part)"
+#: A terminal hole's name (12t.e), and the most holes that edit-layout tries, nearest the named one first, to name a hole
+#: that stands in the fix of a hole the surface does not hold (P1507).
+TERMINAL_HOLE, MOST_TRIES = re.compile(r"(\d+)[a-z]+\.[a-z]$"), 6
 #: The status line of a proposal that does not stand: the finding under it says why.
 REFUSED_EDIT_HEADLINE = "nothing is kept: the place check refuses this edit"
 #: The status lines of a standing proposal: a dry run's, whose Next is the write, and a write's, whose Next is the build.
@@ -92,7 +96,8 @@ def why_not_standing(kind, part, before, after):
     with it adds a difference or a move not kept that the plan without it lacks, each compared by code and subject."""
     after_refused = kind.refused_edits(after[0])
     if part in after_refused:
-        return after_refused[part]
+        refused = after_refused[part]
+        return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % refused.fix, refused.fix)
     if after[1]["parts"] is None:
         return kind.findings(after[0])[0]
     found = {(one.code, one.subject): one for one in kind.findings(after[0])}
@@ -168,7 +173,28 @@ layout.py show."""
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
         refusal = None if clear else why_not_standing(kind, edit["part"], before, after)
+        if refusal is not None and refusal.code == HOLE_UNKNOWN:
+            refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
         return self._answer(project, edit, (proposal, before, after), refusal, dry_run)
+
+    @staticmethod
+    def _with_hole_that_stands(kind, planned, edit, before, refusal):
+        """`refusal` (hole_unknown) with a hole in its fix that the plan keeps for this edit: the free terminal holes of the
+        plan without the edit, nearest in column to the hole named, each planned as the edit's, the first that stands (at
+        most MOST_TRIES). The refusal as it is when none stands."""
+        project, read, edits = planned
+        asked = TERMINAL_HOLE.match(edit["hole"])
+        wanted = int(asked.group(1)) if asked else 0
+        free = [(abs(int(found.group(1)) - wanted), hole["name"]) for hole in kind.scene(read, before[0], True, False)["holes"] or ()
+                if hole["taken_by"] is None and (found := TERMINAL_HOLE.match(hole["name"]))]
+        for _, name in sorted(free)[:MOST_TRIES]:
+            moved = dict(edit, hole=name)
+            proposal = proposal_of(edits, kind, moved)
+            after = plan_and_scene(kind, project, read, proposal, View(edit["surface"]))
+            if why_not_standing(kind, edit["part"], before, after) is None:
+                fix = words.HOLE_THAT_STANDS % (refusal.fix, name, edit["pin"])
+                return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % fix, fix)
+        return refusal
 
     def _answer(self, project, edit, planned, refusal, dry_run):
         proposal, before, after = planned
