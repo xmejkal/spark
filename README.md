@@ -7,11 +7,24 @@ into a breadboard you can wire and firmware you can test.**
 
 *The wiring guide of [pixel-games](https://github.com/xmejkal/pixel-games), small arcade games on an ESP32-S3 with a display, a speaker and a knob. spark's records and the bench photos drew it: the board's record (from DFRobot's dimension drawing), the part records, the pins spark assigned and, for the encoder's wires, its breadboard sheet. Every part is drawn to one scale, and the encoder's size is estimated from a photo. On [the page](https://xmejkal.github.io/pixel-games/docs/wiring.html) the twenty wires play one after another or one step at a time. The buttons in the picture work only there.*
 
-[What it is](#what-it-is) says who spark is for, and [What works today](#what-works-today) says how far each step runs.
-
 From a list of parts, spark builds and checks the design. It writes a *breadboard sheet*: the parts and the wires, one
 step each. It writes a *pin map*: a file that tells your firmware which board pin each part uses. It also makes a
 *simulation* for [Wokwi](https://wokwi.com), an online ESP32 simulator that runs your firmware before you flash it.
+
+The top of this page says what spark is, where it stands, what it is built with and how it is made. The rest is the
+manual: [spark in 60 seconds](#spark-in-60-seconds), [install](#install), [what works today](#what-works-today) and
+[the honest limits](#honest-limits).
+
+## The vision
+
+A person brings a vague idea to a conversation. The AI helps them shape it into what the gadget must do and which
+modules do it. It then walks them to a circuit of modules on a breadboard, with firmware that works. When the circuit
+is tested and the person wants it, spark offers a printed circuit board to order. A 3D model and a printed enclosure
+come later. One conversation then takes a small project, such as an RC cart, from needs to parts, firmware, a board
+and a 3D model.
+
+spark is for a hobbyist with an ESP32 dev board and a drawer of modules, not for chip-down boards made in volume. The
+vision is the product owner's, in his words, in [scrum/VISION.md](scrum/VISION.md).
 
 ## spark in 60 seconds
 
