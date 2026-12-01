@@ -1,6 +1,6 @@
 # servers/mcp: spark's MCP server and its App (P1302)
 
-A thin second frontend over the core. It serves two tools, `show-layout` and `edit-layout`, and one resource, `ui://spark/viewer.html`.
+A thin second frontend over the core. It serves its tools over stdio (Claude Desktop, Claude Code) and, with `--http`, over Streamable HTTP (claude.ai through a tunnel, P1451). It serves two tools, `show-layout` and `edit-layout`, and one resource, `ui://spark/viewer.html`.
 Claude Desktop shows the resource as an App: the breadboard sheet, with Back and Next from step 1, and the name of the
 part or join under the pointer. `edit-layout` has no App. It is off until you add its entry to Claude Desktop's config. A wider server edits `ALLOW` in `spark_mcp/calls.py` (and `APP_FOR` for an Operation an App draws). The rules of every call (an absolute `project`, whose leading `~` the server expands, and `svg` set for an App's operation) are `McpRunPolicy` in `spark_mcp/policy.py`.
 
@@ -13,7 +13,11 @@ flowchart LR
     S -- content: the sentence, then the envelope without data.svg --> D
     S -- structuredContent: the whole envelope --> A[the App, viewer.html]
     D -- resources/read --> S
+    C[claude.ai] -- HTTPS --> T[a tunnel, outside spark] -- 127.0.0.1:3917/secret path/mcp --> H[uvicorn and the SDK's streamable_http_app]
+    H --> S
 ```
+
+Both transports serve the one `make_server()`, so a tool cannot exist on one and not on the other.
 
 ## Set up
 
@@ -47,7 +51,25 @@ server another store than the default. The venv stays in the default store whate
 | `SPARK_HOME` of the server | spark's default store | the entry's `env` |
 | the project | none: each call names `project`; `project` is an absolute path or one that starts with `~` (the form that spark's answers show); a call with none, or a relative one (`.` too), is refused, and the server's working folder is never read. When the checkout this server runs from holds a folder of the relative name that holds `requirements.json`, the refusal's fix names its path | each call |
 | the served tools, `show-layout` and `edit-layout` | `ALLOW` in `calls.py` | code |
-| the transport | stdio only | code |
+| the transport | stdio; Streamable HTTP with `--http` | the command |
+| the port of `--http` | 3917 | the command (`--port`) |
+| the tunnel's host | none | the command (`--allow-host HOST`, repeatable, exact) |
+| the address of `--http` | 127.0.0.1 only; any other host is refused, because there is no auth yet | code (`HttpTransportSettings`) |
+
+## Serve claude.ai through a tunnel (P1451)
+
+`python -m spark_mcp --http --allow-host <the tunnel's host>` serves the same tools over Streamable HTTP on 127.0.0.1:3917, at a **secret path** (`/<secret path>/mcp`) that is new on each start and has 192 bits. `python -m spark_mcp --help` is the one help of its flags. The tunnel is outside spark. Run it yourself, in your own terminal: the start line prints the secret path once to stderr, and an agent's transcript would keep it.
+
+1. Terminal A, the tunnel first: `ssh -R 80:127.0.0.1:3917 nokey@localhost.run` (free, no account, no install; the domain rotates on each run). Note its host, like `<id>.lhr.life`.
+2. Terminal B: `SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --http --allow-host <that host>`. Copy the connector URL from its start line.
+3. claude.ai: Settings, Connectors, Add custom connector, and paste the URL. Then ask for `show-layout` of a built project.
+4. At the end stop both with Ctrl-C. The old secret path is dead.
+
+A Cloudflare quick tunnel does not work: claude.ai stops after `initialize` (spike P1449).
+
+**The one guard against a tunnel is the secret path.** There is no auth yet, so anyone who has the URL can call both tools while the server runs, and `edit-layout` writes. The SDK's Host check is a DNS-rebinding guard, not a tunnel guard: a tunnel that rewrites Host to 127.0.0.1 passes the loopback rule even without `--allow-host`. The tunnel's operator (localhost.run ends TLS there) and claude.ai both see the whole URL, secret path included, and can keep it. So run it only while you try it. The access log of uvicorn is off, because it prints the path. Real auth (OAuth) comes later, with a stable tunnel; until then a bind to any other address is refused. A call runs at a time: a long one blocks the others.
+
+Whether claude.ai shows the viewer, and whether it asks before `edit-layout`, is unchecked until the PO's try. claude.ai likely uses protocol 2026-07-28 (`server/discover`), which the tests cover for `tools/list` only.
 
 ## What a call sends
 
@@ -67,6 +89,9 @@ Claude's context is checked by a person (the PR's checklist). The App calls no t
 | a move the place check refuses | a result that is no error, status `problems`, with the finding's sentence and fix. Nothing is written | Claude says it and picks another hole |
 | no project in the call | an error result, `could-not-run`, with a fix that names `project` (and the checkout's folder of that name, when there is one); the App shows it | Claude calls again with `project` |
 | a project that is not built | an error result with the finding's sentence and fix (`not_built`); the App shows them | build the project (`check_spine.py --keep .`) |
+| HTTP: 421 `Invalid Host header` | claude.ai or the tunnel is refused by the Host check | start the server with `--allow-host <the tunnel's current host>` (the free domain rotates) |
+| HTTP: 404 | the connector's URL holds an old secret path (the server restarted) | copy the new connector URL into the connector |
+| `--host` that is not loopback | exit 2 with "binds only to 127.0.0.1, localhost or ::1" | none: there is no auth yet; use a tunnel |
 | a store problem (`store_problem`, `breadboard/planned_layout.py`) | an error result with that finding; the App shows it. Untested: it was not reproduced, because `show-layout` on the golden projects never reads the store | the fix in the finding |
 
 The App tells the host the document's size (`ui/notifications/size-changed`, `{ width, height }`) once after the first render and again when its content changes size, so the host can size the frame. The step line "Step N of M" stands above the words, and the words box is sized once per width to the tallest step's words, so nothing is cut and the sheet does not move between steps.
@@ -76,4 +101,4 @@ The App shows every finding of the envelope, in the envelope's own order, whenev
 ## Tests
 
 `tests/test_mcp_server.py`: the spark side with no SDK, and a round trip that starts the server with the store's venv and
-speaks JSON-RPC to it over stdio. Without the venv the gate stops (`check_commit.mcp_refusal`).
+speaks JSON-RPC to it over stdio. `HttpTransportSettingsTest` tests the HTTP rules with no SDK, and `HttpRoundTripTest` starts `--http` once on loopback and compares its tool list with stdio's, on both protocol paths. Without the venv the gate stops (`check_commit.mcp_refusal`).
