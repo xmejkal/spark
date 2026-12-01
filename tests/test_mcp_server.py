@@ -1,6 +1,6 @@
 """
-spark's MCP server (P1302, slice A3 of P1438): one tool, `show-layout`, run through the core's CatalogueRunner, and the
-App that draws its answer. Two parts. `SparkSideTest` runs the server's spark side with no SDK: the tool list, the one
+spark's MCP server (P1302, slice A3 of P1438; P1490 adds `edit-layout`): two tools, `show-layout` with the App that draws
+its answer, and `edit-layout` with no App, each run through the core's CatalogueRunner. Two parts. `SparkSideTest` runs the server's spark side with no SDK: the tool list, the one
 call, the refusals and the App's file. `RoundTripTest` starts the server as Claude Desktop does, with the store's `mcp`
 venv, and speaks JSON-RPC to it over stdio with the standard library only. A missing venv is a skip, which the hook
 reports as could-not-run (`check_commit.mcp_refusal`), never a pass.
@@ -10,6 +10,7 @@ reports as could-not-run (`check_commit.mcp_refusal`), never a pass.
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -31,6 +32,10 @@ from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
+from spark.core.operation import DELETES, FETCHES, READS, WRITES  # noqa: E402
+from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
+from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
+from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 
 GOLDEN = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
@@ -62,9 +67,9 @@ class ScratchStore(unittest.TestCase):
 
 
 class SparkSideTest(ScratchStore):
-    def test_the_list_is_exactly_show_layout_with_the_catalogue_s_own_words(self):
+    def test_the_list_is_exactly_the_allow_list_with_the_catalogue_s_own_words(self):
         tools = calls.listed()
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout"])
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout"])
         self.assertEqual(tools[0]["description"], summary_of(ShowLayout) + " " + calls.APP_SAYS["show-layout"])
         self.assertTrue(tools[0]["description"].endswith("and plays its steps."))
         self.assertEqual(tools[0]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
@@ -74,6 +79,78 @@ class SparkSideTest(ScratchStore):
 
     def test_the_tool_links_the_app(self):
         self.assertEqual(calls.listed()[0]["_meta"], {"ui": {"resourceUri": calls.APP_URI}})
+
+    def test_edit_layout_is_listed_with_its_summary_its_arguments_and_write_hints(self):
+        tool = calls.listed()[1]
+        self.assertEqual(tool["name"], "edit-layout")
+        self.assertEqual(tool["description"], summary_of(EditLayout))
+        self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "surface", "part", "pin", "hole", "turn", "clear", "dry_run"]))
+        self.assertEqual(tool["inputSchema"]["required"], ["project"])
+        self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
+
+    def test_a_tool_that_is_not_read_only_is_for_the_model_only_and_a_read_is_not_restricted(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"visibility": ["model"]}})
+        self.assertNotIn("visibility", tools["show-layout"]["_meta"]["ui"])
+
+    def test_the_hints_and_the_visibility_follow_the_effect_words(self):
+        self.assertEqual(hints_of((READS,)), {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
+        self.assertTrue(hints_of((READS, WRITES))["destructiveHint"])
+        self.assertTrue(hints_of((DELETES,))["destructiveHint"])
+        self.assertTrue(hints_of((FETCHES,))["openWorldHint"])
+        self.assertIsNone(visibility_of((READS,)))
+        self.assertEqual(visibility_of((READS, WRITES)), ["model"])
+
+    def _move(self, **more):
+        copy = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, copy)  # the golden folder is never written
+        return dict({"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}, **more)
+
+    def test_a_dry_run_answers_the_tell_and_writes_nothing(self):
+        given = self._move(dry_run=True)
+        texts, structured, is_error = calls.result_of("edit-layout", given)
+        self.assertFalse(is_error)
+        self.assertEqual(structured["status"], "ok")
+        self.assertEqual(len(texts), 1)
+        said = json.loads(texts[0])
+        self.assertTrue(said["data"]["tell"].startswith("Keep LedRed5mm"))
+        self.assertEqual(said["next"][0]["op"], "edit-layout")
+        self.assertFalse((Path(given["project"]) / ".spark" / "layout-edits.json").exists())
+
+    def test_a_kept_move_is_written_and_show_layout_then_draws_it(self):
+        given = self._move()
+        _, structured, is_error = calls.result_of("edit-layout", given)
+        self.assertFalse(is_error)
+        self.assertTrue(structured["data"]["tell"].startswith("I kept"))
+        self.assertEqual(structured["next"][0]["op"], "build-board")
+        record = json.loads((Path(given["project"]) / ".spark" / "layout-edits.json").read_text(encoding="utf-8"))
+        self.assertEqual(record["surfaces"]["breadboard"]["parts"][0], {"part": "LedRed5mm", "pin": "A", "hole": "19b.f", "turn": 0})
+        _, shown, _ = calls.result_of("show-layout", {"project": given["project"]})
+        self.assertTrue(shown["data"]["edits"][0]["kept"])
+
+    def test_a_refused_move_is_an_answer_not_an_error_with_its_problem(self):
+        texts, structured, is_error = calls.result_of("edit-layout", self._move(hole="18b.e", dry_run=True))
+        self.assertFalse(is_error)
+        self.assertEqual(structured["status"], "problems")
+        self.assertEqual(structured["problems"][0]["code"], "hole_unknown")
+        self.assertIn(structured["problems"][0]["fix"], texts[0])
+
+    def test_a_move_with_no_hole_could_not_run_and_is_an_error(self):
+        given = self._move()
+        del given["hole"]
+        _, structured, is_error = calls.result_of("edit-layout", given)
+        self.assertTrue(is_error)
+        self.assertEqual((structured["status"], structured["unchecked"][0]["code"]), ("could-not-run", "bad_argument"))
+
+    def test_a_write_with_no_absolute_project_is_refused_before_any_run_and_writes_no_file(self):
+        here = os.getcwd()
+        os.chdir(str(GOLDEN.parent))  # a folder of that name holds a project here, so a write that ran would leave a file in it
+        self.addCleanup(os.chdir, here)
+        _, structured, is_error = calls.result_of("edit-layout", {"project": "button-light-xiao", "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+        self.assertEqual(structured["unchecked"][0]["sentence"], NO_PROJECT_SENTENCE % "edit-layout")
+        self.assertFalse((GOLDEN / ".spark" / "layout-edits.json").exists())
 
     def test_a_call_answers_what_the_cli_prints(self):
         texts, structured, is_error = calls.result_of("show-layout", {"project": str(GOLDEN)})
@@ -194,7 +271,7 @@ class SparkSideTest(ScratchStore):
         self.assertNotIn(self.store.name, texts[0])
 
     def test_an_operation_off_the_list_is_could_not_run_and_an_error(self):
-        for name in ("edit-layout", "deploy", 7):
+        for name in ("build-board", "deploy", 7):
             with self.subTest(name=name):
                 _, structured, is_error = calls.result_of(name, {"project": str(GOLDEN)})
                 self.assertTrue(is_error)
@@ -284,11 +361,22 @@ class RoundTripTest(ScratchStore):
         self.assertIn("result", first)
         self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-    def test_tools_list_holds_show_layout_with_its_meta(self):
+    def test_tools_list_holds_both_tools_and_only_show_layout_has_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout"])
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout"])
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
+        self.assertNotIn("resourceUri", tools[1]["_meta"]["ui"])
+        self.assertEqual(tools[1]["_meta"]["ui"]["visibility"], ["model"])
+        self.assertFalse(tools[1]["annotations"]["readOnlyHint"])
+
+    def test_tools_call_edit_layout_dry_run_gives_the_envelope_as_text_and_structured_content(self):
+        copy = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, copy)
+        arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f", "dry_run": True}
+        result = self.client.request("tools/call", {"name": "edit-layout", "arguments": arguments})["result"]
+        self.assertFalse(result["isError"])
+        self.assertEqual(json.loads(result["content"][0]["text"]), result["structuredContent"])
 
     def test_resources_read_gives_the_bundle_with_the_app_s_mime(self):
         listed = self.client.request("resources/list")["result"]["resources"]
