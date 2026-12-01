@@ -23,7 +23,7 @@ from spark.breadboard.part_pictures import PictogramPartPictures  # noqa: E402
 from spark.perfboard.perfboard_planner import PerfboardPlanner  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
 from spark.perfboard.svg_perfboard import SvgPerfboardDiagram  # noqa: E402
-from spark.perfboard.trail_router import Trail  # noqa: E402
+from spark.perfboard.trail_router import JumperWire, Trail  # noqa: E402
 
 RECORD = json.loads((ROOT / "tests" / "data" / "perfboard" / "dfrobot-fit0193.json").read_text())
 NS = "{http://www.w3.org/2000/svg}"
@@ -165,3 +165,31 @@ class TheTrailsTest(unittest.TestCase):
 
     def test_no_trail_gives_no_step_at_all(self):
         self.assertNotIn("data-step", SvgPerfboardDiagram().text(self.surface))
+
+
+class TheJumpersTest(unittest.TestCase):
+    """P1502 S3b, the PO's choice B: a jumper is drawn faint and dashed like a trail, in its own colour, as `g.jumper[data-step]`."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.surface = PerfboardSurfaceMaker().make(RECORD)
+        pads = {hole.name: hole for hole in cls.surface.holes}
+        cls.trail = Trail("bridge", (pads["a1"], pads["a2"]), ("A", "B"), 6)
+        cls.jumper = JumperWire("jumper", (pads["c3"], pads["f9"]), ("C", "D"), 7)
+        cls.root = ElementTree.fromstring(SvgPerfboardDiagram().text(cls.surface, (), (cls.trail, cls.jumper)))
+
+    def test_a_jumper_is_one_faint_dashed_line_from_joint_to_joint_with_its_step_and_its_colour(self):
+        group, = [one for one in self.root.iter(NS + "g") if one.get("class") == "jumper"]
+        self.assertEqual((group.get("data-step"), float(group.get("opacity"))), ("7", 0.85))
+        line, = group.findall(NS + "polyline")
+        self.assertEqual((line.get("stroke"), line.get("stroke-dasharray"), line.get("stroke-width")), ("#e07a5f", "4.8 3.84", "2.4"))
+        self.assertEqual(line.get("points").split(" "), ["%s,%s" % (round(hole.x, 3), round(hole.y, 3)) for hole in self.jumper.holes])
+
+    def test_a_jumper_is_not_drawn_as_a_trail_and_a_trail_keeps_its_own_class_and_colour(self):
+        self.assertEqual([one.get("data-step") for one in self.root.iter(NS + "g") if one.get("class") == "trail"], ["6"])
+        trail, = [one for one in self.root.iter(NS + "g") if one.get("class") == "trail"]
+        self.assertEqual(trail.find(NS + "polyline").get("stroke"), "#c9c9c9")
+
+    def test_a_jumper_comes_after_the_trails(self):
+        classes = [one.get("class") for one in self.root.iter(NS + "g") if one.get("class") in ("trail", "jumper")]
+        self.assertEqual(classes, ["trail", "jumper"])
