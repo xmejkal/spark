@@ -1,0 +1,100 @@
+"""
+The perfboard's placement (P1359 S2): `PerfboardPlanner` puts each part of a build on the pads of a perfboard by first fit,
+with the layout library's one place check (`spark.layout.placement`) and the perfboard's two rules of a place,
+`BodyOnBoard` and `BodiesApart`. The part's footprint is the breadboard's (`BreadboardFootprints`, whole pitches of the
+surface's px), so the parts have the sheet's scale. It writes no step and no picture.
+"""
+
+from spark.breadboard.breadboard_codes import BODY_OFF_BOUNDS
+from spark.breadboard.drawing import drawn_part, placed_part, refuse_unknown_pins
+from spark.breadboard.part_footprint import BreadboardFootprints
+from spark.breadboard.spacing import BodyBox, rotate
+from spark.layout.json_scene import SceneLayout
+from spark.layout.layout_codes import LayoutError
+from spark.layout.placement import NotHereResult, Place, PlaceRules, claim_place, legal_places
+from spark.layout.surface import HoleLedger
+from spark.perfboard import perfboard_codes as words
+from spark.perfboard.perfboard_surface import PITCH_PX
+
+# --- MVP ---
+#: The room that two bodies keep between them, in px: one pitch, so that each part keeps a ring of free pads (S2, choice D).
+BODY_GAP_PX = PITCH_PX
+
+
+class PlacedBodies:
+    """Service: the box of a part's body at a place (`BodyBox.of_place`), its pins turned once for each turn. `box(place)`."""
+
+    def __init__(self, part_px):
+        self.part_px = part_px
+        self.turned = {}
+
+    def box(self, place):
+        if place.turn not in self.turned:
+            self.turned[place.turn] = rotate(self.part_px["pins"], self.part_px["center"], place.turn)
+        return BodyBox.of_place(self.part_px, place, self.turned[place.turn])
+
+
+class BodyOnBoard:
+    """Strategy: the whole body lies on the board, inside `surface.body` (0, 0 to its width and height). The library lets a
+    body off the board pass, since it reads holes only (`placement.py`). The refusal tells which way to move."""
+
+    def __init__(self, surface, part_px):
+        self.surface, self.bodies = surface, PlacedBodies(part_px)
+
+    def why_not(self, footprint, holes, ledger):
+        box = self.bodies.box(holes.place)
+        width, height = self.surface.body
+        for off, side, why in ((box.right > width, "left", "the board's right edge"), (box.left < 0, "right", "the board's left edge"),
+                               (box.bottom > height, "up", "the board's bottom edge"), (box.top < 0, "down", "the board's top edge")):
+            if off:
+                return NotHereResult(BODY_OFF_BOUNDS, {"side": side, "why": why})
+        return None
+
+
+class BodiesApart:
+    """Strategy: the body meets no body of `placed` (the boxes of the parts placed before it, which the planner fills)
+    within `BODY_GAP_PX`."""
+
+    def __init__(self, part_px, placed):
+        self.bodies, self.placed = PlacedBodies(part_px), placed
+
+    def why_not(self, footprint, holes, ledger):
+        box = self.bodies.box(holes.place)
+        if any(box.meets(other, BODY_GAP_PX) for other in self.placed):
+            return NotHereResult(BODY_OFF_BOUNDS, {"side": "away", "why": "it lies within one pitch of a part placed before it"})
+        return None
+
+
+class PerfboardPlanner:
+    """
+    Service: each part of a build on the pads of a perfboard, by first fit. `plan(surface, geometry, catalog)` gives a
+    `SceneLayout` of `surface`, the parts as `PlacedPart`s in the catalog's order (the board, the modules, the resistors) and
+    no join (S3a adds them), or raises a LayoutError with a code: `no_drawing_fact` for a part with no drawing, which it
+    checks first, before it places any, `no_pin_position` for a pin the geometry does not know, `part_does_not_fit` for a
+    part with no place. The search order sets the bytes of every layout and fixture: for each part, the turns in the order of
+    TURNS_DEGREES, and in each turn the pads row by row, a row from its first column, the part's first pin on the pad; the
+    first place that the library's four checks, `BodyOnBoard` and `BodiesApart` pass is taken.
+    """
+
+    TURNS_DEGREES = (0, 90, 180, 270)
+
+    def plan(self, surface, geometry, catalog):
+        geometry = geometry.with_surface(surface)
+        for component in catalog.undrawn:
+            drawn_part(component, catalog)  # raises: nothing says how to draw it, and no part is placed before it is known
+        ledger, footprints, bodies, placed = HoleLedger(surface), BreadboardFootprints(geometry), [], []
+        for component, drawn in catalog.items():
+            part_px = geometry.part(drawn.type)
+            refuse_unknown_pins(drawn, part_px)
+            check = PlaceRules((BodyOnBoard(surface, part_px), BodiesApart(part_px, bodies)))
+            anchor = next(iter(part_px["pins"]))
+            places = (Place(anchor, hole, turn) for turn in self.TURNS_DEGREES for hole in surface.pin_holes)
+            found = next(legal_places(footprints.of(drawn.type), places, ledger, check), None)
+            if found is None:
+                raise LayoutError("%s does not fit on the perfboard" % component, words.PART_DOES_NOT_FIT, component)
+            claim_place(ledger, component, found)
+            part = placed_part(component, drawn, part_px, found)
+            bodies.append(BodyBox.of(part, part_px))
+            placed.append(part)
+        return SceneLayout(surface, tuple(placed), ())
+# --- end MVP ---

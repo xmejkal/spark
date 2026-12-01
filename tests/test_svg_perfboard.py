@@ -1,6 +1,7 @@
 """
-P1500 S1b PR 2: `SvgPerfboardDiagram`, the picture of a bare perfboard: its body, a circle for each of the 1004 holes
+P1500 S1b PR 2: `SvgPerfboardDiagram`, the picture of a perfboard: its body, a circle for each of the 1004 holes
 (936 pads and 68 rail holes), the row letters a to z and every fifth column number, at the breadboard's 9.6 px per 2.54 mm.
+P1359 S2 PR 2 adds the parts on its pads (`ThePartsTest`).
 
     SPARK_HOME=<scratch> python3 -m unittest tests.test_svg_perfboard
 """
@@ -17,6 +18,9 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from spark.breadboard import planned_layout  # noqa: E402
+from spark.breadboard.part_pictures import PictogramPartPictures  # noqa: E402
+from spark.perfboard.perfboard_planner import PerfboardPlanner  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
 from spark.perfboard.svg_perfboard import SvgPerfboardDiagram  # noqa: E402
 
@@ -91,6 +95,50 @@ class TheDiagramTest(unittest.TestCase):
         body = body_of(root)
         self.assertAlmostEqual(float(body.get("width")), max(hole.x for hole in surface.holes) + 5.55 * PX_PER_MM, places=2)
         self.assertAlmostEqual(float(body.get("height")), max(hole.y for hole in surface.holes) + 3.21 * PX_PER_MM, places=2)
+
+
+class ThePartsTest(unittest.TestCase):
+    """P1359 S2 PR 2: the parts on the pads, each through `SvgPartPicture`, and a dot on each pin."""
+
+    @classmethod
+    def setUpClass(cls):
+        read = planned_layout.read_build(ROOT / "tests" / "data" / "breadboard" / "button-light" / "requirements.json")
+        geometry, catalog = planned_layout.load_part_inputs(read)
+        cls.surface = PerfboardSurfaceMaker().make(RECORD)
+        cls.layout = PerfboardPlanner().plan(cls.surface, geometry, catalog)
+        cls.parts = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in cls.layout.parts]
+        cls.text = SvgPerfboardDiagram().text(cls.surface, cls.parts)
+        cls.root = ElementTree.fromstring(cls.text)
+
+    def test_one_group_for_each_part_with_its_id(self):
+        groups = [group.get("data-part") for group in self.root.iter(NS + "g") if group.get("class") == "part"]
+        self.assertEqual(groups, ["board", "TactileButton", "LedRed5mm", "R1"])
+
+    def test_one_dot_for_each_pin_at_its_pad_with_its_part_and_pin(self):
+        dots = [dot for dot in self.root.iter(NS + "circle") if dot.get("data-pin")]
+        placed = {(part.id, pin): hole for part, _, _ in self.parts for pin, hole in part.holes.items()}
+        self.assertEqual(len(dots), len(placed))
+        self.assertEqual({(dot.get("data-part"), dot.get("data-pin")): (float(dot.get("cx")), float(dot.get("cy"))) for dot in dots},
+                         {key: (round(hole.x, 3), round(hole.y, 3)) for key, hole in placed.items()})
+
+    def test_the_dots_come_after_the_parts_so_no_picture_covers_a_pin(self):
+        document = list(self.root.iter())
+        last_part = max(index for index, element in enumerate(document) if element.get("class") == "part")
+        first_dot = min(index for index, element in enumerate(document) if element.get("data-pin"))
+        self.assertLess(last_part, first_dot)
+
+    def test_it_still_holds_no_data_step_and_every_hole(self):
+        self.assertNotIn("data-step", self.text)
+        holes = next(group for group in self.root.findall(NS + "g") if group.get("fill") == "#14301f")
+        self.assertEqual(len(holes.findall(NS + "circle")), 1004)
+
+    def test_with_no_part_the_bytes_are_the_bare_board_s(self):
+        diagram = SvgPerfboardDiagram()
+        self.assertEqual(diagram.text(self.surface, []), diagram.text(self.surface))
+
+    def test_the_same_parts_give_the_same_bytes_and_the_picture_stays_small(self):
+        self.assertEqual(SvgPerfboardDiagram().text(self.surface, self.parts), self.text)
+        self.assertLess(len(self.text.encode()), 120_000)
 
 
 if __name__ == "__main__":

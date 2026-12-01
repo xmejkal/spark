@@ -1,27 +1,28 @@
 """
-The perfboard as a picture (P1500): `SvgPerfboardDiagram`, the Renderer of a `PerfboardSurface` as the front face of the
-bare board: its body, one circle for each of its holes (the pads a1 to z36 and the rail holes), the row letters a to z at its
+The perfboard as a picture (P1500, P1359 S2): `SvgPerfboardDiagram`, the Renderer of a `PerfboardSurface` as the front face of the
+board, with the parts on its pads when it is given any: its body, one circle for each of its holes (the pads a1 to z36 and the rail holes), the row letters a to z at its
 left, every fifth column number above and below, and a + and a - at each rail's ends. It draws at the surface's px, 9.6 px
-per 2.54 mm, as the breadboard does, and it puts no `data-step` on anything, because the viewer takes each `g[data-step]` for a join.
+per 2.54 mm, as the breadboard does, and it puts no `data-step` on anything, because the viewer takes each `g[data-step]` for a join. Each part is a `g.part[data-part]`
+(`SvgPartPicture`, the breadboard's) and each pin has a dot with `data-part` and `data-pin`, which the viewer shows from its step.
 """
 
 import xml.etree.ElementTree as ElementTree
 
-from spark.breadboard.part_pictures import SVG_NAMESPACE
+from spark.breadboard.part_pictures import DATA_PART, DATA_PIN, SVG_NAMESPACE
 from spark.breadboard.pixels import round_px
-from spark.breadboard.svg_part import svg_element, svg_tag
+from spark.breadboard.svg_part import SvgPartPicture, svg_element, svg_tag
 
 # --- MVP ---
 #: Value: the picture's colours: the `label` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
-COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c"}
+COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b"}
 
 
 class SvgPerfboardDiagram:
-    """Renderer: a PerfboardSurface as the front face of the bare board (`text`), on a canvas MARGIN_PX round the body
+    """Renderer: a PerfboardSurface and its parts as the front face of the board (`text`), on a canvas MARGIN_PX round the body
     (`view_box`), which holds the letters and the numbers."""
 
     MARGIN_PX = 14
-    HOLE_PX, RING_PX, CORNER_PX = 2.4, 1.8, 7.5
+    HOLE_PX, RING_PX, CORNER_PX, PIN_PX = 2.4, 1.8, 7.5, 2.5
     FONT_PX, FONT = 6, "Helvetica,Arial,sans-serif"
     #: The column numbers drawn: 1 and every fifth.
     NUMBERS_EVERY = 5
@@ -31,8 +32,10 @@ class SvgPerfboardDiagram:
         width, height = surface.body
         return (-self.MARGIN_PX, -self.MARGIN_PX, round_px(width + 2 * self.MARGIN_PX), round_px(height + 2 * self.MARGIN_PX))
 
-    def text(self, surface):
-        """The SVG of `surface`, the same bytes for the same surface."""
+    def text(self, surface, parts=()):
+        """The SVG of `surface` with `parts`, each (PlacedPart, its part_px, its Picture): each part through `SvgPartPicture`
+        over the board, then a dot on each of its pins, keyed by `data-part` and `data-pin`. The same bytes for the same
+        input."""
         ElementTree.register_namespace("", SVG_NAMESPACE)
         left, top, width, height = self.view_box(surface)
         root = ElementTree.Element(svg_tag("svg"), {"width": str(width), "height": str(height), "font-family": self.FONT,
@@ -44,6 +47,12 @@ class SvgPerfboardDiagram:
         for hole in surface.holes:
             svg_element(holes, "circle", cx=hole.x, cy=hole.y, r=self.HOLE_PX)
         self._marks(root, surface)
+        for part, part_px, picture in parts:
+            SvgPartPicture().draw(root, part, part_px, picture)
+        for part, _, _ in parts:  # last, so no picture covers a pin
+            for pin, hole in part.holes.items():
+                svg_element(root, "circle", cx=hole.x, cy=hole.y, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"],
+                            **{"stroke-width": 0.6, DATA_PART: part.id, DATA_PIN: pin})
         return ElementTree.tostring(root, encoding="unicode")
 
     def _marks(self, root, surface):

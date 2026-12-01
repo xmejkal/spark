@@ -149,6 +149,20 @@ class SparkSideTest(ScratchStore):
         self.assertEqual((structured["data"]["written"], structured["next"][0]["op"]), (True, "show-layout"))
         self.assertIn(structured["next"][0]["op"], calls.ALLOW)
 
+    def test_show_layout_of_a_perfboard_places_each_part_on_its_pads_and_the_app_is_told_to_draw_it(self):
+        copy = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, copy)
+        (copy / "parts").mkdir(exist_ok=True)
+        shutil.copy(ROOT / "tests" / "data" / "perfboard" / "dfrobot-fit0193.json", copy / "parts")
+        calls.result_of("add-surface", {"project": str(copy), "record": "dfrobot-fit0193"})
+        texts, structured, is_error = calls.result_of("show-layout", {"project": str(copy), "surface": "perfboard"})
+        data = structured["data"]
+        self.assertFalse(is_error)
+        self.assertEqual((data["surface"]["kind"], [part["id"] for part in data["parts"]], data["joins"]),
+                         ("perfboard", ["board", "TactileButton", "LedRed5mm", "R1"], []))
+        self.assertEqual([step["number"] for step in data["steps"]], [1, 2, 3, 4, 5])
+        self.assertEqual(texts[0], calls.APP_SAYS["show-layout"])
+
     def test_a_tool_that_is_not_read_only_is_for_the_model_only_and_a_read_is_not_restricted(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
         self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"visibility": ["model"]}})

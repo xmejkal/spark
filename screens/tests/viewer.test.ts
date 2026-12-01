@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sceneOf } from "../src/scene";
-import { firstStep, lastStep, partsAt, stepFrom } from "../src/player";
+import { firstStep, lastStep, partsAt, stepFrom, wordsAt } from "../src/player";
 import { nameAt } from "../src/viewer";
 
 const scene = sceneOf(
@@ -29,18 +29,29 @@ describe("the name under the pointer", () => {
   });
 });
 
-describe("a bare perfboard", () => {
+describe("a perfboard with its parts", () => {
   const board = sceneOf(
     JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light.perfboard.scene.json"), "utf8")),
   );
-  test("it opens at step 1 of 1 with no part, and Next and Back stay on it", () => {
-    expect([firstStep(board), lastStep(board)]).toEqual([1, 1]);
+  test("it opens at step 1 of 5 with no part, and each Next puts one part on its pads", () => {
+    expect([firstStep(board), lastStep(board)]).toEqual([1, 5]);
     expect(partsAt(board, 1)).toEqual([]);
-    expect([stepFrom(board, 1, 1), stepFrom(board, 1, -1)]).toEqual([1, 1]);
+    expect([2, 3, 4, 5].map((n) => partsAt(board, n))).toEqual([
+      ["board"],
+      ["board", "TactileButton"],
+      ["board", "TactileButton", "LedRed5mm"],
+      ["board", "TactileButton", "LedRed5mm", "R1"],
+    ]);
+    expect([stepFrom(board, 1, 1), stepFrom(board, 5, 1), stepFrom(board, 1, -1)]).toEqual([2, 5, 1]);
   });
-  test("it is a perfboard with its picture and no join", () => {
+  test("each step says which part goes on which pads", () => {
+    expect(wordsAt(board, 1)).toContain("Lay the perfboard");
+    expect(wordsAt(board, 5)).toBe("Put R1 on the perfboard, its pins on the pads a22, a28.");
+  });
+  test("it is a perfboard with its picture, a dot on each pin and no join", () => {
     expect(board.surface.kind).toBe("perfboard");
     expect(board.svg).toContain("<circle");
+    expect(board.svg).toContain('data-pin="1"');
     expect(board.joins).toEqual([]);
   });
 });

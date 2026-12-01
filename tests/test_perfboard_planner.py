@@ -1,0 +1,214 @@
+"""
+P1359 S2 PR 2: the perfboard's placement. `BodyOnBoard` and `BodiesApart`, the two rules of a place that the perfboard asks
+besides the layout library's four, `PerfboardPlanner`, which puts each part of a build on the pads of the FIT0193 by first fit,
+and `PerfboardSteps`, one step to lay the board and one for each part.
+
+    SPARK_HOME=<scratch> python3 -m unittest tests.test_perfboard_planner
+"""
+
+import copy
+import json
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from spark.breadboard import drawing, planned_layout  # noqa: E402
+from spark.breadboard.spacing import BodyBox  # noqa: E402
+from spark.layout.layout_codes import LayoutError  # noqa: E402
+from spark.layout.placement import NotHereResult, Place, PlaceHoles  # noqa: E402
+from spark.perfboard.perfboard_steps import PerfboardSteps  # noqa: E402
+from spark.perfboard.perfboard_planner import BODY_GAP_PX, BodiesApart, BodyOnBoard, PerfboardPlanner  # noqa: E402
+from spark.perfboard.perfboard_surface import PITCH_PX, PerfboardSurfaceMaker  # noqa: E402
+
+DATA = ROOT / "tests" / "data"
+RECORD = json.loads((DATA / "perfboard" / "dfrobot-fit0193.json").read_text())
+SURFACE = PerfboardSurfaceMaker().make(RECORD)
+HOLES = {hole.name: hole for hole in SURFACE.holes}
+BUTTON = drawing.WokwiGeometry.load().part("wokwi-pushbutton")
+
+
+def holes_at(name, turn=0):
+    """The PlaceHoles of the button's pin 1.l on pad `name`, which is all that the two rules read."""
+    place = Place("1.l", HOLES[name], turn)
+    return PlaceHoles(place, {"1.l": HOLES[name]}, ())
+
+
+def off(side, why):
+    return NotHereResult("body_off_bounds", {"side": side, "why": why})
+
+
+class TheBodyOnBoardTest(unittest.TestCase):
+    def test_a_body_that_crosses_the_right_edge_is_refused_and_one_inside_it_passes(self):
+        rule = BodyOnBoard(SURFACE, BUTTON)
+        self.assertEqual(rule.why_not(None, holes_at("a36"), None), off("left", "the board's right edge"))
+        self.assertIsNone(rule.why_not(None, holes_at("a12"), None))
+
+    def test_a_body_that_crosses_the_bottom_edge_is_told_to_move_up(self):
+        self.assertEqual(BodyOnBoard(SURFACE, BUTTON).why_not(None, holes_at("z1"), None), off("up", "the board's bottom edge"))
+
+    def test_a_body_that_crosses_the_left_or_the_top_edge_is_told_the_way_in(self):
+        deep = BodyOnBoard(SURFACE, dict(BUTTON, pins={"1.l": (40, 13)}))  # its pin lies 40 px in from its left edge
+        self.assertEqual(deep.why_not(None, holes_at("a1"), None), off("right", "the board's left edge"))
+        low = BodyOnBoard(SURFACE, dict(BUTTON, pins={"1.l": (0, 30)}))  # its pin lies 30 px down from its top edge
+        self.assertEqual(low.why_not(None, holes_at("a1"), None), off("down", "the board's top edge"))
+
+    def test_the_body_is_the_box_of_its_turn(self):
+        # turned 90 degrees the button is 45 px wide and 67 px tall: it fits in a column where it lay across the edge
+        turned = Place("1.l", HOLES["a36"], 90)
+        self.assertIsNone(BodyOnBoard(SURFACE, BUTTON).why_not(None, PlaceHoles(turned, {}, ()), None))
+
+
+class TheBodiesApartTest(unittest.TestCase):
+    def setUp(self):
+        self.first = BodyBox.of_place(BUTTON, Place("1.l", HOLES["a2"], 0))
+        self.rule = BodiesApart(BUTTON, [self.first])
+
+    def test_a_body_less_than_a_pitch_from_another_is_refused_and_one_at_two_pitches_passes(self):
+        # the button is 67.28 px wide, 7.008 pitches: a2 + 8 columns leaves 9.52 px, a2 + 9 leaves 19.12 px
+        self.assertEqual(self.rule.why_not(None, holes_at("a10"), None).code, "body_off_bounds")
+        self.assertIsNone(self.rule.why_not(None, holes_at("a11"), None))
+        self.assertEqual(self.rule.why_not(None, holes_at("a9"), None).code, "body_off_bounds")  # a body over the other
+
+    def test_the_gap_is_one_pitch_and_the_refusal_names_the_way_away(self):
+        self.assertEqual(BODY_GAP_PX, PITCH_PX)
+        self.assertEqual(self.rule.why_not(None, holes_at("a10"), None), off("away", "it lies within one pitch of a part placed before it"))
+
+    def test_a_body_below_another_is_apart_by_the_same_gap(self):
+        # the button is 45 px tall, 4.7 pitches: 5 rows down leaves 2.6 px, 6 rows down leaves 12.2 px
+        self.assertEqual(self.rule.why_not(None, holes_at("f2"), None).code, "body_off_bounds")
+        self.assertIsNone(self.rule.why_not(None, holes_at("g2"), None))
+
+    def test_the_boxes_of_the_parts_placed_later_are_read_too(self):
+        later = BodiesApart(BUTTON, [])
+        self.assertIsNone(later.why_not(None, holes_at("a10"), None))
+        later.placed.append(self.first)
+        self.assertEqual(later.why_not(None, holes_at("a10"), None).code, "body_off_bounds")
+
+
+PROJECTS = ("button-light", "button-light-xiao")
+
+
+def inputs_of(project):
+    read = planned_layout.read_build(DATA / "breadboard" / project / "requirements.json")
+    return planned_layout.load_part_inputs(read)
+
+
+class ThePlannerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.inputs = {project: inputs_of(project) for project in PROJECTS}
+        cls.layouts = {project: PerfboardPlanner().plan(SURFACE, geometry, catalog) for project, (geometry, catalog) in cls.inputs.items()}
+
+    def test_every_component_of_the_catalog_is_placed_in_its_order(self):
+        for project, (_, catalog) in self.inputs.items():
+            with self.subTest(project=project):
+                self.assertEqual([part.id for part in self.layouts[project].parts], list(catalog))
+                self.assertEqual((self.layouts[project].surface, self.layouts[project].joins), (SURFACE, ()))
+
+    def test_each_pin_lies_on_a_pad_and_no_two_parts_share_a_pad(self):
+        pads = {hole.name for hole in SURFACE.pin_holes}
+        for project, layout in self.layouts.items():
+            with self.subTest(project=project):
+                names = [hole.name for part in layout.parts for hole in part.holes.values()]
+                self.assertEqual(len(names), len(set(names)))
+                self.assertTrue(set(names) <= pads)
+                self.assertTrue(all(hole.column for part in layout.parts for hole in part.holes.values()))  # never a rail hole
+
+    def test_every_body_lies_on_the_board_and_no_two_bodies_meet_within_one_pitch(self):
+        width, height = SURFACE.body
+        for project, layout in self.layouts.items():
+            geometry = self.inputs[project][0]
+            boxes = [BodyBox.of(part, geometry.part(part.type)) for part in layout.parts]
+            with self.subTest(project=project):
+                for box in boxes:
+                    self.assertTrue(box.left >= 0 and box.top >= 0 and box.right <= width and box.bottom <= height, box)
+                for index, box in enumerate(boxes):
+                    self.assertFalse(any(box.meets(other, BODY_GAP_PX) for other in boxes[:index]), box)
+
+    def test_first_fit_is_the_first_turn_and_the_first_pads_row_by_row(self):
+        holes = {part.id: {pin: hole.name for pin, hole in part.holes.items()} for part in self.layouts["button-light"].parts}
+        self.assertEqual(holes["TactileButton"], {"1.l": "a12", "2.l": "c12", "1.r": "a15", "2.r": "c15"})
+        self.assertEqual(holes["LedRed5mm"], {"A": "d19", "C": "d18"})
+        self.assertEqual(holes["R1"], {"1": "a22", "2": "a28"})
+        self.assertEqual({part.rotate for layout in self.layouts.values() for part in layout.parts}, {0})
+
+    def test_the_board_comes_first_at_the_first_pads(self):
+        board = self.layouts["button-light"].parts[0]
+        self.assertEqual((board.id, min(hole.name for hole in board.holes.values())), ("board", "a1"))
+
+    def test_the_same_input_gives_the_same_layout(self):
+        geometry, catalog = self.inputs["button-light"]
+        self.assertEqual(PerfboardPlanner().plan(SURFACE, geometry, catalog), self.layouts["button-light"])
+
+    def test_a_part_with_no_drawing_stops_the_plan_before_any_is_placed(self):
+        geometry, catalog = self.inputs["button-light"]
+        catalog = drawing.Catalog(catalog, {"Mystery": "mystery-record"})
+        small = PerfboardSurfaceMaker().make(self.cut_to_5_by_5())  # the board would not fit either: the undrawn part is named first
+        for surface in (SURFACE, small):
+            with self.subTest(pads=len(surface.pin_holes)), self.assertRaises(LayoutError) as stopped:
+                PerfboardPlanner().plan(surface, geometry, catalog)
+            self.assertEqual((stopped.exception.code, stopped.exception.subject, stopped.exception.record),
+                             ("no_drawing_fact", "Mystery", "mystery-record"))
+
+    @staticmethod
+    def cut_to_5_by_5():
+        record = copy.deepcopy(RECORD)
+        record.pop("body_mm", None)
+        record["facts"]["holes"]["value"].update({"rails": [], "grid": dict(record["facts"]["holes"]["value"]["grid"], columns=5, rows=5)})
+        return record
+
+    def test_a_board_cut_to_5_by_5_pads_stops_it_with_part_does_not_fit_naming_the_part(self):
+        geometry, catalog = self.inputs["button-light"]
+        small = PerfboardSurfaceMaker().make(self.cut_to_5_by_5())
+        with self.assertRaises(LayoutError) as stopped:
+            PerfboardPlanner().plan(small, geometry, catalog)
+        self.assertEqual((stopped.exception.code, stopped.exception.subject), ("part_does_not_fit", "board"))
+
+    def test_a_part_whose_pin_the_geometry_does_not_know_stops_it_with_no_pin_position(self):
+        geometry, catalog = self.inputs["button-light"]
+        catalog = drawing.Catalog(catalog)
+        catalog["R1"] = drawing.DrawnPart("wokwi-resistor", {}, {"1": "1", "2": "9"})
+        with self.assertRaises(LayoutError) as stopped:
+            PerfboardPlanner().plan(SURFACE, geometry, catalog)
+        self.assertEqual(stopped.exception.code, "no_pin_position")
+
+
+class TheStepsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        geometry, catalog = inputs_of("button-light")
+        cls.layout = PerfboardPlanner().plan(SURFACE, geometry, catalog)
+        cls.steps = PerfboardSteps(SURFACE, cls.layout)
+
+    def test_step_one_lays_the_perfboard_and_names_it_a_perfboard(self):
+        first = self.steps.numbered()[0]
+        self.assertEqual(first.number, 1)
+        self.assertEqual(first.words, "Lay the perfboard ProtoBoard Pro - Double Sided (100x75mm) (dfrobot-fit0193) on the bench, "
+                                      "front face up: rows a to z from the top, columns 1 to 36 from the left.")
+
+    def test_then_one_step_per_part_in_placing_order_each_naming_its_pads(self):
+        numbered = self.steps.numbered()
+        self.assertEqual([step.number for step in numbered], [1, 2, 3, 4, 5])
+        self.assertEqual(numbered[2].words, "Put TactileButton on the perfboard, its pins on the pads a12, a15, c12, c15.")
+        self.assertEqual(numbered[3].words, "Put LedRed5mm on the perfboard, its pins on the pads d18, d19.")
+        self.assertEqual(numbered[4].words, "Put R1 on the perfboard, its pins on the pads a22, a28.")
+        self.assertTrue(numbered[1].words.startswith("Put board on the perfboard, its pins on the pads a1"))
+        self.assertTrue(all(step.edge is None for step in numbered))
+
+    def test_each_part_is_put_in_by_its_own_step_with_no_pin_named(self):
+        self.assertEqual(self.steps.put_in(), {("board", None): 2, ("TactileButton", None): 3, ("LedRed5mm", None): 4, ("R1", None): 5})
+
+    def test_a_stopped_plan_has_the_one_step(self):
+        stopped = PerfboardSteps(SURFACE, None)
+        self.assertEqual([step.number for step in stopped.numbered()], [1])
+        self.assertEqual(stopped.put_in(), {})
+
+
+if __name__ == "__main__":
+    unittest.main()
