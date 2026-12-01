@@ -64,6 +64,40 @@ sheet, checks, a Wokwi simulation and a flash to the board. Some steps work only
   `littlefs-python` for the flash image. Two MCP servers help the research agents: Espressif's documentation and a
   JLCPCB part search ([the tools spark calls](docs/guide/how-it-works.md#the-tools-spark-calls)).
 
+## Architecture
+
+One core, many interfaces. Each job is an *Operation*: a small class in one area's library. The Operation catalogue
+lists every Operation of every area. The core runs one from an argv for the CLI (`run_cli`) and from JSON values for
+the MCP server (`CatalogueRunner`), and both answer with the same envelope. A frontend only parses its input and shows
+the answer, with no logic of its own. The plugin reaches the core through the CLI, and the viewer draws what an
+Operation answered. The last areas still move onto the core ([#94](https://github.com/xmejkal/spark/issues/94)).
+
+```mermaid
+flowchart TB
+    subgraph frontends["Frontends, thin over the core"]
+        plugin["Claude Code plugin<br/>commands, skills, agents"] --> cli
+        page["project page<br/>a Claude Artifact"] --> cli
+        cli["CLI<br/>scripts/*.py, --json<br/>run_cli"]
+        mcp["MCP server<br/>stdio, Streamable HTTP<br/>CatalogueRunner"]
+        app["viewer, an MCP App<br/>screens/, TypeScript"] --- mcp
+    end
+    cli --> core
+    mcp --> cat["Operation catalogue<br/>58 Operations"] --> core["core: Operation, result, envelope"]
+    core --> areas
+    cat -. lists .-> areas
+    subgraph areas["Areas, in the journey's order"]
+        direction LR
+        idea --> sourcing --> design --> build --> checks --> layout --> breadboard --> firmware --> bench --> flow
+    end
+    areas --> records["records: JSON facts with sources,<br/>and the person's store"]
+```
+
+spark exports facts, never behaviour. It writes only what it derives from a record it holds: a pin and its reason, a
+wire, a check's verdict. It never writes thresholds, timings, state tables or drivers. The conversation with Claude
+writes the firmware. Where a fact is missing, spark refuses or names a stand-in, and a check that could not look never
+reads as a pass. [The map of the code](docs/guide/map.md) lists each area's modules, and
+[how spark works underneath](docs/guide/how-it-works.md) follows one run.
+
 ## spark in 60 seconds
 
 Name the dev board and the parts in `requirements.json`:
