@@ -19,10 +19,10 @@ Card: [P1502 #2136](https://github.com/xmejkal/spark/issues/2136). The plan (Opu
 | 11 | the viewer test (TypeScript) was not run | plan, step 6 | raised | dropped because the viewer and its fixtures did not change; the Python contract test over the fixtures passes |
 | 12 | a person's soldering of a second wire on one joint is not checked | plan, risks | raised | dropped because the plan accepts it; the step says "the joint" plainly |
 | 13 | S4 draws the back face; the jumper is drawn through the front face until then | plan | raised | S4 (the back face) is its own slice: fixed there |
-| 14 | a duplicate jumper when two ends of one contact are walled in | refuter, should (a bug) | fixed | `OrderRun._point` keeps the pads of an end left open and skips a later end whose node touches them; `test_two_ends_of_one_walled_in_contact_get_one_jumper`, mutation row 9 |
-| 15 | the open end's cell in the tie key had no test | refuter, should | fixed | `test_a_tie_between_two_legs_of_the_open_end_takes_the_smaller_cell`, mutation row 8 |
-| 16 | the jumper colour | the canvas's PbMvp, Chrome look | fixed | the blue of `palette.wires` in `data/breadboards.json` (`#1668c7`), read through `BoardPalette`, no hex in the code |
-| 17 | `end_nodes` said to be shared by the router and the fallback | lens | fixed | `patterns-and-names.md` and row 7 say it is the router's pad lookup |
-| 18 | the `no_trail` clause in `patterns-and-names.md` | lens | fixed | the sentence ends at "so no connection stays open" |
-| 19 | `_join_words(self, trail)` and its loop variable | lens | fixed | renamed `join`; `self.trails` keeps its name, with a comment that it holds joins |
+| 14 | a duplicate jumper when two ends of one contact are walled in | refuter, should (a bug) | acted | `OrderRun._point` keeps the pads of an end left open and skips a later end whose node touches them; `test_two_ends_of_one_walled_in_contact_get_one_jumper`, mutation row 9 |
+| 15 | the open end's cell in the tie key had no test | refuter, should | acted | `test_a_tie_between_two_legs_of_the_open_end_takes_the_smaller_cell`, mutation row 8 |
+| 16 | the jumper colour | the canvas's PbMvp, Chrome look | acted | the blue of `palette.wires` in `data/breadboards.json` (`#1668c7`), read through `BoardPalette`, no hex in the code |
+| 17 | `end_nodes` said to be shared by the router and the fallback | lens | acted | `patterns-and-names.md` and row 7 say it is the router's pad lookup |
+| 18 | the `no_trail` clause in `patterns-and-names.md` | lens | acted | the sentence ends at "so no connection stays open" |
+| 19 | `_join_words(self, trail)` and its loop variable | lens | acted | renamed `join`; `self.trails` keeps its name, with a comment that it holds joins |
 | 20 | two gaps for S4: a jumper end under a module, and arc against line | spark-artifact's Chrome look | raised | filed as a comment on P1385 #1989 |
