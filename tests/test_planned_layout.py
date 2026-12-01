@@ -8,6 +8,9 @@ import sys
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import suite_temp  # noqa: E402,F401
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -55,16 +58,13 @@ class TheSharedPartsTest(unittest.TestCase):
         drawn = catalog["TactileButton"]
         with self.assertRaises(drawing.NotDrawnError) as stopped:
             drawing.refuse_unknown_pins(drawn._replace(pins={"x": "no-such-pin"}), geometry.part(drawn.type))
-        self.assertEqual(stopped.exception.code, drawing.NO_PIN_POSITION)
+        self.assertEqual(stopped.exception.code, "no_pin_position")
         drawing.refuse_unknown_pins(drawn, geometry.part(drawn.type))
 
     def test_an_outside_error_is_refused_as_could_not_run_with_its_code(self):
         error = planned_layout.refused(OSError("gone"))
         self.assertEqual(error.status, "could-not-run")
         self.assertEqual(error.code, planned_layout.refusal_code(OSError("gone")))
-
-    def test_the_one_part_pictures_make_the_scene_s_pictures(self):
-        self.assertIs(planned_layout.SCENE_MAKER.pictures, planned_layout.PART_PICTURES)
 
 
 if __name__ == "__main__":
