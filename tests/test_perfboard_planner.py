@@ -77,7 +77,7 @@ class TheBodiesApartTest(unittest.TestCase):
 
     def test_the_gap_is_one_pitch_and_the_refusal_names_the_way_away(self):
         self.assertEqual(BODY_GAP_PX, PITCH_PX)
-        self.assertEqual(self.rule.why_not(None, holes_at("a10"), None), off("away", "it lies within one pitch of the part before it"))
+        self.assertEqual(self.rule.why_not(None, holes_at("a10"), None), off("away", "it lies within one pitch of a part placed before it"))
 
     def test_a_body_below_another_is_apart_by_the_same_gap(self):
         # the button is 45 px tall, 4.7 pitches: 5 rows down leaves 2.6 px, 6 rows down leaves 12.2 px

@@ -129,8 +129,8 @@ class ThePartsTest(unittest.TestCase):
 
     def test_it_still_holds_no_data_step_and_every_hole(self):
         self.assertNotIn("data-step", self.text)
-        pads = [circle for circle in self.root.iter(NS + "circle") if not circle.get("data-pin")]
-        self.assertGreaterEqual(len(pads), 1004)
+        holes = next(group for group in self.root.findall(NS + "g") if group.get("fill") == "#14301f")
+        self.assertEqual(len(holes.findall(NS + "circle")), 1004)
 
     def test_with_no_part_the_bytes_are_the_bare_board_s(self):
         diagram = SvgPerfboardDiagram()

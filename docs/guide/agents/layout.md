@@ -151,5 +151,5 @@ Wokwi's box) and a dot on each pin with `data-part` and `data-pin`, and no `data
 (`not_joined_yet`: no join is planned, so no same-pins check ran) and four `assumptions` (the pad kind and the rails' copper
 are not stated, a resistor's legs are bent to Wokwi's span of 6 pitches, and a body's size is its drawing's box, not measured).
 Exit 0 means only that the parts are placed. `edit-layout` on a perfboard is refused (`edit_not_kept`, exit 1) and writes
-nothing, and a kept edit of a perfboard shows `kept` false in `edits`. A perfboard entry in the record does not stop the
+nothing, and a kept edit of a perfboard shows `kept` false in `edits` (null when the plan stopped). A perfboard entry in the record does not stop the
 breadboard build. A board whose record is gone or broken is refused by that record's own code, never a crash.

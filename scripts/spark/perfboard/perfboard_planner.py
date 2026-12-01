@@ -61,7 +61,7 @@ class BodiesApart:
     def why_not(self, footprint, holes, ledger):
         box = self.bodies.box(holes.place)
         if any(box.meets(other, BODY_GAP_PX) for other in self.placed):
-            return NotHereResult(BODY_OFF_BOUNDS, {"side": "away", "why": "it lies within one pitch of the part before it"})
+            return NotHereResult(BODY_OFF_BOUNDS, {"side": "away", "why": "it lies within one pitch of a part placed before it"})
         return None
 
 

@@ -8,9 +8,8 @@ per 2.54 mm, as the breadboard does, and it puts no `data-step` on anything, bec
 
 import xml.etree.ElementTree as ElementTree
 
-from spark.breadboard.part_pictures import SVG_NAMESPACE
+from spark.breadboard.part_pictures import DATA_PART, DATA_PIN, SVG_NAMESPACE
 from spark.breadboard.pixels import round_px
-from spark.breadboard.part_pictures import DATA_PART, DATA_PIN
 from spark.breadboard.svg_part import SvgPartPicture, svg_element, svg_tag
 
 # --- MVP ---
