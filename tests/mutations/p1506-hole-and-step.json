@@ -1,0 +1,12 @@
+[
+ {"file": "scripts/spark/breadboard/drawing.py", "name": "a walled-in hole is never passed over (the wire takes the first free hole again)",
+  "find": "        free = [hole for hole in free if not self.walled(hole)] or free", "replace": "        free = free"},
+ {"file": "scripts/spark/breadboard/drawing.py", "name": "when every free hole is walled in, none is taken",
+  "find": "        free = [hole for hole in free if not self.walled(hole)] or free", "replace": "        free = [hole for hole in free if not self.walled(hole)]"},
+ {"file": "scripts/spark/breadboard/spacing.py", "name": "a hole is walled when only its lower leg is under a body",
+  "find": "all(self._under(hole.x, hole.y + dy) for dy in (-self.half, self.half))", "replace": "all(self._under(hole.x, hole.y + dy) for dy in (self.half,))"},
+ {"file": "scripts/spark/breadboard/spacing.py", "name": "a hole is walled when one of its legs is under a body",
+  "find": "return bool(hole.column) and all(self._under", "replace": "return bool(hole.column) and any(self._under"},
+ {"file": "scripts/spark/breadboard/spacing.py", "name": "a rail hole can be walled in",
+  "find": "return bool(hole.column) and all(self._under", "replace": "return all(self._under"}
+]

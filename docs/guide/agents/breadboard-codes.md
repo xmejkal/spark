@@ -37,6 +37,9 @@ that close is kept too. A crossing stays a pitch from every end, also from a rai
 wire that needs more bends to get around is drawn dashed, may pass beside another wire's end on its last try, and
 the note under the picture names it ("wire 7 bends more than 4 times to go around the parts and is drawn dashed"); a
 wire with no way at all is not drawn, and the note says so. The steps and their holes are the same either way.
+A wire leaves its hole half a pitch up or down its column, so the planner passes over a hole with a part's body over
+both of those points and takes the next free hole of the same row (P1506); when every free hole of the row is walled in
+so, the first is taken and the wire may find no way.
 
 ## Power and ground on the rails
 
