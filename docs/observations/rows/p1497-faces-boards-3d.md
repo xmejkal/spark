@@ -1,6 +1,6 @@
 # Spike: two faces, several boards and 3D: rows
 
-Card: the spike that spark-main files for the PO's words of 2026-12-01 (number to come). The finding is
+Card: [P1497 #2128](https://github.com/xmejkal/spark/issues/2128), an Idea until a card in flight finishes. The finding is
 [finding.md](../../discovery/2026-12-01-faces-boards-3d/finding.md). One refuter (Opus) reviewed it on 2026-12-01.
 This file holds the acted, raised and rejected findings of that review.
 
@@ -14,4 +14,4 @@ This file holds the acted, raised and rejected findings of that review.
 | 6 | Six line numbers are off | refuter | acted | section 2 |
 | 7 | The connector between two surfaces is open in P1367, not settled | refuter | acted | the `Join` row of section 4 |
 | 8 | The no-crossing claim holds only for trails along the grid | refuter | acted | section 1 cites P1352's "never diagonally" |
-| 9 | None of the six outside sources were fetched to check them | refuter | dropped because | the finding marks them as read from search summaries, and no fact here enters a record |
+| 9 | None of the six outside sources were fetched to check them | refuter | rejected | dropped because the finding marks them as read from search summaries, and no fact here enters a record |

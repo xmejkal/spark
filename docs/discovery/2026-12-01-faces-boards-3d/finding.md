@@ -1,6 +1,6 @@
 # Two faces, several boards and 3D: a spike finding
 
-Card: the spike that spark-main files for the PO's words of 2026-12-01 (number to come). This is research only. It
+Card: [P1497 #2128](https://github.com/xmejkal/spark/issues/2128), an Idea until a card in flight finishes. This is research only. It
 builds nothing and decides nothing. Each "proposed" line is the PO's to accept or change. E marks a fact read in the
 code or at a source. H marks a judgement that nobody tested.
 
