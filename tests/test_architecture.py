@@ -822,7 +822,7 @@ class ThePerfboardAreaTest(unittest.TestCase):
     imports alone, and it imports `spark.core`, the layout's library (never its top), the breadboard's two small helpers and
     sourcing. Only `layout.kind_for` imports it, and the breadboard never does."""
     PERFBOARD = ROOT / "scripts" / "spark" / "perfboard"
-    MODULES = ["perfboard_codes", "perfboard_kind", "perfboard_steps", "perfboard_surface"]
+    MODULES = ["perfboard_codes", "perfboard_kind", "perfboard_steps", "perfboard_surface", "svg_perfboard"]
 
     def modules_importing_perfboard(self):
         spark = ROOT / "scripts" / "spark"
