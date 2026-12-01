@@ -158,9 +158,9 @@ class SparkSideTest(ScratchStore):
         texts, structured, is_error = calls.result_of("show-layout", {"project": str(copy), "surface": "perfboard"})
         data = structured["data"]
         self.assertFalse(is_error)
-        self.assertEqual((data["surface"]["kind"], [part["id"] for part in data["parts"]], data["joins"]),
-                         ("perfboard", ["board", "TactileButton", "LedRed5mm", "R1"], []))
-        self.assertEqual([step["number"] for step in data["steps"]], [1, 2, 3, 4, 5])
+        self.assertEqual((data["surface"]["kind"], [part["id"] for part in data["parts"]], [join["step"] for join in data["joins"]]),
+                         ("perfboard", ["board", "TactileButton", "LedRed5mm", "R1"], [6, 7, 8, 9, 10]))
+        self.assertEqual([step["number"] for step in data["steps"]], list(range(1, 11)))
         self.assertEqual(texts[0], calls.APP_SAYS["show-layout"])
 
     def test_a_tool_that_is_not_read_only_is_for_the_model_only_and_a_read_is_not_restricted(self):
