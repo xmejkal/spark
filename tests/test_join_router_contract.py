@@ -17,7 +17,7 @@ from spark.breadboard import drawing, kept_moves  # noqa: E402
 from spark.layout.connected import ConnectedGroups  # noqa: E402
 from spark.layout.joins import KINDS, JoinRouter  # noqa: E402
 from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
-from spark.perfboard.trail_router import PadLatticeJoinRouter, PointPads  # noqa: E402
+from spark.perfboard.trail_router import JumperFallback, PadLatticeJoinRouter, PointPads  # noqa: E402
 
 SURFACE = drawing.BreadboardSurface.load_full()
 HOLES = {hole.name: hole for hole in SURFACE.holes}
@@ -50,6 +50,15 @@ def perfboard_case():
     return ledger, [PointPads("bridge", (pins[0], pins[1], pins[2]), ("A", "B", "C"), ((pins[2], pins[3]),))]
 
 
+def walled_perfboard_case():
+    """(ledger, wanted) of the perfboard with a way that has none: the third end's four neighbours are held, so only a jumper
+    can join it."""
+    pins = [PADS[name] for name in ("1.1", "8.1", "5.4")]
+    held = {hole.name: "a pin" for hole in pins}
+    held.update({name: "a wall" for name in ("4.4", "6.4", "5.3", "5.5")})
+    return HoleLedger(PAD_BOARD, held), [PointPads("bridge", tuple(pins), ("A", "B", "C"))]
+
+
 def earlier(*jumpers):
     return kept_moves.EarlierDiagram({}, jumpers=[kept_moves.EarlierJumper(*one, ()) for one in jumpers])
 
@@ -67,7 +76,11 @@ BREADBOARD_MEMBERS = [
     ("kept moves, jumpers that end in one row", kept(("20t.a", "10t.b")), crossing_case),
 ]
 #: The perfboard's member (P1501): its wanted join is a point of any number of ends, with the contacts of its parts.
-PERFBOARD_MEMBERS = [("the pad lattice's trails", PadLatticeJoinRouter, perfboard_case)]
+PERFBOARD_MEMBERS = [
+    ("the pad lattice's trails", PadLatticeJoinRouter, perfboard_case),
+    ("the pad lattice's trails with the jumper fallback (P1502)", lambda: PadLatticeJoinRouter(JumperFallback()),
+     walled_perfboard_case),
+]
 MEMBERS = BREADBOARD_MEMBERS + PERFBOARD_MEMBERS
 
 
