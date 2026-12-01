@@ -97,9 +97,10 @@ After you move a part in Wokwi and before the next build, this shows the moved p
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
 
 To wire the board, follow the steps in breadboard.md. To change where a part goes, run layout.py edit --dry-run first:
-its next is the one write, to .spark/layout-edits.json."""
+its next is the one write, to .spark/layout-edits.json. --surface perfboard draws a perfboard that layout.py add put in
+that record: its bare board, every hole free (it places no part yet), and with --svg the picture is null."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
-                 Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
+                 Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has; a perfboard added by layout.py add has its own)"
                           % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
                  Argument(("--holes",), "holes", str, "taken: only the holes a pin or a join takes (the default), or all: "
                           "every hole, and the holes under a body are marked too", TAKEN, choices=(TAKEN, ALL)),
