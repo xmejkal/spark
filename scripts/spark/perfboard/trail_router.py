@@ -99,15 +99,18 @@ class OrderRun:
         nodes = list(zip(point.ends, end_nodes(point)))
         owner = {hole.cell: nodes[0][0] for hole in nodes[0][1]}
         held = {hole.cell for hole in nodes[0][1]}
-        rest = nodes[1:]
+        rest, left = nodes[1:], set()  # `left`: the cells of the ends this point left open, which a jumper will join
         while rest:
             end = min(rest, key=lambda one: min(distance(hole.cell, cell) for hole in one[1] for cell in held))
             rest.remove(end)
             name, node = end
             if any(hole.cell in held for hole in node):
                 continue  # its pins are joined inside the part with a pad the point holds: no trail
+            if any(hole.cell in left for hole in node):
+                continue  # joined inside the part with an end already left open: the one jumper serves both
             path = self._straight(node, held) or self._breadth_first(node, held)
             if path is None:
+                left |= {hole.cell for hole in node}
                 opened.append(OpenConnection(point, frozenset(self.surface.cells[cell] for cell in held), frozenset(node)))
                 continue
             for cell in path[1:-1]:

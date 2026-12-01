@@ -11,6 +11,7 @@ parts, as a `g.trail[data-step]` of one polyline over its pads (P1501), which th
 
 import xml.etree.ElementTree as ElementTree
 
+from spark.breadboard.board_marks import BoardPalette
 from spark.breadboard.part_pictures import DATA_PART, DATA_PIN, DATA_STEP, SVG_NAMESPACE
 from spark.breadboard.pixels import round_px
 from spark.breadboard.svg_part import SvgPartPicture, svg_element, svg_tag
@@ -18,7 +19,9 @@ from spark.layout.joins import JUMPER
 
 # --- MVP ---
 #: Value: the picture's colours: the `label` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
-COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "trail": "#c9c9c9", "jumper": "#e07a5f"}
+COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "trail": "#c9c9c9"}
+#: The jumper's colour is the breadboard palette's blue wire (data/breadboards.json), the canvas's back-face jumper.
+COLORS["jumper"] = BoardPalette.load().colors["wires"]["blue"]
 
 
 class SvgPerfboardDiagram:

@@ -147,7 +147,7 @@ with more room), with `holes`, `parts` and `joins` `null`. A part with no drawin
 `body_off_bounds` of the place check, on both kinds. With `--svg` the `view_box` and `svg` give the front face (58 KB for
 button-light on the FIT0193): the board's body, a circle for each of the 1004 holes, the row letters, every fifth column number
 and the rails' signs, each part's picture as its `g.part[data-part]` (a resistor at true scale by its pins, the others filling
-Wokwi's box) and a dot on each pin with `data-part` and `data-pin`, each trail dashed and grey under the parts as a `g.trail[data-step]`, and each jumper dashed in its own colour (`#e07a5f`) after the trails as a `g.jumper[data-step]`. These two are the only elements with a `data-step`.
+Wokwi's box) and a dot on each pin with `data-part` and `data-pin`, each trail dashed and grey under the parts as a `g.trail[data-step]`, and each jumper dashed in its own colour (the breadboard palette's blue wire, `#1668c7`) after the trails as a `g.jumper[data-step]`. These two are the only elements with a `data-step`.
 
 The trails (P1501): each point of the circuit is joined by trails along neighbouring pads, one `joins` entry for each connection
 (a point of n ends has n-1), each with `kind`, `holes` from its start pad to the pad it meets, `ends` (the end it starts at and the end

@@ -226,6 +226,19 @@ class TheJumperFallbackTest(unittest.TestCase):
         answer, _ = self.asked(surface, wanted, [(1, 5), (1, 1)], [(3, 3)])
         self.assertEqual((cells(answer[0]), answer[0].ends), ([(3, 3), (1, 1)], ("B", "C")))
 
+    def test_a_tie_between_two_legs_of_the_open_end_takes_the_smaller_cell(self):
+        surface = board(10, 6)
+        wanted = [point(surface, (1, 3), (5, 4), (5, 2), contacts=[((5, 4), (5, 2))])]
+        answer, _ = self.asked(surface, wanted, [(1, 3)], [(5, 4), (5, 2)])
+        self.assertEqual((cells(answer[0]), answer[0].ends), ([(5, 2), (1, 3)], ("C", "A")))
+
+    def test_two_ends_of_one_walled_in_contact_get_one_jumper(self):
+        surface = board(10, 7)
+        wanted = [point(surface, (1, 1), (5, 4), (5, 5), contacts=[((5, 4), (5, 5))])]
+        walls = [(4, 4), (6, 4), (5, 3), (4, 5), (6, 5), (5, 6)]
+        answer = PadLatticeJoinRouter(JumperFallback()).route(wanted, ledger_of(surface, *wanted, walls=walls))
+        self.assertEqual([(join.kind, cells(join), join.ends) for join in answer], [(JUMPER, [(5, 4), (1, 1)], ("B", "A"))])
+
     def test_the_ledger_is_unchanged(self):
         surface = board(10, 6)
         wanted = [point(surface, (1, 1), (8, 1), (5, 4))]

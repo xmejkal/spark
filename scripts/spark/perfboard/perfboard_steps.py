@@ -17,7 +17,7 @@ class PerfboardSteps:
     def __init__(self, surface, layout):
         self.surface = surface
         self.parts = layout.parts if layout else ()
-        self.trails = layout.joins if layout else ()
+        self.trails = layout.joins if layout else ()  # the joins: trails and jumpers
 
     def numbered(self):
         last_row = chr(ord("a") + self.surface.rows - 1)
@@ -25,21 +25,21 @@ class PerfboardSteps:
         for number, part in enumerate(self.parts, 2):
             pads = sorted(part.holes.values(), key=lambda hole: (hole.cell[1], hole.cell[0]))
             steps.append(NumberedStep(number, words.PART_STEP % (part.id, ", ".join(hole.name for hole in pads)), None))
-        for number, trail in enumerate(self.trails, len(self.parts) + 2):
-            steps.append(NumberedStep(number, self._join_words(trail), None))
+        for number, join in enumerate(self.trails, len(self.parts) + 2):
+            steps.append(NumberedStep(number, self._join_words(join), None))
         return steps
 
-    def _join_words(self, trail):
+    def _join_words(self, join):
         """The step of one join. A jumper: its two joints. A trail: where it starts and meets, the pads it turns at, and the
         tinned wire of a bare wire."""
-        holes = trail.holes
-        if trail.kind == JUMPER:
-            return words.JUMPER_STEP % (holes[0].name, trail.ends[0], holes[-1].name, trail.ends[-1])
+        holes = join.holes
+        if join.kind == JUMPER:
+            return words.JUMPER_STEP % (holes[0].name, join.ends[0], holes[-1].name, join.ends[-1])
         turns = [here.name for before, here, after in zip(holes, holes[1:], holes[2:])
                  if (here.cell[0] - before.cell[0], here.cell[1] - before.cell[1]) != (after.cell[0] - here.cell[0], after.cell[1] - here.cell[1])]
-        text = words.TRAIL_STEP % (holes[0].name, trail.ends[0], holes[-1].name, trail.ends[-1],
+        text = words.TRAIL_STEP % (holes[0].name, join.ends[0], holes[-1].name, join.ends[-1],
                                    words.TRAIL_TURNS % ", ".join(turns) if turns else "")
-        return text + (words.BARE_WIRE_STEP if trail.kind == BARE_WIRE else "")
+        return text + (words.BARE_WIRE_STEP if join.kind == BARE_WIRE else "")
 
     def put_in(self):
         return {(part.id, None): number for number, part in enumerate(self.parts, 2)}

@@ -182,7 +182,7 @@ class TheJumpersTest(unittest.TestCase):
         group, = [one for one in self.root.iter(NS + "g") if one.get("class") == "jumper"]
         self.assertEqual((group.get("data-step"), float(group.get("opacity"))), ("7", 0.85))
         line, = group.findall(NS + "polyline")
-        self.assertEqual((line.get("stroke"), line.get("stroke-dasharray"), line.get("stroke-width")), ("#e07a5f", "4.8 3.84", "2.4"))
+        self.assertEqual((line.get("stroke"), line.get("stroke-dasharray"), line.get("stroke-width")), ("#1668c7", "4.8 3.84", "2.4"))
         self.assertEqual(line.get("points").split(" "), ["%s,%s" % (round(hole.x, 3), round(hole.y, 3)) for hole in self.jumper.holes])
 
     def test_a_jumper_is_not_drawn_as_a_trail_and_a_trail_keeps_its_own_class_and_colour(self):
