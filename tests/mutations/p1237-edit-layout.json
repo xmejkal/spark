@@ -1,5 +1,5 @@
 [
- {"file": "scripts/spark/breadboard/breadboard_kind.py", "name": "P1237 L3: refused() wraps the layout record's SparkError again, a TypeError for its template fix (test_breadboard_kind.TheRefusedEditsTest)", "find": "    if isinstance(stopped, SparkError):", "replace": "    if False:"},
+ {"file": "scripts/spark/breadboard/planned_layout.py", "name": "P1237 L3: refused() wraps the layout record's SparkError again, a TypeError for its template fix (test_breadboard_kind.TheRefusedEditsTest)", "find": "    if isinstance(stopped, SparkError):", "replace": "    if False:"},
  {"file": "scripts/spark/layout/layout_edits.py", "name": "P1237 L3: a schema of true reads as 1 (test_layout_edits.TheReaderTest)", "find": "if type(schema) is not int or schema > SCHEMA:", "replace": "if schema > SCHEMA:"},
  {"file": "scripts/spark/layout/layout_edits.py", "name": "P1237 L3: an unknown top key is read (test_layout_edits.TheReaderTest)", "find": "_refuse_unknown(record, RECORD_KEYS)", "replace": "None"},
  {"file": "scripts/spark/layout/layout_edits.py", "name": "P1237 L3: an unknown entry key is read (test_layout_edits.TheReaderTest)", "find": "_refuse_unknown(entry, ENTRY_KEYS)", "replace": "None"},
