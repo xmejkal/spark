@@ -234,6 +234,15 @@ class BreadboardHoleLedger(HoleLedger):
         raise NotDrawnError("the breadboard has no free row left for %s" % by, NO_HOLE_LEFT, by)
 
 
+def refuse_unknown_pins(drawn, part_px):
+    """Raise NotDrawnError (NO_PIN_POSITION) when a pin of the drawn part has no position in its `part_px`: first fit and
+    every other surface's planner stop on it, so no part is placed by a pin the geometry does not know."""
+    wanted = [pin for pin in drawn.pins.values() if pin not in part_px["pins"]]
+    if wanted:
+        raise NotDrawnError("data/wokwi-geometry.json has no pin %s on %s" % (wanted[0], drawn.type), NO_PIN_POSITION,
+                            drawn.type)
+
+
 def placed_part(part_id, drawn, part_px, holes):
     """The PlacedPart of `drawn` at one place (a `placement.PlaceHoles`): its corner from its anchor pin's hole and the
     part's px (P1237 L3: first fit and a kept layout edit make it in one way)."""
@@ -282,10 +291,7 @@ class FirstFitPartPlacement(PartPlacement):
 
     def place(self, part_id, drawn, ledger, after=0, pinned=None):
         part_px = self.geometry.part(drawn.type)
-        wanted = [pin for pin in drawn.pins.values() if pin not in part_px["pins"]]
-        if wanted:
-            raise NotDrawnError("data/wokwi-geometry.json has no pin %s on %s" % (wanted[0], drawn.type), NO_PIN_POSITION,
-                           drawn.type)
+        refuse_unknown_pins(drawn, part_px)
         anchor = pinned[0] if pinned else next(iter(part_px["pins"]))
         check = place_rules.breadboard_check(self.geometry, part_px, after, pinned)
         places = place_rules.breadboard_places(anchor, self.geometry.surface, self.TURNS_DEGREES)
