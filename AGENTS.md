@@ -74,7 +74,7 @@ These are the PO's standing rules for work on spark itself. Where a decision is 
 - Free, few and local. Use only free tools, one tool per job, and a local CLI before a web service or an MCP server.
   A spark setting lets a person switch a tool to its MCP version. A user installs nothing heavy, so KiCad stays
   optional. Name any cost and ask first.
-- Spark is public, under MIT. Never commit a vendor file, because installing spark copies the whole repository.
+- Spark is public, under PolyForm Noncommercial 1.0.0. Never commit a vendor file, because installing spark copies the whole repository.
   Never commit a home path or a photo with GPS data. Cite a source by its URL, printed version, page and sha256
   ([keeping sources](docs/archive/2026-10-01-keeping-sources.md)).
 - Spark is the product. A spark change does not update the demo projects or regenerate the examples. Offer that to
