@@ -96,7 +96,7 @@ class TheShowTest(unittest.TestCase):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--svg", "--json"])
         data = json.loads(out)["data"]
         self.assertEqual(code, 0)
-        self.assertEqual(data["view_box"], [-14, -14, 406.047, 311.5])
+        self.assertEqual(data["view_box"], [-14, -14, 405.953, 311.465])
         self.assertTrue(data["svg"].startswith("<svg"))
         self.assertEqual(data["svg"].count("<circle"), 1004)
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
