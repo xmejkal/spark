@@ -120,7 +120,7 @@ def why_not_standing(kind, part, before, after):
 class EditLayout(Operation):
     """
     Operation: keep one part where the person puts it on a surface, or put it back in spark's place, in the layout
-    record, through the one place check. `kind_for` gives the SurfaceKind of a kind name (`kind_name_of` reads it from the record): the real one unless a test
+    record, through the one place check. `kind_for` gives the SurfaceKind of a kind name (`surface_of` reads it from the record): the real one unless a test
     gives another.
     """
 
@@ -166,8 +166,9 @@ layout.py show."""
             raise SparkError("a move needs --part, --pin and --hole", code=BAD_ARGUMENT, fix=MIX_FIX)
         try:
             edits = read_edits(project)
-            kind = self.kind_for(kind_for_module.kind_name_of(edits, edit["surface"]))
-            read = kind.read(project)
+            ref = kind_for_module.surface_of(edits, edit["surface"])
+            kind = self.kind_for(ref.kind)
+            read = kind.read(project, ref)
             proposal = proposal_of(edits, kind, edit)
             before = plan_and_scene(kind, project, read, edits, View(edit["surface"]))
             after = plan_and_scene(kind, project, read, proposal, View(edit["surface"]))

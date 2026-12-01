@@ -761,7 +761,7 @@ class TheLayoutAreaTest(unittest.TestCase):
     TOP = ["edit_layout", "kind_for", "layout_operations", "show_layout"]
     MODULES = sorted(LIBRARY + TOP)
     #: What each top module may import, by package under spark. A kind joins kind_for's before kind_for imports it.
-    TOP_IMPORTS = {"kind_for": {"core", "layout", "breadboard"}, "show_layout": {"core", "layout", "records"},
+    TOP_IMPORTS = {"kind_for": {"core", "layout", "breadboard", "perfboard"}, "show_layout": {"core", "layout", "records"},
                    "layout_operations": {"layout"}, "edit_layout": {"core", "layout", "records", "flow"}}
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
@@ -814,6 +814,42 @@ class TheLayoutAreaTest(unittest.TestCase):
                        "import spark.breadboard.drawing", "from spark import breadboard"):
             with self.subTest(source=source):
                 self.assertEqual(spark_areas_imported(ast.parse(source)), {"breadboard"})
+
+
+class ThePerfboardAreaTest(unittest.TestCase):
+    """P1500: the perfboard's modules live in `scripts/spark/perfboard/`, its `__init__.py` imports nothing, each module
+    imports alone, and it imports `spark.core`, the layout's library (never its top), the breadboard's two small helpers and
+    sourcing. Only `layout.kind_for` imports it, and the breadboard never does."""
+    PERFBOARD = ROOT / "scripts" / "spark" / "perfboard"
+    MODULES = ["perfboard_codes", "perfboard_kind", "perfboard_steps", "perfboard_surface"]
+
+    def modules_importing_perfboard(self):
+        spark = ROOT / "scripts" / "spark"
+        return {found.relative_to(spark).as_posix() for found in sorted(spark.rglob("*.py"))
+                if found.parent != self.PERFBOARD and "perfboard" in spark_areas_imported(ast.parse(found.read_text()))}
+
+    def test_the_area_holds_its_modules(self):
+        self.assertEqual(sorted(path.stem for path in self.PERFBOARD.glob("*.py") if path.name != "__init__.py"), self.MODULES)
+
+    def test_the_area_s_init_imports_nothing(self):
+        tree = ast.parse((self.PERFBOARD / "__init__.py").read_text())
+        self.assertEqual([node.lineno for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))], [])
+
+    def test_each_perfboard_module_imports_alone(self):
+        each_module_imports_alone(self, "perfboard")
+
+    def test_it_imports_only_core_the_layout_library_the_breadboard_and_sourcing(self):
+        for module in self.MODULES:
+            with self.subTest(module=module):
+                tree = ast.parse((self.PERFBOARD / (module + ".py")).read_text())
+                self.assertEqual(spark_areas_imported(tree) - {"core", "layout", "breadboard", "sourcing", "perfboard"}, set())
+                self.assertEqual(imports_of_the_top(tree, TheLayoutAreaTest.TOP), [])
+
+    def test_only_the_layout_s_kind_for_imports_it_and_the_breadboard_never_does(self):
+        self.assertEqual(self.modules_importing_perfboard(), {"layout/kind_for.py"})
+        for found in sorted((ROOT / "scripts" / "spark" / "breadboard").glob("*.py")):
+            with self.subTest(module=found.name):
+                self.assertNotIn("perfboard", spark_areas_imported(ast.parse(found.read_text())))
 
 
 class TheCoreImportsNoAreaTest(unittest.TestCase):

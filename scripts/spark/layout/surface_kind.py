@@ -5,6 +5,8 @@ breadboard's member is `breadboard.breadboard_kind.BreadboardSurfaceKind`, and a
 holds the interface and the one list of the scene's keys, `SCENE_SCHEMA`, and imports the core and the layout only.
 """
 
+import collections
+
 from spark.layout import joins
 
 # --- MVP ---
@@ -12,11 +14,18 @@ from spark.layout import joins
 SCHEMA = 1
 
 
+#: Value: one surface of a project as the layout record names it: its `id`, its `kind` (a kind's `name`) and the `record`,
+#: the id of its board's part record (None on a breadboard, which has none). It is the scene's `surface` object.
+SurfaceRef = collections.namedtuple("SurfaceRef", "id kind record")
+
+
 class SurfaceKind:
     """
     Strategy: one sort of board of holes, as show-layout reads it. `name` is its `surface.kind` (and the surface id a
-    project gives it while it has one surface). `read(project)` reads the project's build, or raises a SparkError with
-    its Code. `plan(project, read, edits)` plans the layout as the next build plans it, keeping the person's moves and
+    project gives it while it has one surface). `accepts(record)` says whether a part record is a board of this kind, which
+    `add-surface` asks of each kind (False unless a kind says so). `read(project, surface)` reads what the kind needs of
+    the project for `surface` (a `SurfaceRef`), or raises a SparkError with its Code. `assumptions(plan)` gives what the
+    answer rests on that nobody has checked, or None. `plan(project, read, edits)` plans the layout as the next build plans it, keeping the person's moves and
     the part edits of `edits` (a `layout_edits.LayoutEdits`; None reads the project's layout record).
     `scene(read, plan, all_holes, svg)` gives the scene as a dict of `SCENE_SCHEMA`: only the taken holes unless
     `all_holes`, and `view_box` and `svg` only with `svg`; `holes`, `parts` and `joins` are None when the plan stopped.
@@ -26,7 +35,11 @@ class SurfaceKind:
 
     name = None
 
-    def read(self, project):
+    @classmethod
+    def accepts(cls, record):
+        return False
+
+    def read(self, project, surface):
         raise NotImplementedError
 
     def plan(self, project, read, edits=None):
@@ -40,6 +53,10 @@ class SurfaceKind:
 
     def notes(self, plan):
         raise NotImplementedError
+
+    def assumptions(self, plan):
+        """None: nothing the answer rests on unchecked."""
+        return None
 
     def refused_edits(self, plan):
         """None refused, for a kind that keeps no layout edit."""
