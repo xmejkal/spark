@@ -1,0 +1,184 @@
+"""
+P1501 S3a: the pad lattice's router (`PadLatticeJoinRouter`) on a small hand-made surface of pads, one pad a cell, a cell
+(column, row) from 1. Each test names the one thing of the spike's search that it pins.
+
+    SPARK_HOME=<scratch> python3 -m unittest tests.test_trail_router
+"""
+
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+from spark.layout.joins import BARE_WIRE, BRIDGE  # noqa: E402
+from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
+from spark.perfboard import trail_router  # noqa: E402
+from spark.perfboard.trail_router import ORDER_SEARCH_CAP, PadLatticeJoinRouter, PointPads, TrailFallback  # noqa: E402
+
+
+def board(columns, rows):
+    return Surface([Hole("%d.%d" % (column, row), column * 10, row * 10, "%d.%d" % (column, row), column, (column, row))
+                    for row in range(1, rows + 1) for column in range(1, columns + 1)])
+
+
+def point(surface, *cells, kind=BRIDGE, names=None, contacts=()):
+    """A PointPads whose ends are the pads at `cells`, named A, B, C ... unless `names` says. `contacts` are tuples of cells."""
+    pads = [surface.cells[cell] for cell in cells]
+    names = names or "ABCDEFGH"[:len(pads)]
+    return PointPads(kind, tuple(pads), tuple(names), tuple(tuple(surface.cells[cell] for cell in node) for node in contacts))
+
+
+def ledger_of(surface, *points, walls=()):
+    """The ledger with every pin pad of `points` (and the contacts') and the `walls` cells held, as the planner holds them."""
+    held = {hole.name: "pin" for one in points for hole in one.holes}
+    held.update({hole.name: "pin" for one in points for node in one.contacts for hole in node})
+    held.update({surface.cells[cell].name: "wall" for cell in walls})
+    return HoleLedger(surface, held)
+
+
+def cells(trail):
+    return [hole.cell for hole in trail.holes]
+
+
+class Recording(TrailFallback):
+    def __init__(self):
+        self.asked = []
+
+    def connect(self, point, held, apart, ledger):
+        self.asked.append((point, held, apart))
+        return ()
+
+
+class TheOneTrailTest(unittest.TestCase):
+    def test_a_straight_path_runs_from_the_end_to_the_first_end(self):
+        surface = board(8, 6)
+        wanted = [point(surface, (1, 1), (4, 1))]
+        answer = PadLatticeJoinRouter().route(wanted, ledger_of(surface, *wanted))
+        self.assertEqual([(trail.kind, cells(trail), trail.ends) for trail in answer],
+                         [(BRIDGE, [(4, 1), (3, 1), (2, 1), (1, 1)], ("B", "A"))])
+
+    def test_a_one_bend_path_turns_at_the_first_corner_when_it_is_free(self):
+        surface = board(8, 6)
+        wanted = [point(surface, (1, 1), (4, 3))]
+        answer = PadLatticeJoinRouter().route(wanted, ledger_of(surface, *wanted))
+        self.assertEqual(cells(answer[0]), [(4, 3), (3, 3), (2, 3), (1, 3), (1, 2), (1, 1)])
+
+    def test_a_one_bend_path_turns_at_the_other_corner_when_the_first_is_taken(self):
+        surface = board(8, 6)
+        wanted = [point(surface, (1, 1), (4, 3))]
+        answer = PadLatticeJoinRouter().route(wanted, ledger_of(surface, *wanted, walls=[(1, 3)]))
+        self.assertEqual(cells(answer[0]), [(4, 3), (4, 2), (4, 1), (3, 1), (2, 1), (1, 1)])
+
+    def test_a_wall_across_the_way_makes_a_breadth_first_path_with_more_than_one_bend(self):
+        surface = board(7, 6)
+        wanted = [point(surface, (1, 3), (5, 3))]
+        wall = [(3, row) for row in range(1, 6)]
+        answer = PadLatticeJoinRouter().route(wanted, ledger_of(surface, *wanted, walls=wall))
+        found = cells(answer[0])
+        self.assertEqual((found[0], found[-1], (3, 6) in found), ((5, 3), (1, 3), True))
+        bends = sum(1 for before, here, after in zip(found, found[1:], found[2:])
+                    if (here[0] - before[0], here[1] - before[1]) != (after[0] - here[0], after[1] - here[1]))
+        self.assertGreater(bends, 1)
+        self.assertTrue(set(found[1:-1]).isdisjoint(wall))
+
+    def test_a_branch_of_a_three_end_point_meets_the_trail_before_it(self):
+        surface = board(10, 6)
+        wanted = [point(surface, (1, 1), (8, 1), (4, 4))]
+        answer = PadLatticeJoinRouter().route(wanted, ledger_of(surface, *wanted))
+        self.assertEqual([trail.ends for trail in answer], [("C", "A"), ("B", "A")])
+        self.assertIn(cells(answer[1])[-1], cells(answer[0]))
+
+    def test_a_trail_starts_at_the_other_leg_of_a_contact_when_it_is_nearer(self):
+        surface = board(10, 4)
+        wanted = [point(surface, (9, 2), (1, 2), contacts=[((1, 2), (2, 2))])]
+        answer = PadLatticeJoinRouter().route(wanted, ledger_of(surface, *wanted))
+        self.assertEqual(cells(answer[0])[0], (2, 2))
+        self.assertEqual(answer[0].ends, ("B", "A"))
+
+    def test_a_bridge_of_four_pads_stays_a_bridge_and_one_of_five_is_a_bare_wire(self):
+        surface = board(8, 3)
+        four, five = point(surface, (1, 1), (4, 1)), point(surface, (1, 3), (5, 3))
+        answer = PadLatticeJoinRouter().route([four, five], ledger_of(surface, four, five))
+        self.assertEqual([(len(trail.holes), trail.kind) for trail in answer], [(4, BRIDGE), (5, BARE_WIRE)])
+
+    def test_a_bare_wire_point_stays_a_bare_wire(self):
+        surface = board(8, 3)
+        wanted = [point(surface, (1, 1), (3, 1), kind=BARE_WIRE)]
+        self.assertEqual(PadLatticeJoinRouter().route(wanted, ledger_of(surface, *wanted))[0].kind, BARE_WIRE)
+
+    def test_the_inner_pads_of_a_trail_are_claimed_in_the_ledger(self):
+        surface = board(8, 3)
+        wanted = [point(surface, (1, 1), (4, 1))]
+        ledger = ledger_of(surface, *wanted)
+        PadLatticeJoinRouter().route(wanted, ledger)
+        self.assertTrue(ledger.taken["2.1"].startswith("trail") and ledger.taken["3.1"].startswith("trail"))
+
+
+class TheOpenConnectionTest(unittest.TestCase):
+    def test_a_walled_end_stays_open_the_rest_is_joined_and_the_fallback_gets_the_two_pad_sets(self):
+        surface = board(10, 6)
+        wanted = [point(surface, (1, 1), (8, 1), (5, 4))]
+        walls = [(4, 4), (6, 4), (5, 3), (5, 5)]
+        fallback = Recording()
+        answer = PadLatticeJoinRouter(fallback).route(wanted, ledger_of(surface, *wanted, walls=walls))
+        self.assertEqual([trail.ends for trail in answer], [("B", "A")])
+        (asked, held, apart), = fallback.asked
+        self.assertEqual((asked, {hole.cell for hole in apart}), (wanted[0], {(5, 4)}))
+        self.assertTrue({(1, 1), (8, 1)} <= {hole.cell for hole in held})
+
+    def test_the_base_fallback_gives_no_join(self):
+        self.assertEqual(TrailFallback().connect(None, frozenset(), frozenset(), None), ())
+
+
+def crossing_on(rows):
+    """Two points that cross on a surface of 5 columns: the row one (1,2)-(5,2) and the column one (3,1)-(3,3). The row one
+    first leaves the column one no way. The column one first leaves the row one the rows below, if `rows` is more than 3."""
+    surface = board(5, rows)
+    return surface, point(surface, (1, 2), (5, 2)), point(surface, (3, 1), (3, 3), names="CD")
+
+
+class TheOrderSearchTest(unittest.TestCase):
+    def test_a_walled_first_order_gives_a_later_order_that_joins_all(self):
+        surface, row, column = crossing_on(4)
+        router = PadLatticeJoinRouter()
+        answer = router.route([row, column], ledger_of(surface, row, column))
+        self.assertEqual([trail.ends for trail in answer], [("D", "C"), ("B", "A")])
+        self.assertEqual(router.orders_tried, 2)
+
+    def test_a_tie_keeps_the_first_order_tried(self):
+        surface, row, column = crossing_on(3)
+        router = PadLatticeJoinRouter()
+        answer = router.route([row, column], ledger_of(surface, row, column))
+        self.assertEqual([trail.ends for trail in answer], [("B", "A")])
+        self.assertEqual(router.orders_tried, 2)
+
+    def test_the_search_tries_at_most_the_cap_of_orders(self):
+        surface = board(9, 3)
+        row, column = point(surface, (1, 2), (5, 2)), point(surface, (3, 1), (3, 3), names="CD")
+        top, bottom = point(surface, (7, 1), (9, 1), names="EF"), point(surface, (7, 3), (9, 3), names="GH")
+        wall = [(6, 1), (6, 2), (6, 3)]
+        for cap, tried in ((7, 7), (ORDER_SEARCH_CAP, 24)):
+            with self.subTest(cap), mock.patch.object(trail_router, "ORDER_SEARCH_CAP", cap):
+                router = PadLatticeJoinRouter()
+                router.route([row, column, top, bottom], ledger_of(surface, row, column, top, bottom, walls=wall))
+                self.assertEqual(router.orders_tried, tried)
+
+    def test_the_cap_is_120(self):
+        self.assertEqual(ORDER_SEARCH_CAP, 120)
+
+    def test_the_same_input_gives_the_same_answer(self):
+        runs = []
+        for _ in range(2):
+            surface, row, column = crossing_on(4)
+            runs.append([(trail.kind, cells(trail), trail.ends) for trail in
+                         PadLatticeJoinRouter().route([row, column], ledger_of(surface, row, column))])
+        self.assertEqual(runs[0], runs[1])
+
+
+if __name__ == "__main__":
+    unittest.main()
