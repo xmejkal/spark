@@ -45,10 +45,8 @@ EDITABLE_DRAWING = next(renderer for renderer in DRAWING_RENDERERS
 
 
 # --- MVP ---
-#: The id and the kind of the one surface a breadboard build plans (the scene's `surface`), and the layout record's
-#: entries it reads.
+#: The id and the kind of the one surface a breadboard build plans (the scene's `surface`).
 BREADBOARD = "breadboard"
-RECORD_KINDS = {BREADBOARD: BREADBOARD}
 #: Each error from outside that stops the sheet, with its code: the errors `main` catches, after a NotBuiltError.
 OUTSIDE_CODES = {loader.DesignError: breadboard_codes.REQUIREMENTS_UNUSABLE, store.StoreError: breadboard_codes.STORE_PROBLEM,
                  OSError: breadboard_codes.FILE_UNUSABLE}
@@ -170,8 +168,9 @@ PlannedInFolder = collections.namedtuple("PlannedInFolder", "planned earlier_pat
 
 
 def read_edits(folder):
-    """The layout record of project `folder` (`layout_edits.read_layout_edits`), or its LayoutRecordError."""
-    return layout_edits.read_layout_edits(folder, RECORD_KINDS)
+    """The layout record of project `folder` (`layout_edits.read_layout_edits`), or its LayoutRecordError. The build keeps
+    to the breadboard's entry, so an entry of another kind of surface does not stop it."""
+    return layout_edits.read_layout_edits(folder)
 
 
 def plan_in(read, folder, edits=None):

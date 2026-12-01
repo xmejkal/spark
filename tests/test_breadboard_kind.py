@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import drawing, drawing_match, planned_layout, wiring_steps  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
-from spark.breadboard.json_scene import BreadboardJsonScene  # noqa: E402
+from spark.breadboard.breadboard_json_scene import BreadboardJsonScene  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.layout import surface_kind  # noqa: E402
