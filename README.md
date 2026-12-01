@@ -98,6 +98,103 @@ writes the firmware. Where a fact is missing, spark refuses or names a stand-in,
 reads as a pass. [The map of the code](docs/guide/map.md) lists each area's modules, and
 [how spark works underneath](docs/guide/how-it-works.md) follows one run.
 
+## How it is made
+
+spark is made by one person, the product owner (PO), with a team of Claude agents in Claude Code. The PO decides what
+to build, in which order, and what counts as done. Claude plans, builds, reviews and merges inside the rules in
+[`scrum/`](scrum/README.md). Every rule is a file there. A rule that is not written down is not in force.
+
+### The board and the cards
+
+All work is a card on [spark's GitHub Projects board](https://github.com/users/xmejkal/projects/2). A card is an issue
+with a P-number (P1519 is this README), a sub-issue of its epic, a slice of the story map, and a *Needed by* that
+names what it unblocks. It moves through seven stages, Kanban style:
+
+```mermaid
+flowchart LR
+    Idea --> Discovery --> Design --> Ready --> Build --> Review --> Done
+```
+
+Discovery and Design decide **whether** to build. The PO orders Ready, and that order is the commitment. Each stage
+and each lane has a limit, and the pre-push hook fails a push when a limit is broken or a card in Ready, Build or
+Review has no *Needed by* or slice. `tools/board.py` prints the board's state at each session start, moves a card only
+when the limits allow it, and posts the day close.
+[The flow](scrum/README.md#the-flow--an-items-stages) gives each stage's rules.
+
+### From an idea to a merge
+
+- **Discovery** is a conversation with the PO: journeys, a story map and his answers in batches. The user story maps
+  and the journey live on a [Miro board](https://miro.com/app/board/uXjVEavQ4JQ=/?moveToWidget=3458764687094797318).
+  An epic also gets an architecture lens, diagrams and a cheap test of its riskiest belief
+  ([docs/discovery](docs/discovery/)).
+- **Design** writes a spec in `docs/`, reviewed by a council. Screens are drawn in Claude Design first, and every UI
+  change is opened in Chrome and compared with that design before its pull request.
+- **Plan**: a story gets a plan in plan mode, with its diagrams, then a plan council: one lens and the refuter.
+- **Build**: a builder agent works in its own git worktree and branch, test first, and commits and pushes after each
+  step. Docs change in the same pull request.
+- **Review**, sized by what the change holds: no new code path gets one refuter; new logic gets one lens and the
+  refuter; a design, an epic or a rule change gets a full council.
+- **Merge**: Claude merges when the hook passed, the agreed findings are fixed and GitHub says mergeable. The PO
+  merges the rules, a release and anything that needs his bench.
+
+One card is one branch and one pull request, with a commit for each step. The PR says `Closes #N`:
+
+```mermaid
+gitGraph
+    commit id: "main"
+    branch p1519-readme-showcase
+    commit id: "step 1, test first"
+    commit id: "step 2"
+    commit id: "review fixes"
+    checkout main
+    merge p1519-readme-showcase id: "merge: Closes #2158"
+```
+
+Pull requests and docs carry mermaid diagrams like these where a picture helps.
+
+### The agent team
+
+The agents are files in [`.claude/agents/`](.claude/agents/). Each has one job, and its model is matched to the job
+([the token budget](scrum/README.md#the-token-budget)):
+
+| who | job | model |
+| --- | --- | --- |
+| the main session | the coordinator: a story's plan, the judgment of results, the PO's questions | Opus |
+| [`plan-writer`](.claude/agents/plan-writer.md) | writes one story's plan | Opus |
+| [`architect`](.claude/agents/architect.md) | a design, an epic's plan, the synthesis of a discovery or a council | Fable, the best model |
+| [`tech-lead`](.claude/agents/tech-lead.md) | judges a card or an order of cards against the MVP bar | Opus |
+| [`builder`](.claude/agents/builder.md) | builds one plan in a worktree and opens a draft pull request | Sonnet, Opus for new logic |
+| [`lens`](.claude/agents/lens.md) | one reviewer with one question set | Sonnet, Opus for the architecture lens and a design or epic council |
+| [`refuter`](.claude/agents/refuter.md) | tries to prove a change or a plan wrong, reproducing each claim | Opus, Fable for a design, an epic or a bigger refactoring |
+| [`mutation-tester`](.claude/agents/mutation-tester.md) | runs a sweep of mutation rows at a wave or epic end | Sonnet |
+
+A **council** is several lenses at once, with the refuter last. Every finding of a council or a review goes in one
+rows file per pull request in [`docs/observations/rows/`](docs/observations/rows/), and each row is fixed, filed as a
+card or dropped with its reason ([findings rows](docs/guide/developing.md#findings-rows)).
+
+### The gates
+
+- **The pre-push hook** runs the story run on the tree as committed: the tests of the touched modules with their
+  area's golden net. It also checks the board's limits, the mutation rows' anchors and what the suite left behind
+  ([the commit gate](docs/guide/developing.md#the-commit-gate-before-every-push)).
+- **Mutation testing is the acceptance bar** ([W3](scrum/WORKING_AGREEMENTS.md#w3--mutation-testing-is-the-acceptance-bar)).
+  A pull request that adds logic writes its mutation rows, each a defect planted back into the code, and proves their
+  anchors with `tools/mutate.py --anchors`. A sweep at a wave or epic end runs them within a time budget, and the suite
+  must go red on each.
+- **A check that could not look never reads as a pass** ([W1](scrum/WORKING_AGREEMENTS.md#w1--a-check-that-could-not-look-must-never-read-as-a-check-that-passed)), in spark and in the
+  team's own tools.
+
+### The rhythm and the limits
+
+- **Day close**: `tools/board.py close` posts what moved, what was proven and what waits, as a status update on the
+  board.
+- **Retrospectives**: 11 so far, each with the change it made and whether it stuck
+  ([RETROSPECTIVES.md](scrum/RETROSPECTIVES.md)). Lessons from mistakes become learned rules, kept in the PO's store
+  outside the repository.
+- **Constraints**: one 8 GB Mac, so one coordinator session and one lane session at a time, with at most two agents
+  that run tests. A token budget that spends the best model only where it pays. Free, local tools first, and a cost
+  named before it is spent.
+
 ## spark in 60 seconds
 
 Name the dev board and the parts in `requirements.json`:
