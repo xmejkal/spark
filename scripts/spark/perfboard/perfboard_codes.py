@@ -21,15 +21,22 @@ STEP_ONE = "Lay the perfboard %s (%s) on the bench, front face up: rows a to %s 
 #: The step of one part: its id and its pads, by row and then by column.
 PART_STEP = "Put %s on the perfboard, its pins on the pads %s."
 
-#: The note of a perfboard (a code and its sentence): no join is planned, so no same-pins check ran (S3a adds joins).
-NOT_JOINED_YET = "not_joined_yet"
-NOT_JOINED_YET_SENTENCE = "no join is planned on a perfboard yet, so no same-pins check ran on this layout"
+#: The step of one trail: the pad and the end it starts at, the pad and the end it meets, and the pads where it turns (` , turning at pads d21`, or nothing for a straight one).
+TRAIL_STEP = "Solder a trail on the back face from pad %s (%s) to pad %s (%s)%s."
+TRAIL_TURNS = ", turning at pads %s"
+#: What a bare-wire trail adds to its step.
+BARE_WIRE_STEP = " Lay a tinned wire under it."
+#: A connection that no trail joins (a problem): the lattice had no way, and the fix is a wire by hand.
+NO_TRAIL = Code("no_trail", "an end of a point has no solder trail to the others: the pads leave no way",
+                "join the two ends by an insulated wire on the back face, from a joint of one to a joint of the other, or use a perfboard with more room")
 #: What the answer rests on that nobody has checked.
 ASSUMPTIONS = (
     "the pads are plain holes: the record does not say whether each is a solder pad or a bare hole",
     "the rails are drawn but not used: whether the copper of a rail joins its holes is not stated, so each rail hole is its own group",
     "a resistor's legs are bent to Wokwi's span of 6 pitches, so it lies on pads 6 apart",
     "a body's size is its drawing's box in Wokwi, not measured on the part",
+    "a trail may run beside a pad of another point; that no blob of solder bridges them is not checked",
+    "a trail of up to four pads, its two end pads counted, is a solder bridge; a longer trail, and every ground, power or unknown trail, is a bare wire",
 )
 #: A part edit on a perfboard is not kept (a problem): spark places each part itself, as the plan stops short of edits.
 EDIT_NOT_KEPT = Code("edit_not_kept", "a perfboard keeps no part edit: spark places each part by first fit",

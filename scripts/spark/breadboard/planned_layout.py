@@ -140,7 +140,7 @@ def plan_once(read, earlier_path=None, record=None, part_edits=()):
     geometry, catalog = load_drawing_inputs(read)
 
     def checked(layout, not_kept):
-        differs = drawing_match.DrawnNets(layout, layout.geometry).differences(read.steps.points, catalog)
+        differs = drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(read.steps.points, catalog)
         return PlannedLayout(layout, None, not_kept, fresh, differs, edits=part_edits)
 
     earlier, notes = _earlier_diagram(earlier_path, fresh, geometry.surface.type, {edit.part for edit in part_edits})

@@ -821,12 +821,14 @@ class ThePerfboardAreaTest(unittest.TestCase):
     """P1500: the perfboard's modules live in `scripts/spark/perfboard/`, its `__init__.py` imports nothing, each module
     imports alone, and it imports `spark.core`, the layout's library (never its top), the breadboard's modules and sourcing.
     The breadboard modules it imports are, with P1359 S2: `drawing` (`drawn_part`, `placed_part`, `refuse_unknown_pins`, the
-    codes), `part_footprint` (`BreadboardFootprints`), `spacing` (`BodyBox`), `breadboard_codes` (`BODY_OFF_BOUNDS`),
+    codes), `part_footprint` (`BreadboardFootprints`), `spacing` (`BodyBox`), `breadboard_codes` (`BODY_OFF_BOUNDS`), `drawing_match`
+    (`DrawnNets`, `contacts_of`, P1501),
     `planned_layout` (the build's read, its refusals, `load_part_inputs`, `PART_PICTURES`), `part_pictures` (the data keys),
-    `svg_part` (`SvgPartPicture`, the SVG helpers), `pixels` and `wiring_steps` (`NumberedStep`); P1520 (#2159) moves some of
+    `svg_part` (`SvgPartPicture`, the SVG helpers), `pixels` and `wiring_steps` (`NumberedStep`, `role_of`); P1520 (#2159) moves some of
     them to the layout's library. Only `layout.kind_for` imports it, and the breadboard never does."""
     PERFBOARD = ROOT / "scripts" / "spark" / "perfboard"
-    MODULES = ["perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps", "perfboard_surface", "svg_perfboard"]
+    MODULES = ["perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps", "perfboard_surface", "point_pads",
+               "svg_perfboard", "trail_router"]
 
     def modules_importing_perfboard(self):
         spark = ROOT / "scripts" / "spark"
@@ -839,6 +841,10 @@ class ThePerfboardAreaTest(unittest.TestCase):
     def test_the_area_s_init_imports_nothing(self):
         tree = ast.parse((self.PERFBOARD / "__init__.py").read_text())
         self.assertEqual([node.lineno for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))], [])
+
+    def test_the_trail_router_imports_only_the_core_and_the_layout_library(self):
+        tree = ast.parse((self.PERFBOARD / "trail_router.py").read_text())
+        self.assertEqual(spark_areas_imported(tree) - {"core", "layout"}, set())
 
     def test_each_perfboard_module_imports_alone(self):
         each_module_imports_alone(self, "perfboard")

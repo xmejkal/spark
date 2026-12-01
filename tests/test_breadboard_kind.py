@@ -170,7 +170,7 @@ class TheFindingsTest(unittest.TestCase):
             if stopped:
                 return read, planned_layout.PlannedLayout(None, stopped, [])
             _, catalog = planned_layout.load_drawing_inputs(read)
-            differs = drawing_match.DrawnNets(layout, layout.geometry).differences(read.steps.points, catalog)
+            differs = drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(read.steps.points, catalog)
         return read, planned_layout.PlannedLayout(layout, None, [], layout, differs)
 
     def test_no_hole_left_is_a_problem_and_its_layout_keys_are_null(self):

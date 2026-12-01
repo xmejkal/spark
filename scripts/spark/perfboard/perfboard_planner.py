@@ -2,11 +2,12 @@
 The perfboard's placement (P1359 S2): `PerfboardPlanner` puts each part of a build on the pads of a perfboard by first fit,
 with the layout library's one place check (`spark.layout.placement`) and the perfboard's two rules of a place,
 `BodyOnBoard` and `BodiesApart`. The part's footprint is the breadboard's (`BreadboardFootprints`, whole pitches of the
-surface's px), so the parts have the sheet's scale. It writes no step and no picture.
+surface's px), so the parts have the sheet's scale. Then it joins the points of the circuit by solder trails along the pads
+(P1501 S3a, `PadLatticeJoinRouter`). It writes no step and no picture.
 """
 
 from spark.breadboard.breadboard_codes import BODY_OFF_BOUNDS
-from spark.breadboard.drawing import drawn_part, placed_part, refuse_unknown_pins
+from spark.breadboard.drawing import NOT_DRAWN_YET, drawn_part, placed_part, refuse_unknown_pins
 from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.breadboard.spacing import BodyBox, rotate
 from spark.layout.json_scene import SceneLayout
@@ -15,6 +16,8 @@ from spark.layout.placement import NotHereResult, Place, PlaceRules, claim_place
 from spark.layout.surface import HoleLedger
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.perfboard_surface import PITCH_PX
+from spark.perfboard.point_pads import PointPadsBuilder
+from spark.perfboard.trail_router import PadLatticeJoinRouter
 
 # --- MVP ---
 #: The room that two bodies keep between them, in px: one pitch, so that each part keeps a ring of free pads (S2, choice D).
@@ -67,21 +70,31 @@ class BodiesApart:
 
 class PerfboardPlanner:
     """
-    Service: each part of a build on the pads of a perfboard, by first fit. `plan(surface, geometry, catalog)` gives a
-    `SceneLayout` of `surface`, the parts as `PlacedPart`s in the catalog's order (the board, the modules, the resistors) and
-    no join (S3a adds them), or raises a LayoutError with a code: `no_drawing_fact` for a part with no drawing, which it
-    checks first, before it places any, `no_pin_position` for a pin the geometry does not know, `part_does_not_fit` for a
-    part with no place. The search order sets the bytes of every layout and fixture: for each part, the turns in the order of
-    TURNS_DEGREES, and in each turn the pads row by row, a row from its first column, the part's first pin on the pad; the
-    first place that the library's four checks, `BodyOnBoard` and `BodiesApart` pass is taken.
+    Service: each part of a build on the pads of a perfboard, by first fit, and each point of the circuit joined by trails.
+    `plan(surface, geometry, catalog, points=())` gives a `SceneLayout` of `surface`, the parts as `PlacedPart`s in the
+    catalog's order (the board, the modules, the resistors) and the trails of `router` (a `JoinRouter`, the pad lattice's by
+    default) for `points` (`wiring_steps.StepPoint`s), numbered from `len(parts) + 2`, after the step of the board and of each
+    part. With no points it plans no trail. A LayoutError with a code stops it: `no_drawing_fact` for a part with no drawing,
+    which it checks first, before it places any, `no_pin_position` for a pin the geometry does not know, `part_does_not_fit`
+    for a part with no place, `not_drawn_yet` for a point with a supply from off the board. The search order sets the bytes of
+    every layout and fixture: for each part, the turns in the order of TURNS_DEGREES, and in each turn the pads row by row, a
+    row from its first column, the part's first pin on the pad; the first place that the library's four checks, `BodyOnBoard`
+    and `BodiesApart` pass is taken.
     """
 
     TURNS_DEGREES = (0, 90, 180, 270)
 
-    def plan(self, surface, geometry, catalog):
+    def __init__(self, router=None):
+        self.router = router or PadLatticeJoinRouter()
+
+    def plan(self, surface, geometry, catalog, points=()):
         geometry = geometry.with_surface(surface)
         for component in catalog.undrawn:
             drawn_part(component, catalog)  # raises: nothing says how to draw it, and no part is placed before it is known
+        for point in points:
+            if point.supply:
+                raise LayoutError("the %s supply comes from off the board, and a supply is not drawn yet" % point.supply,
+                                  NOT_DRAWN_YET, point.supply)
         ledger, footprints, bodies, placed = HoleLedger(surface), BreadboardFootprints(geometry), [], []
         for component, drawn in catalog.items():
             part_px = geometry.part(drawn.type)
@@ -96,5 +109,14 @@ class PerfboardPlanner:
             part = placed_part(component, drawn, part_px, found)
             bodies.append(BodyBox.of(part, part_px))
             placed.append(part)
-        return SceneLayout(surface, tuple(placed), ())
+        return SceneLayout(surface, tuple(placed), self._trails(surface, geometry, catalog, points, placed))
+
+    def _trails(self, surface, geometry, catalog, points, placed):
+        """The trails of `points`: the router's answer over the pads of the pins only (the ledger has no body claim, so a
+        trail may run under a body), each numbered after the parts. `_replace(step=...)` needs a `step` field, so the router and
+        its fallback return joins that have one (`trail_router.Trail` does, and S3b's jumper must)."""
+        builder = PointPadsBuilder(geometry, catalog)
+        wanted = builder.points(points, placed)
+        trails = self.router.route(wanted, builder.ledger(surface, placed))
+        return tuple(trail._replace(step=len(placed) + 1 + number) for number, trail in enumerate(trails, 1))
 # --- end MVP ---
