@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import planned_layout  # noqa: E402
+from spark.breadboard.part_pictures import PictogramPartPictures  # noqa: E402
 from spark.perfboard.perfboard_planner import PerfboardPlanner  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
 from spark.perfboard.svg_perfboard import SvgPerfboardDiagram  # noqa: E402
@@ -105,7 +106,7 @@ class ThePartsTest(unittest.TestCase):
         geometry, catalog = planned_layout.load_part_inputs(read)
         cls.surface = PerfboardSurfaceMaker().make(RECORD)
         cls.layout = PerfboardPlanner().plan(cls.surface, geometry, catalog)
-        cls.parts = [(part, geometry.part(part.type), planned_layout.PART_PICTURES.picture(part)) for part in cls.layout.parts]
+        cls.parts = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in cls.layout.parts]
         cls.text = SvgPerfboardDiagram().text(cls.surface, cls.parts)
         cls.root = ElementTree.fromstring(cls.text)
 

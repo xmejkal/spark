@@ -227,7 +227,7 @@ class TheStoppedPlanTest(unittest.TestCase):
         self.assertIn("mystery-part", found.fix)
 
     def test_any_other_stop_is_could_not_run_with_the_steps_as_the_fix(self):
-        stopped = LayoutError("no pin", drawing.NO_PIN_POSITION, "wokwi-x")
+        stopped = LayoutError("no pin", "no_pin_position", "wokwi-x")
         found, = PerfboardSurfaceKind().findings(PerfboardPlan(None, (), None, stopped, None))
         self.assertEqual((found.severity, found.code), (COULD_NOT_RUN, "no_pin_position"))
         self.assertIn("breadboard.md", found.fix)
