@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sceneOf } from "../src/scene";
+import { firstStep, lastStep, partsAt, stepFrom } from "../src/player";
 import { nameAt } from "../src/viewer";
 
 const scene = sceneOf(
@@ -25,5 +26,21 @@ describe("the name under the pointer", () => {
   });
   test("a scene of a stopped plan gives null", () => {
     expect(nameAt({ ...scene, parts: null, joins: null }, "R1")).toBeNull();
+  });
+});
+
+describe("a bare perfboard", () => {
+  const board = sceneOf(
+    JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light.perfboard.scene.json"), "utf8")),
+  );
+  test("it opens at step 1 of 1 with no part, and Next and Back stay on it", () => {
+    expect([firstStep(board), lastStep(board)]).toEqual([1, 1]);
+    expect(partsAt(board, 1)).toEqual([]);
+    expect([stepFrom(board, 1, 1), stepFrom(board, 1, -1)]).toEqual([1, 1]);
+  });
+  test("it is a perfboard with its picture and no join", () => {
+    expect(board.surface.kind).toBe("perfboard");
+    expect(board.svg).toContain("<circle");
+    expect(board.joins).toEqual([]);
   });
 });

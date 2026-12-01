@@ -17,6 +17,7 @@ from spark.layout.surface_kind import SurfaceKind
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.perfboard_steps import PerfboardSteps
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker
+from spark.perfboard.svg_perfboard import SvgPerfboardDiagram
 from spark.sourcing import part_records
 
 # --- MVP ---
@@ -32,8 +33,9 @@ class PerfboardSurfaceKind(SurfaceKind):
 
     name = NAME
 
-    def __init__(self, maker=None):
+    def __init__(self, maker=None, picture=None):
         self.maker = maker or PerfboardSurfaceMaker()
+        self.picture = picture or SvgPerfboardDiagram()
         self.json_scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)])
 
     @classmethod
@@ -56,7 +58,7 @@ class PerfboardSurfaceKind(SurfaceKind):
         surface = {"id": read.ref.id, "kind": read.ref.kind, "record": read.ref.record}
         data = self.json_scene.render(surface, SceneLayout(read.board, (), ()), PerfboardSteps(read.board), {}, all_holes)
         if svg:
-            data["view_box"], data["svg"] = None, None  # the picture comes with PR 2
+            data["view_box"], data["svg"] = list(self.picture.view_box(read.board)), self.picture.text(read.board)
         return data
 
     def findings(self, plan):

@@ -92,10 +92,14 @@ class TheShowTest(unittest.TestCase):
         self.assertIn("perfboard: 0 parts, 0 joins, 0 holes taken", out)
         self.assertIn("spark places no part on a perfboard yet", out)
 
-    def test_with_svg_the_picture_is_not_there_yet(self):
+    def test_with_svg_the_picture_is_the_bare_board_and_its_view_box(self):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--svg", "--json"])
         data = json.loads(out)["data"]
-        self.assertEqual((code, data["view_box"], data["svg"]), (0, None, None))
+        self.assertEqual(code, 0)
+        self.assertEqual(data["view_box"], [-14, -14, 405.953, 311.465])
+        self.assertTrue(data["svg"].startswith("<svg"))
+        self.assertEqual(data["svg"].count("<circle"), 1004)
+        self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
 
     def test_the_breadboard_scene_of_the_same_project_lists_the_perfboard(self):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--json"])
