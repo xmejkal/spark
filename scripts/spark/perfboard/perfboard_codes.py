@@ -21,17 +21,21 @@ STEP_ONE = "Lay the perfboard %s (%s) on the bench, front face up: rows a to %s 
 #: The step of one part: its id and its pads, by row and then by column.
 PART_STEP = "Put %s on the perfboard, its pins on the pads %s."
 
-#: The note of a bare board (a code and its sentence): no part is placed and no check ran.
-NOT_PLACED = "not_placed"
-NOT_PLACED_SENTENCE = "spark places no part on a perfboard yet, so no same-pins check ran on this layout"
+#: The note of a perfboard (a code and its sentence): no join is planned, so no same-pins check ran (S3a adds joins).
+NOT_JOINED_YET = "not_joined_yet"
+NOT_JOINED_YET_SENTENCE = "no join is planned on a perfboard yet, so no same-pins check ran on this layout"
 #: What the answer rests on that nobody has checked.
 ASSUMPTIONS = (
     "the pads are plain holes: the record does not say whether each is a solder pad or a bare hole",
     "the rails are drawn but not used: whether the copper of a rail joins its holes is not stated, so each rail hole is its own group",
+    "a resistor's legs are bent to Wokwi's span of 6 pitches, so it lies on pads 6 apart",
+    "a body's size is its drawing's box in Wokwi, not measured on the part",
 )
-#: The finding of a part edit on a perfboard: no part is placed yet.
-NO_PART_YET_FIX = "the perfboard holds no part yet: spark places none on it"
-
+#: A part edit on a perfboard is not kept (a problem): spark places each part itself, as the plan stops short of edits.
+EDIT_NOT_KEPT = Code("edit_not_kept", "a perfboard keeps no part edit: spark places each part by first fit",
+                     "leave the part where spark placed it: a part edit on a perfboard comes later")
+#: The fix of a plan that stopped on a code that holds none: the circuit's steps stand without a perfboard layout.
+PLAN_STOPPED_FIX = "wire from the steps in breadboard.md: spark places no part on this perfboard"
 #: A part has no place on the perfboard (the plan stops, a problem): no turn and no pads put its pins on pads and its body on the
 #: board, a pitch from every part placed before it.
 PART_DOES_NOT_FIT = Code("part_does_not_fit", "a part has no place on the perfboard: its pins on pads, its body on the board and a pitch from the other parts",
