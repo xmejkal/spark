@@ -106,7 +106,7 @@ describe("what the reader keeps", () => {
 });
 
 describe("schema 1, as Python writes it to schema/scene-1.json", () => {
-  for (const name of ["button-light-xiao", "button-light"]) {
+  for (const name of ["button-light-xiao", "button-light", "button-light.perfboard"]) {
     test(`the keys readScene returns for ${name} are the schema's properties`, () => {
       expect(Object.keys(sceneOf(answer(name))).sort()).toEqual(Object.keys(schema.properties).sort());
     });

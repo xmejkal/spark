@@ -26,7 +26,7 @@ ALLOW = ("show-layout", "edit-layout", "add-surface")
 APP_FOR = {"show-layout": "ui://spark/viewer.html"}
 #: What each App does, as a fact for Claude, by Operation. It is appended to the tool's description and put before the
 #: text of a call that the App drew, because Claude reads only those.
-APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the person, drawn from the sheet's breadboard.svg, and plays its steps."}
+APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps."}
 APP_URI = APP_FOR["show-layout"]
 APP_MIME = "text/html;profile=mcp-app"
 #: The App's one committed file (`bun screens/build_app.ts` writes it): a person with no bun still serves it.
