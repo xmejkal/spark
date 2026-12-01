@@ -94,8 +94,7 @@ flowchart TB
 
 spark exports facts, never behaviour. It writes only what it derives from a record it holds: a pin and its reason, a
 wire, a check's verdict. It never writes thresholds, timings, state tables or drivers. The conversation with Claude
-writes the firmware. Where a fact is missing, spark refuses or names a stand-in, and a check that could not look never
-reads as a pass. [The map of the code](docs/guide/map.md) lists each area's modules, and
+writes the firmware. [The map of the code](docs/guide/map.md) lists each area's modules, and
 [how spark works underneath](docs/guide/how-it-works.md) follows one run.
 
 ## How it is made
@@ -241,8 +240,7 @@ flowchart LR
 ## What it is
 
 spark is for a hobbyist who builds a gadget from an ESP32 *dev board* and off-the-shelf modules. A dev board is a
-module such as the DFRobot FireBeetle 2 ESP32-S3. spark is not for chip-down boards made in volume
-([the vision](scrum/VISION.md)).
+module such as the DFRobot FireBeetle 2 ESP32-S3.
 
 - You describe the gadget. spark turns it into needs and matches them against the parts you own and the parts it
   knows.
@@ -329,9 +327,8 @@ button, a connector), `parts-researcher` for a module, and `design-reviewer`, on
 `--json`. Read [the outcomes and their exit codes](docs/guide/agents.md#the-outcomes-and-their-exit-codes) before you trust an exit code.
 [`AGENTS.md`](AGENTS.md) points to the same guide.
 
-**Underneath**, [tscircuit](https://tscircuit.com) builds the board and Wokwi simulates it on
-[MicroPython](https://micropython.org). Your store, `~/.local/share/spark`, keeps what you own outside every repository.
-[How spark works underneath](docs/guide/how-it-works.md#the-tools-spark-calls) lists each tool.
+**Underneath**, your store, `~/.local/share/spark`, keeps what you own outside every repository.
+[Technologies and interfaces](#technologies-and-interfaces) names the tools spark calls.
 
 ## Honest limits
 
