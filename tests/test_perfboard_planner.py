@@ -22,6 +22,7 @@ from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.layout_codes import LayoutError  # noqa: E402
 from spark.layout.placement import NotHereResult, Place, PlaceHoles  # noqa: E402
+from spark.perfboard.perfboard_steps import PerfboardSteps  # noqa: E402
 from spark.perfboard.perfboard_planner import BODY_GAP_PX, BodiesApart, BodyOnBoard, PerfboardPlanner  # noqa: E402
 from spark.perfboard.perfboard_surface import PITCH_PX, PerfboardSurfaceMaker  # noqa: E402
 
@@ -176,6 +177,37 @@ class ThePlannerTest(unittest.TestCase):
         with self.assertRaises(LayoutError) as stopped:
             PerfboardPlanner().plan(SURFACE, geometry, catalog)
         self.assertEqual(stopped.exception.code, "no_pin_position")
+
+
+class TheStepsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        geometry, catalog = inputs_of("button-light")
+        cls.layout = PerfboardPlanner().plan(SURFACE, geometry, catalog)
+        cls.steps = PerfboardSteps(SURFACE, cls.layout)
+
+    def test_step_one_lays_the_perfboard_and_names_it_a_perfboard(self):
+        first = self.steps.numbered()[0]
+        self.assertEqual(first.number, 1)
+        self.assertEqual(first.words, "Lay the perfboard ProtoBoard Pro - Double Sided (100x75mm) (dfrobot-fit0193) on the bench, "
+                                      "front face up: rows a to z from the top, columns 1 to 36 from the left.")
+
+    def test_then_one_step_per_part_in_placing_order_each_naming_its_pads(self):
+        numbered = self.steps.numbered()
+        self.assertEqual([step.number for step in numbered], [1, 2, 3, 4, 5])
+        self.assertEqual(numbered[2].words, "Put TactileButton on the perfboard, its pins on the pads a12, a15, c12, c15.")
+        self.assertEqual(numbered[3].words, "Put LedRed5mm on the perfboard, its pins on the pads d18, d19.")
+        self.assertEqual(numbered[4].words, "Put R1 on the perfboard, its pins on the pads a22, a28.")
+        self.assertTrue(numbered[1].words.startswith("Put board on the perfboard, its pins on the pads a1"))
+        self.assertTrue(all(step.edge is None for step in numbered))
+
+    def test_each_part_is_put_in_by_its_own_step_with_no_pin_named(self):
+        self.assertEqual(self.steps.put_in(), {("board", None): 2, ("TactileButton", None): 3, ("LedRed5mm", None): 4, ("R1", None): 5})
+
+    def test_a_stopped_plan_has_the_one_step(self):
+        stopped = PerfboardSteps(SURFACE, None)
+        self.assertEqual([step.number for step in stopped.numbered()], [1])
+        self.assertEqual(stopped.put_in(), {})
 
 
 if __name__ == "__main__":

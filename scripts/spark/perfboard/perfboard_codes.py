@@ -16,8 +16,10 @@ PAD_NAME = "%s%d"
 #: A rail hole's name: the rail's name and the hole's number, +1 to +34.
 RAIL_HOLE_NAME = "%s%d"
 
-#: The one step of a bare board: lay it on the bench.
-STEP_ONE = "Lay the %s (%s) on the bench, front face up: rows a to %s from the top, columns 1 to %d from the left."
+#: The first step: lay the perfboard on the bench. "Board" alone is the dev board, so this says perfboard.
+STEP_ONE = "Lay the perfboard %s (%s) on the bench, front face up: rows a to %s from the top, columns 1 to %d from the left."
+#: The step of one part: its id and its pads, by row and then by column.
+PART_STEP = "Put %s on the perfboard, its pins on the pads %s."
 
 #: The note of a bare board (a code and its sentence): no part is placed and no check ran.
 NOT_PLACED = "not_placed"
