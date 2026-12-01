@@ -113,7 +113,8 @@ class PerfboardPlanner:
 
     def _trails(self, surface, geometry, catalog, points, placed):
         """The trails of `points`: the router's answer over the pads of the pins only (the ledger has no body claim, so a
-        trail may run under a body), each numbered after the parts."""
+        trail may run under a body), each numbered after the parts. `_replace(step=...)` needs a `step` field, so the router and
+        its fallback return joins that have one (`trail_router.Trail` does, and S3b's jumper must)."""
         builder = PointPadsBuilder(geometry, catalog)
         wanted = builder.points(points, placed)
         trails = self.router.route(wanted, builder.ledger(surface, placed))

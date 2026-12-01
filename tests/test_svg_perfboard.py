@@ -160,7 +160,7 @@ class TheTrailsTest(unittest.TestCase):
         group, = [one for one in self.root.iter(NS + "g") if one.get("class") == "trail"]
         self.assertEqual((group.get("data-step"), float(group.get("opacity"))), ("6", 0.85))
         line, = group.findall(NS + "polyline")
-        self.assertEqual((line.get("stroke-width"), line.get("stroke-dasharray")), ("5", "10 8"))
+        self.assertEqual((line.get("stroke-width"), line.get("stroke-dasharray")), ("2.4", "4.8 3.84"))
         self.assertEqual(line.get("points").split(" "), ["%s,%s" % (round(hole.x, 3), round(hole.y, 3)) for hole in self.trail.holes])
 
     def test_no_trail_gives_no_step_at_all(self):

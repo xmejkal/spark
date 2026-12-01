@@ -149,6 +149,7 @@ class TheJoinRouterContractTest(unittest.TestCase):
         for name, answer, wanted, before in self.answers():
             with self.subTest(name):
                 for join in answer:
+                    self.assertTrue(join.ends)
                     served = [one for one in wanted if set(join.ends) <= set(one.ends)]
                     self.assertTrue(served)
                     own = {hole.name for one in served

@@ -25,8 +25,9 @@ class SvgPerfboardDiagram:
 
     MARGIN_PX = 14
     HOLE_PX, RING_PX, CORNER_PX, PIN_PX = 2.4, 1.8, 7.5, 2.5
-    #: The width, the dashes and the opacity of a trail seen through the front face (the canvas's: grey, 5 px, "10 8", 0.85).
-    TRAIL_PX, TRAIL_DASHES, TRAIL_OPACITY = 5, "10 8", 0.85
+    #: A trail seen through the front face, in pitches of the surface, so that it scales with the board (about 2.4 px, and
+    #: dashes of 4.8 and 3.84 px, at 9.6 px a pitch): its width, its dash and its gap, and its opacity.
+    TRAIL_WIDTH_PITCHES, TRAIL_DASH_PITCHES, TRAIL_OPACITY = 0.25, (0.5, 0.4), 0.85
     FONT_PX, FONT = 6, "Helvetica,Arial,sans-serif"
     #: The column numbers drawn: 1 and every fifth.
     NUMBERS_EVERY = 5
@@ -52,10 +53,11 @@ class SvgPerfboardDiagram:
         for hole in surface.holes:
             svg_element(holes, "circle", cx=hole.x, cy=hole.y, r=self.HOLE_PX)
         self._marks(root, surface)
+        dashes = " ".join(str(round_px(one * surface.pitch)) for one in self.TRAIL_DASH_PITCHES)
         for trail in trails:
             group = svg_element(root, "g", **{"class": "trail", DATA_STEP: str(trail.step), "opacity": self.TRAIL_OPACITY})
             svg_element(group, "polyline", points=" ".join("%s,%s" % (round_px(hole.x), round_px(hole.y)) for hole in trail.holes),
-                        fill="none", stroke=COLORS["trail"], **{"stroke-width": self.TRAIL_PX, "stroke-dasharray": self.TRAIL_DASHES, "stroke-linejoin": "round"})
+                        fill="none", stroke=COLORS["trail"], **{"stroke-width": self.TRAIL_WIDTH_PITCHES * surface.pitch, "stroke-dasharray": dashes, "stroke-linejoin": "round"})
         for part, part_px, picture in parts:
             SvgPartPicture().draw(root, part, part_px, picture)
         for part, _, _ in parts:  # last, so no picture covers a pin

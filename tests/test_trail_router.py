@@ -98,6 +98,12 @@ class TheOneTrailTest(unittest.TestCase):
         self.assertEqual(cells(answer[0])[0], (2, 2))
         self.assertEqual(answer[0].ends, ("B", "A"))
 
+    def test_two_ends_on_one_contact_make_no_trail_between_them(self):
+        surface = board(10, 6)
+        wanted = [point(surface, (1, 1), (3, 4), (4, 4), contacts=[((3, 4), (4, 4))])]
+        answer = PadLatticeJoinRouter().route(wanted, ledger_of(surface, *wanted))
+        self.assertEqual([(trail.ends, len(trail.holes) > 1) for trail in answer], [(("B", "A"), True)])
+
     def test_a_bridge_of_four_pads_stays_a_bridge_and_one_of_five_is_a_bare_wire(self):
         surface = board(8, 3)
         four, five = point(surface, (1, 1), (4, 1)), point(surface, (1, 3), (5, 3))

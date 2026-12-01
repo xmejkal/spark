@@ -3,7 +3,7 @@ The points of a circuit as pads on a perfboard (P1501 S3a): `PointPadsBuilder` t
 router's `PointPads`, from the parts placed on the board.
 """
 
-from spark.breadboard import drawing, wiring_steps
+from spark.breadboard import drawing, drawing_match, wiring_steps
 from spark.layout.joins import BARE_WIRE, BRIDGE
 from spark.layout.surface import HoleLedger
 from spark.perfboard.trail_router import PointPads
@@ -21,24 +21,25 @@ class PointPadsBuilder:
 
     def __init__(self, geometry, catalog):
         self.catalog = catalog
-        self.parts = geometry.data["parts"]
+        self.geometry = geometry
 
     def points(self, points, parts):
         """[PointPads] for each point of `points`, `parts` being the placed parts of the layout."""
         placed = {part.id: part for part in parts}
-        return [self._point(point, placed) for point in points]
+        nodes = {(part.id, pin): tuple(part.holes[one] for one in pins if one in part.holes)
+                 for part, pins in drawing_match.contacts_of(parts, self.geometry) for pin in pins}
+        return [self._point(point, placed, nodes) for point in points]
 
     def ledger(self, surface, parts):
         """The ledger of the pads that every pin of every part takes, the board's unused pins too."""
         return HoleLedger(surface, {hole.name: PIN_CLAIM % (part.id, pin) for part in parts for pin, hole in part.holes.items()})
 
-    def _point(self, point, placed):
+    def _point(self, point, placed, found):
+        """`found` is {(part id, pin): the pads of the pins joined with it inside the part}."""
         holes = [drawing.end_hole(end, placed, self.catalog) for end in point.ends]
         nodes = []
-        for end, hole in zip(point.ends, holes):
-            part = placed[end.component]
-            pins = next((pins for pins in (self.parts.get(part.type) or {}).get("joined_pins", ()) if drawing.end_pin(end, self.catalog) in pins), ())
-            node = tuple(part.holes[pin] for pin in pins if pin in part.holes)
+        for end in point.ends:
+            node = found.get((end.component, drawing.end_pin(end, self.catalog)), ())
             if len(node) > 1 and node not in nodes:
                 nodes.append(node)
         kind = BARE_WIRE if wiring_steps.role_of(point.ends) in self.BARE_ROLES else BRIDGE

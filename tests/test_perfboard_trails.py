@@ -29,7 +29,7 @@ from spark.breadboard.wiring_steps import StepPoint  # noqa: E402
 from spark.layout.edit_layout import save  # noqa: E402
 from spark.layout.layout_codes import LayoutError  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
-from spark.layout.connected import ConnectedGroups  # noqa: E402
+from spark.breadboard.drawing_match import DrawnNets  # noqa: E402
 from spark.perfboard.perfboard_planner import PerfboardPlanner  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
 from spark.perfboard.point_pads import PointPadsBuilder  # noqa: E402
@@ -49,21 +49,13 @@ class Routed:
         geometry, catalog = planned_layout.load_part_inputs(read)
         layout = PerfboardPlanner().plan(board, geometry, catalog)
         builder = PointPadsBuilder(geometry, catalog)
-        self.points = builder.points(read.build_points if False else read.steps.points, layout.parts)
+        self.points = builder.points(read.steps.points, layout.parts)
         ledger = builder.ledger(board, layout.parts)
         self.router = PadLatticeJoinRouter()
         started = time.perf_counter()
         self.trails = self.router.route(self.points, ledger)
         self.seconds = time.perf_counter() - started
-        contacts = [[part.holes[pin] for pin in pins if pin in part.holes] for part in layout.parts
-                    for pins in (geometry.data["parts"].get(part.type) or {}).get("joined_pins", ())]
-        # a pin is named when its pad, or a pad joined with it inside its part, is an end of a point (the spike's way)
-        named = {hole.cell for point in self.points for hole in point.holes}
-        named |= {hole.cell for node in (n for point in self.points for n in point.contacts) for hole in node}
-        unnamed = [("%s %s" % (part.id, pin), hole.group) for part in layout.parts for pin, hole in part.holes.items()
-                   if hole.cell not in named]
-        ends = [[(name, hole.group) for name, hole in zip(point.ends, point.holes)] for point in self.points]
-        self.differences = ConnectedGroups(self.trails, contacts).differences(ends, unnamed)
+        self.differences = DrawnNets(layout.parts, self.trails, geometry).differences(read.steps.points, catalog)
         self.connections = sum(len(point.ends) - 1 for point in self.points)
 
 

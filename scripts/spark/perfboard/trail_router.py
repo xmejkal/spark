@@ -82,6 +82,8 @@ class OrderRun:
             end = min(rest, key=lambda one: min(distance(hole.cell, cell) for hole in one[1] for cell in held))
             rest.remove(end)
             name, node = end
+            if any(hole.cell in held for hole in node):
+                continue  # its pins are joined inside the part with a pad the point holds: no trail
             path = self._straight(node, held) or self._breadth_first(node, held)
             if path is None:
                 opened.append(OpenConnection(point, frozenset(self.surface.cells[cell] for cell in held), frozenset(node)))
@@ -154,7 +156,8 @@ class PadLatticeJoinRouter(JoinRouter):
     part are blocked (`ledger` holds them) and every other pad is free. The orders of the points are tried in the sequence of
     `itertools.permutations`, the first `ORDER_SEARCH_CAP` of them; the first order that leaves no connection open is kept,
     else the first that leaves the fewest. The answer is the trails of the kept order, in its order, then what `fallback`
-    joins for each connection it left open; the inner pads of the trails are claimed in `ledger`.
+    joins for each connection it left open; the inner pads of the trails are claimed in `ledger`. `orders_tried` is the number of
+    orders the last `route` tried, which tests read; the router keeps no other state.
     """
 
     def __init__(self, fallback=None, cap=ORDER_SEARCH_CAP):
