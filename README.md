@@ -10,20 +10,20 @@ into a breadboard you can wire and firmware you can test.**
 From a list of parts, spark builds and checks the design. It writes a *breadboard sheet*: the parts and the wires, one
 step each. It writes a *pin map*: a file that tells your firmware which board pin each part uses. It also makes a
 *simulation* for [Wokwi](https://wokwi.com), an online ESP32 simulator that runs your firmware before you flash it.
+It researches a missing part from the vendor's own documents, and the same build is a first-draft circuit board.
 
 ## The vision
 
 A person brings a vague idea to a conversation. The AI helps them shape it and walks them to a circuit of modules on a
-breadboard, with firmware that works. When the circuit is tested, spark offers a printed circuit board to order, and
-later a 3D model and an enclosure. spark is for a hobbyist with an ESP32 dev board, not for chip-down boards made in
-volume. The product owner's words are in [scrum/VISION.md](scrum/VISION.md).
+breadboard with working firmware, then, once it is tested, to a board to order, and later a 3D model and an enclosure.
+It is for a hobbyist with an ESP32 dev board, not for chip-down boards made in volume ([the vision](scrum/VISION.md)).
 
 ## Where it stands
 
 v0.9.0 is an MVP that is not launched. On 2026-12-01, 69 days after the first commit, the repository held 698 merged
-pull requests, 1,453 issues (747 open), 58 Operations in the catalogue, 8,266 Python test functions and 5,946
-mutation rows ([how each was counted](docs/guide/how-spark-is-made.md#where-it-stands-in-numbers)).
-[What works today](#what-works-today) gives each step of the journey its status and the date of its proof.
+pull requests, 1,454 issues (746 open), 58 Operations in the catalogue, 8,266 Python test functions and 5,946
+mutation rows ([how each was counted](docs/guide/how-spark-is-made.md#where-it-stands-in-numbers)). Each journey step's
+status and the date of its proof are in [What works today](#what-works-today).
 
 ## Technologies and interfaces
 
@@ -124,8 +124,7 @@ adds `--json` and follows [the contract](docs/guide/agents.md#the-contract-first
 
 [![The spark journey in eight steps, and how far each works today](docs/guide/journey.svg)](docs/guide/journey.md)
 
-The same journey is on Miro, beside the plans: [the journey frame](https://miro.com/app/board/uXjVEavQ4JQ=/?moveToWidget=3458764687016851094),
-[the story map by release](https://miro.com/app/board/uXjVEavQ4JQ=/?moveToWidget=3458764687094797318), [the roadmap](https://miro.com/app/board/uXjVEavQ4JQ=/?moveToWidget=3458764688467218869) and [the code architecture](https://miro.com/app/board/uXjVEavQ4JQ=/?moveToWidget=3458764687681319899).
+The same journey is on the team's Miro board, beside the story map by release ([pictures](docs/guide/how-spark-is-made.md)).
 
 Each status comes from runs for these docs and in walks, up to 2026-11-29. [The journey guide](docs/guide/journey.md)
 shows the output of each step and gives each status in full. **works**: it ran end to end for these docs or in a walk.
@@ -149,11 +148,12 @@ shows the output of each step and gives each status in full. **works**: it ran e
 - **Skills**: `spark-design` designs a board, `spark-review` reviews and gates it, `spark-reverse-engineer` reads one
   from a photo. **Agents**: `part-finder`, `datasheet-reader`, `parts-researcher` and `design-reviewer`.
 - **Without Claude Code**, the scripts run in any terminal; read [the exit codes](docs/guide/agents.md#the-outcomes-and-their-exit-codes)
-  first. Your store, `~/.local/share/spark`, keeps what you own outside every repository.
-  [The commands guide](docs/guide/commands.md) gives each one's use, what it writes and what it refuses.
+  first. [The commands guide](docs/guide/commands.md) gives each one's use, what it writes and what it refuses.
 
 ## Honest limits
 
+- **spark refuses rather than guesses.** A missing fact stops it, or it goes on with a stand-in that it names, and a
+  check that was unable to look never reads as a pass. [What never to assume](docs/guide/agents/never-assume.md) lists the gaps.
 - **The generated board is a draft.** No check here is a design-rule check, and tscircuit's autorouter can make
   shorts. [From draft to order](docs/guide/journey/from-draft-to-order.md) gives the steps before you order a board.
 - **The reviewer agents in `spark-review` are less proven than the checks.** The only measurements were a few eval

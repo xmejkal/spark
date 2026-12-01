@@ -27,7 +27,7 @@ when the limits allow it, and posts the day close.
 ## From an idea to a merge
 
 - **Discovery** is a conversation with the PO: journeys, a story map and his answers in batches. The user story maps
-  and the journey live on a [Miro board](https://miro.com/app/board/uXjVEavQ4JQ=/?moveToWidget=3458764687094797318).
+  and the journey live on the team's Miro board, which is private; the pictures below show it.
   An epic also gets an architecture lens, diagrams and a cheap test of its riskiest belief
   ([docs/discovery](../discovery/)).
 - **Design** writes a spec in `docs/`, reviewed by a council. Screens are drawn in Claude Design first, and every UI
@@ -42,17 +42,17 @@ when the limits allow it, and posts the day close.
 
 ![The Miro journey frame "From an idea to a working gadget": eight steps from Drawer to Bench, with what you do, what you get and each step's status](../images/readme/miro-journey.png)
 
-*The journey on Miro: eight steps, what you do and get at each, and how far each worked. Its statuses date from
-2026-11-17; [What works today](../../README.md#what-works-today) is the current one.*
+*The journey frame on the Miro board: eight steps, what you do and get at each, and how far each works, as the board
+stood on 2026-12-01. [What works today](../../README.md#what-works-today) is the current status.*
 
 ![The Miro story map by release: the journey's steps across, the releases from v0.9.0 to v0.13 down, one note per card, green done and yellow in design](../images/readme/miro-story-map.png)
 
-*The user story map by release on Miro, one note per card, as of 2026-11-17.*
+*The user story map by release on the Miro board, one note per card, as the board stood on 2026-12-01.*
 
 ![The layout editor prototype in Claude Design: a red LED picked on the breadboard, arrow keys to move it hole by hole, spark's answer to the dry run, what else moves, and which steps change](../images/readme/design-layout-editor.png)
 
 *A working prototype of the layout editor in Claude Design (P1412, not built). Each answer on it is spark's own, from
-`layout.py edit --dry-run --json`. It still counts 10 steps, and the sheet has 9 since #2150.*
+`layout.py edit --dry-run --json`. The red LED is picked and moved, and 4 of the sheet's 9 steps change at Keep.*
 
 ![The design of the large breadboard viewer: a XIAO ESP32-C6, a button, a red LED and a resistor on a breadboard, the wires of spark's plan, and its nine steps with step 9 picked](../images/readme/design-viewer.png)
 
@@ -135,7 +135,7 @@ spark is at version 0.9.0, an MVP that is not launched. Measured on 2026-12-01 w
 | days since the first commit | 69 (2026-09-23) | `git log --reverse` |
 | commits on `main` | 5,469 | `git rev-list --count HEAD` |
 | merged pull requests | 698 | `gh pr list --state merged` |
-| issues filed, of them open | 1,453, 747 | `gh issue list`, `tools/board.py status` |
+| issues filed, of them open | 1,454, 746 | `gh issue list --state all` and `--state open`, 15:48 CET |
 | Operations in the catalogue | 58, in 10 areas | `len(CATALOGUE)` in `spark.operation_catalogue` |
 | Python test functions | 8,266 | `def test_` in `tests/` |
 | mutation rows | 5,946, in 499 files | `tests/mutations/*.json` |

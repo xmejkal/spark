@@ -1,0 +1,11 @@
+# P1519: the README as the front page: rows
+
+Card: [P1519 #2158](https://github.com/xmejkal/spark/issues/2158). This file holds the acted, raised and rejected rows of the PR.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | The layout editor's caption says it counts 10 steps, but the PNG shows 9 steps and "4 of 9 change at Keep" | review | acted | the caption in `docs/guide/how-spark-is-made.md` now says what the picture shows |
+| 2 | The README lost the honest-limits sentence (spark refuses or names its stand-in; a check unable to look never reads as a pass) and the line on research and the circuit board | review | acted | an Honest limits bullet with the link to `docs/guide/agents/never-assume.md`, and one line after the opening; the README stays at 180 lines |
+| 3 | The issue counts must be measured again with `gh issue list --state all --limit 5000` | review | acted | 1,454 issues, 746 open, 2026-12-01 15:48 CET, in the README and the count table |
+| 4 | The Miro captions give the board state of 2026-11-17, but the pictures were captured again after the update of 2026-12-01 | review | acted | the two PNGs copied again; the captions say 2026-12-01 |
+| 5 | The Miro board is private, so its URL leads a reader to a sign-in | review | acted | no `miro.com` URL in the README or the page; both name the board, and the pictures stay |
