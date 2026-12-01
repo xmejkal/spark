@@ -104,10 +104,11 @@ class TheChainTest(unittest.TestCase):
         self.assertEqual((stored_first.candidate.made_by, stored_first.candidate.likeness), ("photo", "near"))
         self.assertEqual((frame_first.candidate.made_by, frame_first.candidate.likeness), ("frame", "rough"))
 
-    def test_build_order_is_stored_then_features(self):
-        # P956 adds spark's drawing of the measured features after the kept picture; the frame is never the build's
-        self.assertEqual(picture_makers.BUILD_MAKERS, ("stored", "features"))
-        self.assertEqual(sorted(picture_makers.MAKERS), ["features", "frame", "stored"])
+    def test_build_order_is_stored_then_family_then_features(self):
+        # P956 adds spark's drawing of the measured features after the kept picture, and P1467 F1 spark's drawing of a family
+        # between them; the frame is never the build's
+        self.assertEqual(picture_makers.BUILD_MAKERS, ("stored", "family", "features"))
+        self.assertEqual(sorted(picture_makers.MAKERS), ["family", "features", "frame", "stored"])
 
     def test_stored_picture_wins_over_features(self):
         home = tempfile.mkdtemp()
@@ -126,7 +127,7 @@ class TheChainTest(unittest.TestCase):
             del board["pictures"]
             drawn = chain.first(request(board))
         self.assertEqual((made.candidate.made_by, made.declines), ("drawing", ()))
-        self.assertEqual((drawn.candidate.made_by, [decline.maker for decline in drawn.declines]), ("features", ["stored"]))
+        self.assertEqual((drawn.candidate.made_by, [decline.maker for decline in drawn.declines]), ("features", ["stored", "family"]))
 
     def test_every_maker_says_what_it_uses(self):
         self.assertEqual(StoredPictureMaker().uses(), picture_makers.MakerUses((), ("kept-file",), None, False))
@@ -298,7 +299,7 @@ class TheBuildDrawsAKeptPictureTest(unittest.TestCase):
 
     def test_the_sheet_draws_with_the_build_s_makers(self):
         self.assertIsInstance(sheet.SCENE_MAKER.pictures, MadePartPictures)
-        self.assertEqual([maker.NAME for maker in sheet.SCENE_MAKER.pictures.chain.makers], ["stored", "features"])  # P956
+        self.assertEqual([maker.NAME for maker in sheet.SCENE_MAKER.pictures.chain.makers], ["stored", "family", "features"])  # P956, P1467
 
     def test_the_kept_picture_is_placed_by_its_pins_and_each_pin_lands_on_its_pin_dot(self):
         # P1450 L1: the e-paper's frame pins are its picture's pins, so its group is at true scale on its holes
@@ -403,7 +404,7 @@ class TheFrameGateIsGoneTest(unittest.TestCase):
         pictures = part_pictures.PictogramPartPictures()
         part = placed_part("wokwi-led")
         result = chain.first(PictureRequest(None, "breadboard-top", None))
-        self.assertEqual((result.candidate, [decline.maker for decline in result.declines]), (None, ["stored", "frame", "features"]))
+        self.assertEqual((result.candidate, [decline.maker for decline in result.declines]), (None, ["stored", "frame", "features", "family"]))
         self.assertEqual(MadePartPictures(chain, pictures).picture(part), pictures.picture(part))
 
     def test_a_kept_picture_on_a_record_with_no_frame_says_so_and_that_no_features_are_held(self):
@@ -414,7 +415,65 @@ class TheFrameGateIsGoneTest(unittest.TestCase):
             del record["physical"]
             chain = PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS)
             picture = MadePartPictures(chain, part_pictures.PictogramPartPictures()).picture(placed_part("wokwi-e-paper", record))
-        self.assertEqual(picture.note, "e-paper: kept picture not shown (the record has no frame; the record holds no measured features)")
+        self.assertEqual(picture.note, "e-paper: kept picture not shown (the record has no frame; the record names no family; the record holds no measured features)")
+
+
+class ScriptDrawing:
+    """Fake: a family drawing that gives a picture with a script in it, so that only `PictureCheck` can stop it."""
+
+    def svg(self, family, parameters):
+        from spark.breadboard import part_shape
+        return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16.04 3.2"><script/></svg>',
+                part_shape.PartShape((16.04, 3.2), {"1": (0.4, 1.6), "2": (15.64, 1.6)}, None, {}))
+
+
+class TheFamilyMakerTest(unittest.TestCase):
+    """spark's drawing of a family (P1467 F1 #2093): a part with no record and its ohms is a resistor of the family."""
+
+    ASKED = PictureRequest(None, "breadboard-top", None, {"value": "330"})
+
+    def test_a_resistor_with_its_ohms_gives_a_candidate_with_pins_made_by_the_family(self):
+        made = picture_makers.FamilyPictureMaker().make(self.ASKED)
+        self.assertEqual((made.made_by, made.likeness, made.view_box), ("family", "near", (0.0, 0.0, 16.04, 3.2)))
+        self.assertEqual(sorted(made.pins), ["1", "2"])
+        self.assertIn("330 ohm", made.credit)
+        self.assertNotIn("http", made.credit)
+        self.assertEqual(made.markup.count("<rect"), 5)
+
+    def test_a_request_with_a_record_is_declined_for_it_names_no_family(self):
+        asked = self.ASKED._replace(record={"id": "thing"})
+        self.assertEqual(picture_makers.FamilyPictureMaker().make(asked), Decline("family", "the record names no family", ()))
+
+    def test_no_record_and_no_value_is_declined(self):
+        for attrs in (None, {}, {"other": "1"}):
+            with self.subTest(attrs=attrs):
+                self.assertEqual(picture_makers.FamilyPictureMaker().make(self.ASKED._replace(attrs=attrs)),
+                                 Decline("family", "the part has no record and no resistance", ()))
+
+    def test_a_value_the_code_cannot_hold_is_declined_with_the_drawings_sentence(self):
+        made = picture_makers.FamilyPictureMaker().make(self.ASKED._replace(attrs={"value": "332"}))
+        self.assertEqual((made.maker, made.reason), ("family", "332 ohm has more than two significant figures, so the 4-band code cannot hold it"))
+
+    def test_an_unknown_family_and_an_unknown_drawing_are_declined(self):
+        maker = picture_makers.FamilyPictureMaker(families={})
+        self.assertEqual(maker.make(self.ASKED).reason, "no family resistor-axial-quarter-watt in data/part-families.json")
+        maker = picture_makers.FamilyPictureMaker(drawings={})
+        self.assertEqual(maker.make(self.ASKED).reason,
+                         "the family resistor-axial-quarter-watt names the drawing 'axial-resistor', which spark does not have")
+
+    def test_a_drawing_that_breaks_the_picture_check_is_declined_with_its_code_and_element(self):
+        made = picture_makers.FamilyPictureMaker(drawings={"axial-resistor": ScriptDrawing}).make(self.ASKED)
+        self.assertEqual((made.maker, made.reason), ("family", "the drawing breaks picture_element at svg/script[0]"))
+
+    def test_it_says_what_it_uses(self):
+        self.assertEqual(picture_makers.FamilyPictureMaker().uses(), picture_makers.MakerUses((), ("family", "attrs.value"), None, False))
+        self.assertEqual(picture_makers.FamilyPictureMaker.NAME, "family")
+
+    def test_the_part_s_attrs_reach_the_chain_and_a_part_with_none_asks_with_none(self):
+        maker = PinMaker()
+        part = placed_part("wokwi-resistor")._replace(attrs={"value": "330"})
+        MadePartPictures(PictureMakerChain([maker]), part_pictures.PictogramPartPictures()).picture(part)
+        self.assertEqual(maker.requests, [PictureRequest(None, "breadboard-top", None, {"value": "330"})])
 
 
 if __name__ == "__main__":

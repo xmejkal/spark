@@ -410,12 +410,12 @@ class TheBreadboardAreaTest(unittest.TestCase):
     """W6-B3 (P694): the breadboard's modules live in `scripts/spark/breadboard/`, its `__init__.py` imports nothing, and
     each module imports alone. `scripts/` keeps the CLI `breadboard.py`, which defines `main` only."""
     BREADBOARD = ROOT / "scripts" / "spark" / "breadboard"
-    #: The thirty-three modules of the area, by the names of its page (`areas/breadboard.md`); `part_shape` came in W6-D3b,
+    #: The thirty-six modules of the area, by the names of its page (`areas/breadboard.md`); `part_shape` came in W6-D3b,
     #: `before_power` in P826, `svg_diagram` in P945, `picture_check` and `picture_makers` in P946, `feature_check`,
     #: `feature_measure` and `features_picture` in P956, `spacing`, `wire_routing` and `part_captions` in P953, `board_marks`, `wire_pills`, `breadboard_scene` and `label_measure` in P969,
     #: `pixels` and `wokwi_diagram` in P1357, `planned_layout`, `breadboard_kind` and `json_scene` in P1237, `part_footprint`
-    #: and `place_rules` in P1237 L2, `kept_edits` in L3.
-    MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_kind", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "feature_check",
+    #: and `place_rules` in P1237 L2, `kept_edits` in L3, `family_drawings` in P1467 F1.
+    MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_kind", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "family_drawings", "feature_check",
                "feature_measure", "features_picture", "json_scene", "kept_edits", "kept_moves", "label_measure", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails", "sheet", "spacing",
                "svg_diagram", "tabbed_page", "wire_pills", "wire_routing", "wiring_steps", "wokwi_diagram"]
 
@@ -651,7 +651,7 @@ class TheSourcingAreaTest(unittest.TestCase):
     SOURCING = ROOT / "scripts" / "spark" / "sourcing"
     #: The modules of the area, by the names of its page (`areas/sourcing.md`).
     MODULES = ["brief_choices", "datasheets", "drawer", "fetch_documents", "find_documents", "find_kept", "find_passages", "import_drawer", "index_passages", "keep_file", "keep_picture",
-               "list_catalog", "list_drawer", "list_parts", "list_signals", "list_unverified", "mark_step", "matching", "offers", "part_facts",
+               "list_catalog", "list_drawer", "list_parts", "list_signals", "list_unverified", "mark_step", "matching", "offers", "part_facts", "part_families",
                "part_operation", "part_records", "part_rules", "passage_index", "passages", "picture_frame", "promote_record", "read_datasheet", "record_home", "resolve_sources",
                "retriever", "run_cost", "set_drawer", "set_facts", "set_features", "set_function", "show_part", "sourcing_codes", "sourcing_operations",
                "validate_parts", "vendor_documents", "write_answers", "write_skeleton"]

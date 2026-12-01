@@ -235,7 +235,7 @@ These write:
   that equals the fresh plan's as spark's. A failed build never removes
   `wiring-record.json`. Never read an empty list as proof that nothing changed on the bench: read the sheet. The list stays until another design is built, but not after a record that cannot be read. Spark has no witness that the person wired a sheet.
   Each drawing is one entry of `sheet.DRAWING_RENDERERS`, all from one plan of the layout (P270) and its one scene (P969: the wires routed once, each wire's colour picked once for both drawings and the sheet's colour line). `breadboard.svg` (P268) is
-  the picture `breadboard.md` shows inline: part pictures from `part_pictures.PictogramPartPictures`, a pill on each jumper
+  the picture `breadboard.md` shows inline: each part as its kept picture, spark's drawing of its family (a circuit's resistor at true scale, its bands from its ohms, P1467) or of its measured features, else spark's pictogram (`picture_makers.MadePartPictures`, then `part_pictures.PictogramPartPictures`), a pill on each jumper
   ([the pills](breadboard-codes.md#the-pills-and-the-wire-colours)), a caption by each part and a note line per part ([the captions](breadboard-codes.md#the-labels-the-captions-and-the-note)).
 - `check_spine.py`: a temporary build, or the project with `--keep`. There it replaces `dist/`, which every check
   reads, or after a build that did not finish leaves an earlier one and names it as an earlier build's, and check_all says the last build did not write it (P816), writes `breadboard.md`, `breadboard.json`, `breadboard.svg` and `page.html` after a build that finished, and creates `.tscircuit/cache/`.
