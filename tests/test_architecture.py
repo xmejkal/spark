@@ -821,12 +821,14 @@ class ThePerfboardAreaTest(unittest.TestCase):
     """P1500: the perfboard's modules live in `scripts/spark/perfboard/`, its `__init__.py` imports nothing, each module
     imports alone, and it imports `spark.core`, the layout's library (never its top), the breadboard's modules and sourcing.
     The breadboard modules it imports are, with P1359 S2: `drawing` (`drawn_part`, `placed_part`, `refuse_unknown_pins`, the
-    codes), `part_footprint` (`BreadboardFootprints`), `spacing` (`BodyBox`), `breadboard_codes` (`BODY_OFF_BOUNDS`),
+    codes), `part_footprint` (`BreadboardFootprints`), `spacing` (`BodyBox`), `breadboard_codes` (`BODY_OFF_BOUNDS`), `drawing_match`
+    (`DrawnNets`, P1501), `wiring_steps` (`role_of`, P1501),
     `planned_layout` (the build's read, its refusals, `load_part_inputs`, `PART_PICTURES`), `part_pictures` (the data keys),
     `svg_part` (`SvgPartPicture`, the SVG helpers), `pixels` and `wiring_steps` (`NumberedStep`); P1520 (#2159) moves some of
     them to the layout's library. Only `layout.kind_for` imports it, and the breadboard never does."""
     PERFBOARD = ROOT / "scripts" / "spark" / "perfboard"
-    MODULES = ["perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps", "perfboard_surface", "svg_perfboard"]
+    MODULES = ["perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps", "perfboard_surface", "point_pads",
+               "svg_perfboard", "trail_router"]
 
     def modules_importing_perfboard(self):
         spark = ROOT / "scripts" / "spark"

@@ -102,38 +102,50 @@ class OrderRun:
         """The shortest path of one start pad and one target with at most one bend, all inner pads free, the first on a tie."""
         best = None
         targets = sorted(held, key=lambda cell: (min(distance(hole.cell, cell) for hole in node), cell))
-        for hole in node:
-            start = hole.cell
+        for path in self._bent_paths([hole.cell for hole in node], targets):
+            if all(self.free(cell) for cell in path[1:-1]) and (best is None or len(path) < len(best)):
+                best = path
+        return best
+
+    @staticmethod
+    def _bent_paths(starts, targets):
+        """The paths of one bend at most from each start to each target, in the spike's order: the starts, the targets, then the
+        corner (the target's column, the start's row) before (the start's column, the target's row)."""
+        for start in starts:
             for target in targets:
                 for corner in ((target[0], start[1]), (start[0], target[1])):
-                    path = line(start, corner) + line(corner, target)[1:]
-                    if all(self.free(cell) for cell in path[1:-1]) and (best is None or len(path) < len(best)):
-                        best = path
-        return best
+                    yield line(start, corner) + line(corner, target)[1:]
 
     def _breadth_first(self, node, held):
         """The shortest path from any pad of `node` to the nearest pad of `held`, through free pads only (and held ones)."""
         best = None
         for hole in node:
-            seen, queue, found = {hole.cell: None}, collections.deque([hole.cell]), None
-            while queue and not found:
-                cell = queue.popleft()
-                if cell in held and cell != hole.cell:
-                    found = cell
-                    break
-                for dx, dy in NEIGHBOURS:
-                    near = (cell[0] + dx, cell[1] + dy)
-                    if near not in seen and (near in held or self.free(near)):
-                        seen[near] = cell
-                        queue.append(near)
-            if found:
-                path = []
-                while found is not None:
-                    path.append(found)
-                    found = seen[found]
-                if best is None or len(path) < len(best):
-                    best = path[::-1]
+            path = self._nearest_held(hole.cell, held)
+            if path and (best is None or len(path) < len(best)):
+                best = path
         return best
+
+    def _nearest_held(self, start, held):
+        """The path from `start` to the first pad of `held` that the breadth first search meets, or None."""
+        seen, queue = {start: None}, collections.deque([start])
+        while queue:
+            cell = queue.popleft()
+            if cell in held and cell != start:
+                return self._walk_back(seen, cell)
+            for dx, dy in NEIGHBOURS:
+                near = (cell[0] + dx, cell[1] + dy)
+                if near not in seen and (near in held or self.free(near)):
+                    seen[near] = cell
+                    queue.append(near)
+        return None
+
+    @staticmethod
+    def _walk_back(seen, cell):
+        path = []
+        while cell is not None:
+            path.append(cell)
+            cell = seen[cell]
+        return path[::-1]
 
 
 class PadLatticeJoinRouter(JoinRouter):
@@ -145,14 +157,14 @@ class PadLatticeJoinRouter(JoinRouter):
     joins for each connection it left open; the inner pads of the trails are claimed in `ledger`.
     """
 
-    def __init__(self, fallback=None):
-        self.fallback = fallback or TrailFallback()
+    def __init__(self, fallback=None, cap=ORDER_SEARCH_CAP):
+        self.fallback, self.cap = fallback or TrailFallback(), cap
         self.orders_tried = 0
 
     def route(self, wanted, ledger):
         best = None
         self.orders_tried = 0
-        for order in itertools.islice(itertools.permutations(wanted), ORDER_SEARCH_CAP):
+        for order in itertools.islice(itertools.permutations(wanted), self.cap):
             self.orders_tried += 1
             trails, opened = OrderRun(ledger.surface, ledger.taken).run(order)
             if best is None or len(opened) < len(best[1]):

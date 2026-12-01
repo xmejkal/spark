@@ -8,7 +8,6 @@ P1501 S3a: the pad lattice's router (`PadLatticeJoinRouter`) on a small hand-mad
 import sys
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -17,7 +16,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from spark.layout.joins import BARE_WIRE, BRIDGE  # noqa: E402
 from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
-from spark.perfboard import trail_router  # noqa: E402
 from spark.perfboard.trail_router import ORDER_SEARCH_CAP, PadLatticeJoinRouter, PointPads, TrailFallback  # noqa: E402
 
 
@@ -163,8 +161,8 @@ class TheOrderSearchTest(unittest.TestCase):
         top, bottom = point(surface, (7, 1), (9, 1), names="EF"), point(surface, (7, 3), (9, 3), names="GH")
         wall = [(6, 1), (6, 2), (6, 3)]
         for cap, tried in ((7, 7), (ORDER_SEARCH_CAP, 24)):
-            with self.subTest(cap), mock.patch.object(trail_router, "ORDER_SEARCH_CAP", cap):
-                router = PadLatticeJoinRouter()
+            with self.subTest(cap):
+                router = PadLatticeJoinRouter(cap=cap)
                 router.route([row, column, top, bottom], ledger_of(surface, row, column, top, bottom, walls=wall))
                 self.assertEqual(router.orders_tried, tried)
 
