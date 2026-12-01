@@ -40,6 +40,7 @@ the design and the pin of each signal. `scripts/spark/build` holds the run from 
 builds. `scripts/spark/checks` holds the checks of a built design against facts in records.
 `scripts/spark/layout` holds what every board of holes shares, and the layout record with `edit-layout`: its holes, their groups, the claims of one plan, its
 joins and which groups they connect, and `show-layout`, which shows a planned layout as data.
+`scripts/spark/perfboard` holds the perfboard as a board of holes: its pads and the kind that `show-layout` reads it by ([P1500](https://github.com/xmejkal/spark/issues/2134)).
 `scripts/spark/breadboard` holds the sheet that a person wires from. `scripts/spark/firmware` holds the flash
 image, the import check and a scenario's run. `scripts/spark/bench` holds the Operations on a board on USB.
 `scripts/spark/flow` says where a project stands. The module `spark.operation_catalogue`, beside the areas and

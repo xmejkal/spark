@@ -47,8 +47,15 @@ LAYOUT_RECORD_KEY_UNKNOWN = Code(
     "update spark, or move .spark/layout-edits.json aside to plan without your edits: %(key)s")
 EDIT_CODES = (PART_NOT_IN_PLAN, PIN_UNKNOWN, HOLE_UNKNOWN, NO_KEPT_EDIT, LAYOUT_RECORD_UNREADABLE, LAYOUT_RECORD_NEWER,
               LAYOUT_RECORD_KEY_UNKNOWN)
+#: add-surface's refusals (P1500): a record that no surface kind takes for a board of its own, could-not-run, and a surface id
+#: that another entry or another kind's name holds, a problem. Each fix is a template its site fills.
+RECORD_NOT_A_SURFACE = Code("record_not_a_surface", "the record is no board of holes that spark can add as a surface",
+                            "give --record the id of a board of one of these kinds: %s")
+SURFACE_TAKEN = Code("surface_taken", "the surface id is held by another surface or by a kind's name",
+                     "give --surface another id: %s holds another surface")
+ADD_CODES = (RECORD_NOT_A_SURFACE, SURFACE_TAKEN)
 #: Each Code of the layout area and the one sentence that says what it means (PLANNER_FAULT's is in drawing.CODES).
-CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES}
+CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + ADD_CODES}
 
 #: A part's turn in words, for show-layout's text view and an edit's tell.
 TURNED, NOT_TURNED = "turned %d", "not turned"
@@ -68,6 +75,15 @@ SHOW_WHY = "draw the layout with the kept edit: show-layout reads the layout rec
 HOLE_THAT_STANDS = "%s; %s is free and the plan keeps it for pin %s"
 EDIT_REFUSED = "this edit is refused and the layout record is unchanged: %s"
 ADDS_NOT_KEPT_FIX = "pick another place for %s: this one moves a part the person keeps"
+#: add-surface's `tell` (P1500, ids only): a dry run's, a write's, and a surface that is already there. The why of the dry run's
+#: next step, the write; of the next after a write, show-layout; and the three status lines.
+ADD_TELL, ADDED_TELL = "Add the board %s as the surface %s.", "I added the board %s as the surface %s."
+ALREADY_TELL = "The surface %s already holds the board %s: nothing changed."
+ADD_WHY = "keep this surface in .spark/layout-edits.json"
+ADD_SHOW_WHY = "draw the new surface: show-layout reads the layout record"
+ADD_STANDS_HEADLINE = "the surface can be added: the next line keeps it in .spark/layout-edits.json"
+ADDED_HEADLINE = "the surface is kept in .spark/layout-edits.json: show-layout draws it now"
+ALREADY_HEADLINE = "the surface is already in .spark/layout-edits.json: nothing is written"
 #: What a hole of a plan's ledger is claimed by: a part's pin, and a hole under its body (`placement.claim_place`).
 PIN_CLAIM, BODY_CLAIM = "%s %s", "%s, which covers it"
 

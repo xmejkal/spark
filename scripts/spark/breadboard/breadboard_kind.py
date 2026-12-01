@@ -37,7 +37,7 @@ class BreadboardSurfaceKind(SurfaceKind):
     def __init__(self, json_scene=None):
         self.json_scene = json_scene or BreadboardJsonScene()
 
-    def read(self, project):
+    def read(self, project, surface):
         try:
             return planned_layout.read_build(Path(project) / "requirements.json")
         except planned_layout.REFUSALS as stopped:

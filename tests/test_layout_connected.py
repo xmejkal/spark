@@ -20,7 +20,7 @@ from spark.core.codes import Code  # noqa: E402
 from spark.core.disjoint_sets import DisjointSets  # noqa: E402
 from spark.layout.connected import ConnectedGroups, DifferenceResult  # noqa: E402
 from spark.layout.joins import KINDS, Join  # noqa: E402
-from spark.layout.layout_codes import (CODES, EDIT_CODES, JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED,  # noqa: E402
+from spark.layout.layout_codes import (ADD_CODES, CODES, EDIT_CODES, JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED,  # noqa: E402
                                         PLACE_CODES, SAME_PINS_CODES, UNKNOWN_SURFACE, turn_words)
 from spark.breadboard.breadboard_codes import RESISTOR_NOT_EDITABLE  # noqa: E402
 from spark.layout.surface import Hole  # noqa: E402
@@ -100,7 +100,7 @@ class TheThreeCodesTest(unittest.TestCase):
         self.assertEqual(sorted(SAME_PINS_CODES), ["joined_to_other", "joined_to_unused", "not_joined"])
         # P1237 L2: the table grows by the place check's four codes; L3 (a contract change: the layout record and
         # edit-layout) by the seven codes of an edit and of the record
-        self.assertEqual(sorted(CODES), sorted(SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES))
+        self.assertEqual(sorted(CODES), sorted(SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + ADD_CODES))
         self.assertEqual([type(code) for code in (NOT_JOINED, JOINED_TO_OTHER, JOINED_TO_UNUSED)], [Code, Code, Code])
         self.assertEqual(NOT_JOINED.fix, "wire from the sheet's steps, not from the drawing")
 

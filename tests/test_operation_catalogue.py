@@ -270,6 +270,7 @@ class TheOutsideBuilderMapTest(unittest.TestCase):
         table = {"look": build_project_outside_world, "deploy": build_project_outside_world,
                  "research-part": build_research_outside_world, "run-scenario": build_tool_outside_world,
                  "check-firmware": build_tool_outside_world, "show-layout": build_bare_outside_world,
+                 "add-surface": build_bare_outside_world,
                  "list": build_bare_outside_world, "no-such-op": build_bare_outside_world}
         self.assertEqual({op: outside_builder_for(op) for op in table}, table)
 

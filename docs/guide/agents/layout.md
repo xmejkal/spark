@@ -1,8 +1,10 @@
-# The layout as data: `layout.py show` and `layout.py edit`
+# The layout as data: `layout.py show`, `layout.py edit` and `layout.py add`
 
 `layout.py show` (op `show-layout`, P1237) gives the layout the next build draws on a project's breadboard, as data:
 each part's holes and step, each join and each step. It reads the project and writes nothing. `layout.py edit`
 (op `edit-layout`, L3) keeps one part where you put it, in the layout record `.spark/layout-edits.json`; see below.
+`layout.py add` (op `add-surface`, P1500) adds a perfboard to that record as one more surface, and `show --surface ID` then draws
+the bare board; see the last section.
 
 ```
 python3 scripts/layout.py show --project . --json
@@ -19,7 +21,7 @@ until that build.
 | --- | --- |
 | `schema` | `1`. A key added later keeps it; a key renamed, removed or given another meaning raises it. |
 | `surface` | `{id, kind, record}`. `id` is the surface's name in the project, `kind` the sort of board; on a breadboard both are `breadboard`, and `record` is `null`. |
-| `surfaces` | The project's other surface ids: `[]` until the layout record (L3). |
+| `surfaces` | The project's other surface ids: `breadboard` and each entry of the layout record, but this one. `[]` on a project that has only its breadboard. |
 | `holes` | `[{name, group, at, taken_by}]`. By default only the holes a pin or a join takes; with `--holes all`, every hole. `at` is `[x, y]`, the hole's centre in the picture's px, with or without `view_box`. `taken_by` is `{"part": ID}`, `{"join": STEP}` or `null`, and see below. |
 | `parts` | `[{id, step, turn, pins: [{pin, hole, step}]}]`. `step` is the number of the first step that puts the part in; `turn` is its turn in degrees. Each pin has its own `step`, see below. |
 | `joins` | `[{kind, holes, ends, step}]`. `kind` is the sort of join (`jumper` today). `ends` holds one or two names, of an end or a rail. `step` is the join's key. |
@@ -54,7 +56,7 @@ change only the `--json` answer: the text view lists the parts and the joins.
   from the points (`not_joined`, `joined_to_other`, `joined_to_unused`). Wire from the steps in `breadboard.md`.
 - Exit 2, `unchecked`: nothing is built (`not_built` and the other build codes of [the JSON page](json.md)), a part
   spark cannot draw (`no_drawing_fact`, its fix names the research step), an unknown `--surface`
-  (`unknown_surface`), the requirements, the store or a file cannot be read (`requirements_unusable`,
+  (`unknown_surface`; on a surface with no entry its fix names `layout.py add`), the requirements, the store or a file cannot be read (`requirements_unusable`,
   `store_problem`, `file_unusable`), or an argument is wrong.
 - A move of yours that the next build cannot keep is one `notes` entry: `{subject, code, sentence}`, with the code of
   the sheet's kept moves, such as `pin-off-holes`. It changes no status.
@@ -106,3 +108,34 @@ bottom half `b`), and ends with a hole that is free and that the plan keeps for 
 hole named, at most six tried; each try is a whole plan of the layout, so a refused `hole_unknown` plans up to seven times, `MOST_TRIES` in `edit_layout.py`): `... 18b.e is none; the rows are a to e on the top half t and f to j on the bottom half b;
 18b.i is free and the plan keeps it for pin A`. A rebuild's note keeps "your layout edit is not kept, so spark placed
 it:", which is true there.
+
+## `layout.py add`: add a perfboard
+
+```
+python3 scripts/layout.py add --project . --record dfrobot-fit0193 --dry-run --json
+python3 scripts/layout.py show --project . --surface perfboard --holes all --json
+```
+
+`--record` is the id of the board's part record: the project's `parts/` folder, then your shelf, then spark's library
+(a person with no such record gets `no_such_part`). Its `kind` must be `perfboard`, and its facts `hole_pitch_mm` and
+`holes` (a `grid` of `columns`, `rows` and `first_mm`, and the `rails`) must be there. `--surface` is the new id, by default
+`perfboard`. Run with `--dry-run` first: it reads only, and `next[0]` is the exact write (`needs_yes` false). After a write,
+`next[0]` is `show-layout` of the new surface. A second run with the same board and id is ok and writes nothing
+(`written` false). `data` holds `surface` (`{id, kind, record}`), `tell` (one sentence, ids only: `Add the board
+dfrobot-fit0193 as the surface perfboard.` on a dry run, `I added ...` after) and `written`. Spark's MCP server serves it
+as `add-surface`, with no App.
+
+Exit 1, `problems`: `surface_taken`, when another entry or another kind's name (`breadboard`) holds the id; its fix asks
+for another `--surface`. Exit 2, `unchecked`: `record_not_a_surface` (the record is no board spark can add; the fix names
+the kinds), `no_hole_facts` (the record lacks the pitch or the grid; the fix names `parts.py --fact-set`), `no_such_part`,
+a part record that breaks the contract, `layout_record_unreadable` and its two siblings, or `bad_argument` (no `--record`).
+
+`show --surface perfboard` gives the bare board: schema 1 as above, with `surface` `{id, kind: perfboard, record: the
+board's id}`, `holes` the 936 pads `a1` to `z36` (rows `a` to `z` from the top, columns 1 to 36 from the left) and the 68
+rail holes `+1` to `+34` and `-1` to `-34`, every `taken_by` `null`, `parts` and `joins` `[]`, and one step that says to lay
+the board on the bench. A rail hole is a hole and takes no pin; each hole is its own `group`. With `--svg` the `view_box`
+and `svg` are `null`: the picture comes later. Exit 0, with one `notes` entry (`not_placed`: spark places no part on a
+perfboard yet, so no same-pins check ran) and two `assumptions` (the pad kind and the rails' copper are not stated). Exit 0
+means only that the board is drawn. `edit-layout` on a perfboard is refused (`part_not_in_plan`) and writes nothing, and
+a perfboard entry in the record does not stop the breadboard build. A board whose record is gone or broken is refused by
+that record's own code, never a crash.

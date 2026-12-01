@@ -71,6 +71,7 @@ def plan_and_scene(kind, project, read, edits, view):
     (`layout_edits.scene_edits`), in the schema's order. show-layout and edit-layout plan through it."""
     plan = kind.plan(project, read, edits)
     scene = kind.scene(read, plan, view.all_holes, view.svg)
+    scene["surfaces"] = [one for one in dict.fromkeys([kind_for_module.DEFAULT_SURFACE, *edits.surfaces]) if one != view.surface]
     scene["edits"] = scene_edits(edits.parts_of(view.surface), kind.refused_edits(plan), scene["parts"] is None)
     return plan, {key: scene[key] for key in surface_kind.SCENE_SCHEMA["properties"] if key in scene}
 
@@ -96,9 +97,10 @@ After you move a part in Wokwi and before the next build, this shows the moved p
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
 
 To wire the board, follow the steps in breadboard.md. To change where a part goes, run layout.py edit --dry-run first:
-its next is the one write, to .spark/layout-edits.json."""
+its next is the one write, to .spark/layout-edits.json. --surface perfboard draws a perfboard that layout.py add put in
+that record: its bare board, every hole free (it places no part yet), and with --svg the picture is null."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
-                 Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
+                 Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has; a perfboard added by layout.py add has its own)"
                           % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
                  Argument(("--holes",), "holes", str, "taken: only the holes a pin or a join takes (the default), or all: "
                           "every hole, and the holes under a body are marked too", TAKEN, choices=(TAKEN, ALL)),
@@ -118,13 +120,14 @@ its next is the one write, to .spark/layout-edits.json."""
     def run(self, project, surface=kind_for_module.DEFAULT_SURFACE, holes=TAKEN, svg=False, *, outside):
         try:
             edits = read_edits(project)
-            kind = self.kind_for(kind_for_module.kind_name_of(edits, surface))
-            read = kind.read(project)
+            ref = kind_for_module.surface_of(edits, surface)
+            kind = self.kind_for(ref.kind)
+            read = kind.read(project, ref)
             plan, scene = plan_and_scene(kind, project, read, edits, View(surface, holes == ALL, svg))
         except SparkError as refused:  # its status line and its finding say why, also in the text view
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
         findings, notes = kind.findings(plan), kind.notes(plan)
         lines = write_text_lines(scene) + write_finding_lines(findings, notes)
-        return OperationResult(scene, findings, lines=lines, notes=notes or None)
+        return OperationResult(scene, findings, lines=lines, notes=notes or None, assumptions=kind.assumptions(plan))
 # --- end MVP ---
