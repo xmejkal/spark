@@ -21,3 +21,10 @@ Plan: the plan writer's, with its Council rounds 1 and 2. This file holds the ac
 | 14 | `APP_SAYS` and the `--svg` help say "drawn from the sheet's breadboard.svg", stale after a kept move | R8 | raised | [P1495 #2126](https://github.com/xmejkal/spark/issues/2126) |
 | 15 | the docstring at `tests/test_mcp_server.py:2` | R7 | acted | now names two tools |
 | 16 | the journey table and `tools/journey.py` | open choice D | rejected | no change here: written after the PO's try, once the output is seen |
+| 17 | `if visibility:` to `if True:` is caught; `if ui:` to `if True:` is not | lens L1 | rejected in part | the refuter planted `if visibility:` to `if True:` and 2 tests failed. `if ui:` to `if True:` cannot be caught: dropped because no served tool lacks a ui today |
+| 18 | the PR closes #2121 before the PO's try | lens L2 | acted | the PR says "Part of #2121"; the card stays open until the PO's try |
+| 19 | the docs state client behaviour (the ask, the model-only call) as fact | lens L3, refuter R2 | acted | the three docs say the host is expected to do both, spark's server does not, and both are unchecked until the PO's try; `call_tool` serves any name in `ALLOW` to any caller |
+| 20 | "about 6 KB" is wrong | lens L4 | rejected | measured 5,986 bytes for a dry run and 6,198 for a kept move |
+| 21 | the `hints_of` docstring says nothing of a dry run | lens L5 | acted | one line: a dry run still counts as destructive; see P1491 |
+| 22 | `idempotentHint` for `edit-layout` | lens L6 | dropped | dropped because no client acts on `idempotentHint` today; a later card may add it |
+| 23 | the PR body holds the PO's try | refuter R1 | acted | the PR body has the try as a checklist |
