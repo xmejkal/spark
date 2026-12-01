@@ -17,7 +17,7 @@ from spark.layout.surface import HoleLedger
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.perfboard_surface import PITCH_PX
 from spark.perfboard.point_pads import PointPadsBuilder
-from spark.perfboard.trail_router import PadLatticeJoinRouter
+from spark.perfboard.trail_router import JumperFallback, PadLatticeJoinRouter
 
 # --- MVP ---
 #: The room that two bodies keep between them, in px: one pitch, so that each part keeps a ring of free pads (S2, choice D).
@@ -85,7 +85,7 @@ class PerfboardPlanner:
     TURNS_DEGREES = (0, 90, 180, 270)
 
     def __init__(self, router=None):
-        self.router = router or PadLatticeJoinRouter()
+        self.router = router or PadLatticeJoinRouter(JumperFallback())
 
     def plan(self, surface, geometry, catalog, points=()):
         geometry = geometry.with_surface(surface)
@@ -114,7 +114,7 @@ class PerfboardPlanner:
     def _trails(self, surface, geometry, catalog, points, placed):
         """The trails of `points`: the router's answer over the pads of the pins only (the ledger has no body claim, so a
         trail may run under a body), each numbered after the parts. `_replace(step=...)` needs a `step` field, so the router and
-        its fallback return joins that have one (`trail_router.Trail` does, and S3b's jumper must)."""
+        its fallback return joins that have one (`trail_router.Trail` and the fallback's `JumperWire` do)."""
         builder = PointPadsBuilder(geometry, catalog)
         wanted = builder.points(points, placed)
         trails = self.router.route(wanted, builder.ledger(surface, placed))

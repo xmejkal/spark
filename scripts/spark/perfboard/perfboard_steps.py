@@ -1,10 +1,10 @@
 """The steps of a perfboard (P1500, P1359 S2, P1501): one, lay the perfboard on the bench, then one for each part placed on it,
-then one for each solder trail.
+then one for each solder trail and each jumper.
 `PerfboardSteps.numbered()` gives them as the breadboard's steps are given, so the layout area's `JsonScene` reads both the
 same way."""
 
 from spark.breadboard.wiring_steps import NumberedStep
-from spark.layout.joins import BARE_WIRE
+from spark.layout.joins import BARE_WIRE, JUMPER
 from spark.perfboard import perfboard_codes as words
 
 # --- MVP ---
@@ -26,12 +26,15 @@ class PerfboardSteps:
             pads = sorted(part.holes.values(), key=lambda hole: (hole.cell[1], hole.cell[0]))
             steps.append(NumberedStep(number, words.PART_STEP % (part.id, ", ".join(hole.name for hole in pads)), None))
         for number, trail in enumerate(self.trails, len(self.parts) + 2):
-            steps.append(NumberedStep(number, self._trail_words(trail), None))
+            steps.append(NumberedStep(number, self._join_words(trail), None))
         return steps
 
-    def _trail_words(self, trail):
-        """The step of one trail: where it starts and meets, the pads it turns at, and the tinned wire of a bare wire."""
+    def _join_words(self, trail):
+        """The step of one join. A jumper: its two joints. A trail: where it starts and meets, the pads it turns at, and the
+        tinned wire of a bare wire."""
         holes = trail.holes
+        if trail.kind == JUMPER:
+            return words.JUMPER_STEP % (holes[0].name, trail.ends[0], holes[-1].name, trail.ends[-1])
         turns = [here.name for before, here, after in zip(holes, holes[1:], holes[2:])
                  if (here.cell[0] - before.cell[0], here.cell[1] - before.cell[1]) != (after.cell[0] - here.cell[0], after.cell[1] - here.cell[1])]
         text = words.TRAIL_STEP % (holes[0].name, trail.ends[0], holes[-1].name, trail.ends[-1],
