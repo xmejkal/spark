@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sceneOf } from "../src/scene";
-import { firstStep, lastStep, partsAt, stepFrom, wordsAt } from "../src/player";
+import { firstStep, joinsAt, lastStep, partsAt, stepFrom, wordsAt } from "../src/player";
 import { nameAt } from "../src/viewer";
 
 const scene = sceneOf(
@@ -29,12 +29,12 @@ describe("the name under the pointer", () => {
   });
 });
 
-describe("a perfboard with its parts", () => {
+describe("a perfboard with its parts and its solder trails", () => {
   const board = sceneOf(
     JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light.perfboard.scene.json"), "utf8")),
   );
-  test("it opens at step 1 of 5 with no part, and each Next puts one part on its pads", () => {
-    expect([firstStep(board), lastStep(board)]).toEqual([1, 5]);
+  test("it opens at step 1 of 10 with no part, and each Next puts one part on its pads, then one trail", () => {
+    expect([firstStep(board), lastStep(board)]).toEqual([1, 10]);
     expect(partsAt(board, 1)).toEqual([]);
     expect([2, 3, 4, 5].map((n) => partsAt(board, n))).toEqual([
       ["board"],
@@ -42,16 +42,23 @@ describe("a perfboard with its parts", () => {
       ["board", "TactileButton", "LedRed5mm"],
       ["board", "TactileButton", "LedRed5mm", "R1"],
     ]);
-    expect([stepFrom(board, 1, 1), stepFrom(board, 5, 1), stepFrom(board, 1, -1)]).toEqual([2, 5, 1]);
+    expect(partsAt(board, 10)).toEqual(["board", "TactileButton", "LedRed5mm", "R1"]);
+    expect([stepFrom(board, 1, 1), stepFrom(board, 10, 1), stepFrom(board, 1, -1)]).toEqual([2, 10, 1]);
   });
-  test("each step says which part goes on which pads", () => {
+  test("each step says which part goes on which pads, and each trail where it runs", () => {
     expect(wordsAt(board, 1)).toContain("Lay the perfboard");
     expect(wordsAt(board, 5)).toBe("Put R1 on the perfboard, its pins on the pads a22, a28.");
+    expect(wordsAt(board, 10)).toContain("Solder a trail on the back face from pad a28 (R1 end 2)");
   });
-  test("it is a perfboard with its picture, a dot on each pin and no join", () => {
+  test("each trail shows at its own step and after it, and none before", () => {
+    expect(board.joins!.map((j) => j.step)).toEqual([6, 7, 8, 9, 10]);
+    expect([5, 6, 7, 10].map((n) => joinsAt(board, n))).toEqual([[], [6], [6, 7], [6, 7, 8, 9, 10]]);
+  });
+  test("it is a perfboard with its picture, a dot on each pin and a faint trail for each join", () => {
     expect(board.surface.kind).toBe("perfboard");
     expect(board.svg).toContain("<circle");
     expect(board.svg).toContain('data-pin="1"');
-    expect(board.joins).toEqual([]);
+    expect(board.svg!.match(/class="trail"/g)).toHaveLength(5);
+    expect(board.joins!.every((j) => j.kind === "bare-wire")).toBe(true);
   });
 });

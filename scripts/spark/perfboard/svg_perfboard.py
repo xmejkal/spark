@@ -2,19 +2,21 @@
 The perfboard as a picture (P1500, P1359 S2): `SvgPerfboardDiagram`, the Renderer of a `PerfboardSurface` as the front face of the
 board, with the parts on its pads when it is given any: its body, one circle for each of its holes (the pads a1 to z36 and the rail holes), the row letters a to z at its
 left, every fifth column number above and below, and a + and a - at each rail's ends. It draws at the surface's px, 9.6 px
-per 2.54 mm, as the breadboard does, and it puts no `data-step` on anything, because the viewer takes each `g[data-step]` for a join. Each part is a `g.part[data-part]`
+per 2.54 mm, as the breadboard does. A solder trail is on the back face and is drawn faintly through the front face, under the
+parts, as a `g.trail[data-step]` of one polyline over its pads (P1501), which the viewer takes for a join and shows at its step
+(S4 draws the back face). Nothing else carries a `data-step`. Each part is a `g.part[data-part]`
 (`SvgPartPicture`, the breadboard's) and each pin has a dot with `data-part` and `data-pin`, which the viewer shows from its step.
 """
 
 import xml.etree.ElementTree as ElementTree
 
-from spark.breadboard.part_pictures import DATA_PART, DATA_PIN, SVG_NAMESPACE
+from spark.breadboard.part_pictures import DATA_PART, DATA_PIN, DATA_STEP, SVG_NAMESPACE
 from spark.breadboard.pixels import round_px
 from spark.breadboard.svg_part import SvgPartPicture, svg_element, svg_tag
 
 # --- MVP ---
 #: Value: the picture's colours: the `label` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
-COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b"}
+COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "trail": "#c9c9c9"}
 
 
 class SvgPerfboardDiagram:
@@ -23,6 +25,8 @@ class SvgPerfboardDiagram:
 
     MARGIN_PX = 14
     HOLE_PX, RING_PX, CORNER_PX, PIN_PX = 2.4, 1.8, 7.5, 2.5
+    #: The width and the opacity of a trail seen through the front face.
+    TRAIL_PX, TRAIL_OPACITY = 2.2, 0.45
     FONT_PX, FONT = 6, "Helvetica,Arial,sans-serif"
     #: The column numbers drawn: 1 and every fifth.
     NUMBERS_EVERY = 5
@@ -32,10 +36,11 @@ class SvgPerfboardDiagram:
         width, height = surface.body
         return (-self.MARGIN_PX, -self.MARGIN_PX, round_px(width + 2 * self.MARGIN_PX), round_px(height + 2 * self.MARGIN_PX))
 
-    def text(self, surface, parts=()):
-        """The SVG of `surface` with `parts`, each (PlacedPart, its part_px, its Picture): each part through `SvgPartPicture`
-        over the board, then a dot on each of its pins, keyed by `data-part` and `data-pin`. The same bytes for the same
-        input."""
+    def text(self, surface, parts=(), trails=()):
+        """The SVG of `surface` with `trails` (anything with `holes` and `step`, such as `trail_router.Trail`), each a faint
+        polyline over its pads, and `parts`, each (PlacedPart, its part_px, its Picture): each part through `SvgPartPicture`
+        over the board and the trails, then a dot on each of its pins, keyed by `data-part` and `data-pin`. The same bytes for
+        the same input."""
         ElementTree.register_namespace("", SVG_NAMESPACE)
         left, top, width, height = self.view_box(surface)
         root = ElementTree.Element(svg_tag("svg"), {"width": str(width), "height": str(height), "font-family": self.FONT,
@@ -47,6 +52,10 @@ class SvgPerfboardDiagram:
         for hole in surface.holes:
             svg_element(holes, "circle", cx=hole.x, cy=hole.y, r=self.HOLE_PX)
         self._marks(root, surface)
+        for trail in trails:
+            group = svg_element(root, "g", **{"class": "trail", DATA_STEP: str(trail.step), "opacity": self.TRAIL_OPACITY})
+            svg_element(group, "polyline", points=" ".join("%s,%s" % (round_px(hole.x), round_px(hole.y)) for hole in trail.holes),
+                        fill="none", stroke=COLORS["trail"], **{"stroke-width": self.TRAIL_PX, "stroke-linejoin": "round"})
         for part, part_px, picture in parts:
             SvgPartPicture().draw(root, part, part_px, picture)
         for part, _, _ in parts:  # last, so no picture covers a pin

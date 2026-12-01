@@ -23,6 +23,7 @@ from spark.breadboard.part_pictures import PictogramPartPictures  # noqa: E402
 from spark.perfboard.perfboard_planner import PerfboardPlanner  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
 from spark.perfboard.svg_perfboard import SvgPerfboardDiagram  # noqa: E402
+from spark.perfboard.trail_router import Trail  # noqa: E402
 
 RECORD = json.loads((ROOT / "tests" / "data" / "perfboard" / "dfrobot-fit0193.json").read_text())
 NS = "{http://www.w3.org/2000/svg}"
@@ -143,3 +144,23 @@ class ThePartsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheTrailsTest(unittest.TestCase):
+    """P1501 S3a: a trail is drawn faintly under the parts, a `g.trail[data-step]` of one polyline over its pads."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.surface = PerfboardSurfaceMaker().make(RECORD)
+        pads = {hole.name: hole for hole in cls.surface.holes}
+        cls.trail = Trail("bare-wire", tuple(pads[name] for name in ("a1", "a2", "b2")), ("A", "B"), 6)
+        cls.root = ElementTree.fromstring(SvgPerfboardDiagram().text(cls.surface, (), (cls.trail,)))
+
+    def test_a_trail_is_one_faint_polyline_over_its_pads_with_its_step(self):
+        group, = [one for one in self.root.iter(NS + "g") if one.get("class") == "trail"]
+        self.assertEqual((group.get("data-step"), float(group.get("opacity")) < 1), ("6", True))
+        line, = group.findall(NS + "polyline")
+        self.assertEqual(line.get("points").split(" "), ["%s,%s" % (round(hole.x, 3), round(hole.y, 3)) for hole in self.trail.holes])
+
+    def test_no_trail_gives_no_step_at_all(self):
+        self.assertNotIn("data-step", SvgPerfboardDiagram().text(self.surface))

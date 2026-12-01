@@ -83,7 +83,7 @@ class PerfboardSurfaceKind(SurfaceKind):
         data = self.json_scene.render(surface, plan.layout, steps, steps.put_in(), all_holes)
         if svg:
             parts = [(part, plan.geometry.part(part.type), planned_layout.PART_PICTURES.picture(part)) for part in plan.layout.parts] if plan.layout else []
-            data["view_box"], data["svg"] = list(self.picture.view_box(read.board)), self.picture.text(read.board, parts)
+            data["view_box"], data["svg"] = list(self.picture.view_box(read.board)), self.picture.text(read.board, parts, plan.layout.joins if plan.layout else ())
         return data
 
     def findings(self, plan):
