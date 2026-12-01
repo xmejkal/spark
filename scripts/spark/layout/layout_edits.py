@@ -4,7 +4,7 @@ An entry is one surface, a board that holds the whole circuit, and each of its p
 one hole at one turn. The library reads the record and gives its text; the top writes it (`edit_layout.save`, through
 `store.write_file`). The reader refuses what it does not know (design decision 22), and no file is an empty record.
 
-    read_layout_edits(folder, kinds)  ->  LayoutEdits  ->  .parts_of(surface), .with_part(...), .without(...), .text()
+    read_layout_edits(folder, known_kinds)  ->  LayoutEdits  ->  .parts_of(surface), .with_part(...), .without(...), .text()
     claim_part_edits(edits, ledger, footprints, check_of)  ->  ({part: PlaceHoles}, {part: NotHereResult})
     scene_edits(part_edits, refused, stopped)  ->  the scene's `edits`
 """
@@ -76,9 +76,10 @@ class LayoutEdits:
         return json.dumps({"schema": SCHEMA, "surfaces": surfaces}, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
 
 
-def read_layout_edits(folder, kinds):
-    """The LayoutEdits of the record in project `folder`, empty when there is no file, or a LayoutRecordError. `kinds` is
-    {surface id: its kind's name}: an entry of another kind is unreadable."""
+def read_layout_edits(folder, known_kinds=None):
+    """The LayoutEdits of the record in project `folder`, empty when there is no file, or a LayoutRecordError. `known_kinds`
+    holds the kind names the caller knows: an entry of another kind is unreadable. None accepts any kind name, for a
+    reader that keeps to its own entry (the breadboard build) and leaves an entry of another kind to the top."""
     path = Path(folder) / RECORD_FILE
     if not path.is_file():
         return LayoutEdits({})
@@ -97,16 +98,16 @@ def read_layout_edits(folder, kinds):
     surfaces = record.get("surfaces", {})
     if not isinstance(surfaces, dict):
         raise LayoutRecordError("the surfaces of .spark/layout-edits.json are no object", code=LAYOUT_RECORD_UNREADABLE)
-    return LayoutEdits({surface: _entry(surface, entry, kinds) for surface, entry in surfaces.items()})
+    return LayoutEdits({surface: _entry(surface, entry, known_kinds) for surface, entry in surfaces.items()})
 
 
-def _entry(surface, entry, kinds):
+def _entry(surface, entry, known_kinds):
     if not isinstance(entry, dict):
         raise LayoutRecordError("the entry %s of .spark/layout-edits.json is no object", surface, code=LAYOUT_RECORD_UNREADABLE)
     _refuse_unknown(entry, ENTRY_KEYS)
     kind, record, parts = entry.get("kind"), entry.get("record"), entry.get("parts", [])
-    if kind != kinds.get(surface):
-        raise LayoutRecordError("the entry %s of .spark/layout-edits.json is of kind %r, not %r", surface, kind, kinds.get(surface), code=LAYOUT_RECORD_UNREADABLE)
+    if not isinstance(kind, str) or (known_kinds is not None and kind not in known_kinds):
+        raise LayoutRecordError("the entry %s of .spark/layout-edits.json is of kind %r, which this spark does not know", surface, kind, code=LAYOUT_RECORD_UNREADABLE)
     if not (record is None or isinstance(record, str)) or not isinstance(parts, list):
         raise LayoutRecordError("the entry %s of .spark/layout-edits.json holds a value of the wrong type", surface, code=LAYOUT_RECORD_UNREADABLE)
     edits = []
