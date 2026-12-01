@@ -45,6 +45,25 @@ The basic journey runs: a goal in words becomes needs, parts, a requirements fil
 sheet, checks, a Wokwi simulation and a flash to the board. Some steps work only in part.
 [What works today](#what-works-today) gives each step's status, with the date of the run that proved it.
 
+## Technologies and interfaces
+
+- **Python 3** holds the core, the areas and the scripts. The scripts in `scripts/` are the CLI. Most answer in JSON with `--json`,
+  for a person or an AI agent ([the contract](docs/guide/agents.md)).
+- **The Claude Code plugin** is the conversation: 9 commands (`/spark:idea`, `/spark:build`, `/spark:deploy` and
+  more), 3 skills and 4 agents of its own, in `commands/`, `skills/` and `agents/`. They reach the core through the CLI.
+- **The MCP server** in [`servers/mcp`](servers/mcp/README.md) is the second frontend. It serves `show-layout` and
+  `edit-layout` over stdio for Claude Desktop and Claude Code, and over Streamable HTTP for claude.ai through a tunnel
+  (P1451). It runs on the official MCP Python SDK.
+- **TypeScript** in [`screens/`](screens/README.md) is the viewer: plain TypeScript with no framework, tested with bun
+  and checked with `tsc`. It reads the scene that `layout.py show` writes and draws the breadboard sheet step by
+  step. Claude Desktop shows it as an MCP App.
+- **The project page** is a page that `/spark:page` publishes as a private Claude Artifact. A button on it asks for
+  the next step, and spark decides what may run ([the Artifact how-to](docs/guide/artifact-how-to.md)).
+- **The hardware side**: ESP32 dev boards (FireBeetle 2 ESP32-S3 and C6, Seeed XIAO ESP32-C6, LilyGO T-Display), MicroPython firmware,
+  [tscircuit](https://tscircuit.com) for the board, [Wokwi](https://wokwi.com) for the simulation, and
+  `littlefs-python` for the flash image. Two MCP servers help the research agents: Espressif's documentation and a
+  JLCPCB part search ([the tools spark calls](docs/guide/how-it-works.md#the-tools-spark-calls)).
+
 ## spark in 60 seconds
 
 Name the dev board and the parts in `requirements.json`:
