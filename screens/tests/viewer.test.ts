@@ -54,7 +54,7 @@ describe("a perfboard with its parts and its solder trails", () => {
     expect(board.joins!.map((j) => j.step)).toEqual([6, 7, 8, 9, 10]);
     expect([5, 6, 7, 10].map((n) => joinsAt(board, n))).toEqual([[], [6], [6, 7], [6, 7, 8, 9, 10]]);
   });
-  test("it is a perfboard with its picture, a dot on each pin and a faint trail for each join", () => {
+  test("it is a perfboard with its picture, a dot on each pin and a dashed trail for each join", () => {
     expect(board.surface.kind).toBe("perfboard");
     expect(board.svg).toContain("<circle");
     expect(board.svg).toContain('data-pin="1"');

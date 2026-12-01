@@ -2,7 +2,7 @@
 The perfboard as a picture (P1500, P1359 S2): `SvgPerfboardDiagram`, the Renderer of a `PerfboardSurface` as the front face of the
 board, with the parts on its pads when it is given any: its body, one circle for each of its holes (the pads a1 to z36 and the rail holes), the row letters a to z at its
 left, every fifth column number above and below, and a + and a - at each rail's ends. It draws at the surface's px, 9.6 px
-per 2.54 mm, as the breadboard does. A solder trail is on the back face and is drawn faintly through the front face, under the
+per 2.54 mm, as the breadboard does. A solder trail is on the back face and is drawn dashed and grey through the front face, under the
 parts, as a `g.trail[data-step]` of one polyline over its pads (P1501), which the viewer takes for a join and shows at its step
 (S4 draws the back face). Nothing else carries a `data-step`. Each part is a `g.part[data-part]`
 (`SvgPartPicture`, the breadboard's) and each pin has a dot with `data-part` and `data-pin`, which the viewer shows from its step.
@@ -25,8 +25,8 @@ class SvgPerfboardDiagram:
 
     MARGIN_PX = 14
     HOLE_PX, RING_PX, CORNER_PX, PIN_PX = 2.4, 1.8, 7.5, 2.5
-    #: The width and the opacity of a trail seen through the front face.
-    TRAIL_PX, TRAIL_OPACITY = 2.2, 0.45
+    #: The width, the dashes and the opacity of a trail seen through the front face (the canvas's: grey, 5 px, "10 8", 0.85).
+    TRAIL_PX, TRAIL_DASHES, TRAIL_OPACITY = 5, "10 8", 0.85
     FONT_PX, FONT = 6, "Helvetica,Arial,sans-serif"
     #: The column numbers drawn: 1 and every fifth.
     NUMBERS_EVERY = 5
@@ -37,7 +37,7 @@ class SvgPerfboardDiagram:
         return (-self.MARGIN_PX, -self.MARGIN_PX, round_px(width + 2 * self.MARGIN_PX), round_px(height + 2 * self.MARGIN_PX))
 
     def text(self, surface, parts=(), trails=()):
-        """The SVG of `surface` with `trails` (anything with `holes` and `step`, such as `trail_router.Trail`), each a faint
+        """The SVG of `surface` with `trails` (anything with `holes` and `step`, such as `trail_router.Trail`), each a dashed
         polyline over its pads, and `parts`, each (PlacedPart, its part_px, its Picture): each part through `SvgPartPicture`
         over the board and the trails, then a dot on each of its pins, keyed by `data-part` and `data-pin`. The same bytes for
         the same input."""
@@ -55,7 +55,7 @@ class SvgPerfboardDiagram:
         for trail in trails:
             group = svg_element(root, "g", **{"class": "trail", DATA_STEP: str(trail.step), "opacity": self.TRAIL_OPACITY})
             svg_element(group, "polyline", points=" ".join("%s,%s" % (round_px(hole.x), round_px(hole.y)) for hole in trail.holes),
-                        fill="none", stroke=COLORS["trail"], **{"stroke-width": self.TRAIL_PX, "stroke-linejoin": "round"})
+                        fill="none", stroke=COLORS["trail"], **{"stroke-width": self.TRAIL_PX, "stroke-dasharray": self.TRAIL_DASHES, "stroke-linejoin": "round"})
         for part, part_px, picture in parts:
             SvgPartPicture().draw(root, part, part_px, picture)
         for part, _, _ in parts:  # last, so no picture covers a pin

@@ -147,12 +147,12 @@ with more room), with `holes`, `parts` and `joins` `null`. A part with no drawin
 `body_off_bounds` of the place check, on both kinds. With `--svg` the `view_box` and `svg` give the front face (58 KB for
 button-light on the FIT0193): the board's body, a circle for each of the 1004 holes, the row letters, every fifth column number
 and the rails' signs, each part's picture as its `g.part[data-part]` (a resistor at true scale by its pins, the others filling
-Wokwi's box) and a dot on each pin with `data-part` and `data-pin`, and each trail faintly under the parts as a `g.trail[data-step]`, the only element with a `data-step`.
+Wokwi's box) and a dot on each pin with `data-part` and `data-pin`, and each trail dashed and grey under the parts as a `g.trail[data-step]`, the only element with a `data-step`.
 
 The trails (P1501): each point of the circuit is joined by trails along neighbouring pads, one `joins` entry for each connection
 (a point of n ends has n-1), each with `kind`, `holes` from its start pad to the pad it meets, `ends` (the end it starts at and the end
 that owns the pad it meets) and `step`, the step that says it ("Solder a trail on the back face from pad d14 (LED1 A) to pad f21
-(R1 end 1), turning at pads d21."). Every join of a perfboard is on its back face, and the front view draws it faintly. The `kind` is
+(R1 end 1), turning at pads d21."). Every join of a perfboard is on its back face, and the front view draws it dashed and grey. The `kind` is
 `bridge` for a signal trail of up to four pads (both end pads counted), solder only, and `bare-wire` for a longer one and for every
 ground, power or unknown trail: its step adds "Lay a tinned wire under it.". Every pin pad of every part is blocked, the board's unused pins
 included; a trail may run beside another point's pad and only a shared pad is refused. The router tries the points in the
