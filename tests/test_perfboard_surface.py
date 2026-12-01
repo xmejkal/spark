@@ -76,6 +76,39 @@ class TheRefusalTest(unittest.TestCase):
         self.assertEqual(found.code, "no_hole_facts")
         self.assertIn("parts.py --fact-set dfrobot-fit0193", found.fix)
 
+    def test_each_gap_in_the_hole_facts_is_refused_as_no_hole_facts_and_never_crashes(self):
+        def grid(record):
+            return record["facts"]["holes"]["value"]["grid"]
+
+        def rail(record):
+            return record["facts"]["holes"]["value"]["rails"][0]
+
+        gaps = {
+            "no first_mm": lambda r: grid(r).pop("first_mm"),
+            "first_mm of one number": lambda r: grid(r).update(first_mm=[5.55]),
+            "first_mm of strings": lambda r: grid(r).update(first_mm=["5", "6"]),
+            "columns a string": lambda r: grid(r).update(columns="36"),
+            "rows missing": lambda r: grid(r).pop("rows"),
+            "rows over 26": lambda r: grid(r).update(rows=27),
+            "no rows": lambda r: grid(r).update(rows=0),
+            "a rail with no row_y_mm": lambda r: rail(r).pop("row_y_mm"),
+            "a rail with no name": lambda r: rail(r).pop("name"),
+            "a rail that is no object": lambda r: r["facts"]["holes"]["value"]["rails"].append(7),
+            "rails that are no list": lambda r: r["facts"]["holes"]["value"].update(rails={"a": 1}),
+            "the pitch a string": lambda r: r["facts"]["hole_pitch_mm"].update(value="2.54"),
+            "the pitch a bool": lambda r: r["facts"]["hole_pitch_mm"].update(value=True),
+            "holes no object": lambda r: r["facts"].update(holes=[1]),
+            "the holes' value no object": lambda r: r["facts"]["holes"].update(value=[1]),
+            "the grid no object": lambda r: r["facts"]["holes"]["value"].update(grid=[1]),
+        }
+        for name, gap in gaps.items():
+            with self.subTest(gap=name):
+                record = copy.deepcopy(RECORD)
+                gap(record)
+                found = self.refused(record)
+                self.assertEqual(found.code, "no_hole_facts")
+                self.assertIn("dfrobot-fit0193", found.fix)
+
     def test_a_record_with_no_pitch_or_no_facts_is_refused_the_same_way(self):
         for drop in (lambda r: r["facts"].pop("hole_pitch_mm"), lambda r: r.pop("facts"),
                      lambda r: r["facts"].pop("holes")):

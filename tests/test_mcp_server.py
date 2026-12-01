@@ -595,7 +595,7 @@ class RoundTripTest(ScratchStore):
         self.assertIn("result", first)
         self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-    def test_tools_list_holds_both_tools_and_only_show_layout_has_the_app(self):
+    def test_tools_list_holds_the_three_tools_and_only_show_layout_has_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
         self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "add-surface"])
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)

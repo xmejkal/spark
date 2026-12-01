@@ -125,6 +125,12 @@ class TheRefusalsTest(unittest.TestCase):
                 code, out, _ = run_cli(argv[:1] + ["--project", str(project)] + argv[1:] + ["--json"])
                 self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "no_such_part"))
 
+    def test_a_record_that_is_no_json_is_refused_by_its_code_not_a_crash(self):
+        project = project_with_a_perfboard()
+        (project / "parts" / (RECORD_ID + ".json")).write_text("{ not json")
+        code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
+        self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "part_contract_broken"))
+
     def test_a_part_edit_on_a_perfboard_is_refused_and_nothing_is_written(self):
         project = project_with_a_perfboard()
         before = (project / ".spark" / "layout-edits.json").read_text()

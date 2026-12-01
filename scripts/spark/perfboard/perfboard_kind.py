@@ -46,11 +46,7 @@ class PerfboardSurfaceKind(SurfaceKind):
         show-layout refuses it and never crashes."""
         if surface.record is None:
             raise SparkError("the surface %s holds no perfboard record: add one", surface.id, code=UNKNOWN_SURFACE, fix=words.NO_BOARD_RECORD_FIX % surface.id)
-        try:
-            record = part_records.load(surface.record, project)
-        except part_records.PartError as broken:
-            raise SparkError.of_error(broken, code=broken.code, fix=broken.fix) from broken
-        return BoardRead(surface, self.maker.make(record))
+        return BoardRead(surface, self.maker.make(part_records.load_or_refuse(surface.record, project)))
 
     def plan(self, project, read, edits=None):
         edits = read_layout_edits(project) if edits is None else edits

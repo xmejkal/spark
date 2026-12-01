@@ -12,6 +12,8 @@ from spark.perfboard import perfboard_codes as words
 #: The pitch in px that every board of holes draws at (the breadboard's), and so the px of a mm at the record's 2.54 mm pitch.
 PITCH_PX, PITCH_MM = 9.6, 2.54
 PX_PER_MM = PITCH_PX / PITCH_MM
+#: The most rows a perfboard may have: the letters a to z name them.
+MOST_ROWS = 26
 
 
 class PerfboardSurface(Surface):
@@ -41,15 +43,40 @@ class PerfboardSurfaceMaker:
         return PerfboardSurface(holes, record["id"], record.get("name", record["id"]),
                                 grid["columns"], grid["rows"])
 
-    @staticmethod
-    def _facts(record):
-        """(grid, rails, pitch in mm) of the record, or the refusal."""
-        facts = record.get("facts") or {}
-        pitch = (facts.get("hole_pitch_mm") or {}).get("value")
-        holes = (facts.get("holes") or {}).get("value") or {}
-        grid = holes.get("grid")
-        if not pitch or not grid:
-            raise SparkError("the record %s holds no hole pitch or hole grid", record["id"], code=words.NO_HOLE_FACTS,
+    @classmethod
+    def _facts(cls, record):
+        """(grid, rails, pitch in mm) of the record, or the refusal: every key and type the maker reads is checked, so a gap
+        is NO_HOLE_FACTS and never a crash."""
+        facts = record.get("facts")
+        pitch = cls._value(facts, "hole_pitch_mm")
+        holes = cls._value(facts, "holes")
+        grid = holes.get("grid") if isinstance(holes, dict) else None
+        rails = holes.get("rails", []) if isinstance(holes, dict) else None
+        sound = (cls._is_number(pitch) and pitch > 0 and isinstance(grid, dict) and isinstance(rails, list)
+                 and cls._is_count(grid.get("columns")) and cls._is_count(grid.get("rows")) and grid["rows"] <= MOST_ROWS
+                 and isinstance(grid.get("first_mm"), list) and len(grid["first_mm"]) == 2 and all(map(cls._is_number, grid["first_mm"]))
+                 and all(cls._is_rail(rail) for rail in rails))
+        if not sound:
+            raise SparkError("the record %s holds no usable hole pitch or hole grid", record["id"], code=words.NO_HOLE_FACTS,
                              fix=words.NO_HOLE_FACTS.fix % record["id"])
-        return grid, holes.get("rails") or [], pitch
+        return grid, rails, pitch
+
+    @staticmethod
+    def _value(facts, key):
+        """`facts[key].value`, or None when `facts` or the fact is no object."""
+        fact = facts.get(key) if isinstance(facts, dict) else None
+        return fact.get("value") if isinstance(fact, dict) else None
+
+    @staticmethod
+    def _is_number(value):
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+    @staticmethod
+    def _is_count(value):
+        return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+    @classmethod
+    def _is_rail(cls, rail):
+        return (isinstance(rail, dict) and isinstance(rail.get("name"), str) and cls._is_count(rail.get("holes"))
+                and cls._is_number(rail.get("row_y_mm")) and cls._is_number(rail.get("first_x_mm")))
 # --- end MVP ---

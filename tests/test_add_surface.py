@@ -120,6 +120,19 @@ class TheOperationTest(unittest.TestCase):
         self.assertIn("perfboard", envelope["unchecked"][0]["fix"])
         self.assertFalse((self.project / RECORD_FILE).exists())
 
+    def test_a_record_that_is_no_json_is_refused_by_its_code_not_a_crash(self):
+        (self.project / "parts" / "broken-board.json").write_text("{ not json")
+        code, envelope = add(self.project, "--record", "broken-board")
+        self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "part_contract_broken"))
+        self.assertFalse((self.project / RECORD_FILE).exists())
+
+    def test_a_surface_id_that_is_no_plain_key_is_refused_and_nothing_is_written(self):
+        for bad in ("a b/../x", "Perf"):
+            with self.subTest(surface=bad):
+                code, envelope = add(self.project, "--record", RECORD_ID, "--surface", bad)
+                self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "bad_argument"))
+                self.assertFalse((self.project / RECORD_FILE).exists())
+
     def test_a_record_nobody_has_is_refused_by_its_code(self):
         code, envelope = add(self.project, "--record", "no-such-board")
         self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "no_such_part"))

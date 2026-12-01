@@ -13,7 +13,7 @@ import math
 import re
 from pathlib import Path
 
-from spark.core.errors import CodedMessageError
+from spark.core.errors import CodedMessageError, SparkError
 from spark.records import board_records
 from spark.records import provenance
 from spark.records import record_kind
@@ -101,6 +101,19 @@ class PartError(CodedMessageError):
     def __init__(self, template, *values, code, subject=None, fix=None):
         super().__init__(template, *values, code=code)
         self.subject, self.fix = subject, fix
+
+
+def load_or_refuse(part_id: str, project: Path = None) -> dict:
+    """`load`, with a record that cannot be used given as a SparkError (could-not-run) that keeps its code and fix: a part
+    with no record, or one that meets no contract, and a file that is no JSON (`part_contract_broken`). An Operation that
+    reads a board's record calls this, so it answers and never crashes."""
+    try:
+        return load(part_id, project)
+    except PartError as broken:
+        raise SparkError.of_error(broken, code=broken.code, fix=broken.fix) from broken
+    except ValueError as broken:  # json.JSONDecodeError, or a file that is no text
+        raise SparkError("the record %s cannot be read: %s", part_id, str(broken),
+                         code=sourcing_codes.PART_CONTRACT_BROKEN) from broken
 
 
 def definition_path(part_id: str, project: Path = None) -> Path:

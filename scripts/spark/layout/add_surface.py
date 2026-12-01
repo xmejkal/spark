@@ -21,10 +21,13 @@ from spark.layout import layout_codes as words
 from spark.layout.edit_layout import save
 from spark.layout import show_layout
 from spark.layout.surface_kind import SurfaceRef
+from spark.records import store
 from spark.records.paths_privacy import paths_privacy
 from spark.sourcing import part_records
 
 # --- MVP ---
+#: The fix of a --surface that is no plain key.
+SURFACE_FIX = "give --surface lower-case letters, digits and - only (perfboard-2): the id names an entry of the layout record"
 #: The fix of a call with no --record.
 RECORD_FIX = "give --record the id of the board's part record (the project's parts/ folder holds it, or your shelf)"
 
@@ -64,13 +67,15 @@ With --json, data holds surface ({id, kind, record}), tell (one sentence for Cla
         if not record_id:  # the CLI's parser requires it; a frontend that does not gets the same answer
             raise SparkError("add-surface needs --record", code=BAD_ARGUMENT, fix=RECORD_FIX)
         edits = show_layout.read_edits(project)
-        record = self._load(record_id, project)
+        record = part_records.load_or_refuse(record_id, project)
         kind = next((one for one in kind_for_module.SURFACE_KINDS.values() if one.accepts(record)), None)
         if kind is None:
             kinds = ", ".join(one.name for one in kind_for_module.SURFACE_KINDS.values() if one.name != kind_for_module.DEFAULT_SURFACE)
             raise SparkError("the record %s is no board that spark can add as a surface", record_id, code=words.RECORD_NOT_A_SURFACE,
                              fix=words.RECORD_NOT_A_SURFACE.fix % kinds)
         surface = values.get("surface") or kind.name
+        if not store.PLAIN.fullmatch(surface):
+            raise SparkError("the surface id %r is no plain key", surface, code=BAD_ARGUMENT, fix=SURFACE_FIX)
         ref = SurfaceRef(surface, kind.name, record_id)
         kind().read(project, ref)  # the check: this kind can make the surface of this record
         held = edits.surfaces.get(surface)
@@ -82,13 +87,6 @@ With --json, data holds surface ({id, kind, record}), tell (one sentence for Cla
         if not dry_run:
             save(project, edits.with_surface(surface, kind.name, record_id))
         return self._answer(project, ref, not dry_run, dry_run)
-
-    @staticmethod
-    def _load(record_id, project):
-        try:
-            return part_records.load(record_id, project)
-        except part_records.PartError as broken:
-            raise SparkError.of_error(broken, code=broken.code, fix=broken.fix) from broken
 
     def _answer(self, project, ref, written, dry_run, held=False):
         shown = NextStep(show_layout.ShowLayout.name, ["--project", str(whole(project)), "--surface", ref.id], words.ADD_SHOW_WHY, (READS,), False)
