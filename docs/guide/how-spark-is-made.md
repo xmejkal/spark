@@ -7,6 +7,11 @@ spark is made by one person, the product owner (PO), with a team of Claude agent
 to build, in which order, and what counts as done. Claude plans, builds, reviews and merges inside the rules in
 [`scrum/`](../../scrum/README.md). Every rule is a file there. A rule that is not written down is not in force.
 
+![The Miro frame "spark today: one core, many interfaces": who calls spark, the thin frontends (CLI, MCP server, viewer, project page), the core (the Operation catalogue, CatalogueRunner, Operation, OutsideWorld), the areas in the journey's order, the outside (the store, free local tools, the board on USB) and three principles](../images/readme/miro-architecture.png)
+
+*The architecture on the Miro board, a frame of 2026-12-01: the long version of
+[the README's architecture](../../README.md#architecture). Solid boxes are built; the grey dashed box is a spike.*
+
 ## The board and the cards
 
 All work is a card on [spark's GitHub Projects board](https://github.com/users/xmejkal/projects/2). A card is an issue
