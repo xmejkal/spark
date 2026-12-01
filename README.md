@@ -177,4 +177,4 @@ shows the output of each step and gives each status in full. **works**: it ran e
 
 ---
 
-v0.9.0 · [MIT](LICENSE) · built with the tscircuit engine.
+v0.9.0 · [PolyForm Noncommercial 1.0.0](LICENSE) · built with the tscircuit engine. Versions published before this change (tag v0.9.0 and earlier commits) stay under MIT.
