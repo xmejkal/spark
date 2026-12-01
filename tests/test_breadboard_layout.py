@@ -1008,7 +1008,7 @@ class TheRailSeatingTest(unittest.TestCase):
         jumper = next(jumper for jumper in layout.jumpers if jumper.step == 10)
         self.assertEqual((r1.holes["2"].group, jumper.one.group, jumper.other.group), ("27b", "27b", "bn"))
         self.assertEqual((jumper.role, jumper.pill_words), ("ground", "R1 end 2 to - rail"))
-        self.assertEqual(drawing_match.DrawnNets(layout, layout.geometry).differences(steps.points, catalog), [])
+        self.assertEqual(drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(steps.points, catalog), [])
         self.assertEqual(drawing.StepHoles.of(layout, steps).get(10), "f27, then from g27 to bottom - rail, hole 22")
         # the Wokwi diagram has one wire per jumper
         wokwi = json.loads(wokwi_diagram.WokwiBreadboardDiagram().text(sheet.SCENE_MAKER.make(layout)))
@@ -1036,7 +1036,7 @@ class TheRailSeatingTest(unittest.TestCase):
         narrow = GEOMETRY.with_surface(drawing.BreadboardSurface(dict(GEOMETRY.data["breadboard"], columns=26)))
         layout = drawing.BreadboardPlanner(narrow, catalog).plan(steps)
         self.assertLessEqual({"R1", "R2"}, {part.id for part in layout.parts})
-        self.assertEqual(drawing_match.DrawnNets(layout, layout.geometry).differences(steps.points, catalog), [])
+        self.assertEqual(drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(steps.points, catalog), [])
         self.assertEqual(under_a_resistor(layout), [])
         # a pull-down on the LED's A: R2 finds no place beside R1, so the plan stops by name
         with self.assertRaises(NotDrawnError) as refused:
@@ -1049,7 +1049,7 @@ class TheRailSeatingTest(unittest.TestCase):
         steps = pulled_down(read, bleeder=True)
         catalog = drawing_catalog.describe_parts(read, GEOMETRY)
         layout = drawing.BreadboardPlanner(GEOMETRY, catalog).plan(steps)
-        self.assertEqual(drawing_match.DrawnNets(layout, layout.geometry).differences(steps.points, catalog), [])
+        self.assertEqual(drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(steps.points, catalog), [])
 
     def test_drawn_nets_are_empty_on_every_fixture(self):
         for fixture in self.DRAWN:

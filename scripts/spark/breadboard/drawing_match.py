@@ -1,12 +1,13 @@
 """
-The drawing check (P279, #317): the drawn breadboard joins the points of circuit.json, and no other pin. The planner
+The drawing check (P279, #317): the drawn board (a breadboard, and a perfboard since P1501) joins the points of
+circuit.json, and no other pin. The planner
 draws from the steps, and since P273 it keeps the moves a person made, so the build asks the drawing it is about to
 write which holes it joins, and names each end that differs. `sheet` calls it; nothing here writes a file.
 
-    DrawnNets(layout, geometry).differences(points, catalog)    [DrawingDiffersResult], empty when they match
+    DrawnNets(parts, joins, geometry).differences(points, catalog)    [DrawingDiffersResult], empty when they match
 
-The check is `spark.layout.connected.ConnectedGroups` (P1355); this module turns the breadboard into it. Its joins are
-the jumpers, read through a join's names (`kind`, `holes`, `ends`), and its contacts are the pins that are one inside
+The check is `spark.layout.connected.ConnectedGroups` (P1355); this module turns the drawn board into it. Its joins are
+the jumpers or trails, read through a join's names (`kind`, `holes`, `ends`), and its contacts are the pins that are one inside
 a part (`joined_pins` in data/wokwi-geometry.json, the pushbutton's two sides of one contact). A pin that no point
 names (board 5V on a button-and-LED board) is checked too: a point joined to it is a short.
 """
@@ -32,16 +33,22 @@ class DrawingDiffersResult(collections.namedtuple("DrawingDiffersResult", "subje
     __slots__ = ()
 
 
-class DrawnNets:
-    """Value: which groups of the breadboard one layout joins, by its jumpers and inside its parts."""
+def contacts_of(parts, geometry):
+    """[(part, pins)] for each set of pins that are one inside a part (`joined_pins` in data/wokwi-geometry.json), of `parts`."""
+    return [(part, pins) for part in parts for pins in (geometry.data["parts"].get(part.type) or {}).get("joined_pins", ())]
 
-    def __init__(self, layout, geometry):
-        self._placed = {part.id: part for part in layout.parts}
-        joined = [(part, pins) for part in layout.parts
-                    for pins in (geometry.data["parts"].get(part.type) or {}).get("joined_pins", ())]
+
+class DrawnNets:
+    """Value: which groups of one surface its joins connect, by its joins and inside its parts. It reads `parts` (placed
+    parts with their holes) and `joins` (anything with `kind`, `holes` and `ends`) of any surface: the breadboard's jumpers
+    and the perfboard's trails. The class moves to a neutral area with the part-drawing modules (P1526, #2171)."""
+
+    def __init__(self, parts, joins, geometry):
+        self._placed = {part.id: part for part in parts}
+        joined = contacts_of(parts, geometry)
         #: {(part id, Wokwi pin): the pins joined with it inside the part, itself included}
         self._contact = {(part.id, pin): set(pins) for part, pins in joined for pin in pins}
-        self._groups = ConnectedGroups(layout.jumpers, [[part.holes[pin] for pin in pins if pin in part.holes]
+        self._groups = ConnectedGroups(joins, [[part.holes[pin] for pin in pins if pin in part.holes]
                                         for part, pins in joined])
 
     def differences(self, points, catalog):
