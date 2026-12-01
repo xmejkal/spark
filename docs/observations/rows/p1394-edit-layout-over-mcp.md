@@ -16,8 +16,8 @@ Plan: the plan writer's, with its Council rounds 1 and 2. This file holds the ac
 | 9 | the flow says the build is current after an edit | R10 | raised | [P1413 #2028](https://github.com/xmejkal/spark/issues/2028) |
 | 10 | C against K for the cathode | R10 | raised | [P1482 #2111](https://github.com/xmejkal/spark/issues/2111) |
 | 11 | a core fact that lets a frontend list a dry run as read-only | A3 | raised | [P1491 #2122](https://github.com/xmejkal/spark/issues/2122) |
-| 11b | `NextStep` gains `values`, summaries worded for every frontend (the CLI's words in a result) | A4, L3 | raised | [P1492 #2123](https://github.com/xmejkal/spark/issues/2123) |
-| 11c | `McpRunPolicy.why_not` refuses effects beyond reads and writes | A6 | raised | [P1494 #2125](https://github.com/xmejkal/spark/issues/2125) |
-| 11d | `APP_SAYS` and the `--svg` help say "drawn from the sheet's breadboard.svg", stale after a kept move | R8 | raised | [P1495 #2126](https://github.com/xmejkal/spark/issues/2126) |
-| 12 | the docstring at `tests/test_mcp_server.py:2` | R7 | acted | now names two tools |
-| 13 | the journey table and `tools/journey.py` | open choice D | rejected | no change here: written after the PO's try, once the output is seen |
+| 12 | `NextStep` gains `values`, summaries worded for every frontend (the CLI's words in a result) | A4, L3 | raised | [P1492 #2123](https://github.com/xmejkal/spark/issues/2123) |
+| 13 | `McpRunPolicy.why_not` refuses effects beyond reads and writes | A6 | raised | [P1494 #2125](https://github.com/xmejkal/spark/issues/2125) |
+| 14 | `APP_SAYS` and the `--svg` help say "drawn from the sheet's breadboard.svg", stale after a kept move | R8 | raised | [P1495 #2126](https://github.com/xmejkal/spark/issues/2126) |
+| 15 | the docstring at `tests/test_mcp_server.py:2` | R7 | acted | now names two tools |
+| 16 | the journey table and `tools/journey.py` | open choice D | rejected | no change here: written after the PO's try, once the output is seen |
