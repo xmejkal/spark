@@ -16,10 +16,11 @@ from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
 from spark_mcp.policy import REQUIRED, SVG_KEY, McpRunPolicy
-from spark_mcp.tools import hints_of
+from spark_mcp.tools import hints_of, visibility_of
 
-#: The Operations this server serves, by name. P1394 widens the server by editing this one tuple.
-ALLOW = ("show-layout",)
+#: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
+#: gets APP_FOR and APP_SAYS.
+ALLOW = ("show-layout", "edit-layout")
 #: The App that draws an Operation's answer, by Operation: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
 #: server edits both and nothing else.
 APP_FOR = {"show-layout": "ui://spark/viewer.html"}
@@ -63,8 +64,14 @@ def listed():
         schema = {"type": "object", "properties": McpRunPolicy.listed_schema(row["arguments"]), "additionalProperties": False, "required": list(REQUIRED)}
         says = " " + APP_SAYS[row["op"]] if row["op"] in APP_SAYS else ""
         tool = {"name": row["op"], "description": row["summary"] + says, "inputSchema": schema, "annotations": hints_of(classes[row["op"]].effects)}
+        ui = {}
         if row["op"] in APP_FOR:
-            tool["_meta"] = {"ui": {"resourceUri": APP_FOR[row["op"]]}}
+            ui["resourceUri"] = APP_FOR[row["op"]]
+        visibility = visibility_of(classes[row["op"]].effects)
+        if visibility:
+            ui["visibility"] = visibility
+        if ui:
+            tool["_meta"] = {"ui": ui}
         tools.append(tool)
     return tools
 
