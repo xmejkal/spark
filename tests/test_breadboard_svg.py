@@ -20,7 +20,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401
-from fakes import FakePartPictures  # noqa: E402
+from fakes import FakePartPictures, placed_part  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -59,25 +59,25 @@ class ThePictogramsTest(unittest.TestCase):
 
     def test_a_type_with_no_pictogram_gets_the_labeled_box(self):
         pictures = part_pictures.PictogramPartPictures()
-        self.assertEqual(pictures.picture("wokwi-servo"), pictures.picture(part_pictures.FALLBACK))
+        self.assertEqual(pictures.picture(placed_part("wokwi-servo")), pictures.picture(placed_part(part_pictures.FALLBACK)))
 
     def test_a_record_s_own_picture_comes_before_its_type_s_and_another_id_of_the_type_gets_the_box(self):
         # P946: the FireBeetle's Wokwi type is the DevKitC stand-in, so a picture by type would show on every DevKitC too
         pictures = part_pictures.PictogramPartPictures()
-        beetle = pictures.picture("board-esp32-s3-devkitc-1", {"id": "firebeetle2-esp32s3"})
+        beetle = pictures.picture(placed_part("board-esp32-s3-devkitc-1", {"id": "firebeetle2-esp32s3"}))
         self.assertIn('fill="#16202a"', beetle.markup)
         self.assertEqual(beetle.view_box, (0.0, 0.0, 25.4, 60.0))
-        self.assertEqual(pictures.picture("board-esp32-s3-devkitc-1", {"id": "another-board"}),
-                         pictures.picture(part_pictures.FALLBACK))
-        self.assertEqual(pictures.picture("board-esp32-s3-devkitc-1"), pictures.picture(part_pictures.FALLBACK))
+        self.assertEqual(pictures.picture(placed_part("board-esp32-s3-devkitc-1", {"id": "another-board"})),
+                         pictures.picture(placed_part(part_pictures.FALLBACK)))
+        self.assertEqual(pictures.picture(placed_part("board-esp32-s3-devkitc-1")), pictures.picture(placed_part(part_pictures.FALLBACK)))
 
     def test_a_part_with_no_record_picture_keeps_its_type_pictogram(self):
         pictures = part_pictures.PictogramPartPictures()
         led = part_pictures.read_picture((part_pictures.PICTOGRAMS / "wokwi-led.svg").read_text())
-        self.assertEqual(pictures.picture("wokwi-led"), led)
-        self.assertEqual(pictures.picture("wokwi-led", {"id": "led-with-no-picture"}), led)
-        self.assertEqual(pictures.picture("wokwi-led", {"no": "id"}), led)
-        self.assertEqual(pictures.picture("wokwi-led", {"id": "../pictograms/module"}), led)  # an id is a plain name only
+        self.assertEqual(pictures.picture(placed_part("wokwi-led")), led)
+        self.assertEqual(pictures.picture(placed_part("wokwi-led", {"id": "led-with-no-picture"})), led)
+        self.assertEqual(pictures.picture(placed_part("wokwi-led", {"no": "id"})), led)
+        self.assertEqual(pictures.picture(placed_part("wokwi-led", {"id": "../pictograms/module"})), led)  # an id is a plain name only
 
     def test_a_picture_s_first_title_is_its_credit_and_stays_out_of_its_markup(self):
         picture = part_pictures.read_picture('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 1"><title>by someone'
@@ -203,6 +203,23 @@ class TheSvgTest(unittest.TestCase):
         faked, _ = xiao_svg(FakePartPictures())
         self.assertIn("fake picture of wokwi-led", faked)
         self.assertEqual(without_pictures(faked), without_pictures(self.text))
+
+    def test_a_picture_with_pins_is_placed_by_them_at_true_scale_and_one_without_keeps_the_fit(self):
+        # P1450 L1: the led's picture holds pins, so its group is placed by them; every other part keeps today's fit
+        class Pinned(FakePartPictures):
+            def picture(self, part):
+                picture = super().picture(part)
+                return picture._replace(pins={"A": (0.0, 0.0), "C": (2.54, 0.0)}) if part.type == "wokwi-led" else picture
+
+        text, layout = xiao_svg(Pinned())
+        led = next(part for part in layout.parts if part.type == "wokwi-led")
+        inners = {group.get("data-part"): next(child for child in group if child.tag.endswith("}g"))
+                  for group in ElementTree.fromstring(text).findall("svg:g", NS) if group.get("class") == "part"}
+        pinned = inners[led.id].get("transform")
+        self.assertTrue(pinned.startswith("translate("), pinned)
+        self.assertIn("scale(3.78 3.78)", pinned)
+        self.assertIn("translate(-1.27 0)", pinned)
+        self.assertTrue(all(inner.get("transform").startswith("scale(") for part, inner in inners.items() if part != led.id))
 
 
 def without_pictures(text):

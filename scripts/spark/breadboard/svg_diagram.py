@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ElementTree
 from spark.breadboard import part_pictures
 from spark.breadboard.board_marks import BoardPalette
 from spark.breadboard.breadboard_scene import PAD_FREE, PAD_HELD, PAD_USED
+from spark.breadboard.picture_transform import PictureTransform
 from spark.breadboard.pixels import round_px
 from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.wire_pills import WIRE_SIZES_PX
@@ -175,14 +176,22 @@ class SvgBreadboardDiagram:
         part_px = geometry.part(part.type)
         group = ElementTree.SubElement(root, _svg("g"), {"transform": self._turn(part, part_px), "class": "part",
                                                    part_pictures.DATA_PART: part.id})
-        width, height = part_px["size"]
-        x, y, view_width, view_height = picture.view_box
-        inner = ElementTree.SubElement(group, _svg("g"), {"transform": "scale(%s %s) translate(%s %s)" % (
-            round_px(width / view_width), round_px(height / view_height), round_px(-x), round_px(-y))})
+        inner = ElementTree.SubElement(group, _svg("g"), {"transform": self._fit(part, part_px, picture)})
         for child in ElementTree.fromstring('<g xmlns="%s">%s</g>' % (part_pictures.SVG_NAMESPACE, picture.markup)):
             inner.append(child)
         if picture.credit:
             ElementTree.SubElement(group, _svg("title")).text = picture.credit
+
+    @staticmethod
+    def _fit(part, part_px, picture):
+        """The transform of a picture's group in the part's own frame: a picture with pins at true scale on its holes
+        (`PictureTransform`, P1450 L1), else its viewBox scaled on both axes into Wokwi's box."""
+        if picture.pins:
+            return PictureTransform.by_pins(picture.pins, part).svg(part, part_px["center"])
+        width, height = part_px["size"]
+        x, y, view_width, view_height = picture.view_box
+        return "scale(%s %s) translate(%s %s)" % (round_px(width / view_width), round_px(height / view_height),
+                                                   round_px(-x), round_px(-y))
 
     def _pad_labels(self, root, part, part_px, sizes):
         """A ScenePart's pad labels (P412, P945), each where the scene placed it, with a dashed ring on a doubtful pad,

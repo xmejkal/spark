@@ -7,15 +7,22 @@ so a maker that needs a tool, a model or a service, or costs money, is one more 
 
 A picture is drawn in the part's frame (`part_shape`: the part from above, in mm), and spark draws the pads and their
 labels over any picture. The build's order is `BUILD_MAKERS`. It writes no file.
+
+`MadePartPictures` asks the chain for every part, with its record or None (the makers decline what they lack), and gives the
+picture of the first that answers. A candidate that holds `pins` (a kept picture's are its frame's) is held to the part: its
+pin names are the part's hole names, and each pin lies within `PIN_TOLERANCE_MM` of its hole once placed by them
+(`picture_transform`, P1450 L1). Else the part gets the fallback's pictogram with a note that says why.
 """
 
 import collections
 import hashlib
+import math
 
 from spark.breadboard import part_pictures, part_shape
 from spark.breadboard.feature_check import FeatureCheck
 from spark.breadboard.features_picture import FeaturesDrawing
 from spark.breadboard.picture_check import PictureCheck
+from spark.breadboard.picture_transform import PictureTransform
 from spark.records import board_records, record_kind, store
 
 #: Value: what a maker uses to run: the tools.json entries it calls, the inputs it reads (words), the cost of one run
@@ -25,8 +32,9 @@ MakerUses = collections.namedtuple("MakerUses", "tools inputs cost asks")
 #: `part_shape.PartShape` (None when the record holds no frame).
 PictureRequest = collections.namedtuple("PictureRequest", "record view shape")
 #: Value: a maker's answer: the picture's inner SVG and its viewBox, the maker's name, how near it is to the real part
-#: (`record_kind.LIKENESS`), and its credit.
-PictureCandidate = collections.namedtuple("PictureCandidate", "markup view_box made_by likeness credit")
+#: (`record_kind.LIKENESS`), its credit and its `pins`,
+#: {pin: (x, y)} in the viewBox's mm as `part_pictures.Picture` has them (None for a picture that holds none).
+PictureCandidate = collections.namedtuple("PictureCandidate", "markup view_box made_by likeness credit pins", defaults=(None,))
 #: Value: a maker that does not answer: its name, why, and each input it lacked, as the field or the command that gives it.
 Decline = collections.namedtuple("Decline", "maker reason missing")
 #: Result: the first candidate (None when no maker answered) and every Decline before it.
@@ -69,7 +77,7 @@ class StoredPictureMaker(PartPictureMaker):
         return MakerUses((), ("kept-file",), None, False)
 
     def make(self, request):
-        record = request.record
+        record = request.record or {}
         pictures = record.get("pictures") if isinstance(record.get("pictures"), dict) else {}
         block = pictures.get(request.view)
         if not isinstance(block, dict):
@@ -89,7 +97,8 @@ class StoredPictureMaker(PartPictureMaker):
         if problems or request.shape is None:
             return Decline(self.NAME, "the picture breaks %s at %s" % problems[0][:2] if problems else "the record has no frame", ())
         picture = part_pictures.read_picture(data.decode("utf-8"))
-        return PictureCandidate(picture.markup, picture.view_box, block.get("made_by"), block.get("likeness"), block.get("credit"))
+        return PictureCandidate(picture.markup, picture.view_box, block.get("made_by"), block.get("likeness"), block.get("credit"),
+                                dict(request.shape.pins))
 
 
 class FramePictureMaker(PartPictureMaker):
@@ -104,7 +113,7 @@ class FramePictureMaker(PartPictureMaker):
     def make(self, request):
         if request.shape is None:
             return Decline(self.NAME, "the record holds no frame", (
-                "physical: research.py --part %s --project . asks for the physical facts" % request.record.get("id"),))
+                "physical: research.py --part %s --project . asks for the physical facts" % (request.record or {}).get("id"),))
         picture = part_pictures.read_picture(self.svg(request.shape))
         return PictureCandidate(picture.markup, picture.view_box, self.NAME, "rough",
                                 "spark's frame of %s" % request.record.get("id"))
@@ -136,7 +145,7 @@ class FeaturesPictureMaker(PartPictureMaker):
         return MakerUses((), ("physical", "features"), None, False)
 
     def make(self, request):
-        record = request.record
+        record = request.record or {}
         physical = record.get("physical") if isinstance(record.get("physical"), dict) else {}
         if not physical.get("features"):
             return Decline(self.NAME, "the record holds no measured features", (
@@ -186,31 +195,60 @@ MAKERS = {"stored": StoredPictureMaker, "frame": FramePictureMaker, "features": 
 BUILD_MAKERS = ("stored", "features")
 
 
+#: How far from its hole a picture's pin may lie once the picture is placed by its pins, in mm: the holes lie 2.54 mm
+#: apart, so a pin 1 mm off belongs to another hole or to none.
+PIN_TOLERANCE_MM = 1.0
+
+
 class MadePartPictures(part_pictures.PartPictures):
-    """Decorator: a part's picture from the chain of makers when the record has a frame and a maker answers, else the
-    `fallback`'s (spark's pictograms). A record that holds a picture for the view that no maker shows gets the fallback's
-    picture with a note that says why, and so does a record whose measured features no maker draws (P956)."""
+    """Decorator: a part's picture from the chain of makers when a maker answers, else the `fallback`'s (spark's
+    pictograms). A record that holds a picture for the view that no maker shows gets the fallback's picture with a note that
+    says why, and so does a record whose measured features no maker draws (P956), and a picture whose pins do not fit the
+    part: its names are not the part's hole names, or a pin lies more than `PIN_TOLERANCE_MM` from its hole (P1450 L1)."""
 
     def __init__(self, chain, fallback):
         self.chain, self.fallback = chain, fallback
 
-    def picture(self, wokwi_type, record=None):
-        fallback = self.fallback.picture(wokwi_type, record)
-        if not isinstance(record, dict):
-            return fallback
+    def picture(self, part):
+        fallback = self.fallback.picture(part)
+        record = part.record if isinstance(part.record, dict) else {}
         try:
-            shape = shape_of(record)
+            shape = shape_of(record) if record else None
         except part_shape.NotDrawnError:
             return fallback
-        result = self.chain.first(PictureRequest(record, BREADBOARD_TOP, shape)) if shape else MadePictureResult(None, ())
+        result = self.chain.first(PictureRequest(record or None, BREADBOARD_TOP, shape))
         if result.candidate:
             made = result.candidate
-            return part_pictures.Picture(made.markup, made.view_box, made.credit)
+            refused = self._misplaced(made.pins, part) if made.pins else None
+            if refused:
+                return fallback._replace(note="%s: picture not shown (%s)" % (_named(record, part), refused))
+            return part_pictures.Picture(made.markup, made.view_box, made.credit, "", made.pins)
         if isinstance(record.get("pictures"), dict) and BREADBOARD_TOP in record["pictures"]:
             why = "; ".join(decline.reason for decline in result.declines) or "the record holds no frame"
-            return fallback._replace(note="%s: kept picture not shown (%s)" % (record.get("short_name") or record.get("id"), why))
+            return fallback._replace(note="%s: kept picture not shown (%s)" % (_named(record, part), why))
         if isinstance(record.get("physical"), dict) and record["physical"].get("features"):
             why = next((decline.reason for decline in result.declines if decline.maker == FeaturesPictureMaker.NAME),
                        "no maker of the build draws them")
-            return fallback._replace(note="%s: measured features not shown (%s)" % (record.get("short_name") or record.get("id"), why))
+            return fallback._replace(note="%s: measured features not shown (%s)" % (_named(record, part), why))
         return fallback
+
+    @staticmethod
+    def _misplaced(pins, part):
+        """Why `pins` do not fit `part`, or None: their names are its holes' names, and each pin, placed by them
+        (`PictureTransform`), lies within `PIN_TOLERANCE_MM` of its hole. A part's holes are all its footprint's pins
+        (`placement.find_place_holes` places none else), so a name that one holds and the other lacks is a picture of
+        another part or another naming, and the names rule compares them whole."""
+        if set(pins) != set(part.holes):
+            return "its pins %s are not the part's holes %s" % (sorted(pins), sorted(part.holes))
+        transform = PictureTransform.by_pins(pins, part)
+        for name in sorted(pins):
+            x, y = transform.point(*pins[name])
+            hole = part.holes[name]
+            off_mm = math.hypot(x - hole.x, y - hole.y) / part_shape.PX_PER_MM
+            if off_mm > PIN_TOLERANCE_MM:
+                return "pin %s lies %.1f mm from its hole" % (name, off_mm)
+        return None
+
+
+def _named(record, part):
+    return record.get("short_name") or record.get("id") or part.id
