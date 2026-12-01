@@ -29,4 +29,9 @@ ASSUMPTIONS = (
 )
 #: The finding of a part edit on a perfboard: no part is placed yet.
 NO_PART_YET_FIX = "the perfboard holds no part yet: spark places none on it"
+
+#: A part has no place on the perfboard (the plan stops, a problem): no turn and no pads put its pins on pads and its body on the
+#: board, a pitch from every part placed before it.
+PART_DOES_NOT_FIT = Code("part_does_not_fit", "a part has no place on the perfboard: its pins on pads, its body on the board and a pitch from the other parts",
+                         "use a perfboard with more room: layout.py add --record ID --surface NAME adds another board")
 # --- end MVP ---

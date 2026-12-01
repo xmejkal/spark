@@ -6,8 +6,14 @@ surface's px), so the parts have the sheet's scale. It writes no step and no pic
 """
 
 from spark.breadboard.breadboard_codes import BODY_OFF_BOUNDS
+from spark.breadboard.drawing import drawn_part, placed_part, refuse_unknown_pins
+from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.breadboard.spacing import BodyBox, rotate
-from spark.layout.placement import NotHereResult
+from spark.layout.json_scene import SceneLayout
+from spark.layout.layout_codes import LayoutError
+from spark.layout.placement import NotHereResult, Place, PlaceRules, claim_place, legal_places
+from spark.layout.surface import HoleLedger
+from spark.perfboard import perfboard_codes as words
 from spark.perfboard.perfboard_surface import PITCH_PX
 
 # --- MVP ---
@@ -57,4 +63,38 @@ class BodiesApart:
         if any(box.meets(other, BODY_GAP_PX) for other in self.placed):
             return NotHereResult(BODY_OFF_BOUNDS, {"side": "away", "why": "it lies within one pitch of the part before it"})
         return None
+
+
+class PerfboardPlanner:
+    """
+    Service: each part of a build on the pads of a perfboard, by first fit. `plan(surface, geometry, catalog)` gives a
+    `SceneLayout` of `surface`, the parts as `PlacedPart`s in the catalog's order (the board, the modules, the resistors) and
+    no join (S3a adds them), or raises a LayoutError with a code: `no_drawing_fact` for a part with no drawing, which it
+    checks first, before it places any, `no_pin_position` for a pin the geometry does not know, `part_does_not_fit` for a
+    part with no place. The search order sets the bytes of every layout and fixture: for each part, the turns in the order of
+    TURNS_DEGREES, and in each turn the pads row by row, a row from its first column, the part's first pin on the pad; the
+    first place that the library's four checks, `BodyOnBoard` and `BodiesApart` pass is taken.
+    """
+
+    TURNS_DEGREES = (0, 90, 180, 270)
+
+    def plan(self, surface, geometry, catalog):
+        geometry = geometry.with_surface(surface)
+        for component in catalog.undrawn:
+            drawn_part(component, catalog)  # raises: nothing says how to draw it, and no part is placed before it is known
+        ledger, footprints, bodies, placed = HoleLedger(surface), BreadboardFootprints(geometry), [], []
+        for component, drawn in catalog.items():
+            part_px = geometry.part(drawn.type)
+            refuse_unknown_pins(drawn, part_px)
+            check = PlaceRules((BodyOnBoard(surface, part_px), BodiesApart(part_px, bodies)))
+            anchor = next(iter(part_px["pins"]))
+            places = (Place(anchor, hole, turn) for turn in self.TURNS_DEGREES for hole in surface.pin_holes)
+            found = next(legal_places(footprints.of(drawn.type), places, ledger, check), None)
+            if found is None:
+                raise LayoutError("%s does not fit on the perfboard" % component, words.PART_DOES_NOT_FIT, component)
+            claim_place(ledger, component, found)
+            part = placed_part(component, drawn, part_px, found)
+            bodies.append(BodyBox.of(part, part_px))
+            placed.append(part)
+        return SceneLayout(surface, tuple(placed), ())
 # --- end MVP ---
