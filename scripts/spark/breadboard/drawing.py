@@ -470,9 +470,15 @@ def end_group(end, placed, catalog, groups=None):
     planner fills as it draws). The planner and the drawing check (`drawing_match`) both ask it."""
     if groups and end.name in groups:
         return groups[end.name]
+    return end_hole(end, placed, catalog).group
+
+
+def end_hole(end, placed, catalog):
+    """The hole of an end's pin on its placed part, or NotDrawnError naming the end when its part is not placed. A breadboard
+    reads its group (`end_group`), a perfboard its pad (P1501)."""
     if end.component not in placed:
         raise NotDrawnError("%s is joined before it is placed" % end.name, PLANNER_FAULT, end.name)
-    return placed[end.component].holes[end_pin(end, catalog)].group
+    return placed[end.component].holes[end_pin(end, catalog)]
 
 
 def hole_label(hole):
