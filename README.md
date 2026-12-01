@@ -170,8 +170,8 @@ shows the output of each step and gives each status in full. **works**: it ran e
 
 ## More
 
-- [The glossary](GLOSSARY.md), [the journey guide](docs/guide/journey.md), [developing spark](docs/guide/developing.md)
-  and [how spark is made](docs/guide/how-spark-is-made.md).
+- [The glossary](GLOSSARY.md): the words this repository uses its own way. Then [the journey guide](docs/guide/journey.md),
+  [developing spark](docs/guide/developing.md) and [how spark is made](docs/guide/how-spark-is-made.md).
 - **Found a problem?** [Open an issue](https://github.com/xmejkal/spark/issues/new) with the command you ran, its
   output and spark's version (in `.claude-plugin/plugin.json`).
 
