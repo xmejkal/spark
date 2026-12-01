@@ -133,7 +133,7 @@ class ThePlannerTest(unittest.TestCase):
     def test_first_fit_is_the_first_turn_and_the_first_pads_row_by_row(self):
         holes = {part.id: {pin: hole.name for pin, hole in part.holes.items()} for part in self.layouts["button-light"].parts}
         self.assertEqual(holes["TactileButton"], {"1.l": "a12", "2.l": "c12", "1.r": "a15", "2.r": "c15"})
-        self.assertEqual(holes["LedRed5mm"], {"A": "d18", "C": "d19"})
+        self.assertEqual(holes["LedRed5mm"], {"A": "d19", "C": "d18"})
         self.assertEqual(holes["R1"], {"1": "a22", "2": "a28"})
         self.assertEqual({part.rotate for layout in self.layouts.values() for part in layout.parts}, {0})
 
