@@ -86,7 +86,7 @@ def describe(seated, colors=None):
     (none when there is no drawing)."""
     colors = colors or {}
     reached, found = set(), []
-    for number, one in enumerate(seated, 1):
+    for number, one in wiring_steps.number_seats(seated):
         if one.act == wiring_steps.PLACE:
             name = "the board" if one.subject == wiring_steps.THE_BOARD else one.subject
             found.append(RecordedStep((PLACE, one.subject), None, PLACE, name, "", "", "", "", None, ""))

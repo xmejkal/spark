@@ -28,7 +28,7 @@ until that build.
 | `svg` | The picture's text, with `--svg` only: byte for byte the sheet's `breadboard.svg` after the next build. |
 | `edits` | `[{part, pin, hole, turn, kept}]`, the layout record's part edits of the surface in its order (L3). `kept` is `true` or `false`, and `null` when the plan stopped. `[]` with no record. |
 
-A pin's `step` (P1464) is the number of the first step that puts that pin in: a resistor's two legs go in at two steps, and every pin of another part has the part's step. With no such step it is `null`, never filled from the part's.
+A pin's `step` (P1464) is the number of the first step that puts that pin in: a resistor's two legs go in together, at one step (P1503), and so carry the same step, unless a leg bound for a rail has its own step and jumper; every pin of another part has the part's step. With no such step it is `null`, never filled from the part's.
 
 With `--holes all`, a hole under a part's body has `taken_by` `{"part": ID, "body": true}` (P1237 L2); the default
 call leaves those holes out.
@@ -103,6 +103,6 @@ older edit.
 A refusal of `edit-layout` says "this edit is refused and the layout record is unchanged:" and the fix, since an earlier
 edit of the part stays kept. For `hole_unknown` the fix names the rows (`a` to `e` on the top half `t`, `f` to `j` on the
 bottom half `b`), and ends with a hole that is free and that the plan keeps for the pin (the nearest in column to the
-hole named, at most six tried): `... 18b.e is none; the rows are a to e on the top half t and f to j on the bottom half b;
+hole named, at most six tried; each try is a whole plan of the layout, so a refused `hole_unknown` plans up to seven times, `MOST_TRIES` in `edit_layout.py`): `... 18b.e is none; the rows are a to e on the top half t and f to j on the bottom half b;
 18b.i is free and the plan keeps it for pin A`. A rebuild's note keeps "your layout edit is not kept, so spark placed
 it:", which is true there.

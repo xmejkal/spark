@@ -1008,12 +1008,12 @@ class TheRailSeatingTest(unittest.TestCase):
         self.assertEqual(under_a_resistor(layout), [])
 
     def test_a_jumper_to_a_free_row_names_its_one_end(self):
-        # P1379: step 11 sets board D3 up in a free row, and step 12 joins board D4 to that row
+        # P1379: step 10 sets board D3 up in a free row, and step 11 joins board D4 to that row
         read = xiao_read()
         steps = with_board_pair(read)
         catalog = drawing_catalog.describe_parts(read, GEOMETRY)
         layout = drawing.BreadboardPlanner(GEOMETRY, catalog).plan(steps)
-        setup, join = (next(jumper for jumper in layout.jumpers if jumper.step == number) for number in (11, 12))
+        setup, join = (next(jumper for jumper in layout.jumpers if jumper.step == number) for number in (10, 11))
         self.assertEqual((setup.ends, setup.pill_words), (("board D3",), "D3 to a free row"))
         self.assertEqual(join.ends, ("board D4", "board D3"))
 
@@ -1136,11 +1136,13 @@ class EachStepNamesItsHolesTest(unittest.TestCase):
         holes = drawing.StepHoles.of(layout, read.steps)
         resistor = next(part for part in layout.parts if part.id == "R1")
         seated = list(read.steps.anchored())
-        for number, step in enumerate(seated, 1):
-            if step.act == "setup" and step.subject.kind == "resistor":  # the leg the step puts in, not both
-                self.assertEqual(holes.get(number), drawing.hole_label(resistor.holes[step.subject.pin]))
-            if step.act == "join" and step.subject.kind == "resistor":
-                self.assertEqual(holes.get(number), drawing.hole_label(resistor.holes[step.subject.pin]))
+        legs = {}  # P1503: both legs go in at one step, which names both holes
+        for number, step in read.steps.numbered_seats():
+            if step.act in ("setup", "join") and step.subject.kind == "resistor":
+                legs.setdefault(number, []).append(drawing.hole_label(resistor.holes[step.subject.pin]))
+        for number, labels in legs.items():
+            self.assertEqual(holes.get(number), " and ".join(labels))
+        self.assertEqual([len(labels) for labels in legs.values()], [2])
         self.assertTrue(any(step.subject.kind == "resistor" for step in seated if step.act in ("setup", "join")))
 
     def test_a_range_covers_only_neighbouring_columns(self):

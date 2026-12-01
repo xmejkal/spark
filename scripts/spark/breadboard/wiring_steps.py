@@ -184,6 +184,31 @@ def move(end, destination, on_rail=False):
     return "Run a jumper from the row of %s to %s." % (end.words, destination)
 
 
+def _puts_a_leg_in_a_row(seated):
+    """Whether a step puts a resistor's leg in a row of itself, with no jumper (P1503)."""
+    return seated.act in (SETUP, JOIN) and seated.subject.kind == RESISTOR and not seated.jumper
+
+
+def number_seats(seats):
+    """[(number, Seated)]: `seats` numbered from 1, where a resistor's second leg put in a row has the number of its first
+    (P1503) and the next step does not count it. `BreadboardSteps.numbered_seats` and the bench changes number by it."""
+    numbers, found, number = {}, [], 0
+    for seated in seats:
+        resistor = seated.subject.component if _puts_a_leg_in_a_row(seated) else None
+        if resistor is None or resistor not in numbers:
+            number += 1
+            numbers[resistor] = number
+        found.append((numbers[resistor] if resistor else number, seated))
+    return found
+
+
+def _legs_together(first, seated):
+    """The words of a resistor's two legs in one step (P1503): the first leg's step, then `seated`'s leg and where it goes."""
+    end = seated.subject
+    leg, where = end.name[len(end.component) + 1:], seated.step.words[len("Put %s, " % end.words):]
+    return "%s, and %s, %s" % (first.words.rstrip("."), leg, where)
+
+
 class BreadboardSteps:
     """Value: the steps of one build, from what to place (the board, then each part) and the points to join. `shorts`
     is {component: the name a person calls it by} (`board_components.short_names`, P945); a component not in it is
@@ -199,10 +224,22 @@ class BreadboardSteps:
         return self.shorts.get(component, component)
 
     def numbered(self):
-        """[NumberedStep], in the order of anchored(), numbered from 1: each thing placed, then each point's anchor set up
-        and its other ends joined, then its supply. The step list and the diagram take their numbers from here."""
-        return [NumberedStep(number, seated.step.words, seated.step.edge)
-                for number, seated in enumerate(self.anchored(), 1)]
+        """[NumberedStep], numbered from 1 as `numbered_seats()` numbers them: each thing placed, then each point's anchor
+        set up and its other ends joined, then its supply. The step list and the diagram take their numbers from here. A
+        resistor's two legs are one step (P1503): its words join the two, and its edge is the one a leg has."""
+        steps = collections.OrderedDict()
+        for number, seated in self.numbered_seats():
+            earlier = steps.get(number)
+            steps[number] = (seated.step if earlier is None else
+                             WiringStep(_legs_together(earlier, seated), earlier.edge or seated.step.edge))
+        return [NumberedStep(number, step.words, step.edge) for number, step in steps.items()]
+
+    def numbered_seats(self):
+        """[(number, Seated)], in the order of anchored(), numbered from 1: the one numbering that the step list, the
+        diagram, the drawing's holes and each pin's step share. A resistor's legs go in together (P1503): the second leg
+        put in a row, with no jumper, takes the number of the first and the next step does not count it. A leg that
+        goes to a rail has its own jumper and its own step."""
+        return number_seats(self.anchored())
 
     def anchored(self):
         """[Seated], in order, each step with what it does, its subject and its anchor. numbered() numbers them for the

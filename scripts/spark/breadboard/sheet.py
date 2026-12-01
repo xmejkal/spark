@@ -39,7 +39,7 @@ LEGEND = ("*have*: yours = your drawer holds it for this project · in your draw
 
 #: The views of the wiring steps the sheet shows, in order: (heading, one line that says how to read it, renderer).
 WIRING_VIEWS = (
-    ("Steps", "One connection per step. The board's pins take the rows beside them, so a board pin always gets a jumper.",
+    ("Steps", "One connection per step (a resistor's two legs go in together). The board's pins take the rows beside them, so a board pin always gets a jumper.",
      wiring_steps.NumberedList()),
     ("Diagram", "Each line is one step, with its number.", wiring_steps.MermaidDiagram()),
 )

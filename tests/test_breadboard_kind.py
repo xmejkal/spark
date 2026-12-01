@@ -139,9 +139,9 @@ class TheSceneTest(unittest.TestCase):
         self.assertTrue(all(join["kind"] == "jumper" and 1 <= len(join["ends"]) <= 2 for join in self.taken["joins"]))
 
     def test_each_pin_carries_the_step_that_puts_it_in(self):
-        # P1464: a resistor's legs go in at two steps, so its pins carry two; every other part's pins carry its own
+        # P1503: a resistor's legs go in together, at one step, so both its pins carry it (P1464 had two steps)
         pins = {part["id"]: {pin["pin"]: pin["step"] for pin in part["pins"]} for part in self.taken["parts"]}
-        self.assertEqual(pins["R1"], {"1": 4, "2": 10})
+        self.assertEqual(pins["R1"], {"1": 4, "2": 4})
         for part in self.taken["parts"]:
             if part["id"] != "R1":
                 self.assertEqual(set(pins[part["id"]].values()), {part["step"]}, part["id"])

@@ -21,7 +21,7 @@ def find_put_in_steps(steps):
     """{(part id, pin): the number of the first step that puts it in} (`drawing.find_part_put_in`, `find_pin_put_in`),
     numbered as `steps.numbered()` numbers them. The pin is None for a PLACE step, which puts in every pin of the part."""
     found = {}
-    for number, seated in enumerate(steps.anchored(), 1):
+    for number, seated in steps.numbered_seats():
         found.setdefault((drawing.find_part_put_in(seated), drawing.find_pin_put_in(seated)), number)
     return {key: number for key, number in found.items() if key[0] is not None}
 

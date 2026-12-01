@@ -16,18 +16,17 @@
 
 ### Steps
 
-One connection per step. The board's pins take the rows beside them, so a board pin always gets a jumper.
+One connection per step (a resistor's two legs go in together). The board's pins take the rows beside them, so a board pin always gets a jumper.
 
 1. Put the board in the breadboard, each pin in its own row. Holes: b10 to b23, i6 to i23.
 2. Put TactileButton in the breadboard, each pin in its own row. Holes: e30, e32, f30, f32.
 3. Put LedRed5mm in the breadboard, each pin in its own row. Holes: f38 to f39.
-4. Put R1 (330Ω in series with LedRed5mm A), end 1, in a free row. Holes: g45.
+4. Put R1 (330Ω in series with LedRed5mm A), end 1, in a free row, and end 2, in the row of LedRed5mm A. Holes: g45 and g39.
 5. Run a jumper from board A5 to the row of R1 end 1. Holes: from a14 to f45.
 6. Run a jumper from board D3 to the row of TactileButton A. Holes: from j20 to a32.
 7. Run a jumper from board GND to a free - rail. Mark it GND. Holes: from j9 to bottom - rail, hole 7.
 8. Run a jumper from the row of LedRed5mm K (the cathode, the shorter leg, by the flat of the rim) to the GND rail. Holes: from g38 to bottom - rail, hole 31.
 9. Run a jumper from the row of TactileButton B (either leg of the other pair) to the GND rail. Holes: from a30 to bottom - rail, hole 25.
-10. Put R1 (330Ω in series with LedRed5mm A), end 2, in the row of LedRed5mm A. Holes: g39.
 
 ### Diagram
 
@@ -53,12 +52,12 @@ flowchart LR
     n9["LedRed5mm A"]
   end
   n10["GND rail"]
+  n5 ---|"4"| n9
   n1 ---|"5"| n4
   n2 ---|"6"| n6
   n3 ---|"7"| n10
   n8 ---|"8"| n10
   n7 ---|"9"| n10
-  n5 ---|"10"| n9
 ```
 
 ![The layout on a breadboard](breadboard.svg) Each jumper has the color of what it carries, red for power, black for ground and another color for each signal: 5 green, 6 blue, 7 black, 8 black, 9 black.

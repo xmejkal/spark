@@ -56,6 +56,26 @@ class BodyBox(collections.namedtuple("BodyBox", "left top right bottom")):
         return sorted({hole.column for hole in surface.terminal if self.left - 0.01 <= hole.x <= self.right + 0.01})
 
 
+class LegsClear:
+    """
+    Value: which holes a wire cannot leave. A wire leaves its hole half a pitch up or down its column (`wire_routing`), so
+    a hole with a part's body over both of those points is walled in (P1506). A rail hole has no column to leave along
+    and is never walled. The test is approximate: it uses the bare body box, not the router's leg clearance, so a hole
+    a hair outside a body is not called walled (the review of #2150).
+    """
+
+    def __init__(self, boxes, pitch):
+        self.boxes, self.half = list(boxes), pitch / 2
+
+    def walled(self, hole):
+        """True when `hole` is a terminal hole and a body lies over the point half a pitch above it and over the point
+        half a pitch below it."""
+        return bool(hole.column) and all(self._under(hole.x, hole.y + dy) for dy in (-self.half, self.half))
+
+    def _under(self, x, y):
+        return any(box.left < x < box.right and box.top < y < box.bottom for box in self.boxes)
+
+
 class BodySpacing:
     """
     Strategy: the space between part bodies, built for one plan. On a surface with `body_gap_columns` (spark's full board, the PO's

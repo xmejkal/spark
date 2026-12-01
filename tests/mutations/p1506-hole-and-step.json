@@ -1,0 +1,74 @@
+[
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "a walled-in hole is never passed over (the wire takes the first free hole again)",
+  "find": "        free = [hole for hole in free if not self.walled(hole)] or free",
+  "replace": "        free = free"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "when every free hole is walled in, none is taken",
+  "find": "        free = [hole for hole in free if not self.walled(hole)] or free",
+  "replace": "        free = [hole for hole in free if not self.walled(hole)]"
+ },
+ {
+  "file": "scripts/spark/breadboard/spacing.py",
+  "name": "a hole is walled when only its lower leg is under a body",
+  "find": "all(self._under(hole.x, hole.y + dy) for dy in (-self.half, self.half))",
+  "replace": "all(self._under(hole.x, hole.y + dy) for dy in (self.half,))"
+ },
+ {
+  "file": "scripts/spark/breadboard/spacing.py",
+  "name": "a hole is walled when one of its legs is under a body",
+  "find": "return bool(hole.column) and all(self._under",
+  "replace": "return bool(hole.column) and any(self._under"
+ },
+ {
+  "file": "scripts/spark/breadboard/spacing.py",
+  "name": "a rail hole can be walled in",
+  "find": "return bool(hole.column) and all(self._under",
+  "replace": "return all(self._under"
+ },
+ {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "P1503: a resistor's second leg is a step of its own again",
+  "find": "        if resistor is None or resistor not in numbers:\n            number += 1\n            numbers[resistor] = number",
+  "replace": "        if True:\n            number += 1\n            numbers[resistor] = number"
+ },
+ {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "P1503: a merged leg still counts a number, so the steps after it shift",
+  "find": "        if resistor is None or resistor not in numbers:\n            number += 1\n            numbers[resistor] = number",
+  "replace": "        number += 1\n        if resistor is None or resistor not in numbers:\n            numbers[resistor] = number"
+ },
+ {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "P1503: a leg bound for a rail is merged with its other leg",
+  "find": "seated.subject.kind == RESISTOR and not seated.jumper",
+  "replace": "seated.subject.kind == RESISTOR"
+ },
+ {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "P1503: the merged step loses the edge of its second leg",
+  "find": "WiringStep(_legs_together(earlier, seated), earlier.edge or seated.step.edge)",
+  "replace": "WiringStep(_legs_together(earlier, seated), earlier.edge)"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1503: the merged step names only its second hole",
+  "find": "[words.get(number), hole_label(hole) if hole else None]",
+  "replace": "[hole_label(hole) if hole else None]"
+ },
+ {
+  "file": "scripts/spark/breadboard/bench_changes.py",
+  "name": "P1503: the bench record numbers the steps by themselves, not as the drawing does",
+  "find": "    for number, one in wiring_steps.number_seats(seated):",
+  "replace": "    for number, one in enumerate(seated, 1):"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1503: a pin's step is numbered by itself, not as the step list does",
+  "find": "for number, seated in steps.numbered_seats():",
+  "replace": "for number, seated in enumerate(steps.anchored(), 1):"
+ }
+]

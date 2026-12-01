@@ -807,7 +807,7 @@ class TheNowSaysTheDesignChecksTest(FlowTest):
         text = (project / "page.html").read_text()
         self.assertIn('</code></div>\n<p class="design-checks">%s</p>\n</div>' % html.escape(DESIGN_NOW), text)
         self.assertEqual(text.count(html.escape(DESIGN_NOW)), 1)
-        self.assertIn("Two jobs, in any order: wire the breadboard (10 steps, power off), and get the firmware from Claude.", text)
+        self.assertIn("Two jobs, in any order: wire the breadboard (9 steps, power off), and get the firmware from Claude.", text)
 
     def test_a_current_record_draws_no_line_on_the_page(self):
         project = self.kept(a_built_project(), "ok", ["2 check(s) found nothing"])
@@ -928,9 +928,9 @@ class TheGuideTest(FlowTest):
         self.assertEqual((code, statuses(said)["build"], said["data"]["stands_at"]), (2, "could-not-run", "firmware"))  # P1030: the guide's now
         # P977 PR 2: now holds `steps`, the wiring's step count while the wiring is part of now, else None.
         self.assertEqual(said["data"]["guide"], {
-            "now": {"phase": "firmware", "by": ["you", "claude"], "offer": None, "chat_offer": "write-firmware", "needs": [], "steps": 10,
+            "now": {"phase": "firmware", "by": ["you", "claude"], "offer": None, "chat_offer": "write-firmware", "needs": [], "steps": 9,
                     "changes": None, "with_wiring": True, "command": None, "no_command": None, "design_checks": DESIGN_NOW,
-                    "says": "Two jobs, in any order: wire the breadboard (10 steps, power off), and ask Claude to write the "
+                    "says": "Two jobs, in any order: wire the breadboard (9 steps, power off), and ask Claude to write the "
                             "firmware. Spark cannot see your wiring. Keep main.py thin, with the code in modules it calls, so "
                             "the free checks can import them."},
             "done": ["idea", "requirements (no needs or picks behind it)", "build (no simulation)"],
@@ -4098,11 +4098,11 @@ class TheNextWordsOnThePageTest(FlowTest):
         from spark.flow.write_flow_page import FlowPageStore, write_page
         project = a_project_built_with_no_simulation()
         said = show(project)[0]
-        self.assertTrue(said["data"]["guide"]["now"]["says"].startswith("Two jobs, in any order: wire the breadboard (10 steps, power off), and ask Claude to write the firmware."))
-        self.assertTrue(now_line(project).startswith("  NOW (firmware): Two jobs, in any order: wire the breadboard (10 steps, power off), and ask Claude to write the firmware."))
+        self.assertTrue(said["data"]["guide"]["now"]["says"].startswith("Two jobs, in any order: wire the breadboard (9 steps, power off), and ask Claude to write the firmware."))
+        self.assertTrue(now_line(project).startswith("  NOW (firmware): Two jobs, in any order: wire the breadboard (9 steps, power off), and ask Claude to write the firmware."))
         write_page(project, store=FlowPageStore())
         page = (project / "page.html").read_text(encoding="utf-8")
-        self.assertIn("NEXT</strong> Two jobs, in any order: wire the breadboard (10 steps, power off), and get the firmware from Claude. "
+        self.assertIn("NEXT</strong> Two jobs, in any order: wire the breadboard (9 steps, power off), and get the firmware from Claude. "
                       "Spark cannot see your wiring. Paste the line below in Claude Code.", page)
         self.assertNotIn("and ask Claude to write the firmware", page)
 
