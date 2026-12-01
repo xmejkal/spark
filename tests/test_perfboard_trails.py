@@ -90,6 +90,14 @@ class ThePassLineTest(unittest.TestCase):
     def test_button_light_xiao_joins_every_connection_with_no_difference(self):
         self.check("button-light-xiao")
 
+    def test_neither_project_needs_a_jumper(self):
+        """P1502: the planner's router has the jumper fallback, and the two projects still get trails only."""
+        for name in ("button-light", "button-light-xiao"):
+            with self.subTest(name):
+                code, envelope = show_json(name)
+                self.assertEqual(code, 0)
+                self.assertNotIn("jumper", {join["kind"] for join in envelope["data"]["joins"]})
+
 
 class ThePointsTest(unittest.TestCase):
     def test_a_ground_point_is_a_bare_wire_and_a_signal_point_a_bridge(self):
