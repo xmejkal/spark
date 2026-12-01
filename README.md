@@ -12,6 +12,8 @@ step each. It writes a *pin map*: a file that tells your firmware which board pi
 *simulation* for [Wokwi](https://wokwi.com), an online ESP32 simulator that runs your firmware before you flash it.
 It researches a missing part from the vendor's own documents, and the same build is a first-draft circuit board.
 
+[<img src="docs/images/readme/miro-story-map.png" width="260" alt="The user story map by release on Miro">](docs/guide/how-spark-is-made.md) [<img src="docs/images/readme/design-viewer.png" width="260" alt="The breadboard viewer designed in Claude Design">](docs/guide/how-spark-is-made.md) [<img src="docs/images/readme/design-perfboard.png" width="260" alt="The perfboard viewer designed in Claude Design">](docs/guide/how-spark-is-made.md)
+
 ## The vision
 
 A person brings a vague idea to a conversation. The AI helps them shape it and walks them to a circuit of modules on a
@@ -60,10 +62,10 @@ or a driver. The conversation writes the firmware. [The map of the code](docs/gu
 
 One person, the product owner, with a team of Claude agents. Every card is an issue on a
 [GitHub Projects board](https://github.com/users/xmejkal/projects/2), Kanban from Idea to Done, with limits that the
-pre-push hook checks. Discovery draws journeys and user story maps on Miro; screens are designed in Claude Design and
-checked in Chrome. A story gets a plan, a plan council, a builder in its own worktree, a review sized to the change and a
-merge. Sonnet builds and reviews, Opus plans and refutes, and the best model writes designs. The hook runs the story run,
-and mutation rows prove the tests. [How spark is made](docs/guide/how-spark-is-made.md) gives the whole process.
+pre-push hook checks. Discovery draws journeys and story maps on Miro; screens are designed in Claude Design and checked
+in Chrome. A story gets a plan, a plan council, a builder in its own worktree, a sized review and a merge. Sonnet builds
+and reviews, Opus plans and refutes, and the best model writes designs ([the whole process](docs/guide/how-spark-is-made.md)).
+Every push runs the changed modules' tests, and a mutation sweep proves that the suite catches planted defects ([how spark is tested](docs/guide/how-spark-is-made.md#how-spark-is-tested)).
 
 ## spark in 60 seconds
 
@@ -123,8 +125,6 @@ adds `--json` and follows [the contract](docs/guide/agents.md#the-contract-first
 ## What works today
 
 [![The spark journey in eight steps, and how far each works today](docs/guide/journey.svg)](docs/guide/journey.md)
-
-The same journey is on the team's Miro board, beside the story map by release ([pictures](docs/guide/how-spark-is-made.md)).
 
 Each status comes from runs for these docs and in walks, up to 2026-11-29. [The journey guide](docs/guide/journey.md)
 shows the output of each step and gives each status in full. **works**: it ran end to end for these docs or in a walk.

@@ -108,12 +108,61 @@ card or dropped with its reason ([findings rows](developing.md#findings-rows)).
 - **The pre-push hook** runs the story run on the tree as committed: the tests of the touched modules with their
   area's golden net. It also checks the board's limits, the mutation rows' anchors and what the suite left behind
   ([the commit gate](developing.md#the-commit-gate-before-every-push)).
-- **Mutation testing is the acceptance bar** ([W3](../../scrum/WORKING_AGREEMENTS.md#w3--mutation-testing-is-the-acceptance-bar)).
-  A pull request that adds logic writes its mutation rows, each a defect planted back into the code, and proves their
-  anchors with `tools/mutate.py --anchors`. A sweep at a wave or epic end runs them within a time budget, and the suite
-  must go red on each.
+- **The tests and the mutation rows** are in [how spark is tested](#how-spark-is-tested), below.
 - **A check that could not look never reads as a pass** ([W1](../../scrum/WORKING_AGREEMENTS.md#w1--a-check-that-could-not-look-must-never-read-as-a-check-that-passed)), in spark and in the
   team's own tools.
+
+## How spark is tested
+
+The layers run from cheap to dear. The cheap ones run at every push, and the dear ones at a sweep or on the bench.
+
+1. **Unit tests** (Python `unittest`, in `tests/`): one class or one rule at a time, with fakes for the outside world.
+2. **Goldens**: the expected output of whole script runs on golden projects, in `tests/golden*/`, one test file per
+   area (`tests/test_golden_design.py`, `test_golden_breadboard.py` and four more). A change in what spark prints
+   fails them until a person accepts the new output on purpose (`SPARK_ACCEPT`, [the tests](developing.md#the-tests)).
+3. **The viewer's TypeScript tests**: bun runs `screens/tests/*.test.ts`, and `tests/test_screens_contract.py` fails
+   when the scene that Python writes and the schema that TypeScript reads differ.
+4. **The story run**: the pre-push hook runs the tests of the changed modules and their area's golden net on the tree
+   as committed, not the working tree. It also proves every mutation row's anchor.
+5. **The full run**: every test, the slow ones too (`tools/check_commit.py --full`), at a sweep.
+6. **The mutation sweep** ([W3](../../scrum/WORKING_AGREEMENTS.md#w3--mutation-testing-is-the-acceptance-bar)): at a
+   wave or epic end, `tools/mutate.py` plants each row's defect in a copy of the tree, and the suite must go red. The
+   rows run in tiers (critical, new, proving, proven) within a time budget of 20 minutes, or 180 for a night slice. A
+   row the budget left is not a pass. Every planted row writes one line to `tests/mutations/ledger.jsonl`.
+7. **A Wokwi simulation**: `run_scenario.py` runs the project's firmware on the built diagram and keeps a dated log.
+8. **The bench**: `deploy.py` flashes a real board after the person's yes, and `look.py` reads the board and compares it with its record.
+9. **The UI check**: a screen is opened in Chrome and compared with its design in Claude Design.
+
+```mermaid
+flowchart LR
+    unit["unit tests"] --> golden["goldens"] --> ts["viewer tests (bun)"] --> story["story run<br/>at every push"]
+    story --> full["full run"] --> sweep["mutation sweep<br/>tiers, budget, ledger"]
+    sweep --> sim["Wokwi simulation"] --> bench["bench, a real board"]
+    ui["UI check in Chrome"]
+```
+
+**One mutation row.** This row is in `tests/mutations/p1001-no-sim-toml.json`:
+
+```json
+{
+  "file": "scripts/spark/firmware/project_image.py",
+  "find": "        elif default_without_toml:",
+  "replace": "        elif False:"
+}
+```
+
+A project that runs with no simulation has no `sim/wokwi.toml`, and its firmware image comes from the default place.
+The mutant removes that path, so such a project would be refused at deploy, and `test_project_image.TheImageTest` and
+`test_image_evidence.NoSimulationEvidenceTest` go red: the tests would notice that defect.
+
+The ledger holds 449 planted rows, and every one was caught. The latest run in it, on 2026-11-30, planted 3 rows and
+caught 3 (`tools/mutate.py --ledger` counts it).
+
+**The rules.**
+
+- A `could-not-run` or a `skipped` is not a pass ([W1](../../scrum/WORKING_AGREEMENTS.md#w1--a-check-that-could-not-look-must-never-read-as-a-check-that-passed)).
+- Never change a test to make it pass. A test runs the thing, it does not read it ([W2](../../scrum/WORKING_AGREEMENTS.md#w2--a-test-must-run-the-thing-not-read-it)).
+- The refuter reproduces each claim of a change or a plan before anyone accepts it.
 
 ## The rhythm and the limits
 
