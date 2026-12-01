@@ -1,0 +1,242 @@
+# Two faces, several boards and 3D: a spike finding
+
+Card: the spike that spark-main files for the PO's words of 2026-12-01 (number to come). This is research only. It
+builds nothing and decides nothing. Each "proposed" line is the PO's to accept or change. E marks a fact read in the
+code or at a source. H marks a judgement that nobody tested.
+
+## The short version
+
+Two-sided routing on a perfboard is real practice, but on a board with plated-through holes it adds less room than it
+seems. A plated hole is one electrical point on both faces, so two bare trails that cross on the grid still meet in one
+hole. The room that a second face really adds is for bodies and for wires that lie over holes without touching them.
+Parts on both faces, and stacked parts such as the console's display above the FireBeetle, use that room.
+
+So the one seam to make ready now is the address of a placed part: its surface id (exists), its face (new), its hole
+and turn (exist) and its height band above the face (new). The hole ledger then keeps two sorts of claim. A hole claim
+is shared by both faces. A cover claim belongs to one face and one height band. Everything else (the second router, the
+screens, the setting) can wait until a project needs it.
+
+On 3D: one 3D scene with a camera from above can draw the same top view as today. The reason is that the top of a
+box with the part's true-scale top picture on it is that picture. But a 3D-only renderer costs crisp labels, the byte tests, the
+paper sheet and a small App, and no record holds a body height yet. Proposed: make the scene 3D-ready (mm, face, height)
+and keep SVG for the top and back views. A three.js renderer becomes a second Strategy over the same scene, not a
+replacement.
+
+```mermaid
+flowchart LR
+  subgraph ADDR["a placed part's address (proposed)"]
+    S["surface id<br/>breadboard, perfboard, perfboard-2"] --> F["face<br/>front or back"]
+    F --> H["hole and turn<br/>(exist)"]
+    H --> Z["height band<br/>z from, z to, in mm"]
+  end
+  ADDR --> L["HoleLedger:<br/>hole claims (both faces)<br/>cover claims (one face, one band)"]
+  ADDR --> SC["scene, schema 1:<br/>parts[].face, joins[].face, z"]
+  SC --> SVG["SVG top and back views (now)"]
+  SC -.-> GL["3D renderer (later Strategy)"]
+```
+
+## The PO's words
+
+The PO, 2026-12-01, about 10:05 CET, on the project page: "And the perf board can theoretically have the solder lines
+from both sides, although I'm not sure it's a good practice. Research that a bit, but then let's be ready for such a
+situation. Maybe in the MVP we only allow the simpler version, but then, especially if it doesn't fit on the perf board
+that I have, I would like the router to have another router. As always, it should be in some settings to enable
+both-sides routing, and theoretically, even also both-sides component. [...] probably for all the placed parts to tell
+which side. Also, if you connect it, research what we do when there are multiple boards. [...] For now, let's just
+research it and see how it influences the architecture so that we maybe can be ready for it while not really having it
+implemented fully yet."
+
+The same session, a few minutes later: "how would the system be affected if we were to also display 3D only? All the
+top-view pictures and screens would basically just be: it's still 3D, but we're looking at it from the top. What would
+it actually change, and isn't it even better, maybe? What do you think?"
+
+## 1. Is two-sided wiring good practice?
+
+What practitioners say (no standard exists, so these are accounts, not rules):
+
+- When a hole is plated through, it joins the two faces. On a board that is only "double-sided", a wire must
+  be soldered on both faces to join them. E [Elektor Labs: designing on perfboard as on a double-sided PCB](https://www.elektormagazine.com/labs/designing-on-perfboard-as-on-double-sided-pcb), [Wikipedia: Perfboard](https://en.wikipedia.org/wiki/Perfboard).
+- The Elektor method puts straight tracks with 90 degree bends on the solder face. On the part face, tracks stay
+  straight and stay out from under parts, and a module such as an ESP32 sits a little raised to leave room under it. E
+  (the Elektor page above).
+- Heat on one face of a plated hole can open a solder joint on the other face. E [Hackaday: evaluating the perf protoboard](https://hackaday.com/2016/06/16/evaluating-the-unusual-and-innovative-perf-protoboard).
+- Opinions differ on worth. Some find two faces of trails more trouble than help. Others use one face for connectors
+  and the other for parts. E (the two Hackaday pages, [Ask Hackaday: advances in perfboard](https://hackaday.com/2015/04/05/ask-hackaday-the-latest-advances-in-perfboard)).
+- Layout tools do it: VeroRoute plans perfboard, stripboard and 1- or 2-layer boards, and Fritzing has a two-sided mode
+  whose autorouter uses both faces. E [VeroRoute on SourceForge](https://sourceforge.net/projects/veroroute/), [Fritzing: double-sided boards](https://blog.fritzing.org/2010/07/06/double-sided-boards) (2010, not read for the current release).
+
+The PO's boards: DigiKey lists the FIT0193 "ProtoBoard Pro - Double Sided" as plated through, 2.54 mm. E
+[DigiKey FIT0193](https://www.digikey.co.uk/en/products/detail/dfrobot/FIT0193/6588427). Whether his blue 3 x 7 and
+5 x 7 cm boards are plated is not read (H: most boards of that look are).
+
+What it means for spark (H, from the geometry): on a plated board, a hole is one point on both faces. Two trails that
+run hole to hole on the grid and cross must share a hole, so they short on either face. A second face of bare trails
+therefore gives no crossing that spark's `jumper` kind does not already give. The real gain of a second face is:
+
+- Room for bodies: a part on the back can lie under a part on the front, where no pin needs the hole.
+- Room for wires that lie over holes without touching them, such as an insulated jumper on the back, under the board.
+- Room in height: a part on taller headers above another part (the console's display, the PO's Q13 answer of
+  2026-11-29).
+
+On a board that is not plated, the two pads of one hole are two points until a leg or a wire joins them. That is a
+different model, and the proposed MVP of two faces refuses it.
+
+## 2. What spark holds today
+
+- A placed part has a surface id, a hole and a turn, and no face. E `layout_edits.PartEdit = (part, pin, hole, turn)`
+  (`scripts/spark/layout/layout_edits.py:30`). The scene's `parts[]` holds `id`, `step`, `turn`, `pins`
+  (`scripts/spark/layout/surface_kind.py:62`).
+- One ledger holds every claim. A pin's hole and a hole under a body are claimed alike, so a body takes its holes on
+  both faces. E `placement.claim_place` (`scripts/spark/layout/placement.py:70`), `HoleLedger`
+  (`scripts/spark/layout/surface.py:44`).
+- A footprint has four turns and no mirror. E `footprint.TURNS = (0, 90, 180, 270)`
+  (`scripts/spark/layout/footprint.py:12`). A part on the back is a mirror image, so it needs the mirror.
+- A join has a kind (`jumper`, `bare-wire`, `bridge`), its holes and its ends, and no face. E
+  `scripts/spark/layout/joins.py:5` to `:13`. The face is implied by the kind today: P1359's legend says "Solder trail, on
+  the back".
+- `JoinRouter` is a Strategy, and a member "can take other holes, pick another kind, or give more or fewer joins". E
+  `scripts/spark/layout/joins.py:16`. So a second router is a new member, not a new seam.
+- When a key is added, the scene's schema keeps its number. E `surface_kind.SCHEMA` comment
+  (`scripts/spark/layout/surface_kind.py:12`). The layout record reader refuses an unknown key (design decision 22),
+  so an older spark refuses a record with `face` and says to update.
+- "face" is already a spark word for the same idea on a module: a header on the module's front or back. E
+  `OneRowHeaderPlacer.FRONT`, `.BACK` (`scripts/spark/breadboard/part_shape.py:259`, `:308`). KiCad uses front and
+  back too (`F.Cu`, `B.Cu`, a footprint flipped to the back). So `face: front | back` is one word for one thing, from
+  perfboard to PCB.
+- Several boards: P1367 [#1960](https://github.com/xmejkal/spark/issues/1960) answered most of it (delegated, the PO's
+  to change). A surface id is apart from its kind (`perfboard-2`). One entry is one board that holds the whole
+  circuit. When a project needs it, one circuit is split over two surfaces (P1373 #1967). Two controllers are two
+  project folders (P318). E [the P1367 summary](../2026-11-28-p1367-more-boards/README.md).
+- No record holds a 3D body, and 3 of 40 records hold a body height as a field. E
+  [P1197 brief, C1](../2026-11-26-p1197-3d/brief.md). The viewer draws SVG and uses no WebGL. E `screens/src`
+  (no `three`, no `WebGL`), `screens/app` is 20 KB.
+
+## 3. The proposed model
+
+A placed part's address grows from (surface, hole, turn) to (surface, face, hole, turn, height band):
+
+| Field | Today | Proposed | Default, so nothing changes |
+| --- | --- | --- | --- |
+| surface id | `breadboard`, later `perfboard`, `perfboard-2` | unchanged | the one surface |
+| face | none | `front` or `back` | `front` for a part, and a join's face from its kind |
+| hole, turn | exist | the turn reads the face: a back part is mirrored, so 8 shapes, not 4 | turn as today |
+| height band | none | `z_from_mm`, `z_to_mm` above the face, from the record and the mount | flat on the face, the record's height or "not known" |
+
+The ledger keeps two sorts of claim (proposed):
+
+- A hole claim: a pin, or a soldered end of a join. On a plated board it holds the hole on both faces.
+- A cover claim: a body, or a wire that lies over holes without touching them. It holds a cell on one face and in one
+  height band. When two cover claims have the same face and their bands overlap, they meet.
+
+With one face and no heights, every cover claim is on the front and flat. Then the ledger refuses exactly what it
+refuses today, so the golden files stay byte for byte (H, to prove in the build).
+
+The connected-groups check needs no change on a plated board: a hole is one point. A board that is not plated says so
+with `plated: false` on its record. Until a project needs it, the two-face router refuses that board with a code.
+
+## 4. What changes where
+
+| Part of spark | One face (today, MVP) | Two faces (later, by a setting) | Several boards (P1367) |
+| --- | --- | --- | --- |
+| board record | pitch, holes | `plated` (true for FIT0193, by DigiKey) | one record per surface |
+| `Footprint` | 4 turns | a mirror for the back: `holes_of(turn, pin, face)` | unchanged |
+| `HoleLedger` | one sort of claim | hole claims and cover claims (face, band) | one ledger per surface |
+| `PartEdit`, layout record | `part pin hole turn` | `+ face`, a key the reader learns | a surface id, exists |
+| `Join` | `kind holes ends` | `+ face`, which the kind no longer implies | per surface, and a cable is two legs and a connector |
+| `JoinRouter` | the one-face member | a second member, chosen by the setting | per surface |
+| placer | front only | the front first, then the back | splits with the fewest wires across (P1373) |
+| scene, schema 1 | `parts[]`, `joins[]` | `+ face`, `+ z_from_mm`, `z_to_mm` | `surface.id`, exists |
+| sheet | one solder side | the order changes: back parts are soldered from the front, so they go first, and a step says "turn the board over" | a section per surface |
+| checks | same pins | heat note for plated joints (H), height clearance in the case | across surfaces, its keys qualified (P1367 D5) |
+| PCB (later) | front copper | `face` maps to `F.Cu` and `B.Cu`, and a part to the back layer | one board per folder |
+
+The settings (proposed names, each on the settings layer of P1194 #1740):
+
+- `perfboard.join_faces`: `back` (default, the MVP) or `both`. With `both`, the second router can put a jumper or a
+  trail on the front.
+- `perfboard.part_faces`: `front` (default) or `both`. With `both`, the placer can put a part on the back.
+- `perfboard.board_mount` exists (P1352 D8) and becomes the first source of a height band.
+
+## 5. What we would miss: screens and steps
+
+- The editors (LayoutEditor, the perfboard editor): a face switch for the view, a "move to the back" action on a part,
+  and a back part drawn faintly from the front.
+- The viewer: Turn over exists (ViewerPerfboard). It shows the back parts and the back joins at full strength, mirrored
+  (D13 of P1352).
+- The refusal that says by how much (P1372 #1966) gains one offer: "route on both faces" or "parts on both faces", with
+  the setting it turns on.
+- The settings screen shows the two settings with their defaults.
+- The sheet: a step that turns the board over, and the build order for back parts.
+- Several boards: a surface picker on every screen that shows one surface (P1367, not drawn yet).
+
+## 6. 3D only: what it would change
+
+The idea: one 3D scene, and every view is a camera on it. The top view is an orthographic camera from above. Turn over
+is the camera from below.
+
+What gets better (H):
+
+- One renderer for the top view, the back view, the 3D view (P1475 #2104), the PCB and the case. That is P1450's goal,
+  one drawing code, taken one step further.
+- Faces, stacked parts and heights are natural in 3D. In 2D each needs its own drawing rule (faint back parts, a part
+  above a part).
+- A part's true-scale top picture (P1450, P1469) becomes the top texture of its box. Seen from above, the textured box
+  is the same picture as today, so the pictures stay. P1197's C17 already proposes "a box with the photo as its top
+  face".
+
+What gets worse or costs (E where cited, else H):
+
+- No record holds a body height as a field except 3 of 40 (P1197 C1). A 3D-only view needs a height for every part, or
+  a stated default that the picture marks as a guess.
+- Labels: SVG text is crisp, selectable and readable by a screen reader. Text in WebGL is a texture or an overlay.
+- Tests: the breadboard's golden files compare bytes (9 of 9). A WebGL picture needs screenshot comparison with a
+  tolerance, and headless WebGL needs a software renderer.
+- Size: the viewer App is 20 KB today. three.js adds several hundred KB (H, not measured), in every MCP App load.
+- The paper sheet and the Wokwi diagram stay 2D whatever the screen draws.
+- Claude reads the scene JSON, not the picture, so 3D changes nothing for Claude as long as the scene stays the
+  contract.
+- Editing on a top view works the same in 3D: a pointer ray meets the board's plane. So the drag does not get worse.
+
+What I think: 3D-only is better for the later steps (two faces, stacking, the PCB, the case), and no better for the MVP
+(one face on a breadboard). The step that serves both is to make the scene 3D-ready now: mm positions, `face` and a
+height band in `show-layout`'s JSON. Then the SVG top and back views stay as they are. A three.js view is a second
+renderer over the same scene, chosen by a setting (`viewer.renderer: svg | 3d`). If the 3D renderer proves itself
+(P1475, P1197's T1 and T2), the top view can move to it later, judged on labels, tests and size. Nothing written now
+is redone.
+
+## 7. What to build now, and what to leave
+
+Proposed, smallest first:
+
+1. Nothing in code before a project needs two faces, except the words: a words.md row for `face` and `height band`, and
+   this finding linked from P1367 and P1352.
+2. When the perfboard's layout record is written (P1352's PR 11 or its successor), add `face` with the default `front`.
+   The reader learns the key now, so a later record with `face` is no schema change.
+3. When the scene gains mm (P1352's PR 8), add `face` and the height band to `parts[]` and `joins[]` at the same time.
+4. Later, on a project that does not fit (P1372's offer): the cover claims in the ledger, the mirror in `Footprint`,
+   the second `JoinRouter` member and the two settings.
+5. Later: the three.js renderer as a second Strategy (P1475).
+
+Cost of leaving the seam out (H): later, the layout record and the scene need a new key on three Operations. Also,
+the ledger's one sort of claim must then be split while P1352's placer depends on it.
+
+## 8. Open questions
+
+- Are the PO's blue 3 x 7 and 5 x 7 cm boards plated through? A look at a hole wall answers it.
+- Does the PO want the back for parts (`part_faces`) more than for wires (`join_faces`)? The geometry in section 1 says
+  parts gain more room.
+- Is the display above the FireBeetle (Q13) a part with a height band on the same surface, or a second surface joined
+  by headers? Proposed: a part with a band, because its pins go into the same holes.
+- 3D: is a stated default height per part kind acceptable for a first 3D view, marked as a guess?
+
+## Sources
+
+- [Elektor Labs: designing on perfboard as on a double-sided PCB](https://www.elektormagazine.com/labs/designing-on-perfboard-as-on-double-sided-pcb), read 2026-12-01.
+- [Wikipedia: Perfboard](https://en.wikipedia.org/wiki/Perfboard), read 2026-12-01.
+- [Hackaday: evaluating the unusual and innovative perf protoboard](https://hackaday.com/2016/06/16/evaluating-the-unusual-and-innovative-perf-protoboard), 2016-06-16.
+- [Ask Hackaday: the latest advances in perfboard](https://hackaday.com/2015/04/05/ask-hackaday-the-latest-advances-in-perfboard), 2015-04-05.
+- [VeroRoute on SourceForge](https://sourceforge.net/projects/veroroute/), read 2026-12-01.
+- [Fritzing blog: double-sided boards](https://blog.fritzing.org/2010/07/06/double-sided-boards), 2010-07-06.
+- [DigiKey: DFRobot FIT0193](https://www.digikey.co.uk/en/products/detail/dfrobot/FIT0193/6588427), read 2026-12-01.
+- The search results above were read as search summaries, not as whole pages. No printed version or sha256 is kept,
+  because no fact here enters a record.
