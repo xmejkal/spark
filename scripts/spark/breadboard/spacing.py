@@ -46,6 +46,16 @@ class BodyBox(collections.namedtuple("BodyBox", "left top right bottom")):
         return cls(left + min(x for x, _ in corners), top + min(y for _, y in corners),
                    left + max(x for x, _ in corners), top + max(y for _, y in corners))
 
+    @classmethod
+    def of_place(cls, part_px, place, turned_pins=None):
+        """The box of a part of `part_px` whose pin `place.pin` is on `place.hole`, turned by `place.turn` (a layout
+        `Place`). `turned_pins` are the pins already turned by `place.turn` (`rotate`), for a caller that turns once per
+        turn and asks many places. The one box of a place: the breadboard's BodyInBounds and the perfboard's rules read it."""
+        if turned_pins is None:
+            turned_pins = rotate(part_px["pins"], part_px["center"], place.turn)
+        x, y = turned_pins[place.pin]
+        return cls.at(part_px, place.turn, place.hole.x - x, place.hole.y - y)
+
     def meets(self, other, by):
         """True when this box and `other` overlap or come closer than `by` px."""
         return (self.left - by < other.right and other.left - by < self.right and self.top - by < other.bottom

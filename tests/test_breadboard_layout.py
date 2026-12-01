@@ -37,6 +37,7 @@ from spark.breadboard import place_rules  # noqa: E402
 from spark.breadboard.breadboard_codes import CODES as BREADBOARD_CODES  # noqa: E402
 from spark.core.codes import Code  # noqa: E402
 from spark.layout.placement import NotHereResult, Place, PlaceHoles, why_not_here  # noqa: E402
+from spark.layout.surface import Hole  # noqa: E402
 from spark.breadboard.drawing import BreadboardHoleLedger, NotDrawnError, WokwiGeometry, rotate  # noqa: E402
 from spark.breadboard.breadboard_scene import BreadboardSceneMaker  # noqa: E402
 
@@ -778,6 +779,13 @@ class TheSpaceBetweenPartsTest(unittest.TestCase):
         turned = flat._replace(rotate=90)
         self.assertEqual(tuple(spacing.BodyBox.of(turned, part_px)), (115, 35, 125, 75))
         self.assertEqual(spacing.BodyBox(100, 0, 130, 10).columns(GEOMETRY.surface), [9, 10, 11])
+
+    def test_the_body_box_of_a_place_is_the_box_with_the_pin_on_the_hole(self):
+        """P1359 S2: the one helper of the box of a place, which the breadboard's BodyInBounds and the perfboard's rules read."""
+        part_px = {"size": [40, 10], "center": [20, 5], "pins": {"1": [2, 5]}}
+        hole = Hole("a1", 102, 55, "a", 1)
+        self.assertEqual(tuple(spacing.BodyBox.of_place(part_px, Place("1", hole, 0))), (100, 50, 140, 60))
+        self.assertEqual(tuple(spacing.BodyBox.of_place(part_px, Place("1", hole, 90))), (97, 53, 107, 93))
 
     def test_no_two_bodies_are_closer_than_4_free_columns(self):
         # a resistor whose leg sits in the row of the part it joins is one block with that part, so it is left out
