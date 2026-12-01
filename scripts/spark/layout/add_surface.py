@@ -19,7 +19,7 @@ from spark.flow.offer_steps import whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.edit_layout import save
-from spark.layout.show_layout import ShowLayout, read_edits
+from spark.layout import show_layout
 from spark.layout.surface_kind import SurfaceRef
 from spark.records.paths_privacy import paths_privacy
 from spark.sourcing import part_records
@@ -63,7 +63,7 @@ With --json, data holds surface ({id, kind, record}), tell (one sentence for Cla
         project, record_id, dry_run = values.get("project", Path(".")), values.get("record"), values.get("dry_run")
         if not record_id:  # the CLI's parser requires it; a frontend that does not gets the same answer
             raise SparkError("add-surface needs --record", code=BAD_ARGUMENT, fix=RECORD_FIX)
-        edits = read_edits(project)
+        edits = show_layout.read_edits(project)
         record = self._load(record_id, project)
         kind = next((one for one in kind_for_module.SURFACE_KINDS.values() if one.accepts(record)), None)
         if kind is None:
@@ -91,7 +91,7 @@ With --json, data holds surface ({id, kind, record}), tell (one sentence for Cla
             raise SparkError.of_error(broken, code=broken.code, fix=broken.fix) from broken
 
     def _answer(self, project, ref, written, dry_run, held=False):
-        shown = NextStep(ShowLayout.name, ["--project", str(whole(project)), "--surface", ref.id], words.ADD_SHOW_WHY, (READS,), False)
+        shown = NextStep(show_layout.ShowLayout.name, ["--project", str(whole(project)), "--surface", ref.id], words.ADD_SHOW_WHY, (READS,), False)
         if held:
             tell, headline, steps = words.ALREADY_TELL % (ref.id, ref.record), words.ALREADY_HEADLINE, [shown]
         elif dry_run:

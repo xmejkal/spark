@@ -9,7 +9,6 @@ NO_HOLE_FACTS = Code("no_hole_facts", "the perfboard's record holds no hole pitc
                      "write the facts hole_pitch_mm and holes (a grid of columns, rows and first_mm) into the record: "
                      "parts.py --fact-set %s FILE")
 #: show-layout's refusal of a perfboard surface that holds no record (a surface id the project never added).
-NO_BOARD_RECORD = "the surface %s holds no perfboard record: add one"
 NO_BOARD_RECORD_FIX = "add the perfboard with layout.py add --record ID --surface %s (ID is the part record of the board)"
 
 #: A pad's name: its row letter and its column, a1 to z36.

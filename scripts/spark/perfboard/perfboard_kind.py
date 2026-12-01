@@ -45,7 +45,7 @@ class PerfboardSurfaceKind(SurfaceKind):
         no record is unknown (UNKNOWN_SURFACE) and a record that cannot be loaded is a SparkError with its own code, so
         show-layout refuses it and never crashes."""
         if surface.record is None:
-            raise SparkError(words.NO_BOARD_RECORD, surface.id, code=UNKNOWN_SURFACE, fix=words.NO_BOARD_RECORD_FIX % surface.id)
+            raise SparkError("the surface %s holds no perfboard record: add one", surface.id, code=UNKNOWN_SURFACE, fix=words.NO_BOARD_RECORD_FIX % surface.id)
         try:
             record = part_records.load(surface.record, project)
         except part_records.PartError as broken:

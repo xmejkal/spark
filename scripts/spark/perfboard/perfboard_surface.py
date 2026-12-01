@@ -15,16 +15,16 @@ PX_PER_MM = PITCH_PX / PITCH_MM
 
 
 class PerfboardSurface(Surface):
-    """Value: a perfboard's holes in px from the board's top left, `pitch` in px, the `record` id and `name` of the
+    """Value: a perfboard's holes in px from the board's top left, `pitch` in px (`PITCH_PX`), the `record` id and `name` of the
     board it was made from, and the `columns` and `rows` of its pads."""
 
-    def __init__(self, holes, pitch, record, name, columns, rows):
+    def __init__(self, holes, record, name, columns, rows):
         super().__init__(holes, pin_holes=[hole for hole in holes if hole.column])  # a rail hole takes no pin
-        self.pitch, self.record, self.name, self.columns, self.rows = pitch, record, name, columns, rows
+        self.pitch, self.record, self.name, self.columns, self.rows = PITCH_PX, record, name, columns, rows
 
 
 class PerfboardSurfaceMaker:
-    """Maker: `make(record)` gives the PerfboardSurface of a perfboard's part record, or a SparkError with NO_HOLE_FACTS
+    """Service: a maker, `make(record)` gives the PerfboardSurface of a perfboard's part record, or a SparkError with NO_HOLE_FACTS
     (could-not-run) when it lacks `facts.hole_pitch_mm` or `facts.holes.value.grid`."""
 
     def make(self, record):
@@ -38,7 +38,7 @@ class PerfboardSurfaceMaker:
         holes = [Hole(name, x * PX_PER_MM, y * PX_PER_MM, name, column,
                       (round((x - least_x) / pitch_mm), round((y - least_y) / pitch_mm)))
                  for name, column, x, y in rows]
-        return PerfboardSurface(holes, PITCH_PX, record["id"], record.get("name", record["id"]),
+        return PerfboardSurface(holes, record["id"], record.get("name", record["id"]),
                                 grid["columns"], grid["rows"])
 
     @staticmethod
