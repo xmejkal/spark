@@ -49,5 +49,23 @@ class ThePartInputsTest(unittest.TestCase):
                 self.assertIn("pins", geometry.part(drawn.type), project)
 
 
+class TheSharedPartsTest(unittest.TestCase):
+    def test_a_pin_the_geometry_does_not_know_is_refused_with_its_code(self):
+        read, (geometry, catalog) = inputs_of("button-light")
+        drawn = catalog["TactileButton"]
+        with self.assertRaises(drawing.NotDrawnError) as stopped:
+            drawing.refuse_unknown_pins(drawn._replace(pins={"x": "no-such-pin"}), geometry.part(drawn.type))
+        self.assertEqual(stopped.exception.code, drawing.NO_PIN_POSITION)
+        drawing.refuse_unknown_pins(drawn, geometry.part(drawn.type))
+
+    def test_an_outside_error_is_refused_as_could_not_run_with_its_code(self):
+        error = planned_layout.refused(OSError("gone"))
+        self.assertEqual(error.status, "could-not-run")
+        self.assertEqual(error.code, planned_layout.refusal_code(OSError("gone")))
+
+    def test_the_one_part_pictures_make_the_scene_s_pictures(self):
+        self.assertIs(planned_layout.SCENE_MAKER.pictures, planned_layout.PART_PICTURES)
+
+
 if __name__ == "__main__":
     unittest.main()

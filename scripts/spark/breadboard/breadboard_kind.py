@@ -9,7 +9,6 @@ from pathlib import Path
 from spark.breadboard import drawing
 from spark.breadboard import planned_layout
 from spark.breadboard.breadboard_json_scene import BREADBOARD, BreadboardJsonScene
-from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
 from spark.layout.surface_kind import SurfaceKind
@@ -19,14 +18,6 @@ from spark.layout.surface_kind import SurfaceKind
 PROBLEM_STOPS = (drawing.NO_HOLE_LEFT, drawing.ROW_FULL)
 #: The fix of a plan that stopped on a code that holds none: the steps stand without a drawing.
 PLAN_STOPPED_FIX = "wire from the steps in breadboard.md: spark draws no layout of this circuit"
-
-
-def refused(stopped):
-    """The SparkError of one of `planned_layout.REFUSALS`, with its Code: could-not-run. A SparkError (the layout
-    record's) is given back as it is, so its filled fix stays."""
-    if isinstance(stopped, SparkError):
-        return stopped
-    return SparkError("%s", str(stopped), code=planned_layout.refusal_code(stopped), status=COULD_NOT_RUN)
 
 
 class BreadboardSurfaceKind(SurfaceKind):
@@ -41,13 +32,13 @@ class BreadboardSurfaceKind(SurfaceKind):
         try:
             return planned_layout.read_build(Path(project) / "requirements.json")
         except planned_layout.REFUSALS as stopped:
-            raise refused(stopped) from stopped
+            raise planned_layout.refused(stopped) from stopped
 
     def plan(self, project, read, edits=None):
         try:
             return planned_layout.plan_in(read, project, edits).planned
         except planned_layout.REFUSALS as stopped:
-            found = refused(stopped)
+            found = planned_layout.refused(stopped)
             if found is stopped:
                 raise
             raise found from stopped

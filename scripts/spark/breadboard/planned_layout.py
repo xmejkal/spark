@@ -9,6 +9,8 @@ cannot read (`built_circuit.NotBuiltError`). `sheet.py` keeps the old names as t
 import collections
 from pathlib import Path
 
+from spark.core.errors import SparkError
+from spark.core.outcomes import COULD_NOT_RUN
 from spark.design import built_circuit
 from spark.design import loader
 from spark.layout import layout_edits
@@ -31,11 +33,14 @@ from spark.breadboard import wokwi_diagram
 #: The one palette of jumper colors, by what each carries: the scene picks each jumper's color with it, once, and the
 #: sheet's color line, the record and both drawings say the scene's words.
 JUMPER_COLORS = wiring_steps.JumperColors()
+#: The part pictures of a build, the one object that every surface draws its parts from (P1359 S2): the maker chain of
+#: `picture_makers.BUILD_MAKERS`, and a pictogram for a part none of them draws.
+PART_PICTURES = picture_makers.MadePartPictures(
+    picture_makers.PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS),
+    part_pictures.PictogramPartPictures())
 #: What makes the scene of the planned layout, once, before any drawing (P969): the colors above, the track router and
 #: the build's part pictures. Another router is another maker here, and no renderer changes.
-SCENE_MAKER = breadboard_scene.BreadboardSceneMaker(JUMPER_COLORS, pictures=picture_makers.MadePartPictures(
-    picture_makers.PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS),
-    part_pictures.PictogramPartPictures()))
+SCENE_MAKER = breadboard_scene.BreadboardSceneMaker(JUMPER_COLORS, pictures=PART_PICTURES)
 #: The drawings written beside the sheet, in order: each a renderer of the one scene of the planned layout (P270,
 #: P969). A new drawing is a new entry here, and nothing else changes.
 DRAWING_RENDERERS = (wokwi_diagram.WokwiBreadboardDiagram(), svg_diagram.SvgBreadboardDiagram())
@@ -60,6 +65,14 @@ def refusal_code(stopped):
     if isinstance(stopped, (built_circuit.NotBuiltError, layout_edits.LayoutRecordError)):
         return stopped.code
     return next(code for kind, code in OUTSIDE_CODES.items() if isinstance(stopped, kind))
+
+
+def refused(stopped):
+    """The SparkError of one of REFUSALS, with its Code: could-not-run. A SparkError (the layout record's) is given back as
+    it is, so its filled fix stays. Every surface's kind refuses a build it cannot read with this one."""
+    if isinstance(stopped, SparkError):
+        return stopped
+    return SparkError("%s", str(stopped), code=refusal_code(stopped), status=COULD_NOT_RUN)
 # --- end MVP ---
 
 
