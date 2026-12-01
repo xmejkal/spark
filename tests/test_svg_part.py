@@ -56,7 +56,7 @@ class TheDrawnPartTest(unittest.TestCase):
         element = svg_element(root, "text", "a1", x=1.23456, y=2, fill="#fff")
         self.assertEqual((element.text, element.get("fill")), ("a1", "#fff"))
         self.assertEqual(element.tag, svg_tag("text"))
-        self.assertNotIn("1.23456", element.get("x"))
+        self.assertEqual(element.get("x"), "1.235")
 
 
 if __name__ == "__main__":
