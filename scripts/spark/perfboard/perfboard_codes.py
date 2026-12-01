@@ -28,9 +28,6 @@ TRAIL_TURNS = ", turning at pads %s"
 JUMPER_STEP = "Solder an insulated wire on the back face from the joint at pad %s (%s) to the joint at pad %s (%s)."
 #: What a bare-wire trail adds to its step.
 BARE_WIRE_STEP = " Lay a tinned wire under it."
-#: A connection that no trail joins (a problem): the lattice had no way, and the fix is a wire by hand.
-NO_TRAIL = Code("no_trail", "an end of a point has no solder trail to the others: the pads leave no way",
-                "join the two ends by an insulated wire on the back face, from a joint of one to a joint of the other, or use a perfboard with more room")
 #: What the answer rests on that nobody has checked.
 ASSUMPTIONS = (
     "the pads are plain holes: the record does not say whether each is a solder pad or a bare hole",

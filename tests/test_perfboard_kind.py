@@ -1,7 +1,7 @@
 """
 P1500 S1b PR 1, P1359 S2 PR 2, P1501 S3a: the perfboard as a `SurfaceKind`. `show-layout --surface perfboard` places each part of
 the build on the pads as data, and joins each point by solder trails: its holes and joins, a step for the board, one for each
-part and one for each trail, the same-pins check (`no_trail` is a problem) and the six assumptions. A part edit on it is
+part and one for each trail and each jumper (P1502: a connection with no way is a jumper on the back face), the same-pins check and the six assumptions. A part edit on it is
 refused (`edit_not_kept`), a plan that stops is a problem or could-not-run, a project not built is refused, the breadboard build is not stopped by its entry, and a board whose record is gone is
 refused, not crashed on.
 
