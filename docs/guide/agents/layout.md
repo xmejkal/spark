@@ -76,8 +76,10 @@ python3 scripts/layout.py edit --project . --clear --part TactileButton --dry-ru
 
 A move needs `--part`, `--pin` and `--hole` (`--turn` 0, 90, 180 or 270, default 0). `--clear --part` puts one part
 back in spark's place, `--clear` alone every part. Run with `--dry-run` first: it reads only, and `next[0]` is the
-exact write, the same values with no `--dry-run` (`needs_yes` false). After a write, `next[0]` is the build, and
-`notes` says "The sheet is not rebuilt yet." It plans twice, without and with the edit, 0.8 s on walk-c6.
+exact write, the same values with no `--dry-run` (`needs_yes` false). After a write, `next[0]` is `show-layout` (it reads the layout record, so its picture and data hold the edit at once, and
+spark's MCP server serves it) and `next[1]` is the build, which the MCP server does not serve; `notes` says "show-layout
+draws this edit already; the sheet's files (breadboard.md, breadboard.svg and the Wokwi diagram) are not rebuilt until the
+build runs". It plans twice, without and with the edit, 0.8 s on walk-c6.
 
 `data` holds `scene` (the scene above, with the edit when it stands, else the scene before), `edit` (the values),
 `changed` (`{parts: [{id, before, after}], joins: [{step, ends, before, after}]}`, the hole names of each part and join

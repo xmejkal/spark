@@ -135,8 +135,20 @@ class AWriteTest(unittest.TestCase):
         data = self.envelope["data"]
         self.assertEqual((self.code, data["written"]), (0, True))
         self.assertEqual(data["tell"], "I kept TactileButton, pin 1.l, in hole 50t.e on breadboard, turned 90.")
-        self.assertIn({"subject": "breadboard.md", "sentence": "The sheet is not rebuilt yet."}, self.envelope["notes"])
-        self.assertEqual(self.envelope["next"][0]["op"], "build-board")
+        self.assertEqual(self.envelope["notes"], [{"subject": "breadboard.md", "sentence": "show-layout draws this edit already; "
+                         "the sheet's files (breadboard.md, breadboard.svg and the Wokwi diagram) are not rebuilt until the build runs"}])
+        self.assertEqual([step["op"] for step in self.envelope["next"]], ["show-layout", "build-board"])
+
+    def test_its_first_next_is_show_layout_and_runs_as_layout_py_with_the_kept_edit(self):
+        # P1508: the picture is current at once, and show-layout is what Claude's MCP server serves; the build is not
+        step = self.envelope["next"][0]
+        self.assertEqual(step["effects"], ["reads"])
+        code, shown = run_cli(step["argv"])
+        self.assertEqual((code, shown["data"]["edits"][0]["kept"]), (0, True))
+        from spark.core.renderers import step_command
+        from spark.core.result import NextStep
+        line = step_command(NextStep(step["op"], step["argv"], step["why"]))
+        self.assertRegex(line, r"/scripts/layout\.py --project \S+ --surface breadboard$")
 
 
 class ARefusalTest(unittest.TestCase):

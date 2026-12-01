@@ -23,6 +23,7 @@ from spark.layout import layout_codes as words
 from spark.layout.footprint import TURNS
 from spark.layout.layout_codes import HOLE_UNKNOWN, NO_KEPT_EDIT, turn_words
 from spark.layout.layout_edits import RECORD_FILE, PartEdit
+from spark.layout import show_layout
 from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
 from spark.records import store
 from spark.records.paths_privacy import paths_privacy
@@ -35,9 +36,9 @@ MIX_FIX = "move a part with --part, --pin, --hole and --turn, or put it back wit
 TERMINAL_HOLE, MOST_TRIES = re.compile(r"(\d+)[a-z]+\.[a-z]$"), 6
 #: The status line of a proposal that does not stand: the finding under it says why.
 REFUSED_EDIT_HEADLINE = "nothing is kept: the place check refuses this edit"
-#: The status lines of a standing proposal: a dry run's, whose Next is the write, and a write's, whose Next is the build.
+#: The status lines of a standing proposal: a dry run's, whose Next is the write, and a write's, whose Next is show-layout and then the build.
 STANDS_HEADLINE = "the edit stands: the next line keeps it in .spark/layout-edits.json"
-WRITTEN_HEADLINE = "the edit is kept in .spark/layout-edits.json: the next build draws it"
+WRITTEN_HEADLINE = "the edit is kept in .spark/layout-edits.json: show-layout draws it now, the next build draws the sheet"
 
 
 def save(project, edits):
@@ -129,7 +130,7 @@ class EditLayout(Operation):
     details = """A move needs --part, --pin and --hole, and --turn (default 0). --clear --part puts one part back in
 spark's place, and --clear alone every part of the surface. Run with --dry-run first: it reads only, and its next is
 the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record; the next
-build draws it, and its next is that build.
+build draws the sheet from it. After a write, its next is layout.py show (the picture is current now) and then that build.
 
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
 holes move), tell (one sentence for Claude, or null when nothing stands) and written. A move stands when the place check
@@ -212,6 +213,8 @@ layout.py show."""
             step = NextStep(self.name, argv_of(project, edit), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))
         notes = [{"subject": "breadboard.md", "sentence": words.NOT_REBUILT}]
-        return OperationResult(data, [], next=[build_step(project)], lines=[tell], notes=notes,
+        show = NextStep(show_layout.ShowLayout.name, ["--project", str(whole(project)), "--surface", edit["surface"]],
+                        words.SHOW_WHY, (READS,), False)
+        return OperationResult(data, [], next=[show, build_step(project)], lines=[tell], notes=notes,
                                headline=Headline(WRITTEN_HEADLINE, Headline.of_status(OK)))
 # --- end MVP ---

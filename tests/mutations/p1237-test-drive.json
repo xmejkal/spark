@@ -28,5 +28,23 @@
   "name": "P1507: the unknown hole's fix leaves out the valid rows (test_edit_layout.TheUnknownHoleWordsTest.test_it_names_the_valid_rows)",
   "find": "; the rows are a to e on the top half t and f to j on the \"\n                    \"bottom half b\"",
   "replace": "\""
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1508: a kept edit's next is the build only, which the MCP server does not serve (test_edit_layout.AWriteTest.test_its_tell_its_note_and_its_next_the_build, test_mcp_server)",
+  "find": "next=[show, build_step(project)]",
+  "replace": "next=[build_step(project)]"
+ },
+ {
+  "file": "scripts/spark/core/renderers.py",
+  "name": "P1508: a show-layout step has no script, so it prints show-layout.py (test_edit_layout.AWriteTest.test_its_first_next_is_show_layout_and_runs_as_layout_py_with_the_kept_edit)",
+  "find": "\"show-layout\": \"layout.py\", ",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/layout/layout_codes.py",
+  "name": "P1508: the note says the sheet is not rebuilt, as if the picture were stale (test_edit_layout.AWriteTest.test_its_tell_its_note_and_its_next_the_build)",
+  "find": "show-layout draws this edit already; the sheet's files",
+  "replace": "The sheet's files"
  }
 ]

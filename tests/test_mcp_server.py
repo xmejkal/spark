@@ -122,7 +122,9 @@ class SparkSideTest(ScratchStore):
         _, structured, is_error = calls.result_of("edit-layout", given)
         self.assertFalse(is_error)
         self.assertTrue(structured["data"]["tell"].startswith("I kept"))
-        self.assertEqual(structured["next"][0]["op"], "build-board")
+        self.assertEqual([step["op"] for step in structured["next"]], ["show-layout", "build-board"])
+        self.assertIn(structured["next"][0]["op"], calls.ALLOW)  # P1508: the first next is served here, the build is not
+        self.assertNotIn("build-board", calls.ALLOW)
         record = json.loads((Path(given["project"]) / ".spark" / "layout-edits.json").read_text(encoding="utf-8"))
         self.assertEqual(record["surfaces"]["breadboard"]["parts"][0], {"part": "LedRed5mm", "pin": "A", "hole": "19b.f", "turn": 0})
         _, shown, _ = calls.result_of("show-layout", {"project": given["project"]})
