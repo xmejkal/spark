@@ -1,14 +1,15 @@
 # servers/mcp: spark's MCP server and its App (P1302)
 
-A thin second frontend over the core. It serves one tool, `show-layout`, and one resource, `ui://spark/viewer.html`.
+A thin second frontend over the core. It serves two tools, `show-layout` and `edit-layout`, and one resource, `ui://spark/viewer.html`.
 Claude Desktop shows the resource as an App: the breadboard sheet, with Back and Next from step 1, and the name of the
-part or join under the pointer. It is off until you add its entry to Claude Desktop's config. P1394 widens it to the
-whole catalogue by editing `ALLOW` and `APP_FOR` in `spark_mcp/calls.py`. The rules of every call (an absolute `project`, whose leading `~` the server expands, and `svg` set for an App's operation) are `McpRunPolicy` in `spark_mcp/policy.py`.
+part or join under the pointer. `edit-layout` has no App. It is off until you add its entry to Claude Desktop's config. A wider server edits `ALLOW` in `spark_mcp/calls.py` (and `APP_FOR` for an Operation an App draws). The rules of every call (an absolute `project`, whose leading `~` the server expands, and `svg` set for an App's operation) are `McpRunPolicy` in `spark_mcp/policy.py`.
 
 ```mermaid
 flowchart LR
     D[Claude Desktop] -- tools/call show-layout --> S[spark_mcp]
+    D -- tools/call edit-layout --> S
     S --> R[CatalogueRunner] --> L[ShowLayout]
+    R --> E[EditLayout]
     S -- content: the sentence, then the envelope without data.svg --> D
     S -- structuredContent: the whole envelope --> A[the App, viewer.html]
     D -- resources/read --> S
@@ -45,7 +46,7 @@ server another store than the default. The venv stays in the default store whate
 | the entry | absent: off | your Claude Desktop config |
 | `SPARK_HOME` of the server | spark's default store | the entry's `env` |
 | the project | none: each call names `project`; `project` is an absolute path or one that starts with `~` (the form that spark's answers show); a call with none, or a relative one (`.` too), is refused, and the server's working folder is never read. When the checkout this server runs from holds a folder of the relative name that holds `requirements.json`, the refusal's fix names its path | each call |
-| the served tools | `ALLOW` in `calls.py` | code |
+| the served tools, `show-layout` and `edit-layout` | `ALLOW` in `calls.py` | code |
 | the transport | stdio only | code |
 
 ## What a call sends
@@ -54,6 +55,8 @@ One run of `show-layout`, with `svg` set by the server (the listed schema has no
 `structuredContent` is the whole envelope, 25 KB, for the App. Whether Claude Desktop keeps `structuredContent` out of
 Claude's context is checked by a person (the PR's checklist). The App calls no tool and sends nothing to Claude.
 
+`edit-layout` has no App and no sentence: the text is the envelope (about 6 KB), the same in `structuredContent`. Its hints are `readOnlyHint` false and `destructiveHint` true (a write replaces a kept edit, and a clear alone removes them), and its `_meta.ui.visibility` is `["model"]`, so the viewer App cannot run it without Claude (whether Claude Desktop enforces that is unchecked). The client asks the person before it runs, by `readOnlyHint` false, also before a dry run: choose "Allow once", never "Always allow", or a later write runs with no ask. A move that stands has `data.tell`. A refused move is status `problems` with its finding, not an error. A kept move's `next` is the build, which this server does not serve, and its `argv` is the CLI's, with the whole project path, in the person's own chat; Claude Desktop also logs server messages to `~/Library/Logs/Claude/mcp-server-spark.log`, which holds that path and stays on the machine. Call `show-layout` again to see a kept move.
+
 ## When it fails
 
 | What | What you see | The fix |
@@ -61,6 +64,7 @@ Claude's context is checked by a person (the PR's checklist). The App calls no t
 | no venv | Claude Desktop lists the server as failed (expected, and checked in the PO's step); `tools/check_commit.py` says `could not run` for `test_mcp_server` | `sh servers/mcp/setup.sh` |
 | no `mcp` package in the venv | the server exits at once; Desktop's log for it shows `No module named 'mcp'` | `sh servers/mcp/setup.sh` after removing the venv, or `uv pip install --python <venv>/bin/python -r servers/mcp/requirements.txt` |
 | a missing bundle | `resources/read` fails, so the host shows no App; the error names the command | `bun screens/build_app.ts` |
+| a move the place check refuses | a result that is no error, status `problems`, with the finding's sentence and fix. Nothing is written | Claude says it and picks another hole |
 | no project in the call | an error result, `could-not-run`, with a fix that names `project` (and the checkout's folder of that name, when there is one); the App shows it | Claude calls again with `project` |
 | a project that is not built | an error result with the finding's sentence and fix (`not_built`); the App shows them | build the project (`check_spine.py --keep .`) |
 | a store problem (`store_problem`, `breadboard/planned_layout.py`) | an error result with that finding; the App shows it. Untested: it was not reproduced, because `show-layout` on the golden projects never reads the store | the fix in the finding |

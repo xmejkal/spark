@@ -13,7 +13,7 @@ what was checked on 2026-10-03.
 | **espressif-docs** — `npx -y mcp-remote https://mcp.espressif.com/docs` | `datasheet-reader` | `search_espressif_sources`: semantic search over Espressif's official documentation, for facts about the ESP32 itself | **Node 20 or newer** — `mcp-remote` fails on Node 18 with `ReferenceError: File is not defined` | "Espressif Documentation" 3.3.1 answered on Node 24 |
 
 spark's own server, `servers/mcp` (P1302), is not in `.mcp.json`: it is for Claude Desktop, off until you add its entry
-(`servers/mcp/setup.sh` prints it), and it serves one tool, `show-layout`, with the breadboard sheet as an App. See
+(`servers/mcp/setup.sh` prints it), and it serves two tools, `show-layout`, with the breadboard sheet as an App, and `edit-layout`, which moves a part (no App; the client asks you before it runs). See
 [its README](../servers/mcp/README.md).
 
 If `/mcp` shows espressif-docs failing, check which Node your shell starts: `node --version`. With
