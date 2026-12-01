@@ -1207,5 +1207,59 @@ class TheViewBoxTest(unittest.TestCase):
         self.assertEqual([float(number) for number in diagram.view_box(scene)], drawn)
 
 
+class TheResistorIsDrawnAtTrueScaleTest(unittest.TestCase):
+    """P1467 F1 #2093: button-light-xiao as the build draws it (the real chain, an empty store): R1 is spark's drawing of a
+    330 ohm resistor of its family, 96 px to the inch, each lead on its hole; the other parts keep their pictures."""
+
+    @classmethod
+    def setUpClass(cls):
+        text, cls.layout = fixture_svg("button-light-xiao")
+        cls.root = ElementTree.fromstring(text)
+        cls.group = next(group for group in cls.root.findall("svg:g", NS) if group.get("data-part") == "R1" and group.get("class") == "part")
+        cls.inner = next(child for child in cls.group if child.tag == "{%s}g" % NS["svg"])
+
+    def test_r1_is_placed_by_its_pins_at_3_78_px_per_mm_and_the_others_are_not(self):
+        self.assertTrue(self.inner.get("transform").startswith("translate("), self.inner.get("transform"))
+        self.assertIn("scale(3.78 3.78)", self.inner.get("transform"))
+        others = [group for group in self.root.findall("svg:g", NS) if group.get("class") == "part" and group is not self.group]
+        self.assertGreaterEqual(len(others), 3)
+        for group in others:
+            inner = next(child for child in group if child.tag == "{%s}g" % NS["svg"])
+            self.assertNotIn("scale(3.78 3.78)", inner.get("transform") or "", group.get("data-part"))
+
+    def test_its_markup_is_what_the_family_maker_gives_for_330(self):
+        from spark.breadboard import picture_makers
+        made = picture_makers.FamilyPictureMaker().make(picture_makers.PictureRequest(None, "breadboard-top", None, {"value": "330"}))
+        fills = [element.get("fill") for element in self.inner.iter("{%s}rect" % NS["svg"])]
+        self.assertEqual(fills, ["#d6c094", "#ff6600", "#ff6600", "#993300", "#ffcc99"])
+        expected = [element.get("fill") for element in ElementTree.fromstring("<g xmlns='http://www.w3.org/2000/svg'>%s</g>" % made.markup)
+                    .iter("{%s}rect" % NS["svg"])]
+        self.assertEqual(fills, expected)
+
+    def test_each_pin_lands_within_a_millimetre_of_its_pin_dot_and_the_leads_are_six_holes_apart(self):
+        from test_picture_transform import on_the_sheet
+        shape = part_shape_of_family()
+        move = re.match(r"translate\(([-\d.]+) ([-\d.]+)\) rotate\(([-\d.]+) ([-\d.]+) ([-\d.]+)\)", self.group.get("transform"))
+        left, top, turn, cx, cy = (float(number) for number in move.groups())
+        part = placed_part("x", left=left, top=top, rotate=int(turn))
+        dots = {dot.get("data-pin"): (float(dot.get("cx")), float(dot.get("cy"))) for dot in self.root.iter("{%s}circle" % NS["svg"])
+                if dot.get("data-part") == "R1"}
+        self.assertEqual(set(dots), {"1", "2"})
+        for name, (x, y) in shape.pins.items():
+            landed = on_the_sheet(self.inner.get("transform"), part, x, y, (cx, cy))
+            self.assertLess(math.hypot(landed[0] - dots[name][0], landed[1] - dots[name][1]) / (96 / 25.4), 1.0, name)
+        self.assertAlmostEqual(math.hypot(dots["1"][0] - dots["2"][0], dots["1"][1] - dots["2"][1]) / (96 / 25.4), 15.24, delta=0.1)
+
+    def test_its_title_says_330_ohm(self):
+        self.assertIn("330 ohm", self.group.findtext(".//svg:title", namespaces=NS))
+
+
+def part_shape_of_family():
+    """The frame the resistor's drawing is made in."""
+    from spark.breadboard import family_drawings
+    from spark.sourcing import part_families
+    return family_drawings.AxialResistorDrawing().svg(part_families.read_families()["resistor-axial-quarter-watt"], {"ohms": "330"})[1]
+
+
 if __name__ == "__main__":
     unittest.main()

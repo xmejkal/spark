@@ -5,6 +5,9 @@ so a maker that needs a tool, a model or a service, or costs money, is one more 
 
     PictureMakerChain([StoredPictureMaker(), FramePictureMaker()]).first(request)  ->  MadePictureResult(candidate, declines)
 
+A part of a family (P1467 F1) is drawn by `FamilyPictureMaker` from a datasheet's cited facts, at true size, and its candidate
+holds the pins of its drawing.
+
 A picture is drawn in the part's frame (`part_shape`: the part from above, in mm), and spark draws the pads and their
 labels over any picture. The build's order is `BUILD_MAKERS`. It writes no file.
 
@@ -18,19 +21,21 @@ import collections
 import hashlib
 import math
 
-from spark.breadboard import part_pictures, part_shape
+from spark.breadboard import family_drawings, part_pictures, part_shape
 from spark.breadboard.feature_check import FeatureCheck
 from spark.breadboard.features_picture import FeaturesDrawing
 from spark.breadboard.picture_check import PictureCheck
 from spark.breadboard.picture_transform import PictureTransform
 from spark.records import board_records, record_kind, store
+from spark.sourcing import part_families
 
 #: Value: what a maker uses to run: the tools.json entries it calls, the inputs it reads (words), the cost of one run
 #: (None, or a sentence with the price) and whether it runs only on the person's yes.
 MakerUses = collections.namedtuple("MakerUses", "tools inputs cost asks")
 #: Value: what a maker is asked for: the part's record (a part's or a board's), the view, and its frame, a
-#: `part_shape.PartShape` (None when the record holds no frame).
-PictureRequest = collections.namedtuple("PictureRequest", "record view shape")
+#: `part_shape.PartShape` (None when the record holds no frame), and the part's own `attrs` ({"value": "330"}; None when it
+#: has none), which reach a maker that draws a part that has no record (P1467 F1).
+PictureRequest = collections.namedtuple("PictureRequest", "record view shape attrs", defaults=(None,))
 #: Value: a maker's answer: the picture's inner SVG and its viewBox, the maker's name, how near it is to the real part
 #: (`record_kind.LIKENESS`), its credit and its `pins`,
 #: {pin: (x, y)} in the viewBox's mm as `part_pictures.Picture` has them (None for a picture that holds none).
@@ -167,6 +172,59 @@ class FeaturesPictureMaker(PartPictureMaker):
                                 % (len(physical["features"]), record.get("id")))
 
 
+#: Value: which family a part is and its own values (P1467 F1): `family` is the id in data/part-families.json, `parameters` the
+#: values the family's drawing needs, for a circuit's 330 ohm resistor {"ohms": "330"}.
+FamilyChoice = collections.namedtuple("FamilyChoice", "family parameters")
+
+
+class FamilyPictureMaker(PartPictureMaker):
+    """Strategy: spark's drawing of a part from its family (P1467 F1 #2093): a part with no record and a `value` is a
+    resistor of the 1/4 W family (the circuit names no wattage, so `RESISTOR_FAMILY` is assumed, and its credit says so),
+    drawn at true size with its bands (`family_drawings`). It declines a part with a record (no record names a family yet),
+    one with no value, a family or drawing it lacks, a value the drawing cannot draw and a drawing that breaks
+    `PictureCheck`, so the build can always paste what it gives."""
+
+    NAME = "family"
+    RESISTOR_FAMILY = "resistor-axial-quarter-watt"
+
+    def __init__(self, families=None, drawings=None):
+        self._families, self.drawings = families, drawings if drawings is not None else family_drawings.DRAWINGS
+
+    @property
+    def families(self):
+        if self._families is None:
+            self._families = part_families.read_families()
+        return self._families
+
+    def uses(self):
+        return MakerUses((), ("family", "attrs.value"), None, False)
+
+    def make(self, request):
+        if request.record:
+            return Decline(self.NAME, "the record names no family", ())
+        value = (request.attrs or {}).get("value")
+        if value is None:
+            return Decline(self.NAME, "the part has no record and no resistance", ())
+        choice = FamilyChoice(self.RESISTOR_FAMILY, {"ohms": value})
+        family = self.families.get(choice.family)
+        if family is None:
+            return Decline(self.NAME, "no family %s in data/part-families.json" % choice.family, ())
+        if family.drawing not in self.drawings:
+            return Decline(self.NAME, "the family %s names the drawing %r, which spark does not have" % (choice.family, family.drawing), ())
+        try:
+            text, shape = self.drawings[family.drawing]().svg(family, choice.parameters)
+        except ValueError as refused:
+            return Decline(self.NAME, str(refused), ())
+        problems = PictureCheck(shape).problems(text.encode("utf-8"))
+        if problems:
+            return Decline(self.NAME, "the drawing breaks %s at %s" % problems[0][:2], ())
+        picture = part_pictures.read_picture(text)
+        credit = ("spark's drawing of a %s ohm %s, from its datasheet %s. The circuit names no wattage or tolerance, so the "
+                  "family's 1/4 W and its %s tolerance band are assumed."
+                  % (value, family.title, next(iter(family.documents.values()))["version"], family.fact("tolerance_band")))
+        return PictureCandidate(picture.markup, picture.view_box, self.NAME, "near", credit, dict(shape.pins))
+
+
 def _escaped(text):
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -189,10 +247,11 @@ class PictureMakerChain:
 
 
 #: Every maker by its name.
-MAKERS = {"stored": StoredPictureMaker, "frame": FramePictureMaker, "features": FeaturesPictureMaker}
-#: The order the build asks the makers in: a kept picture, then spark's drawing of the measured features (P956), else
-#: the pictogram (P951 makes it a setting).
-BUILD_MAKERS = ("stored", "features")
+MAKERS = {"stored": StoredPictureMaker, "frame": FramePictureMaker, "features": FeaturesPictureMaker,
+          "family": FamilyPictureMaker}
+#: The order the build asks the makers in: a kept picture, then spark's drawing of the part's family (P1467 F1), then of the
+#: measured features (P956), else the pictogram (P951 makes it a setting).
+BUILD_MAKERS = ("stored", "family", "features")
 
 
 #: How far from its hole a picture's pin may lie once the picture is placed by its pins, in mm: the holes lie 2.54 mm
@@ -216,7 +275,7 @@ class MadePartPictures(part_pictures.PartPictures):
             shape = shape_of(record) if record else None
         except part_shape.NotDrawnError:
             return fallback
-        result = self.chain.first(PictureRequest(record or None, BREADBOARD_TOP, shape))
+        result = self.chain.first(PictureRequest(record or None, BREADBOARD_TOP, shape, part.attrs or None))
         if result.candidate:
             made = result.candidate
             refused = self._misplaced(made.pins, part) if made.pins else None
