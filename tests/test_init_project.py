@@ -1069,6 +1069,144 @@ class TheBriefWriteIsOneCommitTest(unittest.TestCase):
         code, text, _ = self._init(root, "--answers", self._answers(root, {"must": [BATTERY]}))
         self.assertEqual((code, self._brief(root)["must"]), (init_project.EXIT_OK, [BATTERY]))
         self.assertIn("  not committed: your change is written, only the commit failed. Git said: the hook says no\n", text)
+
+
+class TheInitOperationTest(unittest.TestCase):
+    """P1419 #2036: init is the Operation `init-project` in the build's table. init_project.py is one run_cli call, a
+    program reaches the same class through CatalogueRunner, and each answer is masked by `paths_privacy`."""
+
+    def _cli(self, home, *argv):
+        """(exit code, stdout, stderr) of init_project.main with `argv`, on the store `home`."""
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(home)}), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = init_project.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_the_catalogue_holds_it_with_its_effects_and_its_mask(self):
+        from spark import operation_catalogue
+        from spark.build.project_init import InitProject
+        from spark.records.paths_privacy import paths_privacy
+        self.assertIs(operation_catalogue.CATALOGUE["init-project"], InitProject)
+        self.assertEqual(InitProject.effects, ("reads", "runs", "writes"))
+        self.assertIs(InitProject.privacy_for, paths_privacy)
+
+    def test_a_program_runs_it_through_the_catalogue_runner_and_gets_the_masked_envelope(self):
+        from spark import operation_catalogue
+        from spark.build.project_init import InitProject
+        from spark.core.catalogue_runner import CatalogueRunner, RunPolicy
+        from spark.core.events import Reporter
+        root, home = a_project(), Path(tempfile.mkdtemp())
+        runner = CatalogueRunner(operation_catalogue.CATALOGUE, operation_catalogue.outside_builder_for, Reporter(), RunPolicy(), "spark-test")
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(home)}):
+            envelope = runner.run("init-project", {"project": str(root)}).envelope
+        self.assertEqual((envelope["op"], envelope["status"]), ("init-project", "ok"))
+        self.assertTrue((root / ".spark" / "rules.json").is_file())
+        self.assertEqual(sorted(envelope["data"]), sorted(InitProject.data_keys))
+        self.assertEqual(envelope["data"]["project"], "<project>")
+        self.assertEqual(envelope["data"]["rails"], ["GND", "MOTOR6V", "SCL", "SDA", "V33"])
+        self.assertIn(".spark/rules.json", envelope["data"]["written"])
+        self.assertIn("wrote rules.json", envelope["notes"])
+
+    def test_json_prints_one_envelope_with_the_notes_and_the_text_keeps_its_lines(self):
+        root, home = a_project(), Path(tempfile.mkdtemp())
+        code, out, err = self._cli(home, "--project", str(root), "--json")
+        envelope = json.loads(out)
+        self.assertEqual((code, envelope["op"], envelope["status"]), (init_project.EXIT_OK, "init-project", "ok"))
+        self.assertIn("wrote project.json", envelope["notes"])
+        self.assertNotIn(str(root.resolve()), out)
+        code, text, _ = self._cli(home, "--project", str(root), "--force")
+        self.assertEqual(code, init_project.EXIT_OK)
+        self.assertTrue(text.startswith("spark init in <project>\n  on your projects list as %r\n" % root.name), text)
+
+    def test_nothing_to_do_is_a_problem_with_its_code_and_exit_1(self):
+        root, home = a_project(), Path(tempfile.mkdtemp())
+        self._cli(home, "--project", str(root))
+        code, out, _ = self._cli(home, "--project", str(root), "--json")
+        envelope = json.loads(out)
+        self.assertEqual((code, envelope["status"], [item["code"] for item in envelope["problems"]]),
+                         (1, "problems", ["nothing_to_do"]))
+
+    def test_a_missing_folder_is_could_not_run_with_the_raw_sentence_on_stderr(self):
+        gone, home = Path(tempfile.mkdtemp()) / "no-such-folder", Path(tempfile.mkdtemp())
+        code, out, err = self._cli(home, "--project", str(gone), "--json")
+        envelope = json.loads(out)
+        self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (init_project.EXIT_COULD_NOT_RUN, ["no_project_folder"]))
+        self.assertEqual(err, "no directory at %s\n" % gone.resolve())
+
+
+class TheDryRunTest(unittest.TestCase):
+    """P1419 (P1143 #1678): `--dry-run` says what init is going to write and writes nothing: no file, no link, no line in
+    .git/info/exclude, no projects list, no commit. Its next is the same run without --dry-run, on the person's yes."""
+
+    BOARD = "firebeetle2-esp32s3"
+    WOULD = [".gitignore", ".spark/project.json", ".spark/rules.json", "AGENTS.md", "CLAUDE.local.md", "CLAUDE.md",
+             "boards/active.json", "package.json"]
+
+    def setUp(self):
+        patcher = mock.patch.dict(os.environ, isolated_env())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.root, _ = a_repository()
+        (self.root / "dist" / "board").mkdir(parents=True)
+        (self.root / "dist" / "board" / "circuit.json").write_text(json.dumps([{"type": "source_net", "source_net_id": "V33", "name": "V33"}]))
+        self.home = Path(tempfile.mkdtemp())
+        (self.home / "rules.md").write_text("# my rules\n")
+        self.answers = Path(tempfile.mkdtemp()) / "answers.json"  # outside the repository, as Claude writes it
+        self.answers.write_text(json.dumps({"goal": "a clock"}))
+        self.argv = ["--project", str(self.root.resolve()), "--board", self.BOARD, "--answers", str(self.answers)]
+
+    _cli = TheInitOperationTest._cli
+
+    @staticmethod
+    def tree(folder):
+        """Each file and link under `folder` with its bytes or its target. Of .git only info/exclude: git refreshes its index on a read."""
+        said = {}
+        for path in sorted(Path(folder).rglob("*")):
+            name = str(path.relative_to(folder))
+            if name.startswith(".git/") and name != ".git/info/exclude":
+                continue
+            said[name] = ("link", os.readlink(path)) if path.is_symlink() else path.read_bytes() if path.is_file() else "folder"
+        return said
+
+    def test_a_dry_run_writes_nothing_and_names_what_a_run_writes_on_a_yes(self):
+        from spark.build.project_init import InitProject
+        before, store_before = self.tree(self.root), self.tree(self.home)
+        code, out, err = self._cli(self.home, *self.argv, "--dry-run", "--json")
+        envelope = json.loads(out)
+        self.assertEqual((code, envelope["status"], err), (init_project.EXIT_OK, "ok", ""))
+        self.assertEqual((self.tree(self.root), self.tree(self.home)), (before, store_before))
+        self.assertEqual(git(self.root, "rev-list", "--all", "--count"), "0")
+        self.assertEqual((envelope["data"]["written"], sorted(envelope["data"]["would_write"]), envelope["data"]["dry_run"]),
+                         ([], self.WOULD, True))
+        for note in ("would be on your projects list as %r" % self.root.name, "would write rules.json",
+                     "would write goal into project.json from answers.json", "would write active.json",
+                     "would write .gitignore with spark's section"):
+            self.assertIn(note, envelope["notes"])
+        self.assertEqual([step["op"] for step in envelope["next"]], ["init-project"])
+        step = envelope["next"][0]
+        self.assertEqual((step["argv"], step["needs_yes"], step["effects"]),
+                         (self.argv[:4] + ["--answers", str(self.answers.resolve())], True, ["reads", "runs", "writes"]))
+        self.assertEqual(InitProject().effects_of({"dry_run": True}), ("reads", "runs"))
+        code, out, _ = self._cli(self.home, *step["argv"], "--json")
+        self.assertEqual((code, sorted(json.loads(out)["data"]["written"])), (init_project.EXIT_OK, self.WOULD))
+
+    def test_the_text_says_it_is_a_dry_run_and_how_to_write(self):
+        code, text, _ = self._cli(self.home, *self.argv, "--dry-run")
+        lines = text.splitlines()
+        self.assertEqual((code, lines[0], lines[-1]), (init_project.EXIT_OK, "spark init in <project> (a dry run: nothing is written)",
+                                                       "to write: run the same command without --dry-run"))
+        self.assertIn("  would link CLAUDE.local.md to your rules in <store>/rules.md, kept out of git", lines)
+        self.assertIn("  would be written and not committed: git does not hold .spark/project.json here, so git cannot take "
+                      "this change back", lines)
+
+    def test_a_dry_run_with_nothing_to_write_is_nothing_to_do(self):
+        self._cli(self.home, "--project", str(self.root))
+        before = self.tree(self.root)
+        code, out, _ = self._cli(self.home, "--project", str(self.root), "--dry-run", "--json")
+        envelope = json.loads(out)
+        self.assertEqual((code, [item["code"] for item in envelope["problems"]], envelope["next"]),
+                         (1, ["nothing_to_do"], []))
+        self.assertEqual(self.tree(self.root), before)
 # --- end MVP ---
 
 

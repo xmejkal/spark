@@ -188,6 +188,13 @@ CASES = [
     Case("init-project-could-not-run-no-directory.txt", "init_project.py", ["--project", "no-such-folder"], 2),
     Case("init-project-could-not-run-tools-file.txt", "init_project.py", ["--project", PROJECT], 2,
          ((".spark/tools.json", "{not json"),)),
+    # --- init-project's envelope (P1419): a run, its dry run, and a refusal after the files ---
+    Case("init-project-ok.json", "init_project.py", ["--project", PROJECT, "--board", BOARD_ID, "--circuit", CIRCUIT, "--json"],
+         0, fresh=True),
+    Case("init-project-ok-dry-run.json", "init_project.py", ["--project", PROJECT, "--board", BOARD_ID, "--circuit", CIRCUIT,
+                                                             "--dry-run", "--json"], 0, fresh=True),
+    Case("init-project-could-not-run-no-board.json", "init_project.py", ["--project", PROJECT, "--board", "no-such-board",
+                                                                         "--json"], 2),
 ]
 
 

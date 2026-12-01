@@ -13,7 +13,7 @@ NextStep holds plain values only, so an event can carry it later.
 
 from spark.bench.board_envelope import look_step
 from spark.bench.image_evidence import evidence_for
-from spark.core.operation import READS, RUNS, WRITES
+from spark.build.project_init import init_step
 from spark.core.result import NextStep
 from spark.firmware.firmware_check import check_step
 from spark.firmware.firmware_scenario import paid_run_step
@@ -37,10 +37,10 @@ PART_PLACEHOLDER = "<part>"
 
 
 def brief_step(project):
-    """The brief step, `init_project.py --answers`: it writes the must lines the person agreed to into the brief, as one
-    commit when git holds it. The person's yes comes first, and then Claude runs it, so it needs no person."""
-    return NextStep("init_project", ["--project", str(whole(project)), "--answers", ANSWERS_PLACEHOLDER], flow_codes.BRIEF_WHY,
-                    (READS, RUNS, WRITES), True, None, store.read_given_env())
+    """The brief step, `init_project.py --answers` (op `init-project`, `project_init.init_step`, P1419): it writes the must
+    lines the person agreed to into the brief, as one commit when git holds it. The person's yes comes first, and then
+    Claude runs it, so it needs no person."""
+    return init_step(whole(project), ANSWERS_PLACEHOLDER, flow_codes.BRIEF_WHY, store.read_given_env())
 
 
 def scenario_steps(project):

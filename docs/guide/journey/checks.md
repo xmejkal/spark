@@ -18,7 +18,7 @@ python3 "$CLAUDE_PLUGIN_ROOT/scripts/init_project.py" --project . --board firebe
 
 <!-- output: run 2026-10-05, spark 0.6.0 -->
 ```text
-spark init in my-gadget
+spark init in <project>
   on your projects list as 'my-gadget'
   merged into rules.json — every answer already in it was kept
   wrote project.json

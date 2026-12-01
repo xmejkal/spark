@@ -2,7 +2,7 @@
  {
   "file": "scripts/spark/build/project_setup.py",
   "name": "--force destroys a hand-filled rules file again",
-  "find": "        if merge:\n            was = json.loads(path.read_text())",
+  "find": "        if merge is not None:\n            was = json.loads(path.read_text())",
   "replace": "        if False:\n            was = json.loads(path.read_text())"
  },
  {
@@ -24,10 +24,10 @@
   "replace": "        elif False:"
  },
  {
-  "file": "scripts/init_project.py",
+  "file": "scripts/spark/build/project_init.py",
   "name": "two built designs block the rules the part records give",
-  "find": "    circuit, ambiguous = (args.circuit, None) if args.circuit else find_circuit(project)\n",
-  "replace": "    circuit, ambiguous = (args.circuit, None) if args.circuit else find_circuit(project)\n    if ambiguous:\n        return EXIT_COULD_NOT_RUN\n"
+  "find": "        circuit, ambiguous = (circuit, None) if circuit else find_circuit(project)\n",
+  "replace": "        circuit, ambiguous = (circuit, None) if circuit else find_circuit(project)\n        if ambiguous:\n            return OperationResult()\n"
  },
  {
   "file": "scripts/spark/build/project_setup.py",
@@ -42,9 +42,9 @@
   "replace": "        missing = []"
  },
  {
-  "file": "scripts/init_project.py",
+  "file": "scripts/spark/build/project_init.py",
   "name": "the unseeded rails read as a clean run",
-  "find": "    return EXIT_COULD_NOT_RUN if ambiguous else EXIT_OK",
-  "replace": "    return EXIT_OK"
+  "find": "[Finding.of(COULD_NOT_RUN, None, ambiguous.code, str(ambiguous).split(\"\\n\", 1)[0])] if ambiguous else []",
+  "replace": "[]"
  }
 ]

@@ -5,7 +5,8 @@ check_spine.py and init_project.py.
 A leaf: it imports nothing of spark but `spark.core.codes`. Each refusal names its code, so an agent decides on the code
 and never on the English sentence (no magic strings, P260). Each stage of the build that does not end ok carries its `code`
 (a `StageEnding` of stages.BUILD_STAGES), a skip too (P936), the design's own when a design error stopped it
-(design_codes); init_project returns a `Refusal` (`spark.core.result`). check_spine.py --json writes a stage's code in its
+(design_codes); init's library returns a `Refusal` (`spark.core.result`), which `project_init.InitProject` answers as
+one Finding (P1419). check_spine.py --json writes a stage's code in its
 entry of `stages` (P936), and the breadboard sheet's `not written` entry's in `kept`. A `Finding.of` takes the fix from
 its code.
 

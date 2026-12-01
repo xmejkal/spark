@@ -537,7 +537,7 @@ class TheBuildAreaTest(unittest.TestCase):
     BUILD = ROOT / "scripts" / "spark" / "build"
     #: The modules of the area, by the names of its page (`areas/build.md`).
     MODULES = ["ai_files", "board_alone_input", "board_engine", "build_board", "build_codes", "build_operations", "build_record",
-               "build_service", "ignore_list", "kept_files", "pour_contact", "project_setup", "requirements_build",
+               "build_service", "ignore_list", "kept_files", "pour_contact", "project_init", "project_setup", "requirements_build",
                "spark_section", "stage_help_table", "stages"]
     #: Each CLI's own top-level functions: `main` alone, since P804 `check_spine.py`'s too (`render` and the keep step moved to
     #: `build_board`). A library function back in a CLI, under any name, fails the check.
@@ -568,7 +568,7 @@ class TheBuildAreaTest(unittest.TestCase):
         code = ("from spark.core.operation import Operation; from spark.build import build_operations as b; "
                 "print(sorted(b.OPERATIONS)); print([op for op, cls in b.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['build-board']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['build-board', 'init-project']", "[]"], run.stderr)
 
     def test_the_build_service_imports_no_subprocess_and_the_plugin_root_is_the_plugin_folder(self):
         # P706: the board file is written in process and `tsci` runs through the engine Adapter, so build_service starts nothing

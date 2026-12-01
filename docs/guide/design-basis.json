@@ -747,6 +747,25 @@
    "network": false
   },
   {
+   "key": "op:init-project",
+   "op": "init-project",
+   "area": "build",
+   "summary": "Create the files every check and reviewer needs, with nothing guessed.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "project",
+    "board",
+    "rails",
+    "unanswered",
+    "written",
+    "would_write",
+    "dry_run"
+   ],
+   "network": false
+  },
+  {
    "key": "op:check-design",
    "op": "check-design",
    "area": "checks",

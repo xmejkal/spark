@@ -4,8 +4,8 @@ Back to [level 1](../README.md). Words are in the [glossary](../glossary.md). Th
 [refactor plan](../refactor-plan.md#appendix-what-moves-where-by-name).
 
 Names real since P706: `BuildService`, `BuildInputs`, `TscircuitEngine`, `BuildResult` (and design's `BoardEmitter`, which
-the build calls in process); since P783 PR 3, `RequirementsBuildService` and `RequirementsBuildResult`; since P804, `BuildBoard` (op `build-board`) and `KeepAsked`. Still proposed: `DiagramConverter` (the renames card), `ProjectSetupService`,
-and the Operation name `init`. The `BuildStage` family (six subclasses,
+the build calls in process); since P783 PR 3, `RequirementsBuildService` and `RequirementsBuildResult`; since P804, `BuildBoard` (op `build-board`) and `KeepAsked`; since P1419, `InitProject` (op `init-project`, not the
+proposed `init`). Still proposed: `DiagramConverter` (the renames card) and `ProjectSetupService`. The `BuildStage` family (six subclasses,
 `BUILD_STAGES`, `goes_on`) was dropped as YAGNI at P706: six methods on one Service are the small version, and a base class
 with one implementation per stage waits for a second implementation of a stage.
 
@@ -20,7 +20,7 @@ a new project with the files every check and reviewer needs.
 | Operation | CLI | Effects |
 |---|---|---|
 | `build-board` | `check_spine.py requirements.json`, `--keep DIR`, `--sim-dir`, `--firmware` (since P804 the Operation `BuildBoard` over `RequirementsBuildService`, which `check_spine.main` hands to `run_cli`) | reads, runs `tsci` and the diagram converter, writes the kept build and, with `--keep`, the breadboard sheet |
-| `init` | `init_project.py --project --board --circuit --force` (`init_project.main`) | reads, writes the project's files |
+| `init-project` | `init_project.py --project --board --circuit --force --answers --dry-run` (since P1419 the Operation `InitProject`, which `init_project.main` hands to `run_cli`) | reads, runs git, writes the project's files and the projects list; a dry run reads and runs git only |
 
 ### Its components
 
@@ -35,6 +35,7 @@ a new project with the files every check and reviewer needs.
 | `build/kept_files.py` | the files `--keep` writes into DIR and what an earlier build left there (P705), and since P804 the keep step `keep_all(stages, workdir, KeepAsked, exporter)`. `kept_` means what a run keeps between runs, as breadboard's `kept_moves.py` |
 | `build/build_record.py` | the Store `BuildRecordStore` of a project's last build, `.spark/build.json` (P825): its status, its stages, the requirements file and its sha256, and the time. `kept_files.keep_build_record` writes it when `--keep` names a project folder with a requirements file, and `flow.py show` reads it |
 | `build/project_setup.py` | `init_project.py`'s library (P705); later `ProjectSetupService` |
+| `build/project_init.py` | `InitProject` (P1419): init's run in today's order over `project_setup`, `AiFiles`, `IgnoreList` and `record_home`, its dry run, and `init_step`, the flow's brief step |
 | `build/build_codes.py` | the leaf of codes (P701): one per stage that stops the build and per refusal of init. A `Stage` carries a `code` (a design error's own when one stopped it), and `project_setup`'s `why_project_refused`, `why_board_refused` and `find_circuit` return a `Refusal`. Only the sheet's `not written` entry in `kept` writes its code |
 | `build/ai_files.py` | `AiFiles`, moved as is (P705) |
 | `build/board_alone_input.py` | `read_board_alone`, `make_converter_input`, `BoardAloneResult` and `NETLIST`: the converter's input for a board-only build, moved out of `records/onboard_parts.py` in P708 |
