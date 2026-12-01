@@ -1,7 +1,7 @@
 """
 The perfboard's member of the layout library's `SurfaceKind` (P1500, P1359 S2): it reads the board's part record, then the
-project's build, makes the surface, plans each part on its pads (`PerfboardPlanner`; no join yet) and gives the scene through
-the layout area's `JsonScene`. `layout.kind_for` holds it in `SURFACE_KINDS`, so `show-layout` and `edit-layout` reach it from
+project's build, makes the surface, plans each part on its pads and each point's solder trails (`PerfboardPlanner`), checks the trails with the
+same-pins check (`DrawnNets`) and gives the scene through the layout area's `JsonScene`. `layout.kind_for` holds it in `SURFACE_KINDS`, so `show-layout` and `edit-layout` reach it from
 a surface id.
 """
 
@@ -9,13 +9,13 @@ import collections
 
 from pathlib import Path
 
-from spark.breadboard import drawing, planned_layout
+from spark.breadboard import drawing, drawing_match, planned_layout
 from spark.breadboard.pixels import round_px
 from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
 from spark.layout.json_scene import JsonScene
-from spark.layout.layout_codes import UNKNOWN_SURFACE, LayoutError
+from spark.layout.layout_codes import NOT_JOINED, UNKNOWN_SURFACE, LayoutError
 from spark.layout.layout_edits import read_layout_edits
 from spark.layout.surface_kind import SurfaceKind
 from spark.perfboard import perfboard_codes as words
@@ -30,8 +30,9 @@ from spark.sourcing import part_records
 #: (`planned_layout.Read`).
 BoardRead = collections.namedtuple("BoardRead", "ref board build")
 #: Value: a perfboard's plan: the `read`, the part edits of the surface (each of which the plan refuses), the `layout` (a
-#: SceneLayout, None when the plan stopped), what `stopped` it (a LayoutError, else None) and the `geometry` the parts were laid on.
-PerfboardPlan = collections.namedtuple("PerfboardPlan", "read edits layout stopped geometry")
+#: SceneLayout, None when the plan stopped), what `stopped` it (a LayoutError, else None), the `geometry` the parts were laid on
+#: and `differs`, each end the trails join differently from the points ([DrawingDiffersResult], P1501; () when none).
+PerfboardPlan = collections.namedtuple("PerfboardPlan", "read edits layout stopped geometry differs", defaults=((),))
 NAME = "perfboard"
 
 
@@ -69,10 +70,12 @@ class PerfboardSurfaceKind(SurfaceKind):
         edits = read_layout_edits(project) if edits is None else edits
         try:
             geometry, catalog = planned_layout.load_part_inputs(read.build)
-            layout = self.planner.plan(read.board, geometry, catalog)
+            points = read.build.steps.points
+            layout = self.planner.plan(read.board, geometry, catalog, points)
+            differs = drawing_match.DrawnNets(layout.parts, layout.joins, geometry).differences(points, catalog)
         except LayoutError as stopped:
             return PerfboardPlan(read, edits.parts_of(read.ref.id), None, stopped, None)
-        return PerfboardPlan(read, edits.parts_of(read.ref.id), layout, None, geometry)
+        return PerfboardPlan(read, edits.parts_of(read.ref.id), layout, None, geometry, tuple(differs))
 
     def scene(self, read, plan, all_holes, svg):
         surface = {"id": read.ref.id, "kind": read.ref.kind, "record": read.ref.record}
@@ -84,9 +87,11 @@ class PerfboardSurfaceKind(SurfaceKind):
         return data
 
     def findings(self, plan):
-        """A plan that stopped: a problem when a part has no place (the board has no room), else could-not-run."""
+        """A plan that stopped: a problem when a part has no place (the board has no room), else could-not-run. Else one problem
+        for each end the trails join differently from the points: an end with no trail is `no_trail`, any other keeps its code."""
         if not plan.stopped:
-            return []
+            return [Finding.of(PROBLEMS, found.subject, words.NO_TRAIL if found.code == NOT_JOINED else found.code, found.why)
+                    for found in plan.differs]
         stopped = plan.stopped
         fix = words.PLAN_STOPPED_FIX
         if stopped.code == drawing.NO_DRAWING_FACT and stopped.record:
@@ -102,7 +107,7 @@ class PerfboardSurfaceKind(SurfaceKind):
                 for edit in plan.edits}
 
     def notes(self, plan):
-        return [{"subject": plan.read.ref.id, "code": words.NOT_JOINED_YET, "sentence": words.NOT_JOINED_YET_SENTENCE}]
+        return []
 
     def assumptions(self, plan):
         return list(words.ASSUMPTIONS)

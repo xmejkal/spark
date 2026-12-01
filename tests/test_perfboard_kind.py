@@ -1,8 +1,8 @@
 """
-P1500 S1b PR 1, P1359 S2 PR 2: the perfboard as a `SurfaceKind`. `show-layout --surface perfboard` places each part of the
-build on the pads as data: its holes, no join, a step for the board and one for each part, the note that no join is planned
-and the four assumptions. A part edit on it is refused (`edit_not_kept`), a plan that stops is a problem or could-not-run,
-a project not built is refused, the breadboard build is not stopped by its entry, and a board whose record is gone is
+P1500 S1b PR 1, P1359 S2 PR 2, P1501 S3a: the perfboard as a `SurfaceKind`. `show-layout --surface perfboard` places each part of
+the build on the pads as data, and joins each point by solder trails: its holes and joins, a step for the board, one for each
+part and one for each trail, the same-pins check (`no_trail` is a problem) and the six assumptions. A part edit on it is
+refused (`edit_not_kept`), a plan that stops is a problem or could-not-run, a project not built is refused, the breadboard build is not stopped by its entry, and a board whose record is gone is
 refused, not crashed on.
 
     SPARK_HOME=<scratch> python3 -m unittest tests.test_perfboard_kind
@@ -68,10 +68,11 @@ class TheShowTest(unittest.TestCase):
         cls.envelope = json.loads(out)
         cls.data = cls.envelope["data"]
 
-    def test_each_part_of_the_build_is_on_its_pads_with_no_join(self):
+    def test_each_part_of_the_build_is_on_its_pads_and_each_connection_has_a_trail(self):
         data = self.data
         self.assertEqual((self.code, self.envelope["status"]), (0, "ok"))
-        self.assertEqual((len(data["holes"]), data["joins"], data["edits"]), (1004, [], []))
+        self.assertEqual((len(data["holes"]), len(data["joins"]), data["edits"]), (1004, 5, []))
+        self.assertEqual([(join["kind"], join["step"]) for join in data["joins"]], [("bare-wire", number) for number in range(6, 11)])
         self.assertEqual([part["id"] for part in data["parts"]], ["board", "TactileButton", "LedRed5mm", "R1"])
         taken = {hole["name"]: hole["taken_by"] for hole in data["holes"]}
         self.assertEqual((taken["a1"], taken["a12"], taken["d19"], taken["a28"]),
@@ -82,30 +83,33 @@ class TheShowTest(unittest.TestCase):
     def test_the_surface_is_the_one_with_its_record_and_each_part_has_its_step_after_the_perfboard_s(self):
         self.assertEqual(self.data["surface"], {"id": "perfboard", "kind": "perfboard", "record": RECORD_ID})
         steps = self.data["steps"]
-        self.assertEqual([step["number"] for step in steps], [1, 2, 3, 4, 5])
+        self.assertEqual([step["number"] for step in steps], list(range(1, 11)))
         self.assertEqual(steps[0]["words"], (
             "Lay the perfboard ProtoBoard Pro - Double Sided (100x75mm) (dfrobot-fit0193) on the bench, front face up: "
             "rows a to z from the top, columns 1 to 36 from the left."))
         self.assertEqual(steps[2]["words"], "Put TactileButton on the perfboard, its pins on the pads a12, a15, c12, c15.")
         self.assertEqual([(part["id"], part["step"], {pin["step"] for pin in part["pins"]}) for part in self.data["parts"]],
                          [("board", 2, {2}), ("TactileButton", 3, {3}), ("LedRed5mm", 4, {4}), ("R1", 5, {5})])
+        self.assertEqual(steps[5]["words"], "Solder a trail on the back face from pad a12 (TactileButton A) to pad d10 (board D3), "
+                                            "turning at pads a11, d11. Lay a tinned wire under it.")
 
     def test_the_scene_meets_the_schema_and_lists_the_other_surface(self):
         self.assertEqual(schema_errors(self.data, surface_kind.SCENE_SCHEMA), [])
         self.assertEqual(self.data["surfaces"], ["breadboard"])
 
-    def test_the_note_says_no_join_is_planned_and_the_assumptions_are_four(self):
-        self.assertEqual([note["code"] for note in self.envelope["notes"]], ["not_joined_yet"])
-        self.assertIn("no same-pins check ran", self.envelope["notes"][0]["sentence"])
-        self.assertEqual(len(self.envelope["assumptions"]), 4)
+    def test_there_is_no_note_and_the_assumptions_are_six(self):
+        self.assertNotIn("notes", self.envelope)
+        self.assertEqual(len(self.envelope["assumptions"]), 6)
         self.assertIn("a body's size is its drawing's box", self.envelope["assumptions"][3])
+        self.assertIn("a trail may run beside a pad of another point", self.envelope["assumptions"][4])
+        self.assertIn("a longer trail, and every ground, power or unknown trail, is a bare wire", self.envelope["assumptions"][5])
 
-    def test_the_text_view_lists_each_part_on_its_pads(self):
+    def test_the_text_view_lists_each_part_on_its_pads_and_each_trail(self):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard"])
         self.assertEqual(code, 0)
-        self.assertIn("perfboard: 4 parts, 0 joins, 40 holes taken", out)
+        self.assertIn("perfboard: 4 parts, 5 joins, 118 holes taken", out)
         self.assertIn("  TactileButton, not turned: 1.l in a12, 2.l in c12, 1.r in a15, 2.r in c15", out)
-        self.assertIn("no join is planned on a perfboard yet", out)
+        self.assertIn("  step 6, TactileButton A to board D3: a12, a11, b11, c11, d11, d10", out)
 
     def test_with_svg_the_picture_holds_the_board_its_parts_and_a_dot_on_each_pin(self):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--svg", "--json"])
@@ -115,7 +119,7 @@ class TheShowTest(unittest.TestCase):
         self.assertTrue(data["svg"].startswith("<svg"))
         self.assertEqual(data["svg"].count('class="part"'), 4)
         self.assertEqual(data["svg"].count("data-pin="), 40)
-        self.assertNotIn("data-step", data["svg"])
+        self.assertEqual(data["svg"].count("data-step="), 5)
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
 
     def test_the_breadboard_scene_of_the_same_project_lists_the_perfboard(self):
@@ -197,6 +201,29 @@ class TheUnbuiltProjectTest(unittest.TestCase):
     def test_a_missing_record_is_named_before_the_unbuilt_project(self):
         code, out, _ = run_cli(["show", "--project", str(self.empty_project(with_record=False)), "--surface", "perfboard", "--json"])
         self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "no_such_part"))
+
+
+class TheCrowdedBoardTest(unittest.TestCase):
+    """A board of 31 by 10 pads: every part fits, and one connection has no way of pads left."""
+
+    @classmethod
+    def setUpClass(cls):
+        project = project_with_a_perfboard()
+        record_path = project / "parts" / (RECORD_ID + ".json")
+        record = json.loads(record_path.read_text())
+        record.pop("body_mm", None)
+        record["facts"]["holes"]["value"] = {"grid": dict(record["facts"]["holes"]["value"]["grid"], columns=31, rows=10), "rails": []}
+        record_path.write_text(json.dumps(record))
+        cls.code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
+        cls.envelope = json.loads(out)
+
+    def test_a_connection_with_no_way_is_the_problem_no_trail_and_the_rest_is_drawn(self):
+        self.assertEqual((self.code, self.envelope["status"]), (1, "problems"))
+        found, = self.envelope["problems"]
+        self.assertEqual((found["code"], found["subject"]), ("no_trail", "TactileButton A"))
+        self.assertIn("an insulated wire on the back face", found["fix"])
+        self.assertEqual(len(self.envelope["data"]["joins"]), 4)
+        self.assertEqual(len(self.envelope["data"]["parts"]), 4)
 
 
 class TheStoppedPlanTest(unittest.TestCase):
