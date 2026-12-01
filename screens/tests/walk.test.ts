@@ -16,43 +16,43 @@ describe("the walk of button-light-xiao's scene", () => {
     expect(joinsAt(scene, 1)).toEqual([]);
     expect(wordsAt(scene, 1)).toBe("Put the board in the breadboard, each pin in its own row.");
   });
-  test("step 4 shows three parts and no wire: R1 waits for its second leg", () => {
-    expect(partsAt(scene, 4)).toEqual(["board", "TactileButton", "LedRed5mm"]);
+  test("step 4 shows R1 whole and no wire: a resistor's legs go in together (P1503)", () => {
+    expect(partsAt(scene, 4)).toEqual(["board", "TactileButton", "LedRed5mm", "R1"]);
     expect(joinsAt(scene, 4)).toEqual([]);
   });
   test("step 7 shows the wires of steps 5 to 7", () => {
     expect(joinsAt(scene, 7)).toEqual([5, 6, 7]);
   });
-  test("the last step, 10, shows everything", () => {
-    expect(partsAt(scene, 10)).toEqual(["board", "TactileButton", "LedRed5mm", "R1"]);
-    expect(joinsAt(scene, 10)).toEqual([5, 6, 7, 8, 9]);
-    expect(wordsAt(scene, 10)?.startsWith("Put R1 ")).toBe(true);
+  test("the last step, 9, shows everything", () => {
+    expect(partsAt(scene, 9)).toEqual(["board", "TactileButton", "LedRed5mm", "R1"]);
+    expect(joinsAt(scene, 9)).toEqual([5, 6, 7, 8, 9]);
+    expect(wordsAt(scene, 4)?.startsWith("Put R1 ")).toBe(true);
   });
-  test("Back and Next stay inside steps 1 to 10", () => {
+  test("Back and Next stay inside steps 1 to 9", () => {
     expect(stepFrom(scene, 1, -1)).toBe(1);
     expect(stepFrom(scene, 1, 1)).toBe(2);
-    expect(stepFrom(scene, 9, 1)).toBe(10);
-    expect(stepFrom(scene, 10, 1)).toBe(10);
+    expect(stepFrom(scene, 8, 1)).toBe(9);
+    expect(stepFrom(scene, 9, 1)).toBe(9);
   });
   test("a step the scene does not hold has no words", () => {
-    expect(wordsAt(scene, 11)).toBeNull();
+    expect(wordsAt(scene, 10)).toBeNull();
   });
 });
 
 describe("what each element of R1 shows (P1464)", () => {
-  test("its pin 1 dot shows from step 4, its pin 2 dot from step 10", () => {
+  test("both its pin dots show from step 4, where both legs go in (P1503)", () => {
     expect(isShown(scene, 4, "R1", "1")).toBe(true);
     expect(isShown(scene, 3, "R1", "1")).toBe(false);
-    expect(isShown(scene, 9, "R1", "2")).toBe(false);
-    expect(isShown(scene, 10, "R1", "2")).toBe(true);
+    expect(isShown(scene, 3, "R1", "2")).toBe(false);
+    expect(isShown(scene, 4, "R1", "2")).toBe(true);
   });
-  test("its body, caption and pad labels show from step 10, with the last leg", () => {
-    expect(isShown(scene, 9, "R1")).toBe(false);
-    expect(isShown(scene, 10, "R1")).toBe(true);
+  test("its body, caption and pad labels show from step 4, with the legs", () => {
+    expect(isShown(scene, 3, "R1")).toBe(false);
+    expect(isShown(scene, 4, "R1")).toBe(true);
   });
   test("a pin the scene does not hold is not shown", () => {
-    expect(isShown(scene, 10, "R1", "3")).toBe(false);
-    expect(isShown(scene, 10, "nobody", "1")).toBe(false);
+    expect(isShown(scene, 9, "R1", "3")).toBe(false);
+    expect(isShown(scene, 9, "nobody", "1")).toBe(false);
   });
 });
 
@@ -107,13 +107,7 @@ describe("what show() shows of R1 at each step", () => {
   test("step 3 hides all of R1", () => {
     expect(new Set(at(3))).toEqual(new Set(["hidden"]));
   });
-  test("steps 4 and 9 show only R1's pin 1 dot", () => {
-    for (const n of [4, 9]) {
-      const result = at(n);
-      r1.forEach((f, i) => expect(result[i]).toBe(f.dataset.pin === "1" ? "shown" : "hidden"));
-    }
-  });
-  test("step 10 shows everything of R1", () => {
-    expect(new Set(at(10))).toEqual(new Set(["shown"]));
+  test("steps 4 and 9 show everything of R1: both legs go in at 4", () => {
+    for (const n of [4, 9]) expect(new Set(at(n))).toEqual(new Set(["shown"]));
   });
 });

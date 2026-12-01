@@ -28,7 +28,7 @@ until that build.
 | `svg` | The picture's text, with `--svg` only: byte for byte the sheet's `breadboard.svg` after the next build. |
 | `edits` | `[{part, pin, hole, turn, kept}]`, the layout record's part edits of the surface in its order (L3). `kept` is `true` or `false`, and `null` when the plan stopped. `[]` with no record. |
 
-A pin's `step` (P1464) is the number of the first step that puts that pin in: a resistor's two legs go in at two steps, and every pin of another part has the part's step. With no such step it is `null`, never filled from the part's.
+A pin's `step` (P1464) is the number of the first step that puts that pin in: a resistor's two legs go in together, at one step (P1503), and so carry the same step, unless a leg bound for a rail has its own step and jumper; every pin of another part has the part's step. With no such step it is `null`, never filled from the part's.
 
 With `--holes all`, a hole under a part's body has `taken_by` `{"part": ID, "body": true}` (P1237 L2); the default
 call leaves those holes out.

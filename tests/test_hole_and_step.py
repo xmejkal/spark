@@ -17,6 +17,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard.drawing import BreadboardHoleLedger, WokwiGeometry  # noqa: E402
 from spark.breadboard.spacing import BodyBox, LegsClear  # noqa: E402
+from spark.breadboard import bench_changes  # noqa: E402
+from spark.breadboard.wiring_steps import BreadboardSteps, StepPoint, number_seats  # noqa: E402
+from test_breadboard_steps import BUTTON_LIGHT, board, numbered, pin, resistor  # noqa: E402
 from test_edit_layout import copied, run_cli  # noqa: E402
 
 GEOMETRY = WokwiGeometry.load()
@@ -100,6 +103,46 @@ class TheLedsPinAIsNeverWalledInTest(unittest.TestCase):
             if NOT_DRAWN in shown(project)["svg"]:
                 undrawn.append(hole)
         self.assertEqual(undrawn, [])
+
+
+class AResistorsLegsGoInTogetherTest(unittest.TestCase):
+    """P1503 (#2137): "A resistor's legs go in together, so both ends belong in step 4." (the PO)"""
+
+    def test_both_legs_of_r1_are_step_4_and_no_step_starts_with_end_2(self):
+        self.assertEqual(numbered(*BUTTON_LIGHT)[3],
+                         "4. Put R1 (330Ω in series with Led A), end 1, in a free row, and end 2, in the row of Led A.")
+        self.assertEqual(len(numbered(*BUTTON_LIGHT)), 8)
+
+    def test_the_numbering_gives_both_legs_one_number_and_the_next_step_does_not_count_it(self):
+        numbers = [(number, seated.subject.name) for number, seated in BreadboardSteps(*BUTTON_LIGHT).numbered_seats()
+                   if getattr(seated.subject, "name", "").startswith("R1")]
+        self.assertEqual(numbers, [(4, "R1 end 1"), (4, "R1 end 2")])
+        self.assertEqual(max(number for number, _ in BreadboardSteps(*BUTTON_LIGHT).numbered_seats()), 8)
+
+    def test_a_leg_that_goes_to_a_rail_keeps_a_step_and_a_jumper_of_its_own(self):
+        points = [StepPoint([board("GND"), pin("Btn", "B"), resistor("R1", 2)], None, True),
+                  StepPoint([pin("Led", "A"), resistor("R1", 1)], None, False)]
+        numbers = [(number, seated.subject.name) for number, seated in BreadboardSteps([], points).numbered_seats()]
+        self.assertEqual(numbers, [(1, "board GND"), (2, "Btn B"), (3, "R1 end 2"), (4, "R1 end 1")])
+
+    def test_the_sheet_of_xiao_has_nine_steps_and_both_pins_of_r1_carry_step_4(self):
+        project = copied("button-light-xiao")
+        scene = shown(project)
+        self.assertEqual([step["number"] for step in scene["steps"]], list(range(1, 10)))
+        self.assertIn("end 1, in a free row, and end 2, in the row of LedRed5mm A", scene["steps"][3]["words"])
+        r1 = next(part for part in scene["parts"] if part["id"] == "R1")
+        self.assertEqual([(one["pin"], one["step"]) for one in r1["pins"]], [("1", 4), ("2", 4)])
+        self.assertEqual([join["step"] for join in scene["joins"]], [5, 6, 7, 8, 9])
+
+    def test_a_jumper_after_the_second_leg_keeps_the_color_of_the_number_the_drawing_gave_it(self):
+        points = [StepPoint([pin("Led", "A"), resistor("R1", 1)], None, False),
+                  StepPoint([board("D3"), pin("Btn", "A"), resistor("R1", 2)], None, False)]
+        seated = BreadboardSteps(["board", "Btn", "Led"], points).anchored()
+        numbers = {seat.subject.name: number for number, seat in number_seats(seated)
+                   if getattr(seat.subject, "name", "") in ("R1 end 2", "board D3")}
+        self.assertEqual(numbers, {"R1 end 2": 4, "board D3": 5})
+        jumper = next(step for step in bench_changes.describe(seated, {5: "green"}) if step.color)
+        self.assertEqual((jumper.source, jumper.color), ("board D3", "green"))
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@
 
 ### Steps
 
-One connection per step. The board's pins take the rows beside them, so a board pin always gets a jumper.
+One connection per step (a resistor's two legs go in together). The board's pins take the rows beside them, so a board pin always gets a jumper.
 
 1. Put the board in the breadboard, each pin in its own row.
 2. Put L9110sModule in the breadboard, each pin in its own row.

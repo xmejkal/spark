@@ -314,7 +314,8 @@ class BreadboardPlanner:
         """Each part placed in step order, then each resistor with a leg in the row it joins, then each jumper."""
         ledger = BreadboardHoleLedger(self.geometry.surface)
         self.placement.reserve_first(ledger)
-        seated = list(steps.anchored())
+        numbered = steps.numbered_seats()
+        seated = [one for _, one in numbered]
         placed, spacing = {}, BodySpacing(self.geometry)
         for step in seated:
             if step.act == wiring_steps.PLACE:
@@ -327,7 +328,7 @@ class BreadboardPlanner:
                                          self.geometry.surface.pitch))
         parts_only = BreadboardHoleLedger(self.geometry.surface, ledger.taken)
         groups, jumpers = {}, []
-        for number, step in enumerate(seated, 1):
+        for number, step in numbered:
             end = step.subject
             if not step.jumper:
                 continue
@@ -524,17 +525,17 @@ class StepHoles:
 
     @classmethod
     def of(cls, layout, steps):
-        """The holes of `steps` (a BreadboardSteps) as `layout` draws them, numbered as `steps.numbered()` numbers them."""
+        """The holes of `steps` (a BreadboardSteps) as `layout` draws them, numbered as `steps.numbered()` numbers them; a resistor's two legs are one step (P1503)."""
         placed = {part.id: part for part in layout.parts}
         jumpers = {jumper.step: jumper for jumper in layout.jumpers}
         words = {}
-        for number, seated in enumerate(steps.anchored(), 1):
+        for number, seated in steps.numbered_seats():
             part = find_part_put_in(seated)
             if part in placed and seated.act == wiring_steps.PLACE:
                 words[number] = cls._span(placed[part].holes.values())
             elif part in placed:
                 hole = placed[part].holes.get(find_pin_put_in(seated))
-                words[number] = hole_label(hole) if hole else None
+                words[number] = " and ".join(filter(None, [words.get(number), hole_label(hole) if hole else None])) or None
             if number in jumpers:
                 words[number] = ", then ".join(filter(None, [words.get(number),
                     "from %s to %s" % (hole_label(jumpers[number].one), hole_label(jumpers[number].other))]))
