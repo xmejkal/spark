@@ -213,6 +213,9 @@ How to read this page:
 - `op:edit-layout`
   - Effects: writes. Data keys: scene, edit, changed, tell, written.
   - Summary: move or turn one part on the project's breadboard, or put it back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237)
+- `op:add-surface`
+  - Effects: writes. Data keys: surface, tell, written.
+  - Summary: add a board of holes to the project's layout record as a surface, from the id of its part record: run with --dry-run first, its next is the exact write (P1500)
 
 ### firmware
 

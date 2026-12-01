@@ -139,7 +139,9 @@ class TheRefusalsTest(unittest.TestCase):
         project = project_with_a_perfboard()
         plain = Path(tempfile.mkdtemp()) / "button-light"
         shutil.copytree(DATA / "breadboard" / "button-light", plain)
-        read = lambda folder: planned_layout.read_build(folder / "requirements.json")
+        def read(folder):
+            return planned_layout.read_build(folder / "requirements.json")
+
         planned = planned_layout.plan_in(read(project), project)
         before = planned_layout.plan_in(read(plain), plain)
         self.assertEqual(planned.planned.stopped, None)

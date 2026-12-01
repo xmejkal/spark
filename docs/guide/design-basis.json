@@ -823,6 +823,21 @@
    "network": false
   },
   {
+   "key": "op:add-surface",
+   "op": "add-surface",
+   "area": "layout",
+   "summary": "add a board of holes to the project's layout record as a surface, from the id of its part record: run with --dry-run first, its next is the exact write (P1500)",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "surface",
+    "tell",
+    "written"
+   ],
+   "network": false
+  },
+  {
    "key": "op:check-firmware",
    "op": "check-firmware",
    "area": "firmware",
