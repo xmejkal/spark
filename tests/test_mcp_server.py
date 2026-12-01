@@ -95,6 +95,10 @@ class HttpTransportSettingsTest(unittest.TestCase):
         self.assertEqual(HttpTransportSettings().allowed_hosts(), loopback)
         self.assertEqual(HttpTransportSettings(allowed_hosts=("a.example", "b.example")).allowed_hosts(), loopback + ["a.example", "b.example"])
 
+    def test_the_local_url_follows_the_host_with_brackets_for_ipv6(self):
+        self.assertEqual(HttpTransportSettings(host="::1", port=4000, secret="abc").local_url(), "http://[::1]:4000/abc/mcp")
+        self.assertEqual(HttpTransportSettings(host="localhost", port=4000, secret="abc").local_url(), "http://localhost:4000/abc/mcp")
+
     def test_the_urls(self):
         settings = HttpTransportSettings(port=4000, secret="abc")
         self.assertEqual(settings.local_url(), "http://127.0.0.1:4000/abc/mcp")
@@ -409,8 +413,10 @@ class HttpRoundTripTest(unittest.TestCase):
         env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"))
         cls.log = Path(cls.store.name) / "server.stderr"
         with open(cls.log, "w") as stderr:
-            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--port", str(cls.port), "--allow-host", cls.TUNNEL],
-                                           stdout=subprocess.DEVNULL, stderr=stderr, text=True, env=env, cwd=str(ROOT))
+            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--port", str(cls.port), "--allow-host", cls.TUNNEL,
+                                            "--log-level", "info"],  # info prints uvicorn's access lines, if the access log were on
+                                           stdout=stderr, stderr=stderr,  # uvicorn's access lines go to stdout
+                                           text=True, env=env, cwd=str(ROOT))
         cls.wait_until_up()
         cls.start_lines = cls.log.read_text().splitlines()
         match = re.search(r"Local URL: (\S+)", cls.start_lines[0]) if cls.start_lines else None
@@ -498,11 +504,9 @@ class HttpRoundTripTest(unittest.TestCase):
         env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"))
         port = free_port()
         said = subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--host", "0.0.0.0", "--port", str(port)],
-                              capture_output=True, text=True, timeout=60, env=env, cwd=str(ROOT))
+                              capture_output=True, text=True, timeout=20, env=env, cwd=str(ROOT))  # a server that binds anyway never exits: the timeout fails the test
         self.assertEqual(said.returncode, 2)
         self.assertIn("binds only to 127.0.0.1", said.stderr)
-        with self.assertRaises(OSError):
-            socket.create_connection(("127.0.0.1", port), timeout=1).close()
 
 
 class SetupTest(unittest.TestCase):

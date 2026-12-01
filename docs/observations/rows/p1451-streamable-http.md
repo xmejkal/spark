@@ -15,3 +15,8 @@ Card: [P1451 #2076](https://github.com/xmejkal/spark/issues/2076). This file hol
 | 9 | Whether claude.ai shows the viewer on protocol 2026-07-28 and asks before `edit-layout` | plan | raised | fixed: stays unchecked until the PO's try (README says so) |
 | 10 | A call runs at a time (`call_tool` is synchronous) | plan | raised | dropped because it is acceptable for one person |
 | 11 | test changes | build | acted | none: no existing assertion changed; `tests/test_mcp_server.py` only gained two classes and an import |
+| 12 | review: test 9 cannot catch `access_log=True` while `log_level` is warning | review | acted | a hidden `--log-level` (tests only); the class starts the server at info. Proven by hand: the mutant fails `test_the_server_logs_nothing_with_the_secret_path_and_prints_it_once`, then reverted |
+| 13 | review: `local_url()` always printed 127.0.0.1 | review | acted | built from `self.host`, brackets for ::1; `test_the_local_url_follows_the_host_with_brackets_for_ipv6` |
+| 14 | review: README said a Host rewritten to 127.0.0.1 passes | review | acted | it must carry the port (`127.0.0.1:<port>`); a Host with no port gets 421 |
+| 15 | review: README said "127.0.0.1 only" | review | acted | "loopback only (127.0.0.1, localhost, ::1)" |
+| 16 | review: test 10's "nothing listens" probe was always true, the mutant was caught only after 60 s | review | acted | the probe is gone and the timeout is 20 s; a server that binds anyway fails by timeout |

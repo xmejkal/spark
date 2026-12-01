@@ -37,7 +37,8 @@ class HttpTransportSettings:
         return list(LOOPBACK_ORIGINS)
 
     def local_url(self):
-        return "http://127.0.0.1:%d%s" % (self.port, self.path)
+        host = "[%s]" % self.host if ":" in self.host else self.host
+        return "http://%s:%d%s" % (host, self.port, self.path)
 
     def connector_url(self, host):
         return "https://%s%s" % (host, self.path)

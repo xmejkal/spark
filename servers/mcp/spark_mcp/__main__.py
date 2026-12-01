@@ -53,7 +53,7 @@ async def serve_stdio():
         await server.run(read, write, server.create_initialization_options())
 
 
-def serve_http(settings):
+def serve_http(settings, log_level="warning"):
     """Serve the same server over Streamable HTTP on the loopback address, at the secret path. The access log stays off,
     because it prints the path."""
     security = TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=settings.allowed_hosts(),
@@ -63,7 +63,7 @@ def serve_http(settings):
     for host in settings.extra_hosts:
         print("Connector URL for claude.ai: %s" % settings.connector_url(host), file=sys.stderr)
     sys.stderr.flush()
-    uvicorn.run(app, host=settings.host, port=settings.port, access_log=False, log_level="warning")
+    uvicorn.run(app, host=settings.host, port=settings.port, access_log=False, log_level=log_level)
 
 
 def parser():
@@ -75,6 +75,7 @@ def parser():
     built.add_argument("--port", type=int, default=3917, help="the port (default: 3917)")
     built.add_argument("--allow-host", action="append", default=[], dest="allowed_hosts", metavar="HOST",
                         help="a tunnel's host that the Host check lets in, exactly (repeatable), such as abc.lhr.life")
+    built.add_argument("--log-level", default="warning", help=argparse.SUPPRESS)  # for tests only: info makes uvicorn print its access lines
     return built
 
 
@@ -86,7 +87,7 @@ def main(argv=None):
     settings = HttpTransportSettings(host=arguments.host, port=arguments.port, allowed_hosts=arguments.allowed_hosts)
     if settings.refusal():
         parser().error(settings.refusal())
-    serve_http(settings)
+    serve_http(settings, arguments.log_level)
 
 
 if __name__ == "__main__":

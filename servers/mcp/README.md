@@ -54,7 +54,7 @@ server another store than the default. The venv stays in the default store whate
 | the transport | stdio; Streamable HTTP with `--http` | the command |
 | the port of `--http` | 3917 | the command (`--port`) |
 | the tunnel's host | none | the command (`--allow-host HOST`, repeatable, exact) |
-| the address of `--http` | 127.0.0.1 only; any other host is refused, because there is no auth yet | code (`HttpTransportSettings`) |
+| the address of `--http` | loopback only (127.0.0.1, localhost, ::1); any other host is refused, because there is no auth yet | code (`HttpTransportSettings`) |
 
 ## Serve claude.ai through a tunnel (P1451)
 
@@ -67,7 +67,7 @@ server another store than the default. The venv stays in the default store whate
 
 A Cloudflare quick tunnel does not work: claude.ai stops after `initialize` (spike P1449).
 
-**The one guard against a tunnel is the secret path.** There is no auth yet, so anyone who has the URL can call both tools while the server runs, and `edit-layout` writes. The SDK's Host check is a DNS-rebinding guard, not a tunnel guard: a tunnel that rewrites Host to 127.0.0.1 passes the loopback rule even without `--allow-host`. The tunnel's operator (localhost.run ends TLS there) and claude.ai both see the whole URL, secret path included, and can keep it. So run it only while you try it. The access log of uvicorn is off, because it prints the path. Real auth (OAuth) comes later, with a stable tunnel; until then a bind to any other address is refused. A call runs at a time: a long one blocks the others.
+**The one guard against a tunnel is the secret path.** There is no auth yet, so anyone who has the URL can call both tools while the server runs, and `edit-layout` writes. The SDK's Host check is a DNS-rebinding guard, not a tunnel guard: a tunnel that rewrites Host to `127.0.0.1:<port>` (with the port; a Host with no port gets 421) passes the loopback rule even without `--allow-host`. The tunnel's operator (localhost.run ends TLS there) and claude.ai both see the whole URL, secret path included, and can keep it. So run it only while you try it. The access log of uvicorn is off, because it prints the path. Real auth (OAuth) comes later, with a stable tunnel; until then a bind to any other address is refused. A call runs at a time: a long one blocks the others.
 
 Whether claude.ai shows the viewer, and whether it asks before `edit-layout`, is unchecked until the PO's try. claude.ai likely uses protocol 2026-07-28 (`server/discover`), which the tests cover for `tools/list` only.
 
