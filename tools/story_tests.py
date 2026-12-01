@@ -60,7 +60,8 @@ SERVER_DEPENDENCIES = ("scripts/spark/core/catalogue_runner.py", "scripts/spark/
 #: The Python files that write the scene the viewer reads (P1395): a change to one runs the contract test, which pins
 #: the scene's schema and two fixtures, as a change to screens/ does.
 SCENE_WRITERS = tuple("scripts/spark/%s.py" % name for name in (
-    "breadboard/svg_diagram", "breadboard/json_scene", "breadboard/wiring_steps", "layout/show_layout", "layout/surface_kind"))
+    "breadboard/svg_diagram", "breadboard/breadboard_json_scene", "breadboard/wiring_steps", "layout/json_scene",
+    "layout/show_layout", "layout/surface_kind"))
 #: The mutation tables and the ledger: test_ledger reads them, and it holds the PO's cap on critical rows (P1023).
 MUTATION_FOLDER = "tests/mutations/"
 LEDGER_TEST = "test_ledger"
