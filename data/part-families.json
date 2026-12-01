@@ -1,0 +1,57 @@
+{
+ "resistor-axial-quarter-watt": {
+  "title": "1/4 W carbon film resistor, axial (Yageo CFR-25)",
+  "drawing": "axial-resistor",
+  "parameters": {"ohms": "the resistance in ohms, two significant figures (the 4-band code)"},
+  "documents": {
+   "yageo-cfr": {
+    "url": "https://cdn.sparkfun.com/assets/a/9/3/0/e/yageo-cfr_datasheet.pdf",
+    "sha256": "ea4331a9a62facef6105b722944f56b8530cc06c7c11befe086444e70ef43b09",
+    "file": "yageo-cfr_datasheet.pdf",
+    "version": "V.2, 2023-09-27",
+    "title": "Yageo Carbon Film Resistors CFR, product specification"
+   }
+  },
+  "facts": {
+   "body_length_mm": {"value": 6.3, "verified": true, "source": "yageo-cfr, page 3, Dimensions, CFR-25: L 6.3 +/- 0.5"},
+   "body_diameter_mm": {"value": 2.4, "verified": true, "source": "yageo-cfr, page 3, Dimensions, CFR-25: D 2.4 +/- 0.2"},
+   "lead_diameter_mm": {"value": 0.55, "verified": true, "source": "yageo-cfr, page 3, Dimensions, CFR-25: d 0.55 +/- 0.05"},
+   "color_code": {
+    "value": {
+     "black": {"digit": 0, "power": 0, "hex": "#000000"},
+     "brown": {"digit": 1, "power": 1, "hex": "#993300"},
+     "red": {"digit": 2, "power": 2, "hex": "#ff0000"},
+     "orange": {"digit": 3, "power": 3, "hex": "#ff6600"},
+     "yellow": {"digit": 4, "power": 4, "hex": "#ffff00"},
+     "green": {"digit": 5, "power": 5, "hex": "#008000"},
+     "blue": {"digit": 6, "power": 6, "hex": "#0000ff"},
+     "violet": {"digit": 7, "power": 7, "hex": "#cc99ff"},
+     "grey": {"digit": 8, "hex": "#969696"},
+     "white": {"digit": 9, "hex": "#ffffff"},
+     "gold": {"power": -1, "hex": "#ffcc99"},
+     "silver": {"power": -2, "hex": "#c0c0c0"}
+    },
+    "verified": true,
+    "source": "yageo-cfr, page 14, Marking, 4-band code: digits and multipliers as printed, swatches sampled from the page; grey and white as multipliers left out (P1469: printed 0.001 and 0.0001 ohm)"
+   },
+   "tolerance_band": {
+    "value": "gold",
+    "verified": false,
+    "source": "yageo-cfr, page 2, (3) Tolerance: G +/-2 %, J +/-5 %; page 14: gold +/-5 % (J)",
+    "why_it_matters": "the circuit names no tolerance, so the fourth band is drawn as J (5 %); a 2 % part has a red band there"
+   }
+  },
+  "conventions": {
+   "lead_spacing_mm": 15.24,
+   "lead_spacing_why": "six breadboard holes: spark's layout, as the planner places a resistor",
+   "body_color": "#d6c094",
+   "lead_color": "#a7adb3",
+   "band_centers_mm": [-2.5, -1.4, -0.5, 2.175],
+   "band_width_mm": 0.5,
+   "band_outline_color": "#3a3a3a",
+   "band_outline_mm": 0.05,
+   "band_outline_why": "a thin dark outline keeps each band visible on the body: gold #ffcc99 on #d6c094 is 1.21:1 without it",
+   "why": "no datasheet gives the body colour, the lead colour or the band places; these follow spark's own drawing of the 330 ohm resistor kept in the store (sources/0a7a6242, resistor-330r-axial-top.svg)"
+  }
+ }
+}
