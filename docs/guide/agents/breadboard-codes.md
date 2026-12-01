@@ -85,7 +85,7 @@ parts at their places and no glow or shadow, take the guide group out, and keep 
 in the store and names it in the record's `documents` and `pictures.breadboard-top` in one write, or keeps
 nothing. `verified` follows the frame's size fact (`body_mm.verified`). The next build draws it, with spark's pads
 and labels over it: the build asks the makers in the order `picture_makers.BUILD_MAKERS` (the kept picture, then
-spark's drawing of the measured features, below), then
+spark's drawing of the part's family, then of the measured features, below), then
 spark's pictograms in `data/pictograms/`, the one named by the record's id before the one named by its Wokwi type.
 
 A picture that holds its pins is placed by them ([P1450](https://github.com/xmejkal/spark/issues/2075)): at true scale, 96
@@ -93,7 +93,15 @@ px to the inch, its pins' mean on the mean of the part's holes and turned with t
 Wokwi's box. A kept picture's pins are its record's frame pins. They must be the part's hole names, and each lies within
 1 mm of its hole once placed, else the part gets its pictogram and the note `<part>: picture not shown (<why>)`. The
 makers are asked for every part. A kept picture on a record with no frame reads `<part>: kept picture not shown (the
-record has no frame; the record holds no measured features)`.
+record has no frame; the record names no family; the record holds no measured features)`.
+
+A part of a family is drawn by `FamilyPictureMaker` ([P1467](https://github.com/xmejkal/spark/issues/2093)), from the cited facts
+of `data/part-families.json` and not from a record. A circuit's resistor has no record and gives its ohms (the part's
+`attrs.value`), so it is drawn at true size as a Yageo CFR-25, 1/4 W carbon film resistor: its body 6.3 x 2.4 mm, its leads on
+its two holes six holes apart, and the four bands of its ohms in the datasheet's colours, the tolerance band gold (5 %)
+last. The circuit names no wattage or tolerance, so the 1/4 W and the gold band are assumed, and the picture's credit says
+so. Each band has a thin dark outline, a convention of the family file, so that the gold shows on the body. A value of three
+figures or more keeps the pictogram, and a part with a record is not drawn by family until a record names one (F2).
 
 A part's picture is checked by `picture_check.PictureCheck`
 against the part's frame before `parts.py --keep-picture` keeps it, and again before the build draws it. Each problem

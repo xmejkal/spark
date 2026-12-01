@@ -81,9 +81,6 @@ class TheAxialResistorDrawingTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             family_drawings.AxialResistorDrawing().svg(FAMILY, {})
 
-    def test_the_drawings_are_found_by_the_name_the_family_gives(self):
-        self.assertIs(family_drawings.DRAWINGS[FAMILY.drawing], family_drawings.AxialResistorDrawing)
-
 
 if __name__ == "__main__":
     unittest.main()

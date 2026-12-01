@@ -22,7 +22,8 @@ wiring-record.json, which it keeps beside the sheet):
   - beside the sheet, breadboard.json (P267): the steps on a Wokwi half breadboard, each jumper in the color of what
     it carries (red for power, black for ground, another color for each signal),
     to paste into a new project on wokwi.com; and breadboard.svg (P268), the same layout as a picture the sheet
-    shows, each part as spark's own pictogram (data/pictograms/). A part, a resistor or a jumper you moved in
+    shows, each part as its kept picture, spark's drawing of its family (a circuit's resistor at true
+    scale, its bands from its ohms, P1467) or of its measured features, else spark's pictogram (data/pictograms/). A part, a resistor or a jumper you moved in
     breadboard.json stays where you put it at the next build (P273, P287), if it still fits: a resistor with its
     joined pin in the row it joins, a jumper between the two rows the new layout joins (it keeps its holes and bends,
     not its color). What it cannot keep is named on stderr, with why. The XIAO ESP32-C6 is drawn on a half breadboard. A board with a
