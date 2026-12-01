@@ -1,13 +1,19 @@
-"""The SDK's low-level server over stdio. It wires `calls` to the SDK and holds no logic. Stdout carries protocol frames
-only: every diagnostic goes to stderr."""
+"""The SDK's low-level server over stdio, or with `--http` over Streamable HTTP (P1451). It wires `calls` to the SDK and holds
+no logic. Stdout carries protocol frames only: every diagnostic goes to stderr."""
+
+import argparse
+import sys
 
 import anyio
+import uvicorn
 import mcp_types as types
 from mcp.server import Server
 from mcp.shared.exceptions import MCPError
 from mcp.server.stdio import stdio_server
+from mcp.server.transport_security import TransportSecuritySettings
 
 from spark_mcp import calls
+from spark_mcp.http_settings import HttpTransportSettings
 
 
 #: MCP's code for a resource that is not there (the spec's "resource not found"), not the SDK's 0 for any other error.
@@ -47,8 +53,40 @@ async def serve_stdio():
         await server.run(read, write, server.create_initialization_options())
 
 
-def main():
-    anyio.run(serve_stdio)
+def serve_http(settings):
+    """Serve the same server over Streamable HTTP on the loopback address, at the secret path. The access log stays off,
+    because it prints the path."""
+    security = TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=settings.allowed_hosts(),
+                                         allowed_origins=settings.allowed_origins())
+    app = make_server().streamable_http_app(streamable_http_path=settings.path, transport_security=security, host=settings.host)
+    print("spark MCP, Streamable HTTP. Local URL: %s" % settings.local_url(), file=sys.stderr)
+    for host in settings.extra_hosts:
+        print("Connector URL for claude.ai: %s" % settings.connector_url(host), file=sys.stderr)
+    sys.stderr.flush()
+    uvicorn.run(app, host=settings.host, port=settings.port, access_log=False, log_level="warning")
+
+
+def parser():
+    built = argparse.ArgumentParser(prog="python -m spark_mcp", description="spark's MCP server. With no flag it serves stdio, the entry of "
+                                     "Claude Desktop and Claude Code.")
+    built.add_argument("--http", action="store_true", help="serve Streamable HTTP on 127.0.0.1 instead of stdio, at a secret path that "
+                        "changes on each start and is printed once to stderr; it has no auth yet")
+    built.add_argument("--host", default="127.0.0.1", help="the address to bind (default: 127.0.0.1; only 127.0.0.1, localhost and ::1 are served)")
+    built.add_argument("--port", type=int, default=3917, help="the port (default: 3917)")
+    built.add_argument("--allow-host", action="append", default=[], dest="allowed_hosts", metavar="HOST",
+                        help="a tunnel's host that the Host check lets in, exactly (repeatable), such as abc.lhr.life")
+    return built
+
+
+def main(argv=None):
+    arguments = parser().parse_args(argv)
+    if not arguments.http:
+        anyio.run(serve_stdio)
+        return
+    settings = HttpTransportSettings(host=arguments.host, port=arguments.port, allowed_hosts=arguments.allowed_hosts)
+    if settings.refusal():
+        parser().error(settings.refusal())
+    serve_http(settings)
 
 
 if __name__ == "__main__":

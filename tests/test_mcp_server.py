@@ -10,11 +10,16 @@ reports as could-not-run (`check_commit.mcp_refusal`), never a pass.
 
 import json
 import os
+import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
@@ -327,6 +332,177 @@ class SparkSideTest(ScratchStore):
                                "{'project': %r})" % ([str(ROOT / "servers" / "mcp")], str(GOLDEN))],
                               capture_output=True, text=True, timeout=120, env=dict(os.environ))
         self.assertEqual((said.returncode, said.stdout), (0, ""), said.stderr[-500:])
+
+
+class HttpClient:
+    """A Streamable HTTP client of one MCP server, standard library only. An answer is JSON or an SSE stream, whose `data:` lines
+    hold the frame."""
+
+    def __init__(self, url, host=None):
+        self.url, self.host, self.session, self.next_id, self.version = url, host, None, 1, None
+
+    def post(self, message, host=None, url=None, extra=None):
+        """(status, frame or None) of one POST."""
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        if host or self.host:
+            headers["Host"] = host or self.host
+        if self.session:
+            headers["Mcp-Session-Id"] = self.session
+        if self.version:
+            headers["MCP-Protocol-Version"] = self.version
+        headers.update(extra or {})
+        request = urllib.request.Request(url or self.url, data=json.dumps(message).encode(), headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=60) as answer:
+                status, body = answer.status, answer.read().decode()
+                self.session = answer.headers.get("Mcp-Session-Id") or self.session
+        except urllib.error.HTTPError as refused:
+            return refused.code, None
+        data = [line[5:].strip() for line in body.splitlines() if line.startswith("data:")]
+        text = data[-1] if data else body.strip()
+        return status, (json.loads(text) if text else None)
+
+    def request(self, method, params=None):
+        status, frame = self.post({"jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params or {}})
+        self.next_id += 1
+        if status != 200:
+            raise AssertionError("%s answered %s" % (method, status))
+        return frame
+
+    def modern_request(self, method, params=None):
+        """One self-contained request of protocol 2026-07-28: no session, its version and client in `_meta`, its method in a header."""
+        meta = {"io.modelcontextprotocol/protocolVersion": MODERN, "io.modelcontextprotocol/clientInfo": {"name": "test", "version": "0"},
+                "io.modelcontextprotocol/clientCapabilities": {}}
+        frame = {"jsonrpc": "2.0", "id": self.next_id, "method": method, "params": dict(params or {}, _meta=meta)}
+        self.next_id += 1
+        status, answer = self.post(frame, extra={"MCP-Protocol-Version": MODERN, "Mcp-Method": method})
+        if status != 200:
+            raise AssertionError("%s answered %s" % (method, status))
+        return answer
+
+    def start_legacy_session(self):
+        first = self.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}})
+        self.post({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        self.version = first["result"]["protocolVersion"]
+
+
+#: The protocol revision that the SDK serves with one POST per request and no session.
+MODERN = "2026-07-28"
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+@unittest.skipUnless(VENV_PYTHON.is_file(), "the store's mcp venv is not there; check_commit.mcp_refusal stops the gate")
+class HttpRoundTripTest(unittest.TestCase):
+    """P1451: `python -m spark_mcp --http` in one process for the class, on loopback, and the same tools as over stdio."""
+
+    TUNNEL = "tunnel.example"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.store = tempfile.TemporaryDirectory()
+        cls.port = free_port()
+        env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"))
+        cls.log = Path(cls.store.name) / "server.stderr"
+        with open(cls.log, "w") as stderr:
+            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--port", str(cls.port), "--allow-host", cls.TUNNEL],
+                                           stdout=subprocess.DEVNULL, stderr=stderr, text=True, env=env, cwd=str(ROOT))
+        cls.wait_until_up()
+        cls.start_lines = cls.log.read_text().splitlines()
+        match = re.search(r"Local URL: (\S+)", cls.start_lines[0]) if cls.start_lines else None
+        if not match:
+            cls.tearDownClass()
+            raise AssertionError("no start line: %s" % cls.start_lines)
+        cls.url = match.group(1)
+        cls.secret = cls.url.rsplit("/", 2)[1]
+
+    @classmethod
+    def wait_until_up(cls):
+        for _ in range(150):
+            try:
+                with socket.create_connection(("127.0.0.1", cls.port), timeout=1):
+                    return
+            except OSError:
+                time.sleep(0.1)
+        raise AssertionError("the server did not listen: %s" % cls.log.read_text()[-1500:])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.process.terminate()
+        try:
+            cls.process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            cls.process.kill()
+            cls.process.wait()
+        cls.store.cleanup()
+
+    def stdio_tools(self):
+        with tempfile.TemporaryDirectory() as store:
+            client = Client(store)
+            self.addCleanup(client.close)
+            client.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}})
+            client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+            return client.request("tools/list")["result"]["tools"], client
+
+    def test_tools_list_over_http_equals_the_list_over_stdio(self):
+        over_stdio, _ = self.stdio_tools()
+        client = HttpClient(self.url)
+        client.start_legacy_session()
+        self.assertEqual(client.request("tools/list")["result"]["tools"], over_stdio)
+
+    def test_tools_list_on_the_modern_path_equals_the_list_over_stdio(self):
+        over_stdio, _ = self.stdio_tools()
+        client = HttpClient(self.url)
+        self.assertIn(MODERN, client.modern_request("server/discover")["result"]["supportedVersions"])
+        tools = client.modern_request("tools/list")["result"]["tools"]
+        self.assertEqual(tools, over_stdio)
+
+    def test_show_layout_over_http_gives_the_same_structured_content_and_says_the_app_text(self):
+        _, stdio = self.stdio_tools()
+        arguments = {"name": "show-layout", "arguments": {"project": str(GOLDEN)}}
+        expected = stdio.request("tools/call", arguments)["result"]
+        client = HttpClient(self.url)
+        client.start_legacy_session()
+        result = client.request("tools/call", arguments)["result"]
+        self.assertFalse(result["isError"])
+        self.assertEqual(result["content"][0]["text"], calls.APP_SAYS["show-layout"])
+        self.assertEqual(result["structuredContent"], expected["structuredContent"])
+
+    def test_resources_read_over_http_gives_the_bundle_with_the_app_s_mime(self):
+        client = HttpClient(self.url)
+        client.start_legacy_session()
+        contents = client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
+        self.assertEqual(contents["mimeType"], calls.APP_MIME)
+        self.assertEqual(contents["text"], calls.APP_HTML.read_text(encoding="utf-8"))
+
+    def test_the_path_needs_the_secret_and_the_host_is_checked(self):
+        client = HttpClient(self.url)
+        ping = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                                              "clientInfo": {"name": "test", "version": "0"}}}
+        self.assertEqual(client.post(ping, url="http://127.0.0.1:%d/mcp" % self.port)[0], 404)
+        self.assertEqual(client.post(ping, host="other.example")[0], 421)
+        self.assertEqual(client.post(ping, host=self.TUNNEL)[0], 200)
+
+    def test_the_server_logs_nothing_with_the_secret_path_and_prints_it_once(self):
+        client = HttpClient(self.url)
+        client.start_legacy_session()
+        client.request("tools/list")
+        self.assertIn(self.secret, self.start_lines[1])  # the connector URL, in the person's terminal
+        self.assertNotIn(self.secret, "\n".join(self.log.read_text().splitlines()[2:]))
+
+    def test_a_host_that_is_not_loopback_is_refused_before_any_bind(self):
+        env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"))
+        port = free_port()
+        said = subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--host", "0.0.0.0", "--port", str(port)],
+                              capture_output=True, text=True, timeout=60, env=env, cwd=str(ROOT))
+        self.assertEqual(said.returncode, 2)
+        self.assertIn("binds only to 127.0.0.1", said.stderr)
+        with self.assertRaises(OSError):
+            socket.create_connection(("127.0.0.1", port), timeout=1).close()
 
 
 class SetupTest(unittest.TestCase):

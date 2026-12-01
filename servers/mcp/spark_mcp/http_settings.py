@@ -6,6 +6,8 @@ import secrets
 
 #: The SDK's own loopback list (mcp/server/lowlevel/server.py), which `allowed_hosts` extends.
 LOOPBACK_PATTERNS = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+#: The SDK's loopback origins. A tunnel host adds none: claude.ai sends no Origin (the spike P1449).
+LOOPBACK_ORIGINS = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
 
 
 class HttpTransportSettings:
@@ -30,6 +32,9 @@ class HttpTransportSettings:
 
     def allowed_hosts(self):
         return LOOPBACK_PATTERNS + list(self.extra_hosts)
+
+    def allowed_origins(self):
+        return list(LOOPBACK_ORIGINS)
 
     def local_url(self):
         return "http://127.0.0.1:%d%s" % (self.port, self.path)
