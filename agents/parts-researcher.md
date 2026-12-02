@@ -116,6 +116,10 @@ under a name is worse than no record.
   lists a separate terminal for them (P864). Read it off a drawing or a photo, never guess it, and keep `verified` false until
   a person has looked at the real module. All its pins share one `rail`, and the sheet prints that rail's word as what plugs in.
   `cites` is `{document, at}` and names an entry of `documents`; `source` says what the drawing shows and what it does not.
+- `family` — `{id, parameters}`: names a family of `data/part-families.json` and the part's own values for its parameters
+  (`{"id": "led-round-5mm", "parameters": {"lens_color": "red"}}`). It is for the part of that family's datasheet alone, and it
+  makes the breadboard picture: spark draws the part at true scale from the family's cited facts. Never write it for a part
+  whose datasheet no family holds, and never write a family's facts here.
 - `pin_order` — pad 1..N by name, unused pads `null`. **Pads, not pins**: a record saying `pinrow5`
   beside seven names shipped boards with no routing. With it, `pin_order_proof` `{verified, source}`
   — how and where the order was read; a pin order read wrong reverses a supply (P81). Optionally `legs`,

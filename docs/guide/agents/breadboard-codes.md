@@ -99,12 +99,22 @@ makers are asked for every part. A kept picture on a record with no frame reads 
 record has no frame; the record names no family; the record holds no measured features)`.
 
 A part of a family is drawn by `FamilyPictureMaker` ([P1467](https://github.com/xmejkal/spark/issues/2093)), from the cited facts
-of `data/part-families.json` and not from a record. A circuit's resistor has no record and gives its ohms (the part's
+of `data/part-families.json`. A part whose record names its `family` (`{id, parameters}`) is drawn by it, and a circuit's resistor, which has no
+record, gives its ohms (the part's
 `attrs.value`), so it is drawn at true size as a Yageo CFR-25, 1/4 W carbon film resistor: its body 6.3 x 2.4 mm, its leads on
 its two holes six holes apart, and the four bands of its ohms in the datasheet's colours, the tolerance band gold (5 %)
 last. The circuit names no wattage or tolerance, so the 1/4 W and the gold band are assumed, and the picture's credit says
 so. Each band has a thin dark outline, a convention of the family file, so that the gold shows on the body. A value of three
-figures or more keeps the pictogram, and a part with a record is not drawn by family until a record names one (F2).
+figures or more keeps the pictogram.
+
+A record that names its `family` is drawn by it. The repository's red LED (`led-red-5mm`, `{"id": "led-round-5mm", "parameters":
+{"lens_color": "red"}}`) is drawn as a Kingbright L-7113ID: its flange 5.9 mm across with its flat on the cathode side, its lens
+5.0 mm with a radial gradient, and its two 0.5 mm leads 2.54 mm apart, each on its hole. The flat's side is read off the
+datasheet's end view and is marked unverified in the family file: check it on the part. The drawing's pins are `A` and `K`, and
+the maker renames them by the record's own Wokwi pin map (`K` is Wokwi's `C`). A record with no `family`, or a broken one, is
+declined with "the record names no family", and a `lens_color` the family cannot draw is declined with the drawing's sentence: the
+part keeps its pictogram. The record's `family` is checked by `validate`: its id must be a family of the file, and its parameters
+the ones the family names.
 
 A part's picture is checked by `picture_check.PictureCheck`
 against the part's frame before `parts.py --keep-picture` keeps it, and again before the build draws it. Each problem
