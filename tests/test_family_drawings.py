@@ -82,5 +82,69 @@ class TheAxialResistorDrawingTest(unittest.TestCase):
             family_drawings.AxialResistorDrawing().svg(FAMILY, {})
 
 
+LED = part_families.read_families()["led-round-5mm"]
+
+
+def led(lens_color="red"):
+    text, shape = family_drawings.RoundLedDrawing().svg(LED, {"lens_color": lens_color})
+    return text, shape, ElementTree.fromstring(text)
+
+
+class TheRoundLedDrawingTest(unittest.TestCase):
+    def test_the_frame_is_the_flange_plus_a_margin_each_side(self):
+        _, shape, root = led()
+        self.assertEqual(root.get("viewBox"), "0 0 6.7 6.7")
+        self.assertEqual(shape.size, (6.7, 6.7))
+
+    def test_the_lens_is_5_mm_across_and_filled_by_its_gradient(self):
+        circle = next(led()[2].iter(SVG + "circle"))
+        self.assertEqual((circle.get("r"), circle.get("fill")), ("2.5", "url(#lens)"))
+
+    def test_the_defs_holds_one_gradient_of_three_stops(self):
+        defs = list(led()[2].iter(SVG + "defs"))
+        self.assertEqual(len(defs), 1)
+        gradients = list(defs[0])
+        self.assertEqual([(g.tag, g.get("id")) for g in gradients], [(SVG + "radialGradient", "lens")])
+        self.assertEqual([stop.get("stop-color") for stop in gradients[0]], ["#ff7a70", "#d9262f", "#9c121b"])
+        self.assertEqual([stop.get("offset") for stop in gradients[0]], ["0", "0.6", "1"])
+        self.assertEqual([key for key in gradients[0].attrib], ["id", "cx", "cy", "r"])
+
+    def test_the_flange_is_5_9_across_and_its_flat_is_on_the_cathodes_side(self):
+        _, shape, root = led()
+        flange = next(root.iter(SVG + "path"))
+        tokens = flange.get("d").replace("M", "").replace("A", " ").replace("Z", "").split()
+        flat_x, radius = float(tokens[0]), float(tokens[2])
+        self.assertAlmostEqual(2 * radius, 5.9, places=6)
+        self.assertLess(flat_x, 3.35)
+        self.assertLess(abs(flat_x - shape.pins["K"][0]), abs(flat_x - shape.pins["A"][0]))
+
+    def test_the_anode_is_right_of_the_cathode_on_one_line_2_54_apart(self):
+        _, shape, _ = led()
+        (ax, ay), (kx, ky) = shape.pins["A"], shape.pins["K"]
+        self.assertGreater(ax, kx)
+        self.assertEqual(ay, ky)
+        self.assertAlmostEqual(ax - kx, 2.54, places=6)
+        self.assertEqual(sorted(shape.pins), ["A", "K"])
+
+    def test_the_drawing_passes_the_picture_check_and_holds_no_text(self):
+        text, shape, root = led()
+        self.assertEqual(PictureCheck(shape).problems(text.encode("utf-8")), [])
+        self.assertEqual([element for element in root.iter() if element.tag in (SVG + "text", SVG + "tspan")], [])
+
+    def test_two_calls_give_the_same_bytes(self):
+        self.assertEqual(led()[0], led()[0])
+
+    def test_a_lens_the_family_does_not_draw_raises_with_the_sentence(self):
+        with self.assertRaises(ValueError) as raised:
+            led("blue")
+        self.assertEqual(str(raised.exception), "the family draws no blue lens, only red")
+
+    def test_no_lens_color_raises(self):
+        with self.assertRaises(ValueError):
+            family_drawings.RoundLedDrawing().svg(LED, {})
+        with self.assertRaises(ValueError):
+            family_drawings.RoundLedDrawing().svg(LED, {"lens_color": ["red"]})
+
+
 if __name__ == "__main__":
     unittest.main()
