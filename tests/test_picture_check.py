@@ -18,7 +18,7 @@ import suite_temp  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import breadboard_codes, part_shape  # noqa: E402
+from spark.breadboard import breadboard_codes, part_pictures, part_shape  # noqa: E402
 from spark.breadboard.picture_check import PictureCheck, is_embedded_jpeg  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "data" / "pictures" / "epaper-synthetic.svg"
@@ -70,7 +70,7 @@ class EachRuleRefusesByElementTest(unittest.TestCase):
                 self.assertEqual(found(head.encode() + svg("<rect/>")), [("picture_not_svg", "svg")])
 
     def test_each_element_that_is_not_a_plain_shape_is_refused_by_rule_and_element(self):
-        for tag in ("script", "foreignObject", "style", "use", "defs", "a"):
+        for tag in ("script", "foreignObject", "style", "use", "clipPath", "mask", "pattern", "filter", "a"):
             with self.subTest(tag=tag):
                 self.assertEqual(found(svg("<g><rect/><%s/></g>" % tag)), [("picture_element", "svg/g[0]/%s[0]" % tag)])
 
@@ -165,6 +165,111 @@ class EachRuleRefusesByElementTest(unittest.TestCase):
                       " data:image/jpeg;base64," + JPEG):
             with self.subTest(value=value):
                 self.assertFalse(is_embedded_jpeg(value))
+
+
+LENS = ('<defs><radialGradient id="lens" cx="0.4" cy="0.36" r="0.7"><stop offset="0" stop-color="#fff" stop-opacity="0.9"/>'
+        '<stop offset="0.5" stop-color="#f33"/><stop offset="1" stop-color="#800"/></radialGradient></defs>')
+
+
+def lens(inner):
+    return svg(LENS + inner)
+
+
+class TheGradientRuleTest(unittest.TestCase):
+    """P1450 L2: the one rule of a gradient, in part_pictures, that both guards read."""
+
+    def test_a_fill_or_stroke_that_is_exactly_the_url_of_a_gradient_is_paint(self):
+        self.assertTrue(part_pictures.is_gradient_paint("fill", "url(#lens)", {"lens"}))
+        self.assertTrue(part_pictures.is_gradient_paint("stroke", "url(#lens)", {"lens"}))
+
+    def test_every_other_value_or_name_is_no_paint(self):
+        for name, value in (("fill", "url(#other)"), ("fill", "URL(#lens)"), ("fill", "url( #lens)"), ("fill", "url('#lens')"),
+                            ("fill", "url(#lens) red"), ("fill", "xurl(#lens)"), ("fill", "url(#lens);"),
+                            ("class", "url(#lens)"), ("stop-color", "url(#lens)"), ("transform", "url(#lens)"),
+                            ("FILL", "url(#lens)"), ("fill", "url(http://x/a)"), ("fill", None)):
+            with self.subTest(name=name, value=value):
+                self.assertFalse(part_pictures.is_gradient_paint(name, value, {"lens"}))
+
+    def test_an_id_stands_on_a_gradient_in_the_form_given_only(self):
+        self.assertTrue(part_pictures.is_gradient_id("radialGradient", "id", "lens", part_pictures.OWN_ID))
+        self.assertFalse(part_pictures.is_gradient_id("radialGradient", "id", "lens", part_pictures.DRAWN_ID))
+        self.assertTrue(part_pictures.is_gradient_id("linearGradient", "id", "picture-0123456789ab-lens", part_pictures.DRAWN_ID))
+        for tag, name in (("rect", "id"), ("stop", "id"), ("g", "id"), ("radialGradient", "ID")):
+            with self.subTest(tag=tag, name=name):
+                self.assertFalse(part_pictures.is_gradient_id(tag, name, "lens", part_pictures.OWN_ID))
+
+    def test_a_drawn_id_is_stable_for_one_markup_and_differs_for_another(self):
+        self.assertEqual(part_pictures.drawn_id("<g/>", "lens"), part_pictures.drawn_id("<g/>", "lens"))
+        self.assertNotEqual(part_pictures.drawn_id("<g/>", "lens"), part_pictures.drawn_id("<g /> ", "lens"))
+        self.assertRegex(part_pictures.drawn_id("<g/>", "lens"), part_pictures.DRAWN_ID.pattern)
+
+
+class APictureWithGradientsTest(unittest.TestCase):
+    def test_a_radial_gradient_used_by_a_circle_passes(self):
+        self.assertEqual(found(lens('<circle cx="10" cy="10" r="5" fill="url(#lens)"/>')), [])
+
+    def test_a_linear_gradient_and_a_stroke_pass(self):
+        inner = ('<defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#000"/></linearGradient>'
+                 '</defs><rect width="3" height="3" stroke="url(#a)"/>')
+        self.assertEqual(found(svg(inner)), [])
+
+    def test_a_url_to_no_gradient_of_the_picture_is_refused(self):
+        for fill in ("url(#nowhere)", "url(#other)"):
+            with self.subTest(fill=fill):
+                self.assertEqual(found(svg('<rect fill="%s"/>' % fill)), [("picture_attribute", "svg/rect[0]")])
+        self.assertEqual(found(lens('<rect fill="url(#other)"/>')), [("picture_attribute", "svg/rect[0]")])
+
+    def test_a_url_in_any_other_attribute_or_shape_is_refused(self):
+        for inner in ('<rect class="url(#lens)"/>', '<rect stroke-dasharray="url(#lens)"/>', '<rect fill="URL(#lens)"/>',
+                      '<rect fill="url(#lens) red"/>', '<rect FILL="url(#lens)"/>'):
+            with self.subTest(inner=inner):
+                self.assertEqual([code for code, _ in found(lens(inner))], ["picture_attribute"])
+
+    def test_a_url_on_an_image_a_defs_a_gradient_or_a_stop_is_refused(self):
+        # the refuter's R-2: the page refuses these, so the keep guard does
+        jpeg = "data:image/jpeg;base64," + JPEG
+        for inner, element in (('<image width="1" fill="url(#lens)" href="%s"/>' % jpeg, "svg/image[0]"),
+                               ('<defs fill="url(#lens)"/>', "svg/defs[1]"),
+                               ('<g><radialGradient id="two" fill="url(#lens)"/></g>', "svg/g[0]/radialGradient[0]")):
+            with self.subTest(inner=inner[:40]):
+                self.assertEqual(found(lens(inner)), [("picture_attribute", element)])
+        stop = svg('<defs><radialGradient id="x"><stop offset="0" fill="url(#x)"/></radialGradient></defs>')
+        self.assertEqual(found(stop), [("picture_attribute", "svg/defs[0]/radialGradient[0]/stop[0]")])
+
+    def test_an_id_is_allowed_on_a_gradient_in_its_form_only(self):
+        for inner in ('<rect id="lens"/>', '<g id="lens"/>', '<defs><radialGradient><stop id="lens"/></radialGradient></defs>',
+                      '<defs><radialGradient ID="lens"/></defs>', '<defs><radialGradient id="1x"/></defs>',
+                      '<defs><radialGradient id="a b"/></defs>', '<defs id="lens"/>'):
+            with self.subTest(inner=inner):
+                self.assertEqual([code for code, _ in found(svg(inner))], ["picture_attribute"])
+
+    def test_the_gradient_attributes_beyond_the_rule_are_refused(self):
+        for inner in ('<defs><radialGradient id="a" gradientTransform="rotate(9)"/></defs>',
+                      '<defs><radialGradient id="a" gradientUnits="userSpaceOnUse"/></defs>',
+                      '<defs><radialGradient id="a" fx="0.1"/></defs>',
+                      '<defs><linearGradient id="a" spreadMethod="reflect"/></defs>',
+                      '<defs><radialGradient id="a"><stop style="stop-color:red"/></radialGradient></defs>'):
+            with self.subTest(inner=inner):
+                self.assertEqual([code for code, _ in found(svg(inner))], ["picture_attribute"])
+
+    def test_a_defs_holds_gradients_only(self):
+        # the refuter's 6: the renderer moves gradients, so any other child of a defs would stay in the part's group
+        for child, element in (("<rect/>", "svg/defs[0]/rect[0]"), ("<g/>", "svg/defs[0]/g[0]"), ("<title>a</title>", "svg/defs[0]/title[0]")):
+            with self.subTest(child=child):
+                self.assertEqual(found(svg("<defs>%s</defs>" % child)), [("picture_element", element)])
+        self.assertEqual(found(svg('<defs><radialGradient id="a"/><linearGradient id="b"/></defs>')), [])
+
+    def test_two_gradients_with_one_id_are_refused_at_the_second(self):
+        # the refuter's 7: the renderer keeps the first and drops the second, so a picture may not hold both
+        inner = '<defs><radialGradient id="a"/></defs><g><linearGradient id="a"/></g>'
+        self.assertEqual(found(svg(inner)), [("picture_attribute", "svg/g[0]/linearGradient[0]")])
+        self.assertEqual(found(svg('<defs><radialGradient id="a"/><radialGradient id="b"/></defs>')), [])
+
+    def test_a_link_on_a_gradient_is_a_link(self):
+        for attribute in ('href="#a"', 'xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#a"'):
+            with self.subTest(attribute=attribute):
+                self.assertEqual(found(svg('<defs><radialGradient id="a" %s/></defs>' % attribute)),
+                                 [("picture_link", "svg/defs[0]/radialGradient[0]")])
 
 
 if __name__ == "__main__":

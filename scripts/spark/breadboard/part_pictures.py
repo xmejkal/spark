@@ -12,9 +12,13 @@ A pictogram is a plain SVG in data/pictograms/, named by the record's id or by t
 plain shapes only (`PLAIN_SHAPES`): no id, defs, style, use or url(, so one file can be pasted many times into one
 drawing. Its first `<title>` is its credit. A part with no pictogram gets module.svg, a labeled box. `MadePartPictures`
 puts a picture that a chain of makers gives (`picture_makers`) before the pictograms.
+
+No pictogram holds a gradient. A picture of another kind can hold gradients, by `GRADIENT_ELEMENTS` (P1450 L2): the one
+rule of them is here, and `PictureCheck` and the page's inliner both read it.
 """
 
 import collections
+import hashlib
 import re
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
@@ -44,6 +48,47 @@ PLAIN_ATTRIBUTES = ("x", "y", "width", "height", "viewbox", "cx", "cy", "r", "rx
 IMAGE_ATTRIBUTES = ("x", "y", "width", "height", "preserveaspectratio", "transform", "opacity", "href")
 #: Words that make a kept attribute's value load or run something in CSS, lowercase, and the backslash of a CSS escape.
 UNPLAIN_VALUES = ("url(", "image-set", "javascript:", "expression", "\\")
+
+#: The two gradients a picture may hold (P1450 L2).
+GRADIENTS = ("linearGradient", "radialGradient")
+#: The elements allowed beside `PLAIN_SHAPES`, each with the attributes it may hold beside `PLAIN_ATTRIBUTES`. A gradient's
+#: `id` is in no list: it passes only through `is_gradient_id`.
+GRADIENT_ELEMENTS = {"defs": (), "linearGradient": (), "radialGradient": (),
+                     "stop": ("offset", "stop-color", "stop-opacity")}
+#: The attributes whose value may be a gradient's `url(#id)`.
+PAINT_ATTRIBUTES = ("fill", "stroke")
+GRADIENT_URL = re.compile(r"url\(#([A-Za-z][A-Za-z0-9_-]*)\)")
+#: A gradient's own id, as its picture's file writes it.
+OWN_ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+#: Its drawn id, as the renderer writes it (`drawn_id`): the only id the page lets stand.
+DRAWN_ID = re.compile(r"picture-[0-9a-f]{12}-[A-Za-z][A-Za-z0-9_-]*")
+
+
+def local_name(tag):
+    """The tag of an element without its namespace."""
+    return tag.rsplit("}", 1)[-1]
+
+
+def gradient_ids(root):
+    """The ids of every gradient under `root` (and `root` itself), with or without the namespace."""
+    return {element.get("id") for element in root.iter() if local_name(element.tag) in GRADIENTS and element.get("id")}
+
+
+def is_gradient_paint(name, value, ids):
+    """True when the attribute `name`=`value` is a `fill` or `stroke` that is exactly `url(#id)` of a gradient in `ids`."""
+    match = GRADIENT_URL.fullmatch(value) if isinstance(value, str) else None
+    return name in PAINT_ATTRIBUTES and match is not None and match.group(1) in ids
+
+
+def is_gradient_id(tag, name, value, form):
+    """True when `name`=`value` is the `id` of a gradient (`tag`) in the `form` given: `OWN_ID` for a picture's file,
+    `DRAWN_ID` for a page. No default: each caller names its form."""
+    return name == "id" and tag in GRADIENTS and form.fullmatch(value) is not None
+
+
+def drawn_id(markup, own_id):
+    """The id a gradient has in a drawing: the first 12 hex of the sha256 of its picture's markup, then its own id."""
+    return "picture-%s-%s" % (hashlib.sha256(markup.encode("utf-8")).hexdigest()[:12], own_id)
 
 #: Value: one part's picture: its inner SVG markup, its viewBox as (x, y, width, height), the credit a drawing prints
 #: for it ("" for spark's own pictograms), the note the drawing adds under it ("" for none, P946) and its `pins`, {pin: (x, y)}

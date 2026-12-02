@@ -2,7 +2,9 @@
 One part's picture on an SVG canvas (P1359 S2, moved from `svg_diagram`): `SvgPartPicture`, the Renderer of a placed part
 as its `g.part[data-part]`, turned as Wokwi shows it and its picture fitted to Wokwi's box (or, with pins, at true scale on
 its holes). Every surface's diagram draws its parts through it, the breadboard's sheet and the perfboard. The module also
-holds the two helpers of SVG that those diagrams share, `svg_tag` and `svg_element`.
+holds the two helpers of SVG that those diagrams share, `svg_tag` and `svg_element`, and `GradientDefinitions` (P1450 L2):
+each drawing makes one for its root, and `draw` takes it, so every gradient of a part's picture stands once in the root's
+one `<defs>` under its drawn id (`part_pictures.drawn_id`), and no part's group holds one.
 """
 
 import xml.etree.ElementTree as ElementTree
@@ -26,17 +28,61 @@ def svg_element(parent, tag, text=None, **attributes):
     return element
 
 
+class GradientDefinitions:
+    """Renderer helper, one for each drawing (P1450 L2): `place(markup)` takes the gradients out of one picture and puts each
+    into the root's one `<defs>`, made at the first need and first under the root, under its drawn id. A picture drawn
+    twice writes its gradients once, and two different pictures never share an id. It moves gradients only: a gradient with
+    no id is dropped, and a `stop` outside a gradient stays in its group. `PictureCheck` refuses a child of a `defs` that is
+    no gradient and two gradients of one id."""
+
+    def __init__(self, root):
+        self.root = root
+        self.defs = None
+        self.ids = set()
+
+    def place(self, markup):
+        """The elements of `markup` with its gradients taken out, each `fill` and `stroke` that names one following its
+        drawn id, and each `<defs>` that this emptied dropped."""
+        group = ElementTree.fromstring('<g xmlns="%s">%s</g>' % (part_pictures.SVG_NAMESPACE, markup))
+        parents = {child: parent for parent in group.iter() for child in parent}
+        drawn = {}
+        for gradient in [element for element in group.iter() if part_pictures.local_name(element.tag) in part_pictures.GRADIENTS]:
+            parents[gradient].remove(gradient)
+            own = gradient.get("id")
+            if own is not None and own not in drawn:
+                drawn[own] = part_pictures.drawn_id(markup, own)
+                gradient.set("id", drawn[own])
+                self._define(gradient)
+        for element in group.iter():
+            for name in part_pictures.PAINT_ATTRIBUTES:
+                match = part_pictures.GRADIENT_URL.fullmatch(element.get(name, ""))
+                if match and match.group(1) in drawn:
+                    element.set(name, "url(#%s)" % drawn[match.group(1)])
+        for element in reversed(list(group.iter())):
+            if part_pictures.local_name(element.tag) == "defs" and not len(element) and element in parents:
+                parents[element].remove(element)
+        return list(group)
+
+    def _define(self, gradient):
+        if self.defs is None:
+            self.defs = ElementTree.Element(svg_tag("defs"))
+            self.root.insert(0, self.defs)
+        if gradient.get("id") not in self.ids:
+            self.ids.add(gradient.get("id"))
+            self.defs.append(gradient)
+
+
 class SvgPartPicture:
     """Renderer: one placed part, as one group under the canvas's root (`draw`)."""
 
-    def draw(self, root, part, part_px, picture):
+    def draw(self, root, part, part_px, picture, gradients):
         """The group of `part` (a PlacedPart), whose `part_px` is its geometry and `picture` its picture: turned about its
         center to its corner, with the picture's markup in an inner group fitted to the part's box, and the picture's
-        credit as its title."""
+        credit as its title. `gradients` is the drawing's `GradientDefinitions`: no default, so no caller can forget it."""
         group = ElementTree.SubElement(root, svg_tag("g"), {"transform": self.turn(part, part_px), "class": "part",
                                                           part_pictures.DATA_PART: part.id})
         inner = ElementTree.SubElement(group, svg_tag("g"), {"transform": self.fit(part, part_px, picture)})
-        for child in ElementTree.fromstring('<g xmlns="%s">%s</g>' % (part_pictures.SVG_NAMESPACE, picture.markup)):
+        for child in gradients.place(picture.markup):
             inner.append(child)
         if picture.credit:
             ElementTree.SubElement(group, svg_tag("title")).text = picture.credit

@@ -1,5 +1,5 @@
 [
- {"file": "scripts/spark/flow/page_sections.py", "name": "P949: a tag keeps its namespace", "find": "        element.tag = _local(element.tag)", "replace": "        element.tag = element.tag"},
+ {"file": "scripts/spark/flow/page_sections.py", "name": "P949: a tag keeps its namespace", "find": "        element.tag = part_pictures.local_name(element.tag)", "replace": "        element.tag = element.tag"},
  {"file": "scripts/spark/breadboard/part_pictures.py", "name": "P949: a script is a plain shape", "find": "\"text\", \"tspan\", \"title\")", "replace": "\"text\", \"tspan\", \"title\", \"script\")"},
  {"file": "scripts/spark/flow/page_sections.py", "name": "P949: a parse error raises in place of the <img>", "find": "        except Exception:  # noqa: BLE001  a hand-edited file", "replace": "        except RecursionError:  # noqa: BLE001  a hand-edited file"},
  {"file": "scripts/spark/flow/page_sections.py", "name": "P949: the schematic is inlined too", "find": "if picture.title == flow_codes.BREADBOARD_TITLE else None", "replace": "if True else None"},

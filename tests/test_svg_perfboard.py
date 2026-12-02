@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import planned_layout  # noqa: E402
-from spark.breadboard.part_pictures import PictogramPartPictures  # noqa: E402
+from spark.breadboard.part_pictures import Picture, PictogramPartPictures  # noqa: E402
 from spark.perfboard.perfboard_planner import PerfboardPlanner  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
 from spark.perfboard.svg_perfboard import SvgPerfboardDiagram  # noqa: E402
@@ -158,6 +158,46 @@ class TheBackFaceTest(unittest.TestCase):
         def marks(name):
             return sorted(text.text for text in face(self.root, name).iter(NS + "text") if text.text not in ("Front face", "Back face, turned over"))
         self.assertEqual(marks("front"), marks("back"))
+
+
+def lens(color):
+    return Picture('<circle cx="5" cy="5" r="4" fill="url(#lens)"/><radialGradient id="lens"><stop offset="0" stop-color="%s"/>'
+                   '</radialGradient>' % color, (0.0, 0.0, 10.0, 10.0), "")
+
+
+class TheGradientsTest(unittest.TestCase):
+    """P1450 L2: two pictures with one gradient id never clash on a perfboard: the gradients stand in the root's one defs."""
+
+    @classmethod
+    def setUpClass(cls):
+        read = planned_layout.read_build(ROOT / "tests" / "data" / "breadboard" / "button-light" / "requirements.json")
+        geometry, catalog = planned_layout.load_part_inputs(read)
+        cls.surface = PerfboardSurfaceMaker().make(RECORD)
+        layout = PerfboardPlanner().plan(cls.surface, geometry, catalog)
+        cls.plain = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in layout.parts]
+        colors = {"LedRed5mm": "#ff0000", "TactileButton": "#0000ff"}
+        cls.parts = [(part, px, lens(colors[part.id]) if part.id in colors else picture) for part, px, picture in cls.plain]
+        cls.text = SvgPerfboardDiagram().text(cls.surface, cls.parts)
+        cls.root = ElementTree.fromstring(cls.text)
+
+    def test_the_root_holds_one_defs_first_with_one_gradient_for_each_picture(self):
+        defs = self.root.findall(NS + "defs")
+        self.assertEqual(len(defs), 1)
+        self.assertIs(self.root[0], defs[0])
+        self.assertEqual(sorted(gradient[0].get("stop-color") for gradient in defs[0]), ["#0000ff", "#ff0000"])
+        self.assertEqual(len({gradient.get("id") for gradient in defs[0]}), 2)
+
+    def test_no_face_group_holds_a_defs_or_a_gradient_and_each_fill_names_its_own(self):
+        front = face(self.root, "front")
+        self.assertEqual([element for element in front.iter() if element.tag in (NS + "defs", NS + "radialGradient")], [])
+        colors = {gradient.get("id"): gradient[0].get("stop-color") for gradient in self.root.find(NS + "defs")}
+        painted = {group.get("data-part"): colors[next(group.iter(NS + "circle")).get("fill")[5:-1]]
+                   for group in front.iter(NS + "g") if group.get("data-part") in ("LedRed5mm", "TactileButton")
+                   and group.get("class") == "part"}
+        self.assertEqual(painted, {"LedRed5mm": "#ff0000", "TactileButton": "#0000ff"})
+
+    def test_with_pictograms_the_text_holds_no_defs(self):
+        self.assertNotIn("<defs", SvgPerfboardDiagram().text(self.surface, self.plain))
 
 
 class ThePartsTest(unittest.TestCase):

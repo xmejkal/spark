@@ -3,8 +3,9 @@ The rules a part's picture holds before it is kept or drawn (P946 #1349): `Pictu
 problem by its rule's code (`breadboard_codes.PICTURE_CODES`) and the element it stands on, as `svg/g[0]/image[0]`.
 
 A picture is an SVG of the part's frame (its viewBox is the shape's size in mm), of plain shapes only
-(`part_pictures.PLAIN_SHAPES`, the rule the page's inliner reads), with at most embedded JPEGs that carry no EXIF. It
-holds no pad and no label of spark's: spark draws those over it. It reads the bytes only, never the page's text: base64
+(`part_pictures.PLAIN_SHAPES`, the rule the page's inliner reads), with at most embedded JPEGs that carry no EXIF, and
+with gradients (`part_pictures.GRADIENT_ELEMENTS`, P1450 L2): a `fill` or `stroke` may be exactly `url(#id)` of one of its
+own gradients. It holds no pad and no label of spark's: spark draws those over it. It reads the bytes only, never the page's text: base64
 spells "http" by chance.
 """
 
@@ -37,13 +38,13 @@ def is_embedded_jpeg(value):
 def repeated_names(attributes):
     """True when two attribute names are one name to HTML: equal once lowercased, without a namespace. HTML keeps the
     first of two, so a second one hides what the first does (the review of P946)."""
-    names = [name.rsplit("}", 1)[-1].lower() for name in attributes]
+    names = [part_pictures.local_name(name).lower() for name in attributes]
     return len(set(names)) != len(names)
 
 
 def is_href(name):
     """True for an attribute that HTML may read as a link: its lowercased name, without a namespace, ends in href."""
-    return name.rsplit("}", 1)[-1].lower().endswith("href")
+    return part_pictures.local_name(name).lower().endswith("href")
 
 
 def jpeg_problem(href):
@@ -80,7 +81,28 @@ class PictureCheck:
         if refused:
             return [refused]
         found = [problem for problem in (self._view_box(root), self._too_big(root, data)) if problem]
-        return found + [problem for path, element in _walk(root, "svg") for problem in [self._element(path, element)] if problem]
+        ids = part_pictures.gradient_ids(root)
+        found += [problem for path, element in _walk(root, "svg") for problem in [self._element(path, element, ids)] if problem]
+        return found + self._gradient_problems(root)
+
+    @staticmethod
+    def _gradient_problems(root):
+        """What no one element shows (P1450 L2): a child of a `defs` that is no gradient (the renderer would leave it in the
+        part's group) and two gradients with one id (the renderer keeps the first). A gradient with no id is allowed, and the
+        renderer drops it: nothing names it. A `stop` outside a gradient is a plain element and stays where it is drawn."""
+        parents = {child: parent for parent in root.iter() for child in parent}
+        found, seen = [], set()
+        for path, element in _walk(root, "svg"):
+            tag = part_pictures.local_name(element.tag)
+            parent = parents.get(element)
+            if parent is not None and part_pictures.local_name(parent.tag) == "defs" and tag not in part_pictures.GRADIENTS:
+                found.append(PictureProblem(codes.PICTURE_ELEMENT, path, "%s is no gradient: a defs holds gradients only" % tag))
+            if tag in part_pictures.GRADIENTS:
+                own = element.get("id")
+                if own is not None and own in seen:
+                    found.append(PictureProblem(codes.PICTURE_ATTRIBUTE, path, "the gradient id %s is used twice" % own))
+                seen.add(own)
+        return found
 
     @staticmethod
     def _root(data):
@@ -117,14 +139,14 @@ class PictureCheck:
             return None
         return PictureProblem(codes.PICTURE_TOO_BIG, "svg", "a picture with no embedded JPEG is over %d bytes" % MAX_BYTES)
 
-    def _element(self, path, element):
-        """The first problem of one element, or None."""
+    def _element(self, path, element, ids):
+        """The first problem of one element, or None; `ids` are the picture's own gradients."""
         tag = element.tag[len(SVG):] if element.tag.startswith(SVG) else element.tag
-        if tag not in part_pictures.PLAIN_SHAPES + ("image",) or any(step.startswith("title[") for step in path.split("/")[1:-1]):
+        if tag not in part_pictures.PLAIN_SHAPES + ("image",) + tuple(part_pictures.GRADIENT_ELEMENTS) or any(step.startswith("title[") for step in path.split("/")[1:-1]):
             return PictureProblem(codes.PICTURE_ELEMENT, path, "%s is no plain shape" % tag)
         if "data-guide" in element.attrib:
             return PictureProblem(codes.PICTURE_GUIDE_LEFT, path, "the frame's guide is left in: the pads are spark's to draw")
-        why = self._attribute_problem(tag, element.attrib)
+        why = self._attribute_problem(tag, element.attrib, ids)
         if why:
             return PictureProblem(codes.PICTURE_LINK if why[0] == "link" else codes.PICTURE_JPEG if why[0] == "jpeg"
                                   else codes.PICTURE_ATTRIBUTE, path, why[1])
@@ -135,9 +157,10 @@ class PictureCheck:
         return None
 
     @staticmethod
-    def _attribute_problem(tag, attributes):
+    def _attribute_problem(tag, attributes, ids):
         """("link" | "jpeg" | "attribute", why) of the first attribute that breaks a rule, or None."""
-        allowed = part_pictures.IMAGE_ATTRIBUTES if tag == "image" else part_pictures.PLAIN_ATTRIBUTES
+        allowed = (part_pictures.IMAGE_ATTRIBUTES if tag == "image" else
+                   part_pictures.PLAIN_ATTRIBUTES + tuple(part_pictures.GRADIENT_ELEMENTS.get(tag, ())))
         if repeated_names(attributes):
             return "attribute", "two attributes have one name once lowercased: HTML keeps the first"
         if tag == "image" and "href" not in attributes:
@@ -149,6 +172,10 @@ class PictureCheck:
                 why = jpeg_problem(value)
                 if why:
                     return "jpeg", why
+            elif ((name.lower() in allowed and tag not in part_pictures.GRADIENT_ELEMENTS
+                   and part_pictures.is_gradient_paint(name, value, ids))
+                  or part_pictures.is_gradient_id(tag, name, value, part_pictures.OWN_ID)):
+                continue
             elif name.lower() not in allowed or any(word in value.lower() for word in part_pictures.UNPLAIN_VALUES + ("http",)):
                 return "attribute", "the attribute %s may load or run something, or is not one a picture holds" % name
         return None

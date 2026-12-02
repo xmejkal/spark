@@ -222,6 +222,53 @@ class TheSvgTest(unittest.TestCase):
         self.assertTrue(all(inner.get("transform").startswith("scale(") for part, inner in inners.items() if part != led.id))
 
 
+def lens_picture(color):
+    """A picture with one radial gradient, whose own id is `lens` whatever its color."""
+    return part_pictures.Picture('<circle cx="5" cy="5" r="4" fill="url(#lens)"/><radialGradient id="lens"><stop offset="0" '
+                                 'stop-color="%s"/></radialGradient>' % color, (0.0, 0.0, 10.0, 10.0), "")
+
+
+class TheGradientsTest(unittest.TestCase):
+    """P1450 L2: each gradient of a part's picture stands once in the sheet's root `<defs>`, under its drawn id."""
+
+    @staticmethod
+    def drawn(by_type):
+        class Gradients(FakePartPictures):
+            def picture(self, part):
+                return by_type.get(part.type) or super().picture(part)
+
+        text, layout = xiao_svg(Gradients())
+        return ElementTree.fromstring(text), text
+
+    def test_two_pictures_with_one_own_id_get_two_gradients_and_each_fill_names_its_own(self):
+        root, _ = self.drawn({"wokwi-led": lens_picture("#ff0000"), "wokwi-pushbutton-6mm": lens_picture("#0000ff")})
+        defs = root.findall("svg:defs", NS)
+        self.assertEqual(len(defs), 1)
+        self.assertIs(root[0], defs[0])
+        colors = {gradient.get("id"): gradient[0].get("stop-color") for gradient in defs[0]}
+        self.assertEqual(sorted(colors.values()), ["#0000ff", "#ff0000"])
+        fills = {group.get("data-part"): next(group.iter("{%s}circle" % NS["svg"])).get("fill")[5:-1]
+                 for group in root.findall("svg:g", NS) if group.get("class") == "part"
+                 and next(group.iter("{%s}circle" % NS["svg"]), None) is not None and "picture-" in next(group.iter("{%s}circle" % NS["svg"])).get("fill")}
+        self.assertEqual(len(fills), 2)
+        self.assertEqual(sorted(colors[fill] for fill in fills.values()), ["#0000ff", "#ff0000"])
+
+    def test_one_picture_for_the_led_and_the_button_is_drawn_twice_and_its_gradient_written_once(self):
+        # the refuter's R-3: the one GradientDefinitions of the drawing, reused by each part
+        one = lens_picture("#00ff00")
+        root, text = self.drawn({"wokwi-led": one, "wokwi-pushbutton-6mm": one})
+        (defs,) = root.findall("svg:defs", NS)
+        self.assertEqual(len(defs), 1)
+        self.assertEqual(text.count('id="picture-'), 1)
+        self.assertEqual(text.count("url(#%s)" % defs[0].get("id")), 2)
+
+    def test_with_no_gradient_the_sheet_holds_no_defs_and_the_same_bytes_twice(self):
+        first, _ = xiao_svg(FakePartPictures())
+        self.assertNotIn("<defs", first)
+        self.assertEqual(xiao_svg(FakePartPictures())[0], first)
+        self.assertEqual(self.drawn({"wokwi-led": lens_picture("#f00")})[1], self.drawn({"wokwi-led": lens_picture("#f00")})[1])
+
+
 def without_pictures(text):
     """The SVG with each part's picture and credit taken out: what no pictures source may change."""
     root = ElementTree.fromstring(text)

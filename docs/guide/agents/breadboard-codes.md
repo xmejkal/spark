@@ -116,8 +116,8 @@ picture that is refused at the build is drawn as the part's pictogram, with a no
 | --- | --- |
 | `picture_not_svg` | its bytes are UTF-8, parse, hold no DOCTYPE and no entity, and its root is an `svg` |
 | `picture_view_box` | its `viewBox` is `0 0 W H`, with W and H the frame's size in mm, within 0.1 mm |
-| `picture_element` | each element is a plain shape (as the page's) or an `image`, and none stands inside a `title` |
-| `picture_attribute` | each attribute is one a picture holds (no `id`, no `style`, no handler), and no value holds `url(`, `http` or the like |
+| `picture_element` | each element is a plain shape (as the page's), an `image` or a gradient (`defs`, `linearGradient`, `radialGradient`, `stop`), and none stands inside a `title` |
+| `picture_attribute` | each attribute is one a picture holds (an `id` on a gradient only, `offset`, `stop-color` and `stop-opacity` on a `stop`; no `style`, no handler), and no value holds `url(`, `http` or the like but a `fill` or `stroke` that is exactly `url(#id)` of the picture's own gradient |
 | `picture_link` | the one link is a JPEG embedded as base64 on an `image` (`href`, never `xlink:href`); no text holds a web address |
 | `picture_jpeg` | an embedded JPEG is a whole JPEG with no APP1 segment (EXIF, which can say where a photo was taken) |
 | `picture_guide_left` | the frame's guide group (`data-guide`) is left out: the pads are spark's to draw |
