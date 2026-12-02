@@ -252,6 +252,19 @@ class APictureWithGradientsTest(unittest.TestCase):
             with self.subTest(inner=inner):
                 self.assertEqual([code for code, _ in found(svg(inner))], ["picture_attribute"])
 
+    def test_a_defs_holds_gradients_only(self):
+        # the refuter's 6: the renderer moves gradients, so any other child of a defs would stay in the part's group
+        for child, element in (("<rect/>", "svg/defs[0]/rect[0]"), ("<g/>", "svg/defs[0]/g[0]"), ("<title>a</title>", "svg/defs[0]/title[0]")):
+            with self.subTest(child=child):
+                self.assertEqual(found(svg("<defs>%s</defs>" % child)), [("picture_element", element)])
+        self.assertEqual(found(svg('<defs><radialGradient id="a"/><linearGradient id="b"/></defs>')), [])
+
+    def test_two_gradients_with_one_id_are_refused_at_the_second(self):
+        # the refuter's 7: the renderer keeps the first and drops the second, so a picture may not hold both
+        inner = '<defs><radialGradient id="a"/></defs><g><linearGradient id="a"/></g>'
+        self.assertEqual(found(svg(inner)), [("picture_attribute", "svg/g[0]/linearGradient[0]")])
+        self.assertEqual(found(svg('<defs><radialGradient id="a"/><radialGradient id="b"/></defs>')), [])
+
     def test_a_link_on_a_gradient_is_a_link(self):
         for attribute in ('href="#a"', 'xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#a"'):
             with self.subTest(attribute=attribute):

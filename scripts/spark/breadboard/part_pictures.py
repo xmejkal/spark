@@ -10,9 +10,11 @@ picture that fills Wokwi's box, or {pin: (x, y)} in the picture's mm for one tha
 
 A pictogram is a plain SVG in data/pictograms/, named by the record's id or by the part's Wokwi type, with a viewBox and
 plain shapes only (`PLAIN_SHAPES`): no id, defs, style, use or url(, so one file can be pasted many times into one
-drawing. No pictogram holds a gradient. A picture of another kind can hold gradients, by `GRADIENT_ELEMENTS` (P1450 L2):
-the one rule of them is here, and `PictureCheck` and the page's inliner both read it. Its first `<title>` is its credit. A part with no pictogram gets module.svg, a labeled box. `MadePartPictures`
+drawing. Its first `<title>` is its credit. A part with no pictogram gets module.svg, a labeled box. `MadePartPictures`
 puts a picture that a chain of makers gives (`picture_makers`) before the pictograms.
+
+No pictogram holds a gradient. A picture of another kind can hold gradients, by `GRADIENT_ELEMENTS` (P1450 L2): the one
+rule of them is here, and `PictureCheck` and the page's inliner both read it.
 """
 
 import collections

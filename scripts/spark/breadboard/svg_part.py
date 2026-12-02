@@ -31,11 +31,14 @@ def svg_element(parent, tag, text=None, **attributes):
 class GradientDefinitions:
     """Renderer helper, one for each drawing (P1450 L2): `place(markup)` takes the gradients out of one picture and puts each
     into the root's one `<defs>`, made at the first need and first under the root, under its drawn id. A picture drawn
-    twice writes its gradients once, and two different pictures never share an id."""
+    twice writes its gradients once, and two different pictures never share an id. It moves gradients only: a gradient with
+    no id is dropped, and a `stop` outside a gradient stays in its group. `PictureCheck` refuses a child of a `defs` that is
+    no gradient and two gradients of one id."""
 
     def __init__(self, root):
         self.root = root
         self.defs = None
+        self.ids = set()
 
     def place(self, markup):
         """The elements of `markup` with its gradients taken out, each `fill` and `stroke` that names one following its
@@ -64,7 +67,8 @@ class GradientDefinitions:
         if self.defs is None:
             self.defs = ElementTree.Element(svg_tag("defs"))
             self.root.insert(0, self.defs)
-        if all(defined.get("id") != gradient.get("id") for defined in self.defs):
+        if gradient.get("id") not in self.ids:
+            self.ids.add(gradient.get("id"))
             self.defs.append(gradient)
 
 

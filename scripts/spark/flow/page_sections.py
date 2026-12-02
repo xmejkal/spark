@@ -177,7 +177,7 @@ class SvgInliner:
         """True when `element` is a plain shape whose every attribute is allowed and holds no unplain word, or a gradient
         (`_definition`); `ids` are the SVG's gradients, which a `fill` or `stroke` may name. It drops the tag's namespace
         on the way."""
-        element.tag = _local(element.tag)
+        element.tag = part_pictures.local_name(element.tag)
         if picture_check.repeated_names(element.attrib):  # HTML keeps the first of two names that are one lowercased
             return False
         if element.tag in part_pictures.GRADIENT_ELEMENTS:  # after the duplicate-name check: a repeated id is refused first
@@ -204,11 +204,6 @@ def _plain_values(attributes, ids=frozenset()):
     `url(#id)` of a gradient in `ids`."""
     attributes = {name: value for name, value in attributes.items() if not part_pictures.is_gradient_paint(name, value, ids)}
     return not any(word in value.lower() for value in attributes.values() for word in part_pictures.UNPLAIN_VALUES)
-
-
-def _local(name):
-    """A tag or attribute name without its namespace."""
-    return name.rsplit("}", 1)[-1]
 
 
 def _data(phase):

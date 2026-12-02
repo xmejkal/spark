@@ -38,13 +38,13 @@ def is_embedded_jpeg(value):
 def repeated_names(attributes):
     """True when two attribute names are one name to HTML: equal once lowercased, without a namespace. HTML keeps the
     first of two, so a second one hides what the first does (the review of P946)."""
-    names = [name.rsplit("}", 1)[-1].lower() for name in attributes]
+    names = [part_pictures.local_name(name).lower() for name in attributes]
     return len(set(names)) != len(names)
 
 
 def is_href(name):
     """True for an attribute that HTML may read as a link: its lowercased name, without a namespace, ends in href."""
-    return name.rsplit("}", 1)[-1].lower().endswith("href")
+    return part_pictures.local_name(name).lower().endswith("href")
 
 
 def jpeg_problem(href):
@@ -82,7 +82,27 @@ class PictureCheck:
             return [refused]
         found = [problem for problem in (self._view_box(root), self._too_big(root, data)) if problem]
         ids = part_pictures.gradient_ids(root)
-        return found + [problem for path, element in _walk(root, "svg") for problem in [self._element(path, element, ids)] if problem]
+        found += [problem for path, element in _walk(root, "svg") for problem in [self._element(path, element, ids)] if problem]
+        return found + self._gradient_problems(root)
+
+    @staticmethod
+    def _gradient_problems(root):
+        """What no one element shows (P1450 L2): a child of a `defs` that is no gradient (the renderer would leave it in the
+        part's group) and two gradients with one id (the renderer keeps the first). A gradient with no id is allowed, and the
+        renderer drops it: nothing names it. A `stop` outside a gradient is a plain element and stays where it is drawn."""
+        parents = {child: parent for parent in root.iter() for child in parent}
+        found, seen = [], set()
+        for path, element in _walk(root, "svg"):
+            tag = part_pictures.local_name(element.tag)
+            parent = parents.get(element)
+            if parent is not None and part_pictures.local_name(parent.tag) == "defs" and tag not in part_pictures.GRADIENTS:
+                found.append(PictureProblem(codes.PICTURE_ELEMENT, path, "%s is no gradient: a defs holds gradients only" % tag))
+            if tag in part_pictures.GRADIENTS:
+                own = element.get("id")
+                if own is not None and own in seen:
+                    found.append(PictureProblem(codes.PICTURE_ATTRIBUTE, path, "the gradient id %s is used twice" % own))
+                seen.add(own)
+        return found
 
     @staticmethod
     def _root(data):
