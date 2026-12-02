@@ -21,6 +21,9 @@ STEP_ONE = "Lay the perfboard %s (%s) on the bench, front face up: rows a to %s 
 #: The step of one part: its id and its pads, by row and then by column.
 PART_STEP = "Put %s on the perfboard, its pins on the pads %s."
 
+#: The words above the two faces of the picture (P1385): the back face is the board turned over like a page.
+FRONT_FACE = "Front face"
+BACK_FACE = "Back face, turned over"
 #: The step of one trail: the pad and the end it starts at, the pad and the end it meets, and the pads where it turns (` , turning at pads d21`, or nothing for a straight one).
 TRAIL_STEP = "Solder a trail on the back face from pad %s (%s) to pad %s (%s)%s."
 TRAIL_TURNS = ", turning at pads %s"

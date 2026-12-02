@@ -10,18 +10,40 @@ parts, as a `g.trail[data-step]` of one polyline over its pads (P1501), which th
 """
 
 import xml.etree.ElementTree as ElementTree
+from dataclasses import dataclass
 
 from spark.breadboard.board_marks import BoardPalette
 from spark.breadboard.part_pictures import DATA_PART, DATA_PIN, DATA_STEP, SVG_NAMESPACE
 from spark.breadboard.pixels import round_px
 from spark.breadboard.svg_part import SvgPartPicture, svg_element, svg_tag
 from spark.layout.joins import JUMPER
+from spark.perfboard import perfboard_codes as words
 
 # --- MVP ---
 #: Value: the picture's colours: the `label` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
-COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "trail": "#c9c9c9"}
+COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "solder": "#c9c9c9", "tip": "#e6e9ec"}
 #: The jumper's colour is the breadboard palette's blue wire (data/breadboards.json), the canvas's back-face jumper.
 COLORS["jumper"] = BoardPalette.load().colors["wires"]["blue"]
+#: The attribute that tells a face's group (P1385): `front` or `back`. No face carries a `data-step` or a `data-part`.
+DATA_FACE = "data-face"
+FRONT, BACK = "front", "back"
+#: The words above each face.
+LABELS = {FRONT: words.FRONT_FACE, BACK: words.BACK_FACE}
+#: The colour of each kind of join, by its key in COLORS: a trail is solder, a jumper has its own blue.
+STROKE = {"trail": "solder", "jumper": "jumper"}
+
+
+@dataclass(frozen=True)
+class BoardFace:
+    """Value: one face of the board on the canvas: its `name` (`front` or `back`), the `left` edge of its body and the `width` of its body, in px.
+    `x` places an x of the front face on this face: as it is on the front, mirrored left to right on the back, the board turned over like a page."""
+
+    name: str
+    left: float
+    width: float
+
+    def x(self, px):
+        return round_px(self.left + px if self.name == FRONT else self.left + self.width - px)
 
 
 class SvgPerfboardDiagram:
@@ -34,63 +56,91 @@ class SvgPerfboardDiagram:
     #: dashes of 4.8 and 3.84 px, at 9.6 px a pitch): its width, its dash and its gap, and its opacity.
     TRAIL_WIDTH_PITCHES, TRAIL_DASH_PITCHES, TRAIL_OPACITY = 0.25, (0.5, 0.4), 0.85
     FONT_PX, FONT = 6, "Helvetica,Arial,sans-serif"
+    #: The row above the faces that holds their labels, in px.
+    LABEL_ROW_PX = 10
     #: The column numbers drawn: 1 and every fifth.
     NUMBERS_EVERY = 5
 
     def view_box(self, surface):
-        """(left, top, width, height) of the canvas, in px: the body from 0, 0 with MARGIN_PX round it."""
+        """(left, top, width, height) of the canvas, in px: two faces side by side, each its body from 0, 0 with MARGIN_PX round
+        it, and the row of the labels above them."""
         width, height = surface.body
-        return (-self.MARGIN_PX, -self.MARGIN_PX, round_px(width + 2 * self.MARGIN_PX), round_px(height + 2 * self.MARGIN_PX))
+        top = self.MARGIN_PX + self.LABEL_ROW_PX
+        return (-self.MARGIN_PX, -top, round_px(2 * (width + 2 * self.MARGIN_PX)), round_px(height + self.MARGIN_PX + top))
+
+    def faces(self, surface):
+        """The two faces: the front at 0, the back (turned over) as far right as one face and its margins."""
+        width = surface.body.width
+        return BoardFace(FRONT, 0, width), BoardFace(BACK, width + 2 * self.MARGIN_PX, width)
 
     def text(self, surface, parts=(), joins=()):
         """The SVG of `surface` with `joins` (anything with `kind`, `holes` and `step`, such as `trail_router.Trail` and
-        `JumperWire`), each a dashed polyline over its pads, a trail grey and a jumper (kind `jumper`) in its own colour, and `parts`, each (PlacedPart, its part_px, its Picture): each part through `SvgPartPicture`
-        over the board and the joins, then a dot on each of its pins, keyed by `data-part` and `data-pin`. The same bytes for
-        the same input."""
+        `JumperWire`), and `parts`, each (PlacedPart, its part_px, its Picture), as two faces side by side (P1385), each a `g[data-face]`.
+        The front face draws each join as a dashed polyline over its pads, a trail grey and a jumper (kind `jumper`) in its own colour,
+        then each part through `SvgPartPicture` over the board and the joins, then a dot on each of its pins, keyed by `data-part` and
+        `data-pin`. The same bytes for the same input."""
         ElementTree.register_namespace("", SVG_NAMESPACE)
         left, top, width, height = self.view_box(surface)
         root = ElementTree.Element(svg_tag("svg"), {"width": str(width), "height": str(height), "font-family": self.FONT,
                                                    "viewBox": "%s %s %s %s" % (left, top, width, height)})
         svg_element(root, "rect", x=left, y=top, width=width, height=height, fill=COLORS["page"])
-        svg_element(root, "rect", x=0, y=0, width=surface.body.width, height=surface.body.height, rx=self.CORNER_PX,
+        front, back = self.faces(surface)
+        group = self._face(root, surface, front)
+        self._joins(group, surface, joins, front)
+        for part, part_px, picture in parts:
+            SvgPartPicture().draw(group, part, part_px, picture)
+        self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": 0.6})  # last, so no picture covers a pin
+        self._face(root, surface, back)
+        return ElementTree.tostring(root, encoding="unicode")
+
+    def _face(self, root, surface, face):
+        """The group of one face, with its label, its body, its holes and its marks, each at `face.x`. The caller adds the rest."""
+        group = svg_element(root, "g", **{DATA_FACE: face.name})
+        svg_element(group, "text", LABELS[face.name], x=face.x(face.width / 2), y=-(self.MARGIN_PX + 3), fill=COLORS["label"],
+                    **{"font-size": self.FONT_PX, "text-anchor": "middle"})
+        svg_element(group, "rect", x=face.left, y=0, width=face.width, height=surface.body.height, rx=self.CORNER_PX,
                  fill=COLORS["board"], stroke=COLORS["edge"], **{"stroke-width": 1, "data-board": "body"})
-        holes = svg_element(root, "g", fill=COLORS["hole"], stroke=COLORS["copper"], **{"stroke-width": self.RING_PX})
+        holes = svg_element(group, "g", fill=COLORS["hole"], stroke=COLORS["copper"], **{"stroke-width": self.RING_PX})
         for hole in surface.holes:
-            svg_element(holes, "circle", cx=hole.x, cy=hole.y, r=self.HOLE_PX)
-        self._marks(root, surface)
+            svg_element(holes, "circle", cx=face.x(hole.x), cy=hole.y, r=self.HOLE_PX)
+        self._marks(group, surface, face)
+        return group
+
+    def _joins(self, group, surface, joins, face):
+        """Each of `joins` as a `g.trail|g.jumper[data-step]` in `group`: the trails first and the jumpers last (a stable sort, once, for
+        both faces). The front face draws a faint dashed polyline over its pads."""
         dashes = " ".join(str(round_px(one * surface.pitch)) for one in self.TRAIL_DASH_PITCHES)
         for join in sorted(joins, key=lambda one: one.kind == JUMPER):  # the jumpers last, a stable sort
             name = "jumper" if join.kind == JUMPER else "trail"
-            group = svg_element(root, "g", **{"class": name, DATA_STEP: str(join.step), "opacity": self.TRAIL_OPACITY})
-            svg_element(group, "polyline", points=" ".join("%s,%s" % (round_px(hole.x), round_px(hole.y)) for hole in join.holes),
-                        fill="none", stroke=COLORS[name], **{"stroke-width": self.TRAIL_WIDTH_PITCHES * surface.pitch, "stroke-dasharray": dashes, "stroke-linejoin": "round"})
-        for part, part_px, picture in parts:
-            SvgPartPicture().draw(root, part, part_px, picture)
-        for part, _, _ in parts:  # last, so no picture covers a pin
-            for pin, hole in part.holes.items():
-                svg_element(root, "circle", cx=hole.x, cy=hole.y, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"],
-                            **{"stroke-width": 0.6, DATA_PART: part.id, DATA_PIN: pin})
-        return ElementTree.tostring(root, encoding="unicode")
+            group_of = svg_element(group, "g", **{"class": name, DATA_STEP: str(join.step), "opacity": self.TRAIL_OPACITY})
+            svg_element(group_of, "polyline", points=" ".join("%s,%s" % (face.x(hole.x), round_px(hole.y)) for hole in join.holes),
+                        fill="none", stroke=COLORS[STROKE[name]], **{"stroke-width": self.TRAIL_WIDTH_PITCHES * surface.pitch, "stroke-dasharray": dashes, "stroke-linejoin": "round"})
 
-    def _marks(self, root, surface):
-        """The row letters at the left, the column numbers above the first row and below the last, and each rail's sign at both ends (the rail's first and last hole)."""
-        marks = svg_element(root, "g", fill=COLORS["label"], **{"font-size": self.FONT_PX, "text-anchor": "middle"})
+    def _pins(self, group, parts, face, **look):
+        """A circle on each pin of each of `parts` at its pad, in `look`, keyed by `data-part` and `data-pin`."""
+        for part, _, _ in parts:
+            for pin, hole in part.holes.items():
+                svg_element(group, "circle", cx=face.x(hole.x), cy=hole.y, **look, **{DATA_PART: part.id, DATA_PIN: pin})
+
+    def _marks(self, group, surface, face):
+        """The row letters at the left (the right on the back face), the column numbers above the first row and below the last, and each rail's sign at both ends (the rail's first and last hole)."""
+        marks = svg_element(group, "g", fill=COLORS["label"], **{"font-size": self.FONT_PX, "text-anchor": "middle"})
         pads = [hole for hole in surface.holes if hole.column]
         for hole in (hole for hole in pads if hole.column == 1):
-            svg_element(marks, "text", hole.group[0], x=-self.MARGIN_PX / 2, y=hole.y + self.FONT_PX / 3)
+            svg_element(marks, "text", hole.group[0], x=face.x(-self.MARGIN_PX / 2), y=hole.y + self.FONT_PX / 3)
         last_row = chr(ord("a") + surface.rows - 1)
         numbered = [hole for hole in pads if hole.group[0] == "a" and self._numbered(hole.column)]
         low = [hole for hole in pads if hole.group[0] == last_row and self._numbered(hole.column)]
         for edge, y in ((numbered, -self.MARGIN_PX / 4), (low, surface.body.height + self.MARGIN_PX / 2)):
             for hole in edge:
-                svg_element(marks, "text", str(hole.column), x=hole.x, y=y)
+                svg_element(marks, "text", str(hole.column), x=face.x(hole.x), y=y)
         rails = {}
         for hole in surface.holes:
             if not hole.column:
                 rails.setdefault(hole.name.rstrip("0123456789"), []).append(hole)
         for sign, holes in rails.items():
             for hole, side in ((holes[0], -1), (holes[-1], 1)):
-                svg_element(marks, "text", sign, x=hole.x + side * surface.pitch, y=hole.y + self.FONT_PX / 3, fill=COLORS["mark"])
+                svg_element(marks, "text", sign, x=face.x(hole.x + side * surface.pitch), y=hole.y + self.FONT_PX / 3, fill=COLORS["mark"])
 
     def _numbered(self, column):
         return column == 1 or column % self.NUMBERS_EVERY == 0
