@@ -202,10 +202,10 @@ edge: the bin's `circuit-to-wokwi` was tested TypeScript that spark did not have
 stayed in the bin.
 
 **A copy needs a license that allows it** (the PO, 2026-11-06: *"or even reuse it or get inspired by it. Copy just a
-piece of it and compile for our case"*). The list is Claude's reading of what fits spark's MIT license, his to change:
-copy a piece only from code under MIT, BSD, zlib, Apache-2.0 or CC0, keep its notice, and cite its URL and version in
-the file. Code under GPL or with no license gives the idea only, written again from the idea or from a published
-description. A whole vendor file is never committed ([AGENTS.md](../AGENTS.md)).
+piece of it and compile for our case"*). The list is Claude's reading of what fits spark's license, PolyForm
+Noncommercial 1.0.0 (P1521), his to change: copy a piece only from code under MIT, BSD, zlib, Apache-2.0 or CC0, keep
+its notice, and cite its URL and version in the file. Code under GPL or with no license gives the idea only, written
+again from the idea or from a published description. A whole vendor file is never committed ([AGENTS.md](../AGENTS.md)).
 
 **Origin:** 2026-09-29, when a third of the repository was deleted as unused. Every piece of it
 had been built because it was designed, not because a design needed it.
