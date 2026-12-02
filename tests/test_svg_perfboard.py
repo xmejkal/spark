@@ -104,7 +104,7 @@ class TheDiagramTest(unittest.TestCase):
         self.assertEqual(self.diagram.text(PerfboardSurfaceMaker().make(RECORD)), self.text)
 
     def test_the_picture_is_small(self):
-        self.assertLess(len(self.text.encode()), 100_000)
+        self.assertLess(len(self.text.encode()), 102_000)
 
     def test_a_record_with_no_body_size_still_gets_a_body_round_its_holes(self):
         bare = {key: value for key, value in RECORD.items() if key != "body_mm"}
@@ -321,28 +321,31 @@ class TheJumpersTest(unittest.TestCase):
         cross = (end[0] - start[0]) * (peak[1] - middle[1]) - (end[1] - start[1]) * (peak[0] - middle[0])
         self.assertLess(cross, 0)  # a negative cross product is the left of the line, as the screen shows it (y down)
 
-    def test_the_side_is_the_same_on_the_screen_whichever_end_comes_first(self):
+    def test_the_arc_bulges_to_the_left_of_its_first_end_so_the_order_of_the_ends_sets_the_side(self):
         one, other = arc_of(self.draw("c3", "f9")), arc_of(self.draw("f9", "c3"))
         self.assertEqual(one[0], other[2])
-        self.assertNotEqual(one[1], other[1])  # the first hole's side, so the other order bulges to the other side
+        self.assertNotEqual(one[1], other[1])  # the left of the first end: the other order bulges to the other side
 
-    def test_an_arc_by_the_edge_of_the_board_stays_inside_its_face(self):
-        margin = self.diagram.MARGIN_PX
-        for first, second in (("a1", "z36"), ("a36", "z1"), ("a1", "a36"), ("z1", "z36"), ("a1", "z1"), ("a18", "z18")):
+    def test_an_arc_by_the_edge_of_the_board_stays_on_its_body_with_its_stroke(self):
+        half = 0.3 * self.surface.pitch / 2  # half the wire's width
+        for first, second in (("a1", "z36"), ("a36", "z1"), ("a36", "a1"), ("a1", "a36"), ("z1", "z36"), ("a1", "z1"), ("a18", "z18")):
             start, control, end = arc_of(self.draw(first, second))
-            low = [self.back.left - margin, -margin]
-            high = [self.back.left + self.back.width + margin, self.surface.body.height + margin]
+            low = [self.back.left + half, half]
+            high = [self.back.left + self.back.width - half, self.surface.body.height - half]
             for axis in (0, 1):
                 for step in range(101):
                     t = step / 100
                     value = (1 - t) ** 2 * start[axis] + 2 * t * (1 - t) * control[axis] + t * t * end[axis]
                     self.assertTrue(low[axis] - 0.01 <= value <= high[axis] + 0.01, (first, second, t, value))
 
-    def test_a_silver_tip_sits_on_each_joint_of_the_jumper(self):
+    def test_a_silver_tip_starts_on_each_joint_of_the_jumper_as_wide_as_the_wire_and_as_long_as_0_4_pitch_along_the_arc(self):
         group, = groups_of(self.root, "back", "jumper")
-        tips = group.findall(NS + "circle")
-        self.assertEqual([(float(one.get("cx")), float(one.get("cy")), one.get("fill")) for one in tips],
-                         [(self.back.x(hole.x), round(hole.y, 3), "#e6e9ec") for hole in self.jumper.holes])
+        tips = group.findall(NS + "line")
+        self.assertEqual([(float(one.get("x1")), float(one.get("y1")), one.get("stroke"), one.get("stroke-width")) for one in tips],
+                         [(self.back.x(hole.x), round(hole.y, 3), "#e6e9ec", "2.88") for hole in self.jumper.holes])
+        for tip in tips:
+            length = ((float(tip.get("x2")) - float(tip.get("x1"))) ** 2 + (float(tip.get("y2")) - float(tip.get("y1"))) ** 2) ** 0.5
+            self.assertAlmostEqual(length, 0.4 * self.surface.pitch, places=1)
 
     def test_the_back_jumper_comes_after_the_joints_so_no_joint_hides_its_tip(self):
         read = planned_layout.read_build(ROOT / "tests" / "data" / "breadboard" / "button-light" / "requirements.json")

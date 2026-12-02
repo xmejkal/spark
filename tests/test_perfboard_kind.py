@@ -224,7 +224,7 @@ class TheCrowdedBoardTest(unittest.TestCase):
         self.assertEqual(back.get("data-face"), "back")
         jumper, = [one for one in back.findall("{http://www.w3.org/2000/svg}g") if one.get("class") == "jumper" and one.get("data-step") == "10"]
         self.assertEqual(len(jumper.findall("{http://www.w3.org/2000/svg}path")), 1)
-        self.assertEqual(len(jumper.findall("{http://www.w3.org/2000/svg}circle")), 2)
+        self.assertEqual(len(jumper.findall("{http://www.w3.org/2000/svg}line")), 2)
         self.assertEqual([one for one in back.iter("{http://www.w3.org/2000/svg}g") if one.get("class") == "part"], [])
 
     def test_a_connection_with_no_way_is_a_jumper_and_the_check_passes(self):

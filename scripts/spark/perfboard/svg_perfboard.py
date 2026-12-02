@@ -33,7 +33,9 @@ FRONT, BACK = "front", "back"
 #: The words above each face.
 LABELS = {FRONT: words.FRONT_FACE, BACK: words.BACK_FACE}
 #: The colour of each kind of join, by its key in COLORS: a trail is solder, a jumper has its own blue.
-STROKE = {"trail": "solder", "jumper": "jumper"}
+COLOR_KEY_OF_KIND = {"trail": "solder", "jumper": "jumper"}
+#: The size of the labels of the faces: the breadboard palette's caption size, the one of a part's label.
+LABEL_PX = BoardPalette.load().sizes["caption"]
 
 
 @dataclass(frozen=True)
@@ -59,9 +61,17 @@ class SvgPerfboardDiagram:
     #: dashes of 4.8 and 3.84 px, at 9.6 px a pitch): its width, its dash and its gap, and its opacity.
     TRAIL_WIDTH_PITCHES, TRAIL_DASH_PITCHES, TRAIL_OPACITY = 0.25, (0.5, 0.4), 0.85
     FONT_PX, FONT = 6, "Helvetica,Arial,sans-serif"
-    #: A jumper of the back face: its width in pitches (the canvas's 0.3), the radius of its silver tip, and the share of its length that its
+    #: The outline of a body, of a pin's dot and of a joint, and the opacity of a trail or a jumper seen on the back face, in px.
+    BODY_EDGE_PX, PIN_EDGE_PX, SOLID_OPACITY = 1, 0.6, 1
+    #: The gap between a label and the margin above the body, in px.
+    LABEL_GAP_PX = 3
+    #: Where the marks stand, in shares of the margin: the row letters (from the body), the column numbers above the first row and below the last.
+    LETTERS_SHARE, NUMBERS_ABOVE_SHARE, NUMBERS_BELOW_SHARE = 0.5, 0.25, 0.5
+    #: How far a letter's baseline lies below its middle, in shares of the font size.
+    BASELINE_SHARE = 1 / 3
+    #: A jumper of the back face: its width in pitches (the canvas's 0.3), the length of its silver tip (the bared end, as wide as the wire), and the share of its length that its
     #: arc bulges at the peak, tried from the first and smaller when the bulge would leave the face.
-    JUMPER_WIDTH_PITCHES, TIP_PX, ARC_SHARES = 0.3, 1.4, (0.2, 0.1, 0.05, 0.025, 0)
+    JUMPER_WIDTH_PITCHES, TIP_LENGTH_PITCHES, ARC_SHARES = 0.3, 0.4, (0.2, 0.1, 0.05, 0.025, 0)
     #: The row above the faces that holds their labels, in px.
     LABEL_ROW_PX = 10
     #: The column numbers drawn: 1 and every fifth.
@@ -84,7 +94,8 @@ class SvgPerfboardDiagram:
         `JumperWire`), and `parts`, each (PlacedPart, its part_px, its Picture), as two faces side by side (P1385), each a `g[data-face]`.
         The front face draws each join as a dashed polyline over its pads, a trail grey and a jumper (kind `jumper`) in its own colour,
         then each part through `SvgPartPicture` over the board and the joins, then a dot on each of its pins, keyed by `data-part` and
-        `data-pin`. The same bytes for the same input."""
+        `data-pin`. The back face has the same body, holes and marks mirrored, each trail as solid solder, a joint on each pin, then each
+        jumper whole (`_arc`), and no part picture. The same bytes for the same input."""
         ElementTree.register_namespace("", SVG_NAMESPACE)
         left, top, width, height = self.view_box(surface)
         root = ElementTree.Element(svg_tag("svg"), {"width": str(width), "height": str(height), "font-family": self.FONT,
@@ -95,19 +106,19 @@ class SvgPerfboardDiagram:
         self._joins(group, surface, joins, front)
         for part, part_px, picture in parts:
             SvgPartPicture().draw(group, part, part_px, picture)
-        self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": 0.6})  # last, so no picture covers a pin
+        self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": self.PIN_EDGE_PX})  # last, so no picture covers a pin
         group = self._face(root, surface, back)
         self._joins(group, surface, joins, back, lambda: self._pins(group, parts, back, r=self.JOINT_PX, fill=COLORS["solder"],
-                                                                     stroke=COLORS["joint_edge"], **{"stroke-width": 0.6}))
+                                                                     stroke=COLORS["joint_edge"], **{"stroke-width": self.PIN_EDGE_PX}))
         return ElementTree.tostring(root, encoding="unicode")
 
     def _face(self, root, surface, face):
         """The group of one face, with its label, its body, its holes and its marks, each at `face.x`. The caller adds the rest."""
         group = svg_element(root, "g", **{DATA_FACE: face.name})
-        svg_element(group, "text", LABELS[face.name], x=face.x(face.width / 2), y=-(self.MARGIN_PX + 3), fill=COLORS["label"],
-                    **{"font-size": self.FONT_PX, "text-anchor": "middle"})
+        svg_element(group, "text", LABELS[face.name], x=face.x(face.width / 2), y=-(self.MARGIN_PX + self.LABEL_GAP_PX), fill=COLORS["label"],
+                    **{"font-size": LABEL_PX, "text-anchor": "middle"})
         svg_element(group, "rect", x=face.left, y=0, width=face.width, height=surface.body.height, rx=self.CORNER_PX,
-                 fill=COLORS["board"], stroke=COLORS["edge"], **{"stroke-width": 1, "data-board": "body"})
+                 fill=COLORS["board"], stroke=COLORS["edge"], **{"stroke-width": self.BODY_EDGE_PX, "data-board": "body"})
         holes = svg_element(group, "g", fill=COLORS["hole"], stroke=COLORS["copper"], **{"stroke-width": self.RING_PX})
         for hole in surface.holes:
             svg_element(holes, "circle", cx=face.x(hole.x), cy=hole.y, r=self.HOLE_PX)
@@ -119,26 +130,28 @@ class SvgPerfboardDiagram:
         both faces). The front face draws a faint dashed polyline over its pads. The back face draws a trail as solid solder and a jumper whole
         (`_arc`). `before_jumpers`, when given, runs once between the last trail and the first jumper (or after the last join when there is
         no jumper): the back face draws its joints there, over the trails and under the jumpers."""
-        dashes = " ".join(str(round_px(one * surface.pitch)) for one in self.TRAIL_DASH_PITCHES)
-        pending, front = before_jumpers, face.name == FRONT
+        on_front = face.name == FRONT
+        opacity = self.TRAIL_OPACITY if on_front else self.SOLID_OPACITY
+        dashes = {"stroke-dasharray": " ".join(str(round_px(one * surface.pitch)) for one in self.TRAIL_DASH_PITCHES)} if on_front else {}
+        pending = before_jumpers
         for join in sorted(joins, key=lambda one: one.kind == JUMPER):  # the jumpers last, a stable sort
             if join.kind == JUMPER and pending:
-                pending, _ = None, pending()
+                pending()
+                pending = None
             name = "jumper" if join.kind == JUMPER else "trail"
-            group_of = svg_element(group, "g", **{"class": name, DATA_STEP: str(join.step), "opacity": self.TRAIL_OPACITY if front else 1})
-            if name == "jumper" and not front:
+            group_of = svg_element(group, "g", **{"class": name, DATA_STEP: str(join.step), "opacity": opacity})
+            if name == "jumper" and not on_front:
                 self._arc(group_of, surface, join, face)
                 continue
-            line = {"stroke-dasharray": dashes} if front else {}
             svg_element(group_of, "polyline", points=" ".join("%s,%s" % (face.x(hole.x), round_px(hole.y)) for hole in join.holes),
-                        fill="none", stroke=COLORS[STROKE[name]], **{"stroke-width": self.TRAIL_WIDTH_PITCHES * surface.pitch, "stroke-linejoin": "round"}, **line)
+                        fill="none", stroke=COLORS[COLOR_KEY_OF_KIND[name]], **{"stroke-width": self.TRAIL_WIDTH_PITCHES * surface.pitch, "stroke-linejoin": "round"}, **dashes)
         if pending:
             pending()
 
     def _arc(self, group, surface, join, face):
-        """A jumper of the back face, whole: one blue arc `M a Q c b` from its first joint to its last, round at its ends, and a silver tip on
+        """A jumper of the back face, whole: one blue arc `M a Q c b` from its first joint to its last, round at its ends, and a silver tip (a stripped end) on
         each joint. The arc bulges to the left of the line a to b as the screen shows it (the face's own points, so mirrored), by ARC_SHARES[0] of its
-        length at its peak, or by less when the bulge would leave the face (the first share that stays in, else none)."""
+        length at its peak, or by less when the bulge would leave the body (the first share that stays in, else none)."""
         start, end = [(face.x(hole.x), hole.y) for hole in (join.holes[0], join.holes[-1])]
         dx, dy = end[0] - start[0], end[1] - start[1]
         for share in self.ARC_SHARES:
@@ -147,13 +160,18 @@ class SvgPerfboardDiagram:
                 break
         svg_element(group, "path", d="M%s,%s Q%s,%s %s,%s" % tuple(round_px(one) for one in (*start, *control, *end)), fill="none",
                     stroke=COLORS["jumper"], **{"stroke-width": self.JUMPER_WIDTH_PITCHES * surface.pitch, "stroke-linecap": "round"})
-        for x, y in (start, end):
-            svg_element(group, "circle", cx=x, cy=y, r=self.TIP_PX, fill=COLORS["tip"])
+        length = self.TIP_LENGTH_PITCHES * surface.pitch
+        for (x, y) in (start, end):  # a stripped end: as wide as the wire, from the joint a little way along the arc (its tangent, towards the control point)
+            reach = ((control[0] - x) ** 2 + (control[1] - y) ** 2) ** 0.5 or 1
+            svg_element(group, "line", x1=x, y1=y, x2=x + (control[0] - x) / reach * length, y2=y + (control[1] - y) / reach * length,
+                        stroke=COLORS["tip"], **{"stroke-width": self.JUMPER_WIDTH_PITCHES * surface.pitch})
 
     def _inside(self, start, control, end, face, surface):
-        """Whether the curve from `start` to `end` bent to `control` stays in the face and its margin: each axis's ends and its one turning point."""
-        low = (face.left - self.MARGIN_PX, -self.MARGIN_PX)
-        high = (face.left + face.width + self.MARGIN_PX, surface.body.height + self.MARGIN_PX)
+        """Whether the curve from `start` to `end` bent to `control` stays on the body, its stroke too (half the wire's width in from the
+        body's edge), so it never reaches the margin, the numbers or the label: each axis's ends and its one turning point."""
+        half = self.JUMPER_WIDTH_PITCHES * surface.pitch / 2
+        low = (face.left + half, half)
+        high = (face.left + face.width - half, surface.body.height - half)
         for axis in (0, 1):
             turn = start[axis] - 2 * control[axis] + end[axis]
             for t in (0, 1, (start[axis] - control[axis]) / turn if turn else 0):
@@ -173,11 +191,11 @@ class SvgPerfboardDiagram:
         marks = svg_element(group, "g", fill=COLORS["label"], **{"font-size": self.FONT_PX, "text-anchor": "middle"})
         pads = [hole for hole in surface.holes if hole.column]
         for hole in (hole for hole in pads if hole.column == 1):
-            svg_element(marks, "text", hole.group[0], x=face.x(-self.MARGIN_PX / 2), y=hole.y + self.FONT_PX / 3)
+            svg_element(marks, "text", hole.group[0], x=face.x(-self.MARGIN_PX * self.LETTERS_SHARE), y=hole.y + self.FONT_PX * self.BASELINE_SHARE)
         last_row = chr(ord("a") + surface.rows - 1)
         numbered = [hole for hole in pads if hole.group[0] == "a" and self._numbered(hole.column)]
         low = [hole for hole in pads if hole.group[0] == last_row and self._numbered(hole.column)]
-        for edge, y in ((numbered, -self.MARGIN_PX / 4), (low, surface.body.height + self.MARGIN_PX / 2)):
+        for edge, y in ((numbered, -self.MARGIN_PX * self.NUMBERS_ABOVE_SHARE), (low, surface.body.height + self.MARGIN_PX * self.NUMBERS_BELOW_SHARE)):
             for hole in edge:
                 svg_element(marks, "text", str(hole.column), x=face.x(hole.x), y=y)
         rails = {}
@@ -186,7 +204,7 @@ class SvgPerfboardDiagram:
                 rails.setdefault(hole.name.rstrip("0123456789"), []).append(hole)
         for sign, holes in rails.items():
             for hole, side in ((holes[0], -1), (holes[-1], 1)):
-                svg_element(marks, "text", sign, x=face.x(hole.x + side * surface.pitch), y=hole.y + self.FONT_PX / 3, fill=COLORS["mark"])
+                svg_element(marks, "text", sign, x=face.x(hole.x + side * surface.pitch), y=hole.y + self.FONT_PX * self.BASELINE_SHARE, fill=COLORS["mark"])
 
     def _numbered(self, column):
         return column == 1 or column % self.NUMBERS_EVERY == 0
