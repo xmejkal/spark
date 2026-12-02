@@ -80,7 +80,7 @@ NO_FTS5 = codes.Code("no_fts5", "this Python's SQLite has no FTS5, so no keyword
 NO_PICTURE = codes.Code("no_picture", "no maker gave a picture of the part that the build would draw: each maker declined, or the picture's "
                   "pins do not sit on the part's holes", "the answer's declines say why, and each maker's missing entry says what it lacks")
 NO_SUCH_FAMILY = codes.Code("no_such_family", "data/part-families.json has no family of the id asked for",
-                      "parts.py --make-picture --family ID with one of the ids this answer lists (data.families)")
+                      "parts.py --make-picture --family ID, with one of the ids listed above (data.families with --json)")
 
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (
