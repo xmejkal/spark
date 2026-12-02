@@ -129,7 +129,7 @@ makers in the same order, holds the picture's pins to the part's holes by the sa
 breadboard, as the build's first fit places it), and prints the SVG alone, so `> part.svg` writes it. For a family with no record,
 run `parts.py --make-picture --family <id> --parameter KEY=VALUE`, for example `--family resistor-axial-quarter-watt --parameter
 ohms=330`; an unknown family lists the families and their parameters. With `--json`, `pins_on_holes` says whether the pins were
-checked (`true`, `false`, or `null` for a family picture, a picture with no pins and a board or a module drawn from its own
+checked (`true`, `false`, or `null` for a family with no Wokwi part (only the resistor family has one, so its picture is checked), a picture with no pins and a board or a module drawn from its own
 record: no check, and no pass), and `declines` says why each maker that did not answer did not. A picture the build would refuse
 gives `svg` null and the code `no_picture`. A family that is not in `data/part-families.json` gives `no_such_family`.
 
