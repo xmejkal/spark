@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import parts  # noqa: E402
 from spark.breadboard import part_pictures, picture_makers  # noqa: E402
-from spark.sourcing import make_picture, sourcing_codes  # noqa: E402
+from spark.sourcing import make_picture  # noqa: E402
 
 EPAPER = ROOT / "tests" / "data" / "breadboard" / "epaper"
 PART = "epaper-2in9-bwr-mh-et-live"
@@ -124,7 +124,7 @@ class TheAnswerTest(MakePictureTest):
         self.assertEqual((code, said["status"], said["data"]["svg"], said["data"]["pins_on_holes"]), (1, "problems", None, None))
         self.assertEqual(said["data"]["declines"], [{"maker": "family", "reason": "the record names no family", "missing": []}])
         self.assertEqual(self.problems(said), [("no_picture", None)])
-        self.assertEqual(said["problems"][0]["fix"], sourcing_codes.NO_PICTURE.fix)
+        self.assertEqual(said["problems"][0]["fix"], "the answer's declines say why, and each maker's missing entry says what it lacks")
 
     def test_maker_asks_that_one_maker_alone(self):
         said, code = run(["--make-picture", "led-red-5mm", "--maker", "stored"])
