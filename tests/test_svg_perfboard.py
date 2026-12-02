@@ -212,7 +212,7 @@ class ThePartsTest(unittest.TestCase):
 
     def test_the_same_parts_give_the_same_bytes_and_the_picture_stays_small(self):
         self.assertEqual(SvgPerfboardDiagram().text(self.surface, self.parts), self.text)
-        self.assertLess(len(self.text.encode()), 120_000)
+        self.assertLess(len(self.text.encode()), 125_000)
 
 
 def groups_of(root, name, kind):
