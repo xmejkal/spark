@@ -228,7 +228,7 @@ class APictureWithGradientsTest(unittest.TestCase):
     def test_a_url_on_an_image_a_defs_a_gradient_or_a_stop_is_refused(self):
         # the refuter's R-2: the page refuses these, so the keep guard does
         jpeg = "data:image/jpeg;base64," + JPEG
-        for inner, element in (('<image width="1" fill="url(#lens)" href="%s"/>' % jpeg, "svg/image[1]"),
+        for inner, element in (('<image width="1" fill="url(#lens)" href="%s"/>' % jpeg, "svg/image[0]"),
                                ('<defs fill="url(#lens)"/>', "svg/defs[1]"),
                                ('<g><radialGradient id="two" fill="url(#lens)"/></g>', "svg/g[0]/radialGradient[0]")):
             with self.subTest(inner=inner[:40]):
