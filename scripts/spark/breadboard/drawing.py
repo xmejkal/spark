@@ -35,7 +35,10 @@ DrawnPart = collections.namedtuple("DrawnPart", "type attrs pins record", defaul
 
 def wokwi_of(record):
     """The record's `simulation.wokwi` block, or {}: the Wokwi part, its attrs and its pins ({the record's pin: Wokwi pin})."""
-    return ((record or {}).get("simulation") or {}).get("wokwi") or {}
+    block = record
+    for key in ("simulation", "wokwi"):
+        block = block.get(key) if isinstance(block, dict) else None
+    return block if isinstance(block, dict) else {}
 
 
 #: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole}, its

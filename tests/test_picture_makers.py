@@ -460,7 +460,7 @@ class TheFamilyMakerTest(unittest.TestCase):
         self.assertEqual(made.credit, "spark's drawing of led-red-5mm as its family, 5 mm round LED, T-1 3/4, red diffused lens "
                                       "(Kingbright L-7113ID), from its datasheet Rev V.29A, 09/04/2020 (Spec No DSAA6645).")
 
-    def test_a_record_family_that_is_not_the_resistors_is_read_not_assumed(self):
+    def test_a_family_the_file_lacks_is_declined_by_its_id(self):
         made = picture_makers.FamilyPictureMaker(families={}).make(self.led())
         self.assertEqual(made.reason, "no family led-round-5mm in data/part-families.json")
 
@@ -478,6 +478,18 @@ class TheFamilyMakerTest(unittest.TestCase):
             with self.subTest(block=block):
                 made = picture_makers.FamilyPictureMaker().make(self.led(family=block))
                 self.assertEqual(made, Decline("family", "the record names no family", ()))
+
+    def test_a_wokwi_block_of_the_wrong_shape_never_raises_and_leaves_the_pins_unrenamed(self):
+        wokwi = self.LED_RECORD["simulation"]["wokwi"]
+        shapes = {"simulation a list": {"simulation": ["x"]}, "simulation a string": {"simulation": "x"},
+                  "wokwi a list": {"simulation": {"wokwi": ["x"]}}, "wokwi a string": {"simulation": {"wokwi": "x"}},
+                  "pins a list": {"simulation": {"wokwi": dict(wokwi, pins=["A", "C"])}},
+                  "pins a string": {"simulation": {"wokwi": dict(wokwi, pins="A")}},
+                  "a pin's name a list": {"simulation": {"wokwi": dict(wokwi, pins={"A": "A", "K": ["C"]})}}}
+        for name, changed in shapes.items():
+            with self.subTest(name):
+                made = picture_makers.FamilyPictureMaker().make(self.led(**changed))
+                self.assertEqual(sorted(made.pins), ["A", "K"])
 
     def test_a_lens_color_that_is_not_a_string_is_declined(self):
         for color in (["red"], {"red": 1}, 5, None):

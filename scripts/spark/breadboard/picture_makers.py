@@ -181,9 +181,9 @@ class FamilyPictureMaker(PartPictureMaker):
     """Strategy: spark's drawing of a part from its family (P1467 F1 #2093): a part with no record and a `value` is a
     resistor of the 1/4 W family (the circuit names no wattage, so `RESISTOR_FAMILY` is assumed, and its credit says so),
     and a part whose record names its `family` ({id, parameters}, F2) is a part of that one, drawn at true size
-    (`family_drawings`), its pins named as the part's holes are (the record's Wokwi pin map). It declines a record that
-    names no family or a broken block, one with no value, a family or drawing it lacks, a value the drawing cannot draw and a drawing that breaks
-    `PictureCheck`, so the build can always paste what it gives."""
+    (`family_drawings`), its pins named as the part's holes are (the record's Wokwi pin map). It declines these:
+    a record that names no family, a broken `family` block, a part with no value, a family or drawing it lacks, a value
+    the drawing cannot draw, and a drawing that breaks `PictureCheck`. So the build can always paste what it gives."""
 
     NAME = "family"
     RESISTOR_FAMILY = "resistor-axial-quarter-watt"
@@ -231,7 +231,8 @@ class FamilyPictureMaker(PartPictureMaker):
             credit = ("spark's drawing of a %s ohm %s, from its datasheet %s. The circuit names no wattage or tolerance, so the "
                       "family's 1/4 W and its %s tolerance band are assumed."
                       % (value, family.title, version, family.fact("tolerance_band")))
-        names = drawing.wokwi_of(request.record).get("pins") or {}
+        pins = drawing.wokwi_of(request.record).get("pins")
+        names = {pin: name for pin, name in pins.items() if isinstance(name, str)} if isinstance(pins, dict) else {}
         return PictureCandidate(picture.markup, picture.view_box, self.NAME, "near", credit,
                                 {names.get(pin, pin): xy for pin, xy in shape.pins.items()})
 
