@@ -161,6 +161,7 @@
    "corner_dimple_from_center_mm": 2.2,
    "corner_dimple_radius_mm": 0.45,
    "face_inset_mm": 0.25,
+   "highlight_radius_mm": 0.45,
    "body_round": 0.1,
    "body_color": "#222326",
    "body_edge": "#0c0d0e",
@@ -172,7 +173,7 @@
    "terminal_color": "#b9bdc2",
    "terminal_edge": "#7d8389",
    "highlight_opacity": 0.7,
-   "why": "the datasheet is line art: it gives no colours and does not dimension the corner circles or the rounding. These follow spark's own drawing of this button kept in the store (sources/113f97c0, tactile-button-top.svg)"
+   "why": "the datasheet is line art: it gives no colours and does not dimension the corner circles, the rounding or the highlight. face_inset_mm is also the width of the plunger's ring. These follow spark's own drawing of this button kept in the store (sources/113f97c0, tactile-button-top.svg)"
   }
  }
 }

@@ -148,8 +148,8 @@ class TactileButtonDrawing(FamilyDrawing):
         parts.append('<circle cx="%s" cy="%s" r="%s" fill="%s" />' % (_n(cx), _n(cy), _n(plunger / 2 + inset), conventions["plunger_ring_color"]))
         parts.append('<circle cx="%s" cy="%s" r="%s" fill="%s" stroke="%s" stroke-width="0.08" />'
                      % (_n(cx), _n(cy), _n(plunger / 2), conventions["plunger_color_hex"], conventions["plunger_edge"]))
-        parts.append('<circle cx="%s" cy="%s" r="0.45" fill="#ffffff" opacity="%s" />'
-                     % (_n(cx - plunger / 6), _n(cy - plunger / 6), _n(conventions["highlight_opacity"])))
+        parts.append('<circle cx="%s" cy="%s" r="%s" fill="#ffffff" opacity="%s" />'
+                     % (_n(cx - plunger / 6), _n(cy - plunger / 6), _n(conventions["highlight_radius_mm"]), _n(conventions["highlight_opacity"])))
         text = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s" width="%smm" height="%smm">\n%s\n</svg>\n'
                 % (_n(total_width), _n(total_height), _n(total_width), _n(total_height), "\n".join(parts)))
         return text, part_shape.PartShape((total_width, total_height), pins, None, {})

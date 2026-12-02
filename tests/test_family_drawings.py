@@ -197,6 +197,15 @@ class TheTactileButtonDrawingTest(unittest.TestCase):
             self.assertEqual(len(holds), 1)
             self.assertEqual(holds[0].get("height"), "0.7")
 
+    def test_the_outer_terminal_edges_are_the_7_7_mm_span_about_the_centre(self):
+        terminals = [element for element in rects(button()[2]) if element.get("fill") == "#b9bdc2"]
+        self.assertAlmostEqual(min(float(t.get("x")) for t in terminals), 4.25 - 3.85, places=6)
+        self.assertAlmostEqual(max(float(t.get("x")) + float(t.get("width")) for t in terminals), 4.25 + 3.85, places=6)
+
+    def test_the_highlight_is_a_0_45_mm_white_circle(self):
+        highlight = [c for c in button()[2].iter(SVG + "circle") if c.get("fill") == "#ffffff"]
+        self.assertEqual([c.get("r") for c in highlight], ["0.45"])
+
     def test_the_drawing_passes_the_picture_check_and_holds_no_text(self):
         text, shape, root = button()
         self.assertEqual(PictureCheck(shape).problems(text.encode("utf-8")), [])
