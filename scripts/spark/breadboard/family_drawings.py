@@ -6,7 +6,8 @@ mm, true to the family's cited dimensions (`sourcing/part_families.py`), and the
 plain shapes (`part_pictures.PLAIN_SHAPES`) with no text, so that the same parameters give the same bytes and the drawing
 passes `picture_check.PictureCheck` (a lens's gradient is the one gradient it allows). The viewBox is `0 0 W H`: the lead
 spacing and the body diameter, each with a margin.
-`picture_makers.FamilyPictureMaker` asks it. It writes no file.
+`picture_makers.FamilyPictureMaker` asks it. Each drawing's root is `part_pictures.svg_file`, with this module's own number writer.
+It writes no file.
 """
 
 import math

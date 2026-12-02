@@ -8,6 +8,10 @@ so a maker that needs a tool, a model or a service, or costs money, is one more 
 A part of a family (P1467 F1, F2) is drawn by `FamilyPictureMaker` from a datasheet's cited facts, at true size, and its
 candidate holds the pins of its drawing: a resistor with no record, a part whose record names its `family`.
 
+`request_of(record, attrs, family)` builds the request, one way for the build and for `parts.py --make-picture` (the preview), and
+`place_alone` puts a record's part on an empty breadboard as the build's first fit does, so that the preview holds the pins to
+the holes with the same `MadePartPictures.misplaced`.
+
 A picture is drawn in the part's frame (`part_shape`: the part from above, in mm), and spark draws the pads and their
 labels over any picture. The build's order is `BUILD_MAKERS`. It writes no file.
 

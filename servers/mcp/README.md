@@ -1,8 +1,8 @@
 # servers/mcp: spark's MCP server and its App (P1302)
 
-A thin second frontend over the core. It serves its tools over stdio (Claude Desktop, Claude Code) and, with `--http`, over Streamable HTTP (claude.ai through a tunnel, P1451). It serves three tools, `show-layout`, `edit-layout` and `add-surface`, and one resource, `ui://spark/viewer.html`.
+A thin second frontend over the core. It serves its tools over stdio (Claude Desktop, Claude Code) and, with `--http`, over Streamable HTTP (claude.ai through a tunnel, P1451). It serves four tools, `show-layout`, `edit-layout`, `add-surface` and `make-picture`, and one resource, `ui://spark/viewer.html`.
 Claude Desktop shows the resource as an App: the surface's picture (the breadboard sheet, or a perfboard's two faces), with Back and Next from step 1, and the name of the
-part or join under the pointer. `edit-layout` and `add-surface` have no App. They are off until you add its entry to Claude Desktop's config. A wider server edits `ALLOW` in `spark_mcp/calls.py` (and `APP_FOR` for an Operation an App draws). The rules of every call (an absolute `project`, whose leading `~` the server expands, and `svg` set for an App's operation) are `McpRunPolicy` in `spark_mcp/policy.py`.
+part or join under the pointer. `edit-layout`, `add-surface` and `make-picture` have no App. They are off until you add its entry to Claude Desktop's config. A wider server edits `ALLOW` in `spark_mcp/calls.py` (and `APP_FOR` for an Operation an App draws). The rules of every call (an absolute `project`, whose leading `~` the server expands, and `svg` set for an App's operation) are `McpRunPolicy` in `spark_mcp/policy.py`.
 
 ```mermaid
 flowchart LR
@@ -50,7 +50,7 @@ server another store than the default. The venv stays in the default store whate
 | the entry | absent: off | your Claude Desktop config |
 | `SPARK_HOME` of the server | spark's default store | the entry's `env` |
 | the project | none: each call names `project`; `project` is an absolute path or one that starts with `~` (the form that spark's answers show); a call with none, or a relative one (`.` too), is refused, and the server's working folder is never read. When the checkout this server runs from holds a folder of the relative name that holds `requirements.json`, the refusal's fix names its path | each call |
-| the served tools, `show-layout`, `edit-layout` and `add-surface` | `ALLOW` in `calls.py` | code |
+| the served tools, `show-layout`, `edit-layout`, `add-surface` and `make-picture` | `ALLOW` in `calls.py` | code |
 | the transport | stdio; Streamable HTTP with `--http` | the command |
 | the port of `--http` | 3917 | the command (`--port`) |
 | the tunnel's host | none | the command (`--allow-host HOST`, repeatable, exact) |
@@ -78,6 +78,8 @@ One run of `show-layout`, with `svg` set by the server (the listed schema has no
 Claude's context is checked by a person (the PR's checklist). The App calls no tool and sends nothing to Claude.
 
 `add-surface` (P1500) is served the same way: no App, the same hints and visibility as `edit-layout`, and its `next` after a dry run is the write and after a write `show-layout`, both served here. `edit-layout` has no App and no sentence: the text is the envelope (about 6 KB), the same in `structuredContent`. Its hints are `readOnlyHint` false and `destructiveHint` true (a write replaces a kept edit, and a clear alone removes them), and its `_meta.ui.visibility` is `["model"]`, so the viewer App should not be able to run it without Claude. Both that and the next are expected of the host and enforced by it, not by this server: `call_tool` in `spark_mcp/__main__.py` serves any name in `ALLOW` to any caller, with no ask and no check of who calls. The client should ask the person before it runs, by `readOnlyHint` false, also before a dry run: choose "Allow once", never "Always allow", or a later write may run with no ask. Whether Claude Desktop does either is unchecked until the PO's try. A move that stands has `data.tell`. A refused move is status `problems` with its finding, not an error. A kept move's `next` is `show-layout`, which this server serves (its picture holds the edit at once), then the build, which this server does not serve; the `argv` is the CLI's, with the whole project path, in the person's own chat; Claude Desktop also logs server messages to `~/Library/Logs/Claude/mcp-server-spark.log`, which holds that path and stays on the machine. Call `show-layout` again to see a kept move.
+
+`make-picture` (P1467 F4) has no App and is read-only: `readOnlyHint` true, no `_meta`. Its arguments are `part_id`, `family`, `parameters` (an array of `"KEY=VALUE"` strings), `maker` and `project`; the description is the help of `--make-picture`. Its `data.svg` is a whole SVG file, and it stays in the text Claude reads, up to 65,536 bytes of UTF-8 (`SVG_TEXT_MAX_BYTES` in `policy.py`; the largest picture spark draws today is 21,104). Over that, `svg` is null and `data.declines` gains a decline of `spark-mcp` that says so and names a next step that works in Claude Desktop first (call `make-picture` again with `maker` `frame`, a small drawing of the part's frame), then the shell one. A null `data.pins_on_holes` is no pass (it says nothing was checked). `structuredContent` keeps the whole envelope.
 
 ## When it fails
 

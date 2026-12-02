@@ -124,6 +124,26 @@ inside its hole, as a real one bends into them. The drawing's pins are the datas
 and 2-1 joined), and the maker renames the picture's pins by the record's Wokwi `pins` and then by it. A name that is not a string
 is ignored, and a mirror of the map is refused by the 1 mm rule (the part keeps its pictogram).
 
+To see what the build will draw for a part before it builds, run `parts.py --make-picture <id> --project .`: it asks the same
+makers in the same order, holds the picture's pins to the part's holes by the same 1 mm rule (the part placed alone on an empty
+breadboard, as the build's first fit places it), and prints the SVG alone, so `> part.svg` writes it. For a family with no record,
+run `parts.py --make-picture --family <id> --parameter KEY=VALUE`, for example `--family resistor-axial-quarter-watt --parameter
+ohms=330`; an unknown family lists the families and their parameters. With `--json`, `pins_on_holes` says whether the pins were
+checked (`true`, `false`, or `null` for a family picture, a picture with no pins and a board or a module drawn from its own
+record: no check, and no pass), and `declines` says why each maker that did not answer did not. A picture the build would refuse
+gives `svg` null and the code `no_picture`. A family that is not in `data/part-families.json` gives `no_such_family`.
+
+`--make-picture` answers `data` with `svg` (one whole SVG file in mm, also the whole text output), `view_box` (`[x, y, W, H]`), `pins`
+(`{name: [x, y]}` in the picture's mm, or null), `pins_on_holes`, `made_by`, `likeness`, `credit`, `declines` (`[{maker, reason,
+missing}]`, the makers that declined before the one that answered) and `families`. `pins_on_holes` is `true` when spark placed the
+part alone as the build does and the pins sit on its holes, `false` when they do not (the build would draw its pictogram, so `svg` is
+null), and `null` when nothing was checked: it is no pass. With no picture the status is `problems` (exit 1) with one `no_picture` item
+whose `fix` is the first `missing` entry. An unknown `--family` is `no_such_family`, and `families` then lists `[{id, title,
+parameters}]` (the parameters' words carry the unit); it is null otherwise. A record that lacks a field of its frame is a problem with
+the error's code and no `data`, an unknown part is `no_such_part`, and a bad argument (a PART and a `--family` together or neither, a
+`--parameter` without `--family` or without `KEY=VALUE`, a key twice, `--family` with a `--maker` other than `family`) is
+`bad_argument`, exit 2. It writes nothing.
+
 A part's picture is checked by `picture_check.PictureCheck`
 against the part's frame before `parts.py --keep-picture` keeps it, and again before the build draws it. Each problem
 names its code and the element, as a path from the root: `svg/g[0]/image[0]`. A refused picture is not kept. A kept
@@ -158,6 +178,8 @@ at it before you measure it.
 | `no_sku` | the page's address: the board has no `sku` | write the `sku`, then run again |
 | `no_top_view` | a picture in the page's "Board Overview" section | the photo step |
 | `no_dimension_drawing` | a document on dfrobot.com that the page names "Dimension" | keep a drawing from another page with `parts.py --keep` |
+| `no_picture` | a picture of the part that the build would draw: each maker declined, or the picture's pins do not sit on the part's holes (`parts.py --make-picture`) | read `declines`; each maker's `missing` entry says what it lacks |
+| `no_such_family` | a family of that id in `data/part-families.json` (`parts.py --make-picture --family`) | one of the ids in `data.families` |
 
 ## A board's measured features
 
