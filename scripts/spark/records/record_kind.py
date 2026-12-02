@@ -250,6 +250,7 @@ RECORD_TYPES = {
     "own_socket": {"pins": ListOf(str), "source": str, "cites": dict},  # P864: the output pins that end in the module's own socket
     "short_name": str,  # P945: what a step and a line before power call the part by
     "pictures": MapOf(dict),  # P946: a picture per view, each a block that points at a kept document
+    "family": {"id": str, "parameters": dict},  # P1467 F2: the part's family in data/part-families.json, and its own parameters
 }
 
 

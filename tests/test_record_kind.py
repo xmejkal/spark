@@ -148,6 +148,20 @@ class APartsPicturesTest(unittest.TestCase):
         self.assertEqual(len(picture_problems(part)), 2)
 
 
+class AFamilyTypeTest(unittest.TestCase):
+    """P1467 F2: a part record's `family` is an object of an id and its parameters."""
+
+    def test_a_family_that_is_a_string_is_named(self):
+        self.assertEqual(type_problems({"family": "led-round-5mm"}), ["family is 'led-round-5mm', but it is an object"])
+
+    def test_parameters_that_are_a_list_is_named(self):
+        self.assertEqual(type_problems({"family": {"id": "led-round-5mm", "parameters": ["red"]}}),
+                         ["family.parameters is ['red'], but it is an object"])
+
+    def test_a_family_that_holds_has_no_problem(self):
+        self.assertEqual(type_problems({"family": {"id": "led-round-5mm", "parameters": {"lens_color": "red"}}}), [])
+
+
 def _feature(**changed):
     """A good measured feature (P956) with `changed` set."""
     return dict({"name": "MCU", "kind": "chip", "x": 1.0, "y": 2.0, "w": 3.0, "h": 4.0, "colour": "#838383",

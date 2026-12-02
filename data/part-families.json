@@ -53,5 +53,85 @@
    "band_outline_why": "a thin dark outline keeps each band visible on the body: gold #ffcc99 on #d6c094 is 1.21:1 without it",
    "why": "no datasheet gives the body colour, the lead colour or the band places; these follow spark's own drawing of the 330 ohm resistor kept in the store (sources/0a7a6242, resistor-330r-axial-top.svg)"
   }
+ },
+ "led-round-5mm": {
+  "title": "5 mm round LED, T-1 3/4, red diffused lens (Kingbright L-7113ID)",
+  "drawing": "round-led",
+  "parameters": {
+   "lens_color": "the lens's colour, as the datasheet's Lens Type names it: red (Red Diffused)"
+  },
+  "documents": {
+   "l-7113id-ver29a": {
+    "url": "https://www.kingbright.com/attachments/file/psearch/000/00/00/L-7113ID(Ver.29A).pdf",
+    "sha256": "7564b2b9d091065136b2710e29814f53392f596d8e6483ea7690ca0a3569e26a",
+    "file": "L-7113ID(Ver.29A).pdf",
+    "version": "Rev V.29A, 09/04/2020 (Spec No DSAA6645)",
+    "title": "L-7113ID T-1 3/4 (5mm) Solid State Lamp"
+   }
+  },
+  "facts": {
+   "lens_diameter_mm": {
+    "value": 5.0,
+    "verified": true,
+    "source": "l-7113id-ver29a, page 1, Package Dimensions: lens diameter 5 (0.197)"
+   },
+   "flange_diameter_mm": {
+    "value": 5.9,
+    "verified": true,
+    "source": "l-7113id-ver29a, page 1, Package Dimensions: flange diameter 5.9 (0.232)"
+   },
+   "lead_spacing_mm": {
+    "value": 2.54,
+    "verified": true,
+    "source": "l-7113id-ver29a, page 1, Package Dimensions: 2.54 (0.1), measured where the leads emerge (note 3)"
+   },
+   "lead_size_mm": {
+    "value": 0.5,
+    "verified": true,
+    "source": "l-7113id-ver29a, page 1, Package Dimensions: leads 0.5 (0.02) square"
+   },
+   "flat_side": {
+    "value": "cathode",
+    "verified": false,
+    "source": "l-7113id-ver29a, page 1, Package Dimensions: the end view draws a flat on the rim, on the side of the lead that the side view labels Cathode. The flat is not labelled in words",
+    "why_it_matters": "the flat is how a person tells the cathode once the leads are cut. The record's pin_order_proof reads it the same way, unverified"
+   }
+  },
+  "conventions": {
+   "flat_from_center_mm": 2.5,
+   "flat_why": "the datasheet does not dimension the flat. It is drawn at the lens's edge, as its picture shows it",
+   "lens_colors": {
+    "red": {
+     "stops": [
+      [
+       0,
+       "#ff7a70"
+      ],
+      [
+       0.6,
+       "#d9262f"
+      ],
+      [
+       1,
+       "#9c121b"
+      ]
+     ],
+     "center": [
+      0.4,
+      0.36
+     ],
+     "radius": 0.7,
+     "flange": "#c21e27",
+     "flange_edge": "#7c0f16",
+     "lens_edge": "#8e1219",
+     "inside": "#5a0a10"
+    }
+   },
+   "lead_color": "#d8dadc",
+   "lead_opacity": 0.5,
+   "inside_opacity": 0.16,
+   "highlight_opacity": 0.45,
+   "why": "no datasheet gives the colours, the inside or the highlight. These follow spark's own drawing of this LED kept in the store (sources/d1cdddfa, led-red-5mm-top.svg), which the PO saw on 2026-12-02"
+  }
  }
 }
