@@ -6,6 +6,7 @@ come from (a kept file by its sha256, a URL and a version) and the `conventions`
 place) with their reasons.
 
     read_families()  ->  {id: PartFamily};  family_problems(family)  ->  [sentence]
+    record_family_problems(record, families)  ->  [sentence]   (a part record's own `family` block, P1467 F2)
     ResistorColorCode(family.fact("color_code")).bands(330)  ->  ("orange", "orange", "brown")
 
 `breadboard/family_drawings.py` draws a family and `breadboard/picture_makers.FamilyPictureMaker` asks it. It writes no file.
@@ -64,6 +65,23 @@ def family_problems(family):
         source = fact.get("source") if isinstance(fact, dict) else None
         if not wrong and not any(source.startswith(key) for key in documents):
             problems.append("facts.%s: its source %r names none of the documents %s" % (name, source, sorted(documents)))
+    return problems
+
+
+def record_family_problems(record, families):
+    """Every way a part record's `family` ({id, parameters}) breaks the rule, as sentences: an id that is no family of
+    `families`, a parameter that the family does not name, and one that it names and the record lacks. A record with no
+    `family` has none. A value is not checked here: the drawing refuses the one it cannot draw."""
+    block = record.get("family")
+    if not isinstance(block, dict):
+        return []
+    family = families.get(block.get("id"))
+    if family is None:
+        return ["family.id is %r, which is no family of data/part-families.json (%s)" % (block.get("id"), ", ".join(sorted(families)))]
+    named = sorted(family.parameters or {})
+    given = block.get("parameters") if isinstance(block.get("parameters"), dict) else {}
+    problems = ["family.parameters.%s is no parameter of %s (%s)" % (name, family.id, ", ".join(named)) for name in sorted(given) if name not in named]
+    problems += ["family.parameters lacks %s, which %s names" % (name, family.id) for name in named if name not in given]
     return problems
 
 

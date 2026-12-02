@@ -444,6 +444,59 @@ class TheFamilyMakerTest(unittest.TestCase):
         asked = self.ASKED._replace(record={"id": "thing"})
         self.assertEqual(picture_makers.FamilyPictureMaker().make(asked), Decline("family", "the record names no family", ()))
 
+    LED_RECORD = {"id": "led-red-5mm", "family": {"id": "led-round-5mm", "parameters": {"lens_color": "red"}},
+                  "simulation": {"wokwi": {"part": "wokwi-led", "attrs": {"color": "red"}, "pins": {"A": "A", "K": "C"}}}}
+
+    def led(self, **changed):
+        record = dict(self.LED_RECORD, **changed)
+        return self.ASKED._replace(record=record, attrs={"color": "red"})
+
+    def test_a_record_with_a_family_gives_a_candidate_made_by_the_family_with_the_wokwi_pin_names(self):
+        made = picture_makers.FamilyPictureMaker().make(self.led())
+        self.assertEqual((made.made_by, made.likeness), ("family", "near"))
+        self.assertEqual(sorted(made.pins), ["A", "C"])
+        self.assertGreater(made.pins["A"][0], made.pins["C"][0])
+        self.assertNotIn("http", made.credit)
+        self.assertEqual(made.credit, "spark's drawing of led-red-5mm as its family, 5 mm round LED, T-1 3/4, red diffused lens "
+                                      "(Kingbright L-7113ID), from its datasheet Rev V.29A, 09/04/2020 (Spec No DSAA6645).")
+
+    def test_a_family_the_file_lacks_is_declined_by_its_id(self):
+        made = picture_makers.FamilyPictureMaker(families={}).make(self.led())
+        self.assertEqual(made.reason, "no family led-round-5mm in data/part-families.json")
+
+    def test_a_family_id_that_is_no_family_is_declined(self):
+        made = picture_makers.FamilyPictureMaker().make(self.led(family={"id": "x", "parameters": {}}))
+        self.assertEqual(made.reason, "no family x in data/part-families.json")
+
+    def test_a_lens_color_it_cannot_draw_is_declined_with_the_drawings_sentence(self):
+        made = picture_makers.FamilyPictureMaker().make(self.led(family={"id": "led-round-5mm", "parameters": {"lens_color": "blue"}}))
+        self.assertEqual((made.maker, made.reason), ("family", "the family draws no blue lens, only red"))
+
+    def test_a_broken_family_block_is_declined_and_never_raises(self):
+        for block in ("led-round-5mm", ["led-round-5mm"], {"parameters": {}}, {"id": 5, "parameters": {}},
+                      {"id": "led-round-5mm", "parameters": ["red"]}, {"id": "led-round-5mm"}, {"id": ["led-round-5mm"], "parameters": {}}):
+            with self.subTest(block=block):
+                made = picture_makers.FamilyPictureMaker().make(self.led(family=block))
+                self.assertEqual(made, Decline("family", "the record names no family", ()))
+
+    def test_a_wokwi_block_of_the_wrong_shape_never_raises_and_leaves_the_pins_unrenamed(self):
+        wokwi = self.LED_RECORD["simulation"]["wokwi"]
+        shapes = {"simulation a list": {"simulation": ["x"]}, "simulation a string": {"simulation": "x"},
+                  "wokwi a list": {"simulation": {"wokwi": ["x"]}}, "wokwi a string": {"simulation": {"wokwi": "x"}},
+                  "pins a list": {"simulation": {"wokwi": dict(wokwi, pins=["A", "C"])}},
+                  "pins a string": {"simulation": {"wokwi": dict(wokwi, pins="A")}},
+                  "a pin's name a list": {"simulation": {"wokwi": dict(wokwi, pins={"A": "A", "K": ["C"]})}}}
+        for name, changed in shapes.items():
+            with self.subTest(name):
+                made = picture_makers.FamilyPictureMaker().make(self.led(**changed))
+                self.assertEqual(sorted(made.pins), ["A", "K"])
+
+    def test_a_lens_color_that_is_not_a_string_is_declined(self):
+        for color in (["red"], {"red": 1}, 5, None):
+            with self.subTest(color=color):
+                made = picture_makers.FamilyPictureMaker().make(self.led(family={"id": "led-round-5mm", "parameters": {"lens_color": color}}))
+                self.assertIsInstance(made, Decline)
+
     def test_no_record_and_no_value_is_declined(self):
         for attrs in (None, {}, {"other": "1"}):
             with self.subTest(attrs=attrs):

@@ -40,7 +40,7 @@ def describe_parts(read, geometry, modules=MODULE_SOURCE):
     catalog = drawing.Catalog({wiring_steps.THE_BOARD: drawing.DrawnPart(
         board.get("wokwi_part_type") or board.get("id"), {}, source.find_pin_names(board), board)})
     for part in read.built.parts:
-        wokwi = (part.get("simulation") or {}).get("wokwi") or {}
+        wokwi = drawing.wokwi_of(part)
         component = board_components.component_name(part)
         if wokwi.get("part"):
             catalog[component] = drawing.DrawnPart(wokwi["part"], wokwi.get("attrs") or {}, wokwi.get("pins") or {}, part)
@@ -58,7 +58,7 @@ def record_parts(read, modules=MODULE_SOURCE):
     must also know before the planner places them. Raises NotDrawnError for a record that lacks a fact or disagrees."""
     found = {}
     for part in read.built.parts:
-        if not ((part.get("simulation") or {}).get("wokwi") or {}).get("part"):
+        if not drawing.wokwi_of(part).get("part"):
             part_px = modules.describe_part(part)
             if part_px is not None:
                 found[MODULE_TYPE % part["id"]] = part_px

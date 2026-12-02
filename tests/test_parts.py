@@ -87,6 +87,12 @@ class TheContractTest(unittest.TestCase):
     def test_a_good_definition_passes(self):
         self.assertEqual(self._problems(), [])
 
+    def test_a_family_that_is_no_family_is_caught_by_validate(self):
+        """P1467 F2: `part_family_problems` is in the part kind's RULES, so a record's bad `family` fails `validate`."""
+        problems = self._problems(family={"id": "no-such-family", "parameters": {}})
+        self.assertTrue(any("family.id is 'no-such-family'" in p for p in problems), problems)
+        self.assertEqual(self._problems(family={"id": "led-round-5mm", "parameters": {"lens_color": "red"}}), [])
+
     def test_a_need_with_no_pin_is_caught(self):
         problems = self._problems(needs=[{"signal": "SIG"}])
         self.assertTrue(any("has no pin" in p for p in problems))

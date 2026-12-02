@@ -31,6 +31,16 @@ BREADBOARDS_FILE = Path(__file__).resolve().parents[3] / "data" / "breadboards.j
 #: What the planner draws for one component: its Wokwi type and attrs, {its pin as the steps name it: Wokwi pin}, and
 #: its record (the board's or the part's, None for a part with none), which its picture is looked up by (P946).
 DrawnPart = collections.namedtuple("DrawnPart", "type attrs pins record", defaults=(None,))
+
+
+def wokwi_of(record):
+    """The record's `simulation.wokwi` block, or {}: the Wokwi part, its attrs and its pins ({the record's pin: Wokwi pin})."""
+    block = record
+    for key in ("simulation", "wokwi"):
+        block = block.get(key) if isinstance(block, dict) else None
+    return block if isinstance(block, dict) else {}
+
+
 #: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole}, its
 #: record, as its DrawnPart has it, and `covered`, the holes under its body besides its pins, the rail holes claimed under
 #: it after all parts too (P1237 L2).

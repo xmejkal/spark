@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from spark.sourcing import part_families  # noqa: E402
 
 RESISTOR = "resistor-axial-quarter-watt"
+LED = "led-round-5mm"
 
 
 def _family(change=None):
@@ -31,8 +32,10 @@ def _family(change=None):
 class TheFamilyFileTest(unittest.TestCase):
     def test_the_repository_file_has_no_problem(self):
         families = part_families.read_families()
-        self.assertEqual(sorted(families), [RESISTOR])
-        self.assertEqual(part_families.family_problems(families[RESISTOR]), [])
+        self.assertEqual(sorted(families), [LED, RESISTOR])
+        for family_id, family in families.items():
+            with self.subTest(family=family_id):
+                self.assertEqual(part_families.family_problems(family), [])
 
     def test_the_resistor_reads_its_cited_facts(self):
         family = _family()
@@ -61,6 +64,51 @@ class TheFamilyFileTest(unittest.TestCase):
             parts["facts"]["body_length_mm"]["source"] = "a shop page, page 3"
         problems = part_families.family_problems(_family(change))
         self.assertEqual(problems, ["facts.body_length_mm: its source 'a shop page, page 3' names none of the documents ['yageo-cfr']"])
+
+
+class TheLedFamilyTest(unittest.TestCase):
+    FAMILY = part_families.read_families()[LED]
+
+    def test_it_reads_the_datasheets_sizes_as_literals(self):
+        facts = [self.FAMILY.fact(name) for name in ("lens_diameter_mm", "flange_diameter_mm", "lead_spacing_mm", "lead_size_mm")]
+        self.assertEqual(facts, [5.0, 5.9, 2.54, 0.5])
+        self.assertEqual((self.FAMILY.drawing, sorted(self.FAMILY.parameters)), ("round-led", ["lens_color"]))
+
+    def test_the_flat_is_on_the_cathode_and_unverified_with_its_reason(self):
+        flat = self.FAMILY.facts["flat_side"]
+        self.assertEqual((flat["value"], flat["verified"]), ("cathode", False))
+        self.assertTrue(flat["why_it_matters"])
+
+    def test_its_red_lens_has_three_stops(self):
+        self.assertEqual(len(self.FAMILY.conventions["lens_colors"]["red"]["stops"]), 3)
+
+
+class TheRecordFamilyTest(unittest.TestCase):
+    """`record_family_problems`: the sentences of a part record's `family` block."""
+    FAMILIES = part_families.read_families()
+
+    def problems(self, block):
+        return part_families.record_family_problems({"family": block}, self.FAMILIES)
+
+    def test_a_record_with_no_family_has_no_problem(self):
+        self.assertEqual(part_families.record_family_problems({}, self.FAMILIES), [])
+
+    def test_the_leds_family_has_no_problem(self):
+        self.assertEqual(self.problems({"id": LED, "parameters": {"lens_color": "red"}}), [])
+
+    def test_an_id_that_is_no_family_lists_the_ids(self):
+        self.assertEqual(self.problems({"id": "x", "parameters": {}}),
+                         ["family.id is 'x', which is no family of data/part-families.json (led-round-5mm, resistor-axial-quarter-watt)"])
+
+    def test_a_parameter_the_family_does_not_name(self):
+        self.assertEqual(self.problems({"id": LED, "parameters": {"lens_color": "red", "size": 3}}),
+                         ["family.parameters.size is no parameter of led-round-5mm (lens_color)"])
+
+    def test_a_parameter_the_family_names_and_the_record_lacks(self):
+        self.assertEqual(self.problems({"id": LED, "parameters": {}}), ["family.parameters lacks lens_color, which led-round-5mm names"])
+
+    def test_a_missing_parameters_block_lacks_them_all(self):
+        self.assertEqual(self.problems({"id": LED}), ["family.parameters lacks lens_color, which led-round-5mm names"])
 
 
 class TheColorCodeTest(unittest.TestCase):
