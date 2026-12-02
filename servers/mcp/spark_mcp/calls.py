@@ -15,12 +15,12 @@ from spark.core.events import TerminalReporter
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import REQUIRED, SVG_KEY, McpRunPolicy
+from spark_mcp.policy import REQUIRED, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy
 from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
 #: gets APP_FOR and APP_SAYS.
-ALLOW = ("show-layout", "edit-layout", "add-surface")
+ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture")
 #: The App that draws an Operation's answer, by Operation: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
 #: server edits both and nothing else.
 APP_FOR = {"show-layout": "ui://spark/viewer.html"}
@@ -76,12 +76,28 @@ def listed():
     return tools
 
 
-def _for_claude(envelope):
-    """The envelope without `data.svg` (SVG_KEY, 20 to 111 KB): the text Claude reads."""
+def _for_claude(envelope, app_draws=True):
+    """The envelope as Claude reads it. One that an App draws (`app_draws`, the Operation is in APP_FOR) loses `data.svg` (SVG_KEY, 20 to 111 KB): the
+    App shows it. Any other keeps its picture in the text, up to SVG_TEXT_MAX_BYTES, else `svg` is null and `data.declines`
+    says why and what to call next."""
     data = envelope.get("data")
     if not isinstance(data, dict):
         return envelope
+    if not app_draws:
+        return _capped(envelope, data)
     return dict(envelope, data={key: value for key, value in data.items() if key != SVG_KEY})
+
+
+def _capped(envelope, data):
+    """`envelope` with `data.svg` null and a decline of this server's when the picture is more than SVG_TEXT_MAX_BYTES of UTF-8."""
+    svg = data.get(SVG_KEY)
+    size = len(svg.encode("utf-8")) if isinstance(svg, str) else 0
+    if size > SVG_TEXT_MAX_BYTES:
+        declined = {"maker": TOOL, "reason": "the picture is %d bytes, more than the %d that Claude's text carries" % (size, SVG_TEXT_MAX_BYTES),
+                    "missing": ["svg: call make-picture again with maker frame, a small drawing of the part's frame",
+                                "svg: in a terminal, parts.py --make-picture <the same arguments> > part.svg"]}
+        return dict(envelope, data=dict(data, svg=None, declines=list(data.get("declines") or []) + [declined]))
+    return envelope
 
 
 def result_of(name, given):
@@ -96,7 +112,7 @@ def result_of(name, given):
     data = envelope.get("data")
     drawn = (name in APP_SAYS and isinstance(data, dict) and isinstance(data.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)
-    texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(_for_claude(envelope))]
+    texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(_for_claude(envelope, name in APP_FOR))]
     return texts, envelope, envelope["status"] == outcomes.COULD_NOT_RUN
 
 

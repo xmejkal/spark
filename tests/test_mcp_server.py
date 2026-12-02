@@ -39,11 +39,13 @@ from spark.core import outcomes  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.core.operation import DELETES, FETCHES, READS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
+from spark_mcp import policy  # noqa: E402
 from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
 from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
+from spark.sourcing.make_picture import MakePicture  # noqa: E402
 
 GOLDEN = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
 #: The venv is in the default store: a test process runs with a scratch SPARK_HOME (store.py), never the person's.
@@ -109,13 +111,57 @@ class HttpTransportSettingsTest(unittest.TestCase):
 class SparkSideTest(ScratchStore):
     def test_the_list_is_exactly_the_allow_list_with_the_catalogue_s_own_words(self):
         tools = calls.listed()
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "add-surface"])
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "add-surface", "make-picture"])
         self.assertEqual(tools[0]["description"], summary_of(ShowLayout) + " " + calls.APP_SAYS["show-layout"])
         self.assertTrue(tools[0]["description"].endswith("and plays its steps."))
         self.assertEqual(tools[0]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
         self.assertIn("project", tools[0]["inputSchema"]["properties"])
         self.assertNotIn("json", tools[0]["inputSchema"]["properties"])
         self.assertEqual(tools[0]["inputSchema"]["required"], ["project"])
+
+    def test_make_picture_is_listed_read_only_with_the_help_of_its_flag_and_no_app(self):
+        tool = calls.listed()[3]
+        self.assertEqual((tool["name"], tool["description"]), ("make-picture", summary_of(MakePicture)))
+        self.assertEqual(tool["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
+        self.assertNotIn("_meta", tool)
+        self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["part_id", "family", "parameters", "maker", "project"]))
+        self.assertEqual(tool["inputSchema"]["properties"]["parameters"]["type"], "array")
+        self.assertEqual(tool["inputSchema"]["required"], ["project"])
+
+    def test_a_make_picture_call_gives_the_picture_in_claude_s_text(self):
+        arguments = {"project": str(GOLDEN), "family": "resistor-axial-quarter-watt", "parameters": ["ohms=330"]}
+        texts, structured, is_error = calls.result_of("make-picture", arguments)
+        said = json.loads(texts[-1])
+        self.assertEqual((is_error, len(texts), said["status"]), (False, 1, "ok"))
+        self.assertTrue(said["data"]["svg"].startswith("<svg "))
+        self.assertEqual(said["data"], structured["data"])
+        self.assertEqual(said["data"]["made_by"], "family")
+
+    def test_a_make_picture_call_of_a_record_is_checked_on_the_holes(self):
+        texts, structured, is_error = calls.result_of("make-picture", {"project": str(GOLDEN), "part_id": "led-red-5mm"})
+        self.assertEqual((is_error, structured["data"]["pins_on_holes"], structured["data"]["made_by"]), (False, True, "family"))
+
+    def test_a_picture_of_more_than_the_cap_is_null_in_claude_s_text_with_a_decline_that_names_no_shell_first(self):
+        envelope = {"status": "ok", "data": {"svg": "x" * (policy.SVG_TEXT_MAX_BYTES + 1), "declines": [{"maker": "stored"}]}}
+        data = calls._for_claude(envelope, False)["data"]
+        self.assertIsNone(data["svg"])
+        self.assertEqual([one["maker"] for one in data["declines"]], ["stored", calls.TOOL])
+        self.assertIn("65537 bytes, more than the 65536", data["declines"][1]["reason"])
+        self.assertIn("maker frame", data["declines"][1]["missing"][0])
+        self.assertNotIn("parts.py", data["declines"][1]["missing"][0])
+        self.assertIn("parts.py --make-picture", data["declines"][1]["missing"][1])
+        self.assertEqual(len(envelope["data"]["svg"]), policy.SVG_TEXT_MAX_BYTES + 1)
+
+    def test_a_picture_of_the_cap_exactly_stays_and_the_cap_counts_utf_8_bytes(self):
+        exact = {"status": "ok", "data": {"svg": "x" * policy.SVG_TEXT_MAX_BYTES, "declines": []}}
+        self.assertEqual(calls._for_claude(exact, False), exact)
+        wide = {"status": "ok", "data": {"svg": "\u00e9" * (policy.SVG_TEXT_MAX_BYTES // 2 + 1)}}
+        self.assertIsNone(calls._for_claude(wide, False)["data"]["svg"])
+        self.assertEqual(calls._for_claude(wide, False)["data"]["declines"][0]["maker"], calls.TOOL)
+
+    def test_an_answer_with_no_picture_or_no_data_is_as_it_was(self):
+        for envelope in ({"status": "ok", "data": None}, {"status": "ok", "data": {"svg": None, "declines": []}}):
+            self.assertEqual(calls._for_claude(envelope, False), envelope)
 
     def test_the_tool_links_the_app(self):
         self.assertEqual(calls.listed()[0]["_meta"], {"ui": {"resourceUri": calls.APP_URI}})
@@ -609,9 +655,9 @@ class RoundTripTest(ScratchStore):
         self.assertIn("result", first)
         self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-    def test_tools_list_holds_the_three_tools_and_only_show_layout_has_the_app(self):
+    def test_tools_list_holds_the_four_tools_and_only_show_layout_has_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "add-surface"])
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "add-surface", "make-picture"])
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
         self.assertNotIn("resourceUri", tools[1]["_meta"]["ui"])
