@@ -1,6 +1,7 @@
 """
 spark's drawing of a part from its family (P1467 F1 #2093, F2): `AxialResistorDrawing().svg(family, parameters)` and
-`RoundLedDrawing().svg(...)` (a 5 mm LED with its flat and a gradient lens) give an SVG in
+`RoundLedDrawing().svg(...)` (a 5 mm LED with its flat and a gradient lens) and `TactileButtonDrawing().svg(...)` (a 6 mm
+tactile button with its ivory plunger and four terminals, F3) give an SVG in
 mm, true to the family's cited dimensions (`sourcing/part_families.py`), and the `part_shape.PartShape` it is drawn in, as
 plain shapes (`part_pictures.PLAIN_SHAPES`) with no text, so that the same parameters give the same bytes and the drawing
 passes `picture_check.PictureCheck` (a lens's gradient is the one gradient it allows). The viewBox is `0 0 W H`: the lead
@@ -111,5 +112,48 @@ class RoundLedDrawing(FamilyDrawing):
         return text, part_shape.PartShape((width, width), pins, None, {})
 
 
+class TactileButtonDrawing(FamilyDrawing):
+    """Strategy: a 6 x 6 mm tactile button from above (P1467 F3): four terminals, the body with its face, four corner dimples,
+    the plunger in its ring and a highlight. It takes no parameter. Its pins are the datasheet's terminal numbers: "4" top left,
+    "3" top right, "2" bottom left and "1" bottom right, the pairs 4-3 and 2-1 joined across the long side (`hole_pattern_across_mm`)."""
+
+    def svg(self, family, parameters):
+        if parameters:
+            raise ValueError("the family draws its one model and takes no parameter, not %s" % ", ".join(sorted(parameters)))
+        facts, conventions = family.fact, family.conventions
+        body, plunger, width = facts("body_mm"), facts("plunger_diameter_mm"), facts("terminal_width_mm")
+        across, along, span = facts("hole_pattern_across_mm"), facts("hole_pattern_along_mm"), facts("terminal_span_mm")
+        total_width, total_height = round(span + 2 * MARGIN_MM, 3), round(body + 2 * MARGIN_MM, 3)
+        cx, cy = total_width / 2, total_height / 2
+        pins = {"4": (cx - across / 2, cy - along / 2), "3": (cx + across / 2, cy - along / 2),
+                "2": (cx - across / 2, cy + along / 2), "1": (cx + across / 2, cy + along / 2)}
+        parts = []
+        for x, y in pins.values():
+            parts.append('<rect x="%s" y="%s" width="%s" height="%s" fill="%s" stroke="%s" stroke-width="0.05" />'
+                         % (_n(MARGIN_MM if x < cx else cx + body / 2), _n(y - width / 2), _n(cx - body / 2 - MARGIN_MM), _n(width),
+                            conventions["terminal_color"], conventions["terminal_edge"]))
+        inset = conventions["face_inset_mm"]
+        round_ = conventions["body_round"] * body
+        parts.append('<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s" stroke="%s" stroke-width="0.08" />'
+                     % (_n(cx - body / 2), _n(MARGIN_MM), _n(body), _n(body), _n(round_), conventions["body_color"], conventions["body_edge"]))
+        parts.append('<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="%s" />'
+                     % (_n(cx - body / 2 + inset), _n(MARGIN_MM + inset), _n(body - 2 * inset), _n(body - 2 * inset),
+                        _n(round_ - inset / 2), conventions["face_color"]))
+        for sign_x in (-1, 1):
+            for sign_y in (-1, 1):
+                dimple = conventions["corner_dimple_from_center_mm"]
+                parts.append('<circle cx="%s" cy="%s" r="%s" fill="%s" />'
+                             % (_n(cx + sign_x * dimple), _n(cy + sign_y * dimple), _n(conventions["corner_dimple_radius_mm"]),
+                                conventions["dimple_color"]))
+        parts.append('<circle cx="%s" cy="%s" r="%s" fill="%s" />' % (_n(cx), _n(cy), _n(plunger / 2 + inset), conventions["plunger_ring_color"]))
+        parts.append('<circle cx="%s" cy="%s" r="%s" fill="%s" stroke="%s" stroke-width="0.08" />'
+                     % (_n(cx), _n(cy), _n(plunger / 2), conventions["plunger_color_hex"], conventions["plunger_edge"]))
+        parts.append('<circle cx="%s" cy="%s" r="%s" fill="#ffffff" opacity="%s" />'
+                     % (_n(cx - plunger / 6), _n(cy - plunger / 6), _n(conventions["highlight_radius_mm"]), _n(conventions["highlight_opacity"])))
+        text = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s" width="%smm" height="%smm">\n%s\n</svg>\n'
+                % (_n(total_width), _n(total_height), _n(total_width), _n(total_height), "\n".join(parts)))
+        return text, part_shape.PartShape((total_width, total_height), pins, None, {})
+
+
 #: Every drawing by the name a family's `drawing` gives.
-DRAWINGS = {"axial-resistor": AxialResistorDrawing, "round-led": RoundLedDrawing}
+DRAWINGS = {"axial-resistor": AxialResistorDrawing, "round-led": RoundLedDrawing, "tactile-button": TactileButtonDrawing}

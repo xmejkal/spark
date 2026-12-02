@@ -133,5 +133,47 @@
    "highlight_opacity": 0.45,
    "why": "no datasheet gives the colours, the inside or the highlight. These follow spark's own drawing of this LED kept in the store (sources/d1cdddfa, led-red-5mm-top.svg), which the PO saw on 2026-12-02"
   }
+ },
+ "tactile-button-6mm": {
+  "title": "6 x 6 mm tactile switch, flat plunger, 4.3 mm high (Omron B3F-1000)",
+  "drawing": "tactile-button",
+  "parameters": {},
+  "documents": {
+   "omron-b3f": {
+    "url": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-b3f.pdf",
+    "sha256": "be9cf69e5f43fb7689448a2097c19858e5643c0e2e49cd77d018881543e27a1f",
+    "file": "en-b3f.pdf",
+    "version": "Cat. No. A070-E1-08, 1014(0207)(O)",
+    "title": "Omron Tactile Switch B3F"
+   }
+  },
+  "facts": {
+   "body_mm": {"value": 6.0, "verified": true, "source": "omron-b3f, page 4, Dimensions, 6 x 6 mm Models, B3F-1000, top view: 6 +-0.2 square"},
+   "plunger_diameter_mm": {"value": 3.5, "verified": true, "source": "omron-b3f, page 4, Dimensions, 6 x 6 mm Models, B3F-1000, top view: 3.5 dia."},
+   "hole_pattern_across_mm": {"value": 6.5, "verified": true, "source": "omron-b3f, page 4, PCB Processing Dimensions (Top View): 6.5 +-0.1, between the two terminals of one joined pair"},
+   "hole_pattern_along_mm": {"value": 4.5, "verified": true, "source": "omron-b3f, page 4, PCB Processing Dimensions (Top View): 4.5 +-0.1, between the two pairs"},
+   "terminal_width_mm": {"value": 0.7, "verified": true, "source": "omron-b3f, page 4, Dimensions, side view: terminal 0.7"},
+   "terminal_span_mm": {"value": 7.7, "verified": true, "source": "omron-b3f, page 4, Dimensions, side view: 7.7 +-0.5 over the bent terminals"},
+   "joined_pins": {"value": [["1", "2"], ["3", "4"]], "verified": true, "source": "omron-b3f, page 4, Terminal Arrangement/Internal Connections (Top View): 4 top left, 3 top right, 2 bottom left, 1 bottom right. 4 and 3 are joined, 2 and 1 are joined, each pair across the 6.5 mm side"},
+   "plunger_color": {"value": "ivory", "verified": true, "source": "omron-b3f, page 1, List of Models: B3F-1000, plunger color Ivory"}
+  },
+  "conventions": {
+   "corner_dimple_from_center_mm": 2.2,
+   "corner_dimple_radius_mm": 0.45,
+   "face_inset_mm": 0.25,
+   "highlight_radius_mm": 0.45,
+   "body_round": 0.1,
+   "body_color": "#222326",
+   "body_edge": "#0c0d0e",
+   "face_color": "#2c2e32",
+   "dimple_color": "#36383d",
+   "plunger_ring_color": "#1a1b1d",
+   "plunger_color_hex": "#e9e2cf",
+   "plunger_edge": "#b7ad93",
+   "terminal_color": "#b9bdc2",
+   "terminal_edge": "#7d8389",
+   "highlight_opacity": 0.7,
+   "why": "the datasheet is line art: it gives no colours and does not dimension the corner circles, the rounding or the highlight. face_inset_mm is also the width of the plunger's ring. These follow spark's own drawing of this button kept in the store (sources/113f97c0, tactile-button-top.svg)"
+  }
  }
 }

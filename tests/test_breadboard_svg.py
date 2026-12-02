@@ -1265,12 +1265,12 @@ class TheResistorIsDrawnAtTrueScaleTest(unittest.TestCase):
         cls.group = next(group for group in cls.root.findall("svg:g", NS) if group.get("data-part") == "R1" and group.get("class") == "part")
         cls.inner = next(child for child in cls.group if child.tag == "{%s}g" % NS["svg"])
 
-    def test_r1_is_placed_by_its_pins_at_3_78_px_per_mm_and_the_board_and_the_button_are_not(self):
+    def test_r1_is_placed_by_its_pins_at_3_78_px_per_mm_and_the_board_is_not(self):
         self.assertTrue(self.inner.get("transform").startswith("translate("), self.inner.get("transform"))
         self.assertIn("scale(3.78 3.78)", self.inner.get("transform"))
         others = [group for group in self.root.findall("svg:g", NS)
-                  if group.get("class") == "part" and group.get("data-part") not in ("R1", "LedRed5mm")]
-        self.assertGreaterEqual(len(others), 2)
+                  if group.get("class") == "part" and group.get("data-part") not in ("R1", "LedRed5mm", "TactileButton")]
+        self.assertEqual([group.get("data-part") for group in others], ["board"])
         for group in others:
             inner = next(child for child in group if child.tag == "{%s}g" % NS["svg"])
             self.assertNotIn("scale(3.78 3.78)", inner.get("transform") or "", group.get("data-part"))
@@ -1358,6 +1358,55 @@ class TheLedIsDrawnAtTrueScaleTest(unittest.TestCase):
 
     def test_its_title_names_the_kingbright_datasheet(self):
         self.assertIn("Kingbright L-7113ID", self.group.findtext(".//svg:title", namespaces=NS))
+
+
+class TheButtonIsDrawnAtTrueScaleTest(unittest.TestCase):
+    """P1467 F3 #2093: button-light-xiao as the build draws it: the button is spark's drawing of the 6 mm tactile button of its
+    record's family (the Omron B3F-1000), 96 px to the inch. Its legs lie 0.63 mm off their holes, as a real one bends in."""
+
+    @classmethod
+    def setUpClass(cls):
+        text, cls.layout = fixture_svg("button-light-xiao")
+        cls.root = ElementTree.fromstring(text)
+        cls.group = next(group for group in cls.root.findall("svg:g", NS) if group.get("data-part") == "TactileButton" and group.get("class") == "part")
+        cls.inner = next(child for child in cls.group if child.tag == "{%s}g" % NS["svg"])
+
+    def test_the_button_is_placed_by_its_pins_at_3_78_px_per_mm(self):
+        self.assertIn("scale(3.78 3.78)", self.inner.get("transform"))
+
+    def test_its_shapes_are_the_family_makers_for_its_record(self):
+        from spark.breadboard import picture_makers
+        record = {"id": "tactile-button", "family": {"id": "tactile-button-6mm", "parameters": {}}}
+        made = picture_makers.FamilyPictureMaker().make(picture_makers.PictureRequest(record, "breadboard-top", None, None))
+        expected = ElementTree.fromstring("<g xmlns='http://www.w3.org/2000/svg'>%s</g>" % made.markup)
+
+        def shapes(root):
+            return [(e.tag, e.get("r"), e.get("x"), e.get("y"), e.get("fill")) for e in root.iter()
+                    if e.tag.rsplit("}", 1)[-1] in ("circle", "rect")]
+
+        self.assertEqual(shapes(self.inner), shapes(expected))
+        self.assertIn("#e9e2cf", [shape[4] for shape in shapes(self.inner)])
+
+    def test_each_pin_lands_within_a_millimetre_of_its_dot_and_more_than_half_a_millimetre_from_it(self):
+        from test_picture_transform import on_the_sheet
+        from spark.breadboard import family_drawings
+        from spark.sourcing import part_families
+        shape = family_drawings.TactileButtonDrawing().svg(part_families.read_families()["tactile-button-6mm"], {})[1]
+        move = re.match(r"translate\(([-\d.]+) ([-\d.]+)\) rotate\(([-\d.]+) ([-\d.]+) ([-\d.]+)\)", self.group.get("transform"))
+        left, top, turn, cx, cy = (float(number) for number in move.groups())
+        part = placed_part("x", left=left, top=top, rotate=int(turn))
+        dots = {dot.get("data-pin"): (float(dot.get("cx")), float(dot.get("cy"))) for dot in self.root.iter("{%s}circle" % NS["svg"])
+                if dot.get("data-part") == "TactileButton"}
+        self.assertEqual(set(dots), {"1.l", "1.r", "2.l", "2.r"})
+        for name, source in (("1.l", "4"), ("1.r", "3"), ("2.l", "2"), ("2.r", "1")):
+            x, y = shape.pins[source]
+            landed = on_the_sheet(self.inner.get("transform"), part, x, y, (cx, cy))
+            away = math.hypot(landed[0] - dots[name][0], landed[1] - dots[name][1]) / (96 / 25.4)
+            self.assertLess(away, 1.0, name)
+            self.assertGreater(away, 0.5, name)
+
+    def test_its_title_names_the_omron_datasheet(self):
+        self.assertIn("Omron B3F-1000", self.group.findtext(".//svg:title", namespaces=NS))
 
 
 def lens_fill_names(inner, gradient_id):

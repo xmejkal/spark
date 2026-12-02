@@ -491,6 +491,67 @@ class TheFamilyMakerTest(unittest.TestCase):
                 made = picture_makers.FamilyPictureMaker().make(self.led(**changed))
                 self.assertEqual(sorted(made.pins), ["A", "K"])
 
+    BUTTON_RECORD = {"id": "tactile-button", "family": {"id": "tactile-button-6mm", "parameters": {}},
+                     "simulation": {"wokwi": {"part": "wokwi-pushbutton-6mm", "pins": {"A": "1.l", "B": "2.l"},
+                                              "picture_pin_names": {"4": "1.l", "3": "1.r", "2": "2.l", "1": "2.r"}}}}
+
+    def button(self, **wokwi):
+        record = dict(self.BUTTON_RECORD, simulation={"wokwi": dict(self.BUTTON_RECORD["simulation"]["wokwi"], **wokwi)})
+        return self.ASKED._replace(record=record, attrs={})
+
+    def test_a_button_names_its_four_pins_by_its_picture_pin_names(self):
+        made = picture_makers.FamilyPictureMaker().make(self.button())
+        self.assertEqual((made.made_by, made.likeness), ("family", "near"))
+        self.assertEqual(sorted(made.pins), ["1.l", "1.r", "2.l", "2.r"])
+        self.assertLess(made.pins["1.l"][0], made.pins["1.r"][0])
+        self.assertLess(made.pins["1.l"][1], made.pins["2.l"][1])
+        self.assertIn("Omron B3F-1000", made.credit)
+
+    def test_picture_pin_names_of_the_wrong_shape_never_raises_and_leaves_the_pins_unrenamed(self):
+        for name, value in {"a list": ["1.l"], "a string": "1.l", "a number": 5,
+                            "a name that is no string": {"4": ["1.l"], "3": "1.r", "2": "2.l", "1": "2.r"}}.items():
+            with self.subTest(name):
+                made = picture_makers.FamilyPictureMaker().make(self.button(picture_pin_names=value))
+                self.assertEqual(len(made.pins), 4)
+                self.assertNotEqual(sorted(made.pins), ["1.l", "1.r", "2.l", "2.r"])
+
+    def test_a_record_with_no_picture_pin_names_keeps_the_pins_it_has(self):
+        wokwi = {key: value for key, value in self.BUTTON_RECORD["simulation"]["wokwi"].items() if key != "picture_pin_names"}
+        made = picture_makers.FamilyPictureMaker().make(self.ASKED._replace(record=dict(self.BUTTON_RECORD, simulation={"wokwi": wokwi})))
+        self.assertEqual(sorted(made.pins), ["1", "2", "3", "4"])
+
+    def broken(self, family_id, change):
+        """The repository's family `family_id` with `change` called on a copy of its facts and conventions."""
+        from spark.sourcing import part_families
+        family = part_families.read_families()[family_id]
+        facts, conventions = dict(family.facts), dict(family.conventions)
+        change(facts, conventions)
+        return family._replace(facts=facts, conventions=conventions)
+
+    def test_a_button_family_with_broken_facts_or_conventions_is_declined_and_never_raises(self):
+        shapes = {"a missing convention key": lambda facts, conventions: conventions.pop("plunger_color_hex"),
+                  "body_mm a string": lambda facts, conventions: facts.update(body_mm={"value": "6", "verified": True, "source": "omron-b3f"}),
+                  "terminal_span_mm missing": lambda facts, conventions: facts.pop("terminal_span_mm")}
+        for name, change in shapes.items():
+            with self.subTest(name):
+                family = self.broken("tactile-button-6mm", change)
+                made = picture_makers.FamilyPictureMaker(families={"tactile-button-6mm": family}).make(self.button())
+                self.assertIsInstance(made, Decline)
+        nothing = self.broken("tactile-button-6mm", lambda facts, conventions: None)._replace(conventions=None)
+        self.assertIsInstance(picture_makers.FamilyPictureMaker(families={"tactile-button-6mm": nothing}).make(self.button()), Decline)
+
+    def test_an_led_family_with_broken_facts_or_conventions_is_declined_and_never_raises(self):
+        shapes = {"a missing convention key": lambda facts, conventions: conventions.pop("flat_from_center_mm"),
+                  "lead_spacing_mm a string": lambda facts, conventions: facts.update(lead_spacing_mm={"value": "2.54", "verified": True, "source": "x"}),
+                  "flange_diameter_mm missing": lambda facts, conventions: facts.pop("flange_diameter_mm")}
+        for name, change in shapes.items():
+            with self.subTest(name):
+                family = self.broken("led-round-5mm", change)
+                made = picture_makers.FamilyPictureMaker(families={"led-round-5mm": family}).make(self.led())
+                self.assertIsInstance(made, Decline)
+        nothing = self.broken("led-round-5mm", lambda facts, conventions: None)._replace(conventions=None)
+        self.assertIsInstance(picture_makers.FamilyPictureMaker(families={"led-round-5mm": nothing}).make(self.led()), Decline)
+
     def test_a_lens_color_that_is_not_a_string_is_declined(self):
         for color in (["red"], {"red": 1}, 5, None):
             with self.subTest(color=color):

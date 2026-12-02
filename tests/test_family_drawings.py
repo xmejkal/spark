@@ -146,5 +146,79 @@ class TheRoundLedDrawingTest(unittest.TestCase):
             family_drawings.RoundLedDrawing().svg(LED, {"lens_color": ["red"]})
 
 
+BUTTON = part_families.read_families()["tactile-button-6mm"]
+
+
+def button(parameters=None):
+    text, shape = family_drawings.TactileButtonDrawing().svg(BUTTON, parameters or {})
+    return text, shape, ElementTree.fromstring(text)
+
+
+class TheTactileButtonDrawingTest(unittest.TestCase):
+    def test_the_frame_is_the_terminal_span_by_the_body_plus_a_margin_each_side(self):
+        _, shape, root = button()
+        self.assertEqual(root.get("viewBox"), "0 0 8.5 6.8")
+        self.assertEqual(shape.size, (8.5, 6.8))
+
+    def test_the_body_is_6_mm_square_and_centred(self):
+        body = next(element for element in rects(button()[2]) if element.get("rx") and element.get("stroke"))
+        self.assertEqual((body.get("width"), body.get("height")), ("6", "6"))
+        self.assertAlmostEqual(float(body.get("x")) + 3, 4.25, places=6)
+        self.assertAlmostEqual(float(body.get("y")) + 3, 3.4, places=6)
+
+    def test_the_plunger_is_3_5_mm_across_and_ivory(self):
+        plunger = [c for c in button()[2].iter(SVG + "circle") if c.get("fill") == "#e9e2cf"]
+        self.assertEqual([c.get("r") for c in plunger], ["1.75"])
+
+    def test_four_dimples_sit_in_the_corners(self):
+        dimples = [c for c in button()[2].iter(SVG + "circle") if c.get("fill") == "#36383d"]
+        self.assertEqual(sorted((float(c.get("cx")), float(c.get("cy"))) for c in dimples),
+                         [(2.05, 1.2), (2.05, 5.6), (6.45, 1.2), (6.45, 5.6)])
+
+    def test_the_pins_are_6_5_apart_across_and_4_5_along_with_4_top_left_and_1_bottom_right(self):
+        pins = button()[1].pins
+        self.assertEqual(sorted(pins), ["1", "2", "3", "4"])
+        self.assertAlmostEqual(pins["3"][0] - pins["4"][0], 6.5, places=6)
+        self.assertAlmostEqual(pins["1"][0] - pins["2"][0], 6.5, places=6)
+        self.assertAlmostEqual(pins["2"][1] - pins["4"][1], 4.5, places=6)
+        self.assertAlmostEqual(pins["1"][1] - pins["3"][1], 4.5, places=6)
+        self.assertEqual(pins["4"][1], pins["3"][1])
+        self.assertEqual(pins["2"][1], pins["1"][1])
+        self.assertLess(pins["4"][0], pins["3"][0])
+        self.assertLess(pins["4"][1], pins["2"][1])
+
+    def test_each_terminal_holds_its_pin_and_is_0_7_mm_high(self):
+        _, shape, root = button()
+        terminals = [element for element in rects(root) if element.get("fill") == "#b9bdc2"]
+        self.assertEqual(len(terminals), 4)
+        for x, y in shape.pins.values():
+            holds = [t for t in terminals if float(t.get("x")) <= x <= float(t.get("x")) + float(t.get("width"))
+                     and float(t.get("y")) <= y <= float(t.get("y")) + float(t.get("height"))]
+            self.assertEqual(len(holds), 1)
+            self.assertEqual(holds[0].get("height"), "0.7")
+
+    def test_the_outer_terminal_edges_are_the_7_7_mm_span_about_the_centre(self):
+        terminals = [element for element in rects(button()[2]) if element.get("fill") == "#b9bdc2"]
+        self.assertAlmostEqual(min(float(t.get("x")) for t in terminals), 4.25 - 3.85, places=6)
+        self.assertAlmostEqual(max(float(t.get("x")) + float(t.get("width")) for t in terminals), 4.25 + 3.85, places=6)
+
+    def test_the_highlight_is_a_0_45_mm_white_circle(self):
+        highlight = [c for c in button()[2].iter(SVG + "circle") if c.get("fill") == "#ffffff"]
+        self.assertEqual([c.get("r") for c in highlight], ["0.45"])
+
+    def test_the_drawing_passes_the_picture_check_and_holds_no_text(self):
+        text, shape, root = button()
+        self.assertEqual(PictureCheck(shape).problems(text.encode("utf-8")), [])
+        self.assertEqual([element for element in root.iter() if element.tag in (SVG + "text", SVG + "tspan")], [])
+
+    def test_two_calls_give_the_same_bytes(self):
+        self.assertEqual(button()[0], button()[0])
+
+    def test_a_parameter_is_refused_with_the_sentence(self):
+        with self.assertRaises(ValueError) as raised:
+            button({"color": "red"})
+        self.assertEqual(str(raised.exception), "the family draws its one model and takes no parameter, not color")
+
+
 if __name__ == "__main__":
     unittest.main()

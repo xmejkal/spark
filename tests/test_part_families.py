@@ -6,6 +6,7 @@ resistor colour code turns ohms into the colours of its bands, by the 4-band cod
 """
 
 import copy
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -19,6 +20,7 @@ from spark.sourcing import part_families  # noqa: E402
 
 RESISTOR = "resistor-axial-quarter-watt"
 LED = "led-round-5mm"
+BUTTON = "tactile-button-6mm"
 
 
 def _family(change=None):
@@ -29,10 +31,36 @@ def _family(change=None):
     return part_families.PartFamily.from_json(RESISTOR, parts)
 
 
+class TheTactileButtonFamilyTest(unittest.TestCase):
+    def test_it_reads_the_datasheets_facts(self):
+        family = part_families.read_families()[BUTTON]
+        facts = [family.fact(name) for name in ("body_mm", "plunger_diameter_mm", "hole_pattern_across_mm", "hole_pattern_along_mm",
+                                                "terminal_width_mm", "terminal_span_mm", "plunger_color")]
+        self.assertEqual(facts, [6.0, 3.5, 6.5, 4.5, 0.7, 7.7, "ivory"])
+        self.assertEqual(family.drawing, "tactile-button")
+
+    def test_the_joined_pins_are_4_3_and_2_1(self):
+        self.assertEqual(part_families.read_families()[BUTTON].fact("joined_pins"), [["1", "2"], ["3", "4"]])
+
+
+class TheButtonRecordsPicturePinsTest(unittest.TestCase):
+    """The record's `picture_pin_names` sends each pair that the datasheet joins to a pair that Wokwi's part joins."""
+
+    def test_each_joined_pair_of_the_family_is_a_joined_pair_of_wokwis_part(self):
+        root = Path(__file__).resolve().parent.parent
+        record = json.loads((root / "parts" / "tactile-button.json").read_text(encoding="utf-8"))
+        names = record["simulation"]["wokwi"]["picture_pin_names"]
+        geometry = json.loads((root / "data" / "wokwi-geometry.json").read_text(encoding="utf-8"))
+        wokwi_pairs = {frozenset(pair) for pair in geometry["parts"][record["simulation"]["wokwi"]["part"]]["joined_pins"]}
+        family_pairs = part_families.read_families()[BUTTON].fact("joined_pins")
+        self.assertEqual({frozenset(names[pin] for pin in pair) for pair in family_pairs}, wokwi_pairs)
+        self.assertEqual(sorted(names), ["1", "2", "3", "4"])
+
+
 class TheFamilyFileTest(unittest.TestCase):
     def test_the_repository_file_has_no_problem(self):
         families = part_families.read_families()
-        self.assertEqual(sorted(families), [LED, RESISTOR])
+        self.assertEqual(sorted(families), sorted([LED, RESISTOR, BUTTON]))
         for family_id, family in families.items():
             with self.subTest(family=family_id):
                 self.assertEqual(part_families.family_problems(family), [])
@@ -93,12 +121,17 @@ class TheRecordFamilyTest(unittest.TestCase):
     def test_a_record_with_no_family_has_no_problem(self):
         self.assertEqual(part_families.record_family_problems({}, self.FAMILIES), [])
 
+    def test_the_buttons_family_has_no_problem_and_takes_no_parameter(self):
+        self.assertEqual(self.problems({"id": BUTTON, "parameters": {}}), [])
+        self.assertEqual(self.problems({"id": BUTTON, "parameters": {"color": "x"}}),
+                         ["family.parameters.color is no parameter of tactile-button-6mm ()"])
+
     def test_the_leds_family_has_no_problem(self):
         self.assertEqual(self.problems({"id": LED, "parameters": {"lens_color": "red"}}), [])
 
     def test_an_id_that_is_no_family_lists_the_ids(self):
         self.assertEqual(self.problems({"id": "x", "parameters": {}}),
-                         ["family.id is 'x', which is no family of data/part-families.json (led-round-5mm, resistor-axial-quarter-watt)"])
+                         ["family.id is 'x', which is no family of data/part-families.json (led-round-5mm, resistor-axial-quarter-watt, tactile-button-6mm)"])
 
     def test_a_parameter_the_family_does_not_name(self):
         self.assertEqual(self.problems({"id": LED, "parameters": {"lens_color": "red", "size": 3}}),

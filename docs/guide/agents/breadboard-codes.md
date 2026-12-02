@@ -116,6 +116,14 @@ declined with "the record names no family", and a `lens_color` the family cannot
 part keeps its pictogram. The record's `family` is checked by `validate`: its id must be a family of the file, and its parameters
 the ones the family names.
 
+The repository's button (`tactile-button`, family `tactile-button-6mm`, no parameter) is drawn as an Omron B3F-1000, though its record
+names no maker (its `//family` line says so): the body 6 mm square with four corner dimples, an ivory plunger 3.5 mm across and four
+0.7 mm terminals, 6.5 mm by 4.5 mm apart. The build sets its legs in holes 7.62 mm by 5.08 mm apart, so each leg lies 0.63 mm
+inside its hole, as a real one bends into them. The drawing's pins are the datasheet's terminals `1` to `4`: the record's
+`simulation.wokwi.picture_pin_names` names the Wokwi pin of each (`4` is `1.l`, `3` is `1.r`, `2` is `2.l`, `1` is `2.r`, the pairs 4-3
+and 2-1 joined), and the maker renames the picture's pins by the record's Wokwi `pins` and then by it. A name that is not a string
+is ignored, and a mirror of the map is refused by the 1 mm rule (the part keeps its pictogram).
+
 A part's picture is checked by `picture_check.PictureCheck`
 against the part's frame before `parts.py --keep-picture` keeps it, and again before the build draws it. Each problem
 names its code and the element, as a path from the root: `svg/g[0]/image[0]`. A refused picture is not kept. A kept
