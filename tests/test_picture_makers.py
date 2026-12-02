@@ -427,10 +427,44 @@ class ScriptDrawing:
                 part_shape.PartShape((16.04, 3.2), {"1": (0.4, 1.6), "2": (15.64, 1.6)}, None, {}))
 
 
+class TheRequestTest(unittest.TestCase):
+    """`request_of` is the one way a request is built, for the build and for make-picture (P1467 F4)."""
+
+    def test_a_part_with_no_record_and_a_value_asks_for_the_resistor_family_that_spark_chose(self):
+        asked = picture_makers.request_of(None, {"value": "330"})
+        self.assertEqual(asked, PictureRequest(None, "breadboard-top", None, {"value": "330"}, picture_makers.FamilyChoice(
+            "resistor-axial-quarter-watt", {"ohms": "330"}, assumed=True)))
+        self.assertTrue(asked.family.assumed)
+
+    def test_no_value_asks_for_no_family(self):
+        for attrs in (None, {}, {"other": "1"}):
+            with self.subTest(attrs=attrs):
+                self.assertIsNone(picture_makers.request_of(None, attrs).family)
+                self.assertIsNone(picture_makers.request_of({}, attrs).family)
+
+    def test_a_record_keeps_its_frame_its_attrs_and_no_chosen_family(self):
+        record = epaper()
+        asked = picture_makers.request_of(record, {"value": "330"})
+        self.assertEqual((asked.record, asked.shape, asked.attrs, asked.family),
+                         (record, picture_makers.shape_of(record), {"value": "330"}, None))
+
+    def test_the_family_a_caller_names_is_kept_and_no_value_replaces_it(self):
+        named = picture_makers.FamilyChoice("led-round-5mm", {"lens_color": "red"})
+        self.assertEqual(picture_makers.request_of(None, {"value": "330"}, named).family, named)
+        self.assertFalse(named.assumed)
+
+    def test_a_record_that_lacks_a_frame_field_raises_as_shape_of_does(self):
+        record = epaper()
+        del record["body_mm"]["width"]
+        with self.assertRaises(drawing.NotDrawnError):
+            picture_makers.request_of(record, None)
+
+
 class TheFamilyMakerTest(unittest.TestCase):
     """spark's drawing of a family (P1467 F1 #2093): a part with no record and its ohms is a resistor of the family."""
 
-    ASKED = PictureRequest(None, "breadboard-top", None, {"value": "330"})
+    ASKED = PictureRequest(None, "breadboard-top", None, {"value": "330"},
+                           picture_makers.FamilyChoice(picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"}, assumed=True))
 
     def test_a_resistor_with_its_ohms_gives_a_candidate_with_pins_made_by_the_family(self):
         made = picture_makers.FamilyPictureMaker().make(self.ASKED)
@@ -561,11 +595,11 @@ class TheFamilyMakerTest(unittest.TestCase):
     def test_no_record_and_no_value_is_declined(self):
         for attrs in (None, {}, {"other": "1"}):
             with self.subTest(attrs=attrs):
-                self.assertEqual(picture_makers.FamilyPictureMaker().make(self.ASKED._replace(attrs=attrs)),
+                self.assertEqual(picture_makers.FamilyPictureMaker().make(self.ASKED._replace(attrs=attrs, family=None)),
                                  Decline("family", "the part has no record and no resistance", ()))
 
     def test_a_value_the_code_cannot_hold_is_declined_with_the_drawings_sentence(self):
-        made = picture_makers.FamilyPictureMaker().make(self.ASKED._replace(attrs={"value": "332"}))
+        made = picture_makers.FamilyPictureMaker().make(self.ASKED._replace(family=self.ASKED.family._replace(parameters={"ohms": "332"})))
         self.assertEqual((made.maker, made.reason), ("family", "332 ohm has more than two significant figures, so the 4-band code cannot hold it"))
 
     def test_an_unknown_family_and_an_unknown_drawing_are_declined(self):
@@ -579,6 +613,14 @@ class TheFamilyMakerTest(unittest.TestCase):
         made = picture_makers.FamilyPictureMaker(drawings={"axial-resistor": ScriptDrawing}).make(self.ASKED)
         self.assertEqual((made.maker, made.reason), ("family", "the drawing breaks picture_element at svg/script[0]"))
 
+    def test_the_record_wins_over_a_family_the_request_names(self):
+        resistor = picture_makers.FamilyChoice(picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"})
+        made = picture_makers.FamilyPictureMaker().make(self.led()._replace(family=resistor))
+        self.assertEqual(sorted(made.pins), ["A", "C"])
+        self.assertIn("led-red-5mm as its family", made.credit)
+        board = self.ASKED._replace(record={"id": "firebeetle2-esp32s3"}, family=resistor)
+        self.assertEqual(picture_makers.FamilyPictureMaker().make(board), Decline("family", "the record names no family", ()))
+
     def test_it_says_what_it_uses(self):
         self.assertEqual(picture_makers.FamilyPictureMaker().uses(), picture_makers.MakerUses((), ("family", "attrs.value"), None, False))
         self.assertEqual(picture_makers.FamilyPictureMaker.NAME, "family")
@@ -587,7 +629,8 @@ class TheFamilyMakerTest(unittest.TestCase):
         maker = PinMaker()
         part = placed_part("wokwi-resistor")._replace(attrs={"value": "330"})
         MadePartPictures(PictureMakerChain([maker]), part_pictures.PictogramPartPictures()).picture(part)
-        self.assertEqual(maker.requests, [PictureRequest(None, "breadboard-top", None, {"value": "330"})])
+        self.assertEqual(maker.requests, [PictureRequest(None, "breadboard-top", None, {"value": "330"}, picture_makers.FamilyChoice(
+            picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"}, assumed=True))])
 
 
 if __name__ == "__main__":

@@ -1277,7 +1277,8 @@ class TheResistorIsDrawnAtTrueScaleTest(unittest.TestCase):
 
     def test_its_markup_is_what_the_family_maker_gives_for_330(self):
         from spark.breadboard import picture_makers
-        made = picture_makers.FamilyPictureMaker().make(picture_makers.PictureRequest(None, "breadboard-top", None, {"value": "330"}))
+        made = picture_makers.FamilyPictureMaker().make(picture_makers.PictureRequest(
+            None, "breadboard-top", None, {"value": "330"}, picture_makers.FamilyChoice(picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"}, assumed=True)))
         fills = [element.get("fill") for element in self.inner.iter("{%s}rect" % NS["svg"])]
         self.assertEqual(fills, ["#d6c094", "#ff6600", "#ff6600", "#993300", "#ffcc99"])
         expected = [element.get("fill") for element in ElementTree.fromstring("<g xmlns='http://www.w3.org/2000/svg'>%s</g>" % made.markup)

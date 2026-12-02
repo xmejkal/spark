@@ -34,8 +34,9 @@ from spark.sourcing import part_families
 MakerUses = collections.namedtuple("MakerUses", "tools inputs cost asks")
 #: Value: what a maker is asked for: the part's record (a part's or a board's), the view, and its frame, a
 #: `part_shape.PartShape` (None when the record holds no frame), and the part's own `attrs` ({"value": "330"}; None when it
-#: has none), which reach a maker that draws a part that has no record (P1467 F1).
-PictureRequest = collections.namedtuple("PictureRequest", "record view shape attrs", defaults=(None,))
+#: has none), which reach a maker that draws a part that has no record (P1467 F1), and the `family` it is asked to draw
+#: (a `FamilyChoice`, None for none): `request_of` builds the request, one way for the build and for `make-picture`.
+PictureRequest = collections.namedtuple("PictureRequest", "record view shape attrs family", defaults=(None, None))
 #: Value: a maker's answer: the picture's inner SVG and its viewBox, the maker's name, how near it is to the real part
 #: (`record_kind.LIKENESS`), its credit and its `pins`,
 #: {pin: (x, y)} in the viewBox's mm as `part_pictures.Picture` has them (None for a picture that holds none).
@@ -56,6 +57,18 @@ def shape_of(record):
     if isinstance(physical, dict) and "width_mm" in physical:
         return part_shape.RecordShapeSource().find_shape(record)
     return part_shape.ModuleShapeSource().find_shape(record)
+
+
+def request_of(record, attrs, family=None):
+    """The `PictureRequest` for one part, the one way the build and `make-picture` both ask the chain: its `record` (a part's
+    or a board's, None for a part with none), its frame by `shape_of`, its `attrs`, and the `family` it is asked to draw (a
+    `FamilyChoice`). A part with no record and no `family` that holds a `value` is a resistor of the 1/4 W family, which spark
+    chose (`assumed`). Raises NotDrawnError as `shape_of` does."""
+    shape = shape_of(record) if record else None
+    value = (attrs or {}).get("value")
+    if not record and family is None and value is not None:
+        family = FamilyChoice(FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": value}, assumed=True)
+    return PictureRequest(record or None, BREADBOARD_TOP, shape, attrs or None, family)
 
 
 class PartPictureMaker:
@@ -173,8 +186,9 @@ class FeaturesPictureMaker(PartPictureMaker):
 
 
 #: Value: which family a part is and its own values (P1467 F1): `family` is the id in data/part-families.json, `parameters` the
-#: values the family's drawing needs, for a circuit's 330 ohm resistor {"ohms": "330"}.
-FamilyChoice = collections.namedtuple("FamilyChoice", "family parameters")
+#: values the family's drawing needs, for a circuit's 330 ohm resistor {"ohms": "330"}, and whether spark chose the family for a
+#: part that named none (`assumed`, the 1/4 W resistor of a part with a `value`).
+FamilyChoice = collections.namedtuple("FamilyChoice", "family parameters assumed", defaults=(False,))
 
 
 class FamilyPictureMaker(PartPictureMaker):
@@ -207,11 +221,10 @@ class FamilyPictureMaker(PartPictureMaker):
             if not (isinstance(block, dict) and isinstance(block.get("id"), str) and isinstance(block.get("parameters"), dict)):
                 return Decline(self.NAME, "the record names no family", ())
             choice = FamilyChoice(block["id"], block["parameters"])
+        elif request.family:
+            choice = request.family
         else:
-            value = (request.attrs or {}).get("value")
-            if value is None:
-                return Decline(self.NAME, "the part has no record and no resistance", ())
-            choice = FamilyChoice(self.RESISTOR_FAMILY, {"ohms": value})
+            return Decline(self.NAME, "the part has no record and no resistance", ())
         family = self.families.get(choice.family)
         if family is None:
             return Decline(self.NAME, "no family %s in data/part-families.json" % choice.family, ())
@@ -234,7 +247,7 @@ class FamilyPictureMaker(PartPictureMaker):
         else:
             credit = ("spark's drawing of a %s ohm %s, from its datasheet %s. The circuit names no wattage or tolerance, so the "
                       "family's 1/4 W and its %s tolerance band are assumed."
-                      % (value, family.title, version, family.fact("tolerance_band")))
+                      % (choice.parameters["ohms"], family.title, version, family.fact("tolerance_band")))
         wokwi = drawing.wokwi_of(request.record)
         names = {pin: name for block in (wokwi.get("pins"), wokwi.get("picture_pin_names")) if isinstance(block, dict)
                  for pin, name in block.items() if isinstance(name, str)}
@@ -285,10 +298,10 @@ class MadePartPictures(part_pictures.PartPictures):
         fallback = self.fallback.picture(part)
         record = part.record if isinstance(part.record, dict) else {}
         try:
-            shape = shape_of(record) if record else None
+            request = request_of(record, part.attrs)
         except part_shape.NotDrawnError:
             return fallback
-        result = self.chain.first(PictureRequest(record or None, BREADBOARD_TOP, shape, part.attrs or None))
+        result = self.chain.first(request)
         if result.candidate:
             made = result.candidate
             refused = self._misplaced(made.pins, part) if made.pins else None
