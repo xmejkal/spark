@@ -77,7 +77,7 @@ def listed():
 
 
 def _for_claude(envelope):
-    """The envelope without `data.svg` (SVG_KEY, 20 to 66 KB): the text Claude reads."""
+    """The envelope without `data.svg` (SVG_KEY, 20 to 111 KB): the text Claude reads."""
     data = envelope.get("data")
     if not isinstance(data, dict):
         return envelope

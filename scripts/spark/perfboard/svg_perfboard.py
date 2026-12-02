@@ -1,12 +1,15 @@
 """
-The perfboard as a picture (P1500, P1359 S2): `SvgPerfboardDiagram`, the Renderer of a `PerfboardSurface` as the front face of the
-board, with the parts on its pads when it is given any: its body, one circle for each of its holes (the pads a1 to z36 and the rail holes), the row letters a to z at its
-left, every fifth column number above and below, and a + and a - at each rail's ends. It draws at the surface's px, 9.6 px
-per 2.54 mm, as the breadboard does. A solder trail is on the back face and is drawn dashed and grey through the front face, under the
-parts, as a `g.trail[data-step]` of one polyline over its pads (P1501), which the viewer takes for a join and shows at its step
-(S4 draws the back face). A jumper (P1502, the PO's choice B) is drawn the same way, faint and dashed, in its own colour, as a
-`g.jumper[data-step]` of one line from joint to joint, after the trails. Nothing else carries a `data-step`. Each part is a `g.part[data-part]`
-(`SvgPartPicture`, the breadboard's) and each pin has a dot with `data-part` and `data-pin`, which the viewer shows from its step.
+The perfboard as a picture (P1500, P1359 S2, P1385 S4): `SvgPerfboardDiagram`, the Renderer of a `PerfboardSurface` as two faces
+side by side, each a `g[data-face]` (`BoardFace` places an x on its face): the front face, and the back face turned over like a page, mirrored
+left to right. Each face has its body, one circle for each of its holes (the pads a1 to z36 and the rail holes), the row letters a to z, every
+fifth column number above and below, and a + and a - at each rail's ends, under a label. It draws at the surface's px, 9.6 px per 2.54 mm, as
+the breadboard does. The front face has the parts on its pads when it is given any, each a `g.part[data-part]` (`SvgPartPicture`, the
+breadboard's), and each pin has a dot with `data-part` and `data-pin`, which the viewer shows from its step. A solder trail is on the back face and is
+drawn dashed and grey through the front face, under the parts, as a `g.trail[data-step]` of one polyline over its pads (P1501), which the viewer takes for
+a join and shows at its step. A jumper (P1502, the PO's choice B) is drawn the same way on the front face, faint and dashed, in its own colour, as a
+`g.jumper[data-step]` of one line from joint to joint, after the trails. The back face draws each join itself, with the same step: a trail as solid
+solder, a joint on each pin, then each jumper whole, a blue arc with a silver tip on each joint, so nothing covers it. Nothing else carries a
+`data-step`, and no face group does.
 """
 
 import xml.etree.ElementTree as ElementTree
@@ -47,8 +50,8 @@ class BoardFace:
 
 
 class SvgPerfboardDiagram:
-    """Renderer: a PerfboardSurface and its parts as the front face of the board (`text`), on a canvas MARGIN_PX round the body
-    (`view_box`), which holds the letters and the numbers."""
+    """Renderer: a PerfboardSurface and its parts as the two faces of the board side by side (`text`), on a canvas that holds each
+    body with MARGIN_PX round it, the letters and the numbers, and a row for the labels (`view_box`)."""
 
     MARGIN_PX = 14
     HOLE_PX, RING_PX, CORNER_PX, PIN_PX, JOINT_PX = 2.4, 1.8, 7.5, 2.5, 3
