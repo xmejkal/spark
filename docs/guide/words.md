@@ -126,3 +126,10 @@ server or the local server, runs an Operation through them.
 | preset | the values a frontend sets itself, the local server's `project`. An Operation that takes no key of it is not served, `describe()` hides its keys, and a NextStep's `argv` and `env` are masked when the policy hands a `privacy_for` | a default, which the Operation's parser fills; a value of the request | `RunPolicy.preset` |
 | `not_served` | the core code of a run the frontend does not serve: an op off its list or with no preset key, a path in the values, or a run beyond reads and writes | `refused_no_grant` or `refused_pin`, the bench's refusals; `bad_argument`, a value the Operation cannot take | `core/codes.py` |
 | `needs_yes` | the core code of a write sent to the local server's policy with no yes (P1430): ask the person, then send it again with yes true | `not_served`, which no yes changes; a NextStep's `needs_yes`, a step that waits for the person's yes | `core/codes.py` |
+
+Words for a part's gradients ([P1450](https://github.com/xmejkal/spark/issues/2075) L2), in `spark.breadboard`.
+
+| Word | Means | It is not | Where |
+|---|---|---|---|
+| drawn id | a gradient's id as the renderer writes it in a drawing: `picture-<the first 12 hex of the sha256 of the picture's markup>-<its own id>`. The same markup gives the same id, and two different pictures never share one. The page lets an `id` stand only in this form | the own id | `part_pictures.drawn_id`, `DRAWN_ID` |
+| own id | the id a gradient has in its picture's file (`lens`), which `PictureCheck` takes in the form `OWN_ID`. It never stands in a drawing | the drawn id | `part_pictures.OWN_ID` |
