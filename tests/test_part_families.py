@@ -6,6 +6,7 @@ resistor colour code turns ohms into the colours of its bands, by the 4-band cod
 """
 
 import copy
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -40,6 +41,20 @@ class TheTactileButtonFamilyTest(unittest.TestCase):
 
     def test_the_joined_pins_are_4_3_and_2_1(self):
         self.assertEqual(part_families.read_families()[BUTTON].fact("joined_pins"), [["1", "2"], ["3", "4"]])
+
+
+class TheButtonRecordsPicturePinsTest(unittest.TestCase):
+    """The record's `picture_pin_names` sends each pair that the datasheet joins to a pair that Wokwi's part joins."""
+
+    def test_each_joined_pair_of_the_family_is_a_joined_pair_of_wokwis_part(self):
+        root = Path(__file__).resolve().parent.parent
+        record = json.loads((root / "parts" / "tactile-button.json").read_text(encoding="utf-8"))
+        names = record["simulation"]["wokwi"]["picture_pin_names"]
+        geometry = json.loads((root / "data" / "wokwi-geometry.json").read_text(encoding="utf-8"))
+        wokwi_pairs = {frozenset(pair) for pair in geometry["parts"][record["simulation"]["wokwi"]["part"]]["joined_pins"]}
+        family_pairs = part_families.read_families()[BUTTON].fact("joined_pins")
+        self.assertEqual({frozenset(names[pin] for pin in pair) for pair in family_pairs}, wokwi_pairs)
+        self.assertEqual(sorted(names), ["1", "2", "3", "4"])
 
 
 class TheFamilyFileTest(unittest.TestCase):

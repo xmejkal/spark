@@ -33,6 +33,8 @@
     "verified": false,
     "source": "A 6x6 tactile switch has four legs in two pairs, and each pair is one terminal — so a 2-pin footprint is the electrical truth and a 4-pad footprint is the mechanical one. `pushbutton` in footprinter gives four pads wired as two nets, which is what a board wants; this record describes the two terminals."
   },
+  "//family": "The record names no maker. It is drawn as the Omron B3F-1000, whose 6 x 6 mm outline and 6.5 x 4.5 mm holes it shares. Likeness near.",
+  "family": {"id": "tactile-button-6mm", "parameters": {}},
   "footprint": "pushbutton",
   "body_mm": {
     "width": 6.0,
@@ -75,6 +77,8 @@
         "A": "1.l",
         "B": "2.l"
       },
+      "//picture_pin_names": "The pins of spark's drawing of this button (family tactile-button-6mm, the Omron B3F datasheet's terminal numbers 1 to 4), each named by the Wokwi pin it lies at. These are the picture's pins, not pads. The datasheet's top view and Wokwi's agree: 4 top left is 1.l, 3 top right is 1.r, 2 bottom left is 2.l, 1 bottom right is 2.r, each joined pair across the long side.",
+      "picture_pin_names": {"4": "1.l", "3": "1.r", "2": "2.l", "1": "2.r"},
       "attrs": {
         "color": "green"
       },
