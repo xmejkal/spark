@@ -63,6 +63,11 @@ class GradientDefinitions:
                 parents[element].remove(element)
         return list(group)
 
+    def paint(self, markup, own_id):
+        """`place(markup)` for a drawing's own gradient, and its `fill` or `stroke`: `url(#<drawn id>)` of the gradient `own_id` of `markup`."""
+        self.place(markup)
+        return "url(#%s)" % part_pictures.drawn_id(markup, own_id)
+
     def _define(self, gradient):
         if self.defs is None:
             self.defs = ElementTree.Element(svg_tag("defs"))

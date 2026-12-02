@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import planned_layout  # noqa: E402
-from spark.breadboard.part_pictures import Picture, PictogramPartPictures  # noqa: E402
+from spark.breadboard.part_pictures import DRAWN_ID, GRADIENT_URL, Picture, PictogramPartPictures  # noqa: E402
 from spark.perfboard.perfboard_planner import PerfboardPlanner  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
 from spark.perfboard.svg_perfboard import SvgPerfboardDiagram  # noqa: E402
@@ -39,6 +39,16 @@ def face(root, name):
 
 def body_of(root, name="front"):
     return next(rect for rect in face(root, name).iter(NS + "rect") if rect.get("data-board") == "body")
+
+
+SOLDER_STOPS = [("0", "#FBFCFD"), ("0.22", "#E2E6EA"), ("0.58", "#AEB5BC"), ("0.86", "#7E868E"), ("1", "#9AA1A8")]
+
+
+def solder_gradient(root):
+    """The solder's radial gradient (P1530): the one in the root's one `<defs>` whose id ends in `-solder`."""
+    found = [gradient for defs in root.findall(NS + "defs") for gradient in defs if gradient.get("id").endswith("-solder")]
+    assert len(found) == 1, "%d solder gradients" % len(found)
+    return found[0]
 
 
 def holes_of(root, name="front"):
@@ -102,6 +112,10 @@ class TheDiagramTest(unittest.TestCase):
 
     def test_the_same_surface_gives_the_same_bytes(self):
         self.assertEqual(self.diagram.text(PerfboardSurfaceMaker().make(RECORD)), self.text)
+
+    def test_a_bare_board_holds_no_defs_and_no_id(self):
+        self.assertNotIn("<defs", self.text)
+        self.assertNotIn(" id=", self.text)
 
     def test_the_picture_is_small(self):
         self.assertLess(len(self.text.encode()), 102_000)
@@ -184,20 +198,22 @@ class TheGradientsTest(unittest.TestCase):
         defs = self.root.findall(NS + "defs")
         self.assertEqual(len(defs), 1)
         self.assertIs(self.root[0], defs[0])
-        self.assertEqual(sorted(gradient[0].get("stop-color") for gradient in defs[0]), ["#0000ff", "#ff0000"])
-        self.assertEqual(len({gradient.get("id") for gradient in defs[0]}), 2)
+        lenses = [gradient for gradient in defs[0] if not gradient.get("id").endswith("-solder")]  # P1530: the solder's gradient is the third
+        self.assertEqual(sorted(gradient[0].get("stop-color") for gradient in lenses), ["#0000ff", "#ff0000"])
+        self.assertEqual(len({gradient.get("id") for gradient in defs[0]}), 3)
 
     def test_no_face_group_holds_a_defs_or_a_gradient_and_each_fill_names_its_own(self):
         front = face(self.root, "front")
         self.assertEqual([element for element in front.iter() if element.tag in (NS + "defs", NS + "radialGradient")], [])
-        colors = {gradient.get("id"): gradient[0].get("stop-color") for gradient in self.root.find(NS + "defs")}
+        colors = {gradient.get("id"): gradient[0].get("stop-color") for gradient in self.root.find(NS + "defs") if not gradient.get("id").endswith("-solder")}
         painted = {group.get("data-part"): colors[next(group.iter(NS + "circle")).get("fill")[5:-1]]
                    for group in front.iter(NS + "g") if group.get("data-part") in ("LedRed5mm", "TactileButton")
                    and group.get("class") == "part"}
         self.assertEqual(painted, {"LedRed5mm": "#ff0000", "TactileButton": "#0000ff"})
 
-    def test_with_pictograms_the_text_holds_no_defs(self):
-        self.assertNotIn("<defs", SvgPerfboardDiagram().text(self.surface, self.plain))
+    def test_with_pictograms_the_defs_hold_only_the_solder_gradient(self):
+        defs, = ElementTree.fromstring(SvgPerfboardDiagram().text(self.surface, self.plain)).findall(NS + "defs")
+        self.assertEqual([gradient.get("id")[-7:] for gradient in defs], ["-solder"])
 
 
 class ThePartsTest(unittest.TestCase):
@@ -233,8 +249,35 @@ class ThePartsTest(unittest.TestCase):
         self.assertEqual({(dot.get("data-part"), dot.get("data-pin")): (float(dot.get("cx")), float(dot.get("cy"))) for dot in joints},
                          {key: (back_face.x(hole.x), round(hole.y, 3)) for key, hole in placed.items()})
         self.assertEqual(len(joints), len(placed))
-        self.assertEqual({dot.get("fill") for dot in joints}, {"#c9c9c9"})
+        self.assertEqual({dot.get("fill") for dot in joints}, {"url(#%s)" % solder_gradient(self.root).get("id")})
         self.assertEqual([one for one in back.iter(NS + "g") if one.get("class") == "part"], [])
+
+    def test_the_solder_gradient_is_the_canvas_s_five_stops_in_the_roots_one_defs_under_a_drawn_id(self):
+        gradient = solder_gradient(self.root)
+        self.assertEqual(len(self.root.findall(NS + "defs")), 1)
+        self.assertRegex(gradient.get("id"), DRAWN_ID.pattern)
+        self.assertEqual(gradient.tag, NS + "radialGradient")
+        self.assertEqual((gradient.get("cx"), gradient.get("cy"), gradient.get("r")), ("0.42", "0.38", "0.62"))
+        self.assertEqual([(stop.get("offset"), stop.get("stop-color")) for stop in gradient], SOLDER_STOPS)
+
+    def test_every_id_is_a_drawn_id_and_every_url_names_a_gradient_in_the_defs(self):
+        ids = [element.get("id") for element in self.root.iter() if element.get("id") is not None]
+        self.assertTrue(ids and all(DRAWN_ID.fullmatch(one) for one in ids), ids)
+        defs, = self.root.findall(NS + "defs")
+        self.assertEqual(set(ids), {gradient.get("id") for gradient in defs})
+        named = {GRADIENT_URL.fullmatch(element.get(name)).group(1) for element in self.root.iter() for name in ("fill", "stroke")
+                 if element.get(name, "").startswith("url(")}
+        self.assertTrue(named and named <= set(ids), named)
+
+    def test_a_back_joint_is_0_31_pitch_wide_with_a_dark_rim_of_0_04_pitch(self):
+        pitch = self.surface.pitch
+        for dot in (dot for dot in face(self.root, "back").iter(NS + "circle") if dot.get("data-pin")):
+            self.assertEqual((float(dot.get("r")), dot.get("stroke"), dot.get("stroke-opacity"), float(dot.get("stroke-width"))),
+                             (round(0.31 * pitch, 3), "#2a3036", "0.7", round(0.04 * pitch, 3)))
+
+    def test_the_front_dots_keep_their_look(self):
+        for dot in (dot for dot in face(self.root, "front").iter(NS + "circle") if dot.get("data-pin")):
+            self.assertEqual((dot.get("r"), dot.get("fill"), dot.get("stroke"), dot.get("stroke-width")), ("2.5", "#f2c94c", "#20262b", "0.6"))
 
     def test_the_dots_come_after_the_parts_so_no_picture_covers_a_pin(self):
         document = list(face(self.root, "front").iter())

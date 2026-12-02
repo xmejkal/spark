@@ -24,9 +24,13 @@ from spark.perfboard import perfboard_codes as words
 
 # --- MVP ---
 #: Value: the picture's colours: the `label` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
-COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "solder": "#c9c9c9", "joint_edge": "#8f979f", "tip": "#e6e9ec"}
+COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "solder": "#c9c9c9", "tip": "#e6e9ec",
+          "solder_edge": "#8e969e", "solder_body": "#c7cdd3", "solder_highlight": "#f4f6f8", "joint_rim": "#2a3036"}
 #: The jumper's colour is the breadboard palette's blue wire (data/breadboards.json), the canvas's back-face jumper.
 COLORS["jumper"] = BoardPalette.load().colors["wires"]["blue"]
+#: The solder of the back face (P1530): the canvas's radial gradient of a joint and of a bead, `paint`ed once into the root's one `<defs>` (`GradientDefinitions`).
+SOLDER_GRADIENT = ('<radialGradient id="solder" cx="0.42" cy="0.38" r="0.62"><stop offset="0" stop-color="#FBFCFD"/><stop offset="0.22" stop-color="#E2E6EA"/>'
+                   '<stop offset="0.58" stop-color="#AEB5BC"/><stop offset="0.86" stop-color="#7E868E"/><stop offset="1" stop-color="#9AA1A8"/></radialGradient>')
 #: The attribute that tells a face's group (P1385): `front` or `back`. No face carries a `data-step` or a `data-part`.
 DATA_FACE = "data-face"
 FRONT, BACK = "front", "back"
@@ -56,10 +60,12 @@ class SvgPerfboardDiagram:
     body with MARGIN_PX round it, the letters and the numbers, and a row for the labels (`view_box`)."""
 
     MARGIN_PX = 14
-    HOLE_PX, RING_PX, CORNER_PX, PIN_PX, JOINT_PX = 2.4, 1.8, 7.5, 2.5, 3
+    HOLE_PX, RING_PX, CORNER_PX, PIN_PX = 2.4, 1.8, 7.5, 2.5
     #: A trail seen through the front face, in pitches of the surface, so that it scales with the board (about 2.4 px, and
     #: dashes of 4.8 and 3.84 px, at 9.6 px a pitch): its width, its dash and its gap, and its opacity.
     TRAIL_WIDTH_PITCHES, TRAIL_DASH_PITCHES, TRAIL_OPACITY = 0.25, (0.5, 0.4), 0.85
+    #: The solder of the back face, in pitches of the surface (the canvas's PbMvp): a joint's radius, a bead's radius, a joint's rim, and the opacity of the rim.
+    JOINT_PITCHES, BEAD_PITCHES, JOINT_RIM_PITCHES, JOINT_RIM_OPACITY = 0.31, 0.33, 0.04, 0.7
     FONT_PX, FONT = 6, "Helvetica,Arial,sans-serif"
     #: The outline of a body, of a pin's dot and of a joint, and the opacity of a trail or a jumper seen on the back face, in px.
     BODY_EDGE_PX, PIN_EDGE_PX, SOLID_OPACITY = 1, 0.6, 1
@@ -109,8 +115,9 @@ class SvgPerfboardDiagram:
             SvgPartPicture().draw(group, part, part_px, picture, gradients)
         self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": self.PIN_EDGE_PX})  # last, so no picture covers a pin
         group = self._face(root, surface, back)
-        self._joins(group, surface, joins, back, lambda: self._pins(group, parts, back, r=self.JOINT_PX, fill=COLORS["solder"],
-                                                                     stroke=COLORS["joint_edge"], **{"stroke-width": self.PIN_EDGE_PX}))
+        paint = gradients.paint(SOLDER_GRADIENT, "solder") if parts or joins else None  # a bare board has no solder, so no `<defs>`
+        self._joins(group, surface, joins, back, lambda: self._pins(group, parts, back, r=self.JOINT_PITCHES * surface.pitch, fill=paint, stroke=COLORS["joint_rim"],
+                                                                     **{"stroke-width": self.JOINT_RIM_PITCHES * surface.pitch, "stroke-opacity": self.JOINT_RIM_OPACITY}))
         return ElementTree.tostring(root, encoding="unicode")
 
     def _face(self, root, surface, face):
