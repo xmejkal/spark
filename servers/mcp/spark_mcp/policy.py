@@ -14,8 +14,11 @@ from spark.core.result import Finding
 
 #: The argument a call must give: there is no default project, and the server's working folder is never read.
 REQUIRED = ("project",)
-#: The argument the server sets itself on the Operations that an App draws: the picture, which only the App reads.
+#: The argument the server sets itself on the Operations that an App draws: the picture, which only the App reads. It is
+#: also the data key of an answer's picture (make-picture's), which stays in Claude's text up to SVG_TEXT_MAX_BYTES.
 SVG_KEY = "svg"
+#: The most of a picture's UTF-8 bytes that an answer's text carries for Claude (the largest picture spark draws today is 21,104).
+SVG_TEXT_MAX_BYTES = 65536
 NO_PROJECT_SENTENCE = "%s: the call names no project, or one that is not an absolute path, and this server never reads its own working folder"
 NO_PROJECT_FIX = ("call again with `project`: the absolute path of the project folder, the one that holds requirements.json "
                   "(a relative path or `.` is refused; a path that starts with `~` works)")

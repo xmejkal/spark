@@ -6,12 +6,13 @@ mm, true to the family's cited dimensions (`sourcing/part_families.py`), and the
 plain shapes (`part_pictures.PLAIN_SHAPES`) with no text, so that the same parameters give the same bytes and the drawing
 passes `picture_check.PictureCheck` (a lens's gradient is the one gradient it allows). The viewBox is `0 0 W H`: the lead
 spacing and the body diameter, each with a margin.
-`picture_makers.FamilyPictureMaker` asks it. It writes no file.
+`picture_makers.FamilyPictureMaker` asks it. Each drawing's root is `part_pictures.svg_file`, with this module's own number writer.
+It writes no file.
 """
 
 import math
 
-from spark.breadboard import part_shape
+from spark.breadboard import part_pictures, part_shape
 from spark.sourcing import part_families
 
 #: The margin round the leads and the body in the drawing's frame, in mm: a convention of the frame, not of a datasheet.
@@ -63,8 +64,7 @@ class AxialResistorDrawing(FamilyDrawing):
             parts.append('<rect x="%s" y="%s" width="%s" height="%s" fill="%s" stroke="%s" stroke-width="%s" />'
                          % (_n(middle + center - conventions["band_width_mm"] / 2), _n(body_top), _n(conventions["band_width_mm"]),
                             _n(diameter), code.hex(color), conventions["band_outline_color"], _n(conventions["band_outline_mm"])))
-        text = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s" width="%smm" height="%smm">\n%s\n</svg>\n'
-                % (_n(width), _n(height), _n(width), _n(height), "\n".join(parts)))
+        text = part_pictures.svg_file("\n".join(parts), (0, 0, width, height), number=_n)
         pins = {"1": (MARGIN_MM, axis), "2": (MARGIN_MM + spacing, axis)}
         return text, part_shape.PartShape((width, height), pins, None, {})
 
@@ -106,8 +106,7 @@ class RoundLedDrawing(FamilyDrawing):
                             _n(conventions["lead_opacity"])))
         parts.append('<ellipse cx="%s" cy="%s" rx="0.85" ry="0.5" fill="#ffffff" opacity="%s" />'
                      % (_n(center - 0.8), _n(center - 1.05), _n(conventions["highlight_opacity"])))
-        text = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s" width="%smm" height="%smm">\n%s\n</svg>\n'
-                % (_n(width), _n(width), _n(width), _n(width), "\n".join(parts)))
+        text = part_pictures.svg_file("\n".join(parts), (0, 0, width, width), number=_n)
         pins = {"A": (anode, center), "K": (cathode, center)}
         return text, part_shape.PartShape((width, width), pins, None, {})
 
@@ -150,8 +149,7 @@ class TactileButtonDrawing(FamilyDrawing):
                      % (_n(cx), _n(cy), _n(plunger / 2), conventions["plunger_color_hex"], conventions["plunger_edge"]))
         parts.append('<circle cx="%s" cy="%s" r="%s" fill="#ffffff" opacity="%s" />'
                      % (_n(cx - plunger / 6), _n(cy - plunger / 6), _n(conventions["highlight_radius_mm"]), _n(conventions["highlight_opacity"])))
-        text = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s" width="%smm" height="%smm">\n%s\n</svg>\n'
-                % (_n(total_width), _n(total_height), _n(total_width), _n(total_height), "\n".join(parts)))
+        text = part_pictures.svg_file("\n".join(parts), (0, 0, total_width, total_height), number=_n)
         return text, part_shape.PartShape((total_width, total_height), pins, None, {})
 
 

@@ -272,5 +272,30 @@ class APictureWithGradientsTest(unittest.TestCase):
                                  [("picture_link", "svg/defs[0]/radialGradient[0]")])
 
 
+class TheSvgFileTest(unittest.TestCase):
+    """`part_pictures.svg_file` writes the root every drawing shares (P1467 F4): `read_picture` reads it back."""
+
+    def test_a_picture_written_is_read_back_with_its_body_view_box_and_credit(self):
+        body = '<rect x="1" y="2" width="3" height="4" fill="#fff" />'
+        text = part_pictures.svg_file(body, (-1.5, 2, 30, 12.25), "a < b & c")
+        picture = part_pictures.read_picture(text)
+        self.assertEqual((picture.view_box, picture.credit), ((-1.5, 2.0, 30.0, 12.25), "a < b & c"))
+        self.assertIn("<rect", picture.markup)
+        self.assertNotIn("title", picture.markup)
+        self.assertIn('width="30mm" height="12.25mm"', text)
+
+    def test_no_credit_writes_no_title_and_the_old_roots_literal(self):
+        body = "<g />"
+        self.assertEqual(part_pictures.svg_file(body, (0, 0, 15.2400001, 2.4)),
+                         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15.24 2.4" width="15.24mm" height="2.4mm">\n<g />\n</svg>\n')
+
+    def test_each_caller_s_number_writer_is_the_one_used(self):
+        body = "<g />"
+        self.assertEqual(part_pictures.svg_file(body, (0, 0, 3.14159, 2), number="%g".__mod__),
+                         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3.14159 2" width="3.14159mm" height="2mm">\n<g />\n</svg>\n')
+        self.assertEqual(part_pictures.svg_file(body, (0, 0, 3.14159, 2), number=lambda value: "%.1f" % value),
+                         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0.0 0.0 3.1 2.0" width="3.1mm" height="2.0mm">\n<g />\n</svg>\n')
+
+
 if __name__ == "__main__":
     unittest.main()

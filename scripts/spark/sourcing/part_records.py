@@ -567,3 +567,14 @@ def any_record(part_id, project=None):
     if home == store.place("catalog"):
         return _parse(home / (part_id + DEFINITION_SUFFIX)) or {}
     return load(part_id, project)
+
+
+def part_or_board_record(part_id, project=None):
+    """A part's record wherever it lives, else a board's, else the PartError of a part nobody has."""
+    try:
+        return any_record(part_id, project)
+    except PartError as missing:
+        found = board_records.records(project).get(part_id)
+        if found is None or missing.code != sourcing_codes.NO_SUCH_PART:
+            raise
+        return json.loads(found[1].read_text(encoding="utf-8"))

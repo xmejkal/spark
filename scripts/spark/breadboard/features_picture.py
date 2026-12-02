@@ -7,6 +7,8 @@ frame as gold discs, then the labels. Each kind is drawn by one small Strategy (
 and no vendor's bytes. `picture_makers.FeaturesPictureMaker` asks it.
 """
 
+from spark.breadboard import part_pictures
+
 #: The PCB's colour when the record states none: the palette's of the PO's pixel-games wiring page (P946).
 PCB_COLOUR = "#16202a"
 #: The colour of a gold contact: a pad, an LED's or a contact's end.
@@ -40,10 +42,6 @@ def shade(colour, factor):
     channels = [int(colour[at:at + 2], 16) for at in (1, 3, 5)]
     return "#%02x%02x%02x" % tuple(max(0, min(255, round(value * factor if factor <= 1 else value + (255 - value) * (factor - 1))))
                                    for value in channels)
-
-
-def _escaped(text):
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 def _along(feature, count, length):
@@ -201,7 +199,7 @@ class LabelShape(FeatureShape):
         turn = "" if w >= h else ' transform="rotate(-90 %s %s)"' % (_n(cx), _n(cy))
         return ['<text x="%s" y="%s" font-size="%s" font-family="sans-serif" font-weight="700" text-anchor="middle" '
                 'dominant-baseline="central" fill="%s"%s>%s</text>' % (_n(cx), _n(cy), _n(min(w, h) * 0.8), feature["colour"],
-                                                                        turn, _escaped(feature["text"]))]
+                                                                        turn, part_pictures.escaped(feature["text"]))]
 
 
 #: The shape each kind is drawn by: one for every kind of `record_kind.FEATURE_KINDS`.
@@ -233,5 +231,4 @@ class FeaturesDrawing:
             drawn += [circle(x, y, pad / 2, GOLD) for x, y in shape.pins.values()]
         for feature in (feature for feature in features if feature["kind"] == "label"):
             drawn += self.shapes["label"].draw(feature)
-        return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %s %s" width="%smm" height="%smm">\n%s\n</svg>\n'
-                % (_n(width), _n(height), _n(width), _n(height), "\n".join(drawn)))
+        return part_pictures.svg_file("\n".join(drawn), (0, 0, width, height), number=_n)

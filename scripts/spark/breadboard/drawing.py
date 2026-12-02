@@ -41,6 +41,15 @@ def wokwi_of(record):
     return block if isinstance(block, dict) else {}
 
 
+def drawn_part_of(record):
+    """The `DrawnPart` of a record's Wokwi part: its type, attrs and pin map, with the record. None for a record with no Wokwi
+    part. The catalog and `picture_makers.place_alone` build it in this one way."""
+    wokwi = wokwi_of(record)
+    if not wokwi.get("part"):
+        return None
+    return DrawnPart(wokwi["part"], wokwi.get("attrs") or {}, wokwi.get("pins") or {}, record)
+
+
 #: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole}, its
 #: record, as its DrawnPart has it, and `covered`, the holes under its body besides its pins, the rail holes claimed under
 #: it after all parts too (P1237 L2).

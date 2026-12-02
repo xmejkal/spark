@@ -111,6 +111,9 @@ How to read this page:
 - `op:picture-frame`
   - Effects: none, it only reads. Data keys: svg, view_box, made_by, likeness.
   - Summary: the frame a part's picture is drawn on: an SVG in mm of its outline and its pads, from its record or its board's
+- `op:make-picture`
+  - Effects: none, it only reads. Data keys: svg, view_box, pins, pins_on_holes, made_by, likeness, credit, declines, families.
+  - Summary: one part's picture from spark's picture makers, an SVG in mm. It reads the record (PART) or the family (--family). It holds the pins to the holes as the build does. It writes nothing
 - `op:read`
   - Effects: none, it only reads. Data keys: facts, pages_read.
   - Summary: read a datasheet page by page and stop where every --want fact is on a table row

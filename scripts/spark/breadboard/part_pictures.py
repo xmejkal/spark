@@ -11,7 +11,9 @@ picture that fills Wokwi's box, or {pin: (x, y)} in the picture's mm for one tha
 A pictogram is a plain SVG in data/pictograms/, named by the record's id or by the part's Wokwi type, with a viewBox and
 plain shapes only (`PLAIN_SHAPES`): no id, defs, style, use or url(, so one file can be pasted many times into one
 drawing. Its first `<title>` is its credit. A part with no pictogram gets module.svg, a labeled box. `MadePartPictures`
-puts a picture that a chain of makers gives (`picture_makers`) before the pictograms.
+puts a picture that a chain of makers gives (`picture_makers`) before the pictograms. `svg_file` writes the one root that every
+drawing of spark's own shares (the three family drawings, the features drawing and the frame, each with its own number writer),
+and `escaped` is the one text escape.
 
 No pictogram holds a gradient. A picture of another kind can hold gradients, by `GRADIENT_ELEMENTS` (P1450 L2): the one
 rule of them is here, and `PictureCheck` and the page's inliner both read it.
@@ -133,3 +135,28 @@ def read_picture(text):
     title = root.find("{%s}title" % SVG_NAMESPACE)
     markup = "".join(ElementTree.tostring(child, encoding="unicode") for child in root if child is not title)
     return Picture(markup, view_box, (title.text or "").strip() if title is not None else "")
+
+
+def escaped(text):
+    """`text` as the content of an SVG element: `&`, `<` and `>` written as entities."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def bare_markup(markup):
+    """`markup` (`read_picture`'s) without the namespace that it writes on each child of the root: a file holds it once, on its root."""
+    return markup.replace(' xmlns="%s"' % SVG_NAMESPACE, "")
+
+
+def _number(value):
+    """A number as a spark drawing writes it by default: three decimals at most, with no trailing zero."""
+    return "%g" % round(value, 3)
+
+
+def svg_file(body, view_box, credit="", number=_number):
+    """The text of one SVG file in mm: its root with `view_box` (x, y, width, height), then the credit as the first
+    `<title>` when there is one (`read_picture` reads it back), then `body` (the inner markup) and the close. Each number
+    goes through the caller's `number` writer, so each drawing keeps its own form and the same input gives the same bytes."""
+    x, y, width, height = (number(value) for value in view_box)
+    title = "<title>%s</title>\n" % escaped(credit) if credit else ""
+    return ('<svg xmlns="%s" viewBox="%s %s %s %s" width="%smm" height="%smm">\n%s%s\n</svg>\n'
+            % (SVG_NAMESPACE, x, y, width, height, width, height, title, body))

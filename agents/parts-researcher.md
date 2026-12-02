@@ -123,6 +123,9 @@ under a name is worse than no record.
   part it shares its outline and holes with, and then says so in a `"//family"` line (the repository's button is drawn as the Omron
   B3F-1000). When the family's picture numbers its pins and the record's `pins` do not, `simulation.wokwi.picture_pin_names` maps
   each picture pin to its Wokwi pin (`{"4": "1.l", "3": "1.r", "2": "2.l", "1": "2.r"}`), by place, with its own `"//"` line.
+  After you write or change a `family`, check what the build will draw: `parts.py --make-picture <id> --project .` (the
+  `pins_on_holes` of its `--json` must be `true`, and a `null` is no check). A family with no record: `parts.py --make-picture
+  --family <family> --parameter KEY=VALUE`.
 - `pin_order` — pad 1..N by name, unused pads `null`. **Pads, not pins**: a record saying `pinrow5`
   beside seven names shipped boards with no routing. With it, `pin_order_proof` `{verified, source}`
   — how and where the order was read; a pin order read wrong reverses a supply (P81). Optionally `legs`,
