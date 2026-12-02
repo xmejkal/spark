@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import planned_layout  # noqa: E402
+from spark.breadboard.pixels import round_px  # noqa: E402
 from spark.breadboard.part_pictures import DRAWN_ID, GRADIENT_URL, Picture, PictogramPartPictures  # noqa: E402
 from spark.perfboard.perfboard_planner import PerfboardPlanner  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
@@ -322,6 +323,8 @@ class TheTrailsTest(unittest.TestCase):
         cls.diagram = SvgPerfboardDiagram()
         cls.root = ElementTree.fromstring(cls.diagram.text(cls.surface, (), (cls.trail,)))
         cls.back = cls.diagram.faces(cls.surface)[1]
+        cls.bridge = Trail("bridge", tuple(pads[name] for name in ("a1", "a2", "a3", "a4")), ("A", "B"), 8)  # four pads: the most a solder-only trail has
+        cls.bridge_root = ElementTree.fromstring(cls.diagram.text(cls.surface, (), (cls.bridge,)))
 
     def test_a_trail_is_one_faint_polyline_over_its_pads_with_its_step_on_the_front_face(self):
         group, = groups_of(self.root, "front", "trail")
@@ -334,12 +337,45 @@ class TheTrailsTest(unittest.TestCase):
         self.assertEqual([one.get("data-step") for one in groups_of(self.root, "front", "trail")], ["6"])
         self.assertEqual([one.get("data-step") for one in groups_of(self.root, "back", "trail")], ["6"])
 
-    def test_the_back_trail_is_solid_solder_at_full_opacity_over_the_mirrored_pads(self):
+    def test_the_back_trail_is_a_silver_trail_at_full_opacity_over_the_mirrored_pads(self):
         group, = groups_of(self.root, "back", "trail")
         self.assertEqual(float(group.get("opacity")), 1)
-        line, = group.findall(NS + "polyline")
-        self.assertEqual((line.get("stroke"), line.get("stroke-width"), line.get("stroke-dasharray")), ("#c9c9c9", "2.4", None))
-        self.assertEqual(line.get("points").split(" "), ["%s,%s" % (self.back.x(hole.x), round(hole.y, 3)) for hole in self.trail.holes])
+        self.assertEqual([one.tag for one in group], [NS + "polyline"] * 3 + [NS + "g"])
+        edge, body, wire, beads = group
+        pitch = self.surface.pitch
+        for line, color, width in ((edge, "#8e969e", 0.625), (body, "#c7cdd3", 0.525)):
+            self.assertEqual((line.get("stroke"), float(line.get("stroke-width")), line.get("stroke-linecap"), line.get("stroke-linejoin"), line.get("fill"), line.get("stroke-dasharray")),
+                             (color, round(width * pitch, 3), "round", "round", "none", None))
+            self.assertEqual(line.get("points").split(" "), ["%s,%s" % (self.back.x(hole.x), round(hole.y, 3)) for hole in self.trail.holes])
+
+    def test_a_trail_over_a_tinned_wire_shows_the_wire_as_a_light_line_down_its_middle(self):
+        wire = groups_of(self.root, "back", "trail")[0][2]
+        self.assertEqual((wire.get("stroke"), float(wire.get("stroke-width")), float(wire.get("opacity")), wire.get("stroke-linecap")),
+                         ("#f4f6f8", round(0.12 * self.surface.pitch, 3), 0.9, "round"))
+        self.assertEqual(wire.get("points").split(" "), ["%s,%s" % (self.back.x(hole.x), round(hole.y, 3)) for hole in self.trail.holes])
+
+    def test_a_solder_only_trail_has_a_thin_highlight_moved_up_and_left_on_the_screen_on_each_face_alike(self):
+        highlight = groups_of(self.bridge_root, "back", "trail")[0][2]
+        pitch = self.surface.pitch
+        self.assertEqual((highlight.get("stroke"), float(highlight.get("stroke-width")), float(highlight.get("opacity")), highlight.get("stroke-linecap")),
+                         ("#f4f6f8", round(0.15 * pitch, 3), 0.55, "round"))
+        want = ["%s,%s" % (round_px(self.back.x(hole.x) - 0.06 * pitch), round_px(hole.y - 0.09 * pitch)) for hole in self.bridge.holes]
+        self.assertEqual(highlight.get("points").split(" "), want)  # up and left on the screen, not mirrored with the board
+
+    def test_a_bead_of_solder_sits_on_each_pad_of_the_trail_ends_included_with_the_gradient_on_their_group(self):
+        for root, trail in ((self.root, self.trail), (self.bridge_root, self.bridge)):
+            beads = groups_of(root, "back", "trail")[0][3]
+            self.assertEqual(beads.get("fill"), "url(#%s)" % solder_gradient(root).get("id"))
+            circles = beads.findall(NS + "circle")
+            self.assertEqual([(float(one.get("cx")), float(one.get("cy")), float(one.get("r"))) for one in circles],
+                             [(self.back.x(hole.x), round(hole.y, 3), round(0.33 * self.surface.pitch, 3)) for hole in trail.holes])
+            self.assertTrue(all(one.get("fill") is None for one in circles))
+
+    def test_the_solder_stands_in_the_roots_one_defs_and_not_on_the_front_face(self):
+        self.assertEqual(len(self.root.findall(NS + "defs")), 1)
+        solder_gradient(self.root)
+        self.assertEqual([element for element in face(self.root, "front").iter() if element.tag in (NS + "defs", NS + "radialGradient")], [])
+        self.assertEqual([one.tag for one in groups_of(self.root, "front", "trail")[0]], [NS + "polyline"])
 
     def test_no_trail_gives_no_step_at_all(self):
         self.assertNotIn("data-step", SvgPerfboardDiagram().text(self.surface))
@@ -442,6 +478,14 @@ class TheJumpersTest(unittest.TestCase):
         trail = next(index for index, element in enumerate(document) if element.get("class") == "trail")
         self.assertTrue(joints and max(joints) < jumper)
         self.assertLess(trail, min(joints))
+
+    def test_a_jumper_ending_on_a_trail_s_end_pad_is_drawn_after_that_trail_s_beads_and_tip_on_top(self):
+        jumper = JumperWire("jumper", (self.pads["a2"], self.pads["f9"]), ("C", "D"), 7)  # a2 is the trail's end pad
+        root = ElementTree.fromstring(self.diagram.text(self.surface, (), (jumper, self.trail)))
+        document = list(face(root, "back").iter())
+        last_bead = max(index for index, element in enumerate(document) if element.get("r") == str(round(0.33 * self.surface.pitch, 3)))
+        first_tip = min(index for index, element in enumerate(document) if element.tag == NS + "line")
+        self.assertLess(last_bead, first_tip)
 
 
 if __name__ == "__main__":
