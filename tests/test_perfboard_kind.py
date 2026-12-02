@@ -16,6 +16,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 from unittest import mock
 
@@ -119,7 +120,7 @@ class TheShowTest(unittest.TestCase):
         self.assertTrue(data["svg"].startswith("<svg"))
         self.assertEqual(data["svg"].count('class="part"'), 4)
         self.assertEqual(data["svg"].count("data-pin="), 80)
-        self.assertEqual(data["svg"].count("data-step="), 5)
+        self.assertEqual(data["svg"].count("data-step="), 10)
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
 
     def test_the_breadboard_scene_of_the_same_project_lists_the_perfboard(self):
@@ -214,8 +215,17 @@ class TheCrowdedBoardTest(unittest.TestCase):
         record.pop("body_mm", None)
         record["facts"]["holes"]["value"] = {"grid": dict(record["facts"]["holes"]["value"]["grid"], columns=31, rows=10), "rails": []}
         record_path.write_text(json.dumps(record))
-        cls.code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
+        cls.code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--svg", "--json"])
         cls.envelope = json.loads(out)
+
+    def test_the_back_face_shows_the_jumper_whole_with_two_tips_and_no_part_picture_over_its_end_under_the_board(self):
+        """P1385: the end j18 lies under the dev board, which the front face hides; the back face draws no part, so the arc and its tip show."""
+        back = ElementTree.fromstring(self.envelope["data"]["svg"]).findall("{http://www.w3.org/2000/svg}g")[1]
+        self.assertEqual(back.get("data-face"), "back")
+        jumper, = [one for one in back.findall("{http://www.w3.org/2000/svg}g") if one.get("class") == "jumper" and one.get("data-step") == "10"]
+        self.assertEqual(len(jumper.findall("{http://www.w3.org/2000/svg}path")), 1)
+        self.assertEqual(len(jumper.findall("{http://www.w3.org/2000/svg}circle")), 2)
+        self.assertEqual([one for one in back.iter("{http://www.w3.org/2000/svg}g") if one.get("class") == "part"], [])
 
     def test_a_connection_with_no_way_is_a_jumper_and_the_check_passes(self):
         self.assertEqual((self.code, self.envelope["status"], self.envelope["problems"]), (0, "ok", []))

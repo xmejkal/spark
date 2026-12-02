@@ -215,53 +215,147 @@ class ThePartsTest(unittest.TestCase):
         self.assertLess(len(self.text.encode()), 120_000)
 
 
+def groups_of(root, name, kind):
+    """The `g.trail` or `g.jumper` groups of one face, in the order they are drawn."""
+    return [one for one in face(root, name).findall(NS + "g") if one.get("class") == kind]
+
+
+def arc_of(group):
+    """The three points of a back jumper's `path`, `M a Q c b`, as floats."""
+    path, = group.findall(NS + "path")
+    numbers = [float(one) for one in path.get("d").replace("M", " ").replace("Q", " ").replace(",", " ").split()]
+    return (numbers[0], numbers[1]), (numbers[2], numbers[3]), (numbers[4], numbers[5])
+
+
 class TheTrailsTest(unittest.TestCase):
-    """P1501 S3a: a trail is drawn faintly under the parts, a `g.trail[data-step]` of one polyline over its pads."""
+    """P1501 S3a: a trail is drawn faintly under the parts, a `g.trail[data-step]` of one polyline over its pads. P1385: and
+    on the back face as solid solder, over the mirrored pads."""
 
     @classmethod
     def setUpClass(cls):
         cls.surface = PerfboardSurfaceMaker().make(RECORD)
         pads = {hole.name: hole for hole in cls.surface.holes}
         cls.trail = Trail("bare-wire", tuple(pads[name] for name in ("a1", "a2", "b2")), ("A", "B"), 6)
-        cls.root = ElementTree.fromstring(SvgPerfboardDiagram().text(cls.surface, (), (cls.trail,)))
+        cls.diagram = SvgPerfboardDiagram()
+        cls.root = ElementTree.fromstring(cls.diagram.text(cls.surface, (), (cls.trail,)))
+        cls.back = cls.diagram.faces(cls.surface)[1]
 
-    def test_a_trail_is_one_faint_polyline_over_its_pads_with_its_step(self):
-        group, = [one for one in self.root.iter(NS + "g") if one.get("class") == "trail"]
+    def test_a_trail_is_one_faint_polyline_over_its_pads_with_its_step_on_the_front_face(self):
+        group, = groups_of(self.root, "front", "trail")
         self.assertEqual((group.get("data-step"), float(group.get("opacity"))), ("6", 0.85))
         line, = group.findall(NS + "polyline")
-        self.assertEqual((line.get("stroke-width"), line.get("stroke-dasharray")), ("2.4", "4.8 3.84"))
+        self.assertEqual((line.get("stroke"), line.get("stroke-width"), line.get("stroke-dasharray")), ("#c9c9c9", "2.4", "4.8 3.84"))
         self.assertEqual(line.get("points").split(" "), ["%s,%s" % (round(hole.x, 3), round(hole.y, 3)) for hole in self.trail.holes])
+
+    def test_each_trail_has_one_group_on_each_face_with_the_same_step(self):
+        self.assertEqual([one.get("data-step") for one in groups_of(self.root, "front", "trail")], ["6"])
+        self.assertEqual([one.get("data-step") for one in groups_of(self.root, "back", "trail")], ["6"])
+
+    def test_the_back_trail_is_solid_solder_at_full_opacity_over_the_mirrored_pads(self):
+        group, = groups_of(self.root, "back", "trail")
+        self.assertEqual(float(group.get("opacity")), 1)
+        line, = group.findall(NS + "polyline")
+        self.assertEqual((line.get("stroke"), line.get("stroke-width"), line.get("stroke-dasharray")), ("#c9c9c9", "2.4", None))
+        self.assertEqual(line.get("points").split(" "), ["%s,%s" % (self.back.x(hole.x), round(hole.y, 3)) for hole in self.trail.holes])
 
     def test_no_trail_gives_no_step_at_all(self):
         self.assertNotIn("data-step", SvgPerfboardDiagram().text(self.surface))
 
 
 class TheJumpersTest(unittest.TestCase):
-    """P1502 S3b, the PO's choice B: a jumper is drawn faint and dashed like a trail, in its own colour, as `g.jumper[data-step]`."""
+    """P1502 S3b, the PO's choice B: a jumper is drawn faint and dashed like a trail on the front face, in its own colour, as
+    `g.jumper[data-step]`. P1385: on the back face it is whole, an arc with a silver tip on each joint, after the joints."""
 
     @classmethod
     def setUpClass(cls):
         cls.surface = PerfboardSurfaceMaker().make(RECORD)
-        pads = {hole.name: hole for hole in cls.surface.holes}
-        cls.trail = Trail("bridge", (pads["a1"], pads["a2"]), ("A", "B"), 6)
-        cls.jumper = JumperWire("jumper", (pads["c3"], pads["f9"]), ("C", "D"), 7)
-        cls.root = ElementTree.fromstring(SvgPerfboardDiagram().text(cls.surface, (), (cls.jumper, cls.trail)))
+        cls.pads = {hole.name: hole for hole in cls.surface.holes}
+        cls.trail = Trail("bridge", (cls.pads["a1"], cls.pads["a2"]), ("A", "B"), 6)
+        cls.jumper = JumperWire("jumper", (cls.pads["c3"], cls.pads["f9"]), ("C", "D"), 7)
+        cls.diagram = SvgPerfboardDiagram()
+        cls.root = ElementTree.fromstring(cls.diagram.text(cls.surface, (), (cls.jumper, cls.trail)))
+        cls.back = cls.diagram.faces(cls.surface)[1]
 
-    def test_a_jumper_is_one_faint_dashed_line_from_joint_to_joint_with_its_step_and_its_colour(self):
-        group, = [one for one in self.root.iter(NS + "g") if one.get("class") == "jumper"]
+    def draw(self, first, second):
+        """The back face's jumper group between two pads."""
+        root = ElementTree.fromstring(self.diagram.text(self.surface, (), (JumperWire("jumper", (self.pads[first], self.pads[second]), ("C", "D"), 7),)))
+        group, = groups_of(root, "back", "jumper")
+        return group
+
+    def test_a_jumper_is_one_faint_dashed_line_from_joint_to_joint_with_its_step_and_its_colour_on_the_front_face(self):
+        group, = groups_of(self.root, "front", "jumper")
         self.assertEqual((group.get("data-step"), float(group.get("opacity"))), ("7", 0.85))
         line, = group.findall(NS + "polyline")
         self.assertEqual((line.get("stroke"), line.get("stroke-dasharray"), line.get("stroke-width")), ("#1668c7", "4.8 3.84", "2.4"))
         self.assertEqual(line.get("points").split(" "), ["%s,%s" % (round(hole.x, 3), round(hole.y, 3)) for hole in self.jumper.holes])
 
     def test_a_jumper_is_not_drawn_as_a_trail_and_a_trail_keeps_its_own_class_and_colour(self):
-        self.assertEqual([one.get("data-step") for one in self.root.iter(NS + "g") if one.get("class") == "trail"], ["6"])
-        trail, = [one for one in self.root.iter(NS + "g") if one.get("class") == "trail"]
+        self.assertEqual([one.get("data-step") for one in groups_of(self.root, "front", "trail")], ["6"])
+        trail, = groups_of(self.root, "front", "trail")
         self.assertEqual(trail.find(NS + "polyline").get("stroke"), "#c9c9c9")
 
-    def test_a_jumper_comes_after_the_trails(self):
-        classes = [one.get("class") for one in self.root.iter(NS + "g") if one.get("class") in ("trail", "jumper")]
-        self.assertEqual(classes, ["trail", "jumper"])
+    def test_a_jumper_comes_after_the_trails_on_each_face(self):
+        for name in ("front", "back"):
+            classes = [one.get("class") for one in face(self.root, name).findall(NS + "g") if one.get("class") in ("trail", "jumper")]
+            self.assertEqual(classes, ["trail", "jumper"], name)
+
+    def test_the_jumper_has_one_group_on_each_face_with_the_same_step(self):
+        self.assertEqual([one.get("data-step") for one in groups_of(self.root, "front", "jumper")], ["7"])
+        self.assertEqual([one.get("data-step") for one in groups_of(self.root, "back", "jumper")], ["7"])
+
+    def test_the_back_jumper_is_one_blue_arc_0_3_pitch_wide_with_round_caps(self):
+        group, = groups_of(self.root, "back", "jumper")
+        path, = group.findall(NS + "path")
+        self.assertEqual((path.get("stroke"), path.get("stroke-width"), path.get("stroke-linecap"), path.get("fill")), ("#1668c7", "2.88", "round", "none"))
+        self.assertIsNone(path.get("stroke-dasharray"))
+        self.assertEqual(group.findall(NS + "polyline"), [])
+
+    def test_the_arc_bulges_off_the_straight_line_by_a_fifth_of_its_length_to_its_left_on_the_screen(self):
+        start, control, end = arc_of(self.draw("c3", "f9"))
+        self.assertEqual((start, end), ((self.back.x(self.pads["c3"].x), round(self.pads["c3"].y, 3)), (self.back.x(self.pads["f9"].x), round(self.pads["f9"].y, 3))))
+        length = ((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2) ** 0.5
+        peak = ((start[0] + 2 * control[0] + end[0]) / 4, (start[1] + 2 * control[1] + end[1]) / 4)  # the curve at its middle
+        middle = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
+        offset = ((peak[0] - middle[0]) ** 2 + (peak[1] - middle[1]) ** 2) ** 0.5
+        self.assertAlmostEqual(offset, 0.2 * length, places=1)
+        cross = (end[0] - start[0]) * (peak[1] - middle[1]) - (end[1] - start[1]) * (peak[0] - middle[0])
+        self.assertLess(cross, 0)  # a negative cross product is the left of the line, as the screen shows it (y down)
+
+    def test_the_side_is_the_same_on_the_screen_whichever_end_comes_first(self):
+        one, other = arc_of(self.draw("c3", "f9")), arc_of(self.draw("f9", "c3"))
+        self.assertEqual(one[0], other[2])
+        self.assertNotEqual(one[1], other[1])  # the first hole's side, so the other order bulges to the other side
+
+    def test_an_arc_by_the_edge_of_the_board_stays_inside_its_face(self):
+        margin = self.diagram.MARGIN_PX
+        for first, second in (("a1", "z36"), ("a36", "z1"), ("a1", "a36"), ("z1", "z36"), ("a1", "z1"), ("a18", "z18")):
+            start, control, end = arc_of(self.draw(first, second))
+            low = [self.back.left - margin, -margin]
+            high = [self.back.left + self.back.width + margin, self.surface.body.height + margin]
+            for axis in (0, 1):
+                for step in range(101):
+                    t = step / 100
+                    value = (1 - t) ** 2 * start[axis] + 2 * t * (1 - t) * control[axis] + t * t * end[axis]
+                    self.assertTrue(low[axis] - 0.01 <= value <= high[axis] + 0.01, (first, second, t, value))
+
+    def test_a_silver_tip_sits_on_each_joint_of_the_jumper(self):
+        group, = groups_of(self.root, "back", "jumper")
+        tips = group.findall(NS + "circle")
+        self.assertEqual([(float(one.get("cx")), float(one.get("cy")), one.get("fill")) for one in tips],
+                         [(self.back.x(hole.x), round(hole.y, 3), "#e6e9ec") for hole in self.jumper.holes])
+
+    def test_the_back_jumper_comes_after_the_joints_so_no_joint_hides_its_tip(self):
+        read = planned_layout.read_build(ROOT / "tests" / "data" / "breadboard" / "button-light" / "requirements.json")
+        geometry, catalog = planned_layout.load_part_inputs(read)
+        layout = PerfboardPlanner().plan(self.surface, geometry, catalog)
+        parts = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in layout.parts]
+        root = ElementTree.fromstring(self.diagram.text(self.surface, parts, (self.jumper, self.trail)))
+        document = list(face(root, "back").iter())
+        joints = [index for index, element in enumerate(document) if element.get("data-pin")]
+        jumper = next(index for index, element in enumerate(document) if element.get("class") == "jumper")
+        trail = next(index for index, element in enumerate(document) if element.get("class") == "trail")
+        self.assertTrue(joints and max(joints) < jumper)
+        self.assertLess(trail, min(joints))
 
 
 if __name__ == "__main__":

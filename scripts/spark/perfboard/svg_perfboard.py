@@ -56,6 +56,9 @@ class SvgPerfboardDiagram:
     #: dashes of 4.8 and 3.84 px, at 9.6 px a pitch): its width, its dash and its gap, and its opacity.
     TRAIL_WIDTH_PITCHES, TRAIL_DASH_PITCHES, TRAIL_OPACITY = 0.25, (0.5, 0.4), 0.85
     FONT_PX, FONT = 6, "Helvetica,Arial,sans-serif"
+    #: A jumper of the back face: its width in pitches (the canvas's 0.3), the radius of its silver tip, and the share of its length that its
+    #: arc bulges at the peak, tried from the first and smaller when the bulge would leave the face.
+    JUMPER_WIDTH_PITCHES, TIP_PX, ARC_SHARES = 0.3, 1.4, (0.2, 0.1, 0.05, 0.025, 0)
     #: The row above the faces that holds their labels, in px.
     LABEL_ROW_PX = 10
     #: The column numbers drawn: 1 and every fifth.
@@ -91,7 +94,8 @@ class SvgPerfboardDiagram:
             SvgPartPicture().draw(group, part, part_px, picture)
         self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": 0.6})  # last, so no picture covers a pin
         group = self._face(root, surface, back)
-        self._pins(group, parts, back, r=self.JOINT_PX, fill=COLORS["solder"], stroke=COLORS["joint_edge"], **{"stroke-width": 0.6})
+        self._joins(group, surface, joins, back, lambda: self._pins(group, parts, back, r=self.JOINT_PX, fill=COLORS["solder"],
+                                                                     stroke=COLORS["joint_edge"], **{"stroke-width": 0.6}))
         return ElementTree.tostring(root, encoding="unicode")
 
     def _face(self, root, surface, face):
@@ -107,15 +111,53 @@ class SvgPerfboardDiagram:
         self._marks(group, surface, face)
         return group
 
-    def _joins(self, group, surface, joins, face):
+    def _joins(self, group, surface, joins, face, before_jumpers=None):
         """Each of `joins` as a `g.trail|g.jumper[data-step]` in `group`: the trails first and the jumpers last (a stable sort, once, for
-        both faces). The front face draws a faint dashed polyline over its pads."""
+        both faces). The front face draws a faint dashed polyline over its pads. The back face draws a trail as solid solder and a jumper whole
+        (`_arc`). `before_jumpers`, when given, runs once between the last trail and the first jumper (or after the last join when there is
+        no jumper): the back face draws its joints there, over the trails and under the jumpers."""
         dashes = " ".join(str(round_px(one * surface.pitch)) for one in self.TRAIL_DASH_PITCHES)
+        pending, front = before_jumpers, face.name == FRONT
         for join in sorted(joins, key=lambda one: one.kind == JUMPER):  # the jumpers last, a stable sort
+            if join.kind == JUMPER and pending:
+                pending, _ = None, pending()
             name = "jumper" if join.kind == JUMPER else "trail"
-            group_of = svg_element(group, "g", **{"class": name, DATA_STEP: str(join.step), "opacity": self.TRAIL_OPACITY})
+            group_of = svg_element(group, "g", **{"class": name, DATA_STEP: str(join.step), "opacity": self.TRAIL_OPACITY if front else 1})
+            if name == "jumper" and not front:
+                self._arc(group_of, surface, join, face)
+                continue
+            line = {"stroke-dasharray": dashes} if front else {}
             svg_element(group_of, "polyline", points=" ".join("%s,%s" % (face.x(hole.x), round_px(hole.y)) for hole in join.holes),
-                        fill="none", stroke=COLORS[STROKE[name]], **{"stroke-width": self.TRAIL_WIDTH_PITCHES * surface.pitch, "stroke-dasharray": dashes, "stroke-linejoin": "round"})
+                        fill="none", stroke=COLORS[STROKE[name]], **{"stroke-width": self.TRAIL_WIDTH_PITCHES * surface.pitch, "stroke-linejoin": "round"}, **line)
+        if pending:
+            pending()
+
+    def _arc(self, group, surface, join, face):
+        """A jumper of the back face, whole: one blue arc `M a Q c b` from its first joint to its last, round at its ends, and a silver tip on
+        each joint. The arc bulges to the left of the line a to b as the screen shows it (the face's own points, so mirrored), by ARC_SHARES[0] of its
+        length at its peak, or by less when the bulge would leave the face (the first share that stays in, else none)."""
+        start, end = [(face.x(hole.x), hole.y) for hole in (join.holes[0], join.holes[-1])]
+        dx, dy = end[0] - start[0], end[1] - start[1]
+        for share in self.ARC_SHARES:
+            control = ((start[0] + end[0]) / 2 + 2 * share * dy, (start[1] + end[1]) / 2 - 2 * share * dx)  # the peak is half way to the control point
+            if self._inside(start, control, end, face, surface):
+                break
+        svg_element(group, "path", d="M%s,%s Q%s,%s %s,%s" % tuple(round_px(one) for one in (*start, *control, *end)), fill="none",
+                    stroke=COLORS["jumper"], **{"stroke-width": self.JUMPER_WIDTH_PITCHES * surface.pitch, "stroke-linecap": "round"})
+        for x, y in (start, end):
+            svg_element(group, "circle", cx=x, cy=y, r=self.TIP_PX, fill=COLORS["tip"])
+
+    def _inside(self, start, control, end, face, surface):
+        """Whether the curve from `start` to `end` bent to `control` stays in the face and its margin: each axis's ends and its one turning point."""
+        low = (face.left - self.MARGIN_PX, -self.MARGIN_PX)
+        high = (face.left + face.width + self.MARGIN_PX, surface.body.height + self.MARGIN_PX)
+        for axis in (0, 1):
+            turn = start[axis] - 2 * control[axis] + end[axis]
+            for t in (0, 1, (start[axis] - control[axis]) / turn if turn else 0):
+                value = (1 - t) ** 2 * start[axis] + 2 * t * (1 - t) * control[axis] + t * t * end[axis] if 0 <= t <= 1 else start[axis]
+                if not low[axis] <= value <= high[axis]:
+                    return False
+        return True
 
     def _pins(self, group, parts, face, **look):
         """A circle on each pin of each of `parts` at its pad, in `look`, keyed by `data-part` and `data-pin`."""
