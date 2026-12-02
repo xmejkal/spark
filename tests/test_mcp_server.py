@@ -141,16 +141,47 @@ class SparkSideTest(ScratchStore):
         texts, structured, is_error = calls.result_of("make-picture", {"project": str(GOLDEN), "part_id": "led-red-5mm"})
         self.assertEqual((is_error, structured["data"]["pins_on_holes"], structured["data"]["made_by"]), (False, True, "family"))
 
-    def test_a_picture_of_more_than_the_cap_is_null_in_claude_s_text_with_a_decline_that_names_no_shell_first(self):
-        envelope = {"status": "ok", "data": {"svg": "x" * (policy.SVG_TEXT_MAX_BYTES + 1), "declines": [{"maker": "stored"}]}}
-        data = calls._for_claude(envelope, False)["data"]
+    def over_cap(self, arguments, operation=MakePicture):
+        envelope = {"status": "ok", "data": {"svg": "x" * (policy.SVG_TEXT_MAX_BYTES + 1), "declines": [{"maker": "stored"}]}, "problems": []}
+        return envelope, calls._for_claude(envelope, False, operation, arguments)
+
+    def test_a_picture_of_more_than_the_cap_is_null_with_a_decline_and_one_problem_and_the_frame_step_first_for_a_part(self):
+        envelope, said = self.over_cap({"part_id": "led-red-5mm"})
+        data = said["data"]
         self.assertIsNone(data["svg"])
         self.assertEqual([one["maker"] for one in data["declines"]], ["stored", calls.TOOL])
         self.assertIn("65537 bytes, more than the 65536", data["declines"][1]["reason"])
         self.assertIn("maker frame", data["declines"][1]["missing"][0])
         self.assertNotIn("parts.py", data["declines"][1]["missing"][0])
-        self.assertIn("parts.py --make-picture", data["declines"][1]["missing"][1])
+        self.assertEqual(data["declines"][1]["missing"][1], "svg: in a terminal, parts.py --make-picture led-red-5mm --project . > part.svg")
+        self.assertEqual((said["status"], [(one["code"], one["fix"]) for one in said["problems"]]),
+                         ("problems", [("no_picture", data["declines"][1]["missing"][0])]))
         self.assertEqual(len(envelope["data"]["svg"]), policy.SVG_TEXT_MAX_BYTES + 1)
+        self.assertEqual(envelope["status"], "ok")
+
+    def test_a_family_picture_over_the_cap_has_no_frame_step_for_there_is_no_record(self):
+        _, said = self.over_cap({"family": "resistor-axial-quarter-watt", "parameters": ["ohms=330"]})
+        self.assertEqual(said["data"]["declines"][1]["missing"],
+                         ["svg: in a terminal, parts.py --make-picture --family resistor-axial-quarter-watt --parameter ohms=330 > part.svg"])
+        self.assertEqual(said["status"], "problems")
+
+    def test_a_part_asked_with_the_frame_maker_has_no_frame_step_either(self):
+        _, said = self.over_cap({"part_id": "x", "maker": "frame"})
+        self.assertEqual(len(said["data"]["declines"][1]["missing"]), 1)
+
+    def test_an_operation_that_names_no_oversize_code_gets_the_decline_and_no_problem(self):
+        _, said = self.over_cap({}, None)
+        self.assertEqual((said["status"], said["problems"], said["data"]["declines"][1]["missing"]), ("ok", [], []))
+
+    def test_structured_content_of_an_operation_with_no_app_is_capped_too(self):
+        self.addCleanup(setattr, calls, "SVG_TEXT_MAX_BYTES", calls.SVG_TEXT_MAX_BYTES)
+        calls.SVG_TEXT_MAX_BYTES = 500
+        arguments = {"project": str(GOLDEN), "family": "resistor-axial-quarter-watt", "parameters": ["ohms=330"]}
+        texts, structured, is_error = calls.result_of("make-picture", arguments)
+        self.assertEqual((is_error, structured["status"], structured["data"]["svg"], len(texts)), (False, "problems", None, 1))
+        self.assertEqual(json.loads(texts[-1]), structured)
+        self.assertNotIn("<svg", json.dumps(structured))
+        self.assertEqual(structured["problems"][0]["code"], "no_picture")
 
     def test_a_picture_of_the_cap_exactly_stays_and_the_cap_counts_utf_8_bytes(self):
         exact = {"status": "ok", "data": {"svg": "x" * policy.SVG_TEXT_MAX_BYTES, "declines": []}}

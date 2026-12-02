@@ -7,7 +7,7 @@ placed alone on an empty breadboard by `picture_makers.place_alone`). So it refu
 text is the SVG alone, so `> part.svg` writes the file. It writes nothing.
 """
 
-from spark.breadboard import drawing, part_pictures, picture_makers
+from spark.breadboard import drawing, drawing_catalog, part_pictures, picture_makers
 from spark.core import codes
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS, BAD_ARGUMENT_FIX
@@ -37,6 +37,24 @@ class MakePicture(PartOperation):
                  "order)", choices=tuple(sorted(picture_makers.MAKERS)), metavar="NAME"),
         ANSWER_ARGUMENTS["project"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS,)
+    #: What a frontend that carries a picture in text too big for it asks of this Operation: the code of the problem, and
+    #: `oversize_steps`, the next steps for the call it answered (the MCP server's `calls._capped`).
+    oversize_code = sourcing_codes.NO_PICTURE
+
+    @staticmethod
+    def oversize_steps(arguments):
+        """The steps to take for a picture too big for a frontend's text, for the call `arguments` (a dict of its arguments): with a
+        part, the frame maker's small drawing first, then the command line; with a family, the command line alone (the frame
+        maker needs a record)."""
+        command = "parts.py --make-picture"
+        if arguments.get("family"):
+            command += " --family %s" % arguments["family"] + "".join(" --parameter %s" % item for item in arguments.get("parameters") or ())
+        else:
+            command += " %s --project ." % arguments.get("part_id")
+        steps = []
+        if not arguments.get("family") and arguments.get("maker") != "frame":
+            steps.append("svg: call make-picture again with maker frame, a small drawing of the part's frame")
+        return steps + ["svg: in a terminal, %s > part.svg" % command]
 
     def build_answer(self, part_id=None, family=None, parameters=None, maker=None, project=None):
         refused = self._refusal(part_id, family, parameters, maker)
@@ -49,7 +67,7 @@ class MakePicture(PartOperation):
             request = picture_makers.request_of(record, drawing.wokwi_of(record).get("attrs"))
         except drawing.NotDrawnError as missing:
             return Answer(problems=[_problem(part_id, "%s has no frame: %s" % (part_id, missing), code=missing.code)])
-        return self._answer(request, maker or None, record)
+        return self._answer(request, maker or None, drawing.drawn_part_of(record))
 
     @staticmethod
     def _refusal(part_id, family, parameters, maker):
@@ -78,9 +96,16 @@ class MakePicture(PartOperation):
                 family, "no family %s in data/part-families.json" % family, fix=sourcing_codes.NO_SUCH_FAMILY.fix,
                 code=sourcing_codes.NO_SUCH_FAMILY)])
         request = picture_makers.request_of(None, None, picture_makers.FamilyChoice(family, parameters))
-        return self._answer(request, picture_makers.FamilyPictureMaker.NAME, None)
+        return self._answer(request, picture_makers.FamilyPictureMaker.NAME, self._drawn_of_family(family, parameters))
 
-    def _answer(self, request, maker, record):
+    @staticmethod
+    def _drawn_of_family(family, parameters):
+        """What Wokwi draws for a part of `family` with no record, as the build's catalog has it, or None: only the resistor has one."""
+        if family == picture_makers.FamilyPictureMaker.RESISTOR_FAMILY and "ohms" in parameters:
+            return drawing_catalog.resistor_part(parameters["ohms"])
+        return None
+
+    def _answer(self, request, maker, drawn):
         names = (maker,) if maker else picture_makers.BUILD_MAKERS
         made = picture_makers.PictureMakerChain([picture_makers.MAKERS[name]() for name in names]).first(request)
         declines = [{"maker": one.maker, "reason": one.reason, "missing": list(one.missing)} for one in made.declines]
@@ -88,18 +113,16 @@ class MakePicture(PartOperation):
         if candidate is None:
             return self._without_picture(declines)
         pins = {name: list(xy) for name, xy in candidate.pins.items()} if candidate.pins else None
-        placed = picture_makers.place_alone(record) if record and candidate.pins else None
+        placed = picture_makers.place_drawn(drawn) if candidate.pins else None
         misplaced = picture_makers.MadePartPictures.misplaced(candidate.pins, placed) if placed is not None else None
         if misplaced:
-            return self._misplaced(declines, candidate, pins, misplaced)
-        # `read_picture` writes the namespace on each child of the root; the file's root holds it once
-        markup = candidate.markup.replace(' xmlns="%s"' % part_pictures.SVG_NAMESPACE, "")
-        svg = part_pictures.svg_file(markup, candidate.view_box, candidate.credit or "")
+            return self._off_the_holes(declines, candidate, pins, misplaced)
+        svg = part_pictures.svg_file(part_pictures.bare_markup(candidate.markup), candidate.view_box, candidate.credit or "")
         return Answer(self._data(svg=svg, view_box=list(candidate.view_box), pins=pins, pins_on_holes=None if placed is None else True,
                                  made_by=candidate.made_by, likeness=candidate.likeness, credit=candidate.credit, declines=declines),
                       [svg.rstrip("\n")])
 
-    def _misplaced(self, declines, candidate, pins, why):
+    def _off_the_holes(self, declines, candidate, pins, why):
         reason = "picture not shown (%s)" % why
         declines = declines + [{"maker": candidate.made_by, "reason": reason, "missing": []}]
         return Answer(self._data(pins=pins, pins_on_holes=False, declines=declines),

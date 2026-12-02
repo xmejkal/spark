@@ -142,6 +142,11 @@ def escaped(text):
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def bare_markup(markup):
+    """`markup` (`read_picture`'s) without the namespace that it writes on each child of the root: a file holds it once, on its root."""
+    return markup.replace(' xmlns="%s"' % SVG_NAMESPACE, "")
+
+
 def _number(value):
     """A number as a spark drawing writes it by default: three decimals at most, with no trailing zero."""
     return "%g" % round(value, 3)

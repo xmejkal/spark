@@ -470,6 +470,18 @@ class PlaceAloneTest(unittest.TestCase):
         self.assertIsNone(picture_makers.MadePartPictures.misplaced(
             picture_makers.FamilyPictureMaker().make(picture_makers.request_of(record, None)).pins, placed))
 
+    def test_the_catalog_and_place_alone_build_the_drawn_part_in_one_way(self):
+        record = json.loads((ROOT / "parts" / "led-red-5mm.json").read_text())
+        drawn = drawing.drawn_part_of(record)
+        self.assertEqual((drawn.type, drawn.pins, drawn.record), ("wokwi-led", {"A": "A", "K": "C"}, record))
+        self.assertIsNone(drawing.drawn_part_of({"id": "x"}))
+        self.assertEqual(picture_makers.place_drawn(drawn).holes.keys(), picture_makers.place_alone(record).holes.keys())
+
+    def test_a_circuit_s_resistor_is_placed_by_its_drawn_part(self):
+        from spark.breadboard import drawing_catalog
+        placed = picture_makers.place_drawn(drawing_catalog.resistor_part("330"))
+        self.assertEqual((placed.type, sorted(placed.holes)), ("wokwi-resistor", ["1", "2"]))
+
     def test_a_board_or_a_record_with_no_wokwi_part_geometry_is_not_placed(self):
         for record in ({"id": "firebeetle2-esp32s3"}, {"id": "x", "simulation": {"wokwi": {"part": "wokwi-nothing", "pins": {}}}}, {}):
             with self.subTest(record=record):
@@ -639,7 +651,7 @@ class TheFamilyMakerTest(unittest.TestCase):
         made = picture_makers.FamilyPictureMaker().make(picture_makers.request_of(None, None, named))
         self.assertEqual(sorted(made.pins), ["A", "K"])
         self.assertTrue(made.credit.startswith("spark's drawing of a part of the family 5 mm round LED"))
-        self.assertTrue(made.credit.endswith(" (lens_color red)"))
+        self.assertTrue(made.credit.endswith(" (lens_color red)."))
         self.assertNotIn("wattage or tolerance", made.credit)
         assumed = picture_makers.FamilyPictureMaker().make(self.ASKED)
         self.assertIn("The circuit names no wattage or tolerance", assumed.credit)

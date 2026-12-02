@@ -76,33 +76,40 @@ def listed():
     return tools
 
 
-def _for_claude(envelope, app_draws=True):
+def _for_claude(envelope, app_draws=True, operation=None, arguments=None):
     """The envelope as Claude reads it. One that an App draws (`app_draws`, the Operation is in APP_FOR) loses `data.svg` (SVG_KEY, 20 to 111 KB): the
-    App shows it. Any other keeps its picture in the text, up to SVG_TEXT_MAX_BYTES, else `svg` is null and `data.declines`
-    says why and what to call next."""
+    App shows it. Any other keeps its picture in the text, up to SVG_TEXT_MAX_BYTES, else `_capped` says why and what next."""
     data = envelope.get("data")
     if not isinstance(data, dict):
         return envelope
     if not app_draws:
-        return _capped(envelope, data)
+        return _capped(envelope, data, operation, arguments or {})
     return dict(envelope, data={key: value for key, value in data.items() if key != SVG_KEY})
 
 
-def _capped(envelope, data):
-    """`envelope` with `data.svg` null and a decline of this server's when the picture is more than SVG_TEXT_MAX_BYTES of UTF-8."""
+def _capped(envelope, data, operation, arguments):
+    """`envelope` with `data.svg` null when the picture is more than SVG_TEXT_MAX_BYTES of UTF-8: a decline of this server's in
+    `data.declines`, and, when the Operation says its code (`oversize_code`), the status `problems` with one problem of that code.
+    The next steps are the Operation's own (`oversize_steps(arguments)`); this server words none of them."""
     svg = data.get(SVG_KEY)
     size = len(svg.encode("utf-8")) if isinstance(svg, str) else 0
-    if size > SVG_TEXT_MAX_BYTES:
-        declined = {"maker": TOOL, "reason": "the picture is %d bytes, more than the %d that Claude's text carries" % (size, SVG_TEXT_MAX_BYTES),
-                    "missing": ["svg: call make-picture again with maker frame, a small drawing of the part's frame",
-                                "svg: in a terminal, parts.py --make-picture <the same arguments> > part.svg"]}
-        return dict(envelope, data=dict(data, svg=None, declines=list(data.get("declines") or []) + [declined]))
-    return envelope
+    if size <= SVG_TEXT_MAX_BYTES:
+        return envelope
+    reason = "the picture is %d bytes, more than the %d that Claude's text carries" % (size, SVG_TEXT_MAX_BYTES)
+    steps = list(operation.oversize_steps(arguments)) if hasattr(operation, "oversize_steps") else []
+    declines = list(data.get("declines") or []) + [{"maker": TOOL, "reason": reason, "missing": steps}]
+    capped = dict(envelope, data=dict(data, svg=None, declines=declines))
+    code = getattr(operation, "oversize_code", None)
+    if code is None:
+        return capped
+    problem = {"subject": None, "sentence": reason, "fix": steps[0] if steps else None, "code": code}
+    return dict(capped, status=outcomes.PROBLEMS, problems=list(envelope.get("problems") or []) + [problem])
 
 
 def result_of(name, given):
-    """(the texts for Claude, the full envelope for the App, is_error) of one call. The texts are the envelope without
-    `data.svg`, and before it the App's sentence (APP_SAYS) when the envelope carries the picture; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
+    """(the texts for Claude, the envelope for `structured_content`, is_error) of one call. For an Operation that an App draws the
+    texts are the envelope without `data.svg` and the envelope is whole, for the App. For any other the text and the envelope are
+    one, capped (`_capped`): no picture over SVG_TEXT_MAX_BYTES leaves the server. Before the text the App's sentence (APP_SAYS) when the envelope carries the picture; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
     is true on could-not-run. A call with no absolute project is refused with a fix by the policy, before any run."""
     served = runner()
     answer = served.run(name, served.policy.values_for(name, {} if given is None else given))
@@ -110,10 +117,12 @@ def result_of(name, given):
         print(line, file=sys.stderr)
     envelope = answer.envelope
     data = envelope.get("data")
-    drawn = (name in APP_SAYS and isinstance(data, dict) and isinstance(data.get(SVG_KEY), str)
+    drawn = (name in APP_FOR and isinstance(data, dict) and isinstance(data.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)
-    texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(_for_claude(envelope, name in APP_FOR))]
-    return texts, envelope, envelope["status"] == outcomes.COULD_NOT_RUN
+    app = name in APP_FOR
+    claude = _for_claude(envelope, app, served.registry.get(name), {} if given is None else given)
+    texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(claude)]
+    return texts, envelope if app else claude, envelope["status"] == outcomes.COULD_NOT_RUN
 
 
 def app_html(uri, bundle=APP_HTML):

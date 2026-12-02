@@ -53,9 +53,16 @@ class OffByTwoMillimetres(picture_makers.PartPictureMaker):
     def uses(self):
         return picture_makers.MakerUses((), (), None, False)
 
+    PINS = {"A": (6.62, 3.35), "C": (0.08, 3.35)}
+
     def make(self, request):
-        return picture_makers.PictureCandidate("<rect/>", (0, 0, 6.7, 6.7), self.NAME, "rough", "the fake",
-                                               {"A": (6.62, 3.35), "C": (0.08, 3.35)})
+        return picture_makers.PictureCandidate("<rect/>", (0, 0, 6.7, 6.7), self.NAME, "rough", "the fake", self.PINS)
+
+
+class OffResistor(OffByTwoMillimetres):
+    """Fake: the same for a resistor: its leads 4 mm too far apart."""
+
+    PINS = {"1": (0.4, 1.6), "2": (19.64, 1.6)}
 
 
 class MakePictureTest(unittest.TestCase):
@@ -77,17 +84,17 @@ class TheAnswerTest(MakePictureTest):
                 said, _ = run(argv)
                 self.assertEqual(tuple(said["data"]), make_picture.MakePicture.data_keys)
 
-    def test_a_family_with_its_parameter_gives_the_resistor_in_its_bands_and_no_check(self):
+    def test_a_family_with_its_parameter_gives_the_resistor_in_its_bands_and_its_pins_on_the_holes(self):
         said, code = run(RESISTOR)
         data = said["data"]
         self.assertEqual((code, said["status"], said["problems"]), (0, "ok", []))
         fills = [element.get("fill") for element in ElementTree.fromstring(data["svg"]).iter(SVG + "rect")]
         self.assertEqual(fills, ["#d6c094", "#ff6600", "#ff6600", "#993300", "#ffcc99"])
         self.assertEqual((data["pins_on_holes"], data["families"], data["declines"], data["made_by"], data["likeness"]),
-                         (None, None, [], "family", "near"))
+                         (True, None, [], "family", "near"))
         self.assertEqual(sorted(data["pins"]), ["1", "2"])
         self.assertIn("a part of the family 1/4 W carbon film resistor", data["credit"])
-        self.assertIn("(ohms 330)", data["credit"])
+        self.assertTrue(data["credit"].endswith("2023-09-27 (ohms 330)."), data["credit"])
         self.assertNotIn("wattage or tolerance", data["credit"])
 
     def test_a_record_gives_its_family_picture_with_its_pins_on_the_holes_after_the_makers_that_declined(self):
@@ -97,6 +104,18 @@ class TheAnswerTest(MakePictureTest):
         self.assertEqual([one["maker"] for one in data["declines"]], ["stored"])
         self.assertEqual(data["view_box"], [0.0, 0.0, 6.7, 6.7])
         self.assertIsNone(data["families"])
+
+    def test_a_resistor_whose_pins_lie_off_the_holes_is_refused_as_the_build_refuses_it(self):
+        real = picture_makers.MAKERS["family"]
+        picture_makers.MAKERS["family"] = OffResistor
+        self.addCleanup(picture_makers.MAKERS.__setitem__, "family", real)
+        said, code = run(RESISTOR)
+        self.assertEqual((code, said["data"]["svg"], said["data"]["pins_on_holes"]), (1, None, False))
+        self.assertEqual(self.problems(said), [("no_picture", None)])
+
+    def test_a_family_with_no_wokwi_part_is_not_checked(self):
+        said, code = run(["--make-picture", "--family", "led-round-5mm", "--parameter", "lens_color=red"])
+        self.assertEqual((code, said["data"]["pins_on_holes"]), (0, None))
 
     def test_the_button_is_checked_as_the_led_is(self):
         said, code = run(["--make-picture", "tactile-button"])

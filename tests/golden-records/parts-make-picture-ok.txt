@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16.04 3.2" width="16.04mm" height="3.2mm">
-<title>spark's drawing of a part of the family 1/4 W carbon film resistor, axial (Yageo CFR-25), from its datasheet V.2, 2023-09-27. (ohms 330)</title>
+<title>spark's drawing of a part of the family 1/4 W carbon film resistor, axial (Yageo CFR-25), from its datasheet V.2, 2023-09-27 (ohms 330).</title>
 <line x1="0.4" y1="1.6" x2="15.64" y2="1.6" stroke="#a7adb3" stroke-width="0.55" stroke-linecap="round" />
 <rect x="4.87" y="0.4" width="6.3" height="2.4" rx="0.48" fill="#d6c094" />
 <rect x="5.27" y="0.4" width="0.5" height="2.4" fill="#ff6600" stroke="#3a3a3a" stroke-width="0.05" />

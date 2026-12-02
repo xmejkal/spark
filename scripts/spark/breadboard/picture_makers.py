@@ -261,7 +261,7 @@ class FamilyPictureMaker(PartPictureMaker):
             return "spark's drawing of %s as its family, %s, from its datasheet %s." % (record.get("id"), family.title, version)
         if not choice.assumed:
             given = ", ".join("%s %s" % pair for pair in sorted(choice.parameters.items()))
-            return "spark's drawing of a part of the family %s, from its datasheet %s.%s" % (
+            return "spark's drawing of a part of the family %s, from its datasheet %s%s." % (
                 family.title, version, " (%s)" % given if given else "")
         return ("spark's drawing of a %s ohm %s, from its datasheet %s. The circuit names no wattage or tolerance, so the "
                 "family's 1/4 W and its %s tolerance band are assumed."
@@ -349,17 +349,21 @@ class MadePartPictures(part_pictures.PartPictures):
 
 
 def place_alone(record, geometry=None):
-    """The `drawing.PlacedPart` of a record's Wokwi part alone on an empty breadboard, put where the build's first fit puts it
-    (`FirstFitPartPlacement`), or None for a record whose Wokwi part `data/wokwi-geometry.json` does not know (a board or a
-    module drawn from its own record) or whose pins the planner refuses. `MadePartPictures.misplaced` holds a picture's pins to
-    its holes about their means, so the verdict does not hang on the place."""
+    """`place_drawn` of a record's Wokwi part (`drawing.drawn_part_of`): None for a record with none."""
+    return place_drawn(drawing.drawn_part_of(record), geometry)
+
+
+def place_drawn(drawn, geometry=None):
+    """The `drawing.PlacedPart` of a `DrawnPart` alone on an empty breadboard, put where the build's first fit puts it
+    (`FirstFitPartPlacement`), or None for no part, for a Wokwi type that `data/wokwi-geometry.json` does not know (a board or
+    a module drawn from its own record) and for pins the planner refuses. `MadePartPictures.misplaced` holds a picture's pins
+    to its holes about their means, so the verdict does not hang on the place."""
     geometry = geometry or drawing.WokwiGeometry.load()
-    wokwi = drawing.wokwi_of(record)
-    if wokwi.get("part") not in geometry.data["parts"]:
+    if drawn is None or drawn.type not in geometry.data["parts"]:
         return None
-    drawn = drawing.DrawnPart(wokwi["part"], wokwi.get("attrs") or {}, wokwi.get("pins") or {}, record)
     try:
-        return drawing.FirstFitPartPlacement(geometry).place(record.get("id"), drawn, drawing.BreadboardHoleLedger(geometry.surface))
+        return drawing.FirstFitPartPlacement(geometry).place(
+            (drawn.record or {}).get("id"), drawn, drawing.BreadboardHoleLedger(geometry.surface))
     except drawing.NotDrawnError:
         return None
 

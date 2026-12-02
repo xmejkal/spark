@@ -30,7 +30,7 @@ class DrawPictureFrame(PartOperation):
         try:
             shape = picture_makers.shape_of(record)
         except drawing.NotDrawnError as missing:
-            return Answer(problems=[_problem(part_id, "%s has no frame: it lacks %s" % (part_id, missing.subject), code=missing.code)])
+            return Answer(problems=[_problem(part_id, "%s has no frame: %s" % (part_id, missing), code=missing.code)])
         if shape is None:
             return Answer(problems=[_problem(part_id, "%s has no frame: it has no physical block (physical)" % part_id,
                                              code=drawing.NO_DRAWING_FACT)])

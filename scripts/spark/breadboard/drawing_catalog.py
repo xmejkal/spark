@@ -23,6 +23,11 @@ def to_ohms(resistance):
     return str(int(ohms)) if ohms == int(ohms) else str(ohms)
 
 
+def resistor_part(ohms):
+    """The `DrawnPart` of a circuit's resistor: Wokwi's resistor of `ohms`, its pins `1` and `2`."""
+    return drawing.DrawnPart("wokwi-resistor", {"value": ohms}, {"1": "1", "2": "2"})
+
+
 #: The source that draws a module with no Wokwi part from its record's physical block (P945).
 MODULE_SOURCE = part_shape.ModuleShapeSource()
 #: The drawn type of a module drawn from its record, filled with the record's id.
@@ -40,16 +45,15 @@ def describe_parts(read, geometry, modules=MODULE_SOURCE):
     catalog = drawing.Catalog({wiring_steps.THE_BOARD: drawing.DrawnPart(
         board.get("wokwi_part_type") or board.get("id"), {}, source.find_pin_names(board), board)})
     for part in read.built.parts:
-        wokwi = drawing.wokwi_of(part)
         component = board_components.component_name(part)
-        if wokwi.get("part"):
-            catalog[component] = drawing.DrawnPart(wokwi["part"], wokwi.get("attrs") or {}, wokwi.get("pins") or {}, part)
+        if drawing.drawn_part_of(part):
+            catalog[component] = drawing.drawn_part_of(part)
         elif modules.describe_part(part) is not None:
             catalog[component] = drawing.DrawnPart(MODULE_TYPE % part["id"], {}, modules.find_pin_names(part), part)
         else:
             catalog.undrawn[component] = part["id"]
     for tag, value, _ in read.resistors.values():
-        catalog[tag] = drawing.DrawnPart("wokwi-resistor", {"value": to_ohms(value)}, {"1": "1", "2": "2"})
+        catalog[tag] = resistor_part(to_ohms(value))
     return catalog
 
 
