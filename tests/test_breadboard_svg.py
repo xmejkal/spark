@@ -1321,7 +1321,11 @@ class TheLedIsDrawnAtTrueScaleTest(unittest.TestCase):
         record = {"id": "led-red-5mm", "family": {"id": "led-round-5mm", "parameters": {"lens_color": "red"}}}
         made = picture_makers.FamilyPictureMaker().make(picture_makers.PictureRequest(record, "breadboard-top", None, None))
         expected = ElementTree.fromstring("<g xmlns='http://www.w3.org/2000/svg'>%s</g>" % made.markup)
-        shapes = lambda root: [(e.tag, e.get("r"), e.get("d"), e.get("x")) for e in root.iter() if e.tag.rsplit("}", 1)[-1] in ("circle", "path", "rect", "ellipse")]
+
+        def shapes(root):
+            return [(e.tag, e.get("r"), e.get("d"), e.get("x")) for e in root.iter()
+                    if e.tag.rsplit("}", 1)[-1] in ("circle", "path", "rect", "ellipse")]
+
         self.assertEqual(shapes(self.inner), shapes(expected))
         lens = next(self.inner.iter("{%s}circle" % NS["svg"]))
         self.assertRegex(lens.get("fill"), r"^url\(#picture-[0-9a-f]{12}-lens\)$")
