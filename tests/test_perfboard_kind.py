@@ -118,7 +118,7 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(data["view_box"], [-14, -24, 811.906, 321.465])
         self.assertTrue(data["svg"].startswith("<svg"))
         self.assertEqual(data["svg"].count('class="part"'), 4)
-        self.assertEqual(data["svg"].count("data-pin="), 40)
+        self.assertEqual(data["svg"].count("data-pin="), 80)
         self.assertEqual(data["svg"].count("data-step="), 5)
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
 

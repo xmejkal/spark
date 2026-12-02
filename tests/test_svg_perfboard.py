@@ -184,6 +184,18 @@ class ThePartsTest(unittest.TestCase):
         self.assertEqual({(dot.get("data-part"), dot.get("data-pin")): (float(dot.get("cx")), float(dot.get("cy"))) for dot in dots},
                          {key: (round(hole.x, 3), round(hole.y, 3)) for key, hole in placed.items()})
 
+    def test_the_back_face_has_one_solder_joint_on_each_pin_at_the_mirrored_pad_and_no_part_picture(self):
+        back = face(self.root, "back")
+        joints = [dot for dot in back.iter(NS + "circle") if dot.get("data-pin")]
+        placed = {(part.id, pin): hole for part, _, _ in self.parts for pin, hole in part.holes.items()}
+        diagram = SvgPerfboardDiagram()
+        back_face = diagram.faces(self.surface)[1]
+        self.assertEqual({(dot.get("data-part"), dot.get("data-pin")): (float(dot.get("cx")), float(dot.get("cy"))) for dot in joints},
+                         {key: (back_face.x(hole.x), round(hole.y, 3)) for key, hole in placed.items()})
+        self.assertEqual(len(joints), len(placed))
+        self.assertEqual({dot.get("fill") for dot in joints}, {"#c9c9c9"})
+        self.assertEqual([one for one in back.iter(NS + "g") if one.get("class") == "part"], [])
+
     def test_the_dots_come_after_the_parts_so_no_picture_covers_a_pin(self):
         document = list(face(self.root, "front").iter())
         last_part = max(index for index, element in enumerate(document) if element.get("class") == "part")

@@ -21,7 +21,7 @@ from spark.perfboard import perfboard_codes as words
 
 # --- MVP ---
 #: Value: the picture's colours: the `label` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
-COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "solder": "#c9c9c9", "tip": "#e6e9ec"}
+COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "solder": "#c9c9c9", "joint_edge": "#8f979f", "tip": "#e6e9ec"}
 #: The jumper's colour is the breadboard palette's blue wire (data/breadboards.json), the canvas's back-face jumper.
 COLORS["jumper"] = BoardPalette.load().colors["wires"]["blue"]
 #: The attribute that tells a face's group (P1385): `front` or `back`. No face carries a `data-step` or a `data-part`.
@@ -51,7 +51,7 @@ class SvgPerfboardDiagram:
     (`view_box`), which holds the letters and the numbers."""
 
     MARGIN_PX = 14
-    HOLE_PX, RING_PX, CORNER_PX, PIN_PX = 2.4, 1.8, 7.5, 2.5
+    HOLE_PX, RING_PX, CORNER_PX, PIN_PX, JOINT_PX = 2.4, 1.8, 7.5, 2.5, 3
     #: A trail seen through the front face, in pitches of the surface, so that it scales with the board (about 2.4 px, and
     #: dashes of 4.8 and 3.84 px, at 9.6 px a pitch): its width, its dash and its gap, and its opacity.
     TRAIL_WIDTH_PITCHES, TRAIL_DASH_PITCHES, TRAIL_OPACITY = 0.25, (0.5, 0.4), 0.85
@@ -90,7 +90,8 @@ class SvgPerfboardDiagram:
         for part, part_px, picture in parts:
             SvgPartPicture().draw(group, part, part_px, picture)
         self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": 0.6})  # last, so no picture covers a pin
-        self._face(root, surface, back)
+        group = self._face(root, surface, back)
+        self._pins(group, parts, back, r=self.JOINT_PX, fill=COLORS["solder"], stroke=COLORS["joint_edge"], **{"stroke-width": 0.6})
         return ElementTree.tostring(root, encoding="unicode")
 
     def _face(self, root, surface, face):
