@@ -30,8 +30,20 @@ NS = "{http://www.w3.org/2000/svg}"
 PX_PER_MM = 9.6 / 2.54
 
 
-def body_of(root):
-    return next(rect for rect in root.iter(NS + "rect") if rect.get("data-board") == "body")
+def face(root, name):
+    """The group of one face of the board (P1385): `front` or `back`, a direct child of the root."""
+    found = [group for group in root.findall(NS + "g") if group.get("data-face") == name]
+    assert len(found) == 1, "%d groups of the %s face" % (len(found), name)
+    return found[0]
+
+
+def body_of(root, name="front"):
+    return next(rect for rect in face(root, name).iter(NS + "rect") if rect.get("data-board") == "body")
+
+
+def holes_of(root, name="front"):
+    """The group of hole circles of a face, a direct child of the face's group."""
+    return next(group for group in face(root, name).findall(NS + "g") if group.get("fill") == "#14301f")
 
 
 class TheDiagramTest(unittest.TestCase):
@@ -42,14 +54,15 @@ class TheDiagramTest(unittest.TestCase):
         cls.text = cls.diagram.text(cls.surface)
         cls.root = ElementTree.fromstring(cls.text)
 
-    def test_the_svg_parses_and_has_one_circle_for_each_of_the_1004_holes(self):
+    def test_the_svg_parses_and_has_one_circle_for_each_of_the_1004_holes_on_each_face(self):
         self.assertEqual(self.root.tag, NS + "svg")
-        self.assertEqual(len(self.root.findall(".//" + NS + "circle")), 1004)
+        self.assertEqual(len(face(self.root, "front").findall(".//" + NS + "circle")), 1004)
+        self.assertEqual(len(face(self.root, "back").findall(".//" + NS + "circle")), 1004)
 
     def test_the_view_box_holds_the_body_of_100_by_75_mm_at_the_breadboard_pitch(self):
         left, top, width, height = self.diagram.view_box(self.surface)
         self.assertLessEqual((left, top), (0, 0))
-        self.assertGreaterEqual(left + width, 100 * PX_PER_MM)
+        self.assertGreaterEqual(left + width, 2 * 100 * PX_PER_MM)
         self.assertGreaterEqual(top + height, 75 * PX_PER_MM)
         self.assertEqual(self.root.get("viewBox"), "%s %s %s %s" % (left, top, width, height))
         body = body_of(self.root)
@@ -57,19 +70,23 @@ class TheDiagramTest(unittest.TestCase):
         self.assertAlmostEqual(float(body.get("height")), 75 * PX_PER_MM, places=2)
 
     def test_the_circles_sit_on_the_surface_s_holes(self):
-        centres = {(float(c.get("cx")), float(c.get("cy"))) for c in self.root.iter(NS + "circle")}
+        centres = {(float(c.get("cx")), float(c.get("cy"))) for c in holes_of(self.root).iter(NS + "circle")}
         self.assertEqual(centres, {(round(h.x, 3), round(h.y, 3)) for h in self.surface.holes})
 
     def test_no_element_carries_a_data_step_for_the_viewer_takes_each_as_a_join(self):
         self.assertNotIn("data-step", self.text)
 
+    def test_no_face_group_carries_a_data_step_or_a_data_part(self):
+        for name in ("front", "back"):
+            self.assertEqual(sorted(set(face(self.root, name).attrib) & {"data-step", "data-part"}), [])
+
     def test_the_row_letters_a_to_z_and_every_fifth_column_number_are_written(self):
-        words = [text.text for text in self.root.iter(NS + "text")]
-        self.assertEqual([word for word in words if word.isalpha() and word.islower()], [chr(97 + i) for i in range(26)])
+        words = [text.text for text in face(self.root, "front").iter(NS + "text")]
+        self.assertEqual([word for word in words if word.isalpha() and word.islower() and len(word) == 1], [chr(97 + i) for i in range(26)])
         self.assertEqual([word for word in words if word.isdigit()], ["1", "5", "10", "15", "20", "25", "30", "35"] * 2)
 
     def test_each_rail_is_signed_at_both_ends_by_its_first_and_last_hole(self):
-        signs = sorted((text.text, float(text.get("x"))) for text in self.root.iter(NS + "text") if text.text in ("+", "-"))
+        signs = sorted((text.text, float(text.get("x"))) for text in face(self.root, "front").iter(NS + "text") if text.text in ("+", "-"))
         by_name = {hole.name: hole for hole in self.surface.holes}
         pitch = self.surface.pitch
         expected = sorted([("+", round(by_name["+1"].x - pitch, 3)), ("+", round(by_name["+34"].x + pitch, 3)),
@@ -81,13 +98,13 @@ class TheDiagramTest(unittest.TestCase):
         for rail, name in zip(other["facts"]["holes"]["value"]["rails"], ("VCC", "GND")):
             rail["name"] = name
         root = ElementTree.fromstring(self.diagram.text(PerfboardSurfaceMaker().make(other)))
-        self.assertEqual(sorted(text.text for text in root.iter(NS + "text") if text.text in ("VCC", "GND")), ["GND", "GND", "VCC", "VCC"])
+        self.assertEqual(sorted(text.text for text in face(root, "front").iter(NS + "text") if text.text in ("VCC", "GND")), ["GND", "GND", "VCC", "VCC"])
 
     def test_the_same_surface_gives_the_same_bytes(self):
         self.assertEqual(self.diagram.text(PerfboardSurfaceMaker().make(RECORD)), self.text)
 
     def test_the_picture_is_small(self):
-        self.assertLess(len(self.text.encode()), 80_000)
+        self.assertLess(len(self.text.encode()), 102_000)
 
     def test_a_record_with_no_body_size_still_gets_a_body_round_its_holes(self):
         bare = {key: value for key, value in RECORD.items() if key != "body_mm"}
@@ -96,6 +113,51 @@ class TheDiagramTest(unittest.TestCase):
         body = body_of(root)
         self.assertAlmostEqual(float(body.get("width")), max(hole.x for hole in surface.holes) + 5.55 * PX_PER_MM, places=2)
         self.assertAlmostEqual(float(body.get("height")), max(hole.y for hole in surface.holes) + 3.21 * PX_PER_MM, places=2)
+
+
+class TheBackFaceTest(unittest.TestCase):
+    """P1385 S4: the back face beside the front face, turned over like a page: the board mirrored left to right."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.surface = PerfboardSurfaceMaker().make(RECORD)
+        cls.diagram = SvgPerfboardDiagram()
+        cls.root = ElementTree.fromstring(cls.diagram.text(cls.surface))
+        cls.width = cls.surface.body.width
+        cls.left = round(cls.width + 2 * cls.diagram.MARGIN_PX, 3)  # the back face's left edge: each face keeps its margin
+
+    def test_each_back_hole_is_the_front_hole_mirrored_about_the_back_body(self):
+        back = [(float(c.get("cx")), float(c.get("cy"))) for c in holes_of(self.root, "back").iter(NS + "circle")]
+        self.assertEqual(back, [(round(self.left + self.width - hole.x, 3), round(hole.y, 3)) for hole in self.surface.holes])
+
+    def test_the_back_body_starts_at_the_back_face_s_left_edge_and_is_as_wide_as_the_front_s(self):
+        body = body_of(self.root, "back")
+        self.assertAlmostEqual(float(body.get("x")), self.left, places=2)
+        self.assertEqual(body.get("width"), body_of(self.root).get("width"))
+
+    def test_column_1_is_at_the_right_of_the_back_face_and_the_row_letters_right_of_its_body(self):
+        x_of = {hole.name: float(circle.get("cx")) for circle, hole in zip(holes_of(self.root, "back").iter(NS + "circle"), self.surface.holes)}
+        self.assertGreater(x_of["a1"], x_of["a36"])
+        letters = [float(text.get("x")) for text in face(self.root, "back").iter(NS + "text") if text.text == "a"]
+        self.assertEqual(len(letters), 1)
+        self.assertGreater(letters[0], self.left + self.width)
+
+    def test_each_face_has_its_label_above_its_body(self):
+        for name, words in (("front", "Front face"), ("back", "Back face, turned over")):
+            label, = [text for text in face(self.root, name).iter(NS + "text") if text.text == words]
+            self.assertLess(float(label.get("y")), -self.diagram.MARGIN_PX)
+
+    def test_the_view_box_holds_both_faces_and_the_label_row(self):
+        left, top, width, height = self.diagram.view_box(self.surface)
+        margin = self.diagram.MARGIN_PX
+        self.assertEqual((left, top), (-margin, -(margin + self.diagram.LABEL_ROW_PX)))
+        self.assertGreaterEqual(left + width, self.left + self.width + margin - 0.001)
+        self.assertGreaterEqual(top + height, self.surface.body.height + margin)
+
+    def test_the_two_faces_hold_the_same_marks(self):
+        def marks(name):
+            return sorted(text.text for text in face(self.root, name).iter(NS + "text") if text.text not in ("Front face", "Back face, turned over"))
+        self.assertEqual(marks("front"), marks("back"))
 
 
 class ThePartsTest(unittest.TestCase):
@@ -116,22 +178,33 @@ class ThePartsTest(unittest.TestCase):
         self.assertEqual(groups, ["board", "TactileButton", "LedRed5mm", "R1"])
 
     def test_one_dot_for_each_pin_at_its_pad_with_its_part_and_pin(self):
-        dots = [dot for dot in self.root.iter(NS + "circle") if dot.get("data-pin")]
+        dots = [dot for dot in face(self.root, "front").iter(NS + "circle") if dot.get("data-pin")]
         placed = {(part.id, pin): hole for part, _, _ in self.parts for pin, hole in part.holes.items()}
         self.assertEqual(len(dots), len(placed))
         self.assertEqual({(dot.get("data-part"), dot.get("data-pin")): (float(dot.get("cx")), float(dot.get("cy"))) for dot in dots},
                          {key: (round(hole.x, 3), round(hole.y, 3)) for key, hole in placed.items()})
 
+    def test_the_back_face_has_one_solder_joint_on_each_pin_at_the_mirrored_pad_and_no_part_picture(self):
+        back = face(self.root, "back")
+        joints = [dot for dot in back.iter(NS + "circle") if dot.get("data-pin")]
+        placed = {(part.id, pin): hole for part, _, _ in self.parts for pin, hole in part.holes.items()}
+        diagram = SvgPerfboardDiagram()
+        back_face = diagram.faces(self.surface)[1]
+        self.assertEqual({(dot.get("data-part"), dot.get("data-pin")): (float(dot.get("cx")), float(dot.get("cy"))) for dot in joints},
+                         {key: (back_face.x(hole.x), round(hole.y, 3)) for key, hole in placed.items()})
+        self.assertEqual(len(joints), len(placed))
+        self.assertEqual({dot.get("fill") for dot in joints}, {"#c9c9c9"})
+        self.assertEqual([one for one in back.iter(NS + "g") if one.get("class") == "part"], [])
+
     def test_the_dots_come_after_the_parts_so_no_picture_covers_a_pin(self):
-        document = list(self.root.iter())
+        document = list(face(self.root, "front").iter())
         last_part = max(index for index, element in enumerate(document) if element.get("class") == "part")
         first_dot = min(index for index, element in enumerate(document) if element.get("data-pin"))
         self.assertLess(last_part, first_dot)
 
     def test_it_still_holds_no_data_step_and_every_hole(self):
         self.assertNotIn("data-step", self.text)
-        holes = next(group for group in self.root.findall(NS + "g") if group.get("fill") == "#14301f")
-        self.assertEqual(len(holes.findall(NS + "circle")), 1004)
+        self.assertEqual(len(holes_of(self.root).findall(NS + "circle")), 1004)
 
     def test_with_no_part_the_bytes_are_the_bare_board_s(self):
         diagram = SvgPerfboardDiagram()
@@ -139,57 +212,154 @@ class ThePartsTest(unittest.TestCase):
 
     def test_the_same_parts_give_the_same_bytes_and_the_picture_stays_small(self):
         self.assertEqual(SvgPerfboardDiagram().text(self.surface, self.parts), self.text)
-        self.assertLess(len(self.text.encode()), 120_000)
+        self.assertLess(len(self.text.encode()), 125_000)
 
 
-if __name__ == "__main__":
-    unittest.main()
+def groups_of(root, name, kind):
+    """The `g.trail` or `g.jumper` groups of one face, in the order they are drawn."""
+    return [one for one in face(root, name).findall(NS + "g") if one.get("class") == kind]
+
+
+def arc_of(group):
+    """The three points of a back jumper's `path`, `M a Q c b`, as floats."""
+    path, = group.findall(NS + "path")
+    numbers = [float(one) for one in path.get("d").replace("M", " ").replace("Q", " ").replace(",", " ").split()]
+    return (numbers[0], numbers[1]), (numbers[2], numbers[3]), (numbers[4], numbers[5])
 
 
 class TheTrailsTest(unittest.TestCase):
-    """P1501 S3a: a trail is drawn faintly under the parts, a `g.trail[data-step]` of one polyline over its pads."""
+    """P1501 S3a: a trail is drawn faintly under the parts, a `g.trail[data-step]` of one polyline over its pads. P1385: and
+    on the back face as solid solder, over the mirrored pads."""
 
     @classmethod
     def setUpClass(cls):
         cls.surface = PerfboardSurfaceMaker().make(RECORD)
         pads = {hole.name: hole for hole in cls.surface.holes}
         cls.trail = Trail("bare-wire", tuple(pads[name] for name in ("a1", "a2", "b2")), ("A", "B"), 6)
-        cls.root = ElementTree.fromstring(SvgPerfboardDiagram().text(cls.surface, (), (cls.trail,)))
+        cls.diagram = SvgPerfboardDiagram()
+        cls.root = ElementTree.fromstring(cls.diagram.text(cls.surface, (), (cls.trail,)))
+        cls.back = cls.diagram.faces(cls.surface)[1]
 
-    def test_a_trail_is_one_faint_polyline_over_its_pads_with_its_step(self):
-        group, = [one for one in self.root.iter(NS + "g") if one.get("class") == "trail"]
+    def test_a_trail_is_one_faint_polyline_over_its_pads_with_its_step_on_the_front_face(self):
+        group, = groups_of(self.root, "front", "trail")
         self.assertEqual((group.get("data-step"), float(group.get("opacity"))), ("6", 0.85))
         line, = group.findall(NS + "polyline")
-        self.assertEqual((line.get("stroke-width"), line.get("stroke-dasharray")), ("2.4", "4.8 3.84"))
+        self.assertEqual((line.get("stroke"), line.get("stroke-width"), line.get("stroke-dasharray")), ("#c9c9c9", "2.4", "4.8 3.84"))
         self.assertEqual(line.get("points").split(" "), ["%s,%s" % (round(hole.x, 3), round(hole.y, 3)) for hole in self.trail.holes])
+
+    def test_each_trail_has_one_group_on_each_face_with_the_same_step(self):
+        self.assertEqual([one.get("data-step") for one in groups_of(self.root, "front", "trail")], ["6"])
+        self.assertEqual([one.get("data-step") for one in groups_of(self.root, "back", "trail")], ["6"])
+
+    def test_the_back_trail_is_solid_solder_at_full_opacity_over_the_mirrored_pads(self):
+        group, = groups_of(self.root, "back", "trail")
+        self.assertEqual(float(group.get("opacity")), 1)
+        line, = group.findall(NS + "polyline")
+        self.assertEqual((line.get("stroke"), line.get("stroke-width"), line.get("stroke-dasharray")), ("#c9c9c9", "2.4", None))
+        self.assertEqual(line.get("points").split(" "), ["%s,%s" % (self.back.x(hole.x), round(hole.y, 3)) for hole in self.trail.holes])
 
     def test_no_trail_gives_no_step_at_all(self):
         self.assertNotIn("data-step", SvgPerfboardDiagram().text(self.surface))
 
 
 class TheJumpersTest(unittest.TestCase):
-    """P1502 S3b, the PO's choice B: a jumper is drawn faint and dashed like a trail, in its own colour, as `g.jumper[data-step]`."""
+    """P1502 S3b, the PO's choice B: a jumper is drawn faint and dashed like a trail on the front face, in its own colour, as
+    `g.jumper[data-step]`. P1385: on the back face it is whole, an arc with a silver tip on each joint, after the joints."""
 
     @classmethod
     def setUpClass(cls):
         cls.surface = PerfboardSurfaceMaker().make(RECORD)
-        pads = {hole.name: hole for hole in cls.surface.holes}
-        cls.trail = Trail("bridge", (pads["a1"], pads["a2"]), ("A", "B"), 6)
-        cls.jumper = JumperWire("jumper", (pads["c3"], pads["f9"]), ("C", "D"), 7)
-        cls.root = ElementTree.fromstring(SvgPerfboardDiagram().text(cls.surface, (), (cls.jumper, cls.trail)))
+        cls.pads = {hole.name: hole for hole in cls.surface.holes}
+        cls.trail = Trail("bridge", (cls.pads["a1"], cls.pads["a2"]), ("A", "B"), 6)
+        cls.jumper = JumperWire("jumper", (cls.pads["c3"], cls.pads["f9"]), ("C", "D"), 7)
+        cls.diagram = SvgPerfboardDiagram()
+        cls.root = ElementTree.fromstring(cls.diagram.text(cls.surface, (), (cls.jumper, cls.trail)))
+        cls.back = cls.diagram.faces(cls.surface)[1]
 
-    def test_a_jumper_is_one_faint_dashed_line_from_joint_to_joint_with_its_step_and_its_colour(self):
-        group, = [one for one in self.root.iter(NS + "g") if one.get("class") == "jumper"]
+    def draw(self, first, second):
+        """The back face's jumper group between two pads."""
+        root = ElementTree.fromstring(self.diagram.text(self.surface, (), (JumperWire("jumper", (self.pads[first], self.pads[second]), ("C", "D"), 7),)))
+        group, = groups_of(root, "back", "jumper")
+        return group
+
+    def test_a_jumper_is_one_faint_dashed_line_from_joint_to_joint_with_its_step_and_its_colour_on_the_front_face(self):
+        group, = groups_of(self.root, "front", "jumper")
         self.assertEqual((group.get("data-step"), float(group.get("opacity"))), ("7", 0.85))
         line, = group.findall(NS + "polyline")
         self.assertEqual((line.get("stroke"), line.get("stroke-dasharray"), line.get("stroke-width")), ("#1668c7", "4.8 3.84", "2.4"))
         self.assertEqual(line.get("points").split(" "), ["%s,%s" % (round(hole.x, 3), round(hole.y, 3)) for hole in self.jumper.holes])
 
     def test_a_jumper_is_not_drawn_as_a_trail_and_a_trail_keeps_its_own_class_and_colour(self):
-        self.assertEqual([one.get("data-step") for one in self.root.iter(NS + "g") if one.get("class") == "trail"], ["6"])
-        trail, = [one for one in self.root.iter(NS + "g") if one.get("class") == "trail"]
+        self.assertEqual([one.get("data-step") for one in groups_of(self.root, "front", "trail")], ["6"])
+        trail, = groups_of(self.root, "front", "trail")
         self.assertEqual(trail.find(NS + "polyline").get("stroke"), "#c9c9c9")
 
-    def test_a_jumper_comes_after_the_trails(self):
-        classes = [one.get("class") for one in self.root.iter(NS + "g") if one.get("class") in ("trail", "jumper")]
-        self.assertEqual(classes, ["trail", "jumper"])
+    def test_a_jumper_comes_after_the_trails_on_each_face(self):
+        for name in ("front", "back"):
+            classes = [one.get("class") for one in face(self.root, name).findall(NS + "g") if one.get("class") in ("trail", "jumper")]
+            self.assertEqual(classes, ["trail", "jumper"], name)
+
+    def test_the_jumper_has_one_group_on_each_face_with_the_same_step(self):
+        self.assertEqual([one.get("data-step") for one in groups_of(self.root, "front", "jumper")], ["7"])
+        self.assertEqual([one.get("data-step") for one in groups_of(self.root, "back", "jumper")], ["7"])
+
+    def test_the_back_jumper_is_one_blue_arc_0_3_pitch_wide_with_round_caps(self):
+        group, = groups_of(self.root, "back", "jumper")
+        path, = group.findall(NS + "path")
+        self.assertEqual((path.get("stroke"), path.get("stroke-width"), path.get("stroke-linecap"), path.get("fill")), ("#1668c7", "2.88", "round", "none"))
+        self.assertIsNone(path.get("stroke-dasharray"))
+        self.assertEqual(group.findall(NS + "polyline"), [])
+
+    def test_the_arc_bulges_off_the_straight_line_by_a_fifth_of_its_length_to_its_left_on_the_screen(self):
+        start, control, end = arc_of(self.draw("c3", "f9"))
+        self.assertEqual((start, end), ((self.back.x(self.pads["c3"].x), round(self.pads["c3"].y, 3)), (self.back.x(self.pads["f9"].x), round(self.pads["f9"].y, 3))))
+        length = ((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2) ** 0.5
+        peak = ((start[0] + 2 * control[0] + end[0]) / 4, (start[1] + 2 * control[1] + end[1]) / 4)  # the curve at its middle
+        middle = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
+        offset = ((peak[0] - middle[0]) ** 2 + (peak[1] - middle[1]) ** 2) ** 0.5
+        self.assertAlmostEqual(offset, 0.2 * length, places=1)
+        cross = (end[0] - start[0]) * (peak[1] - middle[1]) - (end[1] - start[1]) * (peak[0] - middle[0])
+        self.assertLess(cross, 0)  # a negative cross product is the left of the line, as the screen shows it (y down)
+
+    def test_the_arc_bulges_to_the_left_of_its_first_end_so_the_order_of_the_ends_sets_the_side(self):
+        one, other = arc_of(self.draw("c3", "f9")), arc_of(self.draw("f9", "c3"))
+        self.assertEqual(one[0], other[2])
+        self.assertNotEqual(one[1], other[1])  # the left of the first end: the other order bulges to the other side
+
+    def test_an_arc_by_the_edge_of_the_board_stays_on_its_body_with_its_stroke(self):
+        half = 0.3 * self.surface.pitch / 2  # half the wire's width
+        for first, second in (("a1", "z36"), ("a36", "z1"), ("a36", "a1"), ("a1", "a36"), ("z1", "z36"), ("a1", "z1"), ("a18", "z18")):
+            start, control, end = arc_of(self.draw(first, second))
+            low = [self.back.left + half, half]
+            high = [self.back.left + self.back.width - half, self.surface.body.height - half]
+            for axis in (0, 1):
+                for step in range(101):
+                    t = step / 100
+                    value = (1 - t) ** 2 * start[axis] + 2 * t * (1 - t) * control[axis] + t * t * end[axis]
+                    self.assertTrue(low[axis] - 0.01 <= value <= high[axis] + 0.01, (first, second, t, value))
+
+    def test_a_silver_tip_starts_on_each_joint_of_the_jumper_as_wide_as_the_wire_and_as_long_as_0_4_pitch_along_the_arc(self):
+        group, = groups_of(self.root, "back", "jumper")
+        tips = group.findall(NS + "line")
+        self.assertEqual([(float(one.get("x1")), float(one.get("y1")), one.get("stroke"), one.get("stroke-width")) for one in tips],
+                         [(self.back.x(hole.x), round(hole.y, 3), "#e6e9ec", "2.88") for hole in self.jumper.holes])
+        for tip in tips:
+            length = ((float(tip.get("x2")) - float(tip.get("x1"))) ** 2 + (float(tip.get("y2")) - float(tip.get("y1"))) ** 2) ** 0.5
+            self.assertAlmostEqual(length, 0.4 * self.surface.pitch, places=1)
+
+    def test_the_back_jumper_comes_after_the_joints_so_no_joint_hides_its_tip(self):
+        read = planned_layout.read_build(ROOT / "tests" / "data" / "breadboard" / "button-light" / "requirements.json")
+        geometry, catalog = planned_layout.load_part_inputs(read)
+        layout = PerfboardPlanner().plan(self.surface, geometry, catalog)
+        parts = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in layout.parts]
+        root = ElementTree.fromstring(self.diagram.text(self.surface, parts, (self.jumper, self.trail)))
+        document = list(face(root, "back").iter())
+        joints = [index for index, element in enumerate(document) if element.get("data-pin")]
+        jumper = next(index for index, element in enumerate(document) if element.get("class") == "jumper")
+        trail = next(index for index, element in enumerate(document) if element.get("class") == "trail")
+        self.assertTrue(joints and max(joints) < jumper)
+        self.assertLess(trail, min(joints))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -31,13 +31,13 @@
  },
  {
   "file": "scripts/spark/perfboard/svg_perfboard.py",
-  "name": "P1502: the picture draws a jumper as a trail (test_svg_perfboard.TheJumpersTest.test_a_jumper_is_one_faint_dashed_line_from_joint_to_joint_with_its_step_and_its_colour)",
+  "name": "P1502: the picture draws a jumper as a trail (test_svg_perfboard.TheJumpersTest.test_a_jumper_is_one_faint_dashed_line_from_joint_to_joint_with_its_step_and_its_colour_on_the_front_face)",
   "find": "name = \"jumper\" if join.kind == JUMPER else \"trail\"",
   "replace": "name = \"trail\""
  },
  {
   "file": "scripts/spark/perfboard/svg_perfboard.py",
-  "name": "P1502: the jumpers are not drawn after the trails (test_svg_perfboard.TheJumpersTest.test_a_jumper_comes_after_the_trails)",
+  "name": "P1502: the jumpers are not drawn after the trails (test_svg_perfboard.TheJumpersTest.test_a_jumper_comes_after_the_trails_on_each_face)",
   "find": "key=lambda one: one.kind == JUMPER",
   "replace": "key=lambda one: False"
  },

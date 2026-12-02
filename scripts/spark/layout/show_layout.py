@@ -93,15 +93,15 @@ edits (each part edit of .spark/layout-edits.json with kept), and view_box and s
 
 After you move a part in Wokwi and before the next build, this shows the moved part, as the next build will draw it.
 
---holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's with its parts and trails is 58 KB), and its view_box. A call for
+--holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 111 KB), and its view_box. A call for
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
 
 To wire the board, follow the steps in breadboard.md. To change where a part goes, run layout.py edit --dry-run first:
 its next is the one write, to .spark/layout-edits.json. --surface perfboard draws a perfboard that layout.py add put in
 that record, for a project built with check_spine.py --keep: each part of the build on its pads, the board first, with one step to lay the perfboard, one for each part and one for each
 solder trail or jumper (the points joined along the pads, each a `bridge` of up to four pads or a `bare-wire`), the same-pins check on the
-trails (a connection with no way is an insulated wire on the back face, a `jumper` from joint to joint, one more step), and with --svg the picture of its front face: its body, its pads
-a1 to z36, its two rails, each trail dashed and grey and each jumper dashed in its own colour under the parts, each part and a dot on each pin."""
+trails (a connection with no way is an insulated wire on the back face, a `jumper` from joint to joint, one more step), and with --svg the picture of its front face and, beside it, its back face turned over (column 1 at the right): the front face
+has its body, its pads a1 to z36, its two rails, each trail dashed and grey and each jumper dashed in its own colour under the parts, each part and a dot on each pin; the back face has the same body, pads and marks, a joint on each pin, each trail as solid solder and each jumper whole, a blue arc with a silver tip (a stripped end) on each joint."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
                  Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has; a perfboard added by layout.py add has its own)"
                           % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
