@@ -133,3 +133,23 @@ def read_picture(text):
     title = root.find("{%s}title" % SVG_NAMESPACE)
     markup = "".join(ElementTree.tostring(child, encoding="unicode") for child in root if child is not title)
     return Picture(markup, view_box, (title.text or "").strip() if title is not None else "")
+
+
+def escaped(text):
+    """`text` as the content of an SVG element: `&`, `<` and `>` written as entities."""
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _number(value):
+    """A number as a spark drawing writes it by default: three decimals at most, with no trailing zero."""
+    return "%g" % round(value, 3)
+
+
+def svg_file(body, view_box, credit="", number=_number):
+    """The text of one SVG file in mm: its root with `view_box` (x, y, width, height), then the credit as the first
+    `<title>` when there is one (`read_picture` reads it back), then `body` (the inner markup) and the close. Each number
+    goes through the caller's `number` writer, so each drawing keeps its own form and the same input gives the same bytes."""
+    x, y, width, height = (number(value) for value in view_box)
+    title = "<title>%s</title>\n" % escaped(credit) if credit else ""
+    return ('<svg xmlns="%s" viewBox="%s %s %s %s" width="%smm" height="%smm">\n%s%s\n</svg>\n'
+            % (SVG_NAMESPACE, x, y, width, height, width, height, title, body))

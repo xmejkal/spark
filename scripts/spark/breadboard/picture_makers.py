@@ -129,10 +129,10 @@ class FramePictureMaker(PartPictureMaker):
         width, height = shape.size
         pads = "".join('<circle cx="%g" cy="%g" r="0.8" fill="none" stroke="#c9a24b" stroke-width="0.2" />'
                        '<text x="%g" y="%g" font-size="1.2" font-family="sans-serif" text-anchor="middle" fill="#20262b">%s</text>'
-                       % (x, y, x, y + 2.2, _escaped(label)) for label, (x, y) in shape.pins.items())
-        return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %g %g" width="%gmm" height="%gmm">\n'
-                '<rect x="0" y="0" width="%g" height="%g" fill="#ffffff" stroke="#20262b" stroke-width="0.2" />\n'
-                '<g data-guide="pads">%s</g>\n</svg>\n' % (width, height, width, height, width, height, pads))
+                       % (x, y, x, y + 2.2, part_pictures.escaped(label)) for label, (x, y) in shape.pins.items())
+        body = ('<rect x="0" y="0" width="%g" height="%g" fill="#ffffff" stroke="#20262b" stroke-width="0.2" />\n'
+                '<g data-guide="pads">%s</g>' % (width, height, pads))
+        return part_pictures.svg_file(body, (0, 0, width, height), number="%g".__mod__)
 
 
 class FeaturesPictureMaker(PartPictureMaker):
@@ -240,10 +240,6 @@ class FamilyPictureMaker(PartPictureMaker):
                  for pin, name in block.items() if isinstance(name, str)}
         return PictureCandidate(picture.markup, picture.view_box, self.NAME, "near", credit,
                                 {names.get(pin, pin): xy for pin, xy in shape.pins.items()})
-
-
-def _escaped(text):
-    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 class PictureMakerChain:
