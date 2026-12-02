@@ -1,6 +1,6 @@
 """
-The sourcing Operations on the core by the `op` each prints, for the frontends (P726 PR 2 and PR 3): the fifteen part
-operations of `parts.py` and the four payload writes, each on `part_operation.PartOperation`. The table is a module, not the area's `__init__`, because that imports
+The sourcing Operations on the core by the `op` each prints, for the frontends (P726 PR 2 and PR 3): the twenty-six
+sourcing operations of this table, each on `part_operation.PartOperation`. The table is a module, not the area's `__init__`, because that imports
 nothing (the wave 5 cycles, P676), as design's `design_operations` is.
 """
 
@@ -17,6 +17,7 @@ from spark.sourcing.list_drawer import ListDrawer
 from spark.sourcing.list_parts import ListParts
 from spark.sourcing.list_signals import ListSignals
 from spark.sourcing.list_unverified import ListUnverified
+from spark.sourcing.make_picture import MakePicture
 from spark.sourcing.mark_step import MarkStep
 from spark.sourcing.picture_frame import DrawPictureFrame
 from spark.sourcing.promote_record import PromoteRecord
@@ -33,6 +34,6 @@ from spark.sourcing.write_skeleton import WriteSkeleton
 # --- MVP ---
 OPERATIONS = {operation.name: operation for operation in (
     ListParts, ShowPart, ValidateParts, ListSignals, ListUnverified, WriteSkeleton, ResolveSources, FetchDocuments, FindDocuments, KeepFile,
-    KeepPicture, DrawPictureFrame,
+    KeepPicture, DrawPictureFrame, MakePicture,
     ReadDatasheet, FindKept, IndexPassages, FindPassages, PromoteRecord, ListCatalog, ListDrawer, MarkStep, SetDrawer, ImportDrawer, SetFunction, SetFacts, SetFeatures)}
 # --- end MVP ---

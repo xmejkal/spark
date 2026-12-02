@@ -241,18 +241,27 @@ class FamilyPictureMaker(PartPictureMaker):
         if problems:
             return Decline(self.NAME, "the drawing breaks %s at %s" % problems[0][:2], ())
         picture = part_pictures.read_picture(text)
-        version = next(iter(family.documents.values()))["version"]
-        if request.record:
-            credit = "spark's drawing of %s as its family, %s, from its datasheet %s." % (request.record.get("id"), family.title, version)
-        else:
-            credit = ("spark's drawing of a %s ohm %s, from its datasheet %s. The circuit names no wattage or tolerance, so the "
-                      "family's 1/4 W and its %s tolerance band are assumed."
-                      % (choice.parameters["ohms"], family.title, version, family.fact("tolerance_band")))
+        credit = self._credit(request.record, choice, family)
         wokwi = drawing.wokwi_of(request.record)
         names = {pin: name for block in (wokwi.get("pins"), wokwi.get("picture_pin_names")) if isinstance(block, dict)
                  for pin, name in block.items() if isinstance(name, str)}
         return PictureCandidate(picture.markup, picture.view_box, self.NAME, "near", credit,
                                 {names.get(pin, pin): xy for pin, xy in shape.pins.items()})
+
+    @staticmethod
+    def _credit(record, choice, family):
+        """What the picture says it is: a record's part as its family, a family that spark chose (`assumed`: a resistor the
+        circuit gave no wattage or tolerance) with what it assumed, else a part of the family the caller named."""
+        version = next(iter(family.documents.values()))["version"]
+        if record:
+            return "spark's drawing of %s as its family, %s, from its datasheet %s." % (record.get("id"), family.title, version)
+        if not choice.assumed:
+            given = ", ".join("%s %s" % pair for pair in sorted(choice.parameters.items()))
+            return "spark's drawing of a part of the family %s, from its datasheet %s.%s" % (
+                family.title, version, " (%s)" % given if given else "")
+        return ("spark's drawing of a %s ohm %s, from its datasheet %s. The circuit names no wattage or tolerance, so the "
+                "family's 1/4 W and its %s tolerance band are assumed."
+                % (choice.parameters["ohms"], family.title, version, family.fact("tolerance_band")))
 
 
 class PictureMakerChain:
@@ -304,7 +313,7 @@ class MadePartPictures(part_pictures.PartPictures):
         result = self.chain.first(request)
         if result.candidate:
             made = result.candidate
-            refused = self._misplaced(made.pins, part) if made.pins else None
+            refused = self.misplaced(made.pins, part) if made.pins else None
             if refused:
                 return fallback._replace(note="%s: picture not shown (%s)" % (_named(record, part), refused))
             return part_pictures.Picture(made.markup, made.view_box, made.credit, "", made.pins)
@@ -318,7 +327,7 @@ class MadePartPictures(part_pictures.PartPictures):
         return fallback
 
     @staticmethod
-    def _misplaced(pins, part):
+    def misplaced(pins, part):
         """Why `pins` do not fit `part`, or None: their names are its holes' names, and each pin, placed by them
         (`PictureTransform`), lies within `PIN_TOLERANCE_MM` of its hole. A part's holes are all its footprint's pins
         (`placement.find_place_holes` places none else), so a name that one holds and the other lacks is a picture of
@@ -332,6 +341,22 @@ class MadePartPictures(part_pictures.PartPictures):
             off_mm = math.hypot(x - hole.x, y - hole.y) / part_shape.PX_PER_MM
             if off_mm > PIN_TOLERANCE_MM:
                 return "pin %s lies %.1f mm from its hole" % (name, off_mm)
+        return None
+
+
+def place_alone(record, geometry=None):
+    """The `drawing.PlacedPart` of a record's Wokwi part alone on an empty breadboard, put where the build's first fit puts it
+    (`FirstFitPartPlacement`), or None for a record whose Wokwi part `data/wokwi-geometry.json` does not know (a board or a
+    module drawn from its own record) or whose pins the planner refuses. `MadePartPictures.misplaced` holds a picture's pins to
+    its holes about their means, so the verdict does not hang on the place."""
+    geometry = geometry or drawing.WokwiGeometry.load()
+    wokwi = drawing.wokwi_of(record)
+    if wokwi.get("part") not in geometry.data["parts"]:
+        return None
+    drawn = drawing.DrawnPart(wokwi["part"], wokwi.get("attrs") or {}, wokwi.get("pins") or {}, record)
+    try:
+        return drawing.FirstFitPartPlacement(geometry).place(record.get("id"), drawn, drawing.BreadboardHoleLedger(geometry.surface))
+    except drawing.NotDrawnError:
         return None
 
 

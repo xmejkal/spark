@@ -76,9 +76,15 @@ PASSAGE_INDEX_OLDER = codes.Code("passage_index_older", "the passage index is ol
 NO_FTS5 = codes.Code("no_fts5", "this Python's SQLite has no FTS5, so no keyword search runs",
                "run spark with a Python whose sqlite3 has FTS5 (macOS's own and python.org's have it)")
 
+#: make_picture (P1467 F4): no maker gave a picture that the build would draw, and a family that data/part-families.json lacks.
+NO_PICTURE = codes.Code("no_picture", "no maker gave a picture of the part that the build would draw: each maker declined, or the picture's "
+                  "pins do not sit on the part's holes", "the answer's declines say why, and each maker's missing entry says what it lacks")
+NO_SUCH_FAMILY = codes.Code("no_such_family", "data/part-families.json has no family of the id asked for",
+                      "parts.py --make-picture --family ID with one of the ids this answer lists (data.families)")
+
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (
     NO_SUCH_PART, LIBRARY_RECORD, OTHER_PROJECT_RECORD, PART_CONTRACT_BROKEN, PROMOTION_WOULD_OVERWRITE, STEP_LINE_BROKEN, NO_STEP_MARKED, STEP_WITHOUT_SESSION,
     NO_TRANSCRIPT, TRANSCRIPT_UNREADABLE, TRANSCRIPT_ENDS_EARLY, UNKNOWN_MATCHER, NO_SKU, NO_DOCUMENT_LIST, MORE_DOCUMENTS,
-    NO_VENDOR_FINDER, NO_TOP_VIEW, NO_DIMENSION_DRAWING, NO_PASSAGE_INDEX, PASSAGE_INDEX_OLDER, NO_FTS5)}
+    NO_VENDOR_FINDER, NO_TOP_VIEW, NO_DIMENSION_DRAWING, NO_PASSAGE_INDEX, PASSAGE_INDEX_OLDER, NO_FTS5, NO_PICTURE, NO_SUCH_FAMILY)}
 # --- end MVP ---

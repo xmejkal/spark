@@ -460,6 +460,27 @@ class TheRequestTest(unittest.TestCase):
             picture_makers.request_of(record, None)
 
 
+class PlaceAloneTest(unittest.TestCase):
+    """`place_alone` puts a record's Wokwi part alone on an empty breadboard, where the build's first fit puts it."""
+
+    def test_the_led_is_placed_with_a_hole_for_each_of_its_pins(self):
+        record = json.loads((ROOT / "parts" / "led-red-5mm.json").read_text())
+        placed = picture_makers.place_alone(record)
+        self.assertEqual((placed.id, placed.type, sorted(placed.holes), placed.rotate), ("led-red-5mm", "wokwi-led", ["A", "C"], 0))
+        self.assertIsNone(picture_makers.MadePartPictures.misplaced(
+            picture_makers.FamilyPictureMaker().make(picture_makers.request_of(record, None)).pins, placed))
+
+    def test_a_board_or_a_record_with_no_wokwi_part_geometry_is_not_placed(self):
+        for record in ({"id": "firebeetle2-esp32s3"}, {"id": "x", "simulation": {"wokwi": {"part": "wokwi-nothing", "pins": {}}}}, {}):
+            with self.subTest(record=record):
+                self.assertIsNone(picture_makers.place_alone(record))
+
+    def test_a_record_whose_pin_the_geometry_lacks_is_not_placed(self):
+        record = json.loads((ROOT / "parts" / "led-red-5mm.json").read_text())
+        record["simulation"]["wokwi"]["pins"] = {"A": "A", "K": "NOPE"}
+        self.assertIsNone(picture_makers.place_alone(record))
+
+
 class TheFamilyMakerTest(unittest.TestCase):
     """spark's drawing of a family (P1467 F1 #2093): a part with no record and its ohms is a resistor of the family."""
 
@@ -612,6 +633,16 @@ class TheFamilyMakerTest(unittest.TestCase):
     def test_a_drawing_that_breaks_the_picture_check_is_declined_with_its_code_and_element(self):
         made = picture_makers.FamilyPictureMaker(drawings={"axial-resistor": ScriptDrawing}).make(self.ASKED)
         self.assertEqual((made.maker, made.reason), ("family", "the drawing breaks picture_element at svg/script[0]"))
+
+    def test_a_family_a_request_names_with_no_record_gives_that_family_and_its_own_credit(self):
+        named = picture_makers.FamilyChoice("led-round-5mm", {"lens_color": "red"})
+        made = picture_makers.FamilyPictureMaker().make(picture_makers.request_of(None, None, named))
+        self.assertEqual(sorted(made.pins), ["A", "K"])
+        self.assertTrue(made.credit.startswith("spark's drawing of a part of the family 5 mm round LED"))
+        self.assertTrue(made.credit.endswith(" (lens_color red)"))
+        self.assertNotIn("wattage or tolerance", made.credit)
+        assumed = picture_makers.FamilyPictureMaker().make(self.ASKED)
+        self.assertIn("The circuit names no wattage or tolerance", assumed.credit)
 
     def test_the_record_wins_over_a_family_the_request_names(self):
         resistor = picture_makers.FamilyChoice(picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"})
