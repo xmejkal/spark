@@ -77,7 +77,7 @@ def listed():
 
 
 def _for_claude(envelope, app_draws=True, operation=None, arguments=None):
-    """The envelope as Claude reads it. One that an App draws (`app_draws`, the Operation is in APP_FOR) loses `data.svg` (SVG_KEY, 20 to 111 KB): the
+    """The envelope as Claude reads it. One that an App draws (`app_draws`, the Operation is in APP_FOR) loses `data.svg` (SVG_KEY, 20 to 124 KB): the
     App shows it. Any other keeps its picture in the text, up to SVG_TEXT_MAX_BYTES, else `_capped` says why and what next."""
     data = envelope.get("data")
     if not isinstance(data, dict):

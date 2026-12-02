@@ -16,7 +16,8 @@ drawing of spark's own shares (the three family drawings, the features drawing a
 and `escaped` is the one text escape.
 
 No pictogram holds a gradient. A picture of another kind can hold gradients, by `GRADIENT_ELEMENTS` (P1450 L2): the one
-rule of them is here, and `PictureCheck` and the page's inliner both read it.
+rule of them is here, and `PictureCheck` and the page's inliner both read it. A drawing's own gradient (the perfboard's
+solder, P1530) goes through the same `GradientDefinitions`, so it stands under a drawn id too.
 """
 
 import collections

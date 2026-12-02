@@ -7,8 +7,9 @@ the breadboard does. The front face has the parts on its pads when it is given a
 breadboard's; its gradients stand in the root's one `<defs>`, `GradientDefinitions`, P1450 L2), and each pin has a dot with `data-part` and `data-pin`, which the viewer shows from its step. A solder trail is on the back face and is
 drawn dashed and grey through the front face, under the parts, as a `g.trail[data-step]` of one polyline over its pads (P1501), which the viewer takes for
 a join and shows at its step. A jumper (P1502, the PO's choice B) is drawn the same way on the front face, faint and dashed, in its own colour, as a
-`g.jumper[data-step]` of one line from joint to joint, after the trails. The back face draws each join itself, with the same step: a trail as solid
-solder, a joint on each pin, then each jumper whole, a blue arc with a silver tip on each joint, so nothing covers it. Nothing else carries a
+`g.jumper[data-step]` of one line from joint to joint, after the trails. The back face draws each join itself, with the same step: a trail as a silver solder
+trail with a bead on each pad (P1530: an edge, a body, a highlight or the tinned wire's line, and the beads), a domed joint on each pin (the two painted by one radial
+gradient in the root's `<defs>`), then each jumper whole, a blue arc with a silver tip on each joint, so nothing covers it. Nothing else carries a
 `data-step`, and no face group does.
 """
 
@@ -72,7 +73,7 @@ class SvgPerfboardDiagram:
     HIGHLIGHT_PITCHES, HIGHLIGHT_OPACITY, HIGHLIGHT_OFFSET_PITCHES = 0.15, 0.55, (-0.06, -0.09)
     WIRE_PITCHES, WIRE_OPACITY = 0.12, 0.9
     FONT_PX, FONT = 6, "Helvetica,Arial,sans-serif"
-    #: The outline of a body, of a pin's dot and of a joint, and the opacity of a trail or a jumper seen on the back face, in px.
+    #: The outline of a body and of a pin's dot, and the opacity of a trail or a jumper seen on the back face, in px.
     BODY_EDGE_PX, PIN_EDGE_PX, SOLID_OPACITY = 1, 0.6, 1
     #: The gap between a label and the margin above the body, in px.
     LABEL_GAP_PX = 3
@@ -105,7 +106,7 @@ class SvgPerfboardDiagram:
         `JumperWire`), and `parts`, each (PlacedPart, its part_px, its Picture), as two faces side by side (P1385), each a `g[data-face]`.
         The front face draws each join as a dashed polyline over its pads, a trail grey and a jumper (kind `jumper`) in its own colour,
         then each part through `SvgPartPicture` over the board and the joins, then a dot on each of its pins, keyed by `data-part` and
-        `data-pin`. The back face has the same body, holes and marks mirrored, each trail as solid solder, a joint on each pin, then each
+        `data-pin`. The back face has the same body, holes and marks mirrored, each trail as a silver solder trail (`_solder_trail`), a domed joint on each pin, then each
         jumper whole (`_arc`), and no part picture. The same bytes for the same input."""
         ElementTree.register_namespace("", SVG_NAMESPACE)
         left, top, width, height = self.view_box(surface)
@@ -121,8 +122,8 @@ class SvgPerfboardDiagram:
         self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": self.PIN_EDGE_PX})  # last, so no picture covers a pin
         group = self._face(root, surface, back)
         paint = gradients.paint(SOLDER_GRADIENT, "solder") if parts or joins else None  # a bare board has no solder, so no `<defs>`
-        self._joins(group, surface, joins, back, paint=paint, before_jumpers=lambda: self._pins(group, parts, back, r=self.JOINT_PITCHES * surface.pitch, fill=paint, stroke=COLORS["joint_rim"],
-                                                                     **{"stroke-width": self.JOINT_RIM_PITCHES * surface.pitch, "stroke-opacity": self.JOINT_RIM_OPACITY}))
+        self._joins(group, surface, joins, back, lambda: self._pins(group, parts, back, r=self.JOINT_PITCHES * surface.pitch, fill=paint, stroke=COLORS["joint_rim"],
+                                                                     **{"stroke-width": self.JOINT_RIM_PITCHES * surface.pitch, "stroke-opacity": self.JOINT_RIM_OPACITY}), paint)
         return ElementTree.tostring(root, encoding="unicode")
 
     def _face(self, root, surface, face):
@@ -140,7 +141,7 @@ class SvgPerfboardDiagram:
 
     def _joins(self, group, surface, joins, face, before_jumpers=None, paint=None):
         """Each of `joins` as a `g.trail|g.jumper[data-step]` in `group`: the trails first and the jumpers last (a stable sort, once, for
-        both faces). The front face draws a faint dashed polyline over its pads. The back face draws a trail as solid solder and a jumper whole
+        both faces). The front face draws a faint dashed polyline over its pads. The back face draws a trail as a silver solder trail (`_solder_trail`, with `paint` for its beads) and a jumper whole
         (`_arc`). `before_jumpers`, when given, runs once between the last trail and the first jumper (or after the last join when there is
         no jumper): the back face draws its joints there, over the trails and under the jumpers."""
         on_front = face.name == FRONT
