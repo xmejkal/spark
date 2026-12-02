@@ -221,6 +221,9 @@ class FamilyPictureMaker(PartPictureMaker):
             text, shape = self.drawings[family.drawing]().svg(family, choice.parameters)
         except ValueError as refused:
             return Decline(self.NAME, str(refused), ())
+        except (KeyError, TypeError) as broken:
+            reason = "the family %s has facts or conventions its drawing cannot read (%s: %s)"
+            return Decline(self.NAME, reason % (choice.family, type(broken).__name__, broken), ())
         problems = PictureCheck(shape).problems(text.encode("utf-8"))
         if problems:
             return Decline(self.NAME, "the drawing breaks %s at %s" % problems[0][:2], ())
