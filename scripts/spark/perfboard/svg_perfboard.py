@@ -122,8 +122,8 @@ class SvgPerfboardDiagram:
         self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": self.PIN_EDGE_PX})  # last, so no picture covers a pin
         group = self._face(root, surface, back)
         paint = gradients.paint(SOLDER_GRADIENT, "solder") if parts or joins else None  # a bare board has no solder, so no `<defs>`
-        self._joins(group, surface, joins, back, lambda: self._pins(group, parts, back, r=self.JOINT_PITCHES * surface.pitch, fill=paint, stroke=COLORS["joint_rim"],
-                                                                     **{"stroke-width": self.JOINT_RIM_PITCHES * surface.pitch, "stroke-opacity": self.JOINT_RIM_OPACITY}), paint)
+        self._joins(group, surface, joins, back, (paint, lambda: self._pins(group, parts, back, r=self.JOINT_PITCHES * surface.pitch, fill=paint, stroke=COLORS["joint_rim"],
+                                                                     **{"stroke-width": self.JOINT_RIM_PITCHES * surface.pitch, "stroke-opacity": self.JOINT_RIM_OPACITY})))
         return ElementTree.tostring(root, encoding="unicode")
 
     def _face(self, root, surface, face):
@@ -139,15 +139,15 @@ class SvgPerfboardDiagram:
         self._marks(group, surface, face)
         return group
 
-    def _joins(self, group, surface, joins, face, before_jumpers=None, paint=None):
+    def _joins(self, group, surface, joins, face, solder=(None, None)):
         """Each of `joins` as a `g.trail|g.jumper[data-step]` in `group`: the trails first and the jumpers last (a stable sort, once, for
-        both faces). The front face draws a faint dashed polyline over its pads. The back face draws a trail as a silver solder trail (`_solder_trail`, with `paint` for its beads) and a jumper whole
-        (`_arc`). `before_jumpers`, when given, runs once between the last trail and the first jumper (or after the last join when there is
+        both faces). The front face draws a faint dashed polyline over its pads. The back face draws a trail as a silver solder trail (`_solder_trail`) and a jumper whole
+        (`_arc`). `solder` is the back face's (`paint` of its beads, `before_jumpers`): `before_jumpers`, when given, runs once between the last trail and the first jumper (or after the last join when there is
         no jumper): the back face draws its joints there, over the trails and under the jumpers."""
         on_front = face.name == FRONT
         opacity = self.TRAIL_OPACITY if on_front else self.SOLID_OPACITY
         dashes = {"stroke-dasharray": " ".join(str(round_px(one * surface.pitch)) for one in self.TRAIL_DASH_PITCHES)} if on_front else {}
-        pending = before_jumpers
+        paint, pending = solder
         for join in sorted(joins, key=lambda one: one.kind == JUMPER):  # the jumpers last, a stable sort
             if join.kind == JUMPER and pending:
                 pending()
