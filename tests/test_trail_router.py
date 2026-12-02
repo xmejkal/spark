@@ -14,9 +14,10 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from spark.layout.joins import BARE_WIRE, BRIDGE  # noqa: E402
+from spark.layout.joins import BARE_WIRE, BRIDGE, JUMPER  # noqa: E402
 from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
-from spark.perfboard.trail_router import ORDER_SEARCH_CAP, PadLatticeJoinRouter, PointPads, TrailFallback  # noqa: E402
+from spark.perfboard.trail_router import (ORDER_SEARCH_CAP, JumperFallback, PadLatticeJoinRouter, PointPads,  # noqa: E402
+                                          TrailFallback)
 
 
 def board(columns, rows):
@@ -186,3 +187,70 @@ class TheOrderSearchTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheJumperFallbackTest(unittest.TestCase):
+    """P1502 S3b: what joins a connection the lattice left open is one jumper, joint to joint, on the nearest pin pads."""
+
+    @staticmethod
+    def asked(surface, wanted, held_cells, apart_cells, walls=()):
+        ledger = ledger_of(surface, *wanted, walls=walls)
+        held = frozenset(surface.cells[cell] for cell in held_cells)
+        apart = frozenset(surface.cells[cell] for cell in apart_cells)
+        answer = JumperFallback().connect(wanted[0], held, apart, ledger)
+        return answer, ledger
+
+    def test_a_walled_end_gets_one_jumper_on_its_pad_and_the_nearest_held_pin_pad(self):
+        surface = board(10, 6)
+        wanted = [point(surface, (1, 1), (8, 1), (5, 4))]
+        walls = [(4, 4), (6, 4), (5, 3), (5, 5)]
+        answer = PadLatticeJoinRouter(JumperFallback()).route(wanted, ledger_of(surface, *wanted, walls=walls))
+        self.assertEqual([trail.ends for trail in answer], [("B", "A"), ("C", "B")])
+        self.assertEqual((answer[1].kind, cells(answer[1])), (JUMPER, [(5, 4), (8, 1)]))
+
+    def test_a_held_trail_pad_that_is_nearer_is_not_taken(self):
+        surface = board(10, 6)
+        wanted = [point(surface, (1, 1), (8, 1), (5, 4))]
+        answer, _ = self.asked(surface, wanted, [(1, 1), (5, 1), (8, 1)], [(5, 4)])
+        self.assertEqual((cells(answer[0]), answer[0].ends), ([(5, 4), (8, 1)], ("C", "B")))
+
+    def test_the_apart_side_of_a_contact_takes_its_nearer_leg(self):
+        surface = board(10, 6)
+        wanted = [point(surface, (1, 1), (8, 3), (4, 3), contacts=[((8, 3), (4, 3))])]
+        answer, _ = self.asked(surface, wanted, [(1, 1)], [(8, 3), (4, 3)])
+        self.assertEqual((cells(answer[0]), answer[0].ends), ([(4, 3), (1, 1)], ("C", "A")))
+
+    def test_a_tie_takes_the_smaller_cells(self):
+        surface = board(10, 6)
+        wanted = [point(surface, (1, 5), (3, 3), (1, 1))]
+        answer, _ = self.asked(surface, wanted, [(1, 5), (1, 1)], [(3, 3)])
+        self.assertEqual((cells(answer[0]), answer[0].ends), ([(3, 3), (1, 1)], ("B", "C")))
+
+    def test_a_tie_between_two_legs_of_the_open_end_takes_the_smaller_cell(self):
+        surface = board(10, 6)
+        wanted = [point(surface, (1, 3), (5, 4), (5, 2), contacts=[((5, 4), (5, 2))])]
+        answer, _ = self.asked(surface, wanted, [(1, 3)], [(5, 4), (5, 2)])
+        self.assertEqual((cells(answer[0]), answer[0].ends), ([(5, 2), (1, 3)], ("C", "A")))
+
+    def test_two_ends_of_one_walled_in_contact_get_one_jumper(self):
+        surface = board(10, 7)
+        wanted = [point(surface, (1, 1), (5, 4), (5, 5), contacts=[((5, 4), (5, 5))])]
+        walls = [(4, 4), (6, 4), (5, 3), (4, 5), (6, 5), (5, 6)]
+        answer = PadLatticeJoinRouter(JumperFallback()).route(wanted, ledger_of(surface, *wanted, walls=walls))
+        self.assertEqual([(join.kind, cells(join), join.ends) for join in answer], [(JUMPER, [(5, 4), (1, 1)], ("B", "A"))])
+
+    def test_the_ledger_is_unchanged(self):
+        surface = board(10, 6)
+        wanted = [point(surface, (1, 1), (8, 1), (5, 4))]
+        ledger = ledger_of(surface, *wanted)
+        before = dict(ledger.taken)
+        held, apart = frozenset([surface.cells[(1, 1)]]), frozenset([surface.cells[(5, 4)]])
+        JumperFallback().connect(wanted[0], held, apart, ledger)
+        self.assertEqual(ledger.taken, before)
+
+    def test_the_same_input_gives_the_same_answer(self):
+        surface = board(10, 6)
+        wanted = [point(surface, (1, 1), (8, 1), (5, 4))]
+        one, _ = self.asked(surface, wanted, [(1, 1), (8, 1)], [(5, 4)])
+        two, _ = self.asked(surface, wanted, [(8, 1), (1, 1)], [(5, 4)])
+        self.assertEqual(one, two)

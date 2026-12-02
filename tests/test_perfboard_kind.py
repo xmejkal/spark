@@ -1,7 +1,7 @@
 """
 P1500 S1b PR 1, P1359 S2 PR 2, P1501 S3a: the perfboard as a `SurfaceKind`. `show-layout --surface perfboard` places each part of
 the build on the pads as data, and joins each point by solder trails: its holes and joins, a step for the board, one for each
-part and one for each trail, the same-pins check (`no_trail` is a problem) and the six assumptions. A part edit on it is
+part and one for each trail and each jumper (P1502: a connection with no way is a jumper on the back face), the same-pins check and the six assumptions. A part edit on it is
 refused (`edit_not_kept`), a plan that stops is a problem or could-not-run, a project not built is refused, the breadboard build is not stopped by its entry, and a board whose record is gone is
 refused, not crashed on.
 
@@ -204,7 +204,7 @@ class TheUnbuiltProjectTest(unittest.TestCase):
 
 
 class TheCrowdedBoardTest(unittest.TestCase):
-    """A board of 31 by 10 pads: every part fits, and one connection has no way of pads left."""
+    """A board of 31 by 10 pads: every part fits, and one connection has no way of pads left, so it gets a jumper."""
 
     @classmethod
     def setUpClass(cls):
@@ -217,12 +217,15 @@ class TheCrowdedBoardTest(unittest.TestCase):
         cls.code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
         cls.envelope = json.loads(out)
 
-    def test_a_connection_with_no_way_is_the_problem_no_trail_and_the_rest_is_drawn(self):
-        self.assertEqual((self.code, self.envelope["status"]), (1, "problems"))
-        found, = self.envelope["problems"]
-        self.assertEqual((found["code"], found["subject"]), ("no_trail", "TactileButton A"))
-        self.assertIn("an insulated wire on the back face", found["fix"])
-        self.assertEqual(len(self.envelope["data"]["joins"]), 4)
+    def test_a_connection_with_no_way_is_a_jumper_and_the_check_passes(self):
+        self.assertEqual((self.code, self.envelope["status"], self.envelope["problems"]), (0, "ok", []))
+        joins = self.envelope["data"]["joins"]
+        self.assertEqual(len(joins), 5)
+        self.assertEqual({key: joins[-1][key] for key in ("kind", "holes", "ends", "step")},
+                         {"kind": "jumper", "holes": ["a25", "j18"], "ends": ["TactileButton A", "board D3"], "step": 10})
+        self.assertEqual(self.envelope["data"]["steps"][-1],
+                         {"number": 10, "words": "Solder an insulated wire on the back face from the joint at pad a25 "
+                                                 "(TactileButton A) to the joint at pad j18 (board D3)."})
         self.assertEqual(len(self.envelope["data"]["parts"]), 4)
 
 

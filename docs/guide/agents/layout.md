@@ -138,7 +138,7 @@ pads. A rail hole is a hole and takes no pin; each hole is its own `group`. The 
 It needs the build: a project that is not built with `--keep` is refused as the breadboard's view is, with `not_built` (exit 2;
 the board's record is read first, so a missing record is named first). `joins` holds the solder trails (below).
 `steps` holds step 1, which says to lay the perfboard on the bench, then one step for each part in the order placed ("Put R1
-on the perfboard, its pins on the pads a22, a28."), then one for each solder trail; each part's `step` and each of its pins' `step` is that part's step.
+on the perfboard, its pins on the pads a22, a28."), then one for each solder trail and each jumper; each part's `step` and each of its pins' `step` is that part's step.
 Spark places a part by first fit: the first turn of 0, 90, 180 and 270 and the first pads, row by row, where every pin lies
 on a free pad, the body lies on the board and a pitch (9.6 px) from the body of every part placed before it. A part that fits
 nowhere stops the plan: exit 1, `problems`, `part_does_not_fit` (its subject is the part; the fix says to use a perfboard
@@ -147,20 +147,22 @@ with more room), with `holes`, `parts` and `joins` `null`. A part with no drawin
 `body_off_bounds` of the place check, on both kinds. With `--svg` the `view_box` and `svg` give the front face (58 KB for
 button-light on the FIT0193): the board's body, a circle for each of the 1004 holes, the row letters, every fifth column number
 and the rails' signs, each part's picture as its `g.part[data-part]` (a resistor at true scale by its pins, the others filling
-Wokwi's box) and a dot on each pin with `data-part` and `data-pin`, and each trail dashed and grey under the parts as a `g.trail[data-step]`, the only element with a `data-step`.
+Wokwi's box) and a dot on each pin with `data-part` and `data-pin`, each trail dashed and grey under the parts as a `g.trail[data-step]`, and each jumper dashed in its own colour (the breadboard palette's blue wire, `#1668c7`) after the trails as a `g.jumper[data-step]`. These two are the only elements with a `data-step`.
 
 The trails (P1501): each point of the circuit is joined by trails along neighbouring pads, one `joins` entry for each connection
 (a point of n ends has n-1), each with `kind`, `holes` from its start pad to the pad it meets, `ends` (the end it starts at and the end
 that owns the pad it meets) and `step`, the step that says it ("Solder a trail on the back face from pad d14 (LED1 A) to pad f21
-(R1 end 1), turning at pads d21."). Every join of a perfboard is on its back face, and the front view draws it dashed and grey. The `kind` is
+(R1 end 1), turning at pads d21."). Every join of a perfboard is on its back face, and the front view draws it faint and dashed, a trail grey and a jumper in its own colour. The `kind` is
 `bridge` for a signal trail of up to four pads (both end pads counted), solder only, and `bare-wire` for a longer one and for every
 ground, power or unknown trail: its step adds "Lay a tinned wire under it.". Every pin pad of every part is blocked, the board's unused pins
 included; a trail may run beside another point's pad and only a shared pad is refused. The router tries the points in the
 order of the permutations of the points' order, the first 120 of them (every order for five points or fewer, else only the
 orders that vary the last five points; the same input gives the same answer), keeps the first order that joins every connection
-and else the first that joins the most. Then the same-pins check runs on the trails and the contacts of the parts: an end with no
-trail is the problem `no_trail` (exit 1; the fix is an insulated wire on the back face, or a board with more room), the rest of
-the layout is drawn, and `joined_to_other` or `joined_to_unused` would be a fault of the router. Exit 0 means the parts are placed
+and else the first that joins the most. Then the same-pins check runs on the trails and the contacts of the parts: a connection
+that the trails cannot make is one more join of kind `jumper` (P1502): an insulated wire on the back face, from the joint at the
+pin pad of the open end to the joint at the nearest pin pad of an end that the point already holds (never a trail's pad), `holes`
+the two pads, `ends` the two ends, and its step says it ("Solder an insulated wire on the back face from the joint at pad d14 (LED1 A)
+to the joint at pad f21 (R1 end 1)."). It always exists, so no connection stays open, and `joined_to_other` or `joined_to_unused` would be a fault of the router. Exit 0 means the parts are placed
 and the trails join the points. The answer holds no `notes` entry and six `assumptions`: the pad kind and the rails' copper are not
 stated, a resistor's legs are bent to Wokwi's span of 6 pitches, a body's size is its drawing's box, not measured, a trail may run
 beside a pad of another point and that no blob of solder bridges them is not checked, and the bridge and bare-wire rule.

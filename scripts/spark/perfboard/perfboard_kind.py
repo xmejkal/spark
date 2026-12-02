@@ -15,7 +15,7 @@ from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
 from spark.layout.json_scene import JsonScene
-from spark.layout.layout_codes import NOT_JOINED, UNKNOWN_SURFACE, LayoutError
+from spark.layout.layout_codes import UNKNOWN_SURFACE, LayoutError
 from spark.layout.layout_edits import read_layout_edits
 from spark.layout.surface_kind import SurfaceKind
 from spark.perfboard import perfboard_codes as words
@@ -88,10 +88,10 @@ class PerfboardSurfaceKind(SurfaceKind):
 
     def findings(self, plan):
         """A plan that stopped: a problem when a part has no place (the board has no room), else could-not-run. Else one problem
-        for each end the trails join differently from the points: an end with no trail is `no_trail`, any other keeps its code."""
+        for each end the trails and jumpers join differently from the points, each with its own code. A connection with no way is a
+        jumper, so no end is left apart (P1502)."""
         if not plan.stopped:
-            return [Finding.of(PROBLEMS, found.subject, words.NO_TRAIL if found.code == NOT_JOINED else found.code, found.why)
-                    for found in plan.differs]
+            return [Finding.of(PROBLEMS, found.subject, found.code, found.why) for found in plan.differs]
         stopped = plan.stopped
         fix = words.PLAN_STOPPED_FIX
         if stopped.code == drawing.NO_DRAWING_FACT and stopped.record:

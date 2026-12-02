@@ -24,11 +24,10 @@ PART_STEP = "Put %s on the perfboard, its pins on the pads %s."
 #: The step of one trail: the pad and the end it starts at, the pad and the end it meets, and the pads where it turns (` , turning at pads d21`, or nothing for a straight one).
 TRAIL_STEP = "Solder a trail on the back face from pad %s (%s) to pad %s (%s)%s."
 TRAIL_TURNS = ", turning at pads %s"
+#: The step of one jumper (P1502): the pad and the end of its first joint, and of its second.
+JUMPER_STEP = "Solder an insulated wire on the back face from the joint at pad %s (%s) to the joint at pad %s (%s)."
 #: What a bare-wire trail adds to its step.
 BARE_WIRE_STEP = " Lay a tinned wire under it."
-#: A connection that no trail joins (a problem): the lattice had no way, and the fix is a wire by hand.
-NO_TRAIL = Code("no_trail", "an end of a point has no solder trail to the others: the pads leave no way",
-                "join the two ends by an insulated wire on the back face, from a joint of one to a joint of the other, or use a perfboard with more room")
 #: What the answer rests on that nobody has checked.
 ASSUMPTIONS = (
     "the pads are plain holes: the record does not say whether each is a solder pad or a bare hole",

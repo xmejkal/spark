@@ -4,19 +4,24 @@ board, with the parts on its pads when it is given any: its body, one circle for
 left, every fifth column number above and below, and a + and a - at each rail's ends. It draws at the surface's px, 9.6 px
 per 2.54 mm, as the breadboard does. A solder trail is on the back face and is drawn dashed and grey through the front face, under the
 parts, as a `g.trail[data-step]` of one polyline over its pads (P1501), which the viewer takes for a join and shows at its step
-(S4 draws the back face). Nothing else carries a `data-step`. Each part is a `g.part[data-part]`
+(S4 draws the back face). A jumper (P1502, the PO's choice B) is drawn the same way, faint and dashed, in its own colour, as a
+`g.jumper[data-step]` of one line from joint to joint, after the trails. Nothing else carries a `data-step`. Each part is a `g.part[data-part]`
 (`SvgPartPicture`, the breadboard's) and each pin has a dot with `data-part` and `data-pin`, which the viewer shows from its step.
 """
 
 import xml.etree.ElementTree as ElementTree
 
+from spark.breadboard.board_marks import BoardPalette
 from spark.breadboard.part_pictures import DATA_PART, DATA_PIN, DATA_STEP, SVG_NAMESPACE
 from spark.breadboard.pixels import round_px
 from spark.breadboard.svg_part import SvgPartPicture, svg_element, svg_tag
+from spark.layout.joins import JUMPER
 
 # --- MVP ---
 #: Value: the picture's colours: the `label` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
 COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "trail": "#c9c9c9"}
+#: The jumper's colour is the breadboard palette's blue wire (data/breadboards.json), the canvas's back-face jumper.
+COLORS["jumper"] = BoardPalette.load().colors["wires"]["blue"]
 
 
 class SvgPerfboardDiagram:
@@ -37,10 +42,10 @@ class SvgPerfboardDiagram:
         width, height = surface.body
         return (-self.MARGIN_PX, -self.MARGIN_PX, round_px(width + 2 * self.MARGIN_PX), round_px(height + 2 * self.MARGIN_PX))
 
-    def text(self, surface, parts=(), trails=()):
-        """The SVG of `surface` with `trails` (anything with `holes` and `step`, such as `trail_router.Trail`), each a dashed
-        polyline over its pads, and `parts`, each (PlacedPart, its part_px, its Picture): each part through `SvgPartPicture`
-        over the board and the trails, then a dot on each of its pins, keyed by `data-part` and `data-pin`. The same bytes for
+    def text(self, surface, parts=(), joins=()):
+        """The SVG of `surface` with `joins` (anything with `kind`, `holes` and `step`, such as `trail_router.Trail` and
+        `JumperWire`), each a dashed polyline over its pads, a trail grey and a jumper (kind `jumper`) in its own colour, and `parts`, each (PlacedPart, its part_px, its Picture): each part through `SvgPartPicture`
+        over the board and the joins, then a dot on each of its pins, keyed by `data-part` and `data-pin`. The same bytes for
         the same input."""
         ElementTree.register_namespace("", SVG_NAMESPACE)
         left, top, width, height = self.view_box(surface)
@@ -54,10 +59,11 @@ class SvgPerfboardDiagram:
             svg_element(holes, "circle", cx=hole.x, cy=hole.y, r=self.HOLE_PX)
         self._marks(root, surface)
         dashes = " ".join(str(round_px(one * surface.pitch)) for one in self.TRAIL_DASH_PITCHES)
-        for trail in trails:
-            group = svg_element(root, "g", **{"class": "trail", DATA_STEP: str(trail.step), "opacity": self.TRAIL_OPACITY})
-            svg_element(group, "polyline", points=" ".join("%s,%s" % (round_px(hole.x), round_px(hole.y)) for hole in trail.holes),
-                        fill="none", stroke=COLORS["trail"], **{"stroke-width": self.TRAIL_WIDTH_PITCHES * surface.pitch, "stroke-dasharray": dashes, "stroke-linejoin": "round"})
+        for join in sorted(joins, key=lambda one: one.kind == JUMPER):  # the jumpers last, a stable sort
+            name = "jumper" if join.kind == JUMPER else "trail"
+            group = svg_element(root, "g", **{"class": name, DATA_STEP: str(join.step), "opacity": self.TRAIL_OPACITY})
+            svg_element(group, "polyline", points=" ".join("%s,%s" % (round_px(hole.x), round_px(hole.y)) for hole in join.holes),
+                        fill="none", stroke=COLORS[name], **{"stroke-width": self.TRAIL_WIDTH_PITCHES * surface.pitch, "stroke-dasharray": dashes, "stroke-linejoin": "round"})
         for part, part_px, picture in parts:
             SvgPartPicture().draw(root, part, part_px, picture)
         for part, _, _ in parts:  # last, so no picture covers a pin

@@ -54,12 +54,6 @@
   "replace": "path = self._breadth_first(node, held) or self._straight(node, held)"
  },
  {
-  "file": "scripts/spark/perfboard/perfboard_kind.py",
-  "name": "P1501: the kind writes not_joined, not no_trail (test_perfboard_kind.TheCrowdedBoardTest)",
-  "find": "words.NO_TRAIL if found.code == NOT_JOINED else found.code",
-  "replace": "found.code"
- },
- {
   "file": "scripts/spark/perfboard/perfboard_planner.py",
   "name": "P1501: the planner numbers the trails from len(parts) + 1 (test_perfboard_kind.TheShowTest.test_the_surface_is_the_one_with_its_record_and_each_part_has_its_step_after_the_perfboard_s)",
   "find": "step=len(placed) + 1 + number",

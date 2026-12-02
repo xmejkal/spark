@@ -2,14 +2,15 @@
 The perfboard's solder trails (P1501 S3a): `PadLatticeJoinRouter`, a `JoinRouter` that joins each point's ends by trails along
 neighbouring pads of the board's lattice (`surface.pin_holes`). It runs the spike P1239's search exactly: the points in one
 order, each point's ends by the nearest first, each trail straight, with one bend, else by breadth first, and the orders in
-the sequence of the permutations of the points' order. `TrailFallback` is the seam for what the lattice cannot join (S3b).
+the sequence of the permutations of the points' order. `TrailFallback` is the seam for what the lattice cannot join, and `JumperFallback` (P1502 S3b) fills it with one
+insulated wire on the back face, from joint to joint.
 It imports the core and `spark.layout` only.
 """
 
 import collections
 import itertools
 
-from spark.layout.joins import BARE_WIRE, BRIDGE, JoinRouter
+from spark.layout.joins import BARE_WIRE, BRIDGE, JUMPER, JoinRouter
 
 # --- MVP ---
 #: Value: one point of the circuit as pads: its `kind` (bridge or bare-wire, from what it carries), the pin `holes` of its ends,
@@ -19,6 +20,10 @@ PointPads = collections.namedtuple("PointPads", "kind holes ends contacts", defa
 #: Value: one trail, its kind, the holes it runs through from its start pad to the met pad, the names of the two ends it joins
 #: (the one it starts at, and the owner of the met pad) and its `step`, None until the planner numbers it. A Join's shape.
 Trail = collections.namedtuple("Trail", "kind holes ends step", defaults=(None,))
+#: Value: one jumper (P1502 S3b), an insulated wire on the back face, soldered onto two joints, the pin pads of two of the
+#: point's ends. A Join's three names and `step`, None until the planner numbers it, as `Trail` has. Not the breadboard's
+#: `drawing.Jumper`.
+JumperWire = collections.namedtuple("JumperWire", "kind holes ends step", defaults=(None,))
 #: Result: one connection the lattice left open: the point, the pads the point `held` and the pads of the end `apart`.
 OpenConnection = collections.namedtuple("OpenConnection", "point held apart")
 
@@ -53,6 +58,27 @@ class TrailFallback:
         return ()
 
 
+def end_nodes(point):
+    """The pads of each end of `point`, in the end's order: its contact when it has one, else its pin pad."""
+    return [next((node for node in point.contacts if hole in node), (hole,)) for hole in point.holes]
+
+
+class JumperFallback(TrailFallback):
+    """
+    Strategy: one `JumperWire` for a connection the lattice left open, on the nearest pair of joints, the pin pads of the
+    point's ends, one on the open side (`apart`) and one on the side the point holds (`held`). A trail's pad is never a joint.
+    The pair with the least distance wins; a tie goes to the smaller (open cell, held cell). It starts at the open end, as a
+    trail does, and claims nothing, because both pads are pin pads that the ledger holds. Each side holds the pin pad of an
+    end, so it always gives one jumper.
+    """
+
+    def connect(self, point, held, apart, ledger):
+        joints = list(zip(point.holes, point.ends))
+        pairs = [(far, near) for far in joints if far[0] in apart for near in joints if near[0] in held]
+        far, near = min(pairs, key=lambda c: (distance(c[0][0].cell, c[1][0].cell), c[0][0].cell, c[1][0].cell))
+        return (JumperWire(JUMPER, (far[0], near[0]), (far[1], near[1])),)
+
+
 class OrderRun:
     """Service: one order of the points on one copy of the ledger. `run(points)` gives (trails, [OpenConnection])."""
 
@@ -69,23 +95,22 @@ class OrderRun:
             self._point(point, trails, opened)
         return trails, opened
 
-    def _nodes(self, point):
-        """The pads of each end, in the end's order: its contact when it has one, else its pin pad."""
-        return [next((node for node in point.contacts if hole in node), (hole,)) for hole in point.holes]
-
     def _point(self, point, trails, opened):
-        nodes = list(zip(point.ends, self._nodes(point)))
+        nodes = list(zip(point.ends, end_nodes(point)))
         owner = {hole.cell: nodes[0][0] for hole in nodes[0][1]}
         held = {hole.cell for hole in nodes[0][1]}
-        rest = nodes[1:]
+        rest, left = nodes[1:], set()  # `left`: the cells of the ends this point left open, which a jumper will join
         while rest:
             end = min(rest, key=lambda one: min(distance(hole.cell, cell) for hole in one[1] for cell in held))
             rest.remove(end)
             name, node = end
             if any(hole.cell in held for hole in node):
                 continue  # its pins are joined inside the part with a pad the point holds: no trail
+            if any(hole.cell in left for hole in node):
+                continue  # joined inside the part with an end already left open: the one jumper serves both
             path = self._straight(node, held) or self._breadth_first(node, held)
             if path is None:
+                left |= {hole.cell for hole in node}
                 opened.append(OpenConnection(point, frozenset(self.surface.cells[cell] for cell in held), frozenset(node)))
                 continue
             for cell in path[1:-1]:

@@ -1,0 +1,56 @@
+[
+ {
+  "file": "scripts/spark/perfboard/perfboard_planner.py",
+  "name": "P1502: the planner hands in no fallback (test_perfboard_kind.TheCrowdedBoardTest.test_a_connection_with_no_way_is_a_jumper_and_the_check_passes)",
+  "find": "self.router = router or PadLatticeJoinRouter(JumperFallback())",
+  "replace": "self.router = router or PadLatticeJoinRouter()"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1502: the pair is the first, not the nearest (test_trail_router.TheJumperFallbackTest.test_a_walled_end_gets_one_jumper_on_its_pad_and_the_nearest_held_pin_pad)",
+  "find": "far, near = min(pairs, key=lambda c: (distance(c[0][0].cell, c[1][0].cell), c[0][0].cell, c[1][0].cell))",
+  "replace": "far, near = pairs[0]"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1502: the distance leaves the pair's key, the smaller cell wins (test_trail_router.TheJumperFallbackTest.test_a_walled_end_gets_one_jumper_on_its_pad_and_the_nearest_held_pin_pad)",
+  "find": "key=lambda c: (distance(c[0][0].cell, c[1][0].cell), c[0][0].cell, c[1][0].cell)",
+  "replace": "key=lambda c: (c[0][0].cell, c[1][0].cell)"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1502: the tie key drops the cells, the first pair wins (test_trail_router.TheJumperFallbackTest.test_a_tie_takes_the_smaller_cells)",
+  "find": "key=lambda c: (distance(c[0][0].cell, c[1][0].cell), c[0][0].cell, c[1][0].cell)",
+  "replace": "key=lambda c: (distance(c[0][0].cell, c[1][0].cell),)"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_steps.py",
+  "name": "P1502: the step ignores the kind (test_perfboard_kind.TheCrowdedBoardTest.test_a_connection_with_no_way_is_a_jumper_and_the_check_passes)",
+  "find": "if join.kind == JUMPER:",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1502: the picture draws a jumper as a trail (test_svg_perfboard.TheJumpersTest.test_a_jumper_is_one_faint_dashed_line_from_joint_to_joint_with_its_step_and_its_colour)",
+  "find": "name = \"jumper\" if join.kind == JUMPER else \"trail\"",
+  "replace": "name = \"trail\""
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1502: the jumpers are not drawn after the trails (test_svg_perfboard.TheJumpersTest.test_a_jumper_comes_after_the_trails)",
+  "find": "key=lambda one: one.kind == JUMPER",
+  "replace": "key=lambda one: False"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1502: the key drops the open end's cell, the first leg wins (test_trail_router.TheJumperFallbackTest.test_a_tie_between_two_legs_of_the_open_end_takes_the_smaller_cell)",
+  "find": "key=lambda c: (distance(c[0][0].cell, c[1][0].cell), c[0][0].cell, c[1][0].cell)",
+  "replace": "key=lambda c: (distance(c[0][0].cell, c[1][0].cell), c[1][0].cell)"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1502: an end left open does not stop a later end of its contact, two jumpers (test_trail_router.TheJumperFallbackTest.test_two_ends_of_one_walled_in_contact_get_one_jumper)",
+  "find": "if any(hole.cell in left for hole in node):",
+  "replace": "if False:"
+ }
+]
