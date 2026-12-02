@@ -5,8 +5,8 @@ so a maker that needs a tool, a model or a service, or costs money, is one more 
 
     PictureMakerChain([StoredPictureMaker(), FramePictureMaker()]).first(request)  ->  MadePictureResult(candidate, declines)
 
-A part of a family (P1467 F1) is drawn by `FamilyPictureMaker` from a datasheet's cited facts, at true size, and its candidate
-holds the pins of its drawing.
+A part of a family (P1467 F1, F2) is drawn by `FamilyPictureMaker` from a datasheet's cited facts, at true size, and its
+candidate holds the pins of its drawing: a resistor with no record, a part whose record names its `family`.
 
 A picture is drawn in the part's frame (`part_shape`: the part from above, in mm), and spark draws the pads and their
 labels over any picture. The build's order is `BUILD_MAKERS`. It writes no file.
@@ -21,7 +21,7 @@ import collections
 import hashlib
 import math
 
-from spark.breadboard import family_drawings, part_pictures, part_shape
+from spark.breadboard import drawing, family_drawings, part_pictures, part_shape
 from spark.breadboard.feature_check import FeatureCheck
 from spark.breadboard.features_picture import FeaturesDrawing
 from spark.breadboard.picture_check import PictureCheck
@@ -180,8 +180,9 @@ FamilyChoice = collections.namedtuple("FamilyChoice", "family parameters")
 class FamilyPictureMaker(PartPictureMaker):
     """Strategy: spark's drawing of a part from its family (P1467 F1 #2093): a part with no record and a `value` is a
     resistor of the 1/4 W family (the circuit names no wattage, so `RESISTOR_FAMILY` is assumed, and its credit says so),
-    drawn at true size with its bands (`family_drawings`). It declines a part with a record (no record names a family yet),
-    one with no value, a family or drawing it lacks, a value the drawing cannot draw and a drawing that breaks
+    and a part whose record names its `family` ({id, parameters}, F2) is a part of that one, drawn at true size
+    (`family_drawings`), its pins named as the part's holes are (the record's Wokwi pin map). It declines a record that
+    names no family or a broken block, one with no value, a family or drawing it lacks, a value the drawing cannot draw and a drawing that breaks
     `PictureCheck`, so the build can always paste what it gives."""
 
     NAME = "family"
@@ -201,11 +202,15 @@ class FamilyPictureMaker(PartPictureMaker):
 
     def make(self, request):
         if request.record:
-            return Decline(self.NAME, "the record names no family", ())
-        value = (request.attrs or {}).get("value")
-        if value is None:
-            return Decline(self.NAME, "the part has no record and no resistance", ())
-        choice = FamilyChoice(self.RESISTOR_FAMILY, {"ohms": value})
+            block = request.record.get("family") if isinstance(request.record, dict) else None
+            if not (isinstance(block, dict) and isinstance(block.get("id"), str) and isinstance(block.get("parameters"), dict)):
+                return Decline(self.NAME, "the record names no family", ())
+            choice = FamilyChoice(block["id"], block["parameters"])
+        else:
+            value = (request.attrs or {}).get("value")
+            if value is None:
+                return Decline(self.NAME, "the part has no record and no resistance", ())
+            choice = FamilyChoice(self.RESISTOR_FAMILY, {"ohms": value})
         family = self.families.get(choice.family)
         if family is None:
             return Decline(self.NAME, "no family %s in data/part-families.json" % choice.family, ())
@@ -219,10 +224,16 @@ class FamilyPictureMaker(PartPictureMaker):
         if problems:
             return Decline(self.NAME, "the drawing breaks %s at %s" % problems[0][:2], ())
         picture = part_pictures.read_picture(text)
-        credit = ("spark's drawing of a %s ohm %s, from its datasheet %s. The circuit names no wattage or tolerance, so the "
-                  "family's 1/4 W and its %s tolerance band are assumed."
-                  % (value, family.title, next(iter(family.documents.values()))["version"], family.fact("tolerance_band")))
-        return PictureCandidate(picture.markup, picture.view_box, self.NAME, "near", credit, dict(shape.pins))
+        version = next(iter(family.documents.values()))["version"]
+        if request.record:
+            credit = "spark's drawing of %s as its family, %s, from its datasheet %s." % (request.record.get("id"), family.title, version)
+        else:
+            credit = ("spark's drawing of a %s ohm %s, from its datasheet %s. The circuit names no wattage or tolerance, so the "
+                      "family's 1/4 W and its %s tolerance band are assumed."
+                      % (value, family.title, version, family.fact("tolerance_band")))
+        names = drawing.wokwi_of(request.record).get("pins") or {}
+        return PictureCandidate(picture.markup, picture.view_box, self.NAME, "near", credit,
+                                {names.get(pin, pin): xy for pin, xy in shape.pins.items()})
 
 
 def _escaped(text):

@@ -1265,11 +1265,12 @@ class TheResistorIsDrawnAtTrueScaleTest(unittest.TestCase):
         cls.group = next(group for group in cls.root.findall("svg:g", NS) if group.get("data-part") == "R1" and group.get("class") == "part")
         cls.inner = next(child for child in cls.group if child.tag == "{%s}g" % NS["svg"])
 
-    def test_r1_is_placed_by_its_pins_at_3_78_px_per_mm_and_the_others_are_not(self):
+    def test_r1_is_placed_by_its_pins_at_3_78_px_per_mm_and_the_board_and_the_button_are_not(self):
         self.assertTrue(self.inner.get("transform").startswith("translate("), self.inner.get("transform"))
         self.assertIn("scale(3.78 3.78)", self.inner.get("transform"))
-        others = [group for group in self.root.findall("svg:g", NS) if group.get("class") == "part" and group is not self.group]
-        self.assertGreaterEqual(len(others), 3)
+        others = [group for group in self.root.findall("svg:g", NS)
+                  if group.get("class") == "part" and group.get("data-part") not in ("R1", "LedRed5mm")]
+        self.assertGreaterEqual(len(others), 2)
         for group in others:
             inner = next(child for child in group if child.tag == "{%s}g" % NS["svg"])
             self.assertNotIn("scale(3.78 3.78)", inner.get("transform") or "", group.get("data-part"))
@@ -1299,6 +1300,72 @@ class TheResistorIsDrawnAtTrueScaleTest(unittest.TestCase):
 
     def test_its_title_says_330_ohm(self):
         self.assertIn("330 ohm", self.group.findtext(".//svg:title", namespaces=NS))
+
+
+class TheLedIsDrawnAtTrueScaleTest(unittest.TestCase):
+    """P1467 F2 #2093: button-light-xiao as the build draws it: the LED is spark's drawing of the 5 mm LED of its record's
+    family (flange with its flat, a lens with a radial gradient), 96 px to the inch, each lead on its hole."""
+
+    @classmethod
+    def setUpClass(cls):
+        text, cls.layout = fixture_svg("button-light-xiao")
+        cls.root = ElementTree.fromstring(text)
+        cls.group = next(group for group in cls.root.findall("svg:g", NS) if group.get("data-part") == "LedRed5mm" and group.get("class") == "part")
+        cls.inner = next(child for child in cls.group if child.tag == "{%s}g" % NS["svg"])
+
+    def test_the_led_is_placed_by_its_pins_at_3_78_px_per_mm(self):
+        self.assertIn("scale(3.78 3.78)", self.inner.get("transform"))
+
+    def test_its_markup_is_the_family_makers_with_the_lens_filled_by_its_drawn_gradient(self):
+        from spark.breadboard import picture_makers
+        record = {"id": "led-red-5mm", "family": {"id": "led-round-5mm", "parameters": {"lens_color": "red"}}}
+        made = picture_makers.FamilyPictureMaker().make(picture_makers.PictureRequest(record, "breadboard-top", None, None))
+        expected = ElementTree.fromstring("<g xmlns='http://www.w3.org/2000/svg'>%s</g>" % made.markup)
+        shapes = lambda root: [(e.tag, e.get("r"), e.get("d"), e.get("x")) for e in root.iter() if e.tag.rsplit("}", 1)[-1] in ("circle", "path", "rect", "ellipse")]
+        self.assertEqual(shapes(self.inner), shapes(expected))
+        lens = next(self.inner.iter("{%s}circle" % NS["svg"]))
+        self.assertRegex(lens.get("fill"), r"^url\(#picture-[0-9a-f]{12}-lens\)$")
+
+    def test_the_root_holds_one_defs_as_its_first_child_with_one_lens_gradient(self):
+        defs = [child for child in self.root if child.tag == "{%s}defs" % NS["svg"]]
+        self.assertEqual(len(defs), 1)
+        self.assertIs(self.root[0], defs[0])
+        gradients = list(defs[0])
+        self.assertEqual(len(gradients), 1)
+        self.assertTrue(gradients[0].get("id").endswith("-lens"), gradients[0].get("id"))
+        self.assertTrue(lens_fill_names(self.inner, gradients[0].get("id")))
+
+    def test_pin_a_lands_within_a_millimetre_of_hole_18b_f_and_pin_c_of_17b_f(self):
+        from test_picture_transform import on_the_sheet
+        shape = part_shape_of_led()
+        move = re.match(r"translate\(([-\d.]+) ([-\d.]+)\) rotate\(([-\d.]+) ([-\d.]+) ([-\d.]+)\)", self.group.get("transform"))
+        left, top, turn, cx, cy = (float(number) for number in move.groups())
+        part = placed_part("x", left=left, top=top, rotate=int(turn))
+        dots = {dot.get("data-pin"): (float(dot.get("cx")), float(dot.get("cy"))) for dot in self.root.iter("{%s}circle" % NS["svg"])
+                if dot.get("data-part") == "LedRed5mm"}
+        self.assertEqual(set(dots), {"A", "C"})
+        # The holes the planner chose, in px: A in 18b.f and C (the cathode, K) in 17b.f, which lies 9.6 px to its left.
+        self.assertAlmostEqual(dots["A"][0] - dots["C"][0], 2.54 * 96 / 25.4, delta=0.5)
+        self.assertGreater(dots["A"][0], dots["C"][0])
+        for name, source in (("A", "A"), ("C", "K")):
+            x, y = shape.pins[source]
+            landed = on_the_sheet(self.inner.get("transform"), part, x, y, (cx, cy))
+            self.assertLess(math.hypot(landed[0] - dots[name][0], landed[1] - dots[name][1]) / (96 / 25.4), 1.0, name)
+
+    def test_its_title_names_the_kingbright_datasheet(self):
+        self.assertIn("Kingbright L-7113ID", self.group.findtext(".//svg:title", namespaces=NS))
+
+
+def lens_fill_names(inner, gradient_id):
+    """Whether a circle of `inner` is filled by the gradient `gradient_id`."""
+    return any(element.get("fill") == "url(#%s)" % gradient_id for element in inner.iter("{%s}circle" % NS["svg"]))
+
+
+def part_shape_of_led():
+    """The frame the LED's drawing is made in."""
+    from spark.breadboard import family_drawings
+    from spark.sourcing import part_families
+    return family_drawings.RoundLedDrawing().svg(part_families.read_families()["led-round-5mm"], {"lens_color": "red"})[1]
 
 
 def part_shape_of_family():
