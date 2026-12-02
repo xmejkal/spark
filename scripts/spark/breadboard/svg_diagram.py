@@ -19,7 +19,7 @@ from spark.breadboard.board_marks import BoardPalette
 from spark.breadboard.breadboard_scene import PAD_FREE, PAD_HELD, PAD_USED
 from spark.breadboard.pixels import round_px
 from spark.breadboard.part_captions import PartCaption
-from spark.breadboard.svg_part import SvgPartPicture, svg_element, svg_tag
+from spark.breadboard.svg_part import GradientDefinitions, SvgPartPicture, svg_element, svg_tag
 from spark.breadboard.wire_pills import WIRE_SIZES_PX
 
 #: Value: what the dot on a part's pin says, its fill and the legend's words (P949, the praised page's colours), by the
@@ -94,7 +94,8 @@ class SvgBreadboardDiagram:
     number, and holds its pill; each part's group, its caption, its pad labels and its pin dots carry
     `data-part`, its id, so a player finds them (P949, P1404), and each pin dot also `data-pin`, its pin (P1464); a key is never an `id`. The caption, the labels and the
     dots are keyed one by one, not put in one group per part, because they are drawn after the wires so that no wire
-    covers a pin: a group per part would change the draw order (P1404).
+    covers a pin: a group per part would change the draw order (P1404). A picture's gradients stand once in the root's one `<defs>`,
+    under their drawn ids (`GradientDefinitions`, P1450 L2).
     """
 
     FILE_NAME = "breadboard.svg"
@@ -134,8 +135,9 @@ class SvgBreadboardDiagram:
                                                    "font-family": self.FONT})
         svg_element(root, "rect", x=left, y=top, width=width, height=height, fill=self.palette.colors["page"])
         BoardBackground(self.palette).draw(root, scene.marks)
+        gradients = GradientDefinitions(root)
         for part in scene.parts:
-            self._part(root, part.part, layout.geometry, part.picture)
+            self._part(root, part.part, layout.geometry, part.picture, gradients)
         self._wires(root, scene)
         for part in scene.parts:
             self._label(root, part, layout.geometry, scene.marks.sizes)  # last, so no wire or other part covers a pin
@@ -166,8 +168,8 @@ class SvgBreadboardDiagram:
             svg_element(root, "text", line, x=corner[0], y=corner[1] - 4 - self.NOTE_PX * (len(notes) - 1 - index),
                      fill=colors["grid_text"], **{"class": "note", "font-size": sizes["note"]})
 
-    def _part(self, root, part, geometry, picture):
-        self.part_picture.draw(root, part, geometry.part(part.type), picture)
+    def _part(self, root, part, geometry, picture, gradients):
+        self.part_picture.draw(root, part, geometry.part(part.type), picture, gradients)
 
     def _pad_labels(self, root, part, part_px, sizes):
         """A ScenePart's pad labels (P412, P945), each where the scene placed it, with a dashed ring on a doubtful pad,

@@ -4,7 +4,7 @@ side by side, each a `g[data-face]` (`BoardFace` places an x on its face): the f
 left to right. Each face has its body, one circle for each of its holes (the pads a1 to z36 and the rail holes), the row letters a to z, every
 fifth column number above and below, and a + and a - at each rail's ends, under a label. It draws at the surface's px, 9.6 px per 2.54 mm, as
 the breadboard does. The front face has the parts on its pads when it is given any, each a `g.part[data-part]` (`SvgPartPicture`, the
-breadboard's), and each pin has a dot with `data-part` and `data-pin`, which the viewer shows from its step. A solder trail is on the back face and is
+breadboard's; its gradients stand in the root's one `<defs>`, `GradientDefinitions`, P1450 L2), and each pin has a dot with `data-part` and `data-pin`, which the viewer shows from its step. A solder trail is on the back face and is
 drawn dashed and grey through the front face, under the parts, as a `g.trail[data-step]` of one polyline over its pads (P1501), which the viewer takes for
 a join and shows at its step. A jumper (P1502, the PO's choice B) is drawn the same way on the front face, faint and dashed, in its own colour, as a
 `g.jumper[data-step]` of one line from joint to joint, after the trails. The back face draws each join itself, with the same step: a trail as solid
@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from spark.breadboard.board_marks import BoardPalette
 from spark.breadboard.part_pictures import DATA_PART, DATA_PIN, DATA_STEP, SVG_NAMESPACE
 from spark.breadboard.pixels import round_px
-from spark.breadboard.svg_part import SvgPartPicture, svg_element, svg_tag
+from spark.breadboard.svg_part import GradientDefinitions, SvgPartPicture, svg_element, svg_tag
 from spark.layout.joins import JUMPER
 from spark.perfboard import perfboard_codes as words
 
@@ -102,10 +102,11 @@ class SvgPerfboardDiagram:
                                                    "viewBox": "%s %s %s %s" % (left, top, width, height)})
         svg_element(root, "rect", x=left, y=top, width=width, height=height, fill=COLORS["page"])
         front, back = self.faces(surface)
+        gradients = GradientDefinitions(root)
         group = self._face(root, surface, front)
         self._joins(group, surface, joins, front)
         for part, part_px, picture in parts:
-            SvgPartPicture().draw(group, part, part_px, picture)
+            SvgPartPicture().draw(group, part, part_px, picture, gradients)
         self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": self.PIN_EDGE_PX})  # last, so no picture covers a pin
         group = self._face(root, surface, back)
         self._joins(group, surface, joins, back, lambda: self._pins(group, parts, back, r=self.JOINT_PX, fill=COLORS["solder"],
