@@ -15,6 +15,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401
+import breadboard_numbers  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -244,6 +245,25 @@ class TheRoutesTest(unittest.TestCase):
         self.assertEqual({fixture: routing.expanded for fixture, (_, _, routing) in self.routed.items()},
                          {"walk-c6": 133191, "button-light-xiao": 20111, "button-light": 12497, "epaper": 241253,
                           "wake-button": 412})
+
+
+class TheNumbersTest(unittest.TestCase):
+    """Today's numbers of the five fixtures (P1559, seen on main 62f158ae): the table that a move of the search must not
+    change. The wire px are the Manhattan pieces of each drawn path."""
+
+    NUMBERS = {
+        "walk-c6": ((54, 8, [7, 10, 11], 6019), 133191),
+        "button-light-xiao": ((20, 4, [], 1344), 20111),
+        "button-light": ((20, 4, [], 970), 12497),
+        "epaper": ((52, 8, [5, 6, 11, 12], 4061), 241253),
+        "wake-button": ((16, 4, [], 643), 412),
+    }
+
+    def test_the_numbers_of_each_fixture_are_pinned(self):
+        routed_ones = {fixture: routed(fixture)[2] for fixture in FIXTURES}
+        self.assertEqual({fixture: (tuple(breadboard_numbers.numbers_of(routing)), routing.expanded, routing.cut_short)
+                          for fixture, routing in routed_ones.items()},
+                         {fixture: (numbers, expanded, 0) for fixture, (numbers, expanded) in self.NUMBERS.items()})
 
 
 class TheEstimateTest(unittest.TestCase):
