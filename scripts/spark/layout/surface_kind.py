@@ -19,6 +19,12 @@ SCHEMA = 1
 SurfaceRef = collections.namedtuple("SurfaceRef", "id kind record")
 
 
+#: Value: one setting of a kind (P1523): its `name` (the flag is `--NAME`, and P1194's key is `<kind>-NAME`), the `members` it
+#: takes, its `default` member and what it `means`. A kind lists its settings in `settings`; `show-layout` and `edit-layout`
+#: build a flag for each from every kind's list, so a setting is declared once, here, and no frontend repeats it.
+Setting = collections.namedtuple("Setting", "name members default means")
+
+
 class SurfaceKind:
     """
     Strategy: one sort of board of holes, as show-layout reads it. `name` is its `surface.kind` (and the surface id a
@@ -31,9 +37,16 @@ class SurfaceKind:
     `all_holes`, and `view_box` and `svg` only with `svg`; `holes`, `parts` and `joins` are None when the plan stopped.
     `findings(plan)` gives the plan's Findings, and `notes(plan)` the envelope's notes, each a dict with `subject`,
     `code` and `sentence`. `refused_edits(plan)` gives {part: Finding} of each layout edit the plan did not keep.
+    `settings` lists the kind's `Setting`s (none by default), and `with_settings(chosen)` gives the kind that plans with
+    `chosen`, {setting name: member}, the kind itself when it holds no setting (a kind never ignores a name it has no setting
+    for: the caller refuses that first).
     """
 
     name = None
+    settings = ()
+
+    def with_settings(self, chosen):
+        return self
 
     @classmethod
     def accepts(cls, record):

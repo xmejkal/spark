@@ -29,7 +29,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import layout  # noqa: E402
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.layout import surface_kind  # noqa: E402
-from spark.layout.edit_layout import save  # noqa: E402
+from spark.core.codes import BAD_ARGUMENT  # noqa: E402
+from spark.core.errors import SparkError  # noqa: E402
+from spark.layout.edit_layout import EditLayout, save  # noqa: E402
+from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.layout.kind_for import SURFACE_KINDS, surface_of  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, PartEdit, SurfaceEdits  # noqa: E402
 from spark.layout.surface_kind import SurfaceRef  # noqa: E402
@@ -307,6 +310,96 @@ class TheCrowdedBoardTest(unittest.TestCase):
                          {"number": 10, "words": "Solder an insulated wire on the back face from the joint at pad a25 "
                                                  "(TactileButton A) to the joint at pad j18 (board D3)."})
         self.assertEqual(len(self.envelope["data"]["parts"]), 4)
+
+
+class TheTrailSpacingTest(unittest.TestCase):
+    """P1523: the setting `perfboard-trail-spacing` reaches a person as `--trail-spacing` on show-layout and edit-layout, for one
+    run, declared once in the kind's `settings`: strict gives another plan than the default, a breadboard refuses the flag."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = project_with_a_perfboard()
+
+    def show(self, *flags, surface="perfboard"):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", surface, "--json", *flags])
+        return code, json.loads(out)
+
+    def test_the_kind_declares_the_setting_with_its_members_and_default_and_a_breadboard_declares_none(self):
+        setting, = PerfboardSurfaceKind.settings
+        self.assertEqual((setting.name, setting.members, setting.default), ("trail-spacing", ("close", "one-free-pad", "strict"), "one-free-pad"))
+        self.assertEqual(SURFACE_KINDS["breadboard"].settings, ())
+        self.assertIs(SURFACE_KINDS["breadboard"]().with_settings({}).__class__, SURFACE_KINDS["breadboard"])
+
+    def test_the_flag_is_built_from_the_declaration_on_both_verbs_and_takes_the_three_members(self):
+        for operation in (ShowLayout, EditLayout):
+            with self.subTest(operation.name):
+                flag, = [one for one in operation.arguments if one.flags == ("--trail-spacing",)]
+                self.assertEqual((flag.dest, flag.choices, flag.default), ("trail_spacing", ("close", "one-free-pad", "strict"), None))
+
+    def test_strict_gives_another_plan_than_the_default_one_jumper_no_tight_pad_and_its_own_note(self):
+        _, default = self.show()
+        code, strict = self.show("--trail-spacing", "strict")
+        self.assertEqual((code, strict["status"], strict["problems"]), (0, "ok", []))
+        self.assertEqual([join["kind"] for join in default["data"]["joins"]], ["bare-wire"] * 5)
+        self.assertEqual([join["kind"] for join in strict["data"]["joins"]], ["bare-wire"] * 4 + ["jumper"])
+        self.assertEqual(strict["notes"], [{"subject": "perfboard", "code": "trail_spacing", "sentence":
+                         "Strict spacing leaves 1 connection to an insulated wire; the solder trails are 130 pitches long, the wires not counted."}])
+        self.assertEqual([join["tight"] for join in strict["data"]["joins"]], [[]] * 5)
+
+    def test_one_free_pad_is_the_default_and_close_leaves_more_tight_pads(self):
+        _, default = self.show()
+        _, named = self.show("--trail-spacing", "one-free-pad")
+        _, close = self.show("--trail-spacing", "close")
+        self.assertEqual(default["data"], named["data"])
+        self.assertIn("4 tight pads", default["notes"][0]["sentence"])
+        self.assertIn("25 tight pads", close["notes"][0]["sentence"])
+
+    def test_a_breadboard_refuses_the_flag_by_name_and_does_not_ignore_it(self):
+        code, refused = self.show("--trail-spacing", "strict", surface="breadboard")
+        self.assertEqual((code, refused["status"], refused["data"]), (2, "could-not-run", None))
+        self.assertEqual(refused["unchecked"][0]["code"], "bad_argument")
+        self.assertIn("--trail-spacing is no setting of a breadboard", refused["unchecked"][0]["sentence"])
+        self.assertIn("perfboard", refused["unchecked"][0]["fix"])
+
+    def test_a_member_that_is_none_is_refused_with_the_three_names(self):
+        with self.assertRaises(SparkError) as refused:
+            PerfboardSurfaceKind().with_settings({"trail-spacing": "tight"})
+        self.assertEqual(refused.exception.code, BAD_ARGUMENT)
+        self.assertEqual(refused.exception.fix, "give --trail-spacing one of: close, one-free-pad, strict")
+
+    def test_the_cli_refuses_a_member_that_is_none(self):
+        _, _, error = run_cli_failing(["show", "--project", str(self.project), "--surface", "perfboard", "--trail-spacing", "tight"])
+        self.assertIn("invalid choice", error)
+
+    def test_edit_layout_carries_the_flag_in_its_write_and_in_its_show_next_step(self):
+        code, out, _ = run_cli(["edit", "--project", str(self.project), "--surface", "perfboard", "--clear", "--dry-run",
+                                "--trail-spacing", "strict", "--json"])
+        write, = json.loads(out)["next"]
+        self.assertEqual((code, write["argv"][-3:]), (0, ["--trail-spacing", "strict", "--clear"]))
+        copy = project_with_a_perfboard()
+        code, out, _ = run_cli(["edit", "--project", str(copy), "--surface", "perfboard", "--clear", "--trail-spacing", "strict", "--json"])
+        shown = json.loads(out)["next"][0]
+        self.assertEqual((code, shown["op"], shown["argv"][-2:]), (0, "show-layout", ["--trail-spacing", "strict"]))
+
+    def test_edit_layout_without_the_flag_adds_none_to_its_next_steps(self):
+        code, out, _ = run_cli(["edit", "--project", str(self.project), "--surface", "perfboard", "--clear", "--dry-run", "--json"])
+        self.assertNotIn("--trail-spacing", json.loads(out)["next"][0]["argv"])
+
+    def test_the_help_says_what_the_flag_does_and_that_a_breadboard_refuses_it(self):
+        _, out, _ = run_cli_failing(["show", "--help"])
+        self.assertIn("--trail-spacing MEMBER", out)
+        self.assertIn("one-free-pad", out)
+
+
+def run_cli_failing(argv):
+    """(code, stdout, stderr) of a run that may exit through argparse (a --help or a bad choice), with the code of its SystemExit."""
+    out, err = io.StringIO(), io.StringIO()
+    with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = layout.main(argv)
+        except SystemExit as stopped:
+            code = stopped.code
+    return code, out.getvalue(), err.getvalue()
 
 
 class TheStoppedPlanTest(unittest.TestCase):

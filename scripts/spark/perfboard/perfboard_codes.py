@@ -47,6 +47,16 @@ UNDER_PART_STEP = " It runs under %s."
 #: The plan's note of the tight pads (code `tight_pads`): how many, and the steps that name them.
 TIGHT_PADS_NOTE = "%d tight %s, in %s %s: each step names the pad to solder small and check for a bridge."
 TIGHT_PADS_CODE = "tight_pads"
+#: The setting `perfboard-trail-spacing` (P1523): what it means, for the flag's help, and the note of `strict` that leaves a jumper
+#: (code `trail_spacing`): the connections left to an insulated wire, and the length of the solder trails, the wires not counted.
+TRAIL_SPACING_MEANS = ("How far the solder trails keep from another net's trail and pins: close lets them lie beside, "
+                       "one-free-pad keeps a free pad between where it can, strict never lets one lie beside and may leave "
+                       "an insulated wire.")
+#: The fix of a spacing that is no member: the three names.
+SPACING_FIX = "give --trail-spacing one of: %s"
+STRICT_NOTE = "Strict spacing leaves %d %s to an insulated wire; the solder trails are %d pitches long, the wires not counted."
+TRAIL_SPACING_CODE = "trail_spacing"
+CONNECTION_WORD, CONNECTIONS_WORD = "connection", "connections"
 #: The words of a list of step numbers: "7", "7 and 9", "7, 8 and 9".
 STEP_ONE_WORD, STEPS_WORD = "step", "steps"
 PAD_WORD, PADS_WORD = "pad", "pads"
