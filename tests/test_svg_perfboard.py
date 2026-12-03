@@ -499,8 +499,6 @@ class TheJumpersTest(unittest.TestCase):
         self.assertLess(joint, tip)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 def without_colour():
@@ -578,7 +576,7 @@ class TheOutlineTest(unittest.TestCase):
     def outlines(group):
         return [child for child in group if child.tag == NS + "rect"]
 
-    def test_the_board_is_outlined_and_the_parts_placed_by_their_pins_are_not(self):
+    def test_the_board_is_outlined_and_the_parts_not_drawn_from_a_record_are_not(self):
         _, groups = self.groups()
         self.assertEqual(sorted(name for name, group in groups.items() if self.outlines(group)), ["board"])
 
@@ -629,3 +627,7 @@ class TheOutlineTest(unittest.TestCase):
         surface = PerfboardSurfaceMaker().make(without_colour())
         _, groups = self.groups(surface)
         self.assertEqual([name for name, group in groups.items() if self.outlines(group)], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
