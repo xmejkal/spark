@@ -12,7 +12,8 @@ from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.breadboard.spacing import BodyBox, covered_px, rotate
 from spark.layout.json_scene import SceneLayout
 from spark.layout.layout_codes import LayoutError
-from spark.layout.placement import NotHereResult, Place, PlaceRules, claim_place, legal_places
+from spark.layout.layout_edits import EditKeepingPartPlacement, PartEditRules, PlanFootprints
+from spark.layout.placement import NotHereResult, PartPlacement, Place, PlaceRules, claim_place, legal_places
 from spark.layout.surface import HoleLedger
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.perfboard_surface import PITCH_PX
@@ -76,26 +77,107 @@ def lattice_router(spacing=None):
     return PadLatticeJoinRouter(JumperFallback(), search=WeightedTrailSearch(spacing) if spacing else None)
 
 
-class PerfboardPlanner:
+def perfboard_check(surface, part_px, bodies):
+    """The perfboard's rules of a place, the one list that first fit and an edit are both held to: the whole body on the board,
+    and a pitch from every body of `bodies` (the boxes of the parts placed or kept so far, which the caller fills)."""
+    return PlaceRules((BodyOnBoard(surface, part_px), BodiesApart(part_px, bodies)))
+
+
+class PerfboardFirstFitPartPlacement(PartPlacement):
     """
-    Service: each part of a build on the pads of a perfboard, by first fit, and each point of the circuit joined by trails.
-    `plan(surface, geometry, catalog, points=())` gives a `SceneLayout` of `surface`, the parts as `PlacedPart`s in the
-    catalog's order (the board, the modules, the resistors) and the trails of `router` (a `JoinRouter`, the pad lattice's by
-    default) for `points` (`wiring_steps.StepPoint`s), numbered from `len(parts) + 2`, after the step of the board and of each
-    part. With no points it plans no trail. A LayoutError with a code stops it: `no_drawing_fact` for a part with no drawing,
-    which it checks first, before it places any, `no_pin_position` for a pin the geometry does not know, `part_does_not_fit`
-    for a part with no place, `not_drawn_yet` for a point with a supply from off the board. The search order sets the bytes of
-    every layout and fixture: for each part, the turns in the order of TURNS_DEGREES, and in each turn the pads row by row, a
-    row from its first column, the part's first pin on the pad; the first place that the library's four checks, `BodyOnBoard`
-    and `BodiesApart` pass is taken.
+    Strategy: the first turn and the first pads, that the library's four checks, `BodyOnBoard` and `BodiesApart` pass: for each
+    part the turns in the order of TURNS_DEGREES, and in each turn the pads row by row, a row from its first column, the part's
+    first pin on the pad. `place` claims the place and gives the PlacedPart, and its box joins `bodies`, the boxes of the parts
+    placed before it, which `BodiesApart` reads. It stops with `part_does_not_fit` for a part with no place.
     """
 
     TURNS_DEGREES = (0, 90, 180, 270)
 
+    def __init__(self, surface, geometry, bodies):
+        self.surface, self.geometry, self.bodies = surface, geometry, bodies
+        self.footprints = BreadboardFootprints(geometry)
+
+    def place(self, part_id, drawn, ledger, after=0, pinned=None):
+        part_px = self.geometry.part(drawn.type)
+        check = perfboard_check(self.surface, part_px, self.bodies)
+        anchor = next(iter(part_px["pins"]))
+        places = (Place(anchor, hole, turn) for turn in self.TURNS_DEGREES for hole in self.surface.pin_holes)
+        found = next(legal_places(self.footprints.of(drawn.type), places, ledger, check), None)
+        if found is None:
+            raise LayoutError("%s does not fit on the perfboard" % part_id, words.PART_DOES_NOT_FIT, part_id)
+        claim_place(ledger, part_id, found)
+        part = placed_part(part_id, drawn, part_px, found)
+        self.bodies.append(BodyBox.of(part, part_px))
+        return part
+
+
+def first_fit_placement(surface, geometry):
+    """The planner's default placement for one plan: first fit, with no body placed yet (`placement_for` of `PerfboardPlanner.plan`)."""
+    return PerfboardFirstFitPartPlacement(surface, geometry, [])
+
+
+class PerfboardPartEditRules(PartEditRules):
+    """
+    Strategy: what the perfboard asks of a part edit: any part may be kept (a resistor too: its legs are bent to a span of whole
+    pitches, so its pads are known with no plan), the rules are `perfboard_check`, and a kept part's box joins `bodies`, so the parts
+    that come after it, and the edits claimed after it, keep a pitch from it.
+    """
+
+    def __init__(self, surface, geometry, catalog, bodies):
+        self.surface, self.geometry, self.catalog, self.bodies = surface, geometry, catalog, bodies
+        self.footprints = PlanFootprints(catalog, BreadboardFootprints(geometry))
+
+    def check(self, part):
+        return perfboard_check(self.surface, self.geometry.part(self.catalog[part].type), self.bodies)
+
+    def placed(self, part, holes):
+        drawn = self.catalog[part]
+        part_px = self.geometry.part(drawn.type)
+        kept = placed_part(part, drawn, part_px, holes)
+        self.bodies.append(BodyBox.of(kept, part_px))
+        return kept
+
+
+class KeptEditsPlacementFor:
+    """
+    Value: the `placement_for` of a plan that keeps `edits` (PartEdits) of `catalog`: it makes the plan's first fit and the Decorator
+    of the edits over it, sharing one list of bodies, and holds the Decorator as `made`, whose `refused` the caller reads after the plan.
+    """
+
+    def __init__(self, edits, catalog):
+        self.edits, self.catalog, self.made = tuple(edits), catalog, None
+
+    def __call__(self, surface, geometry):
+        bodies = []
+        first_fit = PerfboardFirstFitPartPlacement(surface, geometry, bodies)
+        rules = PerfboardPartEditRules(surface, geometry, self.catalog, bodies)
+        self.made = EditKeepingPartPlacement(first_fit, self.edits, rules)
+        return self.made
+
+    @property
+    def refused(self):
+        """{part: NotHereResult} of each edit the plan did not keep; {} before a plan is made."""
+        return dict(self.made.refused) if self.made else {}
+
+
+class PerfboardPlanner:
+    """
+    Service: each part of a build on the pads of a perfboard, by a `PartPlacement` (first fit), and each point of the circuit joined by trails.
+    `plan(surface, geometry, catalog, points=(), placement_for=None)` gives a `SceneLayout` of `surface`, the parts as `PlacedPart`s in the
+    catalog's order (the board, the modules, the resistors) and the trails of `router` (a `JoinRouter`, the pad lattice's by
+    default) for `points` (`wiring_steps.StepPoint`s), numbered from `len(parts) + 2`, after the step of the board and of each
+    part. With no points it plans no trail. A LayoutError with a code stops it: `no_drawing_fact` for a part with no drawing,
+    which it checks first, before it places any, `no_pin_position` for a pin the geometry does not know, `part_does_not_fit`
+    for a part with no place, `not_drawn_yet` for a point with a supply from off the board. `placement_for(surface, geometry)`
+    makes the plan's PartPlacement (the geometry is the surface's), so a plan on another surface makes its own: the planner calls its
+    `reserve_first` once, then its `place` for each part in the catalog's order. The search order sets the bytes of every layout
+    and fixture (`PerfboardFirstFitPartPlacement`).
+    """
+
     def __init__(self, router=None):
         self.router = router or lattice_router()
 
-    def plan(self, surface, geometry, catalog, points=()):
+    def plan(self, surface, geometry, catalog, points=(), placement_for=None):
         geometry = geometry.with_surface(surface)
         for component in catalog.undrawn:
             drawn_part(component, catalog)  # raises: nothing says how to draw it, and no part is placed before it is known
@@ -103,20 +185,12 @@ class PerfboardPlanner:
             if point.supply:
                 raise LayoutError("the %s supply comes from off the board, and a supply is not drawn yet" % point.supply,
                                   NOT_DRAWN_YET, point.supply)
-        ledger, footprints, bodies, placed = HoleLedger(surface), BreadboardFootprints(geometry), [], []
+        ledger, placed = HoleLedger(surface), []
+        placement = (placement_for or first_fit_placement)(surface, geometry)
+        placement.reserve_first(ledger)
         for component, drawn in catalog.items():
-            part_px = geometry.part(drawn.type)
-            refuse_unknown_pins(drawn, part_px)
-            check = PlaceRules((BodyOnBoard(surface, part_px), BodiesApart(part_px, bodies)))
-            anchor = next(iter(part_px["pins"]))
-            places = (Place(anchor, hole, turn) for turn in self.TURNS_DEGREES for hole in surface.pin_holes)
-            found = next(legal_places(footprints.of(drawn.type), places, ledger, check), None)
-            if found is None:
-                raise LayoutError("%s does not fit on the perfboard" % component, words.PART_DOES_NOT_FIT, component)
-            claim_place(ledger, component, found)
-            part = placed_part(component, drawn, part_px, found)
-            bodies.append(BodyBox.of(part, part_px))
-            placed.append(part)
+            refuse_unknown_pins(drawn, geometry.part(drawn.type))
+            placed.append(placement.place(component, drawn, ledger))
         return SceneLayout(surface, tuple(placed), self._trails(surface, geometry, catalog, points, placed))
 
     def _trails(self, surface, geometry, catalog, points, placed):

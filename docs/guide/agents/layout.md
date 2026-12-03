@@ -79,9 +79,10 @@ python3 scripts/layout.py edit --project . --clear --part TactileButton --dry-ru
 A move needs `--part`, `--pin` and `--hole` (`--turn` 0, 90, 180 or 270, default 0). `--clear --part` puts one part
 back in spark's place, `--clear` alone every part. Run with `--dry-run` first: it reads only, and `next[0]` is the
 exact write, the same values with no `--dry-run` (`needs_yes` false). After a write, `next[0]` is `show-layout` (it reads the layout record, so its picture and data hold the edit at once, and
-spark's MCP server serves it) and `next[1]` is the build, which the MCP server does not serve; `notes` says "show-layout
+spark's MCP server serves it). On a breadboard `next[1]` is the build, which the MCP server does not serve, and `notes` says "show-layout
 draws this edit already; the sheet's files (breadboard.md, breadboard.svg and the Wokwi diagram) are not rebuilt until the
-build runs". It plans twice, without and with the edit, 0.8 s on walk-c6.
+build runs". On a perfboard no build draws the board (show-layout is all that draws it): `show-layout` is the only next step, there is no such note, and
+the status line leaves out "the next build draws the sheet" (`SurfaceKind.rebuild_notes`). It plans twice, without and with the edit, 0.8 s on walk-c6.
 
 `data` holds `scene` (the scene above, with the edit when it stands, else the scene before), `edit` (the values),
 `changed` (`{parts: [{id, before, after}], joins: [{step, ends, before, after}]}`, the hole names of each part and join
@@ -103,8 +104,8 @@ clear, and the three record codes. Edits are claimed before spark's own parts, s
 older edit.
 
 A refusal of `edit-layout` says "this edit is refused and the layout record is unchanged:" and the fix, since an earlier
-edit of the part stays kept. For `hole_unknown` the fix names the rows (`a` to `e` on the top half `t`, `f` to `j` on the
-bottom half `b`), and ends with a hole that is free and that the plan keeps for the pin (the nearest in column to the
+edit of the part stays kept. For `hole_unknown` the fix names the holes the surface takes (`Surface.hole_words`): on a breadboard the rows (`a` to `e` on the top half `t`, `f` to `j` on the
+bottom half `b`), on a perfboard its pads ("the pads are a1 to z36: rows a to z from the top, columns 1 to 36"; a rail hole takes no pin, so no rail is named), and on a breadboard it ends with a hole that is free and that the plan keeps for the pin (the nearest in column to the
 hole named, at most six tried; each try is a whole plan of the layout, so a refused `hole_unknown` plans up to seven times, `MOST_TRIES` in `edit_layout.py`): `... 18b.e is none; the rows are a to e on the top half t and f to j on the bottom half b;
 18b.i is free and the plan keeps it for pin A`. A rebuild's note keeps "your layout edit is not kept, so spark placed
 it:", which is true there.
@@ -168,6 +169,15 @@ to the joint at pad f21 (R1 end 1)."). It always exists, so no connection stays 
 and the trails join the points. The answer holds a `tight_pads` note when a trail leaves a tight pad ("4 tight pads, in steps 8 and 10: ..."), and six `assumptions` (seven when the board is drawn green because its record states no `board_colour`, one spark cannot read, or one it has no look for): the pad kind and the rails' copper are not
 stated, a resistor's legs are bent to Wokwi's span of 6 pitches, a body's size is its drawing's box, not measured, a trail keeps one free pad from another net's trail where it can and a step names each tight pad that it cannot, that no blob of solder bridges two pads is not checked, and the bridge and bare-wire rule.
 `--trail-spacing close|one-free-pad|strict` (a perfboard's setting `perfboard-trail-spacing`, for this run only: nothing is written to the layout record) picks how far trails keep from another net: `strict` never lets a pad lie beside another net's trail or pin, and when it leaves a connection to a jumper a `trail_spacing` note says how many and how long the trails are (its jumper not counted). `edit-layout` takes it too and repeats it in its next steps; it plans twice, so on a perfboard it takes about 0.85 s (show-layout about 0.4 s; measured on button-light after the speed step). A breadboard refuses the flag (`bad_argument`, exit 2), never ignores it.
-A point with a supply from off the board stops the plan with `not_drawn_yet` (exit 2). `edit-layout` on a perfboard is refused (`edit_not_kept`, exit 1) and writes
-nothing, and a kept edit of a perfboard shows `kept` false in `edits` (null when the plan stopped). A perfboard entry in the record does not stop the
+A point with a supply from off the board stops the plan with `not_drawn_yet` (exit 2).
+
+A perfboard keeps a part edit (P1527): `edit-layout --surface perfboard --part TactileButton --pin 1.l --hole k20` holds the part with pin `1.l` on pad `k20`, any part
+and a resistor too, and the planner places the rest around it and routes the trails around it: on button-light the LED goes to d14 and d15, R1 to a18 and a24, and the five
+connections are joined (four bare wires and one jumper) with the same-pins check passing. The edit goes through the one place check: a refused edit is `kept` false
+in `edits` with its own code (`hole_taken` "k20 holds TactileButton 1.l", `body_off_bounds` when its body lies off the board or within one pitch of a body kept before it,
+`pin_off_hole`, `hole_unknown` (a rail hole too: its fix says a rail hole takes no pin), `pin_unknown`, `part_not_in_plan`), and first fit places the part (show-layout's exit stays 0, and its `notes` hold one entry for each edit not kept, with that code and the sentence "your layout edit is not kept, so spark placed it: ..."); `edit-layout` refuses it with that code and writes
+nothing. Edits are claimed in the record's order, before spark's own parts, so an edit loses a pad only to an earlier one. An edit that leaves no room stops the plan (`part_does_not_fit`,
+exit 1, `edits[].kept` null, no fresh plan in its place): the fix of show-layout names the kept parts ("or put one of the kept parts back in spark's place with layout.py edit --clear --part ID (kept: TactileButton)"), and
+`edit-layout` refuses such a move before the write ("pick another place for TactileButton: the board has no room with it kept there"). A `tight_pads` or `trail_spacing` note is no move not kept
+(`SurfaceKind.moves_not_kept` is none on a perfboard), so it never refuses a move. A resistor's id is its order in the circuit, so after the circuit changes an edit of R1 can hold another resistor. A perfboard entry in the record does not stop the
 breadboard build. A board whose record is gone or broken is refused by that record's own code, never a crash.

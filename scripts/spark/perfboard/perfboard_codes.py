@@ -72,13 +72,12 @@ ASSUMPTIONS = (
 #: The assumptions of a board drawn in the default look (P1522): its record states no `board_colour`, or states one that spark has no look for (filled with its words).
 COLOUR_ASSUMED = "the board is drawn green: its record states no board_colour that spark can read"
 COLOUR_UNKNOWN = "the board is drawn green: spark has no look for its record's board_colour '%s'"
-#: A part edit on a perfboard is not kept (a problem): spark places each part itself, as the plan stops short of edits.
-EDIT_NOT_KEPT = Code("edit_not_kept", "a perfboard keeps no part edit: spark places each part by first fit",
-                     "leave the part where spark placed it: a part edit on a perfboard comes later")
 #: The fix of a plan that stopped on a code that holds none: the circuit's steps stand without a perfboard layout.
 PLAN_STOPPED_FIX = "wire from the steps in breadboard.md: spark places no part on this perfboard"
 #: A part has no place on the perfboard (the plan stops, a problem): no turn and no pads put its pins on pads and its body on the
 #: board, a pitch from every part placed before it.
 PART_DOES_NOT_FIT = Code("part_does_not_fit", "a part has no place on the perfboard: its pins on pads, its body on the board and a pitch from the other parts",
                          "use a perfboard with more room: layout.py add --record ID --surface NAME adds another board")
+#: What a plan that has no room adds to its fix when it keeps part edits, filled with the ids of the kept parts.
+PUT_KEPT_BACK = ", or put one of the kept parts back in spark's place with layout.py edit --clear --part ID (kept: %s)"
 # --- end MVP ---

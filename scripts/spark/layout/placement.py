@@ -8,6 +8,7 @@ rule of the kind in `check.allowed`. It reads a hole's name, group and cell only
 
     legal_places(footprint, places, ledger, check)  ->  PlaceHoles, ...   (first fit: the first)
     check_place(footprint, place, ledger, check)  ->  (PlaceHoles, None), then claim_place(ledger, part, holes)  (an edit)
+    PartPlacement                                  the Strategy of where one part goes: `reserve_first`, then `place` for each part
 """
 
 import collections
@@ -51,6 +52,21 @@ def find_place_holes(footprint, place, surface):
         pins[pin] = hole
     under = [surface.hole_at_cell((column + columns, row + rows)) for columns, rows in sorted(covered)]
     return PlaceHoles(place, pins, tuple(hole for hole in under if hole)), None
+
+
+class PartPlacement:
+    """
+    Strategy: where one part goes, and how it is turned. `place(part_id, drawn, ledger, after, pinned)` gives the part's
+    PlacedPart, and claims its holes in the plan's `ledger`. `drawn` is the kind's drawing of the part; `after` and `pinned`
+    are the breadboard's (the column to keep right of, and a pin kept in a group), which another kind ignores.
+    """
+
+    def reserve_first(self, ledger):
+        """Called once, with the plan's ledger, before the first part is placed. A strategy that keeps parts where an
+        earlier plan or a person's edit put them claims their holes here. The default claims nothing."""
+
+    def place(self, part_id, drawn, ledger, after=0, pinned=None):
+        raise NotImplementedError
 
 
 def check_place(footprint, place, ledger, check):

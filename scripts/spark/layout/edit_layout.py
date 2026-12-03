@@ -38,7 +38,7 @@ TERMINAL_HOLE, MOST_TRIES = re.compile(r"(\d+)[a-z]+\.[a-z]$"), 6
 REFUSED_EDIT_HEADLINE = "nothing is kept: the place check refuses this edit"
 #: The status lines of a standing proposal: a dry run's, whose Next is the write, and a write's, whose Next is show-layout and then the build.
 STANDS_HEADLINE = "the edit stands: the next line keeps it in .spark/layout-edits.json"
-WRITTEN_HEADLINE = "the edit is kept in .spark/layout-edits.json: show-layout draws it now, the next build draws the sheet"
+WRITTEN_HEADLINE = "the edit is kept in .spark/layout-edits.json: show-layout draws it now"
 
 
 def save(project, edits):
@@ -100,15 +100,19 @@ def why_not_standing(kind, part, before, after):
         refused = after_refused[part]
         return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % refused.fix, refused.fix)
     if after[1]["parts"] is None:
-        return kind.findings(after[0])[0]
+        stop = kind.findings(after[0])[0]
+        if before[1]["parts"] is None:
+            return stop
+        fix = words.NO_ROOM_FIX % part  # the plan stood without this move, so this move left no room
+        return Finding.of(PROBLEMS, stop.subject, stop.code, words.EDIT_REFUSED % fix, fix)
     found = {(one.code, one.subject): one for one in kind.findings(after[0])}
     before_problems = {(one.code, one.subject) for one in kind.findings(before[0])}
     after_problems = set(found)
     added = after_problems - before_problems
     if added:
         return found[sorted(added)[0]]
-    notes = {(note["code"], note["subject"]): note for note in kind.notes(after[0])}
-    before_not_kept = {(note["code"], note["subject"]) for note in kind.notes(before[0])}
+    notes = {(note["code"], note["subject"]): note for note in kind.moves_not_kept(after[0])}
+    before_not_kept = {(note["code"], note["subject"]) for note in kind.moves_not_kept(before[0])}
     after_not_kept = set(notes)
     not_kept = after_not_kept - before_not_kept
     if not_kept:
@@ -125,12 +129,13 @@ class EditLayout(Operation):
     """
 
     name = "edit-layout"
-    summary = ("move or turn one part on the project's breadboard, or put it back in spark's place, through the one "
-               "place check: run with --dry-run first, its next is the exact write (P1237)")
+    summary = ("move or turn one part on the project's breadboard or a perfboard, or put it back in spark's place, through "
+               "the one place check: run with --dry-run first, its next is the exact write (P1237)")
     details = """A move needs --part, --pin and --hole, and --turn (default 0). --clear --part puts one part back in
 spark's place, and --clear alone every part of the surface. Run with --dry-run first: it reads only, and its next is
 the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record; the next
-build draws the sheet from it. After a write, its next is layout.py show (the picture is current now) and then that build.
+build draws the sheet from it (a perfboard has no sheet: show-layout is all that draws it). After a write, its next is layout.py show
+(the picture is current now) and then, on a breadboard, that build.
 
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
 holes move), tell (one sentence for Claude, or null when nothing stands) and written. A move stands when the place check
@@ -141,7 +146,7 @@ layout.py show."""
                           % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
                  Argument(("--part",), "part", str, "the part's id, as show-layout names it (TactileButton)", metavar="ID"),
                  Argument(("--pin",), "pin", str, "the part's pin that goes in --hole (1.l)", metavar="PIN"),
-                 Argument(("--hole",), "hole", str, "the hole the pin goes in (50t.e)", metavar="HOLE"),
+                 Argument(("--hole",), "hole", str, "the hole the pin goes in (50t.e on a breadboard, k20 on a perfboard)", metavar="HOLE"),
                  Argument(("--turn",), "turn", int, "the part's turn in degrees: 0, 90, 180 or 270", 0, choices=TURNS),
                  Argument(("--clear",), "clear", bool, "put --part, or every part, back in spark's place"),
                  Argument(("--dry-run",), "dry_run", bool, "check the edit and write nothing; its next is the write"),
@@ -180,7 +185,7 @@ layout.py show."""
         refusal = None if clear else why_not_standing(kind, edit["part"], before, after)
         if refusal is not None and refusal.code == HOLE_UNKNOWN:
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
-        return self._answer(project, edit, (proposal, before, after, chosen), refusal, dry_run)
+        return self._answer(project, edit, (proposal, before, after, chosen, kind), refusal, dry_run)
 
     @staticmethod
     def _with_hole_that_stands(kind, planned, edit, before, refusal):
@@ -202,7 +207,7 @@ layout.py show."""
         return refusal
 
     def _answer(self, project, edit, planned, refusal, dry_run):
-        proposal, before, after, chosen = planned
+        proposal, before, after, chosen, kind = planned
         stands = refusal is None
         if stands and not dry_run:
             save(project, proposal)
@@ -216,9 +221,10 @@ layout.py show."""
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))
-        notes = [{"subject": "breadboard.md", "sentence": words.NOT_REBUILT}]
+        rebuild = kind.rebuild_notes()
+        notes = rebuild.notes
         show = NextStep(show_layout.ShowLayout.name, ["--project", str(whole(project)), "--surface", edit["surface"]]
                         + kind_for_module.setting_flags(chosen), words.SHOW_WHY, (READS,), False)
-        return OperationResult(data, [], next=[show, build_step(project)], lines=[tell], notes=notes,
-                               headline=Headline(WRITTEN_HEADLINE, Headline.of_status(OK)))
+        return OperationResult(data, [], next=[show] + ([build_step(project)] if notes else []), lines=[tell], notes=notes,
+                               headline=Headline(WRITTEN_HEADLINE + rebuild.headline, Headline.of_status(OK)))
 # --- end MVP ---

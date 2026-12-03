@@ -22,9 +22,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.layout_codes import LayoutError  # noqa: E402
-from spark.layout.placement import NotHereResult, Place, PlaceHoles  # noqa: E402
+from spark.layout.placement import NotHereResult, PartPlacement, Place, PlaceHoles  # noqa: E402
 from spark.perfboard.perfboard_steps import PerfboardSteps, name_pads  # noqa: E402
-from spark.perfboard.perfboard_planner import BODY_GAP_PX, BodiesApart, BodyOnBoard, PerfboardPlanner  # noqa: E402
+from spark.layout.surface import HoleLedger  # noqa: E402
+from spark.perfboard.perfboard_planner import (BODY_GAP_PX, BodiesApart, BodyOnBoard, PerfboardFirstFitPartPlacement,  # noqa: E402
+                                               PerfboardPlanner)
 from spark.perfboard.perfboard_surface import PITCH_PX, PerfboardSurfaceMaker  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
@@ -178,6 +180,40 @@ class ThePlannerTest(unittest.TestCase):
         with self.assertRaises(LayoutError) as stopped:
             PerfboardPlanner().plan(SURFACE, geometry, catalog)
         self.assertEqual(stopped.exception.code, "no_pin_position")
+
+
+class ThePlacementSeamTest(unittest.TestCase):
+    """P1527 S1: the planner places through a PartPlacement that `placement_for(surface, geometry)` makes for each plan."""
+
+    def test_the_planner_reserves_once_then_places_each_part_in_the_catalog_s_order(self):
+        geometry, catalog = inputs_of("button-light")
+        calls, made = [], []
+        first = PerfboardPlanner().plan(SURFACE, geometry, catalog)
+
+        class Recording(PartPlacement):
+            def __init__(self, surface, geometry):
+                made.append((surface, geometry))
+                self.inner = PerfboardFirstFitPartPlacement(surface, geometry, [])
+
+            def reserve_first(self, ledger):
+                calls.append("reserve_first")
+
+            def place(self, part_id, drawn, ledger, after=0, pinned=None):
+                calls.append(part_id)
+                return self.inner.place(part_id, drawn, ledger, after, pinned)
+        layout = PerfboardPlanner().plan(SURFACE, geometry, catalog, placement_for=Recording)
+        self.assertEqual(calls, ["reserve_first"] + list(catalog))
+        self.assertEqual([one[0] for one in made], [SURFACE])
+        self.assertEqual(made[0][1].surface, SURFACE)
+        self.assertEqual(layout, first)
+
+    def test_first_fit_claims_each_place_and_keeps_each_body_for_the_next(self):
+        geometry, catalog = inputs_of("button-light")
+        geometry, bodies = geometry.with_surface(SURFACE), []
+        placement, ledger = PerfboardFirstFitPartPlacement(SURFACE, geometry, bodies), HoleLedger(SURFACE)
+        part = placement.place("TactileButton", catalog["TactileButton"], ledger)
+        self.assertEqual(len(bodies), 1)
+        self.assertTrue(all(hole.name in ledger.taken for hole in part.holes.values()))
 
 
 class NamePadsTest(unittest.TestCase):

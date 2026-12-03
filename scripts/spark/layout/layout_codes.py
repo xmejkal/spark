@@ -32,8 +32,7 @@ PART_NOT_IN_PLAN = Code("part_not_in_plan", "the edit names a part the plan does
                         "pick one of the parts the plan holds: %(parts)s")
 PIN_UNKNOWN = Code("pin_unknown", "the edit names a pin the part does not have", "pick one of the part's pins: %(pins)s")
 HOLE_UNKNOWN = Code("hole_unknown", "the edit names a hole the surface does not hold",
-                    "pick a hole the surface holds: %(hole)s is none; the rows are a to e on the top half t and f to j on the "
-                    "bottom half b")
+                    "pick a hole the surface holds: %(hole)s is none; %(holes)s")
 NO_KEPT_EDIT = Code("no_kept_edit", "there is no kept edit to put back",
                     "nothing to put back: %(part)s has no kept edit on %(surface)s")
 LAYOUT_RECORD_UNREADABLE = Code(
@@ -45,6 +44,10 @@ LAYOUT_RECORD_NEWER = Code(
 LAYOUT_RECORD_KEY_UNKNOWN = Code(
     "layout_record_key_unknown", "the layout record holds a key this spark does not know",
     "update spark, or move .spark/layout-edits.json aside to plan without your edits: %(key)s")
+#: The fix of a move that leaves a plan with no room, when the plan stood without it (`edit-layout`).
+NO_ROOM_FIX = "pick another place for %s: the board has no room with it kept there"
+#: What a rebuild or show-layout says of a layout edit it did not keep, filled with the reason's fix.
+EDIT_NOT_KEPT_MESSAGE = "your layout edit is not kept, so spark placed it: %s"
 EDIT_CODES = (PART_NOT_IN_PLAN, PIN_UNKNOWN, HOLE_UNKNOWN, NO_KEPT_EDIT, LAYOUT_RECORD_UNREADABLE, LAYOUT_RECORD_NEWER,
               LAYOUT_RECORD_KEY_UNKNOWN)
 #: add-surface's refusals (P1500): a record that no surface kind takes for a board of its own, could-not-run, and a surface id
@@ -66,10 +69,7 @@ BACK_TELL, BACK_DONE_TELL = "Put %s back in spark's place on %s.", "I put %s bac
 ALL_BACK_TELL, ALL_BACK_DONE_TELL = "Put every part on %s back in spark's place.", "I put every part on %s back in spark's place."
 #: The why of a dry run's next step, the write; the note of a write; the fix of a move that moves another kept part.
 KEEP_WHY = "keep this layout edit in .spark/layout-edits.json"
-#: The note of a kept edit (P1508): show-layout's picture reads the record, so it is current; the sheet's files wait for
-#: the build. And the why of the first next, show-layout, which Claude's MCP server serves.
-NOT_REBUILT = ("show-layout draws this edit already; the sheet's files (breadboard.md, breadboard.svg and the Wokwi "
-               "diagram) are not rebuilt until the build runs")
+#: The why of the first next of a kept edit, show-layout, which Claude's MCP server serves.
 SHOW_WHY = "draw the layout with the kept edit: show-layout reads the layout record"
 #: What edit-layout adds to an unknown hole's fix: a hole it tried, which is free and which the plan keeps (P1507).
 HOLE_THAT_STANDS = "%s; %s is free and the plan keeps it for pin %s"
