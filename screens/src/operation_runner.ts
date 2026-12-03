@@ -1,0 +1,77 @@
+// What the App runs of spark (P1575): one Operation by name, through whatever frontend holds the core. The App writes no logic and
+// no sentence of its own: a run's answer is the envelope Python wrote, and a finding's words are envelope.ts's. One seam, so the
+// MCP host's runner (McpHostRunner) and a later one over a local server (the web app, P1391) are swappable, and a test passes a Fake.
+import { findingWords } from "./envelope";
+import type { ToolCall } from "./mcp_app_bridge";
+
+// ok: the Operation ran and answered; `structured` is its whole envelope (a refused move is an ok run whose status is `problems`).
+// Not ok and `refused`: the host would not run it (no server tools, a tool hidden from an App, no answer), so the caller falls back,
+// as the Tell Claude button does, and shows the words of its own shell. Not ok and not `refused`: the Operation could not run,
+// and `finding` is the envelope's own words for it, or null when it holds none.
+export type RunResult =
+  | { ok: true; structured: Record<string, unknown>; text: string }
+  | { ok: false; refused: boolean; finding: string | null };
+
+export interface OperationRunner {
+  // Whether a run can work now. The one check a button reads; a refused run does not turn it off.
+  available(): boolean;
+  run(op: string, values: Record<string, unknown>): Promise<RunResult>;
+  // Told once when a run has changed what a record holds, so the picture can be asked for again. No runner fires it yet (P1579).
+  onChanged(listener: () => void): void;
+}
+
+// What the host runner needs of the bridge: tests pass a fake.
+export interface ToolBridge {
+  hostCan(name: string): boolean;
+  callTool(name: string, args: Record<string, unknown>): Promise<ToolCall>;
+}
+
+export class McpHostRunner implements OperationRunner {
+  private listeners: Array<() => void> = [];
+
+  constructor(private bridge: ToolBridge) {}
+
+  available(): boolean {
+    return this.bridge.hostCan("serverTools");
+  }
+
+  async run(op: string, values: Record<string, unknown>): Promise<RunResult> {
+    const call = await this.bridge.callTool(op, values);
+    if (!call.answered) return { ok: false, refused: true, finding: null };
+    const { isError, structuredContent, content } = call.result;
+    if (isError) return { ok: false, refused: false, finding: findingWords(structuredContent) };
+    const text = (content ?? []).map((part) => part.text ?? "").join("\n");
+    return { ok: true, structured: structuredContent ?? {}, text };
+  }
+
+  onChanged(listener: () => void): void {
+    this.listeners.push(listener);
+  }
+}
+
+// The runner of a test: records its calls, answers from a table by Operation name, and says what it is told it can do.
+export class FakeOperationRunner implements OperationRunner {
+  calls: Array<{ op: string; values: Record<string, unknown> }> = [];
+  canRun = true;
+  private listeners: Array<() => void> = [];
+
+  constructor(private answers: Record<string, RunResult> = {}) {}
+
+  available(): boolean {
+    return this.canRun;
+  }
+
+  async run(op: string, values: Record<string, unknown>): Promise<RunResult> {
+    this.calls.push({ op, values });
+    return this.answers[op] ?? { ok: false, refused: true, finding: null };
+  }
+
+  onChanged(listener: () => void): void {
+    this.listeners.push(listener);
+  }
+
+  // A test says that a record changed.
+  fire(): void {
+    this.listeners.forEach((listener) => listener());
+  }
+}

@@ -211,6 +211,14 @@ test("a ping from the host is answered with {} and the same id, and an unknown r
   expect(c.sent[3].error.code).toBe(-32601);
 });
 
+test("a host with no serverTools still takes Tell Claude's message and the pick: the fallback of a button needs no server tool", async () => {
+  const c = await connectedWith({});
+  void c.bridge.sendMessage("Picked R1");
+  expect(c.sent[2].method).toBe("ui/message");
+  void c.bridge.updateContext("Picked R1");
+  expect(c.sent[3].method).toBe("ui/update-model-context");
+});
+
 test("callTool asks the host for tools/call with the name and the arguments, and returns the tool's result", async () => {
   const c = await connectedWith({ serverTools: {} });
   const called = c.bridge.callTool("edit-layout-preview", { project: "/p", part: "R1" });

@@ -240,6 +240,32 @@ class McpAppBridge {
   }
 }
 
+// src/operation_runner.ts
+class McpHostRunner {
+  bridge;
+  listeners = [];
+  constructor(bridge) {
+    this.bridge = bridge;
+  }
+  available() {
+    return this.bridge.hostCan("serverTools");
+  }
+  async run(op, values) {
+    const call = await this.bridge.callTool(op, values);
+    if (!call.answered)
+      return { ok: false, refused: true, finding: null };
+    const { isError, structuredContent, content } = call.result;
+    if (isError)
+      return { ok: false, refused: false, finding: findingWords(structuredContent) };
+    const text = (content ?? []).map((part) => part.text ?? "").join(`
+`);
+    return { ok: true, structured: structuredContent ?? {}, text };
+  }
+  onChanged(listener) {
+    this.listeners.push(listener);
+  }
+}
+
 // src/scene.ts
 var SCHEMA = 1;
 
@@ -746,6 +772,7 @@ var bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 var sized = false;
 var sink = new HostContextSink(bridge);
+var runner = new McpHostRunner(bridge);
 var drawn = false;
 bridge.onToolResult((result) => {
   if (drawn)
@@ -756,7 +783,7 @@ bridge.onToolResult((result) => {
     if (result.isError)
       refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
     else
-      open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text) });
+      open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text), runner });
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
   }
