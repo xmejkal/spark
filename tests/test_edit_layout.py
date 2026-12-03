@@ -457,17 +457,41 @@ class TheChangedJoinsTest(unittest.TestCase):
     def test_a_join_is_matched_by_its_ends_in_either_order_whatever_its_step(self):
         before = self.scene((5, ["a", "b"], ["1.a", "2.a"]), (6, ["c"], ["3.a", "4.a"]))
         after = self.scene((7, ["b", "a"], ["1.a", "2.a"]), (8, ["c"], ["3.a", "4.b"]))
-        self.assertEqual(changed_between(before, after)["joins"], [{"step": 8, "ends": ["c"], "before": ["3.a", "4.a"], "after": ["3.a", "4.b"]}])
+        self.assertEqual(changed_between(before, after)["joins"], [{"step": 8, "ends": ["c"], "before": ["3.a", "4.a"], "after": ["3.a", "4.b"], "moved": "holes"}])
 
     def test_a_step_number_that_is_reused_for_other_ends_is_no_match(self):
         before = self.scene((5, ["a", "b"], ["1.a", "2.a"]))
         after = self.scene((5, ["x", "y"], ["1.a", "2.a"]))
-        self.assertEqual(changed_between(before, after)["joins"], [{"step": 5, "ends": ["x", "y"], "before": None, "after": ["1.a", "2.a"]}])
+        self.assertEqual(changed_between(before, after)["joins"], [{"step": 5, "ends": ["x", "y"], "before": None, "after": ["1.a", "2.a"], "moved": "holes"}])
 
     def test_two_joins_of_the_same_ends_are_told_apart_by_their_step(self):
         before = self.scene((5, ["a", "b"], ["1.a", "2.a"]), (6, ["a", "b"], ["3.a", "4.a"]))
         after = self.scene((5, ["a", "b"], ["1.a", "2.a"]), (6, ["a", "b"], ["3.a", "4.b"]))
         self.assertEqual([one["step"] for one in changed_between(before, after)["joins"]], [6])
+
+    def test_a_join_that_keeps_its_holes_and_changes_its_way_is_listed_as_moved_by_way_P1573(self):
+        scene = self.scene((5, ["a", "b"], ["1.a", "2.a"]), (6, ["c"], ["3.a", "4.a"]))
+        ways = ({5: ((0, 0), (0, 9)), 6: ((1, 1), (1, 9))}, {5: ((0, 0), (4, 9), (0, 9)), 6: ((1, 1), (1, 9))})
+        self.assertEqual(changed_between(scene, scene, ways)["joins"],
+                         [{"step": 5, "ends": ["a", "b"], "before": ["1.a", "2.a"], "after": ["1.a", "2.a"], "moved": "way"}])
+
+    def test_a_join_with_the_same_holes_and_the_same_way_is_not_listed_P1573(self):
+        scene = self.scene((5, ["a", "b"], ["1.a", "2.a"]))
+        self.assertEqual(changed_between(scene, scene, ({5: ((0, 0), (0, 9))}, {5: ((0, 0), (0, 9))}))["joins"], [])
+
+    def test_a_renumbered_join_with_the_same_way_is_no_change_P1573(self):
+        before, after = self.scene((5, ["a", "b"], ["1.a", "2.a"])), self.scene((7, ["a", "b"], ["1.a", "2.a"]))
+        self.assertEqual(changed_between(before, after, ({5: ((0, 0), (0, 9))}, {7: ((0, 0), (0, 9))}))["joins"], [])
+
+    def test_a_join_that_the_ways_do_not_hold_is_compared_by_its_holes_alone_P1573(self):
+        before, after = self.scene((5, ["a", "b"], ["1.a", "2.a"])), self.scene((5, ["a", "b"], ["1.a", "2.a"]))
+        self.assertEqual(changed_between(before, after, ({}, {5: ((0, 0), (0, 9))}))["joins"], [])
+        self.assertEqual(changed_between(before, after)["joins"], [])
+
+    def test_a_join_whose_holes_and_way_both_change_is_moved_by_holes_P1573(self):
+        before, after = self.scene((5, ["a", "b"], ["1.a", "2.a"])), self.scene((5, ["a", "b"], ["1.a", "3.a"]))
+        rows = changed_between(before, after, ({5: ((0, 0),)}, {5: ((1, 1),)}))["joins"]
+        self.assertEqual([one["moved"] for one in rows], ["holes"])
 
 
 class TheArgumentsTest(unittest.TestCase):
