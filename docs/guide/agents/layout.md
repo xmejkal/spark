@@ -118,7 +118,7 @@ python3 scripts/layout.py show --project . --surface perfboard --holes all --jso
 
 `--record` is the id of the board's part record: the project's `parts/` folder, then your shelf, then spark's library
 (a person with no such record gets `no_such_part`). Its `kind` must be `perfboard`, and its facts `hole_pitch_mm` and
-`holes` (a `grid` of `columns`, `rows` and `first_mm`, and the `rails`) must be there. Its fact `board_colour` is optional (P1522): the first word of its value, `green` or `black`, picks the board's look ("black solder mask" is black, the FIT0193's); a record without it, or with a colour spark has no look for, is drawn green and `show-layout` adds one assumption that says so. `--surface` is the new id, by default
+`holes` (a `grid` of `columns`, `rows` and `first_mm`, and the `rails`) must be there. Its fact `board_colour` is optional (P1522): the first word of its value, `green` or `black`, picks the board's look. `--surface` is the new id, by default
 `perfboard`. Run with `--dry-run` first: it reads only, and `next[0]` is the exact write (`needs_yes` false). After a write,
 `next[0]` is `show-layout` of the new surface. A second run with the same board and id is ok and writes nothing
 (`written` false). `data` holds `surface` (`{id, kind, record}`), `tell` (one sentence, ids only: `Add the board
@@ -163,7 +163,7 @@ that the trails cannot make is one more join of kind `jumper` (P1502): an insula
 pin pad of the open end to the joint at the nearest pin pad of an end that the point already holds (never a trail's pad), `holes`
 the two pads, `ends` the two ends, and its step says it ("Solder an insulated wire on the back face from the joint at pad d14 (LED1 A)
 to the joint at pad f21 (R1 end 1)."). It always exists, so no connection stays open, and `joined_to_other` or `joined_to_unused` would be a fault of the router. Exit 0 means the parts are placed
-and the trails join the points. The answer holds no `notes` entry and six `assumptions` (seven when the board is drawn green because its record states no `board_colour`, or one spark has no look for): the pad kind and the rails' copper are not
+and the trails join the points. The answer holds no `notes` entry and six `assumptions` (seven when the board is drawn green because its record states no `board_colour`, one spark cannot read, or one it has no look for): the pad kind and the rails' copper are not
 stated, a resistor's legs are bent to Wokwi's span of 6 pitches, a body's size is its drawing's box, not measured, a trail may run
 beside a pad of another point and that no blob of solder bridges them is not checked, and the bridge and bare-wire rule.
 A point with a supply from off the board stops the plan with `not_drawn_yet` (exit 2). `edit-layout` on a perfboard is refused (`edit_not_kept`, exit 1) and writes
