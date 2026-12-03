@@ -1,8 +1,8 @@
 """
 The one weighted search of the layout library (P1523): `GridSearch` finds the best path of a state graph by A star, and its
 `SearchRules` say what a state is, where it can go, what each step weighs, when it is the goal and what it is least to go
-on. The perfboard's trails use it (`perfboard.PadLatticeRules`); the breadboard's `TrackRouting` can move onto it with the
-same bytes (its heap holds `(f, g) + state`, and its rules give the state as the tie key). It imports nothing.
+on. The perfboard's trails use it (`perfboard.PadLatticeRules`), and so does the breadboard's `TrackRouting`
+(`breadboard.wire_routing.TrackRules`, P1559), whose rules give the state as the tie key. It imports nothing.
 """
 
 import collections

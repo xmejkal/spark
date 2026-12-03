@@ -1,0 +1,10 @@
+[
+ {"file": "scripts/spark/layout/grid_search.py", "name": "a heap tie by weight goes to the dearer state", "find": "(at, total, rules.tie_key(after, pushed), after)", "replace": "(at, -total, rules.tie_key(after, pushed), after)"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the track rules end on the start, not the goal", "find": "return state[:2] == self.search.goal", "replace": "return state[:2] == self.search.start"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the track rules guess no weight for the rest of the way", "find": "        return self.routing._estimate(state, self.search.goal)", "replace": "        return 0"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the track rules give no move", "find": "        return self.routing._moves(state, self.search)", "replace": "        return iter(())"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "a leg out of a hole needs no clear cell to start", "find": "for leg in (_step(search.start, move),) if self._leg_ok(leg, search)]", "replace": "for leg in (_step(search.start, move),)]"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the routing counts no state the search took", "find": "        return self.grid_search.expanded", "replace": "        return 0"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the routing counts no search the budget cut short", "find": "        return self.grid_search.cut_short", "replace": "        return 0"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "a found way starts at its first state, not at the start's cell", "find": "return found and [search.start] + [state[:2] for state in found.states]", "replace": "return found and [state[:2] for state in found.states]"}
+]
