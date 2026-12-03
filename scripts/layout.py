@@ -20,7 +20,8 @@ VERBS = {"show": ShowLayout, "edit": EditLayout, "add": AddSurface}
 EPILOG = """Verbs: {show,edit,add}, show by default. With --json it prints one envelope (docs/guide/agents/layout.md). show
 reads the project and writes nothing. edit and add write one file, .spark/layout-edits.json, the layout record: run
 them with --dry-run first, which writes nothing, and its next is the exact write. add puts a board of holes in the
-record as a surface (a perfboard, from its part record's id), and show --surface ID then draws it.
+record as a surface (a perfboard, from its part record's id), and show --surface ID then draws it. show and edit take --trail-spacing
+(close, one-free-pad or strict) for a perfboard surface: how far its solder trails keep from another net's, for this run only; a breadboard refuses it.
 
 Exit codes: 0 the layout is planned and joins the points as the steps do (edit: the edit stands; add: the surface is kept), 1 it holds problems
 (the board has no room, the drawing joins an end differently, the place check refuses the edit, or add finds the surface id taken), 2 it could not run

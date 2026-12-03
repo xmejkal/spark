@@ -78,6 +78,11 @@ class TheBoundTest(unittest.TestCase):
         self.assertIsNone(GridSearch().best_path([((0, 0), 0)], rules, bound=3))
         self.assertEqual(GridSearch().best_path([((0, 0), 0)], rules, bound=4).weight, 3)
 
+    def test_a_bound_cuts_a_way_equal_to_it_that_a_step_after_the_start_reaches(self):
+        rules = FakeGrid((2, 0), heavy={(1, 0): 5})  # the best way goes round the heavy pad and weighs 4; the start's heuristic is 2
+        self.assertIsNone(GridSearch().best_path([((0, 0), 0)], rules, bound=4))
+        self.assertEqual(GridSearch().best_path([((0, 0), 0)], rules, bound=5).weight, 4)
+
     def test_a_bound_changes_no_answer_it_does_not_cut(self):
         rules = FakeGrid((3, 3), heavy={(1, 1): 9})
         free, bounded = GridSearch(), GridSearch()
