@@ -169,7 +169,8 @@ build draws the sheet from it (a perfboard has no sheet: show-layout is all that
 
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
 holes move, each join by its ends), tell (one sentence for Claude, or null when nothing stands) and written. A move stands when the
-place check keeps it, it adds no difference and it moves no other kept part or join; --clear always stands. To see the layout, run
+place check keeps it, it adds no difference and it moves no other kept part or join; --clear always stands. --svg adds the picture to
+data.scene (20 to 124 KB), drawn from the plan after the edit, or as it stands when the place check refuses the edit (an edit refused before any plan has no picture); spark's MCP server sets it on the preview tool, never a model. To see the layout, run
 layout.py show."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
                  Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
@@ -184,6 +185,7 @@ layout.py show."""
                           nargs="+", metavar="HOLE"),
                  Argument(("--clear",), "clear", bool, "put --part or --join, or every part and join, back in spark's place"),
                  Argument(("--dry-run",), "dry_run", bool, "check the edit and write nothing; its next is the write"),
+                 Argument(("--svg",), "svg", bool, "add the picture of the surface after the edit (of the plan as it stands, when the place check refuses the edit) to data.scene, with its view_box"),
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
@@ -200,6 +202,7 @@ layout.py show."""
         edit = {key: values.get(key) for key in ("surface", "part", "pin", "hole", "turn", "clear", "join", "holes")}
         edit["surface"], edit["turn"] = edit["surface"] or kind_for_module.DEFAULT_SURFACE, edit["turn"] or 0
         project, dry_run, clear = values.get("project", Path(".")), values.get("dry_run"), edit["clear"]
+        view = View(edit["surface"], svg=bool(values.get("svg")))
         self._refuse_a_bad_mix(edit)
         subject = join_subject(edit["join"]) if edit["join"] else edit["part"]
         try:
@@ -209,8 +212,8 @@ layout.py show."""
             kind = kind_for_module.kind_with(self.kind_for(ref.kind), chosen, edit["surface"])
             read = kind.read(project, ref)
             proposal = proposal_of(edits, kind, edit)
-            before = plan_and_scene(kind, project, read, edits, View(edit["surface"]))
-            after = plan_and_scene(kind, project, read, proposal, View(edit["surface"]))
+            before = plan_and_scene(kind, project, read, edits, view)
+            after = plan_and_scene(kind, project, read, proposal, view)
         except SparkError as refused:
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
