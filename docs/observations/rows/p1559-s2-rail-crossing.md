@@ -18,6 +18,7 @@ Rows 7 on are the build's. This file holds the acted, raised and rejected findin
 | 10 | `CountingTrackJumperRouter` of test_breadboard_scene.py does not call `super().__init__` | build | acted | `TrackJumperRouter.rail_crossing` is a class attribute (False) too, so the subclass works and no test changes |
 | 11 | the breadboard had no setting, and a test pinned `settings == ()` | build | acted | `tests/test_perfboard_kind.py` now pins the breadboard's one setting name: one changed assertion (below) |
 | 12 | a wire with a Wokwi half board's rail holes off the column | plan risk | rejected | dropped because the walk's real fixture (the half board) was measured: wire 8 passes over `bp.7` and has 0 bends; the full-size board's rail holes are on the column by construction |
+| 13 | the mutation row "a hole of the goal's own rail is open" survives | build | rejected | dropped because it is equivalent: a rail has one hole per column, so the only own-rail hole in the goal's column is the goal, a held end that `ends` already refuses; the test `test_open_refuses_a_hole_of_the_goal_s_own_rail` stays |
 
 Changed assertions (old, new):
 
