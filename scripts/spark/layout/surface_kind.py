@@ -36,7 +36,9 @@ class SurfaceKind:
     `scene(read, plan, all_holes, svg)` gives the scene as a dict of `SCENE_SCHEMA`: only the taken holes unless
     `all_holes`, and `view_box` and `svg` only with `svg`; `holes`, `parts` and `joins` are None when the plan stopped.
     `findings(plan)` gives the plan's Findings, and `notes(plan)` the envelope's notes, each a dict with `subject`,
-    `code` and `sentence`. `refused_edits(plan)` gives {part: Finding} of each layout edit the plan did not keep.
+    `code` and `sentence`. `moves_not_kept(plan)` gives the notes that are a move of the person's that the plan did not keep
+    (the same dicts; none by default), which `edit-layout` compares: a note of another sort never refuses a move.
+    `refused_edits(plan)` gives {part: Finding} of each layout edit the plan did not keep.
     `settings` lists the kind's `Setting`s (none by default), and `with_settings(chosen)` gives the kind that plans with
     `chosen`, {setting name: member}, the kind itself when it holds no setting (a kind never ignores a name it has no setting
     for: the caller refuses that first).
@@ -66,6 +68,10 @@ class SurfaceKind:
 
     def notes(self, plan):
         raise NotImplementedError
+
+    def moves_not_kept(self, plan):
+        """None: a kind whose notes are no move of the person's that it did not keep."""
+        return []
 
     def assumptions(self, plan):
         """None: nothing the answer rests on unchecked."""

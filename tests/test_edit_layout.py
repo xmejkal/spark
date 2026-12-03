@@ -286,8 +286,8 @@ class StubKind:
     it ("before") none, or the same with `both`: a difference after a passed place check is a planner fault, which no
     fixture makes."""
 
-    def __init__(self, findings=(), notes=(), both=False):
-        self.given_findings, self.given_notes, self.both = list(findings), list(notes), both
+    def __init__(self, findings=(), notes=(), both=False, moves=True):
+        self.given_findings, self.given_notes, self.both, self.moves = list(findings), list(notes), both, moves
 
     def refused_edits(self, plan):
         return {}
@@ -297,6 +297,10 @@ class StubKind:
 
     def notes(self, plan):
         return self.given_notes if plan == "after" or self.both else []
+
+    def moves_not_kept(self, plan):
+        """The notes, unless `moves` is False: then they are notes of another sort (a perfboard's tight pads)."""
+        return self.notes(plan) if self.moves else []
 
 
 class TheStandRuleTest(unittest.TestCase):
@@ -322,6 +326,13 @@ class TheStandRuleTest(unittest.TestCase):
         found = why_not_standing(StubKind(notes=[note]), "TactileButton", self.BEFORE, self.AFTER)
         self.assertEqual((found.code, found.subject, found.fix), ("hole-taken", "LedRed5mm",
                          "pick another place for TactileButton: this one moves a part the person keeps"))
+
+    def test_a_note_that_is_no_move_not_kept_does_not_refuse_a_move(self):
+        # P1527 S1: a perfboard's tight_pads note is read as a move not kept no more
+        note = {"subject": "perfboard", "code": "tight_pads", "sentence": "4 tight pads, in steps 8 and 10"}
+        self.assertIsNone(why_not_standing(StubKind(notes=[note], moves=False), "TactileButton", self.BEFORE, self.AFTER))
+        found = why_not_standing(StubKind(notes=[note]), "TactileButton", self.BEFORE, self.AFTER)
+        self.assertEqual((found.code, found.subject), ("tight_pads", "perfboard"))
 
 
 class TheCatalogueTest(unittest.TestCase):

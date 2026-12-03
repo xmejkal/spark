@@ -107,8 +107,8 @@ def why_not_standing(kind, part, before, after):
     added = after_problems - before_problems
     if added:
         return found[sorted(added)[0]]
-    notes = {(note["code"], note["subject"]): note for note in kind.notes(after[0])}
-    before_not_kept = {(note["code"], note["subject"]) for note in kind.notes(before[0])}
+    notes = {(note["code"], note["subject"]): note for note in kind.moves_not_kept(after[0])}
+    before_not_kept = {(note["code"], note["subject"]) for note in kind.moves_not_kept(before[0])}
     after_not_kept = set(notes)
     not_kept = after_not_kept - before_not_kept
     if not_kept:

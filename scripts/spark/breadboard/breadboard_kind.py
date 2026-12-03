@@ -66,4 +66,8 @@ class BreadboardSurfaceKind(SurfaceKind):
         """One note per earlier move and per layout edit the plan could not keep as the person left it, with its code
         (C2)."""
         return [{"subject": named.subject, "code": named.code, "sentence": named.line} for named in plan.not_kept]
+
+    def moves_not_kept(self, plan):
+        """Each of its notes is a move or an edit that a rebuild did not keep."""
+        return self.notes(plan)
 # --- end MVP ---
