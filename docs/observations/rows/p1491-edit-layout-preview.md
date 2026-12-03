@@ -16,4 +16,4 @@ check and of the build. 2026-12-04.
 | 8 | a call's own `svg` reached any Operation that no App draws | build | acted | `values_for` drops it; a test calls `edit-layout` with `svg` true |
 | 9 | the viewer reads only an answer whose `op` is `show-layout` (`sceneOf`), so it refuses a preview's answer until it reads `data.scene` | build | raised | card P1575 #2238 (the App's first real call) and P1504 #2138 (opens on changed): the viewer reads `data.scene` there; no screens file moved here |
 | 10 | whether Claude Desktop skips its ask for a `readOnlyHint` true tool, and whether it lets the viewer call it | plan | raised | the PO's try; the README says so |
-| 11 | `PREVIEWED` is a tuple, not derived from the catalogue's `dry_run` | council | rejected because: a derived list would list `add-surface-preview`, which has no caller; the guard test keeps the tuple honest |
+| 11 | `PREVIEWED` is a tuple, not derived from the catalogue's `dry_run` | council | rejected | dropped because: a derived list would list `add-surface-preview`, which has no caller; the guard test keeps the tuple honest |
