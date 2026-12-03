@@ -63,6 +63,44 @@ class ThePadsTest(unittest.TestCase):
         self.assertEqual(again.holes, self.surface.holes)
 
 
+class TheBoardColourTest(unittest.TestCase):
+    """P1522: the surface keeps the record's `facts.board_colour` as the words the record gives, and nothing it cannot read."""
+
+    @staticmethod
+    def with_colour(value):
+        record = copy.deepcopy(RECORD)
+        record["facts"]["board_colour"]["value"] = value
+        return PerfboardSurfaceMaker().make(record)
+
+    def test_the_test_record_s_fact_is_a_verified_one_with_a_url_source_that_names_the_photo_only(self):
+        fact = RECORD["facts"]["board_colour"]
+        self.assertIs(fact["verified"], True)
+        self.assertRegex(fact["source"], r"^https://\S+FIT0193_TOP_03\.jpg$")
+        self.assertIn(fact["source"], RECORD["sources"])
+        self.assertIn("FIT0193_TOP_03.jpg", fact["note"])
+        self.assertNotIn("photos", fact["note"])
+        self.assertIn("board's colour", RECORD["//"])
+
+    def test_the_surface_holds_the_words_of_the_record_s_fact(self):
+        self.assertEqual(PerfboardSurfaceMaker().make(RECORD).board_colour, "black solder mask")
+
+    def test_a_record_without_the_fact_gives_none(self):
+        bare = copy.deepcopy(RECORD)
+        del bare["facts"]["board_colour"]
+        self.assertIsNone(PerfboardSurfaceMaker().make(bare).board_colour)
+
+    def test_a_value_that_is_no_string_gives_none_and_a_string_is_kept_as_it_is(self):
+        for value in (7, None, {}, ["black"], True):
+            with self.subTest(value=value):
+                self.assertIsNone(self.with_colour(value).board_colour)
+        self.assertEqual(self.with_colour("Black solder mask").board_colour, "Black solder mask")
+
+    def test_a_fact_that_is_no_object_gives_none(self):
+        record = copy.deepcopy(RECORD)
+        record["facts"]["board_colour"] = "black"
+        self.assertIsNone(PerfboardSurfaceMaker().make(record).board_colour)
+
+
 class TheRefusalTest(unittest.TestCase):
     def refused(self, record):
         with self.assertRaises(SparkError) as raised:
