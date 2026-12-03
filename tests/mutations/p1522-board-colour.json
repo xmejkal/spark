@@ -1,0 +1,122 @@
+[
+ {
+  "file": "scripts/spark/perfboard/perfboard_surface.py",
+  "name": "P1522: the fact is read under another name (test_perfboard_surface.TheBoardColourTest.test_the_surface_holds_the_words_of_the_record_s_fact)",
+  "find": "cls._value(record.get(\"facts\"), \"board_colour\")",
+  "replace": "cls._value(record.get(\"facts\"), \"board_color\")"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: the look is the last word of the colour (test_svg_perfboard.TheLookTest.test_the_look_is_the_first_word_without_its_punctuation_in_lower_case)",
+  "find": "words_of[0].strip",
+  "replace": "words_of[-1].strip"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: the look is case-sensitive (test_svg_perfboard.TheLookTest.test_the_look_is_the_first_word_without_its_punctuation_in_lower_case)",
+  "find": ".strip(string.punctuation).lower()",
+  "replace": ".strip(string.punctuation)"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: the punctuation stays on the word (test_svg_perfboard.TheLookTest.test_look_name_gives_the_look_and_whether_it_was_assumed)",
+  "find": ".strip(string.punctuation).lower()",
+  "replace": ".lower()"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: the default look is black (test_svg_perfboard.TheLookTest.test_a_record_without_the_fact_is_drawn_green_as_before)",
+  "find": "DEFAULT_LOOK = \"green\"",
+  "replace": "DEFAULT_LOOK = \"black\""
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: the body is drawn in the default look (test_svg_perfboard.TheLookTest.test_the_fit0193_is_black_on_both_faces_the_body_the_rim_and_the_holes)",
+  "find": "fill=look.board, stroke=look.edge,",
+  "replace": "fill=LOOKS[DEFAULT_LOOK].board, stroke=look.edge,"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: the rim is drawn in the default look (test_svg_perfboard.TheLookTest.test_the_fit0193_is_black_on_both_faces_the_body_the_rim_and_the_holes)",
+  "find": "fill=look.board, stroke=look.edge,",
+  "replace": "fill=look.board, stroke=LOOKS[DEFAULT_LOOK].edge,"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: the holes are drawn in the default look (test_svg_perfboard.TheLookTest.test_the_fit0193_is_black_on_both_faces_the_body_the_rim_and_the_holes)",
+  "find": "svg_element(group, \"g\", fill=look.hole,",
+  "replace": "svg_element(group, \"g\", fill=LOOKS[DEFAULT_LOOK].hole,"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: a look is never assumed (test_svg_perfboard.TheLookTest.test_look_name_gives_the_look_and_whether_it_was_assumed)",
+  "find": "return (name, False) if name in LOOKS else (DEFAULT_LOOK, True)",
+  "replace": "return (name if name in LOOKS else DEFAULT_LOOK, False)"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1522: the colour is assumed always (test_perfboard_kind.TheColourAssumptionTest.test_the_fit0193_states_black_so_it_keeps_the_six)",
+  "find": "if look_name(colour)[1]:",
+  "replace": "if True:"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1522: an unknown colour gets the no-fact words (test_perfboard_kind.TheColourAssumptionTest.test_a_colour_with_no_look_gets_a_seventh_that_names_the_colour)",
+  "find": "words.COLOUR_UNKNOWN % colour if isinstance(colour, str) and colour.strip() else words.COLOUR_ASSUMED",
+  "replace": "words.COLOUR_ASSUMED"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: every look gets the outline (test_svg_perfboard.TheOutlineTest.test_a_green_board_has_no_outline_on_any_part)",
+  "find": "if look.outline and self._is_outlined(part, picture):\n                self._outline(drawn, part, part_px, look.outline)",
+  "replace": "if self._is_outlined(part, picture):\n                self._outline(drawn, part, part_px, look.outline or LOOKS[\"black\"].outline)"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: a picture placed by its pins is outlined (test_svg_perfboard.TheOutlineTest.test_a_picture_placed_by_its_pins_is_never_outlined_even_a_module)",
+  "find": " and not picture.pins",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: the board is not outlined (test_svg_perfboard.TheOutlineTest.test_the_board_is_outlined_and_the_parts_placed_by_their_pins_are_not)",
+  "find": "(part.id == wiring_steps.THE_BOARD or part.type",
+  "replace": "(False or part.type"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: a part drawn from its record is not outlined (test_svg_perfboard.TheOutlineTest.test_a_part_drawn_from_its_record_is_outlined_too_and_one_with_no_record_is_not)",
+  "find": "or part.type.startswith(MODULE_TYPE % \"\"))",
+  "replace": "or False)"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: every part is outlined (test_svg_perfboard.TheOutlineTest.test_a_part_drawn_from_its_record_is_outlined_too_and_one_with_no_record_is_not)",
+  "find": "part.type.startswith(MODULE_TYPE % \"\"))",
+  "replace": "True)"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: the outline stands after the title (test_svg_perfboard.TheOutlineTest.test_the_outline_stands_inside_the_part_s_group_after_its_picture_and_before_its_title)",
+  "find": "drawn.insert(1, rect)",
+  "replace": "drawn.insert(2, rect)"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: the outline's width is the mm unconverted (test_svg_perfboard.TheOutlineTest.test_the_outline_is_the_canvas_s_light_grey_hairline_over_the_part_s_box_with_no_fill)",
+  "find": "\"stroke-width\": outline.width_mm * PX_PER_MM",
+  "replace": "\"stroke-width\": outline.width_mm"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: the corner is the radius in mm (test_svg_perfboard.TheOutlineTest.test_the_corner_is_the_record_s_corner_radius_in_px_and_none_when_it_states_none)",
+  "find": "{\"rx\": radius * PX_PER_MM}",
+  "replace": "{\"rx\": radius}"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1522: a boolean corner is a radius (test_svg_perfboard.TheOutlineTest.test_the_corner_is_the_record_s_corner_radius_in_px_and_none_when_it_states_none)",
+  "find": "isinstance(radius, (int, float)) and not isinstance(radius, bool) and radius > 0",
+  "replace": "isinstance(radius, (int, float)) and radius > 0"
+ }
+]
