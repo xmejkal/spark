@@ -138,7 +138,7 @@ pads. A rail hole is a hole and takes no pin; each hole is its own `group`. The 
 It needs the build: a project that is not built with `--keep` is refused as the breadboard's view is, with `not_built` (exit 2;
 the board's record is read first, so a missing record is named first). `joins` holds the solder trails (below).
 `steps` holds step 1, which says to lay the perfboard on the bench, then one step for each part in the order placed ("Put R1
-on the perfboard, its pins on the pads a22, a28."), then one for each solder trail and each jumper; each part's `step` and each of its pins' `step` is that part's step.
+on the perfboard, its pins on pads a22 and a28."), then one for each solder trail and each jumper. A part's pads read as runs (P1529): a line of three or more neighbouring pads is "a1 to n1", the others are named, "pads" comes once and "and" before the last ("pads a1 to n1 and a10 to r10", "pad l21" for one). Each part's `step` and each of its pins' `step` is that part's step.
 Spark places a part by first fit: the first turn of 0, 90, 180 and 270 and the first pads, row by row, where every pin lies
 on a free pad, the body lies on the board and a pitch (9.6 px) from the body of every part placed before it. A part that fits
 nowhere stops the plan: exit 1, `problems`, `part_does_not_fit` (its subject is the part; the fix says to use a perfboard

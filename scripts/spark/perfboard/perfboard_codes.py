@@ -18,8 +18,16 @@ RAIL_HOLE_NAME = "%s%d"
 
 #: The first step: lay the perfboard on the bench. "Board" alone is the dev board, so this says perfboard.
 STEP_ONE = "Lay the perfboard %s (%s) on the bench, front face up: rows a to %s from the top, columns 1 to %d from the left."
-#: The step of one part: its id and its pads, by row and then by column.
-PART_STEP = "Put %s on the perfboard, its pins on the pads %s."
+#: The step of one part: its id and its pads, named as `name_pads` names them ("pads a1 to n1 and a10 to r10").
+PART_STEP = "Put %s on the perfboard, its pins on %s."
+#: The words of a list of pads (P1529): one pad, several, a run of neighbouring pads, and the list's two joiners.
+PAD_ONE = "pad %s"
+PADS = "pads %s"
+PAD_RUN = "%s to %s"
+LIST_JOIN = ", "
+LIST_LAST = " and "
+#: The fewest pads that make a run in words: "a1 to a3". Two neighbours are "d18 and d19" (a count of pads).
+SHORTEST_RUN = 3
 
 #: The words above the two faces of the picture (P1385): the back face is the board turned over like a page.
 FRONT_FACE = "Front face"

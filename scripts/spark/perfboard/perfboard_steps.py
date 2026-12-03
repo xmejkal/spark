@@ -4,10 +4,30 @@ then one for each solder trail and each jumper.
 same way."""
 
 from spark.breadboard.wiring_steps import NumberedStep
+from spark.layout.hole_runs import fewest_runs
 from spark.layout.joins import BARE_WIRE, JUMPER
 from spark.perfboard import perfboard_codes as words
 
 # --- MVP ---
+def name_pads(holes):
+    """The pads of `holes` in words (P1529): a line of three or more neighbouring pads as "a1 to n1", the others by name,
+    "pads" once, ", " between and " and " before the last, and "pad" for one: "pads a1 to n1 and a10 to r10". The direction,
+    down the columns or along the rows, is the one with fewer pieces. No holes give "". A run never turns or skips a pad."""
+    holes = list(holes)
+    pieces = []
+    for run in fewest_runs(holes, lambda hole: hole.cell, words.SHORTEST_RUN):
+        if len(run) >= words.SHORTEST_RUN:
+            pieces.append(words.PAD_RUN % (run[0].name, run[-1].name))
+        else:
+            pieces.extend(hole.name for hole in run)
+    if not pieces:
+        return ""
+    if len(holes) == 1:
+        return words.PAD_ONE % pieces[0]
+    listed = pieces[0] if len(pieces) == 1 else words.LIST_JOIN.join(pieces[:-1]) + words.LIST_LAST + pieces[-1]
+    return words.PADS % listed
+
+
 class PerfboardSteps:
     """Value: the steps of a perfboard `surface` (a PerfboardSurface) with the parts of `layout` (a SceneLayout, or None for
     a plan that stopped, which holds the board's step only): `numbered()` gives [NumberedStep], from 1, the trails after the
@@ -23,8 +43,7 @@ class PerfboardSteps:
         last_row = chr(ord("a") + self.surface.rows - 1)
         steps = [NumberedStep(1, words.STEP_ONE % (self.surface.name, self.surface.record, last_row, self.surface.columns), None)]
         for number, part in enumerate(self.parts, 2):
-            pads = sorted(part.holes.values(), key=lambda hole: (hole.cell[1], hole.cell[0]))
-            steps.append(NumberedStep(number, words.PART_STEP % (part.id, ", ".join(hole.name for hole in pads)), None))
+            steps.append(NumberedStep(number, words.PART_STEP % (part.id, name_pads(part.holes.values())), None))
         for number, join in enumerate(self.trails, len(self.parts) + 2):
             steps.append(NumberedStep(number, self._join_words(join), None))
         return steps

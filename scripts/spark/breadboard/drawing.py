@@ -20,6 +20,7 @@ from spark.breadboard import place_rules, rails, wiring_steps
 from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.breadboard.spacing import BodyBox, BodySpacing, LegsClear, covered_px, ends_toward_their_runs, rotate
 from spark.core import codes
+from spark.layout.hole_runs import ACROSS, find_runs
 from spark.layout.joins import JUMPER, JoinRouter
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
 from spark.layout.placement import claim_place, legal_places
@@ -544,13 +545,7 @@ class StepHoles:
     def _span(holes):
         """A part's holes by row letter, then column: each run of neighbouring columns as one range, "e38 to e45", and a
         hole with no neighbour alone, so "e12, e14" never reads as e13 too."""
-        runs = []
-        for hole in sorted(holes, key=lambda hole: (hole.name.partition(".")[2], hole.column)):
-            last = runs[-1][-1] if runs else None
-            if last and last.name.partition(".")[2] == hole.name.partition(".")[2] and hole.column == last.column + 1:
-                runs[-1].append(hole)
-            else:
-                runs.append([hole])
+        runs = find_runs(holes, lambda hole: (hole.column, hole.name.partition(".")[2]), ACROSS)
         return ", ".join(hole_label(run[0]) if len(run) == 1 else "%s to %s" % (hole_label(run[0]), hole_label(run[-1]))
                          for run in runs)
 
