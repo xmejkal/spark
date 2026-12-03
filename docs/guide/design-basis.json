@@ -819,6 +819,7 @@
     "joins",
     "steps",
     "edits",
+    "join_edits",
     "view_box",
     "svg"
    ],

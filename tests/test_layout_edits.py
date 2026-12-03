@@ -24,7 +24,7 @@ from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.layout.layout_codes import HOLE_TAKEN, JOIN_NOT_IN_PLAN  # noqa: E402
 from spark.layout.layout_edits import (EditKeepingJoinRouter, EditKeepingPartPlacement, JoinEdit, JoinEditRules, LayoutEdits, LayoutRecordError, PartEdit,  # noqa: E402
                                        PartEditRules, PlanFootprints, claim_part_edits, read_layout_edits,
-                                       refused_findings, scene_edits)
+                                       refused_findings, scene_edits, scene_join_edits)
 from spark.layout.joins import Join, JoinRouter  # noqa: E402
 from spark.layout.placement import NotHereResult, PartPlacement, PlaceRules  # noqa: E402
 from spark.layout.surface import HoleLedger  # noqa: E402
@@ -442,6 +442,15 @@ class TheSceneEditsTest(unittest.TestCase):
             {"part": "Btn", "pin": "1", "hole": "1.a", "turn": 0, "kept": True},
             {"part": "Led", "pin": "1", "hole": "3.b", "turn": 90, "kept": False}])
         self.assertEqual([one["kept"] for one in scene_edits(edits, refused, True)], [None, None])
+
+    def test_each_join_edit_is_kept_or_not_by_its_subject_and_null_when_the_plan_stopped(self):
+        edits = (JoinEdit(("board D3", "Btn A"), ("1.b", "2.b")), JoinEdit(("board GND",), ("3.b", "4.b")))
+        refused = {"board GND": NotHereResult("hole_taken", {})}
+        self.assertEqual(scene_join_edits(edits, refused, False), [
+            {"ends": ["board D3", "Btn A"], "holes": ["1.b", "2.b"], "kept": True},
+            {"ends": ["board GND"], "holes": ["3.b", "4.b"], "kept": False}])
+        self.assertEqual([one["kept"] for one in scene_join_edits(edits, refused, True)], [None, None])
+        self.assertEqual(scene_join_edits((), {}, False), [])
 
 
 if __name__ == "__main__":

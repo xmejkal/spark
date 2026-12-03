@@ -11,6 +11,7 @@ one hole at one turn. The library reads the record and gives its text; the top w
                                                  ends in a held hole routed round it
     refused_findings(edits, refused)  ->  {subject: Finding} of each part or join edit a plan did not keep
     scene_edits(part_edits, refused, stopped)  ->  the scene's `edits`
+    scene_join_edits(join_edits, refused, stopped)  ->  the scene's `join_edits`
 """
 
 import collections
@@ -406,4 +407,11 @@ def scene_edits(part_edits, refused, stopped):
     `refused` and null when the plan `stopped`."""
     return [{"part": edit.part, "pin": edit.pin, "hole": edit.hole, "turn": edit.turn,
              "kept": None if stopped else edit.part not in refused} for edit in part_edits]
+
+
+def scene_join_edits(join_edits, refused, stopped):
+    """The scene's `join_edits` (P1237 L4): each join edit of the surface in the record's order, `ends` and `holes` as the record
+    has them, with `kept`, false for a join in `refused` (by subject) and null when the plan `stopped`."""
+    return [{"ends": list(edit.ends), "holes": list(edit.holes), "kept": None if stopped else edit.subject not in refused}
+            for edit in join_edits]
 # --- end MVP ---
