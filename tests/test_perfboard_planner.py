@@ -28,7 +28,7 @@ from spark.perfboard.perfboard_planner import BODY_GAP_PX, BodiesApart, BodyOnBo
 from spark.perfboard.perfboard_surface import PITCH_PX, PerfboardSurfaceMaker  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
-RECORD = json.loads((DATA / "perfboard" / "dfrobot-fit0193.json").read_text())
+RECORD = json.loads((ROOT / "parts" / "dfrobot-fit0193.json").read_text())
 SURFACE = PerfboardSurfaceMaker().make(RECORD)
 HOLES = {hole.name: hole for hole in SURFACE.holes}
 BUTTON = drawing.WokwiGeometry.load().part("wokwi-pushbutton")

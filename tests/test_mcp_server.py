@@ -217,7 +217,7 @@ class SparkSideTest(ScratchStore):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
         (copy / "parts").mkdir(exist_ok=True)
-        shutil.copy(ROOT / "tests" / "data" / "perfboard" / "dfrobot-fit0193.json", copy / "parts")
+        shutil.copy(ROOT / "parts" / "dfrobot-fit0193.json", copy / "parts")
         _, structured, is_error = calls.result_of("add-surface", {"project": str(copy), "record": "dfrobot-fit0193", "dry_run": True})
         self.assertFalse(is_error)
         self.assertEqual(structured["next"][0]["op"], "add-surface")
@@ -230,7 +230,7 @@ class SparkSideTest(ScratchStore):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
         (copy / "parts").mkdir(exist_ok=True)
-        shutil.copy(ROOT / "tests" / "data" / "perfboard" / "dfrobot-fit0193.json", copy / "parts")
+        shutil.copy(ROOT / "parts" / "dfrobot-fit0193.json", copy / "parts")
         calls.result_of("add-surface", {"project": str(copy), "record": "dfrobot-fit0193"})
         texts, structured, is_error = calls.result_of("show-layout", {"project": str(copy), "surface": "perfboard"})
         data = structured["data"]

@@ -1354,6 +1354,7 @@ NO_ROAD = "no road draws it"
 #: Records with a body_mm that neither road of the sheet draws, each with its reason. Nothing is skipped in silence (P1240).
 UNDRAWN_BODIES = {
     "dfr0534-module": NO_ROAD,
+    "dfrobot-fit0193": NO_ROAD,  # P1528: a board of holes, drawn by the perfboard surface
     "jst-ph-2-power-inlet": NO_ROAD,
     "l9110s-module": NO_ROAD,
     "max98357a-dfr0954": NO_ROAD,
