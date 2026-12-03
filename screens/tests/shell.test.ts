@@ -1,6 +1,19 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { collectFaces } from "../src/faces";
+import { sceneOf } from "../src/scene";
+
+// The fixture's own face names, from its svg text.
+const perfboard = sceneOf(
+  JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light.perfboard.scene.json"), "utf8")),
+);
+const groups = [...(perfboard.svg ?? "").matchAll(/<g data-face="([^"]*)"([^>]*)>/g)].map((m) => ({
+  dataset: { face: m[1], box: m[2].match(/data-box="([^"]*)"/)?.[1] },
+  setAttribute() {},
+  removeAttribute() {},
+}));
+const faceKeys = [...collectFaces(groups).keys()];
 
 for (const name of ["app.html", "page.html"]) {
   const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8");
@@ -11,5 +24,43 @@ for (const name of ["app.html", "page.html"]) {
     expect(html).toMatch(/<p id="words" class="words"/);
     expect(html).not.toMatch(/line-clamp|ellipsis/);
     expect(html).not.toMatch(/\.words \{[^}]*(max-height|overflow: hidden)/);
+  });
+  // P1524: the top row and the faces control.
+  test(`${name}: a top row holds the step line at its left and the faces control at its right, above the words`, () => {
+    const header = html.match(/<header id="top">([\s\S]*?)<\/header>/);
+    expect(header).not.toBeNull();
+    expect(html.indexOf('<header id="top">')).toBeLessThan(html.indexOf('id="words"'));
+    const row = header![1];
+    expect(row.indexOf('id="step"')).toBeGreaterThan(-1);
+    expect(row.indexOf('id="step"')).toBeLessThan(row.indexOf('id="faces"'));
+    expect(row).toMatch(/<div id="faces" role="group" aria-label="Faces" hidden>/);
+  });
+  test(`${name}: three native buttons, Both faces, Front face, Back face, with the fixture's face names as data-face`, () => {
+    const buttons = [...html.matchAll(/<button type="button" data-face="([^"]*)" aria-pressed="(true|false)">([^<]*)<\/button>/g)];
+    expect(buttons.map((m) => m[3])).toEqual(["Both faces", "Front face", "Back face"]);
+    expect(buttons.map((m) => m[1])).toEqual(["", ...faceKeys]);
+    expect(buttons.map((m) => m[2])).toEqual(["true", "false", "false"]);
+  });
+  test(`${name}: [hidden] hides the control, the chosen state beats hover, and the buttons have the 44 px look`, () => {
+    expect(html).toMatch(/\[hidden\] \{ ?display: none/);
+    expect(html).toMatch(
+      /#faces button\[aria-pressed="true"\],\s*#faces button\[aria-pressed="true"\]:hover \{[^}]*background: #15181D;[^}]*color: #FFFFFF/,
+    );
+    expect(html.indexOf("#faces button:hover")).toBeGreaterThan(-1);
+    expect(html.indexOf("#faces button:hover")).toBeLessThan(html.indexOf('#faces button[aria-pressed="true"]'));
+    expect(html).toMatch(/min-height: 44px/);
+    expect(html).toMatch(/outline: 2px solid #0F766E; outline-offset: 2px/);
+    expect(html).toMatch(/dashed #C9C3B6/);
+  });
+  test(`${name}: #faces[hidden] hides the control after the #faces rule, whose display would win, and #faces does not clip its buttons' focus ring`, () => {
+    const rule = html.indexOf("#faces {");
+    expect(rule).toBeGreaterThan(-1);
+    expect(html.indexOf("#faces[hidden] { display: none; }")).toBeGreaterThan(rule);
+    expect(html.match(/#faces \{([^}]*)\}/)![1]).not.toMatch(/overflow/);
+    expect(html).toMatch(/#faces button:first-child \{[^}]*border-radius: 7px 0 0 7px/);
+    expect(html).toMatch(/#faces button:last-child \{[^}]*border-radius: 0 7px 7px 0/);
+  });
+  test(`${name}: the picture sits in the canvas's box`, () => {
+    expect(html).toMatch(/#sheet \{[^}]*background: #ECEAE4;[^}]*padding: 8px;[^}]*border-radius: 12px/);
   });
 }

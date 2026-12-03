@@ -16,6 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from spark.breadboard import drawing, kept_moves  # noqa: E402
 from spark.layout.connected import ConnectedGroups  # noqa: E402
 from spark.layout.joins import KINDS, JoinRouter  # noqa: E402
+from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
+from spark.perfboard.trail_router import JumperFallback, PadLatticeJoinRouter, PointPads  # noqa: E402
+from spark.perfboard.trail_search import BreadthFirstTrailSearch  # noqa: E402
 
 SURFACE = drawing.BreadboardSurface.load_full()
 HOLES = {hole.name: hole for hole in SURFACE.holes}
@@ -35,6 +38,28 @@ def crossing_case():
                     drawing.Jumper(HOLES["20t.a"], HOLES["40t.a"], 2, ends=("board D4",))]
 
 
+PAD_BOARD = Surface([Hole("%d.%d" % (column, row), column * 10, row * 10, "%d.%d" % (column, row), column, (column, row))
+                     for column in range(1, 11) for row in range(1, 7)])
+PADS = {hole.name: hole for hole in PAD_BOARD.holes}
+
+
+def perfboard_case():
+    """(ledger, wanted) of the perfboard: one point of three ends, the third a contact of two pads (3.4 and 4.4), whose pads and
+    the others' pins the ledger holds."""
+    pins = [PADS[name] for name in ("1.1", "8.1", "3.4", "4.4")]
+    ledger = HoleLedger(PAD_BOARD, {hole.name: "a pin" for hole in pins})
+    return ledger, [PointPads("bridge", (pins[0], pins[1], pins[2]), ("A", "B", "C"), ((pins[2], pins[3]),))]
+
+
+def walled_perfboard_case():
+    """(ledger, wanted) of the perfboard with a way that has none: the third end's four neighbours are held, so only a jumper
+    can join it."""
+    pins = [PADS[name] for name in ("1.1", "8.1", "5.4")]
+    held = {hole.name: "a pin" for hole in pins}
+    held.update({name: "a wall" for name in ("4.4", "6.4", "5.3", "5.5")})
+    return HoleLedger(PAD_BOARD, held), [PointPads("bridge", tuple(pins), ("A", "B", "C"))]
+
+
 def earlier(*jumpers):
     return kept_moves.EarlierDiagram({}, jumpers=[kept_moves.EarlierJumper(*one, ()) for one in jumpers])
 
@@ -43,7 +68,7 @@ def kept(*jumpers):
     return lambda: kept_moves.KeepMovesJoinRouter(earlier(*jumpers))
 
 
-#: (name, make_router, make_case) of each breadboard member. A perfboard's member brings its own pair of factories.
+#: (name, make_router, make_case) of each breadboard member.
 BREADBOARD_MEMBERS = [
     ("the step jumpers as planned", drawing.StepJumperJoinRouter, breadboard_case),
     ("kept moves, no earlier jumper", kept(), breadboard_case),
@@ -51,7 +76,25 @@ BREADBOARD_MEMBERS = [
     ("kept moves, an earlier jumper the other way", kept(("20t.b", "10t.b")), breadboard_case),
     ("kept moves, jumpers that end in one row", kept(("20t.a", "10t.b")), crossing_case),
 ]
-MEMBERS = list(BREADBOARD_MEMBERS)
+#: The perfboard's member (P1501): its wanted join is a point of any number of ends, with the contacts of its parts.
+PERFBOARD_MEMBERS = [
+    ("the pad lattice's weighted trails, no fallback (P1523)", PadLatticeJoinRouter, perfboard_case),
+    ("the pad lattice's weighted trails with the jumper fallback (P1502, P1523)", lambda: PadLatticeJoinRouter(JumperFallback()),
+     walled_perfboard_case),
+    ("the pad lattice's breadth first trails", lambda: PadLatticeJoinRouter(search=BreadthFirstTrailSearch()), perfboard_case),
+    ("the pad lattice's breadth first trails with the jumper fallback",
+     lambda: PadLatticeJoinRouter(JumperFallback(), search=BreadthFirstTrailSearch()), walled_perfboard_case),
+]
+MEMBERS = BREADBOARD_MEMBERS + PERFBOARD_MEMBERS
+
+
+def contacts_of(wanted):
+    """The contacts of a list of wanted joins, each the holes of the pins joined inside a part."""
+    return [list(node) for join in wanted for node in getattr(join, "contacts", ())]
+
+
+def points_of(wanted):
+    return [[(hole.name, hole.group) for hole in join.holes] for join in wanted]
 
 
 class TheJumperTest(unittest.TestCase):
@@ -98,23 +141,37 @@ class TheJoinRouterContractTest(unittest.TestCase):
                 self.assertTrue(all(join.kind in KINDS for join in answer))
 
     def test_the_groups_of_each_wanted_join_are_connected_in_the_answer(self):
-        """Each wanted join is one point. Two wanted joins may end in one row, so only a `not_joined` is a fault."""
+        """Each wanted join is one point, and the answer's joins and the contacts of the wanted ones connect it. Two wanted
+        joins may end in one row, so only a `not_joined` is a fault. A member that has no way for one connection leaves it
+        apart and the kind's check names it, so the cases here give every member a way."""
         for name, answer, wanted, before in self.answers():
             with self.subTest(name):
-                points = [[(hole.name, hole.group) for hole in join.holes] for join in wanted]
-                self.assertEqual([found for found in ConnectedGroups(answer).differences(points, [])
-                                  if found.code == "not_joined"], [])
+                groups = ConnectedGroups(answer, contacts_of(wanted))
+                self.assertEqual([found for found in groups.differences(points_of(wanted), []) if found.code == "not_joined"], [])
 
-    def test_no_hole_is_in_two_joins(self):
+    def test_the_answer_makes_no_short_the_wanted_joins_do_not(self):
+        """The `joined_to_other` pairs of the answer are a subset of the wanted joins' own, the crossing case's two jumpers
+        sharing row 20t being one of them."""
         for name, answer, wanted, before in self.answers():
             with self.subTest(name):
-                names = [hole.name for join in answer for hole in join.holes]
-                self.assertEqual(len(names), len(set(names)))
+                def pairs(joins):
+                    return {(found.subject, found.other) for found in
+                            ConnectedGroups(joins, contacts_of(wanted)).differences(points_of(wanted), [])
+                            if found.code == "joined_to_other"}
+                self.assertLessEqual(pairs(answer), pairs(wanted))
 
-    def test_no_join_takes_a_hole_the_ledger_held(self):
+    def test_a_join_serves_the_wanted_join_that_holds_its_ends_and_takes_held_holes_of_it_only(self):
+        """An answer join serves a wanted join whose `ends` hold all of its own, and each hole it takes that the ledger held
+        is a hole or a contact pad of that wanted join."""
         for name, answer, wanted, before in self.answers():
             with self.subTest(name):
-                self.assertEqual({hole.name for join in answer for hole in join.holes} & before, set())
+                for join in answer:
+                    self.assertTrue(join.ends)
+                    served = [one for one in wanted if set(join.ends) <= set(one.ends)]
+                    self.assertTrue(served)
+                    own = {hole.name for one in served
+                           for hole in tuple(one.holes) + tuple(h for node in getattr(one, "contacts", ()) for h in node)}
+                    self.assertLessEqual({hole.name for hole in join.holes} & before, own)
 
 
 class TheBreadboardRoutersTest(unittest.TestCase):
@@ -135,3 +192,22 @@ class TheBreadboardRoutersTest(unittest.TestCase):
         self.assertEqual([hole.name for hole in answer[0].holes], ["20t.b", "10t.b"])
         self.assertEqual([hole.group for hole in answer[1].holes], ["30t", "40t"])
         self.assertEqual(answer[0].ends, ("R1 end 2", "board D3"))
+
+    def answers(self):
+        found = []
+        for name, make_router, make_case in BREADBOARD_MEMBERS:
+            ledger, wanted = make_case()
+            before = set(ledger.taken)
+            found.append((name, make_router().route(wanted, ledger), before))
+        return found
+
+    def test_no_hole_is_in_two_joins(self):
+        for name, answer, before in self.answers():
+            with self.subTest(name):
+                names = [hole.name for join in answer for hole in join.holes]
+                self.assertEqual(len(names), len(set(names)))
+
+    def test_no_join_takes_a_hole_the_ledger_held(self):
+        for name, answer, before in self.answers():
+            with self.subTest(name):
+                self.assertEqual({hole.name for join in answer for hole in join.holes} & before, set())

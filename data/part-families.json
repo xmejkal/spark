@@ -1,0 +1,179 @@
+{
+ "resistor-axial-quarter-watt": {
+  "title": "1/4 W carbon film resistor, axial (Yageo CFR-25)",
+  "drawing": "axial-resistor",
+  "parameters": {"ohms": "the resistance in ohms, two significant figures (the 4-band code)"},
+  "documents": {
+   "yageo-cfr": {
+    "url": "https://cdn.sparkfun.com/assets/a/9/3/0/e/yageo-cfr_datasheet.pdf",
+    "sha256": "ea4331a9a62facef6105b722944f56b8530cc06c7c11befe086444e70ef43b09",
+    "file": "yageo-cfr_datasheet.pdf",
+    "version": "V.2, 2023-09-27",
+    "title": "Yageo Carbon Film Resistors CFR, product specification"
+   }
+  },
+  "facts": {
+   "body_length_mm": {"value": 6.3, "verified": true, "source": "yageo-cfr, page 3, Dimensions, CFR-25: L 6.3 +/- 0.5"},
+   "body_diameter_mm": {"value": 2.4, "verified": true, "source": "yageo-cfr, page 3, Dimensions, CFR-25: D 2.4 +/- 0.2"},
+   "lead_diameter_mm": {"value": 0.55, "verified": true, "source": "yageo-cfr, page 3, Dimensions, CFR-25: d 0.55 +/- 0.05"},
+   "color_code": {
+    "value": {
+     "black": {"digit": 0, "power": 0, "hex": "#000000"},
+     "brown": {"digit": 1, "power": 1, "hex": "#993300"},
+     "red": {"digit": 2, "power": 2, "hex": "#ff0000"},
+     "orange": {"digit": 3, "power": 3, "hex": "#ff6600"},
+     "yellow": {"digit": 4, "power": 4, "hex": "#ffff00"},
+     "green": {"digit": 5, "power": 5, "hex": "#008000"},
+     "blue": {"digit": 6, "power": 6, "hex": "#0000ff"},
+     "violet": {"digit": 7, "power": 7, "hex": "#cc99ff"},
+     "grey": {"digit": 8, "hex": "#969696"},
+     "white": {"digit": 9, "hex": "#ffffff"},
+     "gold": {"power": -1, "hex": "#ffcc99"},
+     "silver": {"power": -2, "hex": "#c0c0c0"}
+    },
+    "verified": true,
+    "source": "yageo-cfr, page 14, Marking, 4-band code: digits and multipliers as printed, swatches sampled from the page; grey and white as multipliers left out (P1469: printed 0.001 and 0.0001 ohm)"
+   },
+   "tolerance_band": {
+    "value": "gold",
+    "verified": false,
+    "source": "yageo-cfr, page 2, (3) Tolerance: G +/-2 %, J +/-5 %; page 14: gold +/-5 % (J)",
+    "why_it_matters": "the circuit names no tolerance, so the fourth band is drawn as J (5 %); a 2 % part has a red band there"
+   }
+  },
+  "conventions": {
+   "lead_spacing_mm": 15.24,
+   "lead_spacing_why": "six breadboard holes: spark's layout, as the planner places a resistor",
+   "body_color": "#d6c094",
+   "lead_color": "#a7adb3",
+   "band_centers_mm": [-2.5, -1.4, -0.5, 2.175],
+   "band_width_mm": 0.5,
+   "band_outline_color": "#3a3a3a",
+   "band_outline_mm": 0.05,
+   "band_outline_why": "a thin dark outline keeps each band visible on the body: gold #ffcc99 on #d6c094 is 1.21:1 without it",
+   "why": "no datasheet gives the body colour, the lead colour or the band places; these follow spark's own drawing of the 330 ohm resistor kept in the store (sources/0a7a6242, resistor-330r-axial-top.svg)"
+  }
+ },
+ "led-round-5mm": {
+  "title": "5 mm round LED, T-1 3/4, red diffused lens (Kingbright L-7113ID)",
+  "drawing": "round-led",
+  "parameters": {
+   "lens_color": "the lens's colour, as the datasheet's Lens Type names it: red (Red Diffused)"
+  },
+  "documents": {
+   "l-7113id-ver29a": {
+    "url": "https://www.kingbright.com/attachments/file/psearch/000/00/00/L-7113ID(Ver.29A).pdf",
+    "sha256": "7564b2b9d091065136b2710e29814f53392f596d8e6483ea7690ca0a3569e26a",
+    "file": "L-7113ID(Ver.29A).pdf",
+    "version": "Rev V.29A, 09/04/2020 (Spec No DSAA6645)",
+    "title": "L-7113ID T-1 3/4 (5mm) Solid State Lamp"
+   }
+  },
+  "facts": {
+   "lens_diameter_mm": {
+    "value": 5.0,
+    "verified": true,
+    "source": "l-7113id-ver29a, page 1, Package Dimensions: lens diameter 5 (0.197)"
+   },
+   "flange_diameter_mm": {
+    "value": 5.9,
+    "verified": true,
+    "source": "l-7113id-ver29a, page 1, Package Dimensions: flange diameter 5.9 (0.232)"
+   },
+   "lead_spacing_mm": {
+    "value": 2.54,
+    "verified": true,
+    "source": "l-7113id-ver29a, page 1, Package Dimensions: 2.54 (0.1), measured where the leads emerge (note 3)"
+   },
+   "lead_size_mm": {
+    "value": 0.5,
+    "verified": true,
+    "source": "l-7113id-ver29a, page 1, Package Dimensions: leads 0.5 (0.02) square"
+   },
+   "flat_side": {
+    "value": "cathode",
+    "verified": false,
+    "source": "l-7113id-ver29a, page 1, Package Dimensions: the end view draws a flat on the rim, on the side of the lead that the side view labels Cathode. The flat is not labelled in words",
+    "why_it_matters": "the flat is how a person tells the cathode once the leads are cut. The record's pin_order_proof reads it the same way, unverified"
+   }
+  },
+  "conventions": {
+   "flat_from_center_mm": 2.5,
+   "flat_why": "the datasheet does not dimension the flat. It is drawn at the lens's edge, as its picture shows it",
+   "lens_colors": {
+    "red": {
+     "stops": [
+      [
+       0,
+       "#ff7a70"
+      ],
+      [
+       0.6,
+       "#d9262f"
+      ],
+      [
+       1,
+       "#9c121b"
+      ]
+     ],
+     "center": [
+      0.4,
+      0.36
+     ],
+     "radius": 0.7,
+     "flange": "#c21e27",
+     "flange_edge": "#7c0f16",
+     "lens_edge": "#8e1219",
+     "inside": "#5a0a10"
+    }
+   },
+   "lead_color": "#d8dadc",
+   "lead_opacity": 0.5,
+   "inside_opacity": 0.16,
+   "highlight_opacity": 0.45,
+   "why": "no datasheet gives the colours, the inside or the highlight. These follow spark's own drawing of this LED kept in the store (sources/d1cdddfa, led-red-5mm-top.svg), which the PO saw on 2026-12-02"
+  }
+ },
+ "tactile-button-6mm": {
+  "title": "6 x 6 mm tactile switch, flat plunger, 4.3 mm high (Omron B3F-1000)",
+  "drawing": "tactile-button",
+  "parameters": {},
+  "documents": {
+   "omron-b3f": {
+    "url": "https://omronfs.omron.com/en_US/ecb/products/pdf/en-b3f.pdf",
+    "sha256": "be9cf69e5f43fb7689448a2097c19858e5643c0e2e49cd77d018881543e27a1f",
+    "file": "en-b3f.pdf",
+    "version": "Cat. No. A070-E1-08, 1014(0207)(O)",
+    "title": "Omron Tactile Switch B3F"
+   }
+  },
+  "facts": {
+   "body_mm": {"value": 6.0, "verified": true, "source": "omron-b3f, page 4, Dimensions, 6 x 6 mm Models, B3F-1000, top view: 6 +-0.2 square"},
+   "plunger_diameter_mm": {"value": 3.5, "verified": true, "source": "omron-b3f, page 4, Dimensions, 6 x 6 mm Models, B3F-1000, top view: 3.5 dia."},
+   "hole_pattern_across_mm": {"value": 6.5, "verified": true, "source": "omron-b3f, page 4, PCB Processing Dimensions (Top View): 6.5 +-0.1, between the two terminals of one joined pair"},
+   "hole_pattern_along_mm": {"value": 4.5, "verified": true, "source": "omron-b3f, page 4, PCB Processing Dimensions (Top View): 4.5 +-0.1, between the two pairs"},
+   "terminal_width_mm": {"value": 0.7, "verified": true, "source": "omron-b3f, page 4, Dimensions, side view: terminal 0.7"},
+   "terminal_span_mm": {"value": 7.7, "verified": true, "source": "omron-b3f, page 4, Dimensions, side view: 7.7 +-0.5 over the bent terminals"},
+   "joined_pins": {"value": [["1", "2"], ["3", "4"]], "verified": true, "source": "omron-b3f, page 4, Terminal Arrangement/Internal Connections (Top View): 4 top left, 3 top right, 2 bottom left, 1 bottom right. 4 and 3 are joined, 2 and 1 are joined, each pair across the 6.5 mm side"},
+   "plunger_color": {"value": "ivory", "verified": true, "source": "omron-b3f, page 1, List of Models: B3F-1000, plunger color Ivory"}
+  },
+  "conventions": {
+   "corner_dimple_from_center_mm": 2.2,
+   "corner_dimple_radius_mm": 0.45,
+   "face_inset_mm": 0.25,
+   "highlight_radius_mm": 0.45,
+   "body_round": 0.1,
+   "body_color": "#222326",
+   "body_edge": "#0c0d0e",
+   "face_color": "#2c2e32",
+   "dimple_color": "#36383d",
+   "plunger_ring_color": "#1a1b1d",
+   "plunger_color_hex": "#e9e2cf",
+   "plunger_edge": "#b7ad93",
+   "terminal_color": "#b9bdc2",
+   "terminal_edge": "#7d8389",
+   "highlight_opacity": 0.7,
+   "why": "the datasheet is line art: it gives no colours and does not dimension the corner circles, the rounding or the highlight. face_inset_mm is also the width of the plunger's ring. These follow spark's own drawing of this button kept in the store (sources/113f97c0, tactile-button-top.svg)"
+  }
+ }
+}

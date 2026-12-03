@@ -1,14 +1,14 @@
 [
  {
-  "file": "scripts/init_project.py",
+  "file": "scripts/spark/build/project_init.py",
   "name": "init stops writing the package file",
-  "find": "    notes.append(write(project / \"package.json\", package_file(project), force=False)[1])",
-  "replace": "    pass"
+  "find": "package_did, package_note = write(project / \"package.json\"",
+  "replace": "package_did, package_note = (False, \"\") if True else write(project / \"package.json\""
  },
  {
-  "file": "scripts/init_project.py",
+  "file": "scripts/spark/build/project_init.py",
   "name": "--force rewrites a package file someone added to",
-  "find": "    notes.append(write(project / \"package.json\", package_file(project), force=False)[1])",
-  "replace": "    notes.append(write(project / \"package.json\", package_file(project), force=args.force)[1])"
+  "find": "package_file(project), force=False, dry_run=dry_run)",
+  "replace": "package_file(project), force=given.get(\"force\"), dry_run=dry_run)"
  }
 ]

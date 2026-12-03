@@ -1,6 +1,7 @@
 // The one walk of both shells (the dev page and the MCP App): draw the scene, then Back, Next and the arrow keys from
 // step 1. Every step's words are the scene's; a shell writes none of its own. A shell holds the ids sheet, words, step,
-// name, back and next.
+// name, back and next, and the faces control (the top row's #faces with its three buttons).
+import { wireFaces } from "./faces";
 import { firstStep, lastStep, stepFrom, stepLine, wordsAt } from "./player";
 import type { Scene } from "./scene";
 import { mount, show, watch } from "./viewer";
@@ -43,6 +44,8 @@ export function open(scene: Scene, doc: Document): void {
   const last = lastStep(scene) ?? first;
   let n = first;
   words.classList.remove("refused");
+  const control = byId(doc, "faces");
+  wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted);
   watch(mounted, scene, (record) => {
     byId(doc, "name").textContent = record === null ? "" : JSON.stringify(record);
   });
@@ -75,4 +78,5 @@ export function refuse(doc: Document, text: string): void {
   words.style.height = "";
   words.textContent = text;
   words.classList.add("refused");
+  byId(doc, "faces").hidden = true; // the old picture, if any, has no control over it
 }

@@ -181,6 +181,24 @@
           },
           "step": {
             "type": "integer"
+          },
+          "tight": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "hole",
+                "beside_hole"
+              ],
+              "properties": {
+                "hole": {
+                  "type": "string"
+                },
+                "beside_hole": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }

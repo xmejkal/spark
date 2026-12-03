@@ -1,0 +1,80 @@
+[
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1419: init-project hides that it runs git (test_init_project.TheInitOperationTest.test_the_catalogue_holds_it_with_its_effects_and_its_mask)",
+  "find": "    effects = (READS, RUNS, WRITES)",
+  "replace": "    effects = (READS, WRITES)"
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1419: a dry run declares the writes of a run (test_init_project.TheDryRunTest.test_a_dry_run_writes_nothing_and_names_what_a_run_writes_on_a_yes)",
+  "find": "        return (READS, RUNS) if values.get(\"dry_run\") else self.effects",
+  "replace": "        return self.effects"
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1419: init-project answers with the project's whole path (test_init_project.TheInitOperationTest.test_a_program_runs_it_through_the_catalogue_runner_and_gets_the_masked_envelope)",
+  "find": "    privacy_for = staticmethod(paths_privacy)",
+  "replace": "    privacy_for = None"
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1419: a refusal's sentence on stderr loses the path the person opens (test_init_project.ASelectionThatCannotBeOpenedStopsInitTest.test_a_selection_that_cannot_be_opened_or_is_a_folder_stops_init_with_record_file_broken)",
+  "find": "diagnostics=[PastedLine(refusal)]",
+  "replace": "diagnostics=[refusal]"
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1419: the two designs' --circuit line names a masked path (test_init_project.TwoBuiltDesignsTest.test_and_it_says_which_designs_it_could_not_choose_between)",
+  "find": "notes.append(PastedLine(ambiguous))",
+  "replace": "notes.append(ambiguous)"
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1419: the brief step names an op no catalogue holds (test_flow.TheNextOnlyStepTest.test_the_idea_names_its_brief_step_only_when_it_is_stale)",
+  "find": "NextStep(InitProject.name, [\"--project\"",
+  "replace": "NextStep(\"init_project\", [\"--project\""
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1419: a dry run says wrote for what it did not write (test_init_project.TheDryRunTest.test_a_dry_run_writes_nothing_and_names_what_a_run_writes_on_a_yes)",
+  "find": "[would_say(note) for note in files.notes + board_notes] if dry_run else ",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1419: a dry run's next writes with no yes (test_init_project.TheDryRunTest.test_a_dry_run_writes_nothing_and_names_what_a_run_writes_on_a_yes)",
+  "find": "DRY_WHY, (READS, RUNS, WRITES), True)]",
+  "replace": "DRY_WHY, (READS, RUNS, WRITES), False)]"
+ },
+ {
+  "file": "scripts/spark/sourcing/record_home.py",
+  "name": "P1419: a dry run puts the project on the store's list (test_init_project.TheDryRunTest.test_a_dry_run_writes_nothing_and_names_what_a_run_writes_on_a_yes)",
+  "find": "    name, found = list_project(folder, dry_run=dry_run)",
+  "replace": "    name, found = list_project(folder, dry_run=False)"
+ },
+ {
+  "file": "scripts/spark/build/project_setup.py",
+  "name": "P1419: a dry run writes the rules, the brief and the package file (test_init_project.TheDryRunTest.test_a_dry_run_writes_nothing_and_names_what_a_run_writes_on_a_yes)",
+  "find": "    if not dry_run:\n        path.parent.mkdir(parents=True, exist_ok=True)",
+  "replace": "    if True:\n        path.parent.mkdir(parents=True, exist_ok=True)"
+ },
+ {
+  "file": "scripts/spark/build/ai_files.py",
+  "name": "P1419: a dry run writes the AI files, the link and the exclude line (test_ai_files.ADryRunTest.test_a_dry_run_changes_nothing_and_names_what_a_run_would_change)",
+  "find": "        if self.dry_run:\n            return not path.exists()",
+  "replace": "        if False:\n            return not path.exists()"
+ },
+ {
+  "file": "scripts/spark/build/ignore_list.py",
+  "name": "P1419: a dry run writes the .gitignore (test_ignore_list.ADryRunTest.test_a_dry_run_writes_no_gitignore_and_says_a_run_would)",
+  "find": "        if not self.dry_run:\n            store.write_file(path, new)",
+  "replace": "        if True:\n            store.write_file(path, new)"
+ },
+ {
+  "file": "scripts/spark/core/renderers.py",
+  "name": "P1419: script_of loses init-project, so the brief step's line names init-project.py (test_flow.TheFollowUpTest.test_every_op_a_flow_step_names_has_its_script)",
+  "find": ", \"init-project\": \"init_project.py\"}",
+  "replace": "}"
+ }
+]

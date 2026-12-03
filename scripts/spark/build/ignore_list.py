@@ -29,10 +29,11 @@ class IgnoreList:
     already tracks that the section covers. `git` is handed in and answers two reads: `tracks(name)` gives True, False or
     None (git cannot say), and `tracked_files(patterns)` gives the paths in git's index that the patterns cover. The
     ProjectCommit Adapter answers both and is the default until P1151 hands in the project timeline (`GitProjectTimeline`
-    then passes both to ProjectCommit). None means that git failed, so a timeline with no git answers False and []."""
+    then passes both to ProjectCommit). None means that git failed, so a timeline with no git answers False and []. With
+    `dry_run` it still asks git, writes nothing, and says what a run writes, in a run's words (P1419, P1143)."""
 
-    def __init__(self, project, git=None):
-        self.project = Path(project)
+    def __init__(self, project, git=None, dry_run=False):
+        self.project, self.dry_run = Path(project), dry_run
         self.git = git if git is not None else ProjectCommit(self.project)
 
     def write(self):
@@ -63,7 +64,8 @@ class IgnoreList:
         if tracked or (tracked is None and store.inside_git(self.project)):  # Q15, P1175: the person's commit to make
             return False, ("%s your %s, so spark leaves it alone: add spark's section, or these lines: %s"
                            % (TRACKED if tracked else UNKNOWN, NAME, ", ".join(LINES)))
-        store.write_file(path, new)
+        if not self.dry_run:
+            store.write_file(path, new)
         if not existed:
             return True, "wrote %s with spark's section" % NAME
         return True, ("rewrote spark's section of %s" % NAME if MARKERS.found(text)

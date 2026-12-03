@@ -72,7 +72,7 @@ class TheCheckTest(unittest.TestCase):
         cls.points = cls.read.steps.points
 
     def differences(self, layout, points=None):
-        return DrawnNets(layout, GEOMETRY).differences(self.points if points is None else points, self.catalog)
+        return DrawnNets(layout.parts, layout.jumpers, GEOMETRY).differences(self.points if points is None else points, self.catalog)
 
     def test_the_planned_layout_joins_the_points_and_nothing_is_said(self):
         self.assertEqual(self.differences(self.layout), [])

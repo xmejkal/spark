@@ -2,14 +2,14 @@
  {
   "file": "scripts/spark/breadboard/wiring_steps.py",
   "name": "the steps are numbered from 0",
-  "find": "                for number, seated in enumerate(self.anchored(), 1)]",
-  "replace": "                for number, seated in enumerate(self.anchored())]"
+  "find": "    numbers, found, number = {}, [], 0",
+  "replace": "    numbers, found, number = {}, [], -1"
  },
  {
   "file": "scripts/spark/breadboard/wiring_steps.py",
   "name": "a numbered step loses its edge",
-  "find": "NumberedStep(number, seated.step.words, seated.step.edge)",
-  "replace": "NumberedStep(number, seated.step.words, None)"
+  "find": "NumberedStep(number, step.words, step.edge)",
+  "replace": "NumberedStep(number, step.words, None)"
  },
  {
   "file": "scripts/spark/breadboard/wiring_steps.py",

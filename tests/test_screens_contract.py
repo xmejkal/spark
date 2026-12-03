@@ -2,7 +2,7 @@
 The viewer package, `screens/`, reads the scene that Python writes (P1395). This pins both sides of that contract.
 
 Schema 1 is `surface_kind.SCENE_SCHEMA`, the one list of the scene's keys. The test writes it to
-`screens/schema/scene-1.json`, and writes two fixtures from `layout.py show --json --svg` on spark's golden projects.
+`screens/schema/scene-1.json`, and writes three fixtures (the third a perfboard) from `layout.py show --json --svg` on spark's golden projects.
 The bun tests read those same files. If Python's scene changes and the files do not, this fails and names the one
 command that rewrites them: `python3 tests/test_screens_contract.py --write`. Spark's goldens are rewritten by hand, on
 purpose, as `tests/test_breadboard.py` does for its sheet.
@@ -36,7 +36,7 @@ from spark.layout.surface_kind import SCENE_SCHEMA  # noqa: E402
 SCREENS = ROOT / "screens"
 SCHEMA_FILE = SCREENS / "schema" / "scene-1.json"
 FIXTURES = SCREENS / "tests" / "fixtures"
-PROJECTS = ("button-light-xiao", "button-light")
+PROJECTS = ("button-light-xiao", "button-light", "button-light.perfboard")
 REWRITE = "python3 tests/test_screens_contract.py --write"
 APP = SCREENS / "app"
 REBUILD = "bun screens/build_app.ts"
@@ -46,16 +46,27 @@ def schema_text():
     return json.dumps(SCENE_SCHEMA, indent=2) + "\n"
 
 
-def fixture_text(project):
-    """What `layout.py show --json --svg` prints on a golden project, in a scratch store."""
-    with tempfile.TemporaryDirectory() as store:
-        result = subprocess.run(
-            [sys.executable, "scripts/layout.py", "show", "--project", "tests/data/breadboard/%s" % project,
-             "--svg", "--json"],
-            cwd=str(ROOT), capture_output=True, text=True, timeout=120, env=dict(os.environ, SPARK_HOME=store))
+def run_layout(store, folder, *argv):
+    result = subprocess.run([sys.executable, "scripts/layout.py", *argv], cwd=str(folder), capture_output=True, text=True,
+                            timeout=120, env=dict(os.environ, SPARK_HOME=store))
     if result.returncode != 0:
-        raise AssertionError("show-layout on %s exited %s:\n%s" % (project, result.returncode, result.stderr[-1000:]))
+        raise AssertionError("layout.py %s exited %s:\n%s" % (" ".join(argv), result.returncode, result.stderr[-1000:]))
     return result.stdout
+
+
+def fixture_text(project):
+    """What `layout.py show --json --svg` prints on a golden project, in a scratch store. The project `NAME.perfboard` is the
+    golden `NAME` in a scratch copy with the FIT0193's test record in its parts/ and `layout.py add` run, shown with `--surface perfboard`."""
+    with tempfile.TemporaryDirectory() as store, tempfile.TemporaryDirectory() as scratch:
+        name, _, board = project.partition(".")
+        if not board:
+            return run_layout(store, ROOT, "show", "--project", "tests/data/breadboard/%s" % name, "--svg", "--json")
+        copy = Path(scratch) / name
+        shutil.copytree(ROOT / "tests" / "data" / "breadboard" / name, copy)
+        (copy / "parts").mkdir(exist_ok=True)
+        shutil.copy(ROOT / "parts" / "dfrobot-fit0193.json", copy / "parts")
+        run_layout(store, ROOT, "add", "--project", str(copy), "--record", "dfrobot-fit0193")
+        return run_layout(store, ROOT, "show", "--project", str(copy), "--surface", "perfboard", "--svg", "--json")
 
 
 def expected_files():

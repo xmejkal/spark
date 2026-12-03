@@ -67,7 +67,7 @@ review has nothing to judge consequence against.
 - `served_by_pour` is for a pour: `pcb_copper_pour` elements in the same file. A pour in the build is something to
   confirm with the person, never an answer.
 
-Leave such a field null and tell the person it does not apply. An explicit not-applicable value is [P111](https://github.com/xmejkal/spark/issues/45).
+Leave such a field null and tell the person it does not apply. An explicit not-applicable value is [P111](https://github.com/xmejkal/spark/issues/45). A null `pins_on_holes` from `parts.py --make-picture` is no pass either: it says nothing was checked (a picture of a family with no Wokwi part, a picture with no pins, a board or a module drawn from its record), where `true` says the pins sit on the part's holes and `false` that they do not. Report it as unchecked, never as fitting.
 
 **`fabrication: {}`** in rules.json means the plugin's default two-layer process, as the file's own `//fabrication`
 comment says. So buildability is measured against spark's defaults, not the person's board house; tell them. A `fabrication` value that is

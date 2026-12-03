@@ -1,8 +1,10 @@
-# The layout as data: `layout.py show` and `layout.py edit`
+# The layout as data: `layout.py show`, `layout.py edit` and `layout.py add`
 
 `layout.py show` (op `show-layout`, P1237) gives the layout the next build draws on a project's breadboard, as data:
 each part's holes and step, each join and each step. It reads the project and writes nothing. `layout.py edit`
 (op `edit-layout`, L3) keeps one part where you put it, in the layout record `.spark/layout-edits.json`; see below.
+`layout.py add` (op `add-surface`, P1500) adds a perfboard to that record as one more surface, and `show --surface ID` then places each part
+of the build on its pads; see the last section.
 
 ```
 python3 scripts/layout.py show --project . --json
@@ -19,16 +21,16 @@ until that build.
 | --- | --- |
 | `schema` | `1`. A key added later keeps it; a key renamed, removed or given another meaning raises it. |
 | `surface` | `{id, kind, record}`. `id` is the surface's name in the project, `kind` the sort of board; on a breadboard both are `breadboard`, and `record` is `null`. |
-| `surfaces` | The project's other surface ids: `[]` until the layout record (L3). |
+| `surfaces` | The project's other surface ids: `breadboard` and each entry of the layout record, but this one. `[]` on a project that has only its breadboard. |
 | `holes` | `[{name, group, at, taken_by}]`. By default only the holes a pin or a join takes; with `--holes all`, every hole. `at` is `[x, y]`, the hole's centre in the picture's px, with or without `view_box`. `taken_by` is `{"part": ID}`, `{"join": STEP}` or `null`, and see below. |
 | `parts` | `[{id, step, turn, pins: [{pin, hole, step}]}]`. `step` is the number of the first step that puts the part in; `turn` is its turn in degrees. Each pin has its own `step`, see below. |
-| `joins` | `[{kind, holes, ends, step}]`. `kind` is the sort of join (`jumper` today). `ends` holds one or two names, of an end or a rail. `step` is the join's key. |
+| `joins` | `[{kind, holes, ends, step}]`, and on a perfboard `tight`: `[{hole, beside_hole}]`, the pairs of tight pads this trail makes, below (`[]` for a jumper). `kind` is the sort of join (`jumper` today). `ends` holds one or two names, of an end or a rail. `step` is the join's key. |
 | `steps` | `[{number, words}]`, every step from 1, as the sheet numbers them. |
 | `view_box` | `[left, top, width, height]` of the picture, in the same px as `at`, with `--svg` only. It holds the note lines under the board, so it is taller than the holes. |
-| `svg` | The picture's text, with `--svg` only: byte for byte the sheet's `breadboard.svg` after the next build. |
+| `svg` | The picture's text, with `--svg` only. On a breadboard it is byte for byte the sheet's `breadboard.svg` after the next build; on a perfboard it is the board's own picture (see the last section). |
 | `edits` | `[{part, pin, hole, turn, kept}]`, the layout record's part edits of the surface in its order (L3). `kept` is `true` or `false`, and `null` when the plan stopped. `[]` with no record. |
 
-A pin's `step` (P1464) is the number of the first step that puts that pin in: a resistor's two legs go in at two steps, and every pin of another part has the part's step. With no such step it is `null`, never filled from the part's.
+A pin's `step` (P1464) is the number of the first step that puts that pin in: a resistor's two legs go in together, at one step (P1503), and so carry the same step, unless a leg bound for a rail has its own step and jumper; every pin of another part has the part's step. With no such step it is `null`, never filled from the part's.
 
 With `--holes all`, a hole under a part's body has `taken_by` `{"part": ID, "body": true}` (P1237 L2); the default
 call leaves those holes out.
@@ -43,7 +45,7 @@ with `--svg` so are `view_box` and `svg`; the `problems` or `unchecked` item say
 ## Size
 
 Claude's default call, the taken holes and no picture, is 4.8 to 8.3 KB on the four record fixtures (P1237 L2).
-`--holes all` makes it 29 to 64 KB, with 36 to 239 holes under a body marked, and `--svg` adds 20 to 66 KB. The text
+`--holes all` makes it 29 to 64 KB, with 36 to 239 holes under a body marked, and `--svg` adds 20 to 124 KB (a perfboard's, with both faces). The text
 view's count leaves out the holes under a body, so it is the same in both modes. A call for Claude leaves both out; the screen asks for both. `--holes` and `--svg`
 change only the `--json` answer: the text view lists the parts and the joins.
 
@@ -54,7 +56,7 @@ change only the `--json` answer: the text view lists the parts and the joins.
   from the points (`not_joined`, `joined_to_other`, `joined_to_unused`). Wire from the steps in `breadboard.md`.
 - Exit 2, `unchecked`: nothing is built (`not_built` and the other build codes of [the JSON page](json.md)), a part
   spark cannot draw (`no_drawing_fact`, its fix names the research step), an unknown `--surface`
-  (`unknown_surface`), the requirements, the store or a file cannot be read (`requirements_unusable`,
+  (`unknown_surface`; on a surface with no entry its fix names `layout.py add`), the requirements, the store or a file cannot be read (`requirements_unusable`,
   `store_problem`, `file_unusable`), or an argument is wrong.
 - A move of yours that the next build cannot keep is one `notes` entry: `{subject, code, sentence}`, with the code of
   the sheet's kept moves, such as `pin-off-holes`. It changes no status.
@@ -76,8 +78,10 @@ python3 scripts/layout.py edit --project . --clear --part TactileButton --dry-ru
 
 A move needs `--part`, `--pin` and `--hole` (`--turn` 0, 90, 180 or 270, default 0). `--clear --part` puts one part
 back in spark's place, `--clear` alone every part. Run with `--dry-run` first: it reads only, and `next[0]` is the
-exact write, the same values with no `--dry-run` (`needs_yes` false). After a write, `next[0]` is the build, and
-`notes` says "The sheet is not rebuilt yet." It plans twice, without and with the edit, 0.8 s on walk-c6.
+exact write, the same values with no `--dry-run` (`needs_yes` false). After a write, `next[0]` is `show-layout` (it reads the layout record, so its picture and data hold the edit at once, and
+spark's MCP server serves it) and `next[1]` is the build, which the MCP server does not serve; `notes` says "show-layout
+draws this edit already; the sheet's files (breadboard.md, breadboard.svg and the Wokwi diagram) are not rebuilt until the
+build runs". It plans twice, without and with the edit, 0.8 s on walk-c6.
 
 `data` holds `scene` (the scene above, with the edit when it stands, else the scene before), `edit` (the values),
 `changed` (`{parts: [{id, before, after}], joins: [{step, ends, before, after}]}`, the hole names of each part and join
@@ -90,10 +94,80 @@ place on breadboard.` or `Put every part on breadboard back in spark's place.` f
 stands. Claude does not know an edit until it reads `tell`; [Keep it] and [Not now] are the words of the editor's
 screen ([P1397](https://github.com/xmejkal/spark/issues/2001)). `context` for the MCP App comes with P1412.
 
-In Claude Desktop, spark's MCP server runs `show-layout` once with `svg` and shows the sheet as an App; Claude's text is the envelope without `data.svg`, and the App gets the whole one. The tool's description, and the text of a call the viewer drew, say that the viewer shows the layout, so Claude knows that a picture is shown. Over MCP `project` is an absolute path or one that starts with `~` (the form that spark's answers show); a relative path is refused, and when the checkout the server runs from holds a folder of that name that holds `requirements.json`, the fix names its path ([the server](../../../servers/mcp/README.md)).
+In Claude Desktop (stdio) and in claude.ai through a tunnel (Streamable HTTP, [the server's README](../../../servers/mcp/README.md)), spark's MCP server runs `show-layout` once with `svg` and shows the surface's picture (the sheet, or a perfboard's two faces) as an App; Claude's text is the envelope without `data.svg`, and the App gets the whole one. The tool's description, and the text of a call the viewer drew, say that the viewer shows the layout, so Claude knows that a picture is shown. Over MCP `project` is an absolute path or one that starts with `~` (the form that spark's answers show); a relative path is refused, and when the checkout the server runs from holds a folder of that name that holds `requirements.json`, the fix names its path ([the server](../../../servers/mcp/README.md)). It serves `edit-layout` too, with the same `project` rule and no App. Two things are expected of the host, and the host enforces them, not spark's server, which serves any name in its allow-list to any caller: the client asks the person before the call (`readOnlyHint` false, also before a dry run, so choose "Allow once", never "Always allow"), and the call is for Claude only (`_meta.ui.visibility` is `["model"]`, so the viewer should not be able to call it). Both are unchecked in Claude Desktop until the PO's try. After a kept move Claude calls `show-layout` again to draw it. The words of a result (`--dry-run`, `--part`) are the CLI's: over MCP the arguments are `dry_run`, `part`, `pin`, `hole`.
 
 Exit 1, `problems`: the place check's codes (`pin_off_hole`, `pin_off_group`, `hole_taken`, `group_shared`,
 `left_of_bound`, `body_off_bounds`, `tall_row`, `no_free_hole_in_row`), `part_not_in_plan`, `pin_unknown`,
 `hole_unknown`, `no_kept_edit` and `resistor_not_editable`. Exit 2: `bad_argument` for a mix that is no move and no
 clear, and the three record codes. Edits are claimed before spark's own parts, so a move loses a hole only to an
 older edit.
+
+A refusal of `edit-layout` says "this edit is refused and the layout record is unchanged:" and the fix, since an earlier
+edit of the part stays kept. For `hole_unknown` the fix names the rows (`a` to `e` on the top half `t`, `f` to `j` on the
+bottom half `b`), and ends with a hole that is free and that the plan keeps for the pin (the nearest in column to the
+hole named, at most six tried; each try is a whole plan of the layout, so a refused `hole_unknown` plans up to seven times, `MOST_TRIES` in `edit_layout.py`): `... 18b.e is none; the rows are a to e on the top half t and f to j on the bottom half b;
+18b.i is free and the plan keeps it for pin A`. A rebuild's note keeps "your layout edit is not kept, so spark placed
+it:", which is true there.
+
+## `layout.py add`: add a perfboard
+
+```
+python3 scripts/layout.py add --project . --record dfrobot-fit0193 --dry-run --json
+python3 scripts/layout.py show --project . --surface perfboard --holes all --json
+```
+
+`--record` is the id of the board's part record: the project's `parts/` folder, then your shelf, then spark's library
+(a person with no such record gets `no_such_part`). Spark's library holds one board, `dfrobot-fit0193`
+(DFRobot's ProtoBoard Pro, 100x75 mm, P1528), so a fresh install adds it with no record of its own; your shelf's or the
+project's copy of the same id wins when you have one (`parts.py --list` shows each id's layer). Its `kind` must be `perfboard`, and its facts `hole_pitch_mm` and
+`holes` (a `grid` of `columns`, `rows` and `first_mm`, and the `rails`) must be there. Its fact `board_colour` is optional (P1522): the first word of its value, `green` or `black`, picks the board's look. `--surface` is the new id, by default
+`perfboard`. Run with `--dry-run` first: it reads only, and `next[0]` is the exact write (`needs_yes` false). After a write,
+`next[0]` is `show-layout` of the new surface. A second run with the same board and id is ok and writes nothing
+(`written` false). `data` holds `surface` (`{id, kind, record}`), `tell` (one sentence, ids only: `Add the board
+dfrobot-fit0193 as the surface perfboard.` on a dry run, `I added ...` after) and `written`. Spark's MCP server serves it
+as `add-surface`, with no App.
+
+Exit 1, `problems`: `surface_taken`, when another entry or another kind's name (`breadboard`) holds the id; its fix asks
+for another `--surface`. Exit 2, `unchecked`: `record_not_a_surface` (the record is no board spark can add; the fix names
+the kinds), `no_hole_facts` (the record lacks the pitch or the grid; the fix names `parts.py --fact-set`), `no_such_part`,
+a part record that breaks the contract, `layout_record_unreadable` and its two siblings, or `bad_argument` (no `--record`).
+
+`show --surface perfboard` places each part of the build on the board's pads (P1359 S2): schema 1 as above, with `surface`
+`{id, kind: perfboard, record: the board's id}`, `holes` the 936 pads `a1` to `z36` (rows `a` to `z` from the top, columns
+1 to 36 from the left) and the 68 rail holes `+1` to `+34` and `-1` to `-34`, and `parts` one entry for each component of
+the build, in the catalog's order (the dev board `board`, the modules, the resistors), each with its `turn` and its pins in
+pads. A rail hole is a hole and takes no pin; each hole is its own `group`. The scale is the breadboard's, 9.6 px per 2.54 mm.
+It needs the build: a project that is not built with `--keep` is refused as the breadboard's view is, with `not_built` (exit 2;
+the board's record is read first, so a missing record is named first). `joins` holds the solder trails (below).
+`steps` holds step 1, which says to lay the perfboard on the bench, then one step for each part in the order placed ("Put R1
+on the perfboard, its pins on pads a22 and a28."), then one for each solder trail and each jumper. A part's pads read as runs (P1529): a line of three or more neighbouring pads is "a1 to n1", the others are named, "pads" comes once and "and" before the last ("pads a1 to n1 and a10 to r10", "pad l21" for one). Each part's `step` and each of its pins' `step` is that part's step.
+Spark places a part by first fit: the first turn of 0, 90, 180 and 270 and the first pads, row by row, where every pin lies
+on a free pad, the body lies on the board and a pitch (9.6 px) from the body of every part placed before it. A part that fits
+nowhere stops the plan: exit 1, `problems`, `part_does_not_fit` (its subject is the part; the fix says to use a perfboard
+with more room), with `holes`, `parts` and `joins` `null`. A part with no drawing stops it as the breadboard's does, exit 2,
+`no_drawing_fact`; a pin the geometry does not know is `no_pin_position`. A body off the board or too near another is the one
+`body_off_bounds` of the place check, on both kinds. With `--svg` the `view_box` and `svg` give both faces side by side (124 KB for
+button-light on the FIT0193; the view box is `[-14, -24, 811.906, 321.465]`, the two faces and a row above them for their labels), each a `g[data-face="front"]` or `g[data-face="back"]` with its label ("Front face", "Back face, turned over"). Each face group (P1524) carries `role="group"`, an `aria-label` that is its label, and its face box, `data-box="left top width height"` in the same px as `view_box`: for the FIT0193 the front box `-14 -24 405.953 321.465` and the back box `391.953 -24 405.953 321.465`, which side by side are exactly the `view_box`. The front group comes first and the back group last, as contract. A viewer shows one face alone by setting the picture's `viewBox` to its box, with no geometry of its own; the App opens on both faces, and its faces control ("Both faces", "Front face", "Back face", shown only when two faces have a box) shows one. The back face is the board turned over like a page, mirrored left to right, column 1 at the right and the row letters at the right edge; the scene's `holes[].at` stay in front-face px. The board is drawn in the look its record's colour names (P1522): green, or black with a dark rim, dark holes and gold rings (`#17181a`, `#5c5646`, `#0b0c0e`). On a black board the front face also gives the board, and any part drawn from its record, a light outline (`#8E969E`, 0.3 mm, opacity 0.85) as a `rect` inside its `g.part`, after its picture and before its title; a part placed by its pins gets none, and nor does the back face. The front face has the board's body, a circle for each of the 1004 holes, the row letters, every fifth column number
+and the rails' signs, each part's picture as its `g.part[data-part]` (a resistor at true scale by its pins, the others filling
+Wokwi's box) and a dot on each pin with `data-part` and `data-pin`, each trail dashed and grey under the parts as a `g.trail[data-step]`, and each jumper dashed in its own colour (the breadboard palette's blue wire, `#1668c7`) after the trails as a `g.jumper[data-step]`. The back face has no part picture, so nothing covers a joint or a jumper. It has the same body, 1004 holes and marks, each trail as a silver trail as a `g.trail[data-step]` (P1530: a darker edge and a body 0.625 and 0.525 pitch wide, then one light line by the trail's kind, a thin highlight on a solder-only `bridge` and the tinned wire's line down the middle of a `bare-wire`, then a bead of solder, one `circle` of 0.33 pitch, on each of its pads in one group), a domed solder joint on each pin (a circle of 0.31 pitch with a dark rim, with `data-part` and `data-pin`; it has no mark of the pin's form yet, P1535). The beads and joints are painted by one radial gradient, which stands in the root's one `<defs>` under a drawn id (`picture-<12 hex>-solder`), so a bare board has no `<defs>`. Then each jumper whole as a `g.jumper[data-step]`: one blue arc (`path`, 0.3 pitch wide, round caps) with a silver tip (a stripped end, as wide as the wire) on each joint, so an end that lies under a module on the front face is seen. These two are the only elements with a `data-step`, and each join has one group on each face, so the viewer shows both together.
+
+The trails (P1501): each point of the circuit is joined by trails along neighbouring pads, one `joins` entry for each connection
+(a point of n ends has n-1), each with `kind`, `holes` from its start pad to the pad it meets, `ends` (the end it starts at and the end
+that owns the pad it meets) and `step`, the step that says it ("Solder a trail on the back face from pad d14 (LED1 A) to pad f21
+(R1 end 1), turning at pads d21."). Every join of a perfboard is on its back face, and the front face draws it faint and dashed, a trail grey and a jumper in its own colour, and the back face draws the join itself. The `kind` is
+`bridge` for a signal trail of up to four pads (both end pads counted), solder only, and `bare-wire` for a longer one and for every
+ground, power or unknown trail: its step adds "Lay a tinned wire under it.". Every pin pad of every part is blocked, the board's unused pins
+included; a trail never takes another net's pad and weighs a pad beside one (P1523). The router tries the points in the
+order of the permutations of the points' order, the first 120 of them (every order for five points or fewer, else only the
+orders that vary the last five points; the same input gives the same answer), keeps the order of the lowest score
+(P1523: the connections left open, then the weight of its trails) and, on a tie, the earlier. Each trail is the best path of a weighted search (`JoinWeights`: a pad 10, a bend 8, a pad beside another net's trail 40, beside a pin of another net 15), so a trail takes few bends and keeps one free pad from another net where it can; a step names each tight pad that is left ("Pad d11 sits next to the board GND trail at d12: solder it small and check for a bridge.") and each part a trail runs under ("It runs under board."). A trail's `tight` lists each such pad as `{hole, beside_hole}`: a middle pad one pitch, straight, from a middle pad of another net's trail, each pair once, at the trail with the later step. A route takes about 0.3 to 0.4 s for four points and stops starting new orders after 200,000 states. Then the same-pins check runs on the trails and the contacts of the parts: a connection
+that the trails cannot make is one more join of kind `jumper` (P1502): an insulated wire on the back face, from the joint at the
+pin pad of the open end to the joint at the nearest pin pad of an end that the point already holds (never a trail's pad), `holes`
+the two pads, `ends` the two ends, and its step says it ("Solder an insulated wire on the back face from the joint at pad d14 (LED1 A)
+to the joint at pad f21 (R1 end 1)."). It always exists, so no connection stays open, and `joined_to_other` or `joined_to_unused` would be a fault of the router. Exit 0 means the parts are placed
+and the trails join the points. The answer holds a `tight_pads` note when a trail leaves a tight pad ("4 tight pads, in steps 8 and 10: ..."), and six `assumptions` (seven when the board is drawn green because its record states no `board_colour`, one spark cannot read, or one it has no look for): the pad kind and the rails' copper are not
+stated, a resistor's legs are bent to Wokwi's span of 6 pitches, a body's size is its drawing's box, not measured, a trail keeps one free pad from another net's trail where it can and a step names each tight pad that it cannot, that no blob of solder bridges two pads is not checked, and the bridge and bare-wire rule.
+`--trail-spacing close|one-free-pad|strict` (a perfboard's setting `perfboard-trail-spacing`, for this run only: nothing is written to the layout record) picks how far trails keep from another net: `strict` never lets a pad lie beside another net's trail or pin, and when it leaves a connection to a jumper a `trail_spacing` note says how many and how long the trails are (its jumper not counted). `edit-layout` takes it too and repeats it in its next steps; it plans twice, so on a perfboard it takes about 0.85 s (show-layout about 0.4 s; measured on button-light after the speed step). A breadboard refuses the flag (`bad_argument`, exit 2), never ignores it.
+A point with a supply from off the board stops the plan with `not_drawn_yet` (exit 2). `edit-layout` on a perfboard is refused (`edit_not_kept`, exit 1) and writes
+nothing, and a kept edit of a perfboard shows `kept` false in `edits` (null when the plan stopped). A perfboard entry in the record does not stop the
+breadboard build. A board whose record is gone or broken is refused by that record's own code, never a crash.

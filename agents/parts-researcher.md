@@ -116,6 +116,16 @@ under a name is worse than no record.
   lists a separate terminal for them (P864). Read it off a drawing or a photo, never guess it, and keep `verified` false until
   a person has looked at the real module. All its pins share one `rail`, and the sheet prints that rail's word as what plugs in.
   `cites` is `{document, at}` and names an entry of `documents`; `source` says what the drawing shows and what it does not.
+- `family` — `{id, parameters}`: names a family of `data/part-families.json` and the part's own values for its parameters
+  (`{"id": "led-round-5mm", "parameters": {"lens_color": "red"}}`). It is for the part of that family's datasheet alone, and it
+  makes the breadboard picture: spark draws the part at true scale from the family's cited facts. Never write it for a part
+  whose datasheet no family holds, and never write a family's facts here. A record that names no maker may name the family of the
+  part it shares its outline and holes with, and then says so in a `"//family"` line (the repository's button is drawn as the Omron
+  B3F-1000). When the family's picture numbers its pins and the record's `pins` do not, `simulation.wokwi.picture_pin_names` maps
+  each picture pin to its Wokwi pin (`{"4": "1.l", "3": "1.r", "2": "2.l", "1": "2.r"}`), by place, with its own `"//"` line.
+  After you write or change a `family`, check what the build will draw: `parts.py --make-picture <id> --project .` (the
+  `pins_on_holes` of its `--json` must be `true`, and a `null` is no check). A family with no record: `parts.py --make-picture
+  --family <family> --parameter KEY=VALUE`.
 - `pin_order` — pad 1..N by name, unused pads `null`. **Pads, not pins**: a record saying `pinrow5`
   beside seven names shipped boards with no routing. With it, `pin_order_proof` `{verified, source}`
   — how and where the order was read; a pin order read wrong reverses a supply (P81). Optionally `legs`,

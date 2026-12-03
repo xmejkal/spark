@@ -1,18 +1,23 @@
 # servers/mcp: spark's MCP server and its App (P1302)
 
-A thin second frontend over the core. It serves one tool, `show-layout`, and one resource, `ui://spark/viewer.html`.
-Claude Desktop shows the resource as an App: the breadboard sheet, with Back and Next from step 1, and the name of the
-part or join under the pointer. It is off until you add its entry to Claude Desktop's config. P1394 widens it to the
-whole catalogue by editing `ALLOW` and `APP_FOR` in `spark_mcp/calls.py`. The rules of every call (an absolute `project`, whose leading `~` the server expands, and `svg` set for an App's operation) are `McpRunPolicy` in `spark_mcp/policy.py`.
+A thin second frontend over the core. It serves its tools over stdio (Claude Desktop, Claude Code) and, with `--http`, over Streamable HTTP (claude.ai through a tunnel, P1451). It serves four tools, `show-layout`, `edit-layout`, `add-surface` and `make-picture`, and one resource, `ui://spark/viewer.html`.
+Claude Desktop shows the resource as an App: the surface's picture (the breadboard sheet, or a perfboard's two faces, side by side or one alone), with Back and Next from step 1, and the name of the
+part or join under the pointer. `edit-layout`, `add-surface` and `make-picture` have no App. They are off until you add its entry to Claude Desktop's config. A wider server edits `ALLOW` in `spark_mcp/calls.py` (and `APP_FOR` for an Operation an App draws). The rules of every call (an absolute `project`, whose leading `~` the server expands, and `svg` set for an App's operation) are `McpRunPolicy` in `spark_mcp/policy.py`.
 
 ```mermaid
 flowchart LR
     D[Claude Desktop] -- tools/call show-layout --> S[spark_mcp]
+    D -- tools/call edit-layout --> S
     S --> R[CatalogueRunner] --> L[ShowLayout]
+    R --> E[EditLayout]
     S -- content: the sentence, then the envelope without data.svg --> D
     S -- structuredContent: the whole envelope --> A[the App, viewer.html]
     D -- resources/read --> S
+    C[claude.ai] -- HTTPS --> T[a tunnel, outside spark] -- 127.0.0.1:3917/secret path/mcp --> H[uvicorn and the SDK's streamable_http_app]
+    H --> S
 ```
+
+Both transports serve the one `make_server()`, so a tool cannot exist on one and not on the other.
 
 ## Set up
 
@@ -45,14 +50,36 @@ server another store than the default. The venv stays in the default store whate
 | the entry | absent: off | your Claude Desktop config |
 | `SPARK_HOME` of the server | spark's default store | the entry's `env` |
 | the project | none: each call names `project`; `project` is an absolute path or one that starts with `~` (the form that spark's answers show); a call with none, or a relative one (`.` too), is refused, and the server's working folder is never read. When the checkout this server runs from holds a folder of the relative name that holds `requirements.json`, the refusal's fix names its path | each call |
-| the served tools | `ALLOW` in `calls.py` | code |
-| the transport | stdio only | code |
+| the served tools, `show-layout`, `edit-layout`, `add-surface` and `make-picture` | `ALLOW` in `calls.py` | code |
+| the transport | stdio; Streamable HTTP with `--http` | the command |
+| the port of `--http` | 3917 | the command (`--port`) |
+| the tunnel's host | none | the command (`--allow-host HOST`, repeatable, exact) |
+| the address of `--http` | loopback only (127.0.0.1, localhost, ::1); any other host is refused, because there is no auth yet | code (`HttpTransportSettings`) |
+
+## Serve claude.ai through a tunnel (P1451)
+
+`python -m spark_mcp --http --allow-host <the tunnel's host>` serves the same tools over Streamable HTTP on 127.0.0.1:3917, at a **secret path** (`/<secret path>/mcp`) that is new on each start and has 192 bits. `python -m spark_mcp --help` is the one help of its flags. The tunnel is outside spark. Run it yourself, in your own terminal: the start line prints the secret path once to stderr, and an agent's transcript would keep it.
+
+1. Terminal A, the tunnel first: `ssh -R 80:127.0.0.1:3917 nokey@localhost.run` (free, no account, no install; the domain rotates on each run). Note its host, like `<id>.lhr.life`.
+2. Terminal B: `SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --http --allow-host <that host>`. Copy the connector URL from its start line.
+3. claude.ai: Settings, Connectors, Add custom connector, and paste the URL. Then ask for `show-layout` of a built project.
+4. At the end stop both with Ctrl-C. The old secret path is dead.
+
+A Cloudflare quick tunnel does not work: claude.ai stops after `initialize` (spike P1449).
+
+**The one guard against a tunnel is the secret path.** There is no auth yet, so anyone who has the URL can call both tools while the server runs, and `edit-layout` writes. The SDK's Host check is a DNS-rebinding guard, not a tunnel guard: a tunnel that rewrites Host to `127.0.0.1:<port>` (with the port; a Host with no port gets 421) passes the loopback rule even without `--allow-host`. The tunnel's operator (localhost.run ends TLS there) and claude.ai both see the whole URL, secret path included, and can keep it. So run it only while you try it. The access log of uvicorn is off, because it prints the path. Real auth (OAuth) comes later, with a stable tunnel; until then a bind to any other address is refused. A call runs at a time: a long one blocks the others.
+
+Whether claude.ai shows the viewer, and whether it asks before `edit-layout`, is unchecked until the PO's try. claude.ai likely uses protocol 2026-07-28 (`server/discover`), which the tests cover for `tools/list` only.
 
 ## What a call sends
 
-One run of `show-layout`, with `svg` set by the server (the listed schema has no `svg`, and a call's own is ignored). The envelope's `tool` is `spark-mcp`, the frontend that ran it, as the CLI's names its script; the server's own name is `spark`. The envelope always carries empty `notes` and `assumptions`. `content` is the text for Claude. Its last part is the envelope without `data.svg`: 5 to 8 KB. A call that the viewer drew starts with one more part, the sentence `APP_SAYS` in `calls.py` holds: the viewer already shows this layout and plays its steps, so Claude knows that a picture is shown. The tool's description ends with the same sentence. A refused call, a stopped plan and any run with no picture get no sentence: the envelope only.
-`structuredContent` is the whole envelope, 25 KB, for the App. Whether Claude Desktop keeps `structuredContent` out of
+One run of `show-layout`, with `svg` set by the server (the listed schema has no `svg`, and a call's own is ignored). The envelope's `tool` is `spark-mcp`, the frontend that ran it, as the CLI's names its script; the server's own name is `spark`. The listed schema of `show-layout` and `edit-layout` holds `trail_spacing` (P1523), an enum of `close`, `one-free-pad` and `strict` that follows from the layout kinds' own `settings` list; it sets a perfboard's trail spacing for one call, and a breadboard refuses it (`bad_argument`). The envelope always carries empty `notes` and `assumptions`. `content` is the text for Claude. Its last part is the envelope without `data.svg`: 5 to 8 KB. A call that the viewer drew starts with one more part, the sentence `APP_SAYS` in `calls.py` holds: the viewer already shows this layout and plays its steps, so Claude knows that a picture is shown. The tool's description ends with the same sentence. A refused call, a stopped plan and any run with no picture get no sentence: the envelope only.
+`structuredContent` is the whole envelope, 25 KB for a breadboard and 153,720 bytes for a perfboard's two faces (P1530; measured on the fixture `button-light.perfboard.scene.json`, the CLI's envelope of button-light on the FIT0193 as the contract test writes it), for the App. Whether Claude Desktop keeps `structuredContent` out of
 Claude's context is checked by a person (the PR's checklist). The App calls no tool and sends nothing to Claude.
+
+`add-surface` (P1500) is served the same way: no App, the same hints and visibility as `edit-layout`, and its `next` after a dry run is the write and after a write `show-layout`, both served here. `edit-layout` has no App and no sentence: the text is the envelope (about 6 KB), the same in `structuredContent`. Its hints are `readOnlyHint` false and `destructiveHint` true (a write replaces a kept edit, and a clear alone removes them), and its `_meta.ui.visibility` is `["model"]`, so the viewer App should not be able to run it without Claude. Both that and the next are expected of the host and enforced by it, not by this server: `call_tool` in `spark_mcp/__main__.py` serves any name in `ALLOW` to any caller, with no ask and no check of who calls. The client should ask the person before it runs, by `readOnlyHint` false, also before a dry run: choose "Allow once", never "Always allow", or a later write may run with no ask. Whether Claude Desktop does either is unchecked until the PO's try. A move that stands has `data.tell`. A refused move is status `problems` with its finding, not an error. A kept move's `next` is `show-layout`, which this server serves (its picture holds the edit at once), then the build, which this server does not serve; the `argv` is the CLI's, with the whole project path, in the person's own chat; Claude Desktop also logs server messages to `~/Library/Logs/Claude/mcp-server-spark.log`, which holds that path and stays on the machine. Call `show-layout` again to see a kept move.
+
+`make-picture` (P1467 F4) has no App and is read-only: `readOnlyHint` true, no `_meta`. Its arguments are `part_id`, `family`, `parameters` (an array of `"KEY=VALUE"` strings), `maker` and `project`; the description is the help of `--make-picture`. Its `data.svg` is a whole SVG file, and it stays in the text Claude reads, up to 65,536 bytes of UTF-8 (`SVG_TEXT_MAX_BYTES` in `policy.py`; the largest picture spark draws today is 21,104). Over that, `svg` is null, the status is `problems` with one `no_picture` problem, and `data.declines` gains a decline of `spark-mcp` that says so and names the Operation's own next steps (`MakePicture.oversize_steps`): for a part, call `make-picture` again with `maker` `frame` (a small drawing of the part's frame), then the shell command; for a `family`, the shell command alone. `structuredContent` is capped the same way, so no svg over the cap leaves the server. A null `data.pins_on_holes` is no pass (it says nothing was checked).
 
 ## When it fails
 
@@ -61,8 +88,12 @@ Claude's context is checked by a person (the PR's checklist). The App calls no t
 | no venv | Claude Desktop lists the server as failed (expected, and checked in the PO's step); `tools/check_commit.py` says `could not run` for `test_mcp_server` | `sh servers/mcp/setup.sh` |
 | no `mcp` package in the venv | the server exits at once; Desktop's log for it shows `No module named 'mcp'` | `sh servers/mcp/setup.sh` after removing the venv, or `uv pip install --python <venv>/bin/python -r servers/mcp/requirements.txt` |
 | a missing bundle | `resources/read` fails, so the host shows no App; the error names the command | `bun screens/build_app.ts` |
+| a move the place check refuses | a result that is no error, status `problems`, with the finding's sentence and fix. Nothing is written | Claude says it and picks another hole |
 | no project in the call | an error result, `could-not-run`, with a fix that names `project` (and the checkout's folder of that name, when there is one); the App shows it | Claude calls again with `project` |
 | a project that is not built | an error result with the finding's sentence and fix (`not_built`); the App shows them | build the project (`check_spine.py --keep .`) |
+| HTTP: 421 `Invalid Host header` | claude.ai or the tunnel is refused by the Host check | start the server with `--allow-host <the tunnel's current host>` (the free domain rotates) |
+| HTTP: 404 | the connector's URL holds an old secret path (the server restarted) | copy the new connector URL into the connector |
+| `--host` that is not loopback | exit 2 with "binds only to 127.0.0.1, localhost or ::1" | none: there is no auth yet; use a tunnel |
 | a store problem (`store_problem`, `breadboard/planned_layout.py`) | an error result with that finding; the App shows it. Untested: it was not reproduced, because `show-layout` on the golden projects never reads the store | the fix in the finding |
 
 The App tells the host the document's size (`ui/notifications/size-changed`, `{ width, height }`) once after the first render and again when its content changes size, so the host can size the frame. The step line "Step N of M" stands above the words, and the words box is sized once per width to the tallest step's words, so nothing is cut and the sheet does not move between steps.
@@ -72,4 +103,4 @@ The App shows every finding of the envelope, in the envelope's own order, whenev
 ## Tests
 
 `tests/test_mcp_server.py`: the spark side with no SDK, and a round trip that starts the server with the store's venv and
-speaks JSON-RPC to it over stdio. Without the venv the gate stops (`check_commit.mcp_refusal`).
+speaks JSON-RPC to it over stdio. `HttpTransportSettingsTest` tests the HTTP rules with no SDK, and `HttpRoundTripTest` starts `--http` once on loopback and compares its tool list with stdio's, on both protocol paths. Without the venv the gate stops (`check_commit.mcp_refusal`).

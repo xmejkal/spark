@@ -45,7 +45,6 @@ MAY_READ = {
     "renderers.OP_VERBS": AGREEMENT + " (P1237 L3: each op with a verb has its script in OP_SCRIPTS, and layout.VERBS runs that op)",
     "renderers.OP_SCRIPTS": AGREEMENT + " (P1237 L3: it holds each op of OP_VERBS)",
     "layout.VERBS": AGREEMENT + " (P1237 L3: the verb of OP_VERBS runs the Operation of its op)",
-    "planned_layout.RECORD_KINDS": AGREEMENT + " (P1237 L3: the breadboard's map of the layout record's kinds against the top's)",
     "layout_operations.OPERATIONS": STRUCTURE + " (P1237: the layout area's table of Operations, which the catalogue walks)",
     "planned_layout.DRAWING_RENDERERS": SAMENESS + " (P1237: the JSON scene draws with the sheet's own SVG renderer)",
     "outcomes.RECORDED": PINNED, "outcomes.NONE_RECORDED": PINNED, "outcomes.NOT_CHECKED": PINNED,
@@ -72,6 +71,10 @@ MAY_READ = {
                                "compared with a literal; never a value the test takes as its own expectation",
     "drawing.NO_HOLE_LEFT": "the code a faked \"no room\" refusal must carry (P783: the code is required); it is carried, but no "
                             "assertion compares it: a fixture, not the expectation",
+    "part_pictures.OWN_ID": "the form a test hands `is_gradient_id` as its argument: the code under test, an input; each result "
+                            "is a literal true or false (P1450 L2)",
+    "part_pictures.DRAWN_ID": "the form a test hands `is_gradient_id` as its argument, or matches a drawn id against: the code "
+                              "under test, an input; each result is a literal true or false (P1450 L2)",
     "board_live.EXIT_FOR_ANSWER": STRUCTURE, "board_live.RAN": STRUCTURE,
     "design_operations.OPERATIONS": STRUCTURE + " (P726: the ops on the core, each checked against its parts.OPERATIONS row)",
     "bench.OPERATIONS": STRUCTURE + " (P919: scripts/bench.py made `bench` a scripts/ name, and the look's test walks the bench area's ops)",

@@ -135,8 +135,20 @@ class AWriteTest(unittest.TestCase):
         data = self.envelope["data"]
         self.assertEqual((self.code, data["written"]), (0, True))
         self.assertEqual(data["tell"], "I kept TactileButton, pin 1.l, in hole 50t.e on breadboard, turned 90.")
-        self.assertIn({"subject": "breadboard.md", "sentence": "The sheet is not rebuilt yet."}, self.envelope["notes"])
-        self.assertEqual(self.envelope["next"][0]["op"], "build-board")
+        self.assertEqual(self.envelope["notes"], [{"subject": "breadboard.md", "sentence": "show-layout draws this edit already; "
+                         "the sheet's files (breadboard.md, breadboard.svg and the Wokwi diagram) are not rebuilt until the build runs"}])
+        self.assertEqual([step["op"] for step in self.envelope["next"]], ["show-layout", "build-board"])
+
+    def test_its_first_next_is_show_layout_and_runs_as_layout_py_with_the_kept_edit(self):
+        # P1508: the picture is current at once, and show-layout is what Claude's MCP server serves; the build is not
+        step = self.envelope["next"][0]
+        self.assertEqual(step["effects"], ["reads"])
+        code, shown = run_cli(step["argv"])
+        self.assertEqual((code, shown["data"]["edits"][0]["kept"]), (0, True))
+        from spark.core.renderers import step_command
+        from spark.core.result import NextStep
+        line = step_command(NextStep(step["op"], step["argv"], step["why"]))
+        self.assertRegex(line, r"/scripts/layout\.py --project \S+ --surface breadboard$")
 
 
 class ARefusalTest(unittest.TestCase):
@@ -177,6 +189,40 @@ class ARefusalTest(unittest.TestCase):
             with self.subTest(wanted=wanted):
                 code, envelope = run_cli(["edit", "--project", str(project), "--dry-run"] + argv)
                 self.assertEqual((code, envelope["problems"][0]["code"]), (1, wanted))
+
+
+class TheUnknownHoleWordsTest(unittest.TestCase):
+    """P1507: the sentence of a hole the surface does not hold, from the PO's test drive of 2026-12-01."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = copied()
+        run_cli(["edit", "--project", str(cls.project), "--part", "LedRed5mm", "--pin", "A", "--hole", "19b.f"])
+        cls.code, cls.envelope = run_cli(["edit", "--project", str(cls.project), "--part", "LedRed5mm", "--pin", "A",
+                                          "--hole", "18b.e", "--dry-run"])
+        cls.problem = cls.envelope["problems"][0]
+
+    def test_it_does_not_say_the_edit_is_not_kept_when_an_earlier_edit_is_kept(self):
+        self.assertEqual((self.code, self.problem["code"]), (1, "hole_unknown"))
+        self.assertNotIn("not kept", self.problem["sentence"])
+        self.assertIn("refused", self.problem["sentence"])
+        self.assertEqual(record(self.project)["surfaces"]["breadboard"]["parts"][0]["hole"], "19b.f")
+
+    def test_it_names_the_valid_rows(self):
+        self.assertIn("the rows are a to e on the top half t", self.problem["fix"])
+        self.assertIn("f to j on the bottom half b", self.problem["fix"])
+        self.assertIn("18b.e is none", self.problem["fix"])
+
+    def test_the_hole_it_suggests_is_free_and_stands_as_the_edit(self):
+        example = self.problem["fix"].split("; ")[-1].split(" ")[0]
+        self.assertRegex(example, r"^\d+[tb]\.[a-j]$")
+        self.assertLessEqual(abs(int(example.split(".")[0][:-1]) - 18), 2)  # near the column the person named
+        code, shown = run_cli(["show", "--project", str(self.project), "--holes", "all"])
+        taken = {hole["name"]: hole["taken_by"] for hole in shown["data"]["holes"]}
+        self.assertIn(taken[example], (None, {"part": "LedRed5mm"}))  # free, or this part's own
+        code, envelope = run_cli(["edit", "--project", str(self.project), "--part", "LedRed5mm", "--pin", "A",
+                                  "--hole", example, "--dry-run"])
+        self.assertEqual((code, envelope["data"]["written"], envelope["problems"]), (0, False, []))
 
 
 class TheClearTest(unittest.TestCase):

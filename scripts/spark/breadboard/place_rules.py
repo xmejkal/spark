@@ -48,8 +48,7 @@ class BodyInBounds:
         place = holes.place
         if place.turn not in self.turned:
             self.turned[place.turn] = rotate(self.part_px["pins"], self.part_px["center"], place.turn)
-        x, y = self.turned[place.turn][place.pin]
-        box = BodyBox.at(self.part_px, place.turn, place.hole.x - x, place.hole.y - y)
+        box = BodyBox.of_place(self.part_px, place, self.turned[place.turn])
         if min(box.columns(self.surface)) <= self.after:
             return NotHereResult(BODY_OFF_BOUNDS, {"side": "right", "why": "the gap after the part before it"})
         if box.right > self.right_end:

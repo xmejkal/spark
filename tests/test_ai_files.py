@@ -208,5 +208,24 @@ class InitWritesThemTest(unittest.TestCase):
         self.assertEqual(code, init_project.EXIT_OK)
 
 
+class ADryRunTest(unittest.TestCase):
+    """P1419 (P1143 #1678): `AiFiles(dry_run=True)` writes, links and excludes nothing, and says which files a run changes."""
+
+    setUp, run_it = AiFilesTest.setUp, AiFilesTest.run_it
+
+    def test_a_dry_run_changes_nothing_and_names_what_a_run_would_change(self):
+        ai = ai_files.AiFiles(self.project, self.store, dry_run=True)
+        did, notes = ai.write()
+        self.assertEqual((did, ai.changed, len(notes)), (True, ["AGENTS.md", "CLAUDE.md", "CLAUDE.local.md"], 3))
+        self.assertEqual(sorted(path.name for path in self.project.iterdir()), [".git"])
+        self.assertEqual(list((self.project / ".git" / "info").iterdir()), [])
+        self.assertFalse(os.path.lexists(self.project / "CLAUDE.local.md"))
+
+    def test_after_a_run_a_dry_run_names_nothing(self):
+        self.run_it()
+        ai = ai_files.AiFiles(self.project, self.store, dry_run=True)
+        self.assertEqual((ai.write()[0], ai.changed), (False, []))
+
+
 if __name__ == "__main__":
     unittest.main()

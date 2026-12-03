@@ -1,0 +1,62 @@
+[
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1501: a bridge of five pads stays a bridge (test_trail_router.TheOneTrailTest.test_a_bridge_of_four_pads_stays_a_bridge_and_one_of_five_is_a_bare_wire)",
+  "find": "len(path) > BRIDGE_MAX_PADS",
+  "replace": "len(path) >= BRIDGE_MAX_PADS"
+ },
+ {
+  "file": "scripts/spark/perfboard/point_pads.py",
+  "name": "P1501: the planner gives every point a bridge, the role dropped (test_perfboard_trails.ThePointsTest.test_a_ground_point_is_a_bare_wire_and_a_signal_point_a_bridge)",
+  "find": "kind = BARE_WIRE if wiring_steps.role_of(point.ends) in self.BARE_ROLES else BRIDGE",
+  "replace": "kind = BRIDGE"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1501: the search keeps the first order tried (test_trail_router.TheOrderSearchTest.test_a_walled_first_order_gives_a_later_order_that_joins_all)",
+  "find": "if best is None or score < best[0]:",
+  "replace": "if best is None:"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1501: the order cap is 1 (test_trail_router.TheOrderSearchTest.test_the_cap_is_120)",
+  "find": "ORDER_SEARCH_CAP = 120",
+  "replace": "ORDER_SEARCH_CAP = 1"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1501: a tie keeps the last best order (test_trail_router.TheOrderSearchTest.test_a_tie_keeps_the_first_order_tried)",
+  "find": "score < best[0]",
+  "replace": "score <= best[0]"
+ },
+ {
+  "file": "scripts/spark/perfboard/point_pads.py",
+  "name": "P1501: an end node is its pin's pad only, no contact (test_trail_router.TheOneTrailTest.test_a_trail_starts_at_the_other_leg_of_a_contact_when_it_is_nearer and test_perfboard_trails.ThePointsTest)",
+  "find": "if len(node) > 1 and node not in nodes:",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/perfboard/point_pads.py",
+  "name": "P1501: the board's pins are not blocked (test_perfboard_trails.ThePassLineTest, the gate)",
+  "find": "for part in parts for pin, hole in part.holes.items()}",
+  "replace": "for part in parts if part.id != \"board\" for pin, hole in part.holes.items()}"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_search.py",
+  "name": "P1501: the corners are tried in the other order (test_trail_router.TheOneTrailTest.test_a_one_bend_path_turns_at_the_first_corner_when_it_is_free)",
+  "find": "for corner in ((target[0], start[1]), (start[0], target[1])):",
+  "replace": "for corner in ((start[0], target[1]), (target[0], start[1])):"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_search.py",
+  "name": "P1501: the breadth first search runs before the straight one (test_trail_router.TheOneTrailTest.test_a_one_bend_path_turns_at_the_other_corner_when_the_first_is_taken)",
+  "find": "path = self._straight(node, held, run) or self._breadth_first(node, held, run)",
+  "replace": "path = self._breadth_first(node, held, run) or self._straight(node, held, run)"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_planner.py",
+  "name": "P1501: the planner numbers the trails from len(parts) + 1 (test_perfboard_kind.TheShowTest.test_the_surface_is_the_one_with_its_record_and_each_part_has_its_step_after_the_perfboard_s)",
+  "find": "step=len(placed) + 1 + number",
+  "replace": "step=len(placed) + number"
+ }
+]

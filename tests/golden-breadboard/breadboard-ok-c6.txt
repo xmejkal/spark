@@ -14,7 +14,7 @@
 
 ### Steps
 
-One connection per step. The board's pins take the rows beside them, so a board pin always gets a jumper.
+One connection per step (a resistor's two legs go in together). The board's pins take the rows beside them, so a board pin always gets a jumper.
 
 1. Put the board in the breadboard, each pin in its own row. Holes: b10 to b23, i6 to i23.
 2. Put e-paper in the breadboard, each pin in its own row. Holes: j42 to j49.

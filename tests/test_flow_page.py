@@ -968,6 +968,8 @@ def a_drawn_project():
 #: A picture as tsci writes one, with its namespace.
 NAMESPACED = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><title>%s</title></svg>'
 FIGURE = '<figure class="fig"'
+#: A gradient's drawn id, as the renderer writes it (P1450 L2).
+DRAWN = "picture-0123456789ab-lens"
 
 
 class TheInlinePictureTest(unittest.TestCase):
@@ -1042,6 +1044,69 @@ class TheInlinePictureTest(unittest.TestCase):
         # the control: plain shapes, an attribute that starts with "o" and a text that says "on" stand in the page
         text = page_of(a_phase("one"), pictures=[Picture("Breadboard", '<svg><rect opacity="1"/><text>on</text></svg>', None)])
         self.assertEqual((text.count(FIGURE), text.count("data:image/svg+xml;base64,")), (1, 0))
+
+    def test_a_breadboard_with_gradients_of_drawn_ids_stands_inline(self):
+        # P1450 L2: a gradient in the root's defs, a fill that is exactly its url
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="%s" cx="0.4" r="0.7"><stop offset="0" '
+               'stop-color="#fff" stop-opacity="0.9"/></radialGradient></defs><circle r="2" fill="url(#%s)" stroke="url(#%s)"/></svg>'
+               % ((DRAWN,) * 3))
+        text = page_of(a_phase("one"), pictures=[Picture("Breadboard", svg, None)])
+        self.assertEqual((text.count(FIGURE), text.count("data:image/svg+xml;base64,")), (1, 0))
+        figure = text.split(FIGURE, 1)[1].split("</figure>", 1)[0]
+        for part in ("<defs>", "<radialGradient", 'id="%s"' % DRAWN, 'stop-color="#fff"', 'stop-opacity="0.9"', 'fill="url(#%s)"' % DRAWN):
+            self.assertIn(part, figure)
+
+    def test_a_breadboard_with_any_other_id_or_url_stays_an_img(self):
+        gradient = '<defs><radialGradient id="%s"><stop offset="0" stop-color="#fff"/></radialGradient></defs>'
+        guards = {
+            "id spark-words": gradient % "spark-words" + "<rect/>",
+            "id claude": gradient % "claude" + "<rect/>",
+            "id guide": gradient % "guide" + "<rect/>",
+            "an own id": gradient % "lens" + '<rect fill="url(#lens)"/>',
+            "an id on a g": '<g id="%s"/>' % DRAWN,
+            "an id on a stop": '<defs><radialGradient id="%s"><stop id="%s"/></radialGradient></defs>' % (DRAWN, DRAWN),
+            "an id on a defs": '<defs id="%s"/>' % DRAWN,
+            "a fill of a page id": gradient % DRAWN + '<rect fill="url(#spark-words)"/>',
+            "a fill of no gradient": gradient % DRAWN + '<rect fill="url(#picture-0123456789ab-gone)"/>',
+            "URL(": gradient % DRAWN + '<rect fill="URL(#%s)"/>' % DRAWN,
+            "url( #": gradient % DRAWN + '<rect fill="url( #%s)"/>' % DRAWN,
+            "a class with a url": gradient % DRAWN + '<rect class="url(#%s)"/>' % DRAWN,
+            "a url on an image": gradient % DRAWN + '<image fill="url(#%s)" href="data:image/jpeg;base64,%s"/>' % (DRAWN, SYNTHETIC_JPEG),
+            "a url on a gradient": '<defs><radialGradient id="%s" fill="url(#%s)"/></defs>' % (DRAWN, DRAWN),
+            "a gradient href": '<defs><radialGradient id="%s" href="#x"/></defs>' % DRAWN,
+            "a gradient xlink:href": ('<defs><radialGradient xmlns:xlink="http://www.w3.org/1999/xlink" id="%s" xlink:href="#x"/>'
+                                      '</defs>' % DRAWN),
+            "a gradient style": '<defs><radialGradient id="%s" style="fill:red"/></defs>' % DRAWN,
+            "a gradient with a repeated id": '<defs><radialGradient id="%s" ID="%s"/></defs>' % (DRAWN, DRAWN),
+        }
+        for name, inner in guards.items():
+            with self.subTest(name):
+                text = page_of(a_phase("one"), pictures=[Picture("Breadboard", "<svg>%s</svg>" % inner, None)])
+                self.assertNotIn(FIGURE, text)
+                self.assertEqual(text.count("data:image/svg+xml;base64,"), 1)
+
+    def test_a_drawn_sheet_with_two_pictures_inlines_each_gradient_once_and_takes_no_id_of_the_page(self):
+        # the card's test: the sheet's own writer, two pictures with one own id, in the page
+        from test_breadboard_svg import lens_picture, xiao_svg
+        from fakes import FakePartPictures
+
+        class Two(FakePartPictures):
+            def picture(self, part):
+                return {"wokwi-led": lens_picture("#ff0000"), "wokwi-pushbutton-6mm": lens_picture("#0000ff")}.get(part.type) or super().picture(part)
+
+        sheet_svg, _ = xiao_svg(Two())
+        pictures = [Picture("Breadboard", sheet_svg, None), Picture("Schematic", NAMESPACED % "schematic", None),
+                    Picture("PCB", NAMESPACED % "pcb", None)]
+        text = page_of(a_phase("one"), pictures=pictures)
+        self.assertEqual(text.count(FIGURE), 1)
+        self.assertEqual(text.count("data:image/svg+xml;base64,"), 2, "the schematic and the PCB stay an <img>")
+        ids = re.findall(r'id="(picture-[^"]*)"', text)
+        self.assertEqual(len(ids), 2)
+        self.assertEqual(len(set(ids)), 2)
+        for each in ids:
+            self.assertEqual(text.count(each), 2, "its id once, and the one fill that names it")
+        page_ids = {"steps", "wiring", "pictures", "guide", "spark-words"}
+        self.assertEqual(page_ids & set(re.findall(r'\bid="([^"]*)"', text.split(FIGURE, 1)[1].split("</figure>", 1)[0])), set())
 
     def test_a_breadboard_with_an_embedded_jpeg_stays_inline(self):
         # P946: a kept photo of a part is an <image> whose one href is a JPEG embedded as base64, by picture_check's rule

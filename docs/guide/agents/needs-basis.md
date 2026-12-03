@@ -23,7 +23,7 @@ that defines a need notes its needs and keeps the noted ids it lacks, so only a 
 dropped after the must lines were last gone through: <ids>` and `Claude asks you about
 each must line a dropped need served, and on your yes changes it in the brief: git keeps each change, so it can be taken
 back. If the must lines still hold, Claude runs the review: parts.py --needs-set with []`. The guide's NOW is the idea,
-by you, and `next` is the brief step, `init_project` with `needs_yes: true` ([the next step](flow.md#the-next-step)).
+by you, and `next` is the brief step, `init-project` with `needs_yes: true` ([the next step](flow.md#the-next-step)).
 Until the review runs, `next` stays the brief step, even after the brief step ran.
 
 A record of slice 1, with no `needs` key, names no drop until the next review. A `needs` value that is no list of ids

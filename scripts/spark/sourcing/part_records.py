@@ -13,7 +13,7 @@ import math
 import re
 from pathlib import Path
 
-from spark.core.errors import CodedMessageError
+from spark.core.errors import CodedMessageError, SparkError
 from spark.records import board_records
 from spark.records import provenance
 from spark.records import record_kind
@@ -21,7 +21,7 @@ from spark.records import store
 from spark.records.record_kind import (
     _absent, available, DEFINITION_SUFFIX, document_problems, picture_problems, owes, _parse, PIN_LISTS, record_home, RecordKind,
     REQUIRED_KEYS, RETIRED, SELECTOR_SAFE, _shape_problems, type_problems, VERBS)
-from spark.sourcing import sourcing_codes
+from spark.sourcing import part_families, sourcing_codes
 from spark.sourcing.part_rules import (
     bus_line_of, BUSES, CAPABILITIES, footprint_pad_count, host_part_problems, i2c_pullup_problems,
     pin_order_problems, simulation_problems)
@@ -101,6 +101,19 @@ class PartError(CodedMessageError):
     def __init__(self, template, *values, code, subject=None, fix=None):
         super().__init__(template, *values, code=code)
         self.subject, self.fix = subject, fix
+
+
+def load_or_refuse(part_id: str, project: Path = None) -> dict:
+    """`load`, with a record that cannot be used given as a SparkError (could-not-run) that keeps its code and fix: a part
+    with no record, or one that meets no contract, and a file that is no JSON (`part_contract_broken`). An Operation that
+    reads a board's record calls this, so it answers and never crashes."""
+    try:
+        return load(part_id, project)
+    except PartError as broken:
+        raise SparkError.of_error(broken, code=broken.code, fix=broken.fix) from broken
+    except ValueError as broken:  # json.JSONDecodeError, or a file that is no text
+        raise SparkError("the record %s cannot be read: %s", part_id, str(broken),
+                         code=sourcing_codes.PART_CONTRACT_BROKEN) from broken
 
 
 def definition_path(part_id: str, project: Path = None) -> Path:
@@ -497,6 +510,11 @@ def part_picture_problems(part, validation):
     return picture_problems(part)
 
 
+def part_family_problems(part, validation):
+    """`part_families.record_family_problems` of the record against the repository's families (P1467 F2)."""
+    return part_families.record_family_problems(part, part_families.read_families())
+
+
 def pin_order_proof_problems(part, validation):
     """`part_rules.pin_order_problems` of the record, unless it owes its `pin_order_proof`."""
     return [] if "pin_order_proof" in validation.owed else pin_order_problems(part)
@@ -533,7 +551,7 @@ RULES = (id_problems, field_type_problems, retired_key_problems, need_problems, 
          selector_pin_problems, rail_and_signal_problems, body_problems, physical_problems, placeholder_problems,
          footprint_name_problems,
          pin_order_pad_problems, pad_count_problems, power_direction_problems, part_fact_problems,
-         part_host_part_problems, part_i2c_pullup_problems, part_document_problems, part_picture_problems,
+         part_host_part_problems, part_i2c_pullup_problems, part_document_problems, part_picture_problems, part_family_problems,
          pin_order_proof_problems, own_socket_problems,
          part_simulation_problems, part_function_problems)
 #: The part kind (P724). `field_type_problems` stops the rules after it: they read the fields it checks, so they run
@@ -549,3 +567,14 @@ def any_record(part_id, project=None):
     if home == store.place("catalog"):
         return _parse(home / (part_id + DEFINITION_SUFFIX)) or {}
     return load(part_id, project)
+
+
+def part_or_board_record(part_id, project=None):
+    """A part's record wherever it lives, else a board's, else the PartError of a part nobody has."""
+    try:
+        return any_record(part_id, project)
+    except PartError as missing:
+        found = board_records.records(project).get(part_id)
+        if found is None or missing.code != sourcing_codes.NO_SUCH_PART:
+            raise
+        return json.loads(found[1].read_text(encoding="utf-8"))

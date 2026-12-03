@@ -1,0 +1,156 @@
+"""
+The perfboard's member of the layout library's `SurfaceKind` (P1500, P1359 S2): it reads the board's part record, then the
+project's build, makes the surface, plans each part on its pads and each point's solder trails (`PerfboardPlanner`), checks the trails with the
+same-pins check (`DrawnNets`) and gives the scene through the layout area's `JsonScene`. `layout.kind_for` holds it in `SURFACE_KINDS`, so `show-layout` and `edit-layout` reach it from
+a surface id.
+"""
+
+import collections
+
+from pathlib import Path
+
+from spark.breadboard import drawing, drawing_match, planned_layout
+from spark.breadboard.pixels import round_px
+from spark.core.codes import BAD_ARGUMENT
+from spark.core.errors import SparkError
+from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
+from spark.core.result import Finding
+from spark.layout.json_scene import JsonScene
+from spark.layout.layout_codes import UNKNOWN_SURFACE, LayoutError
+from spark.layout.layout_edits import read_layout_edits
+from spark.layout.joins import JUMPER
+from spark.layout.surface_kind import Setting, SurfaceKind
+from spark.perfboard import perfboard_codes as words
+from spark.perfboard.join_weights import DEFAULT_TRAIL_SPACING, TRAIL_SPACINGS
+from spark.perfboard.perfboard_planner import PerfboardPlanner, lattice_router
+from spark.perfboard.perfboard_steps import PerfboardSteps, name_numbers
+from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker
+from spark.perfboard.svg_perfboard import SvgPerfboardDiagram, colour_assumption
+from spark.perfboard.tight_pads import TightPads
+from spark.sourcing import part_records
+
+# --- MVP ---
+#: Value: what `read` gives: the surface's `ref` (a SurfaceRef), its `board` (a PerfboardSurface) and the project's `build`
+#: (`planned_layout.Read`).
+BoardRead = collections.namedtuple("BoardRead", "ref board build")
+#: Value: a perfboard's plan: the `read`, the part edits of the surface (each of which the plan refuses), the `layout` (a
+#: SceneLayout, None when the plan stopped), what `stopped` it (a LayoutError, else None), the `geometry` the parts were laid on
+#: and `differs`, each end the trails join differently from the points ([DrawingDiffersResult], P1501; () when none).
+PerfboardPlan = collections.namedtuple("PerfboardPlan", "read edits layout stopped geometry differs", defaults=((),))
+NAME = "perfboard"
+#: The name of the setting `perfboard-trail-spacing` as the flag `--trail-spacing` and `chosen` give it.
+TRAIL_SPACING = "trail-spacing"
+
+
+class PerfboardSurfaceKind(SurfaceKind):
+    """Strategy: the perfboard, as show-layout reads it (`SurfaceKind`). `maker` makes its surface from the part record."""
+
+    name = NAME
+    settings = (Setting(TRAIL_SPACING, tuple(TRAIL_SPACINGS), DEFAULT_TRAIL_SPACING, words.TRAIL_SPACING_MEANS),)
+
+    def __init__(self, maker=None, picture=None, planner=None, spacing=DEFAULT_TRAIL_SPACING):
+        self.maker, self.spacing = maker or PerfboardSurfaceMaker(), spacing
+        self.planner = planner or PerfboardPlanner()
+        self.picture = picture or SvgPerfboardDiagram()
+        self.json_scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)])
+
+    @classmethod
+    def accepts(cls, record):
+        return record.get("kind") == cls.name
+
+    def with_settings(self, chosen):
+        """This kind with the trail spacing `chosen` names (`--trail-spacing`, for one run), its planner routing by a weighted
+        search of that spacing (a planner given to this kind is replaced by it); this kind itself when it names none."""
+        if TRAIL_SPACING not in chosen:
+            return self
+        spacing = chosen[TRAIL_SPACING]
+        if spacing not in TRAIL_SPACINGS:
+            raise SparkError("%s is no trail spacing", spacing, code=BAD_ARGUMENT, fix=words.SPACING_FIX % ", ".join(TRAIL_SPACINGS))
+        return PerfboardSurfaceKind(self.maker, self.picture, PerfboardPlanner(lattice_router(spacing)), spacing)
+
+    def read(self, project, surface):
+        """The board of `surface`: its record loaded from the project's parts/, the shelf or the library, then the project's
+        build. A surface with no record is unknown (UNKNOWN_SURFACE) and a record that cannot be loaded is a SparkError with
+        its own code, so show-layout refuses it and never crashes. The record is read first, so a missing record is named
+        before a project that is not built. A project not built with --keep is refused as the breadboard refuses it."""
+        if surface.record is None:
+            raise SparkError("the surface %s holds no perfboard record: add one", surface.id, code=UNKNOWN_SURFACE, fix=words.NO_BOARD_RECORD_FIX % surface.id)
+        board = self.maker.make(part_records.load_or_refuse(surface.record, project))
+        try:
+            build = planned_layout.read_build(Path(project) / "requirements.json")
+        except planned_layout.REFUSALS as stopped:
+            raise planned_layout.refused(stopped) from stopped
+        return BoardRead(surface, board, build)
+
+    def plan(self, project, read, edits=None):
+        """Each part of the build on the pads, or what stopped it (a LayoutError: its code and subject)."""
+        edits = read_layout_edits(project) if edits is None else edits
+        try:
+            geometry, catalog = planned_layout.load_part_inputs(read.build)
+            points = read.build.steps.points
+            layout = self.planner.plan(read.board, geometry, catalog, points)
+            differs = drawing_match.DrawnNets(layout.parts, layout.joins, geometry).differences(points, catalog)
+        except LayoutError as stopped:
+            return PerfboardPlan(read, edits.parts_of(read.ref.id), None, stopped, None)
+        return PerfboardPlan(read, edits.parts_of(read.ref.id), layout, None, geometry, tuple(differs))
+
+    def scene(self, read, plan, all_holes, svg):
+        surface = {"id": read.ref.id, "kind": read.ref.kind, "record": read.ref.record}
+        steps = PerfboardSteps(read.board, plan.layout)
+        data = self.json_scene.render(surface, plan.layout, steps, steps.put_in(), all_holes)
+        if svg:
+            parts = [(part, plan.geometry.part(part.type), planned_layout.PART_PICTURES.picture(part)) for part in plan.layout.parts] if plan.layout else []
+            data["view_box"], data["svg"] = list(self.picture.view_box(read.board)), self.picture.text(read.board, parts, plan.layout.joins if plan.layout else ())
+        return data
+
+    def findings(self, plan):
+        """A plan that stopped: a problem when a part has no place (the board has no room), else could-not-run. Else one problem
+        for each end the trails and jumpers join differently from the points, each with its own code. A connection with no way is a
+        jumper, so no end is left apart (P1502)."""
+        if not plan.stopped:
+            return [Finding.of(PROBLEMS, found.subject, found.code, found.why) for found in plan.differs]
+        stopped = plan.stopped
+        fix = words.PLAN_STOPPED_FIX
+        if stopped.code == drawing.NO_DRAWING_FACT and stopped.record:
+            fix = drawing.NO_DRAWING_FACT.fix % stopped.record
+        elif stopped.code == words.PART_DOES_NOT_FIT:
+            fix = words.PART_DOES_NOT_FIT.fix
+        severity = PROBLEMS if stopped.code == words.PART_DOES_NOT_FIT else COULD_NOT_RUN
+        return [Finding.of(severity, stopped.subject, stopped.code, str(stopped), fix)]
+
+    def refused_edits(self, plan):
+        """{part: Finding} of every part edit of the surface: a perfboard keeps none."""
+        return {edit.part: Finding.of(PROBLEMS, edit.part, words.EDIT_NOT_KEPT, "the perfboard does not keep the edit of %s" % edit.part)
+                for edit in plan.edits}
+
+    def notes(self, plan):
+        """`tight_pads`, when the trails leave a tight pad: how many, and the steps whose words name them; and `trail_spacing`,
+        when a strict spacing leaves a connection to a jumper: how many, and how long the trails are (P1523)."""
+        if not plan.layout:
+            return []
+        return self._tight_note(plan) + self._strict_note(plan)
+
+    @staticmethod
+    def _tight_note(plan):
+        tight = TightPads(plan.layout.joins)
+        if not tight.count:
+            return []
+        kind, listed = name_numbers(tight.steps_of([join.step for join in plan.layout.joins]))
+        noun = words.PAD_WORD if tight.count == 1 else words.PADS_WORD
+        return [{"subject": plan.read.ref.id, "code": words.TIGHT_PADS_CODE, "sentence": words.TIGHT_PADS_NOTE % (tight.count, noun, kind, listed)}]
+
+    def _strict_note(self, plan):
+        """What strict spacing took, from its own plan only: the connections it left to a jumper and the length of its trails."""
+        joins = plan.layout.joins
+        wires = sum(1 for join in joins if join.kind == JUMPER)
+        if not (TRAIL_SPACINGS[self.spacing].keeps_apart and wires):
+            return []
+        noun = words.CONNECTION_WORD if wires == 1 else words.CONNECTIONS_WORD
+        length = sum(len(join.holes) - 1 for join in joins if join.kind != JUMPER)
+        return [{"subject": plan.read.ref.id, "code": words.TRAIL_SPACING_CODE, "sentence": words.STRICT_NOTE % (wires, noun, length)}]
+
+    def assumptions(self, plan):
+        """The area's fixed assumptions, and one more when the board is drawn in the default look (`colour_assumption`)."""
+        more = colour_assumption(plan.read.board.board_colour)
+        return list(words.ASSUMPTIONS) + ([more] if more else [])
+# --- end MVP ---

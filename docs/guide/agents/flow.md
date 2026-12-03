@@ -194,7 +194,7 @@ part comes from the guide's own data. No key is an `id`. The page inlines the br
 it parses, has no DOCTYPE, uses only `svg`, `g`, `path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`,
 `text`, `tspan` and `title`, and only attributes of geometry and colour that spark draws with, and its four keys
 (`part_pictures.PLAIN_ATTRIBUTES`; no `style`, no `href`, no handler). No value may hold `url(`, `image-set`,
-`javascript:`, `expression` or a backslash, read after the parse in any case. One more element may stand
+`javascript:`, `expression` or a backslash, read after the parse in any case, but for a gradient ([P1450](https://github.com/xmejkal/spark/issues/2075) L2): its `<defs>` hold gradients whose `id` is a drawn id, `picture-<12 hex>-<own id>` (an `id` stands on nothing else, so no picture takes an id of the page's), and a `fill` or `stroke` may be exactly `url(#that id)`. One more element may stand
 ([P946](https://github.com/xmejkal/spark/issues/1349)): an `image` whose one `href` is a JPEG embedded as base64
 (`data:image/jpeg;base64,...`), the rule `picture_check.is_embedded_jpeg` that a kept picture of a part passed, with
 only `x`, `y`, `width`, `height`, `preserveAspectRatio`, `transform` and `opacity` beside it. No element may stand
@@ -311,7 +311,7 @@ A pick is the person's choice. Its step has `needs_person: true`, and `why` name
 | simulate | no `sim/wokwi.toml` | `build-board` (`check_spine.py`), the build's offer step | no key |
 | simulate | no image, an image no run tested, or one older than `firmware/` | `run-scenario` (`run_scenario.py`), one per `sim/scenarios/*.scenario.yaml`. While none is written, it names `sim/scenarios/<name>.scenario.yaml`, and Claude writes that scenario first | true |
 | deploy | `not-started`, `partial`, `problems` or `stale` | `look` (`look.py`), with `--no-simulation` when `data.guide.no_simulation` is set | true |
-| idea | `stale` (a need was dropped) | `init_project` (`init_project.py`), the brief step, with `needs_yes: true` and `--answers <answers.json>` | no key |
+| idea | `stale` (a need was dropped) | `init-project` (`init_project.py`), the brief step, with `needs_yes: true` and `--answers <answers.json>` | no key |
 | parts | `not-started` or `partial`, and no one pick offer ([P1141](https://github.com/xmejkal/spark/issues/1676)) | `pick` (`parts.py`), one step with `<need>=<part>` for each need in `data.guide.now.needs`. Claude fills each `<part>` with the person's choice | true |
 
 `run-request` runs the build step from the page's button, and refuses `run-scenario` and `look`. Each op runs the script

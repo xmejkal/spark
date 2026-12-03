@@ -164,6 +164,12 @@ class PictureFrameTest(unittest.TestCase):
         said, code = run(["--picture-frame", "firebeetle2-esp32s3"])
         self.assertEqual((code, said["data"]["view_box"]), (0, [0, 0, 25.4, 60]))
 
+    def test_a_board_whose_frame_the_file_does_not_say_gives_the_errors_own_sentence_not_it_lacks_none(self):
+        said, code = run(["--picture-frame", "xiao-esp32-c6"])
+        self.assertEqual((code, said["data"]), (1, None))
+        self.assertIn("physical.header.doubtful_pads", said["problems"][0]["sentence"])
+        self.assertNotIn("None", said["problems"][0]["sentence"])
+
     def test_picture_frame_of_a_record_with_no_physical_block_names_the_field(self):
         scratch = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, scratch, True)

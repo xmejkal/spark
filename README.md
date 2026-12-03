@@ -7,11 +7,65 @@ into a breadboard you can wire and firmware you can test.**
 
 *The wiring guide of [pixel-games](https://github.com/xmejkal/pixel-games), small arcade games on an ESP32-S3 with a display, a speaker and a knob. spark's records and the bench photos drew it: the board's record (from DFRobot's dimension drawing), the part records, the pins spark assigned and, for the encoder's wires, its breadboard sheet. Every part is drawn to one scale, and the encoder's size is estimated from a photo. On [the page](https://xmejkal.github.io/pixel-games/docs/wiring.html) the twenty wires play one after another or one step at a time. The buttons in the picture work only there.*
 
-[What it is](#what-it-is) says who spark is for, and [What works today](#what-works-today) says how far each step runs.
-
 From a list of parts, spark builds and checks the design. It writes a *breadboard sheet*: the parts and the wires, one
 step each. It writes a *pin map*: a file that tells your firmware which board pin each part uses. It also makes a
 *simulation* for [Wokwi](https://wokwi.com), an online ESP32 simulator that runs your firmware before you flash it.
+It researches a missing part from the vendor's own documents, and the same build is a first-draft circuit board.
+
+[<img src="docs/images/readme/miro-story-map.png" width="260" alt="The user story map by release on Miro">](docs/guide/how-spark-is-made.md) [<img src="docs/images/readme/design-viewer.png" width="260" alt="The breadboard viewer designed in Claude Design">](docs/guide/how-spark-is-made.md) [<img src="docs/images/readme/design-perfboard.png" width="260" alt="The perfboard viewer designed in Claude Design">](docs/guide/how-spark-is-made.md)
+
+## The vision
+
+A person brings a vague idea to a conversation. The AI helps them shape it and walks them to a circuit of modules on a
+breadboard with working firmware, then, once it is tested, to a board to order, and later a 3D model and an enclosure.
+It is for a hobbyist with an ESP32 dev board, not for chip-down boards made in volume ([the vision](scrum/VISION.md)).
+
+## Where it stands
+
+v0.9.0 is an MVP that is not launched. On 2026-12-01, 69 days after the first commit, the repository held 698 merged
+pull requests, 1,454 issues (746 open), 58 Operations in the catalogue, 8,266 Python test functions and 5,946
+mutation rows ([how each was counted](docs/guide/how-spark-is-made.md#where-it-stands-in-numbers)). Each journey step's
+status and the date of its proof are in [What works today](#what-works-today).
+
+## Technologies and interfaces
+
+- **Python 3**: the core, the areas and the CLI in `scripts/`. Most scripts answer in JSON with `--json`.
+- **The Claude Code plugin**: the conversation, with commands, skills and agents that reach the core through the CLI.
+- **The MCP server** ([`servers/mcp`](servers/mcp/README.md)): `show-layout`, `edit-layout`, `add-surface` and `make-picture` over stdio for Claude
+  Desktop and Claude Code, and over Streamable HTTP for claude.ai (P1451), on the official MCP Python SDK.
+- **TypeScript** ([`screens/`](screens/README.md)): the viewer of the breadboard sheet, an MCP App in Claude Desktop.
+- **The project page**: a private Claude Artifact that `/spark:page` publishes, with a button for the next step.
+- **Hardware and tools**: ESP32 dev boards, MicroPython, [tscircuit](https://tscircuit.com), [Wokwi](https://wokwi.com)
+  and [the tools spark calls](docs/guide/how-it-works.md#the-tools-spark-calls).
+
+## Architecture
+
+One core, many interfaces. Each job is an *Operation*, a small class in one area. The core runs it for the CLI
+(`run_cli`) and for the MCP server (`CatalogueRunner`, over the Operation catalogue), with one envelope for both. A
+frontend parses and shows, with no logic of its own ([#94](https://github.com/xmejkal/spark/issues/94) moves the last areas).
+
+```mermaid
+flowchart LR
+    plugin["Claude Code plugin"] --> cli["CLI, --json"]
+    page["project page"] --> cli
+    app["viewer, MCP App"] --- mcp["MCP server"]
+    cli --> core["core: Operation, result, envelope"]
+    mcp --> cat["Operation catalogue"] --> core
+    core --> areas["areas in the journey's order: idea, sourcing, design, build, checks,<br/>layout, breadboard, firmware, bench, flow"]
+    areas --> records["records: JSON facts with sources, and the person's store"]
+```
+
+spark exports facts, never behaviour: a pin and its reason, a wire, a check's verdict, but never a threshold, a timing
+or a driver. The conversation writes the firmware. [The map of the code](docs/guide/map.md) lists each area.
+
+## How it is made
+
+One person, the product owner, with a team of Claude agents. Every card is an issue on a
+[GitHub Projects board](https://github.com/users/xmejkal/projects/2), Kanban from Idea to Done, with limits that the
+pre-push hook checks. Discovery draws journeys and story maps on Miro; screens are designed in Claude Design and checked
+in Chrome. A story gets a plan, a plan council, a builder in its own worktree, a sized review and a merge. Sonnet builds
+and reviews, Opus plans and refutes, and the best model writes designs ([the whole process](docs/guide/how-spark-is-made.md)).
+Every push runs the changed modules' tests, and a mutation sweep proves that the suite catches planted defects ([how spark is tested](docs/guide/how-spark-is-made.md#how-spark-is-tested)).
 
 ## spark in 60 seconds
 
@@ -46,36 +100,6 @@ spark builds the board, checks it, and keeps what it made in `build/`. This run 
 
 > 6\. Run a jumper from board D3 to the row of TactileButton A.
 
-Two roads lead to that requirements file:
-
-```mermaid
-flowchart LR
-    own["What you own<br/>/spark:drawer"] --> idea["A goal in your words<br/>/spark:idea"] --> req["requirements.json"]
-    write["A file you write<br/>by hand"] --> req
-    req --> build["/spark:build"] --> out["breadboard.md<br/>firmware/pins.py<br/>sim/ for Wokwi"]
-    out --> fw["Firmware you write<br/>with Claude"] --> sim["A Wokwi run"] --> bench["/spark:deploy<br/>to the board"]
-```
-
-## What it is
-
-spark is for a hobbyist who builds a gadget from an ESP32 *dev board* and off-the-shelf modules. A dev board is a
-module such as the DFRobot FireBeetle 2 ESP32-S3. spark is not for chip-down boards made in volume
-([the vision](scrum/VISION.md)).
-
-- You describe the gadget. spark turns it into needs and matches them against the parts you own and the parts it
-  knows.
-- It researches a missing part from the vendor's own documents. It writes the part as a
-  [record](GLOSSARY.md#record--and-the-four-places-one-lives): each fact with a source and whether anyone checked it.
-- [The chain](GLOSSARY.md#the-spine-or-the-chain--scriptscheck_spinepy) starts from a
-  [requirements file](GLOSSARY.md#the-requirements-file). Every pin gets a reason, and the connections come from the
-  parts' records.
-- The same build is also a printed circuit board that your dev board and modules plug into. Its placement is a first
-  draft, which you lay out before you order it.
-
-Where a fact is missing, spark refuses, or it goes on with a [stand-in](GLOSSARY.md#stand-in-placeholder) that it names
-in `board.tsx`. A check that was [**unable to look**](docs/guide/agents.md#the-outcomes-and-their-exit-codes) never reads
-as a pass. [What never to assume](docs/guide/agents/never-assume.md) lists where that does not hold yet.
-
 ## Install
 
 You need Claude Code, Python 3.9 or newer and Node 20 or newer. The runs for these docs were on macOS. In Claude Code:
@@ -91,25 +115,16 @@ Linux and says what an update replaces.
 
 ## Two roads to a board
 
-**From what you own.** Type `/spark:drawer` and say what you own (*a FireBeetle 2 ESP32-S3 and a pack of ten red
-LEDs*). Then type `/spark:idea` and say what you want to make (*a button that lights an LED*). Claude turns your words
-into needs and matches them against your drawer and spark's records. You pick a part for each need, and spark reserves
-what you own. The picks become a requirements file. `/spark:build` builds the board, and the tally ends the run with one
-cost line. [A recorded run](docs/guide/journey/recorded-run.md) shows each script and its output.
-
-**From a requirements file you write.** Name the dev board and the parts as in the example above. `boards.py --list`
-and `parts.py --list` print their ids. Then type `/spark:build`.
-[`/spark:build`'s page](commands/build.md#the-requirements-file) says what else the file takes.
-
-After either road, type `/spark:init` again. It names the rails from the built board, and its last step runs
-`check_all.py --project .`. An AI agent adds `--json` and follows [the contract](docs/guide/agents.md#the-contract-first).
+**From what you own.** Type `/spark:drawer` and say what you own, then `/spark:idea` and say what you want to make.
+Claude turns your words into needs, you pick a part for each, and the picks become a requirements file
+([a recorded run](docs/guide/journey/recorded-run.md)). **From a file you write**, as above: `boards.py --list` and
+`parts.py --list` print the ids ([what else the file takes](commands/build.md#the-requirements-file)). Then type
+`/spark:build`, and after it `/spark:init` again, which names the rails and runs `check_all.py --project .`. An AI agent
+adds `--json` and follows [the contract](docs/guide/agents.md#the-contract-first).
 
 ## What works today
 
 [![The spark journey in eight steps, and how far each works today](docs/guide/journey.svg)](docs/guide/journey.md)
-
-The same journey is on Miro, beside the plans: [the journey frame](https://miro.com/app/board/uXjVEavQ4JQ=/?moveToWidget=3458764687016851094),
-[the story map by release](https://miro.com/app/board/uXjVEavQ4JQ=/?moveToWidget=3458764687094797318), [the roadmap](https://miro.com/app/board/uXjVEavQ4JQ=/?moveToWidget=3458764688467218869) and [the code architecture](https://miro.com/app/board/uXjVEavQ4JQ=/?moveToWidget=3458764687681319899).
 
 Each status comes from runs for these docs and in walks, up to 2026-11-29. [The journey guide](docs/guide/journey.md)
 shows the output of each step and gives each status in full. **works**: it ran end to end for these docs or in a walk.
@@ -120,7 +135,7 @@ shows the output of each step and gives each status in full. **works**: it ran e
 | [Drawer](docs/guide/journey/drawer.md) | **partly**: the scripts that list and write what you own ran, and `/spark:drawer` raised a count on your words in walk 4, 2026-11-01. The DFRobot import did not run | `/spark:drawer` |
 | [Idea](docs/guide/journey/idea.md) | **works**: the conversation took a goal to needs, picks and a requirements file in the P711 walk 3, 2026-11-16, and in the P934 walk with three of four picks clicked on the page, 2026-11-22 | `/spark:idea` |
 | [Research](docs/guide/journey/research.md) | **partly**: the store search (`--need`, owned first), `research.py` (DFRobot wiki docs, geometry questions, 2026-11-11), `--find-documents` (2026-11-21) and `--find-passages` (2026-11-30) run. The parts-researcher ran (walk 4, `/spark:identify`, P934); the part-finder and datasheet-reader did not | `/spark:research`, `/spark:identify` |
-| [Build](docs/guide/journey/build.md) | **works**: a board that builds, its breadboard sheet, pin map and Wokwi diagram. SPI and I2C on FireBeetle 2 and XIAO C6 (P512). A XIAO display stops at the simulation. Modules from records, rails (P945, P953). No Wokwi part: exit 0 (P1207). `layout.py edit` keeps a moved part, 2026-11-29 (P1237) | `/spark:build`, `layout.py show`, `layout.py edit` |
+| [Build](docs/guide/journey/build.md) | **works**: a board that builds, its breadboard sheet, pin map and Wokwi diagram. SPI and I2C on FireBeetle 2 and XIAO C6 (P512). Modules from records, rails (P945, P953). No Wokwi part: exit 0 (P1207). `layout.py edit` keeps a moved part, 2026-11-29 (P1237). Perfboard trails, 2 faces (P1385) | `/spark:build`, `layout.py show`, `layout.py edit` |
 | [Checks](docs/guide/journey/checks.md) | **works**: `check_all.py` runs spark's five deterministic checks in one command. A button-and-LED project on the XIAO C6 ends exit 0, with 3 `?` lines, 2026-11-28 (P346) | `check_all.py`, after `/spark:init` again |
 | [Firmware](docs/guide/journey/firmware.md) | **partly**: an import check proves the firmware's names, not that it drives every signal | `/spark:build`, `assign_pins.py --emit-pins`, `check_firmware.py` |
 | [Simulate](docs/guide/journey/simulate.md) | **works**: `run_scenario.py` runs your firmware in Wokwi on the built diagram and keeps a dated log. A scenario that names a component the diagram lacks stops before the run. `--dry-run` needs no token. On 2026-11-01 the FireBeetle 2's button changed its LED's effect there (walk 4) | `/spark:build --keep .`, then `run_scenario.py` |
@@ -128,31 +143,17 @@ shows the output of each step and gives each status in full. **works**: it ran e
 
 ## Commands, skills and agents
 
-**Commands**, typed in Claude Code:
-
-- `/spark:init` sets up a project, `/spark:setup` the tools, and `/spark:drawer` keeps what you own.
-- `/spark:idea` turns a goal into needs, a part for each need and a requirements file.
-- `/spark:research` finds a missing part, and `/spark:identify` a module from a photo.
-- `/spark:build` makes a board from a requirements file, and `/spark:deploy` puts the firmware onto the board.
-- `/spark:page` publishes the project's page as a private Artifact and runs the step that a button on it asked for.
-
-**Skills**, which Claude picks up from your words: `spark-design` designs a board, `spark-review` reviews it and gates it
-before you order it, and `spark-reverse-engineer` reads a board from its photo.
-
-**Agents**, which the commands and skills launch: `part-finder` and `datasheet-reader` for a commodity part (an LED, a
-button, a connector), `parts-researcher` for a module, and `design-reviewer`, one for each review dimension.
-[The commands guide](docs/guide/commands.md) gives each one: its use, what it writes and what it refuses.
-
-**Without Claude Code**, spark's scripts run in any terminal, for you or another AI, and most answer in JSON with
-`--json`. Read [the outcomes and their exit codes](docs/guide/agents.md#the-outcomes-and-their-exit-codes) before you trust an exit code.
-[`AGENTS.md`](AGENTS.md) points to the same guide.
-
-**Underneath**, [tscircuit](https://tscircuit.com) builds the board and Wokwi simulates it on
-[MicroPython](https://micropython.org). Your store, `~/.local/share/spark`, keeps what you own outside every repository.
-[How spark works underneath](docs/guide/how-it-works.md#the-tools-spark-calls) lists each tool.
+- **Commands** in Claude Code: `/spark:init`, `/spark:setup`, `/spark:drawer`, `/spark:idea`, `/spark:research`,
+  `/spark:identify`, `/spark:build`, `/spark:deploy` and `/spark:page`.
+- **Skills**: `spark-design` designs a board, `spark-review` reviews and gates it, `spark-reverse-engineer` reads one
+  from a photo. **Agents**: `part-finder`, `datasheet-reader`, `parts-researcher` and `design-reviewer`.
+- **Without Claude Code**, the scripts run in any terminal; read [the exit codes](docs/guide/agents.md#the-outcomes-and-their-exit-codes)
+  first. [The commands guide](docs/guide/commands.md) gives each one's use, what it writes and what it refuses.
 
 ## Honest limits
 
+- **spark refuses rather than guesses.** A missing fact stops it, or it goes on with a stand-in that it names, and a
+  check that was unable to look never reads as a pass. [What never to assume](docs/guide/agents/never-assume.md) lists the gaps.
 - **The generated board is a draft.** No check here is a design-rule check, and tscircuit's autorouter can make
   shorts. [From draft to order](docs/guide/journey/from-draft-to-order.md) gives the steps before you order a board.
 - **The reviewer agents in `spark-review` are less proven than the checks.** The only measurements were a few eval
@@ -169,12 +170,11 @@ button, a connector), `parts-researcher` for a module, and `design-reviewer`, on
 
 ## More
 
-- [The glossary](GLOSSARY.md): the words this repository uses its own way, each with the failure that produced it.
-- [The journey guide](docs/guide/journey.md): each step on real runs, with a page for each step.
-- [Developing spark](docs/guide/developing.md): the tests, the commit gate, and where the work is planned.
+- [The glossary](GLOSSARY.md): the words this repository uses its own way. Then [the journey guide](docs/guide/journey.md),
+  [developing spark](docs/guide/developing.md) and [how spark is made](docs/guide/how-spark-is-made.md).
 - **Found a problem?** [Open an issue](https://github.com/xmejkal/spark/issues/new) with the command you ran, its
   output and spark's version (in `.claude-plugin/plugin.json`).
 
 ---
 
-v0.9.0 · [MIT](LICENSE) · built with the tscircuit engine.
+v0.9.0 · [PolyForm Noncommercial 1.0.0](LICENSE) · built with the tscircuit engine. Versions published before this change (tag v0.9.0 and earlier commits) stay under MIT.

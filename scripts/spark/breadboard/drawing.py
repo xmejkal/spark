@@ -18,8 +18,9 @@ from pathlib import Path
 
 from spark.breadboard import place_rules, rails, wiring_steps
 from spark.breadboard.part_footprint import BreadboardFootprints
-from spark.breadboard.spacing import BodyBox, BodySpacing, covered_px, ends_toward_their_runs, rotate
+from spark.breadboard.spacing import BodyBox, BodySpacing, LegsClear, covered_px, ends_toward_their_runs, rotate
 from spark.core import codes
+from spark.layout.hole_runs import ACROSS, find_runs
 from spark.layout.joins import JUMPER, JoinRouter
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
 from spark.layout.placement import claim_place, legal_places
@@ -31,6 +32,25 @@ BREADBOARDS_FILE = Path(__file__).resolve().parents[3] / "data" / "breadboards.j
 #: What the planner draws for one component: its Wokwi type and attrs, {its pin as the steps name it: Wokwi pin}, and
 #: its record (the board's or the part's, None for a part with none), which its picture is looked up by (P946).
 DrawnPart = collections.namedtuple("DrawnPart", "type attrs pins record", defaults=(None,))
+
+
+def wokwi_of(record):
+    """The record's `simulation.wokwi` block, or {}: the Wokwi part, its attrs and its pins ({the record's pin: Wokwi pin})."""
+    block = record
+    for key in ("simulation", "wokwi"):
+        block = block.get(key) if isinstance(block, dict) else None
+    return block if isinstance(block, dict) else {}
+
+
+def drawn_part_of(record):
+    """The `DrawnPart` of a record's Wokwi part: its type, attrs and pin map, with the record. None for a record with no Wokwi
+    part. The catalog and `picture_makers.place_alone` build it in this one way."""
+    wokwi = wokwi_of(record)
+    if not wokwi.get("part"):
+        return None
+    return DrawnPart(wokwi["part"], wokwi.get("attrs") or {}, wokwi.get("pins") or {}, record)
+
+
 #: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole}, its
 #: record, as its DrawnPart has it, and `covered`, the holes under its body besides its pins, the rail holes claimed under
 #: it after all parts too (P1237 L2).
@@ -206,12 +226,20 @@ class BreadboardHoleLedger(HoleLedger):
     """Service: a breadboard plan's hole ledger, with the breadboard's two picks: a free hole of a group, and a hole in
     a row with nothing in it. (Its messages say row, the word a person reads on the sheet.)"""
 
+    walled = staticmethod(lambda hole: False)  # `keep_legs_clear` sets the test; by default no hole is walled in
+
+    def keep_legs_clear(self, legs_clear):
+        """From now on a free hole that `legs_clear` calls walled in (`spacing.LegsClear`) is taken last (P1506)."""
+        self.walled = legs_clear.walled
+
     def claim_free_hole(self, group, by, x=None):
         """Claim the first free hole of one group, or with `x` the one nearest to it (on a tie the first, P953: a rail
-        jumper's run stays short), or NotDrawnError: the group is full."""
+        jumper's run stays short), or NotDrawnError: the group is full. A hole a wire cannot leave (`keep_legs_clear`) is
+        passed over for one it can, and taken only when every free hole is walled in."""
         free = [hole for hole in self.surface.holes if hole.group == group and self.is_free(hole)]
         if not free:
             raise NotDrawnError("row %s has no free hole for %s" % (group, by), ROW_FULL, group)
+        free = [hole for hole in free if not self.walled(hole)] or free
         hole = free[0] if x is None else min(free, key=lambda one: abs(one.x - x))
         self.claim(hole, by)
         return hole
@@ -224,6 +252,15 @@ class BreadboardHoleLedger(HoleLedger):
                 self.claim(hole, by)
                 return hole
         raise NotDrawnError("the breadboard has no free row left for %s" % by, NO_HOLE_LEFT, by)
+
+
+def refuse_unknown_pins(drawn, part_px):
+    """Raise NotDrawnError (NO_PIN_POSITION) when a pin of the drawn part has no position in its `part_px`: first fit and
+    every other surface's planner stop on it, so no part is placed by a pin the geometry does not know."""
+    wanted = [pin for pin in drawn.pins.values() if pin not in part_px["pins"]]
+    if wanted:
+        raise NotDrawnError("data/wokwi-geometry.json has no pin %s on %s" % (wanted[0], drawn.type), NO_PIN_POSITION,
+                            drawn.type)
 
 
 def placed_part(part_id, drawn, part_px, holes):
@@ -274,10 +311,7 @@ class FirstFitPartPlacement(PartPlacement):
 
     def place(self, part_id, drawn, ledger, after=0, pinned=None):
         part_px = self.geometry.part(drawn.type)
-        wanted = [pin for pin in drawn.pins.values() if pin not in part_px["pins"]]
-        if wanted:
-            raise NotDrawnError("data/wokwi-geometry.json has no pin %s on %s" % (wanted[0], drawn.type), NO_PIN_POSITION,
-                           drawn.type)
+        refuse_unknown_pins(drawn, part_px)
         anchor = pinned[0] if pinned else next(iter(part_px["pins"]))
         check = place_rules.breadboard_check(self.geometry, part_px, after, pinned)
         places = place_rules.breadboard_places(anchor, self.geometry.surface, self.TURNS_DEGREES)
@@ -306,7 +340,8 @@ class BreadboardPlanner:
         """Each part placed in step order, then each resistor with a leg in the row it joins, then each jumper."""
         ledger = BreadboardHoleLedger(self.geometry.surface)
         self.placement.reserve_first(ledger)
-        seated = list(steps.anchored())
+        numbered = steps.numbered_seats()
+        seated = [one for _, one in numbered]
         placed, spacing = {}, BodySpacing(self.geometry)
         for step in seated:
             if step.act == wiring_steps.PLACE:
@@ -315,9 +350,11 @@ class BreadboardPlanner:
         self._place_resistors(seated, placed, ledger, spacing)
         self._claim_rail_holes_under_bodies(placed, ledger)
         seated_rails = self._seat_rails(seated, placed)
+        ledger.keep_legs_clear(LegsClear([BodyBox.of(part, self.geometry.part(part.type)) for part in placed.values()],
+                                         self.geometry.surface.pitch))
         parts_only = BreadboardHoleLedger(self.geometry.surface, ledger.taken)
         groups, jumpers = {}, []
-        for number, step in enumerate(seated, 1):
+        for number, step in numbered:
             end = step.subject
             if not step.jumper:
                 continue
@@ -453,9 +490,15 @@ def end_group(end, placed, catalog, groups=None):
     planner fills as it draws). The planner and the drawing check (`drawing_match`) both ask it."""
     if groups and end.name in groups:
         return groups[end.name]
+    return end_hole(end, placed, catalog).group
+
+
+def end_hole(end, placed, catalog):
+    """The hole of an end's pin on its placed part, or NotDrawnError naming the end when its part is not placed. A breadboard
+    reads its group (`end_group`), a perfboard its pad (P1501)."""
     if end.component not in placed:
         raise NotDrawnError("%s is joined before it is placed" % end.name, PLANNER_FAULT, end.name)
-    return placed[end.component].holes[end_pin(end, catalog)].group
+    return placed[end.component].holes[end_pin(end, catalog)]
 
 
 def hole_label(hole):
@@ -502,29 +545,23 @@ class StepHoles:
     def _span(holes):
         """A part's holes by row letter, then column: each run of neighbouring columns as one range, "e38 to e45", and a
         hole with no neighbour alone, so "e12, e14" never reads as e13 too."""
-        runs = []
-        for hole in sorted(holes, key=lambda hole: (hole.name.partition(".")[2], hole.column)):
-            last = runs[-1][-1] if runs else None
-            if last and last.name.partition(".")[2] == hole.name.partition(".")[2] and hole.column == last.column + 1:
-                runs[-1].append(hole)
-            else:
-                runs.append([hole])
+        runs = find_runs(holes, lambda hole: (hole.column, hole.name.partition(".")[2]), ACROSS)
         return ", ".join(hole_label(run[0]) if len(run) == 1 else "%s to %s" % (hole_label(run[0]), hole_label(run[-1]))
                          for run in runs)
 
     @classmethod
     def of(cls, layout, steps):
-        """The holes of `steps` (a BreadboardSteps) as `layout` draws them, numbered as `steps.numbered()` numbers them."""
+        """The holes of `steps` (a BreadboardSteps) as `layout` draws them, numbered as `steps.numbered()` numbers them; a resistor's two legs are one step (P1503)."""
         placed = {part.id: part for part in layout.parts}
         jumpers = {jumper.step: jumper for jumper in layout.jumpers}
         words = {}
-        for number, seated in enumerate(steps.anchored(), 1):
+        for number, seated in steps.numbered_seats():
             part = find_part_put_in(seated)
             if part in placed and seated.act == wiring_steps.PLACE:
                 words[number] = cls._span(placed[part].holes.values())
             elif part in placed:
                 hole = placed[part].holes.get(find_pin_put_in(seated))
-                words[number] = hole_label(hole) if hole else None
+                words[number] = " and ".join(filter(None, [words.get(number), hole_label(hole) if hole else None])) or None
             if number in jumpers:
                 words[number] = ", then ".join(filter(None, [words.get(number),
                     "from %s to %s" % (hole_label(jumpers[number].one), hole_label(jumpers[number].other))]))

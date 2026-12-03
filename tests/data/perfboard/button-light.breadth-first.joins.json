@@ -1,0 +1,138 @@
+{
+ "about": "P1523: today's five trails of button-light on the FIT0193, breadth first, as the scene's joins held them before the weighted search (the fixture moves, these stay).",
+ "joins": [
+  {
+   "kind": "bare-wire",
+   "holes": [
+    "a12",
+    "a11",
+    "b11",
+    "c11",
+    "d11",
+    "d10"
+   ],
+   "ends": [
+    "TactileButton A",
+    "board D3"
+   ]
+  },
+  {
+   "kind": "bare-wire",
+   "holes": [
+    "c12",
+    "d12",
+    "e12",
+    "f12",
+    "g12",
+    "h12",
+    "i12",
+    "j12",
+    "k12",
+    "l12",
+    "m12",
+    "n12",
+    "o12",
+    "o11",
+    "o10"
+   ],
+   "ends": [
+    "TactileButton B",
+    "board GND"
+   ]
+  },
+  {
+   "kind": "bare-wire",
+   "holes": [
+    "d18",
+    "d17",
+    "d16",
+    "d15",
+    "c15"
+   ],
+   "ends": [
+    "LedRed5mm K",
+    "TactileButton B"
+   ]
+  },
+  {
+   "kind": "bare-wire",
+   "holes": [
+    "a22",
+    "a21",
+    "a20",
+    "a19",
+    "a18",
+    "a17",
+    "a16",
+    "b16",
+    "b15",
+    "b14",
+    "b13",
+    "c13",
+    "d13",
+    "e13",
+    "f13",
+    "g13",
+    "h13",
+    "i13",
+    "j13",
+    "k13",
+    "l13",
+    "m13",
+    "n13",
+    "o13",
+    "p13",
+    "p12",
+    "p11",
+    "q11",
+    "r11",
+    "s11",
+    "s10",
+    "s9",
+    "s8",
+    "s7",
+    "s6",
+    "s5",
+    "s4",
+    "s3",
+    "s2",
+    "r2",
+    "q2",
+    "p2",
+    "o2",
+    "n2",
+    "m2",
+    "l2",
+    "k2",
+    "j2",
+    "j1"
+   ],
+   "ends": [
+    "R1 end 1",
+    "board A5"
+   ]
+  },
+  {
+   "kind": "bare-wire",
+   "holes": [
+    "a28",
+    "b28",
+    "c28",
+    "d28",
+    "d27",
+    "d26",
+    "d25",
+    "d24",
+    "d23",
+    "d22",
+    "d21",
+    "d20",
+    "d19"
+   ],
+   "ends": [
+    "R1 end 2",
+    "LedRed5mm A"
+   ]
+  }
+ ]
+}

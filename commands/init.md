@@ -29,7 +29,15 @@ and this run writes the brief and lists the project ([P516](https://github.com/x
 
 ## 2. Initialise
 
+**A dry run first, then the person's yes** (P1419, [P1143](https://github.com/xmejkal/spark/issues/1678)). Init writes
+files in the project and one line outside it, in the store's `projects.json`. Run the same command with `--dry-run`
+first: it writes nothing and prints each note with `would` (`would write rules.json`, `would be on your projects list
+as <name>`), then `to write: run the same command without --dry-run`. Tell the person what it is going to write, the
+projects list line included, and ask for a yes. On the yes, run the command without `--dry-run`. Exit 1 says there is
+nothing to write. With `--json`, `data.would_write` names the files and `next` holds that run, with `needs_yes: true`.
+
 ```
+${CLAUDE_PLUGIN_ROOT}/scripts/init_project.py --project . --board '<id>' --dry-run
 ${CLAUDE_PLUGIN_ROOT}/scripts/init_project.py --project . --board '<id>'
 ```
 

@@ -1,0 +1,20 @@
+[
+ {
+  "file": "tests/test_parts.py",
+  "name": "P1528: every kind is exempt from doing something for the board, not a perfboard only (test_parts.TheShippedLibraryTest.test_a_board_of_holes_does_something_by_carrying_parts_and_no_other_kind_is_exempt)",
+  "find": "or definition.get(\"kind\") == \"perfboard\")",
+  "replace": "or definition.get(\"kind\"))"
+ },
+ {
+  "file": "tests/test_parts.py",
+  "name": "P1528: a board of holes is no longer exempt (test_parts.TheShippedLibraryTest.test_a_board_of_holes_does_something_by_carrying_parts_and_no_other_kind_is_exempt)",
+  "find": "or definition.get(\"kind\") == \"perfboard\")",
+  "replace": "or definition.get(\"kind\") == \"perfboard-\")"
+ },
+ {
+  "file": "tests/test_parts.py",
+  "name": "P1528: a part's needs no longer count as doing something (test_parts.TheShippedLibraryTest.test_a_board_of_holes_does_something_by_carrying_parts_and_no_other_kind_is_exempt)",
+  "find": "return bool(definition.get(\"needs\") or ",
+  "replace": "return bool("
+ }
+]

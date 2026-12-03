@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>spark breadboard sheet</title>
+<title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   body { font-family: system-ui, sans-serif; margin: 1rem; }
@@ -10,14 +10,39 @@
   /* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
   .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
   #words.refused { color: #b00020; }
+  #sheet { background: #ECEAE4; padding: 8px; border-radius: 12px; }
   #sheet svg { max-width: 100%; height: auto; }
   #name { color: #666; font-size: 0.85rem; min-height: 1.2em; }
+  [hidden] { display: none; }
+  #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
+  #top #step { margin: 0; }
+  #faces { display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; }
+  #faces[hidden] { display: none; }
+  #faces button { min-height: 44px; padding: 0 14px; border: 0; border-left: 1px solid #C9C3B6; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  #faces button:first-child { border-left: 0; border-radius: 7px 0 0 7px; }
+  #faces button:last-child { border-radius: 0 7px 7px 0; }
+  #faces button:hover { background: #F6F5F1; }
+  #faces button:active { background: #ECEAE4; }
+  #faces button[aria-pressed="true"],
+  #faces button[aria-pressed="true"]:hover { background: #15181D; color: #FFFFFF; }
+  #faces button:focus-visible, nav button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+  nav button { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  nav button:hover { background: #F6F5F1; }
+  nav button:active { background: #ECEAE4; }
+  nav button:disabled { border: 1px dashed #C9C3B6; background: #F6F5F1; color: #9AA0A8; cursor: default; }
   nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
 </style>
 </head>
 <body>
-<p id="step"></p>
-<p id="words" class="words" aria-live="polite">Waiting for the sheet.</p>
+<header id="top">
+  <p id="step"></p>
+  <div id="faces" role="group" aria-label="Faces" hidden>
+    <button type="button" data-face="" aria-pressed="true">Both faces</button>
+    <button type="button" data-face="front" aria-pressed="false">Front face</button>
+    <button type="button" data-face="back" aria-pressed="false">Back face</button>
+  </div>
+</header>
+<p id="words" class="words" aria-live="polite">Waiting for the layout.</p>
 <div id="sheet"></div>
 <p id="name"></p>
 <nav>

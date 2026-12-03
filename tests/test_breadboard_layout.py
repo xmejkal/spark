@@ -37,6 +37,7 @@ from spark.breadboard import place_rules  # noqa: E402
 from spark.breadboard.breadboard_codes import CODES as BREADBOARD_CODES  # noqa: E402
 from spark.core.codes import Code  # noqa: E402
 from spark.layout.placement import NotHereResult, Place, PlaceHoles, why_not_here  # noqa: E402
+from spark.layout.surface import Hole  # noqa: E402
 from spark.breadboard.drawing import BreadboardHoleLedger, NotDrawnError, WokwiGeometry, rotate  # noqa: E402
 from spark.breadboard.breadboard_scene import BreadboardSceneMaker  # noqa: E402
 
@@ -779,6 +780,13 @@ class TheSpaceBetweenPartsTest(unittest.TestCase):
         self.assertEqual(tuple(spacing.BodyBox.of(turned, part_px)), (115, 35, 125, 75))
         self.assertEqual(spacing.BodyBox(100, 0, 130, 10).columns(GEOMETRY.surface), [9, 10, 11])
 
+    def test_the_body_box_of_a_place_is_the_box_with_the_pin_on_the_hole(self):
+        """P1359 S2: the one helper of the box of a place, which the breadboard's BodyInBounds and the perfboard's rules read."""
+        part_px = {"size": [40, 10], "center": [20, 5], "pins": {"1": [2, 5]}}
+        hole = Hole("a1", 102, 55, "a", 1)
+        self.assertEqual(tuple(spacing.BodyBox.of_place(part_px, Place("1", hole, 0))), (100, 50, 140, 60))
+        self.assertEqual(tuple(spacing.BodyBox.of_place(part_px, Place("1", hole, 90))), (97, 53, 107, 93))
+
     def test_no_two_bodies_are_closer_than_4_free_columns(self):
         # a resistor whose leg sits in the row of the part it joins is one block with that part, so it is left out
         for fixture in (WALK, RECORD_BOARD):
@@ -1000,7 +1008,7 @@ class TheRailSeatingTest(unittest.TestCase):
         jumper = next(jumper for jumper in layout.jumpers if jumper.step == 10)
         self.assertEqual((r1.holes["2"].group, jumper.one.group, jumper.other.group), ("27b", "27b", "bn"))
         self.assertEqual((jumper.role, jumper.pill_words), ("ground", "R1 end 2 to - rail"))
-        self.assertEqual(drawing_match.DrawnNets(layout, layout.geometry).differences(steps.points, catalog), [])
+        self.assertEqual(drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(steps.points, catalog), [])
         self.assertEqual(drawing.StepHoles.of(layout, steps).get(10), "f27, then from g27 to bottom - rail, hole 22")
         # the Wokwi diagram has one wire per jumper
         wokwi = json.loads(wokwi_diagram.WokwiBreadboardDiagram().text(sheet.SCENE_MAKER.make(layout)))
@@ -1008,12 +1016,12 @@ class TheRailSeatingTest(unittest.TestCase):
         self.assertEqual(under_a_resistor(layout), [])
 
     def test_a_jumper_to_a_free_row_names_its_one_end(self):
-        # P1379: step 11 sets board D3 up in a free row, and step 12 joins board D4 to that row
+        # P1379: step 10 sets board D3 up in a free row, and step 11 joins board D4 to that row
         read = xiao_read()
         steps = with_board_pair(read)
         catalog = drawing_catalog.describe_parts(read, GEOMETRY)
         layout = drawing.BreadboardPlanner(GEOMETRY, catalog).plan(steps)
-        setup, join = (next(jumper for jumper in layout.jumpers if jumper.step == number) for number in (11, 12))
+        setup, join = (next(jumper for jumper in layout.jumpers if jumper.step == number) for number in (10, 11))
         self.assertEqual((setup.ends, setup.pill_words), (("board D3",), "D3 to a free row"))
         self.assertEqual(join.ends, ("board D4", "board D3"))
 
@@ -1028,7 +1036,7 @@ class TheRailSeatingTest(unittest.TestCase):
         narrow = GEOMETRY.with_surface(drawing.BreadboardSurface(dict(GEOMETRY.data["breadboard"], columns=26)))
         layout = drawing.BreadboardPlanner(narrow, catalog).plan(steps)
         self.assertLessEqual({"R1", "R2"}, {part.id for part in layout.parts})
-        self.assertEqual(drawing_match.DrawnNets(layout, layout.geometry).differences(steps.points, catalog), [])
+        self.assertEqual(drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(steps.points, catalog), [])
         self.assertEqual(under_a_resistor(layout), [])
         # a pull-down on the LED's A: R2 finds no place beside R1, so the plan stops by name
         with self.assertRaises(NotDrawnError) as refused:
@@ -1041,7 +1049,7 @@ class TheRailSeatingTest(unittest.TestCase):
         steps = pulled_down(read, bleeder=True)
         catalog = drawing_catalog.describe_parts(read, GEOMETRY)
         layout = drawing.BreadboardPlanner(GEOMETRY, catalog).plan(steps)
-        self.assertEqual(drawing_match.DrawnNets(layout, layout.geometry).differences(steps.points, catalog), [])
+        self.assertEqual(drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(steps.points, catalog), [])
 
     def test_drawn_nets_are_empty_on_every_fixture(self):
         for fixture in self.DRAWN:
@@ -1136,11 +1144,13 @@ class EachStepNamesItsHolesTest(unittest.TestCase):
         holes = drawing.StepHoles.of(layout, read.steps)
         resistor = next(part for part in layout.parts if part.id == "R1")
         seated = list(read.steps.anchored())
-        for number, step in enumerate(seated, 1):
-            if step.act == "setup" and step.subject.kind == "resistor":  # the leg the step puts in, not both
-                self.assertEqual(holes.get(number), drawing.hole_label(resistor.holes[step.subject.pin]))
-            if step.act == "join" and step.subject.kind == "resistor":
-                self.assertEqual(holes.get(number), drawing.hole_label(resistor.holes[step.subject.pin]))
+        legs = {}  # P1503: both legs go in at one step, which names both holes
+        for number, step in read.steps.numbered_seats():
+            if step.act in ("setup", "join") and step.subject.kind == "resistor":
+                legs.setdefault(number, []).append(drawing.hole_label(resistor.holes[step.subject.pin]))
+        for number, labels in legs.items():
+            self.assertEqual(holes.get(number), " and ".join(labels))
+        self.assertEqual([len(labels) for labels in legs.values()], [2])
         self.assertTrue(any(step.subject.kind == "resistor" for step in seated if step.act in ("setup", "join")))
 
     def test_a_range_covers_only_neighbouring_columns(self):
@@ -1344,6 +1354,7 @@ NO_ROAD = "no road draws it"
 #: Records with a body_mm that neither road of the sheet draws, each with its reason. Nothing is skipped in silence (P1240).
 UNDRAWN_BODIES = {
     "dfr0534-module": NO_ROAD,
+    "dfrobot-fit0193": NO_ROAD,  # P1528: a board of holes, drawn by the perfboard surface
     "jst-ph-2-power-inlet": NO_ROAD,
     "l9110s-module": NO_ROAD,
     "max98357a-dfr0954": NO_ROAD,

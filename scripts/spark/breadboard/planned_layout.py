@@ -9,6 +9,8 @@ cannot read (`built_circuit.NotBuiltError`). `sheet.py` keeps the old names as t
 import collections
 from pathlib import Path
 
+from spark.core.errors import SparkError
+from spark.core.outcomes import COULD_NOT_RUN
 from spark.design import built_circuit
 from spark.design import loader
 from spark.layout import layout_edits
@@ -31,11 +33,14 @@ from spark.breadboard import wokwi_diagram
 #: The one palette of jumper colors, by what each carries: the scene picks each jumper's color with it, once, and the
 #: sheet's color line, the record and both drawings say the scene's words.
 JUMPER_COLORS = wiring_steps.JumperColors()
+#: The part pictures of a build, the one object that every surface draws its parts from (P1359 S2): the maker chain of
+#: `picture_makers.BUILD_MAKERS`, and a pictogram for a part none of them draws.
+PART_PICTURES = picture_makers.MadePartPictures(
+    picture_makers.PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS),
+    part_pictures.PictogramPartPictures())
 #: What makes the scene of the planned layout, once, before any drawing (P969): the colors above, the track router and
 #: the build's part pictures. Another router is another maker here, and no renderer changes.
-SCENE_MAKER = breadboard_scene.BreadboardSceneMaker(JUMPER_COLORS, pictures=picture_makers.MadePartPictures(
-    picture_makers.PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS),
-    part_pictures.PictogramPartPictures()))
+SCENE_MAKER = breadboard_scene.BreadboardSceneMaker(JUMPER_COLORS, pictures=PART_PICTURES)
 #: The drawings written beside the sheet, in order: each a renderer of the one scene of the planned layout (P270,
 #: P969). A new drawing is a new entry here, and nothing else changes.
 DRAWING_RENDERERS = (wokwi_diagram.WokwiBreadboardDiagram(), svg_diagram.SvgBreadboardDiagram())
@@ -45,10 +50,8 @@ EDITABLE_DRAWING = next(renderer for renderer in DRAWING_RENDERERS
 
 
 # --- MVP ---
-#: The id and the kind of the one surface a breadboard build plans (the scene's `surface`), and the layout record's
-#: entries it reads.
+#: The id and the kind of the one surface a breadboard build plans (the scene's `surface`).
 BREADBOARD = "breadboard"
-RECORD_KINDS = {BREADBOARD: BREADBOARD}
 #: Each error from outside that stops the sheet, with its code: the errors `main` catches, after a NotBuiltError.
 OUTSIDE_CODES = {loader.DesignError: breadboard_codes.REQUIREMENTS_UNUSABLE, store.StoreError: breadboard_codes.STORE_PROBLEM,
                  OSError: breadboard_codes.FILE_UNUSABLE}
@@ -62,6 +65,14 @@ def refusal_code(stopped):
     if isinstance(stopped, (built_circuit.NotBuiltError, layout_edits.LayoutRecordError)):
         return stopped.code
     return next(code for kind, code in OUTSIDE_CODES.items() if isinstance(stopped, kind))
+
+
+def refused(stopped):
+    """The SparkError of one of REFUSALS, with its Code: could-not-run. A SparkError (the layout record's) is given back as
+    it is, so its filled fix stays. Every surface's kind refuses a build it cannot read with this one."""
+    if isinstance(stopped, SparkError):
+        return stopped
+    return SparkError("%s", str(stopped), code=refusal_code(stopped), status=COULD_NOT_RUN)
 # --- end MVP ---
 
 
@@ -77,20 +88,27 @@ def read_build(requirements_path, circuit_path=None):
     return Read(read.design, read.circuit, read.resistors, point_lines, steps)
 
 
-def load_drawing_inputs(read):
-    """(geometry, catalog) the layout is planned on. Wokwi's own geometry for a board it measured; for a board drawn
-    from its own record, a copy that holds its part_px and spark's 63-column breadboard (P412). A module drawn from its
-    record adds its part_px to either (P945)."""
+def load_part_inputs(read):
+    """(geometry, catalog) the parts are drawn on, whatever the surface (P1359 S2): Wokwi's own geometry, with the part_px
+    of each module drawn from its record (P945), and of the board when it is drawn from its record on the whole breadboard
+    (`full_surface`, P412). It chooses no surface: the breadboard's is `load_drawing_inputs`'s."""
     wokwi = drawing.WokwiGeometry.load()
     catalog = drawing_catalog.describe_parts(read, wokwi)
     geometry = wokwi
     for drawn_type, module_px in drawing_catalog.record_parts(read).items():
         geometry = geometry.with_part(drawn_type, module_px)
-    board = read.built.board
-    part_px, _ = part_shape.find_part_px(board, part_shape.sources_for(wokwi.data["parts"]))
-    if not part_px.get("full_surface"):
+    part_px, _ = part_shape.find_part_px(read.built.board, part_shape.sources_for(wokwi.data["parts"]))
+    if part_px.get("full_surface"):
+        geometry = geometry.with_part(catalog[wiring_steps.THE_BOARD].type, part_px)
+    return geometry, catalog
+
+
+def load_drawing_inputs(read):
+    """(geometry, catalog) the layout is planned on: the part inputs, and for a board drawn from its own record, spark's
+    63-column breadboard (P412), else Wokwi's half board."""
+    geometry, catalog = load_part_inputs(read)
+    if not geometry.part(catalog[wiring_steps.THE_BOARD].type).get("full_surface"):
         return geometry, catalog
-    geometry = geometry.with_part(catalog[wiring_steps.THE_BOARD].type, part_px)
     return geometry.with_surface(drawing.BreadboardSurface.load_full()), catalog
 
 
@@ -122,7 +140,7 @@ def plan_once(read, earlier_path=None, record=None, part_edits=()):
     geometry, catalog = load_drawing_inputs(read)
 
     def checked(layout, not_kept):
-        differs = drawing_match.DrawnNets(layout, layout.geometry).differences(read.steps.points, catalog)
+        differs = drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(read.steps.points, catalog)
         return PlannedLayout(layout, None, not_kept, fresh, differs, edits=part_edits)
 
     earlier, notes = _earlier_diagram(earlier_path, fresh, geometry.surface.type, {edit.part for edit in part_edits})
@@ -170,8 +188,9 @@ PlannedInFolder = collections.namedtuple("PlannedInFolder", "planned earlier_pat
 
 
 def read_edits(folder):
-    """The layout record of project `folder` (`layout_edits.read_layout_edits`), or its LayoutRecordError."""
-    return layout_edits.read_layout_edits(folder, RECORD_KINDS)
+    """The layout record of project `folder` (`layout_edits.read_layout_edits`), or its LayoutRecordError. The build keeps
+    to the breadboard's entry, so an entry of another kind of surface does not stop it."""
+    return layout_edits.read_layout_edits(folder)
 
 
 def plan_in(read, folder, edits=None):

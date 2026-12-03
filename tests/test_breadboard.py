@@ -207,7 +207,7 @@ class TheXiaoExampleTest(unittest.TestCase):
             text = sheet.sheet(XIAO / "requirements.json")
         steps = [line for line in text.split("### Steps", 1)[1].split("### Diagram", 1)[0].splitlines()
                  if re.match(r"^\d+\. ", line)]
-        self.assertEqual(len(steps), 10, text)  # P953: ground goes through a rail, one jumper per end
+        self.assertEqual(len(steps), 9, text)  # P953: ground goes through a rail, one jumper per end; P1503: R1's two legs are one step
         # P945: each step ends with the holes the drawing uses
         self.assertEqual(steps[4], "5. Run a jumper from board D8 to the row of R1 end 1. Holes: from j4 to f24.")
         self.assertEqual(steps[5], "6. Run a jumper from board D10 to the row of TactileButton A. Holes: from j6 to a14.")

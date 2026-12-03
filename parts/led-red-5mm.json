@@ -52,6 +52,13 @@
     },
     "note": "Plan view of the LED standing upright: the flange rim is diameter 5.9 (0.232) mm, which is the widest part and so the one an overlap check needs. The lens is diameter 5.0 (0.197) mm; lens plus flange stand 8.6 (0.339) mm above the lead exit, flange 1.0 mm max thick; leads 27 mm min. Tolerance +/-0.25 mm unless noted."
   },
+  "//family": "P1467 F2: the breadboard picture of this part is spark's drawing of the family led-round-5mm (data/part-families.json), true to this datasheet's package drawing: flange 5.9 mm with its flat on the cathode side, lens 5.0 mm, leads 2.54 mm apart. True of the red L-7113ID only: another colour or package is another datasheet and another entry.",
+  "family": {
+    "id": "led-round-5mm",
+    "parameters": {
+      "lens_color": "red"
+    }
+  },
   "facts": {
     "forward_voltage_v": {
       "value": 1.9,

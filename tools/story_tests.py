@@ -35,7 +35,7 @@ ALWAYS_RUN_TESTS = ("test_architecture", "test_self_confirmation", "test_docs", 
 
 #: An area whose golden net has another area's name. Every other area's net is test_golden_<area>. Idea's operation runs in
 #: the records net (`parts.py --needs-drop`, P802). Layout's holes are drawn by the breadboard's goldens (P1378).
-GOLDEN_NET_ELSEWHERE = {"build": "design", "flow": "design", "idea": "records", "layout": "breadboard", "sourcing": "records"}
+GOLDEN_NET_ELSEWHERE = {"build": "design", "flow": "design", "idea": "records", "layout": "breadboard", "perfboard": "breadboard", "sourcing": "records"}
 
 CORE_FOLDER = "scripts/spark/core/"
 PACKAGE_FILE = "__init__.py"
@@ -60,7 +60,8 @@ SERVER_DEPENDENCIES = ("scripts/spark/core/catalogue_runner.py", "scripts/spark/
 #: The Python files that write the scene the viewer reads (P1395): a change to one runs the contract test, which pins
 #: the scene's schema and two fixtures, as a change to screens/ does.
 SCENE_WRITERS = tuple("scripts/spark/%s.py" % name for name in (
-    "breadboard/svg_diagram", "breadboard/json_scene", "breadboard/wiring_steps", "layout/show_layout", "layout/surface_kind"))
+    "breadboard/svg_diagram", "breadboard/breadboard_json_scene", "breadboard/wiring_steps", "layout/json_scene",
+    "layout/show_layout", "layout/surface_kind"))
 #: The mutation tables and the ledger: test_ledger reads them, and it holds the PO's cap on critical rows (P1023).
 MUTATION_FOLDER = "tests/mutations/"
 LEDGER_TEST = "test_ledger"

@@ -1,6 +1,8 @@
 <!-- Resume: invoke product-discovery again; `discovery.py check <this folder>` names the next step. -->
 # P1197 3D: discovery brief
 
+The living map of 3D and space, with the later cards, is [3D and space](../../guide/3d-and-space.md).
+
 <!-- Readiness, its one home. collecting evidence: anything short of the two below. an experiment: the decider chose
 a test (a D) before choosing an option. design: the decider confirmed the frame, the jobs and a direction, and accepted
 the remaining risk (D rows). An extension may tighten these. Next: design, or a chosen test of kind spike or prototype

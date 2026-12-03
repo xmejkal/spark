@@ -70,12 +70,11 @@ class TheStepsTest(unittest.TestCase):
 
     def test_then_one_connection_per_step_in_order(self):
         self.assertEqual(self.steps[3:], [
-            "4. Put R1 (330Ω in series with Led A), end 1, in a free row.",
+            "4. Put R1 (330Ω in series with Led A), end 1, in a free row, and end 2, in the row of Led A.",
             "5. Run a jumper from board A5 to the row of R1 end 1.",
             "6. Run a jumper from board D3 to the row of Btn A.",
             "7. Run a jumper from board GND to the row of Led K.",
-            "8. Run a jumper from the row of Btn B to the row of Led K.",
-            "9. Put R1 (330Ω in series with Led A), end 2, in the row of Led A."])
+            "8. Run a jumper from the row of Btn B to the row of Led K."])
 
     def test_on_a_rail_every_part_pin_runs_a_jumper_and_a_resistor_end_goes_in_a_free_row_with_a_jumper(self):
         # P960: a resistor leg seats in no rail hole, so it goes in a free row close to the row of its other end, and a jumper
@@ -124,7 +123,7 @@ class TheDiagramTest(unittest.TestCase):
         self.diagram = diagram(*BUTTON_LIGHT)
 
     def test_every_joining_step_is_one_edge_with_its_number(self):
-        self.assertEqual(re.findall(r'---\|"(\d+)"\|', self.diagram), ["5", "6", "7", "8", "9"])
+        self.assertEqual(re.findall(r'---\|"(\d+)"\|', self.diagram), ["4", "5", "6", "7", "8"])
         self.assertIn('n2 ---|"6"| n6', self.diagram, "board D3 to Btn A")
 
     def test_every_end_is_a_quoted_node_in_its_component_s_box(self):

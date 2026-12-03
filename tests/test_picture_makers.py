@@ -104,10 +104,11 @@ class TheChainTest(unittest.TestCase):
         self.assertEqual((stored_first.candidate.made_by, stored_first.candidate.likeness), ("photo", "near"))
         self.assertEqual((frame_first.candidate.made_by, frame_first.candidate.likeness), ("frame", "rough"))
 
-    def test_build_order_is_stored_then_features(self):
-        # P956 adds spark's drawing of the measured features after the kept picture; the frame is never the build's
-        self.assertEqual(picture_makers.BUILD_MAKERS, ("stored", "features"))
-        self.assertEqual(sorted(picture_makers.MAKERS), ["features", "frame", "stored"])
+    def test_build_order_is_stored_then_family_then_features(self):
+        # P956 adds spark's drawing of the measured features after the kept picture, and P1467 F1 spark's drawing of a family
+        # between them; the frame is never the build's
+        self.assertEqual(picture_makers.BUILD_MAKERS, ("stored", "family", "features"))
+        self.assertEqual(sorted(picture_makers.MAKERS), ["family", "features", "frame", "stored"])
 
     def test_stored_picture_wins_over_features(self):
         home = tempfile.mkdtemp()
@@ -126,7 +127,7 @@ class TheChainTest(unittest.TestCase):
             del board["pictures"]
             drawn = chain.first(request(board))
         self.assertEqual((made.candidate.made_by, made.declines), ("drawing", ()))
-        self.assertEqual((drawn.candidate.made_by, [decline.maker for decline in drawn.declines]), ("features", ["stored"]))
+        self.assertEqual((drawn.candidate.made_by, [decline.maker for decline in drawn.declines]), ("features", ["stored", "family"]))
 
     def test_every_maker_says_what_it_uses(self):
         self.assertEqual(StoredPictureMaker().uses(), picture_makers.MakerUses((), ("kept-file",), None, False))
@@ -298,7 +299,7 @@ class TheBuildDrawsAKeptPictureTest(unittest.TestCase):
 
     def test_the_sheet_draws_with_the_build_s_makers(self):
         self.assertIsInstance(sheet.SCENE_MAKER.pictures, MadePartPictures)
-        self.assertEqual([maker.NAME for maker in sheet.SCENE_MAKER.pictures.chain.makers], ["stored", "features"])  # P956
+        self.assertEqual([maker.NAME for maker in sheet.SCENE_MAKER.pictures.chain.makers], ["stored", "family", "features"])  # P956, P1467
 
     def test_the_kept_picture_is_placed_by_its_pins_and_each_pin_lands_on_its_pin_dot(self):
         # P1450 L1: the e-paper's frame pins are its picture's pins, so its group is at true scale on its holes
@@ -403,7 +404,7 @@ class TheFrameGateIsGoneTest(unittest.TestCase):
         pictures = part_pictures.PictogramPartPictures()
         part = placed_part("wokwi-led")
         result = chain.first(PictureRequest(None, "breadboard-top", None))
-        self.assertEqual((result.candidate, [decline.maker for decline in result.declines]), (None, ["stored", "frame", "features"]))
+        self.assertEqual((result.candidate, [decline.maker for decline in result.declines]), (None, ["stored", "frame", "features", "family"]))
         self.assertEqual(MadePartPictures(chain, pictures).picture(part), pictures.picture(part))
 
     def test_a_kept_picture_on_a_record_with_no_frame_says_so_and_that_no_features_are_held(self):
@@ -414,7 +415,265 @@ class TheFrameGateIsGoneTest(unittest.TestCase):
             del record["physical"]
             chain = PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS)
             picture = MadePartPictures(chain, part_pictures.PictogramPartPictures()).picture(placed_part("wokwi-e-paper", record))
-        self.assertEqual(picture.note, "e-paper: kept picture not shown (the record has no frame; the record holds no measured features)")
+        self.assertEqual(picture.note, "e-paper: kept picture not shown (the record has no frame; the record names no family; the record holds no measured features)")
+
+
+class ScriptDrawing:
+    """Fake: a family drawing that gives a picture with a script in it, so that only `PictureCheck` can stop it."""
+
+    def svg(self, family, parameters):
+        from spark.breadboard import part_shape
+        return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16.04 3.2"><script/></svg>',
+                part_shape.PartShape((16.04, 3.2), {"1": (0.4, 1.6), "2": (15.64, 1.6)}, None, {}))
+
+
+class TheRequestTest(unittest.TestCase):
+    """`request_of` is the one way a request is built, for the build and for make-picture (P1467 F4)."""
+
+    def test_a_part_with_no_record_and_a_value_asks_for_the_resistor_family_that_spark_chose(self):
+        asked = picture_makers.request_of(None, {"value": "330"})
+        self.assertEqual(asked, PictureRequest(None, "breadboard-top", None, {"value": "330"}, picture_makers.FamilyChoice(
+            "resistor-axial-quarter-watt", {"ohms": "330"}, assumed=True)))
+        self.assertTrue(asked.family.assumed)
+
+    def test_no_value_asks_for_no_family(self):
+        for attrs in (None, {}, {"other": "1"}):
+            with self.subTest(attrs=attrs):
+                self.assertIsNone(picture_makers.request_of(None, attrs).family)
+                self.assertIsNone(picture_makers.request_of({}, attrs).family)
+
+    def test_a_record_keeps_its_frame_its_attrs_and_no_chosen_family(self):
+        record = epaper()
+        asked = picture_makers.request_of(record, {"value": "330"})
+        self.assertEqual((asked.record, asked.shape, asked.attrs, asked.family),
+                         (record, picture_makers.shape_of(record), {"value": "330"}, None))
+
+    def test_the_family_a_caller_names_is_kept_and_no_value_replaces_it(self):
+        named = picture_makers.FamilyChoice("led-round-5mm", {"lens_color": "red"})
+        self.assertEqual(picture_makers.request_of(None, {"value": "330"}, named).family, named)
+        self.assertFalse(named.assumed)
+
+    def test_a_record_that_lacks_a_frame_field_raises_as_shape_of_does(self):
+        record = epaper()
+        del record["body_mm"]["width"]
+        with self.assertRaises(drawing.NotDrawnError):
+            picture_makers.request_of(record, None)
+
+
+class PlaceAloneTest(unittest.TestCase):
+    """`place_alone` puts a record's Wokwi part alone on an empty breadboard, where the build's first fit puts it."""
+
+    def test_the_led_is_placed_with_a_hole_for_each_of_its_pins(self):
+        record = json.loads((ROOT / "parts" / "led-red-5mm.json").read_text())
+        placed = picture_makers.place_alone(record)
+        self.assertEqual((placed.id, placed.type, sorted(placed.holes), placed.rotate), ("led-red-5mm", "wokwi-led", ["A", "C"], 0))
+        self.assertIsNone(picture_makers.MadePartPictures.misplaced(
+            picture_makers.FamilyPictureMaker().make(picture_makers.request_of(record, None)).pins, placed))
+
+    def test_the_catalog_and_place_alone_build_the_drawn_part_in_one_way(self):
+        record = json.loads((ROOT / "parts" / "led-red-5mm.json").read_text())
+        drawn = drawing.drawn_part_of(record)
+        self.assertEqual((drawn.type, drawn.pins, drawn.record), ("wokwi-led", {"A": "A", "K": "C"}, record))
+        self.assertIsNone(drawing.drawn_part_of({"id": "x"}))
+        self.assertEqual(picture_makers.place_drawn(drawn).holes.keys(), picture_makers.place_alone(record).holes.keys())
+
+    def test_a_circuit_s_resistor_is_placed_by_its_drawn_part(self):
+        from spark.breadboard import drawing_catalog
+        placed = picture_makers.place_drawn(drawing_catalog.resistor_part("330"))
+        self.assertEqual((placed.type, sorted(placed.holes)), ("wokwi-resistor", ["1", "2"]))
+
+    def test_a_board_or_a_record_with_no_wokwi_part_geometry_is_not_placed(self):
+        for record in ({"id": "firebeetle2-esp32s3"}, {"id": "x", "simulation": {"wokwi": {"part": "wokwi-nothing", "pins": {}}}}, {}):
+            with self.subTest(record=record):
+                self.assertIsNone(picture_makers.place_alone(record))
+
+    def test_a_record_whose_pin_the_geometry_lacks_is_not_placed(self):
+        record = json.loads((ROOT / "parts" / "led-red-5mm.json").read_text())
+        record["simulation"]["wokwi"]["pins"] = {"A": "A", "K": "NOPE"}
+        self.assertIsNone(picture_makers.place_alone(record))
+
+
+class TheFamilyMakerTest(unittest.TestCase):
+    """spark's drawing of a family (P1467 F1 #2093): a part with no record and its ohms is a resistor of the family."""
+
+    ASKED = PictureRequest(None, "breadboard-top", None, {"value": "330"},
+                           picture_makers.FamilyChoice(picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"}, assumed=True))
+
+    def test_a_resistor_with_its_ohms_gives_a_candidate_with_pins_made_by_the_family(self):
+        made = picture_makers.FamilyPictureMaker().make(self.ASKED)
+        self.assertEqual((made.made_by, made.likeness, made.view_box), ("family", "near", (0.0, 0.0, 16.04, 3.2)))
+        self.assertEqual(sorted(made.pins), ["1", "2"])
+        self.assertIn("330 ohm", made.credit)
+        self.assertNotIn("http", made.credit)
+        self.assertEqual(made.markup.count("<rect"), 5)
+
+    def test_a_request_with_a_record_is_declined_for_it_names_no_family(self):
+        asked = self.ASKED._replace(record={"id": "thing"})
+        self.assertEqual(picture_makers.FamilyPictureMaker().make(asked), Decline("family", "the record names no family", ()))
+
+    LED_RECORD = {"id": "led-red-5mm", "family": {"id": "led-round-5mm", "parameters": {"lens_color": "red"}},
+                  "simulation": {"wokwi": {"part": "wokwi-led", "attrs": {"color": "red"}, "pins": {"A": "A", "K": "C"}}}}
+
+    def led(self, **changed):
+        record = dict(self.LED_RECORD, **changed)
+        return self.ASKED._replace(record=record, attrs={"color": "red"})
+
+    def test_a_record_with_a_family_gives_a_candidate_made_by_the_family_with_the_wokwi_pin_names(self):
+        made = picture_makers.FamilyPictureMaker().make(self.led())
+        self.assertEqual((made.made_by, made.likeness), ("family", "near"))
+        self.assertEqual(sorted(made.pins), ["A", "C"])
+        self.assertGreater(made.pins["A"][0], made.pins["C"][0])
+        self.assertNotIn("http", made.credit)
+        self.assertEqual(made.credit, "spark's drawing of led-red-5mm as its family, 5 mm round LED, T-1 3/4, red diffused lens "
+                                      "(Kingbright L-7113ID), from its datasheet Rev V.29A, 09/04/2020 (Spec No DSAA6645).")
+
+    def test_a_family_the_file_lacks_is_declined_by_its_id(self):
+        made = picture_makers.FamilyPictureMaker(families={}).make(self.led())
+        self.assertEqual(made.reason, "no family led-round-5mm in data/part-families.json")
+
+    def test_a_family_id_that_is_no_family_is_declined(self):
+        made = picture_makers.FamilyPictureMaker().make(self.led(family={"id": "x", "parameters": {}}))
+        self.assertEqual(made.reason, "no family x in data/part-families.json")
+
+    def test_a_lens_color_it_cannot_draw_is_declined_with_the_drawings_sentence(self):
+        made = picture_makers.FamilyPictureMaker().make(self.led(family={"id": "led-round-5mm", "parameters": {"lens_color": "blue"}}))
+        self.assertEqual((made.maker, made.reason), ("family", "the family draws no blue lens, only red"))
+
+    def test_a_broken_family_block_is_declined_and_never_raises(self):
+        for block in ("led-round-5mm", ["led-round-5mm"], {"parameters": {}}, {"id": 5, "parameters": {}},
+                      {"id": "led-round-5mm", "parameters": ["red"]}, {"id": "led-round-5mm"}, {"id": ["led-round-5mm"], "parameters": {}}):
+            with self.subTest(block=block):
+                made = picture_makers.FamilyPictureMaker().make(self.led(family=block))
+                self.assertEqual(made, Decline("family", "the record names no family", ()))
+
+    def test_a_wokwi_block_of_the_wrong_shape_never_raises_and_leaves_the_pins_unrenamed(self):
+        wokwi = self.LED_RECORD["simulation"]["wokwi"]
+        shapes = {"simulation a list": {"simulation": ["x"]}, "simulation a string": {"simulation": "x"},
+                  "wokwi a list": {"simulation": {"wokwi": ["x"]}}, "wokwi a string": {"simulation": {"wokwi": "x"}},
+                  "pins a list": {"simulation": {"wokwi": dict(wokwi, pins=["A", "C"])}},
+                  "pins a string": {"simulation": {"wokwi": dict(wokwi, pins="A")}},
+                  "a pin's name a list": {"simulation": {"wokwi": dict(wokwi, pins={"A": "A", "K": ["C"]})}}}
+        for name, changed in shapes.items():
+            with self.subTest(name):
+                made = picture_makers.FamilyPictureMaker().make(self.led(**changed))
+                self.assertEqual(sorted(made.pins), ["A", "K"])
+
+    BUTTON_RECORD = {"id": "tactile-button", "family": {"id": "tactile-button-6mm", "parameters": {}},
+                     "simulation": {"wokwi": {"part": "wokwi-pushbutton-6mm", "pins": {"A": "1.l", "B": "2.l"},
+                                              "picture_pin_names": {"4": "1.l", "3": "1.r", "2": "2.l", "1": "2.r"}}}}
+
+    def button(self, **wokwi):
+        record = dict(self.BUTTON_RECORD, simulation={"wokwi": dict(self.BUTTON_RECORD["simulation"]["wokwi"], **wokwi)})
+        return self.ASKED._replace(record=record, attrs={})
+
+    def test_a_button_names_its_four_pins_by_its_picture_pin_names(self):
+        made = picture_makers.FamilyPictureMaker().make(self.button())
+        self.assertEqual((made.made_by, made.likeness), ("family", "near"))
+        self.assertEqual(sorted(made.pins), ["1.l", "1.r", "2.l", "2.r"])
+        self.assertLess(made.pins["1.l"][0], made.pins["1.r"][0])
+        self.assertLess(made.pins["1.l"][1], made.pins["2.l"][1])
+        self.assertIn("Omron B3F-1000", made.credit)
+
+    def test_picture_pin_names_of_the_wrong_shape_never_raises_and_leaves_the_pins_unrenamed(self):
+        for name, value in {"a list": ["1.l"], "a string": "1.l", "a number": 5,
+                            "a name that is no string": {"4": ["1.l"], "3": "1.r", "2": "2.l", "1": "2.r"}}.items():
+            with self.subTest(name):
+                made = picture_makers.FamilyPictureMaker().make(self.button(picture_pin_names=value))
+                self.assertEqual(len(made.pins), 4)
+                self.assertNotEqual(sorted(made.pins), ["1.l", "1.r", "2.l", "2.r"])
+
+    def test_a_record_with_no_picture_pin_names_keeps_the_pins_it_has(self):
+        wokwi = {key: value for key, value in self.BUTTON_RECORD["simulation"]["wokwi"].items() if key != "picture_pin_names"}
+        made = picture_makers.FamilyPictureMaker().make(self.ASKED._replace(record=dict(self.BUTTON_RECORD, simulation={"wokwi": wokwi})))
+        self.assertEqual(sorted(made.pins), ["1", "2", "3", "4"])
+
+    def broken(self, family_id, change):
+        """The repository's family `family_id` with `change` called on a copy of its facts and conventions."""
+        from spark.sourcing import part_families
+        family = part_families.read_families()[family_id]
+        facts, conventions = dict(family.facts), dict(family.conventions)
+        change(facts, conventions)
+        return family._replace(facts=facts, conventions=conventions)
+
+    def test_a_button_family_with_broken_facts_or_conventions_is_declined_and_never_raises(self):
+        shapes = {"a missing convention key": lambda facts, conventions: conventions.pop("plunger_color_hex"),
+                  "body_mm a string": lambda facts, conventions: facts.update(body_mm={"value": "6", "verified": True, "source": "omron-b3f"}),
+                  "terminal_span_mm missing": lambda facts, conventions: facts.pop("terminal_span_mm")}
+        for name, change in shapes.items():
+            with self.subTest(name):
+                family = self.broken("tactile-button-6mm", change)
+                made = picture_makers.FamilyPictureMaker(families={"tactile-button-6mm": family}).make(self.button())
+                self.assertIsInstance(made, Decline)
+        nothing = self.broken("tactile-button-6mm", lambda facts, conventions: None)._replace(conventions=None)
+        self.assertIsInstance(picture_makers.FamilyPictureMaker(families={"tactile-button-6mm": nothing}).make(self.button()), Decline)
+
+    def test_an_led_family_with_broken_facts_or_conventions_is_declined_and_never_raises(self):
+        shapes = {"a missing convention key": lambda facts, conventions: conventions.pop("flat_from_center_mm"),
+                  "lead_spacing_mm a string": lambda facts, conventions: facts.update(lead_spacing_mm={"value": "2.54", "verified": True, "source": "x"}),
+                  "flange_diameter_mm missing": lambda facts, conventions: facts.pop("flange_diameter_mm")}
+        for name, change in shapes.items():
+            with self.subTest(name):
+                family = self.broken("led-round-5mm", change)
+                made = picture_makers.FamilyPictureMaker(families={"led-round-5mm": family}).make(self.led())
+                self.assertIsInstance(made, Decline)
+        nothing = self.broken("led-round-5mm", lambda facts, conventions: None)._replace(conventions=None)
+        self.assertIsInstance(picture_makers.FamilyPictureMaker(families={"led-round-5mm": nothing}).make(self.led()), Decline)
+
+    def test_a_lens_color_that_is_not_a_string_is_declined(self):
+        for color in (["red"], {"red": 1}, 5, None):
+            with self.subTest(color=color):
+                made = picture_makers.FamilyPictureMaker().make(self.led(family={"id": "led-round-5mm", "parameters": {"lens_color": color}}))
+                self.assertIsInstance(made, Decline)
+
+    def test_no_record_and_no_value_is_declined(self):
+        for attrs in (None, {}, {"other": "1"}):
+            with self.subTest(attrs=attrs):
+                self.assertEqual(picture_makers.FamilyPictureMaker().make(self.ASKED._replace(attrs=attrs, family=None)),
+                                 Decline("family", "the part has no record and no resistance", ()))
+
+    def test_a_value_the_code_cannot_hold_is_declined_with_the_drawings_sentence(self):
+        made = picture_makers.FamilyPictureMaker().make(self.ASKED._replace(family=self.ASKED.family._replace(parameters={"ohms": "332"})))
+        self.assertEqual((made.maker, made.reason), ("family", "332 ohm has more than two significant figures, so the 4-band code cannot hold it"))
+
+    def test_an_unknown_family_and_an_unknown_drawing_are_declined(self):
+        maker = picture_makers.FamilyPictureMaker(families={})
+        self.assertEqual(maker.make(self.ASKED).reason, "no family resistor-axial-quarter-watt in data/part-families.json")
+        maker = picture_makers.FamilyPictureMaker(drawings={})
+        self.assertEqual(maker.make(self.ASKED).reason,
+                         "the family resistor-axial-quarter-watt names the drawing 'axial-resistor', which spark does not have")
+
+    def test_a_drawing_that_breaks_the_picture_check_is_declined_with_its_code_and_element(self):
+        made = picture_makers.FamilyPictureMaker(drawings={"axial-resistor": ScriptDrawing}).make(self.ASKED)
+        self.assertEqual((made.maker, made.reason), ("family", "the drawing breaks picture_element at svg/script[0]"))
+
+    def test_a_family_a_request_names_with_no_record_gives_that_family_and_its_own_credit(self):
+        named = picture_makers.FamilyChoice("led-round-5mm", {"lens_color": "red"})
+        made = picture_makers.FamilyPictureMaker().make(picture_makers.request_of(None, None, named))
+        self.assertEqual(sorted(made.pins), ["A", "K"])
+        self.assertTrue(made.credit.startswith("spark's drawing of a part of the family 5 mm round LED"))
+        self.assertTrue(made.credit.endswith(" (lens_color red)."))
+        self.assertNotIn("wattage or tolerance", made.credit)
+        assumed = picture_makers.FamilyPictureMaker().make(self.ASKED)
+        self.assertIn("The circuit names no wattage or tolerance", assumed.credit)
+
+    def test_the_record_wins_over_a_family_the_request_names(self):
+        resistor = picture_makers.FamilyChoice(picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"})
+        made = picture_makers.FamilyPictureMaker().make(self.led()._replace(family=resistor))
+        self.assertEqual(sorted(made.pins), ["A", "C"])
+        self.assertIn("led-red-5mm as its family", made.credit)
+        board = self.ASKED._replace(record={"id": "firebeetle2-esp32s3"}, family=resistor)
+        self.assertEqual(picture_makers.FamilyPictureMaker().make(board), Decline("family", "the record names no family", ()))
+
+    def test_it_says_what_it_uses(self):
+        self.assertEqual(picture_makers.FamilyPictureMaker().uses(), picture_makers.MakerUses((), ("family", "attrs.value"), None, False))
+        self.assertEqual(picture_makers.FamilyPictureMaker.NAME, "family")
+
+    def test_the_part_s_attrs_reach_the_chain_and_a_part_with_none_asks_with_none(self):
+        maker = PinMaker()
+        part = placed_part("wokwi-resistor")._replace(attrs={"value": "330"})
+        MadePartPictures(PictureMakerChain([maker]), part_pictures.PictogramPartPictures()).picture(part)
+        self.assertEqual(maker.requests, [PictureRequest(None, "breadboard-top", None, {"value": "330"}, picture_makers.FamilyChoice(
+            picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"}, assumed=True))])
 
 
 if __name__ == "__main__":

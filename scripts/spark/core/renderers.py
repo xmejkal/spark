@@ -37,7 +37,7 @@ class JsonEnvelope:
 def full_envelope(result, tool, op):
     """The envelope of `result` as a dict, with `notes` and `assumptions` as `[]` when the result has none (P707, P1263):
     the one envelope a frontend that is not the CLI answers with, and the dict `FullEnvelope` prints. 32 Operations print
-    it with `--json`, and 16 print `JsonEnvelope`'s, which only leaves out the two empty keys. Six print another form:
+    it with `--json`, and 18 print `JsonEnvelope`'s, which only leaves out the two empty keys. Six print another form:
 
         Operation    | its --json                          | what full_envelope gives a frontend that is not the CLI
         build-board  | FlatJsonLine: data, then next       | data as the line's object, next as the envelope's key
@@ -118,10 +118,10 @@ SCRIPTS = Path(__file__).resolve().parents[2]
 #: fact, which the Operation catalogue does not hold (P1077): `step_command` reads it through `script_of`, and the build's
 #: and the follow-up's `next:` lines are `step_command`'s (P1256).
 OP_SCRIPTS = {"check-firmware": "check_firmware.py", "pick": "parts.py", "requirements": "parts.py", "needs-drop": "parts.py", "move-hold": "parts.py",
-              "build-board": "check_spine.py", "edit-layout": "layout.py", "research-part": "research.py", "run-scenario": "run_scenario.py"}
+              "build-board": "check_spine.py", "edit-layout": "layout.py", "add-surface": "layout.py", "show-layout": "layout.py", "research-part": "research.py", "run-scenario": "run_scenario.py", "init-project": "init_project.py"}
 #: The verb word of each step op whose script runs several Operations by a verb (P1237 L3: `layout.py edit`), written
 #: after the script and before the argv. A CLI fact, as OP_SCRIPTS is: each key is one of OP_SCRIPTS'.
-OP_VERBS = {"edit-layout": "edit"}
+OP_VERBS = {"edit-layout": "edit", "add-surface": "add"}
 #: The symbol of each mark on the status line, when the stream can encode it.
 MARK_SYMBOLS = {MARK_OK: "✓", MARK_STOP: "✗", MARK_WARNING: "!", MARK_UNCHECKED: "?"}
 #: The ASCII word of each mark, for a stream whose encoding cannot encode the symbols (D8).

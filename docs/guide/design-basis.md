@@ -111,6 +111,9 @@ How to read this page:
 - `op:picture-frame`
   - Effects: none, it only reads. Data keys: svg, view_box, made_by, likeness.
   - Summary: the frame a part's picture is drawn on: an SVG in mm of its outline and its pads, from its record or its board's
+- `op:make-picture`
+  - Effects: none, it only reads. Data keys: svg, view_box, pins, pins_on_holes, made_by, likeness, credit, declines, families.
+  - Summary: one part's picture from spark's picture makers, an SVG in mm. It reads the record (PART) or the family (--family). It holds the pins to the holes as the build does. It writes nothing
 - `op:read`
   - Effects: none, it only reads. Data keys: facts, pages_read.
   - Summary: read a datasheet page by page and stop where every --want fact is on a table row
@@ -195,6 +198,9 @@ How to read this page:
 - `op:build-board`
   - Effects: writes. Data keys: none.
   - Summary: The one thing that has to work: a module list in, a board that builds out.
+- `op:init-project`
+  - Effects: writes. Data keys: project, board, rails, unanswered, written, would_write, dry_run.
+  - Summary: Create the files every check and reviewer needs, with nothing guessed.
 
 ### checks
 
@@ -210,6 +216,9 @@ How to read this page:
 - `op:edit-layout`
   - Effects: writes. Data keys: scene, edit, changed, tell, written.
   - Summary: move or turn one part on the project's breadboard, or put it back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237)
+- `op:add-surface`
+  - Effects: writes. Data keys: surface, tell, written.
+  - Summary: add a board of holes to the project's layout record as a surface, from the id of its part record: run with --dry-run first, its next is the exact write (P1500)
 
 ### firmware
 

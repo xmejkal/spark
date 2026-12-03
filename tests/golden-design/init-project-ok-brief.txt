@@ -1,4 +1,4 @@
-spark init in <project-dir>
+spark init in <project>
   on your projects list as 'button light'
   wrote rules.json
   wrote goal into project.json from answers.json

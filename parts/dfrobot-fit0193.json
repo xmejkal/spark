@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "id": "dfrobot-fit0193",
+  "name": "ProtoBoard Pro - Double Sided (100x75mm)",
+  "short_name": "ProtoBoard Pro (100x75mm)",
+  "//short_name": "A name the PO chose on 2026-12-03 on P1539 (#2194), shortened from the product page's title: not a datasheet fact.",
+  "kind": "perfboard",
+  "//pin_order": "A perfboard has no pins. It is a board of holes, so it has no pinout and no pin order.",
+  "//": "DFRobot's FIT0193, trimmed to what spark reads today: the hole facts and the board's colour, from DFRobot's product page, its layout image and its product photo, read 2026-11-28. Coordinates are in mm from the top-left corner, the board landscape with the + rail along the top long edge as the layout image draws it. Copied from the PO's shelf record of the same id, which wins on his machine, except the board's colour note, which names the photo only (P1522). Nothing was measured on the two owned boards. The files named under `documents` are not shipped: parts.py --fetch refuses a library record.",
+  "vendor": "dfrobot",
+  "sku": "FIT0193",
+  "sources": [
+    "https://www.dfrobot.com/product-824.html",
+    "https://dfimg.dfrobot.com/enshop/image/data/FIT0193/protoboardpro_layerout.png",
+    "https://dfimg.dfrobot.com/enshop/image/data/FIT0193/FIT0193_TOP_03.jpg"
+  ],
+  "needs": [],
+  "function": [
+    {
+      "does": "mount",
+      "what": "prototyping-board"
+    }
+  ],
+  "simulation": {
+    "skip": "a board of holes has no pin to simulate"
+  },
+  "body_mm": {
+    "width": 100,
+    "height": 75,
+    "verified": true,
+    "source": "https://www.dfrobot.com/product-824.html",
+    "note": "'Size:100x75mm (3.94 x2.95\")' in the Specification. The layout image drawn to the same scale on both axes gives 99.8 x 74.8 mm (10.73 px per mm from the 2.54 mm pitch). Corners rounded, about 2 mm radius, scaled from the layout image. Thickness is not given.",
+    "why_it_matters": "the size of the board everything is soldered on, and where it fits in a box"
+  },
+  "facts": {
+    "hole_pitch_mm": {
+      "value": 2.54,
+      "verified": true,
+      "source": "https://www.dfrobot.com/product-824.html",
+      "note": "'standard 0.1\" spacing' in the Introduction.",
+      "why_it_matters": "DIP parts and pin headers fit only at 2.54 mm"
+    },
+    "holes": {
+      "value": {
+        "count": 1004,
+        "grid": {
+          "columns": 36,
+          "rows": 26,
+          "first_mm": [
+            5.55,
+            5.75
+          ]
+        },
+        "rails": [
+          {
+            "name": "+",
+            "printed": "+",
+            "holes": 34,
+            "row_y_mm": 3.21,
+            "first_x_mm": 8.09
+          },
+          {
+            "name": "-",
+            "printed": "-",
+            "holes": 34,
+            "row_y_mm": 71.79,
+            "first_x_mm": 8.09
+          }
+        ]
+      },
+      "verified": true,
+      "source": "https://dfimg.dfrobot.com/enshop/image/data/FIT0193/protoboardpro_layerout.png",
+      "note": "Counted on DFRobot's layout image: 36 columns x 26 rows of holes, plus one row of 34 holes along each long edge, labelled VCC (+) on the top row and GND (-) on the bottom row, with + or - printed at both ends of each, 936 + 68 = 1004 holes. All 28 rows and 36 columns sit on one 2.54 mm grid: the first hole is 5.55 mm from the left edge (scaled 5.64 left, 5.27 right) and the first row 3.21 mm from the top, about 0.1 mm. DFRobot's photo FIT0193_TOP_03 agrees: 26 pads between the - and + at the board's short edge. Whether each rail's holes are joined by copper is not said in words; the layout image draws a box around each rail row.",
+      "why_it_matters": "where a part can go, and which two rows can serve as power and ground"
+    },
+    "board_colour": {
+      "value": "black solder mask",
+      "verified": true,
+      "source": "https://dfimg.dfrobot.com/enshop/image/data/FIT0193/FIT0193_TOP_03.jpg",
+      "note": "DFRobot's photo FIT0193_TOP_03.jpg shows a black board with gold-coloured pads. The product page does not name the colour, and the layout image is in false colours.",
+      "why_it_matters": "how the board is drawn"
+    }
+  },
+  "documents": {
+    "dfrobot-fit0193-product-page": {
+      "url": "https://www.dfrobot.com/product-824.html",
+      "sha256": "41586d6a0de538ca654d776459cb7b87957dfd0f251eaac5ae8d760e588e6ee1",
+      "file": "product-824.html",
+      "retrieved": "2026-11-28",
+      "title": "ProtoBoard Pro - Double Sided (100x75mm), SKU FIT0193 (DFRobot store page)",
+      "version": null
+    },
+    "dfrobot-fit0193-layout": {
+      "url": "https://dfimg.dfrobot.com/enshop/image/data/FIT0193/protoboardpro_layerout.png",
+      "sha256": "25395fe85c1c037174c3207ea44b1e2cbd1ca232c0026b60b86cdf73aa728b3c",
+      "file": "protoboardpro_layerout.png",
+      "retrieved": "2026-11-28",
+      "title": "protoboardpro_layout, the page's Documents entry: the hole layout with the VCC and GND rails, 1100 x 900 px",
+      "version": null
+    },
+    "dfrobot-fit0193-photo-top": {
+      "url": "https://dfimg.dfrobot.com/enshop/image/data/FIT0193/FIT0193_TOP_03.jpg",
+      "sha256": "a3096c4514491f2f1147802eae036f826a10048ed741166328146a2fec766de1",
+      "file": "FIT0193_TOP_03.jpg",
+      "retrieved": "2026-11-28",
+      "title": "FIT0193 top product photo (DFRobot)",
+      "version": null
+    }
+  }
+}

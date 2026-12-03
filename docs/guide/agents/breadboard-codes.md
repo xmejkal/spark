@@ -37,6 +37,9 @@ that close is kept too. A crossing stays a pitch from every end, also from a rai
 wire that needs more bends to get around is drawn dashed, may pass beside another wire's end on its last try, and
 the note under the picture names it ("wire 7 bends more than 4 times to go around the parts and is drawn dashed"); a
 wire with no way at all is not drawn, and the note says so. The steps and their holes are the same either way.
+A wire leaves its hole half a pitch up or down its column, so the planner passes over a hole with a part's body over
+both of those points and takes the next free hole of the same row (P1506); when every free hole of the row is walled in
+so, the first is taken and the wire may find no way.
 
 ## Power and ground on the rails
 
@@ -85,7 +88,7 @@ parts at their places and no glow or shadow, take the guide group out, and keep 
 in the store and names it in the record's `documents` and `pictures.breadboard-top` in one write, or keeps
 nothing. `verified` follows the frame's size fact (`body_mm.verified`). The next build draws it, with spark's pads
 and labels over it: the build asks the makers in the order `picture_makers.BUILD_MAKERS` (the kept picture, then
-spark's drawing of the measured features, below), then
+spark's drawing of the part's family, then of the measured features, below), then
 spark's pictograms in `data/pictograms/`, the one named by the record's id before the one named by its Wokwi type.
 
 A picture that holds its pins is placed by them ([P1450](https://github.com/xmejkal/spark/issues/2075)): at true scale, 96
@@ -93,7 +96,53 @@ px to the inch, its pins' mean on the mean of the part's holes and turned with t
 Wokwi's box. A kept picture's pins are its record's frame pins. They must be the part's hole names, and each lies within
 1 mm of its hole once placed, else the part gets its pictogram and the note `<part>: picture not shown (<why>)`. The
 makers are asked for every part. A kept picture on a record with no frame reads `<part>: kept picture not shown (the
-record has no frame; the record holds no measured features)`.
+record has no frame; the record names no family; the record holds no measured features)`.
+
+A part of a family is drawn by `FamilyPictureMaker` ([P1467](https://github.com/xmejkal/spark/issues/2093)), from the cited facts
+of `data/part-families.json`. A part whose record names its `family` (`{id, parameters}`) is drawn by it, and a circuit's resistor, which has no
+record, gives its ohms (the part's
+`attrs.value`), so it is drawn at true size as a Yageo CFR-25, 1/4 W carbon film resistor: its body 6.3 x 2.4 mm, its leads on
+its two holes six holes apart, and the four bands of its ohms in the datasheet's colours, the tolerance band gold (5 %)
+last. The circuit names no wattage or tolerance, so the 1/4 W and the gold band are assumed, and the picture's credit says
+so. Each band has a thin dark outline, a convention of the family file, so that the gold shows on the body. A value of three
+figures or more keeps the pictogram.
+
+A record that names its `family` is drawn by it. The repository's red LED (`led-red-5mm`, `{"id": "led-round-5mm", "parameters":
+{"lens_color": "red"}}`) is drawn as a Kingbright L-7113ID: its flange 5.9 mm across with its flat on the cathode side, its lens
+5.0 mm with a radial gradient, and its two 0.5 mm leads 2.54 mm apart, each on its hole. The flat's side is read off the
+datasheet's end view and is marked unverified in the family file: check it on the part. The drawing's pins are `A` and `K`, and
+the maker renames them by the record's own Wokwi pin map (`K` is Wokwi's `C`). A record with no `family`, or a broken one, is
+declined with "the record names no family", and a `lens_color` the family cannot draw is declined with the drawing's sentence: the
+part keeps its pictogram. The record's `family` is checked by `validate`: its id must be a family of the file, and its parameters
+the ones the family names.
+
+The repository's button (`tactile-button`, family `tactile-button-6mm`, no parameter) is drawn as an Omron B3F-1000, though its record
+names no maker (its `//family` line says so): the body 6 mm square with four corner dimples, an ivory plunger 3.5 mm across and four
+0.7 mm terminals, 6.5 mm by 4.5 mm apart. The build sets its legs in holes 7.62 mm by 5.08 mm apart, so each leg lies 0.63 mm
+inside its hole, as a real one bends into them. The drawing's pins are the datasheet's terminals `1` to `4`: the record's
+`simulation.wokwi.picture_pin_names` names the Wokwi pin of each (`4` is `1.l`, `3` is `1.r`, `2` is `2.l`, `1` is `2.r`, the pairs 4-3
+and 2-1 joined), and the maker renames the picture's pins by the record's Wokwi `pins` and then by it. A name that is not a string
+is ignored, and a mirror of the map is refused by the 1 mm rule (the part keeps its pictogram).
+
+To see what the build will draw for a part before it builds, run `parts.py --make-picture <id> --project .`: it asks the same
+makers in the same order, holds the picture's pins to the part's holes by the same 1 mm rule (the part placed alone on an empty
+breadboard, as the build's first fit places it), and prints the SVG alone, so `> part.svg` writes it. For a family with no record,
+run `parts.py --make-picture --family <id> --parameter KEY=VALUE`, for example `--family resistor-axial-quarter-watt --parameter
+ohms=330`; an unknown family lists the families and their parameters. With `--json`, `pins_on_holes` says whether the pins were
+checked (`true`, `false`, or `null` for a family with no Wokwi part (only the resistor family has one, so its picture is checked), a picture with no pins and a board or a module drawn from its own
+record: no check, and no pass), and `declines` says why each maker that did not answer did not. A picture the build would refuse
+gives `svg` null and the code `no_picture`. A family that is not in `data/part-families.json` gives `no_such_family`.
+
+`--make-picture` answers `data` with `svg` (one whole SVG file in mm, also the whole text output), `view_box` (`[x, y, W, H]`), `pins`
+(`{name: [x, y]}` in the picture's mm, or null), `pins_on_holes`, `made_by`, `likeness`, `credit`, `declines` (`[{maker, reason,
+missing}]`, the makers that declined before the one that answered) and `families`. `pins_on_holes` is `true` when spark placed the
+part alone as the build does and the pins sit on its holes, `false` when they do not (the build would draw its pictogram, so `svg` is
+null), and `null` when nothing was checked: it is no pass. With no picture the status is `problems` (exit 1) with one `no_picture` item
+whose `fix` is the first `missing` entry. An unknown `--family` is `no_such_family`, and `families` then lists `[{id, title,
+parameters}]` (the parameters' words carry the unit); it is null otherwise. A record that lacks a field of its frame is a problem with
+the error's code and no `data`, an unknown part is `no_such_part`, and a bad argument (a PART and a `--family` together or neither, a
+`--parameter` without `--family` or without `KEY=VALUE`, a key twice, `--family` with a `--maker` other than `family`) is
+`bad_argument`, exit 2. It writes nothing.
 
 A part's picture is checked by `picture_check.PictureCheck`
 against the part's frame before `parts.py --keep-picture` keeps it, and again before the build draws it. Each problem
@@ -105,8 +154,8 @@ picture that is refused at the build is drawn as the part's pictogram, with a no
 | --- | --- |
 | `picture_not_svg` | its bytes are UTF-8, parse, hold no DOCTYPE and no entity, and its root is an `svg` |
 | `picture_view_box` | its `viewBox` is `0 0 W H`, with W and H the frame's size in mm, within 0.1 mm |
-| `picture_element` | each element is a plain shape (as the page's) or an `image`, and none stands inside a `title` |
-| `picture_attribute` | each attribute is one a picture holds (no `id`, no `style`, no handler), and no value holds `url(`, `http` or the like |
+| `picture_element` | each element is a plain shape (as the page's), an `image` or a gradient (`defs`, `linearGradient`, `radialGradient`, `stop`), and none stands inside a `title` |
+| `picture_attribute` | each attribute is one a picture holds (an `id` on a gradient only, `offset`, `stop-color` and `stop-opacity` on a `stop`; no `style`, no handler), and no value holds `url(`, `http` or the like but a `fill` or `stroke` that is exactly `url(#id)` of the picture's own gradient |
 | `picture_link` | the one link is a JPEG embedded as base64 on an `image` (`href`, never `xlink:href`); no text holds a web address |
 | `picture_jpeg` | an embedded JPEG is a whole JPEG with no APP1 segment (EXIF, which can say where a photo was taken) |
 | `picture_guide_left` | the frame's guide group (`data-guide`) is left out: the pads are spark's to draw |
@@ -129,6 +178,8 @@ at it before you measure it.
 | `no_sku` | the page's address: the board has no `sku` | write the `sku`, then run again |
 | `no_top_view` | a picture in the page's "Board Overview" section | the photo step |
 | `no_dimension_drawing` | a document on dfrobot.com that the page names "Dimension" | keep a drawing from another page with `parts.py --keep` |
+| `no_picture` | a picture of the part that the build would draw: each maker declined, or the picture's pins do not sit on the part's holes (`parts.py --make-picture`) | read `declines`; each maker's `missing` entry says what it lacks |
+| `no_such_family` | a family of that id in `data/part-families.json` (`parts.py --make-picture --family`) | one of the ids in `data.families` |
 
 ## A board's measured features
 

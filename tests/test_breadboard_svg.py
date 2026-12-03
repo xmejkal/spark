@@ -222,6 +222,53 @@ class TheSvgTest(unittest.TestCase):
         self.assertTrue(all(inner.get("transform").startswith("scale(") for part, inner in inners.items() if part != led.id))
 
 
+def lens_picture(color):
+    """A picture with one radial gradient, whose own id is `lens` whatever its color."""
+    return part_pictures.Picture('<circle cx="5" cy="5" r="4" fill="url(#lens)"/><radialGradient id="lens"><stop offset="0" '
+                                 'stop-color="%s"/></radialGradient>' % color, (0.0, 0.0, 10.0, 10.0), "")
+
+
+class TheGradientsTest(unittest.TestCase):
+    """P1450 L2: each gradient of a part's picture stands once in the sheet's root `<defs>`, under its drawn id."""
+
+    @staticmethod
+    def drawn(by_type):
+        class Gradients(FakePartPictures):
+            def picture(self, part):
+                return by_type.get(part.type) or super().picture(part)
+
+        text, layout = xiao_svg(Gradients())
+        return ElementTree.fromstring(text), text
+
+    def test_two_pictures_with_one_own_id_get_two_gradients_and_each_fill_names_its_own(self):
+        root, _ = self.drawn({"wokwi-led": lens_picture("#ff0000"), "wokwi-pushbutton-6mm": lens_picture("#0000ff")})
+        defs = root.findall("svg:defs", NS)
+        self.assertEqual(len(defs), 1)
+        self.assertIs(root[0], defs[0])
+        colors = {gradient.get("id"): gradient[0].get("stop-color") for gradient in defs[0]}
+        self.assertEqual(sorted(colors.values()), ["#0000ff", "#ff0000"])
+        fills = {group.get("data-part"): next(group.iter("{%s}circle" % NS["svg"])).get("fill")[5:-1]
+                 for group in root.findall("svg:g", NS) if group.get("class") == "part"
+                 and next(group.iter("{%s}circle" % NS["svg"]), None) is not None and "picture-" in next(group.iter("{%s}circle" % NS["svg"])).get("fill")}
+        self.assertEqual(len(fills), 2)
+        self.assertEqual(sorted(colors[fill] for fill in fills.values()), ["#0000ff", "#ff0000"])
+
+    def test_one_picture_for_the_led_and_the_button_is_drawn_twice_and_its_gradient_written_once(self):
+        # the refuter's R-3: the one GradientDefinitions of the drawing, reused by each part
+        one = lens_picture("#00ff00")
+        root, text = self.drawn({"wokwi-led": one, "wokwi-pushbutton-6mm": one})
+        (defs,) = root.findall("svg:defs", NS)
+        self.assertEqual(len(defs), 1)
+        self.assertEqual(text.count('id="picture-'), 1)
+        self.assertEqual(text.count("url(#%s)" % defs[0].get("id")), 2)
+
+    def test_with_no_gradient_the_sheet_holds_no_defs_and_the_same_bytes_twice(self):
+        first, _ = xiao_svg(FakePartPictures())
+        self.assertNotIn("<defs", first)
+        self.assertEqual(xiao_svg(FakePartPictures())[0], first)
+        self.assertEqual(self.drawn({"wokwi-led": lens_picture("#f00")})[1], self.drawn({"wokwi-led": lens_picture("#f00")})[1])
+
+
 def without_pictures(text):
     """The SVG with each part's picture and credit taken out: what no pictures source may change."""
     root = ElementTree.fromstring(text)
@@ -1205,6 +1252,181 @@ class TheViewBoxTest(unittest.TestCase):
         diagram = svg_diagram.SvgBreadboardDiagram()
         drawn = [float(number) for number in ElementTree.fromstring(diagram.text(scene)).get("viewBox").split()]
         self.assertEqual([float(number) for number in diagram.view_box(scene)], drawn)
+
+
+class TheResistorIsDrawnAtTrueScaleTest(unittest.TestCase):
+    """P1467 F1 #2093: button-light-xiao as the build draws it (the real chain, an empty store): R1 is spark's drawing of a
+    330 ohm resistor of its family, 96 px to the inch, each lead on its hole; the other parts keep their pictures."""
+
+    @classmethod
+    def setUpClass(cls):
+        text, cls.layout = fixture_svg("button-light-xiao")
+        cls.root = ElementTree.fromstring(text)
+        cls.group = next(group for group in cls.root.findall("svg:g", NS) if group.get("data-part") == "R1" and group.get("class") == "part")
+        cls.inner = next(child for child in cls.group if child.tag == "{%s}g" % NS["svg"])
+
+    def test_r1_is_placed_by_its_pins_at_3_78_px_per_mm_and_the_board_is_not(self):
+        self.assertTrue(self.inner.get("transform").startswith("translate("), self.inner.get("transform"))
+        self.assertIn("scale(3.78 3.78)", self.inner.get("transform"))
+        others = [group for group in self.root.findall("svg:g", NS)
+                  if group.get("class") == "part" and group.get("data-part") not in ("R1", "LedRed5mm", "TactileButton")]
+        self.assertEqual([group.get("data-part") for group in others], ["board"])
+        for group in others:
+            inner = next(child for child in group if child.tag == "{%s}g" % NS["svg"])
+            self.assertNotIn("scale(3.78 3.78)", inner.get("transform") or "", group.get("data-part"))
+
+    def test_its_markup_is_what_the_family_maker_gives_for_330(self):
+        from spark.breadboard import picture_makers
+        made = picture_makers.FamilyPictureMaker().make(picture_makers.PictureRequest(
+            None, "breadboard-top", None, {"value": "330"}, picture_makers.FamilyChoice(picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"}, assumed=True)))
+        fills = [element.get("fill") for element in self.inner.iter("{%s}rect" % NS["svg"])]
+        self.assertEqual(fills, ["#d6c094", "#ff6600", "#ff6600", "#993300", "#ffcc99"])
+        expected = [element.get("fill") for element in ElementTree.fromstring("<g xmlns='http://www.w3.org/2000/svg'>%s</g>" % made.markup)
+                    .iter("{%s}rect" % NS["svg"])]
+        self.assertEqual(fills, expected)
+
+    def test_each_pin_lands_within_a_millimetre_of_its_pin_dot_and_the_leads_are_six_holes_apart(self):
+        from test_picture_transform import on_the_sheet
+        shape = part_shape_of_family()
+        move = re.match(r"translate\(([-\d.]+) ([-\d.]+)\) rotate\(([-\d.]+) ([-\d.]+) ([-\d.]+)\)", self.group.get("transform"))
+        left, top, turn, cx, cy = (float(number) for number in move.groups())
+        part = placed_part("x", left=left, top=top, rotate=int(turn))
+        dots = {dot.get("data-pin"): (float(dot.get("cx")), float(dot.get("cy"))) for dot in self.root.iter("{%s}circle" % NS["svg"])
+                if dot.get("data-part") == "R1"}
+        self.assertEqual(set(dots), {"1", "2"})
+        for name, (x, y) in shape.pins.items():
+            landed = on_the_sheet(self.inner.get("transform"), part, x, y, (cx, cy))
+            self.assertLess(math.hypot(landed[0] - dots[name][0], landed[1] - dots[name][1]) / (96 / 25.4), 1.0, name)
+        self.assertAlmostEqual(math.hypot(dots["1"][0] - dots["2"][0], dots["1"][1] - dots["2"][1]) / (96 / 25.4), 15.24, delta=0.1)
+
+    def test_its_title_says_330_ohm(self):
+        self.assertIn("330 ohm", self.group.findtext(".//svg:title", namespaces=NS))
+
+
+class TheLedIsDrawnAtTrueScaleTest(unittest.TestCase):
+    """P1467 F2 #2093: button-light-xiao as the build draws it: the LED is spark's drawing of the 5 mm LED of its record's
+    family (flange with its flat, a lens with a radial gradient), 96 px to the inch, each lead on its hole."""
+
+    @classmethod
+    def setUpClass(cls):
+        text, cls.layout = fixture_svg("button-light-xiao")
+        cls.root = ElementTree.fromstring(text)
+        cls.group = next(group for group in cls.root.findall("svg:g", NS) if group.get("data-part") == "LedRed5mm" and group.get("class") == "part")
+        cls.inner = next(child for child in cls.group if child.tag == "{%s}g" % NS["svg"])
+
+    def test_the_led_is_placed_by_its_pins_at_3_78_px_per_mm(self):
+        self.assertIn("scale(3.78 3.78)", self.inner.get("transform"))
+
+    def test_its_markup_is_the_family_makers_with_the_lens_filled_by_its_drawn_gradient(self):
+        from spark.breadboard import picture_makers
+        record = {"id": "led-red-5mm", "family": {"id": "led-round-5mm", "parameters": {"lens_color": "red"}}}
+        made = picture_makers.FamilyPictureMaker().make(picture_makers.PictureRequest(record, "breadboard-top", None, None))
+        expected = ElementTree.fromstring("<g xmlns='http://www.w3.org/2000/svg'>%s</g>" % made.markup)
+
+        def shapes(root):
+            return [(e.tag, e.get("r"), e.get("d"), e.get("x")) for e in root.iter()
+                    if e.tag.rsplit("}", 1)[-1] in ("circle", "path", "rect", "ellipse")]
+
+        self.assertEqual(shapes(self.inner), shapes(expected))
+        lens = next(self.inner.iter("{%s}circle" % NS["svg"]))
+        self.assertRegex(lens.get("fill"), r"^url\(#picture-[0-9a-f]{12}-lens\)$")
+
+    def test_the_root_holds_one_defs_as_its_first_child_with_one_lens_gradient(self):
+        defs = [child for child in self.root if child.tag == "{%s}defs" % NS["svg"]]
+        self.assertEqual(len(defs), 1)
+        self.assertIs(self.root[0], defs[0])
+        gradients = list(defs[0])
+        self.assertEqual(len(gradients), 1)
+        self.assertTrue(gradients[0].get("id").endswith("-lens"), gradients[0].get("id"))
+        self.assertTrue(lens_fill_names(self.inner, gradients[0].get("id")))
+
+    def test_pin_a_lands_within_a_millimetre_of_hole_18b_f_and_pin_c_of_17b_f(self):
+        from test_picture_transform import on_the_sheet
+        shape = part_shape_of_led()
+        move = re.match(r"translate\(([-\d.]+) ([-\d.]+)\) rotate\(([-\d.]+) ([-\d.]+) ([-\d.]+)\)", self.group.get("transform"))
+        left, top, turn, cx, cy = (float(number) for number in move.groups())
+        part = placed_part("x", left=left, top=top, rotate=int(turn))
+        dots = {dot.get("data-pin"): (float(dot.get("cx")), float(dot.get("cy"))) for dot in self.root.iter("{%s}circle" % NS["svg"])
+                if dot.get("data-part") == "LedRed5mm"}
+        self.assertEqual(set(dots), {"A", "C"})
+        # The holes the planner chose, in px: A in 18b.f and C (the cathode, K) in 17b.f, which lies 9.6 px to its left.
+        self.assertAlmostEqual(dots["A"][0] - dots["C"][0], 2.54 * 96 / 25.4, delta=0.5)
+        self.assertGreater(dots["A"][0], dots["C"][0])
+        for name, source in (("A", "A"), ("C", "K")):
+            x, y = shape.pins[source]
+            landed = on_the_sheet(self.inner.get("transform"), part, x, y, (cx, cy))
+            self.assertLess(math.hypot(landed[0] - dots[name][0], landed[1] - dots[name][1]) / (96 / 25.4), 1.0, name)
+
+    def test_its_title_names_the_kingbright_datasheet(self):
+        self.assertIn("Kingbright L-7113ID", self.group.findtext(".//svg:title", namespaces=NS))
+
+
+class TheButtonIsDrawnAtTrueScaleTest(unittest.TestCase):
+    """P1467 F3 #2093: button-light-xiao as the build draws it: the button is spark's drawing of the 6 mm tactile button of its
+    record's family (the Omron B3F-1000), 96 px to the inch. Its legs lie 0.63 mm off their holes, as a real one bends in."""
+
+    @classmethod
+    def setUpClass(cls):
+        text, cls.layout = fixture_svg("button-light-xiao")
+        cls.root = ElementTree.fromstring(text)
+        cls.group = next(group for group in cls.root.findall("svg:g", NS) if group.get("data-part") == "TactileButton" and group.get("class") == "part")
+        cls.inner = next(child for child in cls.group if child.tag == "{%s}g" % NS["svg"])
+
+    def test_the_button_is_placed_by_its_pins_at_3_78_px_per_mm(self):
+        self.assertIn("scale(3.78 3.78)", self.inner.get("transform"))
+
+    def test_its_shapes_are_the_family_makers_for_its_record(self):
+        from spark.breadboard import picture_makers
+        record = {"id": "tactile-button", "family": {"id": "tactile-button-6mm", "parameters": {}}}
+        made = picture_makers.FamilyPictureMaker().make(picture_makers.PictureRequest(record, "breadboard-top", None, None))
+        expected = ElementTree.fromstring("<g xmlns='http://www.w3.org/2000/svg'>%s</g>" % made.markup)
+
+        def shapes(root):
+            return [(e.tag, e.get("r"), e.get("x"), e.get("y"), e.get("fill")) for e in root.iter()
+                    if e.tag.rsplit("}", 1)[-1] in ("circle", "rect")]
+
+        self.assertEqual(shapes(self.inner), shapes(expected))
+        self.assertIn("#e9e2cf", [shape[4] for shape in shapes(self.inner)])
+
+    def test_each_pin_lands_within_a_millimetre_of_its_dot_and_more_than_half_a_millimetre_from_it(self):
+        from test_picture_transform import on_the_sheet
+        from spark.breadboard import family_drawings
+        from spark.sourcing import part_families
+        shape = family_drawings.TactileButtonDrawing().svg(part_families.read_families()["tactile-button-6mm"], {})[1]
+        move = re.match(r"translate\(([-\d.]+) ([-\d.]+)\) rotate\(([-\d.]+) ([-\d.]+) ([-\d.]+)\)", self.group.get("transform"))
+        left, top, turn, cx, cy = (float(number) for number in move.groups())
+        part = placed_part("x", left=left, top=top, rotate=int(turn))
+        dots = {dot.get("data-pin"): (float(dot.get("cx")), float(dot.get("cy"))) for dot in self.root.iter("{%s}circle" % NS["svg"])
+                if dot.get("data-part") == "TactileButton"}
+        self.assertEqual(set(dots), {"1.l", "1.r", "2.l", "2.r"})
+        for name, source in (("1.l", "4"), ("1.r", "3"), ("2.l", "2"), ("2.r", "1")):
+            x, y = shape.pins[source]
+            landed = on_the_sheet(self.inner.get("transform"), part, x, y, (cx, cy))
+            away = math.hypot(landed[0] - dots[name][0], landed[1] - dots[name][1]) / (96 / 25.4)
+            self.assertLess(away, 1.0, name)
+            self.assertGreater(away, 0.5, name)
+
+    def test_its_title_names_the_omron_datasheet(self):
+        self.assertIn("Omron B3F-1000", self.group.findtext(".//svg:title", namespaces=NS))
+
+
+def lens_fill_names(inner, gradient_id):
+    """Whether a circle of `inner` is filled by the gradient `gradient_id`."""
+    return any(element.get("fill") == "url(#%s)" % gradient_id for element in inner.iter("{%s}circle" % NS["svg"]))
+
+
+def part_shape_of_led():
+    """The frame the LED's drawing is made in."""
+    from spark.breadboard import family_drawings
+    from spark.sourcing import part_families
+    return family_drawings.RoundLedDrawing().svg(part_families.read_families()["led-round-5mm"], {"lens_color": "red"})[1]
+
+
+def part_shape_of_family():
+    """The frame the resistor's drawing is made in."""
+    from spark.breadboard import family_drawings
+    from spark.sourcing import part_families
+    return family_drawings.AxialResistorDrawing().svg(part_families.read_families()["resistor-axial-quarter-watt"], {"ohms": "330"})[1]
 
 
 if __name__ == "__main__":

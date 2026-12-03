@@ -410,14 +410,14 @@ class TheBreadboardAreaTest(unittest.TestCase):
     """W6-B3 (P694): the breadboard's modules live in `scripts/spark/breadboard/`, its `__init__.py` imports nothing, and
     each module imports alone. `scripts/` keeps the CLI `breadboard.py`, which defines `main` only."""
     BREADBOARD = ROOT / "scripts" / "spark" / "breadboard"
-    #: The thirty-three modules of the area, by the names of its page (`areas/breadboard.md`); `part_shape` came in W6-D3b,
+    #: The thirty-seven modules of the area, by the names of its page (`areas/breadboard.md`); `part_shape` came in W6-D3b,
     #: `before_power` in P826, `svg_diagram` in P945, `picture_check` and `picture_makers` in P946, `feature_check`,
     #: `feature_measure` and `features_picture` in P956, `spacing`, `wire_routing` and `part_captions` in P953, `board_marks`, `wire_pills`, `breadboard_scene` and `label_measure` in P969,
-    #: `pixels` and `wokwi_diagram` in P1357, `planned_layout`, `breadboard_kind` and `json_scene` in P1237, `part_footprint`
-    #: and `place_rules` in P1237 L2, `kept_edits` in L3.
-    MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_kind", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "feature_check",
-               "feature_measure", "features_picture", "json_scene", "kept_edits", "kept_moves", "label_measure", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails", "sheet", "spacing",
-               "svg_diagram", "tabbed_page", "wire_pills", "wire_routing", "wiring_steps", "wokwi_diagram"]
+    #: `pixels` and `wokwi_diagram` in P1357, `planned_layout`, `breadboard_kind` and `breadboard_json_scene` in P1237, `svg_part` in P1359 S2, `part_footprint`
+    #: and `place_rules` in P1237 L2, `kept_edits` in L3, `family_drawings` in P1467 F1.
+    MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_json_scene", "breadboard_kind", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "family_drawings", "feature_check",
+               "feature_measure", "features_picture", "kept_edits", "kept_moves", "label_measure", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails", "sheet", "spacing",
+               "svg_diagram", "svg_part", "tabbed_page", "wire_pills", "wire_routing", "wiring_steps", "wokwi_diagram"]
 
     def test_scripts_holds_the_cli_and_no_breadboard_library_module(self):
         self.assertEqual(sorted(path.stem for path in self.BREADBOARD.glob("*.py") if path.name != "__init__.py"), self.MODULES)
@@ -537,7 +537,7 @@ class TheBuildAreaTest(unittest.TestCase):
     BUILD = ROOT / "scripts" / "spark" / "build"
     #: The modules of the area, by the names of its page (`areas/build.md`).
     MODULES = ["ai_files", "board_alone_input", "board_engine", "build_board", "build_codes", "build_operations", "build_record",
-               "build_service", "ignore_list", "kept_files", "pour_contact", "project_setup", "requirements_build",
+               "build_service", "ignore_list", "kept_files", "pour_contact", "project_init", "project_setup", "requirements_build",
                "spark_section", "stage_help_table", "stages"]
     #: Each CLI's own top-level functions: `main` alone, since P804 `check_spine.py`'s too (`render` and the keep step moved to
     #: `build_board`). A library function back in a CLI, under any name, fails the check.
@@ -568,7 +568,7 @@ class TheBuildAreaTest(unittest.TestCase):
         code = ("from spark.core.operation import Operation; from spark.build import build_operations as b; "
                 "print(sorted(b.OPERATIONS)); print([op for op, cls in b.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['build-board']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['build-board', 'init-project']", "[]"], run.stderr)
 
     def test_the_build_service_imports_no_subprocess_and_the_plugin_root_is_the_plugin_folder(self):
         # P706: the board file is written in process and `tsci` runs through the engine Adapter, so build_service starts nothing
@@ -643,7 +643,7 @@ class TheRecordsAreaTest(unittest.TestCase):
 class TheSourcingAreaTest(unittest.TestCase):
     """W6-S2 (P717), W6-S3a (P720), W6-S3b (P721) and P726 PR 2: the sourcing area holds the pull-up band and the part rules in
     `scripts/spark/sourcing/part_rules.py`, the part records, the part facts, the datasheets, the drawer, the write
-    helpers, the fifteen part Operations on the core (one module each, on `part_operation.PartOperation`, in
+    helpers, the twenty-six sourcing Operations on the core (one module each, on `part_operation.PartOperation`, in
     `sourcing_operations.OPERATIONS`), the matchers, the cost of a run and the leaf `sourcing_codes`. Its `__init__.py`
     imports nothing, and each module imports alone. Checks read the band from there, so no module imports the checks area
     for it. `scripts/` keeps the CLIs `cost.py`, `main` alone, and `parts.py`, the registry, the route, the help epilog and
@@ -651,7 +651,7 @@ class TheSourcingAreaTest(unittest.TestCase):
     SOURCING = ROOT / "scripts" / "spark" / "sourcing"
     #: The modules of the area, by the names of its page (`areas/sourcing.md`).
     MODULES = ["brief_choices", "datasheets", "drawer", "fetch_documents", "find_documents", "find_kept", "find_passages", "import_drawer", "index_passages", "keep_file", "keep_picture",
-               "list_catalog", "list_drawer", "list_parts", "list_signals", "list_unverified", "mark_step", "matching", "offers", "part_facts",
+               "list_catalog", "list_drawer", "list_parts", "list_signals", "list_unverified", "make_picture", "mark_step", "matching", "offers", "part_facts", "part_families",
                "part_operation", "part_records", "part_rules", "passage_index", "passages", "picture_frame", "promote_record", "read_datasheet", "record_home", "resolve_sources",
                "retriever", "run_cost", "set_drawer", "set_facts", "set_features", "set_function", "show_part", "sourcing_codes", "sourcing_operations",
                "validate_parts", "vendor_documents", "write_answers", "write_skeleton"]
@@ -697,7 +697,7 @@ class TheSourcingAreaTest(unittest.TestCase):
                 "print(sorted(s.OPERATIONS)); print([op for op, cls in s.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.split("\n")[:2], ["['catalog', 'drawer', 'drawer-import', 'drawer-set', 'fact-set', 'features-set', 'fetch', 'find-documents', 'find-passages', 'function-set', 'index-passages', 'keep', 'keep-picture', 'kept', "
-                                                     "'list', 'picture-frame', 'promote', 'read', 'show', 'signals', 'skeleton', 'sources', 'step', 'unverified', 'validate']", "[]"], run.stderr)
+                                                     "'list', 'make-picture', 'picture-frame', 'promote', 'read', 'show', 'signals', 'skeleton', 'sources', 'step', 'unverified', 'validate']", "[]"], run.stderr)
 
     def test_the_first_argument_of_every_parts_operation_is_its_flag(self):
         # P726 PR 2: parts.py routes by that flag, and a PartError's subject is its value (`PartOperation.answer_refusal`)
@@ -755,14 +755,15 @@ class TheLayoutAreaTest(unittest.TestCase):
     imports the top (design.md's import direction)."""
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
     #: The library, which imports spark.core and the layout only, and no module of the top; `layout_edits` came in L3.
-    LIBRARY = ["connected", "footprint", "joins", "layout_codes", "layout_edits", "placement", "surface", "surface_kind"]
+    LIBRARY = ["connected", "footprint", "grid_search", "hole_runs", "joins", "json_scene", "layout_codes", "layout_edits", "placement", "surface", "surface_kind"]
     #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction);
     #: `edit_layout` came in L3.
-    TOP = ["edit_layout", "kind_for", "layout_operations", "show_layout"]
+    TOP = ["add_surface", "edit_layout", "kind_for", "layout_operations", "show_layout"]
     MODULES = sorted(LIBRARY + TOP)
     #: What each top module may import, by package under spark. A kind joins kind_for's before kind_for imports it.
-    TOP_IMPORTS = {"kind_for": {"core", "layout", "breadboard"}, "show_layout": {"core", "layout", "records"},
-                   "layout_operations": {"layout"}, "edit_layout": {"core", "layout", "records", "flow"}}
+    TOP_IMPORTS = {"kind_for": {"core", "layout", "breadboard", "perfboard"}, "show_layout": {"core", "layout", "records"},
+                   "layout_operations": {"layout"}, "edit_layout": {"core", "layout", "records", "flow"},
+                   "add_surface": {"core", "layout", "records", "sourcing", "flow"}}
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         modules = sorted(path.stem for path in self.LAYOUT.glob("*.py") if path.name != "__init__.py")
@@ -814,6 +815,54 @@ class TheLayoutAreaTest(unittest.TestCase):
                        "import spark.breadboard.drawing", "from spark import breadboard"):
             with self.subTest(source=source):
                 self.assertEqual(spark_areas_imported(ast.parse(source)), {"breadboard"})
+
+
+class ThePerfboardAreaTest(unittest.TestCase):
+    """P1500: the perfboard's modules live in `scripts/spark/perfboard/`, its `__init__.py` imports nothing, each module
+    imports alone, and it imports `spark.core`, the layout's library (never its top), the breadboard's modules and sourcing.
+    The breadboard modules it imports are, with P1359 S2: `drawing` (`drawn_part`, `placed_part`, `refuse_unknown_pins`, the
+    codes), `part_footprint` (`BreadboardFootprints`), `spacing` (`BodyBox`), `breadboard_codes` (`BODY_OFF_BOUNDS`), `drawing_match`
+    (`DrawnNets`, `contacts_of`, P1501),
+    `planned_layout` (the build's read, its refusals, `load_part_inputs`, `PART_PICTURES`), `part_pictures` (the data keys),
+    `svg_part` (`SvgPartPicture`, `GradientDefinitions`, the SVG helpers), `pixels` and `wiring_steps` (`NumberedStep`, `role_of`); P1520 (#2159) moves some of
+    them to the layout's library. Only `layout.kind_for` imports it, and the breadboard never does."""
+    PERFBOARD = ROOT / "scripts" / "spark" / "perfboard"
+    MODULES = ["join_weights", "pad_lattice_rules", "perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps",
+               "perfboard_surface", "point_pads", "svg_perfboard", "tight_pads", "trail_router", "trail_search"]
+
+    def modules_importing_perfboard(self):
+        spark = ROOT / "scripts" / "spark"
+        return {found.relative_to(spark).as_posix() for found in sorted(spark.rglob("*.py"))
+                if found.parent != self.PERFBOARD and "perfboard" in spark_areas_imported(ast.parse(found.read_text()))}
+
+    def test_the_area_holds_its_modules(self):
+        self.assertEqual(sorted(path.stem for path in self.PERFBOARD.glob("*.py") if path.name != "__init__.py"), self.MODULES)
+
+    def test_the_area_s_init_imports_nothing(self):
+        tree = ast.parse((self.PERFBOARD / "__init__.py").read_text())
+        self.assertEqual([node.lineno for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))], [])
+
+    def test_the_trail_router_imports_only_the_core_the_layout_library_and_the_area_s_trail_search(self):
+        tree = ast.parse((self.PERFBOARD / "trail_router.py").read_text())
+        self.assertEqual(spark_areas_imported(tree) - {"core", "layout", "perfboard"}, set())
+        own = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("spark.perfboard")}
+        self.assertEqual(own, {"spark.perfboard.trail_search"})
+
+    def test_each_perfboard_module_imports_alone(self):
+        each_module_imports_alone(self, "perfboard")
+
+    def test_it_imports_only_core_the_layout_library_the_breadboard_and_sourcing(self):
+        for module in self.MODULES:
+            with self.subTest(module=module):
+                tree = ast.parse((self.PERFBOARD / (module + ".py")).read_text())
+                self.assertEqual(spark_areas_imported(tree) - {"core", "layout", "breadboard", "sourcing", "perfboard"}, set())
+                self.assertEqual(imports_of_the_top(tree, TheLayoutAreaTest.TOP), [])
+
+    def test_only_the_layout_s_kind_for_imports_it_and_the_breadboard_never_does(self):
+        self.assertEqual(self.modules_importing_perfboard(), {"layout/kind_for.py"})
+        for found in sorted((ROOT / "scripts" / "spark" / "breadboard").glob("*.py")):
+            with self.subTest(module=found.name):
+                self.assertNotIn("perfboard", spark_areas_imported(ast.parse(found.read_text())))
 
 
 class TheCoreImportsNoAreaTest(unittest.TestCase):

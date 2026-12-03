@@ -60,8 +60,9 @@ def write_finding_lines(findings, notes):
 
 
 def read_edits(project):
-    """The layout record of `project`, each entry read against the kind of its surface id, or a LayoutRecordError."""
-    return read_layout_edits(project, {surface: kind.name for surface, kind in kind_for_module.SURFACE_KINDS.items()})
+    """The layout record of `project`, each entry read against the kind names of `kind_for.SURFACE_KINDS`, or a
+    LayoutRecordError."""
+    return read_layout_edits(project, kind_for_module.SURFACE_KINDS)
 
 
 def plan_and_scene(kind, project, read, edits, view):
@@ -70,6 +71,7 @@ def plan_and_scene(kind, project, read, edits, view):
     (`layout_edits.scene_edits`), in the schema's order. show-layout and edit-layout plan through it."""
     plan = kind.plan(project, read, edits)
     scene = kind.scene(read, plan, view.all_holes, view.svg)
+    scene["surfaces"] = [one for one in dict.fromkeys([kind_for_module.DEFAULT_SURFACE, *edits.surfaces]) if one != view.surface]
     scene["edits"] = scene_edits(edits.parts_of(view.surface), kind.refused_edits(plan), scene["parts"] is None)
     return plan, {key: scene[key] for key in surface_kind.SCENE_SCHEMA["properties"] if key in scene}
 
@@ -91,17 +93,24 @@ edits (each part edit of .spark/layout-edits.json with kept), and view_box and s
 
 After you move a part in Wokwi and before the next build, this shows the moved part, as the next build will draw it.
 
---holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB, and its view_box. A call for
+--trail-spacing (a perfboard's setting, for this run only: nothing is written to the layout record) picks how far the solder trails keep from another net's trail and pins: close, one-free-pad (the default) or strict, which never lets one lie beside and may leave an insulated wire; a breadboard refuses it.
+
+--holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 124 KB), and its view_box. A call for
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
 
 To wire the board, follow the steps in breadboard.md. To change where a part goes, run layout.py edit --dry-run first:
-its next is the one write, to .spark/layout-edits.json."""
+its next is the one write, to .spark/layout-edits.json. --surface perfboard draws a perfboard that layout.py add put in
+that record, for a project built with check_spine.py --keep: each part of the build on its pads, the board first, with one step to lay the perfboard, one for each part and one for each
+solder trail or jumper (the points joined along the pads, each a `bridge` of up to four pads or a `bare-wire`), the same-pins check on the
+trails (a connection with no way is an insulated wire on the back face, a `jumper` from joint to joint, one more step), and with --svg the picture of its front face and, beside it, its back face turned over (column 1 at the right; each face's group carries its box): the front face
+has its body, its pads a1 to z36, its two rails, each trail dashed and grey and each jumper dashed in its own colour under the parts, each part and a dot on each pin; the back face has the same body, pads and marks, each trail as a silver solder trail with a bead on each pad, a domed joint on each pin and each jumper whole, a blue arc with a silver tip (a stripped end) on each joint."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
-                 Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
+                 Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has; a perfboard added by layout.py add has its own)"
                           % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
                  Argument(("--holes",), "holes", str, "taken: only the holes a pin or a join takes (the default), or all: "
                           "every hole, and the holes under a body are marked too", TAKEN, choices=(TAKEN, ALL)),
-                 Argument(("--svg",), "svg", bool, "add the picture, the sheet's breadboard.svg, and its view_box"),
+                 Argument(("--svg",), "svg", bool, "add the picture of the surface (a breadboard's is the sheet's breadboard.svg) and its view_box"),
+                 *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS,)
     data_keys = tuple(surface_kind.SCENE_SCHEMA["properties"])
@@ -114,15 +123,18 @@ its next is the one write, to .spark/layout-edits.json."""
         """The JSON Schema of `data` (C5): the scene of schema 1, for a frontend that describes the answer."""
         return surface_kind.SCENE_SCHEMA
 
-    def run(self, project, surface=kind_for_module.DEFAULT_SURFACE, holes=TAKEN, svg=False, *, outside):
+    def run(self, *, outside, **values):
+        project, surface = values["project"], values.get("surface") or kind_for_module.DEFAULT_SURFACE
         try:
-            kind = self.kind_for(surface)
-            read = kind.read(project)
-            plan, scene = plan_and_scene(kind, project, read, read_edits(project), View(surface, holes == ALL, svg))
+            edits = read_edits(project)
+            ref = kind_for_module.surface_of(edits, surface)
+            kind = kind_for_module.kind_with(self.kind_for(ref.kind), kind_for_module.chosen_settings(values), surface)
+            read = kind.read(project, ref)
+            plan, scene = plan_and_scene(kind, project, read, edits, View(surface, values.get("holes") == ALL, bool(values.get("svg"))))
         except SparkError as refused:  # its status line and its finding say why, also in the text view
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
         findings, notes = kind.findings(plan), kind.notes(plan)
         lines = write_text_lines(scene) + write_finding_lines(findings, notes)
-        return OperationResult(scene, findings, lines=lines, notes=notes or None)
+        return OperationResult(scene, findings, lines=lines, notes=notes or None, assumptions=kind.assumptions(plan))
 # --- end MVP ---

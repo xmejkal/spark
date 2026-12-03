@@ -26,7 +26,7 @@
  {
   "file": "scripts/spark/breadboard/drawing_match.py",
   "name": "P1355: the breadboard's check passes no jumper as a join (test_breadboard_match.TheCheckTest)",
-  "find": "ConnectedGroups(layout.jumpers,",
+  "find": "ConnectedGroups(joins,",
   "replace": "ConnectedGroups([],"
  },
  {

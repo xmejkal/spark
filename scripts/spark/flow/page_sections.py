@@ -149,7 +149,10 @@ class SvgInliner:
     and an <img> does not, so it inlines only an SVG that parses and holds no DOCTYPE, whose elements are all
     `part_pictures.PLAIN_SHAPES` and whose attributes are all `PLAIN_ATTRIBUTES` (its name lowercased, as HTML reads
     it, with no namespace), and no value of which, read after the parse and lowercased, holds an `UNPLAIN_VALUES` word.
-    One more element stands (P946): an `image` of `IMAGE_ATTRIBUTES` whose href is a JPEG embedded as base64, by
+    Gradients stand too (P1450 L2): `defs`, `linearGradient`, `radialGradient` and `stop`, with `part_pictures.GRADIENT_ELEMENTS`'s
+    attributes. An `id` stands on a gradient only, and only as a drawn id (`part_pictures.DRAWN_ID`, written by the
+    renderer), so no picture takes an id of the page's own or a name its script reads. A `fill` or `stroke` stands with a
+    `url(` only when it is exactly `url(#id)` of a gradient of the same SVG. One more element stands (P946): an `image` of `IMAGE_ATTRIBUTES` whose href is a JPEG embedded as base64, by
     `picture_check.is_embedded_jpeg`, the rule a kept picture passed. No element may stand inside a `title`. It works on its own parse: every tag loses its namespace, so the root has no xmlns and the file keeps its own, the
     comments are gone and every text stays escaped. The same SVG gives the same bytes.
     """
@@ -159,7 +162,8 @@ class SvgInliner:
             return None
         try:
             root = ElementTree.fromstring(svg)
-            if not all(self._plain(element) for element in root.iter()) or any(
+            ids = part_pictures.gradient_ids(root)
+            if not all(self._plain(element, ids) for element in root.iter()) or any(
                     len(element) for element in root.iter() if element.tag == "title"):
                 return None
             markup = ElementTree.tostring(root, encoding="unicode")
@@ -169,28 +173,37 @@ class SvgInliner:
         return InlineSvg(markup, [state for state in PAD_MARKS if state in drawn])
 
     @staticmethod
-    def _plain(element):
-        """True when `element` is a plain shape whose every attribute is allowed and holds no unplain word; it drops the
-        tag's namespace on the way."""
-        element.tag = _local(element.tag)
+    def _plain(element, ids):
+        """True when `element` is a plain shape whose every attribute is allowed and holds no unplain word, or a gradient
+        (`_definition`); `ids` are the SVG's gradients, which a `fill` or `stroke` may name. It drops the tag's namespace
+        on the way."""
+        element.tag = part_pictures.local_name(element.tag)
         if picture_check.repeated_names(element.attrib):  # HTML keeps the first of two names that are one lowercased
             return False
+        if element.tag in part_pictures.GRADIENT_ELEMENTS:  # after the duplicate-name check: a repeated id is refused first
+            return SvgInliner._definition(element)
         if element.tag == "image":  # P946: a kept photo, whose one href is a JPEG embedded as base64
             others = {name: value for name, value in element.attrib.items() if not picture_check.is_href(name)}
             names = all(name.lower() in part_pictures.IMAGE_ATTRIBUTES for name in others)
             return picture_check.is_embedded_jpeg(element.get("href")) and names and _plain_values(others)
         names = all(name.lower() in part_pictures.PLAIN_ATTRIBUTES for name in element.attrib)
-        return element.tag in part_pictures.PLAIN_SHAPES and names and _plain_values(element.attrib)
+        return element.tag in part_pictures.PLAIN_SHAPES and names and _plain_values(element.attrib, ids)
+
+    @staticmethod
+    def _definition(element):
+        """True when a gradient element holds only the attributes of `GRADIENT_ELEMENTS` and the plain ones, with an `id`
+        only as a drawn id, and no unplain word."""
+        allowed = part_pictures.PLAIN_ATTRIBUTES + tuple(part_pictures.GRADIENT_ELEMENTS[element.tag])
+        others = {name: value for name, value in element.attrib.items()
+                  if not part_pictures.is_gradient_id(element.tag, name, value, part_pictures.DRAWN_ID)}
+        return all(name.lower() in allowed for name in others) and _plain_values(others)
 
 
-def _plain_values(attributes):
-    """True when no value, lowercased, holds an `UNPLAIN_VALUES` word."""
+def _plain_values(attributes, ids=frozenset()):
+    """True when no value, lowercased, holds an `UNPLAIN_VALUES` word, but for a `fill` or `stroke` that is exactly the
+    `url(#id)` of a gradient in `ids`."""
+    attributes = {name: value for name, value in attributes.items() if not part_pictures.is_gradient_paint(name, value, ids)}
     return not any(word in value.lower() for value in attributes.values() for word in part_pictures.UNPLAIN_VALUES)
-
-
-def _local(name):
-    """A tag or attribute name without its namespace."""
-    return name.rsplit("}", 1)[-1]
 
 
 def _data(phase):

@@ -1,0 +1,470 @@
+"""
+P1500 S1b PR 1, P1359 S2 PR 2, P1501 S3a: the perfboard as a `SurfaceKind`. `show-layout --surface perfboard` places each part of
+the build on the pads as data, and joins each point by solder trails: its holes and joins, a step for the board, one for each
+part and one for each trail and each jumper (P1502: a connection with no way is a jumper on the back face), the same-pins check and the six assumptions. A part edit on it is
+refused (`edit_not_kept`), a plan that stops is a problem or could-not-run, a project not built is refused, the breadboard build is not stopped by its entry, and a board whose record is gone is
+refused, not crashed on.
+
+    SPARK_HOME=<scratch> python3 -m unittest tests.test_perfboard_kind
+"""
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import layout  # noqa: E402
+from spark.breadboard import drawing, planned_layout  # noqa: E402
+from spark.layout import surface_kind  # noqa: E402
+from spark.core.codes import BAD_ARGUMENT  # noqa: E402
+from spark.core.errors import SparkError  # noqa: E402
+from spark.layout.edit_layout import EditLayout, save  # noqa: E402
+from spark.layout.show_layout import ShowLayout  # noqa: E402
+from spark.layout.kind_for import SURFACE_KINDS, surface_of  # noqa: E402
+from spark.layout.layout_edits import LayoutEdits, PartEdit, SurfaceEdits  # noqa: E402
+from spark.layout.surface_kind import SurfaceRef  # noqa: E402
+from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
+from spark.layout.layout_codes import LayoutError  # noqa: E402
+from spark.perfboard.perfboard_kind import PerfboardPlan, PerfboardSurfaceKind  # noqa: E402
+from test_show_layout import schema_errors  # noqa: E402
+
+DATA = ROOT / "tests" / "data"
+RECORD_ID = "dfrobot-fit0193"
+GONE_ID = "gone-board"  # an id that no project, shelf or library holds
+
+
+def run_cli(argv):
+    out, err = io.StringIO(), io.StringIO()
+    with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), contextlib.redirect_stdout(out), \
+            contextlib.redirect_stderr(err):
+        code = layout.main(argv)
+    return code, out.getvalue(), err.getvalue()
+
+
+def project_with_a_perfboard(surfaces=None, with_record=True):
+    """A scratch copy of button-light, the board's record in its parts/ and the layout record naming the perfboard."""
+    project = Path(tempfile.mkdtemp()) / "button-light"
+    shutil.copytree(DATA / "breadboard" / "button-light", project)
+    if with_record:
+        (project / "parts").mkdir(exist_ok=True)
+        shutil.copy(ROOT / "parts" / (RECORD_ID + ".json"), project / "parts")
+    held = RECORD_ID if with_record else GONE_ID  # P1528: the library holds RECORD_ID now, so a record "gone" is an id nobody holds
+    save(project, LayoutEdits({"perfboard": SurfaceEdits("perfboard", held, ())} if surfaces is None else surfaces))
+    return project
+
+
+def assumptions_with_colour(**change):
+    """The assumptions of show-layout on a project whose perfboard record has `board_colour` set to `change["value"]`, or without the fact (no argument)."""
+    project = project_with_a_perfboard()
+    path = project / "parts" / (RECORD_ID + ".json")
+    record = json.loads(path.read_text())
+    if change:
+        record["facts"]["board_colour"]["value"] = change["value"]
+    else:
+        del record["facts"]["board_colour"]
+    path.write_text(json.dumps(record))
+    code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
+    assert code == 0, out
+    return json.loads(out)["assumptions"]
+
+
+class TheColourAssumptionTest(unittest.TestCase):
+    """P1522: a record that states no colour, or one spark has no look for, is drawn green, and show-layout says so as one assumption more."""
+
+    def test_the_fit0193_states_black_so_it_keeps_the_six(self):
+        self.assertEqual(len(assumptions_with_colour(value="black solder mask")), 6)
+
+    def test_a_record_without_the_fact_gets_a_seventh_that_says_the_board_is_drawn_green(self):
+        said = assumptions_with_colour()
+        self.assertEqual(len(said), 7)
+        self.assertEqual(said[6], "the board is drawn green: its record states no board_colour that spark can read")
+
+    def test_a_colour_with_no_look_gets_a_seventh_that_names_the_colour(self):
+        for value in ("red solder mask", "matte black"):
+            with self.subTest(value=value):
+                said = assumptions_with_colour(value=value)
+                self.assertEqual(len(said), 7)
+                self.assertEqual(said[6], "the board is drawn green: spark has no look for its record's board_colour '%s'" % value)
+
+    def test_a_value_that_is_no_string_or_is_blank_is_no_colour_spark_can_read(self):
+        for value in (7, {}, ["black"], "", "   "):
+            with self.subTest(value=value):
+                self.assertEqual(assumptions_with_colour(value=value)[6:], ["the board is drawn green: its record states no board_colour that spark can read"])
+
+    def test_a_look_the_kind_knows_is_not_assumed_whatever_its_case(self):
+        self.assertEqual(len(assumptions_with_colour(value="Green matte")), 6)
+
+    def test_the_kind_counts_it_on_a_plan_that_stopped_and_without_the_picture(self):
+        kind = PerfboardSurfaceKind()
+        project = project_with_a_perfboard()
+        read = kind.read(project, SurfaceRef("perfboard", "perfboard", RECORD_ID))
+        stopped = PerfboardPlan(read, (), None, LayoutError("no room", "part_does_not_fit", "R1"), None)
+        self.assertEqual(len(kind.assumptions(stopped)), 6)
+        no_colour = read._replace(board=read.board.__class__(read.board.holes, read.board.record, read.board.name, read.board.grid, read.board.body))
+        self.assertEqual(len(kind.assumptions(stopped._replace(read=no_colour))), 7)
+
+
+class TheShowTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.project = project_with_a_perfboard()
+        cls.code, out, _ = run_cli(["show", "--project", str(cls.project), "--surface", "perfboard", "--holes", "all", "--json"])
+        cls.envelope = json.loads(out)
+        cls.data = cls.envelope["data"]
+
+    def test_each_part_of_the_build_is_on_its_pads_and_each_connection_has_a_trail(self):
+        data = self.data
+        self.assertEqual((self.code, self.envelope["status"]), (0, "ok"))
+        self.assertEqual((len(data["holes"]), len(data["joins"]), data["edits"]), (1004, 5, []))
+        self.assertEqual([(join["kind"], join["step"]) for join in data["joins"]], [("bare-wire", number) for number in range(6, 11)])
+        self.assertEqual([part["id"] for part in data["parts"]], ["board", "TactileButton", "LedRed5mm", "R1"])
+        taken = {hole["name"]: hole["taken_by"] for hole in data["holes"]}
+        self.assertEqual((taken["a1"], taken["a12"], taken["d19"], taken["a28"]),
+                         ({"part": "board"}, {"part": "TactileButton"}, {"part": "LedRed5mm"}, {"part": "R1"}))
+        self.assertEqual(taken["+30"], None)
+        self.assertEqual(data["holes"][0], {"name": "a1", "group": "a1", "at": [20.976, 21.732], "taken_by": {"part": "board"}})
+
+    def test_the_surface_is_the_one_with_its_record_and_each_part_has_its_step_after_the_perfboard_s(self):
+        self.assertEqual(self.data["surface"], {"id": "perfboard", "kind": "perfboard", "record": RECORD_ID})
+        steps = self.data["steps"]
+        self.assertEqual([step["number"] for step in steps], list(range(1, 11)))
+        self.assertEqual(steps[0]["words"], (
+            "Lay the perfboard ProtoBoard Pro - Double Sided (100x75mm) (dfrobot-fit0193) on the bench, front face up: "
+            "rows a to z from the top, columns 1 to 36 from the left."))
+        self.assertEqual(steps[2]["words"], "Put TactileButton on the perfboard, its pins on pads a12, c12, a15 and c15.")
+        self.assertEqual([(part["id"], part["step"], {pin["step"] for pin in part["pins"]}) for part in self.data["parts"]],
+                         [("board", 2, {2}), ("TactileButton", 3, {3}), ("LedRed5mm", 4, {4}), ("R1", 5, {5})])
+        self.assertEqual(steps[5]["words"], "Solder a trail on the back face from pad c12 (TactileButton B) to pad o10 (board GND), "
+                                            "turning at pads o12. Lay a tinned wire under it.")
+
+    def test_a_trail_lists_the_tight_pads_it_makes_and_its_step_names_each(self):
+        joins = {join["step"]: join for join in self.data["joins"]}
+        self.assertEqual([joins[step]["tight"] for step in (6, 7, 9)], [[], [], []])
+        self.assertEqual(joins[8]["tight"], [{"hole": "d11", "beside_hole": "d12"}])
+        self.assertEqual(joins[10]["tight"], [{"hole": "d14", "beside_hole": "d15"}])
+        steps = {step["number"]: step["words"] for step in self.data["steps"]}
+        self.assertTrue(steps[8].endswith(" Pad d11 sits next to the board GND trail at d12: solder it small and check for a bridge."))
+        self.assertTrue(steps[10].endswith(" Pad d14 sits next to the TactileButton B trail at d15: solder it small and check for a bridge."))
+        self.assertNotIn("sits next to", steps[6] + steps[7] + steps[9])
+
+    def test_a_trail_under_a_part_says_so_by_the_part_s_id_and_one_that_runs_under_none_says_nothing(self):
+        steps = {step["number"]: step["words"] for step in self.data["steps"]}
+        self.assertIn(" Lay a tinned wire under it. It runs under LedRed5mm.", steps[7])
+        self.assertIn(" Lay a tinned wire under it. It runs under board, TactileButton and LedRed5mm. Pad d14", steps[10])
+        self.assertNotIn("It runs under", steps[6] + steps[8])
+
+    def test_the_scene_meets_the_schema_and_lists_the_other_surface(self):
+        self.assertEqual(schema_errors(self.data, surface_kind.SCENE_SCHEMA), [])
+        self.assertEqual(self.data["surfaces"], ["breadboard"])
+
+    def test_the_one_note_names_the_tight_pads_and_the_assumptions_are_six(self):
+        self.assertEqual(self.envelope["notes"], [{"subject": "perfboard", "code": "tight_pads", "sentence":
+                         "4 tight pads, in steps 8 and 10: each step names the pad to solder small and check for a bridge."}])
+        self.assertEqual(len(self.envelope["assumptions"]), 6)
+        self.assertIn("a body's size is its drawing's box", self.envelope["assumptions"][3])
+        self.assertIn("a trail keeps one free pad from another net's trail where it can", self.envelope["assumptions"][4])
+        self.assertIn("a longer trail, and every ground, power or unknown trail, is a bare wire", self.envelope["assumptions"][5])
+
+    def test_the_text_view_lists_each_part_on_its_pads_and_each_trail(self):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard"])
+        self.assertEqual(code, 0)
+        self.assertIn("perfboard: 4 parts, 5 joins, 118 holes taken", out)
+        self.assertIn("  TactileButton, not turned: 1.l in a12, 2.l in c12, 1.r in a15, 2.r in c15", out)
+        self.assertIn("  step 6, TactileButton B to board GND: c12, d12, e12, f12, g12, h12, i12, j12, k12, l12, m12, n12, o12, o11, o10", out)
+
+    def test_with_svg_the_picture_holds_the_board_its_parts_and_a_dot_on_each_pin(self):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--svg", "--json"])
+        data = json.loads(out)["data"]
+        self.assertEqual(code, 0)
+        self.assertEqual(data["view_box"], [-14, -24, 811.906, 321.465])
+        self.assertTrue(data["svg"].startswith("<svg"))
+        self.assertEqual(data["svg"].count('class="part"'), 4)
+        self.assertEqual(data["svg"].count("data-pin="), 80)
+        self.assertEqual(data["svg"].count("data-step="), 10)
+        self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
+
+    def test_the_breadboard_scene_of_the_same_project_lists_the_perfboard(self):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--json"])
+        self.assertEqual((code, json.loads(out)["data"]["surfaces"]), (0, ["perfboard"]))
+
+    def test_a_second_perfboard_works_through_its_entry_s_kind(self):
+        project = project_with_a_perfboard({"perfboard-2": SurfaceEdits("perfboard", RECORD_ID, ())})
+        code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard-2", "--json"])
+        data = json.loads(out)["data"]
+        self.assertEqual((code, data["surface"]), (0, {"id": "perfboard-2", "kind": "perfboard", "record": RECORD_ID}))
+        self.assertEqual(data["surfaces"], ["breadboard"])
+
+
+class TheRefusalsTest(unittest.TestCase):
+    def test_a_surface_with_no_entry_is_unknown_and_the_fix_names_layout_py_add(self):
+        project = project_with_a_perfboard({})
+        code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
+        found = json.loads(out)["unchecked"][0]
+        self.assertEqual((code, found["code"]), (2, "unknown_surface"))
+        self.assertIn("layout.py add", found["fix"])
+
+    def test_a_board_whose_record_is_gone_is_refused_by_its_code_by_show_and_by_edit(self):
+        project = project_with_a_perfboard(with_record=False)
+        for argv in (["show", "--surface", "perfboard"],
+                     ["edit", "--surface", "perfboard", "--part", "TactileButton", "--pin", "1.l", "--hole", "a1", "--dry-run"]):
+            with self.subTest(verb=argv[0]):
+                code, out, _ = run_cli(argv[:1] + ["--project", str(project)] + argv[1:] + ["--json"])
+                self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "no_such_part"))
+
+    def test_a_record_that_is_no_json_is_refused_by_its_code_not_a_crash(self):
+        project = project_with_a_perfboard()
+        (project / "parts" / (RECORD_ID + ".json")).write_text("{ not json")
+        code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
+        self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "part_contract_broken"))
+
+    def test_a_part_edit_on_a_perfboard_is_refused_and_nothing_is_written(self):
+        project = project_with_a_perfboard()
+        before = (project / ".spark" / "layout-edits.json").read_text()
+        code, out, _ = run_cli(["edit", "--project", str(project), "--surface", "perfboard", "--part", "TactileButton",
+                                "--pin", "1.l", "--hole", "a1", "--json"])
+        envelope = json.loads(out)
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "edit_not_kept"))
+        self.assertIn("a part edit on a perfboard comes later", envelope["problems"][0]["fix"])
+        self.assertEqual((project / ".spark" / "layout-edits.json").read_text(), before)
+
+    def test_the_breadboard_build_plans_as_before_with_a_perfboard_entry_in_the_record(self):
+        project = project_with_a_perfboard()
+        plain = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "breadboard" / "button-light", plain)
+        def read(folder):
+            return planned_layout.read_build(folder / "requirements.json")
+
+        planned = planned_layout.plan_in(read(project), project)
+        before = planned_layout.plan_in(read(plain), plain)
+        self.assertEqual(planned.planned.stopped, None)
+        self.assertEqual(planned.planned.layout.parts, before.planned.layout.parts)
+
+
+class TheUnbuiltProjectTest(unittest.TestCase):
+    """Choice A (delegated, the PO can change it): a perfboard view needs the build, so a project not built with --keep is
+    refused as the breadboard refuses it; the board's record is read first, so a missing record is named first."""
+
+    def empty_project(self, with_record=True):
+        project = Path(tempfile.mkdtemp()) / "unbuilt"
+        project.mkdir()
+        if with_record:
+            (project / "parts").mkdir()
+            shutil.copy(ROOT / "parts" / (RECORD_ID + ".json"), project / "parts")
+        save(project, LayoutEdits({"perfboard": SurfaceEdits("perfboard", RECORD_ID if with_record else GONE_ID, ())}))
+        return project
+
+    def test_a_project_that_is_not_built_is_refused_with_the_build_s_own_code_and_no_bare_board(self):
+        code, out, _ = run_cli(["show", "--project", str(self.empty_project()), "--surface", "perfboard", "--json"])
+        envelope = json.loads(out)
+        self.assertEqual((code, envelope["status"], envelope["data"]), (2, "could-not-run", None))
+        self.assertEqual(envelope["unchecked"][0]["code"], "not_built")
+
+    def test_a_missing_record_is_named_before_the_unbuilt_project(self):
+        code, out, _ = run_cli(["show", "--project", str(self.empty_project(with_record=False)), "--surface", "perfboard", "--json"])
+        self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "no_such_part"))
+
+
+class TheCrowdedBoardTest(unittest.TestCase):
+    """A board of 31 by 10 pads: every part fits, and one connection has no way of pads left, so it gets a jumper."""
+
+    @classmethod
+    def setUpClass(cls):
+        project = project_with_a_perfboard()
+        record_path = project / "parts" / (RECORD_ID + ".json")
+        record = json.loads(record_path.read_text())
+        record.pop("body_mm", None)
+        record["facts"]["holes"]["value"] = {"grid": dict(record["facts"]["holes"]["value"]["grid"], columns=31, rows=10), "rails": []}
+        record_path.write_text(json.dumps(record))
+        cls.code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--svg", "--json"])
+        cls.envelope = json.loads(out)
+
+    def test_the_back_face_shows_the_jumper_whole_with_two_tips_and_no_part_picture_over_its_end_under_the_board(self):
+        """P1385: the end j18 lies under the dev board, which the front face hides; the back face draws no part, so the arc and its tip show."""
+        back = ElementTree.fromstring(self.envelope["data"]["svg"]).findall("{http://www.w3.org/2000/svg}g")[1]
+        self.assertEqual(back.get("data-face"), "back")
+        jumper, = [one for one in back.findall("{http://www.w3.org/2000/svg}g") if one.get("class") == "jumper" and one.get("data-step") == "10"]
+        self.assertEqual(len(jumper.findall("{http://www.w3.org/2000/svg}path")), 1)
+        self.assertEqual(len(jumper.findall("{http://www.w3.org/2000/svg}line")), 2)
+        self.assertEqual([one for one in back.iter("{http://www.w3.org/2000/svg}g") if one.get("class") == "part"], [])
+
+    def test_a_connection_with_no_way_is_a_jumper_and_the_check_passes(self):
+        self.assertEqual((self.code, self.envelope["status"], self.envelope["problems"]), (0, "ok", []))
+        joins = self.envelope["data"]["joins"]
+        self.assertEqual(len(joins), 5)
+        self.assertEqual({key: joins[-1][key] for key in ("kind", "holes", "ends", "step")},
+                         {"kind": "jumper", "holes": ["a25", "j18"], "ends": ["TactileButton A", "board D3"], "step": 10})
+        self.assertEqual(self.envelope["data"]["steps"][-1],
+                         {"number": 10, "words": "Solder an insulated wire on the back face from the joint at pad a25 "
+                                                 "(TactileButton A) to the joint at pad j18 (board D3)."})
+        self.assertEqual(len(self.envelope["data"]["parts"]), 4)
+
+
+class TheTrailSpacingTest(unittest.TestCase):
+    """P1523: the setting `perfboard-trail-spacing` reaches a person as `--trail-spacing` on show-layout and edit-layout, for one
+    run, declared once in the kind's `settings`: strict gives another plan than the default, a breadboard refuses the flag."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = project_with_a_perfboard()
+
+    def show(self, *flags, surface="perfboard"):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", surface, "--json", *flags])
+        return code, json.loads(out)
+
+    def test_the_kind_declares_the_setting_with_its_members_and_default_and_a_breadboard_declares_none(self):
+        setting, = PerfboardSurfaceKind.settings
+        self.assertEqual((setting.name, setting.members, setting.default), ("trail-spacing", ("close", "one-free-pad", "strict"), "one-free-pad"))
+        self.assertEqual(SURFACE_KINDS["breadboard"].settings, ())
+        self.assertIs(SURFACE_KINDS["breadboard"]().with_settings({}).__class__, SURFACE_KINDS["breadboard"])
+
+    def test_the_flag_is_built_from_the_declaration_on_both_verbs_and_takes_the_three_members(self):
+        for operation in (ShowLayout, EditLayout):
+            with self.subTest(operation.name):
+                flag, = [one for one in operation.arguments if one.flags == ("--trail-spacing",)]
+                self.assertEqual((flag.dest, flag.choices, flag.default), ("trail_spacing", ("close", "one-free-pad", "strict"), None))
+
+    def test_strict_gives_another_plan_than_the_default_one_jumper_no_tight_pad_and_its_own_note(self):
+        _, default = self.show()
+        code, strict = self.show("--trail-spacing", "strict")
+        self.assertEqual((code, strict["status"], strict["problems"]), (0, "ok", []))
+        self.assertEqual([join["kind"] for join in default["data"]["joins"]], ["bare-wire"] * 5)
+        self.assertEqual([join["kind"] for join in strict["data"]["joins"]], ["bare-wire"] * 4 + ["jumper"])
+        self.assertEqual(strict["notes"], [{"subject": "perfboard", "code": "trail_spacing", "sentence":
+                         "Strict spacing leaves 1 connection to an insulated wire; the solder trails are 130 pitches long, the insulated wires not counted."}])
+        self.assertEqual([join["tight"] for join in strict["data"]["joins"]], [[]] * 5)
+
+    def test_only_a_strict_spacing_says_what_it_took_whatever_the_jumpers(self):
+        import collections
+        joined = collections.namedtuple("J", "kind holes")
+        plan = collections.namedtuple("P", "layout read")(collections.namedtuple("L", "joins")([joined("jumper", ("a", "b")), joined("bare-wire", ("a", "b", "c"))]),
+                                                         collections.namedtuple("R", "ref")(collections.namedtuple("F", "id")("perfboard")))
+        self.assertEqual(PerfboardSurfaceKind(spacing="one-free-pad")._strict_note(plan), [])
+        self.assertEqual(PerfboardSurfaceKind(spacing="close")._strict_note(plan), [])
+        self.assertEqual(len(PerfboardSurfaceKind(spacing="strict")._strict_note(plan)), 1)
+
+    def test_one_free_pad_is_the_default_and_close_leaves_more_tight_pads(self):
+        _, default = self.show()
+        _, named = self.show("--trail-spacing", "one-free-pad")
+        _, close = self.show("--trail-spacing", "close")
+        self.assertEqual(default["data"], named["data"])
+        self.assertIn("4 tight pads", default["notes"][0]["sentence"])
+        self.assertIn("25 tight pads", close["notes"][0]["sentence"])
+
+    def test_a_breadboard_refuses_the_flag_by_name_and_does_not_ignore_it(self):
+        code, refused = self.show("--trail-spacing", "strict", surface="breadboard")
+        self.assertEqual((code, refused["status"], refused["data"]), (2, "could-not-run", None))
+        self.assertEqual(refused["unchecked"][0]["code"], "bad_argument")
+        self.assertIn("--trail-spacing is no setting of a breadboard", refused["unchecked"][0]["sentence"])
+        self.assertIn("perfboard", refused["unchecked"][0]["fix"])
+
+    def test_a_member_that_is_none_is_refused_with_the_three_names(self):
+        with self.assertRaises(SparkError) as refused:
+            PerfboardSurfaceKind().with_settings({"trail-spacing": "tight"})
+        self.assertEqual(refused.exception.code, BAD_ARGUMENT)
+        self.assertEqual(refused.exception.fix, "give --trail-spacing one of: close, one-free-pad, strict")
+
+    def test_the_cli_refuses_a_member_that_is_none(self):
+        _, _, error = run_cli_failing(["show", "--project", str(self.project), "--surface", "perfboard", "--trail-spacing", "tight"])
+        self.assertIn("invalid choice", error)
+
+    def test_edit_layout_carries_the_flag_in_its_write_and_in_its_show_next_step(self):
+        code, out, _ = run_cli(["edit", "--project", str(self.project), "--surface", "perfboard", "--clear", "--dry-run",
+                                "--trail-spacing", "strict", "--json"])
+        write, = json.loads(out)["next"]
+        self.assertEqual((code, write["argv"][-3:]), (0, ["--trail-spacing", "strict", "--clear"]))
+        copy = project_with_a_perfboard()
+        code, out, _ = run_cli(["edit", "--project", str(copy), "--surface", "perfboard", "--clear", "--trail-spacing", "strict", "--json"])
+        shown = json.loads(out)["next"][0]
+        self.assertEqual((code, shown["op"], shown["argv"][-2:]), (0, "show-layout", ["--trail-spacing", "strict"]))
+
+    def test_edit_layout_without_the_flag_adds_none_to_its_next_steps(self):
+        code, out, _ = run_cli(["edit", "--project", str(self.project), "--surface", "perfboard", "--clear", "--dry-run", "--json"])
+        self.assertNotIn("--trail-spacing", json.loads(out)["next"][0]["argv"])
+
+    def test_the_help_says_what_the_flag_does_and_that_a_breadboard_refuses_it(self):
+        _, out, _ = run_cli_failing(["show", "--help"])
+        self.assertIn("--trail-spacing MEMBER", out)
+        self.assertIn("one-free-pad", out)
+
+
+def run_cli_failing(argv):
+    """(code, stdout, stderr) of a run that may exit through argparse (a --help or a bad choice), with the code of its SystemExit."""
+    out, err = io.StringIO(), io.StringIO()
+    with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = layout.main(argv)
+        except SystemExit as stopped:
+            code = stopped.code
+    return code, out.getvalue(), err.getvalue()
+
+
+class TheStoppedPlanTest(unittest.TestCase):
+    def small_board(self):
+        """The project whose board's record is cut to 5 by 5 pads and no rail, which no part of button-light fits."""
+        project = project_with_a_perfboard()
+        path = project / "parts" / (RECORD_ID + ".json")
+        record = json.loads(path.read_text())
+        record.pop("body_mm", None)
+        record["facts"]["holes"]["value"] = {"grid": dict(record["facts"]["holes"]["value"]["grid"], columns=5, rows=5), "rails": []}
+        path.write_text(json.dumps(record))
+        return project
+
+    def test_a_part_with_no_place_is_a_problem_that_names_the_part_and_no_layout_is_shown(self):
+        code, out, _ = run_cli(["show", "--project", str(self.small_board()), "--surface", "perfboard", "--json"])
+        envelope = json.loads(out)
+        self.assertEqual((code, envelope["status"]), (1, "problems"))
+        self.assertEqual((envelope["problems"][0]["code"], envelope["problems"][0]["subject"]), ("part_does_not_fit", "board"))
+        self.assertIn("a perfboard with more room", envelope["problems"][0]["fix"])
+        data = envelope["data"]
+        self.assertEqual((data["holes"], data["parts"], data["joins"]), (None, None, None))
+        self.assertEqual([step["number"] for step in data["steps"]], [1])
+
+    def test_a_part_with_no_drawing_is_could_not_run_with_the_record_to_research(self):
+        stopped = LayoutError("nothing says how to draw Mystery", drawing.NO_DRAWING_FACT, "Mystery", record="mystery-part")
+        found, = PerfboardSurfaceKind().findings(PerfboardPlan(None, (), None, stopped, None))
+        self.assertEqual((found.severity, found.code, found.subject), (COULD_NOT_RUN, "no_drawing_fact", "Mystery"))
+        self.assertIn("mystery-part", found.fix)
+
+    def test_any_other_stop_is_could_not_run_with_the_steps_as_the_fix(self):
+        stopped = LayoutError("no pin", "no_pin_position", "wokwi-x")
+        found, = PerfboardSurfaceKind().findings(PerfboardPlan(None, (), None, stopped, None))
+        self.assertEqual((found.severity, found.code), (COULD_NOT_RUN, "no_pin_position"))
+        self.assertIn("breadboard.md", found.fix)
+
+    def test_a_kept_edit_of_the_surface_is_shown_not_kept_and_the_stopped_plan_says_nothing_of_it(self):
+        project = self.small_board()
+        save(project, LayoutEdits({"perfboard": SurfaceEdits("perfboard", RECORD_ID, (PartEdit("R1", "1", "a1", 0),))}))
+        code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
+        self.assertEqual(json.loads(out)["data"]["edits"], [{"part": "R1", "pin": "1", "hole": "a1", "turn": 0, "kept": None}])
+        project = project_with_a_perfboard({"perfboard": SurfaceEdits("perfboard", RECORD_ID, (PartEdit("R1", "1", "a1", 0),))})
+        code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
+        self.assertEqual(json.loads(out)["data"]["edits"], [{"part": "R1", "pin": "1", "hole": "a1", "turn": 0, "kept": False}])
+
+
+class TheKindTest(unittest.TestCase):
+    def test_it_is_a_kind_of_the_map_and_accepts_a_perfboard_record_only(self):
+        self.assertIs(SURFACE_KINDS["perfboard"], PerfboardSurfaceKind)
+        self.assertTrue(PerfboardSurfaceKind.accepts({"kind": "perfboard"}))
+        self.assertFalse(PerfboardSurfaceKind.accepts({"kind": "module"}))
+
+    def test_surface_of_gives_the_entry_s_ref_else_the_id_as_its_kind(self):
+        edits = LayoutEdits({"perfboard-2": SurfaceEdits("perfboard", RECORD_ID, ())})
+        self.assertEqual(surface_of(edits, "perfboard-2"), SurfaceRef("perfboard-2", "perfboard", RECORD_ID))
+        self.assertEqual(surface_of(edits, "breadboard"), SurfaceRef("breadboard", "breadboard", None))
+
+
+if __name__ == "__main__":
+    unittest.main()

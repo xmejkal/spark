@@ -441,7 +441,9 @@ FORWARDED_CODES = {("check.py", "VendorPinsCheck.call", "result['reason'].code")
                    ("board_emitter.py", "read_inputs", "no_footprint.code"),  # why_no_footprint's or why_wrong_kind's Refusal
                    ("board_emitter.py", "board_file", "code"),  # PART_GAPS: a test pins each code
                    # P935 PR 5: each Stage's code is its ending's Code of build_codes (test_stages pins by identity) or a design error's (the design scan)
-                   ("build_service.py", "findings_of", "stage.code")} | FIRMWARE_FORWARDED
+                   ("build_service.py", "findings_of", "stage.code"),
+                   # P1419: init's refusals pass on each Refusal's code (project_setup's, build_codes), and two designs find_circuit's
+                   ("project_init.py", "refused_answer", "refusal.code"), ("project_init.py", "InitProject._answer", "ambiguous.code")} | FIRMWARE_FORWARDED
 
 
 def dotted(node):

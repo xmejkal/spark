@@ -1,0 +1,170 @@
+[
+ {
+  "file": "scripts/spark/perfboard/pad_lattice_rules.py",
+  "name": "P1523: the bend weight is never added (test_join_weights.TheWeightsTest.test_a_bend_of_weight_0_gives_the_shorter_way_with_more_bends and test_pad_lattice_rules.TheWeightsOfAStepTest.test_a_bend_adds_its_weight_at_the_pad_the_trail_turns_at)",
+  "find": "weight += weights.bend",
+  "replace": "weight += 0"
+ },
+ {
+  "file": "scripts/spark/perfboard/pad_lattice_rules.py",
+  "name": "P1523: beside_trail is never added (test_join_weights.TheWeightsTest.test_a_pad_beside_another_nets_trail_weighs_and_with_weight_0_the_trail_runs_beside_it)",
+  "find": "(weights.beside_trail if tight else 0)",
+  "replace": "0"
+ },
+ {
+  "file": "scripts/spark/perfboard/pad_lattice_rules.py",
+  "name": "P1523: a pin of no point counts as the trail's own net (test_pad_lattice_rules.TheWeightsOfAStepTest.test_a_pad_beside_a_pin_of_no_point_adds_beside_pin)",
+  "find": "return any(net != self.net for net in self.beside_pins.get(cell, ()))",
+  "replace": "return any(net not in (None, self.net) for net in self.beside_pins.get(cell, ()))"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1523: a contact pad of the point counts as another net's (test_pad_lattice_rules.TheWeightsOfAStepTest.test_a_pad_beside_a_contact_pad_of_its_own_point_adds_nothing)",
+  "find": "for node in end_nodes(point):",
+  "replace": "for node in [(hole,) for hole in point.holes]:"
+ },
+ {
+  "file": "scripts/spark/perfboard/pad_lattice_rules.py",
+  "name": "P1523: keeps_apart still lets a pad beside another net in (test_pad_lattice_rules.TheHardRulesTest.test_with_keeps_apart_a_pad_beside_another_nets_trail_or_pin_gives_no_move_and_other_pads_stay and test_join_weights.TheWeightsTest.test_strict_never_enters_a_pad_beside_another_net_and_leaves_no_way_when_the_only_way_is_beside)",
+  "find": "if self.keeps_apart and (tight or beside_pin):",
+  "replace": "if False and (tight or beside_pin):"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1523: the order search ignores the weight, a tie in the connections left open keeps the first order (test_trail_router.TheOrderScoreTest.test_the_order_of_the_lowest_sum_is_kept)",
+  "find": "if best is None or score < best[0]:",
+  "replace": "if best is None or score[0] < best[0][0]:"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1523: a tie keeps the later order (test_trail_router.TheOrderScoreTest.test_a_tie_keeps_the_earlier_order)",
+  "find": "if best is None or score < best[0]:",
+  "replace": "if best is None or score <= best[0]:"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1523: the stop at (0, 0) is dropped (test_trail_router.TheOrderScoreTest.test_a_search_with_no_weights_stops_at_the_first_order_that_joins_all)",
+  "find": "if score == (0, 0):",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1523: the order bound is off (test_trail_router.ThePruneTest.test_the_bound_takes_fewer_states_and_tries_the_same_orders and test_perfboard_numbers.TheWeightedNumbersTest.test_the_states_taken_stay_under_a_tenth_over_what_the_build_saw)",
+  "find": "        if not self.prune or best is None:",
+  "replace": "        if True:"
+ },
+ {
+  "file": "scripts/spark/layout/grid_search.py",
+  "name": "P1523: a bound cuts only a way over it, not one equal to it (test_grid_search.TheBoundTest.test_a_bound_cuts_a_way_equal_to_it_that_a_step_after_the_start_reaches)",
+  "find": "                at = total + rules.heuristic(after)\n                if bound is not None and at >= bound:",
+  "replace": "                at = total + rules.heuristic(after)\n                if bound is not None and at > bound:"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1523: the default search is breadth first (test_perfboard_numbers.TheWeightedNumbersTest.test_one_free_pad_gives_83_10_4_6_on_button_light_and_43_8_8_5_on_xiao and test_perfboard_kind.TheTrailSpacingTest.test_one_free_pad_is_the_default_and_close_leaves_more_tight_pads)",
+  "find": "self.search = search or WeightedTrailSearch()",
+  "replace": "self.search = search or BreadthFirstTrailSearch()"
+ },
+ {
+  "file": "scripts/spark/perfboard/join_weights.py",
+  "name": "P1523: one-free-pad is not the default spacing (test_join_weights.TheDefaultsTest.test_the_three_members_are_close_one_free_pad_and_strict_and_one_free_pad_is_the_default)",
+  "find": "DEFAULT_TRAIL_SPACING = \"one-free-pad\"",
+  "replace": "DEFAULT_TRAIL_SPACING = \"close\""
+ },
+ {
+  "file": "scripts/spark/perfboard/join_weights.py",
+  "name": "P1523: close keeps a beside weight for a pin (test_join_weights.TheDefaultsTest.test_close_weighs_nothing_beside_another_net_and_one_free_pad_weighs_it)",
+  "find": "TrailSpacing(\"close\", JoinWeights(beside_trail=0, beside_pin=0), False)",
+  "replace": "TrailSpacing(\"close\", JoinWeights(beside_trail=0, beside_pin=15), False)"
+ },
+ {
+  "file": "scripts/spark/perfboard/tight_pads.py",
+  "name": "P1523: a tight pair is listed at both trails (test_tight_pads.TheTightPairTest.test_two_trails_side_by_side_are_tight_at_each_middle_pad_and_each_pair_is_listed_at_the_later_trail)",
+  "find": "            if other < index:",
+  "replace": "            if True:"
+ },
+ {
+  "file": "scripts/spark/perfboard/tight_pads.py",
+  "name": "P1523: the count is the pairs, not the pads (test_tight_pads.TheTightPairTest.test_two_trails_side_by_side_are_tight_at_each_middle_pad_and_each_pair_is_listed_at_the_later_trail)",
+  "find": "self.count = sum(len(cells) for cells in tight.values())",
+  "replace": "self.count = len(self.pairs)"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1523: the budget of states never stops a new order (test_trail_router.TheBudgetTest.test_a_spent_budget_stops_new_orders_after_the_first_and_keeps_the_best_so_far and test_an_order_with_a_jumper_is_stopped_by_the_budget_too)",
+  "find": "if best is not None and self.search.expanded - before >= self.budget:",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1523: an order starts after a prefix it does not share (test_trail_router.TheBudgetTest.test_with_the_prefixes_reused_the_answer_is_the_same_and_the_states_fewer and test_perfboard_numbers.TheWeightedNumbersTest.test_the_speed_step_changes_no_trail_the_same_five_with_and_without_reuse_and_prune)",
+  "find": "            if old is not new:\n                break",
+  "replace": "            if False:\n                break"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_planner.py",
+  "name": "P1523: a trail under a part is not found (test_perfboard_kind.TheShowTest.test_a_trail_under_a_part_says_so_by_the_part_s_id_and_one_that_runs_under_none_says_nothing)",
+  "find": "        middle = trail.holes[1:-1]",
+  "replace": "        middle = ()"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_steps.py",
+  "name": "P1523: a step does not name its tight pads (test_perfboard_kind.TheShowTest.test_a_trail_lists_the_tight_pads_it_makes_and_its_step_names_each)",
+  "find": "for hole, beside in join.tight)",
+  "replace": "for hole, beside in ())"
+ },
+ {
+  "file": "scripts/spark/layout/kind_for.py",
+  "name": "P1523: a breadboard ignores --trail-spacing in silence (test_perfboard_kind.TheTrailSpacingTest.test_a_breadboard_refuses_the_flag_by_name_and_does_not_ignore_it)",
+  "find": "    if lacking:",
+  "replace": "    if False:"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1523: the chosen spacing is ignored (test_perfboard_kind.TheTrailSpacingTest.test_strict_gives_another_plan_than_the_default_one_jumper_no_tight_pad_and_its_own_note)",
+  "find": "spacing = chosen[TRAIL_SPACING]",
+  "replace": "spacing = self.spacing"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1523: strict's note counts no jumper (test_perfboard_kind.TheTrailSpacingTest.test_strict_gives_another_plan_than_the_default_one_jumper_no_tight_pad_and_its_own_note)",
+  "find": "wires = sum(1 for join in joins if join.kind == JUMPER)",
+  "replace": "wires = 0"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1523: edit-layout's write step drops the chosen settings (test_perfboard_kind.TheTrailSpacingTest.test_edit_layout_carries_the_flag_in_its_write_and_in_its_show_next_step)",
+  "find": "argv = [\"--project\", str(whole(project)), \"--surface\", edit[\"surface\"]] + kind_for_module.setting_flags(chosen or {})",
+  "replace": "argv = [\"--project\", str(whole(project)), \"--surface\", edit[\"surface\"]]"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1523: edit-layout's show next step drops the chosen settings (test_perfboard_kind.TheTrailSpacingTest.test_edit_layout_carries_the_flag_in_its_write_and_in_its_show_next_step)",
+  "find": "                        + kind_for_module.setting_flags(chosen), words.SHOW_WHY",
+  "replace": "                        + [], words.SHOW_WHY"
+ },
+ {
+  "file": "scripts/spark/layout/grid_search.py",
+  "name": "P1523: the per-search budget stops one state late (test_grid_search.TheBudgetTest.test_a_budget_stops_one_search_and_counts_it_cut_short)",
+  "find": "while heap and (budget is None or taken < budget):",
+  "replace": "while heap and (budget is None or taken <= budget):"
+ },
+ {
+  "file": "scripts/spark/layout/grid_search.py",
+  "name": "P1523: cut_short is never counted (test_grid_search.TheBudgetTest.test_a_budget_stops_one_search_and_counts_it_cut_short)",
+  "find": "self.cut_short += bool(heap) and budget is not None and taken >= budget",
+  "replace": "self.cut_short += 0"
+ },
+ {
+  "file": "scripts/spark/layout/grid_search.py",
+  "name": "P1523: the tie key is ignored for a pushed state (test_grid_search.TheBestPathTest.test_a_tie_goes_to_the_state_pushed_first_by_default_and_to_the_lowest_state_when_the_rules_say_so)",
+  "find": "heapq.heappush(heap, (at, total, rules.tie_key(after, pushed), after))",
+  "replace": "heapq.heappush(heap, (at, total, (pushed,), after))"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1523: a spacing that is not strict also says what it took (test_perfboard_kind.TheTrailSpacingTest.test_only_a_strict_spacing_says_what_it_took_whatever_the_jumpers)",
+  "find": "if not (TRAIL_SPACINGS[self.spacing].keeps_apart and wires):",
+  "replace": "if not wires:"
+ }
+]

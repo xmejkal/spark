@@ -1,0 +1,7 @@
+[
+  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P1490: the server stops serving edit-layout (test_mcp_server.SparkSideTest.test_a_kept_move_is_written_and_show_layout_then_draws_it)", "find": "ALLOW = (\"show-layout\", \"edit-layout\", \"add-surface\", \"make-picture\")", "replace": "ALLOW = (\"show-layout\", \"add-surface\", \"make-picture\")"},
+  {"file": "servers/mcp/spark_mcp/tools.py", "name": "P1490: a write tool says it is read-only (test_mcp_server.SparkSideTest.test_edit_layout_is_listed_with_its_summary_its_arguments_and_write_hints)", "find": "\"readOnlyHint\": effects == {READS}", "replace": "\"readOnlyHint\": READS in effects"},
+  {"file": "servers/mcp/spark_mcp/tools.py", "name": "P1490: a write is not destructive (test_mcp_server.SparkSideTest.test_the_hints_and_the_visibility_follow_the_effect_words)", "find": "bool(effects & {WRITES, DELETES})", "replace": "DELETES in effects"},
+  {"file": "servers/mcp/spark_mcp/tools.py", "name": "P1490: a write tool is visible to the App too (test_mcp_server.SparkSideTest.test_a_tool_that_is_not_read_only_is_for_the_model_only_and_a_read_is_not_restricted)", "find": "return None if set(effects) == {READS} else [\"model\"]", "replace": "return None"},
+  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P1490: every served tool links the App (test_mcp_server.SparkSideTest.test_edit_layout_is_listed_with_its_summary_its_arguments_and_write_hints)", "find": "if row[\"op\"] in APP_FOR:", "replace": "if row[\"op\"] in ALLOW:"}
+]

@@ -382,6 +382,25 @@
    "network": false
   },
   {
+   "key": "op:make-picture",
+   "op": "make-picture",
+   "area": "sourcing",
+   "summary": "one part's picture from spark's picture makers, an SVG in mm. It reads the record (PART) or the family (--family). It holds the pins to the holes as the build does. It writes nothing",
+   "effects": [],
+   "data_keys": [
+    "svg",
+    "view_box",
+    "pins",
+    "pins_on_holes",
+    "made_by",
+    "likeness",
+    "credit",
+    "declines",
+    "families"
+   ],
+   "network": false
+  },
+  {
    "key": "op:read",
    "op": "read",
    "area": "sourcing",
@@ -747,6 +766,25 @@
    "network": false
   },
   {
+   "key": "op:init-project",
+   "op": "init-project",
+   "area": "build",
+   "summary": "Create the files every check and reviewer needs, with nothing guessed.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "project",
+    "board",
+    "rails",
+    "unanswered",
+    "written",
+    "would_write",
+    "dry_run"
+   ],
+   "network": false
+  },
+  {
    "key": "op:check-design",
    "op": "check-design",
    "area": "checks",
@@ -798,6 +836,21 @@
     "scene",
     "edit",
     "changed",
+    "tell",
+    "written"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:add-surface",
+   "op": "add-surface",
+   "area": "layout",
+   "summary": "add a board of holes to the project's layout record as a surface, from the id of its part record: run with --dry-run first, its next is the exact write (P1500)",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "surface",
     "tell",
     "written"
    ],

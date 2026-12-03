@@ -1,0 +1,69 @@
+"""
+The scene of a layout as data (P1499, moved from the breadboard's `BreadboardJsonScene`): `JsonScene` writes one planned
+layout as the dict of `surface_kind.SCHEMA`, schema 1, for `show-layout`. It knows no kind of board: the kind hands in
+the surface's `{id, kind, record}`, the layout as a `SceneLayout`, the steps, the step that puts each pin in, and the
+point of a hole in the picture's units. It imports the layout's `surface_kind` only, so every kind uses it.
+"""
+
+import collections
+
+from spark.layout import surface_kind
+
+# --- MVP ---
+#: Value: the layout shape the scene reads. `surface` holds the `holes` (each with `name` and `group`, and the point
+#: `JsonScene.point` gives); `parts` are each `id`, `rotate`, `holes` {pin: hole} and `covered` (the holes under the
+#: body); `joins` are each `kind`, `holes`, `ends` and `step`, and optionally `tight`.
+SceneLayout = collections.namedtuple("SceneLayout", "surface parts joins")
+
+
+class JsonScene:
+    """
+    Renderer: one planned layout as the scene of schema 1. `render(surface, layout, steps, put_in, all_holes)` gives the
+    dict: with a layout of None (the plan stopped), `holes`, `parts` and `joins` are None. Only the holes a pin or a
+    join takes unless `all_holes`, which lists every hole and marks each hole under a body {"part": ID, "body": true}
+    (P1237 L2). `point(hole)` gives a hole's [x, y]; `put_in` is {(part id, pin): the number of the step that puts it in},
+    a pin of None for a step that puts in every pin of the part.
+    """
+
+    def __init__(self, point):
+        self.point = point
+
+    def render(self, surface, layout, steps, put_in, all_holes=False):
+        data = {"schema": surface_kind.SCHEMA, "surface": surface, "surfaces": [], "holes": None, "parts": None,
+                "joins": None, "steps": [{"number": step.number, "words": step.words} for step in steps.numbered()]}
+        if layout:
+            data.update(self._layout(layout, put_in, all_holes))
+        return data
+
+    @staticmethod
+    def _join(join):
+        """One join as data. A join with a `tight` (a perfboard's, P1523) lists its pairs, each the join's pad `hole` and the
+        other net's pad `beside_hole`; a join with none has no such key."""
+        data = {"kind": join.kind, "holes": [hole.name for hole in join.holes], "ends": list(join.ends), "step": join.step}
+        if getattr(join, "tight", None) is not None:
+            data["tight"] = [{"hole": hole.name, "beside_hole": beside.name} for hole, beside in join.tight]
+        return data
+
+    def _layout(self, layout, put_in, all_holes):
+        """The holes, parts and joins of one layout: a part's pins first claim their holes, then with `all_holes` the
+        holes under each body, then each join's."""
+        taken = {}
+        for part in layout.parts:
+            taken.update({hole.name: {"part": part.id} for hole in part.holes.values()})
+        for part in layout.parts if all_holes else ():
+            for hole in part.covered:
+                taken.setdefault(hole.name, {"part": part.id, "body": True})
+        for join in layout.joins:
+            for hole in join.holes:
+                taken.setdefault(hole.name, {"join": join.step})
+        holes = [{"name": hole.name, "group": hole.group, "at": self.point(hole), "taken_by": taken.get(hole.name)}
+                 for hole in layout.surface.holes if all_holes or hole.name in taken]
+        parts = []
+        for part in layout.parts:
+            pins = [{"pin": pin, "hole": hole.name, "step": put_in.get((part.id, pin), put_in.get((part.id, None)))}
+                    for pin, hole in part.holes.items()]
+            numbers = [number for (id_, _), number in put_in.items() if id_ == part.id]
+            parts.append({"id": part.id, "step": min(numbers, default=None), "turn": part.rotate, "pins": pins})
+        joins = [self._join(join) for join in layout.joins]
+        return {"holes": holes, "parts": parts, "joins": joins}
+# --- end MVP ---

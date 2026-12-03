@@ -29,10 +29,12 @@ from spark import operation_catalogue  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
 from spark.layout import layout_operations, surface_kind  # noqa: E402
-from spark.layout.kind_for import kind_for  # noqa: E402
+from spark.layout.kind_for import kind_for, surface_of  # noqa: E402
+from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
+from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
-from spark.layout.surface_kind import SurfaceKind  # noqa: E402
+from spark.layout.surface_kind import SurfaceKind, SurfaceRef  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
@@ -78,7 +80,7 @@ class FakeKind(SurfaceKind):
     def __init__(self, findings=(), notes=()):
         self.given_findings, self.given_notes, self.asked = list(findings), list(notes), []
 
-    def read(self, project):
+    def read(self, project, surface):
         return "read"
 
     def plan(self, project, read, edits=None):
@@ -135,7 +137,7 @@ class TheOperationTest(unittest.TestCase):
         self.assertIs(ShowLayout().data_schema(), surface_kind.SCENE_SCHEMA)
         self.assertIs(operation_catalogue.CATALOGUE["show-layout"], ShowLayout)
         # P1237 L3: the table gains edit-layout, which test_operation_catalogue asks of every Operation
-        self.assertEqual(layout_operations.OPERATIONS, {"show-layout": ShowLayout, "edit-layout": EditLayout})
+        self.assertEqual(layout_operations.OPERATIONS, {"show-layout": ShowLayout, "edit-layout": EditLayout, "add-surface": AddSurface})
 
 
 class TheTextViewWhenItStopsTest(unittest.TestCase):
@@ -290,18 +292,35 @@ class TheBreadboardThroughTheCliTest(unittest.TestCase):
         envelope = json.loads(out)
         self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (2, ["unknown_surface"]))
 
-    def test_the_breadboard_reads_the_record_with_the_top_s_kinds(self):
-        # the review of #2031: the breadboard cannot import kind_for, so its map of the record's kinds is pinned to the top's
+    def test_a_record_entry_of_another_kind_does_not_stop_the_breadboard_build(self):
+        # P1499: the breadboard cannot import kind_for, so it reads the record without a map of kinds and keeps to its entry
         from spark.breadboard import planned_layout
-        from spark.layout import kind_for as kind_for_module
-        self.assertEqual(planned_layout.RECORD_KINDS,
-                         {surface: kind.name for surface, kind in kind_for_module.SURFACE_KINDS.items()})
+        project = Path(tempfile.mkdtemp())
+        (project / ".spark").mkdir()
+        (project / ".spark" / "layout-edits.json").write_text(json.dumps({"schema": 1, "surfaces": {
+            "perfboard-2": {"kind": "perfboard", "record": "a-board", "parts": []}}}))
+        self.assertEqual(planned_layout.read_edits(project).surfaces["perfboard-2"].kind, "perfboard")
+
+    def test_the_top_reads_the_kind_of_a_surface_id_from_the_record_else_the_id(self):
+        edits = LayoutEdits({"perfboard-2": SurfaceEdits("perfboard", "a-board", ())})
+        self.assertEqual(surface_of(edits, "perfboard-2"), SurfaceRef("perfboard-2", "perfboard", "a-board"))
+        self.assertEqual(surface_of(edits, "breadboard"), SurfaceRef("breadboard", "breadboard", None))
+        self.assertEqual(surface_of(LayoutEdits({}), "perfboard"), SurfaceRef("perfboard", "perfboard", None))
+
+    def test_the_top_refuses_an_entry_of_a_kind_it_has_not_in_its_map(self):
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "button-light", project)
+        (project / ".spark").mkdir()
+        (project / ".spark" / "layout-edits.json").write_text(json.dumps({"schema": 1, "surfaces": {
+            "perfboard-2": {"kind": "stripboard", "record": None, "parts": []}}}))
+        code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard-2", "--json"])
+        self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "layout_record_unreadable"))
 
     def test_kind_for_gives_the_breadboard_and_refuses_another_id(self):
         self.assertEqual(kind_for("breadboard").name, "breadboard")
         with self.assertRaises(Exception) as raised:
-            kind_for("perfboard")
-        self.assertEqual((raised.exception.code, raised.exception.fix), ("unknown_surface", "give --surface one of: breadboard"))
+            kind_for("stripboard")
+        self.assertEqual((raised.exception.code, raised.exception.fix), ("unknown_surface", "give --surface one of: breadboard, perfboard"))
 
 
 if __name__ == "__main__":

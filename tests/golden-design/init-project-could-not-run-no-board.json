@@ -1,0 +1,3 @@
+{"envelope":1,"tool":"init-project","op":"init-project","status":"could-not-run","data":null,"problems":[],"unchecked":[{"code":"unknown_board","sentence":"no board called 'no-such-board'. Available: firebeetle2-esp32s3, xiao-esp32-c6","fix":"give --board one of the boards that the sentence lists, then run init_project.py again"}],"next":[],"truncated":null}
+--- stderr ---
+no board called 'no-such-board'. Available: firebeetle2-esp32s3, xiao-esp32-c6

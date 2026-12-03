@@ -24,17 +24,19 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import drawing, drawing_match, planned_layout, wiring_steps  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
-from spark.breadboard.json_scene import BreadboardJsonScene  # noqa: E402
+from spark.breadboard.breadboard_json_scene import BreadboardJsonScene  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.layout import surface_kind  # noqa: E402
 from spark.layout.layout_codes import NOT_JOINED  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, PartEdit  # noqa: E402
+from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from test_breadboard_keep import (BUTTON_ONLY, FULL, PITCH_PX, build, change_requirements, diagram, edit, holes_of,  # noqa: E402
                                   keep_edits, move, new_project)
 from test_breadboard_match import moved  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
+BREADBOARD_REF = SurfaceRef("breadboard", "breadboard", None)
 
 
 def in_store():
@@ -45,7 +47,7 @@ def shown(project, all_holes=False, svg=False, kind=None):
     """(scene, findings, notes) of the breadboard's kind on `project`, in an empty store."""
     kind = kind or BreadboardSurfaceKind()
     with in_store():
-        read = kind.read(project)
+        read = kind.read(project, BREADBOARD_REF)
         plan = kind.plan(project, read)
         return kind.scene(read, plan, all_holes, svg), kind.findings(plan), kind.notes(plan)
 
@@ -139,9 +141,9 @@ class TheSceneTest(unittest.TestCase):
         self.assertTrue(all(join["kind"] == "jumper" and 1 <= len(join["ends"]) <= 2 for join in self.taken["joins"]))
 
     def test_each_pin_carries_the_step_that_puts_it_in(self):
-        # P1464: a resistor's legs go in at two steps, so its pins carry two; every other part's pins carry its own
+        # P1503: a resistor's legs go in together, at one step, so both its pins carry it (P1464 had two steps)
         pins = {part["id"]: {pin["pin"]: pin["step"] for pin in part["pins"]} for part in self.taken["parts"]}
-        self.assertEqual(pins["R1"], {"1": 4, "2": 10})
+        self.assertEqual(pins["R1"], {"1": 4, "2": 4})
         for part in self.taken["parts"]:
             if part["id"] != "R1":
                 self.assertEqual(set(pins[part["id"]].values()), {part["step"]}, part["id"])
@@ -164,11 +166,11 @@ class TheFindingsTest(unittest.TestCase):
         from the points, as `plan_once` checks it."""
         kind = BreadboardSurfaceKind()
         with in_store():
-            read = kind.read(self.project)
+            read = kind.read(self.project, BREADBOARD_REF)
             if stopped:
                 return read, planned_layout.PlannedLayout(None, stopped, [])
             _, catalog = planned_layout.load_drawing_inputs(read)
-            differs = drawing_match.DrawnNets(layout, layout.geometry).differences(read.steps.points, catalog)
+            differs = drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(read.steps.points, catalog)
         return read, planned_layout.PlannedLayout(layout, None, [], layout, differs)
 
     def test_no_hole_left_is_a_problem_and_its_layout_keys_are_null(self):
@@ -225,7 +227,7 @@ class TheRefusedEditsTest(unittest.TestCase):
         keep_edits(project, ("TactileButton", "1.l", "50t.e", 90), ("LedRed5mm", "A", "50t.e", 0))
         kind = BreadboardSurfaceKind()
         with in_store():
-            plan = kind.plan(project, kind.read(project))
+            plan = kind.plan(project, kind.read(project, BREADBOARD_REF))
         refused = kind.refused_edits(plan)
         self.assertEqual(list(refused), ["LedRed5mm"])
         self.assertEqual((refused["LedRed5mm"].severity, refused["LedRed5mm"].code, refused["LedRed5mm"].fix),
@@ -240,7 +242,7 @@ class TheRefusedEditsTest(unittest.TestCase):
         (project / ".spark" / "layout-edits.json").write_text("[]")
         kind = BreadboardSurfaceKind()
         with in_store(), self.assertRaises(SparkError) as raised:
-            kind.plan(project, kind.read(project))
+            kind.plan(project, kind.read(project, BREADBOARD_REF))
         self.assertEqual((raised.exception.code, raised.exception.status), ("layout_record_unreadable", outcomes.COULD_NOT_RUN))
         self.assertEqual(raised.exception.fix, "move .spark/layout-edits.json aside, and spark plans without your edits: "
                          ".spark/layout-edits.json is no object")
@@ -250,7 +252,7 @@ class TheRefusedEditsTest(unittest.TestCase):
         kind = BreadboardSurfaceKind()
         edits = LayoutEdits({}).with_part("breadboard", "breadboard", PartEdit("TactileButton", "1.l", "50t.e", 90))
         with in_store():
-            plan = kind.plan(project, kind.read(project), edits)
+            plan = kind.plan(project, kind.read(project, BREADBOARD_REF), edits)
         self.assertEqual(plan.edits, (PartEdit("TactileButton", "1.l", "50t.e", 90),))
         self.assertEqual(kind.refused_edits(plan), {})
 

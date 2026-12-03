@@ -153,7 +153,7 @@ class WithNeedsInGit(WithNeeds):
         self.addCleanup(patcher.stop)
 
     def brief_step(self, project):
-        return {"op": "init_project", "argv": ["--project", str(project.absolute()), "--answers", ANSWERS_PLACEHOLDER],
+        return {"op": "init-project", "argv": ["--project", str(project.absolute()), "--answers", ANSWERS_PLACEHOLDER],
                 "why": BRIEF_WHY, "effects": ["reads", "runs", "writes"], "needs_yes": True,
                 "env": {"SPARK_HOME": str(Path(os.environ["SPARK_HOME"]).resolve())}}
 
@@ -173,7 +173,7 @@ class ADroppedNeedTest(WithNeedsInGit):
                                                         "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None,
                                                         "design_checks": None})
         self.assertEqual(said["next"], [self.brief_step(project)])
-        self.assertTrue(now_line(project).endswith(" [next: init_project, needs you]"), now_line(project))  # P1035 review: needs_yes too
+        self.assertTrue(now_line(project).endswith(" [next: init-project, needs you]"), now_line(project))  # P1035 review: needs_yes too
 
     def test_a_stale_idea_with_a_goal_and_no_need_left_is_still_now(self):
         project = self.reviewed_project(NEEDS[:1])  # P1142: only an ok idea gives way to the needs

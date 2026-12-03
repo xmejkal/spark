@@ -15,17 +15,18 @@ from spark.core.events import TerminalReporter
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import REQUIRED, SVG_KEY, McpRunPolicy
-from spark_mcp.tools import hints_of
+from spark_mcp.policy import REQUIRED, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy
+from spark_mcp.tools import hints_of, visibility_of
 
-#: The Operations this server serves, by name. P1394 widens the server by editing this one tuple.
-ALLOW = ("show-layout",)
+#: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
+#: gets APP_FOR and APP_SAYS.
+ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture")
 #: The App that draws an Operation's answer, by Operation: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
 #: server edits both and nothing else.
 APP_FOR = {"show-layout": "ui://spark/viewer.html"}
 #: What each App does, as a fact for Claude, by Operation. It is appended to the tool's description and put before the
 #: text of a call that the App drew, because Claude reads only those.
-APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the person, drawn from the sheet's breadboard.svg, and plays its steps."}
+APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps."}
 APP_URI = APP_FOR["show-layout"]
 APP_MIME = "text/html;profile=mcp-app"
 #: The App's one committed file (`bun screens/build_app.ts` writes it): a person with no bun still serves it.
@@ -63,23 +64,52 @@ def listed():
         schema = {"type": "object", "properties": McpRunPolicy.listed_schema(row["arguments"]), "additionalProperties": False, "required": list(REQUIRED)}
         says = " " + APP_SAYS[row["op"]] if row["op"] in APP_SAYS else ""
         tool = {"name": row["op"], "description": row["summary"] + says, "inputSchema": schema, "annotations": hints_of(classes[row["op"]].effects)}
+        ui = {}
         if row["op"] in APP_FOR:
-            tool["_meta"] = {"ui": {"resourceUri": APP_FOR[row["op"]]}}
+            ui["resourceUri"] = APP_FOR[row["op"]]
+        visibility = visibility_of(classes[row["op"]].effects)
+        if visibility:
+            ui["visibility"] = visibility
+        if ui:
+            tool["_meta"] = {"ui": ui}
         tools.append(tool)
     return tools
 
 
-def _for_claude(envelope):
-    """The envelope without `data.svg` (SVG_KEY, 20 to 66 KB): the text Claude reads."""
+def _for_claude(envelope, app_draws=True, operation=None, arguments=None):
+    """The envelope as Claude reads it. One that an App draws (`app_draws`, the Operation is in APP_FOR) loses `data.svg` (SVG_KEY, 20 to 124 KB): the
+    App shows it. Any other keeps its picture in the text, up to SVG_TEXT_MAX_BYTES, else `_capped` says why and what next."""
     data = envelope.get("data")
     if not isinstance(data, dict):
         return envelope
+    if not app_draws:
+        return _capped(envelope, data, operation, arguments or {})
     return dict(envelope, data={key: value for key, value in data.items() if key != SVG_KEY})
 
 
+def _capped(envelope, data, operation, arguments):
+    """`envelope` with `data.svg` null when the picture is more than SVG_TEXT_MAX_BYTES of UTF-8: a decline of this server's in
+    `data.declines`, and, when the Operation says its code (`oversize_code`), the status `problems` with one problem of that code.
+    The next steps are the Operation's own (`oversize_steps(arguments)`); this server words none of them."""
+    svg = data.get(SVG_KEY)
+    size = len(svg.encode("utf-8")) if isinstance(svg, str) else 0
+    if size <= SVG_TEXT_MAX_BYTES:
+        return envelope
+    reason = "the picture is %d bytes, more than the %d that Claude's text carries" % (size, SVG_TEXT_MAX_BYTES)
+    steps = list(operation.oversize_steps(arguments)) if hasattr(operation, "oversize_steps") else []
+    declines = list(data.get("declines") or []) + [{"maker": TOOL, "reason": reason, "missing": steps}]
+    capped = dict(envelope, data=dict(data, svg=None, declines=declines))
+    code = getattr(operation, "oversize_code", None)
+    if code is None:
+        return capped
+    problem = {"subject": None, "sentence": reason, "fix": steps[0] if steps else None, "code": code}
+    return dict(capped, status=outcomes.PROBLEMS, problems=list(envelope.get("problems") or []) + [problem])
+
+
 def result_of(name, given):
-    """(the texts for Claude, the full envelope for the App, is_error) of one call. The texts are the envelope without
-    `data.svg`, and before it the App's sentence (APP_SAYS) when the envelope carries the picture; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
+    """(the texts for Claude, the envelope for `structured_content`, is_error) of one call. For an Operation that an App draws the
+    texts are the envelope without `data.svg` and the envelope is whole, for the App. For any other the text and the envelope are
+    one, capped (`_capped`): no picture over SVG_TEXT_MAX_BYTES leaves the server. Before the text the App's sentence (APP_SAYS) when the envelope carries the picture; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
     is true on could-not-run. A call with no absolute project is refused with a fix by the policy, before any run."""
     served = runner()
     answer = served.run(name, served.policy.values_for(name, {} if given is None else given))
@@ -87,10 +117,12 @@ def result_of(name, given):
         print(line, file=sys.stderr)
     envelope = answer.envelope
     data = envelope.get("data")
-    drawn = (name in APP_SAYS and isinstance(data, dict) and isinstance(data.get(SVG_KEY), str)
+    drawn = (name in APP_FOR and isinstance(data, dict) and isinstance(data.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)
-    texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(_for_claude(envelope))]
-    return texts, envelope, envelope["status"] == outcomes.COULD_NOT_RUN
+    app = name in APP_FOR
+    claude = _for_claude(envelope, app, served.registry.get(name), {} if given is None else given)
+    texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(claude)]
+    return texts, envelope if app else claude, envelope["status"] == outcomes.COULD_NOT_RUN
 
 
 def app_html(uri, bundle=APP_HTML):

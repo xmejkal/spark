@@ -1,0 +1,32 @@
+[
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1524: the back box starts at the front's left (test_svg_perfboard.TheFaceBoxTest.test_the_back_box_starts_where_the_front_box_ends_with_the_same_size)",
+  "find": "return (round_px(face.left - self.MARGIN_PX), -top,",
+  "replace": "return (round_px(-self.MARGIN_PX), -top,"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1524: no face box is written (test_svg_perfboard.TheFaceBoxTest.test_each_face_group_carries_a_box_of_four_numbers)",
+  "find": "DATA_BOX: \" \".join(str(number) for number in self.face_box(surface, face)),",
+  "replace": "\"data-none\": \"0\","
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1524: the face box leaves out the label row (test_svg_perfboard.TheFaceBoxTest.test_each_body_hole_and_label_lies_inside_its_own_box)",
+  "find": "-top, round_px(width + 2 * self.MARGIN_PX)",
+  "replace": "-self.MARGIN_PX, round_px(width + 2 * self.MARGIN_PX)"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1524: the whole box is one face wide (test_svg_perfboard.TheFaceBoxTest.test_the_two_boxes_side_by_side_are_the_root_s_view_box)",
+  "find": "return (left, top, round_px(2 * width), height)",
+  "replace": "return (left, top, round_px(width), height)"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1524: a face group has no name for a screen reader (test_svg_perfboard.TheFaceBoxTest.test_each_face_group_is_a_group_named_by_its_visible_label)",
+  "find": "\"role\": \"group\", \"aria-label\": LABELS[face.name]})",
+  "replace": "\"role\": \"group\"})"
+ }
+]
