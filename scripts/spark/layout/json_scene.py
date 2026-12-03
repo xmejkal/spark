@@ -12,7 +12,7 @@ from spark.layout import surface_kind
 # --- MVP ---
 #: Value: the layout shape the scene reads. `surface` holds the `holes` (each with `name` and `group`, and the point
 #: `JsonScene.point` gives); `parts` are each `id`, `rotate`, `holes` {pin: hole} and `covered` (the holes under the
-#: body); `joins` are each `kind`, `holes`, `ends` and `step`.
+#: body); `joins` are each `kind`, `holes`, `ends` and `step`, and optionally `tight`.
 SceneLayout = collections.namedtuple("SceneLayout", "surface parts joins")
 
 
@@ -35,6 +35,15 @@ class JsonScene:
             data.update(self._layout(layout, put_in, all_holes))
         return data
 
+    @staticmethod
+    def _join(join):
+        """One join as data. A join with a `tight` (a perfboard's, P1523) lists its pairs, each the join's pad `hole` and the
+        other net's pad `beside_hole`; a join with none has no such key."""
+        data = {"kind": join.kind, "holes": [hole.name for hole in join.holes], "ends": list(join.ends), "step": join.step}
+        if getattr(join, "tight", None) is not None:
+            data["tight"] = [{"hole": hole.name, "beside_hole": beside.name} for hole, beside in join.tight]
+        return data
+
     def _layout(self, layout, put_in, all_holes):
         """The holes, parts and joins of one layout: a part's pins first claim their holes, then with `all_holes` the
         holes under each body, then each join's."""
@@ -55,7 +64,6 @@ class JsonScene:
                     for pin, hole in part.holes.items()]
             numbers = [number for (id_, _), number in put_in.items() if id_ == part.id]
             parts.append({"id": part.id, "step": min(numbers, default=None), "turn": part.rotate, "pins": pins})
-        joins = [{"kind": join.kind, "holes": [hole.name for hole in join.holes], "ends": list(join.ends),
-                  "step": join.step} for join in layout.joins]
+        joins = [self._join(join) for join in layout.joins]
         return {"holes": holes, "parts": parts, "joins": joins}
 # --- end MVP ---

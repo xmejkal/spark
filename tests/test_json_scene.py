@@ -47,6 +47,15 @@ class TheSceneTest(unittest.TestCase):
         self.assertEqual((data["schema"], data["surface"]), (1, SURFACE))
         self.assertEqual(data["steps"], [{"number": 1, "words": "put the part in"}, {"number": 2, "words": "join it"}])
 
+    def test_a_join_with_tight_pairs_lists_them_and_a_join_with_none_has_no_such_key(self):
+        """P1523: the optional `tight` of a join, as `contacts` is optional of a wanted one."""
+        tight = collections.namedtuple("Tight", "kind holes ends step tight")
+        layout = SceneLayout(LAYOUT.surface, LAYOUT.parts, [tight("trail", [C], ["R1.2"], 2, ((B, A),)), tight("jumper", [A, C], ["R1.1"], 3, ())])
+        joins = render(layout)["joins"]
+        self.assertEqual(joins[0]["tight"], [{"hole": "a2", "beside_hole": "a1"}])
+        self.assertEqual(joins[1]["tight"], [])
+        self.assertNotIn("tight", render()["joins"][0])
+
     def test_a_plan_that_stopped_has_no_holes_no_parts_and_no_joins(self):
         data = render(None)
         self.assertEqual((data["holes"], data["parts"], data["joins"], len(data["steps"])), (None, None, None, 2))

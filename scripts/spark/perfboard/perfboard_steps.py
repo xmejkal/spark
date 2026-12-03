@@ -9,6 +9,13 @@ from spark.layout.joins import BARE_WIRE, JUMPER
 from spark.perfboard import perfboard_codes as words
 
 # --- MVP ---
+def name_numbers(numbers):
+    """A list of step numbers in words: "step 7", "steps 7 and 9", "steps 7, 8 and 9"."""
+    listed = [str(number) for number in numbers]
+    text = listed[0] if len(listed) == 1 else words.LIST_JOIN.join(listed[:-1]) + words.LIST_LAST + listed[-1]
+    return (words.STEP_ONE_WORD if len(listed) == 1 else words.STEPS_WORD), text
+
+
 def name_pads(holes):
     """The pads of `holes` in words (P1529): a line of three or more neighbouring pads as "a1 to n1", the others by name,
     "pads" once, ", " between and " and " before the last, and "pad" for one: "pads a1 to n1 and a10 to r10". The direction,
@@ -58,7 +65,12 @@ class PerfboardSteps:
                  if (here.cell[0] - before.cell[0], here.cell[1] - before.cell[1]) != (after.cell[0] - here.cell[0], after.cell[1] - here.cell[1])]
         text = words.TRAIL_STEP % (holes[0].name, join.ends[0], holes[-1].name, join.ends[-1],
                                    words.TRAIL_TURNS % ", ".join(turns) if turns else "")
-        return text + (words.BARE_WIRE_STEP if join.kind == BARE_WIRE else "")
+        text += words.BARE_WIRE_STEP if join.kind == BARE_WIRE else ""
+        return text + "".join(words.TIGHT_PAD_STEP % (hole.name, self._net_of(beside), beside.name) for hole, beside in join.tight)
+
+    def _net_of(self, hole):
+        """The name of the end that the trail through `hole` meets: the end the words call that trail by."""
+        return next(join.ends[-1] for join in self.trails if hole in join.holes[1:-1])
 
     def put_in(self):
         return {(part.id, None): number for number, part in enumerate(self.parts, 2)}

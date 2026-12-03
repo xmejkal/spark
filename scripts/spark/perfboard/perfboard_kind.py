@@ -20,9 +20,10 @@ from spark.layout.layout_edits import read_layout_edits
 from spark.layout.surface_kind import SurfaceKind
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.perfboard_planner import PerfboardPlanner
-from spark.perfboard.perfboard_steps import PerfboardSteps
+from spark.perfboard.perfboard_steps import PerfboardSteps, name_numbers
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker
 from spark.perfboard.svg_perfboard import SvgPerfboardDiagram, colour_assumption
+from spark.perfboard.tight_pads import TightPads
 from spark.sourcing import part_records
 
 # --- MVP ---
@@ -107,7 +108,16 @@ class PerfboardSurfaceKind(SurfaceKind):
                 for edit in plan.edits}
 
     def notes(self, plan):
-        return []
+        """One note, `tight_pads`, when the trails leave a tight pad: how many, and the steps whose words name them (P1523)."""
+        if not plan.layout:
+            return []
+        tight = TightPads(plan.layout.joins)
+        if not tight.count:
+            return []
+        steps = tight.steps_of([join.step for join in plan.layout.joins])
+        kind, listed = name_numbers(steps)
+        noun = words.PAD_WORD if tight.count == 1 else words.PADS_WORD
+        return [{"subject": plan.read.ref.id, "code": words.TIGHT_PADS_CODE, "sentence": words.TIGHT_PADS_NOTE % (tight.count, noun, kind, listed)}]
 
     def assumptions(self, plan):
         """The area's fixed assumptions, and one more when the board is drawn in the default look (`colour_assumption`)."""

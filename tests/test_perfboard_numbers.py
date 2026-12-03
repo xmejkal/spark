@@ -82,7 +82,9 @@ class TodaysRouterTest(unittest.TestCase):
 
     def test_button_light_xiao_gives_todays_numbers(self):
         numbers = RoutedProject("button-light-xiao", todays_router()).numbers
-        self.assertEqual((numbers.length, numbers.bends, numbers.tight, numbers.beside_pin, numbers.jumpers), (56, 21, 14, 15, 0))
+        # The spike counted 14 tight pads here: one pad where a branch meets its trail lay tight to another net's and was counted in
+        # both trails. `TightPads` counts each pad once, 13, and button-light's 28 holds because no branch meets a pad that is tight.
+        self.assertEqual((numbers.length, numbers.bends, numbers.tight, numbers.beside_pin, numbers.jumpers), (56, 21, 13, 15, 0))
 
 
 def weighted_router(spacing="one-free-pad"):
@@ -106,7 +108,7 @@ class TheWeightedPassLinesTest(unittest.TestCase):
         routed = RoutedProject("button-light-xiao", weighted_router())
         numbers = routed.numbers
         self.assertEqual((len(routed.trails), routed.connections, numbers.jumpers, routed.differences), (5, 5, 0, []))
-        self.assertLessEqual((numbers.bends, numbers.tight, numbers.beside_pin), (21, 14, 15))
+        self.assertLessEqual((numbers.bends, numbers.tight, numbers.beside_pin), (21, 13, 15))
 
 
 class TheWeightedNumbersTest(unittest.TestCase):

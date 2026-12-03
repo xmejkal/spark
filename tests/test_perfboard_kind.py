@@ -147,15 +147,26 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(steps[5]["words"], "Solder a trail on the back face from pad c12 (TactileButton B) to pad o10 (board GND), "
                                             "turning at pads o12. Lay a tinned wire under it.")
 
+    def test_a_trail_lists_the_tight_pads_it_makes_and_its_step_names_each(self):
+        joins = {join["step"]: join for join in self.data["joins"]}
+        self.assertEqual([joins[step]["tight"] for step in (6, 7, 9)], [[], [], []])
+        self.assertEqual(joins[8]["tight"], [{"hole": "d11", "beside_hole": "d12"}])
+        self.assertEqual(joins[10]["tight"], [{"hole": "d14", "beside_hole": "d15"}])
+        steps = {step["number"]: step["words"] for step in self.data["steps"]}
+        self.assertTrue(steps[8].endswith(" Pad d11 sits next to the board GND trail at d12: solder it small and check for a bridge."))
+        self.assertTrue(steps[10].endswith(" Pad d14 sits next to the TactileButton B trail at d15: solder it small and check for a bridge."))
+        self.assertNotIn("sits next to", steps[6] + steps[7] + steps[9])
+
     def test_the_scene_meets_the_schema_and_lists_the_other_surface(self):
         self.assertEqual(schema_errors(self.data, surface_kind.SCENE_SCHEMA), [])
         self.assertEqual(self.data["surfaces"], ["breadboard"])
 
-    def test_there_is_no_note_and_the_assumptions_are_six(self):
-        self.assertNotIn("notes", self.envelope)
+    def test_the_one_note_names_the_tight_pads_and_the_assumptions_are_six(self):
+        self.assertEqual(self.envelope["notes"], [{"subject": "perfboard", "code": "tight_pads", "sentence":
+                         "4 tight pads, in steps 8 and 10: each step names the pad to solder small and check for a bridge."}])
         self.assertEqual(len(self.envelope["assumptions"]), 6)
         self.assertIn("a body's size is its drawing's box", self.envelope["assumptions"][3])
-        self.assertIn("a trail may run beside a pad of another point", self.envelope["assumptions"][4])
+        self.assertIn("a trail keeps one free pad from another net's trail where it can", self.envelope["assumptions"][4])
         self.assertIn("a longer trail, and every ground, power or unknown trail, is a bare wire", self.envelope["assumptions"][5])
 
     def test_the_text_view_lists_each_part_on_its_pads_and_each_trail(self):

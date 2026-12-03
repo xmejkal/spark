@@ -17,6 +17,7 @@ from spark.layout.surface import HoleLedger
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.perfboard_surface import PITCH_PX
 from spark.perfboard.point_pads import PointPadsBuilder
+from spark.perfboard.tight_pads import TightPads
 from spark.perfboard.trail_router import JumperFallback, PadLatticeJoinRouter
 
 # --- MVP ---
@@ -118,5 +119,8 @@ class PerfboardPlanner:
         builder = PointPadsBuilder(geometry, catalog)
         wanted = builder.points(points, placed)
         trails = self.router.route(wanted, builder.ledger(surface, placed))
-        return tuple(trail._replace(step=len(placed) + 1 + number) for number, trail in enumerate(trails, 1))
+        numbered = [trail._replace(step=len(placed) + 1 + number) for number, trail in enumerate(trails, 1)]
+        tight = TightPads(numbered)
+        return tuple(trail._replace(tight=tuple((pair.hole, pair.beside) for pair in tight.of(index)))
+                     for index, trail in enumerate(numbered))
 # --- end MVP ---

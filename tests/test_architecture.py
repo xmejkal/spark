@@ -828,7 +828,7 @@ class ThePerfboardAreaTest(unittest.TestCase):
     them to the layout's library. Only `layout.kind_for` imports it, and the breadboard never does."""
     PERFBOARD = ROOT / "scripts" / "spark" / "perfboard"
     MODULES = ["join_weights", "pad_lattice_rules", "perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps",
-               "perfboard_surface", "point_pads", "svg_perfboard", "trail_router", "trail_search"]
+               "perfboard_surface", "point_pads", "svg_perfboard", "tight_pads", "trail_router", "trail_search"]
 
     def modules_importing_perfboard(self):
         spark = ROOT / "scripts" / "spark"

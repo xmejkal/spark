@@ -75,14 +75,16 @@ _PART = {"type": "object", "required": ["id", "step", "turn", "pins"], "properti
                                                        "step": {"type": ["integer", "null"]}}}}}}
 _JOIN = {"type": "object", "required": ["kind", "holes", "ends", "step"], "properties": {
     "kind": {"enum": list(joins.KINDS)}, "holes": {"type": "array", "items": _STRING},
-    "ends": {"type": "array", "items": _STRING, "minItems": 1, "maxItems": 2}, "step": {"type": "integer"}}}
+    "ends": {"type": "array", "items": _STRING, "minItems": 1, "maxItems": 2}, "step": {"type": "integer"},
+    "tight": {"type": "array", "items": {"type": "object", "required": ["hole", "beside_hole"],
+                                         "properties": {"hole": _STRING, "beside_hole": _STRING}}}}}
 _STEP = {"type": "object", "required": ["number", "words"], "properties": {"number": {"type": "integer"}, "words": _STRING}}
 _EDIT = {"type": "object", "required": ["part", "pin", "hole", "turn", "kept"], "properties": {
     "part": _STRING, "pin": _STRING, "hole": _STRING, "turn": {"type": "integer"}, "kept": {"type": ["boolean", "null"]}}}
 
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
 #: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`. `edits` came
-#: with the layout record (P1237 L3), so the schema stays 1.
+#: with the layout record (P1237 L3), and a join's optional `tight` with P1523, so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
     "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps", "edits"],

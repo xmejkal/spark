@@ -39,13 +39,24 @@ TRAIL_TURNS = ", turning at pads %s"
 JUMPER_STEP = "Solder an insulated wire on the back face from the joint at pad %s (%s) to the joint at pad %s (%s)."
 #: What a bare-wire trail adds to its step.
 BARE_WIRE_STEP = " Lay a tinned wire under it."
+#: What a trail adds to its step for each tight pad (P1523, the PO's words of 2026-12-03): the pad, the end the other trail
+#: meets (its name) and the other trail's pad beside it.
+TIGHT_PAD_STEP = " Pad %s sits next to the %s trail at %s: solder it small and check for a bridge."
+#: What a trail under a part adds to its step (P1523): the part's id and the pad of the trail under it.
+UNDER_PART_STEP = " It runs under %s."
+#: The plan's note of the tight pads (code `tight_pads`): how many, and the steps that name them.
+TIGHT_PADS_NOTE = "%d tight %s, in %s %s: each step names the pad to solder small and check for a bridge."
+TIGHT_PADS_CODE = "tight_pads"
+#: The words of a list of step numbers: "7", "7 and 9", "7, 8 and 9".
+STEP_ONE_WORD, STEPS_WORD = "step", "steps"
+PAD_WORD, PADS_WORD = "pad", "pads"
 #: What the answer rests on that nobody has checked.
 ASSUMPTIONS = (
     "the pads are plain holes: the record does not say whether each is a solder pad or a bare hole",
     "the rails are drawn but not used: whether the copper of a rail joins its holes is not stated, so each rail hole is its own group",
     "a resistor's legs are bent to Wokwi's span of 6 pitches, so it lies on pads 6 apart",
     "a body's size is its drawing's box in Wokwi, not measured on the part",
-    "a trail may run beside a pad of another point; that no blob of solder bridges them is not checked",
+    "a trail keeps one free pad from another net's trail where it can, and a step names each tight pad that it cannot; that no blob of solder bridges two pads is not checked",
     "a trail of up to four pads, its two end pads counted, is a solder bridge; a longer trail, and every ground, power or unknown trail, is a bare wire",
 )
 #: The assumptions of a board drawn in the default look (P1522): its record states no `board_colour`, or states one that spark has no look for (filled with its words).
