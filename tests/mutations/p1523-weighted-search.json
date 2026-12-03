@@ -122,7 +122,7 @@
  {
   "file": "scripts/spark/perfboard/perfboard_kind.py",
   "name": "P1523: the chosen spacing is ignored (test_perfboard_kind.TheTrailSpacingTest.test_strict_gives_another_plan_than_the_default_one_jumper_no_tight_pad_and_its_own_note)",
-  "find": "spacing = chosen.get(TRAIL_SPACING, self.spacing)",
+  "find": "spacing = chosen[TRAIL_SPACING]",
   "replace": "spacing = self.spacing"
  },
  {

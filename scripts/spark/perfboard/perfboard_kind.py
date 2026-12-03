@@ -63,7 +63,9 @@ class PerfboardSurfaceKind(SurfaceKind):
     def with_settings(self, chosen):
         """This kind with the trail spacing `chosen` names (`--trail-spacing`, for one run), its planner routing by a weighted
         search of that spacing; this kind itself when it names none."""
-        spacing = chosen.get(TRAIL_SPACING, self.spacing)
+        if TRAIL_SPACING not in chosen:
+            return self
+        spacing = chosen[TRAIL_SPACING]
         if spacing not in TRAIL_SPACINGS:
             raise SparkError("%s is no trail spacing", spacing, code=BAD_ARGUMENT, fix=words.SPACING_FIX % ", ".join(TRAIL_SPACINGS))
         router = PadLatticeJoinRouter(JumperFallback(), search=WeightedTrailSearch(spacing))
