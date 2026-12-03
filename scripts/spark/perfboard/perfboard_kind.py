@@ -22,13 +22,11 @@ from spark.layout.joins import JUMPER
 from spark.layout.surface_kind import Setting, SurfaceKind
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.join_weights import DEFAULT_TRAIL_SPACING, TRAIL_SPACINGS
-from spark.perfboard.perfboard_planner import PerfboardPlanner
+from spark.perfboard.perfboard_planner import PerfboardPlanner, lattice_router
 from spark.perfboard.perfboard_steps import PerfboardSteps, name_numbers
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker
 from spark.perfboard.svg_perfboard import SvgPerfboardDiagram, colour_assumption
 from spark.perfboard.tight_pads import TightPads
-from spark.perfboard.trail_router import JumperFallback, PadLatticeJoinRouter
-from spark.perfboard.trail_search import WeightedTrailSearch
 from spark.sourcing import part_records
 
 # --- MVP ---
@@ -62,14 +60,13 @@ class PerfboardSurfaceKind(SurfaceKind):
 
     def with_settings(self, chosen):
         """This kind with the trail spacing `chosen` names (`--trail-spacing`, for one run), its planner routing by a weighted
-        search of that spacing; this kind itself when it names none."""
+        search of that spacing (a planner given to this kind is replaced by it); this kind itself when it names none."""
         if TRAIL_SPACING not in chosen:
             return self
         spacing = chosen[TRAIL_SPACING]
         if spacing not in TRAIL_SPACINGS:
             raise SparkError("%s is no trail spacing", spacing, code=BAD_ARGUMENT, fix=words.SPACING_FIX % ", ".join(TRAIL_SPACINGS))
-        router = PadLatticeJoinRouter(JumperFallback(), search=WeightedTrailSearch(spacing))
-        return PerfboardSurfaceKind(self.maker, self.picture, PerfboardPlanner(router), spacing)
+        return PerfboardSurfaceKind(self.maker, self.picture, PerfboardPlanner(lattice_router(spacing)), spacing)
 
     def read(self, project, surface):
         """The board of `surface`: its record loaded from the project's parts/, the shelf or the library, then the project's

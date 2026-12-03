@@ -1,16 +1,15 @@
 """
 The tight pads of a perfboard's trails (P1523): `TightPads` finds each middle pad that lies one pitch, in a straight line, from a
 middle pad of another net's trail, which `show-layout` names in the step of the trail that makes it. The one place that counts
-them: the scene, the plan's note and the tests all read it. It imports the core only.
+them: the scene, the plan's note and the tests all read it. It imports the core and the area's `pad_lattice_rules` (the neighbours) only.
 """
 
 import collections
 
 from spark.core.disjoint_sets import DisjointSets
+from spark.perfboard.pad_lattice_rules import NEIGHBOURS
 
 # --- MVP ---
-#: The neighbours of a pad (column, row), right, left, down, up.
-NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 #: Value: one tight pair: the `join` (its place in the list) of the later trail, its pad `hole`, and the other net's pad
 #: `beside`, both holes of the surface (a `cell` and a `name`).
 TightPair = collections.namedtuple("TightPair", "join hole beside")

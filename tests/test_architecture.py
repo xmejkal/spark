@@ -845,6 +845,8 @@ class ThePerfboardAreaTest(unittest.TestCase):
     def test_the_trail_router_imports_only_the_core_the_layout_library_and_the_area_s_trail_search(self):
         tree = ast.parse((self.PERFBOARD / "trail_router.py").read_text())
         self.assertEqual(spark_areas_imported(tree) - {"core", "layout", "perfboard"}, set())
+        own = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("spark.perfboard")}
+        self.assertEqual(own, {"spark.perfboard.trail_search"})
 
     def test_each_perfboard_module_imports_alone(self):
         each_module_imports_alone(self, "perfboard")

@@ -10,13 +10,9 @@ import collections
 
 from spark.layout.grid_search import GridSearch
 from spark.perfboard.join_weights import DEFAULT_TRAIL_SPACING, TRAIL_SPACINGS, TrailSpacing
-from spark.perfboard.pad_lattice_rules import PadLatticeRules
+from spark.perfboard.pad_lattice_rules import NEIGHBOURS, PadLatticeRules
 
 # --- MVP ---
-#: The neighbours of a cell (column, row), in the order the breadth first search takes them: right, left, down, up.
-NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
-
-
 def distance(a, b):
     return abs(a[0] - b[0]) + abs(a[1] - b[1])
 

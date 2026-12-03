@@ -343,8 +343,17 @@ class TheTrailSpacingTest(unittest.TestCase):
         self.assertEqual([join["kind"] for join in default["data"]["joins"]], ["bare-wire"] * 5)
         self.assertEqual([join["kind"] for join in strict["data"]["joins"]], ["bare-wire"] * 4 + ["jumper"])
         self.assertEqual(strict["notes"], [{"subject": "perfboard", "code": "trail_spacing", "sentence":
-                         "Strict spacing leaves 1 connection to an insulated wire; the solder trails are 130 pitches long, the wires not counted."}])
+                         "Strict spacing leaves 1 connection to an insulated wire; the solder trails are 130 pitches long, the insulated wires not counted."}])
         self.assertEqual([join["tight"] for join in strict["data"]["joins"]], [[]] * 5)
+
+    def test_only_a_strict_spacing_says_what_it_took_whatever_the_jumpers(self):
+        import collections
+        joined = collections.namedtuple("J", "kind holes")
+        plan = collections.namedtuple("P", "layout read")(collections.namedtuple("L", "joins")([joined("jumper", ("a", "b")), joined("bare-wire", ("a", "b", "c"))]),
+                                                         collections.namedtuple("R", "ref")(collections.namedtuple("F", "id")("perfboard")))
+        self.assertEqual(PerfboardSurfaceKind(spacing="one-free-pad")._strict_note(plan), [])
+        self.assertEqual(PerfboardSurfaceKind(spacing="close")._strict_note(plan), [])
+        self.assertEqual(len(PerfboardSurfaceKind(spacing="strict")._strict_note(plan)), 1)
 
     def test_one_free_pad_is_the_default_and_close_leaves_more_tight_pads(self):
         _, default = self.show()

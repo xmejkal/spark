@@ -108,7 +108,9 @@ class TheWeightedPassLinesTest(unittest.TestCase):
         routed = RoutedProject("button-light-xiao", weighted_router())
         numbers = routed.numbers
         self.assertEqual((len(routed.trails), routed.connections, numbers.jumpers, routed.differences), (5, 5, 0, []))
-        self.assertLessEqual((numbers.bends, numbers.tight, numbers.beside_pin), (21, 13, 15))
+        self.assertLessEqual(numbers.bends, 21)
+        self.assertLessEqual(numbers.tight, 13)
+        self.assertLessEqual(numbers.beside_pin, 15)
 
 
 class TheWeightedNumbersTest(unittest.TestCase):

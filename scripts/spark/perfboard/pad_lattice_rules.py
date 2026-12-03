@@ -6,8 +6,8 @@ A state is a pad and the way the trail came into it, so that a bend has a weight
 from spark.layout.grid_search import SearchRules
 
 # --- MVP ---
-#: The neighbours of a pad (column, row) that a trail steps to: right, left, down, up. The same four as the breadth first search's.
-STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
+#: The neighbours of a pad (column, row), in the order the searches take them: right, left, down, up. The one place that says them.
+NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 
 class PadLatticeRules(SearchRules):
@@ -32,7 +32,7 @@ class PadLatticeRules(SearchRules):
     def moves(self, state):
         cell, came = state
         weights = self.weights
-        for step in STEPS:
+        for step in NEIGHBOURS:
             near = (cell[0] + step[0], cell[1] + step[1])
             if near in self.held:
                 weight = weights.pad
@@ -58,7 +58,7 @@ class PadLatticeRules(SearchRules):
 
     def is_beside_trail(self, cell):
         """True when a pad one pitch, straight, from `cell` is a middle pad of another net's trail laid so far."""
-        return any(self.trail_net.get((cell[0] + dx, cell[1] + dy), self.net) != self.net for dx, dy in STEPS)
+        return any(self.trail_net.get((cell[0] + dx, cell[1] + dy), self.net) != self.net for dx, dy in NEIGHBOURS)
 
     def is_beside_pin(self, cell):
         """True when a pad one pitch, straight, from `cell` is a pin pad of another net, or of no net."""

@@ -19,6 +19,7 @@ from spark.perfboard.perfboard_surface import PITCH_PX
 from spark.perfboard.point_pads import PointPadsBuilder
 from spark.perfboard.tight_pads import TightPads
 from spark.perfboard.trail_router import JumperFallback, PadLatticeJoinRouter
+from spark.perfboard.trail_search import WeightedTrailSearch
 
 # --- MVP ---
 #: The room that two bodies keep between them, in px: one pitch, so that each part keeps a ring of free pads (S2, choice D).
@@ -69,6 +70,12 @@ class BodiesApart:
         return None
 
 
+def lattice_router(spacing=None):
+    """The perfboard's router, the one place that builds it: the pad lattice's with the jumper fallback and the weighted search of
+    `spacing` (a name of `TRAIL_SPACINGS`), or its default search when none. The planner and a kind with a chosen spacing use it."""
+    return PadLatticeJoinRouter(JumperFallback(), search=WeightedTrailSearch(spacing) if spacing else None)
+
+
 class PerfboardPlanner:
     """
     Service: each part of a build on the pads of a perfboard, by first fit, and each point of the circuit joined by trails.
@@ -86,7 +93,7 @@ class PerfboardPlanner:
     TURNS_DEGREES = (0, 90, 180, 270)
 
     def __init__(self, router=None):
-        self.router = router or PadLatticeJoinRouter(JumperFallback())
+        self.router = router or lattice_router()
 
     def plan(self, surface, geometry, catalog, points=()):
         geometry = geometry.with_surface(surface)

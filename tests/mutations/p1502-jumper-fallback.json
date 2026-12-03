@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/perfboard/perfboard_planner.py",
   "name": "P1502: the planner hands in no fallback (test_perfboard_kind.TheCrowdedBoardTest.test_a_connection_with_no_way_is_a_jumper_and_the_check_passes)",
-  "find": "self.router = router or PadLatticeJoinRouter(JumperFallback())",
-  "replace": "self.router = router or PadLatticeJoinRouter()"
+  "find": "return PadLatticeJoinRouter(JumperFallback(), search=WeightedTrailSearch(spacing) if spacing else None)",
+  "replace": "return PadLatticeJoinRouter(search=WeightedTrailSearch(spacing) if spacing else None)"
  },
  {
   "file": "scripts/spark/perfboard/trail_router.py",

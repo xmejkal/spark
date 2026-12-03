@@ -130,5 +130,41 @@
   "name": "P1523: strict's note counts no jumper (test_perfboard_kind.TheTrailSpacingTest.test_strict_gives_another_plan_than_the_default_one_jumper_no_tight_pad_and_its_own_note)",
   "find": "wires = sum(1 for join in joins if join.kind == JUMPER)",
   "replace": "wires = 0"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1523: edit-layout's write step drops the chosen settings (test_perfboard_kind.TheTrailSpacingTest.test_edit_layout_carries_the_flag_in_its_write_and_in_its_show_next_step)",
+  "find": "argv = [\"--project\", str(whole(project)), \"--surface\", edit[\"surface\"]] + kind_for_module.setting_flags(chosen or {})",
+  "replace": "argv = [\"--project\", str(whole(project)), \"--surface\", edit[\"surface\"]]"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1523: edit-layout's show next step drops the chosen settings (test_perfboard_kind.TheTrailSpacingTest.test_edit_layout_carries_the_flag_in_its_write_and_in_its_show_next_step)",
+  "find": "                        + kind_for_module.setting_flags(chosen), words.SHOW_WHY",
+  "replace": "                        + [], words.SHOW_WHY"
+ },
+ {
+  "file": "scripts/spark/layout/grid_search.py",
+  "name": "P1523: the per-search budget stops one state late (test_grid_search.TheBudgetTest.test_a_budget_stops_one_search_and_counts_it_cut_short)",
+  "find": "while heap and (budget is None or taken < budget):",
+  "replace": "while heap and (budget is None or taken <= budget):"
+ },
+ {
+  "file": "scripts/spark/layout/grid_search.py",
+  "name": "P1523: cut_short is never counted (test_grid_search.TheBudgetTest.test_a_budget_stops_one_search_and_counts_it_cut_short)",
+  "find": "self.cut_short += bool(heap) and budget is not None and taken >= budget",
+  "replace": "self.cut_short += 0"
+ },
+ {
+  "file": "scripts/spark/layout/grid_search.py",
+  "name": "P1523: the tie key is ignored for a pushed state (test_grid_search.TheBestPathTest.test_a_tie_goes_to_the_state_pushed_first_by_default_and_to_the_lowest_state_when_the_rules_say_so)",
+  "find": "heapq.heappush(heap, (at, total, rules.tie_key(after, pushed), after))",
+  "replace": "heapq.heappush(heap, (at, total, (pushed,), after))"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1523: a spacing that is not strict also says what it took (test_perfboard_kind.TheTrailSpacingTest.test_only_a_strict_spacing_says_what_it_took_whatever_the_jumpers)",
+  "find": "if not (TRAIL_SPACINGS[self.spacing].keeps_apart and wires):",
+  "replace": "if not wires:"
  }
 ]
