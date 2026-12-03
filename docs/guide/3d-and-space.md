@@ -149,7 +149,7 @@ only as a separate program that the person installed. No vendor file and no mode
 | [P1408](https://github.com/xmejkal/spark/issues/2020) | which viewers: spark's own, with three.js | Done | done |
 | [P1427](https://github.com/xmejkal/spark/issues/2044) | a part's height, header height and pin height as record facts | Idea | 2 |
 | [P1475](https://github.com/xmejkal/spark/issues/2104) | the perfboard turns in 3D in the viewer | Idea | 1 |
-| [P1497](https://github.com/xmejkal/spark/issues/2128) | spike: trails and parts on both faces, several boards, and 3D | Idea | 1 |
+| [P1497](https://github.com/xmejkal/spark/issues/2128) | spike: trails and parts on both faces, several boards, and 3D ([its finding](../discovery/2026-12-01-faces-boards-3d/finding.md)) | Idea | 1 |
 | [P1527](https://github.com/xmejkal/spark/issues/2172) | the perfboard plan's goal, cut and fit answer | Idea | 1 |
 | [P1547](https://github.com/xmejkal/spark/issues/2204) | a mount choice per project: headers or soldered | Idea | 1 |
 | [P1551](https://github.com/xmejkal/spark/issues/2209) | spike: how goals and space limits enter the core ([its finding](../discovery/2026-12-03-p1551-goals-and-space/finding.md)) | Done with this page's PR | 0 |
