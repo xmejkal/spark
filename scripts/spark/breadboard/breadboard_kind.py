@@ -75,6 +75,11 @@ class BreadboardSurfaceKind(SurfaceKind):
     def scene(self, read, plan, all_holes, svg):
         return self.json_scene.render(plan.layout, read.steps, all_holes, svg)
 
+    def join_ways(self, plan):
+        """{step: the points of the jumper's path} of the scene this kind's maker makes of the plan, the one the picture draws
+        (made once per plan, P1573); {} when the plan stopped."""
+        return self.json_scene.ways(plan.layout)
+
     def findings(self, plan):
         """A plan that stopped: a problem when the board has no room, else could-not-run. Else one problem per end the
         layout joins differently from the points, with its Code."""

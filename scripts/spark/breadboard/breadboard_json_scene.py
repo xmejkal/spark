@@ -15,6 +15,8 @@ from spark.layout.json_scene import JsonScene, SceneLayout
 # --- MVP ---
 #: The id and the kind of the one surface a breadboard project has, until the layout record names others (L3).
 BREADBOARD = planned_layout.BREADBOARD
+#: How many layouts' scenes a `BreadboardJsonScene` keeps: the plans of one edit-layout run (before, after, and a few tries).
+MOST_MADE = 4
 
 
 def find_put_in_steps(steps):
@@ -38,13 +40,30 @@ class BreadboardJsonScene:
         self.maker = maker or planned_layout.SCENE_MAKER
         self.picture = picture or next(renderer for renderer in planned_layout.DRAWING_RENDERERS
                                        if isinstance(renderer, svg_diagram.SvgBreadboardDiagram))
+        self._made = {}
+
+    def made(self, layout):
+        """The scene `maker` makes of `layout`, made once for this layout (P1573): the picture and `ways` share it. The cache
+        holds the layout itself, so no other layout takes its key, and the last MOST_MADE only, for a kind that a server keeps."""
+        if id(layout) not in self._made:
+            while len(self._made) >= MOST_MADE:
+                del self._made[next(iter(self._made))]
+            self._made[id(layout)] = (layout, self.maker.make(layout))
+        return self._made[id(layout)][1]
+
+    def ways(self, layout):
+        """{step: the points of that jumper's path} of the scene of `layout`, each point a tuple; {} when the plan stopped
+        (a layout of None)."""
+        if not layout:
+            return {}
+        return {one.jumper.step: tuple(map(tuple, one.path.points)) for one in self.made(layout).jumpers}
 
     def render(self, layout, steps, all_holes=False, svg=False):
         surface = {"id": BREADBOARD, "kind": BREADBOARD, "record": None}
         shape = SceneLayout(layout.geometry.surface, layout.parts, layout.jumpers) if layout else None
         data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
         if svg:
-            scene = self.maker.make(layout) if layout else None
+            scene = self.made(layout) if layout else None
             data["view_box"] = list(self.picture.view_box(scene)) if scene else None
             data["svg"] = self.picture.text(scene) if scene else None
         return data
