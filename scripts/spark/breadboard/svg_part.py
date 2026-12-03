@@ -4,7 +4,8 @@ as its `g.part[data-part]`, turned as Wokwi shows it and its picture fitted to W
 its holes). Every surface's diagram draws its parts through it, the breadboard's sheet and the perfboard. The module also
 holds the two helpers of SVG that those diagrams share, `svg_tag` and `svg_element`, and `GradientDefinitions` (P1450 L2):
 each drawing makes one for its root, and `draw` takes it, so every gradient of a part's picture stands once in the root's
-one `<defs>` under its drawn id (`part_pictures.drawn_id`), and no part's group holds one.
+one `<defs>` under its drawn id (`part_pictures.drawn_id`), and no part's group holds one. A drawing's own gradient (the perfboard's
+solder, P1530) goes through `paint` of the same helper, so it stands under a drawn id too.
 """
 
 import xml.etree.ElementTree as ElementTree
@@ -62,6 +63,11 @@ class GradientDefinitions:
             if part_pictures.local_name(element.tag) == "defs" and not len(element) and element in parents:
                 parents[element].remove(element)
         return list(group)
+
+    def paint(self, markup, own_id):
+        """`place(markup)` for a drawing's own gradient, and its `fill` or `stroke`: `url(#<drawn id>)` of the gradient `own_id` of `markup`."""
+        self.place(markup)
+        return "url(#%s)" % part_pictures.drawn_id(markup, own_id)
 
     def _define(self, gradient):
         if self.defs is None:

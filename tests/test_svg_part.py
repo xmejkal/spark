@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from fakes import placed_part  # noqa: E402
-from spark.breadboard.part_pictures import DATA_PART, SVG_NAMESPACE, Picture, drawn_id  # noqa: E402
+from spark.breadboard.part_pictures import DATA_PART, DRAWN_ID, SVG_NAMESPACE, Picture, drawn_id  # noqa: E402
 from spark.breadboard.svg_part import GradientDefinitions, SvgPartPicture, svg_element, svg_tag  # noqa: E402
 from spark.layout.surface import Hole  # noqa: E402
 
@@ -109,6 +109,18 @@ class TheGradientsTest(unittest.TestCase):
         self.assertEqual(tags(inner), ["g"])
         self.assertEqual(tags(inner[0]), ["rect"])
         self.assertEqual(inner[0][0].get("stroke"), "url(#%s)" % drawn_id(picture.markup, "a"))
+
+    def test_paint_places_a_gradient_once_and_returns_the_url_of_its_drawn_id(self):
+        markup = '<radialGradient id="own"><stop offset="0" stop-color="#fff"/></radialGradient>'
+        root = ElementTree.Element(svg_tag("svg"))
+        gradients = GradientDefinitions(root)
+        first, second = gradients.paint(markup, "own"), gradients.paint(markup, "own")
+        self.assertEqual(first, second)
+        self.assertEqual(first, "url(#%s)" % drawn_id(markup, "own"))
+        self.assertRegex(first[5:-1], DRAWN_ID.pattern)
+        (gradient,) = list(root[0])
+        self.assertEqual(gradient.get("id"), first[5:-1])
+        self.assertEqual(tags(root), ["defs"])
 
     def test_a_picture_with_no_gradient_adds_no_defs(self):
         root = drawn_together((placed_part("wokwi-led"), Picture("<rect/>", (0, 0, 80, 40), "")))
