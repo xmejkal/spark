@@ -28,6 +28,8 @@ DATA = ROOT / "tests" / "data" / "breadboard"
 #: The walk's fixture and those of the golden sheets with a picture (the rebuild's runs as its golden only), and the
 #: wake-button, whose states P1351 measured.
 FIXTURES = ("walk-c6", "button-light-xiao", "button-light", "epaper", "wake-button")
+#: The two axes of a run, as the router names them.
+HORIZONTAL, VERTICAL = "h", "v"
 NS = {"svg": "http://www.w3.org/2000/svg"}
 #: Half the white under-stroke, in px: how far a wire reaches either side of its line.
 HALF_STROKE = wire_pills.WIRE_SIZES_PX.under_stroke / 2
@@ -623,32 +625,32 @@ class TheRailCrossingTest(unittest.TestCase):
     def test_open_lets_a_vertical_run_on_the_goal_s_column_pass_over_the_other_rail_s_hole(self):
         routing, over, search = self.open_cell()
         self.assertEqual(over[0], search.goal[0])
-        self.assertTrue(routing._open(over, wire_routing.VERTICAL, search))
+        self.assertTrue(routing._open(over, VERTICAL, search))
 
     def test_open_refuses_the_hole_when_another_wire_ends_on_it(self):
         routing, over, search = self.open_cell(held=True)
-        self.assertFalse(routing._open(over, wire_routing.VERTICAL, search))
+        self.assertFalse(routing._open(over, VERTICAL, search))
 
     def test_open_refuses_the_hole_with_the_member_off(self):
         routing, over, search = self.open_cell(rail_crossing=False)
-        self.assertFalse(routing._open(over, wire_routing.VERTICAL, search))
+        self.assertFalse(routing._open(over, VERTICAL, search))
 
     def test_open_refuses_the_hole_to_a_run_across(self):
         routing, over, search = self.open_cell()
-        self.assertFalse(routing._open(over, wire_routing.HORIZONTAL, search))
+        self.assertFalse(routing._open(over, HORIZONTAL, search))
 
     def test_open_refuses_a_hole_off_the_goal_s_column(self):
         routing, over, search = self.open_cell()
-        self.assertFalse(routing._open((over[0] + 2, over[1]), wire_routing.VERTICAL, search))
+        self.assertFalse(routing._open((over[0] + 2, over[1]), VERTICAL, search))
 
     def test_open_refuses_a_hole_of_the_goal_s_own_rail(self):
         routing, _, search = self.open_cell()
         self.assertEqual(routing.grid.rail_holes[search.goal].group, "bn")
-        self.assertFalse(routing._open(search.goal, wire_routing.VERTICAL, search))
+        self.assertFalse(routing._open(search.goal, VERTICAL, search))
 
     def test_open_refuses_a_rail_hole_when_the_goal_is_no_rail_hole(self):
         routing, over, search = self.open_cell()
-        self.assertFalse(routing._open(over, wire_routing.VERTICAL, search._replace(goal=search.start)))
+        self.assertFalse(routing._open(over, VERTICAL, search._replace(goal=search.start)))
 
 
 if __name__ == "__main__":

@@ -6,14 +6,19 @@ Wokwi), and gives the scene through `BreadboardJsonScene`. `show-layout` reaches
 
 from pathlib import Path
 
+from spark.breadboard import breadboard_codes
 from spark.breadboard import drawing
 from spark.breadboard import planned_layout
 from spark.breadboard.breadboard_json_scene import BREADBOARD, BreadboardJsonScene
+from spark.core.codes import BAD_ARGUMENT
+from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
-from spark.layout.surface_kind import Rebuild, SurfaceKind
+from spark.layout.surface_kind import Rebuild, Setting, SurfaceKind
 
 # --- MVP ---
+#: The name of the setting `breadboard-track-routing` as the flag `--track-routing` and `chosen` give it.
+TRACK_ROUTING = "track-routing"
 #: The stops of a plan that are the board's problems: it has no room. Any other stop is what spark could not draw.
 PROBLEM_STOPS = (drawing.NO_HOLE_LEFT, drawing.ROW_FULL)
 #: The fix of a plan that stopped on a code that holds none: the steps stand without a drawing.
@@ -30,9 +35,22 @@ class BreadboardSurfaceKind(SurfaceKind):
     """Strategy: the breadboard, as show-layout reads it (`SurfaceKind`). `json_scene` writes its scene."""
 
     name = BREADBOARD
+    settings = (Setting(TRACK_ROUTING, planned_layout.TRACK_ROUTINGS, planned_layout.DEFAULT_TRACK_ROUTING,
+                        breadboard_codes.TRACK_ROUTING_MEANS),)
 
     def __init__(self, json_scene=None):
         self.json_scene = json_scene or BreadboardJsonScene()
+
+    def with_settings(self, chosen):
+        """This kind with the track routing `chosen` names (`--track-routing`, for one run), its scene made by the maker of that
+        member (`planned_layout.scene_maker_for`); this kind itself when it names none."""
+        if TRACK_ROUTING not in chosen:
+            return self
+        member = chosen[TRACK_ROUTING]
+        if member not in planned_layout.TRACK_ROUTINGS:
+            raise SparkError("%s is no track routing", member, code=BAD_ARGUMENT,
+                             fix=breadboard_codes.TRACK_ROUTING_FIX % ", ".join(planned_layout.TRACK_ROUTINGS))
+        return BreadboardSurfaceKind(BreadboardJsonScene(maker=planned_layout.scene_maker_for(member)))
 
     def read(self, project, surface):
         try:

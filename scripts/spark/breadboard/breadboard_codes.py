@@ -16,6 +16,12 @@ STORE_PROBLEM is also board_codes', as an equal literal in two leaves, with the 
 from spark.core.codes import Code
 
 # --- MVP ---
+#: The setting `breadboard-track-routing` (P1559), for the flag's help: what it means, and the fix of a member that is none. The
+#: sheet's files and the Wokwi diagram follow the default member only, so the flag changes show-layout's picture alone.
+TRACK_ROUTING_MEANS = ("How a wire to a rail runs on the drawn board: one-pass never passes over a rail's hole, rail-crossing lets a "
+                       "wire to a rail pass straight over the other rail's hole in its column, with fewer bends. This run's "
+                       "picture only: breadboard.svg and the Wokwi diagram keep the default until it switches.")
+TRACK_ROUTING_FIX = "give --track-routing one of: %s"
 #: The errors from outside that main catches: each asks for another fix.
 REQUIREMENTS_UNUSABLE = Code(
     "requirements_unusable", "the requirements file cannot be loaded as a design: a part, a board or a field is wrong",

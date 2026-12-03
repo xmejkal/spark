@@ -29,7 +29,11 @@ from spark import operation_catalogue  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
 from spark.layout import layout_operations, surface_kind  # noqa: E402
-from spark.layout.kind_for import kind_for, surface_of  # noqa: E402
+from spark.breadboard import planned_layout, sheet  # noqa: E402
+from spark.core.codes import BAD_ARGUMENT  # noqa: E402
+from spark.core.errors import SparkError  # noqa: E402
+from spark.layout.kind_for import SURFACE_KINDS, kind_for, kind_with, surface_of  # noqa: E402
+from spark.perfboard.perfboard_kind import PerfboardSurfaceKind  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
@@ -240,6 +244,77 @@ class TheSceneEditsTest(unittest.TestCase):
 
     def test_with_no_record_the_scene_s_edits_are_empty(self):
         self.assertEqual(run(ShowLayout(kind_for=lambda surface: FakeKind())).data["edits"], [])
+
+
+class TheTrackRoutingTest(unittest.TestCase):
+    """P1559 stage 2: the setting `breadboard-track-routing` is `--track-routing` on show-layout and edit-layout, for one run."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = Path(tempfile.mkdtemp()) / "walk-c6"
+        shutil.copytree(DATA / "walk-c6", cls.project)
+
+    def show(self, *flags):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--svg", "--json", *flags])
+        return code, json.loads(out)
+
+    def test_the_kind_declares_the_setting_with_its_members_and_the_default_one_pass(self):
+        setting, = SURFACE_KINDS["breadboard"].settings
+        self.assertEqual((setting.name, setting.members, setting.default), ("track-routing", ("one-pass", "rail-crossing"), "one-pass"))
+
+    def test_rail_crossing_changes_the_picture_and_names_the_holes_it_passes_over_and_nothing_else(self):
+        code, default = self.show()
+        _, named = self.show("--track-routing", "one-pass")
+        code_on, on = self.show("--track-routing", "rail-crossing")
+        self.assertEqual((code, code_on, on["status"]), (0, 0, "ok"))
+        self.assertEqual(default["data"], named["data"])
+        self.assertNotIn("passes_over", json.dumps(default["data"]["joins"]))
+        self.assertEqual([(join["step"], join["passes_over"]) for join in on["data"]["joins"] if "passes_over" in join], [(8, ["bp.7"])])
+        self.assertEqual(schema_errors(on["data"], surface_kind.SCENE_SCHEMA), [])
+        for key in ("holes", "parts", "steps", "edits", "join_edits"):
+            self.assertEqual(on["data"][key], default["data"][key], key)
+        for join, was in zip(on["data"]["joins"], default["data"]["joins"]):
+            self.assertEqual({key: value for key, value in join.items() if key != "passes_over"}, was)
+        self.assertNotEqual(on["data"]["svg"], default["data"]["svg"])
+
+    def test_the_default_kind_routes_one_pass_as_the_sheet_does_and_the_member_rail_crossing(self):
+        self.assertEqual(SURFACE_KINDS["breadboard"]().json_scene.maker.router.rail_crossing, False)
+        on = SURFACE_KINDS["breadboard"]().with_settings({"track-routing": "rail-crossing"})
+        self.assertTrue(on.json_scene.maker.router.rail_crossing)
+
+    def test_one_maker_for_a_member_the_sheet_and_the_kind_build_the_same_way(self):
+        self.assertIs(type(planned_layout.scene_maker_for("one-pass")), type(sheet.SCENE_MAKER))
+        self.assertIs(type(planned_layout.scene_maker_for("rail-crossing").router), type(sheet.SCENE_MAKER.router))
+        self.assertFalse(sheet.SCENE_MAKER.router.rail_crossing)
+        on = SURFACE_KINDS["breadboard"]().with_settings({"track-routing": "rail-crossing"}).json_scene.maker
+        self.assertIs(on.pictures, sheet.SCENE_MAKER.pictures)
+        self.assertIs(on.colors, sheet.SCENE_MAKER.colors)
+
+    def test_a_member_that_is_none_is_refused_with_the_two_names(self):
+        with self.assertRaises(SparkError) as refused:
+            SURFACE_KINDS["breadboard"]().with_settings({"track-routing": "two-pass"})
+        self.assertEqual((refused.exception.code, refused.exception.fix), (BAD_ARGUMENT, "give --track-routing one of: one-pass, rail-crossing"))
+
+    def test_a_breadboard_still_refuses_the_trail_spacing_and_a_perfboard_the_track_routing(self):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--trail-spacing", "strict", "--json"])
+        self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "bad_argument"))
+        self.assertIn("--trail-spacing is no setting of a breadboard", json.loads(out)["unchecked"][0]["sentence"])
+        with self.assertRaises(SparkError) as refused:
+            kind_with(PerfboardSurfaceKind(), {"track-routing": "rail-crossing"}, "perfboard")
+        self.assertIn("--track-routing is no setting of a perfboard", str(refused.exception))
+
+    def test_edit_layout_repeats_the_flag_in_its_next_steps(self):
+        code, out, _ = run_cli(["edit", "--project", str(self.project), "--clear", "--dry-run", "--track-routing", "rail-crossing", "--json"])
+        write, = json.loads(out)["next"]
+        self.assertEqual((code, write["argv"][-3:]), (0, ["--track-routing", "rail-crossing", "--clear"]))
+
+    def test_the_help_says_the_sheet_does_not_follow_the_flag(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            layout.main(["show", "--help"])
+        text = " ".join(out.getvalue().split())
+        self.assertIn("--track-routing MEMBER", text)
+        self.assertIn("breadboard.svg and the Wokwi diagram keep the default", text)
 
 
 class TheBreadboardThroughTheCliTest(unittest.TestCase):
