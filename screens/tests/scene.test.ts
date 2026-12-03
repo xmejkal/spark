@@ -105,6 +105,30 @@ describe("what the reader keeps", () => {
   });
 });
 
+describe("a part's words (P1483)", () => {
+  test("every part of each fixture holds the words Python wrote, and they start with the part's id", () => {
+    for (const name of ["button-light-xiao", "button-light", "button-light.perfboard"]) {
+      for (const part of sceneOf(answer(name)).parts!) expect(part.words?.startsWith(part.id)).toBe(true);
+    }
+  });
+  test("the LED's words are the id, the record's name and each pin in its hole", () => {
+    const led = sceneOf(answer("button-light-xiao")).parts!.find((p) => p.id === "LedRed5mm")!;
+    expect(led.words).toMatch(/^LedRed5mm \u00b7 Kingbright L-7113ID 5 mm red LED \u00b7 A in \S+, K in \S+$/);
+  });
+  test("a part with no words key is read, and has no words (it is not pickable)", () => {
+    const d = answer("button-light-xiao").data;
+    delete d.parts[3].words;
+    expect(readScene(d).parts![3].words).toBeUndefined();
+  });
+  test("words that are not text are refused", () => {
+    const d = answer("button-light-xiao").data;
+    d.parts[3] = { ...d.parts[3], words: 7 };
+    expect(() => readScene(d)).toThrow("parts");
+    d.parts[3] = { ...d.parts[3], words: null };
+    expect(() => readScene(d)).toThrow("parts");
+  });
+});
+
 describe("schema 1, as Python writes it to schema/scene-1.json", () => {
   for (const name of ["button-light-xiao", "button-light", "button-light.perfboard"]) {
     test(`the keys readScene returns for ${name} are the schema's properties`, () => {

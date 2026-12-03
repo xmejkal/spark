@@ -13,6 +13,7 @@ export interface Part {
   id: string;
   step: number | null;
   turn: number;
+  words?: string; // what a person reads and Claude is told of the part, as Python wrote it (P1483); a part with none is not pickable
   pins: { pin: string; hole: string; step: number | null }[];
 }
 export interface Join {
@@ -74,7 +75,8 @@ const okHole = (x: unknown): boolean =>
   (x.taken_by === null || isObj(x.taken_by));
 const okPin = (x: unknown): boolean => isObj(x) && isStr(x.pin) && isStr(x.hole) && (x.step === null || isInt(x.step));
 const okPart = (x: unknown): boolean =>
-  isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin);
+  isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) &&
+  (x.words === undefined || isStr(x.words));
 const okJoin = (x: unknown): boolean =>
   isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
 const okEdit = (x: unknown): boolean =>

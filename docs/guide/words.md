@@ -155,3 +155,13 @@ Words for a part's gradients ([P1450](https://github.com/xmejkal/spark/issues/20
 |---|---|---|---|
 | drawn id | a gradient's id as the renderer writes it in a drawing: `picture-<the first 12 hex of the sha256 of the picture's markup>-<its own id>`. The same markup gives the same id, and two different pictures never share one. The page lets an `id` stand only in this form | the own id | `part_pictures.drawn_id`, `DRAWN_ID` |
 | own id | the id a gradient has in its picture's file (`lens`), which `PictureCheck` takes in the form `OWN_ID`. It never stands in a drawing | the drawn id | `part_pictures.OWN_ID` |
+
+Words for a pick in the App ([P1483](https://github.com/xmejkal/spark/issues/2112)), in `screens/` and `spark.layout.json_scene`.
+
+| Word | Means | It is not | Where |
+|---|---|---|---|
+| pick | the person chooses one part in the viewer, by a click, Space, Enter or an arrow. View state: it is never a record and writes nothing to `.spark/` | "select" or "choose"; a `PartsNeed`'s picked part (a part the person owns) | `screens/src/pick.ts`, `picker.ts` |
+| words | `parts[].words` in the scene: the id, the record's whole name and each pin in its hole, written once by Python (`part_words`). The readout, the context message, Tell Claude and Copy all carry it | `steps[].words` is a step's own, the same key on another object | `spark.layout.json_scene` |
+| readout | the polite live line under the picture: the shell's label `Picked`, then the part's `words`. Empty when nothing is picked | the step's words box | `shells/app.html`, `screen.ts` |
+| Tell Claude | the button that sends the readout's line as `ui/message`; when the host refuses, the App says `Not sent, use Copy` | Copy, which writes the clipboard | `tell_copy.ts` |
+| `ContextSink` | the App's seam for what Claude's context hears: `tell(text)`. `HostContextSink` sends `ui/update-model-context`; a test uses `FakeContextSink` | `OperationRunner` (P1505 follow-up) | `context_sink.ts` |

@@ -38,22 +38,11 @@ export function mount(root: HTMLElement, scene: Scene): Mounted {
   return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "" };
 }
 
-// The record under the pointer, as Python wrote it: a part's by its partId, a join's by its step. The scene needs no human name (the PO,
-// 2026-11-30): a part's name is its id, and its caption shows the human name. Null when the scene has none.
+// The record of a part by its partId or of a join by its step, as Python wrote it; null when the scene has none. A part's name is
+// its id (the PO, 2026-11-30); the words of a pick, that a person reads, are the part's own `words` (P1483, the PO, 2026-12-03).
 export function nameAt(scene: Scene, target: string | number): Part | Join | null {
   if (typeof target === "string") return (scene.parts ?? []).find((p) => p.id === target) ?? null;
   return (scene.joins ?? []).find((j) => j.step === target) ?? null;
-}
-
-// Call `named` with the record under the pointer, or null once it is over nothing. One listener, on the SVG; no
-// keyboard focus in A1 (A3, the first host, adds it).
-export function watch(mounted: Mounted, scene: Scene, named: (record: Part | Join | null) => void): void {
-  mounted.svg.addEventListener("pointerover", (e) => {
-    const from = e.target as Element;
-    const part = from.closest<SVGElement>("[data-part]");
-    const join = from.closest<SVGElement>("[data-step]");
-    named(part ? nameAt(scene, part.dataset.part as string) : join ? nameAt(scene, Number(join.dataset.step)) : null);
-  });
 }
 
 // Show what step n shows, and hide the rest: a pin dot by its pin's step, every other element of a part by the part's.

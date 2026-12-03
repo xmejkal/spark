@@ -18,15 +18,19 @@ Two shells host it: the dev page and the MCP App (A3, P1302), which Claude Deskt
 - `src/player.ts`: pure functions with no DOM. `firstStep`, `lastStep`, `stepFrom`, `partsAt`, `isShown`, `joinsAt` and `wordsAt`. A part shows once its step and the step of each of its pins are at most n, and
   those are the scene's own `step` fields, never the SVG's `data-step`. A pin dot (`data-pin`) shows from its pin's step (`isShown`); the rest of a part, from the step of its last pin.
 - `src/viewer.ts`: `mount(root, scene)` puts the scene's SVG in the page; `show(mounted, scene, n)` shows step n;
-  `nameAt(scene, partId or step)` returns the part's or join's own record; `watch` calls it from one pointer listener.
-  `show` is checked by bun (`walk.test.ts` runs it over the fixture's elements, with plain objects for the DOM elements). `watch` and `mount` are checked only by the Chrome check, because no DOM library is added. No keyboard focus yet (a card under P1438, after release B). Words for a record wait for A2 (P1404).
+  `nameAt(scene, partId or step)` returns the part's or join's own record.
+  `show` is checked by bun (`walk.test.ts` runs it over the fixture's elements, with plain objects for the DOM elements). `mount` is checked only by the Chrome check, because no DOM library is added.
 - `src/faces.ts` (P1524): no DOM. `collectFaces` keeps each `g[data-face]` group with a `data-box` of four finite numbers; `showFace(view, name)` sets the SVG's `viewBox` to that face's box (the whole one for "" or an unknown name) and sets `aria-hidden` on the other face; `wireFaces` shows the faces control when there are two faces, opens on both and wires its three buttons with `onclick`. Checked by bun with plain objects (`faces.test.ts`; `shell.test.ts` checks the buttons' `data-face` against the fixture's faces); the call from `mount` and the control's look are checked in Chrome.
-- `src/screen.ts`: `open(scene, document)` draws the scene and walks its steps from step 1 (the top row's faces control, Back, Next, the arrow keys); `refuse(document, text)` puts a refusal where the step's words go. Both shells use it.
+- `src/pick.ts` (P1483): no DOM. `Pick` holds the picked part: `order(n)` the parts a step lets a person pick (each with `words`, shown at n), `choose`, `move` (the arrows, round the ends) and `reconcile` (Back clears a pick the step hides). The words are Python's `parts[].words`.
+- `src/picker.ts` (P1483): `wirePicker` makes each part body a `role="radio"` of one radiogroup "Pick a part" (the picture), with a roving tabindex, `aria-checked` and the words as its name; click, Space, Enter and the arrows pick; a 3 px #0F766E ring on a white casing marks the pick and a 1.5 px one the pointer (`svgRing`); `inRadiogroup` lets Back and Next leave the arrows inside the group alone. Checked by bun with plain objects; the ring's look is checked in Chrome.
+- `src/context_sink.ts` (P1483): `ContextSink` (`tell(text)`), `HostContextSink` (the bridge's `ui/update-model-context`), `FakeContextSink`, and the pick's line (`pickLine`, `tellPick`).
+- `src/tell_copy.ts` (P1483): the Tell Claude (`ui/message`) and Copy buttons over the pick's line; Copy falls back to selecting the readout when the clipboard is refused.
+- `src/screen.ts`: `open(scene, document)` draws the scene and walks its steps from step 1 (the top row's faces control, the pick, Back, Next, the arrow keys); `refuse(document, text)` puts a refusal where the step's words go. Both shells use it.
 - `src/page.ts` and `shells/page.html`: the dev shell, for the Chrome check only. It reads `?scene=` and calls `open`.
 - `src/app.ts`, `shells/app.html`, `src/mcp_app_bridge.ts` and `src/envelope.ts`: the App. `mcp_app_bridge.ts` is the host's
   JSON-RPC over `postMessage` (the handshake and the tool-result, by hand, no package); `app.ts` draws the envelope in
   `structuredContent` with `open`, or shows the envelope's finding (`findingWords`) when the call is an error. It calls no
-  tool and sends nothing to Claude.
+  tool; it tells Claude a pick (the sink) and Tell Claude's message.
 
 ## Test and look
 
@@ -41,7 +45,7 @@ python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
 Then open `http://127.0.0.1:8765/shells/page.html?scene=fixtures/button-light-xiao.scene.json`. Back, Next and the arrow
-keys walk the steps from step 1; the record under the pointer shows below the picture. `dist/` is not committed.
+keys walk the steps from step 1; a click on a part picks it and its words show below the picture. `dist/` is not committed.
 
 ## The App's bundle
 

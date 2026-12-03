@@ -1,6 +1,8 @@
 // The App shell: the host's tool-result carries the whole show-layout envelope as structuredContent. The App draws it
-// with the one walk of screen.ts, or shows the envelope's finding when the call is an error. It calls no tool and sends
-// nothing to Claude: Claude reads the text of the answer.
+// with the one walk of screen.ts, or shows the envelope's finding when the call is an error. It calls no tool. It tells
+// Claude a pick of a part (ui/update-model-context, through a ContextSink), and nothing else unless the person presses
+// Tell Claude; Claude reads the text of the answer.
+import { HostContextSink } from "./context_sink";
 import { findingWords } from "./envelope";
 import { McpAppBridge } from "./mcp_app_bridge";
 import { sceneOf } from "./scene";
@@ -11,11 +13,15 @@ import { open, refuse } from "./screen";
 const bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 let sized = false;
+const sink = new HostContextSink(bridge);
+let drawn = false;
 bridge.onToolResult((result) => {
+  if (drawn) sink.tell(""); // a new picture has no pick: Claude keeps no pick of the old one
+  drawn = true;
   const envelope = result.structuredContent;
   try {
     if (result.isError) refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
-    else open(sceneOf(envelope), document);
+    else open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text) });
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
   }

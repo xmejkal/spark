@@ -16,7 +16,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.layout.json_scene import JsonScene, SceneLayout  # noqa: E402
+from spark.layout.json_scene import JsonScene, SceneLayout, part_words  # noqa: E402
 
 Hole = collections.namedtuple("Hole", "name group x")
 Part = collections.namedtuple("Part", "id rotate holes covered")
@@ -79,6 +79,43 @@ class TheSceneTest(unittest.TestCase):
         part = render()["parts"][0]
         self.assertEqual((part["id"], part["step"], part["turn"]), ("R1", 1, 90))
         self.assertEqual(part["pins"], [{"pin": "1", "hole": "a1", "step": 1}, {"pin": "2", "hole": "b1", "step": 1}])
+
+
+class ThePartsWordsTest(unittest.TestCase):
+    """P1483: `parts[].words`, what the viewer shows and Claude is told of a picked part, written once."""
+
+    PINS = [{"pin": "A", "hole": "18b.f"}, {"pin": "K", "hole": "17b.f"}]
+
+    def test_the_words_are_the_id_the_record_s_whole_name_and_each_pin_in_its_hole(self):
+        self.assertEqual(part_words("LedRed5mm", {"name": "Kingbright L-7113ID 5 mm red LED, 5 mm"}, self.PINS),
+                         "LedRed5mm \u00b7 Kingbright L-7113ID 5 mm red LED, 5 mm \u00b7 A in 18b.f, K in 17b.f")
+
+    def test_a_part_with_no_record_name_has_no_invented_title(self):
+        for record in (None, {}, {"name": ""}, {"name": 5}, "text"):
+            with self.subTest(record=record):
+                self.assertEqual(part_words("Btn", record, self.PINS), "Btn \u00b7 A in 18b.f, K in 17b.f")
+
+    def test_a_part_with_no_pins_has_no_list(self):
+        self.assertEqual(part_words("board", {"name": "A board"}, []), "board \u00b7 A board")
+        self.assertEqual(part_words("board", None, []), "board")
+
+    def test_a_button_reads_its_two_pins_in_the_pin_order(self):
+        pins = [{"pin": "A", "hole": "5t.e"}, {"pin": "B", "hole": "7t.e"}]
+        self.assertEqual(part_words("Btn", {"name": "Tactile button"}, pins), "Btn \u00b7 Tactile button \u00b7 A in 5t.e, B in 7t.e")
+
+    def test_a_part_with_many_pins_gives_their_count_not_the_list(self):
+        eight = [{"pin": str(n), "hole": "a%d" % n} for n in range(8)]
+        self.assertEqual(part_words("U", None, eight), "U \u00b7 " + ", ".join("%d in a%d" % (n, n) for n in range(8)))
+        nine = eight + [{"pin": "8", "hole": "a8"}]
+        self.assertEqual(part_words("board", {"name": "A board"}, nine), "board \u00b7 A board \u00b7 9 pins")
+
+    def test_the_scene_writes_it_on_each_part_with_the_record_and_the_pin_names_of_the_part(self):
+        Named = collections.namedtuple("Named", "id rotate holes covered record names")
+        layout = SceneLayout(LAYOUT.surface, [Named("R1", 0, {"1": A, "2": C}, [], {"name": "A resistor"}, (("1", "A"),))], [])
+        self.assertEqual(render(layout)["parts"][0]["words"], "R1 \u00b7 A resistor \u00b7 A in a1, 2 in b1")
+
+    def test_a_part_that_holds_no_record_still_has_words(self):
+        self.assertEqual(render()["parts"][0]["words"], "R1 \u00b7 1 in a1, 2 in b1")
 
 
 if __name__ == "__main__":

@@ -12,8 +12,17 @@
   #words.refused { color: #b00020; }
   #sheet { background: #ECEAE4; padding: 8px; border-radius: 12px; }
   #sheet svg { max-width: 100%; height: auto; }
-  #name { color: #666; font-size: 0.85rem; min-height: 1.2em; }
+  #readout { color: #15181D; font-size: 0.95rem; min-height: 1.4em; margin: 0.5rem 0 0; }
+  #sheet g[role="radio"] { cursor: pointer; outline: none; }
+  #sheet g[role="radio"]:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
   [hidden] { display: none; }
+  #pickbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.25rem 0 0; }
+  #pickbar[hidden] { display: none; }
+  #told { color: #B00020; font-size: 0.85rem; }
+  #pickbar button { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  #pickbar button:hover { background: #F6F5F1; }
+  #pickbar button:active { background: #ECEAE4; }
+  #pickbar button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
   #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
   #top #step { margin: 0; }
   #faces { display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; }
@@ -43,13 +52,35 @@
   </div>
 </header>
 <p id="words" class="words" aria-live="polite">Waiting for the layout.</p>
-<div id="sheet"></div>
-<p id="name"></p>
+<div id="sheet" data-pick-label="Pick a part"></div>
+<p id="readout" data-label="Picked" aria-live="polite"></p>
+<div id="pickbar" hidden>
+  <button id="tell" type="button" data-failed="Not sent, use Copy">Tell Claude</button>
+  <button id="copy" type="button">Copy</button>
+  <span id="told" role="status"></span>
+</div>
 <nav>
   <button id="back" type="button">Back</button>
   <button id="next" type="button">Next</button>
 </nav>
 <script>
+// src/context_sink.ts
+class HostContextSink {
+  bridge;
+  constructor(bridge) {
+    this.bridge = bridge;
+  }
+  tell(text) {
+    this.bridge.updateContext(text).catch(() => {});
+  }
+}
+function pickLine(label, words) {
+  return words === null ? "" : `${label} ${words}`;
+}
+function tellPick(sink, label, words) {
+  sink.tell(pickLine(label, words));
+}
+
 // src/envelope.ts
 var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var FINDING_KEYS = ["problems", "unchecked"];
@@ -79,6 +110,7 @@ class McpAppBridge {
   appInfo;
   timeoutMs;
   nextId = 1;
+  connected = false;
   pending = new Map;
   handler = () => {};
   onError = () => {};
@@ -97,8 +129,26 @@ class McpAppBridge {
       appCapabilities: {},
       protocolVersion: PROTOCOL
     });
+    this.connected = true;
     this.send({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
     return result;
+  }
+  sendMessage(text) {
+    return this.ask("ui/message", { role: "user", content: [{ type: "text", text }] });
+  }
+  updateContext(text) {
+    return this.ask("ui/update-model-context", { content: text === "" ? [] : [{ type: "text", text }] });
+  }
+  async ask(method, params) {
+    if (!this.connected)
+      return false;
+    try {
+      await this.request(method, params);
+      return true;
+    } catch (e) {
+      this.onError(e instanceof Error ? e : new Error(String(e)));
+      return false;
+    }
   }
   request(method, params) {
     const id = this.nextId++;
@@ -196,7 +246,7 @@ function list(key, v, ok, nullable) {
 }
 var okHole = (x) => isObj2(x) && isStr(x.name) && isStr(x.group) && Array.isArray(x.at) && x.at.length === 2 && x.at.every((n) => typeof n === "number") && (x.taken_by === null || isObj2(x.taken_by));
 var okPin = (x) => isObj2(x) && isStr(x.pin) && isStr(x.hole) && (x.step === null || isInt(x.step));
-var okPart = (x) => isObj2(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin);
+var okPart = (x) => isObj2(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) && (x.words === undefined || isStr(x.words));
 var okJoin = (x) => isObj2(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
 var okEdit = (x) => isObj2(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) && (x.kept === null || typeof x.kept === "boolean");
 var okJoinEdit = (x) => isObj2(x) && Array.isArray(x.ends) && (x.ends.length === 1 || x.ends.length === 2) && x.ends.every(isStr) && Array.isArray(x.holes) && x.holes.every(isStr) && (x.kept === null || typeof x.kept === "boolean");
@@ -278,6 +328,36 @@ function wireFaces(control, buttons, view) {
   choose("");
 }
 
+// src/tell_copy.ts
+function wireTellCopy(bar, tell, copy, told, deps) {
+  tell.hidden = deps.send === undefined;
+  tell.onclick = async () => {
+    const text = deps.line();
+    if (text === "" || deps.send === undefined)
+      return;
+    told.textContent = "";
+    const sent = await deps.send(text);
+    if (!sent)
+      told.textContent = tell.dataset.failed ?? "";
+  };
+  copy.onclick = async () => {
+    const text = deps.line();
+    if (text === "")
+      return;
+    try {
+      await deps.write(text);
+    } catch {
+      deps.select();
+    }
+  };
+  const changed = () => {
+    bar.hidden = deps.line() === "";
+    told.textContent = "";
+  };
+  changed();
+  return changed;
+}
+
 // src/player.ts
 function shown(numbers, n) {
   return numbers.filter((x) => x <= n);
@@ -313,6 +393,173 @@ function stepLine(n, last) {
   return `Step ${n} of ${last}`;
 }
 
+// src/pick.ts
+class Pick {
+  scene;
+  usable;
+  picked = null;
+  constructor(scene, usable = () => true) {
+    this.scene = scene;
+    this.usable = usable;
+  }
+  order(n) {
+    return (this.scene.parts ?? []).filter((p) => p.words !== undefined && isShown(this.scene, n, p.id) && this.usable(p.id)).map((p) => p.id);
+  }
+  words() {
+    return (this.scene.parts ?? []).find((p) => p.id === this.picked)?.words ?? null;
+  }
+  choose(id, n) {
+    if (!this.order(n).includes(id) || id === this.picked)
+      return false;
+    this.picked = id;
+    return true;
+  }
+  move(d, n) {
+    const order = this.order(n);
+    if (order.length === 0)
+      return null;
+    const at = this.picked === null ? -1 : order.indexOf(this.picked);
+    const to = at === -1 ? d > 0 ? 0 : order.length - 1 : ((at + d) % order.length + order.length) % order.length;
+    this.picked = order[to];
+    return this.picked;
+  }
+  reconcile(n) {
+    if (this.picked === null || this.order(n).includes(this.picked))
+      return false;
+    this.picked = null;
+    return true;
+  }
+}
+
+// src/picker.ts
+var RING = { colour: "#0F766E", casing: "#FFFFFF", picked: 3, casingWidth: 9, hover: 1.5 };
+function svgRing(g) {
+  const group = g;
+  let rects = null;
+  const make = () => {
+    const box = group.getBBox();
+    const rect = () => {
+      const r = document.createElementNS(group.namespaceURI, "rect");
+      for (const [k, v] of Object.entries({ x: box.x, y: box.y, width: box.width, height: box.height, fill: "none", "pointer-events": "none", "data-ring": "" })) {
+        r.setAttribute(k, String(v));
+      }
+      group.appendChild(r);
+      return r;
+    };
+    return { casing: rect(), ring: rect() };
+  };
+  return {
+    set(state) {
+      if (state !== null)
+        rects ??= make();
+      if (!rects)
+        return;
+      const paint = (r, colour, width) => {
+        r.setAttribute("stroke", colour);
+        r.setAttribute("stroke-width", String(width));
+        r.style.display = "";
+      };
+      rects.casing.style.display = state === "picked" ? "" : "none";
+      rects.ring.style.display = state === null ? "none" : "";
+      if (state === "picked") {
+        paint(rects.casing, RING.casing, RING.casingWidth);
+        paint(rects.ring, RING.colour, RING.picked);
+      } else if (state === "hover")
+        paint(rects.ring, RING.colour, RING.hover);
+    }
+  };
+}
+var RADIO = "g[data-part]";
+var KEYS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+var inRadiogroup = (target) => typeof target?.closest === "function" && target.closest('[role="radiogroup"]') !== null;
+function wirePicker(mounted, scene, hooks) {
+  const radios = new Map;
+  for (const el of mounted.svg.querySelectorAll(RADIO)) {
+    const id = el.dataset.part;
+    if (id === undefined || el.dataset.pin !== undefined)
+      continue;
+    if (!(scene.parts ?? []).some((p) => p.id === id && p.words !== undefined))
+      continue;
+    radios.set(id, [...radios.get(id) ?? [], { el, ring: (hooks.ring ?? svgRing)(el) }]);
+  }
+  const usable = (id) => (radios.get(id) ?? []).some(({ el }) => el.closest('[aria-hidden="true"]') === null);
+  const pick = new Pick(scene, usable);
+  if (radios.size > 0) {
+    mounted.svg.setAttribute("role", "radiogroup");
+    mounted.svg.setAttribute("aria-label", hooks.label ?? "Pick a part");
+  }
+  const words = new Map((scene.parts ?? []).map((p) => [p.id, p.words]));
+  const refresh = () => {
+    const n = hooks.step();
+    if (pick.reconcile(n))
+      hooks.changed(null);
+    const order = pick.order(n);
+    const stop = pick.picked ?? order[0] ?? null;
+    for (const [id, group] of radios) {
+      for (const { el, ring } of group) {
+        el.setAttribute("role", "radio");
+        el.setAttribute("aria-label", words.get(id) ?? id);
+        el.setAttribute("aria-checked", String(id === pick.picked));
+        el.setAttribute("tabindex", id === stop && order.includes(id) ? "0" : "-1");
+        ring.set(id === pick.picked ? "picked" : null);
+      }
+    }
+  };
+  const picked = (id) => {
+    if (id === null)
+      return;
+    refresh();
+    radios.get(id)?.[0]?.el.focus();
+    hooks.changed(pick.words());
+  };
+  const idOf = (target) => {
+    const el = target?.closest?.(RADIO);
+    const id = el?.dataset.part;
+    return el && id !== undefined && el.dataset.pin === undefined && radios.has(id) ? id : null;
+  };
+  mounted.svg.addEventListener("click", (e) => {
+    const id = idOf(e.target);
+    if (id !== null && pick.choose(id, hooks.step()))
+      picked(id);
+    else if (id !== null)
+      radios.get(id)?.[0]?.el.focus();
+  });
+  mounted.svg.addEventListener("keydown", (e) => {
+    const id = idOf(e.target);
+    if (id === null)
+      return;
+    if (e.key in KEYS) {
+      e.preventDefault();
+      const before = pick.picked;
+      pick.picked = id;
+      const to = pick.move(KEYS[e.key], hooks.step());
+      if (to === null)
+        pick.picked = before;
+      else if (to !== before)
+        picked(to);
+    } else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (pick.choose(id, hooks.step()))
+        picked(id);
+    }
+  });
+  mounted.svg.addEventListener("pointerover", (e) => {
+    const id = idOf(e.target);
+    for (const [other, group] of radios)
+      for (const { ring } of group)
+        if (other !== pick.picked)
+          ring.set(other === id ? "hover" : null);
+  });
+  mounted.svg.addEventListener("pointerleave", () => {
+    for (const [other, group] of radios)
+      for (const { ring } of group)
+        if (other !== pick.picked)
+          ring.set(null);
+  });
+  refresh();
+  return { pick, refresh };
+}
+
 // src/viewer.ts
 function mount(root, scene) {
   if (scene.svg === null)
@@ -340,19 +587,6 @@ function mount(root, scene) {
   }
   const faces = collectFaces(svg.querySelectorAll("g[data-face]"));
   return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "" };
-}
-function nameAt(scene, target) {
-  if (typeof target === "string")
-    return (scene.parts ?? []).find((p) => p.id === target) ?? null;
-  return (scene.joins ?? []).find((j) => j.step === target) ?? null;
-}
-function watch(mounted, scene, named) {
-  mounted.svg.addEventListener("pointerover", (e) => {
-    const from = e.target;
-    const part = from.closest("[data-part]");
-    const join = from.closest("[data-step]");
-    named(part ? nameAt(scene, part.dataset.part) : join ? nameAt(scene, Number(join.dataset.step)) : null);
-  });
 }
 function show(mounted, scene, n) {
   const parts = new Set(partsAt(scene, n));
@@ -412,7 +646,7 @@ function fitWords(doc, words, scene) {
   if (Observer)
     new Observer(fit).observe(words);
 }
-function open(scene, doc) {
+function open(scene, doc, host = {}) {
   const words = byId(doc, "words");
   const mounted = mount(byId(doc, "sheet"), scene);
   const first = firstStep(scene);
@@ -423,11 +657,32 @@ function open(scene, doc) {
   words.classList.remove("refused");
   const control = byId(doc, "faces");
   wireFaces(control, [...control.querySelectorAll("button")], mounted);
-  watch(mounted, scene, (record) => {
-    byId(doc, "name").textContent = record === null ? "" : JSON.stringify(record);
+  const readout = byId(doc, "readout");
+  const label = readout.dataset.label ?? "";
+  let line = "";
+  const picked = wireTellCopy(byId(doc, "pickbar"), byId(doc, "tell"), byId(doc, "copy"), byId(doc, "told"), {
+    line: () => line,
+    send: host.send,
+    write: (text) => doc.defaultView.navigator.clipboard.writeText(text),
+    select: () => doc.defaultView.getSelection()?.selectAllChildren(readout)
   });
+  const picker = wirePicker(mounted, scene, {
+    step: () => n,
+    label: byId(doc, "sheet").dataset.pickLabel,
+    changed: (words) => {
+      line = pickLine(label, words);
+      readout.textContent = line;
+      picked();
+      if (host.sink)
+        tellPick(host.sink, label, words);
+    }
+  });
+  readout.textContent = "";
+  picked();
+  control.onclick = () => picker.refresh();
   function render() {
     show(mounted, scene, n);
+    picker.refresh();
     words.textContent = wordsAt(scene, n);
     byId(doc, "step").textContent = stepLine(n, last);
     byId(doc, "back").disabled = n === first;
@@ -441,6 +696,8 @@ function open(scene, doc) {
   byId(doc, "back").onclick = () => go(-1);
   byId(doc, "next").onclick = () => go(1);
   doc.onkeydown = (e) => {
+    if (inRadiogroup(e.target))
+      return;
     if (e.key === "ArrowLeft")
       go(-1);
     if (e.key === "ArrowRight")
@@ -455,19 +712,30 @@ function refuse(doc, text) {
   words.textContent = text;
   words.classList.add("refused");
   byId(doc, "faces").hidden = true;
+  const bar = doc.getElementById("pickbar");
+  if (bar)
+    bar.hidden = true;
+  const readout = doc.getElementById("readout");
+  if (readout)
+    readout.textContent = "";
 }
 
 // src/app.ts
 var bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 var sized = false;
+var sink = new HostContextSink(bridge);
+var drawn = false;
 bridge.onToolResult((result) => {
+  if (drawn)
+    sink.tell("");
+  drawn = true;
   const envelope = result.structuredContent;
   try {
     if (result.isError)
       refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
     else
-      open(sceneOf(envelope), document);
+      open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text) });
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
   }

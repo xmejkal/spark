@@ -12,6 +12,7 @@ from spark.core.result import Finding, Headline, OperationResult
 from spark.core.text_guards import printable
 from spark.layout import kind_for as kind_for_module
 from spark.layout import surface_kind
+from spark.layout.json_scene import pin_list
 from spark.layout.layout_codes import turn_words
 from spark.layout.layout_edits import read_layout_edits, scene_edits, scene_join_edits
 from spark.records.paths_privacy import paths_privacy
@@ -42,7 +43,7 @@ def write_text_lines(scene):
     taken = sum(1 for hole in scene["holes"] if hole["taken_by"] and not hole["taken_by"].get("body"))
     lines = [COUNT_LINE % (surface, len(scene["parts"]), len(scene["joins"]), taken)]
     for part in scene["parts"]:
-        pins = ", ".join("%s in %s" % (pin["pin"], pin["hole"]) for pin in part["pins"]) or "no pins"
+        pins = pin_list(part["pins"]) or "no pins"
         lines.append(PART_LINE % (part["id"], turn_words(part["turn"]), pins))
     lines += [JOIN_LINE % (join["step"], " to ".join(join["ends"]), ", ".join(join["holes"])) for join in scene["joins"]]
     return [printable(line) for line in lines]

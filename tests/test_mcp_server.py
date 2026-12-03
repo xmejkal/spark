@@ -710,6 +710,11 @@ class RoundTripTest(ScratchStore):
         self.assertEqual(contents["mimeType"], calls.APP_MIME)
         self.assertEqual(contents["text"], calls.APP_HTML.read_text(encoding="utf-8"))
 
+    def test_the_app_asks_the_host_for_the_clipboard_write_it_needs_for_copy_and_for_nothing_else(self):
+        """P1483: the sandboxed frame writes the clipboard only when the resource's `_meta.ui.permissions` asks for it."""
+        contents = self.client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
+        self.assertEqual(contents["_meta"], {"ui": {"permissions": {"clipboardWrite": {}}}})
+
     def test_an_unknown_resource_is_resource_not_found(self):
         frame = self.client.request("resources/read", {"uri": "ui://spark/other.html"})
         self.assertEqual(frame["error"]["code"], -32002)
