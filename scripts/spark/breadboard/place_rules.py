@@ -104,6 +104,20 @@ def breadboard_check(geometry, part_px, after, pinned=None):
     return PlaceRules(tuple(allowed), pinned[1] if pinned else None)
 
 
+def turns_far_leg_right(part_px, anchor, turns):
+    """`turns` with the flat ones first in this order: the turn whose far leg lies right of the `anchor` leg, then the other.
+    A resistor that follows a part's row then keeps its far leg on the same side wherever the part stands, instead of
+    taking the side that first fit finds free (P1486). Turns that stand the part (90, 270) and a part of one pin keep
+    their place; the x is the turned one, never "turn 0 is left"."""
+    def far_x(turn):
+        turned = rotate(part_px["pins"], part_px["center"], turn)
+        return max((x for pin, (x, _) in turned.items() if pin != anchor), default=0) - turned[anchor][0]
+
+    flat = sorted((turn for turn in turns if turn in (0, 180)), key=lambda turn: far_x(turn) <= 0)
+    standing = [turn for turn in turns if turn not in (0, 180)]
+    return tuple(flat + standing)
+
+
 def breadboard_places(anchor, surface, turns):
     """Each Place of pin `anchor`: the turns in order, and in each the terminal holes nearest the gap first (`by_gap`)."""
     for turn in turns:

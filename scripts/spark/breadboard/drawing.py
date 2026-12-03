@@ -343,7 +343,8 @@ class FirstFitPartPlacement(PartPlacement):
         refuse_unknown_pins(drawn, part_px)
         anchor = pinned[0] if pinned else next(iter(part_px["pins"]))
         check = place_rules.breadboard_check(self.geometry, part_px, after, pinned)
-        places = place_rules.breadboard_places(anchor, self.geometry.surface, self.TURNS_DEGREES)
+        turns = place_rules.turns_far_leg_right(part_px, anchor, self.TURNS_DEGREES) if pinned else self.TURNS_DEGREES  # P1486
+        places = place_rules.breadboard_places(anchor, self.geometry.surface, turns)
         footprint = self.footprints.of(drawn.type).named(drawn.pins)
         found = next(legal_places(footprint, places, ledger, check), None)
         if found is None:

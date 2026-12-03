@@ -1,0 +1,26 @@
+[
+ {
+  "file": "scripts/spark/breadboard/place_rules.py",
+  "name": "P1486: the turns keep their order, the follower takes the side first fit finds (test_breadboard_layout.FollowerSideTest)",
+  "find": "key=lambda turn: far_x(turn) <= 0)",
+  "replace": "key=lambda turn: 0)"
+ },
+ {
+  "file": "scripts/spark/breadboard/place_rules.py",
+  "name": "P1486: the far leg to the left is tried first (test_breadboard_layout.FollowerSideTest)",
+  "find": "key=lambda turn: far_x(turn) <= 0)",
+  "replace": "key=lambda turn: far_x(turn) > 0)"
+ },
+ {
+  "file": "scripts/spark/breadboard/place_rules.py",
+  "name": "P1486: the turns that stand the part come before the flat ones (test_breadboard_layout.FollowerSideTest)",
+  "find": "    return tuple(flat + standing)",
+  "replace": "    return tuple(standing + flat)"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1486: a part with no pinned pin is reordered too (test_golden_breadboard, test_breadboard_layout)",
+  "find": "self.TURNS_DEGREES) if pinned else self.TURNS_DEGREES  # P1486",
+  "replace": "self.TURNS_DEGREES) if True else self.TURNS_DEGREES  # P1486"
+ }
+]
