@@ -19,7 +19,7 @@ VERBS = {"show": ShowLayout, "edit": EditLayout, "add": AddSurface}
 
 EPILOG = """Verbs: {show,edit,add}, show by default. With --json it prints one envelope (docs/guide/agents/layout.md). show
 reads the project and writes nothing. edit and add write one file, .spark/layout-edits.json, the layout record: run
-them with --dry-run first, which writes nothing, and its next is the exact write. add puts a board of holes in the
+them with --dry-run first, which writes nothing, and its next is the exact write. edit moves a part (--part, --pin, --hole, --turn) or a join (--join one or two ends, --holes two holes: a jumper on a breadboard, which a perfboard does not keep yet) and --clear puts one or every one back. add puts a board of holes in the
 record as a surface (a perfboard, from its part record's id), and show --surface ID then draws it. show and edit take --trail-spacing
 (close, one-free-pad or strict) for a perfboard surface: how far its solder trails keep from another net's, for this run only; a breadboard refuses it.
 

@@ -2,7 +2,7 @@
 
 `layout.py show` (op `show-layout`, P1237) gives the layout the next build draws on a project's breadboard, as data:
 each part's holes and step, each join and each step. It reads the project and writes nothing. `layout.py edit`
-(op `edit-layout`, L3) keeps one part where you put it, in the layout record `.spark/layout-edits.json`; see below.
+(op `edit-layout`, L3 and L4) keeps one part, or one join (a jumper), where you put it, in the layout record `.spark/layout-edits.json`; see below.
 `layout.py add` (op `add-surface`, P1500) adds a perfboard to that record as one more surface, and `show --surface ID` then places each part
 of the build on its pads; see the last section.
 
@@ -29,6 +29,7 @@ until that build.
 | `view_box` | `[left, top, width, height]` of the picture, in the same px as `at`, with `--svg` only. It holds the note lines under the board, so it is taller than the holes. |
 | `svg` | The picture's text, with `--svg` only. On a breadboard it is byte for byte the sheet's `breadboard.svg` after the next build; on a perfboard it is the board's own picture (see the last section). |
 | `edits` | `[{part, pin, hole, turn, kept}]`, the layout record's part edits of the surface in its order (L3). `kept` is `true` or `false`, and `null` when the plan stopped. `[]` with no record. |
+| `join_edits` | `[{ends, holes, kept}]`, the record's join edits of the surface in its order (L4). `kept` is `true` or `false` (`false` on a perfboard, which keeps none yet), `null` when the plan stopped. `[]` with no record. The plan's `joins` hold the held join at its holes. |
 
 A pin's `step` (P1464) is the number of the first step that puts that pin in: a resistor's two legs go in together, at one step (P1503), and so carry the same step, unless a leg bound for a rail has its own step and jumper; every pin of another part has the part's step. With no such step it is `null`, never filled from the part's.
 
@@ -69,15 +70,21 @@ change only the `--json` answer: the text view lists the parts and the joins.
 Its paths are masked as the audit's and the flow's are: the project as `<project>`, the store as `<store>` and the
 home folder as `~`.
 
-## `layout.py edit`: keep a part where you put it
+## `layout.py edit`: keep a part or a join where you put it
 
 ```
 python3 scripts/layout.py edit --project . --part TactileButton --pin 1.l --hole 50t.e --turn 90 --dry-run --json
 python3 scripts/layout.py edit --project . --clear --part TactileButton --dry-run --json
+python3 scripts/layout.py edit --project . --join "board D3" "TactileButton A" --holes 20b.j 32t.c --dry-run --json
+python3 scripts/layout.py edit --project . --clear --join "board D3" "TactileButton A" --dry-run --json
 ```
 
 A move needs `--part`, `--pin` and `--hole` (`--turn` 0, 90, 180 or 270, default 0). `--clear --part` puts one part
-back in spark's place, `--clear` alone every part. Run with `--dry-run` first: it reads only, and `next[0]` is the
+back in spark's place, `--clear` alone every part and join. A join move (L4) needs `--join`, the one or two `ends` of one of the plan's joins
+(a join's `ends` in the scene: `board D3` and `TactileButton A`, in either order), and `--holes`, its two holes. On a breadboard a join is a jumper:
+one hole in each of the two rows it joins, both free. `--clear --join END [END]` puts one join back. The join is held at those holes and the
+rest of the plan is routed round them: a jumper that would end in a held hole takes the nearest free hole of its row, and `changed` names it.
+A join is keyed by its ends, never by its step. What is kept is the holes: a moved wire keeps its holes, not its Wokwi bends (`route` is empty). Run with `--dry-run` first: it reads only, and `next[0]` is the
 exact write, the same values with no `--dry-run` (`needs_yes` false). After a write, `next[0]` is `show-layout` (it reads the layout record, so its picture and data hold the edit at once, and
 spark's MCP server serves it). On a breadboard `next[1]` is the build, which the MCP server does not serve, and `notes` says "show-layout
 draws this edit already; the sheet's files (breadboard.md, breadboard.svg and the Wokwi diagram) are not rebuilt until the
@@ -86,21 +93,25 @@ the status line leaves out "the next build draws the sheet" (`SurfaceKind.rebuil
 
 `data` holds `scene` (the scene above, with the edit when it stands, else the scene before), `edit` (the values),
 `changed` (`{parts: [{id, before, after}], joins: [{step, ends, before, after}]}`, the hole names of each part and join
-that moves), `tell` and `written`. A move stands when the place check keeps it, it adds no problem and it moves no
-other kept part; `--clear` always stands. Only a move that stands is written.
+that moves, each join found by its ends), `tell` and `written`. A move stands when the place check keeps it, it adds no problem and it moves no
+other kept part or join; `--clear` always stands. Only a move that stands is written.
 
 `tell` is one sentence for Claude, ids only, the same bytes as the text view's line: `Keep TactileButton, pin 1.l, in
 hole 50t.e on breadboard, turned 90.` on a dry run, `I kept ...` after the write, `Put TactileButton back in spark's
-place on breadboard.` or `Put every part on breadboard back in spark's place.` for a clear, and `null` when nothing
-stands. Claude does not know an edit until it reads `tell`; [Keep it] and [Not now] are the words of the editor's
+place on breadboard.` or `Put every part and join on breadboard back in spark's place.` for a clear, `Keep the join board D3 to
+TactileButton A in holes 20b.j and 32t.c on breadboard.` (`I kept ...` after the write) and `Put the join board D3 to TactileButton A back in spark's
+place on breadboard.` for a join, and `null` when nothing stands. Claude does not know an edit until it reads `tell`; [Keep it] and [Not now] are the words of the editor's
 screen ([P1397](https://github.com/xmejkal/spark/issues/2001)). `context` for the MCP App comes with P1412.
 
-In Claude Desktop (stdio) and in claude.ai through a tunnel (Streamable HTTP, [the server's README](../../../servers/mcp/README.md)), spark's MCP server runs `show-layout` once with `svg` and shows the surface's picture (the sheet, or a perfboard's two faces) as an App; Claude's text is the envelope without `data.svg`, and the App gets the whole one. The tool's description, and the text of a call the viewer drew, say that the viewer shows the layout, so Claude knows that a picture is shown. Over MCP `project` is an absolute path or one that starts with `~` (the form that spark's answers show); a relative path is refused, and when the checkout the server runs from holds a folder of that name that holds `requirements.json`, the fix names its path ([the server](../../../servers/mcp/README.md)). It serves `edit-layout` too, with the same `project` rule and no App. Two things are expected of the host, and the host enforces them, not spark's server, which serves any name in its allow-list to any caller: the client asks the person before the call (`readOnlyHint` false, also before a dry run, so choose "Allow once", never "Always allow"), and the call is for Claude only (`_meta.ui.visibility` is `["model"]`, so the viewer should not be able to call it). Both are unchecked in Claude Desktop until the PO's try. After a kept move Claude calls `show-layout` again to draw it. The words of a result (`--dry-run`, `--part`) are the CLI's: over MCP the arguments are `dry_run`, `part`, `pin`, `hole`.
+In Claude Desktop (stdio) and in claude.ai through a tunnel (Streamable HTTP, [the server's README](../../../servers/mcp/README.md)), spark's MCP server runs `show-layout` once with `svg` and shows the surface's picture (the sheet, or a perfboard's two faces) as an App; Claude's text is the envelope without `data.svg`, and the App gets the whole one. The tool's description, and the text of a call the viewer drew, say that the viewer shows the layout, so Claude knows that a picture is shown. Over MCP `project` is an absolute path or one that starts with `~` (the form that spark's answers show); a relative path is refused, and when the checkout the server runs from holds a folder of that name that holds `requirements.json`, the fix names its path ([the server](../../../servers/mcp/README.md)). It serves `edit-layout` too, with the same `project` rule and no App. Two things are expected of the host, and the host enforces them, not spark's server, which serves any name in its allow-list to any caller: the client asks the person before the call (`readOnlyHint` false, also before a dry run, so choose "Allow once", never "Always allow"), and the call is for Claude only (`_meta.ui.visibility` is `["model"]`, so the viewer should not be able to call it). Both are unchecked in Claude Desktop until the PO's try. After a kept move Claude calls `show-layout` again to draw it. The words of a result (`--dry-run`, `--part`) are the CLI's: over MCP the arguments are `dry_run`, `part`, `pin`, `hole`, `join` (a list of the ends) and `holes` (a list).
 
 Exit 1, `problems`: the place check's codes (`pin_off_hole`, `pin_off_group`, `hole_taken`, `group_shared`,
 `left_of_bound`, `body_off_bounds`, `tall_row`, `no_free_hole_in_row`), `part_not_in_plan`, `pin_unknown`,
-`hole_unknown`, `no_kept_edit` and `resistor_not_editable`. Exit 2: `bad_argument` for a mix that is no move and no
-clear, and the three record codes. Edits are claimed before spark's own parts, so a move loses a hole only to an
+`hole_unknown`, `no_kept_edit` and `resistor_not_editable`; for a join `join_not_in_plan` (its `fix` lists the plan's joins),
+`join_off_group` (the fix names the two rows the join joins and a free hole of each, such as `20b.j and 32t.a`), `jumper_holes` (not
+two holes), `hole_taken` and `hole_unknown` again, and `join_edit_not_kept` on a perfboard, which keeps no join edit yet. Exit 2: `bad_argument` for a mix that is no part
+move, no join move and no clear (a join of three ends too), and the three record codes. A part move that would leave a kept join
+off its rows is refused with the fix "put the join ... back in spark's place first (--clear for that join), then move ...". Edits are claimed before spark's own parts, so a move loses a hole only to an
 older edit.
 
 A refusal of `edit-layout` says "this edit is refused and the layout record is unchanged:" and the fix, since an earlier

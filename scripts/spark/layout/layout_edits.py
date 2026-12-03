@@ -4,11 +4,14 @@ An entry is one surface, a board that holds the whole circuit, and each of its p
 one hole at one turn. The library reads the record and gives its text; the top writes it (`edit_layout.save`, through
 `store.write_file`). The reader refuses what it does not know (design decision 22), and no file is an empty record.
 
-    read_layout_edits(folder, known_kinds)  ->  LayoutEdits  ->  .parts_of(surface), .with_part(...), .without(...), .text()
+    read_layout_edits(folder, known_kinds)  ->  LayoutEdits  ->  .parts_of(surface), .joins_of(surface), .with_part(...), .with_join(...), .without(...), .text()
     claim_part_edits(edits, ledger, footprints, check_of, on_claim)  ->  ({part: PlaceHoles}, {part: NotHereResult})
     EditKeepingPartPlacement(placement, edits, rules)  a Strategy of where one part goes: each part edit first, the rest by `placement`
-    refused_findings(edits, refused)  ->  {part: Finding} of each edit a plan did not keep
+    EditKeepingJoinRouter(router, edits, rules)  a Strategy of the plan's joins: each join edit held first, the rest by `router`, a join that
+                                                 ends in a held hole routed round it
+    refused_findings(edits, refused)  ->  {subject: Finding} of each part or join edit a plan did not keep
     scene_edits(part_edits, refused, stopped)  ->  the scene's `edits`
+    scene_join_edits(join_edits, refused, stopped)  ->  the scene's `join_edits`
 """
 
 import collections
@@ -20,8 +23,9 @@ from spark.core.errors import SparkError
 from spark.core.outcomes import PROBLEMS
 from spark.core.result import Finding
 from spark.layout.footprint import TURNS
-from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN, LAYOUT_RECORD_NEWER,
+from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, JOIN_NOT_IN_PLAN, join_subject, HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN, LAYOUT_RECORD_NEWER,
                                        LAYOUT_RECORD_UNREADABLE, PART_NOT_IN_PLAN, PIN_UNKNOWN)
+from spark.layout.joins import JoinRouter
 from spark.layout.placement import NotHereResult, PartPlacement, Place, check_place, claim_place
 
 # --- MVP ---
@@ -31,12 +35,40 @@ NO_PIN_WORDS = "a rail hole takes no pin; "
 RECORD_FILE = Path(".spark") / "layout-edits.json"
 SCHEMA = 1
 #: The keys the reader knows, at the top, in a surface's entry and in a part edit.
-RECORD_KEYS, ENTRY_KEYS, PART_EDIT_KEYS = {"schema", "surfaces"}, {"kind", "record", "parts"}, {"part", "pin", "hole", "turn"}
+RECORD_KEYS, ENTRY_KEYS, PART_EDIT_KEYS = {"schema", "surfaces"}, {"kind", "record", "parts", "joins"}, {"part", "pin", "hole", "turn"}
+#: The keys of a join edit (P1237 L4).
+JOIN_EDIT_KEYS = {"ends", "holes"}
 
-#: Value: one part kept by the person, its pin `pin` in hole `hole`, the part turned `turn` degrees.
-PartEdit = collections.namedtuple("PartEdit", "part pin hole turn")
-#: Value: one surface's entry: its kind, the id of its board's record (None on a breadboard) and its PartEdits in order.
-SurfaceEdits = collections.namedtuple("SurfaceEdits", "kind record parts")
+
+class PartEdit(collections.namedtuple("PartEdit", "part pin hole turn")):
+    """Value: one part kept by the person, its pin `pin` in hole `hole`, the part turned `turn` degrees. Its `subject` is the part's id."""
+
+    __slots__ = ()
+
+    @property
+    def subject(self):
+        return self.part
+
+
+class JoinEdit(collections.namedtuple("JoinEdit", "ends holes")):
+    """Value (P1237 L4): one join kept by the person, the join of `ends` (one or two names, as the scene's join has them) held
+    through `holes` (a jumper's two holes on a breadboard). It is keyed by its ends as a set, never by its step. Its `subject`
+    is the ends joined by " to "."""
+
+    __slots__ = ()
+
+    @property
+    def subject(self):
+        return join_subject(self.ends)
+
+    def is_of(self, ends):
+        """True when `ends` are this join's ends, in either order."""
+        return set(ends) == set(self.ends)
+
+
+#: Value: one surface's entry: its kind, the id of its board's record (None on a breadboard), its PartEdits in order and its
+#: JoinEdits in order (none by default, so an entry of the layout record's first form reads the same).
+SurfaceEdits = collections.namedtuple("SurfaceEdits", "kind record parts joins", defaults=((),))
 
 
 class LayoutRecordError(SparkError):
@@ -62,27 +94,44 @@ class LayoutEdits:
         entry = self.surfaces.get(surface)
         return entry.parts if entry else ()
 
+    def joins_of(self, surface):
+        """The JoinEdits of one surface, in the record's order; () when it has none."""
+        entry = self.surfaces.get(surface)
+        return entry.joins if entry else ()
+
     def with_surface(self, surface, kind, record):
         """The record with a new entry `surface` of `kind` for the board `record`, holding no part edit."""
-        return LayoutEdits(dict(self.surfaces, **{surface: SurfaceEdits(kind, record, ())}))
+        return LayoutEdits(dict(self.surfaces, **{surface: SurfaceEdits(kind, record, (), ())}))
 
     def with_part(self, surface, kind, edit):
         """The record with `edit` last in its surface's entry, the part's older edit dropped first."""
-        entry = self.surfaces.get(surface) or SurfaceEdits(kind, None, ())
+        entry = self.surfaces.get(surface) or SurfaceEdits(kind, None, (), ())
         parts = tuple(one for one in entry.parts if one.part != edit.part) + (edit,)
         return LayoutEdits(dict(self.surfaces, **{surface: entry._replace(parts=parts)}))
 
-    def without(self, surface, part=None):
-        """The record without `part`'s edit on `surface`, or without every part edit of it when `part` is None."""
+    def with_join(self, surface, kind, edit):
+        """The record with the JoinEdit `edit` last in its surface's entry, an older edit of the same ends dropped first."""
+        entry = self.surfaces.get(surface) or SurfaceEdits(kind, None, (), ())
+        joins = tuple(one for one in entry.joins if not one.is_of(edit.ends)) + (edit,)
+        return LayoutEdits(dict(self.surfaces, **{surface: entry._replace(joins=joins)}))
+
+    def without(self, surface, part=None, ends=None):
+        """The record without `part`'s edit on `surface`, or without the join edit of `ends` (in either order), or, when both
+        are None, without every part and join edit of it. Only what is named goes: a `part` keeps every join edit, and
+        `ends` keeps every part edit."""
         entry = self.surfaces.get(surface)
         if entry is None:
             return self
-        parts = tuple(one for one in entry.parts if part is not None and one.part != part)
-        return LayoutEdits(dict(self.surfaces, **{surface: entry._replace(parts=parts)}))
+        if part is None and ends is None:
+            return LayoutEdits(dict(self.surfaces, **{surface: entry._replace(parts=(), joins=())}))
+        parts = tuple(one for one in entry.parts if part is None or one.part != part)
+        joins = tuple(one for one in entry.joins if ends is None or not one.is_of(ends))
+        return LayoutEdits(dict(self.surfaces, **{surface: entry._replace(parts=parts, joins=joins)}))
 
     def text(self):
         """The record's text, as the check record's is written: one space of indent, keys sorted, and a newline."""
-        surfaces = {surface: {"kind": entry.kind, "record": entry.record, "parts": [one._asdict() for one in entry.parts]}
+        surfaces = {surface: dict({"kind": entry.kind, "record": entry.record, "parts": [one._asdict() for one in entry.parts]},
+                                  **({"joins": [one._asdict() for one in entry.joins]} if entry.joins else {}))
                     for surface, entry in self.surfaces.items()}
         return json.dumps({"schema": SCHEMA, "surfaces": surfaces}, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
 
@@ -116,11 +165,15 @@ def _entry(surface, entry, known_kinds):
     if not isinstance(entry, dict):
         raise LayoutRecordError("the entry %s of .spark/layout-edits.json is no object", surface, code=LAYOUT_RECORD_UNREADABLE)
     _refuse_unknown(entry, ENTRY_KEYS)
-    kind, record, parts = entry.get("kind"), entry.get("record"), entry.get("parts", [])
+    kind, record, parts, joins = entry.get("kind"), entry.get("record"), entry.get("parts", []), entry.get("joins", [])
     if not isinstance(kind, str) or (known_kinds is not None and kind not in known_kinds):
         raise LayoutRecordError("the entry %s of .spark/layout-edits.json is of kind %r, which this spark does not know", surface, kind, code=LAYOUT_RECORD_UNREADABLE)
-    if not (record is None or isinstance(record, str)) or not isinstance(parts, list):
+    if not (record is None or isinstance(record, str)) or not isinstance(parts, list) or not isinstance(joins, list):
         raise LayoutRecordError("the entry %s of .spark/layout-edits.json holds a value of the wrong type", surface, code=LAYOUT_RECORD_UNREADABLE)
+    return SurfaceEdits(kind, record, _part_edits(surface, parts), _join_edits(surface, joins))
+
+
+def _part_edits(surface, parts):
     edits = []
     for one in parts:
         if not isinstance(one, dict):
@@ -134,7 +187,26 @@ def _entry(surface, entry, known_kinds):
         if any(earlier.part == edit.part for earlier in edits):
             raise LayoutRecordError("%s has two edits on %s in .spark/layout-edits.json", edit.part, surface, code=LAYOUT_RECORD_UNREADABLE)
         edits.append(edit)
-    return SurfaceEdits(kind, record, tuple(edits))
+    return tuple(edits)
+
+
+def _join_edits(surface, joins):
+    """The JoinEdits of an entry's `joins`: each an object of `ends` (one or two strings) and `holes` (strings), no two of
+    the same ends."""
+    edits = []
+    for one in joins:
+        if not isinstance(one, dict):
+            raise LayoutRecordError("a join edit of %s in .spark/layout-edits.json is no object", surface, code=LAYOUT_RECORD_UNREADABLE)
+        _refuse_unknown(one, JOIN_EDIT_KEYS)
+        ends, holes = one.get("ends"), one.get("holes")
+        if (not isinstance(ends, list) or not 1 <= len(ends) <= 2 or not all(isinstance(end, str) for end in ends)
+                or not isinstance(holes, list) or not all(isinstance(hole, str) for hole in holes)):
+            raise LayoutRecordError("a join edit of %s in .spark/layout-edits.json holds ends or holes of the wrong type", surface, code=LAYOUT_RECORD_UNREADABLE)
+        edit = JoinEdit(tuple(ends), tuple(holes))
+        if any(earlier.is_of(edit.ends) for earlier in edits):
+            raise LayoutRecordError("%s has two join edits on %s in .spark/layout-edits.json", edit.subject, surface, code=LAYOUT_RECORD_UNREADABLE)
+        edits.append(edit)
+    return tuple(edits)
 
 
 def _refuse_unknown(found, known):
@@ -248,15 +320,85 @@ class EditKeepingPartPlacement(PartPlacement):
         return kept if kept is not None else self.placement.place(part_id, drawn, ledger, after, pinned)
 
 
+class JoinEditRules:
+    """
+    Strategy (P1237 L4): what a kind adds to keeping join edits, the two things `EditKeepingJoinRouter` asks of it, and
+    `matches`, which compares the ends of an edit and of a wanted join as sets (a kind may say otherwise).
+    `hold(edit, join, ledger)` gives the wanted `join` through the holes of `edit`, claimed in `ledger`, or a
+    NotHereResult with its Code and facts when the kind refuses it (nothing is claimed then).
+    `reroute(join, held, ledger)` gives `join` with each hole whose name is in `held` replaced by a free hole of the same
+    group, claimed in `ledger`, or raises a LayoutError when its group has none.
+    """
+
+    def matches(self, edit, join):
+        return edit.is_of(join.ends)
+
+    def hold(self, edit, join, ledger):
+        raise NotImplementedError
+
+    def reroute(self, join, held, ledger):
+        raise NotImplementedError
+
+
+class EditKeepingJoinRouter(JoinRouter):
+    """
+    Strategy (a Decorator of `router`, P1237 L4): each join with a layout edit held through the edit's holes when the kind's
+    rules hold it, else what `router` gives. Built for one plan: `route` works in four steps, in this order.
+    1. Each edit, in the record's order, takes the first wanted join of its ends that no edit holds: with none, the plan has
+       no such join (join_not_in_plan); a hole the surface lacks is hole_unknown; else `rules.hold`, which claims its holes.
+    2. `router` routes the wanted joins that no edit holds, in a ledger that holds the held holes.
+    3. The answer's holes that the ledger lacks are claimed, so no join takes a hole twice.
+    4. Each join of the answer that ends in a held hole is rerouted (`rules.reroute`) to a free hole of the same group.
+    The answer is in `wanted`'s order, a held join where its wanted one was. `refused` is {edit subject: NotHereResult} for each
+    edit the plan did not keep. `rules` is the kind's `JoinEditRules`.
+    """
+
+    def __init__(self, router, edits, rules):
+        self.router, self.edits, self.rules = router, tuple(edits), rules
+        self.refused = {}
+
+    def route(self, wanted, ledger):
+        held, rest = self._hold_edits(list(wanted), ledger)
+        routed = list(self.router.route([join for index, join in rest], ledger))
+        taken = {hole.name for join in held.values() for hole in join.holes}
+        for join in routed:
+            for hole in join.holes:
+                if ledger.is_free(hole):
+                    ledger.claim(hole, join_subject(join.ends))
+        routed = [self.rules.reroute(join, taken, ledger) if taken & {hole.name for hole in join.holes} else join for join in routed]
+        fresh = iter(routed)
+        answer = [held[index] if index in held else next(fresh, None) for index in range(len(wanted))]
+        return [join for join in answer if join is not None] + list(fresh)
+
+    def _hold_edits(self, wanted, ledger):
+        """({index in wanted: the held join}, [(index, join)] of the wanted joins no edit holds)."""
+        held, names = {}, {hole.name for hole in ledger.surface.holes}
+        for edit in self.edits:
+            index = next((i for i, join in enumerate(wanted) if i not in held and self.rules.matches(edit, join)), None)
+            unknown = next((name for name in edit.holes if name not in names), None)
+            if index is None:
+                self.refused[edit.subject] = NotHereResult(JOIN_NOT_IN_PLAN, {
+                    "ends": edit.subject, "joins": ", ".join(join_subject(join.ends) for join in wanted)})
+            elif unknown is not None:
+                self.refused[edit.subject] = NotHereResult(HOLE_UNKNOWN, {"hole": unknown, "holes": ledger.surface.hole_words})
+            else:
+                found = self.rules.hold(edit, wanted[index], ledger)
+                if isinstance(found, NotHereResult):
+                    self.refused[edit.subject] = found
+                else:
+                    held[index] = found
+        return held, [(index, join) for index, join in enumerate(wanted) if index not in held]
+
+
 def refused_findings(edits, refused):
-    """{part: Finding}, a problem, in the record's order, for each of `edits` that `refused` ({part: NotHereResult}) holds:
-    its Code, `EDIT_NOT_KEPT_MESSAGE` filled with the reason's fix, and that fix."""
+    """{subject: Finding}, a problem, in the record's order, for each of `edits` (part and join edits) that `refused`
+    ({subject: NotHereResult}) holds: its Code, `EDIT_NOT_KEPT_MESSAGE` filled with the reason's fix, and that fix."""
     found = {}
     for edit in edits:
-        why = refused.get(edit.part)
+        why = refused.get(edit.subject)
         if why is not None:
             fix = why.code.fix % why.facts
-            found[edit.part] = Finding.of(PROBLEMS, edit.part, why.code, EDIT_NOT_KEPT_MESSAGE % fix, fix)
+            found[edit.subject] = Finding.of(PROBLEMS, edit.subject, why.code, EDIT_NOT_KEPT_MESSAGE % fix, fix)
     return found
 
 
@@ -265,4 +407,11 @@ def scene_edits(part_edits, refused, stopped):
     `refused` and null when the plan `stopped`."""
     return [{"part": edit.part, "pin": edit.pin, "hole": edit.hole, "turn": edit.turn,
              "kept": None if stopped else edit.part not in refused} for edit in part_edits]
+
+
+def scene_join_edits(join_edits, refused, stopped):
+    """The scene's `join_edits` (P1237 L4): each join edit of the surface in the record's order, `ends` and `holes` as the record
+    has them, with `kept`, false for a join in `refused` (by subject) and null when the plan `stopped`."""
+    return [{"ends": list(edit.ends), "holes": list(edit.holes), "kept": None if stopped else edit.subject not in refused}
+            for edit in join_edits]
 # --- end MVP ---

@@ -32,6 +32,11 @@ export interface Edit {
   turn: number;
   kept: boolean | null;
 }
+export interface JoinEdit {
+  ends: string[];
+  holes: string[];
+  kept: boolean | null;
+}
 export interface Scene {
   schema: typeof SCHEMA;
   surface: { id: string; kind: string; record: string | null };
@@ -41,6 +46,7 @@ export interface Scene {
   joins: Join[] | null;
   steps: Step[];
   edits: Edit[];
+  join_edits: JoinEdit[];
   view_box: [number, number, number, number] | null;
   svg: string | null;
 }
@@ -74,6 +80,9 @@ const okJoin = (x: unknown): boolean =>
 const okEdit = (x: unknown): boolean =>
   isObj(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) &&
   (x.kept === null || typeof x.kept === "boolean");
+const okJoinEdit = (x: unknown): boolean =>
+  isObj(x) && Array.isArray(x.ends) && (x.ends.length === 1 || x.ends.length === 2) && x.ends.every(isStr) && Array.isArray(x.holes) && x.holes.every(isStr) &&
+  (x.kept === null || typeof x.kept === "boolean");
 const okStep = (x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words);
 
 // Read a scene of schema 1, or throw a SceneError that says what does not fit.
@@ -103,6 +112,7 @@ export function readScene(value: unknown): Scene {
     joins: list<Join>("joins", value.joins, okJoin, true),
     steps: list<Step>("steps", value.steps, okStep, false) as Step[],
     edits: list<Edit>("edits", value.edits, okEdit, false) as Edit[],
+    join_edits: list<JoinEdit>("join_edits", value.join_edits, okJoinEdit, false) as JoinEdit[],
     view_box: (viewBox ?? null) as Scene["view_box"],
     svg: (svg ?? null) as string | null,
   };

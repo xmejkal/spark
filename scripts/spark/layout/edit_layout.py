@@ -1,13 +1,15 @@
 """
-`edit-layout` (P1237 L3, design row 12, the write half): move or turn one part on a project's surface, or put it back in
-spark's place, through the one place check. It plans twice, without and with the proposal (`show_layout.plan_and_scene`),
-and a move stands when the plan keeps it, adds no difference and adds no move not kept; `--clear` always stands. Only a
+`edit-layout` (P1237 L3 and L4, design row 12, the write half): move or turn one part on a project's surface, move one join
+(a jumper, on a breadboard) to two other holes, or put either back in spark's place, through the one place check. It plans twice, without
+and with the proposal (`show_layout.plan_and_scene`), and a move stands when the plan keeps it, adds no difference and adds
+no move not kept; `--clear` always stands. Only a
 standing proposal is written, to `.spark/layout-edits.json` through `store.write_file`; `--dry-run` reads only.
 `layout.py edit` is its CLI.
 
-    EditLayout().run(project, part, pin, hole, turn, dry_run)  ->  data: scene, edit, changed, tell, written
+    EditLayout().run(project, part, pin, hole, turn, join, holes, dry_run)  ->  data: scene, edit, changed, tell, written
 """
 
+import collections
 import re
 from pathlib import Path
 
@@ -21,16 +23,18 @@ from spark.flow.offer_steps import build_step, whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.footprint import TURNS
-from spark.layout.layout_codes import HOLE_UNKNOWN, NO_KEPT_EDIT, turn_words
-from spark.layout.layout_edits import RECORD_FILE, PartEdit
+from spark.layout.layout_codes import HOLE_UNKNOWN, NO_KEPT_EDIT, join_subject, turn_words
+from spark.layout.layout_edits import RECORD_FILE, JoinEdit, PartEdit
 from spark.layout import show_layout
 from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
 from spark.records import store
 from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
-#: The one fix of a bad mix of the arguments (the core's bad_argument): its two forms.
-MIX_FIX = "move a part with --part, --pin, --hole and --turn, or put it back with --clear (with --part for one part)"
+#: The one fix of a bad mix of the arguments (the core's bad_argument): its three forms. A join has one or two ends.
+MIX_FIX = ("move a part with --part, --pin, --hole and --turn, move a join with --join (one or two ends) and --holes, or put one back "
+           "with --clear (with --part or --join for one, and with neither for every part and join)")
+JOIN_ENDS = (1, 2)
 #: A terminal hole's name (12t.e), and the most holes that edit-layout tries, nearest the named one first, to name a hole
 #: that stands in the fix of a hole the surface does not hold (P1507).
 TERMINAL_HOLE, MOST_TRIES = re.compile(r"(\d+)[a-z]+\.[a-z]$"), 6
@@ -48,26 +52,38 @@ def save(project, edits):
     store.write_file(path, edits.text())
 
 
+def join_keys(scene):
+    """{key: join} of a scene's joins: a join is keyed by its ends as a set (P1237 L4), and by its ends and its step when two
+    joins of the scene have the same ends."""
+    joins = scene["joins"] or ()
+    count = collections.Counter(frozenset(join["ends"]) for join in joins)
+    return {(frozenset(join["ends"]) if count[frozenset(join["ends"])] == 1 else (frozenset(join["ends"]), join["step"])): join
+            for join in joins}
+
+
 def changed_between(before, after):
-    """{parts, joins}: each part and each join (by its step) of scene `after` whose holes differ from scene `before`,
-    with both lists of hole names, in the scene's order."""
-    def holes(scene, key, name, of):
-        return {one[name]: of(one) for one in scene[key] or ()}
-    parts_before = holes(before, "parts", "id", lambda part: [pin["hole"] for pin in part["pins"]])
-    joins_before = holes(before, "joins", "step", lambda join: list(join["holes"]))
+    """{parts, joins}: each part and each join (by its ends) of scene `after` whose holes differ from scene `before`,
+    with both lists of hole names, in the scene's order. A join's row keeps its `step`."""
+    parts_before = {one["id"]: [pin["hole"] for pin in one["pins"]] for one in before["parts"] or ()}
+    joins_before = {key: list(join["holes"]) for key, join in join_keys(before).items()}
     parts = [{"id": part["id"], "before": parts_before.get(part["id"]), "after": [pin["hole"] for pin in part["pins"]]}
              for part in after["parts"] or () if parts_before.get(part["id"]) != [pin["hole"] for pin in part["pins"]]]
-    joins = [{"step": join["step"], "ends": join["ends"], "before": joins_before.get(join["step"]), "after": list(join["holes"])}
-             for join in after["joins"] or () if joins_before.get(join["step"]) != list(join["holes"])]
+    joins = [{"step": join["step"], "ends": join["ends"], "before": joins_before.get(key), "after": list(join["holes"])}
+             for key, join in join_keys(after).items() if joins_before.get(key) != list(join["holes"])]
     return {"parts": parts, "joins": joins}
 
 
 def tell_of(edit, written):
     """The one sentence for Claude of a proposal that stands, ids only, each through `printable`."""
-    if edit["clear"] and edit["part"] is None:
+    if edit["clear"] and edit["part"] is None and edit["join"] is None:
         return printable((words.ALL_BACK_DONE_TELL if written else words.ALL_BACK_TELL) % edit["surface"])
+    if edit["clear"] and edit["join"]:
+        return printable((words.BACK_JOIN_DONE_TELL if written else words.BACK_JOIN_TELL) % (join_subject(edit["join"]), edit["surface"]))
     if edit["clear"]:
         return printable((words.BACK_DONE_TELL if written else words.BACK_TELL) % (edit["part"], edit["surface"]))
+    if edit["join"]:
+        return printable((words.KEPT_JOIN_TELL if written else words.KEEP_JOIN_TELL) % (
+            join_subject(edit["join"]), " and ".join(edit["holes"]), edit["surface"]))
     return printable((words.KEPT_TELL if written else words.KEEP_TELL) % (
         edit["part"], edit["pin"], edit["hole"], edit["surface"], turn_words(edit["turn"])))
 
@@ -76,25 +92,35 @@ def argv_of(project, edit, chosen=None):
     """The argv of the write of `edit`, the same values with no --dry-run, and the settings `chosen` of this run."""
     argv = ["--project", str(whole(project)), "--surface", edit["surface"]] + kind_for_module.setting_flags(chosen or {})
     if edit["clear"]:
-        return argv + ["--clear"] + (["--part", edit["part"]] if edit["part"] else [])
+        return argv + ["--clear"] + (["--part", edit["part"]] if edit["part"] else []) + (["--join", *edit["join"]] if edit["join"] else [])
+    if edit["join"]:
+        return argv + ["--join", *edit["join"], "--holes", *edit["holes"]]
     return argv + ["--part", edit["part"], "--pin", edit["pin"], "--hole", edit["hole"], "--turn", str(edit["turn"])]
 
 
 def proposal_of(edits, kind, edit):
-    """The layout record with `edit` in it: the move last in its surface's entry, or the part's edit, or every part edit
-    of the surface, taken out. A SparkError (no_kept_edit, a problem) when --clear --part names no kept edit."""
-    surface, part = edit["surface"], edit["part"]
+    """The layout record with `edit` in it: the move last in its surface's entry, or the part's or join's edit, or every part
+    and join edit of the surface, taken out. A SparkError (no_kept_edit, a problem) when --clear --part or --clear --join
+    names no kept edit."""
+    surface, part, join = edit["surface"], edit["part"], edit["join"]
+    if not edit["clear"] and join:
+        return edits.with_join(surface, kind.name, JoinEdit(tuple(join), tuple(edit["holes"])))
     if not edit["clear"]:
         return edits.with_part(surface, kind.name, PartEdit(part, edit["pin"], edit["hole"], edit["turn"]))
+    if join is not None and not any(one.is_of(join) for one in edits.joins_of(surface)):
+        raise SparkError("%s has no kept edit on %s", join_subject(join), surface, code=NO_KEPT_EDIT, status=PROBLEMS,
+                         fix=NO_KEPT_EDIT.fix % {"part": join_subject(join), "surface": surface})
     if part is not None and part not in [one.part for one in edits.parts_of(surface)]:
         raise SparkError("%s has no kept edit on %s", part, surface, code=NO_KEPT_EDIT, status=PROBLEMS,
                          fix=NO_KEPT_EDIT.fix % {"part": part, "surface": surface})
-    return edits.without(surface, part)
+    return edits.without(surface, part, join)
 
 
-def why_not_standing(kind, part, before, after):
+def why_not_standing(kind, part, before, after, joins=()):
     """The Finding that says why a move does not stand, else None: the plan refused the edit, or stopped, or the plan
-    with it adds a difference or a move not kept that the plan without it lacks, each compared by code and subject."""
+    with it adds a difference or a move not kept that the plan without it lacks, each compared by code and subject.
+    `part` is the edit's subject, a part's id or a join's ends, and `joins` the subjects of the kept join edits: a part
+    move that leaves one of them not kept says to put that join back first (R-4)."""
     after_refused = kind.refused_edits(after[0])
     if part in after_refused:
         refused = after_refused[part]
@@ -117,7 +143,8 @@ def why_not_standing(kind, part, before, after):
     not_kept = after_not_kept - before_not_kept
     if not_kept:
         note = notes[sorted(not_kept)[0]]
-        return Finding.of(PROBLEMS, note["subject"], note["code"], note["sentence"], words.ADDS_NOT_KEPT_FIX % part)
+        fix = words.JOIN_BACK_FIX % (note["subject"], part) if note["subject"] in joins else words.ADDS_NOT_KEPT_FIX % part
+        return Finding.of(PROBLEMS, note["subject"], note["code"], note["sentence"], fix)
     return None
 
 
@@ -129,17 +156,20 @@ class EditLayout(Operation):
     """
 
     name = "edit-layout"
-    summary = ("move or turn one part on the project's breadboard or a perfboard, or put it back in spark's place, through "
-               "the one place check: run with --dry-run first, its next is the exact write (P1237)")
-    details = """A move needs --part, --pin and --hole, and --turn (default 0). --clear --part puts one part back in
-spark's place, and --clear alone every part of the surface. Run with --dry-run first: it reads only, and its next is
+    summary = ("move or turn one part, or move one join to two other holes, on the project's breadboard or a perfboard, "
+               "or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is "
+               "the exact write (P1237)")
+    details = """A part move needs --part, --pin and --hole, and --turn (default 0). A join move needs --join, the one or two ends
+the scene's join names (board D3 and TactileButton A), and --holes, its two holes, one in each group the join joins (on a breadboard a join is a jumper, and a group is a row): the rest is
+routed round them. --clear --part or --clear --join puts one back in spark's place, and --clear alone every part and join of the
+surface. A perfboard keeps no join edit yet: it refuses one by join_edit_not_kept. Run with --dry-run first: it reads only, and its next is
 the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record; the next
 build draws the sheet from it (a perfboard has no sheet: show-layout is all that draws it). After a write, its next is layout.py show
 (the picture is current now) and then, on a breadboard, that build.
 
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
-holes move), tell (one sentence for Claude, or null when nothing stands) and written. A move stands when the place check
-keeps it, it adds no difference and it moves no other kept part; --clear always stands. To see the layout, run
+holes move, each join by its ends), tell (one sentence for Claude, or null when nothing stands) and written. A move stands when the
+place check keeps it, it adds no difference and it moves no other kept part or join; --clear always stands. To see the layout, run
 layout.py show."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
                  Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
@@ -148,7 +178,11 @@ layout.py show."""
                  Argument(("--pin",), "pin", str, "the part's pin that goes in --hole (1.l)", metavar="PIN"),
                  Argument(("--hole",), "hole", str, "the hole the pin goes in (50t.e on a breadboard, k20 on a perfboard)", metavar="HOLE"),
                  Argument(("--turn",), "turn", int, "the part's turn in degrees: 0, 90, 180 or 270", 0, choices=TURNS),
-                 Argument(("--clear",), "clear", bool, "put --part, or every part, back in spark's place"),
+                 Argument(("--join",), "join", str, "the join's ends, one or two names as the scene's join has them (board D3 TactileButton A)",
+                          nargs="+", metavar="END"),
+                 Argument(("--holes",), "holes", str, "the two holes that --join is held in, one in each group it joins (20b.j 32t.c)",
+                          nargs="+", metavar="HOLE"),
+                 Argument(("--clear",), "clear", bool, "put --part or --join, or every part and join, back in spark's place"),
                  Argument(("--dry-run",), "dry_run", bool, "check the edit and write nothing; its next is the write"),
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
@@ -163,13 +197,11 @@ layout.py show."""
         return (READS,) if values.get("dry_run") else (READS, WRITES)
 
     def run(self, *, outside, **values):
-        edit = {key: values.get(key) for key in ("surface", "part", "pin", "hole", "turn", "clear")}
+        edit = {key: values.get(key) for key in ("surface", "part", "pin", "hole", "turn", "clear", "join", "holes")}
         edit["surface"], edit["turn"] = edit["surface"] or kind_for_module.DEFAULT_SURFACE, edit["turn"] or 0
-        project, dry_run, clear, pin, hole = values.get("project", Path(".")), values.get("dry_run"), edit["clear"], edit["pin"], edit["hole"]
-        if clear and (pin or hole):
-            raise SparkError("--clear takes no --pin and no --hole", code=BAD_ARGUMENT, fix=MIX_FIX)
-        if not clear and not (edit["part"] and pin and hole):
-            raise SparkError("a move needs --part, --pin and --hole", code=BAD_ARGUMENT, fix=MIX_FIX)
+        project, dry_run, clear = values.get("project", Path(".")), values.get("dry_run"), edit["clear"]
+        self._refuse_a_bad_mix(edit)
+        subject = join_subject(edit["join"]) if edit["join"] else edit["part"]
         try:
             edits = read_edits(project)
             ref = kind_for_module.surface_of(edits, edit["surface"])
@@ -182,10 +214,31 @@ layout.py show."""
         except SparkError as refused:
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
-        refusal = None if clear else why_not_standing(kind, edit["part"], before, after)
-        if refusal is not None and refusal.code == HOLE_UNKNOWN:
+        joins = {one.subject for one in edits.joins_of(edit["surface"])}
+        refusal = None if clear else why_not_standing(kind, subject, before, after, joins)
+        if refusal is not None and refusal.code == HOLE_UNKNOWN and not edit["join"]:
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
         return self._answer(project, edit, (proposal, before, after, chosen, kind), refusal, dry_run)
+
+    @staticmethod
+    def _refuse_a_bad_mix(edit):
+        """A SparkError (bad_argument, could-not-run) unless `edit` is one of the three forms: a part move (--part, --pin,
+        --hole), a join move (--join of one or two ends, --holes) or --clear, alone or with --part or --join."""
+        part_args = [edit[key] for key in ("part", "pin", "hole")]
+        if edit["clear"]:
+            if edit["pin"] or edit["hole"] or edit["holes"]:
+                raise SparkError("--clear takes no --pin, --hole or --holes", code=BAD_ARGUMENT, fix=MIX_FIX)
+            if edit["part"] and edit["join"]:
+                raise SparkError("--clear takes --part or --join, not both", code=BAD_ARGUMENT, fix=MIX_FIX)
+        elif edit["join"]:
+            if any(part_args) or edit["turn"]:
+                raise SparkError("a join move takes --join and --holes, no --part, --pin, --hole or --turn", code=BAD_ARGUMENT, fix=MIX_FIX)
+            if not edit["holes"]:
+                raise SparkError("a join move needs --holes", code=BAD_ARGUMENT, fix=MIX_FIX)
+        elif edit["holes"] or not all(part_args):
+            raise SparkError("a move needs --part, --pin and --hole, or --join and --holes", code=BAD_ARGUMENT, fix=MIX_FIX)
+        if edit["join"] and len(edit["join"]) not in JOIN_ENDS:
+            raise SparkError("--join takes one or two ends, not %d", len(edit["join"]), code=BAD_ARGUMENT, fix=MIX_FIX)
 
     @staticmethod
     def _with_hole_that_stands(kind, planned, edit, before, refusal):

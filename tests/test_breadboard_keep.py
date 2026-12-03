@@ -337,6 +337,73 @@ class TheBuildSaysItTest(unittest.TestCase):
         self.assertIn("its pin", errors.getvalue())
 
 
+def keep_joins(project, *joins):
+    """What `edit-layout --join` writes: the layout record with one join edit per (ends, holes)."""
+    (project / ".spark").mkdir(exist_ok=True)
+    (project / ".spark" / "layout-edits.json").write_text(json.dumps({"schema": 1, "surfaces": {"breadboard": {
+        "kind": "breadboard", "record": None, "parts": [], "joins": [{"ends": list(ends), "holes": list(holes)} for ends, holes in joins]}}}))
+
+
+def planned_jumper(project, ends):
+    """[one, other] hole names of the jumper of `ends` as the next build plans it in `project`."""
+    planned = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned
+    found = next(one for one in planned.layout.jumpers if set(one.ends) == set(ends))
+    return [found.one.name, found.other.name]
+
+
+STEP_6 = ("board D3", "TactileButton A")
+
+
+class TheJoinEditsTest(unittest.TestCase):
+    """P1237 L4: the plan keeps the layout record's join edits, also where no Wokwi diagram is written, keeps them across a
+    rebuild and never names an earlier Wokwi jumper on an edited join as a move not kept."""
+
+    def test_a_join_edit_is_kept_on_button_light_which_declines_the_wokwi_diagram(self):
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "button-light", project)
+        keep_joins(project, (STEP_6, ("20b.j", "32t.c")))
+        read = planned_layout.read_build(project / "requirements.json")
+        for _ in range(2):  # the first plan and the next, as two rebuilds
+            planned = planned_layout.plan_in(read, project).planned
+            self.assertEqual((planned.not_kept, planned.edit_findings), ([], {}))
+            self.assertEqual(planned_jumper(project, STEP_6), ["20b.j", "32t.c"])
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            for _ in range(2):
+                sheet.write(project / "requirements.json", project / "breadboard.md")
+                self.assertIn("Holes: from j20 to c32.", (project / "breadboard.md").read_text())  # 20b.j to 32t.c
+
+    def test_a_join_edit_that_is_refused_is_named_in_the_layout_record_and_the_plan_stays_as_planned(self):
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(DATA / "button-light", project)
+        keep_joins(project, (STEP_6, ("20b.j", "31t.c")))
+        planned = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned
+        self.assertEqual(list(planned.edit_findings), ["board D3 to TactileButton A"])
+        self.assertEqual(planned.edit_findings["board D3 to TactileButton A"].code, "join_off_group")
+        self.assertEqual([(one.subject, one.code, one.file) for one in planned.not_kept],
+                         [("board D3 to TactileButton A", "join_off_group", ".spark/layout-edits.json")])
+        self.assertEqual(planned_jumper(project, STEP_6), ["20b.j", "32t.a"])
+
+    def test_a_join_edit_with_an_earlier_wokwi_jumper_names_no_move_not_kept(self):
+        project = new_project(FULL)
+        build(project)
+        self.assertEqual(planned_jumper(project, ("board GND", "GND rail")), ["8b.j", "bn.6"])
+
+        def move_the_wire(drawn):  # the person moved this jumper's rail end in Wokwi, to a hole spark did not draw it in
+            wire = next(one for one in drawn["connections"] if one[0].endswith("8b.j") and ":bn." in one[1])
+            wire[1] = "bb1:bn.8"
+        edit(project, move_the_wire)
+        keep_joins(project, (("board GND", "GND rail"), ("8b.j", "bn.5")))
+        written = build(project)
+        self.assertEqual(written.not_kept, [])
+        self.assertEqual(planned_jumper(project, ("board GND", "GND rail")), ["8b.j", "bn.5"])
+
+    def test_with_no_join_edit_the_earlier_wokwi_jumper_is_kept_as_before(self):
+        project = new_project(FULL)
+        build(project)
+        self.assertEqual(planned_jumper(project, ("board GND", "GND rail")), ["8b.j", "bn.6"])
+        self.assertEqual(build(project).not_kept, [])
+
+
 def keep_edits(project, *edits):
     """What `edit-layout` writes: the layout record with one part edit per (part, pin, hole, turn)."""
     parts = [{"part": part, "pin": pin, "hole": hole, "turn": turn} for part, pin, hole, turn in edits]

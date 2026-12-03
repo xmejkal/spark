@@ -19,8 +19,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.breadboard import drawing  # noqa: E402
 from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard import kept_moves  # noqa: E402
-from spark.breadboard.kept_edits import BreadboardPartEditRules, edit_findings, name_edits_not_kept  # noqa: E402
-from spark.layout.layout_edits import EditKeepingPartPlacement, PartEdit  # noqa: E402
+from spark.breadboard.kept_edits import BreadboardJoinEditRules, BreadboardPartEditRules, edit_findings, name_edits_not_kept  # noqa: E402
+from spark.layout.layout_edits import EditKeepingJoinRouter, EditKeepingPartPlacement, JoinEdit, PartEdit  # noqa: E402
 
 BUTTON_LIGHT = ROOT / "tests" / "data" / "breadboard" / "button-light"
 
@@ -90,6 +90,106 @@ class TheEditsNotKeptTest(unittest.TestCase):
                           name_edits_not_kept(edit_findings(edits, placement.refused, "no-room"))],
                          [("TactileButton", "no-room", ".spark/layout-edits.json"),
                           ("R1", "resistor_not_editable", ".spark/layout-edits.json")])
+
+
+STEP_6, STEP_9 = ("board D3", "TactileButton A"), ("TactileButton B", "GND rail")
+STEP_6_SUBJECT = " to ".join(STEP_6)
+
+
+def jumper_holes(layout, ends):
+    found = next(one for one in layout.jumpers if set(one.ends) == set(ends))
+    return [found.one.name, found.other.name]
+
+
+class TheJoinRulesTest(unittest.TestCase):
+    """P1237 L4: the breadboard's `JoinEditRules` on button-light: step 6 runs 20b.j to 32t.a, the body covers 20b.f to 20b.h and the
+    board's pin takes 20b.i; step 9 runs 30t.a to bn.25."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.read = planned_layout.read_build(BUTTON_LIGHT / "requirements.json")
+        cls.geometry, cls.catalog = planned_layout.load_drawing_inputs(cls.read)
+        cls.fresh = planned_layout.plan_layout(cls.read)
+
+    def plan(self, *edits):
+        router = EditKeepingJoinRouter(drawing.StepJumperJoinRouter(), edits, BreadboardJoinEditRules())
+        layout = drawing.BreadboardPlanner(self.geometry, self.catalog, None, router).plan(self.read.steps)
+        return layout, router
+
+    def test_the_fresh_plan_is_what_the_fixture_holds(self):
+        self.assertEqual((jumper_holes(self.fresh, STEP_6), jumper_holes(self.fresh, STEP_9)), (["20b.j", "32t.a"], ["30t.a", "bn.25"]))
+
+    def test_an_edit_holds_a_jumper_in_the_two_holes_with_the_same_ends_step_and_no_route(self):
+        layout, router = self.plan(JoinEdit(STEP_6, ("20b.j", "32t.c")))
+        self.assertEqual((jumper_holes(layout, STEP_6), router.refused), (["20b.j", "32t.c"], {}))
+        kept = next(one for one in layout.jumpers if one.ends == STEP_6)
+        planned = next(one for one in self.fresh.jumpers if one.ends == STEP_6)
+        self.assertEqual((kept.step, kept.role, kept.pill_words, kept.route), (planned.step, planned.role, planned.pill_words, ()))
+        self.assertEqual([one.step for one in layout.jumpers], [one.step for one in self.fresh.jumpers])
+
+    def test_the_holes_in_either_order_go_to_the_end_of_their_group(self):
+        layout, _ = self.plan(JoinEdit(STEP_6, ("32t.c", "20b.j")))
+        self.assertEqual(jumper_holes(layout, STEP_6), ["20b.j", "32t.c"])
+
+    def test_one_hole_or_three_or_the_same_hole_twice_is_jumper_holes(self):
+        for holes in (("20b.j",), ("20b.j", "32t.c", "32t.b"), ("20b.j", "20b.j")):
+            with self.subTest(holes=holes):
+                _, router = self.plan(JoinEdit(STEP_6, holes))
+                refused = router.refused[STEP_6_SUBJECT]
+                self.assertEqual((refused.code, refused.facts), ("jumper_holes", {"groups": "20b and 32t"}))
+
+    def test_a_hole_named_twice_among_three_is_jumper_holes(self):
+        _, router = self.plan(JoinEdit(STEP_6, ("20b.j", "32t.c", "20b.j")))
+        self.assertEqual(router.refused[STEP_6_SUBJECT].code, "jumper_holes")
+
+    def test_a_hole_in_a_group_the_join_does_not_join_is_join_off_group_and_its_fix_names_free_holes_that_stand(self):
+        layout, router = self.plan(JoinEdit(STEP_6, ("20b.j", "31t.c")))
+        refused = router.refused[STEP_6_SUBJECT]
+        self.assertEqual((refused.code, refused.facts["groups"]), ("join_off_group", "20b and 32t"))
+        self.assertIn("20b and 32t", refused.code.fix % refused.facts)
+        free = refused.facts["free"].split(" and ")
+        self.assertEqual([name[:3] for name in free], ["20b", "32t"])
+        self.assertEqual(jumper_holes(layout, STEP_6), ["20b.j", "32t.a"])  # not held: the plan's own
+        after, again = self.plan(JoinEdit(STEP_6, tuple(free)))
+        self.assertEqual((jumper_holes(after, STEP_6), again.refused), (free, {}))
+
+    def test_a_hole_under_the_body_or_a_pin_is_hole_taken_and_names_who_holds_it(self):
+        _, router = self.plan(JoinEdit(STEP_6, ("20b.h", "32t.c")))
+        refused = router.refused[STEP_6_SUBJECT]
+        self.assertEqual((refused.code, refused.facts), ("hole_taken", {"hole": "20b.h", "by": "board, which covers it"}))
+        _, router = self.plan(JoinEdit(STEP_6, ("20b.i", "32t.c")))
+        self.assertEqual(router.refused[STEP_6_SUBJECT].facts["by"], "board D3")
+
+    def test_a_jumper_that_ends_in_a_held_hole_goes_to_the_nearest_free_hole_of_its_row(self):
+        layout, router = self.plan(JoinEdit(("board GND", "GND rail"), ("9b.j", "bn.25")))
+        self.assertEqual((jumper_holes(layout, ("board GND", "GND rail")), router.refused), (["9b.j", "bn.25"], {}))
+        moved = jumper_holes(layout, STEP_9)
+        self.assertEqual((moved[0], moved[1] in ("bn.24", "bn.26")), ("30t.a", True))
+        names = [name for one in layout.jumpers for name in (one.one.name, one.other.name)]
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_the_router_s_ledger_walls_in_the_holes_the_planner_s_does(self):
+        # C-4: a free hole a router picks passes over a hole that two bodies wall in, as the planner's own pick does
+        seen = []
+
+        class Recording(drawing.StepJumperJoinRouter):
+            def route(self, wanted, ledger):
+                seen.append(ledger)
+                return wanted
+        drawing.BreadboardPlanner(self.geometry, self.catalog, None, Recording()).plan(self.read.steps)
+        self.assertTrue(all(seen[0].walled(hole) for hole in self.geometry.surface.holes if hole.name in ("2t.c", "2b.f")))
+        self.assertFalse(seen[0].walled(next(hole for hole in self.geometry.surface.holes if hole.name == "32t.c")))
+
+    def test_a_full_row_raises_row_full_and_never_a_hole_in_two_joins(self):
+        router = EditKeepingJoinRouter(drawing.StepJumperJoinRouter(), (JoinEdit(("board GND", "GND rail"), ("9b.j", "bn.25")),),
+                                       BreadboardJoinEditRules())
+        ledger = drawing.BreadboardHoleLedger(self.geometry.surface)
+        for hole in self.geometry.surface.holes:
+            if hole.group == "bn" and hole.name != "bn.25":
+                ledger.claim(hole, "a wire")
+        with self.assertRaises(drawing.NotDrawnError) as said:
+            router.route([one for one in self.fresh.jumpers if one.step in (7, 9)], ledger)
+        self.assertEqual(said.exception.code, "row_full")
 
 
 if __name__ == "__main__":

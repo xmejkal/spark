@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -28,9 +29,11 @@ from spark import operation_catalogue  # noqa: E402
 from spark.core.cli import values_of  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
-from spark.layout.edit_layout import EditLayout, why_not_standing  # noqa: E402
+from spark.breadboard import sheet  # noqa: E402
+from spark.layout.edit_layout import EditLayout, changed_between, why_not_standing  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 from test_breadboard_keep import FULL, build, edit, move, new_project  # noqa: E402
+from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
 MOVE = ["--part", "TactileButton", "--pin", "1.l", "--hole", "50t.e", "--turn", "90"]
@@ -177,7 +180,7 @@ class ARefusalTest(unittest.TestCase):
                                   "--hole", led["A"].replace("b.f", "t.e"), "--turn", "90"])
         self.assertEqual((code, envelope["data"]["written"]), (1, False))
         self.assertEqual(envelope["problems"][0]["fix"],
-                         "pick another place for TactileButton: this one moves a part the person keeps")
+                         "pick another place for TactileButton: this one moves a part or join the person keeps")
         self.assertFalse((project / ".spark").exists())
 
     def test_an_unknown_part_pin_or_hole_is_a_problem_by_its_code(self):
@@ -238,10 +241,187 @@ class TheClearTest(unittest.TestCase):
         code, envelope = run_cli(["edit", "--project", str(project), "--clear", "--part", "TactileButton"])
         self.assertEqual((code, envelope["problems"][0]["code"]), (1, "no_kept_edit"))
         code, envelope = run_cli(["edit", "--project", str(project), "--clear", "--dry-run"])
-        self.assertEqual(envelope["data"]["tell"], "Put every part on breadboard back in spark's place.")
+        self.assertEqual(envelope["data"]["tell"], "Put every part and join on breadboard back in spark's place.")
         code, envelope = run_cli(["edit", "--project", str(project), "--clear"])
-        self.assertEqual((code, envelope["data"]["tell"]), (0, "I put every part on breadboard back in spark's place."))
+        self.assertEqual((code, envelope["data"]["tell"]), (0, "I put every part and join on breadboard back in spark's place."))
         self.assertEqual(record(project)["surfaces"]["breadboard"]["parts"], [])
+
+
+STEP_6, GND = ["board D3", "TactileButton A"], ["board GND", "GND rail"]
+JOIN_6 = ["--join", *STEP_6, "--holes", "20b.j", "32t.c"]
+
+
+def jumper_of(scene, ends):
+    return next(join["holes"] for join in scene["joins"] if set(join["ends"]) == set(ends))
+
+
+class TheJoinEditTest(unittest.TestCase):
+    """P1237 L4, the done line, on button-light with `--holes all`: step 6 (board D3 to TactileButton A) runs from 20b.j to 32t.a, the
+    free holes 32t.b to 32t.d beside it; the board's body covers 20b.f to 20b.h; step 7 (board GND to GND rail) runs 9b.j to bn.7 and
+    step 9 takes bn.25, with bn.24 and bn.26 free."""
+
+    def test_1_held_a_dry_run_stands_changes_step_6_and_writes_no_byte(self):
+        project = copied()
+        before = shas(project)
+        code, envelope = run_cli(["edit", "--project", str(project), "--dry-run"] + JOIN_6)
+        self.assertEqual((code, envelope["problems"], envelope["data"]["written"]), (0, [], False))
+        self.assertEqual(shas(project), before)
+        self.assertEqual(envelope["data"]["tell"], "Keep the join board D3 to TactileButton A in holes 20b.j and 32t.c on breadboard.")
+        step_6 = [one for one in envelope["data"]["changed"]["joins"] if one["step"] == 6]
+        self.assertEqual([(one["ends"], one["before"], one["after"]) for one in step_6],
+                         [(["board D3", "TactileButton A"], ["20b.j", "32t.a"], ["20b.j", "32t.c"])])
+        self.assertEqual(envelope["data"]["changed"]["parts"], [])
+        self.assertEqual(jumper_of(envelope["data"]["scene"], STEP_6), ["20b.j", "32t.c"])
+        self.assertEqual(envelope["data"]["edit"]["join"], STEP_6)
+        self.assertEqual(envelope["data"]["edit"]["holes"], ["20b.j", "32t.c"])
+        values, _ = values_of(EditLayout(), envelope["next"][0]["argv"])
+        self.assertEqual((values["join"], values["holes"], values["dry_run"]), (STEP_6, ["20b.j", "32t.c"], False))
+
+    def test_2_kept_after_the_write_the_sheet_names_the_holes_twice_and_the_scene_says_kept(self):
+        project = copied()
+        code, envelope = run_cli(["edit", "--project", str(project)] + JOIN_6)
+        self.assertEqual((code, envelope["data"]["written"], envelope["data"]["tell"]),
+                         (0, True, "I kept the join board D3 to TactileButton A in holes 20b.j and 32t.c on breadboard."))
+        self.assertEqual(record(project)["surfaces"]["breadboard"]["joins"], [{"ends": STEP_6, "holes": ["20b.j", "32t.c"]}])
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            for _ in range(2):
+                sheet.write(project / "requirements.json", project / "breadboard.md")
+                self.assertIn("6. Run a jumper from board D3 to the row of TactileButton A. Holes: from j20 to c32.",
+                              (project / "breadboard.md").read_text())
+        code, shown = run_cli(["show", "--project", str(project), "--holes", "all"])
+        self.assertEqual((code, shown["data"]["join_edits"]), (0, [{"ends": STEP_6, "holes": ["20b.j", "32t.c"], "kept": True}]))
+
+    def test_3_rerouted_around_a_held_hole_step_9_leaves_it_and_no_hole_is_in_two_joins(self):
+        project = copied()
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", *GND, "--holes", "9b.j", "bn.25", "--dry-run"])
+        self.assertEqual((code, envelope["problems"]), (0, []))
+        scene = envelope["data"]["scene"]
+        self.assertEqual(jumper_of(scene, GND), ["9b.j", "bn.25"])
+        moved = jumper_of(scene, ["TactileButton B", "GND rail"])
+        self.assertEqual((moved[0], moved[1] in ("bn.24", "bn.26")), ("30t.a", True))
+        names = [name for join in scene["joins"] for name in join["holes"]]
+        self.assertEqual(len(names), len(set(names)))
+        step_9 = [one for one in envelope["data"]["changed"]["joins"] if one["step"] == 9]
+        self.assertEqual([(one["before"], one["after"][0]) for one in step_9], [(["30t.a", "bn.25"], "30t.a")])
+
+    def test_4_refused_off_group_with_a_fix_whose_holes_stand_and_taken_names_the_board(self):
+        project = copied()
+        before = shas(project)
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", *STEP_6, "--holes", "20b.j", "31t.c"])
+        self.assertEqual((code, envelope["problems"][0]["code"], envelope["data"]["written"]), (1, "join_off_group", False))
+        self.assertEqual(shas(project), before)
+        fix = envelope["problems"][0]["fix"]
+        self.assertIn("20b and 32t", fix)
+        found = re.search(r"such as (\S+) and (\S+)", fix)
+        self.assertTrue(found, fix)
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", *STEP_6, "--holes", found.group(1), found.group(2)])
+        self.assertEqual((code, envelope["problems"], envelope["data"]["written"]), (0, [], True))
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", *STEP_6, "--holes", "20b.h", "32t.c"])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "hole_taken"))
+        self.assertIn("20b.h holds board", envelope["problems"][0]["fix"])
+        self.assertEqual(record(project)["surfaces"]["breadboard"]["joins"][0]["holes"], [found.group(1), found.group(2)])
+
+    def test_a_join_that_is_not_in_the_plan_and_a_hole_the_board_lacks_are_refused_by_their_codes(self):
+        project = copied()
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", "board D9", "Fan", "--holes", "20b.j", "32t.c"])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "join_not_in_plan"))
+        self.assertIn("board D3 to TactileButton A", envelope["problems"][0]["fix"])
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", *STEP_6, "--holes", "20b.j", "99z.z"])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "hole_unknown"))
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", *STEP_6, "--holes", "20b.j"])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "jumper_holes"))
+        self.assertFalse((project / ".spark").exists())
+
+    def test_clear_one_join_then_a_second_clear_finds_no_kept_edit_and_clear_alone_puts_back_part_and_join(self):
+        project = copied()
+        run_cli(["edit", "--project", str(project)] + JOIN_6)
+        run_cli(["edit", "--project", str(project), "--part", "LedRed5mm", "--pin", "A", "--hole", "55b.f"])
+        code, envelope = run_cli(["edit", "--project", str(project), "--clear", "--join", "TactileButton A", "board D3", "--dry-run"])
+        self.assertEqual((code, envelope["data"]["tell"]), (0, "Put the join TactileButton A to board D3 back in spark's place on breadboard."))
+        code, envelope = run_cli(["edit", "--project", str(project), "--clear", "--join", *STEP_6])
+        self.assertEqual((code, envelope["data"]["tell"]), (0, "I put the join board D3 to TactileButton A back in spark's place on breadboard."))
+        self.assertEqual(record(project)["surfaces"]["breadboard"].get("joins", []), [])
+        code, envelope = run_cli(["edit", "--project", str(project), "--clear", "--join", *STEP_6])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "no_kept_edit"))
+        run_cli(["edit", "--project", str(project)] + JOIN_6)
+        code, envelope = run_cli(["edit", "--project", str(project), "--clear"])
+        self.assertEqual((code, envelope["data"]["tell"]), (0, "I put every part and join on breadboard back in spark's place."))
+        self.assertEqual(record(project)["surfaces"]["breadboard"].get("parts"), [])
+        self.assertNotIn("joins", record(project)["surfaces"]["breadboard"])
+
+    def test_a_part_move_that_leaves_a_kept_join_not_kept_says_to_put_the_join_back_first(self):
+        # R-4: the join is held in 32t holes, the button's pin A moves to another row, so the join is off its group
+        project = copied()
+        run_cli(["edit", "--project", str(project)] + JOIN_6)
+        before = shas(project)
+        code, envelope = run_cli(["edit", "--project", str(project)] + MOVE)
+        self.assertEqual((code, envelope["problems"][0]["subject"]), (1, "board D3 to TactileButton A"))
+        fix = envelope["problems"][0]["fix"]
+        self.assertIn("put the join board D3 to TactileButton A back in spark's place first (--clear for that join), then move TactileButton", fix)
+        self.assertEqual(shas(project), before)
+        run_cli(["edit", "--project", str(project), "--clear", "--join", *STEP_6])
+        code, envelope = run_cli(["edit", "--project", str(project)] + MOVE)
+        self.assertEqual((code, envelope["problems"]), (0, []))
+
+    def test_a_perfboard_refuses_a_join_edit_by_its_code_and_writes_nothing(self):
+        project = project_with_a_perfboard()
+        before = shas(project)
+        code, envelope = run_cli(["edit", "--project", str(project), "--surface", "perfboard", "--join", *STEP_6, "--holes", "a1", "a2"])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "join_edit_not_kept"))
+        self.assertIn("spark lays every join of a perfboard itself", envelope["problems"][0]["fix"])
+        self.assertEqual(shas(project), before)
+
+    def test_a_join_edit_on_the_half_board_that_writes_a_wokwi_diagram_stands(self):
+        project = new_project(FULL)
+        build(project)
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", *GND, "--holes", "8b.j", "bn.5"])
+        self.assertEqual((code, envelope["problems"], envelope["data"]["written"]), (0, [], True))
+        self.assertEqual(jumper_of(envelope["data"]["scene"], GND), ["8b.j", "bn.5"])
+
+
+class TheJoinArgumentsTest(unittest.TestCase):
+    def test_each_bad_mix_could_not_run_with_bad_argument_and_the_fix_names_holes(self):
+        project = copied()
+        for argv in (["--join", *STEP_6], ["--holes", "20b.j", "32t.c"], ["--join", *STEP_6, "--holes", "20b.j", "32t.c", "--part", "TactileButton"],
+                     ["--join", *STEP_6, "--holes", "20b.j", "32t.c", "--pin", "1.l"], ["--join", *STEP_6, "--holes", "20b.j", "32t.c", "--turn", "90"],
+                     ["--join", "a", "b", "c", "--holes", "20b.j", "32t.c"], ["--clear", "--holes", "20b.j", "32t.c"],
+                     ["--clear", "--part", "TactileButton", "--join", *STEP_6], ["--part", "TactileButton", "--pin", "1.l", "--hole", "50t.e", "--holes", "1.a", "2.a"]):
+            with self.subTest(argv=argv):
+                code, envelope = run_cli(["edit", "--project", str(project)] + argv)
+                self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "bad_argument"))
+                self.assertIn("--holes", envelope["unchecked"][0]["fix"])
+        self.assertFalse((project / ".spark").exists())
+
+    def test_a_join_of_one_end_is_read_as_one_end(self):
+        code, envelope = run_cli(["edit", "--project", str(copied()), "--join", "board D9", "--holes", "20b.j", "32t.c", "--dry-run"])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "join_not_in_plan"))
+
+    def test_the_arguments_are_a_list_of_names_and_a_list_of_holes_in_the_schema(self):
+        properties = EditLayout().input_schema()["properties"]
+        self.assertEqual((properties["join"]["type"], properties["holes"]["type"]), ("array", "array"))
+
+
+class TheChangedJoinsTest(unittest.TestCase):
+    """P1237 L4: a join of `changed` is found by its ends as a set, not by its step, so a step renumbered is no change."""
+
+    @staticmethod
+    def scene(*joins):
+        return {"parts": [], "joins": [{"step": step, "ends": ends, "holes": holes, "kind": "jumper"} for step, ends, holes in joins]}
+
+    def test_a_join_is_matched_by_its_ends_in_either_order_whatever_its_step(self):
+        before = self.scene((5, ["a", "b"], ["1.a", "2.a"]), (6, ["c"], ["3.a", "4.a"]))
+        after = self.scene((7, ["b", "a"], ["1.a", "2.a"]), (8, ["c"], ["3.a", "4.b"]))
+        self.assertEqual(changed_between(before, after)["joins"], [{"step": 8, "ends": ["c"], "before": ["3.a", "4.a"], "after": ["3.a", "4.b"]}])
+
+    def test_a_step_number_that_is_reused_for_other_ends_is_no_match(self):
+        before = self.scene((5, ["a", "b"], ["1.a", "2.a"]))
+        after = self.scene((5, ["x", "y"], ["1.a", "2.a"]))
+        self.assertEqual(changed_between(before, after)["joins"], [{"step": 5, "ends": ["x", "y"], "before": None, "after": ["1.a", "2.a"]}])
+
+    def test_two_joins_of_the_same_ends_are_told_apart_by_their_step(self):
+        before = self.scene((5, ["a", "b"], ["1.a", "2.a"]), (6, ["a", "b"], ["3.a", "4.a"]))
+        after = self.scene((5, ["a", "b"], ["1.a", "2.a"]), (6, ["a", "b"], ["3.a", "4.b"]))
+        self.assertEqual([one["step"] for one in changed_between(before, after)["joins"]], [6])
 
 
 class TheArgumentsTest(unittest.TestCase):
@@ -325,7 +505,7 @@ class TheStandRuleTest(unittest.TestCase):
         note = {"subject": "LedRed5mm", "code": "hole-taken", "sentence": "LedRed5mm: hole 20t.e is taken"}
         found = why_not_standing(StubKind(notes=[note]), "TactileButton", self.BEFORE, self.AFTER)
         self.assertEqual((found.code, found.subject, found.fix), ("hole-taken", "LedRed5mm",
-                         "pick another place for TactileButton: this one moves a part the person keeps"))
+                         "pick another place for TactileButton: this one moves a part or join the person keeps"))
 
     def test_a_note_that_is_no_move_not_kept_does_not_refuse_a_move(self):
         # P1527 S1: a perfboard's tight_pads note is read as a move not kept no more

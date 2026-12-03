@@ -1,7 +1,7 @@
 """
 The planned layout of one build (P1237, moved from `sheet.py`): the read of the build, the plan of its layout and the
 one scene maker and drawings of it. `plan_in(read, folder, edits)` reads the earlier `breadboard.json` and wiring record in
-`folder`, keeps the layout record's part edits (P1237 L3, `kept_edits`) and plans as the next build does, so the sheet (`sheet.write`) and `show-layout` (the breadboard's
+`folder`, keeps the layout record's part edits (P1237 L3) and join edits (L4, `kept_edits`) and plans as the next build does, so the sheet (`sheet.write`) and `show-layout` (the breadboard's
 `SurfaceKind`) plan in one way. Its refusals carry a code of `breadboard_codes`, or of `design_codes` for a build it
 cannot read (`built_circuit.NotBuiltError`). `sheet.py` keeps the old names as the same objects.
 """
@@ -121,18 +121,19 @@ def plan_layout(read):
 #: subject), and the earlier parts and the layout edits it could not keep as the person left them ([NotKeptResult]), the
 #: fresh layout, each end the layout joins differently from the points ([DrawingDiffersResult], P279), the scene the
 #: drawings were drawn from (P969; None until `write` made it, or when no drawing is drawn), the part edits of the
-#: layout record it was planned with, and {part: Finding} of each of them it did not keep (P1237 L3).
+#: layout record it was planned with, and {subject: Finding} of each of its part edits and join edits (P1237 L4) it did not keep
+#: (P1237 L3). Its join edits are in the record: nothing of the breadboard's plan reads them from here.
 PlannedLayout = collections.namedtuple("PlannedLayout", "layout stopped not_kept fresh differs scene edits edit_findings",
                                        defaults=(None, (), None, (), None))
 
 
-def plan_once(read, earlier_path=None, record=None, part_edits=()):
-    """The layout planned fresh; then planned again keeping the layout record's `part_edits` (PartEdits, first) and,
-    when `earlier_path` is a diagram the person may have edited, the parts they moved there, but the edited ones. The
-    fresh plan's error stands. When the kept plan has no room, the fresh layout is used and the moved parts and each edit
-    are named. `record` is the earlier wiring record (None when there is none or it cannot be read): it says which
+def plan_once(read, earlier_path=None, record=None, part_edits=(), join_edits=()):
+    """The layout planned fresh; then planned again keeping the layout record's `part_edits` (PartEdits, first), its
+    `join_edits` (JoinEdits, held before every other jumper) and, when `earlier_path` is a diagram the person may have
+    edited, the parts and jumpers they moved there, but the edited ones. The fresh plan's error stands. When the kept plan
+    has no room, the fresh layout is used and the moved parts and each edit are named. `record` is the earlier wiring record (None when there is none or it cannot be read): it says which
     jumpers of the earlier file spark drew itself. The layout it returns is checked against the points (P279)."""
-    part_edits = tuple(part_edits)
+    part_edits, join_edits = tuple(part_edits), tuple(join_edits)
     try:
         fresh = plan_layout(read)
     except drawing.NotDrawnError as stopped:
@@ -143,16 +144,17 @@ def plan_once(read, earlier_path=None, record=None, part_edits=()):
         differs = drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(read.steps.points, catalog)
         return PlannedLayout(layout, None, not_kept, fresh, differs, edits=part_edits)
 
-    earlier, notes = _earlier_diagram(earlier_path, fresh, geometry.surface.type, {edit.part for edit in part_edits})
-    if earlier is None and not part_edits:
+    earlier, notes = _earlier_diagram(earlier_path, fresh, geometry.surface.type, {edit.part for edit in part_edits}, join_edits)
+    if earlier is None and not part_edits and not join_edits:
         return checked(fresh, notes)
     moves = kept_moves.KeepMovesFirstFitPartPlacement(geometry, earlier, catalog) if earlier else None
     placement = moves or drawing.FirstFitPartPlacement(geometry)
     if part_edits:
         placement = layout_edits.EditKeepingPartPlacement(placement, part_edits, kept_edits.BreadboardPartEditRules(geometry, catalog))
     jumpers = kept_moves.KeepMovesJoinRouter(earlier) if earlier else None
+    router = _edit_keeping(jumpers, join_edits)
     try:
-        layout = drawing.BreadboardPlanner(geometry, catalog, placement, jumpers).plan(read.steps)
+        layout = drawing.BreadboardPlanner(geometry, catalog, placement, router).plan(read.steps)
         default = None
     except drawing.NotDrawnError:
         layout, default = fresh, kept_moves.NO_ROOM
@@ -161,15 +163,32 @@ def plan_once(read, earlier_path=None, record=None, part_edits=()):
         drawn = record.drawn_jumpers if record and not record.why_unread else None
         named += kept_moves.name_parts_not_kept(earlier, layout, fresh, moves.reasons, default)
         named += kept_moves.name_jumpers_not_kept(earlier, layout, fresh, jumpers.reasons, geometry, drawn, default)
-    findings = kept_edits.edit_findings(part_edits, placement.refused, default) if part_edits else {}
+    findings = _edit_findings(part_edits, join_edits, placement, router, default)
     named += kept_edits.name_edits_not_kept(findings)
     return checked(layout, named)._replace(edit_findings=findings)
 
 
-def _earlier_diagram(earlier_path, fresh, surface_type, edited):
+def _edit_keeping(jumpers, join_edits):
+    """`jumpers`, kept moves' join router or None, wrapped so that each of `join_edits` is held first (P1237 L4); `jumpers` itself
+    when there is none."""
+    if not join_edits:
+        return jumpers
+    return layout_edits.EditKeepingJoinRouter(jumpers or drawing.StepJumperJoinRouter(), join_edits, kept_edits.BreadboardJoinEditRules())
+
+
+def _edit_findings(part_edits, join_edits, placement, router, default):
+    """{subject: Finding} of each part and join edit the plan did not keep: the refusals of the `placement` and the `router` that
+    held them, and with a `default` code (a plan with no room) every other edit too."""
+    edits = part_edits + join_edits
+    refused = {**(placement.refused if part_edits else {}), **(router.refused if join_edits else {})}
+    return kept_edits.edit_findings(edits, refused, default) if edits else {}
+
+
+def _earlier_diagram(earlier_path, fresh, surface_type, edited, join_edits=()):
     """(the earlier diagram whose moves a plan keeps, or None, [its note]): None with no path, when no Wokwi diagram is
     written or there is no file, and None with a note when it cannot be read. The parts in `edited`, the ids of the
-    layout record's edits, leave it, so an edited part is never named a move not kept."""
+    layout record's part edits, leave it, so an edited part is never named a move not kept, and so does each earlier
+    jumper that joins the two rows of a join edit's planned join, so the edit wins the same way (P1237 L4)."""
     if earlier_path is None or EDITABLE_DRAWING.why_not_written(fresh):
         return None, []  # no Wokwi diagram is written, so no earlier one is kept
     earlier = kept_moves.EarlierDiagram.read(earlier_path, surface_type)
@@ -178,8 +197,17 @@ def _earlier_diagram(earlier_path, fresh, surface_type, edited):
     if earlier.why_unread:
         return None, [kept_moves.NotKeptResult(Path(earlier_path).name, kept_moves.UNREADABLE,
                                                kept_moves.MESSAGES[kept_moves.UNREADABLE] % earlier.why_unread)]
+    rows = _rows_of_edited_joins(fresh, join_edits)
+    group = {hole.name: hole.group for hole in fresh.geometry.surface.holes}
     return kept_moves.EarlierDiagram(parts={key: one for key, one in earlier.parts.items() if key not in edited},
-                                     jumpers=earlier.jumpers), []
+                                     jumpers=[one for one in earlier.jumpers
+                                              if frozenset((group.get(one.one), group.get(one.other))) not in rows]), []
+
+
+def _rows_of_edited_joins(fresh, join_edits):
+    """{frozenset of the two rows} of each planned jumper of `fresh` that a join edit holds."""
+    return {frozenset((jumper.one.group, jumper.other.group)) for jumper in fresh.jumpers
+            if any(edit.is_of(jumper.ends) for edit in join_edits)}
 
 
 #: What `plan_in` gives: the PlannedLayout, the path of the earlier diagram it read, and the earlier wiring record (a
@@ -200,4 +228,5 @@ def plan_in(read, folder, edits=None):
     edits = read_edits(folder) if edits is None else edits
     earlier_path = Path(folder) / EDITABLE_DRAWING.FILE_NAME
     record = bench_changes.WiringLog.read(bench_changes.WiringLogStore(Path(folder)).path)
-    return PlannedInFolder(plan_once(read, earlier_path, record, edits.parts_of(BREADBOARD)), earlier_path, record)
+    return PlannedInFolder(plan_once(read, earlier_path, record, edits.parts_of(BREADBOARD), edits.joins_of(BREADBOARD)),
+                           earlier_path, record)

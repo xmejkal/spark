@@ -125,6 +125,22 @@ describe("the edits and the record", () => {
   test("both fixtures carry no edit", () => {
     expect(sceneOf(answer("button-light")).edits).toEqual([]);
   });
+  test("a layout's join edits are read, with the ends, the holes and kept", () => {
+    const d = answer("button-light-xiao").data;
+    const held = { ends: ["board D3", "TactileButton A"], holes: ["20b.j", "32t.c"], kept: true };
+    const refused = { ends: ["board GND"], holes: ["9b.j", "bn.7"], kept: false };
+    expect(readScene({ ...d, join_edits: [held, refused, { ...held, kept: null }] }).join_edits).toEqual([held, refused, { ...held, kept: null }]);
+  });
+  test("the fixtures carry no join edit", () => {
+    for (const name of ["button-light-xiao", "button-light", "button-light.perfboard"]) expect(sceneOf(answer(name)).join_edits).toEqual([]);
+  });
+  test("join edits that are not a list, or hold a hole that is not text", () => {
+    const d = answer("button-light-xiao").data;
+    expect(() => readScene({ ...d, join_edits: null })).toThrow("join_edits");
+    expect(() => readScene({ ...d, join_edits: [{ ends: ["a"], holes: [3], kept: true }] })).toThrow("join_edits");
+    expect(() => readScene({ ...d, join_edits: [{ ends: [], holes: [], kept: true }] })).toThrow("join_edits");
+    expect(() => readScene({ ...d, join_edits: [{ ends: ["a", "b", "c"], holes: [], kept: true }] })).toThrow("join_edits");
+  });
   test("edits that are not a list", () => {
     expect(() => readScene({ ...answer("button-light-xiao").data, edits: null })).toThrow("edits");
   });

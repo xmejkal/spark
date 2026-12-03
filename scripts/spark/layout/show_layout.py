@@ -13,7 +13,7 @@ from spark.core.text_guards import printable
 from spark.layout import kind_for as kind_for_module
 from spark.layout import surface_kind
 from spark.layout.layout_codes import turn_words
-from spark.layout.layout_edits import read_layout_edits, scene_edits
+from spark.layout.layout_edits import read_layout_edits, scene_edits, scene_join_edits
 from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
@@ -67,12 +67,14 @@ def read_edits(project):
 
 def plan_and_scene(kind, project, read, edits, view):
     """(plan, scene) of one surface: the kind plans with the layout record `edits` and makes the scene as `view` (a
-    View) asks, and the scene gains `edits`, the record's part edits of the surface with `kept`
-    (`layout_edits.scene_edits`), in the schema's order. show-layout and edit-layout plan through it."""
+    View) asks, and the scene gains `edits` and `join_edits`, the record's part and join edits of the surface with `kept`
+    (`layout_edits.scene_edits`, `scene_join_edits`), in the schema's order. show-layout and edit-layout plan through it."""
     plan = kind.plan(project, read, edits)
     scene = kind.scene(read, plan, view.all_holes, view.svg)
     scene["surfaces"] = [one for one in dict.fromkeys([kind_for_module.DEFAULT_SURFACE, *edits.surfaces]) if one != view.surface]
-    scene["edits"] = scene_edits(edits.parts_of(view.surface), kind.refused_edits(plan), scene["parts"] is None)
+    refused, stopped = kind.refused_edits(plan), scene["parts"] is None
+    scene["edits"] = scene_edits(edits.parts_of(view.surface), refused, stopped)
+    scene["join_edits"] = scene_join_edits(edits.joins_of(view.surface), refused, stopped)
     return plan, {key: scene[key] for key in surface_kind.SCENE_SCHEMA["properties"] if key in scene}
 
 

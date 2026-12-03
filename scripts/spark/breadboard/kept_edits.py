@@ -6,18 +6,20 @@ edit, so a person may put a part anywhere spark's rules allow; the body bound, t
 stay. A resistor is not editable: its id is its order in the circuit, and its row is known only at its place.
 
     BreadboardPartEditRules(geometry, catalog)                      the rules that `EditKeepingPartPlacement` asks of the breadboard
+    BreadboardJoinEditRules()                                       the rules that `EditKeepingJoinRouter` asks of the breadboard (P1237 L4)
     edit_findings(edits, refused, default_code)                     {part: Finding} of each edit not kept
     name_edits_not_kept(findings)                                   [NotKeptResult], each in the layout record
 """
 
 from spark.breadboard import drawing
 from spark.breadboard import place_rules
-from spark.breadboard.breadboard_codes import RESISTOR_NOT_EDITABLE
+from spark.breadboard.breadboard_codes import JUMPER_HOLES, RESISTOR_NOT_EDITABLE
 from spark.breadboard.kept_moves import MESSAGES, RESISTOR_TYPE, NotKeptResult
 from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.core.outcomes import PROBLEMS
 from spark.core.result import Finding
-from spark.layout.layout_edits import RECORD_FILE, PartEditRules, PlanFootprints, refused_findings
+from spark.layout.layout_codes import HOLE_TAKEN, JOIN_OFF_GROUP, join_subject
+from spark.layout.layout_edits import RECORD_FILE, JoinEditRules, PartEditRules, PlanFootprints, refused_findings
 from spark.layout.placement import NotHereResult
 
 
@@ -49,6 +51,41 @@ class BreadboardPartEditRules(PartEditRules):
         return drawing.placed_part(part, drawn, self.geometry.part(drawn.type), holes)
 
 
+class BreadboardJoinEditRules(JoinEditRules):
+    """Strategy (P1237 L4): the breadboard's join edit rules. A join is a jumper, held through two holes, one in each of the
+    groups the planned jumper joins, both free; a jumper that ends in a held hole takes the nearest free hole of its row."""
+
+    def hold(self, edit, join, ledger):
+        groups = sorted((join.one.group, join.other.group))
+        if len(edit.holes) != 2 or len(set(edit.holes)) != 2:
+            return NotHereResult(JUMPER_HOLES, {"groups": " and ".join(groups)})
+        holes = {hole.name: hole for hole in ledger.surface.holes}
+        found = [holes[name] for name in edit.holes]
+        if sorted(hole.group for hole in found) != groups:
+            return NotHereResult(JOIN_OFF_GROUP, {"groups": " and ".join(groups), "free": self._free_of(groups, ledger)})
+        taken = next((hole for hole in found if not ledger.is_free(hole)), None)
+        if taken:
+            return NotHereResult(HOLE_TAKEN, {"hole": taken.name, "by": ledger.taken[taken.name]})
+        for hole in found:
+            ledger.claim(hole, join_subject(join.ends))
+        return join.with_holes(found)
+
+    def reroute(self, join, held, ledger):
+        by = "jumper %d" % join.step
+        one, other = (ledger.claim_free_hole(hole.group, by, hole.x) if hole.name in held else hole for hole in join.holes)
+        return join._replace(one=one, other=other, route=()) if (one, other) != join.holes else join
+
+    @staticmethod
+    def _free_of(groups, ledger):
+        """A free hole of each of `groups`, a hole a wire can leave first, as the words of a fix: `20b.j and 32t.a`."""
+        found = []
+        for group in groups:
+            free = [hole for hole in ledger.surface.holes if hole.group == group and ledger.is_free(hole)]
+            free = [hole for hole in free if not ledger.walled(hole)] or free
+            found.append(free[0].name if free else "no free hole in " + group)
+        return " and ".join(found)
+
+
 def edit_findings(edits, refused, default_code=None):
     """{part: Finding}, a problem, in the record's order, for each of `edits` the plan did not keep: one in `refused`
     ({part: NotHereResult}) with its Code and filled fix, every other with `default_code` (kept_moves.NO_ROOM, a plan
@@ -56,7 +93,7 @@ def edit_findings(edits, refused, default_code=None):
     found = refused_findings(edits, refused)
     if not default_code:
         return found
-    return {edit.part: found.get(edit.part) or Finding.of(PROBLEMS, edit.part, default_code, MESSAGES[default_code], EDIT_NO_ROOM_FIX)
+    return {edit.subject: found.get(edit.subject) or Finding.of(PROBLEMS, edit.subject, default_code, MESSAGES[default_code], EDIT_NO_ROOM_FIX)
             for edit in edits}
 
 

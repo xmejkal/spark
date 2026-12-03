@@ -73,6 +73,14 @@ class Jumper(collections.namedtuple("Jumper", "one other step route role pill_wo
     def holes(self):
         return (self.one, self.other)
 
+    def with_holes(self, holes):
+        """The jumper through two other holes, an empty `route` (its bends were for the old ones): each hole at the end of the
+        group it lies in. `ends_toward_their_runs` may have swapped the planned ends, so a hole is matched to an end by its
+        group and not by its order; two holes of one group keep the order given."""
+        first, second = holes
+        one, other = (first, second) if first.group == self.one.group else (second, first)
+        return self._replace(one=one, other=other, route=())
+
 
 #: Value: the whole drawing as holes, the `geometry` it was planned on, which the scene maker reads, and `crowded`, the id
 #: of each part placed closer to the part before it than its surface's `body_gap_columns`, since the board had no room.
@@ -231,6 +239,13 @@ class BreadboardHoleLedger(HoleLedger):
 
     walled = staticmethod(lambda hole: False)  # `keep_legs_clear` sets the test; by default no hole is walled in
 
+    def snapshot(self):
+        """A ledger of the holes taken now, with the same walls: the plan's parts before any jumper, which a join router claims
+        in and picks free holes from as the planner does (P1237 L4, C-4)."""
+        found = BreadboardHoleLedger(self.surface, self.taken)
+        found.walled = self.walled
+        return found
+
     def keep_legs_clear(self, legs_clear):
         """From now on a free hole that `legs_clear` calls walled in (`spacing.LegsClear`) is taken last (P1506)."""
         self.walled = legs_clear.walled
@@ -344,7 +359,7 @@ class BreadboardPlanner:
         seated_rails = self._seat_rails(seated, placed)
         ledger.keep_legs_clear(LegsClear([BodyBox.of(part, self.geometry.part(part.type)) for part in placed.values()],
                                          self.geometry.surface.pitch))
-        parts_only = BreadboardHoleLedger(self.geometry.surface, ledger.taken)
+        parts_only = ledger.snapshot()
         groups, jumpers = {}, []
         for number, step in numbered:
             end = step.subject

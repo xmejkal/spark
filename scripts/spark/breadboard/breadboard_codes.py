@@ -78,4 +78,8 @@ CODES.update({code: code.meaning for code in (LEFT_OF_BOUND, BODY_OFF_BOUNDS, TA
 RESISTOR_NOT_EDITABLE = Code("resistor_not_editable", "a resistor's place is not a layout edit: spark places it by the row "
                              "it joins", "move the part %(part)s joins: spark puts the resistor's leg in that row")
 CODES[RESISTOR_NOT_EDITABLE] = RESISTOR_NOT_EDITABLE.meaning
+#: A jumper edit that gives no two holes (P1237 L4, `kept_edits.BreadboardJoinEditRules`): a breadboard's join is a jumper.
+JUMPER_HOLES = Code("jumper_holes", "a jumper edit holds one hole, or more than two: a jumper has two holes",
+                    "give two holes, one in each of %(groups)s")
+CODES[JUMPER_HOLES] = JUMPER_HOLES.meaning
 # --- end MVP ---
