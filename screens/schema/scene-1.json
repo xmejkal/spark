@@ -117,6 +117,9 @@
           "turn": {
             "type": "integer"
           },
+          "words": {
+            "type": "string"
+          },
           "pins": {
             "type": "array",
             "items": {
