@@ -34,13 +34,11 @@ BREADBOARDS_FILE = Path(__file__).resolve().parents[3] / "data" / "breadboards.j
 #: What the planner draws for one component: its Wokwi type and attrs, {its pin as the steps name it: Wokwi pin}, and
 #: its record (the board's or the part's, None for a part with none), which its picture is looked up by (P946).
 class DrawnPart(collections.namedtuple("DrawnPart", "type attrs pins record", defaults=(None,))):
-    """Value: what the planner draws for one component, as the fields above say."""
-
-    __slots__ = ()
+    """Value: what the planner draws for one component."""
 
     def person_names(self):
-        """{the name a person reads: the surface pin} (P1482): each pin by the label printed beside it when the record has one
-        (`part_facts.printed_names`, as the sheet says it), else by the record's key, and the record's key too, so either reads."""
+        """{the name a person reads: the surface pin} (P1482): the printed label when the record has one (as the sheet says it),
+        else the record's key; the key too, so either reads."""
         printed = part_facts.printed_names(self.record or {})
         return {**{printed.get(pin, pin): surface for pin, surface in self.pins.items()}, **self.pins}
 
@@ -67,13 +65,7 @@ def drawn_part_of(record):
 #: it after all parts too (P1237 L2).
 class PlacedPart(collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record covered names",
                                         defaults=(None, (), ()))):
-    """
-    Value: one component on the breadboard, as the fields above say. `names` is {Wokwi pin: the record's name} as (pin, name)
-    pairs (P1482): what a person and Claude read, where `holes` is keyed by Wokwi's pins, which the planner and the Wokwi
-    diagram keep.
-    """
-
-    __slots__ = ()
+    """Value: one component on the breadboard. `names` is (Wokwi pin, the name a person reads) pairs (P1482); `holes` keeps Wokwi's."""
 
     def name_of(self, pin):
         """The record's name for a Wokwi pin of this part (`K` for the LED's `C`), or `pin` when no record names it."""
