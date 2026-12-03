@@ -12,7 +12,7 @@ hole. The room that a second face really adds is for bodies and for wires that l
 Parts on both faces, and stacked parts such as the console's display above the FireBeetle, use that room.
 
 So the one seam to make ready now is the address of a placed part: its surface id (exists), its face (new), its hole
-and turn (exist) and its height band above the face (new). The hole ledger then keeps two sorts of claim. A hole claim
+and turn (exist) and its height band above the face (new). The hole ledger then keeps two sorts of claim (on a perfboard it holds pin pads only today, section 2). A hole claim
 is shared by both faces. A cover claim belongs to one face and one height band. Everything else (the second router, the
 screens, the setting) can wait until a project needs it.
 
@@ -247,14 +247,23 @@ Proposed, smallest first:
 
 1. Nothing in code before a project needs two faces, except the words: a words.md row for `height band` and `cover
    claim` (`face` has its rows already), and this finding linked from P1367 and P1352.
-2. The layout record is built (P1237 L3, P1352's PR 11), and its reader refuses an unknown key. With the first PR that
-   writes a perfboard entry, the reader learns an optional `face`, default `front`. A later record with `face` is then
-   no schema change.
+2. The layout record is built (P1237 L3, P1352's PR 11), and its reader refuses an unknown key. The perfboard refuses
+   every part edit today (`scripts/spark/perfboard/perfboard_kind.py:121`). The first PR that writes a perfboard entry
+   is P1527 [#2172](https://github.com/xmejkal/spark/issues/2172) slice 1 (PR [#2229](https://github.com/xmejkal/spark/pull/2229),
+   open on 2026-12-03). The optional `face`, default `front`, goes there or in the next PR after it. A later record
+   with `face` is then no schema change.
 3. P1352's PR 19, "The perfboard's two faces, with each hole's point in the scene", is the stage where `face`, the
-   band and `holes[].covers` enter the scene. The scene still gives `at` in px today (`docs/guide/agents/layout.md:23`).
+   band and `holes[].covers` enter the scene. The scene still gives `at` in px today (`docs/guide/agents/layout.md:25`).
 4. Later, on a project that does not fit (P1372's offer): the cover claims in the ledger, the mirror in `Footprint`,
-   the second `JoinRouter` member and the two settings.
-5. Later: the three.js renderer as a second Strategy (P1475).
+   the second `JoinRouter` member and the two settings. Card to file.
+5. Later: the three.js renderer as a second Strategy (P1475, exists).
+
+Follow-up cards, each to file (spark-main files them after the merge, with the label `3d-and-space`):
+
+- To file: the optional `face` in the layout record's reader, with P1527's first PR or after it (step 2).
+- To file: words.md rows for `height band` and `cover claim` (step 1).
+- To file: the scene's `face`, band and `holes[].covers`, in P1352's PR 19 stage (step 3).
+- To file: the cover claims, the mirror, the second router member and the two settings (step 4).
 
 Cost of leaving the seam out (H): later, the layout record and the scene need a new key on three Operations. Also,
 the ledger's one sort of claim must then be split while P1352's placer depends on it.
