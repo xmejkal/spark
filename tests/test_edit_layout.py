@@ -121,6 +121,29 @@ class ADryRunTest(unittest.TestCase):
         self.assertIn(self.envelope["data"]["tell"], lines)
 
 
+class ASvgTest(unittest.TestCase):
+    """P1491: --svg adds the picture of the plan after the edit, so the preview tool can hand it to the viewer."""
+
+    def test_the_dry_run_with_svg_draws_the_edited_plan_and_without_it_draws_nothing(self):
+        project = copied()
+        _, plain = run_cli(["edit", "--project", str(project), "--dry-run"] + MOVE)
+        _, drawn = run_cli(["edit", "--project", str(project), "--dry-run", "--svg"] + MOVE)
+        self.assertNotIn("svg", plain["data"]["scene"])
+        self.assertIn("<svg", drawn["data"]["scene"]["svg"])
+        self.assertEqual(pins(drawn["data"]["scene"], "TactileButton")["A"], "50t.e")
+        self.assertEqual(drawn["data"]["changed"], plain["data"]["changed"])
+        self.assertEqual(drawn["next"], plain["next"])
+        self.assertFalse((project / ".spark").exists())
+
+    def test_a_refused_edit_with_svg_draws_the_plan_as_it_stands(self):
+        project = copied()
+        run_cli(["edit", "--project", str(project), "--part", "LedRed5mm", "--pin", "A", "--hole", "39b.f"])
+        _, refused = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "TactileButton", "--pin", "1.l",
+                              "--hole", "39b.f", "--turn", "90"])
+        self.assertEqual(refused["problems"][0]["code"], "hole_taken")
+        self.assertIn("<svg", refused["data"]["scene"]["svg"])
+
+
 class AWriteTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
