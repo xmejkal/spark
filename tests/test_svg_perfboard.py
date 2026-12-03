@@ -568,7 +568,7 @@ class TheOutlineTest(unittest.TestCase):
         cls.surface = PerfboardSurfaceMaker().make(RECORD)
         cls.layout = PerfboardPlanner().plan(cls.surface, geometry, catalog)
         cls.geometry = geometry
-        cls.parts = [(part, geometry.part(part.type), planned_layout.PART_PICTURES.picture(part)) for part in cls.layout.parts]
+        cls.parts = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in cls.layout.parts]
 
     def groups(self, surface=None, parts=None):
         root = ElementTree.fromstring(SvgPerfboardDiagram().text(surface or self.surface, parts or self.parts))
