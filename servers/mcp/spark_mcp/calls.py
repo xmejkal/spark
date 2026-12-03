@@ -21,12 +21,22 @@ from spark_mcp.tools import hints_of, visibility_of
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
 #: gets APP_FOR and APP_SAYS.
 ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture")
-#: The App that draws an Operation's answer, by Operation: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
+#: The Operations whose dry run the server lists as a second tool, `<op>-preview` (P1491): a read, so its hints say so and the
+#: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A second one is added here.
+PREVIEWED = ("edit-layout",)
+#: The suffix of a preview tool's name; the Operation's own name stays in the envelope's `op`.
+PREVIEW_SUFFIX = "-preview"
+#: The value a preview runner sets on every call, whatever the call says: the Operation's dry run.
+PREVIEW_PRESET = {"dry_run": True}
+#: What a preview tool's description says after the Operation's summary: `%s` is the Operation's name.
+PREVIEW_SAYS = "Reads only: the same run as `%s` with `dry_run` true; nothing is written."
+#: The App that draws a tool's answer, by TOOL name: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
 #: server edits both and nothing else.
-APP_FOR = {"show-layout": "ui://spark/viewer.html"}
-#: What each App does, as a fact for Claude, by Operation. It is appended to the tool's description and put before the
+APP_FOR = {"show-layout": "ui://spark/viewer.html", "edit-layout-preview": "ui://spark/viewer.html"}
+#: What each App does, as a fact for Claude, by TOOL name. It is appended to the tool's description and put before the
 #: text of a call that the App drew, because Claude reads only those.
-APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps."}
+APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps.",
+            "edit-layout-preview": "The spark viewer already shows this plan to the person, with the edit applied, drawn from the surface's own picture."}
 APP_URI = APP_FOR["show-layout"]
 APP_MIME = "text/html;profile=mcp-app"
 #: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
@@ -45,38 +55,56 @@ def _privacy_of(project):
     return paths_privacy(project if project is not None and Path(project).is_absolute() else None)
 
 
-def policy():
-    """The McpRunPolicy of this server: the paths' mask, and `svg` set on the Operations of APP_FOR only, and the checkout for the fix of a relative path."""
-    return McpRunPolicy(_privacy_of, tuple(APP_FOR), CHECKOUT)
+def tool_name(op, preview=False):
+    """The name of the tool that runs Operation `op`: its own, or with PREVIEW_SUFFIX for its preview."""
+    return op + PREVIEW_SUFFIX if preview else op
 
 
-def runner():
-    """The CatalogueRunner of this server: its slice of the catalogue, the area's outside builder, stderr for events and
-    the paths' mask on every run."""
-    registry = {op: operation_catalogue.CATALOGUE[op] for op in ALLOW}
+def policy(preview=False):
+    """The McpRunPolicy of this server: the paths' mask, and `svg` set on the Operations whose tool APP_FOR draws (looked up by the
+    tool's name, kept by the Operation's), and the checkout for the fix of a relative path. A preview policy also presets `dry_run`."""
+    ops = PREVIEWED if preview else ALLOW
+    return McpRunPolicy(_privacy_of, tuple(op for op in ops if tool_name(op, preview) in APP_FOR), CHECKOUT,
+                        PREVIEW_PRESET if preview else None)
+
+
+def runner(preview=False):
+    """The CatalogueRunner of this server: its slice of the catalogue (with `preview`, the PREVIEWED Operations, run as a dry run),
+    the area's outside builder, stderr for events and the paths' mask on every run."""
+    registry = {op: operation_catalogue.CATALOGUE[op] for op in (PREVIEWED if preview else ALLOW)}
     return CatalogueRunner(registry, operation_catalogue.outside_builder_for, TerminalReporter(sys.stderr),
-                           policy(), TOOL)
+                           policy(preview), TOOL)
 
 
 def listed():
     """The tools of the allow-list: the rows of `runner().describe()`, which say what `--describe` says, and the hints
-    and `_meta` that MCP adds."""
-    classes = runner().registry
+    and `_meta` that MCP adds. Each PREVIEWED Operation's preview tool follows its own, with the hints of the Operation's own
+    `effects_of` for a dry run."""
+    served, previews = runner(), runner(True)
+    previewed = {row["op"]: row for row in previews.describe()["operations"]}
     tools = []
-    for row in runner().describe()["operations"]:
-        schema = {"type": "object", "properties": McpRunPolicy.listed_schema(row["arguments"]), "additionalProperties": False, "required": list(REQUIRED)}
-        says = " " + APP_SAYS[row["op"]] if row["op"] in APP_SAYS else ""
-        tool = {"name": row["op"], "description": row["summary"] + says, "inputSchema": schema, "annotations": hints_of(classes[row["op"]].effects)}
-        ui = {}
-        if row["op"] in APP_FOR:
-            ui["resourceUri"] = APP_FOR[row["op"]]
-        visibility = visibility_of(classes[row["op"]].effects)
-        if visibility:
-            ui["visibility"] = visibility
-        if ui:
-            tool["_meta"] = {"ui": ui}
-        tools.append(tool)
+    for row in served.describe()["operations"]:
+        op = row["op"]
+        tools.append(_tool(row, op, served.registry[op].effects, ""))
+        if op in previewed:
+            tools.append(_tool(previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET), " " + PREVIEW_SAYS % op))
     return tools
+
+
+def _tool(row, name, effects, says):
+    """One tool of `listed`: `name` runs the row's Operation, `says` follows the summary, and the App's sentence (by `name`) follows that."""
+    schema = {"type": "object", "properties": McpRunPolicy.listed_schema(row["arguments"]), "additionalProperties": False, "required": list(REQUIRED)}
+    tool = {"name": name, "description": row["summary"] + says + (" " + APP_SAYS[name] if name in APP_SAYS else ""),
+            "inputSchema": schema, "annotations": hints_of(effects)}
+    ui = {}
+    if name in APP_FOR:
+        ui["resourceUri"] = APP_FOR[name]
+    visibility = visibility_of(effects)
+    if visibility:
+        ui["visibility"] = visibility
+    if ui:
+        tool["_meta"] = {"ui": ui}
+    return tool
 
 
 def _for_claude(envelope, app_draws=True, operation=None, arguments=None):

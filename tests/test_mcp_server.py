@@ -111,7 +111,7 @@ class HttpTransportSettingsTest(unittest.TestCase):
 class SparkSideTest(ScratchStore):
     def test_the_list_is_exactly_the_allow_list_with_the_catalogue_s_own_words(self):
         tools = calls.listed()
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "add-surface", "make-picture"])
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture"])
         self.assertEqual(tools[0]["description"], summary_of(ShowLayout) + " " + calls.APP_SAYS["show-layout"])
         self.assertTrue(tools[0]["description"].endswith("and plays its steps."))
         self.assertEqual(tools[0]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
@@ -120,7 +120,7 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(tools[0]["inputSchema"]["required"], ["project"])
 
     def test_make_picture_is_listed_read_only_with_the_help_of_its_flag_and_no_app(self):
-        tool = calls.listed()[3]
+        tool = calls.listed()[4]
         self.assertEqual((tool["name"], tool["description"]), ("make-picture", summary_of(MakePicture)))
         self.assertEqual(tool["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
         self.assertNotIn("_meta", tool)
@@ -206,7 +206,7 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
 
     def test_add_surface_is_listed_with_write_hints_for_the_model_only_and_its_write_next_is_served(self):
-        tool = calls.listed()[2]
+        tool = calls.listed()[3]
         self.assertEqual((tool["name"], tool["description"]), ("add-surface", summary_of(AddSurface)))
         self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "record", "surface", "dry_run"]))
         self.assertEqual(tool["inputSchema"]["required"], ["project"])
@@ -244,6 +244,58 @@ class SparkSideTest(ScratchStore):
         tools = {tool["name"]: tool for tool in calls.listed()}
         self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"visibility": ["model"]}})
         self.assertNotIn("visibility", tools["show-layout"]["_meta"]["ui"])
+
+    def test_edit_layout_preview_is_listed_read_only_with_no_dry_run_no_svg_and_no_visibility_limit(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        tool = tools["edit-layout-preview"]
+        self.assertEqual(tool["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
+        self.assertNotIn("visibility", tool["_meta"]["ui"])
+        write = tools["edit-layout"]
+        self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(set(write["inputSchema"]["properties"]) - {"dry_run"}))
+        self.assertNotIn("svg", tool["inputSchema"]["properties"])
+        self.assertEqual(tool["inputSchema"]["required"], ["project"])
+        self.assertEqual((write["annotations"]["readOnlyHint"], write["_meta"]["ui"]["visibility"]), (False, ["model"]))
+        self.assertEqual(calls.listed()[2], tool)  # right after its write tool
+
+    def test_the_preview_s_description_is_the_summary_the_fixed_sentence_and_the_app_s_sentence(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        said = summary_of(EditLayout) + " " + calls.PREVIEW_SAYS % "edit-layout" + " " + calls.APP_SAYS["edit-layout-preview"]
+        self.assertEqual(tools["edit-layout-preview"]["description"], said)
+        self.assertIn("Reads only: the same run as `edit-layout` with `dry_run` true; nothing is written.", said)
+        self.assertEqual(tools["edit-layout"]["description"], summary_of(EditLayout))
+
+    def test_the_viewer_is_linked_by_the_tool_name_so_the_preview_has_it_and_the_write_has_not(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        self.assertEqual(tools["edit-layout-preview"]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
+        self.assertNotIn("resourceUri", tools["edit-layout"]["_meta"]["ui"])
+
+    def test_the_app_s_sentence_is_the_tool_s_by_its_name(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        self.assertIn(calls.APP_SAYS["edit-layout-preview"], tools["edit-layout-preview"]["description"])
+        self.assertNotIn(calls.APP_SAYS["edit-layout-preview"], tools["edit-layout"]["description"])
+        self.assertNotIn(calls.APP_SAYS["show-layout"], tools["edit-layout-preview"]["description"])
+
+    def test_the_picture_is_set_by_the_operation_s_name_on_the_preview_runner_only(self):
+        self.assertEqual(calls.policy(True).values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})
+        self.assertEqual(calls.policy().values_for("edit-layout", {"project": "/p"}), {"project": "/p"})
+
+    def test_svg_is_hidden_by_the_operation_s_name_on_both_runners(self):
+        for preview in (False, True):
+            row = {row["op"]: row for row in calls.runner(preview).describe()["operations"]}["edit-layout"]
+            self.assertNotIn("svg", row["arguments"])
+        self.assertIn("dry_run", {row["op"]: row for row in calls.runner().describe()["operations"]}["edit-layout"]["arguments"])
+        self.assertNotIn("dry_run", {row["op"]: row for row in calls.runner(True).describe()["operations"]}["edit-layout"]["arguments"])
+
+    def test_only_an_operation_with_a_dry_run_in_the_allow_list_is_previewed_and_show_layout_and_make_picture_are_not(self):
+        rows = {row["op"]: row for row in calls.runner().describe()["operations"]}
+        for op in calls.PREVIEWED:
+            self.assertIn(op, calls.ALLOW)
+            self.assertTrue(rows[op]["dry_run"])
+            self.assertFalse(rows[op]["apply"])
+        names = [tool["name"] for tool in calls.listed()]
+        self.assertNotIn("show-layout-preview", names)
+        self.assertNotIn("make-picture-preview", names)
+        self.assertNotIn("add-surface-preview", names)
 
     def test_the_hints_and_the_visibility_follow_the_effect_words(self):
         self.assertEqual(hints_of((READS,)), {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
@@ -686,14 +738,16 @@ class RoundTripTest(ScratchStore):
         self.assertIn("result", first)
         self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-    def test_tools_list_holds_the_four_tools_and_only_show_layout_has_the_app(self):
+    def test_tools_list_holds_the_five_tools_and_only_show_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "add-surface", "make-picture"])
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture"])
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
         self.assertNotIn("resourceUri", tools[1]["_meta"]["ui"])
         self.assertEqual(tools[1]["_meta"]["ui"]["visibility"], ["model"])
         self.assertFalse(tools[1]["annotations"]["readOnlyHint"])
+        self.assertEqual(tools[2]["_meta"]["ui"], {"resourceUri": calls.APP_URI})
+        self.assertTrue(tools[2]["annotations"]["readOnlyHint"])
 
     def test_tools_call_edit_layout_dry_run_gives_the_envelope_as_text_and_structured_content(self):
         copy = Path(self.store.name) / "p"
