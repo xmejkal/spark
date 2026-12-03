@@ -16,9 +16,10 @@ from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
 from spark.layout.json_scene import JsonScene
-from spark.layout.layout_codes import UNKNOWN_SURFACE, LayoutError
+from spark.layout.layout_codes import JOIN_EDIT_NOT_KEPT, UNKNOWN_SURFACE, LayoutError
 from spark.layout.layout_edits import read_layout_edits, refused_findings
 from spark.layout.joins import JUMPER
+from spark.layout.placement import NotHereResult
 from spark.layout.surface_kind import Setting, SurfaceKind
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.join_weights import DEFAULT_TRAIL_SPACING, TRAIL_SPACINGS
@@ -35,8 +36,9 @@ from spark.sourcing import part_records
 BoardRead = collections.namedtuple("BoardRead", "ref board build")
 #: Value: a perfboard's plan: the `read`, the part edits of the surface, the `layout` (a SceneLayout, None when the plan stopped),
 #: what `stopped` it (a LayoutError, else None), the `geometry` the parts were laid on, `differs`, each end the trails join differently
-#: from the points ([DrawingDiffersResult], P1501; () when none), and `refused`, {part: NotHereResult} of each edit it did not keep.
-PerfboardPlan = collections.namedtuple("PerfboardPlan", "read edits layout stopped geometry differs refused", defaults=((), {}))
+#: from the points ([DrawingDiffersResult], P1501; () when none), `refused`, {part: NotHereResult} of each part edit it did not keep,
+#: and `joins`, the join edits of the surface, which no perfboard plan keeps yet (P1237 L4, R-1).
+PerfboardPlan = collections.namedtuple("PerfboardPlan", "read edits layout stopped geometry differs refused joins", defaults=((), {}, ()))
 NAME = "perfboard"
 #: The name of the setting `perfboard-trail-spacing` as the flag `--trail-spacing` and `chosen` give it.
 TRAIL_SPACING = "trail-spacing"
@@ -85,7 +87,7 @@ class PerfboardSurfaceKind(SurfaceKind):
     def plan(self, project, read, edits=None):
         """Each part of the build on the pads, or what stopped it (a LayoutError: its code and subject)."""
         edits = read_layout_edits(project) if edits is None else edits
-        kept = edits.parts_of(read.ref.id)
+        kept, joins = edits.parts_of(read.ref.id), edits.joins_of(read.ref.id)
         placement_for = None
         try:
             geometry, catalog = planned_layout.load_part_inputs(read.build)
@@ -94,8 +96,8 @@ class PerfboardSurfaceKind(SurfaceKind):
             layout = self.planner.plan(read.board, geometry, catalog, points, placement_for)
             differs = drawing_match.DrawnNets(layout.parts, layout.joins, geometry).differences(points, catalog)
         except LayoutError as stopped:
-            return PerfboardPlan(read, kept, None, stopped, None, refused=placement_for.refused if placement_for else {})
-        return PerfboardPlan(read, kept, layout, None, geometry, tuple(differs), placement_for.refused)
+            return PerfboardPlan(read, kept, None, stopped, None, refused=placement_for.refused if placement_for else {}, joins=joins)
+        return PerfboardPlan(read, kept, layout, None, geometry, tuple(differs), placement_for.refused, joins)
 
     def scene(self, read, plan, all_holes, svg):
         surface = {"id": read.ref.id, "kind": read.ref.kind, "record": read.ref.record}
@@ -123,8 +125,10 @@ class PerfboardSurfaceKind(SurfaceKind):
         return [Finding.of(severity, stopped.subject, stopped.code, str(stopped), fix)]
 
     def refused_edits(self, plan):
-        """{part: Finding} of each part edit of the surface that the plan did not keep, by its Code and fix."""
-        return refused_findings(plan.edits, plan.refused)
+        """{subject: Finding} of each part edit of the surface that the plan did not keep, by its Code and fix, and each join edit:
+        no perfboard plan keeps one yet, so it is never dropped in silence (`join_edit_not_kept`)."""
+        not_kept = {edit.subject: NotHereResult(JOIN_EDIT_NOT_KEPT, {"kind": NAME}) for edit in plan.joins}
+        return {**refused_findings(plan.edits, plan.refused), **refused_findings(plan.joins, not_kept)}
 
     def notes(self, plan):
         """`tight_pads`, when the trails leave a tight pad: how many, and the steps whose words name them; and `trail_spacing`,
