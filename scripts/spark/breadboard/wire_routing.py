@@ -33,9 +33,8 @@ from spark.layout.grid_search import GridSearch, SearchRules
 
 #: Value: one jumper's drawn way, its points in px from its first hole to its other (rounded once), the number of its
 #: bends, and `fallback`: "" when it keeps every rule, BENDS when it needs more than `most_bends`, NO_WAY when no
-#: way was found (no points: it is not drawn). `passes_over` names the holes of a rail that it passes straight over (the
-#: rail-crossing, P1559), () for a way that passes over none.
-JumperPath = collections.namedtuple("JumperPath", "points bends fallback passes_over", defaults=((),))
+#: way was found (no points: it is not drawn).
+JumperPath = collections.namedtuple("JumperPath", "points bends fallback")
 BENDS, NO_WAY = "bends", "no_way"
 
 #: Value: what a wire keeps clear of in one drawing, as BodyBoxes in px: the board's body (`board`; a run off it costs
@@ -358,17 +357,20 @@ class TrackRouting:
         beside no other jumper's end, not next to another run along this axis, and no fifth wire in a band."""
         if cell in search.legs:
             return self._leg_ok(cell, search)
-        return ((self.grid.free(cell) or self._passes_over(cell, axis, search)) and self._clear_of_ends(cell, search) and axis not in self.axes.get(cell, ())
+        return ((self.grid.free(cell) or self._passes_over(cell, axis, search)) and self._clear_of_ends(cell, search)
+                and axis not in self.axes.get(cell, ())
                 and (search.close or axis not in self.near.get(cell, ())) and not self._band_full(cell, axis))
 
     def _passes_over(self, cell, axis, search):
-        """True when a rail-crossing run along the goal's column may pass over the cell: a hole of the other rail than
-        the goal's rail hole, on the grid and in no body, and the end of no jumper (a held hole)."""
-        goal = self.grid.rail_holes.get(search.goal)
+        """True when a rail-crossing run along `axis` may pass over the cell: a hole of a rail, on the grid and in no body,
+        the end of no jumper (a held hole), and in the column of one of the search's own ends that is a hole of the other
+        rail (the first or the last end, whichever order the jumper lists them)."""
         over = self.grid.rail_holes.get(cell)
-        return bool(self.rail_crossing and axis == VERTICAL and goal and over and cell[0] == search.goal[0]
-                    and over.group != goal.group and self.grid.within(cell) and cell not in self.grid.blocked
-                    and cell not in self.ends)
+        if not (self.rail_crossing and axis == VERTICAL and over and self.grid.within(cell)
+                and cell not in self.grid.blocked and cell not in self.ends):
+            return False
+        return any(end in self.grid.rail_holes and end[0] == cell[0] and self.grid.rail_holes[end].group != over.group
+                   for end in (search.goal, search.start))
 
     def _bend_ok(self, cell, axis, search):
         """A bend only on a cell no other wire holds, where a run along `axis` may start."""
@@ -410,8 +412,7 @@ class TrackRouting:
             self.no_cross |= {(u + du, v + dv) for du in (-1, 0, 1) for dv in (-1, 0, 1)}
         points = self._along_the_holes([(jumper.one.x, jumper.one.y)] + [self.grid.point(cell) for cell in corners]
                                        + [(jumper.other.x, jumper.other.y)], self.grid.point(cells[1])[1])
-        over = tuple(self.grid.rail_holes[cell].name for cell in cells[1:-1] if cell in self.grid.rail_holes)
-        return JumperPath(tuple((round_px(x), round_px(y)) for x, y in points), len(points) - 2, fallback, over)
+        return JumperPath(tuple((round_px(x), round_px(y)) for x, y in points), len(points) - 2, fallback)
 
     @staticmethod
     def _along_the_holes(points, first_track):

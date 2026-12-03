@@ -522,7 +522,7 @@ def rail_crossing_routed(fixture):
 
 
 class TheRailCrossingTest(unittest.TestCase):
-    """P1559 stage 2: a run on the goal's column may pass over the other rail's hole (rail-crossing), off by default."""
+    """P1559 stage 2: a run on the goal's column may pass over the other rail's hole (rail-crossing), on by default (the sheet's)."""
 
     #: Each fixture: the hash of the one-pass paths (main's, measured on origin/main d8a22fbe), the bends and the dashed
     #: wires with the member off and on, and the states the searches took with it on.
@@ -545,7 +545,6 @@ class TheRailCrossingTest(unittest.TestCase):
         for fixture, (layout, _, routing) in self.off.items():
             with self.subTest(fixture):
                 self.assertEqual(path_hash(routing), self.TABLE[fixture][0])
-                self.assertEqual({path.passes_over for path in routing.paths.values()}, {()})
 
     def test_the_bends_with_the_member_off_and_on(self):
         for fixture, (_, off, on, _) in self.TABLE.items():
@@ -562,20 +561,32 @@ class TheRailCrossingTest(unittest.TestCase):
     def test_the_walk_s_wire_8_runs_straight_over_the_hole_of_the_plus_rail(self):
         layout, _, routing = self.on["walk-c6"]
         path = routing.paths[8]
-        self.assertEqual((path.bends, len(path.points), path.fallback, path.passes_over), (0, 2, "", ("bp.7",)))
+        self.assertEqual((path.bends, len(path.points), path.fallback), (0, 2, ""))
         self.assertEqual(self.off["walk-c6"][2].paths[8].bends, 4)
         hole = next(hole for hole in layout.geometry.surface.holes if hole.name == "bp.7")
         self.assertTrue(touches(path.points, BodyBox(hole.x, hole.y, hole.x, hole.y), 1))
 
     def test_only_a_wire_to_a_rail_passes_over_a_hole_and_only_a_rail_hole(self):
         for fixture, (layout, _, routing) in self.on.items():
-            rails = {hole.name: hole.group for hole in layout.geometry.surface.holes if hole.group in layout.geometry.surface.rails}
+            surface = layout.geometry.surface
+            rails = {hole.name: hole.group for hole in surface.holes if hole.group in surface.rails}
             for jumper in layout.jumpers:
-                path = routing.paths[jumper.step]
                 with self.subTest(fixture=fixture, step=jumper.step):
-                    self.assertTrue(set(path.passes_over) <= set(rails))
-                    self.assertTrue(not path.passes_over or jumper.other.name in rails or jumper.one.name in rails)
-                    self.assertNotIn(rails.get(jumper.other.name), {rails[name] for name in path.passes_over})
+                    path = routing.paths[jumper.step]
+                    over = [hole for hole in surface.holes if (hole.x, hole.y) not in ((jumper.one.x, jumper.one.y), (jumper.other.x, jumper.other.y))
+                            and any(touches(piece, BodyBox(hole.x, hole.y, hole.x, hole.y), 1) for piece in pieces(path.points))]
+                    self.assertTrue(all(hole.name in rails for hole in over))
+                    ends = {rails[one.name] for one in (jumper.one, jumper.other) if one.name in rails}
+                    self.assertTrue(not over or ends)
+                    self.assertTrue(all(hole.group not in ends for hole in over))
+
+    def test_ends_listed_the_other_way_round_pass_over_the_hole_all_the_same(self):
+        # a moved wire keeps its end order (kept_moves), so a wire listed rail-first must route as one listed rail-last
+        layout, bodies, _ = self.off["walk-c6"]
+        swapped = [one._replace(one=one.other, other=one.one) if one.step == 8 else one for one in layout.jumpers]
+        layout = layout._replace(jumpers=swapped)
+        routing = wire_routing.TrackJumperRouter(rail_crossing=True).routing(layout, _obstacles(layout, bodies))
+        self.assertEqual((routing.paths[8].bends, len(routing.paths[8].points)), (0, 2))
 
     def test_with_the_member_on_every_wire_keeps_the_rules(self):
         for fixture, (layout, bodies, routing) in self.on.items():
@@ -586,7 +597,7 @@ class TheRailCrossingTest(unittest.TestCase):
                     self.assertLessEqual(path.bends, 8 if path.fallback else 4)
                     touched = [piece for piece in pieces(trimmed(path.points, 4.8)) for box in bodies if touches(piece, box, HALF_STROKE)]
                     self.assertEqual(touched, [])
-                    holes = [(hole.x, hole.y) for hole in layout.geometry.surface.holes if hole.name not in path.passes_over
+                    holes = [(hole.x, hole.y) for hole in layout.geometry.surface.holes if hole.group not in layout.geometry.surface.rails
                              and (hole.x, hole.y) not in ((jumper.one.x, jumper.one.y), (jumper.other.x, jumper.other.y))]
                     self.assertEqual([hole for piece in pieces(path.points) for hole in holes if touches(piece, BodyBox(*hole, *hole), 1)], [])
                     if not path.fallback:
