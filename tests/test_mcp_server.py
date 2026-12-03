@@ -254,7 +254,7 @@ class SparkSideTest(ScratchStore):
         tools = {tool["name"]: tool for tool in calls.listed()}
         tool = tools["edit-layout-preview"]
         self.assertEqual(tool["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
-        self.assertNotIn("_meta", tool)  # no visibility limit, and no App yet
+        self.assertEqual(tool["_meta"], {"ui": {"resourceUri": calls.APP_URI}})  # the viewer draws it (P1575), and no visibility limit
         write = tools["edit-layout"]
         self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(set(write["inputSchema"]["properties"]) - {"dry_run"}))
         self.assertNotIn("svg", tool["inputSchema"]["properties"])
@@ -262,23 +262,24 @@ class SparkSideTest(ScratchStore):
         self.assertEqual((write["annotations"]["readOnlyHint"], write["_meta"]["ui"]["visibility"]), (False, ["model"]))
         self.assertEqual(calls.listed()[2], tool)  # right after its write tool
 
-    def test_the_preview_s_description_is_the_summary_and_the_fixed_sentence_and_says_nothing_of_the_viewer(self):
+    def test_the_preview_s_description_is_the_summary_the_fixed_sentence_and_the_viewer_s_own(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
         said = summary_of(EditLayout) + " " + calls.PREVIEW_SAYS % "edit-layout"
-        self.assertEqual(tools["edit-layout-preview"]["description"], said)
+        self.assertEqual(tools["edit-layout-preview"]["description"], said + " " + calls.APP_SAYS["edit-layout-preview"])
         self.assertIn("Reads only: the same run as `edit-layout` with `dry_run` true; nothing is written.", said)
         self.assertEqual(tools["edit-layout"]["description"], summary_of(EditLayout))
 
-    def test_the_viewer_is_linked_by_the_tool_name_so_neither_edit_layout_tool_has_it_until_the_viewer_reads_the_preview(self):
+    def test_the_viewer_is_linked_by_the_tool_name_so_the_preview_has_it_and_the_write_tool_has_not(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
         self.assertNotIn("resourceUri", tools["edit-layout"]["_meta"]["ui"])
-        self.assertNotIn("_meta", tools["edit-layout-preview"])
-        self.assertEqual(sorted(calls.APP_FOR), ["show-layout"])  # P1575 #2238 adds the preview, once sceneOf reads data.scene
+        self.assertEqual(tools["edit-layout-preview"]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
+        self.assertEqual(sorted(calls.APP_FOR), ["edit-layout-preview", "show-layout"])  # P1575 #2238: sceneOf reads data.scene
 
-    def test_the_app_s_sentence_is_looked_up_by_the_tool_name_and_the_preview_has_none(self):
+    def test_the_app_s_sentence_is_looked_up_by_the_tool_name_and_the_write_tool_has_none(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
-        self.assertEqual(sorted(calls.APP_SAYS), ["show-layout"])
+        self.assertEqual(sorted(calls.APP_SAYS), ["edit-layout-preview", "show-layout"])
         self.assertNotIn(calls.APP_SAYS["show-layout"], tools["edit-layout-preview"]["description"])
+        self.assertNotIn(calls.APP_SAYS["edit-layout-preview"], tools["edit-layout"]["description"])
         self.assertNotIn(calls.APP_SAYS["show-layout"], tools["edit-layout"]["description"])
 
     def test_the_picture_is_set_by_the_operation_s_name_on_the_preview_runner_only(self):
@@ -337,7 +338,9 @@ class SparkSideTest(ScratchStore):
     def test_a_preview_call_keeps_the_picture_in_the_structured_envelope_and_out_of_claude_s_text(self):
         texts, structured, _ = calls.result_of("edit-layout-preview", self._move())
         self.assertIn("<svg", structured["data"]["scene"]["svg"])
-        self.assertEqual(len(texts), 1)  # no viewer sentence: the viewer does not draw it yet
+        self.assertEqual(len(texts), 2)  # the viewer's sentence first (P1575), then the envelope
+        self.assertEqual(texts[0], calls.APP_SAYS["edit-layout-preview"])
+        texts = texts[1:]
         said = json.loads(texts[0])
         self.assertNotIn("svg", said["data"]["scene"])
         self.assertEqual(said["data"]["tell"], structured["data"]["tell"])
@@ -802,7 +805,7 @@ class RoundTripTest(ScratchStore):
         self.assertIn("result", first)
         self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-    def test_tools_list_holds_the_five_tools_and_only_show_layout_has_the_app(self):
+    def test_tools_list_holds_the_five_tools_and_only_show_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
         self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture"])
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
@@ -810,7 +813,7 @@ class RoundTripTest(ScratchStore):
         self.assertNotIn("resourceUri", tools[1]["_meta"]["ui"])
         self.assertEqual(tools[1]["_meta"]["ui"]["visibility"], ["model"])
         self.assertFalse(tools[1]["annotations"]["readOnlyHint"])
-        self.assertNotIn("_meta", tools[2])
+        self.assertEqual(tools[2]["_meta"], {"ui": {"resourceUri": calls.APP_URI}})  # the viewer draws the preview (P1575), no visibility limit
         self.assertTrue(tools[2]["annotations"]["readOnlyHint"])
 
     def test_tools_call_edit_layout_dry_run_gives_the_envelope_as_text_and_structured_content(self):
@@ -829,8 +832,9 @@ class RoundTripTest(ScratchStore):
         self.assertFalse(result["isError"])
         self.assertEqual(result["structuredContent"]["op"], "edit-layout")
         self.assertIn("<svg", result["structuredContent"]["data"]["scene"]["svg"])
-        self.assertEqual(len(result["content"]), 1)
-        self.assertNotIn("<svg", result["content"][0]["text"])
+        self.assertEqual(len(result["content"]), 2)  # the viewer's sentence, then the envelope
+        self.assertEqual(result["content"][0]["text"], calls.APP_SAYS["edit-layout-preview"])
+        self.assertNotIn("<svg", result["content"][1]["text"])
         self.assertFalse((copy / ".spark" / "layout-edits.json").exists())
 
     def test_resources_read_gives_the_bundle_with_the_app_s_mime(self):
