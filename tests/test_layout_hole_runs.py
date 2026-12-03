@@ -4,9 +4,12 @@ import sys
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from spark.layout.hole_runs import ACROSS, DOWN, fewest_runs, find_runs
+from spark.layout.hole_runs import ACROSS, DOWN, fewest_runs, find_runs  # noqa: E402
 
 SHORTEST = 3
 
