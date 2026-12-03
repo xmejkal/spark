@@ -94,10 +94,13 @@ the status line leaves out "the next build draws the sheet" (`SurfaceKind.rebuil
 `data` holds `scene` (the scene above, with the edit when it stands, else the scene before), `edit` (the values),
 `changed` (`{parts: [{id, before, after}], joins: [{step, ends, before, after}]}`, the hole names of each part and join
 that moves, each join found by its ends), `tell` and `written`. A move stands when the place check keeps it, it adds no problem and it moves no
-other kept part or join; `--clear` always stands. Only a move that stands is written.
+other kept part or join; `--clear` always stands. Only a move that stands is written. A resistor that follows a part's row (R1 of the LED) keeps its far leg right of the followed leg whenever that fits, so one hole of the part's move does not turn it round (P1486); it goes left only where the right has no room.
 
-`tell` is one sentence for Claude, ids only, the same bytes as the text view's line: `Keep TactileButton, pin A, in
-hole 50t.e on breadboard, turned 90.` on a dry run, `I kept ...` after the write, `Put TactileButton back in spark's
+`tell` is one sentence for Claude, ids only, the same bytes as the text view's line, and a second one when the edit moves more
+than its own part or join (P1496): `Keep LedRed5mm, pin A, in hole 19b.f on breadboard, not turned. It also moves R1 and 1
+join.` names each other part that moves (the first six, then `N more`) and counts the other joins, those that end on the edited part
+left out. A move that moves nothing else has the one sentence, and clearing every part and join names none. The first sentence on a dry run is `Keep TactileButton, pin A, in
+hole 50t.e on breadboard, turned 90.`, `I kept ... It also moved ...` after the write, `Put TactileButton back in spark's
 place on breadboard.` or `Put every part and join on breadboard back in spark's place.` for a clear, `Keep the join board D3 to
 TactileButton A in holes 20b.j and 32t.c on breadboard.` (`I kept ...` after the write) and `Put the join board D3 to TactileButton A back in spark's
 place on breadboard.` for a join, and `null` when nothing stands. Claude does not know an edit until it reads `tell`; [Keep it] and [Not now] are the words of the editor's

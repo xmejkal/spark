@@ -43,6 +43,8 @@ REFUSED_EDIT_HEADLINE = "nothing is kept: the place check refuses this edit"
 #: The status lines of a standing proposal: a dry run's, whose Next is the write, and a write's, whose Next is show-layout and then the build.
 STANDS_HEADLINE = "the edit stands: the next line keeps it in .spark/layout-edits.json"
 WRITTEN_HEADLINE = "the edit is kept in .spark/layout-edits.json: show-layout draws it now"
+#: Most part ids the tell names after "It also moves"; the rest are counted.
+MOST_NAMED = 6
 
 
 def save(project, edits):
@@ -73,19 +75,41 @@ def changed_between(before, after):
     return {"parts": parts, "joins": joins}
 
 
-def tell_of(edit, written):
-    """The one sentence for Claude of a proposal that stands, ids only, each through `printable`."""
+def also_moved(edit, changed):
+    """The words that name what else moves with `edit`, or "" when nothing does: the other parts of `changed` by id (the
+    first MOST_NAMED, then "N more") and how many other joins, `changed`'s joins less the edited join and those with an end
+    on the edited part (their move is the edit's own). Clearing every part and join names none: all of them move."""
     if edit["clear"] and edit["part"] is None and edit["join"] is None:
-        return printable((words.ALL_BACK_DONE_TELL if written else words.ALL_BACK_TELL) % edit["surface"])
+        return ""
+    mine = (edit["part"] or "") + " "
+    names = [one["id"] for one in changed["parts"] if one["id"] != edit["part"]]
+    joins = [one for one in changed["joins"] if not one["ends"][0].startswith(mine) and not one["ends"][-1].startswith(mine)
+             and (edit["join"] is None or set(one["ends"]) != set(edit["join"]))]
+    items = names[:MOST_NAMED] + (["%d more" % (len(names) - MOST_NAMED)] if len(names) > MOST_NAMED else [])
+    items += ["%d join%s" % (len(joins), "" if len(joins) == 1 else "s")] if joins else []
+    return " and ".join([", ".join(items[:-1]), items[-1]] if len(items) > 1 else items)
+
+
+def tell_of(edit, written, changed):
+    """The sentence for Claude of a proposal that stands, ids only, each through `printable`, with what else moves with it
+    (`also_moved`) in a second one."""
+    also = also_moved(edit, changed)
+    return printable(tell_words(edit, written) + (" " + (words.ALSO_MOVED if written else words.ALSO_MOVES) % also if also else ""))
+
+
+def tell_words(edit, written):
+    """The first sentence of the tell: what is kept or put back, by the edit alone."""
+    if edit["clear"] and edit["part"] is None and edit["join"] is None:
+        return (words.ALL_BACK_DONE_TELL if written else words.ALL_BACK_TELL) % edit["surface"]
     if edit["clear"] and edit["join"]:
-        return printable((words.BACK_JOIN_DONE_TELL if written else words.BACK_JOIN_TELL) % (join_subject(edit["join"]), edit["surface"]))
+        return (words.BACK_JOIN_DONE_TELL if written else words.BACK_JOIN_TELL) % (join_subject(edit["join"]), edit["surface"])
     if edit["clear"]:
-        return printable((words.BACK_DONE_TELL if written else words.BACK_TELL) % (edit["part"], edit["surface"]))
+        return (words.BACK_DONE_TELL if written else words.BACK_TELL) % (edit["part"], edit["surface"])
     if edit["join"]:
-        return printable((words.KEPT_JOIN_TELL if written else words.KEEP_JOIN_TELL) % (
-            join_subject(edit["join"]), " and ".join(edit["holes"]), edit["surface"]))
-    return printable((words.KEPT_TELL if written else words.KEEP_TELL) % (
-        edit["part"], edit["pin"], edit["hole"], edit["surface"], turn_words(edit["turn"])))
+        return (words.KEPT_JOIN_TELL if written else words.KEEP_JOIN_TELL) % (
+            join_subject(edit["join"]), " and ".join(edit["holes"]), edit["surface"])
+    return (words.KEPT_TELL if written else words.KEEP_TELL) % (
+        edit["part"], edit["pin"], edit["hole"], edit["surface"], turn_words(edit["turn"]))
 
 
 def argv_of(project, edit, chosen=None):
@@ -168,7 +192,7 @@ build draws the sheet from it (a perfboard has no sheet: show-layout is all that
 (the picture is current now) and then, on a breadboard, that build.
 
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
-holes move, each join by its ends), tell (one sentence for Claude, or null when nothing stands) and written. A move stands when the
+holes move, each join by its ends), tell (a sentence for Claude, with a second that names the other parts that move and counts the other joins, or null when nothing stands) and written. A move stands when the
 place check keeps it, it adds no difference and it moves no other kept part or join; --clear always stands. To see the layout, run
 layout.py show."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
@@ -268,9 +292,9 @@ layout.py show."""
             data = {"scene": before[1], "edit": edit, "changed": {"parts": [], "joins": []}, "tell": None, "written": False}
             return OperationResult(data, [refusal], headline=Headline(REFUSED_EDIT_HEADLINE, Headline.of_status(PROBLEMS),
                                                                       blocker=refusal.code))
-        tell = tell_of(edit, not dry_run)
-        data = {"scene": after[1], "edit": edit, "changed": changed_between(before[1], after[1]), "tell": tell,
-                "written": not dry_run}
+        changed = changed_between(before[1], after[1])
+        tell = tell_of(edit, not dry_run, changed)
+        data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run}
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))

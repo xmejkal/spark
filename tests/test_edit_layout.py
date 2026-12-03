@@ -30,7 +30,7 @@ from spark.core.cli import values_of  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
-from spark.layout.edit_layout import EditLayout, changed_between, why_not_standing  # noqa: E402
+from spark.layout.edit_layout import EditLayout, changed_between, tell_of, why_not_standing  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 from test_breadboard_keep import FULL, build, edit, move, new_project  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
@@ -89,7 +89,8 @@ class ADryRunTest(unittest.TestCase):
     def test_its_tell_keeps_the_part_and_its_next_is_the_write(self):
         data = self.envelope["data"]
         self.assertEqual((self.code, data["written"]), (0, False))
-        self.assertEqual(data["tell"], "Keep TactileButton, pin 1.l, in hole 50t.e on breadboard, turned 90.")
+        self.assertEqual(data["tell"], "Keep TactileButton, pin 1.l, in hole 50t.e on breadboard, turned 90. "
+                         "It also moves LedRed5mm, R1 and 2 joins.")
         self.assertNotIn("6x6 mm tactile push button", json.dumps(data["tell"]))
         step = self.envelope["next"][0]
         self.assertEqual((step["op"], step["needs_yes"]), ("edit-layout", False))
@@ -137,7 +138,8 @@ class AWriteTest(unittest.TestCase):
     def test_its_tell_its_note_and_its_next_the_build(self):
         data = self.envelope["data"]
         self.assertEqual((self.code, data["written"]), (0, True))
-        self.assertEqual(data["tell"], "I kept TactileButton, pin 1.l, in hole 50t.e on breadboard, turned 90.")
+        self.assertEqual(data["tell"], "I kept TactileButton, pin 1.l, in hole 50t.e on breadboard, turned 90. "
+                         "It also moved LedRed5mm, R1 and 2 joins.")
         self.assertEqual(self.envelope["notes"], [{"subject": "breadboard.md", "sentence": "show-layout draws this edit already; "
                          "the sheet's files (breadboard.md, breadboard.svg and the Wokwi diagram) are not rebuilt until the build runs"}])
         self.assertEqual([step["op"] for step in self.envelope["next"]], ["show-layout", "build-board"])
@@ -549,6 +551,68 @@ class TheCatalogueTest(unittest.TestCase):
     def test_the_data_keys_are_a_real_answer_s(self):
         code, envelope = run_cli(["edit", "--project", str(copied()), "--dry-run"] + MOVE)
         self.assertEqual(tuple(envelope["data"]), EditLayout.data_keys)
+
+
+LED_A = ["--part", "LedRed5mm", "--pin", "A", "--hole", "19b.f"]
+LED_TELL = "Keep LedRed5mm, pin A, in hole 19b.f on breadboard, not turned."
+
+
+class TheTellNamesWhatMovedTest(unittest.TestCase):
+    """P1496 (#2127): the tell says which other parts and how many joins move with the edit, so a person who keeps one hole
+    sees R1 move too. The edit's own part and the joins that end on it are not counted."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = copied("button-light-xiao")
+        cls.code, cls.dry = run_cli(["edit", "--project", str(cls.project), "--dry-run"] + LED_A)
+
+    def test_the_test_drive_s_move_names_r1_and_the_one_join_that_does_not_end_on_the_led(self):
+        self.assertEqual(self.dry["data"]["tell"], LED_TELL + " It also moves R1 and 1 join.")
+        self.assertEqual([part["id"] for part in self.dry["data"]["changed"]["parts"]], ["LedRed5mm", "R1"])
+
+    def test_the_text_line_is_data_tell_byte_for_byte(self):
+        self.assertIn(self.dry["data"]["tell"], text_of(["edit", "--project", str(self.project), "--dry-run"] + LED_A).splitlines())
+
+    def test_the_write_says_moved_and_kept(self):
+        project = copied("button-light-xiao")
+        code, envelope = run_cli(["edit", "--project", str(project)] + LED_A)
+        self.assertEqual(envelope["data"]["tell"], "I kept LedRed5mm, pin A, in hole 19b.f on breadboard, not turned. It also moved R1 and 1 join.")
+
+    def test_clearing_one_part_names_what_moves_back_with_it(self):
+        project = copied("button-light-xiao")
+        run_cli(["edit", "--project", str(project)] + LED_A)
+        code, envelope = run_cli(["edit", "--project", str(project), "--clear", "--part", "LedRed5mm", "--dry-run"])
+        self.assertEqual(envelope["data"]["tell"], "Put LedRed5mm back in spark's place on breadboard. It also moves R1 and 1 join.")
+
+    def test_a_move_that_moves_nothing_else_keeps_its_words(self):
+        self.assertEqual(run_cli(["edit", "--project", str(copied()), "--dry-run"] + JOIN_6)[1]["data"]["tell"],
+                         "Keep the join board D3 to TactileButton A in holes 20b.j and 32t.c on breadboard.")
+
+    def test_the_words_of_one_clause(self):
+        def part(name):
+            return {"id": name, "before": ["1a.a"], "after": ["2a.a"]}
+
+        def join(*ends):
+            return {"step": 1, "ends": list(ends), "before": ["1a.a"], "after": ["2a.a"]}
+
+        edit = {"surface": "breadboard", "part": "LedRed5mm", "pin": "A", "hole": "9b.f", "turn": 0, "clear": False, "join": None, "holes": None}
+        moved = {"parts": [part("LedRed5mm")] + [part("R%d" % number) for number in range(1, 8)],
+                 "joins": [join("LedRed5mm K", "GND rail"), join("board D8", "R1 end 1"), join("board D9", "R2 end 1")]}
+        self.assertEqual(tell_of(edit, False, moved), LED_TELL.replace("19b.f", "9b.f") + " It also moves R1, R2, R3, R4, R5, R6, 1 more and 2 joins.")
+        self.assertEqual(tell_of(edit, False, {"parts": moved["parts"][:2], "joins": []}),
+                         LED_TELL.replace("19b.f", "9b.f") + " It also moves R1.")
+        self.assertEqual(tell_of(edit, False, {"parts": moved["parts"][:6], "joins": []}),
+                         LED_TELL.replace("19b.f", "9b.f") + " It also moves R1, R2, R3, R4 and R5.")
+        self.assertEqual(tell_of(edit, False, {"parts": moved["parts"][:7], "joins": []}),
+                         LED_TELL.replace("19b.f", "9b.f") + " It also moves R1, R2, R3, R4, R5 and R6.")
+        self.assertEqual(tell_of(edit, False, {"parts": [], "joins": [join("GND rail", "LedRed5mm K")]}), LED_TELL.replace("19b.f", "9b.f"))
+        back = dict(edit, part=None, pin=None, hole=None, clear=True)
+        self.assertEqual(tell_of(back, True, moved), "I put every part and join on breadboard back in spark's place.")
+        self.assertEqual(tell_of(edit, False, {"parts": [], "joins": moved["joins"][1:2]}),
+                         LED_TELL.replace("19b.f", "9b.f") + " It also moves 1 join.")
+        join_edit = dict(edit, part=None, pin=None, hole=None, join=["board D8", "R1 end 1"], holes=["1a.a", "2a.a"])
+        self.assertEqual(tell_of(join_edit, False, {"parts": [], "joins": moved["joins"][1:]}),
+                         "Keep the join board D8 to R1 end 1 in holes 1a.a and 2a.a on breadboard. It also moves 1 join.")
 
 
 if __name__ == "__main__":

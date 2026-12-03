@@ -577,7 +577,8 @@ class TheEditOnAPerfboardTest(unittest.TestCase):
         project = project_with_a_perfboard()
         code, envelope = self.edit(project, "--dry-run", *self.MOVE)
         self.assertEqual((code, envelope["status"], envelope["data"]["written"]), (0, "ok", False))
-        self.assertEqual(envelope["data"]["tell"], "Keep TactileButton, pin 1.l, in hole k20 on perfboard, not turned.")
+        self.assertEqual(envelope["data"]["tell"], "Keep TactileButton, pin 1.l, in hole k20 on perfboard, not turned. "
+                         "It also moves LedRed5mm, R1 and 2 joins.")
         self.assertEqual(pads_of({"data": envelope["data"]["scene"]}, "TactileButton"), {"A": "k20", "B": "m20", "1.r": "k23", "2.r": "m23"})
         self.assertEqual([step["op"] for step in envelope["next"]], ["edit-layout"])
         self.assertEqual(json.loads((project / ".spark" / "layout-edits.json").read_text())["surfaces"]["perfboard"]["parts"], [])
