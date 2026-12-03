@@ -177,7 +177,7 @@ class ARefusalTest(unittest.TestCase):
                                   "--hole", led["A"].replace("b.f", "t.e"), "--turn", "90"])
         self.assertEqual((code, envelope["data"]["written"]), (1, False))
         self.assertEqual(envelope["problems"][0]["fix"],
-                         "pick another place for TactileButton: this one moves a part the person keeps")
+                         "pick another place for TactileButton: this one moves a part or join the person keeps")
         self.assertFalse((project / ".spark").exists())
 
     def test_an_unknown_part_pin_or_hole_is_a_problem_by_its_code(self):
@@ -238,9 +238,9 @@ class TheClearTest(unittest.TestCase):
         code, envelope = run_cli(["edit", "--project", str(project), "--clear", "--part", "TactileButton"])
         self.assertEqual((code, envelope["problems"][0]["code"]), (1, "no_kept_edit"))
         code, envelope = run_cli(["edit", "--project", str(project), "--clear", "--dry-run"])
-        self.assertEqual(envelope["data"]["tell"], "Put every part on breadboard back in spark's place.")
+        self.assertEqual(envelope["data"]["tell"], "Put every part and join on breadboard back in spark's place.")
         code, envelope = run_cli(["edit", "--project", str(project), "--clear"])
-        self.assertEqual((code, envelope["data"]["tell"]), (0, "I put every part on breadboard back in spark's place."))
+        self.assertEqual((code, envelope["data"]["tell"]), (0, "I put every part and join on breadboard back in spark's place."))
         self.assertEqual(record(project)["surfaces"]["breadboard"]["parts"], [])
 
 
@@ -325,7 +325,7 @@ class TheStandRuleTest(unittest.TestCase):
         note = {"subject": "LedRed5mm", "code": "hole-taken", "sentence": "LedRed5mm: hole 20t.e is taken"}
         found = why_not_standing(StubKind(notes=[note]), "TactileButton", self.BEFORE, self.AFTER)
         self.assertEqual((found.code, found.subject, found.fix), ("hole-taken", "LedRed5mm",
-                         "pick another place for TactileButton: this one moves a part the person keeps"))
+                         "pick another place for TactileButton: this one moves a part or join the person keeps"))
 
     def test_a_note_that_is_no_move_not_kept_does_not_refuse_a_move(self):
         # P1527 S1: a perfboard's tight_pads note is read as a move not kept no more

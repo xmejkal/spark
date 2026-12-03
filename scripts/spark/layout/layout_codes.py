@@ -44,6 +44,15 @@ LAYOUT_RECORD_NEWER = Code(
 LAYOUT_RECORD_KEY_UNKNOWN = Code(
     "layout_record_key_unknown", "the layout record holds a key this spark does not know",
     "update spark, or move .spark/layout-edits.json aside to plan without your edits: %(key)s")
+#: A join edit's refusals (P1237 L4, `layout_edits.EditKeepingJoinRouter` and a kind's `JoinEditRules`), problems. `hole_unknown`,
+#: `hole_taken`, `no_kept_edit` and `bad_argument` serve a join too. Each fix is a named template; none names a command.
+JOIN_NOT_IN_PLAN = Code("join_not_in_plan", "the edit names ends that no join of the plan joins",
+                        "pick the ends of one of the plan's joins: %(joins)s")
+JOIN_OFF_GROUP = Code("join_off_group", "a hole of the join lies in a group the join does not join",
+                      "put the join's holes in the groups it joins, %(groups)s, such as %(free)s")
+JOIN_EDIT_NOT_KEPT = Code("join_edit_not_kept", "this kind of surface keeps no join edit: spark lays each join itself",
+                          "spark lays every join of a %(kind)s itself: move a part to change where a join runs")
+JOIN_EDIT_CODES = (JOIN_NOT_IN_PLAN, JOIN_OFF_GROUP, JOIN_EDIT_NOT_KEPT)
 #: The fix of a move that leaves a plan with no room, when the plan stood without it (`edit-layout`).
 NO_ROOM_FIX = "pick another place for %s: the board has no room with it kept there"
 #: What a rebuild or show-layout says of a layout edit it did not keep, filled with the reason's fix.
@@ -58,7 +67,7 @@ SURFACE_TAKEN = Code("surface_taken", "the surface id is held by another surface
                      "give --surface another id: %s holds another surface")
 ADD_CODES = (RECORD_NOT_A_SURFACE, SURFACE_TAKEN)
 #: Each Code of the layout area and the one sentence that says what it means (PLANNER_FAULT's is in drawing.CODES).
-CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + ADD_CODES}
+CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + JOIN_EDIT_CODES + ADD_CODES}
 
 #: A part's turn in words, for show-layout's text view and an edit's tell.
 TURNED, NOT_TURNED = "turned %d", "not turned"
@@ -66,7 +75,12 @@ TURNED, NOT_TURNED = "turned %d", "not turned"
 #: write's, of a move, of one part put back and of every part put back.
 KEEP_TELL, KEPT_TELL = "Keep %s, pin %s, in hole %s on %s, %s.", "I kept %s, pin %s, in hole %s on %s, %s."
 BACK_TELL, BACK_DONE_TELL = "Put %s back in spark's place on %s.", "I put %s back in spark's place on %s."
-ALL_BACK_TELL, ALL_BACK_DONE_TELL = "Put every part on %s back in spark's place.", "I put every part on %s back in spark's place."
+ALL_BACK_TELL, ALL_BACK_DONE_TELL = "Put every part and join on %s back in spark's place.", "I put every part and join on %s back in spark's place."
+#: The same of a join (P1237 L4): kept in holes, and one join put back; ends and holes only, as the ids are.
+KEEP_JOIN_TELL, KEPT_JOIN_TELL = "Keep the join %s in holes %s on %s.", "I kept the join %s in holes %s on %s."
+BACK_JOIN_TELL, BACK_JOIN_DONE_TELL = "Put the join %s back in spark's place on %s.", "I put the join %s back in spark's place on %s."
+#: How a join is named in a finding, a record and a tell: its ends, joined by this (the scene's `ends`).
+JOIN_ENDS_SEPARATOR = " to "
 #: The why of a dry run's next step, the write; the note of a write; the fix of a move that moves another kept part.
 KEEP_WHY = "keep this layout edit in .spark/layout-edits.json"
 #: The why of the first next of a kept edit, show-layout, which Claude's MCP server serves.
@@ -74,7 +88,9 @@ SHOW_WHY = "draw the layout with the kept edit: show-layout reads the layout rec
 #: What edit-layout adds to an unknown hole's fix: a hole it tried, which is free and which the plan keeps (P1507).
 HOLE_THAT_STANDS = "%s; %s is free and the plan keeps it for pin %s"
 EDIT_REFUSED = "this edit is refused and the layout record is unchanged: %s"
-ADDS_NOT_KEPT_FIX = "pick another place for %s: this one moves a part the person keeps"
+ADDS_NOT_KEPT_FIX = "pick another place for %s: this one moves a part or join the person keeps"
+#: The fix of a part move that would leave a kept join edit of one of its pins not kept (R-4): put the join back first.
+JOIN_BACK_FIX = "put the join %s back in spark's place first (--clear for that join), then move %s: the move leaves the join in holes of the old group"
 #: add-surface's `tell` (P1500, ids only): a dry run's, a write's, and a surface that is already there. The why of the dry run's
 #: next step, the write; of the next after a write, show-layout; and the three status lines.
 ADD_TELL, ADDED_TELL = "Add the board %s as the surface %s.", "I added the board %s as the surface %s."
@@ -86,6 +102,11 @@ ADDED_HEADLINE = "the surface is kept in .spark/layout-edits.json: show-layout d
 ALREADY_HEADLINE = "the surface is already in .spark/layout-edits.json: nothing is written"
 #: What a hole of a plan's ledger is claimed by: a part's pin, and a hole under its body (`placement.claim_place`).
 PIN_CLAIM, BODY_CLAIM = "%s %s", "%s, which covers it"
+
+
+def join_subject(ends):
+    """The one name of a join, for a finding's subject and a tell: its ends joined by " to " (`board D3 to TactileButton A`)."""
+    return JOIN_ENDS_SEPARATOR.join(ends)
 
 
 def turn_words(turn):
