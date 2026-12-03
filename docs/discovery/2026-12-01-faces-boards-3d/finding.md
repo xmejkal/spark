@@ -87,19 +87,23 @@ different model, and the proposed MVP of two faces refuses it.
 
 - A placed part has a surface id, a hole and a turn, and no face. E `layout_edits.PartEdit = (part, pin, hole, turn)`
   (`scripts/spark/layout/layout_edits.py:30`). The scene's `parts[]` holds `id`, `step`, `turn`, `pins`
-  (`scripts/spark/layout/surface_kind.py:55`).
-- One ledger holds every claim. A pin's hole and a hole under a body are claimed alike, so a body takes its holes on
-  both faces. E `placement.claim_place` (`scripts/spark/layout/placement.py:69`, the check at `:85`), `HoleLedger`
-  (`scripts/spark/layout/surface.py:44`).
+  (`scripts/spark/layout/surface_kind.py`, the `_PART` schema at `:84`).
+- Two ledgers of one class, with two uses. The breadboard's `HoleLedger` holds a pin's hole and every hole under a
+  body, claimed alike (`placement.claim_place`, `scripts/spark/layout/placement.py:69`, the check `_taken` at `:85`,
+  `HoleLedger` at `scripts/spark/layout/surface.py:44`). The perfboard's ledger holds pin pads only: "A trail may run
+  under a body, as the ledger holds pin pads only" (`scripts/spark/perfboard/perfboard_planner.py:138`, and `:123`).
+  So on a perfboard a body claims no hole in the ledger. The planner finds the body a trail passes under afterwards:
+  `Trail.under`, "the ids of the parts whose body one of its middle pads lies under"
+  (`scripts/spark/perfboard/trail_router.py:25`), from `spacing.covered_px`. E (all read at 424ddd3e.)
 - A footprint has four turns and no mirror. E `footprint.TURNS = (0, 90, 180, 270)`
   (`scripts/spark/layout/footprint.py:11`). A part on the back is a mirror image, so it needs the mirror.
 - A join has a kind (`jumper`, `bare-wire`, `bridge`), its holes and its ends, and no face. E
-  `scripts/spark/layout/joins.py:5` to `:13`. The face is implied by the kind today: P1359's legend says "Solder trail, on
+  `scripts/spark/layout/joins.py:5` to `:15`. The face is implied by the kind today: P1359's legend says "Solder trail, on
   the back".
 - `JoinRouter` is a Strategy, and a member "can take other holes, pick another kind, or give more or fewer joins". E
-  `scripts/spark/layout/joins.py:21`. So a second router is a new member, not a new seam.
+  `scripts/spark/layout/joins.py:26`. So a second router is a new member, not a new seam.
 - When a key is added, the scene's schema keeps its number. E `surface_kind.SCHEMA` comment
-  (`scripts/spark/layout/surface_kind.py:12`). The layout record reader refuses an unknown key (design decision 22),
+  (`scripts/spark/layout/surface_kind.py:13`, `SCHEMA = 1` at `:14`). The layout record reader refuses an unknown key (design decision 22),
   so an older spark refuses a record with `face` and says to update.
 - "face" is already a spark word for the same idea on a module: a header on the module's front or back. E
   `OneRowHeaderPlacer.FRONT`, `.BACK` (`scripts/spark/breadboard/part_shape.py:249`). KiCad uses front and
@@ -111,7 +115,7 @@ different model, and the proposed MVP of two faces refuses it.
   project folders (P318). E [the P1367 summary](../2026-11-28-p1367-more-boards/README.md).
 - No record holds a 3D body, and 3 of 40 records hold a body height as a field. E
   [P1197 brief, C1](../2026-11-26-p1197-3d/brief.md). The viewer draws SVG and uses no WebGL. E `screens/src`
-  (no `three`, no `WebGL`), `screens/app/viewer.html` is 14,265 bytes.
+  (no `three`, no `WebGL`), `screens/app/viewer.html` is 17,458 bytes.
 
 ## 3. The proposed model
 
@@ -133,14 +137,29 @@ The ledger keeps two sorts of claim (proposed):
   exception is a band that starts above what stands in the hole, such as the display on taller headers above the
   FireBeetle.
 
-With one face and no heights, every cover claim is on the front and flat. Then the ledger refuses what `_taken`
-refuses today: a pin's hole or a hole under a body (`placement.py:85`). So the golden files stay byte for byte (H, to
-prove in the build).
+The baseline differs by kind. With one face and no heights, every cover claim is on the front and flat. On the
+breadboard the ledger then refuses what `_taken` refuses today: a pin's hole or a hole under a body (`placement.py:85`),
+and the goldens can stay byte for byte (H, to prove in the build). On the perfboard it does not: the ledger holds pin
+pads only, and a trail may run under a body, so a cover claim there would refuse a trail that the planner lets
+through today (`Trail.under` records it, and `PerfboardPlanner.plan` keeps it). Proposed: on the perfboard a body is a
+cover claim that a trail does not meet while the trail is on the back and the body on the front, and `Trail.under`
+is read as that claim (the trail's face is the back today, and a trail under a back body is the case that two faces
+would refuse). The perfboard's goldens are the baseline to keep, and the claim that they stay byte for byte holds
+only until a back part exists (H, to prove in the build).
 
-The scene's `holes[].taken_by` holds one object per hole (`surface_kind.py:53`). A hole under a front body and a back
+Two words, two jobs, with the finding of P1551 ([P1551 #2209](../2026-12-03-p1551-goals-and-space/finding.md)). A
+**height band** is a placed part's `z_min_mm` to `z_max_mm` above its face (this finding, P1197's names), and a
+**cover claim** is the ledger's entry for a body or a lying wire in one face and one band. A **height zone** is a
+`Space`'s ceiling over an area (P1551), and a `SurfaceLimits` cell with a ceiling is where it lands, derived on every
+plan and never stored. The two meet in the one ledger seam that P1551 gives the placement and the router, the
+`SurfaceLimitsMaker`: a cover claim whose `z_max_mm` is above a cell's ceiling is a refusal that says by how much
+(P1372). So a band belongs to a part, a zone to a space, and neither word stands for the other. `words.md` has a row
+for none of the three yet: to add with the first PR that writes one.
+
+The scene's `holes[].taken_by` holds one object per hole (`surface_kind.py:83`). A hole under a front body and a back
 body needs two. So `taken_by` keeps today's meaning (the hole claim, or the front body), and a new key
 `holes[].covers` lists each cover claim with its part, face and band. A key added keeps schema 1. Giving `taken_by` a
-second meaning instead raises the schema (`surface_kind.py:11`).
+second meaning instead raises the schema (`surface_kind.py:13`).
 
 The connected-groups check needs no change on a plated board: a hole is one point. A board that is not plated says so
 with `plated: false` on its record. Until a project needs it, the two-face router refuses that board with a code.
@@ -204,7 +223,7 @@ What gets worse or costs (E where cited, else H):
 - Labels: SVG text is crisp, selectable and readable by a screen reader. Text in WebGL is a texture or an overlay.
 - Tests: the breadboard's golden files compare bytes (9 of 9). A WebGL picture needs screenshot comparison with a
   tolerance, and headless WebGL needs a software renderer.
-- Size: the viewer App is about 14 KB today. three.js adds several hundred KB (H, not measured), in every MCP App load.
+- Size: the viewer App is 17,458 bytes today. three.js adds several hundred KB (H, not measured), in every MCP App load.
 - The paper sheet and the Wokwi diagram stay 2D whatever the screen draws.
 - Claude reads the scene JSON, not the picture, so 3D changes nothing for Claude as long as the scene stays the
   contract.
