@@ -26,7 +26,7 @@ from spark.breadboard import sheet  # noqa: E402
 from spark.breadboard import drawing  # noqa: E402
 from spark.breadboard import kept_moves  # noqa: E402
 from spark.breadboard import planned_layout  # noqa: E402
-from spark.layout.layout_edits import JoinEdit, PartEdit  # noqa: E402
+from spark.layout.layout_edits import PartEdit  # noqa: E402
 import check_spine  # noqa: E402
 from spark.build import kept_files  # noqa: E402
 from spark.build.stages import Stage  # noqa: E402
