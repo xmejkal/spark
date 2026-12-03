@@ -494,6 +494,53 @@ class TheChangedJoinsTest(unittest.TestCase):
         self.assertEqual([one["moved"] for one in rows], ["holes"])
 
 
+class TheWayOfAJoinTest(unittest.TestCase):
+    """P1573: `changed` lists a join whose holes stay and whose route moves, when the picture is asked for (each plan's scene is made once for
+    the picture and the ways share it; a way on its own costs 4 s more on walk-c6, so a dry run with no --svg keeps the holes alone)."""
+    LED = ["--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = copied("button-light-xiao")
+        cls.code, cls.envelope = run_cli(["edit", "--project", str(cls.project), "--dry-run", "--svg"] + cls.LED)
+        cls.rows = cls.envelope["data"]["changed"]["joins"]
+
+    def test_the_card_s_case_lists_steps_5_6_8_and_9_and_the_two_of_a_way_say_way(self):
+        self.assertEqual((self.code, self.envelope["problems"]), (0, []))
+        self.assertEqual([(one["step"], one["moved"]) for one in self.rows], [(5, "holes"), (6, "way"), (8, "holes"), (9, "way")])
+        self.assertTrue(all(one["before"] == one["after"] for one in self.rows if one["moved"] == "way"))
+        self.assertTrue(all(one["before"] != one["after"] for one in self.rows if one["moved"] == "holes"))
+
+    def test_a_row_has_the_keys_step_ends_before_after_and_moved(self):
+        self.assertEqual(sorted(self.rows[0]), ["after", "before", "ends", "moved", "step"])
+
+    def test_a_dry_run_with_no_svg_keeps_the_holes_alone_and_says_so_in_moved(self):
+        code, envelope = run_cli(["edit", "--project", str(self.project), "--dry-run"] + self.LED)
+        self.assertEqual([(one["step"], one["moved"]) for one in envelope["data"]["changed"]["joins"]], [(5, "holes"), (8, "holes")])
+
+    def test_a_part_put_where_it_is_lists_no_join_even_with_the_ways(self):
+        code, envelope = run_cli(["edit", "--project", str(self.project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "18b.f"])
+        self.assertEqual((code, envelope["problems"], envelope["data"]["changed"]), (0, [], {"parts": [], "joins": []}))
+
+    def test_the_written_edit_lists_what_the_dry_run_did(self):
+        project = copied("button-light-xiao")
+        code, envelope = run_cli(["edit", "--project", str(project), "--svg"] + self.LED)
+        self.assertEqual((code, envelope["data"]["written"], envelope["data"]["changed"]["joins"]), (0, True, self.rows))
+
+    def test_a_perfboard_dry_run_lists_its_rows_with_moved_holes_only(self):
+        project = project_with_a_perfboard()
+        code, envelope = run_cli(["edit", "--project", str(project), "--surface", "perfboard", "--dry-run", "--svg",
+                                  "--part", "LedRed5mm", "--pin", "A", "--hole", "e19"])
+        self.assertEqual((code, envelope["problems"]), (0, []))
+        rows = envelope["data"]["changed"]["joins"]
+        self.assertTrue(rows)
+        self.assertEqual({one["moved"] for one in rows}, {"holes"})
+
+    def test_a_refused_edit_lists_no_join(self):
+        code, envelope = run_cli(["edit", "--project", str(self.project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "99z.q"])
+        self.assertEqual((code, envelope["data"]["changed"]), (1, {"parts": [], "joins": []}))
+
+
 class TheArgumentsTest(unittest.TestCase):
     def test_each_bad_mix_could_not_run_with_bad_argument(self):
         project = copied()

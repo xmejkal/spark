@@ -239,7 +239,7 @@ layout.py show."""
         refusal = None if clear else why_not_standing(kind, subject, before, after, joins)
         if refusal is not None and refusal.code == HOLE_UNKNOWN and not edit["join"]:
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
-        return self._answer(project, edit, (proposal, before, after, chosen, kind), refusal, dry_run)
+        return self._answer(project, edit, (proposal, before, after, chosen, kind), refusal, dry_run, view.svg)
 
     @staticmethod
     def _refuse_a_bad_mix(edit):
@@ -280,7 +280,9 @@ layout.py show."""
                 return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % fix, fix)
         return refusal
 
-    def _answer(self, project, edit, planned, refusal, dry_run):
+    def _answer(self, project, edit, planned, refusal, dry_run, svg=False):
+        """The answer of a run. `svg` is whether the picture was asked for: only then are the ways of the joins compared, because each
+        plan's scene is made once for the picture and the ways share it, while a way on its own costs 4 s more on walk-c6 (P1573)."""
         proposal, before, after, chosen, kind = planned
         stands = refusal is None
         if stands and not dry_run:
@@ -290,7 +292,8 @@ layout.py show."""
             return OperationResult(data, [refusal], headline=Headline(REFUSED_EDIT_HEADLINE, Headline.of_status(PROBLEMS),
                                                                       blocker=refusal.code))
         tell = tell_of(edit, not dry_run)
-        data = {"scene": after[1], "edit": edit, "changed": changed_between(before[1], after[1]), "tell": tell,
+        ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if svg else ({}, {})
+        data = {"scene": after[1], "edit": edit, "changed": changed_between(before[1], after[1], ways), "tell": tell,
                 "written": not dry_run}
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
