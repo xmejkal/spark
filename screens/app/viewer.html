@@ -10,13 +10,36 @@
   /* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
   .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
   #words.refused { color: #b00020; }
+  #sheet { background: #ECEAE4; padding: 8px; border-radius: 12px; }
   #sheet svg { max-width: 100%; height: auto; }
   #name { color: #666; font-size: 0.85rem; min-height: 1.2em; }
+  [hidden] { display: none; }
+  #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
+  #top #step { margin: 0; }
+  #faces { display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; overflow: hidden; }
+  #faces button { min-height: 44px; padding: 0 14px; border: 0; border-left: 1px solid #C9C3B6; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  #faces button:first-child { border-left: 0; }
+  #faces button:hover { background: #F6F5F1; }
+  #faces button:active { background: #ECEAE4; }
+  #faces button[aria-pressed="true"],
+  #faces button[aria-pressed="true"]:hover { background: #15181D; color: #FFFFFF; }
+  #faces button:focus-visible, nav button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+  nav button { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  nav button:hover { background: #F6F5F1; }
+  nav button:active { background: #ECEAE4; }
+  nav button:disabled { border: 1px dashed #C9C3B6; background: #F6F5F1; color: #9AA0A8; cursor: default; }
   nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
 </style>
 </head>
 <body>
-<p id="step"></p>
+<header id="top">
+  <p id="step"></p>
+  <div id="faces" role="group" aria-label="Faces" hidden>
+    <button type="button" data-face="" aria-pressed="true">Both faces</button>
+    <button type="button" data-face="front" aria-pressed="false">Front face</button>
+    <button type="button" data-face="back" aria-pressed="false">Back face</button>
+  </div>
+</header>
 <p id="words" class="words" aria-live="polite">Waiting for the layout.</p>
 <div id="sheet"></div>
 <p id="name"></p>
@@ -214,6 +237,43 @@ function sceneOf(answer) {
   return readScene(answer.data);
 }
 
+// src/faces.ts
+var fourNumbers = (box) => {
+  const parts = (box ?? "").trim().split(/\s+/).map(Number);
+  return parts.length === 4 && parts.every((n) => Number.isFinite(n)) ? parts : null;
+};
+function collectFaces(groups) {
+  const faces = new Map;
+  for (const el of groups) {
+    const name = el.dataset.face;
+    const box = fourNumbers(el.dataset.box);
+    if (name && box && !faces.has(name))
+      faces.set(name, { el, box: box.join(" ") });
+  }
+  return faces;
+}
+function showFace(view, name) {
+  const chosen = view.faces.get(name);
+  view.svg.setAttribute("viewBox", chosen ? chosen.box : view.whole);
+  for (const face of view.faces.values()) {
+    if (chosen && face !== chosen)
+      face.el.setAttribute("aria-hidden", "true");
+    else
+      face.el.removeAttribute("aria-hidden");
+  }
+}
+function wireFaces(control, buttons, view) {
+  control.hidden = view.faces.size < 2;
+  const choose = (name) => {
+    showFace(view, name);
+    for (const b of buttons)
+      b.setAttribute("aria-pressed", String((b.dataset.face ?? "") === name));
+  };
+  for (const b of buttons)
+    b.onclick = () => choose(b.dataset.face ?? "");
+  choose("");
+}
+
 // src/player.ts
 function shown(numbers, n) {
   return numbers.filter((x) => x <= n);
@@ -274,7 +334,8 @@ function mount(root, scene) {
     const n = Number(g.dataset.step);
     joins.set(n, [...joins.get(n) ?? [], g]);
   }
-  return { svg, parts, joins };
+  const faces = collectFaces(svg.querySelectorAll("g[data-face]"));
+  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "" };
 }
 function nameAt(scene, target) {
   if (typeof target === "string")
@@ -356,6 +417,8 @@ function open(scene, doc) {
   const last = lastStep(scene) ?? first;
   let n = first;
   words.classList.remove("refused");
+  const control = byId(doc, "faces");
+  wireFaces(control, [...control.querySelectorAll("button")], mounted);
   watch(mounted, scene, (record) => {
     byId(doc, "name").textContent = record === null ? "" : JSON.stringify(record);
   });
