@@ -111,6 +111,7 @@ class McpAppBridge {
   timeoutMs;
   nextId = 1;
   connected = false;
+  hostCapabilities = {};
   pending = new Map;
   handler = () => {};
   onError = () => {};
@@ -129,6 +130,8 @@ class McpAppBridge {
       appCapabilities: {},
       protocolVersion: PROTOCOL
     });
+    const announced = result?.hostCapabilities;
+    this.hostCapabilities = typeof announced === "object" && announced !== null && !Array.isArray(announced) ? announced : {};
     this.connected = true;
     this.send({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
     return result;
@@ -139,15 +142,28 @@ class McpAppBridge {
   updateContext(text) {
     return this.ask("ui/update-model-context", { content: text === "" ? [] : [{ type: "text", text }] });
   }
-  async ask(method, params) {
+  hostCan(name) {
+    const found = this.hostCapabilities[name];
+    return typeof found === "object" && found !== null;
+  }
+  async callTool(name, args) {
     if (!this.connected)
-      return false;
+      return { answered: false, refusal: "not connected" };
+    if (!this.hostCan("serverTools"))
+      return { answered: false, refusal: "the host announced no serverTools" };
+    const sent = await this.safe("tools/call", { name, arguments: args });
+    return sent.ok ? { answered: true, result: sent.result ?? {} } : { answered: false, refusal: sent.error.message };
+  }
+  async ask(method, params) {
+    return this.connected && (await this.safe(method, params)).ok;
+  }
+  async safe(method, params) {
     try {
-      await this.request(method, params);
-      return true;
+      return { ok: true, result: await this.request(method, params) };
     } catch (e) {
-      this.onError(e instanceof Error ? e : new Error(String(e)));
-      return false;
+      const error = e instanceof Error ? e : new Error(String(e));
+      this.onError(error);
+      return { ok: false, error };
     }
   }
   request(method, params) {
@@ -217,7 +233,7 @@ class McpAppBridge {
     }
   }
   answer(m) {
-    if (m.method === "ui/resource-teardown")
+    if (m.method === "ui/resource-teardown" || m.method === "ping")
       this.send({ jsonrpc: "2.0", id: m.id, result: {} });
     else
       this.send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "method not found" } });

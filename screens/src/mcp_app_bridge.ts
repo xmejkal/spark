@@ -1,8 +1,9 @@
 // The App side of MCP Apps (protocol 2026-01-26) by hand: JSON-RPC 2.0 over window.parent.postMessage. It does what
 // the viewer needs and no more: ui/initialize, ui/notifications/initialized, the tool-result the host sends, the size
-// of the document (ui/notifications/size-changed) and the teardown. The App calls no tool. It tells Claude two things, each
+// of the document (ui/notifications/size-changed), the teardown and the host's ping. It tells Claude two things, each
 // only when the person acts (P1483): the pick, by ui/update-model-context, and "Tell Claude", by ui/message. Claude reads the
-// text of the tool's answer as before.
+// text of the tool's answer as before. It keeps the host's capabilities (hostCan) and makes one more call, tools/call
+// (callTool, P1575), only when the host announced serverTools; the OperationRunner of operation_runner.ts is its one user.
 
 export const PROTOCOL = "2026-01-26";
 
@@ -31,11 +32,15 @@ export interface SizedDocument {
 }
 type ObserverCtor = new (callback: () => void) => { observe(target: Element): void };
 
+// The answer of one callTool: the tool's own result, or the host's refusal of this call (its words are for the log, never the person's).
+export type ToolCall = { answered: true; result: ToolResult } | { answered: false; refusal: string };
+
 type Handler = (params: ToolResult) => void;
 
 export class McpAppBridge {
   private nextId = 1;
   private connected = false;
+  private hostCapabilities: Record<string, unknown> = {};
   private pending = new Map<number, Pending>();
   private handler: Handler = () => {};
   onError: (error: Error) => void = () => {};
@@ -59,6 +64,8 @@ export class McpAppBridge {
       appCapabilities: {},
       protocolVersion: PROTOCOL,
     });
+    const announced = (result as { hostCapabilities?: unknown } | null)?.hostCapabilities;
+    this.hostCapabilities = typeof announced === "object" && announced !== null && !Array.isArray(announced) ? (announced as Record<string, unknown>) : {};
     this.connected = true;
     this.send({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
     return result;
@@ -75,14 +82,34 @@ export class McpAppBridge {
     return this.ask("ui/update-model-context", { content: text === "" ? [] : [{ type: "text", text }] });
   }
 
+  // Whether the host announced a capability at ui/initialize (an object under its name). False before connect.
+  hostCan(name: string): boolean {
+    const found = this.hostCapabilities[name];
+    return typeof found === "object" && found !== null;
+  }
+
+  // The App's one tool call (P1575): tools/call, only when the host announced serverTools. A host that refuses or does not answer
+  // is a refusal of this call alone (the error goes to onError, nothing throws, and the next call asks again); a tool's own
+  // isError result is an answer, handed back whole for the caller to tell from a refusal.
+  async callTool(name: string, args: Record<string, unknown>): Promise<ToolCall> {
+    if (!this.connected) return { answered: false, refusal: "not connected" };
+    if (!this.hostCan("serverTools")) return { answered: false, refusal: "the host announced no serverTools" };
+    const sent = await this.safe("tools/call", { name, arguments: args });
+    return sent.ok ? { answered: true, result: (sent.result ?? {}) as ToolResult } : { answered: false, refusal: sent.error.message };
+  }
+
   private async ask(method: string, params: unknown): Promise<boolean> {
-    if (!this.connected) return false;
+    return this.connected && (await this.safe(method, params)).ok;
+  }
+
+  // The one request that never throws: its error goes to onError and comes back as a value.
+  private async safe(method: string, params: unknown): Promise<{ ok: true; result: unknown } | { ok: false; error: Error }> {
     try {
-      await this.request(method, params);
-      return true;
+      return { ok: true, result: await this.request(method, params) };
     } catch (e) {
-      this.onError(e instanceof Error ? e : new Error(String(e)));
-      return false;
+      const error = e instanceof Error ? e : new Error(String(e));
+      this.onError(error);
+      return { ok: false, error };
     }
   }
 
@@ -152,9 +179,9 @@ export class McpAppBridge {
     }
   }
 
-  // A request from the host: teardown gets {}, any other method is unknown.
+  // A request from the host: teardown and ping get {}, any other method is unknown.
   private answer(m: any): void {
-    if (m.method === "ui/resource-teardown") this.send({ jsonrpc: "2.0", id: m.id, result: {} });
+    if (m.method === "ui/resource-teardown" || m.method === "ping") this.send({ jsonrpc: "2.0", id: m.id, result: {} });
     else this.send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "method not found" } });
   }
 }
