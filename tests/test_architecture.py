@@ -828,7 +828,7 @@ class ThePerfboardAreaTest(unittest.TestCase):
     them to the layout's library. Only `layout.kind_for` imports it, and the breadboard never does."""
     PERFBOARD = ROOT / "scripts" / "spark" / "perfboard"
     MODULES = ["perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps", "perfboard_surface", "point_pads",
-               "svg_perfboard", "trail_router"]
+               "svg_perfboard", "trail_router", "trail_search"]
 
     def modules_importing_perfboard(self):
         spark = ROOT / "scripts" / "spark"
@@ -842,9 +842,9 @@ class ThePerfboardAreaTest(unittest.TestCase):
         tree = ast.parse((self.PERFBOARD / "__init__.py").read_text())
         self.assertEqual([node.lineno for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))], [])
 
-    def test_the_trail_router_imports_only_the_core_and_the_layout_library(self):
+    def test_the_trail_router_imports_only_the_core_the_layout_library_and_the_area_s_trail_search(self):
         tree = ast.parse((self.PERFBOARD / "trail_router.py").read_text())
-        self.assertEqual(spark_areas_imported(tree) - {"core", "layout"}, set())
+        self.assertEqual(spark_areas_imported(tree) - {"core", "layout", "perfboard"}, set())
 
     def test_each_perfboard_module_imports_alone(self):
         each_module_imports_alone(self, "perfboard")

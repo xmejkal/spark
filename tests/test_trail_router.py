@@ -16,8 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from spark.layout.joins import BARE_WIRE, BRIDGE, JUMPER  # noqa: E402
 from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
-from spark.perfboard.trail_router import (ORDER_SEARCH_CAP, JumperFallback, PadLatticeJoinRouter, PointPads,  # noqa: E402
-                                          TrailFallback)
+from spark.perfboard.trail_router import (ORDER_SEARCH_CAP, JumperFallback, OrderRun, PadLatticeJoinRouter,  # noqa: E402
+                                          PointPads, TrailFallback)
+from spark.perfboard.trail_search import BreadthFirstTrailSearch, TrailSearch  # noqa: E402
 
 
 def board(columns, rows):
@@ -183,6 +184,61 @@ class TheOrderSearchTest(unittest.TestCase):
             runs.append([(trail.kind, cells(trail), trail.ends) for trail in
                          PadLatticeJoinRouter().route([row, column], ledger_of(surface, row, column))])
         self.assertEqual(runs[0], runs[1])
+
+
+class Scripted(TrailSearch):
+    """A search that finds the way breadth first does and gives each trail the next weight of `weights`."""
+
+    def __init__(self, weights):
+        self.weights, self.inner = iter(weights), BreadthFirstTrailSearch()
+
+    def find(self, node, held, run, bound=None):
+        found = self.inner.find(node, held, run, bound)
+        return None if found is None else (found[0], next(self.weights))
+
+
+class TheOrderScoreTest(unittest.TestCase):
+    """P1523: the order search keeps the order with the lowest (connections open, sum of weights), a tie keeps the earlier one,
+    and it stops at (0, 0), which only a search with no weights reaches."""
+
+    @staticmethod
+    def two_apart():
+        surface = board(8, 4)
+        top, bottom = point(surface, (1, 1), (3, 1)), point(surface, (1, 4), (3, 4), names="CD")
+        return surface, top, bottom
+
+    def route(self, weights):
+        surface, top, bottom = self.two_apart()
+        router = PadLatticeJoinRouter(search=Scripted(weights))
+        answer = router.route([top, bottom], ledger_of(surface, top, bottom))
+        return [trail.ends for trail in answer], router.orders_tried
+
+    def test_the_order_of_the_lowest_sum_is_kept(self):
+        self.assertEqual(self.route([5, 5, 1, 1]), ([("D", "C"), ("B", "A")], 2))
+
+    def test_a_tie_keeps_the_earlier_order(self):
+        self.assertEqual(self.route([2, 2, 2, 2]), ([("B", "A"), ("D", "C")], 2))
+
+    def test_fewer_connections_open_win_over_a_lower_weight(self):
+        surface, row, column = crossing_on(4)
+        router = PadLatticeJoinRouter(search=Scripted([1, 9, 9, 9]))
+        answer = router.route([row, column], ledger_of(surface, row, column))
+        self.assertEqual([trail.ends for trail in answer], [("D", "C"), ("B", "A")])
+
+    def test_a_search_with_no_weights_stops_at_the_first_order_that_joins_all(self):
+        surface, top, bottom = self.two_apart()
+        router = PadLatticeJoinRouter()
+        router.route([top, bottom], ledger_of(surface, top, bottom))
+        self.assertEqual(router.orders_tried, 1)
+
+    def test_a_weighted_order_that_joins_all_is_no_reason_to_stop(self):
+        self.assertEqual(self.route([1, 1, 1, 1])[1], 2)
+
+    def test_an_order_run_sums_the_weights_of_its_trails(self):
+        surface, top, bottom = self.two_apart()
+        run = OrderRun(surface, ledger_of(surface, top, bottom).taken, Scripted([3, 4]))
+        run.run([top, bottom])
+        self.assertEqual(run.weight, 7)
 
 
 if __name__ == "__main__":

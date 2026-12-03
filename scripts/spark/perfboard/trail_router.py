@@ -1,16 +1,17 @@
 """
 The perfboard's solder trails (P1501 S3a): `PadLatticeJoinRouter`, a `JoinRouter` that joins each point's ends by trails along
 neighbouring pads of the board's lattice (`surface.pin_holes`). It runs the spike P1239's search exactly: the points in one
-order, each point's ends by the nearest first, each trail straight, with one bend, else by breadth first, and the orders in
+order, each point's ends by the nearest first, each trail found by a `TrailSearch` (today's: straight, with one bend, else by breadth first), and the orders in
 the sequence of the permutations of the points' order. `TrailFallback` is the seam for what the lattice cannot join, and `JumperFallback` (P1502 S3b) fills it with one
 insulated wire on the back face, from joint to joint.
-It imports the core and `spark.layout` only.
+It imports the core, `spark.layout` and the area's `trail_search` only.
 """
 
 import collections
 import itertools
 
 from spark.layout.joins import BARE_WIRE, BRIDGE, JUMPER, JoinRouter
+from spark.perfboard.trail_search import BreadthFirstTrailSearch, distance
 
 # --- MVP ---
 #: Value: one point of the circuit as pads: its `kind` (bridge or bare-wire, from what it carries), the pin `holes` of its ends,
@@ -32,22 +33,6 @@ ORDER_SEARCH_CAP = 120
 #: The most pads a trail can have (both end pads counted) and stay a solder bridge. The PO's words: a trail of up to four pads
 #: is solder only; a longer one and every power trail has a tinned wire under it.
 BRIDGE_MAX_PADS = 4
-#: The neighbours of a cell (column, row), in the order the breadth first search takes them: right, left, down, up.
-NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
-
-
-def distance(a, b):
-    return abs(a[0] - b[0]) + abs(a[1] - b[1])
-
-
-def line(a, b):
-    """The cells from `a` to `b` along one row or one column, both counted."""
-    out, (x, y) = [a], a
-    while (x, y) != b:
-        x += (b[0] > x) - (b[0] < x)
-        y += (b[1] > y) - (b[1] < y)
-        out.append((x, y))
-    return out
 
 
 class TrailFallback:
@@ -80,10 +65,12 @@ class JumperFallback(TrailFallback):
 
 
 class OrderRun:
-    """Service: one order of the points on one copy of the ledger. `run(points)` gives (trails, [OpenConnection])."""
+    """Service: one order of the points on one copy of the ledger, each trail found by `search` (a `TrailSearch`).
+    `run(points)` gives (trails, [OpenConnection]) and leaves the sum of the trails' weights in `weight`."""
 
-    def __init__(self, surface, taken):
+    def __init__(self, surface, taken, search=None):
         self.surface, self.taken = surface, set(taken)
+        self.search, self.weight = search or BreadthFirstTrailSearch(), 0
 
     def free(self, cell):
         hole = self.surface.pin_hole_at(cell)
@@ -108,11 +95,13 @@ class OrderRun:
                 continue  # its pins are joined inside the part with a pad the point holds: no trail
             if any(hole.cell in left for hole in node):
                 continue  # joined inside the part with an end already left open: the one jumper serves both
-            path = self._straight(node, held) or self._breadth_first(node, held)
-            if path is None:
+            found = self.search.find(node, held, self)
+            if found is None:
                 left |= {hole.cell for hole in node}
                 opened.append(OpenConnection(point, frozenset(self.surface.cells[cell] for cell in held), frozenset(node)))
                 continue
+            path, weight = found
+            self.weight += weight
             for cell in path[1:-1]:
                 self.taken.add(self.surface.cells[cell].name)
                 owner[cell] = name
@@ -125,68 +114,23 @@ class OrderRun:
                 kind = BARE_WIRE
             trails.append(Trail(kind, tuple(self.surface.cells[cell] for cell in path), (name, met)))
 
-    def _straight(self, node, held):
-        """The shortest path of one start pad and one target with at most one bend, all inner pads free, the first on a tie."""
-        best = None
-        targets = sorted(held, key=lambda cell: (min(distance(hole.cell, cell) for hole in node), cell))
-        for path in self._bent_paths([hole.cell for hole in node], targets):
-            if all(self.free(cell) for cell in path[1:-1]) and (best is None or len(path) < len(best)):
-                best = path
-        return best
-
-    @staticmethod
-    def _bent_paths(starts, targets):
-        """The paths of one bend at most from each start to each target, in the spike's order: the starts, the targets, then the
-        corner (the target's column, the start's row) before (the start's column, the target's row)."""
-        for start in starts:
-            for target in targets:
-                for corner in ((target[0], start[1]), (start[0], target[1])):
-                    yield line(start, corner) + line(corner, target)[1:]
-
-    def _breadth_first(self, node, held):
-        """The shortest path from any pad of `node` to the nearest pad of `held`, through free pads only (and held ones)."""
-        best = None
-        for hole in node:
-            path = self._nearest_held(hole.cell, held)
-            if path and (best is None or len(path) < len(best)):
-                best = path
-        return best
-
-    def _nearest_held(self, start, held):
-        """The path from `start` to the first pad of `held` that the breadth first search meets, or None."""
-        seen, queue = {start: None}, collections.deque([start])
-        while queue:
-            cell = queue.popleft()
-            if cell in held and cell != start:
-                return self._walk_back(seen, cell)
-            for dx, dy in NEIGHBOURS:
-                near = (cell[0] + dx, cell[1] + dy)
-                if near not in seen and (near in held or self.free(near)):
-                    seen[near] = cell
-                    queue.append(near)
-        return None
-
-    @staticmethod
-    def _walk_back(seen, cell):
-        path = []
-        while cell is not None:
-            path.append(cell)
-            cell = seen[cell]
-        return path[::-1]
-
 
 class PadLatticeJoinRouter(JoinRouter):
     """
     Strategy: joins each `PointPads` of `wanted` by trails along the pads of `ledger.surface`. The pads of every pin of every
     part are blocked (`ledger` holds them) and every other pad is free. The orders of the points are tried in the sequence of
-    `itertools.permutations`, the first `ORDER_SEARCH_CAP` of them; the first order that leaves no connection open is kept,
-    else the first that leaves the fewest. The answer is the trails of the kept order, in its order, then what `fallback`
-    joins for each connection it left open; the inner pads of the trails are claimed in `ledger`. `orders_tried` is the number of
-    orders the last `route` tried, which tests read; the router keeps no other state.
+    `itertools.permutations`, the first `ORDER_SEARCH_CAP` of them, each by `search` (a `TrailSearch`). The score of an order
+    is (the connections it leaves open, the sum of its trails' weights); the lowest score is kept and a tie keeps the earlier
+    order, and the search stops at the score (0, 0), which nothing can beat. A search that gives every trail the weight 0
+    (`BreadthFirstTrailSearch`) so keeps the first order that leaves no connection open, else the first that leaves the
+    fewest. The answer is the trails of the kept order, in its order, then what `fallback` joins for each connection it left
+    open; the inner pads of the trails are claimed in `ledger`. `orders_tried` is the number of orders the last `route` tried,
+    which tests read; the router keeps no other state.
     """
 
-    def __init__(self, fallback=None, cap=ORDER_SEARCH_CAP):
+    def __init__(self, fallback=None, cap=ORDER_SEARCH_CAP, search=None):
         self.fallback, self.cap = fallback or TrailFallback(), cap
+        self.search = search or BreadthFirstTrailSearch()
         self.orders_tried = 0
 
     def route(self, wanted, ledger):
@@ -194,14 +138,16 @@ class PadLatticeJoinRouter(JoinRouter):
         self.orders_tried = 0
         for order in itertools.islice(itertools.permutations(wanted), self.cap):
             self.orders_tried += 1
-            trails, opened = OrderRun(ledger.surface, ledger.taken).run(order)
-            if best is None or len(opened) < len(best[1]):
-                best = (trails, opened)
-            if not opened:
+            run = OrderRun(ledger.surface, ledger.taken, self.search)
+            trails, opened = run.run(order)
+            score = (len(opened), run.weight)
+            if best is None or score < best[0]:
+                best = (score, trails, opened)
+            if score == (0, 0):
                 break
         if best is None:
             return []
-        trails, opened = best
+        _, trails, opened = best
         for number, trail in enumerate(trails, 1):
             for hole in trail.holes[1:-1]:
                 ledger.claim(hole, "trail %d" % number)
