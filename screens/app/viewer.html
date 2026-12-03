@@ -196,7 +196,7 @@ function list(key, v, ok, nullable) {
 }
 var okHole = (x) => isObj2(x) && isStr(x.name) && isStr(x.group) && Array.isArray(x.at) && x.at.length === 2 && x.at.every((n) => typeof n === "number") && (x.taken_by === null || isObj2(x.taken_by));
 var okPin = (x) => isObj2(x) && isStr(x.pin) && isStr(x.hole) && (x.step === null || isInt(x.step));
-var okPart = (x) => isObj2(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin);
+var okPart = (x) => isObj2(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) && (x.words === undefined || isStr(x.words));
 var okJoin = (x) => isObj2(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
 var okEdit = (x) => isObj2(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) && (x.kept === null || typeof x.kept === "boolean");
 var okJoinEdit = (x) => isObj2(x) && Array.isArray(x.ends) && (x.ends.length === 1 || x.ends.length === 2) && x.ends.every(isStr) && Array.isArray(x.holes) && x.holes.every(isStr) && (x.kept === null || typeof x.kept === "boolean");
