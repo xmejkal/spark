@@ -40,6 +40,9 @@ ASSUMPTIONS = (
     "a trail may run beside a pad of another point; that no blob of solder bridges them is not checked",
     "a trail of up to four pads, its two end pads counted, is a solder bridge; a longer trail, and every ground, power or unknown trail, is a bare wire",
 )
+#: The assumptions of a board drawn in the default look (P1522): its record states no `board_colour`, or states one that spark has no look for (filled with its words).
+COLOUR_ASSUMED = "the board is drawn green: its record states no board_colour"
+COLOUR_UNKNOWN = "the board is drawn green: spark has no look for its record's board_colour '%s'"
 #: A part edit on a perfboard is not kept (a problem): spark places each part itself, as the plan stops short of edits.
 EDIT_NOT_KEPT = Code("edit_not_kept", "a perfboard keeps no part edit: spark places each part by first fit",
                      "leave the part where spark placed it: a part edit on a perfboard comes later")
