@@ -285,8 +285,13 @@ function readScene(value) {
 function sceneOf(answer) {
   if (!isObj2(answer))
     throw new SceneError("The answer is not an object.");
+  if (answer.op === "edit-layout") {
+    if (!isObj2(answer.data) || !isObj2(answer.data.scene))
+      throw new SceneError("The edit-layout answer holds no scene to draw.");
+    return readScene(answer.data.scene);
+  }
   if (answer.op !== "show-layout") {
-    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout.`);
+    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout or edit-layout.`);
   }
   return readScene(answer.data);
 }

@@ -120,11 +120,16 @@ export function readScene(value: unknown): Scene {
   };
 }
 
-// The scene of one show-layout answer, the envelope that the CLI prints with --json.
+// The scene of one answer that holds a picture: show-layout's envelope (the scene is its `data`), or edit-layout's, the move
+// preview of P1491 (the scene is its `data.scene`). The envelope is the one the CLI prints with --json.
 export function sceneOf(answer: unknown): Scene {
   if (!isObj(answer)) throw new SceneError("The answer is not an object.");
+  if (answer.op === "edit-layout") {
+    if (!isObj(answer.data) || !isObj(answer.data.scene)) throw new SceneError("The edit-layout answer holds no scene to draw.");
+    return readScene(answer.data.scene);
+  }
   if (answer.op !== "show-layout") {
-    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout.`);
+    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout or edit-layout.`);
   }
   return readScene(answer.data);
 }
