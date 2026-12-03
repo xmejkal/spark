@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1507: an unknown hole's fix names no hole that stands (test_edit_layout.TheUnknownHoleWordsTest.test_the_hole_it_suggests_is_free_and_stands_as_the_edit)",
-  "find": "        if refusal is not None and refusal.code == HOLE_UNKNOWN:",
-  "replace": "        if False and refusal.code == HOLE_UNKNOWN:"
+  "find": "        if refusal is not None and refusal.code == HOLE_UNKNOWN and not edit[\"join\"]:",
+  "replace": "        if False and refusal.code == HOLE_UNKNOWN and not edit[\"join\"]:"
  },
  {
   "file": "scripts/spark/layout/edit_layout.py",

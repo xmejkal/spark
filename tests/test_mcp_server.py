@@ -201,7 +201,7 @@ class SparkSideTest(ScratchStore):
         tool = calls.listed()[1]
         self.assertEqual(tool["name"], "edit-layout")
         self.assertEqual(tool["description"], summary_of(EditLayout))
-        self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "surface", "part", "pin", "hole", "turn", "clear", "dry_run", "trail_spacing"]))
+        self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "surface", "part", "pin", "hole", "turn", "join", "holes", "clear", "dry_run", "trail_spacing"]))
         self.assertEqual(tool["inputSchema"]["required"], ["project"])
         self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
 
