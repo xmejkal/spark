@@ -47,7 +47,7 @@ describe("a perfboard with its parts and its solder trails", () => {
   });
   test("each step says which part goes on which pads, and each trail where it runs", () => {
     expect(wordsAt(board, 1)).toContain("Lay the perfboard");
-    expect(wordsAt(board, 5)).toBe("Put R1 on the perfboard, its pins on the pads a22, a28.");
+    expect(wordsAt(board, 5)).toBe("Put R1 on the perfboard, its pins on pads a22 and a28.");
     expect(wordsAt(board, 10)).toContain("Solder a trail on the back face from pad a28 (R1 end 2)");
   });
   test("each trail shows at its own step and after it, and none before", () => {

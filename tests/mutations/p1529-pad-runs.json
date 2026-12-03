@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/layout/hole_runs.py",
+  "name": "P1529: the neighbour check adds 2 down the columns, so a gap joins a run (test_layout_hole_runs gap and L tests)",
+  "find": "(last_column == column and last_row + 1 == row)",
+  "replace": "(last_column == column and last_row + 2 == row)"
+ },
+ {
+  "file": "scripts/spark/layout/hole_runs.py",
+  "name": "P1529: a tie goes along the rows, not down the columns (test_layout_hole_runs tie test, the button's words)",
+  "find": "return across if weight(across) < weight(down) else down",
+  "replace": "return across if weight(across) <= weight(down) else down"
+ },
+ {
+  "file": "scripts/spark/layout/hole_runs.py",
+  "name": "P1529: the direction with more pieces wins (the board's two runs, test_layout_hole_runs)",
+  "find": "return across if weight(across) < weight(down) else down",
+  "replace": "return across if weight(across) > weight(down) else down"
+ },
+ {
+  "file": "scripts/spark/layout/hole_runs.py",
+  "name": "P1529: the runs sort by row first down the columns (test_layout_hole_runs order test)",
+  "find": "key = (lambda item: cell_of(item)) if column_first",
+  "replace": "key = (lambda item: cell_of(item)[::-1]) if column_first"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_codes.py",
+  "name": "P1529: two neighbours make a run, so 'd18 to d19' (test_perfboard_planner, the LED's words)",
+  "find": "SHORTEST_RUN = 3",
+  "replace": "SHORTEST_RUN = 2"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_steps.py",
+  "name": "P1529: a run alone says 'pad' by its number of pieces (test_perfboard_planner NamePadsTest)",
+  "find": "if len(holes) == 1:",
+  "replace": "if len(pieces) == 1:"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_codes.py",
+  "name": "P1529: the last joiner is a comma (test_perfboard_planner, every list test)",
+  "find": "LIST_LAST = \" and \"",
+  "replace": "LIST_LAST = \", \""
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1529: the breadboard's span runs down, not across (test_breadboard_layout.test_a_range_covers_only_neighbouring_columns)",
+  "find": "hole.name.partition(\".\")[2]), ACROSS)",
+  "replace": "hole.name.partition(\".\")[2]), \"down\")"
+ }
+]
