@@ -17,7 +17,7 @@ Rows 7 on are the build's. This file holds the acted, raised and rejected findin
 | 9 | the new `track_routing` argument changes the MCP tool list of edit-layout | build | acted | `tests/test_mcp_server.py` lists `track_routing` among its properties: one changed assertion (below), no other weakened |
 | 10 | `CountingTrackJumperRouter` of test_breadboard_scene.py does not call `super().__init__` | build | acted | `TrackJumperRouter.rail_crossing` is a class attribute (False) too, so the subclass works and no test changes |
 | 11 | the breadboard had no setting, and a test pinned `settings == ()` | build | acted | `tests/test_perfboard_kind.py` now pins the breadboard's one setting name: one changed assertion (below) |
-| 12 | a wire with a Wokwi half board's rail holes off the column | plan risk | dropped because | the walk's real fixture (the half board) was measured: wire 8 passes over `bp.7` and has 0 bends; the full-size board's rail holes are on the column by construction |
+| 12 | a wire with a Wokwi half board's rail holes off the column | plan risk | rejected | dropped because the walk's real fixture (the half board) was measured: wire 8 passes over `bp.7` and has 0 bends; the full-size board's rail holes are on the column by construction |
 
 Changed assertions (old, new):
 
