@@ -120,12 +120,13 @@ def scene_joins(trails):
 
 
 class RoutedProject:
-    """Service: one project of `tests/data/breadboard` routed on the FIT0193 by `router`: `trails`, `numbers`, the points
-    and the layout's parts."""
+    """Service: one project of `tests/data/breadboard` routed on the FIT0193 by `router`: its `points`, `trails`, `numbers`, the
+    `connections` to join and the same-pins check's `differences`."""
 
     def __init__(self, name, router):
         import json
         from spark.breadboard import planned_layout
+        from spark.breadboard.drawing_match import DrawnNets
         from spark.perfboard.perfboard_planner import PerfboardPlanner
         from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker
         from spark.perfboard.point_pads import PointPadsBuilder
@@ -140,5 +141,7 @@ class RoutedProject:
         ledger = builder.ledger(board, layout.parts)
         self.router = router
         self.trails = router.route(self.points, ledger)
+        self.differences = DrawnNets(layout.parts, self.trails, geometry).differences(read.steps.points, catalog)
+        self.connections = sum(len(point.ends) - 1 for point in self.points)
         pins = {hole.name for part in layout.parts for hole in part.holes.values()}
         self.numbers = TrailNumbers(scene_joins(self.trails), pins)

@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from perfboard_numbers import RoutedProject, TrailNumbers, cell_of  # noqa: E402
 from spark.perfboard.trail_router import JumperFallback, PadLatticeJoinRouter  # noqa: E402
+from spark.perfboard.trail_search import BreadthFirstTrailSearch, WeightedTrailSearch  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "perfboard"
 TODAY = json.loads((DATA / "button-light.breadth-first.joins.json").read_text())["joins"]
@@ -27,7 +28,7 @@ TODAY = json.loads((DATA / "button-light.breadth-first.joins.json").read_text())
 
 def todays_router():
     """The planner's router as it was before P1523: breadth first, the first order that joins everything."""
-    return PadLatticeJoinRouter(JumperFallback())
+    return PadLatticeJoinRouter(JumperFallback(), search=BreadthFirstTrailSearch())
 
 
 class TheCountingRulesTest(unittest.TestCase):
@@ -70,6 +71,59 @@ class TodaysRouterTest(unittest.TestCase):
     def test_button_light_xiao_gives_todays_numbers(self):
         numbers = RoutedProject("button-light-xiao", todays_router()).numbers
         self.assertEqual((numbers.length, numbers.bends, numbers.tight, numbers.beside_pin, numbers.jumpers), (56, 21, 14, 15, 0))
+
+
+def weighted_router(spacing="one-free-pad"):
+    return PadLatticeJoinRouter(JumperFallback(), search=WeightedTrailSearch(spacing))
+
+
+class TheWeightedPassLinesTest(unittest.TestCase):
+    """The weighted member's lines that bind (the spike P1544's run A): they hold whatever a tie does to the exact numbers."""
+
+    def test_button_light_joins_five_of_five_with_no_jumper_and_no_difference_inside_the_lines(self):
+        routed = RoutedProject("button-light", weighted_router())
+        numbers = routed.numbers
+        self.assertEqual((len(routed.trails), routed.connections, numbers.jumpers, routed.differences), (5, 5, 0, []))
+        self.assertLessEqual(numbers.most_bends, 5)
+        self.assertLessEqual(numbers.bends, 10)
+        self.assertLessEqual(numbers.length, 88)
+        self.assertLessEqual(numbers.tight, 6)
+        self.assertLessEqual(numbers.beside_pin, 8)
+
+    def test_button_light_xiao_joins_every_connection_with_no_jumper_and_no_more_than_todays_bends_tight_and_beside_pin(self):
+        routed = RoutedProject("button-light-xiao", weighted_router())
+        numbers = routed.numbers
+        self.assertEqual((len(routed.trails), routed.connections, numbers.jumpers, routed.differences), (5, 5, 0, []))
+        self.assertLessEqual((numbers.bends, numbers.tight, numbers.beside_pin), (21, 14, 15))
+
+
+class TheWeightedNumbersTest(unittest.TestCase):
+    """The exact numbers of the weighted member, pinned as the build saw them (the plan expected 83, 10, 4, 6 and 43, 8, 8, 5)."""
+
+    @staticmethod
+    def numbers(name, spacing="one-free-pad"):
+        routed = RoutedProject(name, weighted_router(spacing))
+        n = routed.numbers
+        return (n.length, n.bends, n.tight, n.beside_pin, n.jumpers), routed.router
+
+    def test_one_free_pad_gives_83_10_4_6_on_button_light_and_43_8_8_5_on_xiao(self):
+        self.assertEqual(self.numbers("button-light")[0], (83, 10, 4, 6, 0))
+        self.assertEqual(self.numbers("button-light-xiao")[0], (43, 8, 8, 5, 0))
+
+    def test_close_gives_the_same_length_and_bends_with_25_tight_pads_on_button_light(self):
+        self.assertEqual(self.numbers("button-light", "close")[0], (83, 10, 25, 10, 0))
+
+    def test_strict_leaves_no_tight_pad_and_no_pad_beside_a_pin_but_one_jumper_on_button_light(self):
+        found, _ = self.numbers("button-light", "strict")
+        self.assertEqual(found, (131, 12, 0, 0, 1))
+
+    def test_the_states_taken_stay_under_a_tenth_over_what_the_build_saw(self):
+        """The ceiling, a count of states, not seconds: 50 143 on button-light and 49 009 on xiao, each plus a tenth."""
+        self.assertLessEqual(self.numbers("button-light")[1].expanded, 55157)
+        self.assertLessEqual(self.numbers("button-light-xiao")[1].expanded, 53910)
+
+    def test_it_tries_24_orders_of_four_points(self):
+        self.assertEqual(self.numbers("button-light")[1].orders_tried, 24)
 
 
 if __name__ == "__main__":

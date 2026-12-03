@@ -8,6 +8,10 @@ It imports the core and `spark.layout` only.
 
 import collections
 
+from spark.layout.grid_search import GridSearch
+from spark.perfboard.join_weights import DEFAULT_TRAIL_SPACING, TRAIL_SPACINGS, TrailSpacing
+from spark.perfboard.pad_lattice_rules import PadLatticeRules
+
 # --- MVP ---
 #: The neighbours of a cell (column, row), in the order the breadth first search takes them: right, left, down, up.
 NEIGHBOURS = ((1, 0), (-1, 0), (0, 1), (0, -1))
@@ -34,9 +38,12 @@ class TrailSearch:
     `free(cell)`, and the path the cells from a pad of `node` to a held cell, both counted. `weight` is what the search gave the
     trail; the order search adds the weights of an order and keeps the order with the lowest sum. `bound` is the weight a
     path must stay under to be worth finding (None: no bound); a search may give None for a trail that would reach it.
-    A member that has no weights, such as `BreadthFirstTrailSearch`, always gives the weight 0, and the order search stops at
-    the first order that leaves nothing open and weighs 0, which nothing can beat: that is today's early stop.
+    `BreadthFirstTrailSearch` always gives the weight 0, and the order search stops at the first order that leaves nothing open and
+    weighs 0, which nothing can beat: that is today's early stop, and it rests on that rule.
     """
+
+    #: The number of states the searches of this instance took: 0 for a member that has no states, a count for the others.
+    expanded = 0
 
     def find(self, node, held, run, bound=None):
         raise NotImplementedError
@@ -98,4 +105,28 @@ class BreadthFirstTrailSearch(TrailSearch):
             path.append(cell)
             cell = seen[cell]
         return path[::-1]
+# --- end MVP ---
+
+
+# --- MVP ---
+class WeightedTrailSearch(TrailSearch):
+    """
+    Strategy: the best path of one trail by `GridSearch` under `PadLatticeRules`, with the `JoinWeights` and the hard rule of
+    one member of `TRAIL_SPACINGS` (`spacing`, the name of one or the `TrailSpacing` itself). Its weight is the path's weight, so the order search keeps the
+    order whose trails weigh least, and it never gives 0. `bound` cuts a way that would weigh as much as it, and `expanded` is
+    the states taken by every search of this instance.
+    """
+
+    def __init__(self, spacing=DEFAULT_TRAIL_SPACING):
+        self.spacing = spacing if isinstance(spacing, TrailSpacing) else TRAIL_SPACINGS[spacing]
+        self.grid = GridSearch()
+
+    @property
+    def expanded(self):
+        return self.grid.expanded
+
+    def find(self, node, held, run, bound=None):
+        rules = PadLatticeRules(run, held, self.spacing.weights, self.spacing.keeps_apart)
+        found = self.grid.best_path([((hole.cell, None), 0) for hole in node], rules, bound)
+        return None if found is None else ([state[0] for state in found.states], found.weight)
 # --- end MVP ---

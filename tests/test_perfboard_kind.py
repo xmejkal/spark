@@ -144,8 +144,8 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(steps[2]["words"], "Put TactileButton on the perfboard, its pins on pads a12, c12, a15 and c15.")
         self.assertEqual([(part["id"], part["step"], {pin["step"] for pin in part["pins"]}) for part in self.data["parts"]],
                          [("board", 2, {2}), ("TactileButton", 3, {3}), ("LedRed5mm", 4, {4}), ("R1", 5, {5})])
-        self.assertEqual(steps[5]["words"], "Solder a trail on the back face from pad a12 (TactileButton A) to pad d10 (board D3), "
-                                            "turning at pads a11, d11. Lay a tinned wire under it.")
+        self.assertEqual(steps[5]["words"], "Solder a trail on the back face from pad c12 (TactileButton B) to pad o10 (board GND), "
+                                            "turning at pads o12. Lay a tinned wire under it.")
 
     def test_the_scene_meets_the_schema_and_lists_the_other_surface(self):
         self.assertEqual(schema_errors(self.data, surface_kind.SCENE_SCHEMA), [])
@@ -163,7 +163,7 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("perfboard: 4 parts, 5 joins, 118 holes taken", out)
         self.assertIn("  TactileButton, not turned: 1.l in a12, 2.l in c12, 1.r in a15, 2.r in c15", out)
-        self.assertIn("  step 6, TactileButton A to board D3: a12, a11, b11, c11, d11, d10", out)
+        self.assertIn("  step 6, TactileButton B to board GND: c12, d12, e12, f12, g12, h12, i12, j12, k12, l12, m12, n12, o12, o11, o10", out)
 
     def test_with_svg_the_picture_holds_the_board_its_parts_and_a_dot_on_each_pin(self):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--svg", "--json"])

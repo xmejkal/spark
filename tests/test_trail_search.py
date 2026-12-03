@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from test_trail_router import board, ledger_of, point  # noqa: E402
 from spark.perfboard.trail_router import OrderRun  # noqa: E402
-from spark.perfboard.trail_search import BreadthFirstTrailSearch, TrailSearch, distance, line  # noqa: E402
+from spark.perfboard.trail_search import BreadthFirstTrailSearch, TrailSearch, WeightedTrailSearch, distance, line  # noqa: E402
 
 
 def find(surface, start, held, walls=(), search=None):
@@ -56,6 +56,42 @@ class TheBreadthFirstMemberTest(unittest.TestCase):
         run = OrderRun(surface, ledger_of(surface, *wanted).taken)
         found = BreadthFirstTrailSearch().find((surface.cells[(1, 1)],), {(4, 3)}, run, bound=1)
         self.assertEqual(found[1], 0)
+
+
+def bends(path):
+    return sum(1 for before, here, after in zip(path, path[1:], path[2:])
+               if (here[0] - before[0], here[1] - before[1]) != (after[0] - here[0], after[1] - here[1]))
+
+
+class TheWeightedMemberTest(unittest.TestCase):
+    def test_it_takes_fewer_bends_than_breadth_first_round_a_wall_by_a_way_as_short(self):
+        surface, wall = board(8, 6), [(4, row) for row in range(1, 6)]
+        breadth, _ = find(surface, (1, 3), [(7, 5)], walls=wall)
+        weighted, _ = find(surface, (1, 3), [(7, 5)], walls=wall, search=WeightedTrailSearch())
+        self.assertEqual((len(weighted), bends(weighted)), (len(breadth), 2))
+        self.assertEqual(bends(breadth), 3)
+
+    def test_its_weight_is_the_weight_of_the_path_a_pad_10_and_a_bend_8(self):
+        path, weight = find(board(8, 6), (1, 1), [(4, 3)], search=WeightedTrailSearch())
+        self.assertEqual((len(path), bends(path), weight), (6, 1, 5 * 10 + 8))
+
+    def test_a_bound_at_its_weight_cuts_it_and_one_over_does_not(self):
+        surface = board(8, 6)
+        wanted = [point(surface, (1, 1), (4, 3))]
+        run = OrderRun(surface, ledger_of(surface, *wanted).taken)
+        search = WeightedTrailSearch()
+        self.assertIsNone(search.find((surface.cells[(1, 1)],), {(4, 3)}, run, bound=58))
+        self.assertEqual(search.find((surface.cells[(1, 1)],), {(4, 3)}, run, bound=59)[1], 58)
+
+    def test_it_counts_the_states_its_searches_took_and_breadth_first_counts_none(self):
+        search = WeightedTrailSearch()
+        self.assertEqual(search.expanded, 0)
+        find(board(8, 6), (1, 1), [(4, 3)], search=search)
+        self.assertGreater(search.expanded, 0)
+        self.assertEqual(BreadthFirstTrailSearch().expanded, 0)
+
+    def test_no_way_gives_none(self):
+        self.assertIsNone(find(board(7, 3), (1, 2), [(5, 2)], walls=[(3, 1), (3, 2), (3, 3)], search=WeightedTrailSearch()))
 
 
 class TheLatticeHelpersTest(unittest.TestCase):
