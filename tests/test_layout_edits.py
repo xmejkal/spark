@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.core.errors import SparkError  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.layout.layout_codes import HOLE_TAKEN  # noqa: E402
-from spark.layout.layout_edits import (EditKeepingPartPlacement, LayoutEdits, LayoutRecordError, PartEdit,  # noqa: E402
+from spark.layout.layout_edits import (EditKeepingPartPlacement, JoinEdit, LayoutEdits, LayoutRecordError, PartEdit,  # noqa: E402
                                        PartEditRules, PlanFootprints, claim_part_edits, read_layout_edits,
                                        refused_findings, scene_edits)
 from spark.layout.placement import NotHereResult, PartPlacement, PlaceRules  # noqa: E402
@@ -90,6 +90,85 @@ class TheReaderTest(unittest.TestCase):
         entry = dict(RECORD["surfaces"]["breadboard"], kind="perfboard")
         self.assertEqual(self.refused(dict(RECORD, surfaces={"breadboard": entry})), "layout_record_unreadable")
         self.assertEqual(self.refused(with_part(hole=12)), "layout_record_unreadable")
+
+
+JOIN = {"ends": ["board D3", "TactileButton A"], "holes": ["20b.j", "32t.c"]}
+
+
+def with_joins(*joins):
+    record = json.loads(json.dumps(RECORD))
+    record["surfaces"]["breadboard"]["joins"] = list(joins)
+    return record
+
+
+class TheJoinRecordTest(unittest.TestCase):
+    """P1237 L4: a join edit is {ends, holes} in an entry's `joins`, the schema stays 1, and an L3 file is written as before."""
+
+    def refused(self, record):
+        with self.assertRaises(LayoutRecordError) as said:
+            read_layout_edits(project_with(record), KINDS)
+        self.assertEqual(said.exception.status, COULD_NOT_RUN)
+        return said.exception.code
+
+    def test_a_join_edit_round_trips_byte_for_byte(self):
+        text = json.dumps(with_joins(JOIN), indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+        edits = read_layout_edits(project_with(text), KINDS)
+        self.assertEqual(edits.text(), text)
+        self.assertEqual(edits.joins_of("breadboard"), (JoinEdit(("board D3", "TactileButton A"), ("20b.j", "32t.c")),))
+        self.assertEqual(edits.joins_of("perfboard"), ())
+
+    def test_an_l3_file_with_no_join_edit_is_written_with_no_joins_key(self):
+        text = json.dumps(RECORD, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+        edits = read_layout_edits(project_with(text), KINDS)
+        self.assertNotIn("joins", edits.text())
+        self.assertEqual(edits.text(), text)
+        self.assertNotIn("joins", LayoutEdits({}).with_surface("breadboard", "breadboard", None).text())
+
+    def test_the_same_ends_twice_in_either_order_are_unreadable(self):
+        self.assertEqual(self.refused(with_joins(JOIN, JOIN)), "layout_record_unreadable")
+        self.assertEqual(self.refused(with_joins(JOIN, dict(JOIN, ends=["TactileButton A", "board D3"]))), "layout_record_unreadable")
+
+    def test_an_unknown_key_in_a_join_edit_is_refused(self):
+        self.assertEqual(self.refused(with_joins(dict(JOIN, step=6))), "layout_record_key_unknown")
+
+    def test_ends_and_holes_of_the_wrong_type_are_unreadable(self):
+        for bad in (dict(JOIN, ends=[]), dict(JOIN, ends=["a", "b", "c"]), dict(JOIN, ends="board D3"), dict(JOIN, ends=["a", 3]),
+                    dict(JOIN, holes="20b.j"), dict(JOIN, holes=["20b.j", 5]), {"ends": ["a"]}, {"holes": []}, "no object"):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.refused(with_joins(bad)), "layout_record_unreadable")
+        record = with_joins(JOIN)
+        record["surfaces"]["breadboard"]["joins"] = {"ends": []}
+        self.assertEqual(self.refused(record), "layout_record_unreadable")
+
+
+class TheJoinValueTest(unittest.TestCase):
+    ONE, OTHER = JoinEdit(("board D3", "TactileButton A"), ("20b.j", "32t.c")), JoinEdit(("board GND", "GND rail"), ("9b.j", "bn.25"))
+
+    def test_a_join_edit_and_a_part_edit_name_their_subject(self):
+        self.assertEqual(self.ONE.subject, "board D3 to TactileButton A")
+        self.assertEqual(PartEdit("TactileButton", "1.l", "50t.e", 90).subject, "TactileButton")
+
+    def test_a_new_join_edit_goes_last_and_drops_an_older_one_of_the_same_ends_in_either_order(self):
+        edits = LayoutEdits({}).with_join("breadboard", "breadboard", self.ONE).with_join("breadboard", "breadboard", self.OTHER)
+        again = JoinEdit(("TactileButton A", "board D3"), ("20b.i", "32t.b"))
+        edits = edits.with_join("breadboard", "breadboard", again)
+        self.assertEqual(edits.joins_of("breadboard"), (self.OTHER, again))
+
+    def test_without_ends_drops_that_join_and_keeps_every_part_edit(self):
+        # C-3: without(s, ends=X) keeps every part edit; only both None removes everything
+        edits = LayoutEdits({}).with_part("breadboard", "breadboard", PartEdit("A", "1", "1.a", 0))
+        edits = edits.with_join("breadboard", "breadboard", self.ONE).with_join("breadboard", "breadboard", self.OTHER)
+        less = edits.without("breadboard", ends=("TactileButton A", "board D3"))
+        self.assertEqual((less.joins_of("breadboard"), less.parts_of("breadboard")), ((self.OTHER,), (PartEdit("A", "1", "1.a", 0),)))
+        self.assertEqual(edits.without("breadboard", part="A").joins_of("breadboard"), (self.ONE, self.OTHER))
+        none = edits.without("breadboard")
+        self.assertEqual((none.joins_of("breadboard"), none.parts_of("breadboard")), ((), ()))
+
+    def test_a_part_edit_keeps_the_surface_s_join_edits(self):
+        edits = LayoutEdits({}).with_join("breadboard", "breadboard", self.ONE)
+        edits = edits.with_part("breadboard", "breadboard", PartEdit("A", "1", "1.a", 0))
+        self.assertEqual(edits.joins_of("breadboard"), (self.ONE,))
+        self.assertEqual(edits.with_surface("breadboard", "breadboard", None).joins_of("breadboard"), ())
 
 
 class TheEditsValueTest(unittest.TestCase):
