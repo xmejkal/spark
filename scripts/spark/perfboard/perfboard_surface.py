@@ -37,6 +37,12 @@ class PerfboardSurface(Surface):
         self.board_colour = None  # set by the maker, which reads the record's fact
 
     @property
+    def hole_words(self):
+        """What the fix of `hole_unknown` says of the pads' names: a rail hole takes no pin, so none is named."""
+        return "the pads are a1 to %s%d: rows a to %s from the top, columns 1 to %d" % (
+            chr(ord("a") + self.rows - 1), self.columns, chr(ord("a") + self.rows - 1), self.columns)
+
+    @property
     def grid(self):
         return PadGrid(self.columns, self.rows)
 

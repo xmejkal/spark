@@ -44,6 +44,8 @@ LAYOUT_RECORD_NEWER = Code(
 LAYOUT_RECORD_KEY_UNKNOWN = Code(
     "layout_record_key_unknown", "the layout record holds a key this spark does not know",
     "update spark, or move .spark/layout-edits.json aside to plan without your edits: %(key)s")
+#: The fix of a move that leaves a plan with no room, when the plan stood without it (`edit-layout`).
+NO_ROOM_FIX = "pick another place for %s: the board has no room with it kept there"
 #: What a rebuild or show-layout says of a layout edit it did not keep, filled with the reason's fix.
 EDIT_NOT_KEPT_MESSAGE = "your layout edit is not kept, so spark placed it: %s"
 EDIT_CODES = (PART_NOT_IN_PLAN, PIN_UNKNOWN, HOLE_UNKNOWN, NO_KEPT_EDIT, LAYOUT_RECORD_UNREADABLE, LAYOUT_RECORD_NEWER,

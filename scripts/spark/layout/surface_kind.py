@@ -38,7 +38,8 @@ class SurfaceKind:
     `findings(plan)` gives the plan's Findings, and `notes(plan)` the envelope's notes, each a dict with `subject`,
     `code` and `sentence`. `moves_not_kept(plan)` gives the notes that are a move of the person's that the plan did not keep
     (the same dicts; none by default), which `edit-layout` compares: a note of another sort never refuses a move.
-    `refused_edits(plan)` gives {part: Finding} of each layout edit the plan did not keep.
+    `refused_edits(plan)` gives {part: Finding} of each layout edit the plan did not keep. `rebuild_notes()` gives the notes of
+    a written edit that the kind's next build has still to draw (none by default).
     `settings` lists the kind's `Setting`s (none by default), and `with_settings(chosen)` gives the kind that plans with
     `chosen`, {setting name: member}, the kind itself when it holds no setting (a kind never ignores a name it has no setting
     for: the caller refuses that first).
@@ -71,6 +72,11 @@ class SurfaceKind:
 
     def moves_not_kept(self, plan):
         """None: a kind whose notes are no move of the person's that it did not keep."""
+        return []
+
+    def rebuild_notes(self):
+        """None: a written edit of this kind is all that `show-layout` draws. A kind whose next build still has to draw the
+        edit (the breadboard's sheet) gives the notes that say so, and `edit-layout` then offers that build."""
         return []
 
     def assumptions(self, plan):

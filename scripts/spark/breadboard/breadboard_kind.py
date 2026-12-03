@@ -11,6 +11,7 @@ from spark.breadboard import planned_layout
 from spark.breadboard.breadboard_json_scene import BREADBOARD, BreadboardJsonScene
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
+from spark.layout.layout_codes import NOT_REBUILT
 from spark.layout.surface_kind import SurfaceKind
 
 # --- MVP ---
@@ -66,6 +67,10 @@ class BreadboardSurfaceKind(SurfaceKind):
         """One note per earlier move and per layout edit the plan could not keep as the person left it, with its code
         (C2)."""
         return [{"subject": named.subject, "code": named.code, "sentence": named.line} for named in plan.not_kept]
+
+    def rebuild_notes(self):
+        """The sheet's files are drawn by the next build, not by show-layout."""
+        return [{"subject": "breadboard.md", "sentence": NOT_REBUILT}]
 
     def moves_not_kept(self, plan):
         """Each of its notes is a move or an edit that a rebuild did not keep."""

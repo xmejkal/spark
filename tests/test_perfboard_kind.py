@@ -539,6 +539,77 @@ class TheKeptEditsTest(unittest.TestCase):
         self.assertNotIn("kept", found.fix)
 
 
+class TheEditOnAPerfboardTest(unittest.TestCase):
+    """P1527 S1: `edit-layout --surface perfboard` keeps a part, and says nothing that is a breadboard's."""
+    MOVE = ["--surface", "perfboard", "--part", "TactileButton", "--pin", "1.l", "--hole", "k20", "--json"]
+
+    def edit(self, project, *argv):
+        code, out, _ = run_cli(["edit", "--project", str(project)] + list(argv))
+        return code, json.loads(out)
+
+    def test_a_dry_run_stands_with_the_tell_and_the_exact_write_as_its_next(self):
+        project = project_with_a_perfboard()
+        code, envelope = self.edit(project, "--dry-run", *self.MOVE)
+        self.assertEqual((code, envelope["status"], envelope["data"]["written"]), (0, "ok", False))
+        self.assertEqual(envelope["data"]["tell"], "Keep TactileButton, pin 1.l, in hole k20 on perfboard, not turned.")
+        self.assertEqual(pads_of({"data": envelope["data"]["scene"]}, "TactileButton"), {"1.l": "k20", "2.l": "m20", "1.r": "k23", "2.r": "m23"})
+        self.assertEqual([step["op"] for step in envelope["next"]], ["edit-layout"])
+        self.assertEqual(json.loads((project / ".spark" / "layout-edits.json").read_text())["surfaces"]["perfboard"]["parts"], [])
+
+    def test_the_write_keeps_the_record_and_its_only_next_step_is_show_layout_with_no_rebuild_note(self):
+        project = project_with_a_perfboard()
+        code, envelope = self.edit(project, *self.MOVE)
+        self.assertEqual((code, envelope["data"]["written"]), (0, True))
+        self.assertEqual(json.loads((project / ".spark" / "layout-edits.json").read_text())["surfaces"]["perfboard"]["parts"],
+                         [{"part": "TactileButton", "pin": "1.l", "hole": "k20", "turn": 0}])
+        self.assertEqual([step["op"] for step in envelope["next"]], ["show-layout"])
+        self.assertNotIn("breadboard.md", json.dumps(envelope.get("notes", [])))
+
+    def test_the_status_line_of_a_write_says_no_build_draws_a_perfboard(self):
+        code, out, _ = run_cli(["edit", "--project", str(project_with_a_perfboard())] + [one for one in self.MOVE if one != "--json"])
+        self.assertIn("the edit is kept in .spark/layout-edits.json: show-layout draws it now", out)
+        self.assertNotIn("the next build draws the sheet", out)
+
+    def test_the_breadboard_keeps_its_rebuild_note_and_build_step(self):
+        kind = SURFACE_KINDS["breadboard"]()
+        self.assertEqual([note["subject"] for note in kind.rebuild_notes()], ["breadboard.md"])
+        self.assertEqual(PerfboardSurfaceKind().rebuild_notes(), [])
+
+    def test_a_pad_a_kept_part_holds_is_refused_by_the_place_check_and_nothing_is_written(self):
+        project = project_with_a_perfboard({"perfboard": SurfaceEdits("perfboard", RECORD_ID, (PartEdit("TactileButton", "1.l", "k20", 0),))})
+        before = (project / ".spark" / "layout-edits.json").read_text()
+        code, envelope = self.edit(project, "--surface", "perfboard", "--part", "LedRed5mm", "--pin", "A", "--hole", "k20", "--json")
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "hole_taken"))
+        self.assertEqual(envelope["problems"][0]["fix"], "pick a free hole: k20 holds TactileButton 1.l")
+        self.assertEqual((project / ".spark" / "layout-edits.json").read_text(), before)
+
+    def test_a_hole_the_board_lacks_is_refused_and_its_fix_names_the_pads(self):
+        code, envelope = self.edit(project_with_a_perfboard(), "--surface", "perfboard", "--part", "TactileButton", "--pin", "1.l",
+                                   "--hole", "50t.e", "--json")
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "hole_unknown"))
+        self.assertIn("50t.e is none; the pads are a1 to z36: rows a to z from the top, columns 1 to 36", envelope["problems"][0]["fix"])
+
+    def test_the_breadboard_still_names_its_rows(self):
+        self.assertEqual(drawing.BreadboardSurface.load_full().hole_words, "the rows are a to e on the top half t and f to j on the bottom half b")
+
+    def test_a_move_that_leaves_the_board_no_room_is_refused_with_pick_another_place_not_put_it_back(self):
+        project = project_with_a_perfboard()
+        path = project / "parts" / (RECORD_ID + ".json")
+        record = json.loads(path.read_text())
+        record.pop("body_mm", None)
+        record["facts"]["holes"]["value"] = {"grid": dict(record["facts"]["holes"]["value"]["grid"], columns=22, rows=18), "rails": []}
+        path.write_text(json.dumps(record))
+        code, envelope = self.edit(project, "--surface", "perfboard", "--part", "TactileButton", "--pin", "1.l", "--hole", "k8", "--json")
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "part_does_not_fit"))
+        self.assertEqual(envelope["problems"][0]["fix"], "pick another place for TactileButton: the board has no room with it kept there")
+        self.assertEqual(json.loads((project / ".spark" / "layout-edits.json").read_text())["surfaces"]["perfboard"]["parts"], [])
+
+    def test_a_move_that_adds_the_first_tight_pad_still_stands(self):
+        # R1 of the plan: a perfboard's tight_pads note is no move not kept, so this edit's tight pads never refuse it
+        kind, plan = plan_with(PartEdit("TactileButton", "1.l", "k20", 0))
+        self.assertTrue(kind.notes(plan) is not None and kind.moves_not_kept(plan) == [])
+
+
 class TheKindTest(unittest.TestCase):
     def test_it_is_a_kind_of_the_map_and_accepts_a_perfboard_record_only(self):
         self.assertIs(SURFACE_KINDS["perfboard"], PerfboardSurfaceKind)
