@@ -42,7 +42,7 @@
   "replace": ""
  },
  {
-  "file": "scripts/spark/layout/layout_codes.py",
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
   "name": "P1508: the note says the sheet is not rebuilt, as if the picture were stale (test_edit_layout.AWriteTest.test_its_tell_its_note_and_its_next_the_build)",
   "find": "show-layout draws this edit already; the sheet's files",
   "replace": "The sheet's files"

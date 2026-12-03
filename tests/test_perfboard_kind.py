@@ -31,7 +31,7 @@ from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.layout import surface_kind  # noqa: E402
 from spark.core.codes import BAD_ARGUMENT  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
-from spark.layout.edit_layout import EditLayout, save  # noqa: E402
+from spark.layout.edit_layout import EditLayout, save, why_not_standing  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.layout.kind_for import SURFACE_KINDS, surface_of  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, PartEdit, SurfaceEdits  # noqa: E402
@@ -39,6 +39,8 @@ from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.layout.layout_codes import HOLE_TAKEN, LayoutError  # noqa: E402
 from spark.layout.placement import NotHereResult  # noqa: E402
+from spark.breadboard.spacing import BodyBox  # noqa: E402
+from spark.perfboard.perfboard_planner import BODY_GAP_PX  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardPlan, PerfboardSurfaceKind  # noqa: E402
 from test_show_layout import schema_errors  # noqa: E402
 
@@ -524,6 +526,26 @@ class TheKeptEditsTest(unittest.TestCase):
         self.assertEqual((plan.refused["TactileButton"].code, plan.refused["R1"].code), ("pin_off_hole", "hole_unknown"))
         self.assertEqual(plan.layout is not None, True)
 
+    def test_an_edit_the_plan_did_not_keep_is_a_note_with_its_code_and_a_kept_one_is_none(self):
+        code, envelope = show_with([self.BUTTON_AT_K20, PartEdit("LedRed5mm", "A", "k20", 0)])
+        notes = [note for note in envelope["notes"] if note["subject"] == "LedRed5mm"]
+        self.assertEqual([(note["code"], note["sentence"]) for note in notes], [("hole_taken",
+                         "your layout edit is not kept, so spark placed it: pick a free hole: k20 holds TactileButton 1.l")])
+        self.assertNotIn("TactileButton", [note["subject"] for note in self.envelope.get("notes", [])])
+
+    def test_an_edit_on_a_rail_hole_says_a_rail_hole_takes_no_pin(self):
+        project, kind = project_with_a_perfboard(), PerfboardSurfaceKind()
+        rail = next(hole.name for hole in kind.read(project, SurfaceRef("perfboard", "perfboard", RECORD_ID)).board.holes if not hole.column)
+        kind, plan = plan_with(PartEdit("R1", "1", rail, 0))
+        self.assertEqual(plan.refused["R1"].code, "hole_unknown")
+        self.assertIn("%s is none; a rail hole takes no pin; the pads are a1 to z36" % rail, kind.refused_edits(plan)["R1"].fix)
+
+    def test_the_first_fit_parts_keep_a_pitch_from_the_kept_one_whatever_their_order(self):
+        # the kept body and the first fit share one list, so the board, placed after R1, keeps a pitch from it
+        kind, plan = plan_with(PartEdit("R1", "1", "a1", 0))
+        boxes = [BodyBox.of(part, plan.geometry.part(part.type)) for part in plan.layout.parts]
+        self.assertTrue(all(not box.meets(other, BODY_GAP_PX) for index, box in enumerate(boxes) for other in boxes[:index]))
+
     def test_a_resistor_edit_is_kept_on_a_perfboard(self):
         code, envelope = show_with([PartEdit("R1", "1", "v5", 0)])
         self.assertEqual((envelope["data"]["edits"][0]["kept"], pads_of(envelope, "R1")), (True, {"1": "v5", "2": "v11"}))
@@ -576,8 +598,9 @@ class TheEditOnAPerfboardTest(unittest.TestCase):
 
     def test_the_breadboard_keeps_its_rebuild_note_and_build_step(self):
         kind = SURFACE_KINDS["breadboard"]()
-        self.assertEqual([note["subject"] for note in kind.rebuild_notes()], ["breadboard.md"])
-        self.assertEqual(PerfboardSurfaceKind().rebuild_notes(), [])
+        self.assertEqual([note["subject"] for note in kind.rebuild_notes().notes], ["breadboard.md"])
+        self.assertEqual(kind.rebuild_notes().headline, ", the next build draws the sheet")
+        self.assertEqual(PerfboardSurfaceKind().rebuild_notes(), ([], ""))
 
     def test_a_pad_a_kept_part_holds_is_refused_by_the_place_check_and_nothing_is_written(self):
         project = project_with_a_perfboard({"perfboard": SurfaceEdits("perfboard", RECORD_ID, (PartEdit("TactileButton", "1.l", "k20", 0),))})
@@ -608,10 +631,16 @@ class TheEditOnAPerfboardTest(unittest.TestCase):
         self.assertEqual(envelope["problems"][0]["fix"], "pick another place for TactileButton: the board has no room with it kept there")
         self.assertEqual(json.loads((project / ".spark" / "layout-edits.json").read_text())["surfaces"]["perfboard"]["parts"], [])
 
-    def test_a_move_that_adds_the_first_tight_pad_still_stands(self):
-        # R1 of the plan: a perfboard's tight_pads note is no move not kept, so this edit's tight pads never refuse it
-        kind, plan = plan_with(PartEdit("TactileButton", "1.l", "k20", 0))
-        self.assertTrue(kind.notes(plan) is not None and kind.moves_not_kept(plan) == [])
+    def test_a_move_whose_plan_adds_a_note_the_plan_without_it_lacks_still_stands(self):
+        # R1 of the plan: the note is no move not kept, so it never refuses the move
+        kind = PerfboardSurfaceKind()
+        note = {"subject": "perfboard", "code": "tight_pads", "sentence": "1 tight pad, in step 8"}
+        kind.notes = lambda plan: [note] if plan == "after" else []
+        kind.refused_edits, kind.findings = lambda plan: {}, lambda plan: []
+        before, after = ("before", {"parts": []}), ("after", {"parts": []})
+        self.assertEqual(kind.notes("after"), [note])
+        self.assertEqual(kind.moves_not_kept("after"), [])
+        self.assertIsNone(why_not_standing(kind, "TactileButton", before, after))
 
 
 class TheKindTest(unittest.TestCase):

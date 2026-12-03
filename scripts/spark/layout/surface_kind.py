@@ -25,6 +25,11 @@ SurfaceRef = collections.namedtuple("SurfaceRef", "id kind record")
 Setting = collections.namedtuple("Setting", "name members default means")
 
 
+#: Value: what a written edit still needs of the kind's next build: the `notes` that say so, and the `headline` words that its
+#: status line adds. Both are empty for a kind that show-layout draws whole.
+Rebuild = collections.namedtuple("Rebuild", "notes headline")
+
+
 class SurfaceKind:
     """
     Strategy: one sort of board of holes, as show-layout reads it. `name` is its `surface.kind` (and the surface id a
@@ -75,9 +80,9 @@ class SurfaceKind:
         return []
 
     def rebuild_notes(self):
-        """None: a written edit of this kind is all that `show-layout` draws. A kind whose next build still has to draw the
-        edit (the breadboard's sheet) gives the notes that say so, and `edit-layout` then offers that build."""
-        return []
+        """A `Rebuild`, empty here: a written edit of this kind is all that `show-layout` draws. A kind whose next build still
+        has to draw the edit (the breadboard's sheet) gives the notes that say so, and `edit-layout` then offers that build."""
+        return Rebuild([], "")
 
     def assumptions(self, plan):
         """None: nothing the answer rests on unchecked."""

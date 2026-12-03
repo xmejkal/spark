@@ -11,14 +11,19 @@ from spark.breadboard import planned_layout
 from spark.breadboard.breadboard_json_scene import BREADBOARD, BreadboardJsonScene
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
-from spark.layout.layout_codes import NOT_REBUILT
-from spark.layout.surface_kind import SurfaceKind
+from spark.layout.surface_kind import Rebuild, SurfaceKind
 
 # --- MVP ---
 #: The stops of a plan that are the board's problems: it has no room. Any other stop is what spark could not draw.
 PROBLEM_STOPS = (drawing.NO_HOLE_LEFT, drawing.ROW_FULL)
 #: The fix of a plan that stopped on a code that holds none: the steps stand without a drawing.
 PLAN_STOPPED_FIX = "wire from the steps in breadboard.md: spark draws no layout of this circuit"
+#: The note of a kept edit (P1508): show-layout's picture reads the record, so it is current; the sheet's files wait for
+#: the build. And what the status line of the write adds.
+NOT_REBUILT = ("show-layout draws this edit already; the sheet's files (breadboard.md, breadboard.svg and the Wokwi "
+               "diagram) are not rebuilt until the build runs")
+REBUILD_HEADLINE = ", the next build draws the sheet"
+
 
 
 class BreadboardSurfaceKind(SurfaceKind):
@@ -70,7 +75,7 @@ class BreadboardSurfaceKind(SurfaceKind):
 
     def rebuild_notes(self):
         """The sheet's files are drawn by the next build, not by show-layout."""
-        return [{"subject": "breadboard.md", "sentence": NOT_REBUILT}]
+        return Rebuild([{"subject": "breadboard.md", "sentence": NOT_REBUILT}], REBUILD_HEADLINE)
 
     def moves_not_kept(self, plan):
         """Each of its notes is a move or an edit that a rebuild did not keep."""

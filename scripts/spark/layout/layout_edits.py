@@ -25,6 +25,8 @@ from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, HOLE_UNKNOWN, LAYO
 from spark.layout.placement import NotHereResult, PartPlacement, Place, check_place, claim_place
 
 # --- MVP ---
+#: What the fix of `hole_unknown` adds when the hole is on the surface but takes no pin (a rail hole).
+NO_PIN_WORDS = "a rail hole takes no pin; "
 #: The record's file in a project, and its schema: a key added later keeps it, a key renamed or removed raises it.
 RECORD_FILE = Path(".spark") / "layout-edits.json"
 SCHEMA = 1
@@ -160,6 +162,8 @@ def claim_part_edits(edits, ledger, footprints, check_of, on_claim=None):
             found = NotHereResult(PIN_UNKNOWN, {"pin": edit.pin, "pins": ", ".join(footprint.pins)})
         elif edit.hole not in holes:
             found = NotHereResult(HOLE_UNKNOWN, {"hole": edit.hole, "holes": ledger.surface.hole_words})
+        elif holes[edit.hole] not in ledger.surface.pin_holes:
+            found = NotHereResult(HOLE_UNKNOWN, {"hole": edit.hole, "holes": NO_PIN_WORDS + ledger.surface.hole_words})
         else:
             place, found = check_place(footprint, Place(edit.pin, holes[edit.hole], edit.turn), ledger, check_of(edit.part))
         if found:

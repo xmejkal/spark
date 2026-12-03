@@ -128,10 +128,12 @@ class PerfboardSurfaceKind(SurfaceKind):
 
     def notes(self, plan):
         """`tight_pads`, when the trails leave a tight pad: how many, and the steps whose words name them; and `trail_spacing`,
-        when a strict spacing leaves a connection to a jumper: how many, and how long the trails are (P1523)."""
+        when a strict spacing leaves a connection to a jumper: how many, and how long the trails are (P1523); and one note for each
+        part edit that the plan did not keep, with its code and sentence, as the breadboard names its edits not kept."""
+        refused = [{"subject": found.subject, "code": found.code, "sentence": found.sentence} for found in self.refused_edits(plan).values()]
         if not plan.layout:
-            return []
-        return self._tight_note(plan) + self._strict_note(plan)
+            return refused
+        return self._tight_note(plan) + self._strict_note(plan) + refused
 
     @staticmethod
     def _tight_note(plan):

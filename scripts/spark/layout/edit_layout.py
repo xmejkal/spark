@@ -39,8 +39,6 @@ REFUSED_EDIT_HEADLINE = "nothing is kept: the place check refuses this edit"
 #: The status lines of a standing proposal: a dry run's, whose Next is the write, and a write's, whose Next is show-layout and then the build.
 STANDS_HEADLINE = "the edit stands: the next line keeps it in .spark/layout-edits.json"
 WRITTEN_HEADLINE = "the edit is kept in .spark/layout-edits.json: show-layout draws it now"
-#: What a written edit's status line adds for a kind whose next build still draws it (`SurfaceKind.rebuild_notes`).
-REBUILD_HEADLINE = ", the next build draws the sheet"
 
 
 def save(project, edits):
@@ -223,9 +221,10 @@ layout.py show."""
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))
-        notes = kind.rebuild_notes()
+        rebuild = kind.rebuild_notes()
+        notes = rebuild.notes
         show = NextStep(show_layout.ShowLayout.name, ["--project", str(whole(project)), "--surface", edit["surface"]]
                         + kind_for_module.setting_flags(chosen), words.SHOW_WHY, (READS,), False)
         return OperationResult(data, [], next=[show] + ([build_step(project)] if notes else []), lines=[tell], notes=notes,
-                               headline=Headline(WRITTEN_HEADLINE + (REBUILD_HEADLINE if notes else ""), Headline.of_status(OK)))
+                               headline=Headline(WRITTEN_HEADLINE + rebuild.headline, Headline.of_status(OK)))
 # --- end MVP ---

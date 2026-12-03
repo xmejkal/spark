@@ -175,7 +175,7 @@ A perfboard keeps a part edit (P1527): `edit-layout --surface perfboard --part T
 and a resistor too, and the planner places the rest around it and routes the trails around it: on button-light the LED goes to d14 and d15, R1 to a18 and a24, and the five
 connections are joined (four bare wires and one jumper) with the same-pins check passing. The edit goes through the one place check: a refused edit is `kept` false
 in `edits` with its own code (`hole_taken` "k20 holds TactileButton 1.l", `body_off_bounds` when its body lies off the board or within one pitch of a body kept before it,
-`pin_off_hole`, `hole_unknown`, `pin_unknown`, `part_not_in_plan`), and first fit places the part (show-layout's exit stays 0); `edit-layout` refuses it with that code and writes
+`pin_off_hole`, `hole_unknown` (a rail hole too: its fix says a rail hole takes no pin), `pin_unknown`, `part_not_in_plan`), and first fit places the part (show-layout's exit stays 0, and its `notes` hold one entry for each edit not kept, with that code and the sentence "your layout edit is not kept, so spark placed it: ..."); `edit-layout` refuses it with that code and writes
 nothing. Edits are claimed in the record's order, before spark's own parts, so an edit loses a pad only to an earlier one. An edit that leaves no room stops the plan (`part_does_not_fit`,
 exit 1, `edits[].kept` null, no fresh plan in its place): the fix of show-layout names the kept parts ("or put one of the kept parts back in spark's place with layout.py edit --clear --part ID (kept: TactileButton)"), and
 `edit-layout` refuses such a move before the write ("pick another place for TactileButton: the board has no room with it kept there"). A `tight_pads` or `trail_spacing` note is no move not kept

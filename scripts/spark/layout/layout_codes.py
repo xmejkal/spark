@@ -69,10 +69,7 @@ BACK_TELL, BACK_DONE_TELL = "Put %s back in spark's place on %s.", "I put %s bac
 ALL_BACK_TELL, ALL_BACK_DONE_TELL = "Put every part on %s back in spark's place.", "I put every part on %s back in spark's place."
 #: The why of a dry run's next step, the write; the note of a write; the fix of a move that moves another kept part.
 KEEP_WHY = "keep this layout edit in .spark/layout-edits.json"
-#: The note of a kept edit (P1508): show-layout's picture reads the record, so it is current; the sheet's files wait for
-#: the build. And the why of the first next, show-layout, which Claude's MCP server serves.
-NOT_REBUILT = ("show-layout draws this edit already; the sheet's files (breadboard.md, breadboard.svg and the Wokwi "
-               "diagram) are not rebuilt until the build runs")
+#: The why of the first next of a kept edit, show-layout, which Claude's MCP server serves.
 SHOW_WHY = "draw the layout with the kept edit: show-layout reads the layout record"
 #: What edit-layout adds to an unknown hole's fix: a hole it tried, which is free and which the plan keeps (P1507).
 HOLE_THAT_STANDS = "%s; %s is free and the plan keeps it for pin %s"

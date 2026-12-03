@@ -1,6 +1,6 @@
 """
 P1237 L3 (D6): the breadboard's Decorator of a part placement that keeps the layout record's part edits,
-`kept_edits.EditKeepingPartPlacement`: it claims each edit first through the one place check, with spark's bound at
+`layout_edits.EditKeepingPartPlacement` with `kept_edits.BreadboardPartEditRules`: it claims each edit first through the one place check, with spark's bound at
 column 0, and hands every other part on. On button-light's geometry (the FireBeetle 2 ESP32-S3 fixture).
 
     python3 -m unittest tests.test_breadboard_kept_edits
