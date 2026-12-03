@@ -105,7 +105,8 @@ different model, and the proposed MVP of two faces refuses it.
 - When a key is added, the scene's schema keeps its number. E `surface_kind.SCHEMA` comment
   (`scripts/spark/layout/surface_kind.py:13`, `SCHEMA = 1` at `:14`). The layout record reader refuses an unknown key (design decision 22),
   so an older spark refuses a record with `face` and says to update.
-- "face" is already a spark word for the same idea on a module: a header on the module's front or back. E
+- "face" is already a spark word twice: the sides of a perfboard in the picture ("face (of a perfboard)" in
+  `docs/guide/words.md`), and a module's header on its front or back. E
   `OneRowHeaderPlacer.FRONT`, `.BACK` (`scripts/spark/breadboard/part_shape.py:249`). KiCad uses front and
   back too (`F.Cu`, `B.Cu`, a footprint flipped to the back). So `face: front | back` is one word for one thing, from
   perfboard to PCB.
@@ -192,9 +193,11 @@ The settings (proposed names with hyphens, as P1352's design writes them, each o
 
 - The editors (LayoutEditor, the perfboard editor): a face switch for the view, a "move to the back" action on a part,
   and a back part drawn faintly from the front.
-- The viewer: the canvas artboard ViewerPerfboard (design only, not in the tree) draws Turn over. It then shows the
-  back parts and the back joins at full strength, mirrored left to right, as the PO turns a board "Like a page" (P1352
-  D13).
+- The viewer: Turn over is built (P1385, P1524). `BoardFace` in `scripts/spark/perfboard/svg_perfboard.py:81` draws the
+  back face turned over like a page, mirrored left to right, as `g[data-face]`. `docs/guide/words.md` has the rows
+  "face (of a perfboard)", "face box" and "chosen face", and the App's faces control is `screens/src/faces.ts`. What a
+  placed part's `face` adds is content for the back face: its parts and its pins, at full strength, where today only
+  trails and jumpers are on the back.
 - The refusal that says by how much (P1372 #1966) gains one offer: "route on both faces" or "parts on both faces", with
   the setting it turns on.
 - The settings screen shows the two settings with their defaults.
@@ -218,8 +221,9 @@ What gets better (H):
 
 What gets worse or costs (E where cited, else H):
 
-- No record holds a body height as a field except 3 of 40 (P1197 C1). A 3D-only view needs a height for every part, or
-  a stated default that the picture marks as a guess.
+- No record holds a body height as a field except 3 of 40 (P1197 C1). A 3D-only view needs a height for every part.
+  Spark does not guess one: it refuses and asks for an unknown z fact (D13, `docs/guide/3d-and-space.md`), and the
+  fit answer says "height not checked" and names each part (the P1551 finding).
 - Labels: SVG text is crisp, selectable and readable by a screen reader. Text in WebGL is a texture or an overlay.
 - Tests: the breadboard's golden files compare bytes (9 of 9). A WebGL picture needs screenshot comparison with a
   tolerance, and headless WebGL needs a software renderer.
@@ -232,7 +236,8 @@ What gets worse or costs (E where cited, else H):
 What I think: 3D-only is better for the later steps (two faces, stacking, the PCB, the case), and no better for the MVP
 (one face on a breadboard). The step that serves both is to make the scene 3D-ready now: mm positions, `face` and a
 height band in `show-layout`'s JSON. Then the SVG top and back views stay as they are. A three.js view is a second
-renderer over the same scene, chosen by a setting (`viewer.renderer: svg | 3d`). If the 3D renderer proves itself
+renderer over the same scene, chosen by a setting. The guide already has the place for it: `export-forms` can hold `viewer`, off by default, in the
+person's layer, and the viewer's 3D tool is three.js (decision 13, both in `docs/guide/3d-and-space.md`). If the 3D renderer proves itself
 (P1475, P1197's T1 and T2), the top view can move to it later, judged on labels, tests and size. Nothing written now
 is redone.
 
@@ -240,8 +245,8 @@ is redone.
 
 Proposed, smallest first:
 
-1. Nothing in code before a project needs two faces, except the words: a words.md row for `face` and `height band`, and
-   this finding linked from P1367 and P1352.
+1. Nothing in code before a project needs two faces, except the words: a words.md row for `height band` and `cover
+   claim` (`face` has its rows already), and this finding linked from P1367 and P1352.
 2. The layout record is built (P1237 L3, P1352's PR 11), and its reader refuses an unknown key. With the first PR that
    writes a perfboard entry, the reader learns an optional `face`, default `front`. A later record with `face` is then
    no schema change.
@@ -261,7 +266,8 @@ the ledger's one sort of claim must then be split while P1352's placer depends o
   parts gain more room.
 - Is the display above the FireBeetle (Q13) a part with a height band on the same surface, or a second surface joined
   by headers? Proposed: a part with a band, because its pins go into the same holes.
-- 3D: is a stated default height per part kind acceptable for a first 3D view, marked as a guess?
+- 3D: which parts get a z fact first, and by which route (a record's field, a drawing's sizes, or the person's reply
+  to `needs_reply`)? A default height is not an option: D13 refuses and asks.
 
 ## Sources
 
