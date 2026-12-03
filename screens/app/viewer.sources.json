@@ -7,6 +7,7 @@
     "src/faces.ts": "53a024e4fa6611b25f73dcb8369dca7771e6405fbf3a75a36cd4f2e1fb643ce5",
     "src/mcp_app_bridge.ts": "d3d9e5c6dabf37d0e18e0c11165bf29ed81f52111832cd2e2dbb123f97f6b9bf",
     "src/page.ts": "9ac6a310b0c70349b4efe4e8056f30fa3786e84c5c136dbad0e6b908f0127b01",
+    "src/pick.ts": "b815fdc30faa904ce8dc184c1c2d6e2f3cfa05c444f96687c383f5bf5b677767",
     "src/player.ts": "bbcd54b6104252c815a7509d196e6ebae787af0156bce78e059fd9f7a3c90836",
     "src/scene.ts": "75bc93996f3524f59a5323f09013f9911b5f8266baa44518e52bf08374ef42c7",
     "src/screen.ts": "31e8656dec4d1d0780bedbc339dbfed8821356b32bab64909d56feaf8d4abaa2",
