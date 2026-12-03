@@ -54,13 +54,13 @@
   "replace": "return (name if name in LOOKS else DEFAULT_LOOK, False)"
  },
  {
-  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
   "name": "P1522: the colour is assumed always (test_perfboard_kind.TheColourAssumptionTest.test_the_fit0193_states_black_so_it_keeps_the_six)",
-  "find": "if look_name(colour)[1]:",
-  "replace": "if True:"
+  "find": "if not look_name(colour)[1]:",
+  "replace": "if False:"
  },
  {
-  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
   "name": "P1522: an unknown colour gets the no-fact words (test_perfboard_kind.TheColourAssumptionTest.test_a_colour_with_no_look_gets_a_seventh_that_names_the_colour)",
   "find": "words.COLOUR_UNKNOWN % colour if isinstance(colour, str) and colour.strip() else words.COLOUR_ASSUMED",
   "replace": "words.COLOUR_ASSUMED"

@@ -51,6 +51,13 @@ def look_name(colour):
     return (name, False) if name in LOOKS else (DEFAULT_LOOK, True)
 
 
+def colour_assumption(colour):
+    """The words of the assumption that a board is drawn in the default look, or None when its look is stated: no `board_colour` (None, blank words, or a value that is no string: the surface keeps none), or a colour with no look (named)."""
+    if not look_name(colour)[1]:
+        return None
+    return words.COLOUR_UNKNOWN % colour if isinstance(colour, str) and colour.strip() else words.COLOUR_ASSUMED
+
+
 #: The jumper's colour is the breadboard palette's blue wire (data/breadboards.json), the canvas's back-face jumper.
 COLORS["jumper"] = BoardPalette.load().colors["wires"]["blue"]
 #: The solder of the back face (P1530): the canvas's radial gradient of a joint and of a bead, `paint`ed once into the root's one `<defs>` (`GradientDefinitions`).

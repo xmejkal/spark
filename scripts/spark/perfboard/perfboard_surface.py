@@ -28,7 +28,7 @@ BodySize = collections.namedtuple("BodySize", "width height")
 class PerfboardSurface(Surface):
     """Value: a perfboard's holes in px from the board's top left, `pitch` in px (`PITCH_PX`), the `record` id and `name` of the
     board it was made from, the `columns` and `rows` of its pads (from `grid`), the `body` it is cut from (a BodySize in px) and the
-    `board_colour`, the words of the record's fact of that name (None when it holds none, or none that is a string)."""
+    `board_colour`, the words of the record's fact of that name (None when it holds none, or none that is a string), which the maker sets after it builds the surface."""
 
     def __init__(self, holes, record, name, grid, body):
         super().__init__(holes, pin_holes=[hole for hole in holes if hole.column])  # a rail hole takes no pin

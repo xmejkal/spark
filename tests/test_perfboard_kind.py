@@ -85,7 +85,7 @@ class TheColourAssumptionTest(unittest.TestCase):
     def test_a_record_without_the_fact_gets_a_seventh_that_says_the_board_is_drawn_green(self):
         said = assumptions_with_colour()
         self.assertEqual(len(said), 7)
-        self.assertEqual(said[6], "the board is drawn green: its record states no board_colour")
+        self.assertEqual(said[6], "the board is drawn green: its record states no board_colour that spark can read")
 
     def test_a_colour_with_no_look_gets_a_seventh_that_names_the_colour(self):
         for value in ("red solder mask", "matte black"):
@@ -94,10 +94,10 @@ class TheColourAssumptionTest(unittest.TestCase):
                 self.assertEqual(len(said), 7)
                 self.assertEqual(said[6], "the board is drawn green: spark has no look for its record's board_colour '%s'" % value)
 
-    def test_a_value_that_is_no_colour_is_the_record_stating_none(self):
-        for value in (7, "", "   "):  # a verified fact with no value (None) is refused by the part contract before the kind reads it
+    def test_a_value_that_is_no_string_or_is_blank_is_no_colour_spark_can_read(self):
+        for value in (7, {}, ["black"], "", "   "):
             with self.subTest(value=value):
-                self.assertEqual(assumptions_with_colour(value=value)[6:], ["the board is drawn green: its record states no board_colour"])
+                self.assertEqual(assumptions_with_colour(value=value)[6:], ["the board is drawn green: its record states no board_colour that spark can read"])
 
     def test_a_look_the_kind_knows_is_not_assumed_whatever_its_case(self):
         self.assertEqual(len(assumptions_with_colour(value="Green matte")), 6)
