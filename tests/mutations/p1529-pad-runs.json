@@ -43,8 +43,8 @@
  },
  {
   "file": "scripts/spark/breadboard/drawing.py",
-  "name": "P1529: the breadboard's span runs down, not across (test_breadboard_layout.test_a_range_covers_only_neighbouring_columns)",
+  "name": "P1529: the breadboard's span takes every hole as one row, so the rows join (test_breadboard_layout.test_a_range_covers_only_neighbouring_columns)",
   "find": "hole.name.partition(\".\")[2]), ACROSS)",
-  "replace": "hole.name.partition(\".\")[2]), \"down\")"
+  "replace": "0), ACROSS)"
  }
 ]

@@ -12,7 +12,7 @@ def find_runs(items, cell_of, along):
     """The `items` cut into runs, [[item]]: a run is items on neighbouring cells in a line, `along` DOWN (same column, row
     + 1) or ACROSS (same row, column + 1). A single is a run of one, a gap cuts a run, and a run never turns. `cell_of(item)`
     gives (column, row). A run is added to only on the axis it runs along, so a row may be a string when `along` is ACROSS
-    (the breadboard's row letter). Down the columns the runs go by column, then from the top row; along the rows, by
+    (the breadboard's row letter); DOWN needs integer rows. Down the columns the runs go by column, then from the top row; along the rows, by
     row, then from the left (the first item of a run places it)."""
     column_first = along == DOWN
     key = (lambda item: cell_of(item)) if column_first else (lambda item: cell_of(item)[::-1])

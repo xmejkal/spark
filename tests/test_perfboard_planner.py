@@ -202,7 +202,7 @@ class NamePadsTest(unittest.TestCase):
         self.assertEqual(name_pads(self.pads("d18", "d19", "f2")), "pads d18, d19 and f2")
         self.assertEqual(name_pads(self.pads("d18", "d19")), "pads d18 and d19")
 
-    def test_a_tie_in_pieces_goes_to_the_direction_with_fewer_runs_and_then_to_the_columns(self):
+    def test_a_tie_in_pieces_goes_to_the_direction_with_fewer_runs(self):
         self.assertEqual(name_pads(self.pads("a1", "a2", "c1", "c2", "e5")), "pads a1, a2, c1, c2 and e5")
 
     def test_a_gap_is_two_runs(self):
