@@ -52,6 +52,23 @@
   <button id="next" type="button">Next</button>
 </nav>
 <script>
+// src/context_sink.ts
+class HostContextSink {
+  bridge;
+  constructor(bridge) {
+    this.bridge = bridge;
+  }
+  tell(text) {
+    this.bridge.updateContext(text).catch(() => {});
+  }
+}
+function pickLine(label, words) {
+  return words === null ? "" : `${label} ${words}`;
+}
+function tellPick(sink, label, words) {
+  sink.tell(pickLine(label, words));
+}
+
 // src/envelope.ts
 var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var FINDING_KEYS = ["problems", "unchecked"];
@@ -81,6 +98,7 @@ class McpAppBridge {
   appInfo;
   timeoutMs;
   nextId = 1;
+  connected = false;
   pending = new Map;
   handler = () => {};
   onError = () => {};
@@ -99,8 +117,26 @@ class McpAppBridge {
       appCapabilities: {},
       protocolVersion: PROTOCOL
     });
+    this.connected = true;
     this.send({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
     return result;
+  }
+  sendMessage(text) {
+    return this.ask("ui/message", { role: "user", content: [{ type: "text", text }] });
+  }
+  updateContext(text) {
+    return this.ask("ui/update-model-context", { content: text === "" ? [] : [{ type: "text", text }] });
+  }
+  async ask(method, params) {
+    if (!this.connected)
+      return false;
+    try {
+      await this.request(method, params);
+      return true;
+    } catch (e) {
+      this.onError(e instanceof Error ? e : new Error(String(e)));
+      return false;
+    }
   }
   request(method, params) {
     const id = this.nextId++;
@@ -566,7 +602,7 @@ function fitWords(doc, words, scene) {
   if (Observer)
     new Observer(fit).observe(words);
 }
-function open(scene, doc) {
+function open(scene, doc, sink = { tell() {} }) {
   const words = byId(doc, "words");
   const mounted = mount(byId(doc, "sheet"), scene);
   const first = firstStep(scene);
@@ -578,11 +614,13 @@ function open(scene, doc) {
   const control = byId(doc, "faces");
   wireFaces(control, [...control.querySelectorAll("button")], mounted);
   const readout = byId(doc, "readout");
+  const label = readout.dataset.label ?? "";
   const picker = wirePicker(mounted, scene, {
     step: () => n,
     label: byId(doc, "sheet").dataset.pickLabel,
     changed: (picked) => {
-      readout.textContent = picked === null ? "" : `${readout.dataset.label} ${picked}`;
+      readout.textContent = pickLine(label, picked);
+      tellPick(sink, label, picked);
     }
   });
   control.addEventListener("click", () => picker.refresh());
@@ -624,13 +662,18 @@ function refuse(doc, text) {
 var bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 var sized = false;
+var sink = new HostContextSink(bridge);
+var drawn = false;
 bridge.onToolResult((result) => {
+  if (drawn)
+    sink.tell("");
+  drawn = true;
   const envelope = result.structuredContent;
   try {
     if (result.isError)
       refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
     else
-      open(sceneOf(envelope), document);
+      open(sceneOf(envelope), document, sink);
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
   }

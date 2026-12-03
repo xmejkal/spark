@@ -125,3 +125,55 @@ test("reportSize reports the content's height, not the frame's, and a smaller co
   fire();
   expect(sent[sent.length - 1].params).toEqual({ width: 401, height: 120 });
 });
+
+// P1483: the App's two messages to the host, ui/message (Tell Claude) and ui/update-model-context (the pick).
+test("sendMessage asks the host for a user message with the text, and is true when the host answers", async () => {
+  const c = await connected();
+  const sent = c.bridge.sendMessage("Picked LedRed5mm");
+  expect(c.sent[2]).toEqual({
+    jsonrpc: "2.0", id: c.sent[2].id, method: "ui/message",
+    params: { role: "user", content: [{ type: "text", text: "Picked LedRed5mm" }] },
+  });
+  c.say({ jsonrpc: "2.0", id: c.sent[2].id, result: {} });
+  expect(await sent).toBe(true);
+});
+
+test("updateContext asks the host to update the model's context with the text, and an empty text clears it", async () => {
+  const c = await connected();
+  const sent = c.bridge.updateContext("Picked LedRed5mm");
+  expect(c.sent[2]).toEqual({
+    jsonrpc: "2.0", id: c.sent[2].id, method: "ui/update-model-context",
+    params: { content: [{ type: "text", text: "Picked LedRed5mm" }] },
+  });
+  c.say({ jsonrpc: "2.0", id: c.sent[2].id, result: {} });
+  expect(await sent).toBe(true);
+  void c.bridge.updateContext("");
+  expect(c.sent[3].params).toEqual({ content: [] });
+});
+
+test("neither message goes out before connect has the host's answer", async () => {
+  const f = fake();
+  const bridge = new McpAppBridge(f.win, undefined, 50);
+  expect(await bridge.sendMessage("x")).toBe(false);
+  expect(await bridge.updateContext("x")).toBe(false);
+  expect(f.sent).toEqual([]);
+});
+
+test("a host that refuses a message gives false and an error to onError, and never throws", async () => {
+  const c = await connected();
+  const errors: Error[] = [];
+  c.bridge.onError = (e) => errors.push(e);
+  const sent = c.bridge.sendMessage("x");
+  c.say({ jsonrpc: "2.0", id: c.sent[2].id, error: { code: -32601, message: "method not found" } });
+  expect(await sent).toBe(false);
+  const told = c.bridge.updateContext("x");
+  c.say({ jsonrpc: "2.0", id: c.sent[3].id, error: { code: -32000, message: "no" } });
+  expect(await told).toBe(false);
+  expect(errors.map((e) => e.message)).toEqual(["method not found", "no"]);
+});
+
+test("a host that never answers a message times out to false, and never throws", async () => {
+  const c = await connected();
+  c.bridge.onError = () => {};
+  expect(await c.bridge.sendMessage("x")).toBe(false);
+});

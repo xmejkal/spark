@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { FakeContextSink, tellPick } from "../src/context_sink";
 import { inRadiogroup, RING, type Ring, type RingState, wirePicker } from "../src/picker";
 import { sceneOf } from "../src/scene";
 
@@ -219,5 +220,22 @@ describe("a step that hides the pick", () => {
     t.at(5);
     expect(t.picker.pick.picked).toBe("board");
     expect(t.told).toHaveLength(1);
+  });
+});
+
+describe("what Claude is told (P1483)", () => {
+  test("a pick calls the sink once with its line, a hover or a second click does not, and Back that clears it sends an empty one", () => {
+    const t = setup();
+    // the same glue as screen.ts: the picker's changed() goes to tellPick
+    const sink = new FakeContextSink();
+    const forward = () => t.told.splice(0).forEach((w) => tellPick(sink, "Picked", w));
+    t.click(t.els.get("LedRed5mm")!);
+    t.click(t.els.get("LedRed5mm")!);
+    t.hover(t.els.get("R1")!);
+    forward();
+    expect(sink.told).toEqual(["Picked " + words("LedRed5mm")]);
+    t.at(2);
+    forward();
+    expect(sink.told).toEqual(["Picked " + words("LedRed5mm"), ""]);
   });
 });

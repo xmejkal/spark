@@ -5,6 +5,7 @@
 import { wireFaces } from "./faces";
 import { firstStep, lastStep, stepFrom, stepLine, wordsAt } from "./player";
 import type { Scene } from "./scene";
+import { type ContextSink, pickLine, tellPick } from "./context_sink";
 import { inRadiogroup, wirePicker } from "./picker";
 import { mount, show } from "./viewer";
 import { WordsBox } from "./words_box";
@@ -37,8 +38,9 @@ export function fitWords(doc: Document, words: HTMLElement, scene: Scene): void 
   if (Observer) new Observer(fit).observe(words);
 }
 
-// Draw `scene` in the shell and open on its first step. Throws a SceneError when the scene cannot be drawn.
-export function open(scene: Scene, doc: Document): void {
+// Draw `scene` in the shell and open on its first step. Throws a SceneError when the scene cannot be drawn. `sink` hears each
+// pick (the dev page has no host to tell, so it hears nothing).
+export function open(scene: Scene, doc: Document, sink: ContextSink = { tell() {} }): void {
   const words = byId(doc, "words");
   const mounted = mount(byId(doc, "sheet"), scene);
   const first = firstStep(scene);
@@ -49,11 +51,13 @@ export function open(scene: Scene, doc: Document): void {
   const control = byId(doc, "faces");
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted);
   const readout = byId(doc, "readout");
+  const label = readout.dataset.label ?? "";
   const picker = wirePicker(mounted, scene, {
     step: () => n,
     label: byId(doc, "sheet").dataset.pickLabel,
     changed: (picked) => {
-      readout.textContent = picked === null ? "" : `${readout.dataset.label} ${picked}`;
+      readout.textContent = pickLine(label, picked);
+      tellPick(sink, label, picked);
     },
   });
   control.addEventListener("click", () => picker.refresh()); // a face change hides parts from a screen reader
