@@ -55,10 +55,14 @@ def drawn_part_of(record):
 #: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole}, its
 #: record, as its DrawnPart has it, and `covered`, the holes under its body besides its pins, the rail holes claimed under
 #: it after all parts too (P1237 L2).
-#: `names` is {Wokwi pin: the record's name} as (pin, name) pairs (P1482): what a person and Claude read, where `holes` is
-#: keyed by Wokwi's pins, which the planner and the Wokwi diagram keep.
 class PlacedPart(collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record covered names",
                                         defaults=(None, (), ()))):
+    """
+    Value: one component on the breadboard, as the fields above say. `names` is {Wokwi pin: the record's name} as (pin, name)
+    pairs (P1482): what a person and Claude read, where `holes` is keyed by Wokwi's pins, which the planner and the Wokwi
+    diagram keep.
+    """
+
     __slots__ = ()
 
     def name_of(self, pin):

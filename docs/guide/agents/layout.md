@@ -31,7 +31,7 @@ until that build.
 | `edits` | `[{part, pin, hole, turn, kept}]`, the layout record's part edits of the surface in its order (L3). `kept` is `true` or `false`, and `null` when the plan stopped. `[]` with no record. |
 | `join_edits` | `[{ends, holes, kept}]`, the record's join edits of the surface in its order (L4). `kept` is `true` or `false` (`false` on a perfboard, which keeps none yet), `null` when the plan stopped. `[]` with no record. The plan's `joins` hold the held join at its holes. |
 
-A pin's `step` (P1464) is the number of the first step that puts that pin in: a resistor's two legs go in together, at one step (P1503), and so carry the same step, unless a leg bound for a rail has its own step and jumper; every pin of another part has the part's step. With no such step it is `null`, never filled from the part's.
+A pin's `pin` is the record's name of it (`K`, `A`; P1482), the one `edit-layout --pin` takes; a pin the record does not name keeps Wokwi's. A pin's `step` (P1464) is the number of the first step that puts that pin in: a resistor's two legs go in together, at one step (P1503), and so carry the same step, unless a leg bound for a rail has its own step and jumper; every pin of another part has the part's step. With no such step it is `null`, never filled from the part's.
 
 With `--holes all`, a hole under a part's body has `taken_by` `{"part": ID, "body": true}` (P1237 L2); the default
 call leaves those holes out.
@@ -73,13 +73,13 @@ home folder as `~`.
 ## `layout.py edit`: keep a part or a join where you put it
 
 ```
-python3 scripts/layout.py edit --project . --part TactileButton --pin 1.l --hole 50t.e --turn 90 --dry-run --json
+python3 scripts/layout.py edit --project . --part TactileButton --pin A --hole 50t.e --turn 90 --dry-run --json
 python3 scripts/layout.py edit --project . --clear --part TactileButton --dry-run --json
 python3 scripts/layout.py edit --project . --join "board D3" "TactileButton A" --holes 20b.j 32t.c --dry-run --json
 python3 scripts/layout.py edit --project . --clear --join "board D3" "TactileButton A" --dry-run --json
 ```
 
-A move needs `--part`, `--pin` and `--hole` (`--turn` 0, 90, 180 or 270, default 0). `--clear --part` puts one part
+A move needs `--part`, `--pin` and `--hole` (`--turn` 0, 90, 180 or 270, default 0). A pin is named as the part's record names it (P1482): `K` and `A` on the LED, `A` and `B` on the button, the names the scene's `parts[].pins[].pin` and the SVG's `data-pin` carry. Wokwi's name for the same pin (`C`, `1.l`) is still read from an older layout record, and a pin the record does not name (the button's `1.r`, `2.r`) keeps Wokwi's. `pin_unknown` lists the record's names. `--clear --part` puts one part
 back in spark's place, `--clear` alone every part and join. A join move (L4) needs `--join`, the one or two `ends` of one of the plan's joins
 (a join's `ends` in the scene: `board D3` and `TactileButton A`, in either order), and `--holes`, its two holes. On a breadboard a join is a jumper:
 one hole in each of the two rows it joins, both free. `--clear --join END [END]` puts one join back. The join is held at those holes and the
@@ -96,7 +96,7 @@ the status line leaves out "the next build draws the sheet" (`SurfaceKind.rebuil
 that moves, each join found by its ends), `tell` and `written`. A move stands when the place check keeps it, it adds no problem and it moves no
 other kept part or join; `--clear` always stands. Only a move that stands is written.
 
-`tell` is one sentence for Claude, ids only, the same bytes as the text view's line: `Keep TactileButton, pin 1.l, in
+`tell` is one sentence for Claude, ids only, the same bytes as the text view's line: `Keep TactileButton, pin A, in
 hole 50t.e on breadboard, turned 90.` on a dry run, `I kept ...` after the write, `Put TactileButton back in spark's
 place on breadboard.` or `Put every part and join on breadboard back in spark's place.` for a clear, `Keep the join board D3 to
 TactileButton A in holes 20b.j and 32t.c on breadboard.` (`I kept ...` after the write) and `Put the join board D3 to TactileButton A back in spark's
@@ -182,10 +182,10 @@ stated, a resistor's legs are bent to Wokwi's span of 6 pitches, a body's size i
 `--trail-spacing close|one-free-pad|strict` (a perfboard's setting `perfboard-trail-spacing`, for this run only: nothing is written to the layout record) picks how far trails keep from another net: `strict` never lets a pad lie beside another net's trail or pin, and when it leaves a connection to a jumper a `trail_spacing` note says how many and how long the trails are (its jumper not counted). `edit-layout` takes it too and repeats it in its next steps; it plans twice, so on a perfboard it takes about 0.85 s (show-layout about 0.4 s; measured on button-light after the speed step). A breadboard refuses the flag (`bad_argument`, exit 2), never ignores it.
 A point with a supply from off the board stops the plan with `not_drawn_yet` (exit 2).
 
-A perfboard keeps a part edit (P1527): `edit-layout --surface perfboard --part TactileButton --pin 1.l --hole k20` holds the part with pin `1.l` on pad `k20`, any part
+A perfboard keeps a part edit (P1527): `edit-layout --surface perfboard --part TactileButton --pin A --hole k20` holds the part with pin `A` on pad `k20`, any part
 and a resistor too, and the planner places the rest around it and routes the trails around it: on button-light the LED goes to d14 and d15, R1 to a18 and a24, and the five
 connections are joined (four bare wires and one jumper) with the same-pins check passing. The edit goes through the one place check: a refused edit is `kept` false
-in `edits` with its own code (`hole_taken` "k20 holds TactileButton 1.l", `body_off_bounds` when its body lies off the board or within one pitch of a body kept before it,
+in `edits` with its own code (`hole_taken` "k20 holds TactileButton A", `body_off_bounds` when its body lies off the board or within one pitch of a body kept before it,
 `pin_off_hole`, `hole_unknown` (a rail hole too: its fix says a rail hole takes no pin), `pin_unknown`, `part_not_in_plan`), and first fit places the part (show-layout's exit stays 0, and its `notes` hold one entry for each edit not kept, with that code and the sentence "your layout edit is not kept, so spark placed it: ..."); `edit-layout` refuses it with that code and writes
 nothing. Edits are claimed in the record's order, before spark's own parts, so an edit loses a pad only to an earlier one. An edit that leaves no room stops the plan (`part_does_not_fit`,
 exit 1, `edits[].kept` null, no fresh plan in its place): the fix of show-layout names the kept parts ("or put one of the kept parts back in spark's place with layout.py edit --clear --part ID (kept: TactileButton)"), and

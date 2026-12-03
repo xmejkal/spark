@@ -77,8 +77,10 @@ class TheKeptMoveTest(unittest.TestCase):
         self.assertEqual(self.written.not_kept, [])
         for part in self.scene["parts"]:
             with self.subTest(part=part["id"]):
+                # P1482: the scene says the record's pin names, where breadboard.json keeps Wokwi's
+                record = {"1.l": "A", "2.l": "B", "C": "K"}
                 self.assertEqual({pin["pin"]: pin["hole"] for pin in part["pins"]},
-                                 {pin: hole.name for pin, hole in holes_of(self.project, part["id"]).items()})
+                                 {record.get(pin, pin): hole.name for pin, hole in holes_of(self.project, part["id"]).items()})
 
     def test_each_join_s_holes_are_a_connection_of_the_rebuilt_breadboard_json(self):
         drawn = {frozenset(end.split(":", 1)[1] for end in connection[:2]) for connection in diagram(self.project)["connections"]}
@@ -231,10 +233,10 @@ class TheRefusedEditsTest(unittest.TestCase):
         refused = kind.refused_edits(plan)
         self.assertEqual(list(refused), ["LedRed5mm"])
         self.assertEqual((refused["LedRed5mm"].severity, refused["LedRed5mm"].code, refused["LedRed5mm"].fix),
-                         (outcomes.PROBLEMS, "hole_taken", "pick a free hole: 50t.e holds TactileButton 1.l"))
+                         (outcomes.PROBLEMS, "hole_taken", "pick a free hole: 50t.e holds TactileButton A"))
         self.assertEqual([(note["subject"], note["code"]) for note in kind.notes(plan)], [("LedRed5mm", "hole_taken")])
         self.assertEqual(kind.notes(plan)[0]["sentence"], "LedRed5mm: your layout edit is not kept, so spark placed it: "
-                         "pick a free hole: 50t.e holds TactileButton 1.l")
+                         "pick a free hole: 50t.e holds TactileButton A")
 
     def test_a_broken_record_read_by_the_kind_could_not_run_with_its_filled_fix(self):
         project = copied("button-light")
