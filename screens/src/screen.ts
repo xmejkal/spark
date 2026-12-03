@@ -1,10 +1,12 @@
 // The one walk of both shells (the dev page and the MCP App): draw the scene, then Back, Next and the arrow keys from
-// step 1. Every step's words are the scene's; a shell writes none of its own. A shell holds the ids sheet, words, step,
-// name, back and next, and the faces control (the top row's #faces with its three buttons).
+// step 1, and the pick of a part (picker.ts). Every step's words and every part's words are the scene's; a shell writes
+// none of its own. A shell holds the ids sheet (with its data-pick-label), words, step, readout (with its data-label),
+// back and next, and the faces control (the top row's #faces with its three buttons).
 import { wireFaces } from "./faces";
 import { firstStep, lastStep, stepFrom, stepLine, wordsAt } from "./player";
 import type { Scene } from "./scene";
-import { mount, show, watch } from "./viewer";
+import { inRadiogroup, wirePicker } from "./picker";
+import { mount, show } from "./viewer";
 import { WordsBox } from "./words_box";
 
 const byId = (doc: Document, id: string): HTMLElement => doc.getElementById(id) as HTMLElement;
@@ -46,12 +48,19 @@ export function open(scene: Scene, doc: Document): void {
   words.classList.remove("refused");
   const control = byId(doc, "faces");
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted);
-  watch(mounted, scene, (record) => {
-    byId(doc, "name").textContent = record === null ? "" : JSON.stringify(record);
+  const readout = byId(doc, "readout");
+  const picker = wirePicker(mounted, scene, {
+    step: () => n,
+    label: byId(doc, "sheet").dataset.pickLabel,
+    changed: (picked) => {
+      readout.textContent = picked === null ? "" : `${readout.dataset.label} ${picked}`;
+    },
   });
+  control.addEventListener("click", () => picker.refresh()); // a face change hides parts from a screen reader
 
   function render(): void {
     show(mounted, scene, n);
+    picker.refresh();
     words.textContent = wordsAt(scene, n);
     byId(doc, "step").textContent = stepLine(n, last);
     (byId(doc, "back") as HTMLButtonElement).disabled = n === first;
@@ -65,6 +74,7 @@ export function open(scene: Scene, doc: Document): void {
   byId(doc, "back").onclick = () => go(-1);
   byId(doc, "next").onclick = () => go(1);
   doc.onkeydown = (e) => {
+    if (inRadiogroup(e.target)) return; // the arrows inside the radiogroup move the pick, not the step
     if (e.key === "ArrowLeft") go(-1);
     if (e.key === "ArrowRight") go(1);
   };

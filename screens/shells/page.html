@@ -13,6 +13,8 @@
   #words.refused { color: #b00020; }
   #sheet { width: 100%; box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
   #sheet svg { max-height: 78vh; }
+  #sheet g[role="radio"] { cursor: pointer; outline: none; }
+  #sheet g[role="radio"]:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
   [hidden] { display: none; }
   #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
   #top #step { margin: 0; }
@@ -44,8 +46,8 @@
   </div>
 </header>
 <p id="words" class="words" aria-live="polite"></p>
-<div id="sheet"></div>
-<p id="name" class="label"></p>
+<div id="sheet" data-pick-label="Pick a part"></div>
+<p id="readout" class="label" data-label="Picked" aria-live="polite"></p>
 <nav>
   <button id="back" type="button">Back</button>
   <button id="next" type="button">Next</button>

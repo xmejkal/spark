@@ -63,4 +63,15 @@ for (const name of ["app.html", "page.html"]) {
   test(`${name}: the picture sits in the canvas's box`, () => {
     expect(html).toMatch(/#sheet \{[^}]*background: #ECEAE4;[^}]*padding: 8px;[^}]*border-radius: 12px/);
   });
+  // P1483: the pick's words that the shell holds, and the order a Tab walks.
+  test(`${name}: the picture names its radiogroup, and a polite readout with its label follows it, before Back and Next`, () => {
+    expect(html).toMatch(/<div id="sheet" data-pick-label="Pick a part">/);
+    expect(html).toMatch(/<p id="readout"[^>]* data-label="Picked" aria-live="polite">/);
+    expect(html.indexOf('id="sheet"')).toBeLessThan(html.indexOf('id="readout"'));
+    expect(html.indexOf('id="readout"')).toBeLessThan(html.indexOf('id="back"'));
+  });
+  test(`${name}: a focused part shows the teal outline, and the page's other live region is the step's words`, () => {
+    expect(html).toMatch(/#sheet g\[role="radio"\]:focus-visible \{ outline: 2px solid #0F766E; outline-offset: 2px; \}/);
+    expect(html.match(/aria-live="polite"/g)).toHaveLength(2);
+  });
 }
