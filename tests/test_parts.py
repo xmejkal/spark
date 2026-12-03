@@ -807,6 +807,7 @@ class TheShippedLibraryTest(unittest.TestCase):
                                 "does nothing at all" % part_id)
 
     def test_a_board_of_holes_does_something_by_carrying_parts_and_no_other_kind_is_exempt(self):
+        self.assertTrue(does_something_for_the_board({"id": "a-sensor", "kind": "sensor", "needs": [{"signal": "OUT"}]}))
         self.assertTrue(does_something_for_the_board({"id": "a-board", "kind": "perfboard", "needs": []}))
         self.assertFalse(does_something_for_the_board({"id": "a-sensor", "kind": "sensor", "needs": []}))
 
