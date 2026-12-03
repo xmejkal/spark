@@ -170,7 +170,7 @@ build draws the sheet from it (a perfboard has no sheet: show-layout is all that
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
 holes move, each join by its ends), tell (one sentence for Claude, or null when nothing stands) and written. A move stands when the
 place check keeps it, it adds no difference and it moves no other kept part or join; --clear always stands. --svg adds the picture to
-data.scene (20 to 124 KB), drawn from the plan after the edit, or as it stands when the edit is refused; spark's MCP server sets it for its viewer. To see the layout, run
+data.scene (20 to 124 KB), drawn from the plan after the edit, or as it stands when the place check refuses the edit (an edit refused before any plan has no picture); spark's MCP server sets it on the preview tool, never a model. To see the layout, run
 layout.py show."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
                  Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
@@ -185,7 +185,7 @@ layout.py show."""
                           nargs="+", metavar="HOLE"),
                  Argument(("--clear",), "clear", bool, "put --part or --join, or every part and join, back in spark's place"),
                  Argument(("--dry-run",), "dry_run", bool, "check the edit and write nothing; its next is the write"),
-                 Argument(("--svg",), "svg", bool, "add the picture of the surface after the edit (of the plan as it stands, when the edit is refused) to data.scene, with its view_box"),
+                 Argument(("--svg",), "svg", bool, "add the picture of the surface after the edit (of the plan as it stands, when the place check refuses the edit) to data.scene, with its view_box"),
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)

@@ -1,6 +1,6 @@
 # The scripts, for AI agents
 
-Part of the [guide for AI agents](../agents.md). Claude Desktop (stdio) and claude.ai through a tunnel (Streamable HTTP) reach `show-layout`, `edit-layout`, `add-surface` and `make-picture` (arguments `part_id`, `family`, `parameters` as an array of `KEY=VALUE`, `maker` and `project`) through [spark's MCP server](../../../servers/mcp/README.md), not these scripts.
+Part of the [guide for AI agents](../agents.md). Claude Desktop (stdio) and claude.ai through a tunnel (Streamable HTTP) reach `show-layout`, `edit-layout`, `edit-layout-preview`, `add-surface` and `make-picture` (arguments `part_id`, `family`, `parameters` as an array of `KEY=VALUE`, `maker` and `project`) through [spark's MCP server](../../../servers/mcp/README.md), not these scripts.
 
 ## Anywhere else: the scripts
 

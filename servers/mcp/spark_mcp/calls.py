@@ -32,11 +32,11 @@ PREVIEW_PRESET = {"dry_run": True}
 PREVIEW_SAYS = "Reads only: the same run as `%s` with `dry_run` true; nothing is written."
 #: The App that draws a tool's answer, by TOOL name: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
 #: server edits both and nothing else.
-APP_FOR = {"show-layout": "ui://spark/viewer.html", "edit-layout-preview": "ui://spark/viewer.html"}
+# The preview tool has no App yet: the viewer reads only show-layout's answer (`sceneOf`), until P1575 #2238 adds it here and to APP_SAYS.
+APP_FOR = {"show-layout": "ui://spark/viewer.html"}
 #: What each App does, as a fact for Claude, by TOOL name. It is appended to the tool's description and put before the
 #: text of a call that the App drew, because Claude reads only those.
-APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps.",
-            "edit-layout-preview": "The spark viewer already shows this plan to the person, with the edit applied, drawn from the surface's own picture."}
+APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps."}
 APP_URI = APP_FOR["show-layout"]
 APP_MIME = "text/html;profile=mcp-app"
 #: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
@@ -62,10 +62,10 @@ def tool_name(op, preview=False):
 
 def policy(preview=False):
     """The McpRunPolicy of this server: the paths' mask, and `svg` set on the Operations whose tool APP_FOR draws (looked up by the
-    tool's name, kept by the Operation's), and the checkout for the fix of a relative path. A preview policy also presets `dry_run`."""
-    ops = PREVIEWED if preview else ALLOW
-    return McpRunPolicy(_privacy_of, tuple(op for op in ops if tool_name(op, preview) in APP_FOR), CHECKOUT,
-                        PREVIEW_PRESET if preview else None)
+    tool's name, kept by the Operation's) and on every PREVIEWED one, and the checkout for the fix of a relative path. A preview
+    policy also presets `dry_run`."""
+    ops = PREVIEWED if preview else tuple(op for op in ALLOW if op in APP_FOR)
+    return McpRunPolicy(_privacy_of, ops, CHECKOUT, PREVIEW_PRESET if preview else None)
 
 
 def runner(preview=False):
@@ -175,7 +175,7 @@ def result_of(name, given):
     held = _scene_of(envelope["data"]) if isinstance(envelope.get("data"), dict) else None
     drawn = (name in APP_FOR and held is not None and isinstance(held.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)
-    app = name in APP_FOR
+    app = name in APP_FOR or name in [tool_name(one, True) for one in PREVIEWED]  # the picture goes to the structured envelope only
     claude = _for_claude(envelope, app, served.registry.get(op), {} if given is None else given)
     texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(claude)]
     return texts, envelope if app else claude, envelope["status"] == outcomes.COULD_NOT_RUN
