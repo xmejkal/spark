@@ -20,7 +20,7 @@ lies in a band of at most `band` wires side by side. A jumper with no such path 
 bends, drawn
 dashed; one with none at all is not drawn, and the picture's note says so. With the member `rail-crossing` of the setting
 `breadboard-track-routing` (P1559), a run along the column of a wire's rail hole may pass over the other rail's hole in it, unless a jumper ends there;
-the default, `one-pass`, never passes over a hole. `LaneJumperRouter` is the
+`one-pass` never passes over a hole. The sheet's default is `rail-crossing`; `TrackJumperRouter()` alone is `one-pass`. `LaneJumperRouter` is the
 older way (P947), one lane per jumper across, which may cross a part.
 """
 
@@ -215,7 +215,7 @@ class TrackJumperRouter(JumperRouter):
     """Strategy: each jumper on the tracks of a TrackGrid, around every body (the module's docstring has the rules and
     the weights). `routing(...)` gives the TrackRouting of one drawing, which also counts the states its searches
     took. With `rail_crossing` a wire to a rail's hole may pass straight over the other rail's hole in its column
-    (the setting `breadboard-track-routing`, P1559); off, the one-pass way."""
+    (the setting `breadboard-track-routing`, P1559, default on); off, the one-pass way."""
 
     rail_crossing = False
 

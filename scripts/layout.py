@@ -22,7 +22,7 @@ reads the project and writes nothing. edit and add write one file, .spark/layout
 them with --dry-run first, which writes nothing, and its next is the exact write. edit moves a part (--part, --pin, --hole, --turn) or a join (--join one or two ends, --holes two holes: a jumper on a breadboard, which a perfboard does not keep yet) and --clear puts one or every one back. add puts a board of holes in the
 record as a surface (a perfboard, from its part record's id), and show --surface ID then draws it. show and edit take --trail-spacing
 (close, one-free-pad or strict) for a perfboard surface: how far its solder trails keep from another net's, for this run only; a breadboard refuses it. They take --track-routing
-(one-pass or rail-crossing) for a breadboard surface: whether a wire to a rail may pass straight over the other rail's hole, for this run's picture only (breadboard.svg and the Wokwi diagram keep the default); a perfboard refuses it.
+(rail-crossing, the default, or one-pass) for a breadboard surface: whether a wire to a rail may pass straight over the other rail's hole, for this run's picture only (the sheet follows the default); a perfboard refuses it.
 
 Exit codes: 0 the layout is planned and joins the points as the steps do (edit: the edit stands; add: the surface is kept), 1 it holds problems
 (the board has no room, the drawing joins an end differently, the place check refuses the edit, or add finds the surface id taken), 2 it could not run

@@ -200,12 +200,6 @@
                 }
               }
             }
-          },
-          "passes_over": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         }
       }

@@ -47,15 +47,5 @@ class BreadboardJsonScene:
             scene = self.maker.make(layout) if layout else None
             data["view_box"] = list(self.picture.view_box(scene)) if scene else None
             data["svg"] = self.picture.text(scene) if scene else None
-            self._passes_over(data, scene)
         return data
-
-    @staticmethod
-    def _passes_over(data, scene):
-        """Each join whose drawn wire passes straight over the holes of a rail (the rail-crossing, P1559) names them in
-        `passes_over`, so a picture can mark where; a join whose wire passes over none has no such key."""
-        over = {one.jumper.step: one.path.passes_over for one in scene.jumpers if one.path.passes_over} if scene else {}
-        for join in data["joins"] or ():
-            if join["step"] in over:
-                join["passes_over"] = list(over[join["step"]])
 # --- end MVP ---

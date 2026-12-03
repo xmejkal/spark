@@ -41,10 +41,11 @@ PART_PICTURES = picture_makers.MadePartPictures(
     part_pictures.PictogramPartPictures())
 #: The members of the setting `breadboard-track-routing` (P1559), the flag `--track-routing`: how the track router runs a wire
 #: to a rail. `one-pass` never passes over a rail's hole; `rail-crossing` lets a wire to a rail pass straight over the other
-#: rail's hole in its column. The default is `one-pass` until the PO says the other (the sheet follows the default only).
+#: rail's hole in its column. The default is `rail-crossing` (the PO, 2026-12-03); `one-pass` stays as the way back. The sheet
+#: follows the default, and the flag changes show-layout's picture for one run.
 ONE_PASS, RAIL_CROSSING = "one-pass", "rail-crossing"
 TRACK_ROUTINGS = (ONE_PASS, RAIL_CROSSING)
-DEFAULT_TRACK_ROUTING = ONE_PASS
+DEFAULT_TRACK_ROUTING = RAIL_CROSSING
 
 
 def scene_maker_for(track_routing):

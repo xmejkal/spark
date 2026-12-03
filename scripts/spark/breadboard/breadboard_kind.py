@@ -21,8 +21,8 @@ TRACK_ROUTING = "track-routing"
 #: The setting `breadboard-track-routing` (P1559), for the flag's help: what it means, and the fix of a member that is none. The
 #: sheet's files and the Wokwi diagram follow the default member only, so the flag changes show-layout's picture alone.
 TRACK_ROUTING_MEANS = ("How a wire to a rail runs on the drawn board: one-pass never passes over a rail's hole, rail-crossing lets a "
-                       "wire to a rail pass straight over the other rail's hole in its column, with fewer bends. This run's "
-                       "picture only: breadboard.svg and the Wokwi diagram keep the default until it switches.")
+                       "wire to a rail pass straight over the other rail's hole in its column, with fewer bends. The sheet "
+                       "follows the default, so this flag changes show-layout's picture for one run.")
 TRACK_ROUTING_FIX = "give --track-routing one of: %s"
 #: The stops of a plan that are the board's problems: it has no room. Any other stop is what spark could not draw.
 PROBLEM_STOPS = (drawing.NO_HOLE_LEFT, drawing.ROW_FULL)
