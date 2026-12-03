@@ -2,7 +2,6 @@
 // Enter picks, the arrows move between the parts and pick, and a ring marks the pick. The PO's look A, the artboard
 // ViewerBreadboardP1483 (2026-12-03). Which parts can be picked, and the words, are pick.ts's and Python's.
 import { Pick } from "./pick";
-import { isShown } from "./player";
 import type { Scene } from "./scene";
 import type { Mounted } from "./viewer";
 
@@ -103,8 +102,10 @@ export function wirePicker(mounted: PickerMount, scene: Scene, hooks: PickerHook
   // a part in a face that is hidden from a screen reader (the perfboard's other face) takes no focus
   const usable = (id: string): boolean => (radios.get(id) ?? []).some(({ el }) => el.closest('[aria-hidden="true"]') === null);
   const pick = new Pick(scene, usable);
-  mounted.svg.setAttribute("role", "radiogroup");
-  mounted.svg.setAttribute("aria-label", hooks.label ?? "Pick a part");
+  if (radios.size > 0) {
+    mounted.svg.setAttribute("role", "radiogroup"); // a picture with no part to pick is no group
+    mounted.svg.setAttribute("aria-label", hooks.label ?? "Pick a part");
+  }
   const words = new Map((scene.parts ?? []).map((p) => [p.id, p.words as string]));
 
   const refresh = (): void => {

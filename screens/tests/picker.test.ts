@@ -83,6 +83,9 @@ describe("the parts become one radiogroup", () => {
     expect(t.svg.attrs).toEqual({ role: "radiogroup", "aria-label": "Pick a part" });
     for (const [id, el] of t.els) expect([el.attrs.role, el.attrs["aria-label"], el.attrs["aria-checked"]]).toEqual(["radio", words(id), "false"]);
   });
+  test("a picture with no part to pick is no radiogroup", () => {
+    expect(setup([]).svg.attrs).toEqual({});
+  });
   test("a pin dot is no radio", () => {
     expect(setup().pins[0].attrs.role).toBeUndefined();
   });

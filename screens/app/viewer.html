@@ -350,10 +350,12 @@ function wireTellCopy(bar, tell, copy, told, deps) {
       deps.select();
     }
   };
-  return () => {
+  const changed = () => {
     bar.hidden = deps.line() === "";
     told.textContent = "";
   };
+  changed();
+  return changed;
 }
 
 // src/player.ts
@@ -482,8 +484,10 @@ function wirePicker(mounted, scene, hooks) {
   }
   const usable = (id) => (radios.get(id) ?? []).some(({ el }) => el.closest('[aria-hidden="true"]') === null);
   const pick = new Pick(scene, usable);
-  mounted.svg.setAttribute("role", "radiogroup");
-  mounted.svg.setAttribute("aria-label", hooks.label ?? "Pick a part");
+  if (radios.size > 0) {
+    mounted.svg.setAttribute("role", "radiogroup");
+    mounted.svg.setAttribute("aria-label", hooks.label ?? "Pick a part");
+  }
   const words = new Map((scene.parts ?? []).map((p) => [p.id, p.words]));
   const refresh = () => {
     const n = hooks.step();
@@ -673,7 +677,9 @@ function open(scene, doc, host = {}) {
         tellPick(host.sink, label, words);
     }
   });
-  control.addEventListener("click", () => picker.refresh());
+  readout.textContent = "";
+  picked();
+  control.onclick = () => picker.refresh();
   function render() {
     show(mounted, scene, n);
     picker.refresh();

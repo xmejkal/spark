@@ -76,7 +76,9 @@ export function open(scene: Scene, doc: Document, host: Host = {}): void {
       if (host.sink) tellPick(host.sink, label, words);
     },
   });
-  control.addEventListener("click", () => picker.refresh()); // a face change hides parts from a screen reader
+  readout.textContent = ""; // a new picture has no pick: no old readout, and no buttons (picked() hides the bar)
+  picked();
+  control.onclick = () => picker.refresh(); // a face change hides parts from a screen reader
 
   function render(): void {
     show(mounted, scene, n);

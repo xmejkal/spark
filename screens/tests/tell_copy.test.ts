@@ -36,6 +36,16 @@ describe("the bar shows while a part is picked", () => {
   });
 });
 
+describe("a new picture", () => {
+  test("wiring hides a bar and clears the words left over from the old picture, before any pick", () => {
+    const old = { hidden: false };
+    const told = { textContent: "Not sent, use Copy" as string | null };
+    const button = (): Button => ({ hidden: false, dataset: {}, onclick: null });
+    wireTellCopy(old, button(), button(), told, { line: () => "", write: async () => {}, select: () => {} });
+    expect([old.hidden, told.textContent]).toEqual([true, ""]);
+  });
+});
+
 describe("Tell Claude", () => {
   test("it sends the pick's line as a message", async () => {
     const t = setup();

@@ -40,8 +40,10 @@ export function wireTellCopy(
       deps.select(); // an iframe with no clipboard permission refuses
     }
   };
-  return () => {
+  const changed = (): void => {
     bar.hidden = deps.line() === "";
     told.textContent = "";
   };
+  changed(); // a new picture opens with no pick: a bar and a failure's words left from the old one go
+  return changed;
 }
