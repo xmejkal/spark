@@ -5,6 +5,7 @@ a part's body (scripts/spark/breadboard/wire_routing.py).
     python3 -m unittest tests.test_wire_routing
 """
 
+import hashlib
 import os
 import sys
 import tempfile
@@ -27,6 +28,8 @@ DATA = ROOT / "tests" / "data" / "breadboard"
 #: The walk's fixture and those of the golden sheets with a picture (the rebuild's runs as its golden only), and the
 #: wake-button, whose states P1351 measured.
 FIXTURES = ("walk-c6", "button-light-xiao", "button-light", "epaper", "wake-button")
+#: The two axes of a run, as the router names them.
+HORIZONTAL, VERTICAL = "h", "v"
 NS = {"svg": "http://www.w3.org/2000/svg"}
 #: Half the white under-stroke, in px: how far a wire reaches either side of its line.
 HALF_STROKE = wire_pills.WIRE_SIZES_PX.under_stroke / 2
@@ -43,7 +46,7 @@ def routed(fixture):
     with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
         layout = sheet._plan_layout(sheet._read_build(DATA / fixture / "requirements.json"))
     bodies = [BodyBox.of(part, layout.geometry.part(part.type)) for part in layout.parts]
-    return layout, bodies, wire_routing.TrackJumperRouter.routing(layout, _obstacles(layout, bodies))
+    return layout, bodies, wire_routing.TrackJumperRouter().routing(layout, _obstacles(layout, bodies))
 
 
 class NoTries(wire_routing.TrackWeights):
@@ -414,7 +417,7 @@ class TheFallbackTest(unittest.TestCase):
         layout, bodies, _ = routed("button-light-xiao")
         jumper = next(one for one in layout.jumpers if one.step == 5)
         wall = BodyBox(jumper.other.x - 12, jumper.other.y - 12, jumper.other.x + 12, jumper.other.y + 12)
-        routing = wire_routing.TrackJumperRouter.routing(layout, _obstacles(layout, bodies + [wall]))
+        routing = wire_routing.TrackJumperRouter().routing(layout, _obstacles(layout, bodies + [wall]))
         self.assertEqual(routing.paths[5], wire_routing.JumperPath((), 0, "no_way"))
 
         class Walled(wire_routing.JumperRouter):
@@ -492,6 +495,173 @@ class TheTrackGridTest(unittest.TestCase):
         self.assertFalse(grid.beside_a_line(grid.cell(40.4, 36.6)))
         gap = [v for v in range(grid.cell(0, 89.4)[1] + 1, grid.cell(0, 118.2)[1]) if v % 2]
         self.assertEqual(len(gap), 3)
+
+
+class TheStraightWayTest(unittest.TestCase):
+    """P1559 stage 2: a way between two holes of one column is two points, though their x differ by a float's dust."""
+
+    def test_two_holes_whose_x_differ_by_dust_are_one_straight_piece(self):
+        points = wire_routing.TrackRouting._along_the_holes([(40.4, 10.0), (40.4 + 1e-9, 60.0)], 14.0)
+        self.assertEqual(len(points), 2)
+
+    def test_two_holes_a_pixel_apart_keep_their_two_corners_on_the_first_track(self):
+        points = wire_routing.TrackRouting._along_the_holes([(40.4, 10.0), (41.4, 60.0)], 14.0)
+        self.assertEqual(points, [(40.4, 10.0), (40.4, 14.0), (41.4, 14.0), (41.4, 60.0)])
+
+
+def path_hash(routing):
+    """A hash of the points, bends and fallback of every path, as main's routing made them before P1559 stage 2."""
+    return hashlib.sha1(repr(sorted((step, path.points, path.bends, path.fallback)
+                                    for step, path in routing.paths.items())).encode()).hexdigest()[:12]
+
+
+def rail_crossing_routed(fixture):
+    """(layout, bodies, TrackRouting) of one fixture routed with the member rail-crossing."""
+    layout, bodies, _ = routed(fixture)
+    return layout, bodies, wire_routing.TrackJumperRouter(rail_crossing=True).routing(layout, _obstacles(layout, bodies))
+
+
+class TheRailCrossingTest(unittest.TestCase):
+    """P1559 stage 2: a run on the goal's column may pass over the other rail's hole (rail-crossing), on by default (the sheet's)."""
+
+    #: Each fixture: the hash of the one-pass paths (main's, measured on origin/main d8a22fbe), the bends and the dashed
+    #: wires with the member off and on, and the states the searches took with it on.
+    TABLE = {"walk-c6": ("86a62f9371f5", (54, 3), (50, 3), 134015),
+             "button-light-xiao": ("72fee7855f89", (20, 0), (18, 0), 16161),
+             "button-light": ("7e5aa4efc6a8", (20, 0), (16, 0), 12487),
+             "epaper": ("285bcba6ec54", (52, 4), (48, 4), 242696),
+             "wake-button": ("6562b17c1914", (16, 0), (12, 0), 395)}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.off = {fixture: routed(fixture) for fixture in FIXTURES}
+        cls.on = {fixture: rail_crossing_routed(fixture) for fixture in FIXTURES}
+
+    @staticmethod
+    def counted(routing):
+        return (sum(path.bends for path in routing.paths.values()), sum(1 for path in routing.paths.values() if path.fallback))
+
+    def test_off_every_path_is_main_s_byte_for_byte(self):
+        for fixture, (layout, _, routing) in self.off.items():
+            with self.subTest(fixture):
+                self.assertEqual(path_hash(routing), self.TABLE[fixture][0])
+
+    def test_the_bends_with_the_member_off_and_on(self):
+        for fixture, (_, off, on, _) in self.TABLE.items():
+            with self.subTest(fixture):
+                self.assertEqual((self.counted(self.off[fixture][2]), self.counted(self.on[fixture][2])), (off, on))
+
+    def test_the_states_rise_by_no_more_than_5_percent(self):
+        for fixture, (_, _, _, states) in self.TABLE.items():
+            with self.subTest(fixture):
+                routing = self.on[fixture][2]
+                self.assertEqual((routing.expanded, routing.cut_short), (states, 0))
+                self.assertLessEqual(routing.expanded, 1.05 * self.off[fixture][2].expanded)  # never 5% more (the XIAO's takes 20% less)
+
+    def test_the_walk_s_wire_8_runs_straight_over_the_hole_of_the_plus_rail(self):
+        layout, _, routing = self.on["walk-c6"]
+        path = routing.paths[8]
+        self.assertEqual((path.bends, len(path.points), path.fallback), (0, 2, ""))
+        self.assertEqual(self.off["walk-c6"][2].paths[8].bends, 4)
+        hole = next(hole for hole in layout.geometry.surface.holes if hole.name == "bp.7")
+        self.assertTrue(touches(path.points, BodyBox(hole.x, hole.y, hole.x, hole.y), 1))
+
+    def test_only_a_wire_to_a_rail_passes_over_a_hole_and_only_a_rail_hole(self):
+        for fixture, (layout, _, routing) in self.on.items():
+            surface = layout.geometry.surface
+            rails = {hole.name: hole.group for hole in surface.holes if hole.group in surface.rails}
+            for jumper in layout.jumpers:
+                with self.subTest(fixture=fixture, step=jumper.step):
+                    path = routing.paths[jumper.step]
+                    over = [hole for hole in surface.holes if (hole.x, hole.y) not in ((jumper.one.x, jumper.one.y), (jumper.other.x, jumper.other.y))
+                            and any(touches(piece, BodyBox(hole.x, hole.y, hole.x, hole.y), 1) for piece in pieces(path.points))]
+                    self.assertTrue(all(hole.name in rails for hole in over))
+                    ends = {rails[one.name] for one in (jumper.one, jumper.other) if one.name in rails}
+                    self.assertTrue(not over or ends)
+                    self.assertTrue(all(hole.group not in ends for hole in over))
+
+    def test_ends_listed_the_other_way_round_pass_over_the_hole_all_the_same(self):
+        # a moved wire keeps its end order (kept_moves), so a wire listed rail-first must route as one listed rail-last
+        layout, bodies, _ = self.off["walk-c6"]
+        swapped = [one._replace(one=one.other, other=one.one) if one.step == 8 else one for one in layout.jumpers]
+        layout = layout._replace(jumpers=swapped)
+        routing = wire_routing.TrackJumperRouter(rail_crossing=True).routing(layout, _obstacles(layout, bodies))
+        self.assertEqual((routing.paths[8].bends, len(routing.paths[8].points)), (0, 2))
+
+    def test_with_the_member_on_every_wire_keeps_the_rules(self):
+        for fixture, (layout, bodies, routing) in self.on.items():
+            for jumper in layout.jumpers:
+                path = routing.paths[jumper.step]
+                with self.subTest(fixture=fixture, step=jumper.step):
+                    self.assertEqual(path.bends, len(path.points) - 2)
+                    self.assertLessEqual(path.bends, 8 if path.fallback else 4)
+                    touched = [piece for piece in pieces(trimmed(path.points, 4.8)) for box in bodies if touches(piece, box, HALF_STROKE)]
+                    self.assertEqual(touched, [])
+                    holes = [(hole.x, hole.y) for hole in layout.geometry.surface.holes if hole.group not in layout.geometry.surface.rails
+                             and (hole.x, hole.y) not in ((jumper.one.x, jumper.one.y), (jumper.other.x, jumper.other.y))]
+                    self.assertEqual([hole for piece in pieces(path.points) for hole in holes if touches(piece, BodyBox(*hole, *hole), 1)], [])
+                    if not path.fallback:
+                        ends = [(hole.x, hole.y) for other in layout.jumpers if other.step != jumper.step for hole in (other.one, other.other)]
+                        self.assertEqual([end for piece in pieces(path.points) for end in ends if wire_routing.is_beside_an_end(piece, end)], [])
+            drawn = [(step, piece) for step, path in routing.paths.items() for piece in pieces(path.points)]
+            self.assertEqual([(a, b) for index, (a, one) in enumerate(drawn) for b, other in drawn[index + 1:]
+                              if a != b and _overlap(one, other) > 0.01], [], fixture)
+
+    def test_a_wire_that_touches_no_rail_keeps_its_bends_with_the_member_on(self):
+        def shape(path):
+            return path.bends, path.fallback
+
+        # a tie in the search may move such a wire (the XIAO's wire 5), but never to more bends or a dash
+        for fixture, (layout, _, routing) in self.on.items():
+            rails = {hole.name for hole in layout.geometry.surface.holes if hole.group in layout.geometry.surface.rails}
+            for jumper in layout.jumpers:
+                if rails & {jumper.one.name, jumper.other.name}:
+                    continue
+                with self.subTest(fixture=fixture, step=jumper.step):
+                    self.assertEqual(shape(routing.paths[jumper.step]), shape(self.off[fixture][2].paths[jumper.step]))
+
+    def open_cell(self, rail_crossing=True, held=False):
+        """(routing, the cell of the walk's bp.7, wire 8's search): the walk with wire 8 to bn.7, a wire 99 that ends on bp.7
+        when `held`, no wire taken."""
+        layout, bodies, _ = self.off["walk-c6"]
+        if held:
+            one = next(hole for hole in layout.geometry.surface.holes if hole.name == "bp.7")
+            other = next(hole for hole in layout.geometry.surface.holes if hole.name == "1t.a")
+            layout = layout._replace(jumpers=layout.jumpers + [layout.jumpers[0]._replace(one=one, other=other, step=99)])
+        routing = wire_routing.TrackRouting(layout, _obstacles(layout, bodies), NoTries(), rail_crossing=rail_crossing)
+        jumper = next(one for one in layout.jumpers if one.step == 8)
+        over = routing.grid.cell(*next((hole.x, hole.y) for hole in layout.geometry.surface.holes if hole.name == "bp.7"))
+        return routing, over, routing._of(jumper, 4, False)
+
+    def test_open_lets_a_vertical_run_on_the_goal_s_column_pass_over_the_other_rail_s_hole(self):
+        routing, over, search = self.open_cell()
+        self.assertEqual(over[0], search.goal[0])
+        self.assertTrue(routing._open(over, VERTICAL, search))
+
+    def test_open_refuses_the_hole_when_another_wire_ends_on_it(self):
+        routing, over, search = self.open_cell(held=True)
+        self.assertFalse(routing._open(over, VERTICAL, search))
+
+    def test_open_refuses_the_hole_with_the_member_off(self):
+        routing, over, search = self.open_cell(rail_crossing=False)
+        self.assertFalse(routing._open(over, VERTICAL, search))
+
+    def test_open_refuses_the_hole_to_a_run_across(self):
+        routing, over, search = self.open_cell()
+        self.assertFalse(routing._open(over, HORIZONTAL, search))
+
+    def test_open_refuses_a_hole_off_the_goal_s_column(self):
+        routing, over, search = self.open_cell()
+        self.assertFalse(routing._open((over[0] + 2, over[1]), VERTICAL, search))
+
+    def test_open_refuses_a_hole_of_the_goal_s_own_rail(self):
+        routing, _, search = self.open_cell()
+        self.assertEqual(routing.grid.rail_holes[search.goal].group, "bn")
+        self.assertFalse(routing._open(search.goal, VERTICAL, search))
+
+    def test_open_refuses_a_rail_hole_when_the_goal_is_no_rail_hole(self):
+        routing, over, search = self.open_cell()
+        self.assertFalse(routing._open(over, VERTICAL, search._replace(goal=search.start)))
 
 
 if __name__ == "__main__":

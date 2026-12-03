@@ -27,6 +27,7 @@ from spark.breadboard import part_pictures
 from spark.breadboard import part_shape
 from spark.breadboard import picture_makers
 from spark.breadboard import svg_diagram
+from spark.breadboard import wire_routing
 from spark.breadboard import wiring_steps
 from spark.breadboard import wokwi_diagram
 
@@ -38,9 +39,25 @@ JUMPER_COLORS = wiring_steps.JumperColors()
 PART_PICTURES = picture_makers.MadePartPictures(
     picture_makers.PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS),
     part_pictures.PictogramPartPictures())
+#: The members of the setting `breadboard-track-routing` (P1559), the flag `--track-routing`: how the track router runs a wire
+#: to a rail. `one-pass` never passes over a rail's hole; `rail-crossing` lets a wire to a rail pass straight over the other
+#: rail's hole in its column. The default is `rail-crossing` (the PO, 2026-12-03); `one-pass` stays as the way back. The sheet
+#: follows the default, and the flag changes show-layout's picture for one run.
+ONE_PASS, RAIL_CROSSING = "one-pass", "rail-crossing"
+TRACK_ROUTINGS = (ONE_PASS, RAIL_CROSSING)
+DEFAULT_TRACK_ROUTING = RAIL_CROSSING
+
+
+def scene_maker_for(track_routing):
+    """The one maker of the scene for a member of `breadboard-track-routing`: the sheet's `SCENE_MAKER` is the default's, and
+    show-layout's kind makes the other the same way, so no two builds of a maker differ."""
+    return breadboard_scene.BreadboardSceneMaker(
+        JUMPER_COLORS, router=wire_routing.TrackJumperRouter(rail_crossing=track_routing == RAIL_CROSSING), pictures=PART_PICTURES)
+
+
 #: What makes the scene of the planned layout, once, before any drawing (P969): the colors above, the track router and
 #: the build's part pictures. Another router is another maker here, and no renderer changes.
-SCENE_MAKER = breadboard_scene.BreadboardSceneMaker(JUMPER_COLORS, pictures=PART_PICTURES)
+SCENE_MAKER = scene_maker_for(DEFAULT_TRACK_ROUTING)
 #: The drawings written beside the sheet, in order: each a renderer of the one scene of the planned layout (P270,
 #: P969). A new drawing is a new entry here, and nothing else changes.
 DRAWING_RENDERERS = (wokwi_diagram.WokwiBreadboardDiagram(), svg_diagram.SvgBreadboardDiagram())

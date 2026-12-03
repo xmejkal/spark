@@ -98,6 +98,10 @@ After you move a part in Wokwi and before the next build, this shows the moved p
 
 --trail-spacing (a perfboard's setting, for this run only: nothing is written to the layout record) picks how far the solder trails keep from another net's trail and pins: close, one-free-pad (the default) or strict, which never lets one lie beside and may leave an insulated wire; a breadboard refuses it.
 
+--track-routing (a breadboard's setting, for this run only) picks how a wire to a rail runs in the picture: rail-crossing (the default), which lets a wire to a rail pass
+straight over the other rail's hole in its column, with fewer bends, or one-pass, which never passes over a hole. The sheet follows the default (breadboard.svg, the Wokwi diagram), so one-pass
+draws a picture that differs from breadboard.svg. A perfboard refuses it.
+
 --holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 124 KB), and its view_box. A call for
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
 
