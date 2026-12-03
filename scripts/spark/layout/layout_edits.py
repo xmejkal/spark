@@ -7,6 +7,8 @@ one hole at one turn. The library reads the record and gives its text; the top w
     read_layout_edits(folder, known_kinds)  ->  LayoutEdits  ->  .parts_of(surface), .joins_of(surface), .with_part(...), .with_join(...), .without(...), .text()
     claim_part_edits(edits, ledger, footprints, check_of, on_claim)  ->  ({part: PlaceHoles}, {part: NotHereResult})
     EditKeepingPartPlacement(placement, edits, rules)  a Strategy of where one part goes: each part edit first, the rest by `placement`
+    EditKeepingJoinRouter(router, edits, rules)  a Strategy of the plan's joins: each join edit held first, the rest by `router`, a join that
+                                                 ends in a held hole routed round it
     refused_findings(edits, refused)  ->  {subject: Finding} of each part or join edit a plan did not keep
     scene_edits(part_edits, refused, stopped)  ->  the scene's `edits`
 """
@@ -20,8 +22,9 @@ from spark.core.errors import SparkError
 from spark.core.outcomes import PROBLEMS
 from spark.core.result import Finding
 from spark.layout.footprint import TURNS
-from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, join_subject, HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN, LAYOUT_RECORD_NEWER,
+from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, JOIN_NOT_IN_PLAN, join_subject, HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN, LAYOUT_RECORD_NEWER,
                                        LAYOUT_RECORD_UNREADABLE, PART_NOT_IN_PLAN, PIN_UNKNOWN)
+from spark.layout.joins import JoinRouter
 from spark.layout.placement import NotHereResult, PartPlacement, Place, check_place, claim_place
 
 # --- MVP ---
@@ -316,15 +319,85 @@ class EditKeepingPartPlacement(PartPlacement):
         return kept if kept is not None else self.placement.place(part_id, drawn, ledger, after, pinned)
 
 
+class JoinEditRules:
+    """
+    Strategy (P1237 L4): what a kind adds to keeping join edits, the two things `EditKeepingJoinRouter` asks of it, and
+    `matches`, which compares the ends of an edit and of a wanted join as sets (a kind may say otherwise).
+    `hold(edit, join, ledger)` gives the wanted `join` through the holes of `edit`, claimed in `ledger`, or a
+    NotHereResult with its Code and facts when the kind refuses it (nothing is claimed then).
+    `reroute(join, held, ledger)` gives `join` with each hole whose name is in `held` replaced by a free hole of the same
+    group, claimed in `ledger`, or raises a LayoutError when its group has none.
+    """
+
+    def matches(self, edit, join):
+        return edit.is_of(join.ends)
+
+    def hold(self, edit, join, ledger):
+        raise NotImplementedError
+
+    def reroute(self, join, held, ledger):
+        raise NotImplementedError
+
+
+class EditKeepingJoinRouter(JoinRouter):
+    """
+    Strategy (a Decorator of `router`, P1237 L4): each join with a layout edit held through the edit's holes when the kind's
+    rules hold it, else what `router` gives. Built for one plan: `route` works in four steps, in this order.
+    1. Each edit, in the record's order, takes the first wanted join of its ends that no edit holds: with none, the plan has
+       no such join (join_not_in_plan); a hole the surface lacks is hole_unknown; else `rules.hold`, which claims its holes.
+    2. `router` routes the wanted joins that no edit holds, in a ledger that holds the held holes.
+    3. The answer's holes that the ledger lacks are claimed, so no join takes a hole twice.
+    4. Each join of the answer that ends in a held hole is rerouted (`rules.reroute`) to a free hole of the same group.
+    The answer is in `wanted`'s order, a held join where its wanted one was. `refused` is {edit subject: NotHereResult} for each
+    edit the plan did not keep. `rules` is the kind's `JoinEditRules`.
+    """
+
+    def __init__(self, router, edits, rules):
+        self.router, self.edits, self.rules = router, tuple(edits), rules
+        self.refused = {}
+
+    def route(self, wanted, ledger):
+        held, rest = self._hold_edits(list(wanted), ledger)
+        routed = list(self.router.route([join for index, join in rest], ledger))
+        taken = {hole.name for join in held.values() for hole in join.holes}
+        for join in routed:
+            for hole in join.holes:
+                if ledger.is_free(hole):
+                    ledger.claim(hole, join_subject(join.ends))
+        routed = [self.rules.reroute(join, taken, ledger) if taken & {hole.name for hole in join.holes} else join for join in routed]
+        fresh = iter(routed)
+        answer = [held[index] if index in held else next(fresh, None) for index in range(len(wanted))]
+        return [join for join in answer if join is not None] + list(fresh)
+
+    def _hold_edits(self, wanted, ledger):
+        """({index in wanted: the held join}, [(index, join)] of the wanted joins no edit holds)."""
+        held, names = {}, {hole.name for hole in ledger.surface.holes}
+        for edit in self.edits:
+            index = next((i for i, join in enumerate(wanted) if i not in held and self.rules.matches(edit, join)), None)
+            unknown = next((name for name in edit.holes if name not in names), None)
+            if index is None:
+                self.refused[edit.subject] = NotHereResult(JOIN_NOT_IN_PLAN, {
+                    "ends": edit.subject, "joins": ", ".join(join_subject(join.ends) for join in wanted)})
+            elif unknown is not None:
+                self.refused[edit.subject] = NotHereResult(HOLE_UNKNOWN, {"hole": unknown, "holes": ledger.surface.hole_words})
+            else:
+                found = self.rules.hold(edit, wanted[index], ledger)
+                if isinstance(found, NotHereResult):
+                    self.refused[edit.subject] = found
+                else:
+                    held[index] = found
+        return held, [(index, join) for index, join in enumerate(wanted) if index not in held]
+
+
 def refused_findings(edits, refused):
-    """{part: Finding}, a problem, in the record's order, for each of `edits` that `refused` ({part: NotHereResult}) holds:
-    its Code, `EDIT_NOT_KEPT_MESSAGE` filled with the reason's fix, and that fix."""
+    """{subject: Finding}, a problem, in the record's order, for each of `edits` (part and join edits) that `refused`
+    ({subject: NotHereResult}) holds: its Code, `EDIT_NOT_KEPT_MESSAGE` filled with the reason's fix, and that fix."""
     found = {}
     for edit in edits:
-        why = refused.get(edit.part)
+        why = refused.get(edit.subject)
         if why is not None:
             fix = why.code.fix % why.facts
-            found[edit.part] = Finding.of(PROBLEMS, edit.part, why.code, EDIT_NOT_KEPT_MESSAGE % fix, fix)
+            found[edit.subject] = Finding.of(PROBLEMS, edit.subject, why.code, EDIT_NOT_KEPT_MESSAGE % fix, fix)
     return found
 
 

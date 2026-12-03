@@ -56,7 +56,7 @@ def edit_findings(edits, refused, default_code=None):
     found = refused_findings(edits, refused)
     if not default_code:
         return found
-    return {edit.part: found.get(edit.part) or Finding.of(PROBLEMS, edit.part, default_code, MESSAGES[default_code], EDIT_NO_ROOM_FIX)
+    return {edit.subject: found.get(edit.subject) or Finding.of(PROBLEMS, edit.subject, default_code, MESSAGES[default_code], EDIT_NO_ROOM_FIX)
             for edit in edits}
 
 

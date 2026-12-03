@@ -21,10 +21,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.core.errors import SparkError  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
-from spark.layout.layout_codes import HOLE_TAKEN  # noqa: E402
-from spark.layout.layout_edits import (EditKeepingPartPlacement, JoinEdit, LayoutEdits, LayoutRecordError, PartEdit,  # noqa: E402
+from spark.layout.layout_codes import HOLE_TAKEN, JOIN_NOT_IN_PLAN  # noqa: E402
+from spark.layout.layout_edits import (EditKeepingJoinRouter, EditKeepingPartPlacement, JoinEdit, JoinEditRules, LayoutEdits, LayoutRecordError, PartEdit,  # noqa: E402
                                        PartEditRules, PlanFootprints, claim_part_edits, read_layout_edits,
                                        refused_findings, scene_edits)
+from spark.layout.joins import Join, JoinRouter  # noqa: E402
 from spark.layout.placement import NotHereResult, PartPlacement, PlaceRules  # noqa: E402
 from spark.layout.surface import HoleLedger  # noqa: E402
 
@@ -169,6 +170,117 @@ class TheJoinValueTest(unittest.TestCase):
         edits = edits.with_part("breadboard", "breadboard", PartEdit("A", "1", "1.a", 0))
         self.assertEqual(edits.joins_of("breadboard"), (self.ONE,))
         self.assertEqual(edits.with_surface("breadboard", "breadboard", None).joins_of("breadboard"), ())
+
+
+class HandJoinRules(JoinEditRules):
+    """A kind's rules on the hand surface: a join is held when its holes are free, each of the group it joins; a reroute takes
+    the first free hole of the replaced hole's group."""
+
+    def hold(self, edit, join, ledger):
+        holes = {hole.name: hole for hole in ledger.surface.holes}
+        taken = next((name for name in edit.holes if name in ledger.taken), None)
+        if taken:
+            return NotHereResult("hole_taken", {"hole": taken, "by": ledger.taken[taken]})
+        found = tuple(holes[name] for name in edit.holes)
+        for hole in found:
+            ledger.claim(hole, edit.subject)
+        return join._replace(holes=found)
+
+    def reroute(self, join, held, ledger):
+        moved = []
+        for hole in join.holes:
+            if hole.name in held:
+                hole = next(one for one in ledger.surface.holes if one.group == hole.group and ledger.is_free(one))
+                ledger.claim(hole, "rerouted")
+            moved.append(hole)
+        return join._replace(holes=tuple(moved))
+
+
+class AsPlanned(JoinRouter):
+    """The step router: the wanted joins as they are, claiming nothing, and what its ledger held when it was asked."""
+
+    def __init__(self):
+        self.asked, self.seen = [], []
+
+    def route(self, wanted, ledger):
+        self.asked.append([join.ends for join in wanted])
+        self.seen.append(dict(ledger.taken))
+        return wanted
+
+
+class TheJoinRouterTest(unittest.TestCase):
+    """P1237 L4: `EditKeepingJoinRouter` holds each join edit first, hands the other joins on, and routes round the held holes."""
+
+    def setUp(self):
+        self.ledger = HoleLedger(hand_surface())
+        holes = {hole.name: hole for hole in self.ledger.surface.holes}
+        self.holes = holes
+        self.wanted = [Join("jumper", (holes["1.a"], holes["2.a"]), ("board D3", "Btn A")),
+                       Join("jumper", (holes["3.a"], holes["4.a"]), ("board D4", "Led A")),
+                       Join("jumper", (holes["5.a"], holes["2.b"]), ("board GND", "Btn B"))]
+
+    def route(self, *edits):
+        router = EditKeepingJoinRouter(AsPlanned(), edits, HandJoinRules())
+        return router, router.route(self.wanted, self.ledger)
+
+    def names(self, answer):
+        return [[hole.name for hole in join.holes] for join in answer]
+
+    def test_with_no_edit_the_wrapped_router_gets_every_join_and_its_answer_stands(self):
+        router, answer = self.route()
+        self.assertEqual((answer, router.refused, router.router.asked), (self.wanted, {}, [[one.ends for one in self.wanted]]))
+
+    def test_an_edit_holds_its_join_in_the_edit_s_holes_in_the_wanted_order(self):
+        router, answer = self.route(JoinEdit(("Led A", "board D4"), ("3.b", "4.b")))
+        self.assertEqual(self.names(answer), [["1.a", "2.a"], ["3.b", "4.b"], ["5.a", "2.b"]])
+        self.assertEqual([join.ends for join in answer], [join.ends for join in self.wanted])
+        self.assertEqual(router.refused, {})
+
+    def test_the_wrapped_router_gets_the_other_joins_and_the_held_holes_claimed(self):
+        # the order is hold, the wrapped router: no hole in two joins rests on it
+        router, _ = self.route(JoinEdit(("board D4", "Led A"), ("3.b", "4.b")))
+        self.assertEqual(router.router.asked, [[("board D3", "Btn A"), ("board GND", "Btn B")]])
+        self.assertEqual(router.router.seen, [{"3.b": "board D4 to Led A", "4.b": "board D4 to Led A"}])
+
+    def test_a_join_that_ends_in_a_held_hole_is_routed_round_it_and_no_hole_is_in_two_joins(self):
+        router, answer = self.route(JoinEdit(("board D4", "Led A"), ("1.a", "4.b")))
+        names = [name for holes in self.names(answer) for name in holes]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(self.names(answer)[0][1], "2.a")
+        self.assertNotEqual(self.names(answer)[0][0], "1.a")
+        self.assertEqual(self.holes["1.a"].group, [hole for hole in answer[0].holes][0].group)
+        self.assertTrue(all(not self.ledger.is_free(hole) for join in answer for hole in join.holes))
+
+    def test_ends_no_join_has_are_refused_as_join_not_in_plan_with_the_joins_named(self):
+        router, answer = self.route(JoinEdit(("board D9", "Fan"), ("1.b", "2.c")))
+        self.assertEqual(router.refused, {"board D9 to Fan": NotHereResult(
+            "join_not_in_plan", {"ends": "board D9 to Fan", "joins": "board D3 to Btn A, board D4 to Led A, board GND to Btn B"})})
+        self.assertEqual(answer, self.wanted)
+
+    def test_a_hole_the_surface_lacks_is_refused_as_hole_unknown(self):
+        router, answer = self.route(JoinEdit(("board D3", "Btn A"), ("1.b", "99.z")))
+        self.assertEqual(router.refused["board D3 to Btn A"], NotHereResult("hole_unknown", {"hole": "99.z", "holes": hand_surface().hole_words}))
+        self.assertEqual(answer, self.wanted)
+
+    def test_a_kind_s_refusal_holds_nothing_and_the_join_stays_as_planned(self):
+        self.ledger.claim(self.holes["3.a"], "a pin")
+        router, answer = self.route(JoinEdit(("board D3", "Btn A"), ("1.b", "3.a")))
+        self.assertEqual(router.refused["board D3 to Btn A"], NotHereResult("hole_taken", {"hole": "3.a", "by": "a pin"}))
+        self.assertNotIn("1.b", self.ledger.taken)
+        self.assertEqual(answer, self.wanted)
+
+    def test_two_edits_of_the_same_ends_hold_one_join_each_in_order(self):
+        # the second edit of the same ends finds the first wanted join held and takes no other
+        self.wanted[1] = self.wanted[1]._replace(ends=("board D3", "Btn A"))
+        router, answer = self.route(JoinEdit(("board D3", "Btn A"), ("1.b", "2.b")), JoinEdit(("Btn A", "board D3"), ("3.b", "4.b")))
+        self.assertEqual(self.names(answer)[:2], [["1.b", "2.b"], ["3.b", "4.b"]])
+
+    def test_refused_findings_are_by_subject_with_the_reason_s_fix(self):
+        edits = (JoinEdit(("board D9", "Fan"), ("1.b", "2.c")), PartEdit("Btn", "1", "1.a", 0))
+        found = refused_findings(edits, {"board D9 to Fan": NotHereResult(JOIN_NOT_IN_PLAN, {"ends": "x", "joins": "a, b"})})
+        self.assertEqual(list(found), ["board D9 to Fan"])
+        self.assertEqual(found["board D9 to Fan"].code, "join_not_in_plan")
+        self.assertIn("pick the ends of one of the plan's joins: a, b", found["board D9 to Fan"].fix)
 
 
 class TheEditsValueTest(unittest.TestCase):
