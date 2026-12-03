@@ -6,7 +6,6 @@ Wokwi), and gives the scene through `BreadboardJsonScene`. `show-layout` reaches
 
 from pathlib import Path
 
-from spark.breadboard import breadboard_codes
 from spark.breadboard import drawing
 from spark.breadboard import planned_layout
 from spark.breadboard.breadboard_json_scene import BREADBOARD, BreadboardJsonScene
@@ -19,6 +18,12 @@ from spark.layout.surface_kind import Rebuild, Setting, SurfaceKind
 # --- MVP ---
 #: The name of the setting `breadboard-track-routing` as the flag `--track-routing` and `chosen` give it.
 TRACK_ROUTING = "track-routing"
+#: The setting `breadboard-track-routing` (P1559), for the flag's help: what it means, and the fix of a member that is none. The
+#: sheet's files and the Wokwi diagram follow the default member only, so the flag changes show-layout's picture alone.
+TRACK_ROUTING_MEANS = ("How a wire to a rail runs on the drawn board: one-pass never passes over a rail's hole, rail-crossing lets a "
+                       "wire to a rail pass straight over the other rail's hole in its column, with fewer bends. This run's "
+                       "picture only: breadboard.svg and the Wokwi diagram keep the default until it switches.")
+TRACK_ROUTING_FIX = "give --track-routing one of: %s"
 #: The stops of a plan that are the board's problems: it has no room. Any other stop is what spark could not draw.
 PROBLEM_STOPS = (drawing.NO_HOLE_LEFT, drawing.ROW_FULL)
 #: The fix of a plan that stopped on a code that holds none: the steps stand without a drawing.
@@ -36,7 +41,7 @@ class BreadboardSurfaceKind(SurfaceKind):
 
     name = BREADBOARD
     settings = (Setting(TRACK_ROUTING, planned_layout.TRACK_ROUTINGS, planned_layout.DEFAULT_TRACK_ROUTING,
-                        breadboard_codes.TRACK_ROUTING_MEANS),)
+                        TRACK_ROUTING_MEANS),)
 
     def __init__(self, json_scene=None):
         self.json_scene = json_scene or BreadboardJsonScene()
@@ -49,7 +54,7 @@ class BreadboardSurfaceKind(SurfaceKind):
         member = chosen[TRACK_ROUTING]
         if member not in planned_layout.TRACK_ROUTINGS:
             raise SparkError("%s is no track routing", member, code=BAD_ARGUMENT,
-                             fix=breadboard_codes.TRACK_ROUTING_FIX % ", ".join(planned_layout.TRACK_ROUTINGS))
+                             fix=TRACK_ROUTING_FIX % ", ".join(planned_layout.TRACK_ROUTINGS))
         return BreadboardSurfaceKind(BreadboardJsonScene(maker=planned_layout.scene_maker_for(member)))
 
     def read(self, project, surface):
