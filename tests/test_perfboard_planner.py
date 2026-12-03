@@ -11,6 +11,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -22,7 +23,7 @@ from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.layout_codes import LayoutError  # noqa: E402
 from spark.layout.placement import NotHereResult, Place, PlaceHoles  # noqa: E402
-from spark.perfboard.perfboard_steps import PerfboardSteps  # noqa: E402
+from spark.perfboard.perfboard_steps import PerfboardSteps, name_pads  # noqa: E402
 from spark.perfboard.perfboard_planner import BODY_GAP_PX, BodiesApart, BodyOnBoard, PerfboardPlanner  # noqa: E402
 from spark.perfboard.perfboard_surface import PITCH_PX, PerfboardSurfaceMaker  # noqa: E402
 
@@ -179,6 +180,35 @@ class ThePlannerTest(unittest.TestCase):
         self.assertEqual(stopped.exception.code, "no_pin_position")
 
 
+class NamePadsTest(unittest.TestCase):
+    """The words of a list of pads (P1529): runs of three or more, the rest by name."""
+
+    @staticmethod
+    def pads(*names):
+        return [SimpleNamespace(name=name, cell=(int(name[1:]), ord(name[0]) - ord("a"))) for name in names]
+
+    def test_one_pad_says_pad_and_none_says_nothing(self):
+        self.assertEqual(name_pads(self.pads("l21")), "pad l21")
+        self.assertEqual(name_pads([]), "")
+
+    def test_a_run_and_a_single_read_as_a_list(self):
+        self.assertEqual(name_pads(self.pads("a1", "b1", "c1", "e1", "r10")), "pads a1 to c1, e1 and r10")
+        self.assertEqual(name_pads(self.pads("a1", "b1", "c1", "r10")), "pads a1 to c1 and r10")
+
+    def test_a_part_of_one_run_says_pads_for_the_run(self):
+        self.assertEqual(name_pads(self.pads("a1", "b1", "c1")), "pads a1 to c1")
+
+    def test_two_neighbours_are_named_not_run(self):
+        self.assertEqual(name_pads(self.pads("d18", "d19", "f2")), "pads d18, d19 and f2")
+        self.assertEqual(name_pads(self.pads("d18", "d19")), "pads d18 and d19")
+
+    def test_a_tie_in_pieces_goes_to_the_direction_with_fewer_runs_and_then_to_the_columns(self):
+        self.assertEqual(name_pads(self.pads("a1", "a2", "c1", "c2", "e5")), "pads a1, a2, c1, c2 and e5")
+
+    def test_a_gap_is_two_runs(self):
+        self.assertEqual(name_pads(self.pads("a1", "b1", "c1", "e1", "f1", "g1")), "pads a1 to c1 and e1 to g1")
+
+
 class TheStepsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -195,10 +225,10 @@ class TheStepsTest(unittest.TestCase):
     def test_then_one_step_per_part_in_placing_order_each_naming_its_pads(self):
         numbered = self.steps.numbered()
         self.assertEqual([step.number for step in numbered], [1, 2, 3, 4, 5])
-        self.assertEqual(numbered[2].words, "Put TactileButton on the perfboard, its pins on the pads a12, a15, c12, c15.")
-        self.assertEqual(numbered[3].words, "Put LedRed5mm on the perfboard, its pins on the pads d18, d19.")
-        self.assertEqual(numbered[4].words, "Put R1 on the perfboard, its pins on the pads a22, a28.")
-        self.assertTrue(numbered[1].words.startswith("Put board on the perfboard, its pins on the pads a1"))
+        self.assertEqual(numbered[2].words, "Put TactileButton on the perfboard, its pins on pads a12, c12, a15 and c15.")
+        self.assertEqual(numbered[3].words, "Put LedRed5mm on the perfboard, its pins on pads d18 and d19.")
+        self.assertEqual(numbered[4].words, "Put R1 on the perfboard, its pins on pads a22 and a28.")
+        self.assertEqual(numbered[1].words, "Put board on the perfboard, its pins on pads a1 to n1 and a10 to r10.")
         self.assertTrue(all(step.edge is None for step in numbered))
 
     def test_each_part_is_put_in_by_its_own_step_with_no_pin_named(self):

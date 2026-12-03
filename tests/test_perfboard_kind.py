@@ -139,7 +139,7 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(steps[0]["words"], (
             "Lay the perfboard ProtoBoard Pro - Double Sided (100x75mm) (dfrobot-fit0193) on the bench, front face up: "
             "rows a to z from the top, columns 1 to 36 from the left."))
-        self.assertEqual(steps[2]["words"], "Put TactileButton on the perfboard, its pins on the pads a12, a15, c12, c15.")
+        self.assertEqual(steps[2]["words"], "Put TactileButton on the perfboard, its pins on pads a12, c12, a15 and c15.")
         self.assertEqual([(part["id"], part["step"], {pin["step"] for pin in part["pins"]}) for part in self.data["parts"]],
                          [("board", 2, {2}), ("TactileButton", 3, {3}), ("LedRed5mm", 4, {4}), ("R1", 5, {5})])
         self.assertEqual(steps[5]["words"], "Solder a trail on the back face from pad a12 (TactileButton A) to pad d10 (board D3), "
