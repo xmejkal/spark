@@ -32,8 +32,8 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1508: a kept edit's next is the build only, which the MCP server does not serve (test_edit_layout.AWriteTest.test_its_tell_its_note_and_its_next_the_build, test_mcp_server)",
-  "find": "next=[show, build_step(project)]",
-  "replace": "next=[build_step(project)]"
+  "find": "next=[show] + ([build_step(project)] if notes else [])",
+  "replace": "next=([build_step(project)] if notes else [])"
  },
  {
   "file": "scripts/spark/core/renderers.py",

@@ -515,6 +515,10 @@ class TheKeptEditsTest(unittest.TestCase):
         self.assertEqual(plan.refused["LedRed5mm"].code, "body_off_bounds")
         self.assertEqual(plan.refused["LedRed5mm"].facts["side"], "away")
 
+    def test_an_edit_whose_body_lies_off_the_board_is_refused_with_the_way_in(self):
+        kind, plan = plan_with(PartEdit("LedRed5mm", "A", "a2", 0))
+        self.assertEqual((plan.refused["LedRed5mm"].code, plan.refused["LedRed5mm"].facts), ("body_off_bounds", {"side": "down", "why": "the board's top edge"}))
+
     def test_an_edit_whose_pins_lie_off_the_board_and_a_hole_the_board_lacks_are_refused_by_their_codes(self):
         kind, plan = plan_with(PartEdit("TactileButton", "1.l", "z36", 0), PartEdit("R1", "1", "50t.e", 0))
         self.assertEqual((plan.refused["TactileButton"].code, plan.refused["R1"].code), ("pin_off_hole", "hole_unknown"))
