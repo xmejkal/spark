@@ -11,7 +11,7 @@ import collections
 import itertools
 
 from spark.layout.joins import BARE_WIRE, BRIDGE, JUMPER, JoinRouter
-from spark.perfboard.trail_search import BreadthFirstTrailSearch, WeightedTrailSearch, distance
+from spark.perfboard.trail_search import NEIGHBOURS, BreadthFirstTrailSearch, WeightedTrailSearch, distance
 
 # --- MVP ---
 #: Value: one point of the circuit as pads: its `kind` (bridge or bare-wire, from what it carries), the pin `holes` of its ends,
@@ -30,6 +30,10 @@ OpenConnection = collections.namedtuple("OpenConnection", "point held apart")
 
 #: The orders of the points that the search tries at most. With five points or fewer, that is every order.
 ORDER_SEARCH_CAP = 120
+#: The most states the searches of one route take before no new order starts, and the best so far is kept. It counts states, never
+#: seconds, so the same input gives the same answer. Four times button-light's 50 143 (before orders reused their shared points),
+#: about 2 s on the Mac of the build: a judgement, so a project of five points or more stops there instead of taking seconds.
+SEARCH_BUDGET = 200000
 #: The most pads a trail can have (both end pads counted) and stay a solder bridge. The PO's words: a trail of up to four pads
 #: is solder only; a longer one and every power trail has a tinned wire under it.
 BRIDGE_MAX_PADS = 4
@@ -58,6 +62,11 @@ class PadNets:
 
     def __init__(self, pin_net=None, index=None):
         self.pin_net, self.index = pin_net or {}, index or {}
+        #: {cell: the nets of the pins one pitch, straight, from it}, worked out once for a route: a search asks it for each state.
+        self.beside_pins = {}
+        for (column, row), net in self.pin_net.items():
+            for dx, dy in NEIGHBOURS:
+                self.beside_pins.setdefault((column + dx, row + dy), set()).add(net)
 
     @classmethod
     def of(cls, wanted, ledger):
@@ -87,31 +96,72 @@ class JumperFallback(TrailFallback):
         return (JumperWire(JUMPER, (far[0], near[0]), (far[1], near[1])),)
 
 
+class OrderMemory:
+    """
+    Service: what one order of the points leaves for the next. Orders in the sequence of `itertools.permutations` share the
+    first points with the order before, and a point's trails depend only on the points before it, so the run of the shared
+    points is not run again: `resume(run, points)` puts the `OrderRun` where the last order stood after the points it shares
+    with `points`, and gives their number; `keep(run)` saves the run after one more point.
+    """
+
+    def __init__(self):
+        self.points, self.snapshots = (), []
+
+    def resume(self, run, points):
+        shared = 0
+        for old, new in zip(self.points, points):
+            if old is not new:
+                break
+            shared += 1
+        shared = min(shared, len(self.snapshots))
+        if shared:
+            run.restore(self.snapshots[shared - 1])
+        del self.snapshots[shared:]
+        self.points = tuple(points)
+        return shared
+
+    def keep(self, run):
+        self.snapshots.append(run.snapshot())
+
+
 class OrderRun:
     """Service: one order of the points on one copy of the ledger, each trail found by `search` (a `TrailSearch`) over `nets`
-    (`PadNets`). `run(points, beaten=None)` gives (trails, [OpenConnection]) and leaves the sum of the trails' weights in `weight`;
-    `beaten(open, weight)` says, after each point, that the order can no longer win, and then `run` gives None. `bound` is what
-    a trail may weigh: it is given to the search when the order search has a best that leaves nothing open. `trail_net` is {cell:
-    the net of the trail that took it} and `net` the net of the point now routed, which the search reads."""
+    (`PadNets`). `run(points, beaten=None, memory=None)` gives (trails, [OpenConnection]) and leaves the sum of the trails'
+    weights in `weight`; `beaten(open, weight)` says, after each point, that the order can no longer win, and then `run` gives
+    None; `memory` (an `OrderMemory`) lets it start after the points the last order shared. `bound` is what the trails of the
+    order may weigh in all: it is given to the search when the order search has a best that leaves nothing open. `trail_net`
+    is {cell: the net of the trail that took it} and `net` the net of the point now routed, which the search reads."""
 
     def __init__(self, surface, taken, search=None, nets=None, bound=None):
         self.surface, self.taken = surface, set(taken)
         self.search, self.weight = search or BreadthFirstTrailSearch(), 0
         self.nets, self.bound = nets or PadNets(), bound
         self.trail_net, self.net = {}, None
+        self.trails, self.opened = [], []
 
     def free(self, cell):
         hole = self.surface.pin_hole_at(cell)
         return hole is not None and hole.name not in self.taken
 
-    def run(self, points, beaten=None):
-        trails, opened = [], []
-        for number, point in enumerate(points):
-            self.net = self.nets.index.get(id(point), number)
-            self._point(point, trails, opened)
-            if beaten is not None and beaten(len(opened), self.weight):
+    def snapshot(self):
+        return set(self.taken), dict(self.trail_net), self.weight, list(self.trails), list(self.opened)
+
+    def restore(self, snapshot):
+        taken, trail_net, self.weight, trails, opened = snapshot
+        self.taken, self.trail_net, self.trails, self.opened = set(taken), dict(trail_net), list(trails), list(opened)
+
+    def run(self, points, beaten=None, memory=None):
+        done = memory.resume(self, points) if memory else 0
+        if done and beaten is not None and beaten(len(self.opened), self.weight):
+            return None
+        for number in range(done, len(points)):
+            self.net = self.nets.index.get(id(points[number]), number)
+            self._point(points[number], self.trails, self.opened)
+            if memory:
+                memory.keep(self)
+            if beaten is not None and beaten(len(self.opened), self.weight):
                 return None
-        return trails, opened
+        return self.trails, self.opened
 
     def _point(self, point, trails, opened):
         nodes = list(zip(point.ends, end_nodes(point)))
@@ -157,23 +207,28 @@ class PadLatticeJoinRouter(JoinRouter):
     every trail the weight 0 (`BreadthFirstTrailSearch`) so keeps the first order that leaves no connection open, else the
     first that leaves the fewest. With `prune`, an order stops once its score so far cannot be below the best, and a trail
     stops once it cannot keep the order under the best that joins everything: a score only grows, so the answer is the same
-    as without. The answer is the trails of the kept order, in its order, then what `fallback` joins for each connection it
+    as without. With `reuse` (True; a test sets it False), an order starts after the points it shares with the order before it (`OrderMemory`), which is no
+    change to the answer. The answer is the trails of the kept order, in its order, then what `fallback` joins for each connection it
     left open; the inner pads of the trails are claimed in `ledger`. `orders_tried` is the number of orders the last `route`
-    tried and `expanded` the states its searches took, which tests read; the router keeps no other state.
+    tried and `expanded` the states its searches took, which tests read; once `budget` states are taken no new order starts and the best so far is kept; the router keeps no other state.
     """
 
-    def __init__(self, fallback=None, cap=ORDER_SEARCH_CAP, search=None, prune=True):
-        self.fallback, self.cap, self.prune = fallback or TrailFallback(), cap, prune
+    def __init__(self, fallback=None, cap=ORDER_SEARCH_CAP, search=None, prune=True, budget=SEARCH_BUDGET):
+        self.fallback, self.cap, self.prune, self.budget = fallback or TrailFallback(), cap, prune, budget
+        self.reuse = True  # an order starts after the points it shares with the one before; a test sets it False
         self.search = search or WeightedTrailSearch()
         self.orders_tried = self.expanded = 0
 
     def route(self, wanted, ledger):
         best, nets, before = None, PadNets.of(wanted, ledger), self.search.expanded
+        memory = OrderMemory() if self.reuse else None
         self.orders_tried = 0
         for order in itertools.islice(itertools.permutations(wanted), self.cap):
+            if best is not None and self.search.expanded - before >= self.budget:
+                break  # the budget of states is spent: no new order starts, in every case, and the best so far is kept
             self.orders_tried += 1
             run = OrderRun(ledger.surface, ledger.taken, self.search, nets, self._bound(best))
-            found = run.run(order, self._beaten(best))
+            found = run.run(order, self._beaten(best), memory)
             if found is None:
                 continue
             trails, opened = found

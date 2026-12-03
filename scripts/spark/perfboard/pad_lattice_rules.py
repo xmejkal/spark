@@ -13,7 +13,7 @@ STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 class PadLatticeRules(SearchRules):
     """
     Strategy: the rules of one trail from the pads of one end to the pads `held`, over an `OrderRun` (`run`) that says which
-    pad is `free`, which net each laid trail's pad and each pin pad belongs to (`run.trail_net`, `run.nets.pin_net`) and the net
+    pad is `free`, which net each laid trail's pad and each pin pad belongs to (`run.trail_net`, `run.nets.beside_pins`) and the net
     of the point now routed (`run.net`). A state is (pad, the step it came by), the step None at a start pad.
 
     Hard rules: a pad that is no pad, a pin's pad or another trail's pad is never entered, as today's, and so no bare trail
@@ -26,7 +26,7 @@ class PadLatticeRules(SearchRules):
 
     def __init__(self, run, held, weights, keeps_apart=False):
         self.run, self.held, self.weights, self.keeps_apart = run, held, weights, keeps_apart
-        self.net, self.pin_net, self.trail_net = run.net, run.nets.pin_net, run.trail_net
+        self.net, self.beside_pins, self.trail_net = run.net, run.nets.beside_pins, run.trail_net
         self._nearest = {}
 
     def moves(self, state):
@@ -62,5 +62,5 @@ class PadLatticeRules(SearchRules):
 
     def is_beside_pin(self, cell):
         """True when a pad one pitch, straight, from `cell` is a pin pad of another net, or of no net."""
-        return any(self.pin_net.get((cell[0] + dx, cell[1] + dy), self.net) != self.net for dx, dy in STEPS)
+        return any(net != self.net for net in self.beside_pins.get(cell, ()))
 # --- end MVP ---

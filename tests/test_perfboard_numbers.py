@@ -52,12 +52,24 @@ class TheCountingRulesTest(unittest.TestCase):
 
 
 class TheFixtureTest(unittest.TestCase):
-    def test_todays_fixture_gives_83_13_28_and_14(self):
-        scene = json.loads((ROOT / "screens" / "tests" / "fixtures" / "button-light.perfboard.scene.json").read_text())["data"]
-        pins = {pin["hole"] for part in scene["parts"] for pin in part["pins"]}
-        numbers = TrailNumbers(scene["joins"], pins)
+    """The viewer's perfboard fixture moved once, in step 4 (P1523). The gate of step 1 stays on today's five trails, kept in the
+    small joins file, with the pins of the fixture's parts, which did not move."""
+
+    @staticmethod
+    def scene():
+        return json.loads((ROOT / "screens" / "tests" / "fixtures" / "button-light.perfboard.scene.json").read_text())["data"]
+
+    def pins(self):
+        return {pin["hole"] for part in self.scene()["parts"] for pin in part["pins"]}
+
+    def test_todays_five_trails_give_83_13_28_and_14(self):
+        numbers = TrailNumbers(TODAY, self.pins())
         self.assertEqual((numbers.length, numbers.bends, numbers.tight, numbers.beside_pin), (83, 13, 28, 14))
         self.assertEqual((numbers.rows[3]["length"], numbers.rows[3]["bends"]), (48, 8))
+
+    def test_the_fixture_holds_the_weighted_trails_of_button_light(self):
+        numbers = TrailNumbers(self.scene()["joins"], self.pins())
+        self.assertEqual((numbers.length, numbers.bends, numbers.tight, numbers.beside_pin), (83, 10, 4, 6))
 
 
 class TodaysRouterTest(unittest.TestCase):
@@ -118,9 +130,21 @@ class TheWeightedNumbersTest(unittest.TestCase):
         self.assertEqual(found, (131, 12, 0, 0, 1))
 
     def test_the_states_taken_stay_under_a_tenth_over_what_the_build_saw(self):
-        """The ceiling, a count of states, not seconds: 50 143 on button-light and 49 009 on xiao, each plus a tenth."""
-        self.assertLessEqual(self.numbers("button-light")[1].expanded, 55157)
-        self.assertLessEqual(self.numbers("button-light-xiao")[1].expanded, 53910)
+        """The ceiling, a count of states, not seconds: 35 792 on button-light and 44 362 on xiao, each plus a tenth. (Before the
+        orders reused their shared points, 50 143 and 49 009.)"""
+        self.assertLessEqual(self.numbers("button-light")[1].expanded, 39371)
+        self.assertLessEqual(self.numbers("button-light-xiao")[1].expanded, 48798)
+
+    def test_the_speed_step_changes_no_trail_the_same_five_with_and_without_reuse_and_prune(self):
+        """P1523 step 5, the exact speed step: orders that reuse their shared points and a bound that cuts what cannot win."""
+        answers = []
+        for prune, reuse in ((True, True), (True, False), (False, False)):
+            router = PadLatticeJoinRouter(JumperFallback(), prune=prune)
+            router.reuse = reuse
+            answers.append([(trail.kind, [hole.name for hole in trail.holes], trail.ends)
+                            for trail in RoutedProject("button-light", router).trails])
+        self.assertEqual(answers[0], answers[1])
+        self.assertEqual(answers[0], answers[2])
 
     def test_it_tries_24_orders_of_four_points(self):
         self.assertEqual(self.numbers("button-light")[1].orders_tried, 24)

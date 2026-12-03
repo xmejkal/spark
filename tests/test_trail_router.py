@@ -16,8 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from spark.layout.joins import BARE_WIRE, BRIDGE, JUMPER  # noqa: E402
 from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
-from spark.perfboard.trail_router import (ORDER_SEARCH_CAP, JumperFallback, OrderRun, PadLatticeJoinRouter,  # noqa: E402
-                                          PointPads, TrailFallback)
+from spark.perfboard.trail_router import (ORDER_SEARCH_CAP, SEARCH_BUDGET, JumperFallback, OrderRun,  # noqa: E402
+                                          PadLatticeJoinRouter, PointPads, TrailFallback)
 from spark.perfboard.trail_search import BreadthFirstTrailSearch, TrailSearch  # noqa: E402
 
 
@@ -282,6 +282,49 @@ class ThePruneTest(unittest.TestCase):
         plain = todays_router()
         plain.route(wanted, ledger_of(surface, *wanted))
         self.assertEqual(plain.expanded, 0)
+
+
+class TheBudgetTest(unittest.TestCase):
+    """P1523: the budget of states stops new orders, in every case, and keeps the best so far."""
+
+    def route(self, budget):
+        surface, wanted, walls = ThePruneTest.four_points()
+        router = PadLatticeJoinRouter(JumperFallback(), budget=budget)
+        answer = router.route(wanted, ledger_of(surface, *wanted, walls=walls))
+        return [(trail.kind, cells(trail), trail.ends) for trail in answer], router
+
+    def test_the_budget_is_200000_states(self):
+        self.assertEqual(SEARCH_BUDGET, 200000)
+
+    def test_a_spent_budget_stops_new_orders_after_the_first_and_keeps_the_best_so_far(self):
+        answer, router = self.route(1)
+        self.assertEqual(router.orders_tried, 1)
+        self.assertEqual(len(answer), 4)
+
+    def test_a_budget_not_spent_changes_nothing(self):
+        whole, router = self.route(SEARCH_BUDGET)
+        self.assertEqual(router.orders_tried, 24)
+        self.assertEqual(whole, self.route(10 ** 9)[0])
+
+    def test_an_order_with_a_jumper_is_stopped_by_the_budget_too(self):
+        surface = board(10, 6)
+        wanted = [point(surface, (1, 1), (8, 1), (5, 4)), point(surface, (1, 6), (3, 6), names="DEF")]
+        walls = [(4, 4), (6, 4), (5, 3), (5, 5)]
+        router = PadLatticeJoinRouter(JumperFallback(), budget=1)
+        answer = router.route(wanted, ledger_of(surface, *wanted, walls=walls))
+        self.assertEqual(router.orders_tried, 1)
+        self.assertIn(JUMPER, [trail.kind for trail in answer])
+
+    def test_with_the_prefixes_reused_the_answer_is_the_same_and_the_states_fewer(self):
+        surface, wanted, walls = ThePruneTest.four_points()
+        runs = []
+        for reuse in (True, False):
+            router = PadLatticeJoinRouter()
+            router.reuse = reuse
+            answer = router.route(wanted, ledger_of(surface, *wanted, walls=walls))
+            runs.append(([(cells(trail), trail.ends) for trail in answer], router.expanded))
+        self.assertEqual(runs[0][0], runs[1][0])
+        self.assertLess(runs[0][1], runs[1][1])
 
 
 if __name__ == "__main__":
