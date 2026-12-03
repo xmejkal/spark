@@ -1,4 +1,5 @@
   dfr0534-module               audio          library   DFRobot DFR0534 voice module
+  dfrobot-fit0193              perfboard      library   ProtoBoard Pro - Double Sided (100x75mm)
   jst-ph-2-power-inlet         connector      library   JST PH 2-pin power inlet
   l9110s-module                motor-driver   library   L9110S dual motor driver module
   led-red-5mm                  indicator      library   Kingbright L-7113ID 5 mm red LED

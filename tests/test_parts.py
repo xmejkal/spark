@@ -774,6 +774,11 @@ class TheWalksBoardTest(unittest.TestCase):
         self.assertFalse({a["gpio"] for a in placed} & {32, 33, 36, 37, 38, 39})
 
 
+def does_something_for_the_board(definition):
+    """True when the part asks the host for a pin (a need is a signal), carries a rail, or is a board of holes (kind "perfboard", P1528)."""
+    return bool(definition.get("needs") or definition.get("power") or definition.get("kind") == "perfboard")
+
+
 class TheShippedLibraryTest(unittest.TestCase):
     def test_every_part_shipped_satisfies_the_contract(self):
         for part_id in record_kind.available():
@@ -792,16 +797,18 @@ class TheShippedLibraryTest(unittest.TestCase):
         would have made the contract reject the category the library most needed.
 
         The real rule underneath is that a part must do SOMETHING: ask for a pin, or carry a
-        rail. One that does neither is inert, and would be emitted as a component nothing can
-        ever connect to.
+        rail, or be a board of holes that carries parts (P1528, kind "perfboard"). One that does
+        neither is inert, and would be emitted as a component nothing can ever connect to.
         """
         for part_id in record_kind.available():
             with self.subTest(part=part_id):
-                definition = part_records.load(part_id)
-                self.assertTrue(
-                    part_facts.signals_for([part_id]) or definition.get("power"),
-                    "%s asks the host for no pin and carries no rail, so placing it on a board "
-                    "does nothing at all" % part_id)
+                self.assertTrue(does_something_for_the_board(part_records.load(part_id)),
+                                "%s asks the host for no pin and carries no rail, so placing it on a board "
+                                "does nothing at all" % part_id)
+
+    def test_a_board_of_holes_does_something_by_carrying_parts_and_no_other_kind_is_exempt(self):
+        self.assertTrue(does_something_for_the_board({"id": "a-board", "kind": "perfboard", "needs": []}))
+        self.assertFalse(does_something_for_the_board({"id": "a-sensor", "kind": "sensor", "needs": []}))
 
     def test_the_speaker_terminal_owes_nothing_and_says_what_it_does(self):
         # C-3 (the council on PR #98): the record an amplifier's two outputs needed, so a sound need builds end to end
@@ -4105,8 +4112,8 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
         with in_store(home):
             said, _ = run_json(["--audit"])
             later, _ = run_json(["--audit", "--from", "20"])
-        self.assertEqual((len(said["data"]["owed"]), said["truncated"]["total"], said["truncated"]["next"]["argv"][:3]), (20, 25, ["--audit", "--from", "20"]))
-        self.assertEqual(([o["id"] for o in later["data"]["owed"]][:1], later["truncated"]["next"]), (["x-20"], None))
+        self.assertEqual((len(said["data"]["owed"]), said["truncated"]["total"], said["truncated"]["next"]["argv"][:3]), (20, 26, ["--audit", "--from", "20"]))  # 25 probes and the library's FIT0193 (P1528)
+        self.assertEqual(([o["id"] for o in later["data"]["owed"]][:1], later["truncated"]["next"]), (["x-19"], None))  # the library row sorts first, so the page from 20 starts one probe earlier (P1528)
 
     def test_a_drawer_file_that_is_not_json_is_could_not_run_with_the_store_s_code(self):
         home = Path(tempfile.mkdtemp())

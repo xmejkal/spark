@@ -1,4 +1,5 @@
   dfr0534-module               ok
+  dfrobot-fit0193              ok
   golden-led                   1 problem(s)
       - missing required key 'needs'
   jst-ph-2-power-inlet         ok
