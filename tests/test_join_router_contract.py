@@ -14,8 +14,10 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from spark.breadboard import drawing, kept_moves  # noqa: E402
+from spark.breadboard.kept_edits import BreadboardJoinEditRules  # noqa: E402
 from spark.layout.connected import ConnectedGroups  # noqa: E402
 from spark.layout.joins import KINDS, JoinRouter  # noqa: E402
+from spark.layout.layout_edits import EditKeepingJoinRouter, JoinEdit  # noqa: E402
 from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
 from spark.perfboard.trail_router import JumperFallback, PadLatticeJoinRouter, PointPads  # noqa: E402
 from spark.perfboard.trail_search import BreadthFirstTrailSearch  # noqa: E402
@@ -68,6 +70,11 @@ def kept(*jumpers):
     return lambda: kept_moves.KeepMovesJoinRouter(earlier(*jumpers))
 
 
+def edit_keeping(router, *edits):
+    """The breadboard's join edits (P1237 L4) held first, and `router` for the rest."""
+    return lambda: EditKeepingJoinRouter(router(), edits, BreadboardJoinEditRules())
+
+
 #: (name, make_router, make_case) of each breadboard member.
 BREADBOARD_MEMBERS = [
     ("the step jumpers as planned", drawing.StepJumperJoinRouter, breadboard_case),
@@ -75,6 +82,13 @@ BREADBOARD_MEMBERS = [
     ("kept moves, an earlier jumper on a taken hole", kept(("10t.c", "20t.b")), breadboard_case),
     ("kept moves, an earlier jumper the other way", kept(("20t.b", "10t.b")), breadboard_case),
     ("kept moves, jumpers that end in one row", kept(("20t.a", "10t.b")), crossing_case),
+    ("join edits, none, over the step jumpers", edit_keeping(drawing.StepJumperJoinRouter), breadboard_case),
+    ("join edits, a one-end jumper held, over the step jumpers",
+     edit_keeping(drawing.StepJumperJoinRouter, JoinEdit(("board D4",), ("40t.b", "30t.b"))), breadboard_case),
+    ("join edits, a jumper held in the hole of the next one, over the step jumpers",
+     edit_keeping(drawing.StepJumperJoinRouter, JoinEdit(("board D3", "R1 end 2"), ("20t.a", "10t.b"))), crossing_case),
+    ("join edits, a jumper held, over kept moves with an earlier jumper",
+     edit_keeping(kept(("10t.c", "20t.b")), JoinEdit(("board D4",), ("30t.b", "40t.b"))), breadboard_case),
 ]
 #: The perfboard's member (P1501): its wanted join is a point of any number of ends, with the contacts of its parts.
 PERFBOARD_MEMBERS = [

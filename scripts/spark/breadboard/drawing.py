@@ -73,6 +73,14 @@ class Jumper(collections.namedtuple("Jumper", "one other step route role pill_wo
     def holes(self):
         return (self.one, self.other)
 
+    def with_holes(self, holes):
+        """The jumper through two other holes, an empty `route` (its bends were for the old ones): each hole at the end of the
+        group it lies in. `ends_toward_their_runs` may have swapped the planned ends, so a hole is matched to an end by its
+        group and not by its order; two holes of one group keep the order given."""
+        first, second = holes
+        one, other = (first, second) if first.group == self.one.group else (second, first)
+        return self._replace(one=one, other=other, route=())
+
 
 #: Value: the whole drawing as holes, the `geometry` it was planned on, which the scene maker reads, and `crowded`, the id
 #: of each part placed closer to the part before it than its surface's `body_gap_columns`, since the board had no room.
