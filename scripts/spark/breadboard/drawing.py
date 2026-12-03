@@ -350,9 +350,10 @@ class BreadboardPlanner:
         self._place_resistors(seated, placed, ledger, spacing)
         self._claim_rail_holes_under_bodies(placed, ledger)
         seated_rails = self._seat_rails(seated, placed)
-        ledger.keep_legs_clear(LegsClear([BodyBox.of(part, self.geometry.part(part.type)) for part in placed.values()],
-                                         self.geometry.surface.pitch))
+        legs_clear = LegsClear([BodyBox.of(part, self.geometry.part(part.type)) for part in placed.values()], self.geometry.surface.pitch)
+        ledger.keep_legs_clear(legs_clear)
         parts_only = BreadboardHoleLedger(self.geometry.surface, ledger.taken)
+        parts_only.keep_legs_clear(legs_clear)  # a router's free hole passes over a walled one as the planner's does (P1237 L4 C-4)
         groups, jumpers = {}, []
         for number, step in numbered:
             end = step.subject

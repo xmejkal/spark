@@ -128,7 +128,7 @@
  {
   "file": "scripts/spark/breadboard/planned_layout.py",
   "name": "the build keeps no jumper",
-  "find": "BreadboardPlanner(geometry, catalog, placement, jumpers).plan(read.steps)",
+  "find": "BreadboardPlanner(geometry, catalog, placement, router).plan(read.steps)",
   "replace": "BreadboardPlanner(geometry, catalog, placement).plan(read.steps)"
  },
  {

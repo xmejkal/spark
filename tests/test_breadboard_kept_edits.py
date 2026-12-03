@@ -164,6 +164,18 @@ class TheJoinRulesTest(unittest.TestCase):
         names = [name for one in layout.jumpers for name in (one.one.name, one.other.name)]
         self.assertEqual(len(names), len(set(names)))
 
+    def test_the_router_s_ledger_walls_in_the_holes_the_planner_s_does(self):
+        # C-4: a free hole a router picks passes over a hole that two bodies wall in, as the planner's own pick does
+        seen = []
+
+        class Recording(drawing.StepJumperJoinRouter):
+            def route(self, wanted, ledger):
+                seen.append(ledger)
+                return wanted
+        drawing.BreadboardPlanner(self.geometry, self.catalog, None, Recording()).plan(self.read.steps)
+        self.assertTrue(all(seen[0].walled(hole) for hole in self.geometry.surface.holes if hole.name in ("2t.c", "2b.f")))
+        self.assertFalse(seen[0].walled(next(hole for hole in self.geometry.surface.holes if hole.name == "32t.c")))
+
     def test_a_full_row_raises_row_full_and_never_a_hole_in_two_joins(self):
         router = EditKeepingJoinRouter(drawing.StepJumperJoinRouter(), (JoinEdit(("board GND", "GND rail"), ("9b.j", "bn.25")),),
                                        BreadboardJoinEditRules())

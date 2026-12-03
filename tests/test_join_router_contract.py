@@ -200,6 +200,13 @@ class TheBreadboardRoutersTest(unittest.TestCase):
                 self.assertEqual([(join.kind, join.ends) for join in answer],
                                  [("jumper", join.ends) for join in wanted])
 
+    def test_a_jumper_not_kept_takes_a_free_hole_that_is_not_walled_in(self):
+        # P1237 L4 C-4: kept moves' claim_free_hole honours the ledger's walls (P1506)
+        ledger, wanted = breadboard_case()
+        ledger.walled = lambda hole: hole.name == "10t.a"
+        answer = kept(("30t.b", "40t.b"))().route(wanted, ledger)
+        self.assertEqual([hole.name for hole in answer[0].holes], ["10t.b", "20t.a"])
+
     def test_a_kept_jumper_runs_the_earlier_way_and_the_next_takes_a_free_hole_of_its_rows(self):
         ledger, wanted = breadboard_case()
         answer = BREADBOARD_MEMBERS[3][1]().route(wanted, ledger)
