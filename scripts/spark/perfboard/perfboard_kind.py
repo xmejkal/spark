@@ -11,18 +11,22 @@ from pathlib import Path
 
 from spark.breadboard import drawing, drawing_match, planned_layout
 from spark.breadboard.pixels import round_px
+from spark.core.codes import BAD_ARGUMENT
 from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
 from spark.layout.json_scene import JsonScene
 from spark.layout.layout_codes import UNKNOWN_SURFACE, LayoutError
 from spark.layout.layout_edits import read_layout_edits
-from spark.layout.surface_kind import SurfaceKind
+from spark.layout.joins import JUMPER
+from spark.layout.surface_kind import Setting, SurfaceKind
 from spark.perfboard import perfboard_codes as words
-from spark.perfboard.perfboard_planner import PerfboardPlanner
-from spark.perfboard.perfboard_steps import PerfboardSteps
+from spark.perfboard.join_weights import DEFAULT_TRAIL_SPACING, TRAIL_SPACINGS
+from spark.perfboard.perfboard_planner import PerfboardPlanner, lattice_router
+from spark.perfboard.perfboard_steps import PerfboardSteps, name_numbers
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker
 from spark.perfboard.svg_perfboard import SvgPerfboardDiagram, colour_assumption
+from spark.perfboard.tight_pads import TightPads
 from spark.sourcing import part_records
 
 # --- MVP ---
@@ -34,15 +38,18 @@ BoardRead = collections.namedtuple("BoardRead", "ref board build")
 #: and `differs`, each end the trails join differently from the points ([DrawingDiffersResult], P1501; () when none).
 PerfboardPlan = collections.namedtuple("PerfboardPlan", "read edits layout stopped geometry differs", defaults=((),))
 NAME = "perfboard"
+#: The name of the setting `perfboard-trail-spacing` as the flag `--trail-spacing` and `chosen` give it.
+TRAIL_SPACING = "trail-spacing"
 
 
 class PerfboardSurfaceKind(SurfaceKind):
     """Strategy: the perfboard, as show-layout reads it (`SurfaceKind`). `maker` makes its surface from the part record."""
 
     name = NAME
+    settings = (Setting(TRAIL_SPACING, tuple(TRAIL_SPACINGS), DEFAULT_TRAIL_SPACING, words.TRAIL_SPACING_MEANS),)
 
-    def __init__(self, maker=None, picture=None, planner=None):
-        self.maker = maker or PerfboardSurfaceMaker()
+    def __init__(self, maker=None, picture=None, planner=None, spacing=DEFAULT_TRAIL_SPACING):
+        self.maker, self.spacing = maker or PerfboardSurfaceMaker(), spacing
         self.planner = planner or PerfboardPlanner()
         self.picture = picture or SvgPerfboardDiagram()
         self.json_scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)])
@@ -50,6 +57,16 @@ class PerfboardSurfaceKind(SurfaceKind):
     @classmethod
     def accepts(cls, record):
         return record.get("kind") == cls.name
+
+    def with_settings(self, chosen):
+        """This kind with the trail spacing `chosen` names (`--trail-spacing`, for one run), its planner routing by a weighted
+        search of that spacing (a planner given to this kind is replaced by it); this kind itself when it names none."""
+        if TRAIL_SPACING not in chosen:
+            return self
+        spacing = chosen[TRAIL_SPACING]
+        if spacing not in TRAIL_SPACINGS:
+            raise SparkError("%s is no trail spacing", spacing, code=BAD_ARGUMENT, fix=words.SPACING_FIX % ", ".join(TRAIL_SPACINGS))
+        return PerfboardSurfaceKind(self.maker, self.picture, PerfboardPlanner(lattice_router(spacing)), spacing)
 
     def read(self, project, surface):
         """The board of `surface`: its record loaded from the project's parts/, the shelf or the library, then the project's
@@ -107,7 +124,30 @@ class PerfboardSurfaceKind(SurfaceKind):
                 for edit in plan.edits}
 
     def notes(self, plan):
-        return []
+        """`tight_pads`, when the trails leave a tight pad: how many, and the steps whose words name them; and `trail_spacing`,
+        when a strict spacing leaves a connection to a jumper: how many, and how long the trails are (P1523)."""
+        if not plan.layout:
+            return []
+        return self._tight_note(plan) + self._strict_note(plan)
+
+    @staticmethod
+    def _tight_note(plan):
+        tight = TightPads(plan.layout.joins)
+        if not tight.count:
+            return []
+        kind, listed = name_numbers(tight.steps_of([join.step for join in plan.layout.joins]))
+        noun = words.PAD_WORD if tight.count == 1 else words.PADS_WORD
+        return [{"subject": plan.read.ref.id, "code": words.TIGHT_PADS_CODE, "sentence": words.TIGHT_PADS_NOTE % (tight.count, noun, kind, listed)}]
+
+    def _strict_note(self, plan):
+        """What strict spacing took, from its own plan only: the connections it left to a jumper and the length of its trails."""
+        joins = plan.layout.joins
+        wires = sum(1 for join in joins if join.kind == JUMPER)
+        if not (TRAIL_SPACINGS[self.spacing].keeps_apart and wires):
+            return []
+        noun = words.CONNECTION_WORD if wires == 1 else words.CONNECTIONS_WORD
+        length = sum(len(join.holes) - 1 for join in joins if join.kind != JUMPER)
+        return [{"subject": plan.read.ref.id, "code": words.TRAIL_SPACING_CODE, "sentence": words.STRICT_NOTE % (wires, noun, length)}]
 
     def assumptions(self, plan):
         """The area's fixed assumptions, and one more when the board is drawn in the default look (`colour_assumption`)."""

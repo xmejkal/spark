@@ -72,9 +72,9 @@ def tell_of(edit, written):
         edit["part"], edit["pin"], edit["hole"], edit["surface"], turn_words(edit["turn"])))
 
 
-def argv_of(project, edit):
-    """The argv of the write of `edit`, the same values with no --dry-run."""
-    argv = ["--project", str(whole(project)), "--surface", edit["surface"]]
+def argv_of(project, edit, chosen=None):
+    """The argv of the write of `edit`, the same values with no --dry-run, and the settings `chosen` of this run."""
+    argv = ["--project", str(whole(project)), "--surface", edit["surface"]] + kind_for_module.setting_flags(chosen or {})
     if edit["clear"]:
         return argv + ["--clear"] + (["--part", edit["part"]] if edit["part"] else [])
     return argv + ["--part", edit["part"], "--pin", edit["pin"], "--hole", edit["hole"], "--turn", str(edit["turn"])]
@@ -145,6 +145,7 @@ layout.py show."""
                  Argument(("--turn",), "turn", int, "the part's turn in degrees: 0, 90, 180 or 270", 0, choices=TURNS),
                  Argument(("--clear",), "clear", bool, "put --part, or every part, back in spark's place"),
                  Argument(("--dry-run",), "dry_run", bool, "check the edit and write nothing; its next is the write"),
+                 *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
     data_keys = ("scene", "edit", "changed", "tell", "written")
@@ -167,7 +168,8 @@ layout.py show."""
         try:
             edits = read_edits(project)
             ref = kind_for_module.surface_of(edits, edit["surface"])
-            kind = self.kind_for(ref.kind)
+            chosen = kind_for_module.chosen_settings(values)
+            kind = kind_for_module.kind_with(self.kind_for(ref.kind), chosen, edit["surface"])
             read = kind.read(project, ref)
             proposal = proposal_of(edits, kind, edit)
             before = plan_and_scene(kind, project, read, edits, View(edit["surface"]))
@@ -178,7 +180,7 @@ layout.py show."""
         refusal = None if clear else why_not_standing(kind, edit["part"], before, after)
         if refusal is not None and refusal.code == HOLE_UNKNOWN:
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
-        return self._answer(project, edit, (proposal, before, after), refusal, dry_run)
+        return self._answer(project, edit, (proposal, before, after, chosen), refusal, dry_run)
 
     @staticmethod
     def _with_hole_that_stands(kind, planned, edit, before, refusal):
@@ -200,7 +202,7 @@ layout.py show."""
         return refusal
 
     def _answer(self, project, edit, planned, refusal, dry_run):
-        proposal, before, after = planned
+        proposal, before, after, chosen = planned
         stands = refusal is None
         if stands and not dry_run:
             save(project, proposal)
@@ -212,11 +214,11 @@ layout.py show."""
         data = {"scene": after[1], "edit": edit, "changed": changed_between(before[1], after[1]), "tell": tell,
                 "written": not dry_run}
         if dry_run:
-            step = NextStep(self.name, argv_of(project, edit), words.KEEP_WHY, (READS, WRITES), False)
+            step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))
         notes = [{"subject": "breadboard.md", "sentence": words.NOT_REBUILT}]
-        show = NextStep(show_layout.ShowLayout.name, ["--project", str(whole(project)), "--surface", edit["surface"]],
-                        words.SHOW_WHY, (READS,), False)
+        show = NextStep(show_layout.ShowLayout.name, ["--project", str(whole(project)), "--surface", edit["surface"]]
+                        + kind_for_module.setting_flags(chosen), words.SHOW_WHY, (READS,), False)
         return OperationResult(data, [], next=[show, build_step(project)], lines=[tell], notes=notes,
                                headline=Headline(WRITTEN_HEADLINE, Headline.of_status(OK)))
 # --- end MVP ---

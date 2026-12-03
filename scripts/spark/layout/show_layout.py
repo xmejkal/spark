@@ -93,6 +93,8 @@ edits (each part edit of .spark/layout-edits.json with kept), and view_box and s
 
 After you move a part in Wokwi and before the next build, this shows the moved part, as the next build will draw it.
 
+--trail-spacing (a perfboard's setting, for this run only: nothing is written to the layout record) picks how far the solder trails keep from another net's trail and pins: close, one-free-pad (the default) or strict, which never lets one lie beside and may leave an insulated wire; a breadboard refuses it.
+
 --holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 124 KB), and its view_box. A call for
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
 
@@ -108,6 +110,7 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
                  Argument(("--holes",), "holes", str, "taken: only the holes a pin or a join takes (the default), or all: "
                           "every hole, and the holes under a body are marked too", TAKEN, choices=(TAKEN, ALL)),
                  Argument(("--svg",), "svg", bool, "add the picture of the surface (a breadboard's is the sheet's breadboard.svg) and its view_box"),
+                 *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS,)
     data_keys = tuple(surface_kind.SCENE_SCHEMA["properties"])
@@ -120,13 +123,14 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
         """The JSON Schema of `data` (C5): the scene of schema 1, for a frontend that describes the answer."""
         return surface_kind.SCENE_SCHEMA
 
-    def run(self, project, surface=kind_for_module.DEFAULT_SURFACE, holes=TAKEN, svg=False, *, outside):
+    def run(self, *, outside, **values):
+        project, surface = values["project"], values.get("surface") or kind_for_module.DEFAULT_SURFACE
         try:
             edits = read_edits(project)
             ref = kind_for_module.surface_of(edits, surface)
-            kind = self.kind_for(ref.kind)
+            kind = kind_for_module.kind_with(self.kind_for(ref.kind), kind_for_module.chosen_settings(values), surface)
             read = kind.read(project, ref)
-            plan, scene = plan_and_scene(kind, project, read, edits, View(surface, holes == ALL, svg))
+            plan, scene = plan_and_scene(kind, project, read, edits, View(surface, values.get("holes") == ALL, bool(values.get("svg"))))
         except SparkError as refused:  # its status line and its finding say why, also in the text view
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))

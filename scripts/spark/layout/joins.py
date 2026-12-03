@@ -9,7 +9,8 @@ KINDS = (JUMPER, BARE_WIRE, BRIDGE)
 #: or two ends, or the rail, it joins, in no order to `holes`. The check reads every hole as joined with the others. A kind's member
 #: can give its own Value with these three names, such as `breadboard.drawing.Jumper`, and the library reads a join
 #: through them only. A wanted join can be a point: all of its ends' pads, with an optional `contacts` (default empty), the
-#: holes of the pins joined inside a part, each a tuple, such as `perfboard.trail_router.PointPads`.
+#: holes of the pins joined inside a part, each a tuple, such as `perfboard.trail_router.PointPads`. A join of the answer can
+#: carry an optional `tight` (P1523), the pairs (its hole, the hole of another net's trail beside it), which the scene lists.
 Join = collections.namedtuple("Join", "kind holes ends", defaults=((),))
 
 

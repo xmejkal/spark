@@ -755,7 +755,7 @@ class TheLayoutAreaTest(unittest.TestCase):
     imports the top (design.md's import direction)."""
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
     #: The library, which imports spark.core and the layout only, and no module of the top; `layout_edits` came in L3.
-    LIBRARY = ["connected", "footprint", "hole_runs", "joins", "json_scene", "layout_codes", "layout_edits", "placement", "surface", "surface_kind"]
+    LIBRARY = ["connected", "footprint", "grid_search", "hole_runs", "joins", "json_scene", "layout_codes", "layout_edits", "placement", "surface", "surface_kind"]
     #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction);
     #: `edit_layout` came in L3.
     TOP = ["add_surface", "edit_layout", "kind_for", "layout_operations", "show_layout"]
@@ -827,8 +827,8 @@ class ThePerfboardAreaTest(unittest.TestCase):
     `svg_part` (`SvgPartPicture`, `GradientDefinitions`, the SVG helpers), `pixels` and `wiring_steps` (`NumberedStep`, `role_of`); P1520 (#2159) moves some of
     them to the layout's library. Only `layout.kind_for` imports it, and the breadboard never does."""
     PERFBOARD = ROOT / "scripts" / "spark" / "perfboard"
-    MODULES = ["perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps", "perfboard_surface", "point_pads",
-               "svg_perfboard", "trail_router"]
+    MODULES = ["join_weights", "pad_lattice_rules", "perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps",
+               "perfboard_surface", "point_pads", "svg_perfboard", "tight_pads", "trail_router", "trail_search"]
 
     def modules_importing_perfboard(self):
         spark = ROOT / "scripts" / "spark"
@@ -842,9 +842,11 @@ class ThePerfboardAreaTest(unittest.TestCase):
         tree = ast.parse((self.PERFBOARD / "__init__.py").read_text())
         self.assertEqual([node.lineno for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))], [])
 
-    def test_the_trail_router_imports_only_the_core_and_the_layout_library(self):
+    def test_the_trail_router_imports_only_the_core_the_layout_library_and_the_area_s_trail_search(self):
         tree = ast.parse((self.PERFBOARD / "trail_router.py").read_text())
-        self.assertEqual(spark_areas_imported(tree) - {"core", "layout"}, set())
+        self.assertEqual(spark_areas_imported(tree) - {"core", "layout", "perfboard"}, set())
+        own = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("spark.perfboard")}
+        self.assertEqual(own, {"spark.perfboard.trail_search"})
 
     def test_each_perfboard_module_imports_alone(self):
         each_module_imports_alone(self, "perfboard")

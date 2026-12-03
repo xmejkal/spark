@@ -18,6 +18,7 @@ from spark.layout.connected import ConnectedGroups  # noqa: E402
 from spark.layout.joins import KINDS, JoinRouter  # noqa: E402
 from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
 from spark.perfboard.trail_router import JumperFallback, PadLatticeJoinRouter, PointPads  # noqa: E402
+from spark.perfboard.trail_search import BreadthFirstTrailSearch  # noqa: E402
 
 SURFACE = drawing.BreadboardSurface.load_full()
 HOLES = {hole.name: hole for hole in SURFACE.holes}
@@ -77,9 +78,12 @@ BREADBOARD_MEMBERS = [
 ]
 #: The perfboard's member (P1501): its wanted join is a point of any number of ends, with the contacts of its parts.
 PERFBOARD_MEMBERS = [
-    ("the pad lattice's trails", PadLatticeJoinRouter, perfboard_case),
-    ("the pad lattice's trails with the jumper fallback (P1502)", lambda: PadLatticeJoinRouter(JumperFallback()),
+    ("the pad lattice's weighted trails, no fallback (P1523)", PadLatticeJoinRouter, perfboard_case),
+    ("the pad lattice's weighted trails with the jumper fallback (P1502, P1523)", lambda: PadLatticeJoinRouter(JumperFallback()),
      walled_perfboard_case),
+    ("the pad lattice's breadth first trails", lambda: PadLatticeJoinRouter(search=BreadthFirstTrailSearch()), perfboard_case),
+    ("the pad lattice's breadth first trails with the jumper fallback",
+     lambda: PadLatticeJoinRouter(JumperFallback(), search=BreadthFirstTrailSearch()), walled_perfboard_case),
 ]
 MEMBERS = BREADBOARD_MEMBERS + PERFBOARD_MEMBERS
 

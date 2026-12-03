@@ -19,6 +19,12 @@ SCHEMA = 1
 SurfaceRef = collections.namedtuple("SurfaceRef", "id kind record")
 
 
+#: Value: one setting of a kind (P1523): its `name` (the flag is `--NAME`, and P1194's key is `<kind>-NAME`), the `members` it
+#: takes, its `default` member and what it `means`. A kind lists its settings in `settings`; `show-layout` and `edit-layout`
+#: build a flag for each from every kind's list, so a setting is declared once, here, and no frontend repeats it.
+Setting = collections.namedtuple("Setting", "name members default means")
+
+
 class SurfaceKind:
     """
     Strategy: one sort of board of holes, as show-layout reads it. `name` is its `surface.kind` (and the surface id a
@@ -31,9 +37,16 @@ class SurfaceKind:
     `all_holes`, and `view_box` and `svg` only with `svg`; `holes`, `parts` and `joins` are None when the plan stopped.
     `findings(plan)` gives the plan's Findings, and `notes(plan)` the envelope's notes, each a dict with `subject`,
     `code` and `sentence`. `refused_edits(plan)` gives {part: Finding} of each layout edit the plan did not keep.
+    `settings` lists the kind's `Setting`s (none by default), and `with_settings(chosen)` gives the kind that plans with
+    `chosen`, {setting name: member}, the kind itself when it holds no setting (a kind never ignores a name it has no setting
+    for: the caller refuses that first).
     """
 
     name = None
+    settings = ()
+
+    def with_settings(self, chosen):
+        return self
 
     @classmethod
     def accepts(cls, record):
@@ -75,14 +88,16 @@ _PART = {"type": "object", "required": ["id", "step", "turn", "pins"], "properti
                                                        "step": {"type": ["integer", "null"]}}}}}}
 _JOIN = {"type": "object", "required": ["kind", "holes", "ends", "step"], "properties": {
     "kind": {"enum": list(joins.KINDS)}, "holes": {"type": "array", "items": _STRING},
-    "ends": {"type": "array", "items": _STRING, "minItems": 1, "maxItems": 2}, "step": {"type": "integer"}}}
+    "ends": {"type": "array", "items": _STRING, "minItems": 1, "maxItems": 2}, "step": {"type": "integer"},
+    "tight": {"type": "array", "items": {"type": "object", "required": ["hole", "beside_hole"],
+                                         "properties": {"hole": _STRING, "beside_hole": _STRING}}}}}
 _STEP = {"type": "object", "required": ["number", "words"], "properties": {"number": {"type": "integer"}, "words": _STRING}}
 _EDIT = {"type": "object", "required": ["part", "pin", "hole", "turn", "kept"], "properties": {
     "part": _STRING, "pin": _STRING, "hole": _STRING, "turn": {"type": "integer"}, "kept": {"type": ["boolean", "null"]}}}
 
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
 #: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`. `edits` came
-#: with the layout record (P1237 L3), so the schema stays 1.
+#: with the layout record (P1237 L3), and a join's optional `tight` with P1523, so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
     "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps", "edits"],

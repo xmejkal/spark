@@ -5,6 +5,7 @@
   "short_name": "ProtoBoard Pro (100x75mm)",
   "//short_name": "A name the PO chose on 2026-12-03 on P1539 (#2194), shortened from the product page's title: not a datasheet fact.",
   "kind": "perfboard",
+  "//pin_order": "A perfboard has no pins. It is a board of holes, so it has no pinout and no pin order.",
   "//": "DFRobot's FIT0193, trimmed to what spark reads today: the hole facts and the board's colour, from DFRobot's product page, its layout image and its product photo, read 2026-11-28. Coordinates are in mm from the top-left corner, the board landscape with the + rail along the top long edge as the layout image draws it. Copied from the PO's shelf record of the same id, which wins on his machine, except the board's colour note, which names the photo only (P1522). Nothing was measured on the two owned boards. The files named under `documents` are not shipped: parts.py --fetch refuses a library record.",
   "vendor": "dfrobot",
   "sku": "FIT0193",

@@ -1,1 +1,1 @@
-the passage index would hold 308 passages from 11 record files (retrievers: keywords); a dry run writes nothing
+the passage index would hold 309 passages from 11 record files (retrievers: keywords); a dry run writes nothing
