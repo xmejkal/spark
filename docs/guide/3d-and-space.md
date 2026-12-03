@@ -63,7 +63,7 @@ Every seam and setting name here is proposed, from a discovery or a pre-analysis
 | 2. The board in 3D | the board writer behind `BoardEngine` (P1184 #1728), in `build-board` | tscircuit (MIT, in the store's toolchain). It takes a `PartBody` as a JSCAD plan | KiCad through kicad-cli (GPL-3.0, a separate program, optional). The perfboard has no engine: its scene and the bodies | `board-engine` · `tscircuit` · the tools list's three layers | P1185, P1475, PR #2129, P203 |
 | 3. The export | Operation `export-board` | tscircuit's STEP and GLB. For a CAD tool: a STEP assembly with one named product per part, written with build123d (belief: its labels become the product names, not run. Apache-2.0, a 62.5 MB kernel wheel, Python 3.11 or newer) | kicad-cli's STEP assembly, a writer of spark's own for boxes only | `board-exporter` · `tscircuit`. `export-forms` · `step` · yours, this project | P1183, P1247, P277, P203 |
 | 4. The case | Operation `make-case` behind Strategy `CaseMaker`, from Value `BoardMechanics` (`show-board-mechanics`) | tscircuit's case solver, called direct (create-fdm-enclosure 0.0.4, MIT, installed) | `Build123dCaseMaker`, TurboCase or YAPP_Box (MIT, each needs OpenSCAD), Claude with the CAD hand | `case-maker` · `tscircuit`. `case-wall-mm` 2, `case-clearance-mm` 1, `case-headroom-mm` 1, `case-fit-mm` 0.3 | P1250, P1249, P1333, P1247, P1547 |
-| 5. The space and the fit | Value `Space`, Strategy `SpaceReader` (Operation `read-space`), Check `BodyFitCheck` in `check-design` | calipers: numbers that the person gives. The first fit check is 2.5D arithmetic in the core, with no tool | `MeshSpaceReader` (trimesh MIT, shapely BSD, numpy, an optional tool), an outline from a kept drawing, build123d for a true 3D overlap | the reader follows the file kind. `scan-export-folder` · none · yours | P1556, P1551, P1557, P1199, P1389, P1527, P1372, P1367 |
+| 5. The space and the fit | Value `Space` (an `outline` and `height_mm`, never "envelope", which the core's JSON envelope owns), Operation `add-space` (not `read-space`, because it writes), Strategy `SpaceReader`, Value `SurfaceLimits` and Strategy `SurfaceLimitsMaker` (both proposed), Check `BodyFitCheck` in `check-design` | calipers: numbers that the person gives. The first fit check is 2.5D arithmetic in the core, with no tool | `MeshSpaceReader` (trimesh MIT, shapely BSD, numpy, an optional tool), an outline from a kept drawing, build123d for a true 3D overlap | the reader follows the file kind. `scan-export-folder` · none · yours | P1556, P1551, P1557, P1199, P1389, P1527, P1372, P1367 |
 | 6. The viewer | spark's own viewer in `screens/`, a second renderer over the scene of `show-layout` | three.js (MIT) | none: tscircuit's viewers were not taken. Later it shows the space with the boards inside (the PO on P1557) | `export-forms` can hold `viewer` · off · yours, this project | P1408, P1475, PR #2129 |
 | 7. Claude's CAD hand | the role `cad-tool`: a tools-list entry of kind `mcp`. No spark code runs it | build123d-mcp (Apache-2.0, `uv tool run --python 3.12 build123d-mcp@latest`) | Fusion 360's local MCP server (the PO's tool, run on his Personal license on 2026-11-27). FreeCAD MCP (MIT, with FreeCAD open, a 650 MB download) | `cad-tool` · `build123d-mcp` · the person's layer switches it | P1562, P1333, P203 |
 
@@ -96,11 +96,12 @@ only as a separate program that the person installed. No vendor file and no mode
 | The frame of P1556 is right. The spike P1551 runs now, on the bin retrofit first, with calipers first and a scan later. Fable writes its ideas | the PO, 2026-12-03 (D1, D2, D3) | P1551 #2209 |
 | A scan enters as a mesh file that he exports. Scans are tried on his Mac first | the PO, 2026-12-03 (D4 and his comment) | P1557 #2216 |
 | No new epic: the label `3d-and-space` and this page connect the cards | spark-main, delegated, 2026-12-03 | P1562 #2222 |
+| P1527 starts with the finding's cards 1 (the perfboard keeps a part edit) and 2 (`FitResult` and the smallest cut) | the PO, 2026-12-03 (D5 on P1527 #2172) | P1527 #2172 |
 | build123d-mcp is the default CAD hand. Fusion 360 is one strategy and never the default, because it is free for him only as one hobbyist | the PO, 2026-12-03, through spark-main | P1562 #2222 |
 
 ## Open questions
 
-- How do a goal and a `Space` enter the placement and the router, and do the names hold? P1551 #2209.
+- How do a goal and a `Space` enter the placement and the router, and do the names hold? The finding of P1551 #2209 answers on paper. P1527 #2172 builds its first two cards.
 - Does a case sized from record facts fit on the first print (T2)? P1247 #1804.
 - Does build123d write the STEP assembly that Fusion names by part, and does it run well on an 8 GB Mac? P1183 #1727.
 - Which member makes a case that follows a `Space`, and which tool slices and prints? P1333 #1911.
@@ -147,10 +148,12 @@ only as a separate program that the person installed. No vendor file and no mode
 | [P1475](https://github.com/xmejkal/spark/issues/2104) | the perfboard turns in 3D in the viewer | Idea | 1 |
 | [P1527](https://github.com/xmejkal/spark/issues/2172) | the perfboard plan's goal, cut and fit answer | Idea | 1 |
 | [P1547](https://github.com/xmejkal/spark/issues/2204) | a mount choice per project: headers or soldered | Idea | 1 |
-| [P1551](https://github.com/xmejkal/spark/issues/2209) | spike: how goals and space limits enter the core | Ready | 0 |
+| [P1551](https://github.com/xmejkal/spark/issues/2209) | spike: how goals and space limits enter the core ([its finding](../discovery/2026-12-03-p1551-goals-and-space/finding.md)) | Done | 0 |
 | [P1556](https://github.com/xmejkal/spark/issues/2215) | epic: from a goal and a space to a board that fits | Idea | 6 |
 | [P1557](https://github.com/xmejkal/spark/issues/2216) | spike: from the Otter scanner to a `Space` | Idea | 6 |
-| [P1562](https://github.com/xmejkal/spark/issues/2222) | this page | Ready | 0 |
+| [P1562](https://github.com/xmejkal/spark/issues/2222) | this page | Done | 0 |
+| [P1564](https://github.com/xmejkal/spark/issues/2224) | the Space record | Idea | 6 |
+| [P1565](https://github.com/xmejkal/spark/issues/2225) | the bin retrofit walk | Idea | 6 |
 | [PR #2129](https://github.com/xmejkal/spark/pull/2129) | P1497's finding: two faces, several boards, a scene ready for 3D | draft | 1 |
 
 ## Keep it current

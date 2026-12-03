@@ -14,7 +14,7 @@ downloaded, bought or installed.
 
 ## 1. Where a model comes from
 
-| Source | What it gives | Licence, as written | In spark's MIT repo | Pointer |
+| Source | What it gives | Licence, as written | In spark's repo | Pointer |
 |---|---|---|---|---|
 | KiCad packages3D | STEP and WRL. ESP32 modules (WROOM, C3, S3), the Pico, a WEMOS D1 mini. No dev board such as the DevKitC | "Creative Commons CC-BY-SA 4.0 License" with a design exception | no: fetch at use | E https://www.kicad.org/libraries/license/ |
 | Espressif kicad-libraries | about 47 module STEP files, no dev board | CC-BY-SA 4.0 with the same exception | no: fetch at use | E https://github.com/espressif/kicad-libraries |
