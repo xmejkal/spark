@@ -193,6 +193,19 @@ class ARefusalTest(unittest.TestCase):
                 if wanted:
                     self.assertEqual(envelope["problems"][0]["fix"], "pick one of the part's pins: A, K")
 
+    def test_a_module_pin_is_the_printed_word_the_sheet_says_and_the_record_s_key_reads_too_P1482(self):
+        project = copied("epaper")
+        for pin in ("D/C", "DC"):
+            with self.subTest(pin=pin):
+                code, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--part", "Epaper2in9BwrMhEtLive", "--pin", pin,
+                                          "--hole", "20b.j"])
+                self.assertEqual((code, envelope["problems"]), (0, []))
+                scene = envelope["data"]["scene"]
+                self.assertEqual([one["pin"] for part in scene["parts"] if part["id"] == "Epaper2in9BwrMhEtLive" for one in part["pins"]][5:8],
+                                 ["D/C", "Reset", "Busy"])
+        code, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--part", "Epaper2in9BwrMhEtLive", "--pin", "Q", "--hole", "20b.j"])
+        self.assertEqual(envelope["problems"][0]["fix"], "pick one of the part's pins: VCC, GND, SDI, SCLK, CS, D/C, Reset, Busy")
+
     def test_an_unknown_part_pin_or_hole_is_a_problem_by_its_code(self):
         project = copied()
         for changed, wanted in ((["--part", "Fan"], "part_not_in_plan"), (["--pin", "9"], "pin_unknown"),

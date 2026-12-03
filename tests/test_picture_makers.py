@@ -26,7 +26,7 @@ from test_picture_transform import on_the_sheet  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import breadboard_scene, drawing, part_pictures, part_shape, picture_makers, sheet, svg_diagram  # noqa: E402
+from spark.breadboard import breadboard_scene, drawing, part_pictures, picture_makers, sheet, svg_diagram  # noqa: E402
 from spark.layout.surface import Hole  # noqa: E402
 from spark.breadboard.picture_makers import (  # noqa: E402
     Decline, FramePictureMaker, MadePartPictures, PartPictureMaker, PictureCandidate, PictureMakerChain, PictureRequest,
@@ -315,9 +315,7 @@ class TheBuildDrawsAKeptPictureTest(unittest.TestCase):
         move = re.match(r"translate\(([-\d.]+) ([-\d.]+)\) rotate\((\d+) ([-\d.]+) ([-\d.]+)\)", group.get("transform"))
         left, top, turn, cx, cy = (float(number) for number in move.groups())
         part = placed_part("x", left=left, top=top, rotate=int(turn))
-        # P1482: a dot holds the record's pin name (DC), and the frame's pins the printed label (D/C)
-        printed = part_shape.ModuleShapeSource().find_pin_names(epaper())
-        dots = {printed[dot.get("data-pin")]: (float(dot.get("cx")), float(dot.get("cy"))) for dot in root.iter(SVG + "circle")
+        dots = {dot.get("data-pin"): (float(dot.get("cx")), float(dot.get("cy"))) for dot in root.iter(SVG + "circle")
                 if dot.get("data-part") == "Epaper2in9BwrMhEtLive"}
         self.assertEqual(set(dots), set(shape.pins))
         for name, (x, y) in shape.pins.items():

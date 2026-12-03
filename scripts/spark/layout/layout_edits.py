@@ -270,13 +270,13 @@ class PlanFootprints(Mapping):
 
 class NamedFootprints(Mapping):
     """Value: {part id: Footprint} of `plan_footprints` (`PlanFootprints`), each one that knows its part's record pin names
-    (`Footprint.named`, from the part's `drawn.pins` in `catalog`, P1482), so an edit says `K` and the plan places `C`."""
+    (`Footprint.named`, from the part's `drawn.person_names()` in `catalog`, P1482), so an edit says `K` and the plan places `C`."""
 
     def __init__(self, plan_footprints, catalog):
         self.plan_footprints, self.catalog = plan_footprints, catalog
 
     def __getitem__(self, part):
-        return self.plan_footprints[part].named(self.catalog[part].pins)
+        return self.plan_footprints[part].named(self.catalog[part].person_names())
 
     def __iter__(self):
         return iter(self.plan_footprints)

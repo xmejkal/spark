@@ -21,18 +21,28 @@ from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.breadboard.spacing import BodyBox, BodySpacing, LegsClear, covered_px, ends_toward_their_runs, rotate
 from spark.core import codes
 from spark.layout.hole_runs import ACROSS, find_runs
+from spark.layout.footprint import record_names
 from spark.layout.joins import JUMPER, JoinRouter
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
-from spark.layout.footprint import record_names
 from spark.layout.placement import PartPlacement, claim_place, legal_places
 from spark.layout.surface import Hole, HoleLedger, Surface
+from spark.sourcing import part_facts
 
 WOKWI_GEOMETRY_FILE = Path(__file__).resolve().parents[3] / "data" / "wokwi-geometry.json"
 BREADBOARDS_FILE = Path(__file__).resolve().parents[3] / "data" / "breadboards.json"
 
 #: What the planner draws for one component: its Wokwi type and attrs, {its pin as the steps name it: Wokwi pin}, and
 #: its record (the board's or the part's, None for a part with none), which its picture is looked up by (P946).
-DrawnPart = collections.namedtuple("DrawnPart", "type attrs pins record", defaults=(None,))
+class DrawnPart(collections.namedtuple("DrawnPart", "type attrs pins record", defaults=(None,))):
+    """Value: what the planner draws for one component, as the fields above say."""
+
+    __slots__ = ()
+
+    def person_names(self):
+        """{the name a person reads: the surface pin} (P1482): each pin by the label printed beside it when the record has one
+        (`part_facts.printed_names`, as the sheet says it), else by the record's key, and the record's key too, so either reads."""
+        printed = part_facts.printed_names(self.record or {})
+        return {**{printed.get(pin, pin): surface for pin, surface in self.pins.items()}, **self.pins}
 
 
 def wokwi_of(record):
@@ -72,7 +82,9 @@ class PlacedPart(collections.namedtuple("PlacedPart", "id type attrs left top ro
 
 def pin_names(drawn):
     """The `names` of a part drawn as `drawn`: (Wokwi pin, record's pin) pairs (`footprint.record_names`)."""
-    return tuple(record_names(drawn.pins).items())
+    return tuple(record_names(drawn.person_names()).items())
+
+
 class Jumper(collections.namedtuple("Jumper", "one other step route role pill_words ends",
                                     defaults=((), wiring_steps.SIGNAL, "", ()))):
     """

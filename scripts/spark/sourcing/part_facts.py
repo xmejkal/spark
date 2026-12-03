@@ -21,7 +21,7 @@ def printed_names(part):
     """`{wiring name: silkscreen text}` for every pin whose silkscreen differs from its name."""
     out = {}
     for group in PIN_LISTS:
-        for entry in part.get(group) or []:
+        for entry in (e for e in part.get(group) or [] if isinstance(e, dict)):
             pin, printed = entry.get("pin"), entry.get("printed")
             if pin and printed and printed != pin:
                 out[pin] = printed

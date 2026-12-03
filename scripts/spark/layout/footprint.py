@@ -40,9 +40,8 @@ class Footprint:
 
     @property
     def pins(self):
-        """The part's pins as a person names them (P1482): the record's names first, then the surface pins no record names."""
-        named = {surface for surface in self.names.values()}
-        return tuple(self.names) + tuple(pin for pin in self.surface_pins if pin not in named)
+        """The part's pins as a person names them (P1482): each surface pin by its record's name, else its own."""
+        return tuple(self.record_pin(pin) for pin in self.surface_pins)
 
     def named(self, names):
         """A copy that knows `names`, {the record's pin: the surface's pin}."""
