@@ -509,7 +509,7 @@ class TheKeptEditsTest(unittest.TestCase):
         self.assertNotIn("k20", pads_of(envelope, "LedRed5mm").values())
         kind, plan = plan_with(self.BUTTON_AT_K20, PartEdit("LedRed5mm", "A", "k20", 0))
         refused = kind.refused_edits(plan)
-        self.assertEqual((refused["LedRed5mm"].code, refused["LedRed5mm"].fix), ("hole_taken", "pick a free hole: k20 holds TactileButton 1.l"))
+        self.assertEqual((refused["LedRed5mm"].code, refused["LedRed5mm"].fix), ("hole_taken", "pick a free hole: k20 holds TactileButton A"))
 
     def test_a_second_edit_a_pitch_from_the_kept_body_is_refused_for_its_body(self):
         # C-1: the kept part's body is in the list that the next edit is checked against, before that check
@@ -530,7 +530,7 @@ class TheKeptEditsTest(unittest.TestCase):
         code, envelope = show_with([self.BUTTON_AT_K20, PartEdit("LedRed5mm", "A", "k20", 0)])
         notes = [note for note in envelope["notes"] if note["subject"] == "LedRed5mm"]
         self.assertEqual([(note["code"], note["sentence"]) for note in notes], [("hole_taken",
-                         "your layout edit is not kept, so spark placed it: pick a free hole: k20 holds TactileButton 1.l")])
+                         "your layout edit is not kept, so spark placed it: pick a free hole: k20 holds TactileButton A")])
         self.assertNotIn("TactileButton", [note["subject"] for note in self.envelope.get("notes", [])])
 
     def test_an_edit_on_a_rail_hole_says_a_rail_hole_takes_no_pin(self):
@@ -607,7 +607,7 @@ class TheEditOnAPerfboardTest(unittest.TestCase):
         before = (project / ".spark" / "layout-edits.json").read_text()
         code, envelope = self.edit(project, "--surface", "perfboard", "--part", "LedRed5mm", "--pin", "A", "--hole", "k20", "--json")
         self.assertEqual((code, envelope["problems"][0]["code"]), (1, "hole_taken"))
-        self.assertEqual(envelope["problems"][0]["fix"], "pick a free hole: k20 holds TactileButton 1.l")
+        self.assertEqual(envelope["problems"][0]["fix"], "pick a free hole: k20 holds TactileButton A")
         self.assertEqual((project / ".spark" / "layout-edits.json").read_text(), before)
 
     def test_a_hole_the_board_lacks_is_refused_and_its_fix_names_the_pads(self):

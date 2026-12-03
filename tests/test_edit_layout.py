@@ -183,6 +183,16 @@ class ARefusalTest(unittest.TestCase):
                          "pick another place for TactileButton: this one moves a part or join the person keeps")
         self.assertFalse((project / ".spark").exists())
 
+    def test_a_pin_is_the_record_s_name_and_an_old_wokwi_name_still_reads_P1482(self):
+        project = copied()
+        for pin, wanted in (("K", None), ("C", None), ("Q", "pin_unknown")):
+            with self.subTest(pin=pin):
+                code, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--part", "LedRed5mm", "--pin", pin,
+                                          "--hole", "50t.e"])
+                self.assertEqual([problem["code"] for problem in envelope["problems"]], [wanted] if wanted else [])
+                if wanted:
+                    self.assertEqual(envelope["problems"][0]["fix"], "pick one of the part's pins: A, K")
+
     def test_an_unknown_part_pin_or_hole_is_a_problem_by_its_code(self):
         project = copied()
         for changed, wanted in ((["--part", "Fan"], "part_not_in_plan"), (["--pin", "9"], "pin_unknown"),

@@ -230,18 +230,18 @@ def claim_part_edits(edits, ledger, footprints, check_of, on_claim=None):
         found = None
         if footprint is None:
             found = NotHereResult(PART_NOT_IN_PLAN, {"part": edit.part, "parts": ", ".join(footprints)})
-        elif edit.pin not in footprint.pins:
+        elif not footprint.holds(edit.pin):
             found = NotHereResult(PIN_UNKNOWN, {"pin": edit.pin, "pins": ", ".join(footprint.pins)})
         elif edit.hole not in holes:
             found = NotHereResult(HOLE_UNKNOWN, {"hole": edit.hole, "holes": ledger.surface.hole_words})
         elif holes[edit.hole] not in ledger.surface.pin_holes:
             found = NotHereResult(HOLE_UNKNOWN, {"hole": edit.hole, "holes": NO_PIN_WORDS + ledger.surface.hole_words})
         else:
-            place, found = check_place(footprint, Place(edit.pin, holes[edit.hole], edit.turn), ledger, check_of(edit.part))
+            place, found = check_place(footprint, Place(footprint.surface_pin(edit.pin), holes[edit.hole], edit.turn), ledger, check_of(edit.part))
         if found:
             refused[edit.part] = found
         else:
-            claim_place(ledger, edit.part, place)
+            claim_place(ledger, edit.part, place, footprint)
             claimed[edit.part] = place
             if on_claim:
                 on_claim(edit.part, place)
@@ -266,6 +266,23 @@ class PlanFootprints(Mapping):
 
     def __len__(self):
         return len(self.ids)
+
+
+class NamedFootprints(Mapping):
+    """Value: {part id: Footprint} of `plan_footprints` (`PlanFootprints`), each one that knows its part's record pin names
+    (`Footprint.named`, from the part's `drawn.pins` in `catalog`, P1482), so an edit says `K` and the plan places `C`."""
+
+    def __init__(self, plan_footprints, catalog):
+        self.plan_footprints, self.catalog = plan_footprints, catalog
+
+    def __getitem__(self, part):
+        return self.plan_footprints[part].named(self.catalog[part].pins)
+
+    def __iter__(self):
+        return iter(self.plan_footprints)
+
+    def __len__(self):
+        return len(self.plan_footprints)
 
 
 class PartEditRules:

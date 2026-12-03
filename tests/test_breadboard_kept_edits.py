@@ -47,6 +47,18 @@ class TheDecoratorTest(unittest.TestCase):
         self.assertEqual(holes_of(layout, "TactileButton"), {"1.l": "50t.e", "2.l": "48t.e", "1.r": "50b.f", "2.r": "48b.f"})
         self.assertEqual(placement.refused, {})
 
+    def test_an_edit_names_a_pin_as_the_record_does_and_the_old_wokwi_name_still_reads(self):
+        """P1482: the LED's cathode is K, Wokwi's pin C; an older layout record that says C is still kept."""
+        by_record = self.plan(PartEdit("LedRed5mm", "K", "50t.e", 0))
+        by_wokwi = self.plan(PartEdit("LedRed5mm", "C", "50t.e", 0))
+        self.assertEqual(holes_of(by_record[0], "LedRed5mm")["C"], "50t.e")
+        self.assertEqual((by_record[1].refused, by_wokwi[1].refused), ({}, {}))
+        self.assertEqual(holes_of(by_wokwi[0], "LedRed5mm"), holes_of(by_record[0], "LedRed5mm"))
+
+    def test_a_pin_the_part_lacks_lists_the_record_s_names(self):
+        _, placement = self.plan(PartEdit("LedRed5mm", "Q", "50t.e", 0))
+        self.assertEqual((placement.refused["LedRed5mm"].code, placement.refused["LedRed5mm"].facts["pins"]), ("pin_unknown", "A, K"))
+
     def test_with_no_edit_the_plan_is_first_fit_s(self):
         layout, _ = self.plan()
         fresh = planned_layout.plan_layout(self.read)
@@ -69,7 +81,7 @@ class TheDecoratorTest(unittest.TestCase):
         # the edits are claimed first, before the board, so an edit loses a hole only to an earlier edit
         layout, placement = self.plan(PartEdit("TactileButton", "1.l", "50t.e", 90), PartEdit("LedRed5mm", "A", "50t.e", 0))
         self.assertEqual(placement.refused["LedRed5mm"].code, "hole_taken")
-        self.assertEqual(placement.refused["LedRed5mm"].facts, {"hole": "50t.e", "by": "TactileButton 1.l"})
+        self.assertEqual(placement.refused["LedRed5mm"].facts, {"hole": "50t.e", "by": "TactileButton A"})
         self.assertNotIn("50t.e", holes_of(layout, "LedRed5mm").values())
 
 

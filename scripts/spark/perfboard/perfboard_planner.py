@@ -12,7 +12,7 @@ from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.breadboard.spacing import BodyBox, covered_px, rotate
 from spark.layout.json_scene import SceneLayout
 from spark.layout.layout_codes import LayoutError
-from spark.layout.layout_edits import EditKeepingPartPlacement, PartEditRules, PlanFootprints
+from spark.layout.layout_edits import EditKeepingPartPlacement, NamedFootprints, PartEditRules, PlanFootprints
 from spark.layout.placement import NotHereResult, PartPlacement, Place, PlaceRules, claim_place, legal_places
 from spark.layout.surface import HoleLedger
 from spark.perfboard import perfboard_codes as words
@@ -102,10 +102,11 @@ class PerfboardFirstFitPartPlacement(PartPlacement):
         check = perfboard_check(self.surface, part_px, self.bodies)
         anchor = next(iter(part_px["pins"]))
         places = (Place(anchor, hole, turn) for turn in self.TURNS_DEGREES for hole in self.surface.pin_holes)
-        found = next(legal_places(self.footprints.of(drawn.type), places, ledger, check), None)
+        footprint = self.footprints.of(drawn.type).named(drawn.pins)
+        found = next(legal_places(footprint, places, ledger, check), None)
         if found is None:
             raise LayoutError("%s does not fit on the perfboard" % part_id, words.PART_DOES_NOT_FIT, part_id)
-        claim_place(ledger, part_id, found)
+        claim_place(ledger, part_id, found, footprint)
         part = placed_part(part_id, drawn, part_px, found)
         self.bodies.append(BodyBox.of(part, part_px))
         return part
@@ -125,7 +126,7 @@ class PerfboardPartEditRules(PartEditRules):
 
     def __init__(self, surface, geometry, catalog, bodies):
         self.surface, self.geometry, self.catalog, self.bodies = surface, geometry, catalog, bodies
-        self.footprints = PlanFootprints(catalog, BreadboardFootprints(geometry))
+        self.footprints = NamedFootprints(PlanFootprints(catalog, BreadboardFootprints(geometry)), catalog)
 
     def check(self, part):
         return perfboard_check(self.surface, self.geometry.part(self.catalog[part].type), self.bodies)

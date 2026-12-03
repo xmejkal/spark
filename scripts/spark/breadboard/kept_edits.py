@@ -19,7 +19,7 @@ from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.core.outcomes import PROBLEMS
 from spark.core.result import Finding
 from spark.layout.layout_codes import HOLE_TAKEN, JOIN_OFF_GROUP, join_subject
-from spark.layout.layout_edits import RECORD_FILE, JoinEditRules, PartEditRules, PlanFootprints, refused_findings
+from spark.layout.layout_edits import RECORD_FILE, JoinEditRules, PartEditRules, PlanFootprints, NamedFootprints, refused_findings
 from spark.layout.placement import NotHereResult
 
 
@@ -33,7 +33,7 @@ class BreadboardPartEditRules(PartEditRules):
 
     def __init__(self, geometry, catalog):
         self.geometry, self.catalog = geometry, catalog
-        self.footprints = PlanFootprints(catalog, BreadboardFootprints(geometry), RESISTOR_TYPE)
+        self.footprints = NamedFootprints(PlanFootprints(catalog, BreadboardFootprints(geometry), RESISTOR_TYPE), catalog)
 
     def refusal(self, part):
         drawn = self.catalog.get(part)

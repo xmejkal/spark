@@ -322,10 +322,11 @@ class FirstFitPartPlacement(PartPlacement):
         anchor = pinned[0] if pinned else next(iter(part_px["pins"]))
         check = place_rules.breadboard_check(self.geometry, part_px, after, pinned)
         places = place_rules.breadboard_places(anchor, self.geometry.surface, self.TURNS_DEGREES)
-        found = next(legal_places(self.footprints.of(drawn.type), places, ledger, check), None)
+        footprint = self.footprints.of(drawn.type).named(drawn.pins)
+        found = next(legal_places(footprint, places, ledger, check), None)
         if found is None:
             raise NotDrawnError("%s does not fit on the breadboard" % part_id, NO_HOLE_LEFT, part_id)
-        claim_place(ledger, part_id, found)
+        claim_place(ledger, part_id, found, footprint)
         return placed_part(part_id, drawn, part_px, found)
 
     def _covered(self, part_px, degrees, left, top, holes):
