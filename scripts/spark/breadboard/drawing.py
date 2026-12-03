@@ -23,7 +23,7 @@ from spark.core import codes
 from spark.layout.hole_runs import ACROSS, find_runs
 from spark.layout.joins import JUMPER, JoinRouter
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
-from spark.layout.placement import claim_place, legal_places
+from spark.layout.placement import PartPlacement, claim_place, legal_places
 from spark.layout.surface import Hole, HoleLedger, Surface
 
 WOKWI_GEOMETRY_FILE = Path(__file__).resolve().parents[3] / "data" / "wokwi-geometry.json"
@@ -139,6 +139,9 @@ class BreadboardSurface(Surface):
     Value: a breadboard's holes and which are joined inside it, from data/wokwi-geometry.json or data/breadboards.json,
     with its rails, its letters and its pitch in px. (netlist.py says net only once something is wired.)
     """
+
+    #: The fix of `hole_unknown` says which holes take a pin: the terminal holes, by their rows (a rail hole takes none).
+    hole_words = "the rows are a to e on the top half t and f to j on the bottom half b"
 
     def __init__(self, board):
         self.type = board["type"]
@@ -270,17 +273,6 @@ def placed_part(part_id, drawn, part_px, holes):
     x, y = rotate(part_px["pins"], part_px["center"], degrees)[holes.place.pin]
     return PlacedPart(part_id, drawn.type, drawn.attrs, start.x - x, start.y - y, degrees, holes.pins, drawn.record,
                       tuple(holes.covered))
-
-
-class PartPlacement:
-    """Strategy: where one part goes, and how it is turned."""
-
-    def reserve_first(self, ledger):
-        """Called once, with the plan's ledger, before the first part is placed. A strategy that keeps parts where an
-        earlier plan put them claims their holes here. The default claims nothing."""
-
-    def place(self, part_id, drawn, ledger, after=0, pinned=None):
-        raise NotImplementedError
 
 
 class StepJumperJoinRouter(JoinRouter):

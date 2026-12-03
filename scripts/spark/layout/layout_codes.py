@@ -32,8 +32,7 @@ PART_NOT_IN_PLAN = Code("part_not_in_plan", "the edit names a part the plan does
                         "pick one of the parts the plan holds: %(parts)s")
 PIN_UNKNOWN = Code("pin_unknown", "the edit names a pin the part does not have", "pick one of the part's pins: %(pins)s")
 HOLE_UNKNOWN = Code("hole_unknown", "the edit names a hole the surface does not hold",
-                    "pick a hole the surface holds: %(hole)s is none; the rows are a to e on the top half t and f to j on the "
-                    "bottom half b")
+                    "pick a hole the surface holds: %(hole)s is none; %(holes)s")
 NO_KEPT_EDIT = Code("no_kept_edit", "there is no kept edit to put back",
                     "nothing to put back: %(part)s has no kept edit on %(surface)s")
 LAYOUT_RECORD_UNREADABLE = Code(
@@ -45,6 +44,8 @@ LAYOUT_RECORD_NEWER = Code(
 LAYOUT_RECORD_KEY_UNKNOWN = Code(
     "layout_record_key_unknown", "the layout record holds a key this spark does not know",
     "update spark, or move .spark/layout-edits.json aside to plan without your edits: %(key)s")
+#: What a rebuild or show-layout says of a layout edit it did not keep, filled with the reason's fix.
+EDIT_NOT_KEPT_MESSAGE = "your layout edit is not kept, so spark placed it: %s"
 EDIT_CODES = (PART_NOT_IN_PLAN, PIN_UNKNOWN, HOLE_UNKNOWN, NO_KEPT_EDIT, LAYOUT_RECORD_UNREADABLE, LAYOUT_RECORD_NEWER,
               LAYOUT_RECORD_KEY_UNKNOWN)
 #: add-surface's refusals (P1500): a record that no surface kind takes for a board of its own, could-not-run, and a surface id

@@ -21,9 +21,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.core.errors import SparkError  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
-from spark.layout.layout_edits import (LayoutEdits, LayoutRecordError, PartEdit, claim_part_edits,  # noqa: E402
-                                       read_layout_edits, scene_edits)
-from spark.layout.placement import NotHereResult, PlaceRules  # noqa: E402
+from spark.layout.layout_codes import HOLE_TAKEN  # noqa: E402
+from spark.layout.layout_edits import (EditKeepingPartPlacement, LayoutEdits, LayoutRecordError, PartEdit,  # noqa: E402
+                                       PartEditRules, PlanFootprints, claim_part_edits, read_layout_edits,
+                                       refused_findings, scene_edits)
+from spark.layout.placement import NotHereResult, PartPlacement, PlaceRules  # noqa: E402
 from spark.layout.surface import HoleLedger  # noqa: E402
 
 KINDS = {"breadboard": "breadboard"}
@@ -131,9 +133,114 @@ class TheClaimTest(unittest.TestCase):
         self.assertEqual(claimed, {})
         self.assertEqual(refused, {"Fan": NotHereResult("part_not_in_plan", {"part": "Fan", "parts": "Btn, Led"}),
                                    "Btn": NotHereResult("pin_unknown", {"pin": "9", "pins": "1, 2"}),
-                                   "Led": NotHereResult("hole_unknown", {"hole": "99.z"})})
+                                   "Led": NotHereResult("hole_unknown", {"hole": "99.z", "holes": hand_surface().hole_words})})
         for found in refused.values():
             self.assertNotIn("%(", found.code.fix % found.facts)
+
+    def test_each_claim_is_called_back_once_before_the_next_edit_is_checked(self):
+        # P1527 C-1: what a claim adds to the next check is there before that check
+        seen = []
+
+        def check_of(part):
+            seen.append(("check", part))
+            return PlaceRules((), None)
+        edits = (PartEdit("Btn", "1", "1.a", 0), PartEdit("Led", "1", "1.b", 0))
+        claim_part_edits(edits, self.ledger, {"Btn": FOOTPRINT, "Led": FOOTPRINT}, check_of, lambda part, holes: seen.append(("claim", part, sorted(holes.pins))))
+        self.assertEqual(seen, [("check", "Btn"), ("claim", "Btn", ["1", "2"]), ("check", "Led")])
+
+    def test_an_unknown_hole_names_the_surface_s_words(self):
+        _, refused = self.claim(PartEdit("Btn", "1", "99.z", 0))
+        self.assertEqual(refused["Btn"].facts["holes"], hand_surface().hole_words)
+        self.assertIn("is none; " + hand_surface().hole_words, refused["Btn"].code.fix % refused["Btn"].facts)
+
+
+class FakeRules(PartEditRules):
+    """A kind's rules with nothing of a kind: `Fan` is never editable, a claim is its own part id, and each is recorded."""
+
+    def __init__(self):
+        self.footprints = {"Btn": FOOTPRINT, "Led": FOOTPRINT, "Fan": FOOTPRINT}
+        self.log = []
+
+    def refusal(self, part):
+        return NotHereResult("resistor_not_editable", {"part": part}) if part == "Fan" else None
+
+    def check(self, part):
+        return PlaceRules((), None)
+
+    def placed(self, part, holes):
+        self.log.append(part)
+        return "placed " + part
+
+
+class RecordingPlacement(PartPlacement):
+    def __init__(self):
+        self.calls = []
+
+    def reserve_first(self, ledger):
+        self.calls.append("reserve_first")
+
+    def place(self, part_id, drawn, ledger, after=0, pinned=None):
+        self.calls.append(("place", part_id))
+        return "first fit " + part_id
+
+
+class TheEditKeepingPlacementTest(unittest.TestCase):
+    """P1527 S1: the Decorator that keeps part edits, over a fake kind's rules and a recording placement."""
+
+    def setUp(self):
+        self.ledger, self.inner, self.rules = HoleLedger(hand_surface()), RecordingPlacement(), FakeRules()
+
+    def decorated(self, *edits):
+        placement = EditKeepingPartPlacement(self.inner, edits, self.rules)
+        placement.reserve_first(self.ledger)
+        return placement
+
+    def test_a_kept_edit_is_placed_by_the_rules_and_every_other_part_by_the_wrapped_placement(self):
+        placement = self.decorated(PartEdit("Btn", "1", "1.a", 0))
+        self.assertEqual(placement.place("Btn", None, self.ledger), "placed Btn")
+        self.assertEqual(placement.place("Led", None, self.ledger), "first fit Led")
+        self.assertEqual((self.inner.calls, placement.refused), (["reserve_first", ("place", "Led")], {}))
+
+    def test_reserve_first_claims_the_edits_then_calls_the_wrapped_placement_s(self):
+        self.decorated(PartEdit("Btn", "1", "1.a", 0))
+        self.assertEqual(self.ledger.taken["1.a"], "Btn 1")
+        self.assertEqual(self.inner.calls, ["reserve_first"])
+
+    def test_the_kind_s_refusal_is_named_and_its_part_is_never_claimed(self):
+        placement = self.decorated(PartEdit("Fan", "1", "1.a", 0))
+        self.assertEqual(placement.refused, {"Fan": NotHereResult("resistor_not_editable", {"part": "Fan"})})
+        self.assertEqual((self.ledger.taken, self.rules.log), ({}, []))
+        self.assertEqual(placement.place("Fan", None, self.ledger), "first fit Fan")
+
+    def test_a_refused_edit_by_the_place_check_is_named_with_its_code(self):
+        placement = self.decorated(PartEdit("Btn", "1", "1.a", 0), PartEdit("Led", "1", "1.a", 0))
+        self.assertEqual(placement.refused["Led"].code, "hole_taken")
+        self.assertEqual(self.rules.log, ["Btn"])
+
+
+class TheRefusedFindingsTest(unittest.TestCase):
+    def test_each_refused_edit_gets_a_problem_with_its_code_and_filled_fix_in_the_record_s_order(self):
+        edits = (PartEdit("Btn", "1", "1.a", 0), PartEdit("Led", "1", "1.a", 0), PartEdit("Fan", "1", "1.a", 0))
+        refused = {"Fan": NotHereResult(HOLE_TAKEN, {"hole": "1.a", "by": "Btn 1"}),
+                   "Led": NotHereResult(HOLE_TAKEN, {"hole": "1.a", "by": "Btn 1"})}
+        found = refused_findings(edits, refused)
+        self.assertEqual(list(found), ["Led", "Fan"])
+        self.assertEqual((found["Led"].code, found["Led"].fix), ("hole_taken", "pick a free hole: 1.a holds Btn 1"))
+        self.assertEqual(found["Led"].sentence, "your layout edit is not kept, so spark placed it: pick a free hole: 1.a holds Btn 1")
+
+    def test_the_plan_footprints_leave_out_the_skipped_type_and_make_each_when_read(self):
+        made = []
+
+        class Footprints:
+            def of(self, wokwi):
+                made.append(wokwi)
+                return wokwi.upper()
+        catalog = {"R1": type("D", (), {"type": "resistor"})(), "Btn": type("D", (), {"type": "button"})()}
+        footprints = PlanFootprints(catalog, Footprints(), "resistor")
+        self.assertEqual((list(footprints), len(footprints), made), (["Btn"], 1, []))
+        self.assertEqual(footprints["Btn"], "BUTTON")
+        with self.assertRaises(KeyError):
+            footprints["R1"]
 
 
 class TheSceneEditsTest(unittest.TestCase):

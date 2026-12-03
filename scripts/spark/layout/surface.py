@@ -31,6 +31,9 @@ class Surface:
                 self.cells[hole.cell] = hole
         self._takes_a_pin = {hole.name for hole in self.pin_holes}
 
+    #: What a person is told of the holes' names when an edit names one the surface does not hold (the fix of `hole_unknown`).
+    hole_words = "a hole's name is one that show-layout --all-holes lists"
+
     def hole_at_cell(self, cell):
         """The hole on one cell, of every hole (the holes under a body), else None."""
         return self.cells.get(cell)

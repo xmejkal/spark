@@ -19,8 +19,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.breadboard import drawing  # noqa: E402
 from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard import kept_moves  # noqa: E402
-from spark.breadboard.kept_edits import EditKeepingPartPlacement, edit_findings, name_edits_not_kept  # noqa: E402
-from spark.layout.layout_edits import PartEdit  # noqa: E402
+from spark.breadboard.kept_edits import BreadboardPartEditRules, edit_findings, name_edits_not_kept  # noqa: E402
+from spark.layout.layout_edits import EditKeepingPartPlacement, PartEdit  # noqa: E402
 
 BUTTON_LIGHT = ROOT / "tests" / "data" / "breadboard" / "button-light"
 
@@ -37,8 +37,8 @@ class TheDecoratorTest(unittest.TestCase):
         cls.geometry, cls.catalog = planned_layout.load_drawing_inputs(cls.read)
 
     def plan(self, *edits):
-        placement = EditKeepingPartPlacement(drawing.FirstFitPartPlacement(self.geometry), edits, self.geometry,
-                                             self.catalog)
+        placement = EditKeepingPartPlacement(drawing.FirstFitPartPlacement(self.geometry), edits,
+                                             BreadboardPartEditRules(self.geometry, self.catalog))
         layout = drawing.BreadboardPlanner(self.geometry, self.catalog, placement).plan(self.read.steps)
         return layout, placement
 
@@ -81,7 +81,7 @@ class TheEditsNotKeptTest(unittest.TestCase):
         read = planned_layout.read_build(BUTTON_LIGHT / "requirements.json")
         geometry, catalog = planned_layout.load_drawing_inputs(read)
         edits = (PartEdit("TactileButton", "1.l", "50t.e", 90), PartEdit("R1", "1", "50t.e", 0))
-        placement = EditKeepingPartPlacement(drawing.FirstFitPartPlacement(geometry), edits, geometry, catalog)
+        placement = EditKeepingPartPlacement(drawing.FirstFitPartPlacement(geometry), edits, BreadboardPartEditRules(geometry, catalog))
         drawing.BreadboardPlanner(geometry, catalog, placement).plan(read.steps)
         self.assertEqual(name_edits_not_kept(edit_findings(edits, placement.refused)), [kept_moves.NotKeptResult(
             "R1", "resistor_not_editable", "your layout edit is not kept, so spark placed it: move the part R1 joins: "

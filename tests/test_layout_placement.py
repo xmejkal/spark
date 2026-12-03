@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.core.codes import Code  # noqa: E402
 from spark.layout.layout_codes import CODES, PLACE_CODES  # noqa: E402
 from spark.layout.footprint import Footprint  # noqa: E402
-from spark.layout.placement import (NotHereResult, Place, PlaceRules, PlaceHoles, check_place,  # noqa: E402
+from spark.layout.placement import (NotHereResult, PartPlacement, Place, PlaceRules, PlaceHoles, check_place,  # noqa: E402
                                     claim_place, legal_places, why_not_here)
 from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
 
@@ -186,6 +186,17 @@ class CheckAndClaimTest(unittest.TestCase):
 
     def test_a_footprint_names_its_pins(self):
         self.assertEqual(sorted(FOOTPRINT.pins), ["1", "2"])
+
+
+class ThePartPlacementTest(unittest.TestCase):
+    """P1527 S1: the base Strategy of where one part goes lives in the layout library: it claims nothing first and places nothing."""
+
+    def test_the_base_claims_nothing_first_and_places_nothing(self):
+        ledger = HoleLedger(hand_surface())
+        self.assertIsNone(PartPlacement().reserve_first(ledger))
+        self.assertEqual(ledger.taken, {})
+        with self.assertRaises(NotImplementedError):
+            PartPlacement().place("Btn", None, ledger)
 
 
 if __name__ == "__main__":

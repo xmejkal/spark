@@ -26,8 +26,8 @@
  {
   "file": "scripts/spark/layout/layout_codes.py",
   "name": "P1507: the unknown hole's fix leaves out the valid rows (test_edit_layout.TheUnknownHoleWordsTest.test_it_names_the_valid_rows)",
-  "find": "; the rows are a to e on the top half t and f to j on the \"\n                    \"bottom half b\"",
-  "replace": "\""
+  "find": "is none; %(holes)s\"",
+  "replace": "is none\""
  },
  {
   "file": "scripts/spark/layout/edit_layout.py",

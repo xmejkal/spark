@@ -5,19 +5,24 @@ one hole at one turn. The library reads the record and gives its text; the top w
 `store.write_file`). The reader refuses what it does not know (design decision 22), and no file is an empty record.
 
     read_layout_edits(folder, known_kinds)  ->  LayoutEdits  ->  .parts_of(surface), .with_part(...), .without(...), .text()
-    claim_part_edits(edits, ledger, footprints, check_of)  ->  ({part: PlaceHoles}, {part: NotHereResult})
+    claim_part_edits(edits, ledger, footprints, check_of, on_claim)  ->  ({part: PlaceHoles}, {part: NotHereResult})
+    EditKeepingPartPlacement(placement, edits, rules)  a Strategy of where one part goes: each part edit first, the rest by `placement`
+    refused_findings(edits, refused)  ->  {part: Finding} of each edit a plan did not keep
     scene_edits(part_edits, refused, stopped)  ->  the scene's `edits`
 """
 
 import collections
 import json
+from collections.abc import Mapping
 from pathlib import Path
 
 from spark.core.errors import SparkError
+from spark.core.outcomes import PROBLEMS
+from spark.core.result import Finding
 from spark.layout.footprint import TURNS
-from spark.layout.layout_codes import (HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN, LAYOUT_RECORD_NEWER,
+from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN, LAYOUT_RECORD_NEWER,
                                        LAYOUT_RECORD_UNREADABLE, PART_NOT_IN_PLAN, PIN_UNKNOWN)
-from spark.layout.placement import NotHereResult, Place, check_place, claim_place
+from spark.layout.placement import NotHereResult, PartPlacement, Place, check_place, claim_place
 
 # --- MVP ---
 #: The record's file in a project, and its schema: a key added later keeps it, a key renamed or removed raises it.
@@ -137,9 +142,11 @@ def _refuse_unknown(found, known):
                                 key=unknown[0])
 
 
-def claim_part_edits(edits, ledger, footprints, check_of):
+def claim_part_edits(edits, ledger, footprints, check_of, on_claim=None):
     """Claim each of `edits` (PartEdits, in the record's order) that the one place check passes, in a plan's `ledger`.
     `footprints` is {part id: Footprint} of the parts the plan holds, and `check_of(part)` gives a part's PlaceRules.
+    `on_claim(part, holes)` is called once for each claim, right after it, so what a claim adds to the next edit's check
+    (a kept body that the next body keeps a pitch from) is there before that check.
     Returns ({part: PlaceHoles} claimed, {part: NotHereResult} refused): part_not_in_plan, pin_unknown, hole_unknown, or
     the place check's reason."""
     holes = {hole.name: hole for hole in ledger.surface.holes}
@@ -152,7 +159,7 @@ def claim_part_edits(edits, ledger, footprints, check_of):
         elif edit.pin not in footprint.pins:
             found = NotHereResult(PIN_UNKNOWN, {"pin": edit.pin, "pins": ", ".join(footprint.pins)})
         elif edit.hole not in holes:
-            found = NotHereResult(HOLE_UNKNOWN, {"hole": edit.hole})
+            found = NotHereResult(HOLE_UNKNOWN, {"hole": edit.hole, "holes": ledger.surface.hole_words})
         else:
             place, found = check_place(footprint, Place(edit.pin, holes[edit.hole], edit.turn), ledger, check_of(edit.part))
         if found:
@@ -160,7 +167,93 @@ def claim_part_edits(edits, ledger, footprints, check_of):
         else:
             claim_place(ledger, edit.part, place)
             claimed[edit.part] = place
+            if on_claim:
+                on_claim(edit.part, place)
     return claimed, refused
+
+
+class PlanFootprints(Mapping):
+    """Value: {part id: Footprint} of the parts a plan's `catalog` holds, each made when it is first read from `footprints`
+    (`of(type)`), but the parts of type `skip` (a kind's parts that no edit may keep)."""
+
+    def __init__(self, catalog, footprints, skip=None):
+        self.catalog, self.footprints = catalog, footprints
+        self.ids = [part for part, drawn in catalog.items() if drawn.type != skip]
+
+    def __getitem__(self, part):
+        if part not in self.ids:
+            raise KeyError(part)
+        return self.footprints.of(self.catalog[part].type)
+
+    def __iter__(self):
+        return iter(self.ids)
+
+    def __len__(self):
+        return len(self.ids)
+
+
+class PartEditRules:
+    """
+    Strategy: what a kind adds to keeping part edits, the one thing `EditKeepingPartPlacement` asks of it. `footprints` is
+    {part id: Footprint} of the parts an edit may keep, `refusal(part)` a NotHereResult for a part the kind never lets an
+    edit keep (None by default), `check(part)` the part's PlaceRules, and `placed(part, holes)` the kind's placed part of a
+    claim, which also gives the kind what a kept part takes besides its holes.
+    """
+
+    footprints = {}
+
+    def refusal(self, part):
+        return None
+
+    def check(self, part):
+        raise NotImplementedError
+
+    def placed(self, part, holes):
+        raise NotImplementedError
+
+
+class EditKeepingPartPlacement(PartPlacement):
+    """
+    Strategy (a Decorator of `placement`): each part with a layout edit at its edited place when the place check passes,
+    else what `placement` gives. Built for one plan: `reserve_first` claims the edits, then calls the wrapped placement's.
+    `rules` is the kind's `PartEditRules`. `refused` is {part id: NotHereResult} for each edit the plan did not keep, with
+    its Code and facts.
+    """
+
+    def __init__(self, placement, edits, rules):
+        self.placement, self.edits, self.rules = placement, tuple(edits), rules
+        self.reserved, self.refused = {}, {}
+
+    def reserve_first(self, ledger):
+        editable = []
+        for edit in self.edits:
+            why = self.rules.refusal(edit.part)
+            if why is None:
+                editable.append(edit)
+            else:
+                self.refused[edit.part] = why
+        _, refused = claim_part_edits(editable, ledger, self.rules.footprints, self.rules.check, self._reserve)
+        self.refused.update(refused)
+        self.placement.reserve_first(ledger)
+
+    def _reserve(self, part, holes):
+        self.reserved[part] = self.rules.placed(part, holes)
+
+    def place(self, part_id, drawn, ledger, after=0, pinned=None):
+        kept = self.reserved.pop(part_id, None)
+        return kept if kept is not None else self.placement.place(part_id, drawn, ledger, after, pinned)
+
+
+def refused_findings(edits, refused):
+    """{part: Finding}, a problem, in the record's order, for each of `edits` that `refused` ({part: NotHereResult}) holds:
+    its Code, `EDIT_NOT_KEPT_MESSAGE` filled with the reason's fix, and that fix."""
+    found = {}
+    for edit in edits:
+        why = refused.get(edit.part)
+        if why is not None:
+            fix = why.code.fix % why.facts
+            found[edit.part] = Finding.of(PROBLEMS, edit.part, why.code, EDIT_NOT_KEPT_MESSAGE % fix, fix)
+    return found
 
 
 def scene_edits(part_edits, refused, stopped):

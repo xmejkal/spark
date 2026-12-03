@@ -149,7 +149,7 @@ def plan_once(read, earlier_path=None, record=None, part_edits=()):
     moves = kept_moves.KeepMovesFirstFitPartPlacement(geometry, earlier, catalog) if earlier else None
     placement = moves or drawing.FirstFitPartPlacement(geometry)
     if part_edits:
-        placement = kept_edits.EditKeepingPartPlacement(placement, part_edits, geometry, catalog)
+        placement = layout_edits.EditKeepingPartPlacement(placement, part_edits, kept_edits.BreadboardPartEditRules(geometry, catalog))
     jumpers = kept_moves.KeepMovesJoinRouter(earlier) if earlier else None
     try:
         layout = drawing.BreadboardPlanner(geometry, catalog, placement, jumpers).plan(read.steps)
