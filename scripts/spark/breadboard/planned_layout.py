@@ -152,9 +152,7 @@ def plan_once(read, earlier_path=None, record=None, part_edits=(), join_edits=()
     if part_edits:
         placement = layout_edits.EditKeepingPartPlacement(placement, part_edits, kept_edits.BreadboardPartEditRules(geometry, catalog))
     jumpers = kept_moves.KeepMovesJoinRouter(earlier) if earlier else None
-    router = jumpers
-    if join_edits:
-        router = layout_edits.EditKeepingJoinRouter(jumpers or drawing.StepJumperJoinRouter(), join_edits, kept_edits.BreadboardJoinEditRules())
+    router = _edit_keeping(jumpers, join_edits)
     try:
         layout = drawing.BreadboardPlanner(geometry, catalog, placement, router).plan(read.steps)
         default = None
@@ -165,11 +163,25 @@ def plan_once(read, earlier_path=None, record=None, part_edits=(), join_edits=()
         drawn = record.drawn_jumpers if record and not record.why_unread else None
         named += kept_moves.name_parts_not_kept(earlier, layout, fresh, moves.reasons, default)
         named += kept_moves.name_jumpers_not_kept(earlier, layout, fresh, jumpers.reasons, geometry, drawn, default)
-    edits = part_edits + join_edits
-    refused = {**(placement.refused if part_edits else {}), **(router.refused if join_edits else {})}
-    findings = kept_edits.edit_findings(edits, refused, default) if edits else {}
+    findings = _edit_findings(part_edits, join_edits, placement, router, default)
     named += kept_edits.name_edits_not_kept(findings)
     return checked(layout, named)._replace(edit_findings=findings)
+
+
+def _edit_keeping(jumpers, join_edits):
+    """`jumpers`, kept moves' join router or None, wrapped so that each of `join_edits` is held first (P1237 L4); `jumpers` itself
+    when there is none."""
+    if not join_edits:
+        return jumpers
+    return layout_edits.EditKeepingJoinRouter(jumpers or drawing.StepJumperJoinRouter(), join_edits, kept_edits.BreadboardJoinEditRules())
+
+
+def _edit_findings(part_edits, join_edits, placement, router, default):
+    """{subject: Finding} of each part and join edit the plan did not keep: the refusals of the `placement` and the `router` that
+    held them, and with a `default` code (a plan with no room) every other edit too."""
+    edits = part_edits + join_edits
+    refused = {**(placement.refused if part_edits else {}), **(router.refused if join_edits else {})}
+    return kept_edits.edit_findings(edits, refused, default) if edits else {}
 
 
 def _earlier_diagram(earlier_path, fresh, surface_type, edited, join_edits=()):

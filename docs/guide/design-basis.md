@@ -215,7 +215,7 @@ How to read this page:
   - Summary: show the layout the next build draws as data: each part's holes and step, each join and each step (P1237)
 - `op:edit-layout`
   - Effects: writes. Data keys: scene, edit, changed, tell, written.
-  - Summary: move or turn one part on the project's breadboard or a perfboard, or put it back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237)
+  - Summary: move or turn one part, or move one join (a jumper) to two other holes, on the project's breadboard or a perfboard, or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237)
 - `op:add-surface`
   - Effects: writes. Data keys: surface, tell, written.
   - Summary: add a board of holes to the project's layout record as a surface, from the id of its part record: run with --dry-run first, its next is the exact write (P1500)

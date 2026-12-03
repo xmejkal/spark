@@ -146,7 +146,7 @@
  {
   "file": "scripts/spark/breadboard/drawing.py",
   "name": "the jumpers' ledger holds no part",
-  "find": "parts_only = BreadboardHoleLedger(self.geometry.surface, ledger.taken)",
+  "find": "parts_only = ledger.snapshot()",
   "replace": "parts_only = BreadboardHoleLedger(self.geometry.surface)"
  }
 ]

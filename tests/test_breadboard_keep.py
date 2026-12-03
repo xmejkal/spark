@@ -387,6 +387,11 @@ class TheJoinEditsTest(unittest.TestCase):
         project = new_project(FULL)
         build(project)
         self.assertEqual(planned_jumper(project, ("board GND", "GND rail")), ["8b.j", "bn.6"])
+
+        def move_the_wire(drawn):  # the person moved this jumper's rail end in Wokwi, to a hole spark did not draw it in
+            wire = next(one for one in drawn["connections"] if one[0].endswith("8b.j") and ":bn." in one[1])
+            wire[1] = "bb1:bn.8"
+        edit(project, move_the_wire)
         keep_joins(project, (("board GND", "GND rail"), ("8b.j", "bn.5")))
         written = build(project)
         self.assertEqual(written.not_kept, [])

@@ -185,7 +185,7 @@ class TheJoinRulesTest(unittest.TestCase):
                 ledger.claim(hole, "a wire")
         with self.assertRaises(drawing.NotDrawnError) as said:
             router.route([one for one in self.fresh.jumpers if one.step in (7, 9)], ledger)
-        self.assertEqual(said.exception.code, drawing.ROW_FULL)
+        self.assertEqual(said.exception.code, "row_full")
 
 
 if __name__ == "__main__":

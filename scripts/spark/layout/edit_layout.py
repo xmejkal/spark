@@ -182,7 +182,7 @@ layout.py show."""
                           nargs="+", metavar="END"),
                  Argument(("--holes",), "holes", str, "the two holes that --join is held in, one in each row it joins (20b.j 32t.c)",
                           nargs="+", metavar="HOLE"),
-                 Argument(("--clear",), "clear", bool, "put --part, or every part, back in spark's place"),
+                 Argument(("--clear",), "clear", bool, "put --part or --join, or every part and join, back in spark's place"),
                  Argument(("--dry-run",), "dry_run", bool, "check the edit and write nothing; its next is the write"),
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])

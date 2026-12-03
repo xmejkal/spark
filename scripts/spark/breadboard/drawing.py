@@ -239,6 +239,13 @@ class BreadboardHoleLedger(HoleLedger):
 
     walled = staticmethod(lambda hole: False)  # `keep_legs_clear` sets the test; by default no hole is walled in
 
+    def snapshot(self):
+        """A ledger of the holes taken now, with the same walls: the plan's parts before any jumper, which a join router claims
+        in and picks free holes from as the planner does (P1237 L4, C-4)."""
+        found = BreadboardHoleLedger(self.surface, self.taken)
+        found.walled = self.walled
+        return found
+
     def keep_legs_clear(self, legs_clear):
         """From now on a free hole that `legs_clear` calls walled in (`spacing.LegsClear`) is taken last (P1506)."""
         self.walled = legs_clear.walled
@@ -350,10 +357,9 @@ class BreadboardPlanner:
         self._place_resistors(seated, placed, ledger, spacing)
         self._claim_rail_holes_under_bodies(placed, ledger)
         seated_rails = self._seat_rails(seated, placed)
-        legs_clear = LegsClear([BodyBox.of(part, self.geometry.part(part.type)) for part in placed.values()], self.geometry.surface.pitch)
-        ledger.keep_legs_clear(legs_clear)
-        parts_only = BreadboardHoleLedger(self.geometry.surface, ledger.taken)
-        parts_only.keep_legs_clear(legs_clear)  # a router's free hole passes over a walled one as the planner's does (P1237 L4 C-4)
+        ledger.keep_legs_clear(LegsClear([BodyBox.of(part, self.geometry.part(part.type)) for part in placed.values()],
+                                         self.geometry.surface.pitch))
+        parts_only = ledger.snapshot()
         groups, jumpers = {}, []
         for number, step in numbered:
             end = step.subject
