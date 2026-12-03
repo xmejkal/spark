@@ -398,7 +398,7 @@ class TrackRouting:
         x gets two corners on the track next to its first hole (`first_track`, its y)."""
         if len(points) == 2:
             (x1, y1), (x2, y2) = points
-            return points if x1 == x2 else [points[0], (x1, first_track), (x2, first_track), points[1]]
+            return points if round_px(x1) == round_px(x2) else [points[0], (x1, first_track), (x2, first_track), points[1]]
         points[1] = (points[0][0], points[1][1])
         points[-2] = (points[-1][0], points[-2][1])
         return points

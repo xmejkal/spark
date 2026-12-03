@@ -494,5 +494,17 @@ class TheTrackGridTest(unittest.TestCase):
         self.assertEqual(len(gap), 3)
 
 
+class TheStraightWayTest(unittest.TestCase):
+    """P1559 stage 2: a way between two holes of one column is two points, though their x differ by a float's dust."""
+
+    def test_two_holes_whose_x_differ_by_dust_are_one_straight_piece(self):
+        points = wire_routing.TrackRouting._along_the_holes([(40.4, 10.0), (40.4 + 1e-9, 60.0)], 14.0)
+        self.assertEqual(len(points), 2)
+
+    def test_two_holes_a_pixel_apart_keep_their_two_corners_on_the_first_track(self):
+        points = wire_routing.TrackRouting._along_the_holes([(40.4, 10.0), (41.4, 60.0)], 14.0)
+        self.assertEqual(points, [(40.4, 10.0), (40.4, 14.0), (41.4, 14.0), (41.4, 60.0)])
+
+
 if __name__ == "__main__":
     unittest.main()
