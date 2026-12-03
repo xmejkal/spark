@@ -31,8 +31,9 @@ from spark.layout.grid_search import GridSearch, SearchRules
 
 #: Value: one jumper's drawn way, its points in px from its first hole to its other (rounded once), the number of its
 #: bends, and `fallback`: "" when it keeps every rule, BENDS when it needs more than `most_bends`, NO_WAY when no
-#: way was found (no points: it is not drawn).
-JumperPath = collections.namedtuple("JumperPath", "points bends fallback")
+#: way was found (no points: it is not drawn). `passes_over` names the holes of a rail that it passes straight over (the
+#: rail-crossing, P1559), () for a way that passes over none.
+JumperPath = collections.namedtuple("JumperPath", "points bends fallback passes_over", defaults=((),))
 BENDS, NO_WAY = "bends", "no_way"
 
 #: Value: what a wire keeps clear of in one drawing, as BodyBoxes in px: the board's body (`board`; a run off it costs
@@ -110,7 +111,8 @@ class TrackGrid:
     """
     Value: the half-pitch grid of one drawing. `cell(x, y)` and `point(cell)` turn px into cells and back. `free(cell)`
     is False on a hole, inside a body or a mark grown by half a pitch, or past the grid's extent, which is the board and
-    every body with OUTER_TRACKS tracks round them. `beside_a_line(cell)` is True within half a pitch of a rail's line,
+    every body with OUTER_TRACKS tracks round them. `rail_holes` is {cell: the rail's hole} of each hole of a rail, which a
+    rail-crossing wire may pass over. `beside_a_line(cell)` is True within half a pitch of a rail's line,
     and `outside(cell)` off the board's body.
     """
 
@@ -127,6 +129,7 @@ class TrackGrid:
         self.low = self._cells(min(box.left for box in boxes) - reach, min(box.top for box in boxes) - reach, math.floor)
         self.high = self._cells(max(box.right for box in boxes) + reach, max(box.bottom for box in boxes) + reach, math.ceil)
         self.holes = {self.cell(hole.x, hole.y) for hole in surface.holes}
+        self.rail_holes = {self.cell(hole.x, hole.y): hole for hole in surface.holes if hole.group in surface.rails}
         self.blocked = set().union(*[self._within(box, self.step) for box in self.bodies + list(marks)])
         self.lines = set().union(*[self._within(BodyBox(left, y, right, y), self.step) for y, left, right in lines])
 
@@ -209,14 +212,19 @@ def is_beside_an_end(piece, end, clearance=TrackWeights().end_clearance_px):
 class TrackJumperRouter(JumperRouter):
     """Strategy: each jumper on the tracks of a TrackGrid, around every body (the module's docstring has the rules and
     the weights). `routing(...)` gives the TrackRouting of one drawing, which also counts the states its searches
-    took."""
+    took. With `rail_crossing` a wire to a rail's hole may pass straight over the other rail's hole in its column
+    (the setting `breadboard-track-routing`, P1559); off, the one-pass way."""
+
+    rail_crossing = False
+
+    def __init__(self, rail_crossing=False):
+        self.rail_crossing = rail_crossing
 
     def route(self, layout, obstacles):
         return self.routing(layout, obstacles).paths
 
-    @staticmethod
-    def routing(layout, obstacles):
-        return TrackRouting(layout, obstacles)
+    def routing(self, layout, obstacles):
+        return TrackRouting(layout, obstacles, rail_crossing=self.rail_crossing)
 
 
 #: Value: one search's jumper, its holes' cells, the cells next to them along their column (`legs`), its most bends, and
@@ -232,18 +240,20 @@ class TrackRouting:
     side, so two runs keep a pitch apart), the cells a crossing may not take (`no_cross`, within a pitch of a bend, of an
     end's cell, or of an end's hole as drawn), and the cells beside each hole (`rings`: the cells closer than
     `end_clearance_px` to the end's hole as drawn, and the hole's two legs, which only its own jumper may
-    take, as a wire there would touch the end's dot). `paths` is {step: JumperPath};
+    take, as a wire there would touch the end's dot). `ends` are the cells of every jumper's holes: a held hole is never
+    passed over. `paths` is {step: JumperPath};
     `expanded` counts the states the searches took, the budget a test pins in place of seconds; `cut_short` counts the
     searches `weights.budget` stopped before they found a way or ran out of states, since such a stop is no proof
     that there is no way.
     """
 
-    def __init__(self, layout, obstacles, weights=None):
-        self.weights = weights or TrackWeights()
+    def __init__(self, layout, obstacles, weights=None, rail_crossing=False):
+        self.weights, self.rail_crossing = weights or TrackWeights(), rail_crossing
         self.grid = TrackGrid(layout.geometry.surface, obstacles)
-        self.axes, self.near, self.no_cross, self.rings = {}, {}, set(), {}
+        self.axes, self.near, self.no_cross, self.rings, self.ends = {}, {}, set(), {}, set()
         for jumper in layout.jumpers:
             for hole in (jumper.one, jumper.other):
+                self.ends.add(self.grid.cell(hole.x, hole.y))
                 for cell in self._ring(hole):
                     self.rings.setdefault(cell, set()).add(jumper.step)
                 self.no_cross |= self._no_cross_near(hole, layout.geometry.surface.pitch)
@@ -346,8 +356,17 @@ class TrackRouting:
         beside no other jumper's end, not next to another run along this axis, and no fifth wire in a band."""
         if cell in search.legs:
             return self._leg_ok(cell, search)
-        return (self.grid.free(cell) and self._clear_of_ends(cell, search) and axis not in self.axes.get(cell, ())
+        return ((self.grid.free(cell) or self._passes_over(cell, axis, search)) and self._clear_of_ends(cell, search) and axis not in self.axes.get(cell, ())
                 and (search.close or axis not in self.near.get(cell, ())) and not self._band_full(cell, axis))
+
+    def _passes_over(self, cell, axis, search):
+        """True when a rail-crossing run along the goal's column may pass over the cell: a hole of the other rail than
+        the goal's rail hole, on the grid and in no body, and the end of no jumper (a held hole)."""
+        goal = self.grid.rail_holes.get(search.goal)
+        over = self.grid.rail_holes.get(cell)
+        return bool(self.rail_crossing and axis == VERTICAL and goal and over and cell[0] == search.goal[0]
+                    and over.group != goal.group and self.grid.within(cell) and cell not in self.grid.blocked
+                    and cell not in self.ends)
 
     def _bend_ok(self, cell, axis, search):
         """A bend only on a cell no other wire holds, where a run along `axis` may start."""
@@ -389,7 +408,8 @@ class TrackRouting:
             self.no_cross |= {(u + du, v + dv) for du in (-1, 0, 1) for dv in (-1, 0, 1)}
         points = self._along_the_holes([(jumper.one.x, jumper.one.y)] + [self.grid.point(cell) for cell in corners]
                                        + [(jumper.other.x, jumper.other.y)], self.grid.point(cells[1])[1])
-        return JumperPath(tuple((round_px(x), round_px(y)) for x, y in points), len(points) - 2, fallback)
+        over = tuple(self.grid.rail_holes[cell].name for cell in cells[1:-1] if cell in self.grid.rail_holes)
+        return JumperPath(tuple((round_px(x), round_px(y)) for x, y in points), len(points) - 2, fallback, over)
 
     @staticmethod
     def _along_the_holes(points, first_track):
