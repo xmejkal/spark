@@ -18,7 +18,9 @@ pitch along its column to a track, runs on tracks only, and comes into its other
 pitch from a bend or an end of either, keeps `end_clearance_px` from another wire's end (`is_beside_an_end`), and
 lies in a band of at most `band` wires side by side. A jumper with no such path gets one with up to `fallback_bends`
 bends, drawn
-dashed; one with none at all is not drawn, and the picture's note says so. `LaneJumperRouter` is the
+dashed; one with none at all is not drawn, and the picture's note says so. With the member `rail-crossing` of the setting
+`breadboard-track-routing` (P1559), a run along the column of a wire's rail hole may pass over the other rail's hole in it, unless a jumper ends there;
+the default, `one-pass`, never passes over a hole. `LaneJumperRouter` is the
 older way (P947), one lane per jumper across, which may cross a part.
 """
 
