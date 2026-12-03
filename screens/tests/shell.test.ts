@@ -52,6 +52,14 @@ for (const name of ["app.html", "page.html"]) {
     expect(html).toMatch(/outline: 2px solid #0F766E; outline-offset: 2px/);
     expect(html).toMatch(/dashed #C9C3B6/);
   });
+  test(`${name}: #faces[hidden] hides the control after the #faces rule, whose display would win, and #faces does not clip its buttons' focus ring`, () => {
+    const rule = html.indexOf("#faces {");
+    expect(rule).toBeGreaterThan(-1);
+    expect(html.indexOf("#faces[hidden] { display: none; }")).toBeGreaterThan(rule);
+    expect(html.match(/#faces \{([^}]*)\}/)![1]).not.toMatch(/overflow/);
+    expect(html).toMatch(/#faces button:first-child \{[^}]*border-radius: 7px 0 0 7px/);
+    expect(html).toMatch(/#faces button:last-child \{[^}]*border-radius: 0 7px 7px 0/);
+  });
   test(`${name}: the picture sits in the canvas's box`, () => {
     expect(html).toMatch(/#sheet \{[^}]*background: #ECEAE4;[^}]*padding: 8px;[^}]*border-radius: 12px/);
   });

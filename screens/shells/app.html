@@ -16,9 +16,11 @@
   [hidden] { display: none; }
   #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
   #top #step { margin: 0; }
-  #faces { display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; overflow: hidden; }
+  #faces { display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; }
+  #faces[hidden] { display: none; }
   #faces button { min-height: 44px; padding: 0 14px; border: 0; border-left: 1px solid #C9C3B6; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
-  #faces button:first-child { border-left: 0; }
+  #faces button:first-child { border-left: 0; border-radius: 7px 0 0 7px; }
+  #faces button:last-child { border-radius: 0 7px 7px 0; }
   #faces button:hover { background: #F6F5F1; }
   #faces button:active { background: #ECEAE4; }
   #faces button[aria-pressed="true"],

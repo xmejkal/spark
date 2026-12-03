@@ -50,6 +50,7 @@ export function showFace(view: FaceView, name: string): void {
 
 export interface FaceButton {
   dataset: { face?: string };
+  // typed with `never` for the event so that a real HTMLButtonElement, whose handler takes a MouseEvent, fits and a plain object does too
   onclick: ((ev: never) => unknown) | null;
   setAttribute(name: string, value: string): void;
 }

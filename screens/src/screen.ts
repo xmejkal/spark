@@ -78,4 +78,5 @@ export function refuse(doc: Document, text: string): void {
   words.style.height = "";
   words.textContent = text;
   words.classList.add("refused");
+  byId(doc, "faces").hidden = true; // the old picture, if any, has no control over it
 }
