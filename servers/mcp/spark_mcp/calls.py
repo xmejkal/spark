@@ -29,6 +29,9 @@ APP_FOR = {"show-layout": "ui://spark/viewer.html"}
 APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps."}
 APP_URI = APP_FOR["show-layout"]
 APP_MIME = "text/html;profile=mcp-app"
+#: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
+#: which its Copy button needs (P1483). It asks for no camera, no microphone, no location.
+APP_META = {"ui": {"permissions": {"clipboardWrite": {}}}}
 #: The App's one committed file (`bun screens/build_app.ts` writes it): a person with no bun still serves it.
 APP_HTML = CHECKOUT / "screens" / "app" / "viewer.html"
 #: The envelope's `tool` names the frontend that ran the Operation, as the CLI's names its script: `spark-mcp`. The MCP

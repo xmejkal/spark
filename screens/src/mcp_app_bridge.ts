@@ -1,6 +1,8 @@
 // The App side of MCP Apps (protocol 2026-01-26) by hand: JSON-RPC 2.0 over window.parent.postMessage. It does what
 // the viewer needs and no more: ui/initialize, ui/notifications/initialized, the tool-result the host sends, the size
-// of the document (ui/notifications/size-changed) and the teardown. The App calls no tool and sends nothing to Claude's context: Claude reads the text of the tool's answer.
+// of the document (ui/notifications/size-changed) and the teardown. The App calls no tool. It tells Claude two things, each
+// only when the person acts (P1483): the pick, by ui/update-model-context, and "Tell Claude", by ui/message. Claude reads the
+// text of the tool's answer as before.
 
 export const PROTOCOL = "2026-01-26";
 
@@ -33,6 +35,7 @@ type Handler = (params: ToolResult) => void;
 
 export class McpAppBridge {
   private nextId = 1;
+  private connected = false;
   private pending = new Map<number, Pending>();
   private handler: Handler = () => {};
   onError: (error: Error) => void = () => {};
@@ -56,8 +59,31 @@ export class McpAppBridge {
       appCapabilities: {},
       protocolVersion: PROTOCOL,
     });
+    this.connected = true;
     this.send({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
     return result;
+  }
+
+  // Tell Claude: one message as the person's own (ui/message). True when the host took it; false before connect, and when the host
+  // refuses or does not answer (the error goes to onError, nothing throws).
+  sendMessage(text: string): Promise<boolean> {
+    return this.ask("ui/message", { role: "user", content: [{ type: "text", text }] });
+  }
+
+  // The pick, as the model's context (ui/update-model-context): each call replaces the last, and an empty text clears it.
+  updateContext(text: string): Promise<boolean> {
+    return this.ask("ui/update-model-context", { content: text === "" ? [] : [{ type: "text", text }] });
+  }
+
+  private async ask(method: string, params: unknown): Promise<boolean> {
+    if (!this.connected) return false;
+    try {
+      await this.request(method, params);
+      return true;
+    } catch (e) {
+      this.onError(e instanceof Error ? e : new Error(String(e)));
+      return false;
+    }
   }
 
   private request(method: string, params: unknown): Promise<unknown> {
