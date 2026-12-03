@@ -157,6 +157,12 @@ class TheShowTest(unittest.TestCase):
         self.assertTrue(steps[10].endswith(" Pad d14 sits next to the TactileButton B trail at d15: solder it small and check for a bridge."))
         self.assertNotIn("sits next to", steps[6] + steps[7] + steps[9])
 
+    def test_a_trail_under_a_part_says_so_by_the_part_s_id_and_one_that_runs_under_none_says_nothing(self):
+        steps = {step["number"]: step["words"] for step in self.data["steps"]}
+        self.assertIn(" Lay a tinned wire under it. It runs under LedRed5mm.", steps[7])
+        self.assertIn(" Lay a tinned wire under it. It runs under board, TactileButton and LedRed5mm. Pad d14", steps[10])
+        self.assertNotIn("It runs under", steps[6] + steps[8])
+
     def test_the_scene_meets_the_schema_and_lists_the_other_surface(self):
         self.assertEqual(schema_errors(self.data, surface_kind.SCENE_SCHEMA), [])
         self.assertEqual(self.data["surfaces"], ["breadboard"])
