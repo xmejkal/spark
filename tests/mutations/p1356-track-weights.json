@@ -2,7 +2,7 @@
  {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the first try keeps 4 bends whatever the weights say", "find": "(self.most_bends, \"\", False)", "replace": "(4, \"\", False)"},
  {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the last try keeps 8 bends whatever the weights say", "find": "(self.fallback_bends, BENDS, True)", "replace": "(8, BENDS, True)"},
  {"file": "scripts/spark/breadboard/wire_routing.py", "name": "a routing takes today's weights, not its own", "find": "self.weights = weights or TrackWeights()", "replace": "self.weights = TrackWeights()"},
- {"file": "scripts/spark/breadboard/wire_routing.py", "name": "a search stops at today's budget, not its own", "find": "while heap and taken < self.weights.budget:", "replace": "while heap and taken < 80000:"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "a search stops at today's budget, not its own", "find": "budget=self.weights.budget)", "replace": "budget=80000)"},
  {"file": "scripts/spark/breadboard/wire_routing.py", "name": "is_beside_an_end keeps today's clearance, not the one it is given", "find": "end) < clearance", "replace": "end) < 5.8"},
  {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the rings keep today's clearance, not the routing's own", "find": "(hole.x, hole.y), clearance)}", "replace": "(hole.x, hole.y))}"},
  {"file": "scripts/spark/breadboard/wire_routing.py", "name": "a leg keeps today's clearance from a body, not the routing's own", "find": "touches_a_body(cell, self.weights.leg_clearance_px)", "replace": "touches_a_body(cell, 2.5)"},

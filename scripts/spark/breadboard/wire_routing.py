@@ -10,8 +10,8 @@ the top numbers and below the bottom ones), so a wire can go round a part that r
 half a pitch of a part's body or of a printed letter or number is blocked. A run beside a rail's line costs
 `beside_a_line` more.
 
-`TrackJumperRouter` finds each path with A* (the weights of `TrackWeights`: cell, outside,
-beside_a_line, bend and cross),
+`TrackJumperRouter` finds each path with A* (`GridSearch` under `TrackRules`; the weights of `TrackWeights`: cell,
+outside, beside_a_line, bend and cross),
 the jumpers in the order of the lanes (shortest span first, then step), so runs nest. A wire leaves its hole half a
 pitch along its column to a track, runs on tracks only, and comes into its other hole the same way; it has at most
 `most_bends` bends, shares no piece of a track with another wire, crosses another only at a right angle and at least a
@@ -23,11 +23,11 @@ older way (P947), one lane per jumper across, which may cross a part.
 """
 
 import collections
-import heapq
 import math
 
 from spark.breadboard.pixels import round_px
 from spark.breadboard.spacing import BodyBox
+from spark.layout.grid_search import GridSearch, SearchRules
 
 #: Value: one jumper's drawn way, its points in px from its first hole to its other (rounded once), the number of its
 #: bends, and `fallback`: "" when it keeps every rule, BENDS when it needs more than `most_bends`, NO_WAY when no
@@ -247,7 +247,7 @@ class TrackRouting:
                 for cell in self._ring(hole):
                     self.rings.setdefault(cell, set()).add(jumper.step)
                 self.no_cross |= self._no_cross_near(hole, layout.geometry.surface.pitch)
-        self.expanded, self.cut_short, self.paths = 0, 0, {}
+        self.grid_search, self.paths = GridSearch(), {}
         order = sorted(layout.jumpers, key=lambda one: (abs(one.one.x - one.other.x), one.step))
         for most, fallback, close in self.weights.tries():
             for jumper in [one for one in order if one.step not in self.paths]:
@@ -280,34 +280,23 @@ class TrackRouting:
         return Search(jumper.step, start, goal, legs, most, close)
 
     def _search(self, search):
-        """The cells of the cheapest way from the search's start to its goal, else None. A state is (u, v, the way it
-        came, its bends, the cells since its last bend and since its last crossing, each counted to 2)."""
-        heap, parents, costs, closed = [], {}, {}, set()
-        for move in (1, 3):
-            leg = _step(search.start, move)
-            if self._leg_ok(leg, search):
-                state = leg + (move, 0, 1, 2)
-                parents[state], costs[state] = None, self.weights.cell
-                cell = self.weights.cell
-                heapq.heappush(heap, (cell + self._estimate(state, search.goal), cell) + state)
-        taken = 0
-        while heap and taken < self.weights.budget:
-            _, cost, *state = heapq.heappop(heap)
-            state = tuple(state)
-            if state in closed:
-                continue
-            closed.add(state)
-            taken += 1
-            if state[:2] == search.goal:
-                self.expanded += taken
-                return [search.start] + self._back(state, parents)
-            for nxt, extra in self._moves(state, search):
-                if nxt not in closed and cost + extra < costs.get(nxt, cost + extra + 1):
-                    parents[nxt], costs[nxt] = state, cost + extra
-                    heapq.heappush(heap, (cost + extra + self._estimate(nxt, search.goal), cost + extra) + nxt)
-        self.expanded += taken
-        self.cut_short += bool(heap) and taken >= self.weights.budget
-        return None
+        """The cells of the best way from the search's start to its goal, else None: `grid_search` takes it under
+        `TrackRules`. A state is (u, v, the way it came, its bends, the cells since its last bend and since its last
+        crossing, each counted to 2). The two legs out of the start's hole are its starts, each at the weight of a cell."""
+        starts = [(leg + (move, 0, 1, 2), self.weights.cell) for move in (1, 3)
+                  for leg in (_step(search.start, move),) if self._leg_ok(leg, search)]
+        found = self.grid_search.best_path(starts, TrackRules(self, search), budget=self.weights.budget)
+        return found and [search.start] + [state[:2] for state in found.states]
+
+    @property
+    def expanded(self):
+        """The states all the searches took."""
+        return self.grid_search.expanded
+
+    @property
+    def cut_short(self):
+        """The searches `weights.budget` stopped before they found a way or ran out of states."""
+        return self.grid_search.cut_short
 
     def _estimate(self, state, goal):
         """The least the rest of the way can cost: a cell for each cell to the goal and a bend for each bend it must
@@ -385,14 +374,6 @@ class TrackRouting:
         """True when the cell lies beside no other jumper's end, or the search may come close."""
         return search.close or self.rings.get(cell, set()) <= {search.step}
 
-    @staticmethod
-    def _back(state, parents):
-        cells = []
-        while state is not None:
-            cells.append(state[:2])
-            state = parents[state]
-        return cells[::-1]
-
     def _taken(self, jumper, cells, fallback):
         """The cells of a found way taken: each held along its axis, its neighbours kept from another run along that
         axis, and a crossing kept a pitch from each bend and end. Gives its JumperPath."""
@@ -427,3 +408,24 @@ def _step(cell, move):
     return cell[0] + MOVES[move][0], cell[1] + MOVES[move][1]
 
 
+class TrackRules(SearchRules):
+    """
+    Strategy: the rules of one `TrackRouting` search for `GridSearch` (P1559), over the routing's own `_moves` and
+    `_estimate`: a state is a cell with the way it came, its bends and its runs; it ends on the search's goal cell. The
+    tie key is the state itself, so a tie in weight goes to the lowest state, as the router's heap always did.
+    """
+
+    def __init__(self, routing, search):
+        self.routing, self.search = routing, search
+
+    def moves(self, state):
+        return self.routing._moves(state, self.search)
+
+    def is_goal(self, state):
+        return state[:2] == self.search.goal
+
+    def heuristic(self, state):
+        return self.routing._estimate(state, self.search.goal)
+
+    def tie_key(self, state, pushed):
+        return (state,)
