@@ -60,7 +60,8 @@ class JsonScene:
                  for hole in layout.surface.holes if all_holes or hole.name in taken]
         parts = []
         for part in layout.parts:
-            pins = [{"pin": pin, "hole": hole.name, "step": put_in.get((part.id, pin), put_in.get((part.id, None)))}
+            names = dict(getattr(part, "names", ()))  # a part that holds no names keeps its pins' own
+            pins = [{"pin": names.get(pin, pin), "hole": hole.name, "step": put_in.get((part.id, pin), put_in.get((part.id, None)))}
                     for pin, hole in part.holes.items()]
             numbers = [number for (id_, _), number in put_in.items() if id_ == part.id]
             parts.append({"id": part.id, "step": min(numbers, default=None), "turn": part.rotate, "pins": pins})

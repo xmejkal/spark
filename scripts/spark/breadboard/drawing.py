@@ -21,17 +21,26 @@ from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.breadboard.spacing import BodyBox, BodySpacing, LegsClear, covered_px, ends_toward_their_runs, rotate
 from spark.core import codes
 from spark.layout.hole_runs import ACROSS, find_runs
+from spark.layout.footprint import record_names
 from spark.layout.joins import JUMPER, JoinRouter
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
 from spark.layout.placement import PartPlacement, claim_place, legal_places
 from spark.layout.surface import Hole, HoleLedger, Surface
+from spark.sourcing import part_facts
 
 WOKWI_GEOMETRY_FILE = Path(__file__).resolve().parents[3] / "data" / "wokwi-geometry.json"
 BREADBOARDS_FILE = Path(__file__).resolve().parents[3] / "data" / "breadboards.json"
 
 #: What the planner draws for one component: its Wokwi type and attrs, {its pin as the steps name it: Wokwi pin}, and
 #: its record (the board's or the part's, None for a part with none), which its picture is looked up by (P946).
-DrawnPart = collections.namedtuple("DrawnPart", "type attrs pins record", defaults=(None,))
+class DrawnPart(collections.namedtuple("DrawnPart", "type attrs pins record", defaults=(None,))):
+    """Value: what the planner draws for one component."""
+
+    def person_names(self):
+        """{the name a person reads: the surface pin} (P1482): the printed label when the record has one (as the sheet says it),
+        else the record's key; the key too, so either reads."""
+        printed = part_facts.printed_names(self.record or {})
+        return {**{printed.get(pin, pin): surface for pin, surface in self.pins.items()}, **self.pins}
 
 
 def wokwi_of(record):
@@ -54,7 +63,20 @@ def drawn_part_of(record):
 #: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole}, its
 #: record, as its DrawnPart has it, and `covered`, the holes under its body besides its pins, the rail holes claimed under
 #: it after all parts too (P1237 L2).
-PlacedPart = collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record covered", defaults=(None, ()))
+class PlacedPart(collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record covered names",
+                                        defaults=(None, (), ()))):
+    """Value: one component on the breadboard. `names` is (Wokwi pin, the name a person reads) pairs (P1482); `holes` keeps Wokwi's."""
+
+    def name_of(self, pin):
+        """The record's name for a Wokwi pin of this part (`K` for the LED's `C`), or `pin` when no record names it."""
+        return dict(self.names).get(pin, pin)
+
+
+def pin_names(drawn):
+    """The `names` of a part drawn as `drawn`: (Wokwi pin, record's pin) pairs (`footprint.record_names`)."""
+    return tuple(record_names(drawn.person_names()).items())
+
+
 class Jumper(collections.namedtuple("Jumper", "one other step route role pill_words ends",
                                     defaults=((), wiring_steps.SIGNAL, "", ()))):
     """
@@ -287,7 +309,7 @@ def placed_part(part_id, drawn, part_px, holes):
     degrees, start = holes.place.turn, holes.place.hole
     x, y = rotate(part_px["pins"], part_px["center"], degrees)[holes.place.pin]
     return PlacedPart(part_id, drawn.type, drawn.attrs, start.x - x, start.y - y, degrees, holes.pins, drawn.record,
-                      tuple(holes.covered))
+                      tuple(holes.covered), pin_names(drawn))
 
 
 class StepJumperJoinRouter(JoinRouter):
@@ -322,10 +344,11 @@ class FirstFitPartPlacement(PartPlacement):
         anchor = pinned[0] if pinned else next(iter(part_px["pins"]))
         check = place_rules.breadboard_check(self.geometry, part_px, after, pinned)
         places = place_rules.breadboard_places(anchor, self.geometry.surface, self.TURNS_DEGREES)
-        found = next(legal_places(self.footprints.of(drawn.type), places, ledger, check), None)
+        footprint = self.footprints.of(drawn.type).named(drawn.pins)
+        found = next(legal_places(footprint, places, ledger, check), None)
         if found is None:
             raise NotDrawnError("%s does not fit on the breadboard" % part_id, NO_HOLE_LEFT, part_id)
-        claim_place(ledger, part_id, found)
+        claim_place(ledger, part_id, found, footprint)
         return placed_part(part_id, drawn, part_px, found)
 
     def _covered(self, part_px, degrees, left, top, holes):

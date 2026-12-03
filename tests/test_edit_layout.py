@@ -100,7 +100,7 @@ class ADryRunTest(unittest.TestCase):
 
     def test_the_scene_shows_the_part_at_the_edited_holes_and_changed_names_its_holes_and_joins(self):
         data = self.envelope["data"]
-        self.assertEqual(pins(data["scene"], "TactileButton")["1.l"], "50t.e")
+        self.assertEqual(pins(data["scene"], "TactileButton")["A"], "50t.e")
         moved = {part["id"]: part for part in data["changed"]["parts"]}
         self.assertEqual(moved["TactileButton"]["before"], ["32t.e", "30t.e", "32b.f", "30b.f"])
         self.assertEqual(moved["TactileButton"]["after"], ["50t.e", "48t.e", "50b.f", "48b.f"])
@@ -131,7 +131,7 @@ class AWriteTest(unittest.TestCase):
         self.assertEqual(record(self.project)["surfaces"]["breadboard"]["parts"],
                          [{"part": "TactileButton", "pin": "1.l", "hole": "50t.e", "turn": 90}])
         code, shown = run_cli(["show", "--project", str(self.project)])
-        self.assertEqual(pins(shown["data"], "TactileButton")["1.l"], "50t.e")
+        self.assertEqual(pins(shown["data"], "TactileButton")["A"], "50t.e")
         self.assertEqual(shown["data"]["edits"][0]["kept"], True)
 
     def test_its_tell_its_note_and_its_next_the_build(self):
@@ -182,6 +182,29 @@ class ARefusalTest(unittest.TestCase):
         self.assertEqual(envelope["problems"][0]["fix"],
                          "pick another place for TactileButton: this one moves a part or join the person keeps")
         self.assertFalse((project / ".spark").exists())
+
+    def test_a_pin_is_the_record_s_name_and_an_old_wokwi_name_still_reads_P1482(self):
+        project = copied()
+        for pin, wanted in (("K", None), ("C", None), ("Q", "pin_unknown")):
+            with self.subTest(pin=pin):
+                code, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--part", "LedRed5mm", "--pin", pin,
+                                          "--hole", "50t.e"])
+                self.assertEqual([problem["code"] for problem in envelope["problems"]], [wanted] if wanted else [])
+                if wanted:
+                    self.assertEqual(envelope["problems"][0]["fix"], "pick one of the part's pins: A, K")
+
+    def test_a_module_pin_is_the_printed_word_the_sheet_says_and_the_record_s_key_reads_too_P1482(self):
+        project = copied("epaper")
+        for pin in ("D/C", "DC"):
+            with self.subTest(pin=pin):
+                code, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--part", "Epaper2in9BwrMhEtLive", "--pin", pin,
+                                          "--hole", "20b.j"])
+                self.assertEqual((code, envelope["problems"]), (0, []))
+                scene = envelope["data"]["scene"]
+                self.assertEqual([one["pin"] for part in scene["parts"] if part["id"] == "Epaper2in9BwrMhEtLive" for one in part["pins"]][5:8],
+                                 ["D/C", "Reset", "Busy"])
+        code, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--part", "Epaper2in9BwrMhEtLive", "--pin", "Q", "--hole", "20b.j"])
+        self.assertEqual(envelope["problems"][0]["fix"], "pick one of the part's pins: VCC, GND, SDI, SCLK, CS, D/C, Reset, Busy")
 
     def test_an_unknown_part_pin_or_hole_is_a_problem_by_its_code(self):
         project = copied()

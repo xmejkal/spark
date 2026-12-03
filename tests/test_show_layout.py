@@ -229,7 +229,7 @@ class TheSceneEditsTest(unittest.TestCase):
         self.assertEqual(tuple(data), tuple(key for key in ShowLayout.data_keys if key not in ("view_box", "svg")))
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
         tactile = next(part for part in data["parts"] if part["id"] == "TactileButton")
-        self.assertEqual(tactile["pins"][0], {"pin": "1.l", "hole": "50t.e", "step": 2})
+        self.assertEqual(tactile["pins"][0], {"pin": "A", "hole": "50t.e", "step": 2})
 
     def test_the_schema_refuses_a_pin_with_no_step(self):
         # P1464: a pin's step is required (it may be null, but it is there)

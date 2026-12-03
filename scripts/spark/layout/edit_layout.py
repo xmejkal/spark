@@ -175,7 +175,7 @@ layout.py show."""
                  Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
                           % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
                  Argument(("--part",), "part", str, "the part's id, as show-layout names it (TactileButton)", metavar="ID"),
-                 Argument(("--pin",), "pin", str, "the part's pin that goes in --hole (1.l)", metavar="PIN"),
+                 Argument(("--pin",), "pin", str, "the part's pin that goes in --hole, as its record names it (K, A)", metavar="PIN"),
                  Argument(("--hole",), "hole", str, "the hole the pin goes in (50t.e on a breadboard, k20 on a perfboard)", metavar="HOLE"),
                  Argument(("--turn",), "turn", int, "the part's turn in degrees: 0, 90, 180 or 270", 0, choices=TURNS),
                  Argument(("--join",), "join", str, "the join's ends, one or two names as the scene's join has them (board D3 TactileButton A)",

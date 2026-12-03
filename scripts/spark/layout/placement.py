@@ -48,7 +48,7 @@ def find_place_holes(footprint, place, surface):
     for pin, offset in offsets.items():
         hole = surface.pin_hole_at((column + offset[0], row + offset[1])) if offset else None
         if hole is None:
-            return None, NotHereResult(PIN_OFF_HOLE, {"pin": pin})
+            return None, NotHereResult(PIN_OFF_HOLE, {"pin": footprint.record_pin(pin)})
         pins[pin] = hole
     under = [surface.hole_at_cell((column + columns, row + rows)) for columns, rows in sorted(covered)]
     return PlaceHoles(place, pins, tuple(hole for hole in under if hole)), None
@@ -75,26 +75,27 @@ def check_place(footprint, place, ledger, check):
     holes, refused = find_place_holes(footprint, place, ledger.surface)
     if refused:
         return None, refused
-    refused = _off_group(holes, check) or _taken(holes, ledger) or _shared(holes, ledger, check)
+    refused = _off_group(holes, check, footprint) or _taken(holes, ledger) or _shared(holes, ledger, check, footprint)
     if refused:
         return holes, refused
     refusals = (rule.why_not(footprint, holes, ledger) for rule in check.allowed)
     return holes, next((found for found in refusals if found), None)
 
 
-def claim_place(ledger, part, holes):
-    """Claim the holes of one place (a PlaceHoles) for `part` in a plan's ledger: each pin's, then each under the body."""
+def claim_place(ledger, part, holes, footprint=None):
+    """Claim the holes of one place (a PlaceHoles) for `part` in a plan's ledger: each pin's, then each under the body. With `footprint`, a pin is
+    worded as the record names it (P1482)."""
     for pin, hole in holes.pins.items():
-        ledger.claim(hole, PIN_CLAIM % (part, pin))
+        ledger.claim(hole, PIN_CLAIM % (part, footprint.record_pin(pin) if footprint else pin))
     for hole in holes.covered:
         ledger.claim(hole, BODY_CLAIM % part)
 
 
-def _off_group(holes, check):
+def _off_group(holes, check, footprint):
     """pin_off_group: the place's own pin lies outside the group it must join."""
     pin = holes.place.pin
     if check.joins is not None and holes.pins[pin].group != check.joins:
-        return NotHereResult(PIN_OFF_GROUP, {"pin": pin, "group": check.joins})
+        return NotHereResult(PIN_OFF_GROUP, {"pin": footprint.record_pin(pin), "group": check.joins})
     return None
 
 
@@ -106,14 +107,14 @@ def _taken(holes, ledger):
     return None
 
 
-def _shared(holes, ledger, check):
+def _shared(holes, ledger, check, footprint):
     """group_shared: two pins in one group, or a pin's group holds something, besides the group the place's pin joins."""
     groups = set()
     for pin, hole in holes.pins.items():
         joins = check.joins is not None and pin == holes.place.pin
         if hole.group in groups:
-            return NotHereResult(GROUP_SHARED, {"pin": pin, "group": hole.group})
+            return NotHereResult(GROUP_SHARED, {"pin": footprint.record_pin(pin), "group": hole.group})
         if not joins and not ledger.group_is_free(hole.group):
-            return NotHereResult(GROUP_SHARED, {"pin": pin, "group": hole.group})
+            return NotHereResult(GROUP_SHARED, {"pin": footprint.record_pin(pin), "group": hole.group})
         groups.add(hole.group)
     return None

@@ -212,12 +212,13 @@ class KeepMovesFirstFitPartPlacement(drawing.FirstFitPartPlacement):
         alone = [hole.group for pin, hole in holes.items() if not pinned or pin != pinned[0]]
         if len(set(groups)) < len(groups) or not all(ledger.group_is_free(group) for group in alone):
             return None, (ROW_SHARED, MESSAGES[ROW_SHARED])
+        names = dict(drawing.pin_names(drawn))
         for pin, hole in holes.items():
-            ledger.claim(hole, PIN_CLAIM % (part_id, pin))  # the ledger's two words; the loop goes with row 13 (P1383)
+            ledger.claim(hole, PIN_CLAIM % (part_id, names.get(pin, pin)))  # the ledger's two words; the loop goes with row 13 (P1383)
         for hole in covered:
             ledger.claim(hole, BODY_CLAIM % part_id)
         return drawing.PlacedPart(part_id, drawn.type, drawn.attrs, left, top, turn, holes, drawn.record,
-                                  tuple(covered)), None
+                                  tuple(covered), drawing.pin_names(drawn)), None
 
     def place(self, part_id, drawn, ledger, after=0, pinned=None):
         kept = self.reserved.pop(part_id, None)

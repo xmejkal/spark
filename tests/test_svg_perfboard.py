@@ -296,7 +296,7 @@ class ThePartsTest(unittest.TestCase):
 
     def test_one_dot_for_each_pin_at_its_pad_with_its_part_and_pin(self):
         dots = [dot for dot in face(self.root, "front").iter(NS + "circle") if dot.get("data-pin")]
-        placed = {(part.id, pin): hole for part, _, _ in self.parts for pin, hole in part.holes.items()}
+        placed = {(part.id, part.name_of(pin)): hole for part, _, _ in self.parts for pin, hole in part.holes.items()}
         self.assertEqual(len(dots), len(placed))
         self.assertEqual({(dot.get("data-part"), dot.get("data-pin")): (float(dot.get("cx")), float(dot.get("cy"))) for dot in dots},
                          {key: (round(hole.x, 3), round(hole.y, 3)) for key, hole in placed.items()})
@@ -304,7 +304,7 @@ class ThePartsTest(unittest.TestCase):
     def test_the_back_face_has_one_solder_joint_on_each_pin_at_the_mirrored_pad_and_no_part_picture(self):
         back = face(self.root, "back")
         joints = [dot for dot in back.iter(NS + "circle") if dot.get("data-pin")]
-        placed = {(part.id, pin): hole for part, _, _ in self.parts for pin, hole in part.holes.items()}
+        placed = {(part.id, part.name_of(pin)): hole for part, _, _ in self.parts for pin, hole in part.holes.items()}
         diagram = SvgPerfboardDiagram()
         back_face = diagram.faces(self.surface)[1]
         self.assertEqual({(dot.get("data-part"), dot.get("data-pin")): (float(dot.get("cx")), float(dot.get("cy"))) for dot in joints},

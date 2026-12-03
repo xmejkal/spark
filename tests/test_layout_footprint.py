@@ -36,6 +36,29 @@ class TheFootprintTest(unittest.TestCase):
         self.assertEqual(self.footprint.holes_of(90, "1"), ({"1": (0, 0), "2": None}, frozenset()))
 
 
+class TheNamedFootprintTest(unittest.TestCase):
+    """P1482: a footprint that knows the record's pin names, {record pin: surface pin}."""
+
+    def setUp(self):
+        self.footprint = Footprint({0: {"A": ({"A": (0, 0), "C": (1, 0), "X": (2, 0)}, set())}}).named({"A": "A", "K": "C"})
+
+    def test_it_lists_the_record_s_names_first_and_then_the_pins_no_record_names(self):
+        self.assertEqual(self.footprint.pins, ("A", "K", "X"))
+
+    def test_a_record_name_maps_to_the_surface_pin_and_any_other_name_passes_through(self):
+        self.assertEqual([self.footprint.surface_pin(name) for name in ("K", "A", "C", "X")], ["C", "A", "C", "X"])
+        self.assertEqual([self.footprint.holds(name) for name in ("K", "C", "Q")], [True, True, False])
+
+    def test_a_surface_pin_is_named_as_the_record_does(self):
+        self.assertEqual([self.footprint.record_pin(pin) for pin in ("C", "A", "X")], ["K", "A", "X"])
+
+    def test_a_surface_pin_with_several_record_names_keeps_its_own_when_a_record_names_it(self):
+        board = Footprint({0: {"GND2": ({"GND2": (0, 0)}, set())}}).named({"GND": "GND2", "GND2": "GND2"})
+        self.assertEqual(board.record_pin("GND2"), "GND2")
+        only = Footprint({0: {"GND2": ({"GND2": (0, 0)}, set())}}).named({"GND": "GND2"})
+        self.assertEqual(only.record_pin("GND2"), "GND")
+
+
 class TheBreadboardFootprintTest(unittest.TestCase):
     """`BreadboardFootprints` makes a footprint from a Wokwi type's px, with the pitch and the tolerance (1.5 px): a pin
     1.4 px off the pitch takes a hole, and one 1.6 px off takes none."""
