@@ -26,7 +26,7 @@ from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E40
 from spark.perfboard.svg_perfboard import COLORS, LOOKS, SvgPerfboardDiagram, look_name  # noqa: E402
 from spark.perfboard.trail_router import JumperWire, Trail  # noqa: E402
 
-RECORD = json.loads((ROOT / "tests" / "data" / "perfboard" / "dfrobot-fit0193.json").read_text())
+RECORD = json.loads((ROOT / "parts" / "dfrobot-fit0193.json").read_text())
 NS = "{http://www.w3.org/2000/svg}"
 PX_PER_MM = 9.6 / 2.54
 

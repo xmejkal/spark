@@ -45,18 +45,33 @@ def run_cli(argv):
 
 
 def make_project(*records):
-    """A scratch copy of button-light with the part records (file names under tests/data/perfboard or the module's) in parts/."""
+    """A scratch copy of button-light with the part records (file names under parts/) in parts/."""
     project = Path(tempfile.mkdtemp()) / "button-light"
     shutil.copytree(DATA / "breadboard" / "button-light", project)
     (project / "parts").mkdir(exist_ok=True)
     for record in records:
-        shutil.copy(DATA / "perfboard" / (record + ".json"), project / "parts")
+        shutil.copy(ROOT / "parts" / (record + ".json"), project / "parts")
     return project
 
 
 def add(project, *more):
     code, out, _ = run_cli(["add", "--project", str(project), *more, "--json"])
     return code, json.loads(out)
+
+
+class AFreshInstallTest(unittest.TestCase):
+    """P1528: spark's library holds the FIT0193, so a project with no parts/ folder and an empty store can add it and show it."""
+
+    def test_add_and_show_need_no_record_in_the_project_or_the_store(self):
+        project = make_project()
+        self.assertFalse((project / "parts" / (RECORD_ID + ".json")).exists())
+        code, envelope = add(project, "--record", RECORD_ID, "--dry-run")
+        self.assertEqual((code, envelope["status"], envelope["data"]["written"]), (0, "ok", False))
+        code, envelope = add(project, "--record", RECORD_ID)
+        self.assertEqual((code, envelope["data"]["written"]), (0, True))
+        self.assertEqual((project / RECORD_FILE).read_text(), ENTRY.text())
+        code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
+        self.assertEqual((code, json.loads(out)["status"]), (0, "ok"))
 
 
 class TheOperationTest(unittest.TestCase):
@@ -112,7 +127,7 @@ class TheOperationTest(unittest.TestCase):
         self.assertEqual((code, envelope["problems"][0]["code"]), (1, "surface_taken"))
 
     def test_a_record_that_is_no_board_of_holes_is_refused(self):
-        module = json.loads((DATA / "perfboard" / (RECORD_ID + ".json")).read_text())
+        module = json.loads((ROOT / "parts" / (RECORD_ID + ".json")).read_text())
         module.update(id="a-module", kind="module")
         (self.project / "parts" / "a-module.json").write_text(json.dumps(module))
         code, envelope = add(self.project, "--record", "a-module")
@@ -139,7 +154,7 @@ class TheOperationTest(unittest.TestCase):
         self.assertFalse((self.project / RECORD_FILE).exists())
 
     def test_a_board_with_no_hole_facts_is_refused_and_nothing_is_written(self):
-        bare = json.loads((DATA / "perfboard" / (RECORD_ID + ".json")).read_text())
+        bare = json.loads((ROOT / "parts" / (RECORD_ID + ".json")).read_text())
         bare["facts"].pop("holes")
         (self.project / "parts" / (RECORD_ID + ".json")).write_text(json.dumps(bare))
         code, envelope = add(self.project, "--record", RECORD_ID)

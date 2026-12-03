@@ -37,7 +37,7 @@ from spark.perfboard.trail_router import PadLatticeJoinRouter  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
 RECORD_ID = "dfrobot-fit0193"
-RECORD = json.loads((DATA / "perfboard" / "dfrobot-fit0193.json").read_text())
+RECORD = json.loads((ROOT / "parts" / "dfrobot-fit0193.json").read_text())
 
 
 class Routed:
@@ -64,7 +64,7 @@ def show_json(name):
     project = Path(tempfile.mkdtemp()) / name
     shutil.copytree(DATA / "breadboard" / name, project)
     (project / "parts").mkdir(exist_ok=True)
-    shutil.copy(DATA / "perfboard" / (RECORD_ID + ".json"), project / "parts")
+    shutil.copy(ROOT / "parts" / (RECORD_ID + ".json"), project / "parts")
     save(project, LayoutEdits({"perfboard": SurfaceEdits("perfboard", RECORD_ID, ())}))
     out = io.StringIO()
     with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), contextlib.redirect_stdout(out):

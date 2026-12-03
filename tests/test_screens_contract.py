@@ -64,7 +64,7 @@ def fixture_text(project):
         copy = Path(scratch) / name
         shutil.copytree(ROOT / "tests" / "data" / "breadboard" / name, copy)
         (copy / "parts").mkdir(exist_ok=True)
-        shutil.copy(ROOT / "tests" / "data" / "perfboard" / "dfrobot-fit0193.json", copy / "parts")
+        shutil.copy(ROOT / "parts" / "dfrobot-fit0193.json", copy / "parts")
         run_layout(store, ROOT, "add", "--project", str(copy), "--record", "dfrobot-fit0193")
         return run_layout(store, ROOT, "show", "--project", str(copy), "--surface", "perfboard", "--svg", "--json")
 

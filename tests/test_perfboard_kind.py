@@ -40,6 +40,7 @@ from test_show_layout import schema_errors  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
 RECORD_ID = "dfrobot-fit0193"
+GONE_ID = "gone-board"  # an id that no project, shelf or library holds
 
 
 def run_cli(argv):
@@ -56,8 +57,9 @@ def project_with_a_perfboard(surfaces=None, with_record=True):
     shutil.copytree(DATA / "breadboard" / "button-light", project)
     if with_record:
         (project / "parts").mkdir(exist_ok=True)
-        shutil.copy(DATA / "perfboard" / (RECORD_ID + ".json"), project / "parts")
-    save(project, LayoutEdits({"perfboard": SurfaceEdits("perfboard", RECORD_ID, ())} if surfaces is None else surfaces))
+        shutil.copy(ROOT / "parts" / (RECORD_ID + ".json"), project / "parts")
+    held = RECORD_ID if with_record else GONE_ID  # P1528: the library holds RECORD_ID now, so a record "gone" is an id nobody holds
+    save(project, LayoutEdits({"perfboard": SurfaceEdits("perfboard", held, ())} if surfaces is None else surfaces))
     return project
 
 
@@ -240,8 +242,8 @@ class TheUnbuiltProjectTest(unittest.TestCase):
         project.mkdir()
         if with_record:
             (project / "parts").mkdir()
-            shutil.copy(DATA / "perfboard" / (RECORD_ID + ".json"), project / "parts")
-        save(project, LayoutEdits({"perfboard": SurfaceEdits("perfboard", RECORD_ID, ())}))
+            shutil.copy(ROOT / "parts" / (RECORD_ID + ".json"), project / "parts")
+        save(project, LayoutEdits({"perfboard": SurfaceEdits("perfboard", RECORD_ID if with_record else GONE_ID, ())}))
         return project
 
     def test_a_project_that_is_not_built_is_refused_with_the_build_s_own_code_and_no_bare_board(self):

@@ -8,8 +8,11 @@ is refused with its Code and its fix.
 
 import copy
 import json
+import os
 import sys
+import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
@@ -20,8 +23,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.core.errors import SparkError  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
+from spark.sourcing import part_records  # noqa: E402
 
-RECORD = json.loads((ROOT / "tests" / "data" / "perfboard" / "dfrobot-fit0193.json").read_text())
+RECORD = json.loads((ROOT / "parts" / "dfrobot-fit0193.json").read_text())
 PX_PER_MM = 9.6 / 2.54
 
 
@@ -99,6 +103,32 @@ class TheBoardColourTest(unittest.TestCase):
         record = copy.deepcopy(RECORD)
         record["facts"]["board_colour"] = "black"
         self.assertIsNone(PerfboardSurfaceMaker().make(record).board_colour)
+
+
+class TheLibraryRecordTest(unittest.TestCase):
+    """P1528: spark's library holds the FIT0193, so a fresh install (an empty store, a project with no parts/) can add it."""
+
+    def test_an_empty_store_finds_it_in_the_library_and_it_is_the_file_the_tests_use(self):
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            self.assertEqual(part_records.load("dfrobot-fit0193"), RECORD)
+            self.assertEqual(part_records.validate(RECORD, ROOT / "parts" / "dfrobot-fit0193.json"), [])
+
+    def test_it_makes_the_1004_holes_and_keeps_the_colour(self):
+        surface = PerfboardSurfaceMaker().make(RECORD)
+        self.assertEqual((len(surface.holes), surface.board_colour), (1004, "black solder mask"))
+
+    def test_the_short_name_is_the_top_level_field_and_says_whose_choice_it_is(self):
+        self.assertEqual(RECORD["short_name"], "ProtoBoard Pro (100x75mm)")
+        self.assertIn("2026-12-03", RECORD["//short_name"])
+        self.assertIn("P1539", RECORD["//short_name"])
+
+    def test_it_names_no_document_spark_made_and_ships_no_file(self):
+        self.assertNotIn("top-drawing", RECORD["documents"])
+        for name, document in RECORD["documents"].items():
+            with self.subTest(document=name):
+                self.assertRegex(document["url"], r"^https://")
+                self.assertRegex(document["sha256"], r"^[0-9a-f]{64}$")
+        self.assertFalse(list((ROOT / "parts").glob("*.pdf")) + list((ROOT / "parts").glob("*.png")))
 
 
 class TheRefusalTest(unittest.TestCase):
