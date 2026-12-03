@@ -108,7 +108,7 @@ class TheBoardColourTest(unittest.TestCase):
 class TheLibraryRecordTest(unittest.TestCase):
     """P1528: spark's library holds the FIT0193, so a fresh install (an empty store, a project with no parts/) can add it."""
 
-    def test_an_empty_store_finds_it_in_the_library_and_it_is_the_file_the_tests_use(self):
+    def test_the_loader_finds_it_in_the_library_with_an_empty_store_and_it_validates(self):
         with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
             self.assertEqual(part_records.load("dfrobot-fit0193"), RECORD)
             self.assertEqual(part_records.validate(RECORD, ROOT / "parts" / "dfrobot-fit0193.json"), [])

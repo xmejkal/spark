@@ -117,7 +117,9 @@ python3 scripts/layout.py show --project . --surface perfboard --holes all --jso
 ```
 
 `--record` is the id of the board's part record: the project's `parts/` folder, then your shelf, then spark's library
-(a person with no such record gets `no_such_part`). Spark's library holds one board, `dfrobot-fit0193` (DFRobot's ProtoBoard Pro, 100x75 mm, P1528), so a fresh install adds it with no record of its own; your shelf's or the project's copy of the same id wins when you have one (`parts.py --list` shows each id's layer). Its `kind` must be `perfboard`, and its facts `hole_pitch_mm` and
+(a person with no such record gets `no_such_part`). Spark's library holds one board, `dfrobot-fit0193`
+(DFRobot's ProtoBoard Pro, 100x75 mm, P1528), so a fresh install adds it with no record of its own; your shelf's or the
+project's copy of the same id wins when you have one (`parts.py --list` shows each id's layer). Its `kind` must be `perfboard`, and its facts `hole_pitch_mm` and
 `holes` (a `grid` of `columns`, `rows` and `first_mm`, and the `rails`) must be there. Its fact `board_colour` is optional (P1522): the first word of its value, `green` or `black`, picks the board's look. `--surface` is the new id, by default
 `perfboard`. Run with `--dry-run` first: it reads only, and `next[0]` is the exact write (`needs_yes` false). After a write,
 `next[0]` is `show-layout` of the new surface. A second run with the same board and id is ok and writes nothing
