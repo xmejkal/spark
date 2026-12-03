@@ -175,6 +175,14 @@ def _help(root, script, *verb):
     return done.returncode, done.stdout
 
 
+def _cached_help(helps, root, script, *verb):
+    """`_help`, run once per (script, verb) for one run: `helps` holds the answers."""
+    key = (script, *verb)
+    if key not in helps:
+        helps[key] = _help(root, script, *verb)
+    return helps[key]
+
+
 def code_lines(text):
     """Every line of every fenced block, and every inline code span outside them."""
     blocks = FENCE.findall(text)
@@ -190,12 +198,12 @@ def missing_flags(text, root=ROOT, helps=None):
             flags = re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", rest)
             if not flags:
                 continue
-            code, known = helps.setdefault((script,), _help(root, script))
+            code, known = _cached_help(helps, root, script)
             if code is None:
                 continue  # missing_names says so
             verb = (rest.split() or [""])[0]
             if re.fullmatch(r"[a-z][a-z-]*", verb) and re.search(r"\{[^}]*\b%s\b" % re.escape(verb), known):
-                code, extra = helps.setdefault((script, verb), _help(root, script, verb))
+                code, extra = _cached_help(helps, root, script, verb)
                 known += extra
             if code:
                 said.append("%s --help exits %d, so the flags shown with it cannot be checked" % (script, code))

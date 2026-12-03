@@ -1,0 +1,3 @@
+[
+  {"file": "tools/check_docs.py", "name": "P1569: the help cache is keyed by the script only, so a verb gets its script's help (test_docs.TheChecksTest.test_each_help_runs_once_per_script_and_verb_and_a_verb_keeps_its_own)", "find": "    key = (script, *verb)\n", "replace": "    key = (script,)\n"}
+]

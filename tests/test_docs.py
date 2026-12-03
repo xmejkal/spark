@@ -71,6 +71,16 @@ class TheChecksTest(unittest.TestCase):
         text = "```sh\npython3 scripts/check_all.py --project . --json --frob\n```\nand `board.py status --when-in DIR`"
         self.assertEqual(check_docs.missing_flags(text), ["check_all.py shows --frob, which its --help does not list"])
 
+    def test_each_help_runs_once_per_script_and_verb_and_a_verb_keeps_its_own(self):
+        with tempfile.TemporaryDirectory() as root:
+            log = Path(root) / "runs.txt"
+            page(root, "scripts/tool.py", "import sys\nopen(%r, 'a').write('x')\n"
+                 "print('{go,stop}' if len(sys.argv) < 3 else 'only --' + sys.argv[1])\n" % str(log))
+            text = "`tool.py go --go`\n`tool.py stop --go`\n`tool.py go --go`"
+            said = check_docs.missing_flags(text, Path(root))
+            self.assertEqual(said, ["tool.py shows --go, which its --help does not list"])
+            self.assertEqual(log.read_text(), "xxx")  # the script, and its verbs go and stop, once each
+
     def test_a_script_whose_help_fails_is_said_so(self):
         with tempfile.TemporaryDirectory() as root:
             page(root, "scripts/broken.py", "import no_such_module_anywhere\n")
