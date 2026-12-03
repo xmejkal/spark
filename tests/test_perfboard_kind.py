@@ -2,7 +2,7 @@
 P1500 S1b PR 1, P1359 S2 PR 2, P1501 S3a: the perfboard as a `SurfaceKind`. `show-layout --surface perfboard` places each part of
 the build on the pads as data, and joins each point by solder trails: its holes and joins, a step for the board, one for each
 part and one for each trail and each jumper (P1502: a connection with no way is a jumper on the back face), the same-pins check and the six assumptions. A part edit on it is
-refused (`edit_not_kept`), a plan that stops is a problem or could-not-run, a project not built is refused, the breadboard build is not stopped by its entry, and a board whose record is gone is
+kept (P1527), or refused by the place check's code, a plan that stops is a problem or could-not-run, a project not built is refused, the breadboard build is not stopped by its entry, and a board whose record is gone is
 refused, not crashed on.
 
     SPARK_HOME=<scratch> python3 -m unittest tests.test_perfboard_kind
@@ -37,7 +37,8 @@ from spark.layout.kind_for import SURFACE_KINDS, surface_of  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, PartEdit, SurfaceEdits  # noqa: E402
 from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
-from spark.layout.layout_codes import LayoutError  # noqa: E402
+from spark.layout.layout_codes import HOLE_TAKEN, LayoutError  # noqa: E402
+from spark.layout.placement import NotHereResult  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardPlan, PerfboardSurfaceKind  # noqa: E402
 from test_show_layout import schema_errors  # noqa: E402
 
@@ -229,16 +230,6 @@ class TheRefusalsTest(unittest.TestCase):
         (project / "parts" / (RECORD_ID + ".json")).write_text("{ not json")
         code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
         self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "part_contract_broken"))
-
-    def test_a_part_edit_on_a_perfboard_is_refused_and_nothing_is_written(self):
-        project = project_with_a_perfboard()
-        before = (project / ".spark" / "layout-edits.json").read_text()
-        code, out, _ = run_cli(["edit", "--project", str(project), "--surface", "perfboard", "--part", "TactileButton",
-                                "--pin", "1.l", "--hole", "a1", "--json"])
-        envelope = json.loads(out)
-        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "edit_not_kept"))
-        self.assertIn("a part edit on a perfboard comes later", envelope["problems"][0]["fix"])
-        self.assertEqual((project / ".spark" / "layout-edits.json").read_text(), before)
 
     def test_the_breadboard_build_plans_as_before_with_a_perfboard_entry_in_the_record(self):
         project = project_with_a_perfboard()
@@ -444,14 +435,108 @@ class TheStoppedPlanTest(unittest.TestCase):
         self.assertEqual((found.severity, found.code), (COULD_NOT_RUN, "no_pin_position"))
         self.assertIn("breadboard.md", found.fix)
 
-    def test_a_kept_edit_of_the_surface_is_shown_not_kept_and_the_stopped_plan_says_nothing_of_it(self):
+    def test_a_kept_edit_of_the_surface_is_shown_kept_and_the_stopped_plan_says_nothing_of_it(self):
         project = self.small_board()
         save(project, LayoutEdits({"perfboard": SurfaceEdits("perfboard", RECORD_ID, (PartEdit("R1", "1", "a1", 0),))}))
         code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
         self.assertEqual(json.loads(out)["data"]["edits"], [{"part": "R1", "pin": "1", "hole": "a1", "turn": 0, "kept": None}])
         project = project_with_a_perfboard({"perfboard": SurfaceEdits("perfboard", RECORD_ID, (PartEdit("R1", "1", "a1", 0),))})
         code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
-        self.assertEqual(json.loads(out)["data"]["edits"], [{"part": "R1", "pin": "1", "hole": "a1", "turn": 0, "kept": False}])
+        self.assertEqual(json.loads(out)["data"]["edits"], [{"part": "R1", "pin": "1", "hole": "a1", "turn": 0, "kept": True}])
+
+
+def show_with(edits, shape=None):
+    """(exit code, the envelope) of show-layout on the perfboard of a project whose layout record keeps `edits`, on a board cut to
+    `shape` = (columns, rows) when given (no rail, no body_mm)."""
+    project = project_with_a_perfboard({"perfboard": SurfaceEdits("perfboard", RECORD_ID, tuple(edits))})
+    if shape:
+        path = project / "parts" / (RECORD_ID + ".json")
+        record = json.loads(path.read_text())
+        record.pop("body_mm", None)
+        record["facts"]["holes"]["value"] = {"grid": dict(record["facts"]["holes"]["value"]["grid"], columns=shape[0], rows=shape[1]), "rails": []}
+        path.write_text(json.dumps(record))
+    code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
+    return code, json.loads(out)
+
+
+def pads_of(envelope, part):
+    found = next(one for one in envelope["data"]["parts"] if one["id"] == part)
+    return {pin["pin"]: pin["hole"] for pin in found["pins"]}
+
+
+def plan_with(*edits):
+    """(the kind, its plan) of the perfboard of a button-light project that keeps `edits`."""
+    project, kind = project_with_a_perfboard(), PerfboardSurfaceKind()
+    read = kind.read(project, SurfaceRef("perfboard", "perfboard", RECORD_ID))
+    return kind, kind.plan(project, read, LayoutEdits({"perfboard": SurfaceEdits("perfboard", RECORD_ID, edits)}))
+
+
+class TheKeptEditsTest(unittest.TestCase):
+    """P1527 S1: the perfboard keeps a part edit: the part stays at its pads, and the rest is placed and routed around it."""
+    BUTTON_AT_K20 = PartEdit("TactileButton", "1.l", "k20", 0)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.code, cls.envelope = show_with([cls.BUTTON_AT_K20])
+
+    def test_the_edit_is_kept_and_its_pins_lie_on_its_pads(self):
+        self.assertEqual((self.code, self.envelope["status"], self.envelope["data"]["edits"]),
+                         (0, "ok", [{"part": "TactileButton", "pin": "1.l", "hole": "k20", "turn": 0, "kept": True}]))
+        self.assertEqual(pads_of(self.envelope, "TactileButton"), {"1.l": "k20", "2.l": "m20", "1.r": "k23", "2.r": "m23"})
+
+    def test_the_other_parts_are_placed_around_it_and_the_connections_are_joined_with_the_check_passing(self):
+        self.assertEqual(pads_of(self.envelope, "LedRed5mm"), {"A": "d15", "C": "d14"})
+        self.assertEqual(pads_of(self.envelope, "R1"), {"1": "a18", "2": "a24"})
+        joins = self.envelope["data"]["joins"]
+        self.assertEqual(sorted(join["kind"] for join in joins), ["bare-wire"] * 4 + ["jumper"])
+        self.assertEqual(self.envelope["problems"], [])
+
+    def test_no_two_parts_share_a_pad(self):
+        names = [pin["hole"] for part in self.envelope["data"]["parts"] for pin in part["pins"]]
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_with_no_edit_the_plan_is_the_one_it_was(self):
+        code, envelope = show_with([])
+        self.assertEqual(pads_of(envelope, "TactileButton"), {"1.l": "a12", "2.l": "c12", "1.r": "a15", "2.r": "c15"})
+        self.assertEqual(pads_of(envelope, "R1"), {"1": "a22", "2": "a28"})
+        self.assertEqual(envelope["data"]["edits"], [])
+
+    def test_an_edit_on_a_pad_a_kept_part_holds_is_refused_and_first_fit_places_the_part(self):
+        code, envelope = show_with([self.BUTTON_AT_K20, PartEdit("LedRed5mm", "A", "k20", 0)])
+        self.assertEqual([one["kept"] for one in envelope["data"]["edits"]], [True, False])
+        self.assertNotIn("k20", pads_of(envelope, "LedRed5mm").values())
+        kind, plan = plan_with(self.BUTTON_AT_K20, PartEdit("LedRed5mm", "A", "k20", 0))
+        refused = kind.refused_edits(plan)
+        self.assertEqual((refused["LedRed5mm"].code, refused["LedRed5mm"].fix), ("hole_taken", "pick a free hole: k20 holds TactileButton 1.l"))
+
+    def test_a_second_edit_a_pitch_from_the_kept_body_is_refused_for_its_body(self):
+        # C-1: the kept part's body is in the list that the next edit is checked against, before that check
+        kind, plan = plan_with(self.BUTTON_AT_K20, PartEdit("LedRed5mm", "A", "o21", 0))
+        self.assertEqual(plan.refused["LedRed5mm"].code, "body_off_bounds")
+        self.assertEqual(plan.refused["LedRed5mm"].facts["side"], "away")
+
+    def test_an_edit_whose_pins_lie_off_the_board_and_a_hole_the_board_lacks_are_refused_by_their_codes(self):
+        kind, plan = plan_with(PartEdit("TactileButton", "1.l", "z36", 0), PartEdit("R1", "1", "50t.e", 0))
+        self.assertEqual((plan.refused["TactileButton"].code, plan.refused["R1"].code), ("pin_off_hole", "hole_unknown"))
+        self.assertEqual(plan.layout is not None, True)
+
+    def test_a_resistor_edit_is_kept_on_a_perfboard(self):
+        code, envelope = show_with([PartEdit("R1", "1", "v5", 0)])
+        self.assertEqual((envelope["data"]["edits"][0]["kept"], pads_of(envelope, "R1")), (True, {"1": "v5", "2": "v11"}))
+
+    def test_an_edit_that_leaves_no_room_stops_the_plan_and_the_fix_names_the_kept_part(self):
+        self.assertEqual(show_with([], (22, 18))[0], 0)
+        code, envelope = show_with([PartEdit("TactileButton", "1.l", "k8", 0)], (22, 18))
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "part_does_not_fit"))
+        self.assertIn("use a perfboard with more room", envelope["problems"][0]["fix"])
+        self.assertIn("layout.py edit --clear --part ID (kept: TactileButton)", envelope["problems"][0]["fix"])
+        self.assertEqual(envelope["data"]["edits"][0]["kept"], None)
+
+    def test_a_stop_that_no_kept_edit_is_behind_names_no_kept_part(self):
+        stopped = LayoutError("board does not fit", "part_does_not_fit", "board")
+        refused = {"R1": NotHereResult(HOLE_TAKEN, {"hole": "a1", "by": "x"})}
+        found, = PerfboardSurfaceKind().findings(PerfboardPlan(None, (PartEdit("R1", "1", "a1", 0),), None, stopped, None, refused=refused))
+        self.assertNotIn("kept", found.fix)
 
 
 class TheKindTest(unittest.TestCase):

@@ -12,6 +12,7 @@ from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.breadboard.spacing import BodyBox, covered_px, rotate
 from spark.layout.json_scene import SceneLayout
 from spark.layout.layout_codes import LayoutError
+from spark.layout.layout_edits import EditKeepingPartPlacement, PartEditRules, PlanFootprints
 from spark.layout.placement import NotHereResult, PartPlacement, Place, PlaceRules, claim_place, legal_places
 from spark.layout.surface import HoleLedger
 from spark.perfboard import perfboard_codes as words
@@ -113,6 +114,50 @@ class PerfboardFirstFitPartPlacement(PartPlacement):
 def first_fit_placement(surface, geometry):
     """The planner's default placement for one plan: first fit, with no body placed yet (`placement_for` of `PerfboardPlanner.plan`)."""
     return PerfboardFirstFitPartPlacement(surface, geometry, [])
+
+
+class PerfboardPartEditRules(PartEditRules):
+    """
+    Strategy: what the perfboard asks of a part edit: any part may be kept (a resistor too: its legs are bent to a span of whole
+    pitches, so its pads are known with no plan), the rules are `perfboard_check`, and a kept part's box joins `bodies`, so the parts
+    that come after it, and the edits claimed after it, keep a pitch from it.
+    """
+
+    def __init__(self, surface, geometry, catalog, bodies):
+        self.surface, self.geometry, self.catalog, self.bodies = surface, geometry, catalog, bodies
+        self.footprints = PlanFootprints(catalog, BreadboardFootprints(geometry))
+
+    def check(self, part):
+        return perfboard_check(self.surface, self.geometry.part(self.catalog[part].type), self.bodies)
+
+    def placed(self, part, holes):
+        drawn = self.catalog[part]
+        part_px = self.geometry.part(drawn.type)
+        kept = placed_part(part, drawn, part_px, holes)
+        self.bodies.append(BodyBox.of(kept, part_px))
+        return kept
+
+
+class KeptEditsPlacementFor:
+    """
+    Value: the `placement_for` of a plan that keeps `edits` (PartEdits) of `catalog`: it makes the plan's first fit and the Decorator
+    of the edits over it, sharing one list of bodies, and holds the Decorator as `made`, whose `refused` the caller reads after the plan.
+    """
+
+    def __init__(self, edits, catalog):
+        self.edits, self.catalog, self.made = tuple(edits), catalog, None
+
+    def __call__(self, surface, geometry):
+        bodies = []
+        first_fit = PerfboardFirstFitPartPlacement(surface, geometry, bodies)
+        rules = PerfboardPartEditRules(surface, geometry, self.catalog, bodies)
+        self.made = EditKeepingPartPlacement(first_fit, self.edits, rules)
+        return self.made
+
+    @property
+    def refused(self):
+        """{part: NotHereResult} of each edit the plan did not keep; {} before a plan is made."""
+        return dict(self.made.refused) if self.made else {}
 
 
 class PerfboardPlanner:
