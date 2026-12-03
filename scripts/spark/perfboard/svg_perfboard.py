@@ -10,7 +10,8 @@ a join and shows at its step. A jumper (P1502, the PO's choice B) is drawn the s
 `g.jumper[data-step]` of one line from joint to joint, after the trails. The back face draws each join itself, with the same step: a trail as a silver solder
 trail with a bead on each pad (P1530: an edge, a body, a highlight or the tinned wire's line, and the beads), a domed joint on each pin (the two painted by one radial
 gradient in the root's `<defs>`), then each jumper whole, a blue arc with a silver tip on each joint, so nothing covers it. Nothing else carries a
-`data-step`, and no face group does.
+`data-step`, and no face group does. Each face group carries its own box as `data-box` and its name as `aria-label` (P1524), the front first and the back last, so a
+viewer shows one face by setting the picture's `viewBox` to that box.
 """
 
 import collections
@@ -65,6 +66,8 @@ SOLDER_GRADIENT = ('<radialGradient id="solder" cx="0.42" cy="0.38" r="0.62"><st
                    '<stop offset="0.58" stop-color="#AEB5BC"/><stop offset="0.86" stop-color="#7E868E"/><stop offset="1" stop-color="#9AA1A8"/></radialGradient>')
 #: The attribute that tells a face's group (P1385): `front` or `back`. No face carries a `data-step` or a `data-part`.
 DATA_FACE = "data-face"
+#: The attribute that holds a face's own box, `left top width height` in px, on its group (P1524); the viewer sets the picture's `viewBox` to it to show that face alone.
+DATA_BOX = "data-box"
 FRONT, BACK = "front", "back"
 #: The words above each face.
 LABELS = {FRONT: words.FRONT_FACE, BACK: words.BACK_FACE}
@@ -124,12 +127,17 @@ class SvgPerfboardDiagram:
         """The BoardLook of `surface`: the look its `board_colour` names, else the default."""
         return LOOKS[look_name(surface.board_colour)[0]]
 
-    def view_box(self, surface):
-        """(left, top, width, height) of the canvas, in px: two faces side by side, each its body from 0, 0 with MARGIN_PX round
-        it, and the row of the labels above them."""
+    def face_box(self, surface, face):
+        """(left, top, width, height) of one face's box, in px (P1524): its body with MARGIN_PX round it and the row of the labels above, the part of the canvas
+        that a viewer shows to show this face alone. The front's starts at -MARGIN_PX, and the back's where the front's ends."""
         width, height = surface.body
         top = self.MARGIN_PX + self.LABEL_ROW_PX
-        return (-self.MARGIN_PX, -top, round_px(2 * (width + 2 * self.MARGIN_PX)), round_px(height + self.MARGIN_PX + top))
+        return (round_px(face.left - self.MARGIN_PX), -top, round_px(width + 2 * self.MARGIN_PX), round_px(height + self.MARGIN_PX + top))
+
+    def view_box(self, surface):
+        """(left, top, width, height) of the canvas, in px: the front face's box with twice its width, so the two faces lie side by side."""
+        left, top, width, height = self.face_box(surface, self.faces(surface)[0])
+        return (left, top, round_px(2 * width), height)
 
     def faces(self, surface):
         """The two faces: the front at 0, the back (turned over) as far right as one face and its margins."""
@@ -167,8 +175,9 @@ class SvgPerfboardDiagram:
         return ElementTree.tostring(root, encoding="unicode")
 
     def _face(self, root, surface, face, look):
-        """The group of one face, with its label, its body, its holes and its marks, each at `face.x`, in `look`. The caller adds the rest."""
-        group = svg_element(root, "g", **{DATA_FACE: face.name})
+        """The group of one face, with its box, its name for a screen reader, its label, its body, its holes and its marks, each at `face.x`, in `look`. The caller adds the rest."""
+        group = svg_element(root, "g", **{DATA_FACE: face.name, DATA_BOX: " ".join(str(number) for number in self.face_box(surface, face)),
+                                          "role": "group", "aria-label": LABELS[face.name]})
         svg_element(group, "text", LABELS[face.name], x=face.x(face.width / 2), y=-(self.MARGIN_PX + self.LABEL_GAP_PX), fill=COLORS["label"],
                     **{"font-size": LABEL_PX, "text-anchor": "middle"})
         svg_element(group, "rect", x=face.left, y=0, width=face.width, height=surface.body.height, rx=self.CORNER_PX,
