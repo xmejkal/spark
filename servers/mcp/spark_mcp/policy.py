@@ -68,7 +68,7 @@ class McpRunPolicy(RunPolicy):
 
     def values_for(self, name, given):
         """`given` with the server's own values for the Operation `name`: `svg` true on an App's Operation, whatever the call
-        said, and `project` with its leading `~` expanded on every Operation. Anything but a JSON object goes on as it is, for
+        said, and no `svg` on any other, and `project` with its leading `~` expanded on every Operation. Anything but a JSON object goes on as it is, for
         the runner to refuse."""
         if not isinstance(given, dict):
             return given
@@ -78,6 +78,8 @@ class McpRunPolicy(RunPolicy):
                 values[key] = self.expanded(values[key])
         if name in self.app_ops:
             values[SVG_KEY] = True
+        else:
+            values.pop(SVG_KEY, None)  # the picture is the server's to ask for, never a call's
         return values
 
     @staticmethod

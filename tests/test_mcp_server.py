@@ -108,6 +108,11 @@ class HttpTransportSettingsTest(unittest.TestCase):
         self.assertEqual(settings.connector_url("x.example"), "https://x.example/abc/mcp")
 
 
+def tree_of(folder):
+    """Each file of `folder` with its bytes, by relative path: equal before and after a call that writes nothing."""
+    return {str(found.relative_to(folder)): found.read_bytes() for found in sorted(folder.rglob("*")) if found.is_file()}
+
+
 class SparkSideTest(ScratchStore):
     def test_the_list_is_exactly_the_allow_list_with_the_catalogue_s_own_words(self):
         tools = calls.listed()
@@ -309,6 +314,65 @@ class SparkSideTest(ScratchStore):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)  # the golden folder is never written
         return dict({"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}, **more)
+
+    def test_a_preview_call_writes_nothing_says_edit_layout_and_names_the_write_as_its_next(self):
+        given = self._move()
+        before = tree_of(Path(given["project"]))
+        texts, structured, is_error = calls.result_of("edit-layout-preview", given)
+        self.assertFalse(is_error)
+        self.assertEqual(tree_of(Path(given["project"])), before)
+        self.assertEqual((structured["op"], structured["status"], structured["data"]["written"]), ("edit-layout", "ok", False))
+        self.assertEqual(structured["next"][0]["op"], "edit-layout")
+        self.assertIn(structured["next"][0]["op"], calls.ALLOW)
+        self.assertTrue(structured["data"]["tell"].startswith("Keep LedRed5mm"))
+
+    def test_a_preview_call_that_says_dry_run_false_still_writes_nothing(self):
+        given = self._move(dry_run=False)
+        _, structured, is_error = calls.result_of("edit-layout-preview", given)
+        self.assertFalse(is_error)
+        self.assertEqual(structured["data"]["written"], False)
+        self.assertFalse((Path(given["project"]) / ".spark" / "layout-edits.json").exists())
+
+    def test_a_preview_call_gives_the_viewer_the_picture_and_claude_the_envelope_without_it(self):
+        texts, structured, _ = calls.result_of("edit-layout-preview", self._move())
+        self.assertIn("<svg", structured["data"]["scene"]["svg"])
+        self.assertEqual(len(texts), 2)
+        self.assertEqual(texts[0], calls.APP_SAYS["edit-layout-preview"])
+        said = json.loads(texts[1])
+        self.assertNotIn("svg", said["data"]["scene"])
+        self.assertEqual(said["data"]["tell"], structured["data"]["tell"])
+        self.assertLess(len(texts[1]), len(json.dumps(structured)) // 2)
+
+    def test_a_refused_preview_still_draws_the_plan_as_it_stands(self):
+        given = self._move(part="TactileButton", pin="1.l", hole="no-such-hole.x", turn=90)
+        _, structured, is_error = calls.result_of("edit-layout-preview", given)
+        self.assertFalse(is_error)
+        self.assertEqual((structured["status"], structured["problems"][0]["code"]), ("problems", "hole_unknown"))
+        self.assertEqual((structured["data"]["tell"], structured["data"]["written"]), (None, False))
+        self.assertIn("<svg", structured["data"]["scene"]["svg"])
+
+    def test_a_preview_answers_what_the_cli_s_dry_run_prints_apart_from_the_tool_and_the_next_s_argv(self):
+        given = self._move()
+        _, structured, _ = calls.result_of("edit-layout-preview", given)
+        with tempfile.TemporaryDirectory() as store:
+            said = subprocess.run([sys.executable, "scripts/layout.py", "edit", "--project", given["project"], "--part", "LedRed5mm", "--pin", "A",
+                                   "--hole", "19b.f", "--dry-run", "--svg", "--json"], cwd=str(ROOT), capture_output=True, text=True,
+                                  timeout=120, env=dict(os.environ, SPARK_HOME=store))
+        cli = json.loads(said.stdout)
+
+        def plain(envelope):
+            steps = [{key: value for key, value in step.items() if key not in ("argv", "env")} for step in envelope["next"]]
+            return dict(without_tool(envelope), next=steps)
+        self.assertEqual(plain(structured), plain(cli))
+        self.assertEqual(structured["next"][0]["argv"][-2:], cli["next"][0]["argv"][-2:])
+
+    def test_a_tool_that_is_no_preview_of_an_operation_is_refused_and_a_write_call_with_svg_gets_no_picture(self):
+        _, structured, is_error = calls.result_of("show-layout-preview", {"project": str(GOLDEN)})
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "not_served")
+        _, structured, is_error = calls.result_of("edit-layout", self._move(dry_run=True, svg=True))
+        self.assertFalse(is_error)
+        self.assertNotIn("svg", structured["data"]["scene"])
 
     def test_a_dry_run_answers_the_tell_and_writes_nothing(self):
         given = self._move(dry_run=True)
@@ -756,6 +820,18 @@ class RoundTripTest(ScratchStore):
         result = self.client.request("tools/call", {"name": "edit-layout", "arguments": arguments})["result"]
         self.assertFalse(result["isError"])
         self.assertEqual(json.loads(result["content"][0]["text"]), result["structuredContent"])
+
+    def test_tools_call_edit_layout_preview_gives_the_viewer_the_picture_and_writes_nothing(self):
+        copy = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, copy)
+        arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
+        result = self.client.request("tools/call", {"name": "edit-layout-preview", "arguments": arguments})["result"]
+        self.assertFalse(result["isError"])
+        self.assertEqual(result["structuredContent"]["op"], "edit-layout")
+        self.assertIn("<svg", result["structuredContent"]["data"]["scene"]["svg"])
+        self.assertEqual(result["content"][0]["text"], calls.APP_SAYS["edit-layout-preview"])
+        self.assertNotIn("<svg", result["content"][1]["text"])
+        self.assertFalse((copy / ".spark" / "layout-edits.json").exists())
 
     def test_resources_read_gives_the_bundle_with_the_app_s_mime(self):
         listed = self.client.request("resources/list")["result"]["resources"]

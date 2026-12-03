@@ -115,7 +115,23 @@ def _for_claude(envelope, app_draws=True, operation=None, arguments=None):
         return envelope
     if not app_draws:
         return _capped(envelope, data, operation, arguments or {})
-    return dict(envelope, data={key: value for key, value in data.items() if key != SVG_KEY})
+    return dict(envelope, data=_without_svg(data))
+
+
+def _scene_of(data):
+    """The dict that holds the picture's SVG_KEY: `data` itself (show-layout's data is its scene), or `data.scene` (a preview's), else None."""
+    scene = data.get("scene")
+    return data if SVG_KEY in data else scene if isinstance(scene, dict) and SVG_KEY in scene else None
+
+
+def _without_svg(data):
+    """`data` without its picture, wherever `_scene_of` finds it."""
+    held = _scene_of(data)
+    if held is None:
+        return data
+    if held is data:
+        return {key: value for key, value in data.items() if key != SVG_KEY}
+    return dict(data, scene={key: value for key, value in held.items() if key != SVG_KEY})
 
 
 def _capped(envelope, data, operation, arguments):
@@ -137,21 +153,30 @@ def _capped(envelope, data, operation, arguments):
     return dict(capped, status=outcomes.PROBLEMS, problems=list(envelope.get("problems") or []) + [problem])
 
 
+def _served(name):
+    """(the runner, the Operation's name) of the tool `name`: the preview runner and the Operation of a PREVIEWED one's preview tool,
+    else the main runner and `name` as it is, which it refuses when it is no tool of ALLOW."""
+    for op in PREVIEWED:
+        if name == tool_name(op, True):
+            return runner(True), op
+    return runner(), name
+
+
 def result_of(name, given):
     """(the texts for Claude, the envelope for `structured_content`, is_error) of one call. For an Operation that an App draws the
     texts are the envelope without `data.svg` and the envelope is whole, for the App. For any other the text and the envelope are
     one, capped (`_capped`): no picture over SVG_TEXT_MAX_BYTES leaves the server. Before the text the App's sentence (APP_SAYS) when the envelope carries the picture; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
     is true on could-not-run. A call with no absolute project is refused with a fix by the policy, before any run."""
-    served = runner()
-    answer = served.run(name, served.policy.values_for(name, {} if given is None else given))
+    served, op = _served(name)
+    answer = served.run(op, served.policy.values_for(op, {} if given is None else given))
     for line in answer.diagnostics:
         print(line, file=sys.stderr)
     envelope = answer.envelope
-    data = envelope.get("data")
-    drawn = (name in APP_FOR and isinstance(data, dict) and isinstance(data.get(SVG_KEY), str)
+    held = _scene_of(envelope["data"]) if isinstance(envelope.get("data"), dict) else None
+    drawn = (name in APP_FOR and held is not None and isinstance(held.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)
     app = name in APP_FOR
-    claude = _for_claude(envelope, app, served.registry.get(name), {} if given is None else given)
+    claude = _for_claude(envelope, app, served.registry.get(op), {} if given is None else given)
     texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(claude)]
     return texts, envelope if app else claude, envelope["status"] == outcomes.COULD_NOT_RUN
 
