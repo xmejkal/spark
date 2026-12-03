@@ -480,8 +480,9 @@ class TheChangedJoinsTest(unittest.TestCase):
         self.assertEqual(changed_between(scene, scene, ({5: ((0, 0), (0, 9))}, {5: ((0, 0), (0, 9))}))["joins"], [])
 
     def test_a_renumbered_join_with_the_same_way_is_no_change_P1573(self):
-        before, after = self.scene((5, ["a", "b"], ["1.a", "2.a"])), self.scene((7, ["a", "b"], ["1.a", "2.a"]))
-        self.assertEqual(changed_between(before, after, ({5: ((0, 0), (0, 9))}, {7: ((0, 0), (0, 9))}))["joins"], [])
+        before, after = self.scene((5, ["a", "b"], ["1.a", "2.a"]), (7, ["c"], ["3.a", "4.a"])), self.scene((7, ["a", "b"], ["1.a", "2.a"]), (5, ["c"], ["3.a", "4.a"]))
+        ways = ({5: ((0, 0), (0, 9)), 7: ((1, 1), (1, 9))}, {7: ((0, 0), (0, 9)), 5: ((1, 1), (1, 9))})
+        self.assertEqual(changed_between(before, after, ways)["joins"], [])
 
     def test_a_join_that_the_ways_do_not_hold_is_compared_by_its_holes_alone_P1573(self):
         before, after = self.scene((5, ["a", "b"], ["1.a", "2.a"])), self.scene((5, ["a", "b"], ["1.a", "2.a"]))
