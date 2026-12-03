@@ -122,8 +122,10 @@ class SvgPerfboardDiagram:
         self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": self.PIN_EDGE_PX})  # last, so no picture covers a pin
         group = self._face(root, surface, back)
         paint = gradients.paint(SOLDER_GRADIENT, "solder") if parts or joins else None  # a bare board has no solder, so no `<defs>`
-        self._joins(group, surface, joins, back, (paint, lambda: self._pins(group, parts, back, r=self.JOINT_PITCHES * surface.pitch, fill=paint, stroke=COLORS["joint_rim"],
-                                                                     **{"stroke-width": self.JOINT_RIM_PITCHES * surface.pitch, "stroke-opacity": self.JOINT_RIM_OPACITY})))
+        self._joins(group, surface, [one for one in joins if one.kind != JUMPER], back, paint)  # the trails, then the joints over them, then the jumpers over both
+        self._pins(group, parts, back, r=self.JOINT_PITCHES * surface.pitch, fill=paint, stroke=COLORS["joint_rim"],
+                   **{"stroke-width": self.JOINT_RIM_PITCHES * surface.pitch, "stroke-opacity": self.JOINT_RIM_OPACITY})
+        self._joins(group, surface, [one for one in joins if one.kind == JUMPER], back, paint)
         return ElementTree.tostring(root, encoding="unicode")
 
     def _face(self, root, surface, face):
@@ -139,31 +141,21 @@ class SvgPerfboardDiagram:
         self._marks(group, surface, face)
         return group
 
-    def _joins(self, group, surface, joins, face, solder=(None, None)):
+    def _joins(self, group, surface, joins, face, paint=None):
         """Each of `joins` as a `g.trail|g.jumper[data-step]` in `group`: the trails first and the jumpers last (a stable sort, once, for
         both faces). The front face draws a faint dashed polyline over its pads. The back face draws a trail as a silver solder trail (`_solder_trail`) and a jumper whole
-        (`_arc`). `solder` is the back face's (`paint` of its beads, `before_jumpers`): `before_jumpers`, when given, runs once between the last trail and the first jumper (or after the last join when there is
-        no jumper): the back face draws its joints there, over the trails and under the jumpers."""
+        (`_arc`). `paint` is the solder gradient's url, for the beads. `text` calls it for the trails, then draws the joints, then calls it for the jumpers, so the joints lie over the trails and under the jumpers."""
         on_front = face.name == FRONT
         opacity = self.TRAIL_OPACITY if on_front else self.SOLID_OPACITY
         dashes = {"stroke-dasharray": " ".join(str(round_px(one * surface.pitch)) for one in self.TRAIL_DASH_PITCHES)} if on_front else {}
-        paint, pending = solder
         for join in sorted(joins, key=lambda one: one.kind == JUMPER):  # the jumpers last, a stable sort
-            if join.kind == JUMPER and pending:
-                pending()
-                pending = None
             name = "jumper" if join.kind == JUMPER else "trail"
             group_of = svg_element(group, "g", **{"class": name, DATA_STEP: str(join.step), "opacity": opacity})
-            if name == "jumper" and not on_front:
-                self._arc(group_of, surface, join, face)
-                continue
             if not on_front:
-                self._solder_trail(group_of, surface, join, face, paint)
+                self._arc(group_of, surface, join, face) if name == "jumper" else self._solder_trail(group_of, surface, join, face, paint)
                 continue
             svg_element(group_of, "polyline", points=" ".join("%s,%s" % (face.x(hole.x), round_px(hole.y)) for hole in join.holes),
                         fill="none", stroke=COLORS[COLOR_KEY_OF_KIND[name]], **{"stroke-width": self.TRAIL_WIDTH_PITCHES * surface.pitch, "stroke-linejoin": "round"}, **dashes)
-        if pending:
-            pending()
 
     def _solder_trail(self, group, surface, join, face, paint):
         """A trail of the back face as solder (P1530): a darker edge, the body, then one light line by the trail's kind (a highlight, moved up and left on

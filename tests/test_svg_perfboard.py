@@ -313,7 +313,7 @@ def arc_of(group):
 
 class TheTrailsTest(unittest.TestCase):
     """P1501 S3a: a trail is drawn faintly under the parts, a `g.trail[data-step]` of one polyline over its pads. P1385: and
-    on the back face as solid solder, over the mirrored pads."""
+    on the back face as a silver solder trail with beads, over the mirrored pads."""
 
     @classmethod
     def setUpClass(cls):
@@ -479,13 +479,24 @@ class TheJumpersTest(unittest.TestCase):
         self.assertTrue(joints and max(joints) < jumper)
         self.assertLess(trail, min(joints))
 
-    def test_a_jumper_ending_on_a_trail_s_end_pad_is_drawn_after_that_trail_s_beads_and_tip_on_top(self):
-        jumper = JumperWire("jumper", (self.pads["a2"], self.pads["f9"]), ("C", "D"), 7)  # a2 is the trail's end pad
-        root = ElementTree.fromstring(self.diagram.text(self.surface, (), (jumper, self.trail)))
+    def test_a_jumper_ending_on_a_pin_that_ends_a_trail_is_drawn_after_the_bead_and_the_joint_with_its_tip_on_top(self):
+        read = planned_layout.read_build(ROOT / "tests" / "data" / "breadboard" / "button-light" / "requirements.json")
+        geometry, catalog = planned_layout.load_part_inputs(read)
+        layout = PerfboardPlanner().plan(self.surface, geometry, catalog)
+        parts = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in layout.parts]
+        pin = next(hole for part, _, _ in parts for hole in part.holes.values())  # a pad of a pin, the end of the trail and of the jumper
+        other = next(hole for hole in self.surface.holes if hole.column and hole.y == pin.y and hole.column == pin.column + 1)
+        trail = Trail("bridge", (pin, other), ("A", "B"), 6)
+        jumper = JumperWire("jumper", (pin, self.pads["f9"]), ("C", "D"), 7)
+        root = ElementTree.fromstring(self.diagram.text(self.surface, parts, (jumper, trail)))
         document = list(face(root, "back").iter())
-        last_bead = max(index for index, element in enumerate(document) if element.get("r") == str(round(0.33 * self.surface.pitch, 3)))
-        first_tip = min(index for index, element in enumerate(document) if element.tag == NS + "line")
-        self.assertLess(last_bead, first_tip)
+        at = (str(self.back.x(pin.x)), str(round(pin.y, 3)))
+        bead_r = str(round(0.33 * self.surface.pitch, 3))
+        bead = max(index for index, one in enumerate(document) if one.get("r") == bead_r and (one.get("cx"), one.get("cy")) == at)
+        joint = min(index for index, one in enumerate(document) if one.get("data-pin") and (one.get("cx"), one.get("cy")) == at)
+        tip = min(index for index, one in enumerate(document) if one.tag == NS + "line")
+        self.assertLess(bead, joint)
+        self.assertLess(joint, tip)
 
 
 if __name__ == "__main__":
