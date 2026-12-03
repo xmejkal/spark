@@ -15,6 +15,13 @@
   #sheet svg { max-height: 78vh; }
   #sheet g[role="radio"] { cursor: pointer; outline: none; }
   #sheet g[role="radio"]:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+  #pickbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.25rem 0 0; }
+  #pickbar[hidden] { display: none; }
+  #told { color: #B00020; font-size: 0.85rem; }
+  #pickbar button { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  #pickbar button:hover { background: #F6F5F1; }
+  #pickbar button:active { background: #ECEAE4; }
+  #pickbar button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
   [hidden] { display: none; }
   #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
   #top #step { margin: 0; }
@@ -48,6 +55,11 @@
 <p id="words" class="words" aria-live="polite"></p>
 <div id="sheet" data-pick-label="Pick a part"></div>
 <p id="readout" class="label" data-label="Picked" aria-live="polite"></p>
+<div id="pickbar" hidden>
+  <button id="tell" type="button" data-failed="Not sent, use Copy">Tell Claude</button>
+  <button id="copy" type="button">Copy</button>
+  <span id="told" role="status"></span>
+</div>
 <nav>
   <button id="back" type="button">Back</button>
   <button id="next" type="button">Next</button>

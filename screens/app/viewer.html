@@ -16,6 +16,13 @@
   #sheet g[role="radio"] { cursor: pointer; outline: none; }
   #sheet g[role="radio"]:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
   [hidden] { display: none; }
+  #pickbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.25rem 0 0; }
+  #pickbar[hidden] { display: none; }
+  #told { color: #B00020; font-size: 0.85rem; }
+  #pickbar button { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  #pickbar button:hover { background: #F6F5F1; }
+  #pickbar button:active { background: #ECEAE4; }
+  #pickbar button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
   #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
   #top #step { margin: 0; }
   #faces { display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; }
@@ -47,6 +54,11 @@
 <p id="words" class="words" aria-live="polite">Waiting for the layout.</p>
 <div id="sheet" data-pick-label="Pick a part"></div>
 <p id="readout" data-label="Picked" aria-live="polite"></p>
+<div id="pickbar" hidden>
+  <button id="tell" type="button" data-failed="Not sent, use Copy">Tell Claude</button>
+  <button id="copy" type="button">Copy</button>
+  <span id="told" role="status"></span>
+</div>
 <nav>
   <button id="back" type="button">Back</button>
   <button id="next" type="button">Next</button>
@@ -314,6 +326,34 @@ function wireFaces(control, buttons, view) {
   for (const b of buttons)
     b.onclick = () => choose(b.dataset.face ?? "");
   choose("");
+}
+
+// src/tell_copy.ts
+function wireTellCopy(bar, tell, copy, told, deps) {
+  tell.hidden = deps.send === undefined;
+  tell.onclick = async () => {
+    const text = deps.line();
+    if (text === "" || deps.send === undefined)
+      return;
+    told.textContent = "";
+    const sent = await deps.send(text);
+    if (!sent)
+      told.textContent = tell.dataset.failed ?? "";
+  };
+  copy.onclick = async () => {
+    const text = deps.line();
+    if (text === "")
+      return;
+    try {
+      await deps.write(text);
+    } catch {
+      deps.select();
+    }
+  };
+  return () => {
+    bar.hidden = deps.line() === "";
+    told.textContent = "";
+  };
 }
 
 // src/player.ts
@@ -602,7 +642,7 @@ function fitWords(doc, words, scene) {
   if (Observer)
     new Observer(fit).observe(words);
 }
-function open(scene, doc, sink = { tell() {} }) {
+function open(scene, doc, host = {}) {
   const words = byId(doc, "words");
   const mounted = mount(byId(doc, "sheet"), scene);
   const first = firstStep(scene);
@@ -615,12 +655,22 @@ function open(scene, doc, sink = { tell() {} }) {
   wireFaces(control, [...control.querySelectorAll("button")], mounted);
   const readout = byId(doc, "readout");
   const label = readout.dataset.label ?? "";
+  let line = "";
+  const picked = wireTellCopy(byId(doc, "pickbar"), byId(doc, "tell"), byId(doc, "copy"), byId(doc, "told"), {
+    line: () => line,
+    send: host.send,
+    write: (text) => doc.defaultView.navigator.clipboard.writeText(text),
+    select: () => doc.defaultView.getSelection()?.selectAllChildren(readout)
+  });
   const picker = wirePicker(mounted, scene, {
     step: () => n,
     label: byId(doc, "sheet").dataset.pickLabel,
-    changed: (picked) => {
-      readout.textContent = pickLine(label, picked);
-      tellPick(sink, label, picked);
+    changed: (words) => {
+      line = pickLine(label, words);
+      readout.textContent = line;
+      picked();
+      if (host.sink)
+        tellPick(host.sink, label, words);
     }
   });
   control.addEventListener("click", () => picker.refresh());
@@ -656,6 +706,12 @@ function refuse(doc, text) {
   words.textContent = text;
   words.classList.add("refused");
   byId(doc, "faces").hidden = true;
+  const bar = doc.getElementById("pickbar");
+  if (bar)
+    bar.hidden = true;
+  const readout = doc.getElementById("readout");
+  if (readout)
+    readout.textContent = "";
 }
 
 // src/app.ts
@@ -673,7 +729,7 @@ bridge.onToolResult((result) => {
     if (result.isError)
       refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
     else
-      open(sceneOf(envelope), document, sink);
+      open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text) });
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
   }

@@ -3,6 +3,7 @@
 // none of its own. A shell holds the ids sheet (with its data-pick-label), words, step, readout (with its data-label),
 // back and next, and the faces control (the top row's #faces with its three buttons).
 import { wireFaces } from "./faces";
+import { wireTellCopy } from "./tell_copy";
 import { firstStep, lastStep, stepFrom, stepLine, wordsAt } from "./player";
 import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick } from "./context_sink";
@@ -38,9 +39,15 @@ export function fitWords(doc: Document, words: HTMLElement, scene: Scene): void 
   if (Observer) new Observer(fit).observe(words);
 }
 
-// Draw `scene` in the shell and open on its first step. Throws a SceneError when the scene cannot be drawn. `sink` hears each
-// pick (the dev page has no host to tell, so it hears nothing).
-export function open(scene: Scene, doc: Document, sink: ContextSink = { tell() {} }): void {
+// What a host gives the walk: a sink that hears each pick, and the way Tell Claude sends a message. The dev page has no host, so
+// it gives none: no pick is told, and the Tell Claude button hides.
+export interface Host {
+  sink?: ContextSink;
+  send?: (text: string) => Promise<boolean>;
+}
+
+// Draw `scene` in the shell and open on its first step. Throws a SceneError when the scene cannot be drawn.
+export function open(scene: Scene, doc: Document, host: Host = {}): void {
   const words = byId(doc, "words");
   const mounted = mount(byId(doc, "sheet"), scene);
   const first = firstStep(scene);
@@ -52,12 +59,21 @@ export function open(scene: Scene, doc: Document, sink: ContextSink = { tell() {
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted);
   const readout = byId(doc, "readout");
   const label = readout.dataset.label ?? "";
+  let line = "";
+  const picked = wireTellCopy(byId(doc, "pickbar"), byId(doc, "tell") as HTMLButtonElement, byId(doc, "copy") as HTMLButtonElement, byId(doc, "told"), {
+    line: () => line,
+    send: host.send,
+    write: (text) => (doc.defaultView as Window).navigator.clipboard.writeText(text),
+    select: () => (doc.defaultView as Window).getSelection()?.selectAllChildren(readout),
+  });
   const picker = wirePicker(mounted, scene, {
     step: () => n,
     label: byId(doc, "sheet").dataset.pickLabel,
-    changed: (picked) => {
-      readout.textContent = pickLine(label, picked);
-      tellPick(sink, label, picked);
+    changed: (words) => {
+      line = pickLine(label, words);
+      readout.textContent = line;
+      picked();
+      if (host.sink) tellPick(host.sink, label, words);
     },
   });
   control.addEventListener("click", () => picker.refresh()); // a face change hides parts from a screen reader
@@ -93,4 +109,9 @@ export function refuse(doc: Document, text: string): void {
   words.textContent = text;
   words.classList.add("refused");
   byId(doc, "faces").hidden = true; // the old picture, if any, has no control over it
+  // the old pick has no readout or buttons over a refusal (a shell that holds none has nothing to clear)
+  const bar = doc.getElementById("pickbar");
+  if (bar) bar.hidden = true;
+  const readout = doc.getElementById("readout");
+  if (readout) readout.textContent = "";
 }

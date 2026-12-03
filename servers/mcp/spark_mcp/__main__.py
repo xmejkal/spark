@@ -40,7 +40,7 @@ async def read_resource(ctx, params):
         html = calls.app_html(uri)
     except ValueError as unknown:
         raise MCPError(RESOURCE_NOT_FOUND, str(unknown)) from unknown
-    return types.ReadResourceResult(contents=[types.TextResourceContents(uri=uri, mime_type=calls.APP_MIME, text=html)])
+    return types.ReadResourceResult(contents=[types.TextResourceContents(uri=uri, mime_type=calls.APP_MIME, text=html, meta=calls.APP_META)])
 
 
 def make_server():

@@ -21,7 +21,7 @@ bridge.onToolResult((result) => {
   const envelope = result.structuredContent;
   try {
     if (result.isError) refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
-    else open(sceneOf(envelope), document, sink);
+    else open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text) });
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
   }

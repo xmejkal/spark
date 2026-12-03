@@ -70,6 +70,13 @@ for (const name of ["app.html", "page.html"]) {
     expect(html.indexOf('id="sheet"')).toBeLessThan(html.indexOf('id="readout"'));
     expect(html.indexOf('id="readout"')).toBeLessThan(html.indexOf('id="back"'));
   });
+  test(`${name}: Tell Claude and Copy follow the readout, hidden until a pick, and the failure's words are the button's own`, () => {
+    expect(html).toMatch(/<div id="pickbar" hidden>\s*<button id="tell" type="button" data-failed="Not sent, use Copy">Tell Claude<\/button>\s*<button id="copy" type="button">Copy<\/button>\s*<span id="told" role="status"><\/span>\s*<\/div>/);
+    expect(html.indexOf('id="readout"')).toBeLessThan(html.indexOf('id="pickbar"'));
+    expect(html.indexOf('id="pickbar"')).toBeLessThan(html.indexOf('id="back"'));
+    expect(html).toMatch(/#pickbar\[hidden\] \{ display: none; \}/);
+    expect(html).toMatch(/#pickbar button \{[^}]*min-height: 44px/);
+  });
   test(`${name}: a focused part shows the teal outline, and the page's other live region is the step's words`, () => {
     expect(html).toMatch(/#sheet g\[role="radio"\]:focus-visible \{ outline: 2px solid #0F766E; outline-offset: 2px; \}/);
     expect(html.match(/aria-live="polite"/g)).toHaveLength(2);
