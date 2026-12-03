@@ -32,7 +32,7 @@ class PointPadsBuilder:
 
     def ledger(self, surface, parts):
         """The ledger of the pads that every pin of every part takes, the board's unused pins too."""
-        return HoleLedger(surface, {hole.name: PIN_CLAIM % (part.id, pin) for part in parts for pin, hole in part.holes.items()})
+        return HoleLedger(surface, {hole.name: PIN_CLAIM % (part.id, part.name_of(pin)) for part in parts for pin, hole in part.holes.items()})
 
     def _point(self, point, placed, found):
         """`found` is {(part id, pin): the pads of the pins joined with it inside the part}."""

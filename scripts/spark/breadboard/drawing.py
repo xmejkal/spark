@@ -23,6 +23,7 @@ from spark.core import codes
 from spark.layout.hole_runs import ACROSS, find_runs
 from spark.layout.joins import JUMPER, JoinRouter
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
+from spark.layout.footprint import record_names
 from spark.layout.placement import PartPlacement, claim_place, legal_places
 from spark.layout.surface import Hole, HoleLedger, Surface
 
@@ -54,7 +55,20 @@ def drawn_part_of(record):
 #: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole}, its
 #: record, as its DrawnPart has it, and `covered`, the holes under its body besides its pins, the rail holes claimed under
 #: it after all parts too (P1237 L2).
-PlacedPart = collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record covered", defaults=(None, ()))
+#: `names` is {Wokwi pin: the record's name} as (pin, name) pairs (P1482): what a person and Claude read, where `holes` is
+#: keyed by Wokwi's pins, which the planner and the Wokwi diagram keep.
+class PlacedPart(collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record covered names",
+                                        defaults=(None, (), ()))):
+    __slots__ = ()
+
+    def name_of(self, pin):
+        """The record's name for a Wokwi pin of this part (`K` for the LED's `C`), or `pin` when no record names it."""
+        return dict(self.names).get(pin, pin)
+
+
+def pin_names(drawn):
+    """The `names` of a part drawn as `drawn`: (Wokwi pin, record's pin) pairs (`footprint.record_names`)."""
+    return tuple(record_names(drawn.pins).items())
 class Jumper(collections.namedtuple("Jumper", "one other step route role pill_words ends",
                                     defaults=((), wiring_steps.SIGNAL, "", ()))):
     """
@@ -287,7 +301,7 @@ def placed_part(part_id, drawn, part_px, holes):
     degrees, start = holes.place.turn, holes.place.hole
     x, y = rotate(part_px["pins"], part_px["center"], degrees)[holes.place.pin]
     return PlacedPart(part_id, drawn.type, drawn.attrs, start.x - x, start.y - y, degrees, holes.pins, drawn.record,
-                      tuple(holes.covered))
+                      tuple(holes.covered), pin_names(drawn))
 
 
 class StepJumperJoinRouter(JoinRouter):

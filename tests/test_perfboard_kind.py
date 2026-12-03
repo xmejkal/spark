@@ -185,7 +185,7 @@ class TheShowTest(unittest.TestCase):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard"])
         self.assertEqual(code, 0)
         self.assertIn("perfboard: 4 parts, 5 joins, 118 holes taken", out)
-        self.assertIn("  TactileButton, not turned: 1.l in a12, 2.l in c12, 1.r in a15, 2.r in c15", out)
+        self.assertIn("  TactileButton, not turned: A in a12, B in c12, 1.r in a15, 2.r in c15", out)
         self.assertIn("  step 6, TactileButton B to board GND: c12, d12, e12, f12, g12, h12, i12, j12, k12, l12, m12, n12, o12, o11, o10", out)
 
     def test_with_svg_the_picture_holds_the_board_its_parts_and_a_dot_on_each_pin(self):
@@ -484,10 +484,10 @@ class TheKeptEditsTest(unittest.TestCase):
     def test_the_edit_is_kept_and_its_pins_lie_on_its_pads(self):
         self.assertEqual((self.code, self.envelope["status"], self.envelope["data"]["edits"]),
                          (0, "ok", [{"part": "TactileButton", "pin": "1.l", "hole": "k20", "turn": 0, "kept": True}]))
-        self.assertEqual(pads_of(self.envelope, "TactileButton"), {"1.l": "k20", "2.l": "m20", "1.r": "k23", "2.r": "m23"})
+        self.assertEqual(pads_of(self.envelope, "TactileButton"), {"A": "k20", "B": "m20", "1.r": "k23", "2.r": "m23"})
 
     def test_the_other_parts_are_placed_around_it_and_the_connections_are_joined_with_the_check_passing(self):
-        self.assertEqual(pads_of(self.envelope, "LedRed5mm"), {"A": "d15", "C": "d14"})
+        self.assertEqual(pads_of(self.envelope, "LedRed5mm"), {"A": "d15", "K": "d14"})
         self.assertEqual(pads_of(self.envelope, "R1"), {"1": "a18", "2": "a24"})
         joins = self.envelope["data"]["joins"]
         self.assertEqual(sorted(join["kind"] for join in joins), ["bare-wire"] * 4 + ["jumper"])
@@ -499,7 +499,7 @@ class TheKeptEditsTest(unittest.TestCase):
 
     def test_with_no_edit_the_plan_is_the_one_it_was(self):
         code, envelope = show_with([])
-        self.assertEqual(pads_of(envelope, "TactileButton"), {"1.l": "a12", "2.l": "c12", "1.r": "a15", "2.r": "c15"})
+        self.assertEqual(pads_of(envelope, "TactileButton"), {"A": "a12", "B": "c12", "1.r": "a15", "2.r": "c15"})
         self.assertEqual(pads_of(envelope, "R1"), {"1": "a22", "2": "a28"})
         self.assertEqual(envelope["data"]["edits"], [])
 
@@ -578,7 +578,7 @@ class TheEditOnAPerfboardTest(unittest.TestCase):
         code, envelope = self.edit(project, "--dry-run", *self.MOVE)
         self.assertEqual((code, envelope["status"], envelope["data"]["written"]), (0, "ok", False))
         self.assertEqual(envelope["data"]["tell"], "Keep TactileButton, pin 1.l, in hole k20 on perfboard, not turned.")
-        self.assertEqual(pads_of({"data": envelope["data"]["scene"]}, "TactileButton"), {"1.l": "k20", "2.l": "m20", "1.r": "k23", "2.r": "m23"})
+        self.assertEqual(pads_of({"data": envelope["data"]["scene"]}, "TactileButton"), {"A": "k20", "B": "m20", "1.r": "k23", "2.r": "m23"})
         self.assertEqual([step["op"] for step in envelope["next"]], ["edit-layout"])
         self.assertEqual(json.loads((project / ".spark" / "layout-edits.json").read_text())["surfaces"]["perfboard"]["parts"], [])
 

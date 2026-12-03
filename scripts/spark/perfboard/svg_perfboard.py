@@ -280,7 +280,7 @@ class SvgPerfboardDiagram:
         """A circle on each pin of each of `parts` at its pad, in `look`, keyed by `data-part` and `data-pin`."""
         for part, _, _ in parts:
             for pin, hole in part.holes.items():
-                svg_element(group, "circle", cx=face.x(hole.x), cy=hole.y, **look, **{DATA_PART: part.id, DATA_PIN: pin})
+                svg_element(group, "circle", cx=face.x(hole.x), cy=hole.y, **look, **{DATA_PART: part.id, DATA_PIN: part.name_of(pin)})
 
     def _marks(self, group, surface, face):
         """The row letters at the left (the right on the back face), the column numbers above the first row and below the last, and each rail's sign at both ends (the rail's first and last hole)."""

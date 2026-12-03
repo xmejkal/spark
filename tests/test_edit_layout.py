@@ -100,7 +100,7 @@ class ADryRunTest(unittest.TestCase):
 
     def test_the_scene_shows_the_part_at_the_edited_holes_and_changed_names_its_holes_and_joins(self):
         data = self.envelope["data"]
-        self.assertEqual(pins(data["scene"], "TactileButton")["1.l"], "50t.e")
+        self.assertEqual(pins(data["scene"], "TactileButton")["A"], "50t.e")
         moved = {part["id"]: part for part in data["changed"]["parts"]}
         self.assertEqual(moved["TactileButton"]["before"], ["32t.e", "30t.e", "32b.f", "30b.f"])
         self.assertEqual(moved["TactileButton"]["after"], ["50t.e", "48t.e", "50b.f", "48b.f"])
@@ -131,7 +131,7 @@ class AWriteTest(unittest.TestCase):
         self.assertEqual(record(self.project)["surfaces"]["breadboard"]["parts"],
                          [{"part": "TactileButton", "pin": "1.l", "hole": "50t.e", "turn": 90}])
         code, shown = run_cli(["show", "--project", str(self.project)])
-        self.assertEqual(pins(shown["data"], "TactileButton")["1.l"], "50t.e")
+        self.assertEqual(pins(shown["data"], "TactileButton")["A"], "50t.e")
         self.assertEqual(shown["data"]["edits"][0]["kept"], True)
 
     def test_its_tell_its_note_and_its_next_the_build(self):

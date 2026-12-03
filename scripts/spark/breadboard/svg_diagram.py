@@ -207,7 +207,7 @@ class SvgBreadboardDiagram:
             state = part.pads[pin]
             ElementTree.SubElement(root, svg_tag("circle"), {"cx": str(round_px(hole.x)), "cy": str(round_px(hole.y)),
                                                           "r": "2.5", "fill": PAD_MARKS[state].fill, "stroke": "#20262b",
-                                                          "stroke-width": "0.6", part_pictures.DATA_PIN: pin,
+                                                          "stroke-width": "0.6", part_pictures.DATA_PIN: part.part.name_of(pin),
                                                           part_pictures.DATA_PAD: state,
                                                           part_pictures.DATA_PART: part.part.id})
 
