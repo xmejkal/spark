@@ -81,9 +81,9 @@ const okEdit = (x: unknown): boolean =>
   isObj(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) &&
   (x.kept === null || typeof x.kept === "boolean");
 const okJoinEdit = (x: unknown): boolean =>
-  isObj(x) && Array.isArray(x.ends) && x.ends.every(isStr) && Array.isArray(x.holes) && x.holes.every(isStr) &&
+  isObj(x) && Array.isArray(x.ends) && (x.ends.length === 1 || x.ends.length === 2) && x.ends.every(isStr) && Array.isArray(x.holes) && x.holes.every(isStr) &&
   (x.kept === null || typeof x.kept === "boolean");
-const okStep =(x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words);
+const okStep = (x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words);
 
 // Read a scene of schema 1, or throw a SceneError that says what does not fit.
 export function readScene(value: unknown): Scene {

@@ -138,6 +138,8 @@ describe("the edits and the record", () => {
     const d = answer("button-light-xiao").data;
     expect(() => readScene({ ...d, join_edits: null })).toThrow("join_edits");
     expect(() => readScene({ ...d, join_edits: [{ ends: ["a"], holes: [3], kept: true }] })).toThrow("join_edits");
+    expect(() => readScene({ ...d, join_edits: [{ ends: [], holes: [], kept: true }] })).toThrow("join_edits");
+    expect(() => readScene({ ...d, join_edits: [{ ends: ["a", "b", "c"], holes: [], kept: true }] })).toThrow("join_edits");
   });
   test("edits that are not a list", () => {
     expect(() => readScene({ ...answer("button-light-xiao").data, edits: null })).toThrow("edits");

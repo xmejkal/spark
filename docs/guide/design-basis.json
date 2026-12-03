@@ -829,7 +829,7 @@
    "key": "op:edit-layout",
    "op": "edit-layout",
    "area": "layout",
-   "summary": "move or turn one part, or move one join (a jumper) to two other holes, on the project's breadboard or a perfboard, or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237)",
+   "summary": "move or turn one part, or move one join to two other holes, on the project's breadboard or a perfboard, or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237)",
    "effects": [
     "writes"
    ],

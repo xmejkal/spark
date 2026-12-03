@@ -94,7 +94,7 @@ the status line leaves out "the next build draws the sheet" (`SurfaceKind.rebuil
 `data` holds `scene` (the scene above, with the edit when it stands, else the scene before), `edit` (the values),
 `changed` (`{parts: [{id, before, after}], joins: [{step, ends, before, after}]}`, the hole names of each part and join
 that moves, each join found by its ends), `tell` and `written`. A move stands when the place check keeps it, it adds no problem and it moves no
-other kept part; `--clear` always stands. Only a move that stands is written.
+other kept part or join; `--clear` always stands. Only a move that stands is written.
 
 `tell` is one sentence for Claude, ids only, the same bytes as the text view's line: `Keep TactileButton, pin 1.l, in
 hole 50t.e on breadboard, turned 90.` on a dry run, `I kept ...` after the write, `Put TactileButton back in spark's

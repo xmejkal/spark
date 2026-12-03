@@ -57,7 +57,7 @@ class BreadboardJoinEditRules(JoinEditRules):
 
     def hold(self, edit, join, ledger):
         groups = sorted((join.one.group, join.other.group))
-        if len(set(edit.holes)) != 2:
+        if len(edit.holes) != 2 or len(set(edit.holes)) != 2:
             return NotHereResult(JUMPER_HOLES, {"groups": " and ".join(groups)})
         holes = {hole.name: hole for hole in ledger.surface.holes}
         found = [holes[name] for name in edit.holes]

@@ -1,6 +1,6 @@
 """
 `edit-layout` (P1237 L3 and L4, design row 12, the write half): move or turn one part on a project's surface, move one join
-(a jumper) to two other holes, or put either back in spark's place, through the one place check. It plans twice, without
+(a jumper, on a breadboard) to two other holes, or put either back in spark's place, through the one place check. It plans twice, without
 and with the proposal (`show_layout.plan_and_scene`), and a move stands when the plan keeps it, adds no difference and adds
 no move not kept; `--clear` always stands. Only a
 standing proposal is written, to `.spark/layout-edits.json` through `store.write_file`; `--dry-run` reads only.
@@ -156,11 +156,11 @@ class EditLayout(Operation):
     """
 
     name = "edit-layout"
-    summary = ("move or turn one part, or move one join (a jumper) to two other holes, on the project's breadboard or a perfboard, "
+    summary = ("move or turn one part, or move one join to two other holes, on the project's breadboard or a perfboard, "
                "or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is "
                "the exact write (P1237)")
     details = """A part move needs --part, --pin and --hole, and --turn (default 0). A join move needs --join, the one or two ends
-the scene's join names (board D3 and TactileButton A), and --holes, its two holes, one in each row the join joins: the rest is
+the scene's join names (board D3 and TactileButton A), and --holes, its two holes, one in each group the join joins (on a breadboard a join is a jumper, and a group is a row): the rest is
 routed round them. --clear --part or --clear --join puts one back in spark's place, and --clear alone every part and join of the
 surface. A perfboard keeps no join edit yet: it refuses one by join_edit_not_kept. Run with --dry-run first: it reads only, and its next is
 the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record; the next
@@ -180,7 +180,7 @@ layout.py show."""
                  Argument(("--turn",), "turn", int, "the part's turn in degrees: 0, 90, 180 or 270", 0, choices=TURNS),
                  Argument(("--join",), "join", str, "the join's ends, one or two names as the scene's join has them (board D3 TactileButton A)",
                           nargs="+", metavar="END"),
-                 Argument(("--holes",), "holes", str, "the two holes that --join is held in, one in each row it joins (20b.j 32t.c)",
+                 Argument(("--holes",), "holes", str, "the two holes that --join is held in, one in each group it joins (20b.j 32t.c)",
                           nargs="+", metavar="HOLE"),
                  Argument(("--clear",), "clear", bool, "put --part or --join, or every part and join, back in spark's place"),
                  Argument(("--dry-run",), "dry_run", bool, "check the edit and write nothing; its next is the write"),

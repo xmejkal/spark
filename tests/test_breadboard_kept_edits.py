@@ -138,6 +138,10 @@ class TheJoinRulesTest(unittest.TestCase):
                 refused = router.refused[STEP_6_SUBJECT]
                 self.assertEqual((refused.code, refused.facts), ("jumper_holes", {"groups": "20b and 32t"}))
 
+    def test_a_hole_named_twice_among_three_is_jumper_holes(self):
+        _, router = self.plan(JoinEdit(STEP_6, ("20b.j", "32t.c", "20b.j")))
+        self.assertEqual(router.refused[STEP_6_SUBJECT].code, "jumper_holes")
+
     def test_a_hole_in_a_group_the_join_does_not_join_is_join_off_group_and_its_fix_names_free_holes_that_stand(self):
         layout, router = self.plan(JoinEdit(STEP_6, ("20b.j", "31t.c")))
         refused = router.refused[STEP_6_SUBJECT]
