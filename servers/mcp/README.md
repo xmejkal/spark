@@ -1,7 +1,7 @@
 # servers/mcp: spark's MCP server and its App (P1302)
 
 A thin second frontend over the core. It serves its tools over stdio (Claude Desktop, Claude Code) and, with `--http`, over Streamable HTTP (claude.ai through a tunnel, P1451). It serves four tools, `show-layout`, `edit-layout`, `add-surface` and `make-picture`, and one resource, `ui://spark/viewer.html`.
-Claude Desktop shows the resource as an App: the surface's picture (the breadboard sheet, or a perfboard's two faces), with Back and Next from step 1, and the name of the
+Claude Desktop shows the resource as an App: the surface's picture (the breadboard sheet, or a perfboard's two faces, side by side or one alone), with Back and Next from step 1, and the name of the
 part or join under the pointer. `edit-layout`, `add-surface` and `make-picture` have no App. They are off until you add its entry to Claude Desktop's config. A wider server edits `ALLOW` in `spark_mcp/calls.py` (and `APP_FOR` for an Operation an App draws). The rules of every call (an absolute `project`, whose leading `~` the server expands, and `svg` set for an App's operation) are `McpRunPolicy` in `spark_mcp/policy.py`.
 
 ```mermaid

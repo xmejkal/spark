@@ -1,4 +1,5 @@
 // The scene's picture in a page: the DOM half of the viewer. What a step shows is player.ts's.
+import { collectFaces, type Face } from "./faces";
 import { isShown, joinsAt, partsAt } from "./player";
 import { type Join, type Part, type Scene, SceneError } from "./scene";
 
@@ -6,6 +7,8 @@ export interface Mounted {
   svg: SVGSVGElement;
   parts: Map<string, SVGElement[]>;
   joins: Map<number, SVGGElement[]>;
+  faces: Map<string, Face>; // a perfboard's face groups by name, each with its own box; empty when the scene has none
+  whole: string; // the SVG's own viewBox as mount set it: both faces
 }
 
 // Parse the scene's SVG (never innerHTML), put it in root at the root's full width, and return its groups:
@@ -31,7 +34,8 @@ export function mount(root: HTMLElement, scene: Scene): Mounted {
     const n = Number(g.dataset.step);
     joins.set(n, [...(joins.get(n) ?? []), g]);
   }
-  return { svg, parts, joins };
+  const faces = collectFaces(svg.querySelectorAll<SVGGElement>("g[data-face]"));
+  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "" };
 }
 
 // The record under the pointer, as Python wrote it: a part's by its partId, a join's by its step. The scene needs no human name (the PO,

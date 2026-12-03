@@ -175,6 +175,66 @@ class TheBackFaceTest(unittest.TestCase):
         self.assertEqual(marks("front"), marks("back"))
 
 
+class TheFaceBoxTest(unittest.TestCase):
+    """P1524: each face group carries its own box (`data-box`) and its name for a screen reader (`aria-label`), so a viewer shows one face with no geometry."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.surface = PerfboardSurfaceMaker().make(RECORD)
+        cls.diagram = SvgPerfboardDiagram()
+        cls.root = ElementTree.fromstring(cls.diagram.text(cls.surface))
+
+    def box(self, name):
+        return [float(number) for number in face(self.root, name).get("data-box").split()]
+
+    def test_each_face_group_carries_a_box_of_four_numbers(self):
+        for name in ("front", "back"):
+            self.assertEqual(len(self.box(name)), 4)
+
+    def test_the_front_box_is_the_margin_the_label_row_and_the_body(self):
+        margin, row = self.diagram.MARGIN_PX, self.diagram.LABEL_ROW_PX
+        width, height = self.surface.body
+        self.assertEqual(self.box("front"), [-margin, -(margin + row), round_px(width + 2 * margin), round_px(height + margin + margin + row)])
+
+    def test_the_back_box_starts_where_the_front_box_ends_with_the_same_size(self):
+        (left, top, width, height), back = self.box("front"), self.box("back")
+        self.assertAlmostEqual(back[0], left + width, delta=0.001)
+        self.assertEqual((back[1], back[2], back[3]), (top, width, height))
+
+    def test_the_two_boxes_side_by_side_are_the_root_s_view_box(self):
+        (left, top, width, height), back = self.box("front"), self.box("back")
+        whole = [float(number) for number in self.root.get("viewBox").split()]
+        self.assertEqual(whole[:2], [left, top])
+        self.assertAlmostEqual(whole[2], width + back[2], delta=0.001)
+        self.assertEqual(whole[3], height)
+        self.assertEqual(list(self.diagram.view_box(self.surface)), whole)
+
+    def test_each_body_hole_and_label_lies_inside_its_own_box(self):
+        for name in ("front", "back"):
+            left, top, width, height = self.box(name)
+            group = face(self.root, name)
+            body = body_of(self.root, name)
+            x, y = float(body.get("x")), float(body.get("y"))
+            self.assertGreaterEqual(x, left)
+            self.assertLessEqual(x + float(body.get("width")), left + width)
+            self.assertGreaterEqual(y, top)
+            self.assertLessEqual(y + float(body.get("height")), top + height)
+            for circle in group.iter(NS + "circle"):
+                self.assertTrue(left <= float(circle.get("cx")) <= left + width and top <= float(circle.get("cy")) <= top + height)
+            for text in group.iter(NS + "text"):
+                self.assertTrue(left <= float(text.get("x")) <= left + width and top <= float(text.get("y")) <= top + height, text.text)
+
+    def test_each_face_group_is_a_group_named_by_its_visible_label(self):
+        for name, words in (("front", "Front face"), ("back", "Back face, turned over")):
+            group = face(self.root, name)
+            self.assertEqual(group.get("aria-label"), words)
+            self.assertEqual(group.get("role"), "group")
+            self.assertIn(words, [text.text for text in group.iter(NS + "text")])
+
+    def test_the_front_group_comes_before_the_back_group(self):
+        self.assertEqual([group.get("data-face") for group in self.root.findall(NS + "g") if group.get("data-face")], ["front", "back"])
+
+
 def lens(color):
     return Picture('<circle cx="5" cy="5" r="4" fill="url(#lens)"/><radialGradient id="lens"><stop offset="0" stop-color="%s"/>'
                    '</radialGradient>' % color, (0.0, 0.0, 10.0, 10.0), "")
