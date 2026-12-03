@@ -23,7 +23,7 @@ from spark.breadboard.pixels import round_px  # noqa: E402
 from spark.breadboard.part_pictures import DRAWN_ID, GRADIENT_URL, Picture, PictogramPartPictures  # noqa: E402
 from spark.perfboard.perfboard_planner import PerfboardPlanner  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
-from spark.perfboard.svg_perfboard import SvgPerfboardDiagram  # noqa: E402
+from spark.perfboard.svg_perfboard import COLORS, LOOKS, SvgPerfboardDiagram, look_name  # noqa: E402
 from spark.perfboard.trail_router import JumperWire, Trail  # noqa: E402
 
 RECORD = json.loads((ROOT / "tests" / "data" / "perfboard" / "dfrobot-fit0193.json").read_text())
@@ -52,9 +52,9 @@ def solder_gradient(root):
     return found[0]
 
 
-def holes_of(root, name="front"):
-    """The group of hole circles of a face, a direct child of the face's group."""
-    return next(group for group in face(root, name).findall(NS + "g") if group.get("fill") == "#14301f")
+def holes_of(root, name="front", look="black"):
+    """The group of hole circles of a face, a direct child of the face's group, found by the hole colour of `look` (P1522)."""
+    return next(group for group in face(root, name).findall(NS + "g") if group.get("fill") == LOOKS[look].hole)
 
 
 class TheDiagramTest(unittest.TestCase):
@@ -497,6 +497,136 @@ class TheJumpersTest(unittest.TestCase):
         tip = min(index for index, one in enumerate(document) if one.tag == NS + "line")
         self.assertLess(bead, joint)
         self.assertLess(joint, tip)
+
+
+
+
+def without_colour():
+    record = json.loads(json.dumps(RECORD))
+    del record["facts"]["board_colour"]
+    return record
+
+
+class TheLookTest(unittest.TestCase):
+    """P1522: the board is drawn in the look its record's `facts.board_colour` names; a record without it, or with a colour spark has no look for, is drawn green."""
+
+    def drawn(self, record):
+        return ElementTree.fromstring(SvgPerfboardDiagram().text(PerfboardSurfaceMaker().make(record)))
+
+    def test_the_fit0193_is_black_on_both_faces_the_body_the_rim_and_the_holes(self):
+        root = self.drawn(RECORD)
+        for name in ("front", "back"):
+            body = body_of(root, name)
+            self.assertEqual((body.get("fill"), body.get("stroke")), ("#17181a", "#5c5646"))
+            self.assertEqual(holes_of(root, name).get("fill"), "#0b0c0e")
+            self.assertEqual(holes_of(root, name).get("stroke"), COLORS["copper"])  # the pads keep their gold ring
+
+    def test_a_record_without_the_fact_is_drawn_green_as_before(self):
+        root = self.drawn(without_colour())
+        for name in ("front", "back"):
+            body = body_of(root, name)
+            self.assertEqual((body.get("fill"), body.get("stroke")), ("#2b7a4b", "#1d5a37"))
+            self.assertEqual(holes_of(root, name, "green").get("fill"), "#14301f")
+
+    def test_the_look_is_the_first_word_without_its_punctuation_in_lower_case(self):
+        for words, name in (("Black", "black"), ("black solder mask", "black"), ("black, matte", "black"), ("BLACK.", "black"), (" green mask", "green")):
+            with self.subTest(words=words):
+                record = json.loads(json.dumps(RECORD))
+                record["facts"]["board_colour"]["value"] = words
+                self.assertEqual(body_of(self.drawn(record)).get("fill"), LOOKS[name].board)
+
+    def test_look_name_gives_the_look_and_whether_it_was_assumed(self):
+        for colour, expected in ((7, ("green", True)), (None, ("green", True)), ({}, ("green", True)), ("", ("green", True)), ("   ", ("green", True)),
+                                 ("Black", ("black", False)), ("black, matte", ("black", False)), ("matte black", ("green", True)),
+                                 ("red solder mask", ("green", True)), ("green", ("green", False)), ("...", ("green", True))):
+            with self.subTest(colour=colour):
+                self.assertEqual(look_name(colour), expected)
+
+    def test_a_colour_with_no_look_is_drawn_green(self):
+        for words in ("red solder mask", "matte black", 7, ""):
+            with self.subTest(words=words):
+                record = json.loads(json.dumps(RECORD))
+                record["facts"]["board_colour"]["value"] = words
+                self.assertEqual(body_of(self.drawn(record)).get("fill"), LOOKS["green"].board)
+
+    def test_the_diagram_names_the_look_of_a_surface(self):
+        diagram = SvgPerfboardDiagram()
+        self.assertIs(diagram.look(PerfboardSurfaceMaker().make(RECORD)), LOOKS["black"])
+        self.assertIs(diagram.look(PerfboardSurfaceMaker().make(without_colour())), LOOKS["green"])
+
+
+class TheOutlineTest(unittest.TestCase):
+    """P1522 R-1 to R-3: on the front face of a black board, the board and the parts drawn from their record get a light outline,
+    a rect over the part's box inside its `g.part`, before its title; a part placed by its pins gets none; a green board gets none."""
+
+    @classmethod
+    def setUpClass(cls):
+        read = planned_layout.read_build(ROOT / "tests" / "data" / "breadboard" / "button-light" / "requirements.json")
+        geometry, catalog = planned_layout.load_part_inputs(read)
+        cls.surface = PerfboardSurfaceMaker().make(RECORD)
+        cls.layout = PerfboardPlanner().plan(cls.surface, geometry, catalog)
+        cls.geometry = geometry
+        cls.parts = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in cls.layout.parts]
+
+    def groups(self, surface=None, parts=None):
+        root = ElementTree.fromstring(SvgPerfboardDiagram().text(surface or self.surface, parts or self.parts))
+        return root, {group.get("data-part"): group for group in face(root, "front").iter(NS + "g") if group.get("class") == "part"}
+
+    @staticmethod
+    def outlines(group):
+        return [child for child in group if child.tag == NS + "rect"]
+
+    def test_the_board_is_outlined_and_the_parts_not_drawn_from_a_record_are_not(self):
+        _, groups = self.groups()
+        self.assertEqual(sorted(name for name, group in groups.items() if self.outlines(group)), ["board"])
+
+    def test_the_outline_is_the_canvas_s_light_grey_hairline_over_the_part_s_box_with_no_fill(self):
+        _, groups = self.groups()
+        rect, = self.outlines(groups["board"])
+        width, height = self.geometry.part(self.layout.parts[0].type)["size"]
+        self.assertEqual((rect.get("x"), rect.get("y"), rect.get("width"), rect.get("height")), ("0", "0", str(round_px(width)), str(round_px(height))))
+        self.assertEqual((rect.get("fill"), rect.get("stroke"), rect.get("stroke-opacity")), ("none", "#8E969E", "0.85"))
+        self.assertEqual(rect.get("stroke-width"), str(round_px(0.3 * 9.6 / 2.54)))
+
+    def test_the_outline_stands_inside_the_part_s_group_after_its_picture_and_before_its_title(self):
+        _, groups = self.groups()
+        board = groups["board"]
+        self.assertEqual([child.tag.replace(NS, "") for child in board], ["g", "rect", "title"])
+        ids = [index for index, child in enumerate(board) if child.tag == NS + "rect"]
+        self.assertEqual(ids, [1])
+
+    def test_the_corner_is_the_record_s_corner_radius_in_px_and_none_when_it_states_none(self):
+        part, part_px, picture = self.parts[0]
+        for radius, expected in ((None, None), (0, None), (1.5, str(round_px(1.5 * 9.6 / 2.54))), (True, None), ("2", None)):
+            with self.subTest(radius=radius):
+                record = json.loads(json.dumps(part.record))
+                record["physical"]["corner_radius_mm"] = radius
+                _, groups = self.groups(parts=[(part._replace(record=record), part_px, picture)])
+                self.assertEqual(self.outlines(groups["board"])[0].get("rx"), expected)
+
+    def test_a_part_drawn_from_its_record_is_outlined_too_and_one_with_no_record_is_not(self):
+        part, part_px, picture = self.parts[0]
+        module = part._replace(id="Module1", type="spark-module-some-record")
+        _, groups = self.groups(parts=[(module, part_px, picture)])
+        self.assertEqual(len(self.outlines(groups["Module1"])), 1)
+        other = part._replace(id="Other", type="wokwi-other")
+        _, groups = self.groups(parts=[(other, part_px, picture)])
+        self.assertEqual(self.outlines(groups["Other"]), [])
+
+    def test_a_picture_placed_by_its_pins_is_never_outlined_even_a_module(self):
+        part, part_px, picture = self.parts[0]
+        module = part._replace(id="Module1", type="spark-module-some-record")
+        _, groups = self.groups(parts=[(module, part_px, picture._replace(pins={"1": [0, 0]}))])
+        self.assertEqual(self.outlines(groups["Module1"]), [])
+
+    def test_the_back_face_holds_no_outline_and_no_part(self):
+        root, _ = self.groups()
+        self.assertEqual([rect for rect in face(root, "back").iter(NS + "rect") if rect.get("data-board") != "body"], [])
+
+    def test_a_green_board_has_no_outline_on_any_part(self):
+        surface = PerfboardSurfaceMaker().make(without_colour())
+        _, groups = self.groups(surface)
+        self.assertEqual([name for name, group in groups.items() if self.outlines(group)], [])
 
 
 if __name__ == "__main__":

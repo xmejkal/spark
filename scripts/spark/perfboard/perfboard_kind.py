@@ -22,7 +22,7 @@ from spark.perfboard import perfboard_codes as words
 from spark.perfboard.perfboard_planner import PerfboardPlanner
 from spark.perfboard.perfboard_steps import PerfboardSteps
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker
-from spark.perfboard.svg_perfboard import SvgPerfboardDiagram
+from spark.perfboard.svg_perfboard import SvgPerfboardDiagram, colour_assumption
 from spark.sourcing import part_records
 
 # --- MVP ---
@@ -110,5 +110,7 @@ class PerfboardSurfaceKind(SurfaceKind):
         return []
 
     def assumptions(self, plan):
-        return list(words.ASSUMPTIONS)
+        """The area's fixed assumptions, and one more when the board is drawn in the default look (`colour_assumption`)."""
+        more = colour_assumption(plan.read.board.board_colour)
+        return list(words.ASSUMPTIONS) + ([more] if more else [])
 # --- end MVP ---

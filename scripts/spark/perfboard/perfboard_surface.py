@@ -1,7 +1,8 @@
 """
 The surface of a perfboard (P1500): `PerfboardSurface` is a `layout.surface.Surface` whose holes are the pads a1 to z36,
 each its own group, and the rail holes +1 to +34 and -1 to -34, which are holes and take no pin. `PerfboardSurfaceMaker`
-makes it from the board's part record, at the breadboard's pitch in px, so that a part's picture fits later.
+makes it from the board's part record, at the breadboard's pitch in px, so that a part's picture fits later. It keeps the words
+of the record's `facts.board_colour` (P1522), the mask's colour, which the renderer turns into a look.
 """
 
 import collections
@@ -26,12 +27,14 @@ BodySize = collections.namedtuple("BodySize", "width height")
 
 class PerfboardSurface(Surface):
     """Value: a perfboard's holes in px from the board's top left, `pitch` in px (`PITCH_PX`), the `record` id and `name` of the
-    board it was made from, the `columns` and `rows` of its pads (from `grid`) and the `body` it is cut from (a BodySize in px)."""
+    board it was made from, the `columns` and `rows` of its pads (from `grid`), the `body` it is cut from (a BodySize in px) and the
+    `board_colour`, the words of the record's fact of that name (None when it holds none, or none that is a string), which the maker sets after it builds the surface."""
 
     def __init__(self, holes, record, name, grid, body):
         super().__init__(holes, pin_holes=[hole for hole in holes if hole.column])  # a rail hole takes no pin
         self.pitch, self.record, self.name, self.body = PITCH_PX, record, name, body
         self.columns, self.rows = grid
+        self.board_colour = None  # set by the maker, which reads the record's fact
 
     @property
     def grid(self):
@@ -53,8 +56,16 @@ class PerfboardSurfaceMaker:
         holes = [Hole(name, x * PX_PER_MM, y * PX_PER_MM, name, column,
                       (round((x - least_x) / pitch_mm), round((y - least_y) / pitch_mm)))
                  for name, column, x, y in rows]
-        return PerfboardSurface(holes, record["id"], record.get("name", record["id"]), PadGrid(grid["columns"], grid["rows"]),
-                                self._body(record, holes, (least_x, least_y)))
+        surface = PerfboardSurface(holes, record["id"], record.get("name", record["id"]), PadGrid(grid["columns"], grid["rows"]),
+                                   self._body(record, holes, (least_x, least_y)))
+        surface.board_colour = self._board_colour(record)
+        return surface
+
+    @classmethod
+    def _board_colour(cls, record):
+        """The words of `facts.board_colour`, as the record gives them, or None when the fact holds no string."""
+        value = cls._value(record.get("facts"), "board_colour")
+        return value if isinstance(value, str) else None
 
     @classmethod
     def _body(cls, record, holes, margins_mm):

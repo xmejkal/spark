@@ -13,20 +13,51 @@ gradient in the root's `<defs>`), then each jumper whole, a blue arc with a silv
 `data-step`, and no face group does.
 """
 
+import collections
+import string
 import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass
 
+from spark.breadboard import wiring_steps
 from spark.breadboard.board_marks import BoardPalette
+from spark.breadboard.drawing_catalog import MODULE_TYPE
 from spark.breadboard.part_pictures import DATA_PART, DATA_PIN, DATA_STEP, SVG_NAMESPACE
 from spark.breadboard.pixels import round_px
 from spark.breadboard.svg_part import GradientDefinitions, SvgPartPicture, svg_element, svg_tag
 from spark.layout.joins import BRIDGE, JUMPER
 from spark.perfboard import perfboard_codes as words
+from spark.perfboard.perfboard_surface import PX_PER_MM
 
 # --- MVP ---
 #: Value: the picture's colours: the `label` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
-COLORS = {"page": "#f4f1ea", "board": "#2b7a4b", "edge": "#1d5a37", "hole": "#14301f", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "solder": "#c9c9c9", "tip": "#e6e9ec",
+COLORS = {"page": "#f4f1ea", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "solder": "#c9c9c9", "tip": "#e6e9ec",
           "solder_edge": "#8e969e", "solder_body": "#c7cdd3", "solder_highlight": "#f4f6f8", "joint_rim": "#2a3036"}
+#: Value: the outline of a part on a black board: its `color`, its `width_mm` and its `opacity` (the canvas's, PbMvp).
+Outline = collections.namedtuple("Outline", "color width_mm opacity")
+#: Value: spark's palette for one colour of mask (P1522): the body's `board` fill and `edge` stroke, the holes' fill `hole`, and the `outline` of the parts (None for none).
+BoardLook = collections.namedtuple("BoardLook", "board edge hole outline")
+#: The looks by the name that a record's `board_colour` starts with. `green` is today's colours and the default; `black` is the canvas's (PbMvp).
+LOOKS = {"green": BoardLook("#2b7a4b", "#1d5a37", "#14301f", None),
+         "black": BoardLook("#17181a", "#5c5646", "#0b0c0e", Outline("#8E969E", 0.3, 0.85))}
+DEFAULT_LOOK = "green"
+
+
+def look_name(colour):
+    """(the name of a look in LOOKS, whether it was assumed) for the words of a record's `board_colour`: the first word, its punctuation stripped, in lower case.
+    Anything that is no string, is empty, or whose first word has no look, is the default look, assumed. The one reading of the words: the renderer and the
+    surface kind both use it."""
+    words_of = colour.split() if isinstance(colour, str) else []
+    name = words_of[0].strip(string.punctuation).lower() if words_of else ""
+    return (name, False) if name in LOOKS else (DEFAULT_LOOK, True)
+
+
+def colour_assumption(colour):
+    """The words of the assumption that a board is drawn in the default look, or None when its look is stated: no `board_colour` (None, blank words, or a value that is no string: the surface keeps none), or a colour with no look (named)."""
+    if not look_name(colour)[1]:
+        return None
+    return words.COLOUR_UNKNOWN % colour if isinstance(colour, str) and colour.strip() else words.COLOUR_ASSUMED
+
+
 #: The jumper's colour is the breadboard palette's blue wire (data/breadboards.json), the canvas's back-face jumper.
 COLORS["jumper"] = BoardPalette.load().colors["wires"]["blue"]
 #: The solder of the back face (P1530): the canvas's radial gradient of a joint and of a bead, `paint`ed once into the root's one `<defs>` (`GradientDefinitions`).
@@ -89,6 +120,10 @@ class SvgPerfboardDiagram:
     #: The column numbers drawn: 1 and every fifth.
     NUMBERS_EVERY = 5
 
+    def look(self, surface):
+        """The BoardLook of `surface`: the look its `board_colour` names, else the default."""
+        return LOOKS[look_name(surface.board_colour)[0]]
+
     def view_box(self, surface):
         """(left, top, width, height) of the canvas, in px: two faces side by side, each its body from 0, 0 with MARGIN_PX round
         it, and the row of the labels above them."""
@@ -115,12 +150,15 @@ class SvgPerfboardDiagram:
         svg_element(root, "rect", x=left, y=top, width=width, height=height, fill=COLORS["page"])
         front, back = self.faces(surface)
         gradients = GradientDefinitions(root)
-        group = self._face(root, surface, front)
+        look = self.look(surface)
+        group = self._face(root, surface, front, look)
         self._joins(group, surface, joins, front)
         for part, part_px, picture in parts:
-            SvgPartPicture().draw(group, part, part_px, picture, gradients)
+            drawn = SvgPartPicture().draw(group, part, part_px, picture, gradients)
+            if look.outline and self._is_outlined(part, picture):
+                self._outline(drawn, part, part_px, look.outline)
         self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": self.PIN_EDGE_PX})  # last, so no picture covers a pin
-        group = self._face(root, surface, back)
+        group = self._face(root, surface, back, look)
         paint = gradients.paint(SOLDER_GRADIENT, "solder") if parts or joins else None  # a bare board has no solder, so no `<defs>`
         self._joins(group, surface, [one for one in joins if one.kind != JUMPER], back, paint)  # the trails, then the joints over them, then the jumpers over both
         self._pins(group, parts, back, r=self.JOINT_PITCHES * surface.pitch, fill=paint, stroke=COLORS["joint_rim"],
@@ -128,18 +166,36 @@ class SvgPerfboardDiagram:
         self._joins(group, surface, [one for one in joins if one.kind == JUMPER], back, paint)
         return ElementTree.tostring(root, encoding="unicode")
 
-    def _face(self, root, surface, face):
-        """The group of one face, with its label, its body, its holes and its marks, each at `face.x`. The caller adds the rest."""
+    def _face(self, root, surface, face, look):
+        """The group of one face, with its label, its body, its holes and its marks, each at `face.x`, in `look`. The caller adds the rest."""
         group = svg_element(root, "g", **{DATA_FACE: face.name})
         svg_element(group, "text", LABELS[face.name], x=face.x(face.width / 2), y=-(self.MARGIN_PX + self.LABEL_GAP_PX), fill=COLORS["label"],
                     **{"font-size": LABEL_PX, "text-anchor": "middle"})
         svg_element(group, "rect", x=face.left, y=0, width=face.width, height=surface.body.height, rx=self.CORNER_PX,
-                 fill=COLORS["board"], stroke=COLORS["edge"], **{"stroke-width": self.BODY_EDGE_PX, "data-board": "body"})
-        holes = svg_element(group, "g", fill=COLORS["hole"], stroke=COLORS["copper"], **{"stroke-width": self.RING_PX})
+                 fill=look.board, stroke=look.edge, **{"stroke-width": self.BODY_EDGE_PX, "data-board": "body"})
+        holes = svg_element(group, "g", fill=look.hole, stroke=COLORS["copper"], **{"stroke-width": self.RING_PX})
         for hole in surface.holes:
             svg_element(holes, "circle", cx=face.x(hole.x), cy=hole.y, r=self.HOLE_PX)
         self._marks(group, surface, face)
         return group
+
+    @staticmethod
+    def _is_outlined(part, picture):
+        """Whether a part gets the outline of a black board: the board, or a part drawn from its record (`MODULE_TYPE`), and only when its picture is fitted to its
+        box by its viewBox: a picture placed by its pins is not the shape of a board."""
+        return (part.id == wiring_steps.THE_BOARD or part.type.startswith(MODULE_TYPE % "")) and not picture.pins
+
+    @staticmethod
+    def _outline(drawn, part, part_px, outline):
+        """A rect over the part's box in `outline`, with the corner radius of its record's `physical.corner_radius_mm` (square when it states none), as the
+        part's second child: after its picture, before its title."""
+        radius = ((part.record or {}).get("physical") or {}).get("corner_radius_mm")
+        corner = {"rx": radius * PX_PER_MM} if isinstance(radius, (int, float)) and not isinstance(radius, bool) and radius > 0 else {}
+        width, height = part_px["size"]
+        rect = svg_element(drawn, "rect", x=0, y=0, width=width, height=height, fill="none", stroke=outline.color, **corner,
+                           **{"stroke-width": outline.width_mm * PX_PER_MM, "stroke-opacity": outline.opacity})
+        drawn.remove(rect)
+        drawn.insert(1, rect)
 
     def _joins(self, group, surface, joins, face, paint=None):
         """Each of `joins` as a `g.trail|g.jumper[data-step]` in `group`: the trails first and the jumpers last (a stable sort, once, for
