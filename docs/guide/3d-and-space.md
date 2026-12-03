@@ -14,7 +14,7 @@ A name marked "proposed" is in no code yet. A claim marked "(belief)" rests on n
 - **The one rule: facts in, shapes out, every tool behind a seam.** Every shape is derived from facts in records, each
   with its origin. A missing number is asked through `needs_reply` and never guessed. Each tool, algorithm and number
   sits behind a seam that a setting picks, with a default and a layer (P1194 #1740). The build needs no 3D tool.
-- **build123d is the first shape tool**, named by the PO on 2026-12-03 (P1562). Spark's code uses the library for
+- **build123d is the first shape tool**, read from the PO's words on 2026-12-03 (P1562). Spark's code uses the library for
   shapes that a board engine does not give. Claude uses build123d-mcp as its CAD hand. Fusion 360 is never the default.
 
 ## The whole
@@ -74,7 +74,7 @@ Every seam and setting name here is proposed, from a discovery or a pre-analysis
 - Job 3: Fusion names an item by its STEP product, not by a solid or an instance (T1). So the export for a CAD tool is
   an assembly. build123d needs Python 3.11 or newer, so it runs in its own Python through `uv`.
 - Job 4: spark sets the headroom from the tallest z fact. No case code is written before the test print fits (D8).
-- Job 5: a `Space` holds an envelope, keep-outs, height zones and fixed spots, each with its origin: "measured by the
+- Job 5: a `Space` holds an outline and height_mm, keep-outs, height zones and fixed spots, each with its origin: "measured by the
   person" or "slice of mesh <sha256> at height z". 2.5D comes first. A mesh is kept by sha256 and never committed.
 - Job 7: the CAD hand models, measures and checks a fit. Its numbers come from spark's Operations, never from a prompt.
   What it makes returns through one keep path with the tool as its source. A check that runs twice becomes an
@@ -132,10 +132,12 @@ only as a separate program that the person installed. No vendor file and no mode
 | [P963](https://github.com/xmejkal/spark/issues/1381) | an outline and holes that cite a kept drawing | Idea | 4 |
 | [P1074](https://github.com/xmejkal/spark/issues/1575) | spike: a gadget off the breadboard, toward a PCB and an enclosure | Idea | 7 |
 | [P1183](https://github.com/xmejkal/spark/issues/1727) | the Operation `export-board`, with STEP and GLB | Idea | 2 |
+| [P1184](https://github.com/xmejkal/spark/issues/1728) | the Strategy base `BoardEngine` behind the role `board-engine` | Idea | 2 |
 | [P1185](https://github.com/xmejkal/spark/issues/1729) | a module's body box with a height fact | Idea | 2 |
 | [P1197](https://github.com/xmejkal/spark/issues/1745) | epic: 3D shapes, the export and the case | Design | 2 to 4 |
 | [P1199](https://github.com/xmejkal/spark/issues/1747) | epic: one layout core in mm, with goals | Design | 5 |
 | [P1247](https://github.com/xmejkal/spark/issues/1804) | spike: T1 in Fusion (ran) and T2, a printed case (open) | Idea | 2 |
+| [P1248](https://github.com/xmejkal/spark/issues/1805) | one meaning each for height and thickness, the z facts under one set of keys | Idea | 2 |
 | [P1249](https://github.com/xmejkal/spark/issues/1806) | `BoardMechanics` and `show-board-mechanics` | Idea | 3 |
 | [P1250](https://github.com/xmejkal/spark/issues/1807) | `make-case` behind `CaseMaker` | Idea | 3 |
 | [P1333](https://github.com/xmejkal/spark/issues/1911) | epic: a discovery of case generators, a page step and a print step | Idea | 3 |
@@ -145,13 +147,15 @@ only as a separate program that the person installed. No vendor file and no mode
 | [P1405](https://github.com/xmejkal/spark/issues/2017) | where research gets a 3D shape, and a shape from a drawing's sizes | Idea | 4 |
 | [P1406](https://github.com/xmejkal/spark/issues/2018) | typed pointers to pictures and 3D files, and a size test | Idea | 4 |
 | [P1408](https://github.com/xmejkal/spark/issues/2020) | which viewers: spark's own, with three.js | Done | done |
+| [P1427](https://github.com/xmejkal/spark/issues/2044) | a part's height, header height and pin height as record facts | Idea | 2 |
 | [P1475](https://github.com/xmejkal/spark/issues/2104) | the perfboard turns in 3D in the viewer | Idea | 1 |
+| [P1497](https://github.com/xmejkal/spark/issues/2128) | spike: trails and parts on both faces, several boards, and 3D | Idea | 1 |
 | [P1527](https://github.com/xmejkal/spark/issues/2172) | the perfboard plan's goal, cut and fit answer | Idea | 1 |
 | [P1547](https://github.com/xmejkal/spark/issues/2204) | a mount choice per project: headers or soldered | Idea | 1 |
-| [P1551](https://github.com/xmejkal/spark/issues/2209) | spike: how goals and space limits enter the core ([its finding](../discovery/2026-12-03-p1551-goals-and-space/finding.md)) | Done | 0 |
+| [P1551](https://github.com/xmejkal/spark/issues/2209) | spike: how goals and space limits enter the core ([its finding](../discovery/2026-12-03-p1551-goals-and-space/finding.md)) | Done with this page's PR | 0 |
 | [P1556](https://github.com/xmejkal/spark/issues/2215) | epic: from a goal and a space to a board that fits | Idea | 6 |
 | [P1557](https://github.com/xmejkal/spark/issues/2216) | spike: from the Otter scanner to a `Space` | Idea | 6 |
-| [P1562](https://github.com/xmejkal/spark/issues/2222) | this page | Done | 0 |
+| [P1562](https://github.com/xmejkal/spark/issues/2222) | this page | Done with this page's PR | 0 |
 | [P1564](https://github.com/xmejkal/spark/issues/2224) | the Space record | Idea | 6 |
 | [P1565](https://github.com/xmejkal/spark/issues/2225) | the bin retrofit walk | Idea | 6 |
 | [PR #2129](https://github.com/xmejkal/spark/pull/2129) | P1497's finding: two faces, several boards, a scene ready for 3D | draft | 1 |
