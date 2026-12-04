@@ -26,6 +26,11 @@ export function pickLine(label: string, words: string | null): string {
   return words === null ? "" : `${label} ${words}`;
 }
 
+// The board line (which board the viewer shows, P1592) and the pick line, as one context: an empty line is left out.
+export function contextLine(board: string, pick: string): string {
+  return [board, pick].filter((line) => line !== "").join("\n");
+}
+
 // A pick changed (or was cleared): tell the sink its line, once.
 export function tellPick(sink: ContextSink, label: string, words: string | null): void {
   sink.tell(pickLine(label, words));

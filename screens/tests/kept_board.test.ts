@@ -8,7 +8,7 @@ import { FakeOperationRunner } from "../src/operation_runner";
 
 const fixture = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8"));
 const SHOW = fixture("button-light-xiao.scene.json");
-const PREVIEW = fixture("edit-layout-preview.answer.json");
+const PREVIEW = fixture("edit-layout-move-preview.answer.json");
 const WRITTEN = { ...PREVIEW, data: { ...PREVIEW.data, preview: { ...PREVIEW.data.preview, written: true } } };
 const KEPT = { ok: true as const, structured: SHOW, text: "" };
 
@@ -121,7 +121,7 @@ test("a run that is not ok is a refusal with its finding or the fallback, the bu
   const a = withButton(new FakeOperationRunner({ "show-layout": { ok: false, refused: false, finding: "no layout yet" } }));
   a.d.draw({ structuredContent: PREVIEW });
   await a.d.switchBoard();
-  expect([a.refusals, a.attrs["aria-pressed"]]).toEqual([["no layout yet"], undefined]);
+  expect([a.refusals, a.attrs["aria-pressed"]]).toEqual([["no layout yet"], "false"]);
   const none = withButton(new FakeOperationRunner());
   none.d.draw({ structuredContent: PREVIEW });
   await none.d.switchBoard();
