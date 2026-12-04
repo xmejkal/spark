@@ -88,3 +88,18 @@ test("Next replaces the old veil and rings and adds no second", () => {
   expect(w.ids().filter((id) => id.startsWith("step-"))).toEqual(["step-veil", "step-rings"]);
   expect(w.ids().slice(-3)).toEqual(["wire", "step-rings", "preview-marks"]);
 });
+test("a part box that hangs past the plate's edge widens the veil, so nothing is cut (the e-paper module)", () => {
+  const w = world();
+  const hanging = [6, 200, 100, 60]; // below the plate's bottom edge (-6.6 + 220.8 = 214.2)
+  w.mounted.parts.get("led")![0].style.display = "";
+  drawVeil(w.mounted, scene.holes, place, 3, "", (g: any) => (g.attrs.id === "led" ? (hanging as any) : null));
+  const rect = w.svg.children.find((c) => c.attrs.class === "step-veil")!.children[0].attrs;
+  expect([rect.x, rect.y, rect.width, rect.height]).toEqual(["6", "-6.6", "634.4", "266.6"]);
+});
+test("a part that is hidden at this step is not measured", () => {
+  const w = world();
+  w.mounted.parts.get("led")![0].style.display = "none";
+  drawVeil(w.mounted, scene.holes, jump, 5, "", () => [0, 0, 5000, 5000] as any);
+  const rect = w.svg.children.find((c) => c.attrs.class === "step-veil")!.children[0].attrs;
+  expect(rect.width).toBe("633.6");
+});
