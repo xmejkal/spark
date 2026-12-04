@@ -53,7 +53,7 @@ export interface Host {
 
 // What a step shows of a move's preview (P1504, P1594): the marks on the last step only. A move that is not kept yet says so on every step, with the
 // line "Preview · step N of M" and the strip, because the picture is the unkept layout on any step, Back or not. A kept move (a write) shows its marks
-// and its strip ("Kept...") on the last step, and a plain line and no strip before it. A scene with no preview has no marks, no strip and a plain line.
+// and its strip (Python's words, preview.words) on the last step, and a plain line and no strip before it. A scene with no preview has no marks, no strip and a plain line.
 export function showPreview(doc: Document, marks: { style: { display: string } } | null, preview: Preview | null, n: number, last: number): void {
   const unkept = preview !== null && !preview.written;
   const onLast = preview !== null && marksShown(n, last);

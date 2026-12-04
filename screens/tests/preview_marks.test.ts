@@ -184,7 +184,6 @@ describe("what a step shows of a preview (Back)", () => {
     const f = fake();
     showPreview(f.doc, f.marks, { ...preview, written: true }, 8, 9);
     expect([f.strip.hidden, f.step.textContent]).toEqual([true, "Step 8 of 9"]);
-    expect(preview.words.startsWith("Preview: nothing is kept yet.")).toBe(true); // the strip's text is preview.words, set once by open()
   });
   test("a kept move shows its marks and strip on the last step, but its line is plain: nothing is only a preview", () => {
     const f = fake();
