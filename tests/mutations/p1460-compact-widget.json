@@ -1,0 +1,32 @@
+[
+ {
+  "file": "screens/src/context_sink.ts",
+  "name": "P1460: the hover line never shows (context_sink.test)",
+  "find": "hover === null ? pick :",
+  "replace": "true ? pick :"
+ },
+ {
+  "file": "screens/src/context_sink.ts",
+  "name": "P1460: the live region stays off after a hover (context_sink.test)",
+  "find": "  if (hover === null) el.setAttribute(\"aria-live\", \"polite\");\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/picker.ts",
+  "name": "P1460: leaving the picture keeps the hover line (picker.test)",
+  "find": "    hooks.hovered?.(null);\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "P1460: the title is not clamped to two lines (shell.test)",
+  "find": "-webkit-line-clamp: 2;",
+  "replace": "-webkit-line-clamp: none;"
+ },
+ {
+  "file": "screens/build_app.ts",
+  "name": "P1460: the App has no stylesheet (test_screens_contract.test_the_app_holds_the_one_stylesheet)",
+  "find": "() => \"<style>\\n\" + css + \"</style>\")",
+  "replace": "() => \"\")"
+ }
+]
