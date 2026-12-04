@@ -62,7 +62,9 @@ NOTHING_TO_UNDO = Code("nothing_to_undo", "the surface has no kept edit left to 
 NOTHING_TO_REDO = Code("nothing_to_redo", "the surface has no undone edit left to redo",
                        "nothing to redo on %(surface)s: an undo comes before a redo, and a new edit drops what was undone")
 EDIT_CODES = (PART_NOT_IN_PLAN, PIN_UNKNOWN, HOLE_UNKNOWN, NO_KEPT_EDIT, LAYOUT_RECORD_UNREADABLE, LAYOUT_RECORD_NEWER,
-              LAYOUT_RECORD_KEY_UNKNOWN, NOTHING_TO_UNDO, NOTHING_TO_REDO)
+              LAYOUT_RECORD_KEY_UNKNOWN)
+#: undo-layout-edit and redo-layout-edit's two codes (P1485), a tuple of their own, as ADD_CODES is.
+HISTORY_CODES = (NOTHING_TO_UNDO, NOTHING_TO_REDO)
 #: add-surface's refusals (P1500): a record that no surface kind takes for a board of its own, could-not-run, and a surface id
 #: that another entry or another kind's name holds, a problem. Each fix is a template its site fills.
 RECORD_NOT_A_SURFACE = Code("record_not_a_surface", "the record is no board of holes that spark can add as a surface",
@@ -71,7 +73,7 @@ SURFACE_TAKEN = Code("surface_taken", "the surface id is held by another surface
                      "give --surface another id: %s holds another surface")
 ADD_CODES = (RECORD_NOT_A_SURFACE, SURFACE_TAKEN)
 #: Each Code of the layout area and the one sentence that says what it means (PLANNER_FAULT's is in drawing.CODES).
-CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + JOIN_EDIT_CODES + ADD_CODES}
+CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + JOIN_EDIT_CODES + ADD_CODES + HISTORY_CODES}
 
 #: A part's turn in words, for show-layout's text view and an edit's tell.
 TURNED, NOT_TURNED = "turned %d", "not turned"

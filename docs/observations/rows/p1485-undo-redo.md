@@ -1,0 +1,27 @@
+# P1485: undo and redo of kept layout edits, PR 1 (the two Operations): rows
+
+Card: [P1485 #2114](https://github.com/xmejkal/spark/issues/2114). The plan had a plan check (the refuter on Opus) and the small
+council on the PO's night delegation (his to change). This file holds the acted, raised and rejected findings of that check and of the
+build of PR 1. 2026-12-04.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | PR 1 holds the two Operations, the history, the CLI verbs, the MCP tools and the docs; the App's History line and buttons wait for P1577 #2240 | council | acted | no `screens/` file changed |
+| 2 | `edit_layout.save` stays a plain writer; the history is pushed by `EditLayout`, popped by the two Operations | council | acted | `EditLayout.run` gives `proposal.with_history(edits.history.kept(...))` to `_answer`; add-surface's write keeps the history through `LayoutEdits._of` (a row in the mutation file) |
+| 3 | the schema stays 1: `history` joins `RECORD_KEYS` | council | acted | `layout_edits.RECORD_KEYS`; an older spark refuses the key as `layout_record_key_unknown`; no schema row |
+| 4 | a snapshot holds only the surface's parts and joins, at most 20 for each side | council | acted | `EditHistory`, `HISTORY_DEPTH`, `LayoutEdits.state_of` and `with_state` |
+| 5 | a stale undo is checked against every edit it brings back | council | acted | `undo_redo.restored_not_standing` runs `why_not_standing` for each part and join edit that the restored state adds; a hand-made row with an unknown hole is refused, the file unchanged |
+| 6 | undo and redo are not in `PREVIEWED` | council | acted | the dry run is their own `dry_run`; `test_mcp_server` pins "no preview tool" |
+| 7 | the card's Done-when says "the editor's Cmd-Z uses it" | council | raised | the card is edited by the coordinator with the PO's chosen look A (no Command Z in the App); not part of this PR |
+| 8 | `show-layout` carries the `history` block (plan, step 4) | plan | rejected | its `data` is the scene that `screens/` reads, and `test_screens_contract` pins `set(data) == set(SCENE_SCHEMA["properties"])` and the three committed fixtures; adding the key would change that test, the schema file, the fixtures and `scene.ts`. It moves to PR 2, the App half, which needs it for the buttons. `edit-layout`, undo and redo carry it in `data.history` |
+| 9 | the two Operations share one base class (plan) | build | acted, differently | `test_operation_catalogue` fails for any `Operation` subclass that is no catalogue entry, with a list of two bases. The shared run is a mixin, `StepEditHistory`, with no `Operation` base, so the test is unchanged |
+| 10 | `EditHistory` and the two Operations are new modules (plan: "two small classes in `scripts/spark/layout/`") | build | acted, differently | `EditHistory` is in `layout_edits.py` (the record's module) and the Operations are in `edit_layout.py` (the write Operations' home): a new module in the layout area changes `test_architecture.TheLayoutAreaTest`'s pinned module list and its import rule, and a name longer than `layout.py`'s map cell fits (301 characters over the 300 of `check_docs`). Kept apart in two files each if the PO wants it: a move, no logic |
+| 11 | `APP_FOR` and `APP_SAYS` for the written answer, as P1504 does for edit-layout (plan, step 5) | plan | rejected | the viewer opens a written answer on the finished board by `data.preview`, which the two Operations do not make; no App code is in PR 1. P1577 and PR 2 decide it |
+| 12 | `test_mcp_server` lists the five tools in two places | build | acted | the two lists gain the two names, appended after `make-picture` so no index changes; the plan names this change (step 5, "listed") |
+| 13 | a `--clear` of nothing, a dry run, a refused edit and the same move again push no row | build | acted | `EditHistory.kept` returns the history when the state is equal; `test_undo_layout_edit.TheHistoryIsKeptTest` |
+| 14 | the label of a clear or a join move holds the argument defaults (`turn: 0`) | build | acted | `EditHistory.label_of` takes the keys of the edit's own form; a mutation row |
+| 15 | a stale row cannot be dropped by the person: a history row that never places stays on top | plan risk | raised | no `history_stale` note and no way to drop a row in PR 1; a card if it happens on a bench (the undo says why, and a new kept edit drops the redo side only) |
+| 16 | the record's growth with 20 rows on `walk-c6` | plan risk | raised | not measured: the rows hold a surface's parts and joins only, a few lines each; to be read at the first real project with a long history |
+| 18 | existing tests that change, each by adding the new names | build | acted | `test_show_layout.TheOperationTest` (`OPERATIONS` gains the two Operations: the plan names that table), `test_layout_connected.TheThreeCodesTest` (`CODES` gains `HISTORY_CODES`, as it did for `ADD_CODES`), `test_mcp_server` twice (the tool list gains the two names at its end). Old and new assertions are in the PR body. No assertion is weaker |
+| 19 | five older mutation rows lost their anchor | build | acted | `P1237 L3` (a dry run declares a write) and `P1491` stay unique by the shape of the new code; `P1490`, `P1467 F4` and `P1573` follow the new text; `--anchors tests/mutations/*.json` is clean |
+| 17 | the mutation rows run once against their tests | build | acted | `tools/mutate.py tests/mutations/p1485-undo-redo.json --copy`: see the PR's body for the verdicts; `--anchors` is clean |

@@ -20,8 +20,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import layout  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark.core import renderers  # noqa: E402
-from spark.layout.edit_history import EditHistory  # noqa: E402
-from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
+from spark.layout.layout_edits import EditHistory  # noqa: E402
+from spark.layout.edit_layout import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from test_edit_layout import STEP_6, copied, pins, record, run_cli, shas  # noqa: E402
 
 LED = ["--part", "LedRed5mm", "--pin", "A", "--hole"]

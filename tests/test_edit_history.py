@@ -17,7 +17,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.layout.edit_history import HISTORY_DEPTH, EditHistory  # noqa: E402
+from spark.layout.layout_edits import HISTORY_DEPTH, EditHistory  # noqa: E402
 from spark.layout.layout_edits import JoinEdit, LayoutEdits, LayoutRecordError, PartEdit, read_layout_edits  # noqa: E402
 
 KINDS = {"breadboard": "breadboard", "perfboard": "perfboard"}

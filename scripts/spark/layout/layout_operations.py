@@ -5,9 +5,8 @@ The table is a module, because the area's `__init__` imports nothing.
 """
 
 from spark.layout.add_surface import AddSurface
-from spark.layout.edit_layout import EditLayout
+from spark.layout.edit_layout import EditLayout, RedoLayoutEdit, UndoLayoutEdit
 from spark.layout.show_layout import ShowLayout
-from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit
 
 # --- MVP ---
 OPERATIONS = {ShowLayout.name: ShowLayout, EditLayout.name: EditLayout, AddSurface.name: AddSurface, UndoLayoutEdit.name: UndoLayoutEdit,
