@@ -73,11 +73,15 @@ export class AppDrawer {
         if (epoch !== this.epoch) return;
         if (ran === null || !ran.ok) return this.d.refuse(this.d.doc, (ran?.ok === false ? ran.finding : null) ?? NO_FINDING);
         this.board = kept.dataset.toldKept ?? "";
-        this.d.open(sceneOf(ran.structured), this.d.doc, this.host(), null, null);
+        this.stepNow = this.d.open(sceneOf(ran.structured), this.d.doc, this.host(), null, this.stepNow());
       } else {
         this.board = kept.dataset.toldMove ?? "";
-        this.d.open(this.held.scene, this.d.doc, this.host(), this.held.preview, null);
+        this.stepNow = this.d.open(this.held.scene, this.d.doc, this.host(), this.held.preview, this.stepNow());
       }
+      // the kept board has no strip: it keeps the move's strip space (hidden, not gone) so the row stays under the pointer
+      const strip = kept.ownerDocument?.getElementById("strip");
+      if (strip) strip.textContent = this.held.preview?.words ?? "";
+      if (kept.parentElement) kept.parentElement.dataset.board = to ? "kept" : "";
       this.keptOn = to;
       kept.setAttribute("aria-pressed", String(to));
       this.d.host.sink?.tell(this.board); // the open cleared the pick
@@ -98,7 +102,10 @@ export class AppDrawer {
     const kept = this.d.kept;
     if (kept) {
       kept.setAttribute("aria-pressed", "false");
-      if (kept.parentElement) kept.parentElement.hidden = true;
+      if (kept.parentElement) {
+        kept.parentElement.hidden = true;
+        kept.parentElement.dataset.board = "";
+      }
     }
     this.d.revalidator.untrack(); // a preview, a written edit or a refusal is asked for nothing
     try {

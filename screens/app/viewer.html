@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OGyNoeLfRRXc9pc3bdPYPecdWP+I77/U5UxJ7rP63JA='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kK01OpKiT3bF2H/2/I/ehNoajih/n/1yxrWLY7XZXrM='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -25,6 +25,7 @@
   #pickbar button:hover { background: #F6F5F1; }
   #pickbar button:active { background: #ECEAE4; }
   #pickbar button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+  body:has(#moves[data-board="kept"]) #strip[hidden] { display: block; visibility: hidden; }
   #moves { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }
   #moves[hidden] { display: none; }
   #kept { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
@@ -279,11 +280,16 @@ class AppDrawer {
         if (ran === null || !ran.ok)
           return this.d.refuse(this.d.doc, (ran?.ok === false ? ran.finding : null) ?? NO_FINDING);
         this.board = kept.dataset.toldKept ?? "";
-        this.d.open(sceneOf(ran.structured), this.d.doc, this.host(), null, null);
+        this.stepNow = this.d.open(sceneOf(ran.structured), this.d.doc, this.host(), null, this.stepNow());
       } else {
         this.board = kept.dataset.toldMove ?? "";
-        this.d.open(this.held.scene, this.d.doc, this.host(), this.held.preview, null);
+        this.stepNow = this.d.open(this.held.scene, this.d.doc, this.host(), this.held.preview, this.stepNow());
       }
+      const strip = kept.ownerDocument?.getElementById("strip");
+      if (strip)
+        strip.textContent = this.held.preview?.words ?? "";
+      if (kept.parentElement)
+        kept.parentElement.dataset.board = to ? "kept" : "";
       this.keptOn = to;
       kept.setAttribute("aria-pressed", String(to));
       this.d.host.sink?.tell(this.board);
@@ -304,8 +310,10 @@ class AppDrawer {
     const kept = this.d.kept;
     if (kept) {
       kept.setAttribute("aria-pressed", "false");
-      if (kept.parentElement)
+      if (kept.parentElement) {
         kept.parentElement.hidden = true;
+        kept.parentElement.dataset.board = "";
+      }
     }
     this.d.revalidator.untrack();
     try {

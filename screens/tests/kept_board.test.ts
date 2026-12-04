@@ -27,19 +27,22 @@ test("the button shows for an unkept preview when a runner is available, and for
   expect([keptShown(PREVIEW, true), keptShown(PREVIEW, false), keptShown(WRITTEN, true), keptShown(SHOW, true)]).toEqual([true, false, false, false]);
 });
 
-// A drawer with the button: `open` records what it was given and, as the real one does, tells the sink the pick's line.
+// A drawer with the button: `open` records what it was given and tells the sink a pick's line (a stand-in: the real open tells nothing on open).
 function withButton(runner: FakeOperationRunner) {
   const opens: string[] = [];
   const told: string[] = [];
   const refusals: string[] = [];
   const attrs: Record<string, string> = {};
-  const row = { hidden: true };
-  const kept = { parentElement: row, dataset: { toldKept: "KEPT", toldMove: "MOVE" }, setAttribute: (k: string, v: string) => void (attrs[k] = v) };
+  const row = { hidden: true, dataset: {} as Record<string, string> };
+  const strip = { textContent: "" };
+  const kept = { ownerDocument: { getElementById: () => strip }, parentElement: row, dataset: { toldKept: "KEPT", toldMove: "MOVE" }, setAttribute: (k: string, v: string) => void (attrs[k] = v) };
+  const steps: Array<number | null> = [];
   const deps: any = {
     doc: {},
     host: { runner, sink: { tell: (t: string) => void told.push(t) } },
     revalidator: { track: () => {}, untrack: () => {} },
-    open: (_s: any, _d: any, host: any, preview: any) => {
+    open: (_s: any, _d: any, host: any, preview: any, stay: number | null) => {
+      steps.push(stay);
       opens.push(preview === null ? "kept" : "move");
       host.sink.tell("Picked R1");
       return () => 1;
@@ -51,10 +54,10 @@ function withButton(runner: FakeOperationRunner) {
   };
   const d = new AppDrawer(deps);
   d.use({ project: "/p" });
-  return { d, deps, opens, told, refusals, attrs, row };
+  return { d, deps, steps, strip, opens, told, refusals, attrs, row };
 }
 
-test("a press runs show-layout once, shows the kept board with no marks and tells Claude with the pick kept; the press back runs nothing", async () => {
+test("a press runs show-layout once, shows the kept board with no marks and tells Claude the board line, which a later pick keeps; the press back runs nothing", async () => {
   const runner = new FakeOperationRunner({ "show-layout": KEPT });
   const { d, opens, told, attrs, row } = withButton(runner);
   d.draw({ structuredContent: PREVIEW });
@@ -133,4 +136,21 @@ test("a run that is not ok is a refusal with its finding or the fallback, the bu
   };
   await boom.d.switchBoard();
   expect(boom.refusals.at(-1)).toBe("The scene has no steps.");
+});
+
+test("the kept board opens on the step the person was on, and the press back keeps it", async () => {
+  const { d, steps } = withButton(new FakeOperationRunner({ "show-layout": KEPT }));
+  d.draw({ structuredContent: PREVIEW });
+  await d.switchBoard();
+  await d.switchBoard();
+  expect(steps).toEqual([null, 1, 1]); // the fake open's walk stands on step 1
+});
+
+test("the kept board keeps the move's strip space, and the move's own board drops that mark", async () => {
+  const { d, strip, row } = withButton(new FakeOperationRunner({ "show-layout": KEPT }));
+  d.draw({ structuredContent: PREVIEW });
+  await d.switchBoard();
+  expect([row.dataset.board, strip.textContent]).toEqual(["kept", PREVIEW.data.preview.words]);
+  await d.switchBoard();
+  expect(row.dataset.board).toBe("");
 });

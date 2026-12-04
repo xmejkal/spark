@@ -83,6 +83,7 @@ for (const name of ["app.html", "page.html"]) {
       expect(html).toMatch(/<div id="moves" hidden>\s*<button id="kept" type="button" aria-pressed="false" data-told-kept="[^"]+" data-told-move="[^"]+">Show the kept board<\/button>\s*<\/div>/);
       expect(html.indexOf('id="pickbar"')).toBeLessThan(html.indexOf('id="moves"'));
       expect(html.indexOf('id="moves"')).toBeLessThan(html.indexOf('id="back"'));
+      expect(html).toMatch(/body:has\(#moves\[data-board="kept"\]\) #strip\[hidden\] \{ display: block; visibility: hidden; \}/);
       expect(html).toMatch(/#moves\[hidden\] \{ display: none; \}/);
       expect(html).toMatch(/#kept\[aria-pressed="true"\][^{]*\{[^}]*background: #EEF0F3;[^}]*border-color: #15181D/);
     });
