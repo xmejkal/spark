@@ -5,51 +5,38 @@
 // Claude a pick of a part (ui/update-model-context, through a ContextSink), and nothing else unless the person presses
 // Tell Claude; Claude reads the text of the answer.
 import { HostContextSink } from "./context_sink";
-import { findingWords, isRefusedMove, previewOf } from "./envelope";
-import { McpAppBridge, type ToolResult } from "./mcp_app_bridge";
+import { AppDrawer, connectApp } from "./app_draw";
+import { McpAppBridge } from "./mcp_app_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { SceneRevalidator } from "./revalidator";
-import { sceneOf } from "./scene";
 import { open, refuse } from "./screen";
 
-// The envelope's findings, in its own order, are what an error shows. The two sentences below are fallbacks only, for a
-// frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+// The envelope's findings, in its own order, are what an error shows (AppDrawer, app_draw.ts). The sentences there and below are fallbacks
+// only, for a frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
 const bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 let sized = false;
 const sink = new HostContextSink(bridge);
 const runner = new McpHostRunner(bridge, ["edit-layout-preview", "show-layout"]); // the reads only; // reads the bridge's capabilities when asked: false until connect has the host's answer
-let drawn = false;
-let stepNow: () => number = () => 1; // the step the open walk is at
 // A show-layout App asks again whether its layout is current (P1579): focus, visible and every 30 s. A new scene is drawn on the step the person is at.
-const revalidator = new SceneRevalidator(runner, (envelope) => draw({ structuredContent: envelope }, true));
-bridge.onToolInput((args) => revalidator.use(args));
-revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
-
-function draw(result: ToolResult, revalidated: boolean): void {
-  if (drawn) sink.tell(""); // a new picture has no pick: Claude keeps no pick of the old one
-  drawn = true;
-  const envelope = result.structuredContent;
-  revalidator.hold(null); // only a drawn show-layout scene is revalidated: a preview or a written edit holds no fingerprint
-  try {
-    if (result.isError) refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
-    else if (isRefusedMove(envelope)) refuse(document, findingWords(envelope) ?? "The move was refused and gave no finding.");
-    else {
-      const scene = sceneOf(envelope);
-      stepNow = open(scene, document, { sink, send: (text) => bridge.sendMessage(text), runner }, previewOf(envelope), revalidated ? stepNow() : null);
-      revalidator.hold(isObject(envelope) && envelope.op === "show-layout" ? scene.fingerprint : null);
+const revalidator = new SceneRevalidator(runner, (envelope) => drawer.draw({ structuredContent: envelope }, true), (words) => drawer.refusal(words));
+const drawer = new AppDrawer({
+  doc: document,
+  host: { sink, send: (text) => bridge.sendMessage(text), runner },
+  revalidator,
+  open,
+  refuse,
+  tell: (text) => sink.tell(text),
+  afterDraw: () => {
+    // The frame's size: told once after the first render, and again whenever the content changes size.
+    if (!sized) {
+      sized = true;
+      bridge.reportSize(document, () => window.innerWidth);
     }
-  } catch (e) {
-    refuse(document, e instanceof Error ? e.message : String(e));
-  }
-  // The frame's size: told once after the first render, and again whenever the content changes size.
-  if (!sized) {
-    sized = true;
-    bridge.reportSize(document, () => window.innerWidth);
-  }
-}
-bridge.onToolResult((result) => draw(result, false));
+  },
+});
+connectApp(bridge, drawer, revalidator);
+revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
 bridge.connect().catch((e: Error) => {
   refuse(document, "Not connected: " + e.message);
   if (!sized) {

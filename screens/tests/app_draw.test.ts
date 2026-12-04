@@ -1,0 +1,86 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { AppDrawer, connectApp } from "../src/app_draw";
+
+const fixture = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", `${name}.scene.json`), "utf8"));
+const SHOW = fixture("button-light-xiao"); // a show-layout envelope with a fingerprint
+const PREVIEW = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "edit-layout-preview.answer.json"), "utf8"));
+
+// A drawer over fakes: `open` records its arguments and answers the step it is at, `refuse` its words, the revalidator what it was told.
+function drawer() {
+  const log: any[] = [];
+  const told: string[] = [];
+  const refusals: string[] = [];
+  let at = 4;
+  const d = new AppDrawer({
+    doc: {} as Document,
+    host: {},
+    revalidator: { track: (fp) => log.push(["track", fp]), untrack: () => log.push(["untrack"]) },
+    open: ((scene: any, _doc: any, _host: any, preview: any, stay: number | null) => {
+      log.push(["open", scene.steps.length, preview === null ? "no preview" : "preview", stay]);
+      return () => at;
+    }) as any,
+    refuse: ((_doc: any, words: string) => void refusals.push(words)) as any,
+    tell: (text) => void told.push(text),
+    afterDraw: () => void log.push(["after"]),
+  });
+  return { d, log, told, refusals, setStep: (n: number) => void (at = n) };
+}
+
+test("a show-layout scene is drawn and tracked with its fingerprint", () => {
+  const { d, log } = drawer();
+  d.draw({ structuredContent: SHOW });
+  expect(log).toEqual([["untrack"], ["open", 9, "no preview", null], ["track", SHOW.data.fingerprint], ["after"]]);
+});
+
+test("an edit-layout answer, a move's preview, is drawn and never tracked", () => {
+  const { d, log } = drawer();
+  d.draw({ structuredContent: PREVIEW });
+  expect(log.some((entry) => entry[0] === "open")).toBe(true);
+  expect(log.some((entry) => entry[0] === "track")).toBe(false);
+});
+
+test("an error result is a refusal with the envelope's words and is not tracked", () => {
+  const { d, log, refusals } = drawer();
+  d.draw({ isError: true, structuredContent: { unchecked: [{ sentence: "nothing is built", fix: "build" }] } });
+  expect([refusals, log.some((entry) => entry[0] === "track")]).toEqual([["nothing is built build"], false]);
+});
+
+test("a revalidated redraw stays on the step the person is at, and a first draw or a new result does not", () => {
+  const { d, log, setStep } = drawer();
+  d.draw({ structuredContent: SHOW });
+  setStep(6);
+  d.draw({ structuredContent: SHOW }, true);
+  d.draw({ structuredContent: SHOW });
+  const stays = log.filter((entry) => entry[0] === "open").map((entry) => entry[3]);
+  expect(stays).toEqual([null, 6, null]);
+});
+
+test("Claude's pick is cleared by a new result and left alone by a revalidated redraw (P1578 tells Claude of a redraw)", () => {
+  const { d, told } = drawer();
+  d.draw({ structuredContent: SHOW }); // the first draw: no pick to clear
+  d.draw({ structuredContent: SHOW }, true);
+  expect(told).toEqual([]);
+  d.draw({ structuredContent: SHOW });
+  expect(told).toEqual([""]);
+});
+
+test("a refusal of a revalidation is shown as any refusal and stops the asking", () => {
+  const { d, log, refusals } = drawer();
+  d.refusal("nothing is built");
+  expect([refusals, log]).toEqual([["nothing is built"], [["untrack"]]]);
+});
+
+test("connectApp hands the host's tool-input to the revalidator and its tool-result to the drawer", () => {
+  const { d, log } = drawer();
+  let result: any;
+  let input: any;
+  const bridge = { onToolResult: (h: any) => void (result = h), onToolInput: (h: any) => void (input = h) };
+  const used: unknown[] = [];
+  connectApp(bridge, d, { use: (args) => used.push(args) });
+  input({ project: "/p" });
+  result({ structuredContent: SHOW });
+  expect(used).toEqual([{ project: "/p" }]);
+  expect(log.some((entry) => entry[0] === "track")).toBe(true);
+});

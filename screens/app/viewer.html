@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JKgefLFOHxqgZyW9ZvmPLQmBYAYsnBH4AzLruidVMA8='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qASbJdDmJfUIyHZQOf0q7mf3UTE98vdzviL5U5EqO5E='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -214,6 +214,48 @@ function previewOf(answer) {
   return found;
 }
 
+// src/app_draw.ts
+var isObject = (v) => typeof v === "object" && v !== null;
+
+class AppDrawer {
+  d;
+  drawn = false;
+  stepNow = () => 1;
+  constructor(d) {
+    this.d = d;
+  }
+  draw(result, revalidated = false) {
+    if (this.drawn && !revalidated)
+      this.d.tell("");
+    this.drawn = true;
+    const envelope = result.structuredContent;
+    this.d.revalidator.untrack();
+    try {
+      if (result.isError)
+        this.d.refuse(this.d.doc, findingWords(envelope) ?? "The call failed and gave no finding.");
+      else if (isRefusedMove(envelope))
+        this.d.refuse(this.d.doc, findingWords(envelope) ?? "The move was refused and gave no finding.");
+      else {
+        const scene = sceneOf(envelope);
+        this.stepNow = this.d.open(scene, this.d.doc, this.d.host, previewOf(envelope), revalidated ? this.stepNow() : null);
+        if (isObject(envelope) && envelope.op === "show-layout")
+          this.d.revalidator.track(scene.fingerprint);
+      }
+    } catch (e) {
+      this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
+    }
+    this.d.afterDraw();
+  }
+  refusal(words) {
+    this.d.revalidator.untrack();
+    this.d.refuse(this.d.doc, words);
+  }
+}
+function connectApp(bridge, drawer, revalidator) {
+  bridge.onToolInput((args) => revalidator.use(args));
+  bridge.onToolResult((result) => drawer.draw(result, false));
+}
+
 // src/mcp_app_bridge.ts
 var PROTOCOL = "2026-01-26";
 var argumentsOf = (params) => {
@@ -394,34 +436,68 @@ class McpHostRunner {
 
 // src/revalidator.ts
 var REVALIDATE_MS = 30000;
+var isObj3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 
 class SceneRevalidator {
   runner;
   redraw;
+  refuse;
   args = null;
+  on = false;
   fingerprint = null;
+  epoch = 0;
   busy = false;
-  constructor(runner, redraw) {
+  constructor(runner, redraw, refuse = () => {}) {
     this.runner = runner;
     this.redraw = redraw;
+    this.refuse = refuse;
   }
   use(args) {
     this.args = args;
   }
-  hold(fingerprint) {
+  track(fingerprint) {
+    this.on = true;
     this.fingerprint = fingerprint;
+    this.epoch++;
+  }
+  untrack() {
+    this.on = false;
+    this.fingerprint = null;
+    this.epoch++;
   }
   async revalidate() {
-    if (this.busy || this.args === null || this.fingerprint === null || !this.runner.available())
+    if (this.busy || !this.on || this.args === null || !this.runner.available())
       return;
     this.busy = true;
+    const epoch = this.epoch;
+    const seen = this.fingerprint;
     try {
-      const ran = await this.runner.run("show-layout", { ...this.args, seen: this.fingerprint });
-      if (ran.ok && !isCurrent(ran.structured) && typeof ran.structured.data === "object" && ran.structured.data !== null)
-        this.redraw(ran.structured);
+      const ran = await this.runner.run("show-layout", seen === null ? { ...this.args } : { ...this.args, seen });
+      if (epoch !== this.epoch)
+        return;
+      this.answered(ran, seen);
     } finally {
       this.busy = false;
     }
+  }
+  answered(ran, seen) {
+    if (!ran.ok) {
+      if (!ran.refused)
+        this.stop(ran.finding);
+      return;
+    }
+    if (isCurrent(ran.structured))
+      return;
+    const data = ran.structured.data;
+    if (!isObj3(data))
+      return this.stop(findingWords(ran.structured));
+    if (seen === null && typeof data.fingerprint !== "string")
+      return;
+    this.redraw(ran.structured);
+  }
+  stop(words) {
+    this.untrack();
+    this.refuse(words ?? "The layout could not be read again and gave no finding.");
   }
   watch(win, every, doc) {
     const ask = () => {
@@ -1128,42 +1204,28 @@ function refuse(doc, text) {
 }
 
 // src/app.ts
-var isObject = (v) => typeof v === "object" && v !== null;
 var bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 var sized = false;
 var sink = new HostContextSink(bridge);
 var runner = new McpHostRunner(bridge, ["edit-layout-preview", "show-layout"]);
-var drawn = false;
-var stepNow = () => 1;
-var revalidator = new SceneRevalidator(runner, (envelope) => draw({ structuredContent: envelope }, true));
-bridge.onToolInput((args) => revalidator.use(args));
-revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
-function draw(result, revalidated) {
-  if (drawn)
-    sink.tell("");
-  drawn = true;
-  const envelope = result.structuredContent;
-  revalidator.hold(null);
-  try {
-    if (result.isError)
-      refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
-    else if (isRefusedMove(envelope))
-      refuse(document, findingWords(envelope) ?? "The move was refused and gave no finding.");
-    else {
-      const scene = sceneOf(envelope);
-      stepNow = open(scene, document, { sink, send: (text) => bridge.sendMessage(text), runner }, previewOf(envelope), revalidated ? stepNow() : null);
-      revalidator.hold(isObject(envelope) && envelope.op === "show-layout" ? scene.fingerprint : null);
+var revalidator = new SceneRevalidator(runner, (envelope) => drawer.draw({ structuredContent: envelope }, true), (words) => drawer.refusal(words));
+var drawer = new AppDrawer({
+  doc: document,
+  host: { sink, send: (text) => bridge.sendMessage(text), runner },
+  revalidator,
+  open,
+  refuse,
+  tell: (text) => sink.tell(text),
+  afterDraw: () => {
+    if (!sized) {
+      sized = true;
+      bridge.reportSize(document, () => window.innerWidth);
     }
-  } catch (e) {
-    refuse(document, e instanceof Error ? e.message : String(e));
   }
-  if (!sized) {
-    sized = true;
-    bridge.reportSize(document, () => window.innerWidth);
-  }
-}
-bridge.onToolResult((result) => draw(result, false));
+});
+connectApp(bridge, drawer, revalidator);
+revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
 bridge.connect().catch((e) => {
   refuse(document, "Not connected: " + e.message);
   if (!sized) {

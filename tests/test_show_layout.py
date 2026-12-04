@@ -205,6 +205,12 @@ class TheFingerprintTest(unittest.TestCase):
         (self.project / "other.json").write_text("[1]")
         self.assertEqual(self.shown()["fingerprint"], before)
 
+    def test_another_kind_with_the_same_files_gives_another_fingerprint(self):
+        class OtherKind(FilesKind):
+            name = "other"
+
+        self.assertNotEqual(self.shown(OtherKind())["fingerprint"], self.shown()["fingerprint"])
+
     def test_a_change_of_the_view_gives_another_fingerprint(self):
         plain = self.shown()["fingerprint"]
         prints = {plain, self.shown(holes="all")["fingerprint"], self.shown(svg=True)["fingerprint"]}
@@ -309,17 +315,16 @@ class TheSeenFingerprintTest(unittest.TestCase):
 
 
 class TheFilesOfTheRealKindsTest(unittest.TestCase):
-    """P1579: each real kind names the files its plan reads, so a rebuild, a Wokwi move or a wiring change changes the fingerprint."""
+    """P1579: each real kind names the files its plan reads, so a rebuild, a Wokwi move, a wiring change or a changed part record changes the fingerprint."""
 
-    def test_the_breadboard_names_the_build_the_diagram_and_the_wiring_record(self):
-        files = SURFACE_KINDS["breadboard"]().input_files(SurfaceRef("breadboard", "breadboard", None))
-        self.assertEqual(files, ("requirements.json", "dist/board/circuit.json", "dist/board/built-from.json", "breadboard.json", "wiring-record.json"))
+    NAMED = ("requirements.json", "dist/board/circuit.json", "dist/board/built-from.json", "breadboard.json", "wiring-record.json",
+             "parts", "boards", "spark:parts", "spark:boards", "store:shelf")
 
-    def test_the_perfboard_names_the_same_and_its_own_part_record_in_the_project(self):
-        kind = SURFACE_KINDS["perfboard"]()
-        same = SURFACE_KINDS["breadboard"]().input_files(None)
-        self.assertEqual(kind.input_files(SurfaceRef("perfboard", "perfboard", "FIT0193")), same + ("parts/FIT0193.json",))
-        self.assertEqual(kind.input_files(SurfaceRef("perfboard", "perfboard", None)), same)
+    def test_the_breadboard_names_the_build_the_diagram_the_wiring_record_and_every_layer_of_records(self):
+        self.assertEqual(SURFACE_KINDS["breadboard"]().input_files(SurfaceRef("breadboard", "breadboard", None)), self.NAMED)
+
+    def test_the_perfboard_names_the_same_and_its_own_record_is_among_them(self):
+        self.assertEqual(SURFACE_KINDS["perfboard"]().input_files(SurfaceRef("perfboard", "perfboard", "FIT0193")), self.NAMED)
 
 
 class TheTextViewWhenItStopsTest(unittest.TestCase):
@@ -490,6 +495,39 @@ class TheTrackRoutingTest(unittest.TestCase):
         text = " ".join(out.getvalue().split())
         self.assertIn("--track-routing MEMBER", text)
         self.assertIn("The sheet follows the default", text)
+
+
+class TheProjectRecordsAreInputsTest(unittest.TestCase):
+    """P1579 review: the design loader reads the project's own parts/ and boards/, so a change there is a change of the scene."""
+
+    def setUp(self):
+        self.project = Path(tempfile.mkdtemp()) / "button-light-xiao"
+        shutil.copytree(DATA / "button-light-xiao", self.project)
+        self.addCleanup(shutil.rmtree, self.project.parent, True)
+
+    def show(self, *flags):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--json", *flags])
+        return json.loads(out)
+
+    def test_a_changed_part_record_of_the_project_gives_a_new_fingerprint(self):
+        before = self.show()["data"]["fingerprint"]
+        (self.project / "parts").mkdir()
+        (self.project / "parts" / "tactile-button.json").write_text((ROOT / "parts" / "tactile-button.json").read_text() + "\n")
+        self.assertNotEqual(self.show()["data"]["fingerprint"], before)
+
+    def test_a_changed_board_record_of_the_project_gives_a_new_fingerprint(self):
+        before = self.show()["data"]["fingerprint"]
+        board = next((self.project / "boards").glob("*.json"))
+        board.write_text(board.read_text() + "\n")
+        self.assertNotEqual(self.show()["data"]["fingerprint"], before)
+
+    def test_a_broken_part_record_with_seen_is_could_not_run_never_current(self):
+        seen = self.show()["data"]["fingerprint"]
+        (self.project / "parts").mkdir()
+        (self.project / "parts" / "tactile-button.json").write_text("{")
+        answer = self.show("--seen", seen)
+        self.assertEqual((answer["status"], answer["data"]), ("could-not-run", None))
+        self.assertNotIn("scene_current", json.dumps(answer))
 
 
 class TheBreadboardThroughTheCliTest(unittest.TestCase):

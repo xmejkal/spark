@@ -11,10 +11,11 @@ function held(answer: RunResult, canRun = true) {
   const runner = new FakeOperationRunner({ "show-layout": answer });
   runner.canRun = canRun;
   const drawn: unknown[] = [];
-  const revalidator = new SceneRevalidator(runner, (envelope) => drawn.push(envelope));
+  const refused: string[] = [];
+  const revalidator = new SceneRevalidator(runner, (envelope) => drawn.push(envelope), (words) => refused.push(words));
   revalidator.use({ project: "/p", holes: "all" });
-  revalidator.hold("a".repeat(64));
-  return { runner, drawn, revalidator };
+  revalidator.track("a".repeat(64));
+  return { runner, drawn, refused, revalidator };
 }
 
 test("it asks show-layout again with the call's arguments and the fingerprint it holds as seen", async () => {
@@ -44,7 +45,7 @@ test("a run that failed, or that the host refused, draws nothing and the next re
 
 test("an App that holds no fingerprint (a preview or a written edit drew it) asks nothing", async () => {
   const { runner, revalidator } = held(NEW_SCENE);
-  revalidator.hold(null);
+  revalidator.untrack();
   await revalidator.revalidate();
   expect(runner.calls).toEqual([]);
 });
@@ -52,7 +53,7 @@ test("an App that holds no fingerprint (a preview or a written edit drew it) ask
 test("an App with no arguments of its call asks nothing", async () => {
   const runner = new FakeOperationRunner({ "show-layout": NEW_SCENE });
   const revalidator = new SceneRevalidator(runner, () => {});
-  revalidator.hold("a".repeat(64));
+  revalidator.track("a".repeat(64));
   await revalidator.revalidate();
   expect(runner.calls).toEqual([]);
 });
@@ -116,4 +117,55 @@ test("it revalidates when the document turns visible, and never while it is hidd
   d.listeners.visibilitychange();
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(runner.calls.length).toBe(1);
+});
+
+test("a run that was out when what is on screen changed draws nothing (the race)", async () => {
+  const { drawn, refused, runner, revalidator } = held(NEW_SCENE);
+  const pending = revalidator.revalidate(); // the run is out, holding fingerprint A
+  revalidator.untrack(); // a preview is drawn meanwhile
+  await pending;
+  expect([runner.calls.length, drawn, refused]).toEqual([1, [], []]);
+  const again = held(NEW_SCENE);
+  const second = again.revalidator.revalidate();
+  again.revalidator.track("c".repeat(64)); // another scene is drawn meanwhile
+  await second;
+  expect(again.drawn).toEqual([]);
+});
+
+const REFUSED: RunResult = { ok: false, refused: false, finding: "nothing is built build again" };
+
+test("an Operation that could not run is shown as a refusal, and nothing is asked again", async () => {
+  const { runner, drawn, refused, revalidator } = held(REFUSED);
+  await revalidator.revalidate();
+  await revalidator.revalidate();
+  expect([refused, drawn, runner.calls.length]).toEqual([["nothing is built build again"], [], 1]);
+});
+
+test("a could-not-run envelope that is no error result, and one with no words, are refusals too", async () => {
+  const bare = held({ ok: true, structured: { op: "show-layout", status: "could-not-run", data: null, unchecked: [{ sentence: "no build", fix: "build" }] }, text: "" });
+  await bare.revalidator.revalidate();
+  expect(bare.refused).toEqual(["no build build"]);
+  const empty = held({ ok: false, refused: false, finding: null });
+  await empty.revalidator.revalidate();
+  expect(empty.refused.length).toBe(1);
+  expect(empty.refused[0]).not.toBe("");
+});
+
+test("a host that refused the call is no refusal of the layout: the picture stays and the next try asks again", async () => {
+  const { refused, runner, revalidator } = held({ ok: false, refused: true, finding: null });
+  await revalidator.revalidate();
+  await revalidator.revalidate();
+  expect([refused, runner.calls.length]).toEqual([[], 2]);
+});
+
+test("a scene that had a finding (no fingerprint) is asked for with no seen, and drawn only when the answer has a fingerprint", async () => {
+  const stuck = held({ ok: true, structured: { op: "show-layout", status: "problems", data: { schema: 1 } }, text: "" });
+  stuck.revalidator.track(null);
+  await stuck.revalidator.revalidate();
+  expect(stuck.runner.calls).toEqual([{ op: "show-layout", values: { project: "/p", holes: "all" } }]);
+  expect(stuck.drawn).toEqual([]); // still has its finding: nothing new
+  const fixed = held(NEW_SCENE);
+  fixed.revalidator.track(null);
+  await fixed.revalidator.revalidate();
+  expect(fixed.drawn).toEqual([SCENE]);
 });

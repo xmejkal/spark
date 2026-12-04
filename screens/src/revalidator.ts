@@ -1,42 +1,82 @@
 // The App asks again whether the layout it shows is still current (P1579). It holds the arguments of the show-layout call that opened it
 // and the fingerprint of the scene it drew, and runs show-layout again with `seen` set to that fingerprint (docs/guide/agents/layout.md). Python
-// answers "current" (no scene) or a new scene; the App compares nothing and writes no sentence. A new scene is handed to `redraw`. It asks
-// on focus and every REVALIDATE_MS, one run at a time, and only when it holds both (an App that a move's preview or a written edit
-// opened holds no fingerprint) and the host can run a tool. Claude is not told of a redraw here (P1578's ContextSink does that).
-import { isCurrent } from "./envelope";
+// answers "current" (no scene) or a new scene; the App compares nothing and writes no sentence. A new scene is handed to `redraw`, a refusal to
+// `refuse` (and the App stops asking). It asks on focus, when the document turns visible and every REVALIDATE_MS, one run at a time, and only
+// while a show-layout scene is on screen (`track`; a move's preview or a written edit calls `untrack`), when it holds the call's arguments and
+// the host can run a tool. A scene with a finding carries no fingerprint, so it asks with no `seen` and takes only a scene that carries one
+// (the finding is fixed). Claude is not told of a redraw here (the ContextSink of P1578 does that).
+import { findingWords, isCurrent } from "./envelope";
 import type { OperationRunner } from "./operation_runner";
 
 // A fixed 30 s, with no setting until a need shows.
 export const REVALIDATE_MS = 30000;
 
 type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
-export class SceneRevalidator {
+// What the App needs of a revalidator to say what is on screen.
+export interface Tracker {
+  track(fingerprint: string | null): void;
+  untrack(): void;
+}
+
+export class SceneRevalidator implements Tracker {
   private args: Obj | null = null;
+  private on = false; // a show-layout scene is on screen
   private fingerprint: string | null = null;
+  private epoch = 0; // changes with what is on screen, so a run that began before the change draws nothing
   private busy = false;
 
-  constructor(private runner: OperationRunner, private redraw: (envelope: Obj) => void) {}
+  constructor(private runner: OperationRunner, private redraw: (envelope: Obj) => void, private refuse: (words: string) => void = () => {}) {}
 
   // The arguments of the call that opened the App (the host's tool-input).
   use(args: Obj): void {
     this.args = args;
   }
 
-  // The fingerprint of the scene now on screen; null when what is on screen is no show-layout scene.
-  hold(fingerprint: string | null): void {
+  // A show-layout scene is on screen, drawn with this fingerprint (null: the scene had a finding, so it carries none).
+  track(fingerprint: string | null): void {
+    this.on = true;
     this.fingerprint = fingerprint;
+    this.epoch++;
+  }
+
+  // What is on screen is no show-layout scene (a preview, a written edit, a refusal): ask nothing.
+  untrack(): void {
+    this.on = false;
+    this.fingerprint = null;
+    this.epoch++;
   }
 
   async revalidate(): Promise<void> {
-    if (this.busy || this.args === null || this.fingerprint === null || !this.runner.available()) return;
+    if (this.busy || !this.on || this.args === null || !this.runner.available()) return;
     this.busy = true;
+    const epoch = this.epoch;
+    const seen = this.fingerprint;
     try {
-      const ran = await this.runner.run("show-layout", { ...this.args, seen: this.fingerprint });
-      if (ran.ok && !isCurrent(ran.structured) && typeof ran.structured.data === "object" && ran.structured.data !== null) this.redraw(ran.structured);
+      const ran = await this.runner.run("show-layout", seen === null ? { ...this.args } : { ...this.args, seen });
+      if (epoch !== this.epoch) return; // what is on screen changed while the run was out
+      this.answered(ran, seen);
     } finally {
       this.busy = false;
     }
+  }
+
+  private answered(ran: Awaited<ReturnType<OperationRunner["run"]>>, seen: string | null): void {
+    if (!ran.ok) {
+      if (!ran.refused) this.stop(ran.finding); // the Operation could not run: the picture is old, say so
+      return; // the host would not run it: nothing is known
+    }
+    if (isCurrent(ran.structured)) return;
+    const data = ran.structured.data;
+    if (!isObj(data)) return this.stop(findingWords(ran.structured));
+    if (seen === null && typeof data.fingerprint !== "string") return; // still has its finding: nothing new to draw
+    this.redraw(ran.structured);
+  }
+
+  private stop(words: string | null): void {
+    this.untrack();
+    this.refuse(words ?? "The layout could not be read again and gave no finding.");
   }
 
   // Revalidate on the window's focus and on the timer `every` sets up. With `doc`, also when it turns visible, and never while it is hidden.
