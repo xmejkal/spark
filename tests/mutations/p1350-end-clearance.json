@@ -1,5 +1,5 @@
 [
- {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the clearance takes the diagonals (B)", "find": "2.5, 5.8, 80000)", "replace": "2.5, 6.8, 80000)"},
- {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the clearance is under the drawn reach", "find": "2.5, 5.8, 80000)", "replace": "2.5, 5.0, 80000)"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the clearance takes the diagonals (B)", "find": "2.5, 5.8, 80000, 0, 0)", "replace": "2.5, 6.8, 80000, 0, 0)"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the clearance is under the drawn reach", "find": "2.5, 5.8, 80000, 0, 0)", "replace": "2.5, 5.0, 80000, 0, 0)"},
  {"file": "scripts/spark/breadboard/wire_routing.py", "name": "a piece is measured on its whole line", "find": "    share = min(1, max(0, ((end[0] - x1) * (x2 - x1) + (end[1] - y1) * (y2 - y1)) / length)) if length else 0", "replace": "    share = (((end[0] - x1) * (x2 - x1) + (end[1] - y1) * (y2 - y1)) / length) if length else 0"}
 ]

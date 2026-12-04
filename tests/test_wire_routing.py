@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import board_marks, breadboard_scene, drawing, label_measure, sheet, svg_diagram, wire_pills, wire_routing  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
+from spark.layout.surface import Hole  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
 #: The walk's fixture and those of the golden sheets with a picture (the rebuild's runs as its golden only), and the
@@ -326,7 +327,11 @@ class TheWeightsTest(unittest.TestCase):
         self.assertEqual(wire_routing.TrackWeights()._asdict(),
                          {"cell": 1, "outside": 2, "beside_a_line": 2, "bend": 4, "cross": 6, "most_bends": 4,
                           "fallback_bends": 8, "band": 4, "leg_clearance_px": 2.5, "end_clearance_px": 5.8,
-                          "budget": 80000})
+                          "budget": 80000, "bus_together": 0, "power_away": 0})
+
+    def test_bus_together_weights_are_the_finding_s_4_and_6_over_today_s_numbers(self):
+        # P1587's spike (p1587-bus-finding): 4 and 6 gave 3 dashed wires, 46 bends and 73% of the bus wire beside a mate
+        self.assertEqual(wire_routing.BUS_TOGETHER_WEIGHTS, wire_routing.TrackWeights()._replace(bus_together=4, power_away=6))
 
     def test_the_tries_follow_the_value_s_own_bends(self):
         self.assertEqual(wire_routing.TrackWeights(most_bends=3, fallback_bends=6).tries(),
@@ -521,6 +526,41 @@ def rail_crossing_routed(fixture):
     return layout, bodies, wire_routing.TrackJumperRouter(rail_crossing=True).routing(layout, _obstacles(layout, bodies))
 
 
+def bus_together_routed(fixture):
+    """(layout, bodies, TrackRouting) of one fixture routed with the member bus-together (P1587)."""
+    layout, bodies, _ = routed(fixture)
+    router = wire_routing.TrackJumperRouter(rail_crossing=True, weights=wire_routing.BUS_TOGETHER_WEIGHTS,
+                                            buses=wire_routing.SamePartsBusFinder())
+    return layout, bodies, router.routing(layout, _obstacles(layout, bodies))
+
+
+def beside_a_mate(layout, routing):
+    """(px of bus wire with a wire of its bus one pitch away on the same axis, px of all bus wire) of a routing: a bus is
+    what `SamePartsBusFinder` finds. The share the member raises (P1587)."""
+    buses = wire_routing.SamePartsBusFinder().buses_of(layout)
+    pitch = layout.geometry.surface.pitch
+
+    def span(piece, horizontal):
+        return sorted((piece[0][0], piece[1][0]) if horizontal else (piece[0][1], piece[1][1]))
+
+    total = covered = 0
+    for step, bus in buses.items():
+        for piece in pieces(routing.paths[step].points):
+            horizontal = abs(piece[0][1] - piece[1][1]) < 0.01
+            low, high = span(piece, horizontal)
+            total += high - low
+            mates = sorted(span(other, horizontal) for step2, bus2 in buses.items() if step2 != step and bus2 == bus
+                           for other in pieces(routing.paths[step2].points)
+                           if (abs(other[0][1] - other[1][1]) < 0.01) == horizontal
+                           and abs(abs(piece[0][1 if horizontal else 0] - other[0][1 if horizontal else 0]) - pitch) < 1)
+            reach = low
+            for mate_low, mate_high in mates:
+                start, stop = max(mate_low, reach, low), min(mate_high, high)
+                covered += max(0, stop - start)
+                reach = max(reach, stop)
+    return covered, total
+
+
 class TheRailCrossingTest(unittest.TestCase):
     """P1559 stage 2: a run on the goal's column may pass over the other rail's hole (rail-crossing), on by default (the sheet's)."""
 
@@ -531,11 +571,16 @@ class TheRailCrossingTest(unittest.TestCase):
              "button-light": ("7e5aa4efc6a8", (20, 0), (16, 0), 12487),
              "epaper": ("285bcba6ec54", (52, 4), (48, 4), 242696),
              "wake-button": ("6562b17c1914", (16, 0), (12, 0), 395)}
+    #: The hash of each fixture's rail-crossing paths, measured on origin/main 7ce855ab before bus-together (P1587): a member
+    #: added beside rail-crossing keeps these byte for byte.
+    RAIL_CROSSING_HASHES = {"walk-c6": "48f58356ab98", "button-light-xiao": "a10978762fb1", "button-light": "3736939e3681",
+                            "epaper": "dd973223c6f8", "wake-button": "13e13cec516d"}
 
     @classmethod
     def setUpClass(cls):
         cls.off = {fixture: routed(fixture) for fixture in FIXTURES}
         cls.on = {fixture: rail_crossing_routed(fixture) for fixture in FIXTURES}
+        cls.together = {fixture + " bus-together": bus_together_routed(fixture) for fixture in FIXTURES}
 
     @staticmethod
     def counted(routing):
@@ -545,6 +590,11 @@ class TheRailCrossingTest(unittest.TestCase):
         for fixture, (layout, _, routing) in self.off.items():
             with self.subTest(fixture):
                 self.assertEqual(path_hash(routing), self.TABLE[fixture][0])
+
+    def test_on_every_path_is_main_s_byte_for_byte(self):
+        for fixture, (layout, _, routing) in self.on.items():
+            with self.subTest(fixture):
+                self.assertEqual(path_hash(routing), self.RAIL_CROSSING_HASHES[fixture])
 
     def test_the_bends_with_the_member_off_and_on(self):
         for fixture, (_, off, on, _) in self.TABLE.items():
@@ -589,7 +639,8 @@ class TheRailCrossingTest(unittest.TestCase):
         self.assertEqual((routing.paths[8].bends, len(routing.paths[8].points)), (0, 2))
 
     def test_with_the_member_on_every_wire_keeps_the_rules(self):
-        for fixture, (layout, bodies, routing) in self.on.items():
+        # P1587: the same rules hold for the member bus-together, which only adds costs to the search
+        for fixture, (layout, bodies, routing) in [*self.on.items(), *self.together.items()]:
             for jumper in layout.jumpers:
                 path = routing.paths[jumper.step]
                 with self.subTest(fixture=fixture, step=jumper.step):
@@ -662,6 +713,291 @@ class TheRailCrossingTest(unittest.TestCase):
     def test_open_refuses_a_rail_hole_when_the_goal_is_no_rail_hole(self):
         routing, over, search = self.open_cell()
         self.assertFalse(routing._open(over, VERTICAL, search._replace(goal=search.start)))
+
+
+def _part(part_id, *holes):
+    """A PlacedPart with the given terminal holes, one pin each."""
+    return drawing.PlacedPart(part_id, "t", {}, 0, 0, 0, {"p%d" % number: hole for number, hole in enumerate(holes)}, None)
+
+
+def _hole(group, name=None):
+    return Hole(name or group + ".x", 0, 0, group, 1)
+
+
+def _wire(step, one, other, role="signal"):
+    return drawing.Jumper(_hole(one), _hole(other), step, role=role)
+
+
+class FakeLayout:
+    """The two things a BusFinder reads of a layout: its parts and its jumpers."""
+
+    def __init__(self, parts, jumpers):
+        self.parts, self.jumpers = parts, jumpers
+
+
+class TheBusTogetherFixturesTest(unittest.TestCase):
+    """P1587: the member bus-together on the fixtures, as floors and never exact numbers: the two fixtures with a bus (the
+    epaper and the walk, each with six signal wires between the board and the module) keep the search whole, draw no more
+    dashed wires than rail-crossing and run more of the bus beside a mate; a project with no bus is rail-crossing's, byte for
+    byte. His real project's numbers are in docs/observations/rows/p1587-bus-together.md."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rail = {fixture: rail_crossing_routed(fixture) for fixture in FIXTURES}
+        cls.together = {fixture: bus_together_routed(fixture) for fixture in FIXTURES}
+
+    def test_no_search_is_cut_short_and_no_wire_is_undrawn(self):
+        for fixture, (_, _, routing) in self.together.items():
+            with self.subTest(fixture):
+                self.assertEqual(routing.cut_short, 0)
+                self.assertEqual([step for step, path in routing.paths.items() if path.fallback == "no_way"], [])
+
+    def test_no_more_dashed_wires_than_rail_crossing(self):
+        for fixture, (_, _, routing) in self.together.items():
+            with self.subTest(fixture):
+                self.assertLessEqual(len(breadboard_numbers.numbers_of(routing).dashed),
+                                     len(breadboard_numbers.numbers_of(self.rail[fixture][2]).dashed))
+
+    def test_more_of_the_bus_runs_beside_a_mate_than_in_rail_crossing(self):
+        for fixture in ("epaper", "walk-c6"):
+            with self.subTest(fixture):
+                layout = self.together[fixture][0]
+                beside, total = beside_a_mate(layout, self.together[fixture][2])
+                rail_beside, rail_total = beside_a_mate(layout, self.rail[fixture][2])
+                self.assertGreater(beside / total, rail_beside / rail_total)
+
+    def test_the_epaper_and_the_walk_draw_another_picture_than_rail_crossing(self):
+        for fixture in ("epaper", "walk-c6"):
+            with self.subTest(fixture):
+                self.assertNotEqual(path_hash(self.together[fixture][2]), TheRailCrossingTest.RAIL_CROSSING_HASHES[fixture])
+
+    def test_a_project_with_no_bus_keeps_rail_crossing_s_paths_byte_for_byte(self):
+        for fixture in ("button-light-xiao", "button-light", "wake-button"):
+            with self.subTest(fixture):
+                self.assertEqual(path_hash(self.together[fixture][2]), TheRailCrossingTest.RAIL_CROSSING_HASHES[fixture])
+                self.assertEqual(self.together[fixture][2].expanded, self.rail[fixture][2].expanded)
+
+
+class TheBusFinderTest(unittest.TestCase):
+    """P1587: which jumpers are one bus (`BusFinder`). A bus on the board is the signal jumpers between the same two parts,
+    two or more; it is not the records' `bus` (spi, i2c, i2s)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.routed = {fixture: routed(fixture) for fixture in ("epaper", "walk-c6", "button-light", "wake-button")}
+
+    def test_the_base_finds_none_the_null_object_of_one_pass_and_rail_crossing(self):
+        layout, _, _ = self.routed["epaper"]
+        self.assertEqual(wire_routing.BusFinder().buses_of(layout), {})
+
+    def test_the_epaper_s_six_signal_wires_between_the_board_and_the_module_are_one_bus(self):
+        layout, _, _ = self.routed["epaper"]
+        found = wire_routing.SamePartsBusFinder().buses_of(layout)
+        self.assertEqual(sorted(found), [5, 6, 7, 8, 11, 12])
+        self.assertEqual(len(set(found.values())), 1)
+
+    def test_the_walk_s_six_signal_wires_are_one_bus_too(self):
+        layout, _, _ = self.routed["walk-c6"]
+        self.assertEqual(sorted(wire_routing.SamePartsBusFinder().buses_of(layout)), [6, 7, 10, 11, 12, 13])
+
+    def test_a_project_with_no_two_wires_between_two_parts_has_no_bus(self):
+        for fixture in ("button-light", "wake-button"):
+            with self.subTest(fixture):
+                self.assertEqual(wire_routing.SamePartsBusFinder().buses_of(self.routed[fixture][0]), {})
+
+    def test_a_lone_signal_wire_is_no_bus(self):
+        parts = [_part("a", _hole("1b")), _part("b", _hole("2b"))]
+        self.assertEqual(wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, [_wire(1, "1b", "2b")])), {})
+
+    def test_two_signal_wires_between_two_parts_are_one_bus(self):
+        parts = [_part("a", _hole("1b"), _hole("3b")), _part("b", _hole("2b"), _hole("4b"))]
+        found = wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, [_wire(1, "1b", "2b"), _wire(2, "3b", "4b")]))
+        self.assertEqual(sorted(found), [1, 2])
+        self.assertEqual(found[1], found[2])
+
+    def test_wires_between_two_other_pairs_of_parts_are_two_buses(self):
+        parts = [_part("a", _hole("1b"), _hole("3b")), _part("b", _hole("2b"), _hole("4b")),
+                 _part("c", _hole("5b"), _hole("7b")), _part("d", _hole("6b"), _hole("8b"))]
+        jumpers = [_wire(1, "1b", "2b"), _wire(2, "3b", "4b"), _wire(3, "5b", "6b"), _wire(4, "7b", "8b")]
+        found = wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, jumpers))
+        self.assertEqual((found[1] == found[2], found[3] == found[4], found[1] == found[3]), (True, True, False))
+
+    def test_a_power_wire_and_a_ground_wire_are_no_bus(self):
+        parts = [_part("a", _hole("1b"), _hole("3b")), _part("b", _hole("2b"), _hole("4b"))]
+        for role in ("power", "ground"):
+            with self.subTest(role):
+                jumpers = [_wire(1, "1b", "2b"), _wire(2, "3b", "4b", role=role)]
+                self.assertEqual(wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, jumpers)), {})
+
+    def test_a_wire_of_role_unknown_never_joins_a_bus(self):
+        parts = [_part("a", _hole("1b"), _hole("3b")), _part("b", _hole("2b"), _hole("4b"))]
+        jumpers = [_wire(1, "1b", "2b"), _wire(2, "3b", "4b", role="unknown")]
+        self.assertEqual(wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, jumpers)), {})
+
+    def test_a_wire_to_a_rail_is_no_bus(self):
+        parts = [_part("a", _hole("1b"), _hole("3b")), _part("b", _hole("2b"))]
+        jumpers = [_wire(1, "1b", "2b"), _wire(2, "3b", "bp")]
+        self.assertEqual(wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, jumpers)), {})
+
+    def test_a_wire_inside_one_part_is_no_bus(self):
+        parts = [_part("a", _hole("1b"), _hole("2b"), _hole("3b"), _hole("4b"))]
+        jumpers = [_wire(1, "1b", "2b"), _wire(2, "3b", "4b")]
+        self.assertEqual(wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, jumpers)), {})
+
+    def test_a_pull_up_resistor_that_shares_a_module_s_row_leaves_the_bus(self):
+        # today's rule: the row holds the pins of two parts (the module's and the resistor's), so its wire joins no bus
+        parts = [_part("a", _hole("1b"), _hole("3b"), _hole("5b")), _part("b", _hole("2b"), _hole("4b")),
+                 _part("R1", _hole("5b", "5b.y"), _hole("9b"))]
+        jumpers = [_wire(1, "1b", "2b"), _wire(2, "3b", "4b"), _wire(3, "5b", "4b")]
+        found = wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, jumpers))
+        self.assertEqual(sorted(found), [1, 2])
+
+
+class TheBusCostsTest(unittest.TestCase):
+    """P1587: what `_moves` adds for the member `bus-together`, on a NoTries routing of the epaper (no wire taken, the bus's
+    cells and boxes set by the test). The four readings: beside = a routed wire of the same bus one pitch (2 cells) away
+    on the same axis; the first wire of a bus pays on every cell; the box of a bus's ends includes its edge; the start
+    legs and the goal move pay like any step."""
+
+    BUS_WEIGHTS = dict(bus_together=4, power_away=6)
+    OTHER_BUS = ("x", "y")
+
+    @classmethod
+    def setUpClass(cls):
+        layout, bodies, _ = routed("epaper")
+        obstacles = _obstacles(layout, bodies)
+        cls.finder = wire_routing.SamePartsBusFinder()
+        cls.layout = layout
+        cls.base = wire_routing.TrackRouting(layout, obstacles, NoTries(), True, cls.finder)
+        cls.together = wire_routing.TrackRouting(layout, obstacles, NoTries(**cls.BUS_WEIGHTS), True, cls.finder)
+        cls.bus = cls.together.bus_of[5]
+        cls.box = cls.together.boxes[cls.bus]
+        by_step = {jumper.step: jumper for jumper in layout.jumpers}
+        cls.signal = cls.together._of(by_step[5], 4, False)
+        cls.power = cls.together._of(by_step[3], 4, False)
+
+    def setUp(self):
+        self.together.bus_cells, self.together.boxes = {}, {self.bus: self.box}
+
+    def free_run(self, axis, search=None):
+        """(state, the next cell) of a free run along `axis` for the search, found on the routing with no weights."""
+        search = search or self.signal
+        grid = self.base.grid
+        came = 0 if axis == HORIZONTAL else 1
+        for v in range(grid.low[1], grid.high[1]):
+            for u in range(grid.low[0], grid.high[0]):
+                state = (u, v, came, 0, 2, 2)
+                for nxt, _ in self.base._moves(state, search):
+                    if nxt[2] == came and nxt[:2] != search.goal:
+                        return state, nxt[:2]
+        self.fail("no free run")
+
+    def extra(self, axis, search=None, state_next=None):
+        """What the member adds to the move into one cell, over the same move with both weights 0."""
+        search = search or self.signal
+        state, nxt = state_next or self.free_run(axis, search)
+        cost = {n[:2]: c for n, c in self.together._moves(state, search)}[nxt]
+        return cost - {n[:2]: c for n, c in self.base._moves(state, search)}[nxt]
+
+    def mate(self, cell, axis, bus=None, du=0, dv=0):
+        self.together.bus_cells = {bus or self.bus: {(cell[0] + du, cell[1] + dv): {axis}}}
+
+    def test_the_first_wire_of_a_bus_pays_on_every_cell(self):
+        self.assertEqual((self.extra(HORIZONTAL), self.extra(VERTICAL)), (4, 4))
+
+    def test_a_mate_one_pitch_across_on_the_same_axis_makes_the_cell_free_either_side(self):
+        for axis, offsets in ((HORIZONTAL, ((0, 2), (0, -2))), (VERTICAL, ((2, 0), (-2, 0)))):
+            _, nxt = self.free_run(axis)
+            for du, dv in offsets:
+                with self.subTest(axis=axis, offset=(du, dv)):
+                    self.mate(nxt, axis, du=du, dv=dv)
+                    self.assertEqual(self.extra(axis), 0)
+
+    def test_a_mate_at_1_cell_or_at_3_or_4_cells_or_in_the_run_does_not_count(self):
+        _, nxt = self.free_run(HORIZONTAL)
+        for offset in ((0, 1), (0, -1), (0, 3), (0, 4), (2, 0), (0, 0)):
+            with self.subTest(offset=offset):
+                self.mate(nxt, HORIZONTAL, du=offset[0], dv=offset[1])
+                self.assertEqual(self.extra(HORIZONTAL), 4)
+
+    def test_a_mate_on_the_other_axis_or_of_another_bus_does_not_count(self):
+        _, nxt = self.free_run(HORIZONTAL)
+        self.mate(nxt, VERTICAL, dv=2)
+        self.assertEqual(self.extra(HORIZONTAL), 4)
+        self.mate(nxt, HORIZONTAL, bus=self.OTHER_BUS, dv=2)
+        self.assertEqual(self.extra(HORIZONTAL), 4)
+
+    def test_a_wire_in_no_bus_pays_nothing_for_the_bus(self):
+        self.assertEqual(self.extra(HORIZONTAL, search=self.signal._replace(bus=None)), 0)
+
+    def test_a_power_wire_pays_power_away_in_the_box_of_a_bus_and_its_edge_counts(self):
+        state_next = self.free_run(HORIZONTAL, self.power)
+        u, v = state_next[1]
+        for box, paid in (((u - 1, v - 1, u + 3, v + 1), 6), ((u, v, u, v), 6), ((u - 3, v - 1, u - 1, v + 1), 0),
+                          ((u + 1, v - 1, u + 3, v + 1), 0), ((u - 1, v + 1, u + 1, v + 3), 0), ((u - 1, v - 3, u + 1, v - 1), 0)):
+            with self.subTest(box=box):
+                self.together.boxes = {self.bus: box}
+                self.assertEqual(self.extra(HORIZONTAL, self.power, state_next), paid)
+
+    def test_a_ground_wire_pays_power_away_as_a_power_wire_does(self):
+        ground = self.together._of(next(jumper for jumper in self.layout.jumpers if jumper.role == "ground"), 4, False)
+        state_next = self.free_run(HORIZONTAL, ground)
+        u, v = state_next[1]
+        self.together.boxes = {self.bus: (u, v, u, v)}
+        self.assertEqual(self.extra(HORIZONTAL, ground, state_next), 6)
+
+    def test_a_bus_wire_pays_no_power_away_and_a_power_wire_no_bus_together(self):
+        state_next = self.free_run(HORIZONTAL, self.power)
+        u, v = state_next[1]
+        self.together.boxes = {self.bus: (u, v, u, v)}
+        self.assertEqual(self.extra(HORIZONTAL, self.signal, state_next), 4)
+        self.assertEqual(self.extra(HORIZONTAL, self.power, state_next), 6)
+
+    def test_the_box_of_a_bus_is_its_ends_holes_edge_included(self):
+        cells = [self.together.grid.cell(hole.x, hole.y) for jumper in self.layout.jumpers if jumper.step in self.together.bus_of
+                 for hole in jumper.holes]
+        self.assertEqual(self.together.boxes[self.bus], (min(u for u, _ in cells), min(v for _, v in cells),
+                                                         max(u for u, _ in cells), max(v for _, v in cells)))
+
+    def starts_of(self, routing):
+        """The starts (state, weight) that `_search` hands to the grid search, which is stood in for by a function that
+        keeps them and finds no way."""
+        taken = []
+        routing.grid_search.best_path = lambda starts, rules, budget: taken.append(starts)
+        try:
+            routing._search(self.signal)
+        finally:
+            del routing.grid_search.best_path
+        return taken[0]
+
+    def test_the_start_legs_pay_like_any_step(self):
+        base, together = self.starts_of(self.base), self.starts_of(self.together)
+        self.assertEqual([weight for _, weight in together], [weight + 4 for _, weight in base])
+        self.mate(self.signal.start, VERTICAL, du=2, dv=1)
+        self.assertEqual(sorted(weight for _, weight in self.starts_of(self.together)),
+                         sorted(weight + 4 * (state[1] != self.signal.start[1] + 1) for state, weight in base))
+
+    def test_the_goal_move_pays_like_any_step(self):
+        goal = self.signal.goal
+        state = (goal[0], goal[1] - 1, 1, 1, 2, 2)
+        goal_move = {n[:2]: c for n, c in self.together._moves(state, self.signal)}[goal]
+        self.assertEqual(goal_move - {n[:2]: c for n, c in self.base._moves(state, self.signal)}[goal], 4)
+        self.mate(goal, VERTICAL, du=2)
+        self.assertEqual({n[:2]: c for n, c in self.together._moves(state, self.signal)}[goal],
+                         {n[:2]: c for n, c in self.base._moves(state, self.signal)}[goal])
+
+    def test_with_both_weights_0_a_bus_routing_costs_what_no_finder_costs(self):
+        plain = wire_routing.TrackRouting(self.layout, _obstacles(self.layout, [BodyBox.of(part, self.layout.geometry.part(part.type))
+                                                                                for part in self.layout.parts]), NoTries(), True)
+        state, _ = self.free_run(HORIZONTAL)
+        self.assertEqual(list(self.base._moves(state, self.signal)), list(plain._moves(state, self.signal)))
+
+    def test_a_taken_wire_of_a_bus_is_a_mate_for_the_next(self):
+        routing = wire_routing.TrackRouting(self.layout, _obstacles(self.layout, [BodyBox.of(part, self.layout.geometry.part(part.type))
+                                                                                  for part in self.layout.parts]),
+                                            wire_routing.BUS_TOGETHER_WEIGHTS, True, self.finder)
+        self.assertEqual(sorted(routing.bus_cells), [self.bus])
+        self.assertEqual(sorted(routing.bus_of), [5, 6, 7, 8, 11, 12])
 
 
 if __name__ == "__main__":

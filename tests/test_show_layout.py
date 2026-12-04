@@ -29,7 +29,7 @@ from spark import operation_catalogue  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
 from spark.layout import layout_operations, surface_kind  # noqa: E402
-from spark.breadboard import planned_layout, sheet  # noqa: E402
+from spark.breadboard import breadboard_kind, planned_layout, sheet, wire_routing  # noqa: E402
 from spark.core.codes import BAD_ARGUMENT  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.layout.kind_for import SURFACE_KINDS, kind_for, kind_with, surface_of  # noqa: E402
@@ -443,7 +443,7 @@ class TheTrackRoutingTest(unittest.TestCase):
 
     def test_the_kind_declares_the_setting_with_its_members_and_the_default_rail_crossing(self):
         setting, = SURFACE_KINDS["breadboard"].settings
-        self.assertEqual((setting.name, setting.members, setting.default), ("track-routing", ("one-pass", "rail-crossing"), "rail-crossing"))
+        self.assertEqual((setting.name, setting.members, setting.default), ("track-routing", ("one-pass", "rail-crossing", "bus-together"), "rail-crossing"))
 
     def test_the_default_is_rail_crossing_and_one_pass_is_the_way_back_in_the_picture_alone(self):
         code, default = self.show()
@@ -463,6 +463,46 @@ class TheTrackRoutingTest(unittest.TestCase):
         off = SURFACE_KINDS["breadboard"]().with_settings({"track-routing": "one-pass"})
         self.assertFalse(off.json_scene.maker.router.rail_crossing)
 
+    def test_bus_together_is_another_picture_of_the_same_holes_parts_joins_steps_and_edits(self):
+        code, default = self.show()
+        code_bus, bus = self.show("--track-routing", "bus-together")
+        self.assertEqual((code, code_bus, bus["status"]), (0, 0, "ok"))
+        self.assertEqual(schema_errors(bus["data"], surface_kind.SCENE_SCHEMA), [])
+        for key in ("holes", "parts", "joins", "steps", "edits", "join_edits"):
+            self.assertEqual(bus["data"][key], default["data"][key], key)
+        self.assertNotEqual(bus["data"]["svg"], default["data"]["svg"])
+
+    def test_bus_together_routes_rail_crossing_with_its_two_weights_and_the_bus_finder(self):
+        # P1587 decision 6: the member keeps the rail crossing, and adds the weights and the finder
+        router = SURFACE_KINDS["breadboard"]().with_settings({"track-routing": "bus-together"}).json_scene.maker.router
+        self.assertTrue(router.rail_crossing)
+        self.assertEqual(router.weights, wire_routing.BUS_TOGETHER_WEIGHTS)
+        self.assertIsInstance(router.buses, wire_routing.SamePartsBusFinder)
+
+    def test_one_pass_and_rail_crossing_have_no_weights_of_their_own_and_find_no_bus(self):
+        for member in ("one-pass", "rail-crossing"):
+            router = planned_layout.scene_maker_for(member).router
+            self.assertEqual((router.weights, router.buses), (None, None), member)
+
+    def test_the_sheet_s_default_stays_rail_crossing_and_each_member_is_one_router_of_the_table(self):
+        self.assertEqual(planned_layout.DEFAULT_TRACK_ROUTING, "rail-crossing")
+        self.assertEqual(planned_layout.TRACK_ROUTINGS, tuple(planned_layout.TRACK_ROUTER_OF))
+        self.assertEqual(planned_layout.TRACK_ROUTINGS, ("one-pass", "rail-crossing", "bus-together"))
+        for member, router in planned_layout.TRACK_ROUTER_OF.items():
+            self.assertIs(planned_layout.scene_maker_for(member).router, router, member)
+
+    def test_every_member_is_named_in_the_means_the_help_and_the_agents_page(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            layout.main(["show", "--help"])
+        help_text, page = " ".join(out.getvalue().split()), (ROOT / "docs" / "guide" / "agents" / "layout.md").read_text()
+        for member in planned_layout.TRACK_ROUTINGS:
+            with self.subTest(member):
+                self.assertIn(member, breadboard_kind.TRACK_ROUTING_MEANS)
+                self.assertIn(member, help_text)
+                self.assertIn(member, page)
+        self.assertIn("`--track-routing rail-crossing|one-pass|bus-together`", page)
+
     def test_one_maker_for_a_member_the_sheet_and_the_kind_build_the_same_way(self):
         self.assertIs(type(planned_layout.scene_maker_for("rail-crossing")), type(sheet.SCENE_MAKER))
         self.assertIs(type(planned_layout.scene_maker_for("one-pass").router), type(sheet.SCENE_MAKER.router))
@@ -470,10 +510,10 @@ class TheTrackRoutingTest(unittest.TestCase):
         self.assertIs(off.pictures, sheet.SCENE_MAKER.pictures)
         self.assertIs(off.colors, sheet.SCENE_MAKER.colors)
 
-    def test_a_member_that_is_none_is_refused_with_the_two_names(self):
+    def test_a_member_that_is_none_is_refused_with_the_three_names(self):
         with self.assertRaises(SparkError) as refused:
             SURFACE_KINDS["breadboard"]().with_settings({"track-routing": "two-pass"})
-        self.assertEqual((refused.exception.code, refused.exception.fix), (BAD_ARGUMENT, "give --track-routing one of: one-pass, rail-crossing"))
+        self.assertEqual((refused.exception.code, refused.exception.fix), (BAD_ARGUMENT, "give --track-routing one of: one-pass, rail-crossing, bus-together"))
 
     def test_a_breadboard_still_refuses_the_trail_spacing_and_a_perfboard_the_track_routing(self):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--trail-spacing", "strict", "--json"])
