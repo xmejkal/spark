@@ -35,6 +35,8 @@ from spark.records.paths_privacy import paths_privacy
 MIX_FIX = ("move a part with --part, --pin, --hole and --turn, move a join with --join (one or two ends) and --holes, or put one back "
            "with --clear (with --part or --join for one, and with neither for every part and join)")
 JOIN_ENDS = (1, 2)
+#: What a row of `changed.joins` says `moved`: its holes, or its way alone (the holes the same, the route another, P1573).
+HOLES, WAY = "holes", "way"
 #: A terminal hole's name (12t.e), and the most holes that edit-layout tries, nearest the named one first, to name a hole
 #: that stands in the fix of a hole the surface does not hold (P1507).
 TERMINAL_HOLE, MOST_TRIES = re.compile(r"(\d+)[a-z]+\.[a-z]$"), 6
@@ -61,16 +63,32 @@ def join_keys(scene):
             for join in joins}
 
 
-def changed_between(before, after):
-    """{parts, joins}: each part and each join (by its ends) of scene `after` whose holes differ from scene `before`,
-    with both lists of hole names, in the scene's order. A join's row keeps its `step`."""
+def changed_between(before, after, ways=({}, {})):
+    """{parts, joins}: each part and each join (by its ends) of scene `after` whose holes differ from scene `before`, or whose way
+    does (`ways`, the two sides' {step: points} of `SurfaceKind.join_ways`; a join that a side's ways lack is compared by its holes
+    alone), with both lists of hole names, in the scene's order. A join's row keeps its `step` and says what `moved` (HOLES or WAY):
+    a way-only row has equal `before` and `after`. Each side's way is read by that side's own step."""
     parts_before = {one["id"]: [pin["hole"] for pin in one["pins"]] for one in before["parts"] or ()}
-    joins_before = {key: list(join["holes"]) for key, join in join_keys(before).items()}
+    joins_before = join_keys(before)
     parts = [{"id": part["id"], "before": parts_before.get(part["id"]), "after": [pin["hole"] for pin in part["pins"]]}
              for part in after["parts"] or () if parts_before.get(part["id"]) != [pin["hole"] for pin in part["pins"]]]
-    joins = [{"step": join["step"], "ends": join["ends"], "before": joins_before.get(key), "after": list(join["holes"])}
-             for key, join in join_keys(after).items() if joins_before.get(key) != list(join["holes"])]
+    joins = []
+    for key, join in join_keys(after).items():
+        earlier = joins_before.get(key)
+        held = list(earlier["holes"]) if earlier else None
+        if held != list(join["holes"]):
+            moved = HOLES
+        elif earlier and rerouted(ways[0].get(earlier["step"]), ways[1].get(join["step"])):
+            moved = WAY
+        else:
+            continue
+        joins.append({"step": join["step"], "ends": join["ends"], "before": held, "after": list(join["holes"]), "moved": moved})
     return {"parts": parts, "joins": joins}
+
+
+def rerouted(before, after):
+    """True when both sides hold a way and the two differ."""
+    return before is not None and after is not None and before != after
 
 
 def tell_of(edit, written):
@@ -168,7 +186,7 @@ build draws the sheet from it (a perfboard has no sheet: show-layout is all that
 (the picture is current now) and then, on a breadboard, that build.
 
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
-holes move, each join by its ends), tell (one sentence for Claude, or null when nothing stands) and written. A move stands when the
+holes move, each join by its ends, and with --svg each join whose way differs; a join row says moved: holes or way), tell (one sentence for Claude, or null when nothing stands), written and ways_compared (true with --svg). Without --svg a rerouted wire with the same holes is not listed. A move stands when the
 place check keeps it, it adds no difference and it moves no other kept part or join; --clear always stands. --svg adds the picture to
 data.scene (20 to 124 KB), drawn from the plan after the edit, or as it stands when the place check refuses the edit (an edit refused before any plan has no picture); spark's MCP server sets it on the preview tool, never a model. To see the layout, run
 layout.py show."""
@@ -189,7 +207,7 @@ layout.py show."""
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
-    data_keys = ("scene", "edit", "changed", "tell", "written")
+    data_keys = ("scene", "edit", "changed", "tell", "written", "ways_compared")
     privacy_for = staticmethod(paths_privacy)
 
     def __init__(self, kind_for=None):
@@ -221,7 +239,7 @@ layout.py show."""
         refusal = None if clear else why_not_standing(kind, subject, before, after, joins)
         if refusal is not None and refusal.code == HOLE_UNKNOWN and not edit["join"]:
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
-        return self._answer(project, edit, (proposal, before, after, chosen, kind), refusal, dry_run)
+        return self._answer(project, edit, (proposal, before, after, chosen, kind, view.svg), refusal, dry_run)
 
     @staticmethod
     def _refuse_a_bad_mix(edit):
@@ -263,17 +281,21 @@ layout.py show."""
         return refusal
 
     def _answer(self, project, edit, planned, refusal, dry_run):
-        proposal, before, after, chosen, kind = planned
+        """The answer of a run. `planned` ends with `svg`, whether the picture was asked for: only then are the ways of the joins compared, because each
+        plan's scene is made once for the picture and the ways share it, while a way on its own costs 4 s more on walk-c6 (P1573)."""
+        proposal, before, after, chosen, kind, svg = planned
         stands = refusal is None
         if stands and not dry_run:
             save(project, proposal)
         if not stands:
-            data = {"scene": before[1], "edit": edit, "changed": {"parts": [], "joins": []}, "tell": None, "written": False}
+            data = {"scene": before[1], "edit": edit, "changed": {"parts": [], "joins": []}, "tell": None, "written": False,
+                    "ways_compared": False}
             return OperationResult(data, [refusal], headline=Headline(REFUSED_EDIT_HEADLINE, Headline.of_status(PROBLEMS),
                                                                       blocker=refusal.code))
         tell = tell_of(edit, not dry_run)
-        data = {"scene": after[1], "edit": edit, "changed": changed_between(before[1], after[1]), "tell": tell,
-                "written": not dry_run}
+        ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if svg else ({}, {})
+        data = {"scene": after[1], "edit": edit, "changed": changed_between(before[1], after[1], ways), "tell": tell,
+                "written": not dry_run, "ways_compared": svg}
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))

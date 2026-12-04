@@ -43,7 +43,7 @@ class SurfaceKind:
     `findings(plan)` gives the plan's Findings, and `notes(plan)` the envelope's notes, each a dict with `subject`,
     `code` and `sentence`. `moves_not_kept(plan)` gives the notes that are a move of the person's that the plan did not keep
     (the same dicts; none by default), which `edit-layout` compares: a note of another sort never refuses a move.
-    `refused_edits(plan)` gives {part: Finding} of each layout edit the plan did not keep. `rebuild_notes()` gives the notes of
+    `refused_edits(plan)` gives {part: Finding} of each layout edit the plan did not keep. `join_ways(plan)` gives {step: points} of each join's path where a join's route is more than its holes (none by default), and `rebuild_notes()` gives the notes of
     a written edit that the kind's next build has still to draw (none by default).
     `settings` lists the kind's `Setting`s (none by default), and `with_settings(chosen)` gives the kind that plans with
     `chosen`, {setting name: member}, the kind itself when it holds no setting (a kind never ignores a name it has no setting
@@ -78,6 +78,11 @@ class SurfaceKind:
     def moves_not_kept(self, plan):
         """None: a kind whose notes are no move of the person's that it did not keep."""
         return []
+
+    def join_ways(self, plan):
+        """{step: the points of that join's path} of the plan, {} here: a kind whose join `holes` already say its way (a
+        perfboard's trail is its holes) has no route apart from them. `edit-layout` lists a join whose way differs."""
+        return {}
 
     def rebuild_notes(self):
         """A `Rebuild`, empty here: a written edit of this kind is all that `show-layout` draws. A kind whose next build still

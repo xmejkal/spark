@@ -259,6 +259,67 @@ class TheRefusedEditsTest(unittest.TestCase):
         self.assertEqual(kind.refused_edits(plan), {})
 
 
+class TheJoinWaysTest(unittest.TestCase):
+    """P1573: `join_ways(plan)` is {step: the points of the jumper's path} of the scene the plan makes, so a join whose holes stay
+    and whose route changes is told apart; a stopped plan has none, and the plan's scene is made once."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = copied("button-light-xiao")
+        cls.kind = BreadboardSurfaceKind()
+        with in_store():
+            cls.read = cls.kind.read(cls.project, BREADBOARD_REF)
+            cls.before = cls.kind.plan(cls.project, cls.read)
+            edits = LayoutEdits({}).with_part("breadboard", "breadboard", PartEdit("LedRed5mm", "A", "20b.f", 0))
+            cls.after = cls.kind.plan(cls.project, cls.read, edits)
+
+    def test_a_moved_led_reroutes_the_jumpers_of_steps_5_6_8_and_9(self):
+        before, after = self.kind.join_ways(self.before), self.kind.join_ways(self.after)
+        self.assertEqual(sorted(before), sorted(after))
+        self.assertEqual([step for step in sorted(before) if before[step] != after[step]], [5, 6, 8, 9])
+        self.assertTrue(all(before[step] for step in before))
+
+    def test_a_stopped_plan_has_no_ways(self):
+        stopped = planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT, "R1"), [])
+        self.assertEqual(self.kind.join_ways(stopped), {})
+
+    def test_the_default_kind_has_no_ways(self):
+        self.assertEqual(surface_kind.SurfaceKind().join_ways(self.before), {})
+
+    def test_the_ways_are_those_of_the_scene_the_picture_draws(self):
+        with in_store():
+            scene = self.kind.json_scene.maker.make(self.before.layout)
+        self.assertEqual(self.kind.join_ways(self.before), {one.jumper.step: tuple(map(tuple, one.path.points)) for one in scene.jumpers})
+
+    def test_one_plan_makes_its_scene_once_for_the_ways_and_the_picture(self):
+        real = self.kind.json_scene.maker
+
+        class Counting:
+            made = 0
+
+            def make(self, layout):
+                self.made += 1
+                return real.make(layout)
+
+        counting = Counting()
+        kind = BreadboardSurfaceKind(BreadboardJsonScene(maker=counting))
+        with in_store():
+            kind.join_ways(self.after)
+            kind.scene(self.read, self.after, False, True)
+            kind.join_ways(self.after)
+        self.assertEqual(counting.made, 1)
+
+
+class TheFreshPlanTest(unittest.TestCase):
+    def test_a_second_plan_of_the_same_project_gives_its_own_scene(self):
+        project, kind = copied("button-light-xiao"), BreadboardSurfaceKind()
+        with in_store():
+            read = kind.read(project, BREADBOARD_REF)
+            first, second = kind.plan(project, read), kind.plan(project, read)
+            self.assertIsNot(kind.json_scene.made(first.layout), kind.json_scene.made(second.layout))
+            self.assertEqual(kind.join_ways(first), kind.join_ways(second))
+
+
 class TheRendererTest(unittest.TestCase):
     def test_the_renderer_draws_the_picture_with_the_sheet_s_svg_renderer(self):
         self.assertIs(BreadboardJsonScene().picture, planned_layout.DRAWING_RENDERERS[1])

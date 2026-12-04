@@ -91,11 +91,11 @@ exact write, the same values with no `--dry-run` (`needs_yes` false). After a wr
 spark's MCP server serves it). On a breadboard `next[1]` is the build, which the MCP server does not serve, and `notes` says "show-layout
 draws this edit already; the sheet's files (breadboard.md, breadboard.svg and the Wokwi diagram) are not rebuilt until the
 build runs". On a perfboard no build draws the board (show-layout is all that draws it): `show-layout` is the only next step, there is no such note, and
-the status line leaves out "the next build draws the sheet" (`SurfaceKind.rebuild_notes`). It plans twice, without and with the edit, 0.8 s on walk-c6.
+the status line leaves out "the next build draws the sheet" (`SurfaceKind.rebuild_notes`). It plans twice, without and with the edit: 0.8 s on walk-c6 and on epaper, and 4.7 to 6.2 s with `--svg`, which makes each plan's scene once (P1573).
 
 `data` holds `scene` (the scene above, with the edit when it stands, else the scene before), `edit` (the values),
-`changed` (`{parts: [{id, before, after}], joins: [{step, ends, before, after}]}`, the hole names of each part and join
-that moves, each join found by its ends), `tell` and `written`. A move stands when the place check keeps it, it adds no problem and it moves no
+`changed` (`{parts: [{id, before, after}], joins: [{step, ends, before, after, moved}]}`, the hole names of each part and join
+that moves, each join found by its ends; `moved` is `holes` when the join's holes differ, and `way` when they are the same and the route that the picture draws is another, a row whose `before` and `after` are equal; a plain dry run compares holes alone, so every row says `holes`, and with `--svg` each plan's scene is made once and its wires are compared too, since a way alone costs 4 s more on walk-c6, P1573; a perfboard's join holds its whole trail in its holes, so it says `holes` only), `tell`, `written` and `ways_compared` (true with `--svg`, else false: without `--svg` a rerouted wire with the same holes is not listed). A move stands when the place check keeps it, it adds no problem and it moves no
 other kept part or join; `--clear` always stands. Only a move that stands is written.
 
 `tell` is one sentence for Claude, ids only, the same bytes as the text view's line: `Keep TactileButton, pin A, in

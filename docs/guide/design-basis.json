@@ -838,7 +838,8 @@
     "edit",
     "changed",
     "tell",
-    "written"
+    "written",
+    "ways_compared"
    ],
    "network": false
   },
