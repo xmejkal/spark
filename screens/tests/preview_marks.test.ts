@@ -16,7 +16,7 @@ const flat = (marks: Mark[]): Mark[] => marks.flatMap((m) => [m, ...flat(m.child
 
 describe("previewOf: a typed, validated read of data.preview", () => {
   test("the TactileButton move gives its three parts and four joins, with Python's strip and tags", () => {
-    expect(preview.words.startsWith("Preview: nothing is kept yet. Keep TactileButton")).toBe(true);
+    expect(preview.words.startsWith("Preview: nothing is kept yet. TactileButton, pin 1.l, moves to 50t.e.")).toBe(true);
     expect(preview.written).toBe(false);
     expect(preview.parts.map((p) => [p.id, p.tag])).toEqual([
       ["TactileButton", "moved"],
