@@ -310,6 +310,16 @@ class TheJoinWaysTest(unittest.TestCase):
         self.assertEqual(counting.made, 1)
 
 
+class TheFreshPlanTest(unittest.TestCase):
+    def test_a_second_plan_of_the_same_project_gives_its_own_scene(self):
+        project, kind = copied("button-light-xiao"), BreadboardSurfaceKind()
+        with in_store():
+            read = kind.read(project, BREADBOARD_REF)
+            first, second = kind.plan(project, read), kind.plan(project, read)
+            self.assertIsNot(kind.json_scene.made(first.layout), kind.json_scene.made(second.layout))
+            self.assertEqual(kind.join_ways(first), kind.join_ways(second))
+
+
 class TheRendererTest(unittest.TestCase):
     def test_the_renderer_draws_the_picture_with_the_sheet_s_svg_renderer(self):
         self.assertIs(BreadboardJsonScene().picture, planned_layout.DRAWING_RENDERERS[1])

@@ -512,6 +512,13 @@ class TheWayOfAJoinTest(unittest.TestCase):
         self.assertTrue(all(one["before"] == one["after"] for one in self.rows if one["moved"] == "way"))
         self.assertTrue(all(one["before"] != one["after"] for one in self.rows if one["moved"] == "holes"))
 
+    def test_ways_compared_is_true_with_svg_and_false_without_and_for_a_refusal(self):
+        self.assertTrue(self.envelope["data"]["ways_compared"])
+        code, envelope = run_cli(["edit", "--project", str(self.project), "--dry-run"] + self.LED)
+        self.assertIs(envelope["data"]["ways_compared"], False)
+        code, envelope = run_cli(["edit", "--project", str(self.project), "--dry-run", "--part", "LedRed5mm", "--pin", "A", "--hole", "99z.q"])
+        self.assertIs(envelope["data"]["ways_compared"], False)
+
     def test_a_row_has_the_keys_step_ends_before_after_and_moved(self):
         self.assertEqual(sorted(self.rows[0]), ["after", "before", "ends", "moved", "step"])
 

@@ -186,7 +186,7 @@ build draws the sheet from it (a perfboard has no sheet: show-layout is all that
 (the picture is current now) and then, on a breadboard, that build.
 
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
-holes move, each join by its ends, and with --svg each join whose way differs; a join row says moved: holes or way), tell (one sentence for Claude, or null when nothing stands) and written. A move stands when the
+holes move, each join by its ends, and with --svg each join whose way differs; a join row says moved: holes or way), tell (one sentence for Claude, or null when nothing stands), written and ways_compared (true with --svg). Without --svg a rerouted wire with the same holes is not listed. A move stands when the
 place check keeps it, it adds no difference and it moves no other kept part or join; --clear always stands. --svg adds the picture to
 data.scene (20 to 124 KB), drawn from the plan after the edit, or as it stands when the place check refuses the edit (an edit refused before any plan has no picture); spark's MCP server sets it on the preview tool, never a model. To see the layout, run
 layout.py show."""
@@ -207,7 +207,7 @@ layout.py show."""
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
-    data_keys = ("scene", "edit", "changed", "tell", "written")
+    data_keys = ("scene", "edit", "changed", "tell", "written", "ways_compared")
     privacy_for = staticmethod(paths_privacy)
 
     def __init__(self, kind_for=None):
@@ -288,13 +288,14 @@ layout.py show."""
         if stands and not dry_run:
             save(project, proposal)
         if not stands:
-            data = {"scene": before[1], "edit": edit, "changed": {"parts": [], "joins": []}, "tell": None, "written": False}
+            data = {"scene": before[1], "edit": edit, "changed": {"parts": [], "joins": []}, "tell": None, "written": False,
+                    "ways_compared": False}
             return OperationResult(data, [refusal], headline=Headline(REFUSED_EDIT_HEADLINE, Headline.of_status(PROBLEMS),
                                                                       blocker=refusal.code))
         tell = tell_of(edit, not dry_run)
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if svg else ({}, {})
         data = {"scene": after[1], "edit": edit, "changed": changed_between(before[1], after[1], ways), "tell": tell,
-                "written": not dry_run}
+                "written": not dry_run, "ways_compared": svg}
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))

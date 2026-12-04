@@ -44,7 +44,7 @@ class BreadboardJsonScene:
 
     def made(self, layout):
         """The scene `maker` makes of `layout`, made once for this layout (P1573): the picture and `ways` share it. The cache
-        holds the layout itself, so no other layout takes its key, and the last MOST_MADE only, for a kind that a server keeps."""
+        holds the layout itself, so no other layout takes its key (a layout is never mutated after planning), and the last MOST_MADE only, for a kind that a server keeps."""
         if id(layout) not in self._made:
             while len(self._made) >= MOST_MADE:
                 del self._made[next(iter(self._made))]
