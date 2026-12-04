@@ -733,6 +733,90 @@ class EachRefusalHasItsCodeTest(unittest.TestCase):
         self.assertEqual((refusal, interpreter.offset, [name for name, _ in files], len(flash)),
                          (None, 0, ["/main.py"], MICROPYTHON_FLASH_SIZE))
 
+class TheFlashImageOperationTest(unittest.TestCase):
+    """P1419 #2036: flash-image is the Operation `flash-image` in the firmware's table. flash_image.py is one run_cli call whose
+    builder hands the run's tool finder, and the image is written by `ImageFile`, the one Adapter that writes it."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "fw").mkdir()
+        (self.root / "fw" / "main.py").write_text("print('hi')\n")
+        (self.root / "micropython.bin").write_bytes(fake_interpreter())
+
+    def cli(self, argv, builder=None, cwd=None):
+        """(exit code, stdout, stderr) of flash_image.main with `argv`, run in `cwd` when given."""
+        import contextlib
+        import io
+        import os
+        out, err, here = io.StringIO(), io.StringIO(), os.getcwd()
+        try:
+            os.chdir(cwd or here)
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = flash_image.main(argv, builder) if builder else flash_image.main(argv)
+        finally:
+            os.chdir(here)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_the_catalogue_holds_it_with_its_effects_and_its_data(self):
+        from spark import operation_catalogue
+        from spark.firmware.make_flash_image import MakeFlashImage
+        self.assertIs(operation_catalogue.CATALOGUE["flash-image"], MakeFlashImage)
+        self.assertEqual((MakeFlashImage.effects, MakeFlashImage.data_keys),
+                         (("reads", "writes"), ("image", "files", "micropython_at", "filesystem_at")))
+
+    def test_a_missing_build_is_could_not_run_with_its_fix_and_the_raw_line_on_stderr(self):
+        import json as jsonlib
+        from spark.firmware.make_flash_image import IMAGE_REFUSED_FIX
+        gone = self.root / "nope.bin"
+        code, out, err = self.cli(["--micropython", str(gone), "--files", str(self.root / "fw"), "-o", str(self.root / "f.bin"), "--json"])
+        envelope = jsonlib.loads(out)
+        self.assertEqual((code, envelope["op"], [(item["code"], item["fix"]) for item in envelope["unchecked"]]),
+                         (2, "flash-image", [("no_interpreter", IMAGE_REFUSED_FIX)]))
+        self.assertEqual(err, "flash_image.py: no interpreter at %s \u2014 download a build from micropython.org/download for the board's chip\n" % gone)
+
+    @needs_littlefs
+    def test_the_json_envelope_names_the_image_and_what_went_in(self):
+        import json as jsonlib
+        code, out, _ = self.cli(["--micropython", str(self.root / "micropython.bin"), "--project", str(self.root),
+                                 "--files", str(self.root / "fw"), "-o", str(self.root / "sim" / "f.bin"), "--json"])
+        envelope = jsonlib.loads(out)
+        self.assertEqual((code, envelope["status"], sorted(envelope["data"])),
+                         (0, "ok", sorted(["image", "files", "micropython_at", "filesystem_at"])))
+        self.assertEqual(envelope["data"]["image"], "<project>/sim/f.bin")
+        self.assertEqual(envelope["data"]["files"], [{"path": "/main.py", "bytes": 12}])
+        self.assertEqual(envelope["data"]["filesystem_at"], 0x200000)
+        self.assertNotIn(str(self.root), out)
+
+    @needs_littlefs
+    def test_a_run_from_firmware_with_no_project_masks_the_project_and_reads_its_tools_list(self):
+        project = self.root / "project"
+        (project / ".spark").mkdir(parents=True)
+        (project / "firmware").mkdir()
+        code, out, _ = self.cli(["--micropython", str(self.root / "micropython.bin"), "--files", str(self.root / "fw"),
+                                 "-o", str(project / "out.bin")], cwd=project / "firmware")
+        self.assertEqual(code, 0)
+        self.assertIn("wrote <project>/out.bin: ", out)
+        (project / ".spark" / "tools.json").write_text(json.dumps({"littlefs-python": {"on": False}}))
+        code, _, err = self.cli(["--micropython", str(self.root / "micropython.bin"), "--files", str(self.root / "fw"),
+                                 "-o", str(project / "out.bin")], cwd=project / "firmware")
+        self.assertEqual(code, 2)
+        self.assertIn("littlefs-python is turned off in this project's .spark/tools.json", err)
+
+    @needs_littlefs
+    def test_the_run_uses_the_finder_of_its_world(self):
+        from fakes import FakeOutsideWorld
+        from spark.records import tool_finder
+        from spark.firmware.make_flash_image import MakeFlashImage
+        finder = FakeToolFinder({}, fall_back=lambda name, project: tool_finder.Tool(name, None, {}, ["x"]))
+        result = MakeFlashImage().run(outside=FakeOutsideWorld(find_tool=finder.find), micropython=self.root / "micropython.bin",
+                                      project=self.root, files=self.root / "fw", config=None, output=self.root / "o.bin")
+        self.assertEqual(([name for name, _ in finder.asked][:1], result.data["image"]), (["littlefs"], str(self.root / "o.bin")))
+
+    def test_the_image_file_makes_the_folder_and_writes_the_bytes(self):
+        from spark.firmware.image_builder import ImageFile
+        ImageFile.write(self.root / "a" / "b" / "f.bin", b"\xe9")
+        self.assertEqual((self.root / "a" / "b" / "f.bin").read_bytes(), b"\xe9")
+
 
 if __name__ == "__main__":
     unittest.main()
