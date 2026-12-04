@@ -1,10 +1,10 @@
-// The App shell: the host's tool-result carries the whole show-layout or edit-layout-preview envelope as structuredContent. The
-// App draws it with the one walk of screen.ts, or shows the envelope's finding when the call is an error. It calls no tool yet: it
+// The App shell: the host's tool-result carries the whole show-layout, edit-layout or edit-layout-preview envelope as structuredContent. The
+// App draws it with the one walk of screen.ts (a move's preview, P1504, opens on the last step with its marks), or shows the envelope's finding when the call is an error. It calls no tool yet: it
 // holds a runner (McpHostRunner, P1575) for the buttons of P1577, available only when the host announced serverTools. It tells
 // Claude a pick of a part (ui/update-model-context, through a ContextSink), and nothing else unless the person presses
 // Tell Claude; Claude reads the text of the answer.
 import { HostContextSink } from "./context_sink";
-import { findingWords, isRefusedMove } from "./envelope";
+import { findingWords, isRefusedMove, previewOf } from "./envelope";
 import { McpAppBridge } from "./mcp_app_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { sceneOf } from "./scene";
@@ -25,7 +25,7 @@ bridge.onToolResult((result) => {
   try {
     if (result.isError) refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
     else if (isRefusedMove(envelope)) refuse(document, findingWords(envelope) ?? "The move was refused and gave no finding.");
-    else open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text), runner });
+    else open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text), runner }, previewOf(envelope));
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
   }

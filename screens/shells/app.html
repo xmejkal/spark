@@ -11,6 +11,7 @@
   /* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
   .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
   #words.refused { color: #b00020; }
+  #strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
   #sheet { background: #ECEAE4; padding: 8px; border-radius: 12px; }
   #sheet svg { max-width: 100%; height: auto; }
   #readout { color: #15181D; font-size: 0.95rem; min-height: 1.4em; margin: 0.5rem 0 0; }
@@ -52,6 +53,7 @@
     <button type="button" data-face="back" aria-pressed="false">Back face</button>
   </div>
 </header>
+<p id="strip" role="status" hidden></p>
 <p id="words" class="words" aria-live="polite" data-unsafe="Not drawn: the picture holds something spark does not draw (a script, a handler, a link or an element outside spark's own pictures).">Waiting for the layout.</p>
 <div id="sheet" data-pick-label="Pick a part"></div>
 <p id="readout" data-label="Picked" aria-live="polite"></p>

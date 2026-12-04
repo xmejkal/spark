@@ -2,13 +2,15 @@
 // step 1, and the pick of a part (picker.ts). Every step's words and every part's words are the scene's; a shell writes
 // none of its own. A shell holds the ids sheet (with its data-pick-label), words, step, readout (with its data-label),
 // back and next, and the faces control (the top row's #faces with its three buttons).
+import type { Preview } from "./envelope";
 import { wireFaces } from "./faces";
 import { wireTellCopy } from "./tell_copy";
-import { firstStep, lastStep, stepFrom, stepLine, wordsAt } from "./player";
+import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine, wordsAt } from "./player";
 import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick } from "./context_sink";
 import type { OperationRunner } from "./operation_runner";
 import { inRadiogroup, wirePicker } from "./picker";
+import { drawMarks } from "./preview_marks";
 import { mount, show } from "./viewer";
 import { WordsBox } from "./words_box";
 
@@ -49,14 +51,29 @@ export interface Host {
   runner?: OperationRunner;
 }
 
-// Draw `scene` in the shell and open on its first step. Throws a SceneError when the scene cannot be drawn.
-export function open(scene: Scene, doc: Document, host: Host = {}): void {
+// What a step shows of a move's preview (P1504): its marks, its strip and the "Preview · step N of M" line on the last step only, where a move that is
+// not kept yet is shown; on any earlier step (Back), and for a scene with no preview, the marks and the strip are hidden and the line is plain.
+export function showPreview(doc: Document, marks: { style: { display: string } } | null, preview: Preview | null, n: number, last: number): void {
+  const shown = preview !== null && marksShown(n, last);
+  if (marks) marks.style.display = shown ? "" : "none";
+  const strip = doc.getElementById("strip");
+  if (strip) strip.hidden = !shown;
+  byId(doc, "step").textContent = stepLine(n, last, shown && !preview.written);
+}
+
+// Draw `scene` in the shell and open on its first step, or, with the `preview` of a move (P1504, a scene fact, never a host's), on its last: the
+// finished board, with the marks and the strip of Python's words over it, on that step only (Back walks, and the earlier steps show none).
+// Throws a SceneError when the scene cannot be drawn.
+export function open(scene: Scene, doc: Document, host: Host = {}, preview: Preview | null = null): void {
   const words = byId(doc, "words");
   const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe); // the refusal's words are the shell's own
   const first = firstStep(scene);
   if (first === null) throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;
-  let n = first;
+  const marks = preview ? drawMarks(mounted.svg, preview, words.dataset.unsafe ?? "", mounted.parts) : null;
+  const strip = doc.getElementById("strip"); // a shell with no strip shows the marks only
+  if (strip) strip.textContent = preview ? preview.words : ""; // render() shows it where the marks show
+  let n = openingStep(scene, preview !== null) ?? first;
   words.classList.remove("refused");
   const control = byId(doc, "faces");
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted);
@@ -85,9 +102,9 @@ export function open(scene: Scene, doc: Document, host: Host = {}): void {
 
   function render(): void {
     show(mounted, scene, n);
+    showPreview(doc, marks, preview, n, last);
     picker.refresh();
     words.textContent = wordsAt(scene, n);
-    byId(doc, "step").textContent = stepLine(n, last);
     (byId(doc, "back") as HTMLButtonElement).disabled = n === first;
     (byId(doc, "next") as HTMLButtonElement).disabled = n === last;
     doc.body.dataset.step = String(n);
@@ -113,6 +130,8 @@ export function refuse(doc: Document, text: string): void {
   words.style.height = "";
   words.textContent = text;
   words.classList.add("refused");
+  const strip = doc.getElementById("strip");
+  if (strip) strip.hidden = true; // no old move's strip over a refusal
   byId(doc, "faces").hidden = true; // the old picture, if any, has no control over it
   // the old pick has no readout or buttons over a refusal (a shell that holds none has nothing to clear)
   const bar = doc.getElementById("pickbar");

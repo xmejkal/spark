@@ -2,6 +2,8 @@
 // envelope's own order (its `problems`, then its `unchecked`, as its keys come, each list in its order). Nothing ranks a
 // problem over an unchecked: the App shows what the envelope holds. The App shows these when a call is an error, never a
 // blank frame. Null when the envelope holds no finding.
+import { SceneError } from "./scene";
+
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const FINDING_KEYS = ["problems", "unchecked"];
@@ -25,4 +27,50 @@ export function findingWords(envelope: unknown): string | null {
 // shows the finding's words and no picture. Any other answer is drawn as before.
 export function isRefusedMove(envelope: unknown): boolean {
   return isObj(envelope) && envelope.op === "edit-layout" && envelope.status !== "ok";
+}
+
+// The marks of a move on the finished board (P1504): edit-layout's `data.preview`, as Python wrote it. A box is [x, y, w, h] and a way a
+// list of [x, y], in the picture's units; `ghost` is the part's own group from the picture before the edit; a tag is Python's word.
+export type Box = [number, number, number, number];
+export type Way = [number, number][];
+export interface PartMark {
+  id: string;
+  tag: string;
+  turned: boolean;
+  before_box: Box | null;
+  after_box: Box | null;
+  ghost: string | null;
+}
+export interface JoinMark {
+  step: number;
+  tag: string;
+  way_before: Way | null;
+  way_after: Way | null;
+}
+export interface Preview {
+  words: string;
+  written: boolean; // the move is kept (a write), not only shown (a dry run)
+  parts: PartMark[];
+  joins: JoinMark[];
+}
+
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const isStr = (v: unknown): v is string => typeof v === "string";
+const okBox = (v: unknown): boolean => v === null || (Array.isArray(v) && v.length === 4 && v.every(isNum));
+const okWay = (v: unknown): boolean => v === null || (Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === 2 && p.every(isNum)));
+const okPartMark = (v: unknown): boolean =>
+  isObj(v) && isStr(v.id) && isStr(v.tag) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr(v.ghost));
+const okJoinMark = (v: unknown): boolean => isObj(v) && Number.isInteger(v.step) && isStr(v.tag) && okWay(v.way_before) && okWay(v.way_after);
+
+// The preview of an edit-layout answer, or null when it has none (a show-layout answer, a refused move, a run with no picture). A preview
+// that does not fit is a SceneError, never guessed.
+export function previewOf(answer: unknown): Preview | null {
+  if (!isObj(answer) || answer.op !== "edit-layout" || !isObj(answer.data)) return null;
+  const found = answer.data.preview;
+  if (found === null || found === undefined) return null;
+  if (!isObj(found) || !isStr(found.words)) throw new SceneError("The preview's words are not text.");
+  if (typeof found.written !== "boolean") throw new SceneError("The preview does not say whether the move is kept.");
+  if (!Array.isArray(found.parts) || !found.parts.every(okPartMark)) throw new SceneError("The preview's parts do not fit.");
+  if (!Array.isArray(found.joins) || !found.joins.every(okJoinMark)) throw new SceneError("The preview's joins do not fit.");
+  return found as unknown as Preview;
 }

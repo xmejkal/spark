@@ -35,12 +35,15 @@ PREVIEW_SAYS = "Reads only: the same run as `%s` with `dry_run` true; nothing is
 #: The App that draws a tool's answer, by TOOL name: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
 #: server edits both and nothing else.
 #: The preview tool is drawn by the same viewer: `sceneOf` takes its `data.scene` (P1575 #2238).
-APP_FOR = {"show-layout": "ui://spark/viewer.html", "edit-layout-preview": "ui://spark/viewer.html"}
+#: A written edit's tool is drawn too (P1504): the viewer opens it on the finished board with what moved marked, as it does a preview. Who may
+#: call the write does not change: its `_meta.ui.visibility` stays ["model"].
+APP_FOR = {"show-layout": "ui://spark/viewer.html", "edit-layout": "ui://spark/viewer.html", "edit-layout-preview": "ui://spark/viewer.html"}
 #: What each App does, as a fact for Claude, by TOOL name. It is appended to the tool's description and put before the
 #: text of a call that the App drew, because Claude reads only those.
 APP_SAYS = {
     "show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps.",
     "edit-layout-preview": "The spark viewer already shows this move to the person, drawn from the plan's own picture as it would stand.",
+    "edit-layout": "The spark viewer already shows this move to the person on the finished board, drawn from the plan's own picture, with what moved marked.",
 }
 APP_URI = APP_FOR["show-layout"]
 APP_MIME = "text/html;profile=mcp-app"
@@ -52,6 +55,8 @@ APP_HTML = CHECKOUT / "screens" / "app" / "viewer.html"
 #: The envelope's `tool` names the frontend that ran the Operation, as the CLI's names its script: `spark-mcp`. The MCP
 #: server's own name, `spark` (`__main__.make_server`, and the key of Claude Desktop's entry), names the product.
 TOOL = "spark-mcp"
+#: The data key of an edit's marks (edit-layout's `preview`, P1504): the App draws it, and Claude's text leaves it out.
+PREVIEW_KEY = "preview"
 
 
 def _privacy_of(project):
@@ -130,7 +135,8 @@ def _scene_of(data):
 
 
 def _without_svg(data):
-    """`data` without its picture, wherever `_scene_of` finds it."""
+    """`data` without its picture, wherever `_scene_of` finds it, and without `preview` (P1504), the marks that only the App draws."""
+    data = {key: value for key, value in data.items() if key != PREVIEW_KEY}
     held = _scene_of(data)
     if held is None:
         return data
@@ -180,7 +186,7 @@ def result_of(name, given):
     held = _scene_of(envelope["data"]) if isinstance(envelope.get("data"), dict) else None
     drawn = (name in APP_FOR and held is not None and isinstance(held.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)
-    drawn = drawn and (envelope["status"] == outcomes.OK or name not in PREVIEW_TOOLS)  # the App shows a refused move's words, not a plan
+    drawn = drawn and (envelope["status"] == outcomes.OK or name not in PREVIEW_TOOLS + PREVIEWED)  # the App shows a refused move's words, not a plan
     app = name in APP_FOR or name in [tool_name(one, True) for one in PREVIEWED]  # the picture goes to the structured envelope only
     claude = _for_claude(envelope, app, served.registry.get(op), {} if given is None else given)
     texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(claude)]
