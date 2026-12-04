@@ -6,8 +6,7 @@ A leaf: it imports nothing of spark but `spark.core.codes`. Each refusal names i
 sentence (no magic strings, P260). A refusal that raises gives its exception a `code`; one that returns a sentence returns
 a Refusal (`spark.core.result`). `check_firmware.py --json` writes the code of each problem and unchecked item, with its fix (P1208). The eight codes it answers with
 are Codes (P853, P935), each holding its meaning and its fix, a str that equals its word, so a reader of the word is unchanged.
-`run_scenario.py --json` writes the code of its refusal or its failure too (P1078). flash_image.py prints the sentence alone,
-and its codes wait in the library for the Operation that comes later.
+`run_scenario.py --json` writes the code of its refusal or its failure too (P1078), and `flash_image.py --json` the code of a refused image (P1419).
 
 Five codes are also board_codes' (NO_SIM_TOML, FIRMWARE_LINE_BAD, NO_IMAGE, LOG_UNREADABLE, TOOL_MISSING), as equal
 literals in two leaves: project_image raises the first four from here, and the bench raises TOOL_MISSING itself (P685). The codes every Operation can write are the core's.

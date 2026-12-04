@@ -374,7 +374,7 @@ class NoSimulationEvidence(ImageEvidence):
     def __init__(self, project, find_tool=None, run=None):
         self.project = Path(project)
         #: a name -> Tool for the image check's MicroPython build, or None for the project's tools list. littlefs is
-        #: asked without the project either way, as flash_image.main asks it; the project-aware lookup is a later card
+        #: asked without the project either way, as flash_image.py asked it before P1419; the project-aware lookup is a later card
         self.find_tool = find_tool
         #: what runs the compile child, as `subprocess.run` does, or None: resolved at the call, as board_engine does (P458)
         self.run = run

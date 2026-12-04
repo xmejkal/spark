@@ -27,6 +27,7 @@ The build calls the simulation project step (`sim_project.py`) as one of its sta
 | Module | Holds |
 |---|---|
 | `firmware/image_builder.py` | the image of MicroPython plus the project's files, moved from `flash_image.py` |
+| `firmware/make_flash_image.py` | `MakeFlashImage`, the Operation `flash-image` over `make_image`; `flash_image.py` is its CLI (P1419) |
 | `firmware/import_probe.py` | imports each firmware module on the computer without `main.py`, moved from `import_firmware.py` |
 | `firmware/project_image.py` | `ProjectImage` and the run logs that tested it, moved as is |
 | `firmware/sim_project.py` | the Wokwi project a design implies: the part mapping, the limits note (`write_limits`), the chips, `wokwi.toml` |

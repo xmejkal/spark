@@ -36,8 +36,8 @@ class JsonEnvelope:
 
 def full_envelope(result, tool, op):
     """The envelope of `result` as a dict, with `notes` and `assumptions` as `[]` when the result has none (P707, P1263):
-    the one envelope a frontend that is not the CLI answers with, and the dict `FullEnvelope` prints. 32 Operations print
-    it with `--json`, and 18 print `JsonEnvelope`'s, which only leaves out the two empty keys. Six print another form:
+    the one envelope a frontend that is not the CLI answers with, and the dict `FullEnvelope` prints. 35 Operations print
+    it with `--json`, and 21 print `JsonEnvelope`'s, which only leaves out the two empty keys. Six print another form:
 
         Operation    | its --json                          | what full_envelope gives a frontend that is not the CLI
         build-board  | FlatJsonLine: data, then next       | data as the line's object, next as the envelope's key

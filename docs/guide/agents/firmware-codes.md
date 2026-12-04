@@ -6,14 +6,14 @@ Decide on a code, never on the English sentence.
 
 Where a code shows today: `check_firmware.py --json` writes `code` on each item of `modules` that was not imported, and on each
 item of `problems` and `unchecked` ([its JSON](json.md#check_firmwarepy)). `run_scenario.py --json` writes `code` on the item of `problems`
-or `unchecked` of a run that failed or was refused ([its envelope](#run_scenariopys-envelope), P1078). `flash_image.py` takes no `--json`, so it prints
-the sentence alone, with the same exit code as before. Its codes wait in the library for a `--json` or an Operation.
+or `unchecked` of a run that failed or was refused ([its envelope](#run_scenariopys-envelope), P1078). `flash_image.py --json` (op `flash-image`) writes `code` on the item of
+`unchecked` of a refused image, and without `--json` it prints the sentence alone on stderr, with the same exit code as before.
 
 | script | codes |
 | --- | --- |
 | `run_scenario.py`, before the paid call | `no_sim_project`, `no_main_py`, `unknown_component_id`, `run_input_unusable`, `firmware_line_bad`, `tool_missing` (littlefs, the simulator or the MicroPython build; it ends with each place spark cannot read, P1071), `interpreter_unusable`, `files_not_written`, `no_token` |
 | `run_scenario.py`, during the run | `simulator_cannot_start`, `simulator_hung` (wokwi-cli outlived its wall clock), `simulator_lost`, `board_silent`, `board_not_started` (all `unchecked`), and `never_ready`, `step_timeout`, `step_failed` (`problems`) |
-| `flash_image.py` | `tool_missing`, `no_interpreter`, `files_not_folder`, `config_not_json`, `interpreter_unusable` (damaged, too large, or not the build for the board's chip), `files_not_written` |
+| `flash_image.py` | `tool_missing`, `no_interpreter`, `files_not_folder`, `config_not_json`, `interpreter_unusable` (damaged, too large, or not the build for the board's chip), `files_not_written`: all in `--json` |
 | `check_firmware.py` | `import_failed`, `import_timeout`, `nothing_to_import`, `no_firmware_folder`, `own_test_failed` (a test failed or raised; its `subject` is its id), `own_tests_not_run` (no count in time, or no test ran: an empty `tests/` or every test skipped): all in `--json` |
 | `check_firmware.py`, the pin names | `pin_map_name_missing`, `pin_map_not_read` ([the pin map](#the-pin-map)): in `--json` |
 | the image a deploy reads | `no_sim_toml`, `firmware_line_bad`, `no_image`, `log_unreadable`: a `DeployError`'s `reason` |

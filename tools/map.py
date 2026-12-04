@@ -155,7 +155,7 @@ class AreaMap:
         lines = ["# Map of the code", "", HEADER, "", "## Commands", "", "| CLI in `scripts/` | Operations |", "|---|---|"]
         lines += ["| `%s` | %s |" % (script, ", ".join("`%s` (`%s`)" % found for found in found_ops)) for script, found_ops in self.clis]
         for area, about, modules in self.areas:
-            lines += ["", "## spark/%s: %s" % (area, about), "", "| Module | What it does | Tests that import it |", "|---|---|---|"]
+            lines += ["", "## spark/%s: %s" % (area, about), "| Module | What it does | Tests that import it |", "|---|---|---|"]
             lines += ["| `%s` | %s | %s |" % (file, about.replace("|", "\\|"), tests_cell(tests))
                       for file, about, tests in modules]
         lines += ["", "## Registries", ""]
