@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Z2qaU19Z//EsykRiZYZ9PyOsRTgBI33qnJYysdv2vnc='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FkPVHp0aCeqrZfWMrNyhBmmvq+1H4tlLSM3dfR8eqh0='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -11,6 +11,7 @@
   /* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
   .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
   #words.refused { color: #b00020; }
+  #strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
   #sheet { background: #ECEAE4; padding: 8px; border-radius: 12px; }
   #sheet svg { max-width: 100%; height: auto; }
   #readout { color: #15181D; font-size: 0.95rem; min-height: 1.4em; margin: 0.5rem 0 0; }
@@ -52,6 +53,7 @@
     <button type="button" data-face="back" aria-pressed="false">Back face</button>
   </div>
 </header>
+<p id="strip" role="status" hidden></p>
 <p id="words" class="words" aria-live="polite" data-unsafe="Not drawn: the picture holds something spark does not draw (a script, a handler, a link or an element outside spark's own pictures).">Waiting for the layout.</p>
 <div id="sheet" data-pick-label="Pick a part"></div>
 <p id="readout" data-label="Picked" aria-live="polite"></p>
@@ -82,11 +84,83 @@ function tellPick(sink, label, words) {
   sink.tell(pickLine(label, words));
 }
 
-// src/envelope.ts
+// src/scene.ts
+var SCHEMA = 1;
+
+class SceneError extends Error {
+  name = "SceneError";
+}
 var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isInt = (v) => Number.isInteger(v);
+var isStr = (v) => typeof v === "string";
+function list(key, v, ok, nullable) {
+  if (v === null && nullable)
+    return null;
+  if (!Array.isArray(v))
+    throw new SceneError(`The scene's ${key} is not a list.`);
+  v.forEach((x, i) => {
+    if (!ok(x))
+      throw new SceneError(`The scene's ${key}[${i}] does not fit schema 1.`);
+  });
+  return v;
+}
+var okHole = (x) => isObj(x) && isStr(x.name) && isStr(x.group) && Array.isArray(x.at) && x.at.length === 2 && x.at.every((n) => typeof n === "number") && (x.taken_by === null || isObj(x.taken_by));
+var okPin = (x) => isObj(x) && isStr(x.pin) && isStr(x.hole) && (x.step === null || isInt(x.step));
+var okPart = (x) => isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) && (x.words === undefined || isStr(x.words));
+var okJoin = (x) => isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
+var okEdit = (x) => isObj(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) && (x.kept === null || typeof x.kept === "boolean");
+var okJoinEdit = (x) => isObj(x) && Array.isArray(x.ends) && (x.ends.length === 1 || x.ends.length === 2) && x.ends.every(isStr) && Array.isArray(x.holes) && x.holes.every(isStr) && (x.kept === null || typeof x.kept === "boolean");
+var okStep = (x) => isObj(x) && isInt(x.number) && isStr(x.words);
+function readScene(value) {
+  if (!isObj(value))
+    throw new SceneError("The scene is not an object.");
+  if (value.schema !== SCHEMA) {
+    throw new SceneError(`The scene has schema ${String(value.schema)}; this viewer reads schema ${SCHEMA} only.`);
+  }
+  const surface = value.surface;
+  if (!isObj(surface) || !isStr(surface.id) || !isStr(surface.kind) || !(surface.record === null || isStr(surface.record))) {
+    throw new SceneError("The scene's surface does not fit schema 1.");
+  }
+  const viewBox = value.view_box;
+  if (viewBox !== null && viewBox !== undefined && !(Array.isArray(viewBox) && viewBox.length === 4 && viewBox.every((n) => typeof n === "number"))) {
+    throw new SceneError("The scene's view_box is not four numbers.");
+  }
+  const svg = value.svg;
+  if (svg !== null && svg !== undefined && !isStr(svg))
+    throw new SceneError("The scene's svg is not text.");
+  return {
+    schema: SCHEMA,
+    surface,
+    surfaces: list("surfaces", value.surfaces, isStr, false),
+    holes: list("holes", value.holes, okHole, true),
+    parts: list("parts", value.parts, okPart, true),
+    joins: list("joins", value.joins, okJoin, true),
+    steps: list("steps", value.steps, okStep, false),
+    edits: list("edits", value.edits, okEdit, false),
+    join_edits: list("join_edits", value.join_edits, okJoinEdit, false),
+    view_box: viewBox ?? null,
+    svg: svg ?? null
+  };
+}
+function sceneOf(answer) {
+  if (!isObj(answer))
+    throw new SceneError("The answer is not an object.");
+  if (answer.op === "edit-layout") {
+    if (!isObj(answer.data) || !isObj(answer.data.scene))
+      throw new SceneError("The edit-layout answer holds no scene to draw.");
+    return readScene(answer.data.scene);
+  }
+  if (answer.op !== "show-layout") {
+    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout or edit-layout.`);
+  }
+  return readScene(answer.data);
+}
+
+// src/envelope.ts
+var isObj2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var FINDING_KEYS = ["problems", "unchecked"];
 function findingWords(envelope) {
-  if (!isObj(envelope))
+  if (!isObj2(envelope))
     return null;
   const lines = [];
   for (const key of Object.keys(envelope).filter((k) => FINDING_KEYS.includes(k))) {
@@ -94,7 +168,7 @@ function findingWords(envelope) {
     if (!Array.isArray(found))
       continue;
     for (const item of found) {
-      if (isObj(item) && typeof item.sentence === "string") {
+      if (isObj2(item) && typeof item.sentence === "string") {
         lines.push(typeof item.fix === "string" ? `${item.sentence} ${item.fix}` : item.sentence);
       }
     }
@@ -103,7 +177,27 @@ function findingWords(envelope) {
 `);
 }
 function isRefusedMove(envelope) {
-  return isObj(envelope) && envelope.op === "edit-layout" && envelope.status !== "ok";
+  return isObj2(envelope) && envelope.op === "edit-layout" && envelope.status !== "ok";
+}
+var isNum = (v) => typeof v === "number" && Number.isFinite(v);
+var isStr2 = (v) => typeof v === "string";
+var okBox = (v) => v === null || Array.isArray(v) && v.length === 4 && v.every(isNum);
+var okWay = (v) => v === null || Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === 2 && p.every(isNum));
+var okPartMark = (v) => isObj2(v) && isStr2(v.id) && isStr2(v.tag) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr2(v.ghost));
+var okJoinMark = (v) => isObj2(v) && Number.isInteger(v.step) && isStr2(v.tag) && okWay(v.way_before) && okWay(v.way_after);
+function previewOf(answer) {
+  if (!isObj2(answer) || answer.op !== "edit-layout" || !isObj2(answer.data))
+    return null;
+  const found = answer.data.preview;
+  if (found === null || found === undefined)
+    return null;
+  if (!isObj2(found) || !isStr2(found.words))
+    throw new SceneError("The preview's words are not text.");
+  if (!Array.isArray(found.parts) || !found.parts.every(okPartMark))
+    throw new SceneError("The preview's parts do not fit.");
+  if (!Array.isArray(found.joins) || !found.joins.every(okJoinMark))
+    throw new SceneError("The preview's joins do not fit.");
+  return found;
 }
 
 // src/mcp_app_bridge.ts
@@ -274,78 +368,6 @@ class McpHostRunner {
   }
 }
 
-// src/scene.ts
-var SCHEMA = 1;
-
-class SceneError extends Error {
-  name = "SceneError";
-}
-var isObj2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var isInt = (v) => Number.isInteger(v);
-var isStr = (v) => typeof v === "string";
-function list(key, v, ok, nullable) {
-  if (v === null && nullable)
-    return null;
-  if (!Array.isArray(v))
-    throw new SceneError(`The scene's ${key} is not a list.`);
-  v.forEach((x, i) => {
-    if (!ok(x))
-      throw new SceneError(`The scene's ${key}[${i}] does not fit schema 1.`);
-  });
-  return v;
-}
-var okHole = (x) => isObj2(x) && isStr(x.name) && isStr(x.group) && Array.isArray(x.at) && x.at.length === 2 && x.at.every((n) => typeof n === "number") && (x.taken_by === null || isObj2(x.taken_by));
-var okPin = (x) => isObj2(x) && isStr(x.pin) && isStr(x.hole) && (x.step === null || isInt(x.step));
-var okPart = (x) => isObj2(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) && (x.words === undefined || isStr(x.words));
-var okJoin = (x) => isObj2(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
-var okEdit = (x) => isObj2(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) && (x.kept === null || typeof x.kept === "boolean");
-var okJoinEdit = (x) => isObj2(x) && Array.isArray(x.ends) && (x.ends.length === 1 || x.ends.length === 2) && x.ends.every(isStr) && Array.isArray(x.holes) && x.holes.every(isStr) && (x.kept === null || typeof x.kept === "boolean");
-var okStep = (x) => isObj2(x) && isInt(x.number) && isStr(x.words);
-function readScene(value) {
-  if (!isObj2(value))
-    throw new SceneError("The scene is not an object.");
-  if (value.schema !== SCHEMA) {
-    throw new SceneError(`The scene has schema ${String(value.schema)}; this viewer reads schema ${SCHEMA} only.`);
-  }
-  const surface = value.surface;
-  if (!isObj2(surface) || !isStr(surface.id) || !isStr(surface.kind) || !(surface.record === null || isStr(surface.record))) {
-    throw new SceneError("The scene's surface does not fit schema 1.");
-  }
-  const viewBox = value.view_box;
-  if (viewBox !== null && viewBox !== undefined && !(Array.isArray(viewBox) && viewBox.length === 4 && viewBox.every((n) => typeof n === "number"))) {
-    throw new SceneError("The scene's view_box is not four numbers.");
-  }
-  const svg = value.svg;
-  if (svg !== null && svg !== undefined && !isStr(svg))
-    throw new SceneError("The scene's svg is not text.");
-  return {
-    schema: SCHEMA,
-    surface,
-    surfaces: list("surfaces", value.surfaces, isStr, false),
-    holes: list("holes", value.holes, okHole, true),
-    parts: list("parts", value.parts, okPart, true),
-    joins: list("joins", value.joins, okJoin, true),
-    steps: list("steps", value.steps, okStep, false),
-    edits: list("edits", value.edits, okEdit, false),
-    join_edits: list("join_edits", value.join_edits, okJoinEdit, false),
-    view_box: viewBox ?? null,
-    svg: svg ?? null
-  };
-}
-function sceneOf(answer) {
-  if (!isObj2(answer))
-    throw new SceneError("The answer is not an object.");
-  if (answer.op === "edit-layout") {
-    if (!isObj2(answer.data) || !isObj2(answer.data.scene))
-      throw new SceneError("The edit-layout answer holds no scene to draw.");
-    return readScene(answer.data.scene);
-  }
-  if (answer.op !== "show-layout") {
-    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout or edit-layout.`);
-  }
-  return readScene(answer.data);
-}
-
 // src/faces.ts
 var fourNumbers = (box) => {
   const parts = (box ?? "").trim().split(/\s+/).map(Number);
@@ -423,6 +445,12 @@ function firstStep(scene) {
 }
 function lastStep(scene) {
   return numbers(scene).at(-1) ?? null;
+}
+function openingStep(scene, preview) {
+  return preview ? lastStep(scene) : firstStep(scene);
+}
+function marksShown(n, last) {
+  return n === last;
 }
 function stepFrom(scene, n, d) {
   const all = numbers(scene);
@@ -760,6 +788,92 @@ function show(mounted, scene, n) {
   }
 }
 
+// src/preview_marks.ts
+var OLD = "#5B6270";
+var NEW = "#0F766E";
+var JUMPER = "#B45309";
+var INK = "#15181D";
+var GHOST_OPACITY = "0.35";
+var TINT = "0.15";
+var JUMPER_WIDTH = 4;
+var CASING_WIDTH = 7;
+var num = (n) => String(Math.round(n * 10) / 10);
+var boxAttrs = (b) => ({ x: num(b[0]), y: num(b[1]), width: num(b[2]), height: num(b[3]), rx: "2" });
+var pathOf = (way) => way.map(([x, y], i) => `${i === 0 ? "M" : "L"}${num(x)} ${num(y)}`).join(" ");
+var tag = (text, x, y) => ({
+  name: "text",
+  text,
+  attrs: { x: num(x), y: num(y), "font-size": "9", "font-weight": "700", fill: INK, stroke: "#FFFFFF", "stroke-width": "3", "paint-order": "stroke", "text-anchor": "start" }
+});
+var line = (way, attrs) => ({
+  name: "path",
+  attrs: { d: pathOf(way), fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", ...attrs }
+});
+function partMarks(part) {
+  const out = [];
+  if (part.before_box) {
+    const old = [{ name: "rect", attrs: { ...boxAttrs(part.before_box), fill: "none", stroke: OLD, "stroke-width": "1.5", "stroke-dasharray": "4 3" } }];
+    if (part.ghost)
+      old.push({ name: "g", attrs: { class: "ghost", opacity: GHOST_OPACITY }, markup: part.ghost });
+    out.push({ name: "g", attrs: { class: "old-place" }, children: old });
+  }
+  if (part.after_box) {
+    out.push({ name: "rect", attrs: { ...boxAttrs(part.after_box), class: "new-place", fill: NEW, "fill-opacity": TINT, stroke: NEW, "stroke-width": "1.5" } });
+    out.push(tag(part.tag, part.after_box[0], part.after_box[1] - 3));
+  }
+  return out;
+}
+function middle(way) {
+  const i = Math.floor(way.length / 2);
+  const [a, b] = way.length === 1 ? [way[0], way[0]] : [way[i - 1], way[i]];
+  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+}
+function joinMarks(join) {
+  const out = [];
+  if (join.way_before && join.way_before.length > 1) {
+    out.push(line(join.way_before, { class: "old-way", stroke: OLD, "stroke-width": String(JUMPER_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
+  }
+  if (join.way_after && join.way_after.length > 1) {
+    out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
+    out.push(line(join.way_after, { class: "new-way", stroke: JUMPER, "stroke-width": String(JUMPER_WIDTH) }));
+    const [x, y] = middle(join.way_after);
+    out.push(tag(join.tag, x + 4, y - 4));
+  }
+  return out;
+}
+function marksOf(preview) {
+  return [...preview.parts.flatMap(partMarks), ...preview.joins.flatMap(joinMarks)];
+}
+function build(doc, mark, unsafeWords) {
+  const el = doc.createElementNS(SVG_NAMESPACE, mark.name);
+  for (const [name, value] of Object.entries(mark.attrs))
+    el.setAttribute(name, value);
+  if (mark.text !== undefined)
+    el.textContent = mark.text;
+  if (mark.markup !== undefined) {
+    const parsed = new DOMParser().parseFromString(`<svg xmlns="${SVG_NAMESPACE}">${mark.markup}</svg>`, "image/svg+xml");
+    if (parsed.getElementsByTagName("parsererror").length > 0)
+      throw new SceneError(unsafeWords);
+    for (const child of Array.from(parsed.documentElement.children))
+      el.appendChild(doc.importNode(child, true));
+  }
+  for (const child of mark.children ?? [])
+    el.appendChild(build(doc, child, unsafeWords));
+  return el;
+}
+function drawMarks(svg, preview, unsafeWords) {
+  const doc = svg.ownerDocument;
+  const group = doc.createElementNS(SVG_NAMESPACE, "g");
+  group.setAttribute("class", "preview-marks");
+  group.style.pointerEvents = "none";
+  for (const mark of marksOf(preview))
+    group.appendChild(build(doc, mark, unsafeWords));
+  if (unsafeIn(group))
+    throw new SceneError(unsafeWords);
+  svg.appendChild(group);
+  return group;
+}
+
 // src/words_box.ts
 function tallest(heights) {
   return heights.reduce((a, b) => Math.max(a, b), 0);
@@ -805,14 +919,20 @@ function fitWords(doc, words, scene) {
   if (Observer)
     new Observer(fit).observe(words);
 }
-function open(scene, doc, host = {}) {
+function open(scene, doc, host = {}, preview = null) {
   const words = byId(doc, "words");
   const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe);
   const first = firstStep(scene);
   if (first === null)
     throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;
-  let n = first;
+  const marks = preview ? drawMarks(mounted.svg, preview, words.dataset.unsafe ?? "") : null;
+  const strip = doc.getElementById("strip");
+  if (strip) {
+    strip.textContent = preview ? preview.words : "";
+    strip.hidden = preview === null;
+  }
+  let n = openingStep(scene, preview !== null) ?? first;
   words.classList.remove("refused");
   const control = byId(doc, "faces");
   wireFaces(control, [...control.querySelectorAll("button")], mounted);
@@ -841,6 +961,8 @@ function open(scene, doc, host = {}) {
   control.onclick = () => picker.refresh();
   function render() {
     show(mounted, scene, n);
+    if (marks)
+      marks.style.display = marksShown(n, last) ? "" : "none";
     picker.refresh();
     words.textContent = wordsAt(scene, n);
     byId(doc, "step").textContent = stepLine(n, last);
@@ -870,6 +992,9 @@ function refuse(doc, text) {
   words.style.height = "";
   words.textContent = text;
   words.classList.add("refused");
+  const strip = doc.getElementById("strip");
+  if (strip)
+    strip.hidden = true;
   byId(doc, "faces").hidden = true;
   const bar = doc.getElementById("pickbar");
   if (bar)
@@ -897,7 +1022,7 @@ bridge.onToolResult((result) => {
     else if (isRefusedMove(envelope))
       refuse(document, findingWords(envelope) ?? "The move was refused and gave no finding.");
     else
-      open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text), runner });
+      open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text), runner }, previewOf(envelope));
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
   }

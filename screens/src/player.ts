@@ -19,6 +19,16 @@ export function lastStep(scene: Scene): number | null {
   return numbers(scene).at(-1) ?? null;
 }
 
+// The step a walk opens on (P1504): a move's preview opens on the last, the finished board; any other scene on its first.
+export function openingStep(scene: Scene, preview: boolean): number | null {
+  return preview ? lastStep(scene) : firstStep(scene);
+}
+
+// Whether a preview's marks show at step n of a walk that ends on `last`: on the last step only, never on the steps that Back walks to.
+export function marksShown(n: number, last: number): boolean {
+  return n === last;
+}
+
 // The step d steps away from n, kept inside the scene's steps.
 export function stepFrom(scene: Scene, n: number, d: number): number {
   const all = numbers(scene);

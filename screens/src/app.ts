@@ -4,7 +4,7 @@
 // Claude a pick of a part (ui/update-model-context, through a ContextSink), and nothing else unless the person presses
 // Tell Claude; Claude reads the text of the answer.
 import { HostContextSink } from "./context_sink";
-import { findingWords, isRefusedMove } from "./envelope";
+import { findingWords, isRefusedMove, previewOf } from "./envelope";
 import { McpAppBridge } from "./mcp_app_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { sceneOf } from "./scene";
@@ -25,7 +25,7 @@ bridge.onToolResult((result) => {
   try {
     if (result.isError) refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
     else if (isRefusedMove(envelope)) refuse(document, findingWords(envelope) ?? "The move was refused and gave no finding.");
-    else open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text), runner });
+    else open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text), runner }, previewOf(envelope));
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
   }
