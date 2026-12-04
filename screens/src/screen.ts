@@ -63,6 +63,14 @@ export function showPreview(doc: Document, marks: { style: { display: string } }
   byId(doc, "step").textContent = stepLine(n, last, unkept);
 }
 
+// The board's title (P1545) at the top row's left; no title hides the h1 (a perfboard's comes with its own card).
+export function showTitle(doc: Document, title: string | null): void {
+  const h1 = doc.getElementById("title"); // a shell with no title shows none
+  if (!h1) return;
+  h1.textContent = h1.title = title ?? "";
+  h1.hidden = title === null;
+}
+
 // Draw `scene` in the shell and open on its first step, or, with the `preview` of a move (P1504, a scene fact, never a host's), on its last: the
 // finished board, with the marks and the strip of Python's words over it, on that step only (Back walks: the earlier steps show no marks, but an unkept move keeps its strip and its Preview line).
 // A redraw (P1579) opens on `stay`, the step the person was at, when the new scene still holds it. Returns the step the walk is at now.
@@ -75,6 +83,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const oldStep = doc.getElementById("step");
   if (oldStep) oldStep.textContent = "";
   const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe); // the refusal's words are the shell's own
+  showTitle(doc, scene.surface.title);
   const first = firstStep(scene);
   if (first === null) throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;

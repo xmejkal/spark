@@ -111,7 +111,7 @@ class TheSceneTest(unittest.TestCase):
     def test_the_default_answer_has_the_keys_of_schema_1_and_no_svg(self):
         self.assertEqual(list(self.taken), ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps"])
         self.assertEqual((self.taken["schema"], self.taken["surface"], self.taken["surfaces"]),
-                         (1, {"id": "breadboard", "kind": "breadboard", "record": None}, []))
+                         (1, {"id": "breadboard", "kind": "breadboard", "record": None, "title": "Breadboard"}, []))
 
     def test_the_svg_answer_adds_the_view_box_and_the_picture(self):
         # P1237 L3 (D15): `edits` is a key the top adds to the kind's scene (show_layout.plan_and_scene), and L4 adds `join_edits`;

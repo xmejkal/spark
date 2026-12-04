@@ -25,6 +25,9 @@
   #pickbar button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
   [hidden] { display: none; }
   #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
+  #heading { max-width: 300px; }
+  #top h1 { margin: 0; font: 600 15px system-ui, sans-serif; color: #15181D; line-height: 1.3; max-height: 2.6em; overflow: hidden; }
+  #top h1[hidden] { display: none; }
   #top #step { margin: 0; }
   #faces { display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; }
   #faces[hidden] { display: none; }
@@ -46,7 +49,10 @@
 <body>
 <p class="label">The viewer's dev shell, for the Chrome check only</p>
 <header id="top">
-  <p id="step"></p>
+  <div id="heading">
+    <h1 id="title" hidden></h1>
+    <p id="step"></p>
+  </div>
   <div id="faces" role="group" aria-label="Faces" hidden>
     <button type="button" data-face="" aria-pressed="true">Both faces</button>
     <button type="button" data-face="front" aria-pressed="false">Front face</button>
