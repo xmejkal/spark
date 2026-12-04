@@ -77,6 +77,17 @@ for (const name of ["app.html", "page.html"]) {
     expect(html.indexOf('id="sheet"')).toBeLessThan(html.indexOf('id="readout"'));
     expect(html.indexOf('id="readout"')).toBeLessThan(html.indexOf('id="back"'));
   });
+  // P1592: the action row, only in the App's shell (the dev page has no runner): one quiet toggle, its two context lines are the shell's data.
+  if (name === "app.html") {
+    test(`${name}: the action row, hidden, holds the kept-board toggle with its two context lines; it sits after the pickbar and before Back and Next`, () => {
+      expect(html).toMatch(/<div id="moves" hidden>\s*<button id="kept" type="button" aria-pressed="false" data-told-kept="[^"]+" data-told-move="[^"]+">Show the kept board<\/button>\s*<\/div>/);
+      expect(html.indexOf('id="pickbar"')).toBeLessThan(html.indexOf('id="moves"'));
+      expect(html.indexOf('id="moves"')).toBeLessThan(html.indexOf('id="back"'));
+      expect(html).toMatch(/body:has\(#moves\[data-board="kept"\]\) #strip\[hidden\] \{ display: block; visibility: hidden; \}/);
+      expect(html).toMatch(/#moves\[hidden\] \{ display: none; \}/);
+      expect(html).toMatch(/#kept\[aria-pressed="true"\][^{]*\{[^}]*background: #EEF0F3;[^}]*border-color: #15181D/);
+    });
+  }
   test(`${name}: Tell Claude and Copy follow the readout, hidden until a pick, and the failure's words are the button's own`, () => {
     expect(html).toMatch(/<div id="pickbar" hidden>\s*<button id="tell" type="button" data-failed="Not sent, use Copy">Tell Claude<\/button>\s*<button id="copy" type="button">Copy<\/button>\s*<span id="told" role="status"><\/span>\s*<\/div>/);
     expect(html.indexOf('id="readout"')).toBeLessThan(html.indexOf('id="pickbar"'));

@@ -2,10 +2,13 @@
 // scene, and says to the revalidator what is on screen. Only a show-layout scene is tracked, never a move's preview or a written edit; a
 // revalidated redraw stays on the step the person is at and does not clear Claude's pick (telling Claude of a redraw is P1578's); `connectApp`
 // hands the host's tool-result to `draw` and the call's arguments to the revalidator. The seams (open, refuse) are injected for a test.
+import { contextLine } from "./context_sink";
 import { findingWords, isRefusedMove, previewOf } from "./envelope";
+import type { Preview } from "./envelope";
 import type { ToolResult } from "./mcp_app_bridge";
 import type { Tracker } from "./revalidator";
 import { sceneOf } from "./scene";
+import type { Scene } from "./scene";
 import type { Host, open as openScene, refuse as refuseScene } from "./screen";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -18,25 +21,112 @@ export interface AppDrawerDeps {
   refuse: typeof refuseScene;
   tell: (text: string) => void; // the pick of the old picture is gone: Claude's context keeps none
   afterDraw: () => void; // the frame's size
+  kept?: HTMLElement | null; // the kept-board toggle (P1592); the dev page has none
 }
+
+// The call that shows the kept board: the tool input's project and the move's own surface (never a default: a perfboard's preview
+// would show the breadboard). Null when either is missing.
+export function keptCall(args: Record<string, unknown>, envelope: unknown): { project: string; surface: string } | null {
+  const data = isObject(envelope) && isObject(envelope.data) ? envelope.data : null;
+  const surface = data !== null && isObject(data.edit) ? data.edit.surface : null;
+  return typeof args.project === "string" && typeof surface === "string" ? { project: args.project, surface } : null;
+}
+
+// The switch shows on a move that is not kept yet, when the host can run a tool; the call is built when it is pressed.
+// The sheet keeps the height the move's picture had while the kept board shows (its view box may be shorter), so the toggle stays under the pointer.
+export const sheetHold = (height: number, kept: boolean): string => (kept ? `${height}px` : "");
+
+export const keptShown = (envelope: unknown, available: boolean): boolean => available && previewOf(envelope)?.written === false;
+
+const NO_FINDING = "The call failed and gave no finding.";
 
 export class AppDrawer {
   private drawn = false;
   private stepNow: () => number = () => 1; // the step the open walk is at
+  private epoch = 0; // each draw and each press rises it: an answer of an older one is dropped
+  private args: Record<string, unknown> = {};
+  private held: { envelope: unknown; scene: Scene; preview: Preview | null } | null = null; // the moved board, for the press back
+  private keptOn = false;
+  private board = ""; // the shell's line of which board shows
 
   constructor(private d: AppDrawerDeps) {}
+
+  // The host's tool input, for the kept board's call.
+  use(args: Record<string, unknown>): void {
+    this.args = args;
+  }
+
+  // The host the walk gets: its sink tells the board line with each pick line.
+  private host(): Host {
+    const sink = this.d.host.sink;
+    return sink ? { ...this.d.host, sink: { tell: (text) => sink.tell(contextLine(this.board, text)) } } : this.d.host;
+  }
+
+  // The switch's press: the kept board is show-layout's scene as it is (no marks); the press back draws the held moved scene, no run.
+  async switchBoard(): Promise<void> {
+    const { kept } = this.d;
+    const runner = this.d.host.runner;
+    if (!kept || !runner || !this.held) return;
+    const sheet = kept.ownerDocument?.getElementById("sheet");
+    const to = !this.keptOn;
+    const epoch = ++this.epoch;
+    try {
+      if (to) {
+        const call = keptCall(this.args, this.held.envelope);
+        const ran = call === null ? null : await runner.run("show-layout", call);
+        if (epoch !== this.epoch) return;
+        if (ran === null || !ran.ok) return this.d.refuse(this.d.doc, (ran?.ok === false ? ran.finding : null) ?? NO_FINDING);
+        this.board = kept.dataset.toldKept ?? "";
+        if (sheet) sheet.style.minHeight = sheetHold(sheet.offsetHeight, true);
+        this.stepNow = this.d.open(sceneOf(ran.structured), this.d.doc, this.host(), null, this.stepNow());
+      } else {
+        this.board = kept.dataset.toldMove ?? "";
+        if (sheet) sheet.style.minHeight = sheetHold(0, false);
+        this.stepNow = this.d.open(this.held.scene, this.d.doc, this.host(), this.held.preview, this.stepNow(), true);
+      }
+      // the kept board has no strip: it keeps the move's strip space (hidden, not gone) so the row stays under the pointer
+      const strip = kept.ownerDocument?.getElementById("strip");
+      if (strip) strip.textContent = this.held.preview?.words ?? "";
+      if (kept.parentElement) kept.parentElement.dataset.board = to ? "kept" : "";
+      this.keptOn = to;
+      kept.setAttribute("aria-pressed", String(to));
+      this.d.host.sink?.tell(this.board); // the open cleared the pick
+    } catch (e) {
+      this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
+    }
+    this.d.afterDraw();
+  }
 
   draw(result: ToolResult, revalidated = false): void {
     if (this.drawn && !revalidated) this.d.tell("");
     this.drawn = true;
+    this.epoch++;
+    this.keptOn = false;
+    this.board = "";
+    this.held = null;
     const envelope = result.structuredContent;
+    const kept = this.d.kept;
+    if (kept) {
+      kept.setAttribute("aria-pressed", "false");
+      if (kept.parentElement) {
+        kept.parentElement.hidden = true;
+        kept.parentElement.dataset.board = "";
+      }
+      const sheet = kept.ownerDocument?.getElementById("sheet");
+      if (sheet) sheet.style.minHeight = sheetHold(0, false);
+    }
     this.d.revalidator.untrack(); // a preview, a written edit or a refusal is asked for nothing
     try {
-      if (result.isError) this.d.refuse(this.d.doc, findingWords(envelope) ?? "The call failed and gave no finding.");
+      if (result.isError) this.d.refuse(this.d.doc, findingWords(envelope) ?? NO_FINDING);
       else if (isRefusedMove(envelope)) this.d.refuse(this.d.doc, findingWords(envelope) ?? "The move was refused and gave no finding.");
       else {
         const scene = sceneOf(envelope);
-        this.stepNow = this.d.open(scene, this.d.doc, this.d.host, previewOf(envelope), revalidated ? this.stepNow() : null);
+        const preview = previewOf(envelope);
+        this.stepNow = this.d.open(scene, this.d.doc, this.host(), preview, revalidated ? this.stepNow() : null);
+        if (kept && keptShown(envelope, !!this.d.host.runner?.available())) {
+          this.held = { envelope, scene, preview };
+          if (kept.parentElement) kept.parentElement.hidden = false;
+        }
         if (isObject(envelope) && envelope.op === "show-layout") this.d.revalidator.track(scene.fingerprint);
       }
     } catch (e) {
@@ -58,6 +148,9 @@ export interface AppBridge {
 }
 
 export function connectApp(bridge: AppBridge, drawer: AppDrawer, revalidator: { use(args: Record<string, unknown>): void }): void {
-  bridge.onToolInput((args) => revalidator.use(args));
+  bridge.onToolInput((args) => {
+    revalidator.use(args);
+    drawer.use(args);
+  });
   bridge.onToolResult((result) => drawer.draw(result, false));
 }

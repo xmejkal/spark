@@ -12,7 +12,7 @@
   .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
   #words.refused { color: #b00020; }
   #strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
-  #sheet { background: #ECEAE4; padding: 8px; border-radius: 12px; }
+  #sheet { box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
   #sheet svg { max-width: 100%; height: auto; }
   #readout { color: #15181D; font-size: 0.95rem; min-height: 1.4em; margin: 0.5rem 0 0; }
   #sheet g[role="radio"] { cursor: pointer; outline: none; }
@@ -25,6 +25,13 @@
   #pickbar button:hover { background: #F6F5F1; }
   #pickbar button:active { background: #ECEAE4; }
   #pickbar button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+  body:has(#moves[data-board="kept"]) #strip[hidden] { display: block; visibility: hidden; }
+  #moves { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }
+  #moves[hidden] { display: none; }
+  #kept { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  #kept:hover { background: #F6F5F1; }
+  #kept[aria-pressed="true"], #kept[aria-pressed="true"]:hover { background: #EEF0F3; border-color: #15181D; }
+  #kept:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
   #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
   #heading { max-width: 300px; }
   #top h1 { margin: 0; font: 600 15px system-ui, sans-serif; color: #15181D; line-height: 1.3; max-height: 2.6em; overflow: hidden; }
@@ -67,6 +74,9 @@
   <button id="tell" type="button" data-failed="Not sent, use Copy">Tell Claude</button>
   <button id="copy" type="button">Copy</button>
   <span id="told" role="status"></span>
+</div>
+<div id="moves" hidden>
+  <button id="kept" type="button" aria-pressed="false" data-told-kept="The viewer shows the kept board, without the move." data-told-move="The viewer shows the move. Nothing is kept yet.">Show the kept board</button>
 </div>
 <nav>
   <button id="back" type="button">Back</button>

@@ -44,8 +44,8 @@ export function fitWords(doc: Document, words: HTMLElement, scene: Scene): void 
 }
 
 // What a host gives the walk: a sink that hears each pick, and the way Tell Claude sends a message. The dev page has no host, so
-// it gives none: no pick is told, and the Tell Claude button hides. `runner` runs an Operation of spark (P1575); no button reads it
-// until P1577, and where it is not available() a button falls back to Tell Claude, which needs no server tool.
+// it gives none: no pick is told, and the Tell Claude button hides. `runner` runs an Operation of spark (P1575); the kept-board toggle (P1592) reads it,
+// and P1577's buttons will; where it is not available() a button falls back to Tell Claude, which needs no server tool.
 export interface Host {
   sink?: ContextSink;
   send?: (text: string) => Promise<boolean>;
@@ -76,7 +76,7 @@ export function showTitle(doc: Document, title: string | null): void {
 // finished board, with the marks and the strip of Python's words over it, on that step only (Back walks: the earlier steps show no marks, but an unkept move keeps its strip and its Preview line).
 // A redraw (P1579) opens on `stay`, the step the person was at, when the new scene still holds it. Returns the step the walk is at now.
 // Throws a SceneError when the scene cannot be drawn.
-export function open(scene: Scene, doc: Document, host: Host = {}, preview: Preview | null = null, stay: number | null = null): () => number {
+export function open(scene: Scene, doc: Document, host: Host = {}, preview: Preview | null = null, stay: number | null = null, keep = false): () => number {
   const words = byId(doc, "words");
   // a draw that throws below (an unsafe picture, bad marks) has no old label or strip to refuse over: refuse reads the step line (P1595)
   const oldStrip = doc.getElementById("strip");
@@ -91,7 +91,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const marks = preview ? drawMarks(mounted.svg, preview, words.dataset.unsafe ?? "", mounted.parts) : null;
   const strip = doc.getElementById("strip"); // a shell with no strip shows the marks only
   if (strip) strip.textContent = preview ? preview.words : ""; // render() shows it where the marks show
-  let n = openingStep(scene, preview !== null, stay) ?? first;
+  let n = openingStep(scene, preview !== null, stay, keep) ?? first;
   words.classList.remove("refused");
   const control = byId(doc, "faces");
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted);
