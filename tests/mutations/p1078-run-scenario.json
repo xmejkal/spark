@@ -110,7 +110,7 @@
  {
   "file": "scripts/spark/records/tool_finder.py",
   "name": "P1078: the shared builder finds no tool (test_firmware_scenario.TheOperationTest.test_the_bench_s_world_and_the_firmware_world_find_the_same_tool)",
-  "find": "    return build_outside_world(effects, reporter, find_tool=ToolFinder(project).find, **slots)",
+  "find": "    return build_outside_world(effects, reporter, find_tool=ToolFinder(project if project is not None else board_records.project_here()).find, **slots)",
   "replace": "    return build_outside_world(effects, reporter, **slots)"
  }
 ]

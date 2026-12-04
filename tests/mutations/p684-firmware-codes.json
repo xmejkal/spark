@@ -30,16 +30,16 @@
   "replace": "    code = firmware_codes.TOOL_MISSING\n"
  },
  {
-  "file": "scripts/flash_image.py",
+  "file": "scripts/spark/firmware/make_flash_image.py",
   "name": "the refusal's line prints its code instead of its sentence",
-  "find": "print(\"flash_image.py: %s\" % refusal, file=sys.stderr)",
-  "replace": "print(\"flash_image.py: %s\" % refusal.code, file=sys.stderr)"
+  "find": "diagnostics=[PastedLine(REFUSED_LINE % refusal)]",
+  "replace": "diagnostics=[PastedLine(REFUSED_LINE % refusal.code)]"
  },
  {
-  "file": "scripts/flash_image.py",
-  "name": "a refusal exits 1, not 2",
-  "find": "        print(\"flash_image.py: %s\" % refusal, file=sys.stderr)\n        return EXIT_COULD_NOT_RUN\n",
-  "replace": "        print(\"flash_image.py: %s\" % refusal, file=sys.stderr)\n        return 1\n"
+  "file": "scripts/spark/firmware/make_flash_image.py",
+  "name": "a refusal is a problem, so it exits 1, not 2",
+  "find": "[Finding.of(COULD_NOT_RUN, None, refusal.code",
+  "replace": "[Finding.of(\"problems\", None, refusal.code"
  },
  {
   "file": "scripts/spark/core/result.py",

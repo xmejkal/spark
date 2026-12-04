@@ -86,7 +86,7 @@
  {
   "file": "scripts/spark/records/tool_finder.py",
   "name": "the project's finder drops the project",
-  "find": "find_tool=ToolFinder(project).find, **slots)",
+  "find": "find_tool=ToolFinder(project if project is not None else board_records.project_here()).find, **slots)",
   "replace": "find_tool=ToolFinder().find, **slots)"
  },
  {

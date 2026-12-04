@@ -18,9 +18,9 @@
   "replace": "default_without_toml=True)"
  },
  {
-  "file": "scripts/flash_image.py",
+  "file": "scripts/spark/firmware/image_builder.py",
   "name": "P1001: the image's folder is not made (test_flash_image)",
-  "find": "    args.output.parent.mkdir(parents=True, exist_ok=True)",
-  "replace": "    pass"
+  "find": "        Path(path).parent.mkdir(parents=True, exist_ok=True)",
+  "replace": "        pass"
  }
 ]
