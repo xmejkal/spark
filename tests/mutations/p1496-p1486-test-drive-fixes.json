@@ -1,0 +1,98 @@
+[
+ {
+  "file": "scripts/spark/breadboard/place_rules.py",
+  "name": "P1486: the turns keep their order, the follower takes the side first fit finds (test_breadboard_layout.FollowerSideTest)",
+  "find": "key=lambda turn: far_x(turn) <= 0)",
+  "replace": "key=lambda turn: 0)"
+ },
+ {
+  "file": "scripts/spark/breadboard/place_rules.py",
+  "name": "P1486: the far leg to the left is tried first (test_breadboard_layout.FollowerSideTest)",
+  "find": "key=lambda turn: far_x(turn) <= 0)",
+  "replace": "key=lambda turn: far_x(turn) > 0)"
+ },
+ {
+  "file": "scripts/spark/breadboard/place_rules.py",
+  "name": "P1486: the turns that stand the part come before the flat ones (test_breadboard_layout.FollowerSideTest)",
+  "find": "    return tuple(flat + standing)",
+  "replace": "    return tuple(standing + flat)"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1486: a part with no pinned pin is reordered too (test_golden_breadboard, test_breadboard_layout)",
+  "find": "self.TURNS_DEGREES) if pinned else self.TURNS_DEGREES  # P1486",
+  "replace": "self.TURNS_DEGREES) if True else self.TURNS_DEGREES  # P1486"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1496: the tell has no second sentence (test_edit_layout.TheTellNamesWhatMovedTest)",
+  "find": "    also = also_moved(edit, changed, join_noun)\n",
+  "replace": "    also = \"\"\n"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1496: the written tell says moves, not moved (test_edit_layout.TheTellNamesWhatMovedTest)",
+  "find": "(words.ALSO_MOVED if written else words.ALSO_MOVES)",
+  "replace": "words.ALSO_MOVES"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1496: the edit's own part is named as moved too (test_edit_layout.TheTellNamesWhatMovedTest)",
+  "find": "if one[\"id\"] != edit[\"part\"]]",
+  "replace": "if True]"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1496: a join with its first end on the edited part is counted (test_edit_layout.TheTellNamesWhatMovedTest)",
+  "find": "and not one[\"ends\"][0].startswith(mine) and not",
+  "replace": "and True and not"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1496: a join with its last end on the edited part is counted (test_edit_layout.TheTellNamesWhatMovedTest)",
+  "find": "and not one[\"ends\"][-1].startswith(mine)\n",
+  "replace": "\n"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1496: the edited join is counted among the others (test_edit_layout.TheTellNamesWhatMovedTest)",
+  "find": "(edit[\"join\"] is None or set(one[\"ends\"]) != set(edit[\"join\"]))",
+  "replace": "True"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1496: the names stop one too late (test_edit_layout.TheTellNamesWhatMovedTest)",
+  "find": "MOST_NAMED = 6",
+  "replace": "MOST_NAMED = 7"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1496: the 'more' count starts at the cut, not after it (test_edit_layout.TheTellNamesWhatMovedTest)",
+  "find": "if len(names) > MOST_NAMED else [])",
+  "replace": "if len(names) >= MOST_NAMED else [])"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1496: clearing every part and join names what moves (test_edit_layout.TheTellNamesWhatMovedTest)",
+  "find": "    if edit[\"clear\"] and edit[\"part\"] is None and edit[\"join\"] is None:\n        return \"\"",
+  "replace": "    if False:\n        return \"\""
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1496: one join is counted as joins (test_edit_layout.TheTellNamesWhatMovedTest)",
+  "find": "\"\" if len(joins) == 1 else \"s\"",
+  "replace": "\"s\""
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1496: a re-routed wire with the same holes is counted, so --svg changes the tell (test_edit_layout.TheTellNamesWhatMovedTest)",
+  "find": "one[\"moved\"] == HOLES and not",
+  "replace": "not"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1496: the tell says join, not the surface's word for it (test_edit_layout.TheTellNamesWhatMovedTest)",
+  "find": "\"%d %s%s\" % (len(joins), join_noun,",
+  "replace": "\"%d %s%s\" % (len(joins), \"join\","
+ }
+]
