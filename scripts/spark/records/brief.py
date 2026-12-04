@@ -2,6 +2,7 @@
 The project's brief: what `.spark/project.json` says, read on each call.
 
     goal     what the person wants, in their words (a string), or None when the brief does not say (P777)
+    name     what the person calls the project (a string), or None when the brief does not say (P1616)
     must     lines the design must meet (strings; anything else is dropped)
     prefer   vendors to research in, lower-cased, or None when the brief does not say
     sellers  where the person buys, lower-cased, or None when the brief does not say
@@ -37,6 +38,7 @@ class Brief:
     must: tuple = ()
     prefer: tuple = None
     goal: str = None
+    name: str = None
     sellers: tuple = None
     problem: str = None
 
@@ -57,6 +59,7 @@ class Brief:
         must, goal = data.get("must"), data.get("goal")
         return cls(
             goal=goal if isinstance(goal, str) else None,
+            name=data["name"] if isinstance(data.get("name"), str) else None,
             must=tuple(each for each in must if isinstance(each, str)) if isinstance(must, list) else (),
             prefer=_names(data.get("prefer")),
             sellers=_names(data.get("sellers")),

@@ -18,12 +18,15 @@ from spark.build import ai_files, build_codes, ignore_list
 from spark.build.project_setup import (NOTHING_TO_DO, PROJECT_TEMPLATE, answers_in, board_differs, boards_offered, design_in,
                                        find_circuit, nets_in, package_file, rules_for, unanswered_fields, why_board_refused,
                                        why_project_refused, write, write_brief)
+from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
+from spark.core.replies import EITHER, VALUE, Question, RepliesStore, needs_reply_findings
 from spark.core.privacy import PastedLine
 from spark.core.result import Finding, NextStep, OperationResult, Refusal
 from spark.design import footprint_emitter
 from spark.records import store
+from spark.records.brief import Brief
 from spark.records.paths_privacy import paths_privacy
 from spark.sourcing import record_home
 
@@ -36,11 +39,20 @@ DETAILS = ("It is refused, with nothing written, when boards/active.json cannot 
 BOARD_HELP = ("board id to write in boards/active.json, the selection. When requirements.json names a board, that board "
               "wins (D35), and init says so. Omit it to see what is available")
 #: The --answers help. The commit and its way back are P1027's, slice 2.
-ANSWERS_HELP = ("a JSON object with the brief's answers in the person's words — goal, must, prefer, sellers, decided — merged "
+ANSWERS_HELP = ("a JSON object with the brief's answers in the person's words — name, goal, must, prefer, sellers, decided — merged "
                 "into project.json: what it states wins (a list replaces the list, so give the whole list; an empty list is a "
                 "statement), what it leaves out or states as null is kept; when project.json already says it, exit 0. When git "
                 "holds project.json with no other change, on a branch, the write is one commit, and git revert --no-edit <sha> "
                 "takes it back (newest first)")
+#: The project's name is asked once, never guessed (P1616): its key in the replies file, its question and its replies' help.
+NAME_KEY = "project.name"
+NAME_QUESTION = Question(NAME_KEY, "What do you call this project? Its name is the page's title, after Breadboard.", VALUE, EITHER,
+                         answer_form="a short name in your words", example="<the project's name>")
+ASK_NAME_HELP = ("ask for the project's name when the brief and --answers hold none: needs_reply, exit 2, and the question is in "
+                 ".spark/research-replies.json. A plain run asks nothing; "
+                 "init never guesses a name, and a dry run asks nothing")
+REPLIES_HELP = ("the replies file that the --ask-name run wrote (.spark/research-replies.json): its filled `project.name` is written "
+                "as the brief's name. Giving it asks for the name too")
 FORCE_HELP = ("work on files that exist too: merge what is derived into rules.json (answers stay), rewrite project.json only "
               "if it has no answers, set boards/active.json when --board names one; package.json is never rewritten")
 #: The lines of the text view, today's prints (init_project.py before P1419).
@@ -115,9 +127,11 @@ class InitProject(Operation):
                  Argument(("--force",), "force", bool, FORCE_HELP),
                  Argument(("--answers",), "answers", Path, ANSWERS_HELP, metavar="FILE"),
                  Argument(("--dry-run",), "dry_run", bool, "say what init is going to write, and write nothing"),
+                 Argument(("--ask-name",), "ask_name", bool, ASK_NAME_HELP),
+                 COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP),
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, RUNS, WRITES)
-    data_keys = ("project", "board", "rails", "unanswered", "written", "would_write", "dry_run")
+    data_keys = ("project", "board", "rails", "unanswered", "written", "would_write", "dry_run", "open")
     privacy_for = staticmethod(paths_privacy)
 
     def effects_of(self, values):
@@ -128,7 +142,10 @@ class InitProject(Operation):
         refusal, answers = self._before(project, given)
         if refusal:
             return refused_answer(refusal)
-        files = self._files(project, given, answers)
+        asked = self._name(project, given, answers)
+        if isinstance(asked, OperationResult):
+            return asked
+        files = self._files(project, given, asked)
         refusal, board_notes, wrote = self._board(project, given)
         if refusal:
             return refused_answer(refusal)
@@ -142,6 +159,29 @@ class InitProject(Operation):
         if isinstance(answers, Refusal):  # before the projects list, so a refused run changes nothing
             return answers, None
         return None, answers
+
+    def _name(self, project, given, answers):
+        """The answers with the project's name in them, or the OperationResult of the open question (P1616). A name in the answers
+        or in the brief asks nothing, a dry run asks nothing, and a plain run asks nothing, as before: only --ask-name or
+        --replies ask. A filled reply is the name, written by `write_brief`. With none, nothing is written, the question is in
+        the replies file, and the next step is this run with --replies. The terminal is not asked (a later card)."""
+        if given.get("dry_run") or not (given.get("ask_name") or given.get("replies")) or (answers or {}).get("name") \
+                or Brief.from_project(project).name:
+            return answers
+        try:
+            reply = RepliesStore(given["replies"]).load().get(NAME_KEY) if given.get("replies") else None
+        except SparkError as refused:
+            return OperationResult(None, [Finding(refused.status, None, refused.code, str(refused), refused.fix)])
+        if reply is not None and isinstance(reply.value, str) and reply.value.strip():
+            return dict(answers or {}, name=reply.value.strip())
+        path = Path(given["replies"]) if given.get("replies") else RepliesStore.for_project(project).path
+        RepliesStore(path).dump([NAME_QUESTION])
+        argv = ["--project", str(project), "--replies", str(path)]
+        line = "init_project.py --project %s" % project
+        data = {"project": str(project), "board": given.get("board"), "rails": [], "unanswered": [], "written": [], "would_write": [],
+                "dry_run": False, "open": [NAME_QUESTION.to_dict()]}
+        return OperationResult(data, needs_reply_findings([NAME_QUESTION], path, line),
+                               [NextStep(self.name, argv, "init again with the name", (READS, RUNS, WRITES), True)])
 
     def _files(self, project, given, answers):
         """The InitFiles of the writes, in today's order: the projects list, the rules and the brief, the package file,
@@ -161,7 +201,7 @@ class InitProject(Operation):
         unstated, written = [], []
         for path, payload, brief, merge in ((project / ".spark" / "rules.json", rules_for(nets, part_list), False, unstated),
                                             (project / ".spark" / "project.json", PROJECT_TEMPLATE, True, None)):
-            did, note = (write_brief(path, answers, Path(given["answers"]).name, dry_run) if brief and answers is not None
+            did, note = (write_brief(path, answers, Path(given.get("answers") or given.get("replies") or "the terminal").name, dry_run) if brief and answers is not None
                          else write(path, payload, given.get("force"), brief=brief, merge=merge, dry_run=dry_run))
             notes += [note] if isinstance(note, str) else note
             written += [path] if did else []
@@ -204,7 +244,7 @@ class InitProject(Operation):
         written, ai_did, ignore_did, ambiguous = files.written, files.ai_did, files.ignore_did, files.ambiguous
         data = {"project": str(project), "board": board, "rails": list(files.nets),
                 "unanswered": [{"file": name, "field": field} for name, field in files.unanswered],
-                "written": [] if dry_run else files.would, "would_write": files.would if dry_run else [], "dry_run": dry_run}
+                "written": [] if dry_run else files.would, "would_write": files.would if dry_run else [], "dry_run": dry_run, "open": []}
         nothing = not written and not board and not ai_did and not ignore_did and answers is None
         steps = []
         if nothing:  # with --answers the brief says it: done
