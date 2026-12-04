@@ -310,6 +310,25 @@ class LiveTokenTest(unittest.TestCase):
         self.guard.allows(self.header(old))
         self.assertEqual(len(self.kept.commands), 1)
 
+    def test_a_reader_that_raises_refuses_requests_and_is_read_once_per_window(self):
+        calls = []
+
+        def failing():
+            calls.append(1)
+            raise OSError("store down")
+
+        guard = BearerToken(failing, clock=lambda: self.now[0])
+        header = self.header(a_token())
+        with self.assertRaises(OSError):
+            guard.allows(header)
+        self.assertFalse(guard.allows(header))
+        self.assertFalse(guard.allows(header))
+        self.assertEqual(len(calls), 1)
+        self.now[0] += CACHE_SECONDS + 0.1
+        with self.assertRaises(OSError):
+            guard.allows(header)
+        self.assertEqual(len(calls), 2)
+
     def test_the_revoke_and_make_words_say_a_running_server_follows_within_seconds(self):
         out = Terminal(False)
         TokenMaker(KeychainToken(self.kept), {}).revoke(out)

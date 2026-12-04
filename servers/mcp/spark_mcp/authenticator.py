@@ -25,8 +25,9 @@ class BearerToken:
         shortcut: a read blocks the loop for as long as `security` takes (30 s at most), once per window; upgrade when a request must not wait."""
         now = self._clock()
         if self._at is None or now - self._at >= CACHE_SECONDS:
+            self._held, self._at = None, now  # a reader that raises leaves no token for the whole window: refused, and read once
             held = self._read()
-            self._held, self._at = (held.encode() if held and len(held) >= MIN_TOKEN_LENGTH else None), now
+            self._held = held.encode() if held and len(held) >= MIN_TOKEN_LENGTH else None
         return self._held
 
     def allows(self, authorization):
