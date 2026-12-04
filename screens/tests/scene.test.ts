@@ -15,7 +15,7 @@ describe("the scene of button-light-xiao", () => {
     expect(scene.surface).toEqual({ id: "breadboard", kind: "breadboard", record: null, title: "Breadboard" });
   });
   test("a scene with no title reads as null, and a title that is not a string is refused", () => {
-    const d = answer("button-light-xiao");
+    const d = answer("button-light-xiao").data;
     const { title, ...bare } = d.surface;
     expect(title).toBe("Breadboard");
     expect(readScene({ ...d, surface: bare }).surface.title).toBeNull();

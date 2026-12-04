@@ -43,7 +43,7 @@ A pin's `pin` is the record's name of it (`K`, `A`; P1482), the one `edit-layout
 With `--holes all`, a hole under a part's body has `taken_by` `{"part": ID, "body": true}` (P1237 L2); the default
 call leaves those holes out.
 
-`surface.id` is the name, `surface.kind` the sort of board: the same word on a breadboard, two words later. In the
+`surface.id` is the name, `surface.kind` the sort of board: the same word on a breadboard, two words later. `surface.title` is the board's name for a person (P1545): `Breadboard` on a breadboard, which the kind gives, and absent on a perfboard for now; the App shows it at the left of its top row, and a missing title is not a value to fill in. In the
 SVG, `data-part` matches `parts[].id` and `data-step` matches `joins[].step`. A part's body group (`class="part"`),
 its caption, its pad labels and each of its pin dots carry `data-part`, so pick the body with `g.part[data-part]`. Each pin dot also carries `data-pin`, which matches `parts[].pins[].pin`.
 

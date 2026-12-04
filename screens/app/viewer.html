@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6ceuDtPuGgVjxp906YTHevLWAj1mTyEzokZ0h9Yk8z4='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rtPi3gJL8pqMr16NxTe7w+botvx/42sbIECc6TOqJH8='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -26,6 +26,9 @@
   #pickbar button:active { background: #ECEAE4; }
   #pickbar button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
   #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
+  #heading { max-width: 300px; }
+  #top h1 { margin: 0; font: 600 15px system-ui, sans-serif; color: #15181D; max-height: 2.6em; overflow: hidden; }
+  #top h1[hidden] { display: none; }
   #top #step { margin: 0; }
   #faces { display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; }
   #faces[hidden] { display: none; }
@@ -46,7 +49,10 @@
 </head>
 <body>
 <header id="top">
-  <p id="step"></p>
+  <div id="heading">
+    <h1 id="title" hidden></h1>
+    <p id="step"></p>
+  </div>
   <div id="faces" role="group" aria-label="Faces" hidden>
     <button type="button" data-face="" aria-pressed="true">Both faces</button>
     <button type="button" data-face="front" aria-pressed="false">Front face</button>
@@ -118,7 +124,7 @@ function readScene(value) {
     throw new SceneError(`The scene has schema ${String(value.schema)}; this viewer reads schema ${SCHEMA} only.`);
   }
   const surface = value.surface;
-  if (!isObj(surface) || !isStr(surface.id) || !isStr(surface.kind) || !(surface.record === null || isStr(surface.record))) {
+  if (!isObj(surface) || !isStr(surface.id) || !isStr(surface.kind) || !(surface.record === null || isStr(surface.record)) || !(surface.title == null || isStr(surface.title))) {
     throw new SceneError("The scene's surface does not fit schema 1.");
   }
   const viewBox = value.view_box;
@@ -137,7 +143,7 @@ function readScene(value) {
   }
   return {
     schema: SCHEMA,
-    surface,
+    surface: { ...surface, title: surface.title ?? null },
     surfaces: list("surfaces", value.surfaces, isStr, false),
     holes: list("holes", value.holes, okHole, true),
     parts: list("parts", value.parts, okPart, true),
@@ -1122,6 +1128,15 @@ function showPreview(doc, marks, preview, n, last) {
     strip.hidden = !(unkept || onLast);
   byId(doc, "step").textContent = stepLine(n, last, unkept);
 }
+function showTitle(doc, title) {
+  const h1 = doc.getElementById("title");
+  if (!h1)
+    return;
+  h1.textContent = h1.title = title ?? "";
+  h1.hidden = title === null;
+  if (title !== null)
+    doc.title = title;
+}
 function open(scene, doc, host = {}, preview = null, stay = null) {
   const words = byId(doc, "words");
   const oldStrip = doc.getElementById("strip");
@@ -1131,6 +1146,7 @@ function open(scene, doc, host = {}, preview = null, stay = null) {
   if (oldStep)
     oldStep.textContent = "";
   const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe);
+  showTitle(doc, scene.surface.title);
   const first = firstStep(scene);
   if (first === null)
     throw new Error("The scene has no steps.");
