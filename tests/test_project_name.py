@@ -83,6 +83,28 @@ class InitAsksForTheNameTest(unittest.TestCase):
         self.assertIsNone(json.loads((root / ".spark" / "research-replies.json").read_text())["replies"]["project.name"]["value"])
         self.assertIn("--replies", envelope["next"][0]["argv"])
 
+    def test_the_next_step_keeps_the_answers_and_the_name_reply_keeps_the_goal(self):
+        root = a_project()
+        answers = root / "answers.json"
+        answers.write_text('{"goal": "wave at the bin", "must": ["quiet"]}')
+        code, envelope = init(root, "--ask-name", "--answers", str(answers))
+        argv = envelope["next"][0]["argv"]
+        self.assertEqual((code, argv[argv.index("--answers") + 1]), (2, str(answers.resolve())))
+        replies = Path(argv[argv.index("--replies") + 1])
+        replies.write_text('{"replies": {"project.name": "Waving bin"}}')
+        self.assertEqual(init(root, *argv[2:])[0], 0)
+        brief = Brief.from_project(root)
+        self.assertEqual((brief.name, brief.goal, brief.must), ("Waving bin", "wave at the bin", ("quiet",)))
+
+    def test_the_text_view_prints_the_question(self):
+        root = a_project()
+        out = io.StringIO()
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(io.StringIO()):
+            code = init_project.main(["--project", str(root), "--ask-name"])
+        self.assertEqual(code, 2)
+        self.assertIn("What do you call this project?", out.getvalue())
+
     def test_a_plain_run_asks_nothing(self):
         root = a_project()
         code, envelope = init(root)

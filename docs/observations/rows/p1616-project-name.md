@@ -16,3 +16,8 @@ Card: [P1616 #2293](https://github.com/xmejkal/spark/issues/2293). Built in the 
 | 10 | `--replies` is ignored in silence on a dry run or when a name already exists | lens | rejected | dropped because "ask once" is the plan's rule and a dry run writes nothing |
 | 11 | json.md did not list init's new `open` key | lens | acted | fixed: the line names `open` |
 | 12 | the "the terminal" fallback in init's write_brief call was dead code | lens | acted | fixed: removed |
+| 13 | the next step of an `--ask-name` run kept only `--project` and `--replies`, so the name reply wrote a brief with no goal, no must lines and no board | refuter | acted | fixed: the next step is `yes_argv` plus `--replies`; a test runs the next step and reads the goal back |
+| 14 | the text view of an `--ask-name` run printed nothing, so a person never saw the question | refuter | acted | fixed: the result's lines are the question and its fix; a test reads stdout |
+| 15 | `--help`'s exit codes did not name the open name question | refuter | acted | fixed: exit 2 names `--ask-name` and `needs_reply` |
+| 16 | nothing in `/spark:idea` or `/spark:init` asked for the name, so the card's "init asks once" was reachable only by hand | refuter | acted | fixed: `/spark:idea` asks the name with the goal and writes it in the answers; `/spark:init` says how, and `--ask-name` stays for runs with no conversation |
+| 17 | a held preview could go stale or a Keep be refused after a goal edit, because the whole brief is in the fingerprint | refuter | rejected | dropped because the fingerprint is read only by show-layout's `--seen` shortcut, so an edit costs one re-plan; layout.md now says the whole brief is in it |

@@ -172,12 +172,14 @@ class InitProject(Operation):
             return dict(answers or {}, name=reply.value.strip())
         path = Path(given["replies"]) if given.get("replies") else RepliesStore.for_project(project).path
         RepliesStore(path).dump([NAME_QUESTION])
-        argv = ["--project", str(project), "--replies", str(path)]
+        argv = yes_argv(project, given) + ["--replies", str(path)]  # the next step keeps --answers, --board, --circuit and --force
         line = "init_project.py --project %s" % project
         data = {"project": str(project), "board": given.get("board"), "rails": [], "unanswered": [], "written": [], "would_write": [],
                 "dry_run": False, "open": [NAME_QUESTION.to_dict()]}
-        return OperationResult(data, needs_reply_findings([NAME_QUESTION], path, line),
-                               [NextStep(self.name, argv, "init again with the name", (READS, RUNS, WRITES), True)])
+        findings = needs_reply_findings([NAME_QUESTION], path, line)
+        return OperationResult(data, findings,
+                               [NextStep(self.name, argv, "init again with the name", (READS, RUNS, WRITES), True)],
+                               lines=[text for each in findings for text in (each.sentence, "  " + each.fix)])
 
     def _files(self, project, given, answers):
         """The InitFiles of the writes, in today's order: the projects list, the rules and the brief, the package file,
