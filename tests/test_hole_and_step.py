@@ -80,15 +80,16 @@ class ALegsClearTest(unittest.TestCase):
 
 
 class TheLedsPinAIsNeverWalledInTest(unittest.TestCase):
-    """The PO's case: pin A at 19b.f put wire 5 in 13b.f, between the button's pins, and the picture did not draw it."""
+    """P1506's case: pin A at 19b.f put wire 5 in 13b.f, between the button's pins, and the picture did not draw it. Since P1486
+    R1 keeps its far leg right of pin A, so wire 5 no longer goes there; the sweep test is the guard against a wire walled in."""
 
-    def test_wire_5_takes_a_hole_of_row_13b_that_is_not_13b_f_and_is_drawn(self):
+    def test_wire_5_joins_row_25b_and_is_drawn(self):
         project = copied("button-light-xiao")
         self.assertEqual(edit_pin_a(project, "19b.f"), 0)
         scene = shown(project)
         start, goal = holes_of_step(scene, 5)
         self.assertEqual(start, "4b.j")
-        self.assertTrue(goal.startswith("13b.") and goal != "13b.f", goal)
+        self.assertEqual(goal, "25b.f")  # R1 keeps its far leg right (P1486), so wire 5 joins row 25b, and 25b.f is free
         self.assertNotIn(NOT_DRAWN, scene["svg"])
 
     #: Positions that lost a wire on main (19b.f, 10b.g, 13b.g, 19b.g: wire 5 or wire 8) and positions the rows file

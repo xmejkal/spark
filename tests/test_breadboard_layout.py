@@ -10,6 +10,7 @@ import collections
 import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -1425,6 +1426,47 @@ class TheBodySpanTest(unittest.TestCase):
         placed, undrawn = self.drawn_parts()
         self.assertEqual(undrawn, UNDRAWN_BODIES, "UNDRAWN_BODIES must name each undrawn record with its reason")
         self.assertEqual(set(placed) & set(UNDRAWN_BODIES), set())
+
+
+class FollowerSideTest(unittest.TestCase):
+    """P1486 (#2115): a resistor that follows a part's row keeps its far leg to the right of the followed leg whenever that
+    fits, so one hole of the part's move does not flip it. Only where the right has no room does it go left."""
+
+    @staticmethod
+    def follower_after(fixture, hole):
+        from test_edit_layout import copied, run_cli  # the edit-layout CLI plans the whole board, as a person's move does
+        code, envelope = run_cli(["edit", "--project", str(copied(fixture)), "--part", "LedRed5mm", "--pin", "A",
+                                  "--hole", hole, "--dry-run"])
+        r1 = next(part for part in envelope["data"]["scene"]["parts"] if part["id"] == "R1")
+        columns = sorted(int(re.match(r"\d+", pin["hole"]).group()) for pin in r1["pins"])
+        return r1["turn"], columns, int(re.match(r"\d+", hole).group())
+
+    def test_the_far_leg_lies_right_of_the_followed_leg_on_the_half_board(self):
+        for hole in ("16b.f", "17b.f", "18b.f", "19b.f", "20b.f"):
+            with self.subTest(hole=hole):
+                turn, columns, led = self.follower_after("button-light-xiao", hole)
+                self.assertEqual((turn, columns), (180, [led, led + 6]))
+
+    def test_the_far_leg_lies_right_of_the_followed_leg_on_the_full_board(self):
+        for hole in ("43b.f", "44b.f", "47b.f"):
+            with self.subTest(hole=hole):
+                turn, columns, led = self.follower_after("button-light", hole)
+                self.assertEqual((turn, columns), (180, [led, led + 6]))
+
+    def test_where_the_right_has_no_room_it_goes_left(self):
+        for hole in ("28b.f", "29b.f"):
+            with self.subTest(hole=hole):
+                turn, columns, led = self.follower_after("button-light-xiao", hole)
+                self.assertEqual((turn, columns), (0, [led - 6, led]))
+
+    def test_the_turns_put_the_far_leg_right_first_and_stand_the_part_last(self):
+        resistor = GEOMETRY.part("wokwi-resistor")
+        pins = list(resistor["pins"])
+        for anchor, other in ((pins[0], pins[1]), (pins[1], pins[0])):
+            turns = place_rules.turns_far_leg_right(resistor, anchor, (0, 180, 90, 270))
+            turned = spacing.rotate(resistor["pins"], resistor["center"], turns[0])
+            self.assertGreater(turned[other][0], turned[anchor][0], anchor)
+            self.assertEqual((sorted(turns[:2]), turns[2:]), ([0, 180], (90, 270)))
 
 
 if __name__ == "__main__":
