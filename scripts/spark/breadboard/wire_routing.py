@@ -174,7 +174,7 @@ def _strictly_in(box, point, by):
 
 class TrackWeights(collections.namedtuple(
         "TrackWeights", "cell outside beside_a_line bend cross most_bends fallback_bends band leg_clearance_px "
-        "end_clearance_px budget", defaults=(1, 2, 2, 4, 6, 4, 8, 4, 2.5, 5.8, 80000))):
+        "end_clearance_px budget bus_together power_away", defaults=(1, 2, 2, 4, 6, 4, 8, 4, 2.5, 5.8, 80000, 0, 0))):
     """
     Value: the numbers that tune TrackRouting's search (P1356). They stay a code default until P1194 (#1740) gives the
     layers, with the setting `breadboard-track-weights`.
@@ -189,6 +189,10 @@ class TrackWeights(collections.namedtuple(
       (P1350).
     - `budget`: the most states one search can take before it gives up: the e-paper's wire 5 takes 73108 to find no way
       with 8 bends (P1351).
+    - `bus_together`, `power_away` (P1587): two added costs, 0 in one-pass and rail-crossing, so both stay byte for byte. A
+      cell of a bus wire with no wire of its bus beside it costs `bus_together` more, and a cell of a power or ground wire
+      inside a bus's box costs `power_away` more. Never a discount, so the estimate stays a lower bound. `bus_together` is
+      named for the member `bus-together` on purpose, which sets both (`BUS_TOGETHER_WEIGHTS`).
     """
     __slots__ = ()
 
@@ -196,6 +200,12 @@ class TrackWeights(collections.namedtuple(
         """The tries for each jumper not yet routed, in order: (its most bends, its fallback, whether it may come
         close)."""
         return ((self.most_bends, "", False), (self.fallback_bends, BENDS, False), (self.fallback_bends, BENDS, True))
+
+
+#: The weights of the member `bus-together` (P1587): the spike's best row, 4 and 6 over today's numbers. The finding
+#: (p1587-bus-finding, 2026-12-04) measured the display project p934: dashed wires 4 to 3, bends 48 to 46, bus wire beside a
+#: mate 52% to 73%.
+BUS_TOGETHER_WEIGHTS = TrackWeights(bus_together=4, power_away=6)
 
 
 def is_beside_an_end(piece, end, clearance=TrackWeights().end_clearance_px):

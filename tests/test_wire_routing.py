@@ -326,7 +326,11 @@ class TheWeightsTest(unittest.TestCase):
         self.assertEqual(wire_routing.TrackWeights()._asdict(),
                          {"cell": 1, "outside": 2, "beside_a_line": 2, "bend": 4, "cross": 6, "most_bends": 4,
                           "fallback_bends": 8, "band": 4, "leg_clearance_px": 2.5, "end_clearance_px": 5.8,
-                          "budget": 80000})
+                          "budget": 80000, "bus_together": 0, "power_away": 0})
+
+    def test_bus_together_weights_are_the_finding_s_4_and_6_over_today_s_numbers(self):
+        # P1587's spike (p1587-bus-finding): 4 and 6 gave 3 dashed wires, 46 bends and 73% of the bus wire beside a mate
+        self.assertEqual(wire_routing.BUS_TOGETHER_WEIGHTS, wire_routing.TrackWeights()._replace(bus_together=4, power_away=6))
 
     def test_the_tries_follow_the_value_s_own_bends(self):
         self.assertEqual(wire_routing.TrackWeights(most_bends=3, fallback_bends=6).tries(),
