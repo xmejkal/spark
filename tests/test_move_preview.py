@@ -154,9 +154,33 @@ class TheStripSentenceTest(unittest.TestCase):
 
     def test_a_part_that_does_not_move_stays_where_it_is(self):
         self.assertEqual(self.words_of(parts=()), self.DRY + "A stays where it is.")
-        self.assertEqual(self.words_of(parts=(), written=True), self.KEPT + "A stayed where it was.")
+        self.assertEqual(self.words_of(parts=(), written=True), words.PREVIEW_NOTHING_MOVED + " A stayed where it was.")  # P1597: not "now the layout"
         self.assertEqual(self.words_of({"part": None, "pin": None, "hole": None, "join": ["x1"], "holes": ["a", "b"]}, parts=()),
                          self.DRY + "The jumper at x1 stays where it is.")
+
+    def test_a_kept_edit_that_moved_nothing_says_nothing_moved_and_a_dry_run_and_a_put_back_keep_their_words(self):
+        self.assertEqual(words.PREVIEW_NOTHING_MOVED, "Nothing moved.")
+        self.assertNotIn("now the layout", self.words_of(parts=(), written=True))
+        self.assertEqual(self.words_of(parts=(), written=True), "Nothing moved. A stayed where it was.")
+        self.assertEqual(self.words_of(parts=()), self.DRY + "A stays where it is.")
+        self.assertTrue(self.words_of(written=True).startswith(self.KEPT))  # a part that moved is still a kept move
+        # a kept put-back that moved nothing keeps its own word: "Nothing moved" is for a kept edit (the record holds it)
+        self.assertEqual(self.words_of({"clear": True}, parts=(), written=True), words.PREVIEW_CLEARED + " A went back to where spark placed it.")
+
+    def in_place(self, hole, written=False, noun="jumper", pin="K"):
+        """A turn of A by pin K: the pin has `hole` before and `h3` after, and the edit asks for `h3`."""
+        leg = lambda at: {"id": "A", "turn": 0, "pins": [{"pin": "K", "hole": at}]}  # noqa: E731
+        holes = {"h1": [10, 10], "h3": [30, 10]}
+        before, after = scene(holes, [leg(hole)], svg="<svg/>"), scene(holes, [dict(leg("h3"), turn=180)], svg="<svg/>")
+        changed = {"parts": [{"id": "A", "before": [hole], "after": ["h3"]}], "joins": []}
+        return MovePreview(dict(EDIT, hole="h3", turn=180, pin=pin), written, noun).of(before, after, changed, ({}, {}))["words"]
+
+    def test_a_turn_in_place_says_the_pin_stays_in_its_hole_in_both_tenses_and_on_both_boards(self):
+        self.assertEqual(self.in_place("h3"), self.DRY + "A turns 180\u00b0, pin K stays in h3.")
+        self.assertEqual(self.in_place("h3", True), self.KEPT + "A turned 180\u00b0, pin K stayed in h3.")
+        self.assertEqual(self.in_place("h3", noun="trail"), self.DRY + "A turns 180\u00b0, pin K stays in h3.")  # a perfboard's wording is the same
+        self.assertEqual(self.in_place("h3", pin="C"), self.DRY + "A turns 180\u00b0, pin C stays in h3.")  # the pin by its old name, which the scene does not hold
+        self.assertEqual(self.in_place("h1"), self.DRY + "A, pin K, moves to h3, turned 180\u00b0.")  # the pin's hole changed: a move
 
     def test_the_parts_moved_to_fit_are_named_one_or_many(self):
         self.assertEqual(self.words_of(parts=("A", "B")), self.DRY + "A, pin K, moves to h2. B moves to fit.")
