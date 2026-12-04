@@ -2,7 +2,7 @@
  {
   "file": "scripts/spark/records/board_records.py",
   "name": "no project is a refusal again (B5)",
-  "find": "    except BoardError:\n        return PLUGIN_ROOT",
+  "find": "    except BoardError:\n        return fallback",
   "replace": "    except BoardError:\n        raise"
  },
  {

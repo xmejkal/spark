@@ -1,0 +1,3 @@
+{"envelope":1,"tool":"flash-image","op":"flash-image","status":"could-not-run","data":null,"problems":[],"unchecked":[{"code":"no_interpreter","sentence":"no interpreter at missing.bin — download a build from micropython.org/download for the board's chip","fix":"fix what the sentence names, then make the image again"}],"next":[],"truncated":null}
+--- stderr ---
+flash_image.py: no interpreter at missing.bin — download a build from micropython.org/download for the board's chip

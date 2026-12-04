@@ -1,0 +1,10 @@
+[
+ {"file": "scripts/spark/firmware/make_flash_image.py", "name": "P1419: flash-image declares it runs a program (test_flash_image.TheFlashImageOperationTest.test_the_catalogue_holds_it_with_its_effects_and_its_data)",
+  "find": "    effects = (READS, WRITES)", "replace": "    effects = (READS, RUNS, WRITES)"},
+ {"file": "scripts/spark/firmware/make_flash_image.py", "name": "P1419: the run does not use the finder of its world (test_flash_image.TheFlashImageOperationTest.test_the_run_uses_the_finder_of_its_world)",
+  "find": "given[\"config\"], outside.find_tool)", "replace": "given[\"config\"], None)"},
+ {"file": "scripts/spark/records/tool_finder.py", "name": "P1419: the builder gives no project here to the finder (test_flash_image.TheFlashImageOperationTest.test_a_run_from_firmware_with_no_project_masks_the_project_and_reads_its_tools_list)",
+  "find": "ToolFinder(board_records.project_here(project)).find", "replace": "ToolFinder(project).find"},
+ {"file": "scripts/spark/firmware/make_flash_image.py", "name": "P1419: the mask is not the project's (test_flash_image.TheFlashImageOperationTest.test_the_json_envelope_names_the_image_and_what_went_in)",
+  "find": "    privacy_for = staticmethod(image_privacy_for)", "replace": "    privacy_for = None"}
+]

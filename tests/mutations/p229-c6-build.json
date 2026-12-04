@@ -1,8 +1,8 @@
 [
  {"file": "scripts/spark/firmware/scenario_run.py", "name": "run_scenario drops the project", "find": "interpreter_for(self.micropython, self.project,", "replace": "interpreter_for(self.micropython, None,"},
  {"file": "scripts/spark/firmware/image_builder.py", "name": "main drops its project", "find": "interpreter = interpreter_for(given, project, find_tool)", "replace": "interpreter = interpreter_for(given, None, find_tool)"},
- {"file": "scripts/flash_image.py", "name": "main ignores --project", "find": "make_image(args.micropython, args.project or project_here(),", "replace": "make_image(args.micropython, project_here(),"},
- {"file": "scripts/flash_image.py", "name": "the project is not found from a folder inside it", "find": "        return board_records.project_root()", "replace": "        return Path(\".\")"},
+ {"file": "scripts/spark/firmware/make_flash_image.py", "name": "run ignores --project", "find": "root = board_records.project_here(given[\"project\"])", "replace": "root = Path(\".\")"},
+ {"file": "scripts/spark/records/board_records.py", "name": "the project is not found from a folder inside it", "find": "else project_or_library(fallback=Path(\".\"))", "replace": "else Path(\".\")"},
  {"file": "scripts/spark/firmware/image_builder.py", "name": "skip the meets check", "find": " and \"micropython-esp32-bin\" in (entry.get(\"meets\") or [])", "replace": ""},
  {"file": "scripts/spark/firmware/image_builder.py", "name": "fall back to firmware-image instead of raising", "find": "        raise tool_finder.ToolError(\"no tool on the tools list", "replace": "        return Interpreter(Path(tool_finder.find(\"firmware-image\", project).command[0]), 0)\n        raise tool_finder.ToolError(\"no tool on the tools list"},
  {"file": "scripts/spark/firmware/image_builder.py", "name": "a broken requirements file falls back to the default", "find": "        raise tool_finder.ToolError(\"%s cannot be read", "replace": "        return None\n        raise tool_finder.ToolError(\"%s cannot be read"},

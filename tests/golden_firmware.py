@@ -78,6 +78,11 @@ CASES = [
     Case("flash-image-could-not-run-files-not-written.txt", "flash_image.py",
          ["--project", PROJECT, "--micropython", "micropython.bin", "--files", "firmware", "-o", "flash.bin"], 2,
          (("firmware/big.bin", bytes(3 << 20)),)),
+    # P1419: the envelope of the image and of a refusal
+    Case("flash-image-ok.json", "flash_image.py",
+         ["--project", PROJECT, "--micropython", "micropython.bin", "--files", "firmware", "-o", "flash.bin", "--json"], 0),
+    Case("flash-image-could-not-run-no-interpreter.json", "flash_image.py",
+         ["--project", PROJECT, "--micropython", "missing.bin", "--files", "firmware", "-o", "flash.bin", "--json"], 2),
     Case("check-firmware-ok.json", "check_firmware.py", ["--project", PROJECT, "--json"], 0, (GOOD_MODULE,)),
     Case("check-firmware-problems.json", "check_firmware.py", ["--project", PROJECT, "--json"], 1, (GOOD_MODULE, RAISING_MODULE)),
     Case("check-firmware-problems-pin-map.json", "check_firmware.py", ["--project", PROJECT, "--json"], 1,

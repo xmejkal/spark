@@ -1,0 +1,70 @@
+"""
+flash-image as an Operation on the core (P1419, #2036): the flash image of MicroPython and the project's files, for a headless
+simulation. `image_builder.make_image` builds it and `ImageFile` writes it; this answers with the image and what went into it.
+It touches no board. `flash_image.py` is its CLI.
+"""
+
+from pathlib import Path
+
+from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
+from spark.core.outcomes import COULD_NOT_RUN
+from spark.core.result import Finding, OperationResult
+from spark.firmware.image_builder import FILESYSTEM_OFFSET, ImageFile, make_image
+from spark.records import board_records
+from spark.records.paths_privacy import paths_privacy
+
+# --- MVP ---
+#: The fix of a refused image, the stderr line that a refusal keeps raw, a file's text line and the last line (the words of flash_image.py before it).
+IMAGE_REFUSED_FIX = "fix what the sentence names, then make the image again"
+REFUSED_LINE, FILE_LINE = "flash_image.py: %s", "  %-28s %6d bytes"
+WROTE_LINE = "wrote %s: %d KB (MicroPython at %#x-%#x, filesystem at %#x, the \"vfs\" partition of its table)"
+
+#: What --micropython says in --help.
+MICROPYTHON_HELP = ("the interpreter .bin from micropython.org for the board's chip; omitted, the tools list's download for "
+                    "the build the project's board names. It starts where that build's entry says (flash_offset, 0x1000 on "
+                    "the original ESP32), else at 0x0. A board whose record names no build stops a given file too, since its "
+                    "start is not known. look.py --no-simulation rebuilds the image with the build in the tools list, not "
+                    "with this file, so to use your own build, name it there")
+PROJECT_HELP = ("the project whose requirements.json names the board (default: the nearest folder up from here with "
+                "boards/active.json or .spark/, else here); with no board, the tools list's firmware-image download")
+
+
+def image_privacy_for(project):
+    """The Privacy of a run on `project` (None: the project here): its paths masked, as the project's other Operations do."""
+    return paths_privacy(board_records.project_here(project))
+
+
+class MakeFlashImage(Operation):
+    """
+    Operation: the flash image of MicroPython and the files under `--files`, written to `--output`. Its data is `image` (the
+    file written), `files` (each `path` and its `bytes`), `micropython_at` (where the interpreter starts and ends) and
+    `filesystem_at`. A refusal is a could-not-run Finding with its code, and its sentence is on stderr, masked as the envelope is.
+    """
+
+    name = "flash-image"
+    summary = "Make the flash image of MicroPython and the project's files. It touches no board."
+    arguments = (Argument(("--micropython",), "micropython", Path, MICROPYTHON_HELP),
+                 Argument(("--project",), "project", Path, PROJECT_HELP),
+                 Argument(("--files",), "files", Path, "the directory whose files go into the image, as they are", required=True),
+                 Argument(("--config",), "config", str, "JSON written as /config.json into the image"),
+                 Argument(("-o", "--output"), "output", Path, "the image file to write. Its folder is made.", required=True),
+                 COMMON_ARGUMENTS[JSON_DEST])
+    effects = (READS, WRITES)
+    data_keys = ("image", "files", "micropython_at", "filesystem_at")
+    privacy_for = staticmethod(image_privacy_for)
+
+    def run(self, *, outside, **given):
+        root = board_records.project_here(given["project"])
+        made, refusal = make_image(given["micropython"], root, given["files"], given["config"], outside.find_tool)
+        if refusal:
+            return OperationResult(None, [Finding.of(COULD_NOT_RUN, None, refusal.code, str(refusal), IMAGE_REFUSED_FIX)],
+                                   diagnostics=[REFUSED_LINE % refusal])
+        interpreter, micropython, files, flash = made
+        ImageFile.write(given["output"], flash)
+        end = interpreter.offset + len(micropython)
+        data = {"image": str(given["output"]), "files": [{"path": path, "bytes": len(content)} for path, content in files],
+                "micropython_at": [interpreter.offset, end], "filesystem_at": FILESYSTEM_OFFSET}
+        lines = [FILE_LINE % (path, len(content)) for path, content in files]
+        lines.append(WROTE_LINE % (given["output"], len(flash) // 1024, interpreter.offset, end, FILESYSTEM_OFFSET))
+        return OperationResult(data, lines=lines)
+# --- end MVP ---

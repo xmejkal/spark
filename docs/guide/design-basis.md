@@ -234,6 +234,9 @@ How to read this page:
 - `op:run-scenario`
   - Effects: writes. Data keys: project, scenario, log, ran.
   - Summary: Run one scenario in Wokwi. A run spends Wokwi CI minutes.
+- `op:flash-image`
+  - Effects: writes. Data keys: image, files, micropython_at, filesystem_at.
+  - Summary: Make the flash image of MicroPython and the project's files. It touches no board.
 
 ### bench
 

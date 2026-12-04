@@ -66,7 +66,7 @@ The converter's own [ARCHITECTURE.md](../../tools/circuit-to-wokwi/ARCHITECTURE.
 ## The scripts
 
 Each one is described in its own words, the first line of its docstring. Most checks and chain scripts take `--json`.
-[The JSON guide for AI agents](agents/json.md#which-scripts-take---json) lists which do and which do not; `check_bom.py`, `emit_board.py` and `flash_image.py` do
+[The JSON guide for AI agents](agents/json.md#which-scripts-take---json) lists which do and which do not; `check_bom.py` and `emit_board.py` do
 not.
 
 ### The one command for checks
@@ -117,7 +117,7 @@ Each by its name in check_all's answer:
   map for the firmware.
 - `emit_board.py`: a pin map and a module list, as a board file you can build (here, `board.tsx`). Its library is `spark/design/board_emitter.py` with `board_sections.py`, `power_rails.py` and `board_components.py`.
 - `emit_footprint.py`: a board definition, turned into the footprint module its design imports.
-- `flash_image.py`: a flash image with MicroPython and the project's files, for a headless simulation.
+- `flash_image.py`: a flash image with MicroPython and the project's files, for a headless simulation. It is the Operation `MakeFlashImage` (op `flash-image`) on the core, with `--json` (P1419).
 - `run_scenario.py`: one scenario run in Wokwi after the firmware's `ready` text, with a dated log ([P130](https://github.com/xmejkal/spark/issues/64)). Since [P1078](https://github.com/xmejkal/spark/issues/1582) it is the Operation `RunScenario` (op `run-scenario`) on the core: `--dry-run` first, `--json` for an agent.
 - `deploy.py`: puts the flash image that passed the simulation onto the board, with esptool ([P192](https://github.com/xmejkal/spark/issues/144)). It looks at the board first and asks the person's yes in their terminal. Before that read it asks the board question of `known_board.py` for a board that spark cannot tell, and stops for another board ([P892](https://github.com/xmejkal/spark/issues/1266)). `deploy_gate.py` is the gate of the token and the yes ([P219](https://github.com/xmejkal/spark/issues/201)). After the flash, `board_facts.py` copies a facts file to the board and reads it back, and `ready_probe.py` checks the board's files against the passed run's sha256s and reads `ready` ([P215](https://github.com/xmejkal/spark/issues/196)). Both talk to the board through `board_connection.py`, the one mpremote connection, which keeps mpremote's own error text.
 - `look.py`: reads the board on USB with esptool, without changing it, and compares it with its board record; the board restarts, so the look asks you once per board first, and `known_board.py` remembers it. `board_look.py` is its library ([P219](https://github.com/xmejkal/spark/issues/201)).

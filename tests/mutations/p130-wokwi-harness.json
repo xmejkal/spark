@@ -110,7 +110,7 @@
  {
   "file": "scripts/spark/firmware/scenario_run.py",
   "name": "the image is not rebuilt, so a run tests an older firmware",
-  "find": "self.image.write_bytes(self.flash)",
+  "find": "image_builder.ImageFile.write(self.image, self.flash)",
   "replace": "len(self.flash)"
  },
  {

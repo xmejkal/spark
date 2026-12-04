@@ -67,8 +67,8 @@ class ToolFinder:
 
 
 def build_tool_outside_world(project, effects, reporter, values=None, **slots):
-    """The OutsideWorld of an Operation on `project` (P1078): `find_tool` is `ToolFinder(project).find`, `slots` go to `build_outside_world`."""
-    return build_outside_world(effects, reporter, find_tool=ToolFinder(project).find, **slots)
+    """The OutsideWorld of an Operation on `project` (P1078): `find_tool` is `ToolFinder(project).find` (the project here when None), `slots` go to `build_outside_world`."""
+    return build_outside_world(effects, reporter, find_tool=ToolFinder(board_records.project_here(project)).find, **slots)
 
 
 def _read(path):

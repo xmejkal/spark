@@ -933,6 +933,22 @@
    "network": false
   },
   {
+   "key": "op:flash-image",
+   "op": "flash-image",
+   "area": "firmware",
+   "summary": "Make the flash image of MicroPython and the project's files. It touches no board.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "image",
+    "files",
+    "micropython_at",
+    "filesystem_at"
+   ],
+   "network": false
+  },
+  {
    "key": "op:look",
    "op": "look",
    "area": "bench",
