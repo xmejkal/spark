@@ -24,7 +24,7 @@ export interface Node_ {
 // that is not a link to a gradient inside the picture.
 const runsCode = (value: string): boolean => {
   const bare = value.replace(/[\u0000- ]/g, "").toLowerCase();
-  return bare.startsWith("javascript:") || /url\((?!#)/.test(bare);
+  return value.includes("\\") || bare.startsWith("javascript:") || /url\((?!#)/.test(bare);
 };
 
 // Whether a picture is not spark's own SVG vocabulary (svg_vocabulary.ts): every element must be an SVG-namespace element of the list,

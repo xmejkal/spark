@@ -103,6 +103,8 @@ describe("the allow-list refuses what spark never writes", () => {
     expect(unsafeIn(svg('<image href="data:image/svg+xml;base64,PHN2Zz4="/>'))).toBe(true);
     expect(unsafeIn(svg('<rect fill="url(http://x/a)"/>'))).toBe(true);
     expect(unsafeIn(svg('<rect fill="url(data:x)"/>'))).toBe(true);
+    expect(unsafeIn(svg('<rect fill="u\\72 l(http://x/a)"/>'))).toBe(true); // a CSS escape of url(
+    expect(unsafeIn(svg('<rect fill="a\\b"/>'))).toBe(true); // any backslash
     expect(unsafeIn(svg('<rect srcdoc="x"/>'))).toBe(true);
     expect(unsafeIn(svg('<rect constructor="x"/>'))).toBe(true);
   });
