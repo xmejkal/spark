@@ -8,7 +8,7 @@
  {
   "file": "screens/src/context_sink.ts",
   "name": "P1460: the live region stays off after a hover (context_sink.test)",
-  "find": "  if (hover === null) el.setAttribute(\"aria-live\", \"polite\");\n",
+  "find": "  if (hover === null && !fresh) el.setAttribute(\"aria-live\", \"polite\");\n",
   "replace": ""
  },
  {
