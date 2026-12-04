@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { previewOf, type Preview } from "../src/envelope";
-import { firstStep, lastStep, marksShown, openingStep, stepLine } from "../src/player";
+import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine } from "../src/player";
 import { asNode, CASING_WIDTH, JUMPER, JUMPER_WIDTH, marksOf, NEW, OLD, OLD_WAY_WIDTH, type Mark } from "../src/preview_marks";
 import { showPreview } from "../src/screen";
 import { sceneOf, SceneError } from "../src/scene";
@@ -155,12 +155,35 @@ describe("what a step shows of a preview (Back)", () => {
     showPreview(f.doc, f.marks, preview, 9, 9);
     expect([f.marks.style.display, f.strip.hidden, f.step.textContent]).toEqual(["", false, "Preview · step 9 of 9"]);
   });
-  test("Back to step 8 hides the marks and the strip and the line is plain; Next shows them again", () => {
+  test("Back to step 8 hides the marks only, the strip stays and the line says Preview; Next shows the marks again (P1594)", () => {
     const f = fake();
     showPreview(f.doc, f.marks, preview, 8, 9);
-    expect([f.marks.style.display, f.strip.hidden, f.step.textContent]).toEqual(["none", true, "Step 8 of 9"]);
+    expect([f.marks.style.display, f.strip.hidden, f.step.textContent]).toEqual(["none", false, "Preview · step 8 of 9"]);
     showPreview(f.doc, f.marks, preview, 9, 9);
-    expect([f.marks.style.display, f.strip.hidden]).toEqual(["", false]);
+    expect([f.marks.style.display, f.strip.hidden, f.step.textContent]).toEqual(["", false, "Preview · step 9 of 9"]);
+  });
+  test("Back and Next as the walk takes them (stepFrom): every step says Preview and keeps the strip, the marks only on 9 (P1594)", () => {
+    const f = fake();
+    const seen: string[] = [];
+    let n = openingStep(scene, true) as number;
+    for (const d of [0, -1, -1, 1, 1, 1]) {
+      n = stepFrom(scene, n, d);
+      showPreview(f.doc, f.marks, preview, n, lastStep(scene) as number);
+      seen.push(`${f.step.textContent}|${f.strip.hidden ? "no strip" : "strip"}|${f.marks.style.display === "" ? "marks" : "no marks"}`);
+    }
+    expect(seen).toEqual([
+      "Preview · step 9 of 9|strip|marks",
+      "Preview · step 8 of 9|strip|no marks",
+      "Preview · step 7 of 9|strip|no marks",
+      "Preview · step 8 of 9|strip|no marks",
+      "Preview · step 9 of 9|strip|marks",
+      "Preview · step 9 of 9|strip|marks",
+    ]);
+  });
+  test("after a kept write, Back says a plain Step N of 9 with no strip, and the strip is Python's word for an unkept move", () => {
+    const f = fake();
+    showPreview(f.doc, f.marks, { ...preview, written: true }, 8, 9);
+    expect([f.strip.hidden, f.step.textContent]).toEqual([true, "Step 8 of 9"]);
   });
   test("a kept move shows its marks and strip on the last step, but its line is plain: nothing is only a preview", () => {
     const f = fake();
