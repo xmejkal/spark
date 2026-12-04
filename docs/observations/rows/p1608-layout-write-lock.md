@@ -13,3 +13,4 @@ expedite fix of a lost write, built from the card's text. This file holds the ac
 | 6 | a killed write now leaves its own `.part` and nothing removes it | build | raised | dropped because it is a stray file in `.spark` and never read; a card if a person meets one |
 | 7 | `test_layout_connected` pins `CODES` as the union of the tuples | build | acted | the new `CHANGED_CODES` is added to that union: a bigger set, no weaker assertion |
 | 8 | add-surface has no seam to interleave a write in a test | build | raised | dropped because its `save` is the identical function (row 1) and the interleaving is proven on edit-layout and undo |
+| 9 | the hook's first run refused two anchors of p1485-undo-redo (U12, U13): their `find` text moved with `source` | hook | acted | each keeps its intent on the new text (U12 drops the history in `_of`, U13 ignores the history in the reader); `--anchors` on all tables is clean |
