@@ -32,8 +32,8 @@
  {
   "file": "scripts/spark/firmware/make_flash_image.py",
   "name": "the refusal's line prints its code instead of its sentence",
-  "find": "diagnostics=[PastedLine(REFUSED_LINE % refusal)]",
-  "replace": "diagnostics=[PastedLine(REFUSED_LINE % refusal.code)]"
+  "find": "diagnostics=[REFUSED_LINE % refusal]",
+  "replace": "diagnostics=[REFUSED_LINE % refusal.code]"
  },
  {
   "file": "scripts/spark/firmware/make_flash_image.py",

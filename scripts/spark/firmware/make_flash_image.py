@@ -8,7 +8,6 @@ from pathlib import Path
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
 from spark.core.outcomes import COULD_NOT_RUN
-from spark.core.privacy import PastedLine
 from spark.core.result import Finding, OperationResult
 from spark.firmware.image_builder import FILESYSTEM_OFFSET, ImageFile, make_image
 from spark.records import board_records
@@ -32,14 +31,14 @@ PROJECT_HELP = ("the project whose requirements.json names the board (default: t
 
 def image_privacy_for(project):
     """The Privacy of a run on `project` (None: the project here): its paths masked, as the project's other Operations do."""
-    return paths_privacy(project if project is not None else board_records.project_here())
+    return paths_privacy(board_records.project_here(project))
 
 
 class MakeFlashImage(Operation):
     """
     Operation: the flash image of MicroPython and the files under `--files`, written to `--output`. Its data is `image` (the
     file written), `files` (each `path` and its `bytes`), `micropython_at` (where the interpreter starts and ends) and
-    `filesystem_at`. A refusal is a could-not-run Finding with its code, and its sentence stays raw on stderr, as it was.
+    `filesystem_at`. A refusal is a could-not-run Finding with its code, and its sentence is on stderr, masked as the envelope is.
     """
 
     name = "flash-image"
@@ -55,11 +54,11 @@ class MakeFlashImage(Operation):
     privacy_for = staticmethod(image_privacy_for)
 
     def run(self, *, outside, **given):
-        root = given["project"] if given["project"] is not None else board_records.project_here()
+        root = board_records.project_here(given["project"])
         made, refusal = make_image(given["micropython"], root, given["files"], given["config"], outside.find_tool)
         if refusal:
             return OperationResult(None, [Finding.of(COULD_NOT_RUN, None, refusal.code, str(refusal), IMAGE_REFUSED_FIX)],
-                                   diagnostics=[PastedLine(REFUSED_LINE % refusal)])
+                                   diagnostics=[REFUSED_LINE % refusal])
         interpreter, micropython, files, flash = made
         ImageFile.write(given["output"], flash)
         end = interpreter.offset + len(micropython)

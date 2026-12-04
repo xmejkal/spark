@@ -739,12 +739,15 @@ class EachRefusalHasItsCodeTest(unittest.TestCase):
         self.assertEqual((refusal, interpreter.offset, [name for name, _ in files], len(flash)),
                          (None, 0, ["/main.py"], MICROPYTHON_FLASH_SIZE))
 
+
 class TheFlashImageOperationTest(unittest.TestCase):
     """P1419 #2036: flash-image is the Operation `flash-image` in the firmware's table. flash_image.py is one run_cli call whose
     builder hands the run's tool finder, and the image is written by `ImageFile`, the one Adapter that writes it."""
 
     def setUp(self):
+        import shutil
         self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)  # each image the tests make is 4 MB
         (self.root / "fw").mkdir()
         (self.root / "fw" / "main.py").write_text("print('hi')\n")
         (self.root / "micropython.bin").write_bytes(fake_interpreter())
@@ -779,6 +782,13 @@ class TheFlashImageOperationTest(unittest.TestCase):
         self.assertEqual((code, envelope["op"], [(item["code"], item["fix"]) for item in envelope["unchecked"]]),
                          (2, "flash-image", [("no_interpreter", IMAGE_REFUSED_FIX)]))
         self.assertEqual(err, "flash_image.py: no interpreter at %s \u2014 download a build from micropython.org/download for the board's chip\n" % gone)
+
+    def test_a_refusal_s_stderr_line_masks_the_home_folder_as_the_envelope_does(self):
+        code, out, err = self.cli(["--micropython", str(Path.home() / "no-such-spark-test.bin"), "--files", str(self.root / "fw"),
+                                   "-o", str(self.root / "f.bin"), "--json"])
+        self.assertEqual(code, 2)
+        self.assertTrue(err.startswith("flash_image.py: no interpreter at "), err)
+        self.assertNotIn(str(Path.home()), err + out)
 
     @needs_littlefs
     def test_the_json_envelope_names_the_image_and_what_went_in(self):

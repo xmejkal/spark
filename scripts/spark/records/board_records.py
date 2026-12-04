@@ -119,9 +119,9 @@ def project_or_library(start: Path = None, fallback: Path = PLUGIN_ROOT) -> Path
         return fallback
 
 
-def project_here() -> Path:
-    """The project this runs in: the nearest folder up with boards/active.json or .spark/, else the current folder."""
-    return project_or_library(fallback=Path("."))
+def project_here(given: Path = None) -> Path:
+    """The project `given`, else the one this runs in: the nearest folder up with boards/active.json or .spark/, else the current folder."""
+    return given if given is not None else project_or_library(fallback=Path("."))
 
 
 def _read_json(path: Path, what: str) -> dict:

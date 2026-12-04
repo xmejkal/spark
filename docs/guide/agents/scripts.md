@@ -41,8 +41,7 @@ the `[????]` rows. An `[ok  ]` row of a Python tool names the Python that runs i
 
 ### What the scripts need
 
-- **Python 3.9 or newer,** and nothing outside its standard library, except `flash_image.py` and `run_scenario.py`,
-  which need `littlefs-python`. **rich is optional** (P1032): look.py's text view uses it for colour, only on a terminal, and is plain without it. Spark never installs it unasked (`/spark:setup add rich`). If your shell sets `FORCE_COLOR`, pass `NO_COLOR=1` for plain lines.
+- **Python 3.9 or newer,** and nothing outside its standard library, except `flash_image.py` and `run_scenario.py`, which need `littlefs-python`. **rich is optional** (P1032): look.py's text view uses it for colour, only on a terminal, and is plain without it. Spark never installs it unasked (`/spark:setup add rich`). If your shell sets `FORCE_COLOR`, pass `NO_COLOR=1` for plain lines.
 - **The MicroPython build the board names,** for `flash_image.py` and `run_scenario.py`. The board's record names it in
   `micropython_port`, and the tools list holds `micropython-esp32` (the original ESP32, which starts at its entry's `flash_offset`, 0x1000), `micropython-esp32s3`, `micropython-esp32c6` and `micropython-xiao-esp32c6`. A board whose build is
   not on the list, or whose record names no build, is could-not-run with the board's or the build's name. So is a
@@ -190,6 +189,7 @@ Run a short piece of code on the running board inside a grant, say whether the b
 
 These write:
 
+- `flash_image.py`: the image file named by `-o`, and its folder when it is missing. It touches no board.
 - `init_project.py`: four project files, three files that AI tools read, plus the store's projects list. With `--board`, it says when `requirements.json` names another board than the selection, whose board stays the project's ([P1024](https://github.com/xmejkal/spark/issues/1498)). With or without `--board`, it refuses a boards/active.json that cannot be opened, is a folder or is a dangling link: exit 2, nothing written ([P1099](https://github.com/xmejkal/spark/issues/1617)). With `--answers`, a brief that git holds as it is, on a branch, changes in one commit, and `git revert --no-edit <sha>` takes it back, newest first ([the brief step](needs-basis.md#the-brief-step-and-the-way-back)). It is the Operation `init-project` (P1419): `--json` prints its envelope, and `--dry-run` writes nothing, not the projects list either, names in `data.would_write` the files a run writes and in `next` that run, which waits for the person's yes.
 - `flow.py run-request`: it deletes `.spark/page-request.json` and runs the step the page asked for there, a pick or several picks in one run, the parts list or the build, which writes what its offer's effect says, only when spark can run it now and the page was read at the project's fingerprint now; else it runs nothing and says why ([a page request](flow.md#a-page-request), P829). Exit 0 the step ran ok, 1 it ran with problems, 2 nothing ran or the step could not run.
 - `breadboard.py`: `breadboard.md` beside the requirements file, or `--out`, new each time. It reads the drawer for what
