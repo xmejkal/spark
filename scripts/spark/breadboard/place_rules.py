@@ -106,7 +106,7 @@ def breadboard_check(geometry, part_px, after, pinned=None):
 
 def turns_far_leg_right(part_px, anchor, turns):
     """`turns` with the flat ones first in this order: the turn whose far leg lies right of the `anchor` leg, then the other.
-    A resistor that follows a part's row then keeps its far leg on the same side wherever the part stands, instead of
+    A pinned part (a resistor that follows a part's row) then keeps its far leg on the same side wherever the part stands, instead of
     taking the side that first fit finds free (P1486). Turns that stand the part (90, 270) and a part of one pin keep
     their place; the x is the turned one, never "turn 0 is left"."""
     def far_x(turn):

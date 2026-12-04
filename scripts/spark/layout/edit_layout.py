@@ -86,25 +86,25 @@ def rerouted(before, after):
     return before is not None and after is not None and before != after
 
 
-def also_moved(edit, changed):
+def also_moved(edit, changed, join_noun):
     """The words that name what else moves with `edit`, or "" when nothing does: the other parts of `changed` by id (the
-    first MOST_NAMED, then "N more") and how many other joins, `changed`'s joins less the edited join and those with an end
-    on the edited part (their move is the edit's own). Clearing every part and join names none: all of them move."""
+    first MOST_NAMED, then "N more") and how many other joins by the surface's `join_noun` (a breadboard's jumper, a perfboard's trail): `changed`'s joins whose holes
+    moved, less the edited join and those with an end on the edited part (their move is the edit's own). Clearing every part and join names none: all of them move."""
     if edit["clear"] and edit["part"] is None and edit["join"] is None:
         return ""
-    mine = (edit["part"] or "") + " "
+    mine = (edit["part"] or "") + " "  # a join end is named "<part id> <pin>" (`join_subject`)
     names = [one["id"] for one in changed["parts"] if one["id"] != edit["part"]]
-    joins = [one for one in changed["joins"] if not one["ends"][0].startswith(mine) and not one["ends"][-1].startswith(mine)
+    joins = [one for one in changed["joins"] if one["moved"] == HOLES and not one["ends"][0].startswith(mine) and not one["ends"][-1].startswith(mine)
              and (edit["join"] is None or set(one["ends"]) != set(edit["join"]))]
     items = names[:MOST_NAMED] + (["%d more" % (len(names) - MOST_NAMED)] if len(names) > MOST_NAMED else [])
-    items += ["%d join%s" % (len(joins), "" if len(joins) == 1 else "s")] if joins else []
+    items += ["%d %s%s" % (len(joins), join_noun, "" if len(joins) == 1 else "s")] if joins else []
     return " and ".join([", ".join(items[:-1]), items[-1]] if len(items) > 1 else items)
 
 
-def tell_of(edit, written, changed):
+def tell_of(edit, written, changed, join_noun):
     """The sentence for Claude of a proposal that stands, ids only, each through `printable`, with what else moves with it
     (`also_moved`) in a second one."""
-    also = also_moved(edit, changed)
+    also = also_moved(edit, changed, join_noun)
     return printable(tell_words(edit, written) + (" " + (words.ALSO_MOVED if written else words.ALSO_MOVES) % also if also else ""))
 
 
@@ -331,7 +331,7 @@ layout.py show."""
                                                                       blocker=refusal.code))
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if svg else ({}, {})
         changed = changed_between(before[1], after[1], ways)
-        tell = tell_of(edit, not dry_run, changed)
+        tell = tell_of(edit, not dry_run, changed, kind.join_noun)
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run, "ways_compared": svg,
                 "preview": MovePreview(edit, not dry_run, kind.join_noun).of(before[1], after[1], changed, ways),  # None with no picture
                 "history": history}
