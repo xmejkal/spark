@@ -165,6 +165,8 @@ Words for a pick in the App ([P1483](https://github.com/xmejkal/spark/issues/211
 
 | Word | Means | It is not | Where |
 |---|---|---|---|
+| veil | the App's light layer over a breadboard's picture that leaves open what the step is about ([P1549](https://github.com/xmejkal/spark/issues/2206)). The App's own word; Python writes none | a mask or a hide of the rest | `screens/src/step_veil.ts` |
+| spotlight | the scene's `steps[].spotlight` `{holes, parts}`: what one step is about, which the veil leaves open | the veil itself | `spark.layout.json_scene.JsonScene` |
 | pick | the person chooses one part in the viewer, by a click, Space, Enter or an arrow. View state: it is never a record and writes nothing to `.spark/` | "select" or "choose"; a `PartsNeed`'s picked part (a part the person owns) | `screens/src/pick.ts`, `picker.ts` |
 | words | `parts[].words` in the scene: the id, the record's whole name and each pin in its hole, written once by Python (`part_words`). The readout, the context message, Tell Claude and Copy all carry it | `steps[].words` is a step's own, the same key on another object | `spark.layout.json_scene` |
 | readout | the polite live line under the picture: the shell's label `Picked`, then the part's `words`. Empty when nothing is picked | the step's words box | `shells/app.html`, `screen.ts` |
