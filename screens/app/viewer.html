@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EQEVeaXeJ4O2+CpimyzpqZa79avnGiOrY28UvNOiceE='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zdny3kM45VwvmO/mbOB/e3hnRX7C/j9C3/abw4xqDxo='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -213,6 +213,10 @@ function previewOf(answer) {
 
 // src/mcp_app_bridge.ts
 var PROTOCOL = "2026-01-26";
+var argumentsOf = (params) => {
+  const found = params?.arguments;
+  return typeof found === "object" && found !== null && !Array.isArray(found) ? found : {};
+};
 
 class McpAppBridge {
   win;
@@ -223,6 +227,7 @@ class McpAppBridge {
   hostCapabilities = {};
   pending = new Map;
   handler = () => {};
+  inputHandler = () => {};
   onError = () => {};
   constructor(win, appInfo = { name: "spark-viewer", version: "0.1.0" }, timeoutMs = 30000) {
     this.win = win;
@@ -232,6 +237,9 @@ class McpAppBridge {
   }
   onToolResult(handler) {
     this.handler = handler;
+  }
+  onToolInput(handler) {
+    this.inputHandler = handler;
   }
   async connect() {
     const result = await this.request("ui/initialize", {
@@ -305,6 +313,8 @@ class McpAppBridge {
         this.answer(m);
       else if (m.method === "ui/notifications/tool-result")
         this.handler(m.params);
+      else if (m.method === "ui/notifications/tool-input")
+        this.inputHandler(argumentsOf(m.params));
     } else if (hasId && (("result" in m) || ("error" in m))) {
       const p = this.pending.get(m.id);
       if (!p)

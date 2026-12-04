@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { findingWords, isRefusedMove } from "../src/envelope";
+import { findingWords, isCurrent, isRefusedMove } from "../src/envelope";
 
 test("a could-not-run envelope gives its sentence and its fix", () => {
   const envelope = { status: "could-not-run", problems: [], unchecked: [{ sentence: "nothing is built", fix: "build again" }] };
@@ -23,4 +23,14 @@ test("a refused move is an edit-layout answer that is not ok; a move that stands
   expect(isRefusedMove({ op: "edit-layout", status: "ok" })).toBe(false);
   expect(isRefusedMove({ op: "show-layout", status: "problems" })).toBe(false);
   expect(isRefusedMove(null)).toBe(false);
+});
+
+test("a current answer is show-layout, ok, with no data (P1579); a scene, a problem, another Operation and a non-answer are not", () => {
+  expect(isCurrent({ op: "show-layout", status: "ok", data: null })).toBe(true);
+  expect(isCurrent({ op: "show-layout", status: "ok", data: { schema: 1 } })).toBe(false);
+  expect(isCurrent({ op: "show-layout", status: "problems", data: null })).toBe(false);
+  expect(isCurrent({ op: "show-layout", status: "could-not-run", data: null })).toBe(false);
+  expect(isCurrent({ op: "edit-layout", status: "ok", data: null })).toBe(false);
+  expect(isCurrent({ op: "show-layout", status: "ok" })).toBe(false);
+  expect(isCurrent(null)).toBe(false);
 });

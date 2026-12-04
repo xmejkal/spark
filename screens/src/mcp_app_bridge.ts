@@ -1,5 +1,5 @@
 // The App side of MCP Apps (protocol 2026-01-26) by hand: JSON-RPC 2.0 over window.parent.postMessage. It does what
-// the viewer needs and no more: ui/initialize, ui/notifications/initialized, the tool-result the host sends, the size
+// the viewer needs and no more: ui/initialize, ui/notifications/initialized, the tool-result and the tool-input the host sends, the size
 // of the document (ui/notifications/size-changed), the teardown and the host's ping. It tells Claude two things, each
 // only when the person acts (P1483): the pick, by ui/update-model-context, and "Tell Claude", by ui/message. Claude reads the
 // text of the tool's answer as before. It keeps the host's capabilities (hostCan) and makes one more call, tools/call
@@ -36,6 +36,12 @@ type ObserverCtor = new (callback: () => void) => { observe(target: Element): vo
 export type ToolCall = { answered: true; result: ToolResult } | { answered: false; refusal: string };
 
 type Handler = (params: ToolResult) => void;
+type InputHandler = (args: Record<string, unknown>) => void;
+
+const argumentsOf = (params: unknown): Record<string, unknown> => {
+  const found = (params as { arguments?: unknown } | null)?.arguments;
+  return typeof found === "object" && found !== null && !Array.isArray(found) ? (found as Record<string, unknown>) : {};
+};
 
 export class McpAppBridge {
   private nextId = 1;
@@ -43,6 +49,7 @@ export class McpAppBridge {
   private hostCapabilities: Record<string, unknown> = {};
   private pending = new Map<number, Pending>();
   private handler: Handler = () => {};
+  private inputHandler: InputHandler = () => {};
   onError: (error: Error) => void = () => {};
 
   constructor(
@@ -56,6 +63,12 @@ export class McpAppBridge {
   // Register before connect, or the first result can be lost.
   onToolResult(handler: Handler): void {
     this.handler = handler;
+  }
+
+  // The arguments of the tool call that opened this App (ui/notifications/tool-input, P1579): the host sends them after `initialized`,
+  // so the App can ask the same Operation again. A message with no arguments gives {}.
+  onToolInput(handler: InputHandler): void {
+    this.inputHandler = handler;
   }
 
   async connect(): Promise<unknown> {
@@ -141,6 +154,7 @@ export class McpAppBridge {
     if (typeof m.method === "string") {
       if (hasId) this.answer(m);
       else if (m.method === "ui/notifications/tool-result") this.handler(m.params);
+      else if (m.method === "ui/notifications/tool-input") this.inputHandler(argumentsOf(m.params));
     } else if (hasId && ("result" in m || "error" in m)) {
       const p = this.pending.get(m.id);
       if (!p) return; // an id we do not know

@@ -47,6 +47,17 @@ test("a tool-result reaches its handler, with the structured content", async () 
   expect(c.results).toEqual([GOLDEN]);
 });
 
+test("a tool-input reaches its handler with the call's arguments, and one with no arguments gives an empty object (P1579)", async () => {
+  const c = await connected();
+  const inputs: any[] = [];
+  c.bridge.onToolInput((args) => inputs.push(args));
+  c.say({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { arguments: { project: "/p", holes: "all" } } });
+  c.say({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: {} });
+  c.say({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { arguments: { project: "/p" } } }, {});
+  expect(inputs).toEqual([{ project: "/p", holes: "all" }, {}]);
+  expect(c.results).toEqual([]);
+});
+
 test("noise is ignored: another source, no jsonrpc, host-context-changed, an unknown id", async () => {
   const c = await connected();
   const errors: Error[] = [];
