@@ -26,6 +26,7 @@ export const GHOST_OPACITY = "0.35";
 export const TINT = "0.15";
 export const JUMPER_WIDTH = 4;
 export const CASING_WIDTH = 7;
+export const OLD_WAY_WIDTH = 2.5; // the old way is a trace of where the jumper was, thinner than the one that stands
 
 const num = (n: number): string => String(Math.round(n * 10) / 10);
 const boxAttrs = (b: Box): Record<string, string> => ({ x: num(b[0]), y: num(b[1]), width: num(b[2]), height: num(b[3]), rx: "2" });
@@ -67,7 +68,7 @@ function middle(way: Way): [number, number] {
 function joinMarks(join: JoinMark): Mark[] {
   const out: Mark[] = [];
   if (join.way_before && join.way_before.length > 1) {
-    out.push(line(join.way_before, { class: "old-way", stroke: OLD, "stroke-width": String(JUMPER_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
+    out.push(line(join.way_before, { class: "old-way", stroke: OLD, "stroke-width": String(OLD_WAY_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
   }
   if (join.way_after && join.way_after.length > 1) {
     out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
@@ -112,9 +113,9 @@ export function drawMarks(svg: SVGSVGElement, preview: Preview, unsafeWords: str
   const doc = svg.ownerDocument;
   const group = doc.createElementNS(SVG_NAMESPACE, "g") as SVGGElement;
   group.setAttribute("class", "preview-marks");
-  group.style.pointerEvents = "none"; // not an attribute of the vocabulary, so the style carries it
   for (const mark of marksOf(preview)) group.appendChild(build(doc, mark, unsafeWords));
   if (unsafeIn(group as unknown as Node_)) throw new SceneError(unsafeWords);
+  group.style.pointerEvents = "none"; // not an attribute of the vocabulary, so the style (set after the check, which refuses a `style`) carries it
   svg.appendChild(group);
   return group;
 }

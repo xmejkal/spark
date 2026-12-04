@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FkPVHp0aCeqrZfWMrNyhBmmvq+1H4tlLSM3dfR8eqh0='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OD/EwlzzxLtS30HOUoI5IUTFB22IZezJiPMPu2AYurc='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -797,6 +797,7 @@ var GHOST_OPACITY = "0.35";
 var TINT = "0.15";
 var JUMPER_WIDTH = 4;
 var CASING_WIDTH = 7;
+var OLD_WAY_WIDTH = 2.5;
 var num = (n) => String(Math.round(n * 10) / 10);
 var boxAttrs = (b) => ({ x: num(b[0]), y: num(b[1]), width: num(b[2]), height: num(b[3]), rx: "2" });
 var pathOf = (way) => way.map(([x, y], i) => `${i === 0 ? "M" : "L"}${num(x)} ${num(y)}`).join(" ");
@@ -831,7 +832,7 @@ function middle(way) {
 function joinMarks(join) {
   const out = [];
   if (join.way_before && join.way_before.length > 1) {
-    out.push(line(join.way_before, { class: "old-way", stroke: OLD, "stroke-width": String(JUMPER_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
+    out.push(line(join.way_before, { class: "old-way", stroke: OLD, "stroke-width": String(OLD_WAY_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
   }
   if (join.way_after && join.way_after.length > 1) {
     out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
@@ -865,11 +866,11 @@ function drawMarks(svg, preview, unsafeWords) {
   const doc = svg.ownerDocument;
   const group = doc.createElementNS(SVG_NAMESPACE, "g");
   group.setAttribute("class", "preview-marks");
-  group.style.pointerEvents = "none";
   for (const mark of marksOf(preview))
     group.appendChild(build(doc, mark, unsafeWords));
   if (unsafeIn(group))
     throw new SceneError(unsafeWords);
+  group.style.pointerEvents = "none";
   svg.appendChild(group);
   return group;
 }
