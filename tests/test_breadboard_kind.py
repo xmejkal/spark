@@ -113,6 +113,14 @@ class TheSceneTest(unittest.TestCase):
         self.assertEqual((self.taken["schema"], self.taken["surface"], self.taken["surfaces"]),
                          (1, {"id": "breadboard", "kind": "breadboard", "record": None}, []))
 
+    def test_each_step_after_the_first_says_what_it_is_about_for_the_veil(self):
+        """P1549: a place step holds the part's holes, a jumper step its two end holes; step 1 holds no key."""
+        steps = shown(copied("button-light"))[0]["steps"]
+        self.assertNotIn("spotlight", steps[0])
+        self.assertEqual(steps[1]["spotlight"]["parts"], ["TactileButton"])
+        self.assertEqual(steps[3]["spotlight"], {"holes": ["45b.g", "39b.g"], "parts": ["R1"]})
+        self.assertEqual(steps[4]["spotlight"], {"holes": ["14t.a", "45b.f"], "parts": []})
+
     def test_the_svg_answer_adds_the_view_box_and_the_picture(self):
         # P1237 L3 (D15): `edits` is a key the top adds to the kind's scene (show_layout.plan_and_scene), and L4 adds `join_edits`;
         # P1579: show-layout's run adds `fingerprint` and `history`, optional keys, so the kind's own scene has neither

@@ -61,7 +61,7 @@ class BreadboardJsonScene:
     def render(self, layout, steps, all_holes=False, svg=False):
         surface = {"id": BREADBOARD, "kind": BREADBOARD, "record": None}
         shape = SceneLayout(layout.geometry.surface, layout.parts, layout.jumpers) if layout else None
-        data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
+        data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes, spotlight=True)
         if svg:
             scene = self.made(layout) if layout else None
             data["view_box"] = list(self.picture.view_box(scene)) if scene else None
