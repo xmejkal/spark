@@ -1,7 +1,7 @@
 """
 P1608 (#2285): two sessions that edit one layout record at once lose no edit without a word. Each of edit-layout, undo-layout-edit,
 redo-layout-edit and add-surface keeps the record's text as `read_edits` read it, and `edit_layout.save` refuses a write when the
-file is not that text any more (`layout_record_changed`), writing nothing. A write's `.part` is one of its own (`store.part_of`), so
+file is not that text any more (`layout_record_changed`), writing nothing. A write's `.part` is one of its own (`part_name.part_of`), so
 a second writer never removes the first's. Real files and real runs: the interleaving is a `kind_for` that runs between an
 Operation's read and its save.
 
@@ -31,6 +31,7 @@ from spark.layout.layout_codes import CODES, LAYOUT_RECORD_CHANGED  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, LayoutRecordError  # noqa: E402
 from spark.layout.show_layout import read_edits  # noqa: E402
 from spark.records import store  # noqa: E402
+from spark.records.part_name import part_of  # noqa: E402
 from test_edit_layout import copied, record, run_cli  # noqa: E402
 
 LED = ["--part", "LedRed5mm", "--pin", "A", "--hole"]
@@ -119,14 +120,14 @@ class TheOperationsTest(unittest.TestCase):
 class AWriteHasAPartOfItsOwnTest(unittest.TestCase):
     def test_the_part_names_of_two_writers_differ_and_neither_is_the_fixed_one(self):
         target = Path(tempfile.mkdtemp()) / "record.json"
-        one, two = store.part_of(target), store.part_of(target)
+        one, two = part_of(target), part_of(target)
         self.assertNotEqual(one, two)
         self.assertNotIn(target.with_name("record.json.part"), (one, two))
         self.assertEqual((one.parent, one.suffix), (target.parent, ".part"))
 
     def test_a_second_write_leaves_the_first_one_s_live_part_alone(self):
         target = Path(tempfile.mkdtemp()) / "record.json"
-        live = store.part_of(target)
+        live = part_of(target)
         with open(store._new_part(live, 0o666), "w") as first:  # the first writer, half way through
             first.write("first, half")
             first.flush()

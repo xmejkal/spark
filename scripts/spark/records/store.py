@@ -12,7 +12,6 @@ This module owns *where* and *how bytes move*; `record_kind` owns what a record 
 import atexit
 import contextlib
 import hashlib
-import itertools
 import json
 import os
 import re
@@ -26,6 +25,7 @@ import urllib.parse
 from pathlib import Path
 
 from spark.records import records_codes
+from spark.records.part_name import PART_SUFFIX, part_of
 from spark.core import outcomes
 from spark.core.errors import CodedMessageError
 from spark.core.text_guards import CONTROL
@@ -154,9 +154,6 @@ PRIVATE = ("drawer", "drawer-import", "shelf", "projects", "history", "boards", 
 #: A key names one file inside a place, and only that: lower-case letters, digits and '-'.
 PLAIN = re.compile(r"[a-z0-9][a-z0-9-]*")
 
-#: What `keep` adds to a name while the file is written, before the file takes its name.
-PART_SUFFIX = ".part"
-
 #: The most bytes a file name holds: what ext4, APFS and most file systems allow.
 FILE_NAME_MAX_BYTES = 255
 
@@ -227,20 +224,12 @@ def write_file(path, text, private=False):
     return True
 
 
-_PART_COUNTER = itertools.count()
-
-
-def part_of(path):
-    """The `.part` of one write of `path` (P1608): its own, by process and count, so a second writer never removes the first's live one."""
-    return path.with_name("%s.%d.%d%s" % (path.name, os.getpid(), next(_PART_COUNTER), PART_SUFFIX))
-
-
 def replace_file(path, text, private=False):
     """
     Write `path` whole, whatever it holds now (P1035 PR 2): `text` goes to `.part`, which is renamed over it, so a write
     that fails halfway leaves the old file whole and no `.part` behind. A link or a FIFO at `path` is replaced by the file,
-    never written through. Its `.part` is its own (`part_of`, P1608) and made new (P1054); a link, a folder or a FIFO at the old fixed
-    `.part` is PartTakenError, a file a killed older write left there is removed, and a private one is 0600 before it holds a byte. `write_file` calls it once the bytes
+    never written through. Its `.part` is its own (`part_of`, P1608) and made new (P1054); a link, a folder or a FIFO at the old fixed `.part`
+    is PartTakenError, a file a killed older write left there is removed, and a private one is 0600 before it holds a byte. `write_file` calls it once the bytes
     differ; the page calls it directly, so an old page that is not UTF-8 never stops its write.
     """
     path = Path(path)
