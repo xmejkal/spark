@@ -44,6 +44,7 @@ from spark_mcp import policy  # noqa: E402
 from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
 from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
+from spark.layout.undo_layout_edit import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.sourcing.make_picture import MakePicture  # noqa: E402
@@ -117,7 +118,7 @@ def tree_of(folder):
 class SparkSideTest(ScratchStore):
     def test_the_list_is_exactly_the_allow_list_with_the_catalogue_s_own_words(self):
         tools = calls.listed()
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture"])
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit"])
         self.assertEqual(tools[0]["description"], summary_of(ShowLayout) + " " + calls.APP_SAYS["show-layout"])
         self.assertTrue(tools[0]["description"].endswith("and plays its steps."))
         self.assertEqual(tools[0]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
@@ -231,6 +232,36 @@ class SparkSideTest(ScratchStore):
         _, structured, _ = calls.result_of("add-surface", {"project": str(copy), "record": "dfrobot-fit0193"})
         self.assertEqual((structured["data"]["written"], structured["next"][0]["op"]), (True, "show-layout"))
         self.assertIn(structured["next"][0]["op"], calls.ALLOW)
+
+    def test_undo_and_redo_are_listed_as_writes_for_the_model_only_with_no_app_and_no_preview(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        for name, summary in (("undo-layout-edit", summary_of(UndoLayoutEdit)), ("redo-layout-edit", summary_of(RedoLayoutEdit))):
+            tool = tools[name]
+            self.assertEqual(tool["description"], summary)
+            self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "surface", "dry_run", "track_routing", "trail_spacing"]))
+            self.assertEqual(tool["inputSchema"]["required"], ["project"])
+            self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
+            self.assertEqual(tool["_meta"], {"ui": {"visibility": ["model"]}})
+            self.assertNotIn(name + "-preview", tools)
+            self.assertNotIn(name, calls.APP_FOR)
+            self.assertNotIn(name, calls.PREVIEWED)
+
+    def test_an_undo_over_mcp_writes_and_its_next_is_served_and_a_relative_project_is_refused(self):
+        copy = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, copy)
+        move = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
+        calls.result_of("edit-layout", move)
+        _, structured, is_error = calls.result_of("undo-layout-edit", {"project": str(copy), "dry_run": True})
+        self.assertFalse(is_error)
+        self.assertEqual((structured["data"]["written"], structured["next"][0]["op"]), (False, "undo-layout-edit"))
+        self.assertIn(structured["next"][0]["op"], calls.ALLOW)
+        _, structured, _ = calls.result_of("undo-layout-edit", {"project": str(copy)})
+        self.assertEqual((structured["data"]["written"], structured["data"]["history"]["redo"], structured["next"][0]["op"]), (True, 1, "show-layout"))
+        _, structured, _ = calls.result_of("redo-layout-edit", {"project": str(copy)})
+        self.assertEqual((structured["data"]["written"], structured["data"]["history"]["undo"]), (True, 1))
+        _, structured, is_error = calls.result_of("redo-layout-edit", {"project": "relative/folder"})
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
 
     def test_show_layout_of_a_perfboard_places_each_part_on_its_pads_and_the_app_is_told_to_draw_it(self):
         copy = Path(self.store.name) / "p"
@@ -906,7 +937,7 @@ class RoundTripTest(ScratchStore):
 
     def test_tools_list_holds_the_five_tools_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture"])
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit"])
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
         self.assertEqual(tools[1]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board
