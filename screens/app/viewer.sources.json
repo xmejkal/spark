@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "26fe50ff13adb9749e01e8ecb9cc6081ad7d5682c77b60601c3436deedc7d8b8",
+  "bundle": "2d690c596744553a719406dd3aa1c6664b13abd75b5dbb06df15da6dec56f343",
   "sources": {
     "src/app.ts": "f6055886d5494d0d91d9fd3284891346e362e9a3e1174f8d1f2f9de5143fba01",
     "src/app_draw.ts": "b05c89462b251ecca6c772ed2d36b2a68ec9f1c8e3ee93d90b6875c8085bcb67",
@@ -22,8 +22,9 @@
     "src/tell_copy.ts": "81e463a4c73958cf4c4f9b20dd97f8cbbdf86bf8577d8530dddb876791b4558c",
     "src/viewer.ts": "3782ec288bf4544c9ac3feae12b4fc440d5f5b902e4e6bac1b38c36703e7b518",
     "src/words_box.ts": "47528e991008fa10d9159e0949ac9b3b17ca71e050f9913fac48fc8fef1fc41d",
-    "shells/app.html": "9518d7ce7cc469e4dd1a2c903d107ca2e5a2da77c82d139425964fa917ac106d",
-    "build_app.ts": "9f6ab53709bf88c940c7de690820bacff7361b2f57793d24fd5cd39c48ec29a7"
+    "shells/app.html": "06f70bc2094a052857797bb31ed4deea66269ad86e62a8e65d7a6ea1b6f05061",
+    "shells/viewer.css": "24d657596afef55f2a2fe22217524a40cd082bcb1cdcad4ff3e9a2b0d357ce09",
+    "build_app.ts": "2c10c55a82bd3fd686e6a977e7b6b1ff21075e974f9357f87ee5ccade4324f5b"
   },
   "packages": []
 }

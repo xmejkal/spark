@@ -15,8 +15,11 @@ const groups = [...(perfboard.svg ?? "").matchAll(/<g data-face="([^"]*)"([^>]*)
 }));
 const faceKeys = [...collectFaces(groups).keys()];
 
+// The one stylesheet of both shells (P1460): a CSS assert finds its rule in it, a markup assert in the shell.
+const css = readFileSync(join(import.meta.dir, "..", "shells", "viewer.css"), "utf8");
+
 for (const name of ["app.html", "page.html"]) {
-  const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8");
+  const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8") + "\n" + css;
   test(`${name}: the step line stands above the words, in 17 px bold, and nothing is clamped`, () => {
     expect(html.indexOf('id="step"')).toBeGreaterThan(-1);
     expect(html.indexOf('id="step"')).toBeLessThan(html.indexOf('id="words"'));

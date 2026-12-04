@@ -18,6 +18,7 @@ if (!built.success) {
 // A "</script" inside the code would end the tag.
 const code = (await built.outputs[0].text()).replace(/<\/script/gi, "<\\/script");
 const shell = readFileSync(join(here, "shells/app.html"), "utf8");
+const css = readFileSync(join(here, "shells/viewer.css"), "utf8"); // the one stylesheet of both shells; the dev page links it
 mkdirSync(out, { recursive: true });
 // The second layer under the viewer's SVG allow-list (P1575): a CSP in the page itself. The host's own default (MCP Apps 2026-01-26) is
 // default-src 'none', script-src 'self' 'unsafe-inline' and frame-src 'none'; a meta adds to it (the strictest of both holds), and its
@@ -29,10 +30,11 @@ writeFileSync(
   join(out, "viewer.html"),
   shell
     .replace("<!--APP_CSP-->", () => `<meta http-equiv="Content-Security-Policy" content="${csp}">`)
+    .replace("<!--APP_STYLE-->", () => "<style>\n" + css + "</style>")
     .replace("<!--APP_SCRIPT-->", () => "<script>" + script + "</script>"),
 );
 
-const sources = [...readdirSync(join(here, "src")).sort().map((name) => "src/" + name), "shells/app.html", "build_app.ts"];
+const sources = [...readdirSync(join(here, "src")).sort().map((name) => "src/" + name), "shells/app.html", "shells/viewer.css", "build_app.ts"];
 const bundle = createHash("sha256").update(readFileSync(join(out, "viewer.html"))).digest("hex");
 const manifest = { bun: Bun.version, bundle, sources: Object.fromEntries(sources.map((path) => [path, sha(path)])), packages: [] };
 writeFileSync(join(out, "viewer.sources.json"), JSON.stringify(manifest, null, 2) + "\n");
