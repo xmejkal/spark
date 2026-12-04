@@ -23,6 +23,15 @@ describe("the scene of button-light-xiao", () => {
     const r1 = scene.parts?.find((p) => p.id === "R1");
     expect(r1?.pins.map((q) => [q.pin, q.step])).toEqual([["1", 4], ["2", 4]]);
   });
+  test("P1549: a step's spotlight is read as it is, step 1 has none, and a malformed one is refused", () => {
+    expect(scene.steps[0].spotlight).toBeUndefined();
+    expect(scene.steps[4].spotlight?.holes.length).toBe(2);
+    for (const bad of [{ holes: "a", parts: [] }, { holes: [], parts: [1] }, { holes: [] }, null, []]) {
+      const mal = answer("button-light-xiao");
+      mal.data.steps[2].spotlight = bad;
+      expect(() => sceneOf(mal)).toThrow(SceneError);
+    }
+  });
   test("a pin step that is text is refused", () => {
     const bad = answer("button-light-xiao");
     bad.data.parts[3].pins[0].step = "4";

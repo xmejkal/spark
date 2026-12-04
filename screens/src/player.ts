@@ -1,6 +1,6 @@
 // The walk through a scene's steps: pure functions, no DOM. The steps are the scene's, from step 1 (the board),
 // never the SVG's data-step numbers.
-import type { Scene } from "./scene";
+import type { Scene, Spotlight } from "./scene";
 
 // The numbers to show at step n: those <= n. Steps need not start at 1.
 export function shown(numbers: number[], n: number): number[] {
@@ -69,3 +69,10 @@ export function stepLine(n: number, last: number, preview = false): string {
   return preview ? `${UNKEPT_LABEL} step ${n} of ${last}` : `Step ${n} of ${last}`;
 }
 export const UNKEPT_LABEL = "Preview ·";
+
+// What step n's veil leaves open (P1549), or null when the step draws none: the first step (nothing is placed before it), a step that opens
+// nothing (Python wrote no spotlight), and a preview's last step, where the marks of the move show alone.
+export function veilAt(scene: Scene, n: number, preview: boolean, last: number): Spotlight | null {
+  if (n === firstStep(scene) || (preview && marksShown(n, last))) return null;
+  return scene.steps.find((s) => s.number === n)?.spotlight ?? null;
+}

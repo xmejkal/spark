@@ -5,12 +5,13 @@
 import type { Preview } from "./envelope";
 import { wireFaces } from "./faces";
 import { wireTellCopy } from "./tell_copy";
-import { firstStep, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, wordsAt } from "./player";
+import { firstStep, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, wordsAt } from "./player";
 import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick } from "./context_sink";
 import type { OperationRunner } from "./operation_runner";
 import { inRadiogroup, wirePicker } from "./picker";
 import { drawMarks } from "./preview_marks";
+import { drawVeil } from "./step_veil";
 import { mount, show } from "./viewer";
 import { WordsBox } from "./words_box";
 
@@ -110,6 +111,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
 
   function render(): void {
     show(mounted, scene, n);
+    drawVeil(mounted, scene.holes, veilAt(scene, n, preview !== null, last), n, words.dataset.unsafe ?? ""); // P1549: the veil; a preview's marks show on the last step, which has none
     showPreview(doc, marks, preview, n, last);
     picker.refresh();
     words.textContent = wordsAt(scene, n);
