@@ -750,7 +750,7 @@ class TheBusTogetherFixturesTest(unittest.TestCase):
         for fixture, (_, _, routing) in self.together.items():
             with self.subTest(fixture):
                 self.assertEqual(routing.cut_short, 0)
-                self.assertEqual([step for step, path in routing.paths.items() if path.fallback == wire_routing.NO_WAY], [])
+                self.assertEqual([step for step, path in routing.paths.items() if path.fallback == "no_way"], [])
 
     def test_no_more_dashed_wires_than_rail_crossing(self):
         for fixture, (_, _, routing) in self.together.items():
@@ -959,18 +959,23 @@ class TheBusCostsTest(unittest.TestCase):
         self.assertEqual(self.together.boxes[self.bus], (min(u for u, _ in cells), min(v for _, v in cells),
                                                          max(u for u, _ in cells), max(v for _, v in cells)))
 
-    def test_the_start_legs_pay_like_any_step(self):
+    def starts_of(self, routing):
+        """The starts (state, weight) that `_search` hands to the grid search, which is stood in for by a function that
+        keeps them and finds no way."""
         taken = []
-        for routing in (self.base, self.together):
-            with mock.patch.object(routing.grid_search, "best_path", side_effect=lambda starts, rules, budget: taken.append(starts)):
-                routing._search(self.signal)
-        base, together = taken
+        routing.grid_search.best_path = lambda starts, rules, budget: taken.append(starts)
+        try:
+            routing._search(self.signal)
+        finally:
+            del routing.grid_search.best_path
+        return taken[0]
+
+    def test_the_start_legs_pay_like_any_step(self):
+        base, together = self.starts_of(self.base), self.starts_of(self.together)
         self.assertEqual([weight for _, weight in together], [weight + 4 for _, weight in base])
         self.mate(self.signal.start, VERTICAL, du=2, dv=1)
-        with mock.patch.object(self.together.grid_search, "best_path", side_effect=lambda starts, rules, budget: taken.append(starts)):
-            self.together._search(self.signal)
-        self.assertEqual(sorted(weight for _, weight in taken[-1]), sorted(weight + 4 * (state[1] != self.signal.start[1] + 1)
-                                                                          for state, weight in base))
+        self.assertEqual(sorted(weight for _, weight in self.starts_of(self.together)),
+                         sorted(weight + 4 * (state[1] != self.signal.start[1] + 1) for state, weight in base))
 
     def test_the_goal_move_pays_like_any_step(self):
         goal = self.signal.goal

@@ -25,11 +25,12 @@ Measured on a copy of `p934-epaper` on the branch, through `layout.py show --svg
 in all, most bends on one wire, px of bus wire beside a mate of all bus wire px, states, searches cut short, wires undrawn.
 The bus is steps 5, 6, 9, 10, 11 and 12 (six signal wires between the board and the display).
 
-| member | dashed | bends | most | beside a mate | states | cut short | undrawn |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| rail-crossing (the default) | 4 (5, 6, 9, 10) | 48 | 8 | 2150 of 4099 px, 52% | 234917 | 0 | none |
-| one-pass | 4 (5, 6, 9, 10) | 52 | 8 | 2150 of 4099 px, 52% | 233402 | 0 | none |
-| bus-together | 3 (6, 9, 10) | 46 | 8 | 2376 of 3245 px, 73% | 184764 | 0 | none |
+```
+member                       dashed            bends  most  beside a mate            states  cut short  undrawn
+rail-crossing (the default)  4 (5, 6, 9, 10)   48     8     2150 of 4099 px, 52%     234917  0          none
+one-pass                     4 (5, 6, 9, 10)   52     8     2150 of 4099 px, 52%     233402  0          none
+bus-together                 3 (6, 9, 10)      46     8     2376 of 3245 px, 73%     184764  0          none
+```
 
 The Council's range holds: dashed at most 3, bends at most 48, the share at least 65%. The rail-crossing and one-pass SVGs
 of the branch are byte for byte the SVGs of main 7ce855ab. The bus-together and rail-crossing SVGs are byte for byte the
