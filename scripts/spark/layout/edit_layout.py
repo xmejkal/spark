@@ -9,7 +9,6 @@ standing proposal is written, to `.spark/layout-edits.json` through `store.write
     EditLayout().run(project, part, pin, hole, turn, join, holes, dry_run)  ->  data: scene, edit, changed, tell, written
 """
 
-import collections
 import re
 from pathlib import Path
 

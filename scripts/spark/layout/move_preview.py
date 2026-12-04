@@ -75,7 +75,7 @@ def way_of(points):
 
 
 class MovePreview:
-    """The `data.preview` of one edit: `edit` is edit-layout's dict, `written` whether the edit is kept."""
+    """Service: the `data.preview` of one edit. `edit` is edit-layout's dict and `written` says whether the edit is kept."""
 
     def __init__(self, edit, written):
         self.edit, self.written = edit, written
