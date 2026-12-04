@@ -221,6 +221,27 @@
           },
           "words": {
             "type": "string"
+          },
+          "spotlight": {
+            "type": "object",
+            "required": [
+              "holes",
+              "parts"
+            ],
+            "properties": {
+              "holes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
