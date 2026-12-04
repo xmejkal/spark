@@ -2,6 +2,7 @@
 no logic. Stdout carries protocol frames only: every diagnostic goes to stderr."""
 
 import argparse
+import os
 import sys
 
 import anyio
@@ -13,7 +14,10 @@ from mcp.server.stdio import stdio_server
 from mcp.server.transport_security import TransportSecuritySettings
 
 from spark_mcp import calls
+from spark_mcp.authenticator import AuthMiddleware, BearerToken
 from spark_mcp.http_settings import HttpTransportSettings
+from spark_mcp.token_commands import TokenMaker, start_refusal
+from spark_mcp.token_store import KeychainToken, TokenStore
 
 
 #: MCP's code for a resource that is not there (the spec's "resource not found"), not the SDK's 0 for any other error.
@@ -53,24 +57,27 @@ async def serve_stdio():
         await server.run(read, write, server.create_initialization_options())
 
 
-def serve_http(settings, log_level="warning"):
-    """Serve the same server over Streamable HTTP on the loopback address, at the secret path. The access log stays off,
-    because it prints the path."""
+def serve_http(settings, token, log_level="warning"):
+    """Serve the same server over Streamable HTTP on the loopback address, at the secret path and behind the bearer token (P1581).
+    The access log stays off, because it prints the path. The Authenticator is the seam: OAuth will replace `BearerToken` here."""
     security = TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=settings.allowed_hosts(),
                                          allowed_origins=settings.allowed_origins())
     app = make_server().streamable_http_app(streamable_http_path=settings.path, transport_security=security, host=settings.host)
-    print("spark MCP, Streamable HTTP. Local URL: %s" % settings.local_url(), file=sys.stderr)
+    print("spark MCP, Streamable HTTP. Local URL: %s (token: set)" % settings.local_url(), file=sys.stderr)
     for host in settings.extra_hosts:
         print("Connector URL for claude.ai: %s" % settings.connector_url(host), file=sys.stderr)
     sys.stderr.flush()
-    uvicorn.run(app, host=settings.host, port=settings.port, access_log=False, log_level=log_level)
+    uvicorn.run(AuthMiddleware(app, BearerToken(token)), host=settings.host, port=settings.port, access_log=False, log_level=log_level)
 
 
 def parser():
     built = argparse.ArgumentParser(prog="python -m spark_mcp", description="spark's MCP server. With no flag it serves stdio, the entry of "
                                      "Claude Desktop and Claude Code.")
     built.add_argument("--http", action="store_true", help="serve Streamable HTTP on 127.0.0.1 instead of stdio, at a secret path that "
-                        "changes on each start and is printed once to stderr; it has no auth yet")
+                        "changes on each start and is printed once to stderr, and only with the bearer token (make it with --make-token)")
+    built.add_argument("--make-token", action="store_true", help="make a new bearer token, keep it in the macOS Keychain, show it once and "
+                        "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the Keychain)")
+    built.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start")
     built.add_argument("--host", default="127.0.0.1", help="the address to bind (default: 127.0.0.1; only 127.0.0.1, localhost and ::1 are served)")
     built.add_argument("--port", type=int, default=3917, help="the port (default: 3917)")
     built.add_argument("--allow-host", action="append", default=[], dest="allowed_hosts", metavar="HOST",
@@ -81,13 +88,19 @@ def parser():
 
 def main(argv=None):
     arguments = parser().parse_args(argv)
+    tokens = TokenStore()
+    if arguments.make_token or arguments.revoke_token:
+        job = TokenMaker(KeychainToken(), os.environ)
+        sys.exit(job.make(sys.stderr) if arguments.make_token else job.revoke(sys.stderr))
     if not arguments.http:
         anyio.run(serve_stdio)
         return
     settings = HttpTransportSettings(host=arguments.host, port=arguments.port, allowed_hosts=arguments.allowed_hosts)
     if settings.refusal():
         parser().error(settings.refusal())
-    serve_http(settings, arguments.log_level)
+    if start_refusal(tokens):
+        parser().error(start_refusal(tokens))
+    serve_http(settings, tokens.read(), arguments.log_level)
 
 
 if __name__ == "__main__":
