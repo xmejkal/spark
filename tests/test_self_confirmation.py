@@ -185,6 +185,11 @@ MAY_READ = {
     "board_log.REASONS": AGREEMENT + ": its codes against flow_codes.CAUSE_WORDS, so every reason a board log can hold has the "
                          "flow's words (P1092)",
     "part_pictures.PICTOGRAMS": STRUCTURE,
+    "planned_layout.TRACK_ROUTINGS": AGREEMENT + ": the members of breadboard-track-routing against the MCP enum, the help, the agents' page and the README, and a literal tuple (P1587)",
+    "planned_layout.TRACK_ROUTER_OF": STRUCTURE + " (P1587: each member's router is the one scene_maker_for hands to the scene maker)",
+    "planned_layout.DEFAULT_TRACK_ROUTING": PINNED + " (P1587: the default stays rail-crossing, written as a literal)",
+    "breadboard_kind.TRACK_ROUTING_MEANS": AGREEMENT + ": the setting's sentence against each member's name (P1587)",
+    "wire_routing.BUS_TOGETHER_WEIGHTS": PINNED + " (P1587: the finding's 4 and 6 as literals, and the router that carries them)",
     "wiring_steps.THE_BOARD": "the name a component has, used to find the board among the parts: vocabulary, not a value",
     "part_pictures.FALLBACK": "the name of the fallback pictogram, compared with itself: sameness, not a value",
     "tool_python.TOOL_PYTHONS": "the one finder the code under test reads: a test sets its reader and empties what it kept, and never takes it as its expectation (P1264)",

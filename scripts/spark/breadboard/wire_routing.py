@@ -20,7 +20,10 @@ lies in a band of at most `band` wires side by side. A jumper with no such path 
 bends, drawn
 dashed; one with none at all is not drawn, and the picture's note says so. With the member `rail-crossing` of the setting
 `breadboard-track-routing` (P1559), a run along the column of a wire's rail hole may pass over the other rail's hole in it, unless a jumper ends there;
-`one-pass` never passes over a hole. The sheet's default is `rail-crossing`; `TrackJumperRouter()` alone is `one-pass`. `LaneJumperRouter` is the
+`one-pass` never passes over a hole. The member `bus-together` (P1587) is `rail-crossing` with two added costs
+(`TrackWeights.bus_together` and `power_away`, which are 0 in the other two members), given by a BusFinder that says which jumpers are one bus (the
+signal jumpers between the same two parts): a bus wire pays on a cell with no wire of its bus one pitch beside it, and a power or ground wire
+on a cell inside a bus's box. The sheet's default is `rail-crossing`; `TrackJumperRouter()` alone is `one-pass`. `LaneJumperRouter` is the
 older way (P947), one lane per jumper across, which may cross a part.
 """
 
@@ -29,6 +32,7 @@ import math
 
 from spark.breadboard.pixels import round_px
 from spark.breadboard.spacing import BodyBox
+from spark.breadboard.wiring_steps import GROUND, POWER, SIGNAL
 from spark.layout.grid_search import GridSearch, SearchRules
 
 #: Value: one jumper's drawn way, its points in px from its first hole to its other (rounded once), the number of its
@@ -174,7 +178,7 @@ def _strictly_in(box, point, by):
 
 class TrackWeights(collections.namedtuple(
         "TrackWeights", "cell outside beside_a_line bend cross most_bends fallback_bends band leg_clearance_px "
-        "end_clearance_px budget", defaults=(1, 2, 2, 4, 6, 4, 8, 4, 2.5, 5.8, 80000))):
+        "end_clearance_px budget bus_together power_away", defaults=(1, 2, 2, 4, 6, 4, 8, 4, 2.5, 5.8, 80000, 0, 0))):
     """
     Value: the numbers that tune TrackRouting's search (P1356). They stay a code default until P1194 (#1740) gives the
     layers, with the setting `breadboard-track-weights`.
@@ -189,6 +193,10 @@ class TrackWeights(collections.namedtuple(
       (P1350).
     - `budget`: the most states one search can take before it gives up: the e-paper's wire 5 takes 73108 to find no way
       with 8 bends (P1351).
+    - `bus_together`, `power_away` (P1587): two added costs, 0 in one-pass and rail-crossing, so both stay byte for byte. A
+      cell of a bus wire with no wire of its bus beside it costs `bus_together` more, and a cell of a power or ground wire
+      inside a bus's box costs `power_away` more. Never a discount, so the estimate stays a lower bound. `bus_together` is
+      named for the member `bus-together` on purpose, which sets both (`BUS_TOGETHER_WEIGHTS`).
     """
     __slots__ = ()
 
@@ -196,6 +204,12 @@ class TrackWeights(collections.namedtuple(
         """The tries for each jumper not yet routed, in order: (its most bends, its fallback, whether it may come
         close)."""
         return ((self.most_bends, "", False), (self.fallback_bends, BENDS, False), (self.fallback_bends, BENDS, True))
+
+
+#: The weights of the member `bus-together` (P1587): the spike's best row, 4 and 6 over today's numbers. The finding
+#: (p1587-bus-finding, 2026-12-04) measured the display project p934: dashed wires 4 to 3, bends 48 to 46, bus wire beside a
+#: mate 52% to 73%.
+BUS_TOGETHER_WEIGHTS = TrackWeights(bus_together=4, power_away=6)
 
 
 def is_beside_an_end(piece, end, clearance=TrackWeights().end_clearance_px):
@@ -210,6 +224,38 @@ def is_beside_an_end(piece, end, clearance=TrackWeights().end_clearance_px):
     return math.dist((x1 + share * (x2 - x1), y1 + share * (y2 - y1)), end) < clearance
 
 
+class BusFinder:
+    """
+    Strategy (P1587): which jumpers of a layout are one bus, `buses_of(layout)` gives {step: its bus} for each jumper that
+    is in one, the bus a hashable key. The base finds none, the Null Object of `one-pass` and `rail-crossing`. A bus on the
+    board is not the records' `bus` (spi, i2c, i2s): see `SamePartsBusFinder`.
+    """
+
+    def buses_of(self, layout):
+        return {}
+
+
+class SamePartsBusFinder(BusFinder):
+    """
+    Strategy: the signal jumpers that join the same two parts are one bus, two or more of them, the key the sorted pair
+    of the parts' ids. A jumper's end counts for a part when its hole's group holds pins of that one part only, so a wire
+    to a rail (no part), a wire inside one part and a wire to a row that a second part also holds (a pull-up resistor's
+    row, as today's rule gives) are in no bus. Only a jumper of role SIGNAL is in one: power, ground and unknown are not.
+    """
+
+    def buses_of(self, layout):
+        owners = {}
+        for part in layout.parts:
+            for hole in part.holes.values():
+                owners.setdefault(hole.group, set()).add(part.id)
+        pairs = {}
+        for jumper in layout.jumpers:
+            parts = [owners.get(hole.group, ()) for hole in jumper.holes]
+            if jumper.role == SIGNAL and all(len(one) == 1 for one in parts) and parts[0] != parts[1]:
+                pairs.setdefault(tuple(sorted(next(iter(one)) for one in parts)), []).append(jumper.step)
+        return {step: pair for pair, steps in pairs.items() if len(steps) >= 2 for step in steps}
+
+
 class TrackJumperRouter(JumperRouter):
     """Strategy: each jumper on the tracks of a TrackGrid, around every body (the module's docstring has the rules and
     the weights). `routing(...)` gives the TrackRouting of one drawing, which also counts the states its searches
@@ -217,21 +263,23 @@ class TrackJumperRouter(JumperRouter):
     (the setting `breadboard-track-routing`, P1559, default on); off, the one-pass way."""
 
     rail_crossing = False
+    weights = buses = None
 
-    def __init__(self, rail_crossing=False):
-        self.rail_crossing = rail_crossing
+    def __init__(self, rail_crossing=False, weights=None, buses=None):
+        self.rail_crossing, self.weights, self.buses = rail_crossing, weights, buses
 
     def route(self, layout, obstacles):
         return self.routing(layout, obstacles).paths
 
     def routing(self, layout, obstacles):
-        return TrackRouting(layout, obstacles, rail_crossing=self.rail_crossing)
+        return TrackRouting(layout, obstacles, self.weights, rail_crossing=self.rail_crossing, buses=self.buses)
 
 
 #: Value: one search's jumper, its holes' cells, the cells next to them along their column (`legs`), its most bends, and
 #: `close`: True for a last try, drawn dashed, which may pass within `end_clearance_px` of another jumper's end or run
-#: half a pitch from a wire.
-Search = collections.namedtuple("Search", "step start goal legs most close")
+#: half a pitch from a wire. `bus`: the key of the bus its jumper is in, else None, and `power`: True for a power or ground
+#: jumper (P1587).
+Search = collections.namedtuple("Search", "step start goal legs most close bus power", defaults=(None, False))
 
 
 class TrackRouting:
@@ -248,8 +296,9 @@ class TrackRouting:
     that there is no way.
     """
 
-    def __init__(self, layout, obstacles, weights=None, rail_crossing=False):
+    def __init__(self, layout, obstacles, weights=None, rail_crossing=False, buses=None):
         self.weights, self.rail_crossing = weights or TrackWeights(), rail_crossing
+        self.bus_of, self.bus_cells, self.boxes = (buses or BusFinder()).buses_of(layout), {}, {}
         self.grid = TrackGrid(layout.geometry.surface, obstacles)
         self.axes, self.near, self.no_cross, self.rings, self.ends = {}, {}, set(), {}, set()
         for jumper in layout.jumpers:
@@ -258,6 +307,9 @@ class TrackRouting:
                 for cell in self._ring(hole):
                     self.rings.setdefault(cell, set()).add(jumper.step)
                 self.no_cross |= self._no_cross_near(hole, layout.geometry.surface.pitch)
+        for jumper in layout.jumpers:
+            if jumper.step in self.bus_of:
+                self._widen_box(self.bus_of[jumper.step], jumper)
         self.grid_search, self.paths = GridSearch(), {}
         order = sorted(layout.jumpers, key=lambda one: (abs(one.one.x - one.other.x), one.step))
         for most, fallback, close in self.weights.tries():
@@ -267,6 +319,13 @@ class TrackRouting:
                     self.paths[jumper.step] = self._taken(jumper, cells, fallback)
         for jumper in order:
             self.paths.setdefault(jumper.step, JumperPath((), 0, NO_WAY))
+
+    def _widen_box(self, bus, jumper):
+        """The box of a bus's ends grows to hold the cells of this jumper's two holes: its edge belongs to it."""
+        cells = [self.grid.cell(hole.x, hole.y) for hole in jumper.holes]
+        u0, v0, u1, v1 = self.boxes.get(bus) or (cells[0] + cells[0])
+        self.boxes[bus] = (min([u0] + [u for u, _ in cells]), min([v0] + [v for _, v in cells]),
+                           max([u1] + [u for u, _ in cells]), max([v1] + [v for _, v in cells]))
 
     def _ring(self, hole):
         """The cells beside an end that only its own jumper may take: each neighbour cell that is_beside_an_end
@@ -288,13 +347,13 @@ class TrackRouting:
     def _of(self, jumper, most, close):
         start, goal = self.grid.cell(jumper.one.x, jumper.one.y), self.grid.cell(jumper.other.x, jumper.other.y)
         legs = {(u, v + dv) for u, v in (start, goal) for dv in (1, -1)}
-        return Search(jumper.step, start, goal, legs, most, close)
+        return Search(jumper.step, start, goal, legs, most, close, self.bus_of.get(jumper.step), jumper.role in (POWER, GROUND))
 
     def _search(self, search):
         """The cells of the best way from the search's start to its goal, else None: `grid_search` takes it under
         `TrackRules`. A state is (u, v, the way it came, its bends, the cells since its last bend and since its last
         crossing, each counted to 2). The two legs out of the start's hole are its starts, each at the weight of a cell."""
-        starts = [(leg + (move, 0, 1, 2), self.weights.cell) for move in (1, 3)
+        starts = [(leg + (move, 0, 1, 2), self.weights.cell + self._together(leg, VERTICAL, search)) for move in (1, 3)
                   for leg in (_step(search.start, move),) if self._leg_ok(leg, search)]
         found = self.grid_search.best_path(starts, TrackRules(self, search), budget=self.weights.budget)
         return found and [search.start] + [state[:2] for state in found.states]
@@ -339,7 +398,7 @@ class TrackRouting:
             nxt = (u + du, v + dv)
             if nxt == search.goal:
                 if axis == VERTICAL:
-                    yield nxt + (move, bends + turn, 1, 2), weights.cell + weights.bend * turn
+                    yield nxt + (move, bends + turn, 1, 2), weights.cell + weights.bend * turn + self._together(nxt, axis, search)
                 continue
             if not self._open(nxt, axis, search):
                 continue
@@ -350,7 +409,28 @@ class TrackRouting:
             extra = (weights.outside if self.grid.outside(nxt) else weights.cell) + weights.bend * turn
             extra += weights.cross * crossing
             extra += weights.beside_a_line * (axis == HORIZONTAL and self.grid.beside_a_line(nxt))
+            extra += self._together(nxt, axis, search)
             yield (u + du, v + dv, move, bends + turn, run, 0 if crossing else min(crossed + 1, 2)), extra
+
+    def _together(self, cell, axis, search):
+        """What the cell adds for the member `bus-together` (P1587), 0 when both weights are 0. Four readings: a cell of a
+        bus wire is *beside a mate* when a routed wire of the same bus runs along the same axis one pitch (2 cells) across
+        from it, and pays `bus_together` when it is not, so the first wire of a bus pays on every cell. A cell of a power
+        or ground wire pays `power_away` when it lies in the box of a bus's ends, the edge of the box included. The start
+        legs and the goal move pay as any step does."""
+        extra = 0
+        if self.weights.bus_together and search.bus is not None and not self._beside_a_mate(cell, axis, search.bus):
+            extra += self.weights.bus_together
+        if self.weights.power_away and search.power and any(
+                u0 <= cell[0] <= u1 and v0 <= cell[1] <= v1 for u0, v0, u1, v1 in self.boxes.values()):
+            extra += self.weights.power_away
+        return extra
+
+    def _beside_a_mate(self, cell, axis, bus):
+        """True when a wire of the bus runs along `axis` 2 cells across from the cell."""
+        du, dv = (0, 2) if axis == HORIZONTAL else (2, 0)
+        mates = self.bus_cells.get(bus, {})
+        return any(axis in mates.get((cell[0] + sign * du, cell[1] + sign * dv), ()) for sign in (1, -1))
 
     def _open(self, cell, axis, search):
         """True when a run along `axis` may enter the cell: a leg's cell clear for a leg, any other free on the grid,
@@ -404,6 +484,8 @@ class TrackRouting:
             axis = HORIZONTAL if one[1] == other[1] else VERTICAL
             for u, v in (one, other):
                 self.axes.setdefault((u, v), set()).add(axis)
+                if jumper.step in self.bus_of:
+                    self.bus_cells.setdefault(self.bus_of[jumper.step], {}).setdefault((u, v), set()).add(axis)
                 for du, dv in MOVES if (u, v) not in (cells[0], cells[-1]) else ():  # an end's `rings` keep its sides
                     self.near.setdefault((u + du, v + dv), set()).add(axis)
         corners = [cell for before, cell, after in zip(cells, cells[1:], cells[2:])

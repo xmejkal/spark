@@ -212,6 +212,17 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(tool["inputSchema"]["required"], ["project"])
         self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
 
+    def test_every_track_routing_member_is_in_the_listed_enum_and_in_the_readme(self):
+        # P1587: the members come from the kinds' own settings, so a new member reaches the schema with no code of its own
+        readme = (ROOT / "servers" / "mcp" / "README.md").read_text()
+        for tool in calls.listed()[:2]:
+            with self.subTest(tool["name"]):
+                self.assertEqual(tool["inputSchema"]["properties"]["track_routing"]["enum"], list(planned_layout.TRACK_ROUTINGS))
+        for member in planned_layout.TRACK_ROUTINGS:
+            with self.subTest(member):
+                self.assertIn("`%s`" % member, readme)
+                self.assertIn(member, calls.listed()[0]["inputSchema"]["properties"]["track_routing"]["description"])
+
     def test_add_surface_is_listed_with_write_hints_for_the_model_only_and_its_write_next_is_served(self):
         tool = calls.listed()[3]
         self.assertEqual((tool["name"], tool["description"]), ("add-surface", summary_of(AddSurface)))

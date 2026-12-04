@@ -39,20 +39,28 @@ JUMPER_COLORS = wiring_steps.JumperColors()
 PART_PICTURES = picture_makers.MadePartPictures(
     picture_makers.PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS),
     part_pictures.PictogramPartPictures())
-#: The members of the setting `breadboard-track-routing` (P1559), the flag `--track-routing`: how the track router runs a wire
-#: to a rail. `one-pass` never passes over a rail's hole; `rail-crossing` lets a wire to a rail pass straight over the other
-#: rail's hole in its column. The default is `rail-crossing` (the PO, 2026-12-03); `one-pass` stays as the way back. The sheet
-#: follows the default, and the flag changes show-layout's picture for one run.
-ONE_PASS, RAIL_CROSSING = "one-pass", "rail-crossing"
-TRACK_ROUTINGS = (ONE_PASS, RAIL_CROSSING)
+#: The members of the setting `breadboard-track-routing` (P1559, P1587), the flag `--track-routing`: how the track router runs a
+#: wire. `one-pass` never passes over a rail's hole; `rail-crossing` lets a wire to a rail pass straight over the other rail's
+#: hole in its column; `bus-together` is rail-crossing, and a bus (the signal wires between the same two parts) runs side by side
+#: while power and ground keep out of its box. The default is `rail-crossing` (the PO, 2026-12-03); `one-pass` stays as the way
+#: back. The sheet follows the default, and the flag changes show-layout's picture for one run.
+ONE_PASS, RAIL_CROSSING, BUS_TOGETHER = "one-pass", "rail-crossing", "bus-together"
+#: Each member's router, the Strategy: the member is the setting's value, and the router holds its facts (the rail crossing,
+#: the weights, the bus finder). A new member is one more entry.
+TRACK_ROUTER_OF = {
+    ONE_PASS: wire_routing.TrackJumperRouter(),
+    RAIL_CROSSING: wire_routing.TrackJumperRouter(rail_crossing=True),
+    BUS_TOGETHER: wire_routing.TrackJumperRouter(rail_crossing=True, weights=wire_routing.BUS_TOGETHER_WEIGHTS,
+                                                 buses=wire_routing.SamePartsBusFinder()),
+}
+TRACK_ROUTINGS = tuple(TRACK_ROUTER_OF)
 DEFAULT_TRACK_ROUTING = RAIL_CROSSING
 
 
 def scene_maker_for(track_routing):
     """The one maker of the scene for a member of `breadboard-track-routing`: the sheet's `SCENE_MAKER` is the default's, and
     show-layout's kind makes the other the same way, so no two builds of a maker differ."""
-    return breadboard_scene.BreadboardSceneMaker(
-        JUMPER_COLORS, router=wire_routing.TrackJumperRouter(rail_crossing=track_routing == RAIL_CROSSING), pictures=PART_PICTURES)
+    return breadboard_scene.BreadboardSceneMaker(JUMPER_COLORS, router=TRACK_ROUTER_OF[track_routing], pictures=PART_PICTURES)
 
 
 #: What makes the scene of the planned layout, once, before any drawing (P969): the colors above, the track router and
