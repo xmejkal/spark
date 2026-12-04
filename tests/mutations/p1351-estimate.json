@@ -1,5 +1,5 @@
 [
  {"file": "scripts/spark/breadboard/wire_routing.py", "name": "a run across on the goal's column counts 3 bends again", "find": "            bends = 1 if du * MOVES[came][0] >= 0 else 3", "replace": "            bends = 1 if du * MOVES[came][0] > 0 else 3"},
  {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the goal itself counts 2 bends again", "find": "            bends = 0 if du == 0 and dv * MOVES[came][1] >= 0 else 2", "replace": "            bends = 0 if du == 0 and dv * MOVES[came][1] > 0 else 2"},
- {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the budget stops the e-paper's wire 5 short again", "find": "5.8, 80000)", "replace": "5.8, 60000)"}
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "the budget stops the e-paper's wire 5 short again", "find": "5.8, 80000, 0, 0)", "replace": "5.8, 60000, 0, 0)"}
 ]
