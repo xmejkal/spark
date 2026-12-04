@@ -44,7 +44,7 @@ from spark_mcp import policy  # noqa: E402
 from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
 from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
-from spark.layout.undo_layout_edit import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
+from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.sourcing.make_picture import MakePicture  # noqa: E402

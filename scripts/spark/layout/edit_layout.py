@@ -173,12 +173,12 @@ class EditLayout(Operation):
 the scene's join names (board D3 and TactileButton A), and --holes, its two holes, one in each group the join joins (on a breadboard a join is a jumper, and a group is a row): the rest is
 routed round them. --clear --part or --clear --join puts one back in spark's place, and --clear alone every part and join of the
 surface. A perfboard keeps no join edit yet: it refuses one by join_edit_not_kept. Run with --dry-run first: it reads only, and its next is
-the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record; the next
+the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record, with a history row that layout.py undo puts back; the next
 build draws the sheet from it (a perfboard has no sheet: show-layout is all that draws it). After a write, its next is layout.py show
 (the picture is current now) and then, on a breadboard, that build.
 
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
-holes move, each join by its ends, and with --svg each join whose way differs; a join row says moved: holes or way), tell (one sentence for Claude, or null when nothing stands), written, ways_compared (true with --svg) and preview (the facts and words the viewer marks the move with on the finished board, or null: it needs --svg and a move that stands). Without --svg a rerouted wire with the same holes is not listed. A move stands when the
+holes move, each join by its ends, and with --svg each join whose way differs; a join row says moved: holes or way), tell (one sentence for Claude, or null when nothing stands), written, ways_compared (true with --svg), history (what layout.py undo and redo hold after this run: last, undo, redo) and preview (the facts and words the viewer marks the move with on the finished board, or null: it needs --svg and a move that stands). Without --svg a rerouted wire with the same holes is not listed. A move stands when the
 place check keeps it, it adds no difference and it moves no other kept part or join; --clear always stands. --svg adds the picture to
 data.scene (20 to 124 KB), drawn from the plan after the edit, or as it stands when the place check refuses the edit (an edit refused before any plan has no picture); spark's MCP server sets it on the preview tool, never a model. To see the layout, run
 layout.py show."""

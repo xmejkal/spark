@@ -1,6 +1,6 @@
 # The scripts, for AI agents
 
-Part of the [guide for AI agents](../agents.md). Claude Desktop (stdio) and claude.ai through a tunnel (Streamable HTTP) reach `show-layout`, `edit-layout`, `edit-layout-preview`, `add-surface` and `make-picture` (arguments `part_id`, `family`, `parameters` as an array of `KEY=VALUE`, `maker` and `project`) through [spark's MCP server](../../../servers/mcp/README.md), not these scripts. Over HTTP the server asks for a bearer token (P1581) that the person makes in their own terminal with `--make-token`; an agent never runs it, never reads the token and never puts one in a transcript, and `--make-token` refuses a pipe.
+Part of the [guide for AI agents](../agents.md). Claude Desktop (stdio) and claude.ai through a tunnel (Streamable HTTP) reach `show-layout`, `edit-layout`, `edit-layout-preview`, `add-surface`, `make-picture`, `undo-layout-edit` and `redo-layout-edit` (arguments `part_id`, `family`, `parameters` as an array of `KEY=VALUE`, `maker` and `project`) through [spark's MCP server](../../../servers/mcp/README.md), not these scripts. Over HTTP the server asks for a bearer token (P1581) that the person makes in their own terminal with `--make-token`; an agent never runs it, never reads the token and never puts one in a transcript, and `--make-token` refuses a pipe.
 
 ## Anywhere else: the scripts
 

@@ -1,10 +1,11 @@
-# The layout as data: `layout.py show`, `layout.py edit` and `layout.py add`
+# The layout as data: `layout.py show`, `layout.py edit`, `layout.py add`, `layout.py undo` and `layout.py redo`
 
 `layout.py show` (op `show-layout`, P1237) gives the layout the next build draws on a project's breadboard, as data:
 each part's holes and step, each join and each step. It reads the project and writes nothing. `layout.py edit`
 (op `edit-layout`, L3 and L4) keeps one part, or one join (a jumper), where you put it, in the layout record `.spark/layout-edits.json`; see below.
 `layout.py add` (op `add-surface`, P1500) adds a perfboard to that record as one more surface, and `show --surface ID` then places each part
-of the build on its pads; see the last section.
+of the build on its pads; see the last section. `layout.py undo` and `layout.py redo` (ops `undo-layout-edit` and `redo-layout-edit`, P1485) step a kept edit back and forward; see
+[Undo and redo](#undo-and-redo-layoutpy-undo-and-layoutpy-redo).
 
 ```
 python3 scripts/layout.py show --project . --json
@@ -95,7 +96,7 @@ the status line leaves out "the next build draws the sheet" (`SurfaceKind.rebuil
 
 `data` holds `scene` (the scene above, with the edit when it stands, else the scene before), `edit` (the values),
 `changed` (`{parts: [{id, before, after}], joins: [{step, ends, before, after, moved}]}`, the hole names of each part and join
-that moves, each join found by its ends; `moved` is `holes` when the join's holes differ, and `way` when they are the same and the route that the picture draws is another, a row whose `before` and `after` are equal; a plain dry run compares holes alone, so every row says `holes`, and with `--svg` each plan's scene is made once and its wires are compared too, since a way alone costs 4 s more on walk-c6, P1573; a perfboard's join holds its whole trail in its holes, so it says `holes` only), `tell`, `written`, `ways_compared` (true with `--svg`, else false: without `--svg` a rerouted wire with the same holes is not listed) and `preview` (P1504; null unless the move stands and `--svg` drew both pictures). `preview` is what the viewer marks the move with on the finished board: `words` (the strip: a word of Python's, then the edit's own `tell`: "Preview: nothing is kept yet." on a dry run, "Kept. This move is now the layout." after a write and "Put back. This is now the layout." after a written `--clear`; no file path, the person's App has none to show), `written` (the edit is kept), `parts` (`[{id, tag, turned, before_box, after_box, ghost}]`, one per changed part, a box as `[x, y, w, h]` in the picture's units round the part's old or new holes, `ghost` the part's own group lifted from the picture before the edit, with no `data-part`, `data-pin` or `data-step`) and `joins` (`[{step, tag, way_before, way_after}]`, a way as a list of `[x, y]`; null for a join a side's plan draws no way of, as on a perfboard, P1589). A `tag` is a word of Python's: `moved` for the part or join you asked for, `moved to fit` for a part spark re-planned, `rewired` for a join whose holes moved, `re-routed` for one whose way alone did, `put back` for a `--clear`. Claude's text leaves `preview` out; the viewer draws it. A move stands when the place check keeps it, it adds no problem and it moves no
+that moves, each join found by its ends; `moved` is `holes` when the join's holes differ, and `way` when they are the same and the route that the picture draws is another, a row whose `before` and `after` are equal; a plain dry run compares holes alone, so every row says `holes`, and with `--svg` each plan's scene is made once and its wires are compared too, since a way alone costs 4 s more on walk-c6, P1573; a perfboard's join holds its whole trail in its holes, so it says `holes` only), `tell`, `written`, `ways_compared` (true with `--svg`, else false: without `--svg` a rerouted wire with the same holes is not listed) `history` (P1485: `{last, undo, redo}`, what `layout.py undo` and `redo` hold after this run; see Undo and redo) and `preview` (P1504; null unless the move stands and `--svg` drew both pictures). `preview` is what the viewer marks the move with on the finished board: `words` (the strip: a word of Python's, then the edit's own `tell`: "Preview: nothing is kept yet." on a dry run, "Kept. This move is now the layout." after a write and "Put back. This is now the layout." after a written `--clear`; no file path, the person's App has none to show), `written` (the edit is kept), `parts` (`[{id, tag, turned, before_box, after_box, ghost}]`, one per changed part, a box as `[x, y, w, h]` in the picture's units round the part's old or new holes, `ghost` the part's own group lifted from the picture before the edit, with no `data-part`, `data-pin` or `data-step`) and `joins` (`[{step, tag, way_before, way_after}]`, a way as a list of `[x, y]`; null for a join a side's plan draws no way of, as on a perfboard, P1589). A `tag` is a word of Python's: `moved` for the part or join you asked for, `moved to fit` for a part spark re-planned, `rewired` for a join whose holes moved, `re-routed` for one whose way alone did, `put back` for a `--clear`. Claude's text leaves `preview` out; the viewer draws it. A move stands when the place check keeps it, it adds no problem and it moves no
 other kept part or join; `--clear` always stands. Only a move that stands is written.
 
 `tell` is one sentence for Claude, ids only, the same bytes as the text view's line: `Keep TactileButton, pin A, in
@@ -122,6 +123,35 @@ bottom half `b`), on a perfboard its pads ("the pads are a1 to z36: rows a to z 
 hole named, at most six tried; each try is a whole plan of the layout, so a refused `hole_unknown` plans up to seven times, `MOST_TRIES` in `edit_layout.py`): `... 18b.e is none; the rows are a to e on the top half t and f to j on the bottom half b;
 18b.i is free and the plan keeps it for pin A`. A rebuild's note keeps "your layout edit is not kept, so spark placed
 it:", which is true there.
+
+## Undo and redo: `layout.py undo` and `layout.py redo`
+
+```
+python3 scripts/layout.py undo --project . --dry-run --json
+python3 scripts/layout.py undo --project . --json
+python3 scripts/layout.py redo --project . --json
+```
+
+`undo` (op `undo-layout-edit`, P1485) puts the surface (`--surface`, default `breadboard`) back as it was before its newest kept edit: a part move, a
+join move or a `--clear` (a clear is one step, and undoing it brings back every part and join it put back). `redo` (op `redo-layout-edit`) puts the
+edit that was undone last forward again. A new kept edit drops what was undone, so a redo after one has nothing to do. Each surface keeps its own history.
+Run with `--dry-run` first: it reads only, and its `next` is the same call with no `--dry-run`. After a write the `next` is `show-layout`, and a breadboard's build step
+when a rebuild is owed. `--trail-spacing`, `--track-routing` and `--svg` work as they do for `edit`.
+
+The history lives in the layout record: `.spark/layout-edits.json` gains a top-level `history`, `{"SURFACE": {"past": [rows], "future": [rows]}}`, the newest
+row last, at most 20 rows on each side (the oldest drops). A row is `{"label": ..., "state": ...}`: the `label` has the keys of the edit that was kept (`part`, `pin`, `hole`, `turn`, or `join` and `holes`,
+or `clear` with the `part` or `join` put back) and the `state` is the surface's `parts` and `joins` to put back, in the record's own form. The record's `schema` stays 1;
+the key is written only when a history is not empty, and an older spark reads the key as unknown (`layout_record_key_unknown`, exit 2). Only `edit-layout` pushes a row, and only
+when it writes and the surface's parts or joins change; a dry run, a refused edit, a clear of nothing and the same move again push none. `add-surface` keeps the history as it is.
+
+`data` holds `scene` (show-layout's, as the step leaves it; null with nothing to step through), `edit` (the keys of `edit-layout`'s `edit`, of the edit that was undone or redone; null with none), `changed` (as `edit-layout`'s),
+`tell`, `written` and `history`: `{"last": "Last kept: LedRed5mm, pin A, in hole 19b.f, not turned", "undo": 1, "redo": 0}`, where `last` is the words of the newest kept edit that can
+still be undone (null with none) and `undo` and `redo` count the rows of each side. `edit-layout`'s `data` carries the same `history` block, as the file holds it after the run. `show-layout`'s does not (its data is the scene the viewer reads, [P1485](https://github.com/xmejkal/spark/issues/2114)'s App half adds it). `tell` is one sentence, ids and holes only: `Undo the kept edit on breadboard: LedRed5mm, pin A, in hole 19b.f, not turned.` on a dry run, `I undid ...` after
+the write, and `Redo the edit on breadboard: ...` and `I redid ...`; a put-back reads `every part and join put back in spark's place`.
+
+The restored layout is planned as `edit-layout` plans a proposal, and it is written only when each part and join edit it brings back still places and adds no difference or move not kept (the plan can change
+between the edit and the undo): else the answer is the place check's finding (`hole_taken`, `hole_unknown`, ...), `written` false, and the history is unchanged. With nothing to undo, or to redo,
+the answer is exit 1 with a problem `nothing_to_undo` or `nothing_to_redo`, `data.history` still filled, and nothing written. Exit 2: an unknown `--surface` and the record codes. The MCP server serves both as write tools for the model only (no App, no preview tool).
 
 ## `layout.py add`: add a perfboard
 

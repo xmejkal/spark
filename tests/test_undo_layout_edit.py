@@ -17,6 +17,11 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import layout  # noqa: E402
+from spark import operation_catalogue  # noqa: E402
+from spark.core import renderers  # noqa: E402
+from spark.layout.edit_history import EditHistory  # noqa: E402
+from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from test_edit_layout import STEP_6, copied, pins, record, run_cli, shas  # noqa: E402
 
 LED = ["--part", "LedRed5mm", "--pin", "A", "--hole"]
@@ -30,6 +35,17 @@ def edit(project, *argv):
 
 def text_of(project):
     return (project / ".spark" / "layout-edits.json").read_text()
+
+
+class TheOperationsAreWiredTest(unittest.TestCase):
+    def test_each_is_in_the_catalogue_and_has_its_verb_and_its_script(self):
+        self.assertEqual((layout.VERBS["undo"], layout.VERBS["redo"]), (UndoLayoutEdit, RedoLayoutEdit))
+        for operation in (UndoLayoutEdit, RedoLayoutEdit):
+            self.assertIs(operation_catalogue.CATALOGUE[operation.name], operation)
+            self.assertEqual(renderers.OP_SCRIPTS[operation.name], "layout.py")
+            self.assertEqual(operation.data_keys, ("scene", "edit", "changed", "tell", "written", "history"))
+        self.assertEqual((renderers.OP_VERBS["undo-layout-edit"], renderers.OP_VERBS["redo-layout-edit"]), ("undo", "redo"))
+        self.assertEqual(EditHistory().counts("breadboard")["undo"], 0)
 
 
 class TheHistoryIsKeptTest(unittest.TestCase):
