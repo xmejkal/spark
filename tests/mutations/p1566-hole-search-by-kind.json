@@ -1,0 +1,14 @@
+[
+ {
+  "file": "scripts/spark/layout/surface_kind.py",
+  "name": "P1566: a kind with no search gives a hole to try, so a perfboard edit plans holes it has no rule for (test_hole_search_by_kind.TheKindSearchesTest.test_a_kind_with_no_search_gives_none_and_reads_no_hole)",
+  "find": "        return []\n\n    def moves_not_kept(self, plan):",
+  "replace": "        return [\"1t.a\"]\n\n    def moves_not_kept(self, plan):"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
+  "name": "P1566: the breadboard counts a taken hole as free (test_hole_search_by_kind.TheKindSearchesTest.test_the_breadboard_gives_its_free_terminal_holes_nearest_in_column_first_at_most_six)",
+  "find": "if hole[\"taken_by\"] is None and (found",
+  "replace": "if True and (found"
+ }
+]

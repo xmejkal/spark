@@ -81,6 +81,11 @@ class SurfaceKind:
     def notes(self, plan):
         raise NotImplementedError
 
+    def holes_that_may_stand(self, read, plan, asked):
+        """[]: a kind with no search for a hole that stands. `edit-layout` plans each name given, in order, for an edit whose hole
+        `asked` the board does not hold (P1507, P1566). A kind that searches gives the names, and a kind that does not reads no hole."""
+        return []
+
     def moves_not_kept(self, plan):
         """None: a kind whose notes are no move of the person's that it did not keep."""
         return []
