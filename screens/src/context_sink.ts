@@ -40,11 +40,13 @@ export interface ReadoutEl {
 }
 
 // Write the readout: the hover's line while one shows, with the live region off so a screen reader does not read each hover; the pick's line
-// otherwise, written first and the region set polite after it, so it is not read twice (P1460).
-export function writeReadout(el: ReadoutEl, pick: string, hover: string | null): void {
+// otherwise, written first and the region set polite after it, so it is not read twice (P1460). A new pick (`fresh`) sets the region
+// polite before its line, because a live region reads no text that changed while it was off.
+export function writeReadout(el: ReadoutEl, pick: string, hover: string | null, fresh = false): void {
   if (hover !== null) el.setAttribute("aria-live", "off");
+  if (fresh) el.setAttribute("aria-live", "polite");
   el.textContent = readoutLine(pick, el.dataset.hoverLabel ?? "", hover);
-  if (hover === null) el.setAttribute("aria-live", "polite");
+  if (hover === null && !fresh) el.setAttribute("aria-live", "polite");
 }
 
 // The board line (which board the viewer shows, P1592) and the pick line, as one context: an empty line is left out.

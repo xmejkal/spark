@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V+mmeIe1yHcFtZRMl9Ry2ZAM1YPmnagvhjPHqH18YXA='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hVmOWNwB04ZkZFe/VnVBjqLtgSmK0b/hLP6+Y5LV6AM='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -99,11 +99,13 @@ function pickLine(label, words) {
 function readoutLine(pick, hoverLabel, hover) {
   return hover === null ? pick : pickLine(hoverLabel, hover);
 }
-function writeReadout(el, pick, hover) {
+function writeReadout(el, pick, hover, fresh = false) {
   if (hover !== null)
     el.setAttribute("aria-live", "off");
+  if (fresh)
+    el.setAttribute("aria-live", "polite");
   el.textContent = readoutLine(pick, el.dataset.hoverLabel ?? "", hover);
-  if (hover === null)
+  if (hover === null && !fresh)
     el.setAttribute("aria-live", "polite");
 }
 function contextLine(board, pick) {
@@ -1340,7 +1342,7 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
     hovered: (words) => writeReadout(readout, line, words),
     changed: (words) => {
       line = pickLine(label, words);
-      writeReadout(readout, line, null);
+      writeReadout(readout, line, null, true);
       picked();
       if (host.sink)
         tellPick(host.sink, label, words);

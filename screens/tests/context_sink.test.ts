@@ -61,3 +61,12 @@ test("a hover turns the live region off, then writes; leaving writes the pick's 
   writeReadout(el, "Picked R1", null);
   expect(el.log).toEqual(["text=Picked R1", "aria-live=polite"]); // the text first, so it is read once
 });
+
+test("a new pick right after a hover turns the live region polite before its line, so a screen reader reads it", () => {
+  const el = fakeReadout();
+  writeReadout(el, "", "R1 · 1 in a1");
+  el.log.length = 0;
+  Object.defineProperty(el, "textContent", { set: (v) => el.log.push("text=" + v), get: () => "" });
+  writeReadout(el, "Picked: R1 · 1 in a1", null, true);
+  expect(el.log).toEqual(["aria-live=polite", "text=Picked: R1 · 1 in a1"]);
+});

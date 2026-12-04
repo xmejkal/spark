@@ -110,7 +110,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     hovered: (words) => writeReadout(readout, line, words),
     changed: (words) => {
       line = pickLine(label, words);
-      writeReadout(readout, line, null);
+      writeReadout(readout, line, null, true); // a new pick is read aloud, even right after a hover
       picked();
       if (host.sink) tellPick(host.sink, label, words);
     },

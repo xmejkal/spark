@@ -1,10 +1,10 @@
 {
   "bun": "1.4.2",
-  "bundle": "248314c5585cbe7f41b59e8765b58678072308f775d322b19f32b9cd3d0467de",
+  "bundle": "f872051ccaf4562e37f2ad1804d5d7281c8342258c49c3186016a32c6217b2c6",
   "sources": {
     "src/app.ts": "f6055886d5494d0d91d9fd3284891346e362e9a3e1174f8d1f2f9de5143fba01",
     "src/app_draw.ts": "b05c89462b251ecca6c772ed2d36b2a68ec9f1c8e3ee93d90b6875c8085bcb67",
-    "src/context_sink.ts": "10c0548dc83459a0ad71e437a552f66da07d26344cc7fecccc138f22b972045f",
+    "src/context_sink.ts": "3f12f3098d0dba87af6660203788b8e2f0bd2849b23d8f6843ee3317823ab45e",
     "src/envelope.ts": "d9d6d137098dbeb150e03ca9339c4567eab430a5b4cc9f6a3f71e87830567ef5",
     "src/faces.ts": "53a024e4fa6611b25f73dcb8369dca7771e6405fbf3a75a36cd4f2e1fb643ce5",
     "src/mcp_app_bridge.ts": "bd24b4fc58b42a385bf63c1c4f7be524fa2ebe0e0209604d808395fbaef4319a",
@@ -16,7 +16,7 @@
     "src/preview_marks.ts": "66f9d1ef20fb95d21636385ec17e1ce64f51552ff530a9c6a1e33623b54135b6",
     "src/revalidator.ts": "bfa1671cd9de116793fc615b375b0d4d4341f932609c2bf8cbf14a376dc2e376",
     "src/scene.ts": "b4bcd3ef2fe9d76f46288dc08d467bd853fdc055aa305ae47c221ce90ea996df",
-    "src/screen.ts": "0bb8dce4afd1f618853ada9202f81ad56d31688bd9062cac099b0cf193cf8f53",
+    "src/screen.ts": "ef0b131608212236aca1cef122901e3a549563432d4715d42df7463d874ac7cf",
     "src/step_veil.ts": "c310cff383f1fd27dd22e99d538586b8235084497b45195d020b82003a4d48ff",
     "src/svg_vocabulary.ts": "df2d382699db67d04cf3461224554bdf8268937544c65f07004f672a400c19df",
     "src/tell_copy.ts": "81e463a4c73958cf4c4f9b20dd97f8cbbdf86bf8577d8530dddb876791b4558c",
