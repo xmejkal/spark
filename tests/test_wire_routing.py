@@ -531,6 +531,10 @@ class TheRailCrossingTest(unittest.TestCase):
              "button-light": ("7e5aa4efc6a8", (20, 0), (16, 0), 12487),
              "epaper": ("285bcba6ec54", (52, 4), (48, 4), 242696),
              "wake-button": ("6562b17c1914", (16, 0), (12, 0), 395)}
+    #: The hash of each fixture's rail-crossing paths, measured on origin/main 7ce855ab before bus-together (P1587): a member
+    #: added beside rail-crossing keeps these byte for byte.
+    RAIL_CROSSING_HASHES = {"walk-c6": "48f58356ab98", "button-light-xiao": "a10978762fb1", "button-light": "3736939e3681",
+                            "epaper": "dd973223c6f8", "wake-button": "13e13cec516d"}
 
     @classmethod
     def setUpClass(cls):
@@ -545,6 +549,11 @@ class TheRailCrossingTest(unittest.TestCase):
         for fixture, (layout, _, routing) in self.off.items():
             with self.subTest(fixture):
                 self.assertEqual(path_hash(routing), self.TABLE[fixture][0])
+
+    def test_on_every_path_is_main_s_byte_for_byte(self):
+        for fixture, (layout, _, routing) in self.on.items():
+            with self.subTest(fixture):
+                self.assertEqual(path_hash(routing), self.RAIL_CROSSING_HASHES[fixture])
 
     def test_the_bends_with_the_member_off_and_on(self):
         for fixture, (_, off, on, _) in self.TABLE.items():
