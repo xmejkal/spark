@@ -92,6 +92,7 @@ UNDO_TELL, UNDONE_TELL = "Undo the kept edit on %s: %s.", "I undid the kept edit
 REDO_TELL, REDONE_TELL = "Redo the edit on %s: %s.", "I redid the edit on %s: %s."
 #: The why of a dry run's next step (the write), the why of the next after a write, and the status lines of undo-layout-edit and redo-layout-edit.
 UNDO_WHY, REDO_WHY = "undo this kept layout edit in .spark/layout-edits.json", "redo this layout edit in .spark/layout-edits.json"
+UNDO_SHOW_WHY = "draw the layout as the step leaves it: show-layout reads the layout record"
 UNDO_STANDS_HEADLINE = "the undo stands: the next line writes it to .spark/layout-edits.json"
 UNDONE_HEADLINE = "the edit is undone in .spark/layout-edits.json: show-layout draws it now"
 REDO_STANDS_HEADLINE = "the redo stands: the next line writes it to .spark/layout-edits.json"
