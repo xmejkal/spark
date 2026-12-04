@@ -65,6 +65,11 @@ DRAWING_RENDERERS = (wokwi_diagram.WokwiBreadboardDiagram(), svg_diagram.SvgBrea
 EDITABLE_DRAWING = next(renderer for renderer in DRAWING_RENDERERS
                         if isinstance(renderer, wokwi_diagram.WokwiBreadboardDiagram))
 
+#: The files of a project that a plan reads, as names in it (P1579; a scene's `fingerprint` hashes them): the requirements, the build,
+#: the Wokwi diagram whose moves the plan keeps and the wiring record.
+PLAN_INPUTS = ("requirements.json", built_circuit.CIRCUIT.as_posix(), built_circuit.BUILT_FROM.as_posix(), EDITABLE_DRAWING.FILE_NAME,
+               bench_changes.WiringLog.FILE_NAME)
+
 
 # --- MVP ---
 #: The id and the kind of the one surface a breadboard build plans (the scene's `surface`).

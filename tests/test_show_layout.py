@@ -146,6 +146,107 @@ class TheOperationTest(unittest.TestCase):
                                                        "undo-layout-edit": UndoLayoutEdit, "redo-layout-edit": RedoLayoutEdit})
 
 
+class FilesKind(FakeKind):
+    """A FakeKind that reads one file of the project, `circuit.json`, as a real kind reads the build (P1579)."""
+
+    def input_files(self, surface):
+        return ("circuit.json",)
+
+
+class TheFingerprintTest(unittest.TestCase):
+    """P1579: the scene's `fingerprint` is the sha256 of what it is drawn from (the layout record, the kind's files, the view),
+    and its `history` is the shown surface's counts of undo and redo."""
+
+    def setUp(self):
+        self.project = Path(tempfile.mkdtemp())
+        (self.project / "circuit.json").write_text("[]")
+
+    def tearDown(self):
+        shutil.rmtree(self.project, ignore_errors=True)
+
+    def shown(self, kind=None, **values):
+        kind = kind or FilesKind()
+        return run(ShowLayout(kind_for=lambda surface: kind), project=self.project, **values).data
+
+    def test_the_scene_holds_a_sha256_and_the_history_in_the_schema_s_order(self):
+        data = self.shown()
+        self.assertRegex(data["fingerprint"], r"^[0-9a-f]{64}$")
+        self.assertEqual(data["history"], {"last": None, "undo": 0, "redo": 0})
+        self.assertEqual(list(data), [key for key in surface_kind.SCENE_SCHEMA["properties"] if key in data])
+        self.assertEqual(schema_errors(data["history"], surface_kind.SCENE_SCHEMA["properties"]["history"]), [])
+
+    def test_the_same_inputs_give_the_same_fingerprint(self):
+        self.assertEqual(self.shown()["fingerprint"], self.shown()["fingerprint"])
+
+    def test_a_change_of_the_layout_record_gives_a_new_fingerprint(self):
+        before = self.shown()["fingerprint"]
+        (self.project / ".spark").mkdir()
+        (self.project / ".spark" / "layout-edits.json").write_text(json.dumps({"schema": 1, "surfaces": {}}))
+        self.assertNotEqual(self.shown()["fingerprint"], before)
+
+    def test_a_change_of_a_file_the_kind_reads_gives_a_new_fingerprint(self):
+        before = self.shown()["fingerprint"]
+        (self.project / "circuit.json").write_text("[1]")
+        self.assertNotEqual(self.shown()["fingerprint"], before)
+
+    def test_a_file_the_kind_does_not_name_changes_nothing(self):
+        before = self.shown()["fingerprint"]
+        (self.project / "other.json").write_text("[1]")
+        self.assertEqual(self.shown()["fingerprint"], before)
+
+    def test_a_change_of_the_view_gives_another_fingerprint(self):
+        plain = self.shown()["fingerprint"]
+        prints = {plain, self.shown(holes="all")["fingerprint"], self.shown(svg=True)["fingerprint"]}
+        self.assertEqual(len(prints), 3)
+
+    def test_a_chosen_setting_gives_another_fingerprint_and_the_default_named_gives_the_same(self):
+        class SettingKind(FilesKind):
+            settings = (surface_kind.Setting("track-routing", ("one-pass", "rail-crossing"), "rail-crossing", "means"),)
+
+        one_pass, default, none = (self.shown(SettingKind(), **values)["fingerprint"] for values in
+                                   ({"track_routing": "one-pass"}, {"track_routing": "rail-crossing"}, {}))
+        self.assertEqual(default, none)
+        self.assertNotEqual(one_pass, none)
+
+    def test_an_answer_with_a_finding_has_no_fingerprint(self):
+        found = Finding(outcomes.PROBLEMS, "R1 end 1", "not_joined", "R1 end 1 is not joined", "wire it")
+        data = self.shown(FilesKind([found]))
+        self.assertNotIn("fingerprint", data)
+        self.assertIn("history", data)
+
+    def test_a_file_that_cannot_be_read_gives_no_fingerprint_and_the_plan_goes_on(self):
+        with mock.patch("pathlib.Path.read_bytes", side_effect=OSError("denied")):
+            data = self.shown()
+        self.assertNotIn("fingerprint", data)
+        self.assertEqual(data["parts"][0]["id"], "Btn")
+
+    def test_the_history_is_the_shown_surface_s(self):
+        row = {"label": {"part": "Btn", "pin": "1.l", "hole": "1t.a", "turn": 0}, "state": {"parts": [], "joins": []}}
+        record = {"schema": 1, "surfaces": {"breadboard": {"kind": "fake", "record": None, "parts": []},
+                                            "second": {"kind": "fake", "record": None, "parts": []}},
+                  "history": {"second": {"past": [row, row], "future": [row]}}}
+        (self.project / ".spark").mkdir()
+        (self.project / ".spark" / "layout-edits.json").write_text(json.dumps(record))
+        with mock.patch.dict(SURFACE_KINDS, {"fake": FilesKind}):
+            shown = self.shown(surface="second")["history"]
+            default = self.shown()["history"]
+        self.assertEqual((shown["undo"], shown["redo"], default["undo"]), (2, 1, 0))
+
+
+class TheFilesOfTheRealKindsTest(unittest.TestCase):
+    """P1579: each real kind names the files its plan reads, so a rebuild, a Wokwi move or a wiring change changes the fingerprint."""
+
+    def test_the_breadboard_names_the_build_the_diagram_and_the_wiring_record(self):
+        files = SURFACE_KINDS["breadboard"]().input_files(SurfaceRef("breadboard", "breadboard", None))
+        self.assertEqual(files, ("requirements.json", "dist/board/circuit.json", "dist/board/built-from.json", "breadboard.json", "wiring-record.json"))
+
+    def test_the_perfboard_names_the_same_and_its_own_part_record_in_the_project(self):
+        kind = SURFACE_KINDS["perfboard"]()
+        same = SURFACE_KINDS["breadboard"]().input_files(None)
+        self.assertEqual(kind.input_files(SurfaceRef("perfboard", "perfboard", "FIT0193")), same + ("parts/FIT0193.json",))
+        self.assertEqual(kind.input_files(SurfaceRef("perfboard", "perfboard", None)), same)
+
+
 class TheTextViewWhenItStopsTest(unittest.TestCase):
     """The review of #2014: a run that stops says why in its text view, not 0 bytes or one bare line."""
 

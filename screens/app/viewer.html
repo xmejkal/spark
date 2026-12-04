@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+41uP6edygbUSPQnz/BefOSTbVSwnugG1Eglqay1P+A='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EQEVeaXeJ4O2+CpimyzpqZa79avnGiOrY28UvNOiceE='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -128,6 +128,13 @@ function readScene(value) {
   const svg = value.svg;
   if (svg !== null && svg !== undefined && !isStr(svg))
     throw new SceneError("The scene's svg is not text.");
+  const fingerprint = value.fingerprint;
+  if (fingerprint !== null && fingerprint !== undefined && !isStr(fingerprint))
+    throw new SceneError("The scene's fingerprint is not text.");
+  const history = value.history;
+  if (history !== null && history !== undefined && !(isObj(history) && (history.last === null || isStr(history.last)) && isInt(history.undo) && isInt(history.redo))) {
+    throw new SceneError("The scene's history does not fit schema 1.");
+  }
   return {
     schema: SCHEMA,
     surface,
@@ -139,7 +146,9 @@ function readScene(value) {
     edits: list("edits", value.edits, okEdit, false),
     join_edits: list("join_edits", value.join_edits, okJoinEdit, false),
     view_box: viewBox ?? null,
-    svg: svg ?? null
+    svg: svg ?? null,
+    fingerprint: fingerprint ?? null,
+    history: history ?? null
   };
 }
 function sceneOf(answer) {

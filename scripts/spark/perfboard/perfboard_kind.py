@@ -85,6 +85,11 @@ class PerfboardSurfaceKind(SurfaceKind):
             raise planned_layout.refused(stopped) from stopped
         return BoardRead(surface, board, build)
 
+    def input_files(self, surface):
+        """The plan's files and the board's record in the project's own parts/ (the shelf's and the library's are not hashed)."""
+        own = (Path("parts") / (surface.record + ".json")).as_posix() if surface.record else None
+        return planned_layout.PLAN_INPUTS + ((own,) if own else ())
+
     def plan(self, project, read, edits=None):
         """Each part of the build on the pads, or what stopped it (a LayoutError: its code and subject)."""
         edits = read_layout_edits(project) if edits is None else edits

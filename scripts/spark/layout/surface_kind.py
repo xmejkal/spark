@@ -64,6 +64,11 @@ class SurfaceKind:
     def read(self, project, surface):
         raise NotImplementedError
 
+    def input_files(self, surface):
+        """The files of the project that `read` and `plan` read, as names in the project (P1579): what the scene's `fingerprint` hashes
+        besides the layout record. A kind that reads none says (), and its scene never changes with a file."""
+        return ()
+
     def plan(self, project, read, edits=None):
         raise NotImplementedError
 
@@ -123,8 +128,8 @@ _JOIN_EDIT = {"type": "object", "required": ["ends", "holes", "kept"], "properti
     "kept": {"type": ["boolean", "null"]}}}
 
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
-#: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`. `edits` came
-#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, and a part's optional `words` with P1483, so the schema stays 1.
+#: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`, `fingerprint` only on an answer with no findings. `edits` came
+#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, and a part's optional `words` with P1483, `fingerprint` and `history` with P1579, so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
     "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps", "edits", "join_edits"],
@@ -141,6 +146,9 @@ SCENE_SCHEMA = {
         "join_edits": {"type": "array", "items": _JOIN_EDIT},
         "view_box": dict(_NUMBERS, type=["array", "null"], minItems=4, maxItems=4),
         "svg": {"type": ["string", "null"]},
+        "fingerprint": _STRING,
+        "history": {"type": "object", "required": ["last", "undo", "redo"], "properties": {
+            "last": {"type": ["string", "null"]}, "undo": {"type": "integer"}, "redo": {"type": "integer"}}},
     },
 }
 # --- end MVP ---

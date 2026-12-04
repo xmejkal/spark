@@ -15,6 +15,7 @@ from spark.layout import surface_kind
 from spark.layout.json_scene import pin_list
 from spark.layout.layout_codes import turn_words
 from spark.layout.layout_edits import read_layout_edits, scene_edits, scene_join_edits
+from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
@@ -76,7 +77,12 @@ def plan_and_scene(kind, project, read, edits, view):
     refused, stopped = kind.refused_edits(plan), scene["parts"] is None
     scene["edits"] = scene_edits(edits.parts_of(view.surface), refused, stopped)
     scene["join_edits"] = scene_join_edits(edits.joins_of(view.surface), refused, stopped)
-    return plan, {key: scene[key] for key in surface_kind.SCENE_SCHEMA["properties"] if key in scene}
+    return plan, in_schema_order(scene)
+
+
+def in_schema_order(scene):
+    """`scene` with its keys in the order of `surface_kind.SCENE_SCHEMA`, a key that is not in the schema left out."""
+    return {key: scene[key] for key in surface_kind.SCENE_SCHEMA["properties"] if key in scene}
 
 
 class ShowLayout(Operation):
@@ -90,7 +96,7 @@ class ShowLayout(Operation):
     summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step "
                "(P1237)")
     details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins, steps and
-edits (each part edit of .spark/layout-edits.json with kept), and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds). A hole's taken_by is
+edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds). A hole's taken_by is
 {"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
 {"part": ID, "body": true}. When the plan stops, holes, parts and joins are null.
 
@@ -137,11 +143,15 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
             ref = kind_for_module.surface_of(edits, surface)
             kind = kind_for_module.kind_with(self.kind_for(ref.kind), kind_for_module.chosen_settings(values), surface)
             read = kind.read(project, ref)
-            plan, scene = plan_and_scene(kind, project, read, edits, View(surface, values.get("holes") == ALL, bool(values.get("svg"))))
+            view = View(surface, values.get("holes") == ALL, bool(values.get("svg")))
+            fingerprint = SceneFingerprint.of(project, kind, ref, view, kind_for_module.chosen_settings(values))
+            plan, scene = plan_and_scene(kind, project, read, edits, view)
         except SparkError as refused:  # its status line and its finding say why, also in the text view
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
         findings, notes = kind.findings(plan), kind.notes(plan)
+        counts = {"history": edits.history.counts(surface)}
+        scene = in_schema_order(dict(scene, **counts, **({"fingerprint": fingerprint} if fingerprint and not findings else {})))  # none over a finding
         lines = write_text_lines(scene) + write_finding_lines(findings, notes)
         return OperationResult(scene, findings, lines=lines, notes=notes or None, assumptions=kind.assumptions(plan))
 # --- end MVP ---
