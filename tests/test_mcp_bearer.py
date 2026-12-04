@@ -10,7 +10,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
@@ -47,9 +49,18 @@ class BearerTokenTest(unittest.TestCase):
         self.assertFalse(self.guard.allows(b"Bearer "))
 
     def test_the_compare_is_hmac_compare_digest(self):
-        with mock.patch("hmac.compare_digest", wraps=hmac.compare_digest) as compare:
+        calls, real = [], hmac.compare_digest
+
+        def spy(first, second):
+            calls.append((first, second))
+            return real(first, second)
+
+        hmac.compare_digest = spy
+        try:
             self.guard.allows(b"Bearer " + self.token.encode())
-        compare.assert_called_once_with(self.token.encode(), self.token.encode())
+        finally:
+            hmac.compare_digest = real
+        self.assertEqual(calls, [(self.token.encode(), self.token.encode())])
 
     def test_an_empty_or_short_token_is_no_token(self):
         for short in (None, "", "a" * 31):
@@ -153,10 +164,15 @@ class TokenStoreTest(unittest.TestCase):
             with open(fake, "w") as script:
                 script.write("#!/bin/sh\necho \"args: $*\"\n/bin/cat\n")
             os.chmod(fake, os.stat(fake).st_mode | stat.S_IEXEC)
-            with mock.patch.dict(os.environ, {"PATH": folder}):
+            real = os.environ["PATH"]
+            os.environ["PATH"] = folder
+            try:
                 code, said = run_security(["security", "-i"], "find-generic-password\n")
-                self.assertEqual((code, said), (0, "args: -i\nfind-generic-password\n"))
-                self.assertEqual(run_security(["nothing-here"], "x"), (127, ""))
+                missing = run_security(["nothing-here"], "x")
+            finally:
+                os.environ["PATH"] = real
+            self.assertEqual((code, said), (0, "args: -i\nfind-generic-password\n"))
+            self.assertEqual(missing, (127, ""))
 
 
 class Terminal(io.StringIO):
