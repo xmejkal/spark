@@ -57,7 +57,7 @@ async def serve_stdio():
         await server.run(read, write, server.create_initialization_options())
 
 
-def serve_http(settings, token, log_level="warning"):
+def serve_http(settings, read_token, log_level="warning"):
     """Serve the same server over Streamable HTTP on the loopback address, at the secret path and behind the bearer token (P1581).
     The access log stays off, because it prints the path. The Authenticator is the seam: OAuth will replace `BearerToken` here."""
     security = TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=settings.allowed_hosts(),
@@ -67,7 +67,7 @@ def serve_http(settings, token, log_level="warning"):
     for host in settings.extra_hosts:
         print("Connector URL for claude.ai: %s" % settings.connector_url(host), file=sys.stderr)
     sys.stderr.flush()
-    uvicorn.run(AuthMiddleware(app, BearerToken(token)), host=settings.host, port=settings.port, access_log=False, log_level=log_level)
+    uvicorn.run(AuthMiddleware(app, BearerToken(read_token)), host=settings.host, port=settings.port, access_log=False, log_level=log_level)
 
 
 def parser():
@@ -78,7 +78,7 @@ def parser():
                         "changes on each start and is printed once to stderr, and only with the bearer token (make it with --make-token)")
     one_job.add_argument("--make-token", action="store_true", help="make a new bearer token, keep it in the macOS Keychain, show it once and "
                         "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the Keychain)")
-    one_job.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start")
+    one_job.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start, and a running --http server refuses within about 5 seconds")
     built.add_argument("--host", default="127.0.0.1", help="the address to bind (default: 127.0.0.1; only 127.0.0.1, localhost and ::1 are served)")
     built.add_argument("--port", type=int, default=3917, help="the port (default: 3917)")
     built.add_argument("--allow-host", action="append", default=[], dest="allowed_hosts", metavar="HOST",
@@ -103,7 +103,7 @@ def main(argv=None):
         print(ignored_variable_line(os.environ), file=sys.stderr)
     if start_refusal(tokens):
         parser().error(start_refusal(tokens))
-    serve_http(settings, tokens.read(), arguments.log_level)
+    serve_http(settings, tokens.read, arguments.log_level)
 
 
 if __name__ == "__main__":

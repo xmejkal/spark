@@ -17,7 +17,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
-from spark_mcp.authenticator import AuthMiddleware, BearerToken  # noqa: E402
+from spark_mcp.authenticator import CACHE_SECONDS, AuthMiddleware, BearerToken  # noqa: E402
 from spark_mcp.token_commands import NO_TOKEN, NOT_A_TERMINAL, TokenMaker, ignored_variable_line, start_refusal  # noqa: E402
 from spark_mcp.token_store import ENV_NAME, EnvironmentToken, KeychainToken, TokenStore, run_security  # noqa: E402
 
@@ -274,6 +274,68 @@ class TokenCommandsTest(unittest.TestCase):
         maker, out = self.maker({ENV_NAME: a_token()}), Terminal(False)
         maker.revoke(out)
         self.assertIn("%s is still set and still serves" % ENV_NAME, out.getvalue())
+
+
+class LiveTokenTest(unittest.TestCase):
+    """P1607: a running server reads the token again within the cache window, so a revoke or a new token reaches it."""
+
+    def setUp(self):
+        self.kept, self.now = FakeKeychain(a_token()), [100.0]
+        self.guard = BearerToken(TokenStore([KeychainToken(self.kept)]).read, clock=lambda: self.now[0])
+
+    def header(self, token):
+        return b"Bearer " + token.encode()
+
+    def test_a_revoke_refuses_the_next_request_past_the_cache_and_a_missing_token_fails_closed(self):
+        old = self.kept.held
+        self.assertTrue(self.guard.allows(self.header(old)))
+        TokenMaker(KeychainToken(self.kept), {}).revoke(Terminal(False))
+        self.now[0] += CACHE_SECONDS + 0.1
+        self.assertFalse(self.guard.allows(self.header(old)))
+        self.assertFalse(self.guard.allows(b"Bearer "))
+
+    def test_a_new_token_is_accepted_and_the_old_one_refused_past_the_cache(self):
+        old, new = self.kept.held, a_token()
+        self.assertTrue(self.guard.allows(self.header(old)))
+        self.kept.held = new
+        self.now[0] += CACHE_SECONDS + 0.1
+        self.assertFalse(self.guard.allows(self.header(old)))
+        self.assertTrue(self.guard.allows(self.header(new)))
+
+    def test_within_the_cache_window_the_store_is_read_once(self):
+        old = self.kept.held
+        for _ in range(3):
+            self.guard.allows(self.header(old))
+        self.now[0] += CACHE_SECONDS - 0.5
+        self.guard.allows(self.header(old))
+        self.assertEqual(len(self.kept.commands), 1)
+
+    def test_a_reader_that_raises_refuses_requests_and_is_read_once_per_window(self):
+        calls = []
+
+        def failing():
+            calls.append(1)
+            raise OSError("store down")
+
+        guard = BearerToken(failing, clock=lambda: self.now[0])
+        header = self.header(a_token())
+        with self.assertRaises(OSError):
+            guard.allows(header)
+        self.assertFalse(guard.allows(header))
+        self.assertFalse(guard.allows(header))
+        self.assertEqual(len(calls), 1)
+        self.now[0] += CACHE_SECONDS + 0.1
+        with self.assertRaises(OSError):
+            guard.allows(header)
+        self.assertEqual(len(calls), 2)
+
+    def test_the_revoke_and_make_words_say_a_running_server_follows_within_seconds(self):
+        out = Terminal(False)
+        TokenMaker(KeychainToken(self.kept), {}).revoke(out)
+        self.assertIn("a running --http server follows within about %d seconds" % CACHE_SECONDS, out.getvalue())
+        out = Terminal(True)
+        TokenMaker(KeychainToken(self.kept), {}, lambda *a: (0, "")).make(out)
+        self.assertIn("a running --http server follows within about %d seconds" % CACHE_SECONDS, out.getvalue())
 
 
 if __name__ == "__main__":

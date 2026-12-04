@@ -3,24 +3,39 @@ the value of one request's `Authorization` header. `BearerToken` is the first, `
 `token_verifier=` to the SDK instead of wrapping the app). `AuthMiddleware` is pure ASGI and has no SDK import."""
 
 import hmac
+import time
 
 #: The shortest token that counts: `secrets.token_urlsafe(32)` makes 43 characters, and nothing shorter is a token.
 MIN_TOKEN_LENGTH = 32
+#: How long a running server keeps the token it read (P1607): a revoke or a new token reaches it within this many seconds.
+CACHE_SECONDS = 5
 
 
 class BearerToken:
     SCHEME = b"bearer "
 
-    def __init__(self, expected):
-        if len(expected or "") < MIN_TOKEN_LENGTH:
+    def __init__(self, expected, clock=time.monotonic):
+        """`expected` is the token, or a callable that reads it (the token store's `read`), asked again after CACHE_SECONDS (P1607)."""
+        if not callable(expected) and len(expected or "") < MIN_TOKEN_LENGTH:
             raise ValueError("a bearer token has at least %d characters" % MIN_TOKEN_LENGTH)
-        self._expected = expected.encode()
+        self._read, self._clock, self._at, self._held = (expected if callable(expected) else lambda: expected), clock, None, None
+
+    def _expected(self):
+        """The token as bytes, or None when the store holds none: every request is then refused (fail closed).
+        shortcut: a read blocks the loop for as long as `security` takes (30 s at most), once per window; upgrade when a request must not wait."""
+        now = self._clock()
+        if self._at is None or now - self._at >= CACHE_SECONDS:
+            self._held, self._at = None, now  # a reader that raises leaves no token for the whole window: refused, and read once
+            held = self._read()
+            self._held = held.encode() if held and len(held) >= MIN_TOKEN_LENGTH else None
+        return self._held
 
     def allows(self, authorization):
         """True only for `Bearer <the token>` (the scheme is case-insensitive, RFC 7235); `authorization` is the header's bytes or None."""
         if not authorization or authorization[:len(self.SCHEME)].lower() != self.SCHEME:
             return False
-        return hmac.compare_digest(authorization[len(self.SCHEME):], self._expected)
+        expected = self._expected()
+        return expected is not None and hmac.compare_digest(authorization[len(self.SCHEME):], expected)
 
 
 class AuthMiddleware:
