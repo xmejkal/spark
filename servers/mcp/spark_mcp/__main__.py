@@ -16,7 +16,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from spark_mcp import calls
 from spark_mcp.authenticator import AuthMiddleware, BearerToken
 from spark_mcp.http_settings import HttpTransportSettings
-from spark_mcp.token_commands import TokenMaker, start_refusal
+from spark_mcp.token_commands import TokenMaker, ignored_variable_line, start_refusal
 from spark_mcp.token_store import KeychainToken, TokenStore
 
 
@@ -73,11 +73,12 @@ def serve_http(settings, token, log_level="warning"):
 def parser():
     built = argparse.ArgumentParser(prog="python -m spark_mcp", description="spark's MCP server. With no flag it serves stdio, the entry of "
                                      "Claude Desktop and Claude Code.")
-    built.add_argument("--http", action="store_true", help="serve Streamable HTTP on 127.0.0.1 instead of stdio, at a secret path that "
+    one_job = built.add_mutually_exclusive_group()
+    one_job.add_argument("--http", action="store_true", help="serve Streamable HTTP on 127.0.0.1 instead of stdio, at a secret path that "
                         "changes on each start and is printed once to stderr, and only with the bearer token (make it with --make-token)")
-    built.add_argument("--make-token", action="store_true", help="make a new bearer token, keep it in the macOS Keychain, show it once and "
+    one_job.add_argument("--make-token", action="store_true", help="make a new bearer token, keep it in the macOS Keychain, show it once and "
                         "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the Keychain)")
-    built.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start")
+    one_job.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start")
     built.add_argument("--host", default="127.0.0.1", help="the address to bind (default: 127.0.0.1; only 127.0.0.1, localhost and ::1 are served)")
     built.add_argument("--port", type=int, default=3917, help="the port (default: 3917)")
     built.add_argument("--allow-host", action="append", default=[], dest="allowed_hosts", metavar="HOST",
@@ -98,6 +99,8 @@ def main(argv=None):
     settings = HttpTransportSettings(host=arguments.host, port=arguments.port, allowed_hosts=arguments.allowed_hosts)
     if settings.refusal():
         parser().error(settings.refusal())
+    if ignored_variable_line(os.environ):
+        print(ignored_variable_line(os.environ), file=sys.stderr)
     if start_refusal(tokens):
         parser().error(start_refusal(tokens))
     serve_http(settings, tokens.read(), arguments.log_level)

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
 from spark_mcp.authenticator import AuthMiddleware, BearerToken  # noqa: E402
-from spark_mcp.token_commands import NO_TOKEN, NOT_A_TERMINAL, TokenMaker, start_refusal  # noqa: E402
+from spark_mcp.token_commands import NO_TOKEN, NOT_A_TERMINAL, TokenMaker, ignored_variable_line, start_refusal  # noqa: E402
 from spark_mcp.token_store import ENV_NAME, EnvironmentToken, KeychainToken, TokenStore, run_security  # noqa: E402
 
 
@@ -88,6 +88,19 @@ class AuthMiddlewareTest(unittest.TestCase):
         headers = [(b"authorization", authorization)] if authorization else []
         asyncio.run(self.middleware({"type": kind, "headers": headers, "path": path}, None, send))
         return sent
+
+    def test_two_authorization_headers_are_refused_in_either_order(self):
+        good, wrong = b"Bearer " + self.token.encode(), b"Bearer " + a_token().encode()
+        for pair in ((wrong, good), (good, wrong), (good, good)):
+            sent = []
+
+            async def send(message):
+                sent.append(message)
+
+            headers = [(b"authorization", value) for value in pair]
+            asyncio.run(self.middleware({"type": "http", "headers": headers, "path": "/x"}, None, send))
+            self.assertEqual(sent[0]["status"], 401)
+        self.assertEqual(self.reached, [])
 
     def test_the_right_token_reaches_the_app(self):
         self.run_scope("http", b"Bearer " + self.token.encode())
@@ -228,6 +241,29 @@ class TokenCommandsTest(unittest.TestCase):
         maker.make(out)
         self.assertIn("pbcopy failed", out.getvalue())
         self.assertIn("%s is set and wins" % ENV_NAME, out.getvalue())
+
+    def test_a_revoke_that_leaves_the_token_says_so_and_fails(self):
+        token = a_token()
+
+        class Stubborn(FakeKeychain):
+            def __call__(self, arguments, text=None):
+                return super().__call__(arguments, text) if not text.startswith("delete") else (1, "")
+
+        out = Terminal(False)
+        code = TokenMaker(KeychainToken(Stubborn(token)), {}, None).revoke(out)
+        self.assertEqual(code, 1)
+        self.assertIn("still in the macOS Keychain", out.getvalue())
+        self.assertNotIn("is removed", out.getvalue())
+        self.assertNotIn(token, out.getvalue())
+
+    def test_a_variable_that_is_set_but_no_token_is_named_and_never_shown(self):
+        odd = "short-" + a_token()[:5]
+        line = ignored_variable_line({ENV_NAME: odd})
+        self.assertIn("%s is set but ignored" % ENV_NAME, line)
+        self.assertNotIn(odd, line)
+        self.assertIsNone(ignored_variable_line({ENV_NAME: a_token()}))
+        self.assertIsNone(ignored_variable_line({}))
+        self.assertIsNone(ignored_variable_line({ENV_NAME: ""}))
 
     def test_revoke_deletes_the_keychain_item_and_names_a_variable_that_still_serves(self):
         maker, out = self.maker(), Terminal(False)

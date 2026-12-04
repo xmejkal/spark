@@ -29,8 +29,14 @@ class AuthMiddleware:
     def __init__(self, app, authenticator):
         self.app, self.authenticator = app, authenticator
 
+    @staticmethod
+    def _the_one(headers):
+        """The value of the Authorization header when there is exactly one, else None: two of them are refused, whatever their order."""
+        found = [value for name, value in headers if name == b"authorization"]
+        return found[0] if len(found) == 1 else None
+
     async def __call__(self, scope, receive, send):
-        if scope["type"] not in ("http", "websocket") or self.authenticator.allows(dict(scope["headers"]).get(b"authorization")):
+        if scope["type"] not in ("http", "websocket") or self.authenticator.allows(self._the_one(scope["headers"])):
             return await self.app(scope, receive, send)
         if scope["type"] == "websocket":
             return await send({"type": "websocket.close", "code": 1008})

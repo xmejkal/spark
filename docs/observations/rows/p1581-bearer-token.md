@@ -18,3 +18,9 @@ raised and rejected findings only. 2026-12-04.
 | 10 | the output of `security -i` for a read (prompt echo, exit code) is not checked against a real Keychain, which no test may touch | build | raised | the PO's own `--make-token` reads the item back and shows no token when it does not match; the README says it is unchecked |
 | 11 | claude.ai may not send the header on `initialize` | plan | raised | the PO's try proves it; the README says it is unchecked |
 | 12 | the mutation rows (`tests/mutations/p1581-bearer-token.json`, 11 rows: compare, scheme, short token, path, websocket scope, 401 body, store order, token length, open start, tty check, Keychain read-back) | build | acted | each run by hand against `tests.test_mcp_bearer`: 11 of 11 KILLED; `tools/mutate.py --anchors` found every anchor once. The tool's own run (whole suite per row) was stopped as too heavy for the machine and is left to the sweep |
+| 13 | revoke says "removed" when `security` failed | PR review (lens, refuter) | acted | revoke reads back, says the token is still there and exits 1; test with a stubborn fake runner |
+| 14 | `--http`, `--make-token`, `--revoke-token` could be combined | PR review | acted | a mutually exclusive group; test of the three pairs |
+| 15 | two Authorization headers: the last one won | PR review | acted | exactly one header counts; test of both orders and a pair of equal ones |
+| 16 | a short or odd `SPARK_MCP_TOKEN` was skipped in silence | PR review | acted | one stderr line names the variable, never its value; unit and subprocess tests |
+| 17 | the README paraphrased the refusal | PR review | acted | the server's words are quoted exactly |
+| 18 | mutation rows for 13 to 16 | PR review | acted | 4 more rows in the table, each hand-run KILLED (15 of 15 with the first 11); `--anchors` passes |

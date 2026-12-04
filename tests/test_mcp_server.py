@@ -796,6 +796,17 @@ class HttpRoundTripTest(unittest.TestCase):
             self.assertEqual(said.returncode, 2, token)
             self.assertIn("no token: run `python -m spark_mcp --make-token`", said.stderr)
 
+    def test_http_make_token_and_revoke_token_are_one_job_each(self):
+        for flags in (("--http", "--make-token"), ("--make-token", "--revoke-token"), ("--http", "--revoke-token")):
+            said = self.run_without_a_token(*flags)
+            self.assertEqual(said.returncode, 2, flags)
+            self.assertIn("not allowed with", said.stderr)
+
+    def test_a_short_variable_is_named_on_stderr_and_never_shown(self):
+        said = self.run_without_a_token("--http", "--port", str(free_port()), token="tooshort-xyz")
+        self.assertIn("SPARK_MCP_TOKEN is set but ignored", said.stderr)
+        self.assertNotIn("tooshort-xyz", said.stderr)
+
     def test_make_token_refuses_when_stderr_is_not_a_terminal_and_shows_no_token(self):
         said = self.run_without_a_token("--make-token")
         self.assertEqual(said.returncode, 2)

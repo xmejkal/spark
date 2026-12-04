@@ -3,7 +3,7 @@ revoke it. The token is shown only to a terminal, never to an agent's transcript
 
 import secrets
 
-from spark_mcp.token_store import ENV_NAME, run_security
+from spark_mcp.token_store import ENV_NAME, is_token, run_security
 
 NO_TOKEN = ("no token: run `python -m spark_mcp --make-token` in your own terminal first (or set %s to a token of at least 32 characters). "
             "The server never serves --http without one" % ENV_NAME)
@@ -14,6 +14,14 @@ NOT_A_TERMINAL = ("--make-token shows the token once, only to a terminal. Run it
 def start_refusal(tokens):
     """None when a token is held, else the one sentence that says what to do."""
     return None if tokens.read() else NO_TOKEN
+
+
+def ignored_variable_line(environ):
+    """The one stderr line for a variable that is set but is no token, so it is skipped; never its value. None otherwise."""
+    held = environ.get(ENV_NAME, "").strip()
+    if not held or is_token(held):
+        return None
+    return "%s is set but ignored: it is not a token of 32 or more characters of A-Z a-z 0-9 - _" % ENV_NAME
 
 
 class TokenMaker:
@@ -50,6 +58,9 @@ class TokenMaker:
 
     def revoke(self, out):
         self.keychain.delete()
+        if self.keychain.read():
+            print("The token is still in the macOS Keychain: `security` did not remove it. Nothing else was changed.", file=out)
+            return 1
         print("The token is removed from the macOS Keychain. --http now refuses to start until you make a new one.", file=out)
         if self.environ.get(ENV_NAME):
             print("%s is still set and still serves: unset it to revoke that token too." % ENV_NAME, file=out)

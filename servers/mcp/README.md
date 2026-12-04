@@ -63,7 +63,7 @@ server another store than the default. The venv stays in the default store whate
 
 0. Once, in your own terminal (never through an agent: it refuses a pipe, so no transcript holds the token): `SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --make-token`. It keeps a new token in the macOS Keychain, copies it to your clipboard and shows it once, in both forms of Claude's dialog.
 1. Terminal A, the tunnel first: `ssh -R 80:127.0.0.1:3917 nokey@localhost.run` (free, no account, no install; the domain rotates on each run). Note its host, like `<id>.lhr.life`.
-2. Terminal B: `SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --http --allow-host <that host>`. Copy the connector URL from its start line. It ends with `(token: set)`: without a token the server exits 2 and says `no token: run --make-token`, and never serves open.
+2. Terminal B: `SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --http --allow-host <that host>`. Copy the connector URL from its start line. It ends with `(token: set)`: without a token the server exits 2 and says "no token: run `python -m spark_mcp --make-token` in your own terminal first" (then the rest of its sentence), and never serves open.
 3. claude.ai: Settings, Connectors, Add custom connector, paste the URL, open Advanced and give the token in the form your dialog has: in **Request headers**, header `Authorization` with the value `Bearer <the token>`; or, where the form says **Send as: Authorization: Bearer**, the token alone. Then ask for `show-layout` of a built project.
 4. At the end stop both with Ctrl-C. The old secret path is dead; the token stays until you make a new one (`--make-token` again replaces it) or remove it (`--revoke-token`; if `SPARK_MCP_TOKEN` is set, that variable still serves and you unset it).
 
@@ -103,7 +103,7 @@ Claude's context is checked by a person (the PR's checklist). The App calls no t
 | HTTP: 401, empty body | the connector has no token or an old one (after `--make-token` again) | remove the connector and add it again with the new token (its auth cannot be edited) |
 | HTTP: 404 | the connector's URL holds an old secret path (the server restarted) | copy the new connector URL into the connector |
 | `--host` that is not loopback | exit 2 with "binds only to 127.0.0.1, localhost or ::1" | none: use a tunnel |
-| `--http` with no token | exit 2 with "no token: run --make-token" | `--make-token` in your own terminal |
+| `--http` with no token | exit 2 with "no token: run `python -m spark_mcp --make-token` in your own terminal first" | `--make-token` in your own terminal |
 | `--make-token` with no terminal | exit 2, no token shown or kept | run it in your own terminal |
 | a store problem (`store_problem`, `breadboard/planned_layout.py`) | an error result with that finding; the App shows it. Untested: it was not reproduced, because `show-layout` on the golden projects never reads the store | the fix in the finding |
 
