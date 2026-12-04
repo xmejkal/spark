@@ -118,5 +118,31 @@ class ThePartsWordsTest(unittest.TestCase):
         self.assertEqual(render()["parts"][0]["words"], "R1 \u00b7 1 in a1, 2 in b1")
 
 
+class TheSpotlightTest(unittest.TestCase):
+    """P1549: `steps[].spotlight`, the holes and parts that one step is about, for the App's veil; never on step 1."""
+
+    STEPS = {("R1", "1"): 1, ("R1", "2"): 2, ("R1", None): 2}
+
+    def lit(self, layout=LAYOUT, put_in=STEPS, spotlight=True):
+        data = JsonScene(lambda hole: [hole.x, 0]).render(SURFACE, layout, Steps(), put_in, False, spotlight)
+        return [step.get("spotlight") for step in data["steps"]]
+
+    def test_a_pin_s_step_holds_its_hole_and_its_part_and_the_first_step_holds_nothing(self):
+        self.assertEqual(self.lit(), [None, {"holes": ["b1"], "parts": ["R1"]}])
+
+    def test_a_join_s_step_holds_its_holes_after_the_pins_each_once(self):
+        layout = SceneLayout(LAYOUT.surface, LAYOUT.parts, [Join("jumper", [A, B], ["R1.1"], 2)])
+        put_in = {("R1", "1"): 1, ("R1", "2"): 2}
+        self.assertEqual(self.lit(layout, put_in), [None, {"holes": ["b1", "a1", "a2"], "parts": ["R1"]}])
+        self.assertEqual(self.lit(layout, {("R1", "1"): 1, ("R1", "2"): 1}), [None, {"holes": ["a1", "a2"], "parts": []}])
+
+    def test_a_step_that_opens_nothing_has_no_key(self):
+        self.assertEqual(self.lit(SceneLayout(LAYOUT.surface, LAYOUT.parts, []), {("R1", "1"): 1, ("R1", "2"): 1}), [None, None])
+
+    def test_with_the_flag_off_or_a_plan_that_stopped_no_step_has_the_key(self):
+        self.assertEqual(self.lit(spotlight=False), [None, None])
+        self.assertEqual(self.lit(None), [None, None])
+
+
 if __name__ == "__main__":
     unittest.main()
