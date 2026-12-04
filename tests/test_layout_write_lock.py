@@ -100,7 +100,7 @@ class TheOperationsTest(unittest.TestCase):
         run_cli(["edit", "--project", str(project), *MOVE_A])
         theirs = text_of(project).replace("19b.f", "20b.f")
 
-        code, envelope = run_between(lambda kind_for: edit_layout.EditLayout(kind_for), ["edit", "--project", str(project), *MOVE_B],
+        code, envelope = run_between(lambda kind_for: edit_layout.EditLayout(kind_for), ["--project", str(project), *MOVE_B],
                                      lambda: (project / ".spark" / "layout-edits.json").write_text(theirs))
         self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "layout_record_changed"))
         self.assertEqual(text_of(project), theirs)
@@ -110,7 +110,7 @@ class TheOperationsTest(unittest.TestCase):
         run_cli(["edit", "--project", str(project), *MOVE_A])
         theirs = text_of(project) + " "
 
-        code, envelope = run_between(lambda kind_for: undo_redo.UndoLayoutEdit(kind_for), ["undo", "--project", str(project)],
+        code, envelope = run_between(lambda kind_for: undo_redo.UndoLayoutEdit(kind_for), ["--project", str(project)],
                                      lambda: (project / ".spark" / "layout-edits.json").write_text(theirs))
         self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "layout_record_changed"))
         self.assertEqual(text_of(project), theirs)

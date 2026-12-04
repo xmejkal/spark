@@ -150,22 +150,28 @@ class LayoutRecordError(SparkError):
         self.fix = code.fix % dict(facts, why=str(self))
 
 
-class LayoutEdits:
-    """Value: the record, {surface id: SurfaceEdits}. Each change gives a new LayoutEdits."""
+#: `LayoutEdits.source` of a record built, not read: `edit_layout.save` has no text to compare the file with.
+NOT_READ = object()
 
-    def __init__(self, surfaces, history=None):
+
+class LayoutEdits:
+    """Value: the record, {surface id: SurfaceEdits}. Each change gives a new LayoutEdits. `source` is the file's text as
+    `read_layout_edits` read it (None: no file), which every change keeps, so a save can tell that another run wrote since (P1608)."""
+
+    def __init__(self, surfaces, history=None, source=NOT_READ):
         self.surfaces = dict(surfaces)
         self.history = history or EditHistory()
+        self.source = source
 
     def __eq__(self, other):
         return isinstance(other, LayoutEdits) and self.surfaces == other.surfaces and self.history == other.history
 
     def _of(self, surfaces):
-        return LayoutEdits(surfaces, self.history)
+        return LayoutEdits(surfaces, self.history, self.source)
 
     def with_history(self, history):
         """The record with `history` (P1485), its surfaces as they are."""
-        return LayoutEdits(self.surfaces, history)
+        return LayoutEdits(self.surfaces, history, self.source)
 
     def state_of(self, surface):
         """The state of one surface that a history row keeps (P1485): {"parts": [...], "joins": [...]}, each edit as the record writes it,
@@ -236,9 +242,10 @@ def read_layout_edits(folder, known_kinds=None):
     reader that keeps to its own entry (the breadboard build) and leaves an entry of another kind to the top."""
     path = Path(folder) / RECORD_FILE
     if not path.is_file():
-        return LayoutEdits({})
+        return LayoutEdits({}, source=None)
     try:
-        record = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        record = json.loads(text)
     except (OSError, UnicodeDecodeError, ValueError) as broken:
         raise LayoutRecordError(".spark/layout-edits.json is no JSON (%s)", broken, code=LAYOUT_RECORD_UNREADABLE) from broken
     if not isinstance(record, dict):
@@ -252,7 +259,7 @@ def read_layout_edits(folder, known_kinds=None):
     surfaces = record.get("surfaces", {})
     if not isinstance(surfaces, dict):
         raise LayoutRecordError("the surfaces of .spark/layout-edits.json are no object", code=LAYOUT_RECORD_UNREADABLE)
-    return LayoutEdits({surface: _entry(surface, entry, known_kinds) for surface, entry in surfaces.items()}, _history(record.get("history", {})))
+    return LayoutEdits({surface: _entry(surface, entry, known_kinds) for surface, entry in surfaces.items()}, _history(record.get("history", {})), text)
 
 
 def _history(found):

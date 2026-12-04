@@ -12,6 +12,7 @@ This module owns *where* and *how bytes move*; `record_kind` owns what a record 
 import atexit
 import contextlib
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -226,16 +227,25 @@ def write_file(path, text, private=False):
     return True
 
 
+_PART_COUNTER = itertools.count()
+
+
+def part_of(path):
+    """The `.part` of one write of `path` (P1608): its own, by process and count, so a second writer never removes the first's live one."""
+    return path.with_name("%s.%d.%d%s" % (path.name, os.getpid(), next(_PART_COUNTER), PART_SUFFIX))
+
+
 def replace_file(path, text, private=False):
     """
     Write `path` whole, whatever it holds now (P1035 PR 2): `text` goes to `.part`, which is renamed over it, so a write
     that fails halfway leaves the old file whole and no `.part` behind. A link or a FIFO at `path` is replaced by the file,
-    never written through. Its `.part` is made new (P1054): a link, a folder or a FIFO there is PartTakenError, a file a
-    killed write left is removed, and a private one is 0600 before it holds a byte. `write_file` calls it once the bytes
+    never written through. Its `.part` is its own (`part_of`, P1608) and made new (P1054); a link, a folder or a FIFO at the old fixed
+    `.part` is PartTakenError, a file a killed older write left there is removed, and a private one is 0600 before it holds a byte. `write_file` calls it once the bytes
     differ; the page calls it directly, so an old page that is not UTF-8 never stops its write.
     """
     path = Path(path)
-    part = path.with_name(path.name + PART_SUFFIX)
+    _clear_part(path.with_name(path.name + PART_SUFFIX))  # the fixed name no write uses now: a link, a folder or a FIFO there is refused, what a killed older write left is removed
+    part = part_of(path)
     descriptor = _new_part(part, 0o600 if private else 0o666)  # before the try: a `.part` it refused is never removed
     try:
         with open(descriptor, "w", encoding="utf-8") as out:

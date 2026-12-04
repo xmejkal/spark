@@ -24,8 +24,8 @@ from spark.flow.offer_steps import build_step, whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.footprint import TURNS
-from spark.layout.layout_codes import HOLE_UNKNOWN, NO_KEPT_EDIT, join_subject, turn_words
-from spark.layout.layout_edits import RECORD_FILE, EditHistory, JoinEdit, PartEdit
+from spark.layout.layout_codes import HOLE_UNKNOWN, LAYOUT_RECORD_CHANGED, NO_KEPT_EDIT, join_subject, turn_words
+from spark.layout.layout_edits import NOT_READ, RECORD_FILE, EditHistory, JoinEdit, LayoutRecordError, PartEdit
 from spark.layout.move_preview import MovePreview, join_keys
 from spark.layout import show_layout
 from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
@@ -50,8 +50,13 @@ WRITTEN_HEADLINE = "the edit is kept in .spark/layout-edits.json: show-layout dr
 
 
 def save(project, edits):
-    """Write the layout record `edits` in `project`: `.spark` made when it is new, then the whole file (`store.write_file`)."""
+    """Write the layout record `edits` in `project`: `.spark` made when it is new, then the whole file (`store.write_file`). The one save
+    of edit-layout, undo, redo and add-surface: a record read by `read_edits` is written only when the file still holds the text it read
+    (a LayoutRecordError with LAYOUT_RECORD_CHANGED, nothing written), so another session's edit is never lost (P1608). shortcut: the
+    check and the rename are two steps, a window of microseconds; a lock file if it ever shows."""
     path = Path(project) / RECORD_FILE
+    if edits.source is not NOT_READ and (path.read_text(encoding="utf-8") if path.is_file() else None) != edits.source:
+        raise LayoutRecordError(".spark/layout-edits.json changed since this run read it", code=LAYOUT_RECORD_CHANGED)
     path.parent.mkdir(exist_ok=True)
     store.write_file(path, edits.text())
 

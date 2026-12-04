@@ -72,8 +72,12 @@ RECORD_NOT_A_SURFACE = Code("record_not_a_surface", "the record is no board of h
 SURFACE_TAKEN = Code("surface_taken", "the surface id is held by another surface or by a kind's name",
                      "give --surface another id: %s holds another surface")
 ADD_CODES = (RECORD_NOT_A_SURFACE, SURFACE_TAKEN)
+#: The one save's refusal (P1608), could-not-run: the layout record is not the text this run read, so another session wrote in between; nothing is written.
+LAYOUT_RECORD_CHANGED = Code("layout_record_changed", "the layout record changed since this run read it, so nothing was written",
+                             "another session changed the layout since this run read it; run it again")
+CHANGED_CODES = (LAYOUT_RECORD_CHANGED,)
 #: Each Code of the layout area and the one sentence that says what it means (PLANNER_FAULT's is in drawing.CODES).
-CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + JOIN_EDIT_CODES + ADD_CODES + HISTORY_CODES}
+CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + JOIN_EDIT_CODES + ADD_CODES + HISTORY_CODES + CHANGED_CODES}
 
 #: A part's turn in words, for show-layout's text view and an edit's tell.
 TURNED, NOT_TURNED = "turned %d", "not turned"
