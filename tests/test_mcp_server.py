@@ -348,8 +348,10 @@ class SparkSideTest(ScratchStore):
 
     def test_a_refused_preview_still_draws_the_plan_as_it_stands(self):
         given = self._move(part="TactileButton", pin="1.l", hole="no-such-hole.x", turn=90)
-        _, structured, is_error = calls.result_of("edit-layout-preview", given)
+        texts, structured, is_error = calls.result_of("edit-layout-preview", given)
         self.assertFalse(is_error)
+        self.assertNotIn(calls.APP_SAYS["edit-layout-preview"], texts)  # the App shows the refusal's words, so Claude is not told of a move shown
+        self.assertEqual(len(texts), 1)
         self.assertEqual((structured["status"], structured["problems"][0]["code"]), ("problems", "hole_unknown"))
         self.assertEqual((structured["data"]["tell"], structured["data"]["written"]), (None, False))
         self.assertIn("<svg", structured["data"]["scene"]["svg"])

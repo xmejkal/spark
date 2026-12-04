@@ -27,6 +27,8 @@ PREVIEWED = ("edit-layout",)
 #: The suffix of a preview tool's name; the Operation's own name stays in the envelope's `op`.
 PREVIEW_SUFFIX = "-preview"
 #: The value a preview runner sets on every call, whatever the call says: the Operation's dry run.
+#: The tools' names of the previews: the App draws one only when its move stands (status ok), so the viewer's sentence is said only then.
+PREVIEW_TOOLS = tuple(op + PREVIEW_SUFFIX for op in PREVIEWED)
 PREVIEW_PRESET = {"dry_run": True}
 #: What a preview tool's description says after the Operation's summary: `%s` is the Operation's name.
 PREVIEW_SAYS = "Reads only: the same run as `%s` with `dry_run` true; nothing is written."
@@ -178,6 +180,7 @@ def result_of(name, given):
     held = _scene_of(envelope["data"]) if isinstance(envelope.get("data"), dict) else None
     drawn = (name in APP_FOR and held is not None and isinstance(held.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)
+    drawn = drawn and (envelope["status"] == outcomes.OK or name not in PREVIEW_TOOLS)  # the App shows a refused move's words, not a plan
     app = name in APP_FOR or name in [tool_name(one, True) for one in PREVIEWED]  # the picture goes to the structured envelope only
     claude = _for_claude(envelope, app, served.registry.get(op), {} if given is None else given)
     texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(claude)]

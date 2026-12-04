@@ -52,7 +52,7 @@ export interface Host {
 // Draw `scene` in the shell and open on its first step. Throws a SceneError when the scene cannot be drawn.
 export function open(scene: Scene, doc: Document, host: Host = {}): void {
   const words = byId(doc, "words");
-  const mounted = mount(byId(doc, "sheet"), scene);
+  const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe); // the refusal's words are the shell's own
   const first = firstStep(scene);
   if (first === null) throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;

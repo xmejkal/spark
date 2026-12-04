@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { findingWords } from "../src/envelope";
+import { findingWords, isRefusedMove } from "../src/envelope";
 
 test("a could-not-run envelope gives its sentence and its fix", () => {
   const envelope = { status: "could-not-run", problems: [], unchecked: [{ sentence: "nothing is built", fix: "build again" }] };
@@ -15,4 +15,12 @@ test("no finding, or no envelope, gives null", () => {
   expect(findingWords({ problems: [], unchecked: [] })).toBeNull();
   expect(findingWords(null)).toBeNull();
   expect(findingWords("text")).toBeNull();
+});
+
+test("a refused move is an edit-layout answer that is not ok; a move that stands and any other answer are not", () => {
+  expect(isRefusedMove({ op: "edit-layout", status: "problems" })).toBe(true);
+  expect(isRefusedMove({ op: "edit-layout", status: "could-not-run" })).toBe(true);
+  expect(isRefusedMove({ op: "edit-layout", status: "ok" })).toBe(false);
+  expect(isRefusedMove({ op: "show-layout", status: "problems" })).toBe(false);
+  expect(isRefusedMove(null)).toBe(false);
 });

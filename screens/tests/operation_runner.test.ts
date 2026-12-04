@@ -7,12 +7,14 @@ import { sceneOf } from "../src/scene";
 
 const preview = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "edit-layout-preview.answer.json"), "utf8"));
 
+const runnerOf = (bridge: ToolBridge) => new McpHostRunner(bridge, ["edit-layout-preview", "show-layout", "x"]);
+
 // A bridge that answers each call from a function.
 const bridgeOf = (can: boolean, answer: ToolBridge["callTool"]): ToolBridge => ({ hostCan: () => can, callTool: answer });
 
 test("the host runner runs an Operation by name and hands back the whole envelope and the text", async () => {
   const seen: unknown[] = [];
-  const runner = new McpHostRunner(bridgeOf(true, async (name, args) => {
+  const runner = runnerOf(bridgeOf(true, async (name, args) => {
     seen.push([name, args]);
     return { answered: true, result: { content: [{ type: "text", text: "one" }, { type: "text", text: "two" }], structuredContent: preview } };
   }));
@@ -23,20 +25,28 @@ test("the host runner runs an Operation by name and hands back the whole envelop
 
 test("an Operation's own error is not a refusal: its finding is the envelope's words", async () => {
   const envelope = { status: "could-not-run", problems: [], unchecked: [{ sentence: "no layout", fix: "build first" }] };
-  const runner = new McpHostRunner(bridgeOf(true, async () => ({ answered: true, result: { isError: true, structuredContent: envelope } })));
+  const runner = runnerOf(bridgeOf(true, async () => ({ answered: true, result: { isError: true, structuredContent: envelope } })));
   expect(await runner.run("edit-layout-preview", {})).toEqual({ ok: false, refused: false, finding: "no layout build first" });
-  const bare = new McpHostRunner(bridgeOf(true, async () => ({ answered: true, result: { isError: true } })));
+  const bare = runnerOf(bridgeOf(true, async () => ({ answered: true, result: { isError: true } })));
   expect(await bare.run("x", {})).toEqual({ ok: false, refused: false, finding: null });
 });
 
 test("a host that refuses the call (a tool hidden from an App, no answer) is a refusal that reaches the caller", async () => {
-  const runner = new McpHostRunner(bridgeOf(true, async () => ({ answered: false, refusal: "tool not visible to the app" })));
-  expect(await runner.run("edit-layout", { dry_run: false })).toEqual({ ok: false, refused: true, finding: null });
+  const runner = runnerOf(bridgeOf(true, async () => ({ answered: false, refusal: "tool not visible to the app" })));
+  expect(await runner.run("x", { dry_run: false })).toEqual({ ok: false, refused: true, finding: null });
+});
+
+test("an Operation off the allow-list is refused before the bridge, whatever the host would take", async () => {
+  let reached = 0;
+  const runner = runnerOf(bridgeOf(true, async () => (reached++, { answered: true, result: { structuredContent: {} } })));
+  expect(await runner.run("edit-layout", { project: "/p", dry_run: false })).toEqual({ ok: false, refused: true, finding: null });
+  expect(await runner.run("add-surface", {})).toEqual({ ok: false, refused: true, finding: null });
+  expect(reached).toBe(0);
 });
 
 test("available reads only serverTools, and one refusal does not turn it off", async () => {
   const asked: string[] = [];
-  const runner = new McpHostRunner({
+  const runner = runnerOf({
     hostCan: (name) => (asked.push(name), name === "serverTools"),
     callTool: async () => ({ answered: false, refusal: "no" }),
   });
@@ -44,7 +54,7 @@ test("available reads only serverTools, and one refusal does not turn it off", a
   await runner.run("x", {});
   expect(runner.available()).toBe(true);
   expect(asked).toEqual(["serverTools", "serverTools"]);
-  expect(new McpHostRunner(bridgeOf(false, async () => ({ answered: false, refusal: "" }))).available()).toBe(false);
+  expect(runnerOf(bridgeOf(false, async () => ({ answered: false, refusal: "" }))).available()).toBe(false);
 });
 
 test("through the real bridge and a fake host: the preview's answer comes back and the viewer's walk draws it", async () => {
@@ -56,7 +66,7 @@ test("through the real bridge and a fake host: the preview's answer comes back a
   const done = bridge.connect();
   say({ jsonrpc: "2.0", id: sent[0].id, result: { protocolVersion: PROTOCOL, hostCapabilities: { serverTools: {} } } });
   await done;
-  const runner = new McpHostRunner(bridge);
+  const runner = runnerOf(bridge);
   expect(runner.available()).toBe(true);
   const run = runner.run("edit-layout-preview", { project: "/p", part: "LedRed5mm", pin: "A", hole: "19b.f" });
   expect(sent[2].method).toBe("tools/call");

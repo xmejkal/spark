@@ -29,13 +29,16 @@ export interface ToolBridge {
 export class McpHostRunner implements OperationRunner {
   private listeners: Array<() => void> = [];
 
-  constructor(private bridge: ToolBridge) {}
+  // `allowed` is the Operations this App may run (a list the caller owns; P1577 decides any write). Any other name is refused here,
+  // before the bridge, whatever a host would take.
+  constructor(private bridge: ToolBridge, private allowed: readonly string[]) {}
 
   available(): boolean {
     return this.bridge.hostCan("serverTools");
   }
 
   async run(op: string, values: Record<string, unknown>): Promise<RunResult> {
+    if (!this.allowed.includes(op)) return { ok: false, refused: true, finding: null };
     const call = await this.bridge.callTool(op, values);
     if (!call.answered) return { ok: false, refused: true, finding: null };
     const { isError, structuredContent, content } = call.result;

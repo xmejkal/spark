@@ -4,7 +4,7 @@
 // Claude a pick of a part (ui/update-model-context, through a ContextSink), and nothing else unless the person presses
 // Tell Claude; Claude reads the text of the answer.
 import { HostContextSink } from "./context_sink";
-import { findingWords } from "./envelope";
+import { findingWords, isRefusedMove } from "./envelope";
 import { McpAppBridge } from "./mcp_app_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { sceneOf } from "./scene";
@@ -16,7 +16,7 @@ const bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 let sized = false;
 const sink = new HostContextSink(bridge);
-const runner = new McpHostRunner(bridge); // reads the bridge's capabilities when asked: false until connect has the host's answer
+const runner = new McpHostRunner(bridge, ["edit-layout-preview", "show-layout"]); // the reads only; // reads the bridge's capabilities when asked: false until connect has the host's answer
 let drawn = false;
 bridge.onToolResult((result) => {
   if (drawn) sink.tell(""); // a new picture has no pick: Claude keeps no pick of the old one
@@ -24,6 +24,7 @@ bridge.onToolResult((result) => {
   const envelope = result.structuredContent;
   try {
     if (result.isError) refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
+    else if (isRefusedMove(envelope)) refuse(document, findingWords(envelope) ?? "The move was refused and gave no finding.");
     else open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text), runner });
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));

@@ -64,3 +64,43 @@ describe("a perfboard with its parts and its solder trails", () => {
     expect(board.joins!.every((j) => j.kind === "bare-wire")).toBe(true);
   });
 });
+
+// The App holds the host's channel, so a picture that can run code is not drawn (D2 on #2139).
+import { type Node_, unsafeIn } from "../src/viewer";
+const el = (localName: string, attrs: Record<string, string> = {}, ...children: Node_[]): Node_ => ({
+  localName,
+  attributes: Object.entries(attrs).map(([name, value]) => ({ name, value })),
+  children,
+});
+describe("a picture that can run code is refused", () => {
+  const wrap = (...c: Node_[]) => el("svg", { viewBox: "0 0 1 1" }, el("g", { "data-part": "R1" }, ...c));
+  test("a plain picture passes, its data- and class attributes too", () => {
+    expect(unsafeIn(wrap(el("rect", { class: "part", "data-step": "2", width: "3" }), el("title")))).toBe(false);
+  });
+  test("a script, a foreignObject, at any depth and in any case", () => {
+    expect(unsafeIn(wrap(el("script")))).toBe(true);
+    expect(unsafeIn(wrap(el("foreignObject")))).toBe(true);
+    expect(unsafeIn(wrap(el("g", {}, el("SCRIPT"))))).toBe(true);
+  });
+  test("an event attribute, on the root or deep, in any case", () => {
+    expect(unsafeIn(wrap(el("image", { onerror: "parent.postMessage(1,'*')" })))).toBe(true);
+    expect(unsafeIn(wrap(el("rect", { onClick: "x" })))).toBe(true);
+    expect(unsafeIn(el("svg", { onload: "x" }))).toBe(true);
+  });
+  test("a javascript: link, with its disguises", () => {
+    expect(unsafeIn(wrap(el("a", { href: "javascript:alert(1)" })))).toBe(true);
+    expect(unsafeIn(wrap(el("a", { "xlink:href": " JaVa\tScript:alert(1)" })))).toBe(true);
+    expect(unsafeIn(wrap(el("a", { href: "#part" })))).toBe(false);
+  });
+  test("an animation that sets an event attribute", () => {
+    expect(unsafeIn(wrap(el("set", { attributeName: "onmouseover", to: "x" })))).toBe(true);
+    expect(unsafeIn(wrap(el("set", { attributeName: "opacity", to: "0" })))).toBe(false);
+  });
+  test("every picture spark draws passes", () => {
+    for (const name of ["button-light-xiao.scene.json", "button-light.perfboard.scene.json", "edit-layout-preview.answer.json"]) {
+      const svg = (JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8")) as any);
+      const text: string = svg.data.svg ?? svg.data.scene.svg;
+      expect(/<script|<foreignObject|\son[a-z]+=|javascript:/i.test(text)).toBe(false);
+    }
+  });
+});
