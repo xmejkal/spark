@@ -23,7 +23,7 @@ export class HostContextSink implements ContextSink {
 // The pick as one line, the readout's and the context's alike: the shell's label (it holds "Picked"), then Python's words for
 // the part; "" when nothing is picked.
 export function pickLine(label: string, words: string | null): string {
-  return words === null ? "" : `${label} ${words}`;
+  return words === null ? "" : `${label}: ${words}`;
 }
 
 // What the readout shows: the words under the pointer (the shell's hover label, P1460), or the pick's line when none is under it.

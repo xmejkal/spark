@@ -22,7 +22,7 @@ test("the fake sink keeps what it was told, for a test", () => {
 });
 
 test("the pick's line is the shell's label then Python's words, and empty when nothing is picked", () => {
-  expect(pickLine("Picked", "LedRed5mm · A in 18b.f")).toBe("Picked LedRed5mm · A in 18b.f");
+  expect(pickLine("Picked", "LedRed5mm · A in 18b.f")).toBe("Picked: LedRed5mm · A in 18b.f");
   expect(pickLine("Picked", null)).toBe("");
 });
 
@@ -30,11 +30,11 @@ test("tellPick tells the sink the line once, an empty one for a cleared pick", (
   const sink = new FakeContextSink();
   tellPick(sink, "Picked", "R1 · 1 in a1");
   tellPick(sink, "Picked", null);
-  expect(sink.told).toEqual(["Picked R1 · 1 in a1", ""]);
+  expect(sink.told).toEqual(["Picked: R1 · 1 in a1", ""]);
 });
 
 test("the readout shows the pointer's words over the pick's, the pick's line otherwise, and nothing when both are empty", () => {
-  expect(readoutLine("Picked R1 · 1 in a1", "Under the pointer", "LedRed5mm · A in 18b.f")).toBe("Under the pointer LedRed5mm · A in 18b.f");
+  expect(readoutLine("Picked R1 · 1 in a1", "Under the pointer", "LedRed5mm · A in 18b.f")).toBe("Under the pointer: LedRed5mm · A in 18b.f");
   expect(readoutLine("Picked R1 · 1 in a1", "Under the pointer", null)).toBe("Picked R1 · 1 in a1");
   expect(readoutLine("", "Under the pointer", null)).toBe("");
 });
@@ -55,7 +55,7 @@ test("a hover turns the live region off, then writes; leaving writes the pick's 
   const el = fakeReadout();
   const text = () => el.textContent;
   writeReadout(el, "Picked R1", "LedRed5mm · A in 18b.f");
-  expect([text(), el.log]).toEqual(["Under the pointer LedRed5mm · A in 18b.f", ["aria-live=off"]]);
+  expect([text(), el.log]).toEqual(["Under the pointer: LedRed5mm · A in 18b.f", ["aria-live=off"]]);
   el.log.length = 0;
   Object.defineProperty(el, "textContent", { set: (v) => el.log.push("text=" + v), get: () => "" });
   writeReadout(el, "Picked R1", null);

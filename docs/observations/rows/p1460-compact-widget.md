@@ -16,3 +16,5 @@ Card: [P1460 #2085](https://github.com/xmejkal/spark/issues/2085), under P1438 #
 | 9 | the VoiceOver reading of a hover | refuter | raised | not tried: no VoiceOver in this build; the PO's look in Claude Desktop |
 
 Not tested: the look in Chrome (keyboard, focus rings, a 60-character title, 320, 375 and 720 px widths) and the ViewerWidget artboard comparison.
+| 20 | in the look check (Chrome, a real button-light scene with a 60-character name), the readout read "Under the pointer board · Seeed Studio…" and "Picked board · …": the label ran into the words | spark-main's look check | acted | fixed: `pickLine` writes `<label>: <words>`, as spark's "Picked for board: C6"; the line Claude gets is `Picked: <words>` too; layout.md and words.md say so |
+| 21 | look check at 720 px and 320 px: the card and its rim, the title on two lines at 320 px, the step line, Back and Next of 44 px, the hover ring, the readout and `aria-live` off during a hover and polite after a pick | spark-main's look check | acted | as planned; the canvas artboard comparison, VoiceOver and Claude Desktop stay unchecked |

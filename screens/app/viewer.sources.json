@@ -1,10 +1,10 @@
 {
   "bun": "1.4.2",
-  "bundle": "6cf95e3fd9cb0ff5b7fd68af8f99a510f4d53bd48a1833373a929acfc8b6aa04",
+  "bundle": "248314c5585cbe7f41b59e8765b58678072308f775d322b19f32b9cd3d0467de",
   "sources": {
     "src/app.ts": "f6055886d5494d0d91d9fd3284891346e362e9a3e1174f8d1f2f9de5143fba01",
     "src/app_draw.ts": "b05c89462b251ecca6c772ed2d36b2a68ec9f1c8e3ee93d90b6875c8085bcb67",
-    "src/context_sink.ts": "5c70fdd9e6c1e940dfc6d92a0c1c48341d19186155347111a540eefea5189f58",
+    "src/context_sink.ts": "10c0548dc83459a0ad71e437a552f66da07d26344cc7fecccc138f22b972045f",
     "src/envelope.ts": "d9d6d137098dbeb150e03ca9339c4567eab430a5b4cc9f6a3f71e87830567ef5",
     "src/faces.ts": "53a024e4fa6611b25f73dcb8369dca7771e6405fbf3a75a36cd4f2e1fb643ce5",
     "src/mcp_app_bridge.ts": "bd24b4fc58b42a385bf63c1c4f7be524fa2ebe0e0209604d808395fbaef4319a",

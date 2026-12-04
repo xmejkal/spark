@@ -277,9 +277,9 @@ describe("what Claude is told (P1483)", () => {
     t.click(t.els.get("LedRed5mm")!);
     t.hover(t.els.get("R1")!);
     forward();
-    expect(sink.told).toEqual(["Picked " + words("LedRed5mm")]);
+    expect(sink.told).toEqual(["Picked: " + words("LedRed5mm")]);
     t.at(2);
     forward();
-    expect(sink.told).toEqual(["Picked " + words("LedRed5mm"), ""]);
+    expect(sink.told).toEqual(["Picked: " + words("LedRed5mm"), ""]);
   });
 });
