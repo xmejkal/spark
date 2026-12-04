@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TQNHkLuK3vTE7VcqAzSSFbtnuIDlZhOdReO0ILM7ejo='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KCsgn+sM8FmD0JrAVVLF2vZmglhDEjfrxajXlOupO1g='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -1086,20 +1086,8 @@ var VEIL = "#0B0C0E";
 var VEIL_OPACITY = "0.25";
 var HOLE_RADIUS = 5;
 var RING2 = "#0F766E";
-function plateOf(order, whole) {
-  const plate = Array.from(order).find((e) => e.localName === "rect" && e.getAttribute("rx") !== null);
-  return plate ? ["x", "y", "width", "height"].map((k) => plate.getAttribute(k) ?? "0") : whole.split(" ");
-}
-function unionBox(plate, boxes) {
-  const [x, y, w, h] = plate.map(Number);
-  const left = Math.min(x, ...boxes.map((b) => b[0]));
-  const top = Math.min(y, ...boxes.map((b) => b[1]));
-  const right = Math.max(x + w, ...boxes.map((b) => b[0] + b[2]));
-  const bottom = Math.max(y + h, ...boxes.map((b) => b[1] + b[3]));
-  return [left, top, right - left, bottom - top].map((n) => String(Math.round(n * 10) / 10));
-}
-function veilMarks(spotlight, holes, plate) {
-  const [x, y, width, height] = plate;
+function veilMarks(spotlight, holes, viewBox) {
+  const [x, y, width, height] = viewBox;
   const at = new Map(holes.map((hole) => [hole.name, hole.at]));
   const rings = spotlight.holes.flatMap((name) => {
     const point = at.get(name);
@@ -1110,7 +1098,7 @@ function veilMarks(spotlight, holes, plate) {
   const rect = { name: "rect", attrs: { x, y, width, height, rx: "4.3", fill: VEIL, "fill-opacity": VEIL_OPACITY } };
   return { veil: { name: "g", attrs: { class: "step-veil" }, children: [rect] }, rings: { name: "g", attrs: { class: "step-rings" }, children: rings } };
 }
-function drawVeil(mounted, holes, spotlight, step, unsafeWords, measure = (el) => boxOfElement(mounted.svg, el)) {
+function drawVeil(mounted, holes, spotlight, step, unsafeWords) {
   const svg = mounted.svg;
   const kids = Array.from(svg.children);
   for (const old of kids)
@@ -1119,9 +1107,7 @@ function drawVeil(mounted, holes, spotlight, step, unsafeWords, measure = (el) =
   const marks = kids.find((c) => c.getAttribute("class") === "preview-marks") ?? null;
   const top = [];
   if (spotlight) {
-    const shown = [...mounted.parts.values()].flat().filter((g) => g.style.display !== "none");
-    const boxes = shown.map(measure).filter((b) => b !== null);
-    const { veil, rings } = veilMarks(spotlight, holes ?? [], unionBox(plateOf(mounted.order, mounted.whole), boxes));
+    const { veil, rings } = veilMarks(spotlight, holes ?? [], mounted.whole.split(" "));
     const made = [veil, rings].map((mark) => {
       if (unsafeIn(asNode(mark)))
         throw new SceneError(unsafeWords);
