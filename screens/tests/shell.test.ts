@@ -87,6 +87,9 @@ for (const name of ["app.html", "page.html"]) {
     expect(html.indexOf('id="sheet"')).toBeLessThan(html.indexOf('id="readout"'));
     expect(html.indexOf('id="readout"')).toBeLessThan(html.indexOf('id="back"'));
   });
+  test(`${name}: the readout holds the label for the part under the pointer (P1460)`, () => {
+    expect(html).toMatch(/<p id="readout"[^>]* data-hover-label="Under the pointer"/);
+  });
   // P1592: the action row, only in the App's shell (the dev page has no runner): one quiet toggle, its two context lines are the shell's data.
   if (name === "app.html") {
     test(`${name}: the action row, hidden, holds the kept-board toggle with its two context lines; it sits after the pickbar and before Back and Next`, () => {

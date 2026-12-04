@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { FakeContextSink, HostContextSink, pickLine, tellPick } from "../src/context_sink";
+import { FakeContextSink, HostContextSink, pickLine, readoutLine, tellPick, writeReadout } from "../src/context_sink";
 
 test("the host sink sends each text to the bridge's updateContext, in order", () => {
   const told: string[] = [];
@@ -31,4 +31,33 @@ test("tellPick tells the sink the line once, an empty one for a cleared pick", (
   tellPick(sink, "Picked", "R1 · 1 in a1");
   tellPick(sink, "Picked", null);
   expect(sink.told).toEqual(["Picked R1 · 1 in a1", ""]);
+});
+
+test("the readout shows the pointer's words over the pick's, the pick's line otherwise, and nothing when both are empty", () => {
+  expect(readoutLine("Picked R1 · 1 in a1", "Under the pointer", "LedRed5mm · A in 18b.f")).toBe("Under the pointer LedRed5mm · A in 18b.f");
+  expect(readoutLine("Picked R1 · 1 in a1", "Under the pointer", null)).toBe("Picked R1 · 1 in a1");
+  expect(readoutLine("", "Under the pointer", null)).toBe("");
+});
+
+function fakeReadout() {
+  const log: string[] = [];
+  return {
+    log,
+    textContent: "" as string | null,
+    dataset: { hoverLabel: "Under the pointer" },
+    setAttribute(name: string, value: string) {
+      log.push(`${name}=${value}`);
+    },
+  };
+}
+
+test("a hover turns the live region off, then writes; leaving writes the pick's line, then turns it polite again", () => {
+  const el = fakeReadout();
+  const text = () => el.textContent;
+  writeReadout(el, "Picked R1", "LedRed5mm · A in 18b.f");
+  expect([text(), el.log]).toEqual(["Under the pointer LedRed5mm · A in 18b.f", ["aria-live=off"]]);
+  el.log.length = 0;
+  Object.defineProperty(el, "textContent", { set: (v) => el.log.push("text=" + v), get: () => "" });
+  writeReadout(el, "Picked R1", null);
+  expect(el.log).toEqual(["text=Picked R1", "aria-live=polite"]); // the text first, so it is read once
 });

@@ -7,7 +7,7 @@ import { wireFaces } from "./faces";
 import { wireTellCopy } from "./tell_copy";
 import { firstStep, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, wordsAt } from "./player";
 import type { Scene } from "./scene";
-import { type ContextSink, pickLine, tellPick } from "./context_sink";
+import { type ContextSink, pickLine, tellPick, writeReadout } from "./context_sink";
 import type { OperationRunner } from "./operation_runner";
 import { inRadiogroup, wirePicker } from "./picker";
 import { drawMarks } from "./preview_marks";
@@ -107,14 +107,15 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const picker = wirePicker(mounted, scene, {
     step: () => n,
     label: byId(doc, "sheet").dataset.pickLabel,
+    hovered: (words) => writeReadout(readout, line, words),
     changed: (words) => {
       line = pickLine(label, words);
-      readout.textContent = line;
+      writeReadout(readout, line, null);
       picked();
       if (host.sink) tellPick(host.sink, label, words);
     },
   });
-  readout.textContent = ""; // a new picture has no pick: no old readout, and no buttons (picked() hides the bar)
+  writeReadout(readout, "", null); // a new picture has no pick: no old readout, and no buttons (picked() hides the bar)
   picked();
   control.onclick = () => picker.refresh(); // a face change hides parts from a screen reader
 
@@ -123,6 +124,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     drawVeil(mounted, scene.holes, veilAt(scene, n, preview !== null, last), n, words.dataset.unsafe ?? ""); // P1549: the veil; a preview's marks show on the last step, which has none
     showPreview(doc, marks, preview, n, last);
     picker.refresh();
+    writeReadout(readout, line, null); // a step change leaves no old hover line
     words.textContent = wordsAt(scene, n);
     (byId(doc, "back") as HTMLButtonElement).disabled = n === first;
     (byId(doc, "next") as HTMLButtonElement).disabled = n === last;
