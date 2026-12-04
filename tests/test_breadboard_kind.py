@@ -292,12 +292,14 @@ class TheJoinWaysTest(unittest.TestCase):
         self.assertEqual(self.kind.join_ways(self.before), {one.jumper.step: tuple(map(tuple, one.path.points)) for one in scene.jumpers})
 
     def test_one_plan_makes_its_scene_once_for_the_ways_and_the_picture(self):
+        real = self.kind.json_scene.maker
+
         class Counting:
             made = 0
 
             def make(self, layout):
                 self.made += 1
-                return planned_layout.SCENE_MAKER.make(layout)
+                return real.make(layout)
 
         counting = Counting()
         kind = BreadboardSurfaceKind(BreadboardJsonScene(maker=counting))
