@@ -44,7 +44,7 @@ from spark_mcp import policy  # noqa: E402
 from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
 from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
-from spark.layout.edit_layout import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
+from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.sourcing.make_picture import MakePicture  # noqa: E402
@@ -935,7 +935,7 @@ class RoundTripTest(ScratchStore):
         self.assertIn("result", first)
         self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-    def test_tools_list_holds_the_five_tools_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
+    def test_tools_list_holds_the_served_tools_in_order_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
         self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit"])
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)

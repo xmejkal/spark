@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spark.core.cli import HelpText, run_cli
 from spark.core.outside import build_bare_outside_world
 from spark.layout.add_surface import AddSurface
-from spark.layout.edit_layout import EditLayout, RedoLayoutEdit, UndoLayoutEdit
+from spark.layout.edit_layout import EditLayout
+from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit
 from spark.layout.show_layout import ShowLayout
 
 #: The verbs, each the Operation it runs. With no verb word, layout.py shows.

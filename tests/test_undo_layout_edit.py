@@ -21,7 +21,8 @@ import layout  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark.core import renderers  # noqa: E402
 from spark.layout.layout_edits import EditHistory  # noqa: E402
-from spark.layout.edit_layout import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
+from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
+from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
 from test_edit_layout import STEP_6, copied, pins, record, run_cli, shas  # noqa: E402
 
 LED = ["--part", "LedRed5mm", "--pin", "A", "--hole"]
@@ -206,7 +207,22 @@ class TheUndoAndRedoTest(unittest.TestCase):
         code, envelope = step("redo", project)
         self.assertEqual((code, envelope["problems"][0]["code"]), (1, "nothing_to_redo"))
 
-    def test_each_surface_keeps_its_own_history_and_an_unknown_surface_could_not_run(self):
+    def test_each_surface_keeps_its_own_history(self):
+        project = project_with_a_perfboard()
+        edit(project, *MOVE_A)
+        code, envelope = edit(project, "--surface", "perfboard", "--part", "TactileButton", "--pin", "A", "--hole", "k20")
+        self.assertEqual((code, envelope["data"]["history"]["undo"]), (0, 1))
+        code, envelope = step("undo", project, "--surface", "perfboard")
+        self.assertEqual((code, envelope["data"]["history"]), (0, {"last": None, "undo": 0, "redo": 1}))
+        held = record(project)
+        self.assertEqual(held["surfaces"]["perfboard"]["parts"], [])
+        self.assertEqual(held["surfaces"]["breadboard"]["parts"][0]["hole"], "19b.f")
+        self.assertEqual(len(held["history"]["breadboard"]["past"]), 1)
+        self.assertNotIn("future", held["history"]["breadboard"])
+        code, envelope = step("redo", project)
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "nothing_to_redo"))
+
+    def test_an_unknown_surface_could_not_run(self):
         project = copied()
         edit(project, *MOVE_A)
         code, envelope = step("undo", project, "--surface", "nowhere")
