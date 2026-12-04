@@ -233,7 +233,7 @@ layout.py show."""
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
         kept = proposal.with_history(edits.history.kept(edit["surface"], EditHistory.label_of(edit), edits.state_of(edit["surface"]),
                                                         proposal.state_of(edit["surface"])))  # P1485: a write pushes this row, the redo side dropped
-        return self._answer(project, edit, (kept, before, after, chosen, kind, view.svg), refusal, dry_run)
+        return self._answer(project, edit, (kept, before, after, chosen, kind, view.svg), refusal, dry_run, edits.history)
 
     @staticmethod
     def _refuse_a_bad_mix(edit):
@@ -274,17 +274,17 @@ layout.py show."""
                 return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % fix, fix)
         return refusal
 
-    def _answer(self, project, edit, planned, refusal, dry_run):
+    def _answer(self, project, edit, planned, refusal, dry_run, held):
         """The answer of a run. `planned` ends with `svg`, whether the picture was asked for: only then are the ways of the joins compared, because each
         plan's scene is made once for the picture and the ways share it, while a way on its own costs 4 s more on walk-c6 (P1573)."""
         proposal, before, after, chosen, kind, svg = planned
         stands = refusal is None
         if stands and not dry_run:
             save(project, proposal)
-            after[1]["history"] = proposal.history.counts(edit["surface"])  # the file's, as this write leaves it
+        history = (held if dry_run or not stands else proposal.history).counts(edit["surface"])  # the file's, as this run leaves it
         if not stands:
             data = {"scene": before[1], "edit": edit, "changed": {"parts": [], "joins": []}, "tell": None, "written": False,
-                    "ways_compared": False, "preview": None, "history": before[1]["history"]}
+                    "ways_compared": False, "preview": None, "history": history}
             return OperationResult(data, [refusal], headline=Headline(REFUSED_EDIT_HEADLINE, Headline.of_status(PROBLEMS),
                                                                       blocker=refusal.code))
         tell = tell_of(edit, not dry_run)
@@ -292,7 +292,7 @@ layout.py show."""
         changed = changed_between(before[1], after[1], ways)
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run, "ways_compared": svg,
                 "preview": MovePreview(edit, not dry_run).of(before[1], after[1], changed, ways, tell),  # None with no picture
-                "history": after[1]["history"]}
+                "history": history}
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))

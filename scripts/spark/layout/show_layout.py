@@ -76,7 +76,6 @@ def plan_and_scene(kind, project, read, edits, view):
     refused, stopped = kind.refused_edits(plan), scene["parts"] is None
     scene["edits"] = scene_edits(edits.parts_of(view.surface), refused, stopped)
     scene["join_edits"] = scene_join_edits(edits.joins_of(view.surface), refused, stopped)
-    scene["history"] = edits.history.counts(view.surface)
     return plan, {key: scene[key] for key in surface_kind.SCENE_SCHEMA["properties"] if key in scene}
 
 
@@ -91,7 +90,7 @@ class ShowLayout(Operation):
     summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step "
                "(P1237)")
     details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins, steps and
-edits (each part edit of .spark/layout-edits.json with kept), history (the words of the last kept edit and how many edits layout.py undo and redo hold), and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds). A hole's taken_by is
+edits (each part edit of .spark/layout-edits.json with kept), and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds). A hole's taken_by is
 {"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
 {"part": ID, "body": true}. When the plan stops, holes, parts and joins are null.
 

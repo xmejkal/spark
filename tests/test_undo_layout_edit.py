@@ -90,15 +90,6 @@ class TheHistoryIsKeptTest(unittest.TestCase):
         self.assertEqual(hashlib.sha256(text_of(project).encode()).hexdigest(), hashlib.sha256(held.text().encode()).hexdigest())
         self.assertIn("history", json.loads(held.with_surface("perfboard", "perfboard", "x").text()))
 
-    def test_show_layout_carries_the_history_block(self):
-        project = copied()
-        _, shown = run_cli(["show", "--project", str(project)])
-        self.assertEqual(shown["data"]["history"], {"last": None, "undo": 0, "redo": 0})
-        edit(project, *MOVE_A)
-        _, shown = run_cli(["show", "--project", str(project)])
-        self.assertEqual(shown["data"]["history"]["undo"], 1)
-        self.assertEqual(pins(shown["data"], "LedRed5mm")["A"], "19b.f")
-
 
 if __name__ == "__main__":
     unittest.main()
