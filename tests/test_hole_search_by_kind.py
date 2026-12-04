@@ -22,7 +22,7 @@ HOLES = [{"name": "%d%s.%s" % (column, half, row), "taken_by": None if column !=
          for column in (17, 18, 19, 25, 30, 31, 32, 33) for half in "t" for row in "ab"]
 
 
-class Reading:
+class SceneStub:
     """A kind's scene made of `holes`, with the calls it got."""
 
     calls = None
@@ -32,11 +32,11 @@ class Reading:
         return {"holes": self.holes}
 
 
-class ABreadboardThatReads(Reading, BreadboardSurfaceKind):
+class ABreadboardThatReads(SceneStub, BreadboardSurfaceKind):
     holes = HOLES
 
 
-class ABreadboardOfNoHoles(Reading, BreadboardSurfaceKind):
+class ABreadboardOfNoHoles(SceneStub, BreadboardSurfaceKind):
     holes = None
 
 
