@@ -43,11 +43,8 @@ PROJECT_BOARDS_DIR = "boards"
 SELECTION_NAME = "active.json"
 DEFINITION_SUFFIX = ".json"
 
-#: The resolved, validated board is written here so that every consumer — Make, a Python
-#: generator, a TypeScript tool — reads ONE file at a known path instead of each re-implementing
-#: the search and the schema check. That duplication was real: a TypeScript copy of this resolver
-#: re-checked the schema version, the selection file and the id, and would have had to learn to
-#: search a second directory the moment the library existed.
+#: The resolved, validated board is written here so that every consumer (Make, a Python generator,
+#: a TypeScript tool) reads ONE file at a known path instead of each re-implementing the search and the schema check.
 RESOLVED_NAME = "board.json"
 SPARK_DIR = ".spark"
 
@@ -111,18 +108,20 @@ def project_root(start: Path = None) -> Path:
 PLUGIN_ROOT = Path(__file__).resolve().parents[3]
 
 
-def project_or_library(start: Path = None) -> Path:
+def project_or_library(start: Path = None, fallback: Path = PLUGIN_ROOT) -> Path:
     """
-    The nearest project up from `start`, or the plugin's own root when there is none.
-
-    Every script raised "no project here" from a fresh directory while `check_spine` alone fell
-    back to the library, so the documented steps could not be followed from nowhere (sprint-4
-    audit B5). Callers say so when they land on the library — see `loader.is_library`.
+    The nearest project up from `start`, or `fallback` (the plugin's own root) when there is none. A script that raised "no project
+    here" from a fresh directory could not be followed from nowhere (sprint-4 audit B5): callers say so when they land on the library (`loader.is_library`).
     """
     try:
         return project_root(start)
     except BoardError:
-        return PLUGIN_ROOT
+        return fallback
+
+
+def project_here() -> Path:
+    """The project this runs in: the nearest folder up with boards/active.json or .spark/, else the current folder."""
+    return project_or_library(fallback=Path("."))
 
 
 def _read_json(path: Path, what: str) -> dict:

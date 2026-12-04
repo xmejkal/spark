@@ -210,7 +210,7 @@ class ScenarioRun:
     def simulate(self, cli):
         """The paid run of the image `problem()` built, with the simulator `cli`: (status, sentence, the log or None). Every paid run leaves a log."""
         write_image_name(self.sim / "wokwi.toml")
-        self.image.write_bytes(self.flash)
+        image_builder.ImageFile.write(self.image, self.flash)
         # Beside the original, so a step's own path (a screenshot to compare with) resolves where its author wrote it.
         as_run = self.scenario.absolute().parent / (".as-run." + self.scenario.name)  # wokwi-cli reads a relative one from sim/
         with tempfile.TemporaryDirectory() as scratch:

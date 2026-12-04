@@ -54,6 +54,12 @@ VFS_SIZE = 0x200000                        # the 2 MB spark's littlefs fills: 51
 WRONG_BLOCK_COUNT = 3584                   # what MicroPython registers itself on a 16 MB flash: 14 MB / 4096 (main.c:255-275)
 
 
+def world_with(find_tool):
+    """The builder of a world whose tool finder is `find_tool` (a name -> Tool), for flash_image.main's `outside_builder`."""
+    from spark.core.outside import build_outside_world
+    return lambda project, effects, reporter, values=None: build_outside_world(effects, reporter, find_tool=find_tool)
+
+
 def table_of(flash, offset=0):
     """The image's partition table, read apart from the module: (label, type, subtype, offset, size) of each entry,
     and the MD5 entry's digest and the bytes it covers."""
@@ -384,7 +390,7 @@ class TheInterpreterComesFromTheToolsListTest(unittest.TestCase):
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = flash_image.main(argv + ["--files", str(self.root / "fw"), "-o", str(self.root / "out.bin")],
-                                    FakeToolFinder({**(answers or {}), **missing}, fall_back=tool_finder.find).find)
+                                    world_with(FakeToolFinder({**(answers or {}), **missing}, fall_back=tool_finder.find).find))
         return code, err.getvalue()
 
     def test_without_micropython_the_list_s_download_is_used(self):
@@ -495,7 +501,7 @@ class TheInterpreterComesFromTheToolsListTest(unittest.TestCase):
         try:
             os.chdir(cwd or here)
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                code = flash_image.main(argv + ["--files", str(self.root / "fw"), "-o", str(self.root / "out.bin")], find_tool)
+                code = flash_image.main(argv + ["--files", str(self.root / "fw"), "-o", str(self.root / "out.bin")], world_with(find_tool))
         finally:
             os.chdir(here)
         return code, (self.root / "out.bin").read_bytes()[:3]
@@ -590,7 +596,7 @@ class TheInterpreterComesFromTheToolsListTest(unittest.TestCase):
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = flash_image.main(["--project", str(Path(tempfile.mkdtemp())), "--files", str(self.root / "fw"),
-                                     "-o", str(self.root / "out.bin")], FakeToolFinder({"firmware-image": found}, fall_back=tool_finder.find).find)
+                                     "-o", str(self.root / "out.bin")], world_with(FakeToolFinder({"firmware-image": found}, fall_back=tool_finder.find).find))
         self.assertEqual(code, flash_image.EXIT_COULD_NOT_RUN)
         self.assertIn("flash_offset", err.getvalue())
 
@@ -782,20 +788,20 @@ class TheFlashImageOperationTest(unittest.TestCase):
         envelope = jsonlib.loads(out)
         self.assertEqual((code, envelope["status"], sorted(envelope["data"])),
                          (0, "ok", sorted(["image", "files", "micropython_at", "filesystem_at"])))
-        self.assertEqual(envelope["data"]["image"], "<project>/sim/f.bin")
+        self.assertEqual(envelope["data"]["image"], "sim/f.bin")
         self.assertEqual(envelope["data"]["files"], [{"path": "/main.py", "bytes": 12}])
         self.assertEqual(envelope["data"]["filesystem_at"], 0x200000)
         self.assertNotIn(str(self.root), out)
 
     @needs_littlefs
     def test_a_run_from_firmware_with_no_project_masks_the_project_and_reads_its_tools_list(self):
-        project = self.root / "project"
+        project = self.root.resolve() / "project"  # resolved: the project here is found from the real path of the folder
         (project / ".spark").mkdir(parents=True)
         (project / "firmware").mkdir()
         code, out, _ = self.cli(["--micropython", str(self.root / "micropython.bin"), "--files", str(self.root / "fw"),
                                  "-o", str(project / "out.bin")], cwd=project / "firmware")
         self.assertEqual(code, 0)
-        self.assertIn("wrote <project>/out.bin: ", out)
+        self.assertIn("wrote out.bin: ", out)
         (project / ".spark" / "tools.json").write_text(json.dumps({"littlefs-python": {"on": False}}))
         code, _, err = self.cli(["--micropython", str(self.root / "micropython.bin"), "--files", str(self.root / "fw"),
                                  "-o", str(project / "out.bin")], cwd=project / "firmware")

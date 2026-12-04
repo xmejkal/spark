@@ -296,6 +296,16 @@ def interpreter_for(given, project=None, find_tool=None):
 
 
 # --- MVP ---
+class ImageFile:
+    """Adapter: the one write of a flash image, for the flash-image Operation and the scenario run."""
+
+    @staticmethod
+    def write(path, flash):
+        """Write `flash` to `path`, its folder made (P1001: a board with no Wokwi part gets no sim/ from the build)."""
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_bytes(flash)
+
+
 def make_image(given, project, folder, config_text=None, find_tool=None):
     """
     The image of the files under `folder`, with the MicroPython build `given` or the project's (P684): ((the
