@@ -233,6 +233,66 @@ class TheFingerprintTest(unittest.TestCase):
         self.assertEqual((shown["undo"], shown["redo"], default["undo"]), (2, 1, 0))
 
 
+class TheSeenFingerprintTest(unittest.TestCase):
+    """P1579: `--seen FINGERPRINT` with the fingerprint of the scene now answers that the scene is current, and plans nothing."""
+
+    class Counting(FilesKind):
+        def __init__(self, *given):
+            super().__init__(*given)
+            self.planned = 0
+
+        def plan(self, project, read, edits=None):
+            self.planned += 1
+            return super().plan(project, read, edits)
+
+    def setUp(self):
+        self.project = Path(tempfile.mkdtemp())
+        (self.project / "circuit.json").write_text("[]")
+        self.kind = self.Counting()
+        self.operation = ShowLayout(kind_for=lambda surface: self.kind)
+
+    def tearDown(self):
+        shutil.rmtree(self.project, ignore_errors=True)
+
+    def shown(self, **values):
+        return run(self.operation, project=self.project, **values)
+
+    def test_the_fingerprint_now_gives_no_data_a_note_and_no_plan(self):
+        seen = self.shown().data["fingerprint"]
+        self.kind.planned = 0
+        result = self.shown(seen=seen)
+        self.assertEqual((result.data, result.status(), self.kind.planned), (None, outcomes.OK, 0))
+        self.assertEqual([note["code"] for note in result.notes], ["scene_current"])
+        self.assertEqual(result.lines, ["the layout is as you hold it"])
+
+    def test_an_older_fingerprint_gives_the_whole_scene(self):
+        seen = self.shown().data["fingerprint"]
+        (self.project / "circuit.json").write_text("[1]")
+        result = self.shown(seen=seen)
+        self.assertEqual((result.data["parts"][0]["id"], self.kind.planned), ("Btn", 2))
+        self.assertNotEqual(result.data["fingerprint"], seen)
+
+    def test_a_fingerprint_of_another_view_gives_the_whole_scene(self):
+        seen = self.shown(svg=True).data["fingerprint"]
+        self.assertIsNotNone(self.shown(seen=seen).data)
+
+    def test_a_record_that_cannot_be_read_is_still_refused(self):
+        seen = self.shown().data["fingerprint"]
+        (self.project / ".spark").mkdir()
+        (self.project / ".spark" / "layout-edits.json").write_text("{")
+        result = self.shown(seen=seen)
+        self.assertEqual((result.data, result.status()), (None, outcomes.COULD_NOT_RUN))
+
+    def test_a_seen_that_is_no_fingerprint_gives_the_whole_scene(self):
+        self.assertIsNotNone(self.shown(seen="not a fingerprint").data)
+
+    def test_the_cli_takes_the_flag_and_prints_the_status_line(self):
+        shutil.copy(DATA / "button-light-xiao" / "requirements.json", self.project / "requirements.json")
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--seen", "abc"])
+        self.assertEqual(code, 2)  # an unbuilt project, still refused: the flag is taken
+        self.assertIn("nothing is built at", out)
+
+
 class TheFilesOfTheRealKindsTest(unittest.TestCase):
     """P1579: each real kind names the files its plan reads, so a rebuild, a Wokwi move or a wiring change changes the fingerprint."""
 

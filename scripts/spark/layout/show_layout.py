@@ -6,6 +6,7 @@ build, plans as the next build does and writes the scene. It reads and never wri
 
 import collections
 
+from spark.core import outcomes
 from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
 from spark.core.result import Finding, Headline, OperationResult
@@ -30,6 +31,9 @@ PART_LINE, JOIN_LINE = "  %s, %s: %s", "  step %d, %s: %s"
 FINDING_LINE, FIX_LINE, NOTE_LINE = "  %s", "    fix: %s", "  %s"
 #: Value: what a scene shows: the surface id, every hole or the taken ones, and the picture or not.
 View = collections.namedtuple("View", "surface all_holes svg", defaults=(False, False))
+#: The note and the status line of a run whose `--seen` is the fingerprint now (P1579): the scene the caller holds is current, so none is planned.
+CURRENT_NOTE = {"subject": None, "code": "scene_current", "sentence": "the layout is as you hold it: nothing it is drawn from has changed"}
+CURRENT_LINE = "the layout is as you hold it"
 #: The status line of a run that could not read the project or its surface: the finding under it says why.
 REFUSED_HEADLINE = "no layout is shown: the project or its surface cannot be read"
 
@@ -124,6 +128,8 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
                           "every hole, and the holes under a body are marked too", TAKEN, choices=(TAKEN, ALL)),
                  Argument(("--svg",), "svg", bool, "add the picture of the surface (a breadboard's is the sheet's breadboard.svg) and its view_box"),
                  *kind_for_module.setting_arguments(),
+                 Argument(("--seen",), "seen", str, "the fingerprint of a scene you hold (data.fingerprint of an earlier run with the same flags): when nothing it is drawn from has changed, "
+                          "data is null and a note says the layout is current, with no plan made", None, metavar="FINGERPRINT"),
                  COMMON_ARGUMENTS["json"])
     effects = (READS,)
     data_keys = tuple(surface_kind.SCENE_SCHEMA["properties"])
@@ -142,9 +148,11 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
             edits = read_edits(project)
             ref = kind_for_module.surface_of(edits, surface)
             kind = kind_for_module.kind_with(self.kind_for(ref.kind), kind_for_module.chosen_settings(values), surface)
-            read = kind.read(project, ref)
             view = View(surface, values.get("holes") == ALL, bool(values.get("svg")))
             fingerprint = SceneFingerprint.of(project, kind, ref, view, kind_for_module.chosen_settings(values))
+            if fingerprint and values.get("seen") == fingerprint:  # only an answer with no finding has one, and the same inputs plan the same
+                return OperationResult(None, [], lines=[CURRENT_LINE], notes=[CURRENT_NOTE], headline=Headline(CURRENT_LINE, Headline.of_status(outcomes.OK)))
+            read = kind.read(project, ref)
             plan, scene = plan_and_scene(kind, project, read, edits, view)
         except SparkError as refused:  # its status line and its finding say why, also in the text view
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)

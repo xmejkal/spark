@@ -325,6 +325,21 @@ class SparkSideTest(ScratchStore):
         self.assertIn("dry_run", {row["op"]: row for row in calls.runner().describe()["operations"]}["edit-layout"]["arguments"])
         self.assertNotIn("dry_run", {row["op"]: row for row in calls.runner(True).describe()["operations"]}["edit-layout"]["arguments"])
 
+    def test_seen_is_hidden_from_claude_and_the_app_s_seen_answers_current_with_no_scene(self):
+        """P1579: the App sends `seen`; Claude's listed schema does not hold it."""
+        for preview in (False, True):
+            for row in calls.runner(preview).describe()["operations"]:
+                self.assertNotIn("seen", row["arguments"], row["op"])
+        tool = {tool["name"]: tool for tool in calls.listed()}["show-layout"]
+        self.assertNotIn("seen", tool["inputSchema"]["properties"])
+        _, first, is_error = calls.result_of("show-layout", {"project": str(GOLDEN)})
+        fingerprint = first["data"]["fingerprint"]
+        self.assertFalse(is_error)
+        texts, again, is_error = calls.result_of("show-layout", {"project": str(GOLDEN), "seen": fingerprint})
+        self.assertEqual((is_error, again["status"], again["data"], [note["code"] for note in again["notes"]]), (False, "ok", None, ["scene_current"]))
+        _, other, _ = calls.result_of("show-layout", {"project": str(GOLDEN), "seen": "0" * 64})
+        self.assertEqual(other["data"]["fingerprint"], fingerprint)
+
     def test_only_an_operation_with_a_dry_run_in_the_allow_list_is_previewed_and_show_layout_and_make_picture_are_not(self):
         rows = {row["op"]: row for row in calls.runner().describe()["operations"]}
         for op in calls.PREVIEWED:

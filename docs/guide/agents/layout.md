@@ -50,6 +50,10 @@ its caption, its pad labels and each of its pin dots carry `data-part`, so pick 
 A `null` is not a value to fill in. When the plan stops, `holes`, `parts` and `joins` are `null`, never `[]`, and
 with `--svg` so are `view_box` and `svg`; the `problems` or `unchecked` item says why.
 
+## `--seen`: ask whether the scene you hold is current (P1579)
+
+`layout.py show --seen FINGERPRINT` (with the same flags that gave the scene) asks again with the `data.fingerprint` that you hold. When nothing the scene is drawn from has changed, `data` is `null`, the status is `ok`, and a note with the code `scene_current` says that the layout is as you hold it. Nothing is planned. Any other `--seen`, an older fingerprint or text that is no fingerprint, gives the whole scene as with no `--seen`, and a record that cannot be read is refused as ever. The viewer App sends it on its own, and the MCP server leaves it out of the tool's listed schema: Claude does not fill it. A `null` here is not "no layout": read `notes`.
+
 ## Size
 
 Claude's default call, the taken holes and no picture, is 4.8 to 8.3 KB on the four record fixtures (P1237 L2).
