@@ -37,6 +37,7 @@ class BearerTokenTest(unittest.TestCase):
         self.assertFalse(self.guard.allows(None))
         self.assertFalse(self.guard.allows(b""))
         self.assertFalse(self.guard.allows(b"Basic " + self.token.encode()))
+        self.assertFalse(self.guard.allows(b"Digest " + self.token.encode()))  # a scheme as long as Bearer's, so a dropped check would see the token
         self.assertFalse(self.guard.allows(self.token.encode()))
 
     def test_a_wrong_token_of_any_length_is_refused(self):
@@ -120,6 +121,9 @@ class TokenStoreTest(unittest.TestCase):
         store = TokenStore([EnvironmentToken({ENV_NAME: env_token}), KeychainToken(kept)])
         self.assertEqual(store.read(), env_token)
         self.assertEqual(kept.commands, [])
+
+    def test_the_default_parts_are_the_environment_then_the_keychain(self):
+        self.assertEqual([type(part) for part in TokenStore().parts], [EnvironmentToken, KeychainToken])
 
     def test_without_the_variable_the_keychain_answers_and_with_neither_there_is_no_token(self):
         kept = FakeKeychain(a_token())
