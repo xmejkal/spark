@@ -6,10 +6,10 @@ the build. 2026-12-04.
 
 Timings of an edit-layout dry run (Epaper2in9BwrMhEtLive pin D/C to 20b.j, the same on both fixtures, two runs each, seconds):
 
-| fixture | before this card, plain | before, with `--svg` | with join_ways on every dry run, plain | after this card, plain | after, with `--svg` |
-| --- | --- | --- | --- | --- | --- |
-| walk-c6 | 0.79, 0.81 | 4.99, 4.67 | 4.71, 4.79 | 0.79, 0.83 | 4.80, 4.61 |
-| epaper | 0.82, 0.90 | 5.89, 5.43 | 5.84, 5.80 | 0.83, 0.80 | 6.29, 6.20 |
+- walk-c6, plain: 0.79 and 0.81 before this card; 4.71 and 4.79 with `join_ways` on every dry run; 0.79 and 0.83 after.
+- walk-c6, `--svg`: 4.99 and 4.67 before; 4.80 and 4.61 after.
+- epaper, plain: 0.82 and 0.90 before; 5.84 and 5.80 with `join_ways` on every dry run; 0.83 and 0.80 after.
+- epaper, `--svg`: 5.89 and 5.43 before; 6.29 and 6.20 after.
 
 | # | claim | source | status | evidence / where it went |
 | --- | --- | --- | --- | --- |

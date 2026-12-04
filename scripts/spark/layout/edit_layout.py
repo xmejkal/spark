@@ -239,7 +239,7 @@ layout.py show."""
         refusal = None if clear else why_not_standing(kind, subject, before, after, joins)
         if refusal is not None and refusal.code == HOLE_UNKNOWN and not edit["join"]:
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
-        return self._answer(project, edit, (proposal, before, after, chosen, kind), refusal, dry_run, view.svg)
+        return self._answer(project, edit, (proposal, before, after, chosen, kind, view.svg), refusal, dry_run)
 
     @staticmethod
     def _refuse_a_bad_mix(edit):
@@ -280,10 +280,10 @@ layout.py show."""
                 return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % fix, fix)
         return refusal
 
-    def _answer(self, project, edit, planned, refusal, dry_run, svg=False):
-        """The answer of a run. `svg` is whether the picture was asked for: only then are the ways of the joins compared, because each
+    def _answer(self, project, edit, planned, refusal, dry_run):
+        """The answer of a run. `planned` ends with `svg`, whether the picture was asked for: only then are the ways of the joins compared, because each
         plan's scene is made once for the picture and the ways share it, while a way on its own costs 4 s more on walk-c6 (P1573)."""
-        proposal, before, after, chosen, kind = planned
+        proposal, before, after, chosen, kind, svg = planned
         stands = refusal is None
         if stands and not dry_run:
             save(project, proposal)

@@ -292,13 +292,20 @@ class TheJoinWaysTest(unittest.TestCase):
         self.assertEqual(self.kind.join_ways(self.before), {one.jumper.step: tuple(map(tuple, one.path.points)) for one in scene.jumpers})
 
     def test_one_plan_makes_its_scene_once_for_the_ways_and_the_picture(self):
-        kind = BreadboardSurfaceKind()
-        maker = kind.json_scene.maker
-        with in_store(), mock.patch.object(maker, "make", wraps=maker.make) as made:
+        class Counting:
+            made = 0
+
+            def make(self, layout):
+                self.made += 1
+                return planned_layout.SCENE_MAKER.make(layout)
+
+        counting = Counting()
+        kind = BreadboardSurfaceKind(BreadboardJsonScene(maker=counting))
+        with in_store():
             kind.join_ways(self.after)
             kind.scene(self.read, self.after, False, True)
             kind.join_ways(self.after)
-        self.assertEqual(made.call_count, 1)
+        self.assertEqual(counting.made, 1)
 
 
 class TheRendererTest(unittest.TestCase):
