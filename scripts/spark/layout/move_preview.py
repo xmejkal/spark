@@ -3,10 +3,11 @@
 (a dry run) or after (a write). One job: from the scene before the edit, the scene after it, `changed` and the two sides' ways, the
 `data.preview` of an edit-layout answer. Python writes every sentence and every number; the App draws marks from them and joins none.
 
-    MovePreview(edit, written).of(before, after, changed, ways, tell)
+    MovePreview(edit, written).of(before, after, changed, ways)
         -> {words, written, parts: [{id, tag, turned, before_box, after_box, ghost}], joins: [{step, tag, way_before, way_after}]}
 
-`words` is the strip: a word of the layout words for a preview, a kept move or a put-back, then edit-layout's own `tell`. A box is `[x, y, w, h]`
+`words` is the strip: a word of the layout words for a preview, a kept move or a put-back, then a sentence for the person (P1593) that Python writes
+from the edit and the tagged parts and joins: the move, the parts that move to fit and the joins that are rewired. edit-layout's `tell` is for Claude and is not in it. A box is `[x, y, w, h]`
 and a way a list of `[x, y]`, in the picture's units. A box is only the fallback of the part's drawing: the App measures the part's own group
 (the ghost for the old place, the live part for the new one), which Python cannot, and takes the box where it cannot measure. `ghost` is the part's own group lifted from the picture
 before the edit, with its `data-part`, `data-pin` and `data-step` and its `<title>` taken out, so the App draws it as a mark and no pick or step touches it.
@@ -83,20 +84,40 @@ class MovePreview:
     def __init__(self, edit, written):
         self.edit, self.written = edit, written
 
-    def of(self, before, after, changed, ways, tell=None):
-        """The preview, or None when `before` or `after` has no picture. `ways` is the two sides' {step: points}, `tell` the edit's own
-        sentence, which follows the strip's word."""
+    def of(self, before, after, changed, ways):
+        """The preview, or None when `before` or `after` has no picture. `ways` is the two sides' {step: points}."""
         if not before.get("svg") or not after.get("svg"):
             return None
-        return {"words": " ".join(part for part in (self._strip(), tell) if part), "written": self.written,
-                "parts": [self._part(row, before, after) for row in changed["parts"]],
-                "joins": self._joins(changed["joins"], before, after, ways)}
+        parts = [self._part(row, before, after) for row in changed["parts"]]
+        joins = self._joins(changed["joins"], before, after, ways)
+        return {"words": "%s %s" % (self._strip(), self._sentence(parts, joins)), "written": self.written, "parts": parts, "joins": joins}
 
     def _strip(self):
         """The strip's own word: a preview's, a kept move's, or a kept put-back's."""
         if not self.written:
             return words.PREVIEW_STRIP
         return words.PREVIEW_CLEARED if self.edit["clear"] else words.PREVIEW_KEPT
+
+    def _sentence(self, parts, joins):
+        """The sentence for the person: what the person asked for, then the parts that move to fit and the joins that follow, in one clause."""
+        now = int(self.written)
+        edit = self.edit
+        if edit["clear"]:
+            subject = (words.PREVIEW_JOIN_SUBJECT % words.join_subject(edit["join"]) if edit["join"] else edit["part"] if edit["part"]
+                       else words.PREVIEW_ALL_SUBJECT)
+            own = words.PREVIEW_BACK[now] % subject
+        elif edit["join"]:
+            own = words.PREVIEW_JOIN_MOVE[now] % (words.join_subject(edit["join"]), words.names_list(edit["holes"]))
+        else:
+            turned = words.PREVIEW_TURNED % edit["turn"] if edit["turn"] else ""
+            own = words.PREVIEW_PART_MOVE[now] % (edit["part"], edit["hole"], turned)
+        fit = [one["id"] for one in parts if one["tag"] == words.PREVIEW_REPLANNED]
+        clauses = [words.PREVIEW_FIT[now][len(fit) > 1] % words.names_list(fit)] if fit else []
+        for tag in (words.PREVIEW_REWIRED, words.PREVIEW_REROUTED):
+            count = sum(1 for one in joins if one["tag"] == tag)
+            if count:
+                clauses.append(words.PREVIEW_JOINS[now][count > 1] % (count, tag))
+        return " ".join(part for part in (own, ", and ".join(clauses) + "." if clauses else "") if part)
 
     def _part(self, row, before, after):
         """One changed part: its tag, whether it turned, its box on each side and its ghost."""

@@ -111,6 +111,16 @@ KEEP_WHY = "keep this layout edit in .spark/layout-edits.json"
 PREVIEW_STRIP, PREVIEW_KEPT, PREVIEW_CLEARED = "Preview: nothing is kept yet.", "Kept. This move is now the layout.", "Put back. This is now the layout."
 PREVIEW_MOVED, PREVIEW_REPLANNED, PREVIEW_REWIRED, PREVIEW_REROUTED, PREVIEW_PUT_BACK = (
     "moved", "moved to fit", "rewired", "re-routed", "put back")
+#: The sentence that follows the strip's word, for the person (P1593), one template of each by tense: [0] a dry run's, [1] a kept move's. Python writes
+#: it from the edit and the tagged parts and joins; edit-layout's `tell` is for Claude and stays out of the strip. `%s` is a part, a join
+#: or a list of names; a count of joins picks the singular or the plural.
+PREVIEW_PART_MOVE = ("%s moves to %s%s.", "%s moved to %s%s.")
+PREVIEW_TURNED = ", turned %d\u00b0"
+PREVIEW_JOIN_MOVE = ("The jumper %s moves to %s.", "The jumper %s moved to %s.")
+PREVIEW_BACK = ("%s goes back to spark's place.", "%s went back to spark's place.")
+PREVIEW_JOIN_SUBJECT, PREVIEW_ALL_SUBJECT = "The jumper %s", "Every kept edit"
+PREVIEW_FIT = (("%s moves to fit", "%s move to fit"), ("%s moved to fit", "%s moved to fit"))
+PREVIEW_JOINS = (("%d jumper is %s", "%d jumpers are %s"), ("%d jumper was %s", "%d jumpers were %s"))
 #: The why of the first next of a kept edit, show-layout, which Claude's MCP server serves.
 SHOW_WHY = "draw the layout with the kept edit: show-layout reads the layout record"
 #: What edit-layout adds to an unknown hole's fix: a hole it tried, which is free and which the plan keeps (P1507).
@@ -146,6 +156,11 @@ def label_words(label):
     if label.get("join"):
         return LABEL_JOIN % (join_subject(label["join"]), ", ".join(label.get("holes") or ()))
     return LABEL_PART % (label.get("part"), label.get("pin"), label.get("hole"), turn_words(label.get("turn") or 0))
+
+
+def names_list(names):
+    """`A`, `A and B`, `A, B and C`."""
+    return " and ".join([", ".join(names[:-1])] * (len(names) > 1) + list(names[-1:]))
 
 
 def turn_words(turn):
