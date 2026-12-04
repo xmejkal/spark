@@ -20,8 +20,8 @@
  {
   "file": "scripts/spark/layout/scene_fingerprint.py",
   "name": "P1616: the brief is no input of the fingerprint (test_project_name.TheSceneTitleTest)",
-  "find": "RECORD_FILE.as_posix(), BRIEF_FILE, *kind",
-  "replace": "RECORD_FILE.as_posix(), *kind"
+  "find": "inputs_sha256(project, (*names, BRIEF_FILE))",
+  "replace": "inputs_sha256(project, names)"
  },
  {
   "file": "scripts/spark/build/project_init.py",

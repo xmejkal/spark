@@ -25,9 +25,9 @@ class SceneFingerprint:
         """The fingerprint of the scene of `surface` (a `SurfaceRef`) that `kind` draws in `project` as `view` (a show_layout.View)
         and the settings `chosen` ({name: member}; a member that is the kind's default counts as none) ask, or None when a file cannot be read (OSError): the scene is then planned as
         usual and carries none."""
-        names = (layout_edits.RECORD_FILE.as_posix(), BRIEF_FILE, *kind.input_files(surface))
+        names = (layout_edits.RECORD_FILE.as_posix(), *kind.input_files(surface))
         try:
-            files = check_record.inputs_sha256(project, names)
+            files = check_record.inputs_sha256(project, (*names, BRIEF_FILE))
         except OSError:
             return None
         moved = {one.name: chosen[one.name] for one in kind.settings if chosen.get(one.name) not in (None, one.default)}  # the default named is the default unnamed
