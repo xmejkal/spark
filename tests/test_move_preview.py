@@ -16,8 +16,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.layout import layout_codes as words  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
+from spark.layout.surface_kind import SurfaceKind  # noqa: E402
+from spark.perfboard.perfboard_kind import PerfboardSurfaceKind  # noqa: E402
 from spark.layout.move_preview import MovePreview, box_of, lifted, pitch_of  # noqa: E402
 from test_edit_layout import MOVE, copied, run_cli  # noqa: E402
+from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
 
 PART_SVG = ('<svg><g transform="translate(1 2)" class="part" data-part="A"><title>A</title><g data-pin="K" data-step="3"><circle r="1"/></g>'
             '<g/></g><g class="pad-labels" data-part="A"><text>x</text></g><g class="part" data-part="B"><rect/></g></svg>')
@@ -99,15 +102,16 @@ class ThePreviewTest(unittest.TestCase):
         self.assertEqual([one["tag"] for one in self.preview()["parts"]], [words.PREVIEW_MOVED, words.PREVIEW_REPLANNED])
 
     def test_a_dry_run_says_nothing_is_kept_and_a_write_says_it_is_kept(self):
-        self.assertEqual(self.preview()["words"], words.PREVIEW_STRIP + " A moves to h2. B moves to fit.")
-        self.assertEqual(self.preview(written=True)["words"], words.PREVIEW_KEPT + " A moved to h2. B moved to fit.")
+        turning = dict(EDIT, turn=90)  # A turns from 0 to 90 in these scenes
+        self.assertEqual(self.preview(turning)["words"], words.PREVIEW_STRIP + " A, pin K, moves to h2, turned 90\u00b0. B moves to fit.")
+        self.assertEqual(self.preview(turning, True)["words"], words.PREVIEW_KEPT + " A, pin K, moved to h2, turned 90\u00b0. B moved to fit.")
 
     def test_the_strip_is_its_word_and_the_sentence_for_the_person_and_a_written_put_back_has_its_own_word(self):
         clear = dict(EDIT, clear=True, part=None)
         self.assertEqual(MovePreview(clear, True).of(self.BEFORE, self.AFTER, self.CHANGED, ({}, {}))["words"],
-                         words.PREVIEW_CLEARED + " Every kept edit went back to spark's place.")
+                         words.PREVIEW_CLEARED + " Every move went back to where spark placed it.")
         self.assertEqual(MovePreview(clear, False).of(self.BEFORE, self.AFTER, self.CHANGED, ({}, {}))["words"],
-                         words.PREVIEW_STRIP + " Every kept edit goes back to spark's place.")
+                         words.PREVIEW_STRIP + " Every move goes back to where spark placed it.")
         self.assertNotIn("layout-edits", words.PREVIEW_KEPT + words.PREVIEW_CLEARED)
 
     def test_no_picture_on_a_side_gives_no_preview(self):
@@ -121,56 +125,86 @@ class ThePreviewTest(unittest.TestCase):
 
 class TheStripSentenceTest(unittest.TestCase):
     """P1593: the strip's sentence is written for the person, from the edit and the tagged parts and joins, with no id of Claude's tell."""
-    BEFORE = scene({"h1": [10, 10], "g1": [50, 50]}, [part("A", "h1"), part("B", "g1"), part("C", "g1")], svg="<svg/>")
-    AFTER = scene({"h3": [30, 10]}, [part("A", "h3", turn=90), part("B", "g1"), part("C", "g1")], svg="<svg/>")
+    DRY = "Preview: nothing is kept yet. "
+    KEPT = "Kept. This move is now the layout. "
 
-    def rows(self, *ids):
-        return [{"id": one, "before": ["h1"], "after": ["h3"]} for one in ids]
+    def scenes(self, was=0, now=0):
+        holes = {"h1": [10, 10], "h3": [30, 10], "g1": [50, 50]}
+        return (scene(holes, [part("A", "h1", turn=was), part("B", "g1"), part("C", "g1")], svg="<svg/>"),
+                scene(holes, [part("A", "h3", turn=now), part("B", "g1"), part("C", "g1")], svg="<svg/>"))
 
     def joins(self, *moved):
         return [{"step": n, "ends": ["x%d" % n, "y"], "before": ["a"], "after": ["b"], "moved": how} for n, how in enumerate(moved, 1)]
 
-    def words_of(self, edit=None, parts=("A",), joins=(), written=False):
-        changed = {"parts": self.rows(*parts), "joins": self.joins(*joins)}
-        return MovePreview(dict(EDIT, **(edit or {})), written).of(self.BEFORE, self.AFTER, changed, ({}, {}))["words"]
+    def words_of(self, edit=None, parts=("A",), joins=(), written=False, turns=(0, 0), noun="jumper"):
+        changed = {"parts": [{"id": one, "before": ["h1"], "after": ["h3"]} for one in parts], "joins": self.joins(*joins)}
+        before, after = self.scenes(*turns)
+        return MovePreview(dict(EDIT, **(edit or {})), written, noun).of(before, after, changed, ({}, {}))["words"]
 
-    def test_a_move_says_where_the_part_goes_and_that_it_turns_with_the_unit(self):
-        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}), "Preview: nothing is kept yet. A moves to 16t.e, turned 90\u00b0.")
+    def test_a_move_says_which_pin_goes_where_and_that_it_turns_with_the_unit(self):
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(0, 90)), self.DRY + "A, pin K, moves to 16t.e, turned 90\u00b0.")
 
-    def test_a_move_with_no_turn_says_nothing_of_a_turn(self):
-        self.assertEqual(self.words_of({"hole": "16t.e"}), "Preview: nothing is kept yet. A moves to 16t.e.")
+    def test_a_move_with_no_pin_says_the_part_alone(self):
+        self.assertEqual(self.words_of({"hole": "16t.e", "pin": None}), self.DRY + "A moves to 16t.e.")
+
+    def test_a_turn_the_part_keeps_is_not_a_turn_and_a_turn_to_0_is(self):
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(90, 90)), self.DRY + "A, pin K, moves to 16t.e.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(0, 90)), self.DRY + "A, pin K, moves to 16t.e, turned 90\u00b0.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 0}, turns=(90, 0)), self.DRY + "A, pin K, moves to 16t.e, turned 0\u00b0.")
+
+    def test_a_part_that_does_not_move_stays_where_it_is(self):
+        self.assertEqual(self.words_of(parts=()), self.DRY + "A stays where it is.")
+        self.assertEqual(self.words_of(parts=(), written=True), self.KEPT + "A stayed where it was.")
+        self.assertEqual(self.words_of({"part": None, "pin": None, "hole": None, "join": ["x1"], "holes": ["a", "b"]}, parts=()),
+                         self.DRY + "The jumper at x1 stays where it is.")
 
     def test_the_parts_moved_to_fit_are_named_one_or_many(self):
-        self.assertEqual(self.words_of(parts=("A", "B")), "Preview: nothing is kept yet. A moves to h2. B moves to fit.")
-        self.assertEqual(self.words_of(parts=("A", "B", "C")), "Preview: nothing is kept yet. A moves to h2. B and C move to fit.")
+        self.assertEqual(self.words_of(parts=("A", "B")), self.DRY + "A, pin K, moves to h2. B moves to fit.")
+        self.assertEqual(self.words_of(parts=("A", "B", "C")), self.DRY + "A, pin K, moves to h2. B and C move to fit.")
 
     def test_the_joins_rewired_are_counted_one_or_many_and_a_way_alone_is_re_routed(self):
-        self.assertEqual(self.words_of(joins=("holes",)), "Preview: nothing is kept yet. A moves to h2. 1 jumper is rewired.")
+        self.assertEqual(self.words_of(joins=("holes",)), self.DRY + "A, pin K, moves to h2. 1 jumper is rewired.")
         self.assertEqual(self.words_of(joins=("holes", "holes", "way")),
-                         "Preview: nothing is kept yet. A moves to h2. 2 jumpers are rewired, and 1 jumper is re-routed.")
+                         self.DRY + "A, pin K, moves to h2. 2 jumpers are rewired, and 1 jumper is re-routed.")
+
+    def test_a_perfboard_s_join_is_a_trail_by_its_kind_and_not_by_a_name(self):
+        self.assertEqual(self.words_of(joins=("holes", "holes"), noun="trail"), self.DRY + "A, pin K, moves to h2. 2 trails are rewired.")
+        self.assertEqual(SurfaceKind.join_noun, "jumper")
+        self.assertEqual(PerfboardSurfaceKind.join_noun, "trail")
 
     def test_the_parts_and_the_joins_that_follow_are_one_clause_after_the_move(self):
-        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, parts=("A", "B", "C"), joins=("holes",) * 4),
-                         "Preview: nothing is kept yet. A moves to 16t.e, turned 90\u00b0. B and C move to fit, and 4 jumpers are rewired.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, parts=("A", "B", "C"), joins=("holes",) * 4, turns=(0, 90)),
+                         self.DRY + "A, pin K, moves to 16t.e, turned 90\u00b0. B and C move to fit, and 4 jumpers are rewired.")
 
-    def test_a_join_move_names_its_holes(self):
+    def test_a_join_move_names_both_ends_from_the_record_and_its_holes(self):
         edit = {"part": None, "pin": None, "hole": None, "join": ["x1", "y"], "holes": ["a", "b"]}
-        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), "Preview: nothing is kept yet. The jumper x1 to y moves to a and b.")
+        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to holes a and b.")
+
+    def test_a_join_given_with_one_end_is_named_by_both_ends_the_record_gives(self):
+        edit = {"part": None, "pin": None, "hole": None, "join": ["x1"], "holes": ["a", "b"]}
+        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to holes a and b.")
 
     def test_a_clear_says_what_goes_back_and_a_clear_of_everything_says_so(self):
-        self.assertEqual(self.words_of({"clear": True}, parts=("A",)), "Preview: nothing is kept yet. A goes back to spark's place.")
+        self.assertEqual(self.words_of({"clear": True}, parts=("A",)), self.DRY + "A goes back to where spark placed it.")
         self.assertEqual(self.words_of({"clear": True, "part": None, "join": ["x1", "y"]}, parts=(), joins=("holes",)),
-                         "Preview: nothing is kept yet. The jumper x1 to y goes back to spark's place.")
+                         self.DRY + "The jumper x1 to y goes back to where spark placed it.")
         self.assertEqual(self.words_of({"clear": True, "part": None}, parts=("A", "B"), joins=("holes",)),
-                         "Preview: nothing is kept yet. Every kept edit goes back to spark's place.")
+                         self.DRY + "Every move goes back to where spark placed it.")
+
+    def test_a_clear_of_one_part_counts_the_joins_that_follow_and_says_the_parts_also_move_to_fit(self):
+        """The two clears differ on purpose: everything put back leaves no join to follow, one part put back leaves the rest to."""
+        self.assertEqual(self.words_of({"clear": True}, parts=("A", "B", "C"), joins=("holes", "holes")),
+                         self.DRY + "A goes back to where spark placed it. B and C also move to fit, and 2 jumpers are rewired.")
+        self.assertEqual(self.words_of({"clear": True}, parts=("A", "B"), joins=("holes",), written=True),
+                         "Put back. This is now the layout. A went back to where spark placed it. B also moved to fit, and 1 jumper was rewired.")
+        self.assertNotIn("jumper", self.words_of({"clear": True, "part": None}, parts=("A", "B"), joins=("holes", "holes")))
 
     def test_a_kept_move_is_in_the_past_and_has_no_i_and_no_order(self):
-        said = self.words_of({"hole": "16t.e", "turn": 90}, parts=("A", "B", "C"), joins=("holes",) * 4, written=True)
-        self.assertEqual(said, "Kept. This move is now the layout. A moved to 16t.e, turned 90\u00b0. B and C moved to fit, and 4 jumpers were rewired.")
+        said = self.words_of({"hole": "16t.e", "turn": 90}, parts=("A", "B", "C"), joins=("holes",) * 4, written=True, turns=(0, 90))
+        self.assertEqual(said, self.KEPT + "A, pin K, moved to 16t.e, turned 90\u00b0. B and C moved to fit, and 4 jumpers were rewired.")
         self.assertNotRegex(said, r"\bI\b|\bKeep\b")
-        self.assertEqual(self.words_of({"clear": True}, written=True), "Put back. This is now the layout. A went back to spark's place.")
         self.assertEqual(self.words_of(parts=("A", "B"), joins=("holes",), written=True),
-                         "Kept. This move is now the layout. A moved to h2. B moved to fit, and 1 jumper was rewired.")
+                         self.KEPT + "A, pin K, moved to h2. B moved to fit, and 1 jumper was rewired.")
 
 
 class TheJoinTest(unittest.TestCase):
@@ -208,7 +242,7 @@ class TheStoryTest(unittest.TestCase):
         self.assertEqual([(one["id"], one["tag"]) for one in self.preview["parts"]],
                          [("TactileButton", "moved"), ("LedRed5mm", "moved to fit"), ("R1", "moved to fit")])
         self.assertEqual([(one["step"], one["tag"]) for one in self.preview["joins"]], [(5, "rewired"), (6, "rewired"), (8, "rewired"), (9, "rewired")])
-        self.assertEqual(self.preview["words"], "Preview: nothing is kept yet. TactileButton moves to 50t.e, turned 90\u00b0. "
+        self.assertEqual(self.preview["words"], "Preview: nothing is kept yet. TactileButton, pin 1.l, moves to 50t.e. "  # the button already stood at 90, so the move turns nothing
                          "LedRed5mm and R1 move to fit, and 4 jumpers are rewired.")
         self.assertNotIn(self.envelope["data"]["tell"], self.preview["words"])
         self.assertEqual(self.preview["written"], False)
@@ -231,13 +265,20 @@ class TheStoryTest(unittest.TestCase):
         self.assertIsNone(refused["data"]["preview"])
         project = copied()
         _, written = run_cli(["edit", "--project", str(project), "--svg"] + MOVE)
-        self.assertEqual(written["data"]["preview"]["words"], "Kept. This move is now the layout. TactileButton moved to 50t.e, turned 90\u00b0. "
+        self.assertEqual(written["data"]["preview"]["words"], "Kept. This move is now the layout. TactileButton, pin 1.l, moved to 50t.e. "
                          "LedRed5mm and R1 moved to fit, and 4 jumpers were rewired.")
         self.assertTrue(written["data"]["tell"].startswith("I kept"))
         self.assertEqual(written["data"]["preview"]["written"], True)
         self.assertEqual(written["data"]["preview"]["parts"][0]["tag"], words.PREVIEW_MOVED)
         _, unsvg = run_cli(["edit", "--project", str(copied())] + MOVE)
         self.assertIsNone(unsvg["data"]["preview"])
+
+    def test_a_perfboard_move_says_trails_and_never_jumpers(self):
+        _, envelope = run_cli(["edit", "--project", str(project_with_a_perfboard()), "--surface", "perfboard", "--dry-run", "--svg",
+                               "--part", "LedRed5mm", "--pin", "A", "--hole", "e19"])
+        said = envelope["data"]["preview"]["words"]
+        self.assertRegex(said, r"\d+ trails? (is|are) rewired")
+        self.assertNotIn("jumper", said)
 
     def test_the_operation_lists_preview_as_a_data_key(self):
         self.assertIn("preview", EditLayout.data_keys)

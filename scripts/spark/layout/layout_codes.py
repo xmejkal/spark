@@ -115,12 +115,15 @@ PREVIEW_MOVED, PREVIEW_REPLANNED, PREVIEW_REWIRED, PREVIEW_REROUTED, PREVIEW_PUT
 #: it from the edit and the tagged parts and joins; edit-layout's `tell` is for Claude and stays out of the strip. `%s` is a part, a join
 #: or a list of names; a count of joins picks the singular or the plural.
 PREVIEW_PART_MOVE = ("%s moves to %s%s.", "%s moved to %s%s.")
-PREVIEW_TURNED = ", turned %d\u00b0"
-PREVIEW_JOIN_MOVE = ("The jumper %s moves to %s.", "The jumper %s moved to %s.")
-PREVIEW_BACK = ("%s goes back to spark's place.", "%s went back to spark's place.")
-PREVIEW_JOIN_SUBJECT, PREVIEW_ALL_SUBJECT = "The jumper %s", "Every kept edit"
+PREVIEW_PIN, PREVIEW_TURNED = "%s, pin %s,", ", turned %d\u00b0"
+PREVIEW_STAYS = ("%s stays where it is.", "%s stayed where it was.")
+PREVIEW_JOIN_MOVE = ("%s moves to holes %s.", "%s moved to holes %s.")
+PREVIEW_BACK = ("%s goes back to where spark placed it.", "%s went back to where spark placed it.")
+#: A join by its two ends, by its one end, and everything at once. `%s %s` is the surface kind's noun for a join and its ends.
+PREVIEW_JOIN_SUBJECT, PREVIEW_JOIN_AT, PREVIEW_ALL_SUBJECT = "The %s %s", "The %s at %s", "Every move"
 PREVIEW_FIT = (("%s moves to fit", "%s move to fit"), ("%s moved to fit", "%s moved to fit"))
-PREVIEW_JOINS = (("%d jumper is %s", "%d jumpers are %s"), ("%d jumper was %s", "%d jumpers were %s"))
+PREVIEW_FIT_ALSO = (("%s also moves to fit", "%s also move to fit"), ("%s also moved to fit", "%s also moved to fit"))
+PREVIEW_JOINS = (("%d %s is %s", "%d %ss are %s"), ("%d %s was %s", "%d %ss were %s"))
 #: The why of the first next of a kept edit, show-layout, which Claude's MCP server serves.
 SHOW_WHY = "draw the layout with the kept edit: show-layout reads the layout record"
 #: What edit-layout adds to an unknown hole's fix: a hole it tried, which is free and which the plan keeps (P1507).

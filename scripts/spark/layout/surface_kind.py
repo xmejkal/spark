@@ -52,6 +52,7 @@ class SurfaceKind:
 
     name = None
     settings = ()
+    join_noun = "jumper"  # what the person calls a join of this board (P1593): the strip says "4 jumpers are rewired"
 
     def with_settings(self, chosen):
         return self
