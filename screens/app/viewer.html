@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-klPQ03d925Pz3jPGLuuGZqlS7uhlPnhyZmvQNkjNzII='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6ceuDtPuGgVjxp906YTHevLWAj1mTyEzokZ0h9Yk8z4='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -617,9 +617,9 @@ function wordsAt(scene, n) {
   return scene.steps.find((s) => s.number === n)?.words ?? null;
 }
 function stepLine(n, last, preview = false) {
-  return preview ? `${PREVIEW_LABEL} step ${n} of ${last}` : `Step ${n} of ${last}`;
+  return preview ? `${UNKEPT_LABEL} step ${n} of ${last}` : `Step ${n} of ${last}`;
 }
-var PREVIEW_LABEL = "Preview ·";
+var UNKEPT_LABEL = "Preview ·";
 
 // src/pick.ts
 class Pick {
@@ -1124,6 +1124,12 @@ function showPreview(doc, marks, preview, n, last) {
 }
 function open(scene, doc, host = {}, preview = null, stay = null) {
   const words = byId(doc, "words");
+  const oldStrip = doc.getElementById("strip");
+  if (oldStrip)
+    oldStrip.hidden = true;
+  const oldStep = doc.getElementById("step");
+  if (oldStep)
+    oldStep.textContent = "";
   const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe);
   const first = firstStep(scene);
   if (first === null)
@@ -1193,7 +1199,7 @@ function refuse(doc, text) {
   words.textContent = text;
   words.classList.add("refused");
   const strip = doc.getElementById("strip");
-  if (strip && !doc.getElementById("step")?.textContent?.startsWith(PREVIEW_LABEL))
+  if (strip && !doc.getElementById("step")?.textContent?.startsWith(UNKEPT_LABEL))
     strip.hidden = true;
   byId(doc, "faces").hidden = true;
   const bar = doc.getElementById("pickbar");

@@ -5,7 +5,7 @@
 import type { Preview } from "./envelope";
 import { wireFaces } from "./faces";
 import { wireTellCopy } from "./tell_copy";
-import { firstStep, lastStep, marksShown, openingStep, PREVIEW_LABEL, stepFrom, stepLine, wordsAt } from "./player";
+import { firstStep, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, wordsAt } from "./player";
 import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick } from "./context_sink";
 import type { OperationRunner } from "./operation_runner";
@@ -69,6 +69,11 @@ export function showPreview(doc: Document, marks: { style: { display: string } }
 // Throws a SceneError when the scene cannot be drawn.
 export function open(scene: Scene, doc: Document, host: Host = {}, preview: Preview | null = null, stay: number | null = null): () => number {
   const words = byId(doc, "words");
+  // a draw that throws below (an unsafe picture, bad marks) has no old label or strip to refuse over: refuse reads the step line (P1595)
+  const oldStrip = doc.getElementById("strip");
+  if (oldStrip) oldStrip.hidden = true;
+  const oldStep = doc.getElementById("step");
+  if (oldStep) oldStep.textContent = "";
   const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe); // the refusal's words are the shell's own
   const first = firstStep(scene);
   if (first === null) throw new Error("The scene has no steps.");
@@ -136,7 +141,7 @@ export function refuse(doc: Document, text: string): void {
   words.classList.add("refused");
   const strip = doc.getElementById("strip");
   // no old move's strip over a refusal, but the unkept picture stays with its label and strip (the step line says Preview, P1595)
-  if (strip && !doc.getElementById("step")?.textContent?.startsWith(PREVIEW_LABEL)) strip.hidden = true;
+  if (strip && !doc.getElementById("step")?.textContent?.startsWith(UNKEPT_LABEL)) strip.hidden = true;
   byId(doc, "faces").hidden = true; // the old picture, if any, has no control over it
   // the old pick has no readout or buttons over a refusal (a shell that holds none has nothing to clear)
   const bar = doc.getElementById("pickbar");

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { refuse, showPreview } from "../src/screen";
+import { open, refuse, showPreview } from "../src/screen";
+import type { Scene } from "../src/scene";
 import type { Preview } from "../src/envelope";
 
 // refuse() over a plain-object document: it reads only getElementById.
@@ -34,4 +35,15 @@ test("a refusal over an unkept preview keeps the strip and the Preview line on e
 });
 test("a refusal over a kept move hides the strip, as the picture is the layout", () => {
   expect(shown(true, 9).strip.hidden).toBe(true);
+});
+
+// P1595 review: a draw that throws (here: no svg, as an unsafe picture or bad marks throw below it) leaves no old label or strip to refuse over.
+test("a refusal after a draw that throws hides the strip, though an unkept preview was on screen before", () => {
+  const r = shown(false, 9);
+  const els: Record<string, unknown> = { words: { ...r.words, dataset: {} }, sheet: {}, faces: { hidden: false }, strip: r.strip, step: r.step };
+  const doc = { getElementById: (id: string) => els[id] ?? null } as unknown as Document;
+  expect(r.strip.hidden).toBe(false);
+  expect(() => open({ steps: [], svg: null } as unknown as Scene, doc, {}, preview)).toThrow();
+  refuse(doc, "Not drawn.");
+  expect([r.strip.hidden, r.step.textContent]).toEqual([true, ""]);
 });
