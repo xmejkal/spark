@@ -287,7 +287,7 @@ layout.py show."""
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if svg else ({}, {})
         changed = changed_between(before[1], after[1], ways)
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run, "ways_compared": svg,
-                "preview": MovePreview(edit, not dry_run).of(before[1], after[1], changed, ways)}  # None with no picture
+                "preview": MovePreview(edit, not dry_run).of(before[1], after[1], changed, ways, tell)}  # None with no picture
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))

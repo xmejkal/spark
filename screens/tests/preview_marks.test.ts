@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { previewOf, type Preview } from "../src/envelope";
-import { firstStep, lastStep, marksShown, openingStep } from "../src/player";
-import { asNode, CASING_WIDTH, JUMPER, JUMPER_WIDTH, marksOf, NEW, OLD, type Mark } from "../src/preview_marks";
+import { firstStep, lastStep, marksShown, openingStep, stepLine } from "../src/player";
+import { asNode, CASING_WIDTH, JUMPER, JUMPER_WIDTH, marksOf, NEW, OLD, OLD_WAY_WIDTH, type Mark } from "../src/preview_marks";
+import { showPreview } from "../src/screen";
 import { sceneOf, SceneError } from "../src/scene";
 import { unsafeIn } from "../src/viewer";
 
@@ -15,7 +16,8 @@ const flat = (marks: Mark[]): Mark[] => marks.flatMap((m) => [m, ...flat(m.child
 
 describe("previewOf: a typed, validated read of data.preview", () => {
   test("the TactileButton move gives its three parts and four joins, with Python's strip and tags", () => {
-    expect(preview.words).toBe("Preview: nothing is kept yet.");
+    expect(preview.words.startsWith("Preview: nothing is kept yet. Keep TactileButton")).toBe(true);
+    expect(preview.written).toBe(false);
     expect(preview.parts.map((p) => [p.id, p.tag])).toEqual([
       ["TactileButton", "moved"],
       ["LedRed5mm", "moved to fit"],
@@ -25,6 +27,7 @@ describe("previewOf: a typed, validated read of data.preview", () => {
   });
   test("an answer with no preview, a show-layout answer and a refused move give null", () => {
     expect(previewOf({ ...answer, data: { ...answer.data, preview: null } })).toBeNull();
+    expect(previewOf({ ...answer, op: "show-layout" })).toBeNull(); // even with a preview key: only edit-layout's is read
     expect(previewOf({ op: "show-layout", data: {} })).toBeNull();
     expect(previewOf({ op: "edit-layout", status: "problems", data: { scene: {}, preview: null } })).toBeNull();
     expect(previewOf(null)).toBeNull();
@@ -32,12 +35,13 @@ describe("previewOf: a typed, validated read of data.preview", () => {
   test("a malformed box, way, tag or words is a SceneError, never guessed", () => {
     const bad = (preview: unknown) => () => previewOf({ op: "edit-layout", data: { preview } });
     const part = { id: "A", tag: "moved", turned: false, before_box: null, after_box: [1, 2, 3, 4], ghost: null };
-    const ok = { words: "w", parts: [part], joins: [] };
+    const ok = { words: "w", written: false, parts: [part], joins: [] };
     expect(() => bad(ok)()).not.toThrow();
     expect(bad({ ...ok, parts: [{ ...part, after_box: [1, 2, 3] }] })).toThrow(SceneError);
     expect(bad({ ...ok, parts: [{ ...part, tag: 5 }] })).toThrow(SceneError);
     expect(bad({ ...ok, joins: [{ step: 1, tag: "t", way_before: null, way_after: [[1, 2], [3]] }] })).toThrow(SceneError);
     expect(bad({ ...ok, words: 7 })).toThrow(SceneError);
+    expect(bad({ ...ok, written: "no" })).toThrow(SceneError);
     expect(bad({ ...ok, parts: "none" })).toThrow(SceneError);
     expect(bad("text")).toThrow(SceneError);
   });
@@ -84,7 +88,20 @@ describe("the marks' data", () => {
     expect(all.indexOf(casings[0])).toBeLessThan(all.indexOf(ways[0]));
     const gone = all.filter((m) => m.attrs.class === "old-way");
     expect([gone.length, gone[0].attrs["stroke-dasharray"], gone[0].attrs.opacity]).toEqual([4, "4 3", "0.35"]);
+    expect(gone[0].attrs["stroke-width"]).toBe(String(OLD_WAY_WIDTH));
+    expect(OLD_WAY_WIDTH).toBe(1.5);
     expect(ways[0].attrs.d.startsWith("M")).toBe(true);
+  });
+  test("a measured box of the part's own drawing wins over Python's holes box, for each side, and Python's box stays the fallback", () => {
+    const first = preview.parts[0].id;
+    const measured = new Map([[first, { before: [10, 20, 30, 40] as [number, number, number, number], after: [100, 200, 30, 40] as [number, number, number, number] }]]);
+    const all2 = flat(marksOf(preview, measured));
+    const old = all2.filter((m) => m.attrs.class === "old-place");
+    const fresh = all2.filter((m) => m.attrs.class === "new-place");
+    expect([old[0].children![0].attrs.x, old[0].children![0].attrs.height]).toEqual(["10", "40"]);
+    expect([fresh[0].attrs.x, fresh[0].attrs.y]).toEqual(["100", "200"]);
+    expect(fresh[1].attrs.x).toBe(String(preview.parts[1].after_box![0])); // not measured: Python's box
+    expect(all2.find((m) => m.text === "moved")!.attrs.y).toBe("197"); // the tag follows the measured box
   });
   test("every tag is Python's word, put by its mark, and the strip's words are not a mark", () => {
     const words = all.filter((m) => m.name === "text").map((m) => m.text);
@@ -105,6 +122,7 @@ describe("the marks' data", () => {
   test("no box and no way, no mark: a part with no boxes and a join with no ways draw nothing", () => {
     const none: Preview = {
       words: "w",
+      written: false,
       parts: [{ id: "A", tag: "moved", turned: false, before_box: null, after_box: null, ghost: null }],
       joins: [{ step: 1, tag: "rewired", way_before: null, way_after: null }],
     };
@@ -122,4 +140,38 @@ describe("the strip of Python's words in each shell", () => {
       expect(html).not.toMatch(/nothing is kept/);
     });
   }
+});
+
+describe("what a step shows of a preview (Back)", () => {
+  const fake = () => {
+    const strip = { hidden: true };
+    const step = { textContent: "" };
+    const doc = { getElementById: (id: string) => (id === "strip" ? strip : id === "step" ? step : null) };
+    const marks = { style: { display: "" } };
+    return { doc: doc as unknown as Document, strip, step, marks };
+  };
+  test("a preview on its last step shows the marks and the strip and says Preview", () => {
+    const f = fake();
+    showPreview(f.doc, f.marks, preview, 9, 9);
+    expect([f.marks.style.display, f.strip.hidden, f.step.textContent]).toEqual(["", false, "Preview · step 9 of 9"]);
+  });
+  test("Back to step 8 hides the marks and the strip and the line is plain; Next shows them again", () => {
+    const f = fake();
+    showPreview(f.doc, f.marks, preview, 8, 9);
+    expect([f.marks.style.display, f.strip.hidden, f.step.textContent]).toEqual(["none", true, "Step 8 of 9"]);
+    showPreview(f.doc, f.marks, preview, 9, 9);
+    expect([f.marks.style.display, f.strip.hidden]).toEqual(["", false]);
+  });
+  test("a kept move shows its marks and strip on the last step, but its line is plain: nothing is only a preview", () => {
+    const f = fake();
+    showPreview(f.doc, f.marks, { ...preview, written: true }, 9, 9);
+    expect([f.marks.style.display, f.strip.hidden, f.step.textContent]).toEqual(["", false, "Step 9 of 9"]);
+  });
+  test("a scene with no preview has no marks and no strip, and a plain line", () => {
+    const f = fake();
+    showPreview(f.doc, null, null, 9, 9);
+    expect([f.strip.hidden, f.step.textContent]).toEqual([true, "Step 9 of 9"]);
+    expect(stepLine(3, 9)).toBe("Step 3 of 9");
+    expect(stepLine(9, 9, true)).toBe("Preview · step 9 of 9");
+  });
 });

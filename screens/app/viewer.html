@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OD/EwlzzxLtS30HOUoI5IUTFB22IZezJiPMPu2AYurc='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OeXVwBIruH0k3j1F8HUFbJPQ8+ybfIKX22HWgB8Dfx4='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -193,6 +193,8 @@ function previewOf(answer) {
     return null;
   if (!isObj2(found) || !isStr2(found.words))
     throw new SceneError("The preview's words are not text.");
+  if (typeof found.written !== "boolean")
+    throw new SceneError("The preview does not say whether the move is kept.");
   if (!Array.isArray(found.parts) || !found.parts.every(okPartMark))
     throw new SceneError("The preview's parts do not fit.");
   if (!Array.isArray(found.joins) || !found.joins.every(okJoinMark))
@@ -472,8 +474,8 @@ function joinsAt(scene, n) {
 function wordsAt(scene, n) {
   return scene.steps.find((s) => s.number === n)?.words ?? null;
 }
-function stepLine(n, last) {
-  return `Step ${n} of ${last}`;
+function stepLine(n, last, preview = false) {
+  return preview ? `Preview · step ${n} of ${last}` : `Step ${n} of ${last}`;
 }
 
 // src/pick.ts
@@ -797,7 +799,7 @@ var GHOST_OPACITY = "0.35";
 var TINT = "0.15";
 var JUMPER_WIDTH = 4;
 var CASING_WIDTH = 7;
-var OLD_WAY_WIDTH = 2.5;
+var OLD_WAY_WIDTH = 1.5;
 var num = (n) => String(Math.round(n * 10) / 10);
 var boxAttrs = (b) => ({ x: num(b[0]), y: num(b[1]), width: num(b[2]), height: num(b[3]), rx: "2" });
 var pathOf = (way) => way.map(([x, y], i) => `${i === 0 ? "M" : "L"}${num(x)} ${num(y)}`).join(" ");
@@ -810,17 +812,19 @@ var line = (way, attrs) => ({
   name: "path",
   attrs: { d: pathOf(way), fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", ...attrs }
 });
-function partMarks(part) {
+function partMarks(part, measured) {
   const out = [];
-  if (part.before_box) {
-    const old = [{ name: "rect", attrs: { ...boxAttrs(part.before_box), fill: "none", stroke: OLD, "stroke-width": "1.5", "stroke-dasharray": "4 3" } }];
+  const before = measured?.before ?? part.before_box;
+  const after = measured?.after ?? part.after_box;
+  if (before) {
+    const old = [{ name: "rect", attrs: { ...boxAttrs(before), fill: "none", stroke: OLD, "stroke-width": "1.5", "stroke-dasharray": "4 3" } }];
     if (part.ghost)
       old.push({ name: "g", attrs: { class: "ghost", opacity: GHOST_OPACITY }, markup: part.ghost });
     out.push({ name: "g", attrs: { class: "old-place" }, children: old });
   }
-  if (part.after_box) {
-    out.push({ name: "rect", attrs: { ...boxAttrs(part.after_box), class: "new-place", fill: NEW, "fill-opacity": TINT, stroke: NEW, "stroke-width": "1.5" } });
-    out.push(tag(part.tag, part.after_box[0], part.after_box[1] - 3));
+  if (after) {
+    out.push({ name: "rect", attrs: { ...boxAttrs(after), class: "new-place", fill: NEW, "fill-opacity": TINT, stroke: NEW, "stroke-width": "1.5" } });
+    out.push(tag(part.tag, after[0], after[1] - 3));
   }
   return out;
 }
@@ -842,8 +846,8 @@ function joinMarks(join) {
   }
   return out;
 }
-function marksOf(preview) {
-  return [...preview.parts.flatMap(partMarks), ...preview.joins.flatMap(joinMarks)];
+function marksOf(preview, measured = new Map) {
+  return [...preview.parts.flatMap((part) => partMarks(part, measured.get(part.id))), ...preview.joins.flatMap(joinMarks)];
 }
 function build(doc, mark, unsafeWords) {
   const el = doc.createElementNS(SVG_NAMESPACE, mark.name);
@@ -862,11 +866,56 @@ function build(doc, mark, unsafeWords) {
     el.appendChild(build(doc, child, unsafeWords));
   return el;
 }
-function drawMarks(svg, preview, unsafeWords) {
+var BOX_PAD = 2;
+function boxOfElement(svg, el) {
+  try {
+    const own = el.getBBox();
+    const to = svg.getScreenCTM();
+    const from = el.getScreenCTM();
+    if (!to || !from || own.width === 0 && own.height === 0)
+      return null;
+    const m = to.inverse().multiply(from);
+    const corners = [[own.x, own.y], [own.x + own.width, own.y], [own.x, own.y + own.height], [own.x + own.width, own.y + own.height]].map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
+    const xs = corners.map((p) => p.x);
+    const ys = corners.map((p) => p.y);
+    const x = Math.min(...xs) - BOX_PAD;
+    const y = Math.min(...ys) - BOX_PAD;
+    return [x, y, Math.max(...xs) + BOX_PAD - x, Math.max(...ys) + BOX_PAD - y];
+  } catch {
+    return null;
+  }
+}
+function measure(svg, preview, parts, unsafeWords) {
+  const doc = svg.ownerDocument;
+  const out = new Map;
+  for (const part of preview.parts) {
+    const found = {};
+    const live = (parts.get(part.id) ?? []).find((g) => g.classList.contains("part"));
+    const after = live ? boxOfElement(svg, live) : null;
+    if (after)
+      found.after = after;
+    if (part.ghost) {
+      const parsed = new DOMParser().parseFromString(`<svg xmlns="${SVG_NAMESPACE}">${part.ghost}</svg>`, "image/svg+xml");
+      if (parsed.getElementsByTagName("parsererror").length > 0 || unsafeIn(parsed.documentElement))
+        throw new SceneError(unsafeWords);
+      const probe = doc.createElementNS(SVG_NAMESPACE, "g");
+      for (const child of Array.from(parsed.documentElement.children))
+        probe.appendChild(doc.importNode(child, true));
+      svg.appendChild(probe);
+      const before = boxOfElement(svg, probe);
+      probe.remove();
+      if (before)
+        found.before = before;
+    }
+    out.set(part.id, found);
+  }
+  return out;
+}
+function drawMarks(svg, preview, unsafeWords, parts = new Map) {
   const doc = svg.ownerDocument;
   const group = doc.createElementNS(SVG_NAMESPACE, "g");
   group.setAttribute("class", "preview-marks");
-  for (const mark of marksOf(preview))
+  for (const mark of marksOf(preview, measure(svg, preview, parts, unsafeWords)))
     group.appendChild(build(doc, mark, unsafeWords));
   if (unsafeIn(group))
     throw new SceneError(unsafeWords);
@@ -920,6 +969,15 @@ function fitWords(doc, words, scene) {
   if (Observer)
     new Observer(fit).observe(words);
 }
+function showPreview(doc, marks, preview, n, last) {
+  const shown = preview !== null && marksShown(n, last);
+  if (marks)
+    marks.style.display = shown ? "" : "none";
+  const strip = doc.getElementById("strip");
+  if (strip)
+    strip.hidden = !shown;
+  byId(doc, "step").textContent = stepLine(n, last, shown && !preview.written);
+}
 function open(scene, doc, host = {}, preview = null) {
   const words = byId(doc, "words");
   const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe);
@@ -927,12 +985,10 @@ function open(scene, doc, host = {}, preview = null) {
   if (first === null)
     throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;
-  const marks = preview ? drawMarks(mounted.svg, preview, words.dataset.unsafe ?? "") : null;
+  const marks = preview ? drawMarks(mounted.svg, preview, words.dataset.unsafe ?? "", mounted.parts) : null;
   const strip = doc.getElementById("strip");
-  if (strip) {
+  if (strip)
     strip.textContent = preview ? preview.words : "";
-    strip.hidden = preview === null;
-  }
   let n = openingStep(scene, preview !== null) ?? first;
   words.classList.remove("refused");
   const control = byId(doc, "faces");
@@ -962,11 +1018,9 @@ function open(scene, doc, host = {}, preview = null) {
   control.onclick = () => picker.refresh();
   function render() {
     show(mounted, scene, n);
-    if (marks)
-      marks.style.display = marksShown(n, last) ? "" : "none";
+    showPreview(doc, marks, preview, n, last);
     picker.refresh();
     words.textContent = wordsAt(scene, n);
-    byId(doc, "step").textContent = stepLine(n, last);
     byId(doc, "back").disabled = n === first;
     byId(doc, "next").disabled = n === last;
     doc.body.dataset.step = String(n);

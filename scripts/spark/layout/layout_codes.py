@@ -85,7 +85,7 @@ JOIN_ENDS_SEPARATOR = " to "
 KEEP_WHY = "keep this layout edit in .spark/layout-edits.json"
 #: The viewer's strip over a move it draws on the finished board (P1504): a dry run's, whose move is kept by nobody yet, and a write's. The tags
 #: it puts by a mark: what the person asked for, what spark moved to make it fit (a part, a join by its holes, a join by its way alone), and a put-back.
-PREVIEW_STRIP, PREVIEW_KEPT = "Preview: nothing is kept yet.", "Kept: this move is in .spark/layout-edits.json."
+PREVIEW_STRIP, PREVIEW_KEPT, PREVIEW_CLEARED = "Preview: nothing is kept yet.", "Kept. This move is now the layout.", "Put back. This is now the layout."
 PREVIEW_MOVED, PREVIEW_REPLANNED, PREVIEW_REWIRED, PREVIEW_REROUTED, PREVIEW_PUT_BACK = (
     "moved", "moved to fit", "rewired", "re-routed", "put back")
 #: The why of the first next of a kept edit, show-layout, which Claude's MCP server serves.

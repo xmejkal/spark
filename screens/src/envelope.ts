@@ -49,6 +49,7 @@ export interface JoinMark {
 }
 export interface Preview {
   words: string;
+  written: boolean; // the move is kept (a write), not only shown (a dry run)
   parts: PartMark[];
   joins: JoinMark[];
 }
@@ -68,6 +69,7 @@ export function previewOf(answer: unknown): Preview | null {
   const found = answer.data.preview;
   if (found === null || found === undefined) return null;
   if (!isObj(found) || !isStr(found.words)) throw new SceneError("The preview's words are not text.");
+  if (typeof found.written !== "boolean") throw new SceneError("The preview does not say whether the move is kept.");
   if (!Array.isArray(found.parts) || !found.parts.every(okPartMark)) throw new SceneError("The preview's parts do not fit.");
   if (!Array.isArray(found.joins) || !found.joins.every(okJoinMark)) throw new SceneError("The preview's joins do not fit.");
   return found as unknown as Preview;

@@ -62,6 +62,7 @@ export function wordsAt(scene: Scene, n: number): string | null {
 }
 
 // The step line above the words: "Step N of M".
-export function stepLine(n: number, last: number): string {
-  return `Step ${n} of ${last}`;
+// A step that shows a move that is not kept yet says so: "Preview · step 9 of 9" (P1504).
+export function stepLine(n: number, last: number, preview = false): string {
+  return preview ? `Preview · step ${n} of ${last}` : `Step ${n} of ${last}`;
 }

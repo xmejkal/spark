@@ -59,6 +59,16 @@ class TheBoxTest(unittest.TestCase):
         self.assertEqual(pitch_of(one), 10)
         self.assertEqual(box_of(one, ["h1", "h2"]), [5, 5, 20, 10])
 
+    def test_the_pitch_is_the_gap_most_holes_have_and_not_the_smallest_one(self):
+        rails = scene({"a": [0, 0], "b": [9.6, 1.6], "c": [19.2, 0], "d": [28.8, 1.6], "e": [38.4, 0]})
+        self.assertEqual(pitch_of(rails), 9.6)
+
+    def test_a_one_row_part_on_the_golden_scene_has_a_box_as_tall_as_a_hole_row(self):
+        project = copied("button-light-xiao")
+        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
+        sizes = {one["id"]: one["after_box"] for one in envelope["data"]["preview"]["parts"]}
+        self.assertTrue(sizes and all(box[3] >= 9.6 for box in sizes.values()), sizes)
+
     def test_a_hole_the_scene_lacks_gives_no_box(self):
         self.assertIsNone(box_of(scene(self.HOLES), ["h1", "nope"]))
         self.assertIsNone(box_of(scene(self.HOLES), None))
@@ -91,6 +101,16 @@ class ThePreviewTest(unittest.TestCase):
     def test_a_dry_run_says_nothing_is_kept_and_a_write_says_it_is_kept(self):
         self.assertEqual(self.preview()["words"], words.PREVIEW_STRIP)
         self.assertEqual(self.preview(written=True)["words"], words.PREVIEW_KEPT)
+
+    def test_the_strip_is_its_word_and_the_edit_s_own_tell_and_a_written_put_back_has_its_own_word(self):
+        one = MovePreview(EDIT, False).of(self.BEFORE, self.AFTER, self.CHANGED, ({}, {}), "Keep A.")
+        self.assertEqual(one["words"], words.PREVIEW_STRIP + " Keep A.")
+        clear = dict(EDIT, clear=True, part=None)
+        self.assertEqual(MovePreview(clear, True).of(self.BEFORE, self.AFTER, self.CHANGED, ({}, {}), "I put it back.")["words"],
+                         words.PREVIEW_CLEARED + " I put it back.")
+        self.assertEqual(MovePreview(clear, False).of(self.BEFORE, self.AFTER, self.CHANGED, ({}, {}), "Put it back.")["words"],
+                         words.PREVIEW_STRIP + " Put it back.")
+        self.assertNotIn("layout-edits", words.PREVIEW_KEPT + words.PREVIEW_CLEARED)
 
     def test_no_picture_on_a_side_gives_no_preview(self):
         self.assertIsNone(MovePreview(EDIT, False).of(dict(self.BEFORE, svg=None), self.AFTER, self.CHANGED, ({}, {})))
@@ -136,7 +156,8 @@ class TheStoryTest(unittest.TestCase):
         self.assertEqual([(one["id"], one["tag"]) for one in self.preview["parts"]],
                          [("TactileButton", "moved"), ("LedRed5mm", "moved to fit"), ("R1", "moved to fit")])
         self.assertEqual([(one["step"], one["tag"]) for one in self.preview["joins"]], [(5, "rewired"), (6, "rewired"), (8, "rewired"), (9, "rewired")])
-        self.assertEqual(self.preview["words"], "Preview: nothing is kept yet.")
+        self.assertEqual(self.preview["words"], "Preview: nothing is kept yet. " + self.envelope["data"]["tell"])
+        self.assertEqual(self.preview["written"], False)
 
     def test_the_old_box_is_the_old_holes_and_the_new_box_the_new_ones_and_each_part_has_a_ghost_with_no_data_attribute(self):
         button = self.preview["parts"][0]
@@ -156,7 +177,9 @@ class TheStoryTest(unittest.TestCase):
         self.assertIsNone(refused["data"]["preview"])
         project = copied()
         _, written = run_cli(["edit", "--project", str(project), "--svg"] + MOVE)
-        self.assertEqual(written["data"]["preview"]["words"], words.PREVIEW_KEPT)
+        self.assertEqual(written["data"]["preview"]["words"], "Kept. This move is now the layout. " + written["data"]["tell"])
+        self.assertTrue(written["data"]["tell"].startswith("I kept"))
+        self.assertEqual(written["data"]["preview"]["written"], True)
         self.assertEqual(written["data"]["preview"]["parts"][0]["tag"], words.PREVIEW_MOVED)
         _, unsvg = run_cli(["edit", "--project", str(copied())] + MOVE)
         self.assertIsNone(unsvg["data"]["preview"])

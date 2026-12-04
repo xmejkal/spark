@@ -3,10 +3,12 @@
 (a dry run) or after (a write). One job: from the scene before the edit, the scene after it, `changed` and the two sides' ways, the
 `data.preview` of an edit-layout answer. Python writes every sentence and every number; the App draws marks from them and joins none.
 
-    MovePreview(edit, written).of(before, after, changed, ways)
-        -> {words, parts: [{id, tag, turned, before_box, after_box, ghost}], joins: [{step, tag, way_before, way_after}]}
+    MovePreview(edit, written).of(before, after, changed, ways, tell)
+        -> {words, written, parts: [{id, tag, turned, before_box, after_box, ghost}], joins: [{step, tag, way_before, way_after}]}
 
-A box is `[x, y, w, h]` and a way a list of `[x, y]`, in the picture's units. `ghost` is the part's own group lifted from the picture
+`words` is the strip: a word of the layout words for a preview, a kept move or a put-back, then edit-layout's own `tell`. A box is `[x, y, w, h]`
+and a way a list of `[x, y]`, in the picture's units. A box is only the fallback of the part's drawing: the App measures the part's own group
+(the ghost for the old place, the live part for the new one), which Python cannot, and takes the box where it cannot measure. `ghost` is the part's own group lifted from the picture
 before the edit, with its `data-part`, `data-pin` and `data-step` and its `<title>` taken out, so the App draws it as a mark and no pick or step touches it.
 Null when the picture of either side is missing (a run with no --svg, or a plan that stopped).
 """
@@ -48,13 +50,14 @@ def lifted(svg, part):
 
 
 def pitch_of(scene):
-    """The smallest gap between two holes' x or y in `scene`'s holes, or 0 with fewer than two."""
+    """The gap between two holes' x or y that `scene`'s holes have most often (a breadboard's 9.6, not the 1.6 that a rail's offset leaves
+    between two coordinates), or 0 with fewer than two."""
     holes = scene["holes"] or ()
-    gaps = []
+    gaps = collections.Counter()
     for axis in (0, 1):
         values = sorted({hole["at"][axis] for hole in holes})
-        gaps += [later - earlier for earlier, later in zip(values, values[1:]) if later - earlier > 0]
-    return min(gaps) if gaps else 0
+        gaps.update(round(later - earlier, 1) for earlier, later in zip(values, values[1:]) if later - earlier > 0)
+    return gaps.most_common(1)[0][0] if gaps else 0
 
 
 def box_of(scene, holes):
@@ -80,13 +83,20 @@ class MovePreview:
     def __init__(self, edit, written):
         self.edit, self.written = edit, written
 
-    def of(self, before, after, changed, ways):
-        """The preview, or None when `before` or `after` has no picture. `ways` is the two sides' {step: points}."""
+    def of(self, before, after, changed, ways, tell=None):
+        """The preview, or None when `before` or `after` has no picture. `ways` is the two sides' {step: points}, `tell` the edit's own
+        sentence, which follows the strip's word."""
         if not before.get("svg") or not after.get("svg"):
             return None
-        return {"words": words.PREVIEW_KEPT if self.written else words.PREVIEW_STRIP,
+        return {"words": " ".join(part for part in (self._strip(), tell) if part), "written": self.written,
                 "parts": [self._part(row, before, after) for row in changed["parts"]],
                 "joins": self._joins(changed["joins"], before, after, ways)}
+
+    def _strip(self):
+        """The strip's own word: a preview's, a kept move's, or a kept put-back's."""
+        if not self.written:
+            return words.PREVIEW_STRIP
+        return words.PREVIEW_CLEARED if self.edit["clear"] else words.PREVIEW_KEPT
 
     def _part(self, row, before, after):
         """One changed part: its tag, whether it turned, its box on each side and its ghost."""
