@@ -83,6 +83,11 @@ BACK_JOIN_TELL, BACK_JOIN_DONE_TELL = "Put the join %s back in spark's place on 
 JOIN_ENDS_SEPARATOR = " to "
 #: The why of a dry run's next step, the write; the note of a write; the fix of a move that moves another kept part.
 KEEP_WHY = "keep this layout edit in .spark/layout-edits.json"
+#: The viewer's strip over a move it draws on the finished board (P1504): a dry run's, whose move is kept by nobody yet, and a write's. The tags
+#: it puts by a mark: what the person asked for, what spark moved to make it fit (a part, a join by its holes, a join by its way alone), and a put-back.
+PREVIEW_STRIP, PREVIEW_KEPT = "Preview: nothing is kept yet.", "Kept: this move is in .spark/layout-edits.json."
+PREVIEW_MOVED, PREVIEW_REPLANNED, PREVIEW_REWIRED, PREVIEW_REROUTED, PREVIEW_PUT_BACK = (
+    "moved", "moved to fit", "rewired", "re-routed", "put back")
 #: The why of the first next of a kept edit, show-layout, which Claude's MCP server serves.
 SHOW_WHY = "draw the layout with the kept edit: show-layout reads the layout record"
 #: What edit-layout adds to an unknown hole's fix: a hole it tried, which is free and which the plan keeps (P1507).

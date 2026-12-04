@@ -25,6 +25,7 @@ from spark.layout import layout_codes as words
 from spark.layout.footprint import TURNS
 from spark.layout.layout_codes import HOLE_UNKNOWN, NO_KEPT_EDIT, join_subject, turn_words
 from spark.layout.layout_edits import RECORD_FILE, JoinEdit, PartEdit
+from spark.layout.move_preview import MovePreview, join_keys
 from spark.layout import show_layout
 from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
 from spark.records import store
@@ -52,15 +53,6 @@ def save(project, edits):
     path = Path(project) / RECORD_FILE
     path.parent.mkdir(exist_ok=True)
     store.write_file(path, edits.text())
-
-
-def join_keys(scene):
-    """{key: join} of a scene's joins: a join is keyed by its ends as a set (P1237 L4), and by its ends and its step when two
-    joins of the scene have the same ends."""
-    joins = scene["joins"] or ()
-    count = collections.Counter(frozenset(join["ends"]) for join in joins)
-    return {(frozenset(join["ends"]) if count[frozenset(join["ends"])] == 1 else (frozenset(join["ends"]), join["step"])): join
-            for join in joins}
 
 
 def changed_between(before, after, ways=({}, {})):
@@ -186,7 +178,7 @@ build draws the sheet from it (a perfboard has no sheet: show-layout is all that
 (the picture is current now) and then, on a breadboard, that build.
 
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
-holes move, each join by its ends, and with --svg each join whose way differs; a join row says moved: holes or way), tell (one sentence for Claude, or null when nothing stands), written and ways_compared (true with --svg). Without --svg a rerouted wire with the same holes is not listed. A move stands when the
+holes move, each join by its ends, and with --svg each join whose way differs; a join row says moved: holes or way), tell (one sentence for Claude, or null when nothing stands), written, ways_compared (true with --svg) and preview (the facts and words the viewer marks the move with on the finished board, or null: it needs --svg and a move that stands). Without --svg a rerouted wire with the same holes is not listed. A move stands when the
 place check keeps it, it adds no difference and it moves no other kept part or join; --clear always stands. --svg adds the picture to
 data.scene (20 to 124 KB), drawn from the plan after the edit, or as it stands when the place check refuses the edit (an edit refused before any plan has no picture); spark's MCP server sets it on the preview tool, never a model. To see the layout, run
 layout.py show."""
@@ -207,7 +199,7 @@ layout.py show."""
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
-    data_keys = ("scene", "edit", "changed", "tell", "written", "ways_compared")
+    data_keys = ("scene", "edit", "changed", "tell", "written", "ways_compared", "preview")
     privacy_for = staticmethod(paths_privacy)
 
     def __init__(self, kind_for=None):
@@ -289,13 +281,14 @@ layout.py show."""
             save(project, proposal)
         if not stands:
             data = {"scene": before[1], "edit": edit, "changed": {"parts": [], "joins": []}, "tell": None, "written": False,
-                    "ways_compared": False}
+                    "ways_compared": False, "preview": None}
             return OperationResult(data, [refusal], headline=Headline(REFUSED_EDIT_HEADLINE, Headline.of_status(PROBLEMS),
                                                                       blocker=refusal.code))
         tell = tell_of(edit, not dry_run)
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if svg else ({}, {})
-        data = {"scene": after[1], "edit": edit, "changed": changed_between(before[1], after[1], ways), "tell": tell,
-                "written": not dry_run, "ways_compared": svg}
+        changed = changed_between(before[1], after[1], ways)
+        data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run, "ways_compared": svg,
+                "preview": MovePreview(edit, not dry_run).of(before[1], after[1], changed, ways) if svg else None}
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))
