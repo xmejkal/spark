@@ -11,3 +11,8 @@ Card: [P1616 #2293](https://github.com/xmejkal/spark/issues/2293). Built in the 
 | 5 | `data.open` is new in init's envelope, so two golden files gain `"open":[]` | build | acted | `tests/golden-design/init-project-ok*.json` written with `SPARK_ACCEPT=init-project`; the diff is that key alone |
 | 6 | the scene's fingerprint must change with the name, else a held scene shows the old title as current | build | acted | `.spark/project.json` is a fingerprint input; the three screens fixtures changed only in `fingerprint` |
 | 7 | the title is built in `show_layout.plan_and_scene`, so a perfboard (no title yet) is untouched and a later title gets the name too | build | acted | one place, no per-kind code |
+| 8 | a blank, untrimmed or multi-line name reached the title as "Breadboard ·    " | lens | acted | fixed: `brief._name` collapses whitespace, gives None for a blank name and caps it at 60 characters; one test |
+| 9 | a name of 5000 characters or with a newline went straight into the title | lens | acted | fixed with row 8 |
+| 10 | `--replies` is ignored in silence on a dry run or when a name already exists | lens | rejected | dropped because "ask once" is the plan's rule and a dry run writes nothing |
+| 11 | json.md did not list init's new `open` key | lens | acted | fixed: the line names `open` |
+| 12 | the "the terminal" fallback in init's write_brief call was dead code | lens | acted | fixed: removed |

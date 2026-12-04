@@ -22,6 +22,14 @@ from pathlib import Path
 PROBLEM_BAD_JSON, PROBLEM_NOT_OBJECT, PROBLEM_MUST_NOT_LIST = "bad-json", "not-object", "must-not-list"
 
 
+NAME_LIMIT = 60  # characters a widget title can show
+
+
+def _name(value):
+    """The project's name with its whitespace collapsed, at most NAME_LIMIT characters; None when it is no text or blank."""
+    return " ".join(value.split())[:NAME_LIMIT] or None if isinstance(value, str) else None
+
+
 # --- MVP ---
 def _names(value):
     """A non-empty list of strings as a lower-cased tuple, else None."""
@@ -59,7 +67,7 @@ class Brief:
         must, goal = data.get("must"), data.get("goal")
         return cls(
             goal=goal if isinstance(goal, str) else None,
-            name=data["name"] if isinstance(data.get("name"), str) else None,
+            name=_name(data.get("name")),
             must=tuple(each for each in must if isinstance(each, str)) if isinstance(must, list) else (),
             prefer=_names(data.get("prefer")),
             sellers=_names(data.get("sellers")),

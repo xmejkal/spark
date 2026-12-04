@@ -197,7 +197,7 @@ class InitProject(Operation):
         unstated, written = [], []
         for path, payload, brief, merge in ((project / ".spark" / "rules.json", rules_for(nets, part_list), False, unstated),
                                             (project / ".spark" / "project.json", PROJECT_TEMPLATE, True, None)):
-            did, note = (write_brief(path, answers, Path(given.get("answers") or given.get("replies") or "the terminal").name, dry_run) if brief and answers is not None
+            did, note = (write_brief(path, answers, Path(given.get("answers") or given["replies"]).name, dry_run) if brief and answers is not None
                          else write(path, payload, given.get("force"), brief=brief, merge=merge, dry_run=dry_run))
             notes += [note] if isinstance(note, str) else note
             written += [path] if did else []

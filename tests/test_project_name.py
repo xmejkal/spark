@@ -57,6 +57,11 @@ class TheBriefHoldsTheNameTest(unittest.TestCase):
         for brief in (None, {}, {"name": None}, {"name": 3}, {"name": ["a"]}):
             self.assertIsNone(name_in(a_project(brief)), brief)
 
+    def test_the_name_is_collapsed_trimmed_and_capped_and_a_blank_one_is_none(self):
+        self.assertEqual(name_in(a_project({"name": "  Waving\n  bin "})), "Waving bin")
+        self.assertIsNone(name_in(a_project({"name": "   "})))
+        self.assertEqual(len(name_in(a_project({"name": "a" * 5000}))), 60)
+
     def test_the_answers_take_a_name_that_is_a_text_and_refuse_another(self):
         folder = Path(tempfile.mkdtemp())
         answers = folder / "answers.json"
