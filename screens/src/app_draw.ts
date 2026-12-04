@@ -45,9 +45,8 @@ export class AppDrawer {
     this.d.afterDraw();
   }
 
-  // The words of a revalidation that could not run: shown as any refusal is, and nothing is asked again.
+  // The words of a revalidation that could not run: shown as any refusal is. The revalidator keeps asking (it dropped the fingerprint itself).
   refusal(words: string): void {
-    this.d.revalidator.untrack();
     this.d.refuse(this.d.doc, words);
   }
 }

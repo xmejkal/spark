@@ -1,7 +1,7 @@
 // The App asks again whether the layout it shows is still current (P1579). It holds the arguments of the show-layout call that opened it
 // and the fingerprint of the scene it drew, and runs show-layout again with `seen` set to that fingerprint (docs/guide/agents/layout.md). Python
 // answers "current" (no scene) or a new scene; the App compares nothing and writes no sentence. A new scene is handed to `redraw`, a refusal to
-// `refuse` (and the App stops asking). It asks on focus, when the document turns visible and every REVALIDATE_MS, one run at a time, and only
+// `refuse` (and the App asks on with no `seen`, so a fix is noticed). It asks on focus, when the document turns visible and every REVALIDATE_MS, one run at a time, and only
 // while a show-layout scene is on screen (`track`; a move's preview or a written edit calls `untrack`), when it holds the call's arguments and
 // the host can run a tool. A scene with a finding carries no fingerprint, so it asks with no `seen` and takes only a scene that carries one
 // (the finding is fixed). Claude is not told of a redraw here (the ContextSink of P1578 does that).
@@ -75,7 +75,8 @@ export class SceneRevalidator implements Tracker {
   }
 
   private stop(words: string | null): void {
-    this.untrack();
+    this.fingerprint = null; // the picture is old: keep asking, with no `seen`, until a scene that has a fingerprint comes
+    this.epoch++;
     this.refuse(words ?? "The layout could not be read again and gave no finding.");
   }
 

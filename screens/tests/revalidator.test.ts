@@ -134,11 +134,24 @@ test("a run that was out when what is on screen changed draws nothing (the race)
 
 const REFUSED: RunResult = { ok: false, refused: false, finding: "nothing is built build again" };
 
-test("an Operation that could not run is shown as a refusal, and nothing is asked again", async () => {
-  const { runner, drawn, refused, revalidator } = held(REFUSED);
+test("an Operation that could not run is shown as a refusal, and the asking goes on with no seen until a fixed record gives a scene", async () => {
+  const answers: RunResult[] = [REFUSED, REFUSED, NEW_SCENE];
+  const calls: Array<Record<string, unknown>> = [];
+  const runner = Object.assign(new FakeOperationRunner(), {
+    run: async (_op: string, values: Record<string, unknown>) => (calls.push(values), answers.shift() as RunResult),
+  });
+  const drawn: unknown[] = [];
+  const refused: string[] = [];
+  const revalidator = new SceneRevalidator(runner, (envelope) => drawn.push(envelope), (words) => refused.push(words));
+  revalidator.use({ project: "/p" });
+  revalidator.track("a".repeat(64));
   await revalidator.revalidate();
   await revalidator.revalidate();
-  expect([refused, drawn, runner.calls.length]).toEqual([["nothing is built build again"], [], 1]);
+  expect([refused.length, drawn]).toEqual([2, []]);
+  await revalidator.revalidate(); // the record is fixed
+  expect(drawn).toEqual([SCENE]);
+  expect(calls[0]).toEqual({ project: "/p", seen: "a".repeat(64) });
+  expect(calls[1]).toEqual({ project: "/p" }); // the fingerprint was dropped by the refusal
 });
 
 test("a could-not-run envelope that is no error result, and one with no words, are refusals too", async () => {

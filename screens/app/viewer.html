@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qASbJdDmJfUIyHZQOf0q7mf3UTE98vdzviL5U5EqO5E='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pw04qpDnWfXZeBd7yEiumaCo69H4svAQ65Jvxd7uEZM='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -247,7 +247,6 @@ class AppDrawer {
     this.d.afterDraw();
   }
   refusal(words) {
-    this.d.revalidator.untrack();
     this.d.refuse(this.d.doc, words);
   }
 }
@@ -496,7 +495,8 @@ class SceneRevalidator {
     this.redraw(ran.structured);
   }
   stop(words) {
-    this.untrack();
+    this.fingerprint = null;
+    this.epoch++;
     this.refuse(words ?? "The layout could not be read again and gave no finding.");
   }
   watch(win, every, doc) {

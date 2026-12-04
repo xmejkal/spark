@@ -66,10 +66,10 @@ test("Claude's pick is cleared by a new result and left alone by a revalidated r
   expect(told).toEqual([""]);
 });
 
-test("a refusal of a revalidation is shown as any refusal and stops the asking", () => {
+test("a refusal of a revalidation is shown as any refusal and does not untrack: the revalidator keeps asking", () => {
   const { d, log, refusals } = drawer();
   d.refusal("nothing is built");
-  expect([refusals, log]).toEqual([["nothing is built"], [["untrack"]]]);
+  expect([refusals, log]).toEqual([["nothing is built"], []]);
 });
 
 test("connectApp hands the host's tool-input to the revalidator and its tool-result to the drawer", () => {
@@ -83,4 +83,31 @@ test("connectApp hands the host's tool-input to the revalidator and its tool-res
   result({ structuredContent: SHOW });
   expect(used).toEqual([{ project: "/p" }]);
   expect(log.some((entry) => entry[0] === "track")).toBe(true);
+});
+
+test("a refused move (an edit-layout answer that is not ok) shows the envelope's words and is not tracked", () => {
+  const { d, log, refusals } = drawer();
+  d.draw({ structuredContent: { op: "edit-layout", status: "problems", problems: [{ sentence: "the hole is taken", fix: "pick another" }] } });
+  expect(refusals).toEqual(["the hole is taken pick another"]);
+  expect(log.some((entry) => entry[0] === "open" || entry[0] === "track")).toBe(false);
+  expect(log.at(-1)).toEqual(["after"]);
+});
+
+test("a scene that cannot be drawn (open throws) is shown as a refusal, is not tracked, and the frame is still sized", () => {
+  const log: any[] = [];
+  const refusals: string[] = [];
+  const d = new AppDrawer({
+    doc: {} as Document,
+    host: {},
+    revalidator: { track: () => log.push("track"), untrack: () => log.push("untrack") },
+    open: (() => {
+      throw new Error("The scene has no steps.");
+    }) as any,
+    refuse: ((_doc: any, words: string) => void refusals.push(words)) as any,
+    tell: () => {},
+    afterDraw: () => void log.push("after"),
+  });
+  d.draw({ structuredContent: SHOW });
+  expect(refusals).toEqual(["The scene has no steps."]);
+  expect(log).toEqual(["untrack", "after"]);
 });
