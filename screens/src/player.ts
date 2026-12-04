@@ -66,5 +66,6 @@ export function wordsAt(scene: Scene, n: number): string | null {
 // The step line above the words: "Step N of M".
 // Only an unkept move (one not kept yet, a preview that is not written) says so, on every step: "Preview · step 9 of 9" (P1504, P1594). A kept move's line is plain.
 export function stepLine(n: number, last: number, preview = false): string {
-  return preview ? `Preview · step ${n} of ${last}` : `Step ${n} of ${last}`;
+  return preview ? `${UNKEPT_LABEL} step ${n} of ${last}` : `Step ${n} of ${last}`;
 }
+export const UNKEPT_LABEL = "Preview ·";
