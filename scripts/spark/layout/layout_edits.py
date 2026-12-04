@@ -22,6 +22,7 @@ from pathlib import Path
 from spark.core.errors import SparkError
 from spark.core.outcomes import PROBLEMS
 from spark.core.result import Finding
+from spark.layout.edit_history import LABEL_KEYS, STACK_KEYS, EditHistory
 from spark.layout.footprint import TURNS
 from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, JOIN_NOT_IN_PLAN, join_subject, HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN, LAYOUT_RECORD_NEWER,
                                        LAYOUT_RECORD_UNREADABLE, PART_NOT_IN_PLAN, PIN_UNKNOWN)
@@ -35,7 +36,7 @@ NO_PIN_WORDS = "a rail hole takes no pin; "
 RECORD_FILE = Path(".spark") / "layout-edits.json"
 SCHEMA = 1
 #: The keys the reader knows, at the top, in a surface's entry and in a part edit.
-RECORD_KEYS, ENTRY_KEYS, PART_EDIT_KEYS = {"schema", "surfaces"}, {"kind", "record", "parts", "joins"}, {"part", "pin", "hole", "turn"}
+RECORD_KEYS, ENTRY_KEYS, PART_EDIT_KEYS = {"schema", "surfaces", "history"}, {"kind", "record", "parts", "joins"}, {"part", "pin", "hole", "turn"}
 #: The keys of a join edit (P1237 L4).
 JOIN_EDIT_KEYS = {"ends", "holes"}
 
@@ -83,11 +84,34 @@ class LayoutRecordError(SparkError):
 class LayoutEdits:
     """Value: the record, {surface id: SurfaceEdits}. Each change gives a new LayoutEdits."""
 
-    def __init__(self, surfaces):
+    def __init__(self, surfaces, history=None):
         self.surfaces = dict(surfaces)
+        self.history = history or EditHistory()
 
     def __eq__(self, other):
-        return isinstance(other, LayoutEdits) and self.surfaces == other.surfaces
+        return isinstance(other, LayoutEdits) and self.surfaces == other.surfaces and self.history == other.history
+
+    def _of(self, surfaces):
+        return LayoutEdits(surfaces, self.history)
+
+    def with_history(self, history):
+        """The record with `history` (P1485), its surfaces as they are."""
+        return LayoutEdits(self.surfaces, history)
+
+    def state_of(self, surface):
+        """The state of one surface that a history row keeps (P1485): {"parts": [...], "joins": [...]}, each edit as the record writes it,
+        "joins" left out when it has none. {"parts": []} for a surface with no entry."""
+        entry = self.surfaces.get(surface)
+        parts, joins = (entry.parts, entry.joins) if entry else ((), ())
+        return dict({"parts": [dict(one._asdict()) for one in parts]},
+                    **({"joins": [{"ends": list(one.ends), "holes": list(one.holes)} for one in joins]} if joins else {}))
+
+    def with_state(self, surface, kind, state):
+        """The record with `surface`'s parts and joins put back to `state` (a history row's), its kind and board record kept, a new
+        entry of `kind` when it has none."""
+        entry = self.surfaces.get(surface) or SurfaceEdits(kind, None, (), ())
+        return self._of(dict(self.surfaces, **{surface: entry._replace(parts=_part_edits(surface, state["parts"]),
+                                                                          joins=_join_edits(surface, state.get("joins", [])))}))
 
     def parts_of(self, surface):
         """The PartEdits of one surface, in the record's order; () when it has none."""
@@ -101,19 +125,19 @@ class LayoutEdits:
 
     def with_surface(self, surface, kind, record):
         """The record with a new entry `surface` of `kind` for the board `record`, holding no part edit."""
-        return LayoutEdits(dict(self.surfaces, **{surface: SurfaceEdits(kind, record, (), ())}))
+        return self._of(dict(self.surfaces, **{surface: SurfaceEdits(kind, record, (), ())}))
 
     def with_part(self, surface, kind, edit):
         """The record with `edit` last in its surface's entry, the part's older edit dropped first."""
         entry = self.surfaces.get(surface) or SurfaceEdits(kind, None, (), ())
         parts = tuple(one for one in entry.parts if one.part != edit.part) + (edit,)
-        return LayoutEdits(dict(self.surfaces, **{surface: entry._replace(parts=parts)}))
+        return self._of(dict(self.surfaces, **{surface: entry._replace(parts=parts)}))
 
     def with_join(self, surface, kind, edit):
         """The record with the JoinEdit `edit` last in its surface's entry, an older edit of the same ends dropped first."""
         entry = self.surfaces.get(surface) or SurfaceEdits(kind, None, (), ())
         joins = tuple(one for one in entry.joins if not one.is_of(edit.ends)) + (edit,)
-        return LayoutEdits(dict(self.surfaces, **{surface: entry._replace(joins=joins)}))
+        return self._of(dict(self.surfaces, **{surface: entry._replace(joins=joins)}))
 
     def without(self, surface, part=None, ends=None):
         """The record without `part`'s edit on `surface`, or without the join edit of `ends` (in either order), or, when both
@@ -123,17 +147,18 @@ class LayoutEdits:
         if entry is None:
             return self
         if part is None and ends is None:
-            return LayoutEdits(dict(self.surfaces, **{surface: entry._replace(parts=(), joins=())}))
+            return self._of(dict(self.surfaces, **{surface: entry._replace(parts=(), joins=())}))
         parts = tuple(one for one in entry.parts if part is None or one.part != part)
         joins = tuple(one for one in entry.joins if ends is None or not one.is_of(ends))
-        return LayoutEdits(dict(self.surfaces, **{surface: entry._replace(parts=parts, joins=joins)}))
+        return self._of(dict(self.surfaces, **{surface: entry._replace(parts=parts, joins=joins)}))
 
     def text(self):
         """The record's text, as the check record's is written: one space of indent, keys sorted, and a newline."""
         surfaces = {surface: dict({"kind": entry.kind, "record": entry.record, "parts": [one._asdict() for one in entry.parts]},
                                   **({"joins": [one._asdict() for one in entry.joins]} if entry.joins else {}))
                     for surface, entry in self.surfaces.items()}
-        return json.dumps({"schema": SCHEMA, "surfaces": surfaces}, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+        record = dict({"schema": SCHEMA, "surfaces": surfaces}, **({"history": self.history.to_json()} if self.history else {}))
+        return json.dumps(record, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
 
 
 def read_layout_edits(folder, known_kinds=None):
@@ -158,7 +183,47 @@ def read_layout_edits(folder, known_kinds=None):
     surfaces = record.get("surfaces", {})
     if not isinstance(surfaces, dict):
         raise LayoutRecordError("the surfaces of .spark/layout-edits.json are no object", code=LAYOUT_RECORD_UNREADABLE)
-    return LayoutEdits({surface: _entry(surface, entry, known_kinds) for surface, entry in surfaces.items()})
+    return LayoutEdits({surface: _entry(surface, entry, known_kinds) for surface, entry in surfaces.items()}, _history(record.get("history", {})))
+
+
+def _history(found):
+    """The EditHistory of the record's `history` (P1485): {surface: {"past": rows, "future": rows}}, each row {"label", "state"} with the
+    state's parts and joins read as the entry's are. The newest HISTORY_DEPTH rows of a side stay."""
+    if not isinstance(found, dict):
+        raise LayoutRecordError("the history of .spark/layout-edits.json is no object", code=LAYOUT_RECORD_UNREADABLE)
+    stacks = {}
+    for surface, stack in found.items():
+        if not isinstance(stack, dict):
+            raise LayoutRecordError("the history of %s in .spark/layout-edits.json is no object", surface, code=LAYOUT_RECORD_UNREADABLE)
+        _refuse_unknown(stack, set(STACK_KEYS))
+        stacks[surface] = tuple(tuple(_row(surface, row) for row in _rows(surface, stack.get(key, []))) for key in STACK_KEYS)
+    return EditHistory(stacks)
+
+
+def _rows(surface, rows):
+    if not isinstance(rows, list):
+        raise LayoutRecordError("a history of %s in .spark/layout-edits.json is no list", surface, code=LAYOUT_RECORD_UNREADABLE)
+    return rows
+
+
+def _row(surface, row):
+    if not isinstance(row, dict) or set(row) != {"label", "state"}:
+        raise LayoutRecordError("a history row of %s in .spark/layout-edits.json is no object of a label and a state", surface, code=LAYOUT_RECORD_UNREADABLE)
+    label, state = row["label"], row["state"]
+    if not isinstance(label, dict) or not isinstance(state, dict) or not isinstance(state.get("parts"), list) or not isinstance(state.get("joins", []), list):
+        raise LayoutRecordError("a history row of %s in .spark/layout-edits.json holds a value of the wrong type", surface, code=LAYOUT_RECORD_UNREADABLE)
+    _refuse_unknown(label, set(LABEL_KEYS))
+    _refuse_unknown(state, {"parts", "joins"})
+    if not _label_is_typed(label):
+        raise LayoutRecordError("a history label of %s in .spark/layout-edits.json holds a value of the wrong type", surface, code=LAYOUT_RECORD_UNREADABLE)
+    held = LayoutEdits({}).with_state(surface, "", state)  # the parts and joins read as an entry's are
+    return {"label": label, "state": held.state_of(surface)}
+
+
+def _label_is_typed(label):
+    texts = all(isinstance(label.get(key, ""), str) for key in ("part", "pin", "hole"))
+    lists = all(isinstance(label.get(key, []), list) and all(isinstance(one, str) for one in label.get(key, [])) for key in ("join", "holes"))
+    return texts and lists and type(label.get("turn", 0)) is int and type(label.get("clear", True)) is bool
 
 
 def _entry(surface, entry, known_kinds):
