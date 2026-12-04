@@ -124,7 +124,7 @@ class TheSpotlightTest(unittest.TestCase):
     STEPS = {("R1", "1"): 1, ("R1", "2"): 2, ("R1", None): 2}
 
     def lit(self, layout=LAYOUT, put_in=STEPS, spotlight=True):
-        data = JsonScene(lambda hole: [hole.x, 0]).render(SURFACE, layout, Steps(), put_in, False, spotlight)
+        data = JsonScene(lambda hole: [hole.x, 0], spotlight).render(SURFACE, layout, Steps(), put_in)
         return [step.get("spotlight") for step in data["steps"]]
 
     def test_a_pin_s_step_holds_its_hole_and_its_part_and_the_first_step_holds_nothing(self):

@@ -36,7 +36,7 @@ class BreadboardJsonScene:
     """
 
     def __init__(self, maker=None, picture=None):
-        self.scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)])
+        self.scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)], spotlight=True)
         self.maker = maker or planned_layout.SCENE_MAKER
         self.picture = picture or next(renderer for renderer in planned_layout.DRAWING_RENDERERS
                                        if isinstance(renderer, svg_diagram.SvgBreadboardDiagram))
@@ -61,7 +61,7 @@ class BreadboardJsonScene:
     def render(self, layout, steps, all_holes=False, svg=False):
         surface = {"id": BREADBOARD, "kind": BREADBOARD, "record": None}
         shape = SceneLayout(layout.geometry.surface, layout.parts, layout.jumpers) if layout else None
-        data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes, spotlight=True)
+        data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
         if svg:
             scene = self.made(layout) if layout else None
             data["view_box"] = list(self.picture.view_box(scene)) if scene else None

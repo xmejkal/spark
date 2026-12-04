@@ -40,21 +40,22 @@ def part_words(part_id, record, pins):
 class JsonScene:
     """
     Renderer: one planned layout as the scene of schema 1. `render(surface, layout, steps, put_in, all_holes)` gives the
-    dict: with a layout of None (the plan stopped), `holes`, `parts` and `joins` are None. With `spotlight` (P1549, the breadboard's) each step after the first says what it is about. Only the holes a pin or a
+    dict: with a layout of None (the plan stopped), `holes`, `parts` and `joins` are None. With `spotlight` on the Renderer (P1549, the breadboard's) each step after the first says what it is about. Only the holes a pin or a
     join takes unless `all_holes`, which lists every hole and marks each hole under a body {"part": ID, "body": true}
     (P1237 L2). `point(hole)` gives a hole's [x, y]; `put_in` is {(part id, pin): the number of the step that puts it in},
     a pin of None for a step that puts in every pin of the part.
     """
 
-    def __init__(self, point):
+    def __init__(self, point, spotlight=False):
         self.point = point
+        self.spotlight = spotlight
 
-    def render(self, surface, layout, steps, put_in, all_holes=False, spotlight=False):
+    def render(self, surface, layout, steps, put_in, all_holes=False):
         data = {"schema": surface_kind.SCHEMA, "surface": surface, "surfaces": [], "holes": None, "parts": None,
                 "joins": None, "steps": [{"number": step.number, "words": step.words} for step in steps.numbered()]}
         if layout:
             data.update(self._layout(layout, put_in, all_holes))
-            if spotlight:
+            if self.spotlight:
                 self._spotlight(data)
         return data
 
