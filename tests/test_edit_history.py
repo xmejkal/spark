@@ -46,6 +46,10 @@ class TheValueTest(unittest.TestCase):
         self.assertEqual(history.counts("breadboard"),
                          {"last": "Last kept: LedRed5mm, pin A, in hole 20b.f, not turned", "undo": 1, "redo": 0})
 
+    def test_last_is_the_words_of_the_newest_row(self):
+        history = EditHistory().kept("breadboard", dict(LED, hole="1b.f"), EMPTY, state(1)).kept("breadboard", dict(LED, hole="2b.f"), state(1), state(2))
+        self.assertEqual(history.counts("breadboard")["last"], "Last kept: LedRed5mm, pin A, in hole 2b.f, not turned")
+
     def test_a_kept_edit_that_changes_nothing_is_no_row(self):
         history = EditHistory().kept("breadboard", LED, ONE, ONE)
         self.assertEqual(history, EditHistory())
