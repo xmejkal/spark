@@ -20,7 +20,10 @@ lies in a band of at most `band` wires side by side. A jumper with no such path 
 bends, drawn
 dashed; one with none at all is not drawn, and the picture's note says so. With the member `rail-crossing` of the setting
 `breadboard-track-routing` (P1559), a run along the column of a wire's rail hole may pass over the other rail's hole in it, unless a jumper ends there;
-`one-pass` never passes over a hole. The sheet's default is `rail-crossing`; `TrackJumperRouter()` alone is `one-pass`. `LaneJumperRouter` is the
+`one-pass` never passes over a hole. The member `bus-together` (P1587) is `rail-crossing` with two added costs
+(`TrackWeights.bus_together` and `power_away`, which are 0 in the other two members), given by a BusFinder that says which jumpers are one bus (the
+signal jumpers between the same two parts): a bus wire pays on a cell with no wire of its bus one pitch beside it, and a power or ground wire
+on a cell inside a bus's box. The sheet's default is `rail-crossing`; `TrackJumperRouter()` alone is `one-pass`. `LaneJumperRouter` is the
 older way (P947), one lane per jumper across, which may cross a part.
 """
 
