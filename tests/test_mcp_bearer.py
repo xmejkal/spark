@@ -2,8 +2,12 @@
 
 import asyncio
 import hmac
+import io
+import os
 import secrets
+import stat
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -12,6 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
 from spark_mcp.authenticator import AuthMiddleware, BearerToken  # noqa: E402
+from spark_mcp.token_commands import NO_TOKEN, NOT_A_TERMINAL, TokenMaker, start_refusal  # noqa: E402
+from spark_mcp.token_store import ENV_NAME, EnvironmentToken, KeychainToken, TokenStore, run_security  # noqa: E402
 
 
 def a_token():
@@ -88,6 +94,130 @@ class AuthMiddlewareTest(unittest.TestCase):
         self.assertEqual(self.reached, [])
         self.run_scope("lifespan")
         self.assertEqual(self.reached, ["lifespan"])
+
+
+class FakeKeychain:
+    """The runner of a test: a dict stands for the Keychain, and the commands it was given are kept."""
+
+    def __init__(self, held=None):
+        self.held, self.commands, self.arguments = held, [], []
+
+    def __call__(self, arguments, text=None):
+        self.arguments.append(arguments)
+        self.commands.append(text)
+        if text.startswith("find-generic-password"):
+            return (0, "%s\n" % self.held) if self.held else (44, "")
+        if text.startswith("add-generic-password"):
+            self.held = text.split(" -w ")[1].split()[0]
+        if text.startswith("delete-generic-password"):
+            self.held = None
+        return 0, ""
+
+
+class TokenStoreTest(unittest.TestCase):
+    def test_the_environment_wins_over_the_keychain_and_the_keychain_is_not_asked(self):
+        env_token, kept = a_token(), FakeKeychain(a_token())
+        store = TokenStore([EnvironmentToken({ENV_NAME: env_token}), KeychainToken(kept)])
+        self.assertEqual(store.read(), env_token)
+        self.assertEqual(kept.commands, [])
+
+    def test_without_the_variable_the_keychain_answers_and_with_neither_there_is_no_token(self):
+        kept = FakeKeychain(a_token())
+        self.assertEqual(TokenStore([EnvironmentToken({}), KeychainToken(kept)]).read(), kept.held)
+        self.assertIsNone(TokenStore([EnvironmentToken({}), KeychainToken(FakeKeychain())]).read())
+
+    def test_a_short_or_odd_token_in_either_part_is_no_token(self):
+        for bad in ("", "a" * 31, "has a space " + "a" * 40, "x" * 40 + "\x00"):
+            self.assertIsNone(EnvironmentToken({ENV_NAME: bad}).read(), repr(bad))
+            self.assertIsNone(KeychainToken(FakeKeychain(bad)).read(), repr(bad))
+
+    def test_the_keychain_gets_the_token_on_stdin_of_security_i_and_never_in_argv(self):
+        token, kept = a_token(), FakeKeychain()
+        keychain = KeychainToken(kept)
+        keychain.write(token)
+        self.assertEqual(keychain.read(), token)
+        keychain.delete()
+        self.assertIsNone(keychain.read())
+        self.assertEqual(kept.arguments, [["security", "-i"]] * 4)
+        self.assertIn(token, kept.commands[0])
+        self.assertTrue(kept.commands[0].startswith("add-generic-password -s spark-mcp -a bearer -w "))
+        self.assertTrue(kept.commands[0].rstrip().endswith("-U"))
+
+    def test_the_default_runner_passes_the_text_on_stdin_to_the_program_on_the_path(self):
+        with tempfile.TemporaryDirectory() as folder:
+            fake = os.path.join(folder, "security")
+            with open(fake, "w") as script:
+                script.write("#!/bin/sh\necho \"args: $*\"\n/bin/cat\n")
+            os.chmod(fake, os.stat(fake).st_mode | stat.S_IEXEC)
+            with mock.patch.dict(os.environ, {"PATH": folder}):
+                code, said = run_security(["security", "-i"], "find-generic-password\n")
+                self.assertEqual((code, said), (0, "args: -i\nfind-generic-password\n"))
+                self.assertEqual(run_security(["nothing-here"], "x"), (127, ""))
+
+
+class Terminal(io.StringIO):
+    def __init__(self, tty):
+        super().__init__()
+        self.tty = tty
+
+    def isatty(self):
+        return self.tty
+
+
+class TokenCommandsTest(unittest.TestCase):
+    def maker(self, environ=None, copied=0):
+        self.kept, self.copied = FakeKeychain(), []
+
+        def copier(arguments, text=None):
+            self.copied.append((arguments, text))
+            return copied, ""
+
+        return TokenMaker(KeychainToken(self.kept), environ or {}, copier)
+
+    def test_no_token_is_a_refusal_and_a_token_is_none(self):
+        self.assertEqual(start_refusal(TokenStore([EnvironmentToken({}), KeychainToken(FakeKeychain())])), NO_TOKEN)
+        self.assertIn("--make-token", NO_TOKEN)
+        self.assertIsNone(start_refusal(TokenStore([EnvironmentToken({ENV_NAME: a_token()})])))
+
+    def test_make_token_refuses_when_it_is_not_a_terminal_and_shows_and_keeps_nothing(self):
+        maker, out = self.maker(), Terminal(False)
+        self.assertEqual(maker.make(out), 2)
+        self.assertEqual(out.getvalue().strip(), NOT_A_TERMINAL)
+        self.assertEqual((self.kept.commands, self.kept.held, self.copied), ([], None, []))
+
+    def test_make_token_on_a_terminal_keeps_copies_and_shows_both_dialog_forms_once(self):
+        maker, out = self.maker(), Terminal(True)
+        self.assertEqual(maker.make(out), 0)
+        token = self.kept.held
+        self.assertTrue(len(token) >= 32)
+        self.assertEqual(self.copied, [(["pbcopy"], token)])
+        shown = out.getvalue()
+        self.assertIn("Bearer " + token, shown)
+        self.assertIn("the token alone:  " + token, shown)
+        self.assertIn("on your clipboard", shown)
+        self.assertEqual(TokenStore([KeychainToken(self.kept)]).read(), token)
+
+    def test_a_keychain_that_does_not_keep_it_shows_no_token(self):
+        out = Terminal(True)
+        maker = TokenMaker(KeychainToken(lambda arguments, text=None: (1, "")), {}, lambda arguments, text=None: (0, ""))
+        self.assertEqual(maker.make(out), 1)
+        self.assertIn("Nothing was shown", out.getvalue())
+
+    def test_a_failed_copy_is_said_and_the_set_variable_is_named(self):
+        maker, out = self.maker({ENV_NAME: a_token()}, copied=1), Terminal(True)
+        maker.make(out)
+        self.assertIn("pbcopy failed", out.getvalue())
+        self.assertIn("%s is set and wins" % ENV_NAME, out.getvalue())
+
+    def test_revoke_deletes_the_keychain_item_and_names_a_variable_that_still_serves(self):
+        maker, out = self.maker(), Terminal(False)
+        self.kept.held = a_token()
+        self.assertEqual(maker.revoke(out), 0)
+        self.assertIsNone(self.kept.held)
+        self.assertNotIn(ENV_NAME, out.getvalue())
+        maker, out = self.maker({ENV_NAME: a_token()}), Terminal(False)
+        maker.revoke(out)
+        self.assertIn("%s is still set and still serves" % ENV_NAME, out.getvalue())
 
 
 if __name__ == "__main__":
