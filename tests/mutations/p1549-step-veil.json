@@ -35,4 +35,11 @@
   "find": "round_px(hole.y)], spotlight=True)",
   "replace": "round_px(hole.y)], spotlight=False)"
  }
+ ,
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1549: Claude's text keeps each step's spotlight (test_mcp_server.SparkSideTest.test_the_steps_spotlight_goes_to_the_app_and_not_to_claude)",
+  "find": "shown[\"steps\"] = [_without_spotlight(step) for step in shown[\"steps\"]]",
+  "replace": "shown[\"steps\"] = list(shown[\"steps\"])"
+ }
 ]

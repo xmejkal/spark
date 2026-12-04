@@ -135,14 +135,20 @@ def _scene_of(data):
 
 
 def _without_svg(data):
-    """`data` without its picture, wherever `_scene_of` finds it, and without `preview` (P1504), the marks that only the App draws."""
+    """`data` without its picture, wherever `_scene_of` finds it, without `preview` (P1504), the marks that only the App draws, and without
+    each step's `spotlight` (P1549), the veil's key, which only the App reads."""
     data = {key: value for key, value in data.items() if key != PREVIEW_KEY}
     held = _scene_of(data)
     if held is None:
         return data
-    if held is data:
-        return {key: value for key, value in data.items() if key != SVG_KEY}
-    return dict(data, scene={key: value for key, value in held.items() if key != SVG_KEY})
+    shown = {key: value for key, value in held.items() if key != SVG_KEY}
+    if isinstance(shown.get("steps"), list):
+        shown["steps"] = [_without_spotlight(step) for step in shown["steps"]]
+    return shown if held is data else dict(data, scene=shown)
+
+
+def _without_spotlight(step):
+    return {key: value for key, value in step.items() if key != "spotlight"} if isinstance(step, dict) else step
 
 
 def _capped(envelope, data, operation, arguments):

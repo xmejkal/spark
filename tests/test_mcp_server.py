@@ -420,6 +420,13 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(said["data"]["tell"], structured["data"]["tell"])
         self.assertLess(len(texts[0]), len(json.dumps(structured)) // 2)
 
+    def test_the_steps_spotlight_goes_to_the_app_and_not_to_claude(self):
+        """P1549: the veil's key is the App's; Claude's text keeps each step's number and words only."""
+        texts, structured, _ = calls.result_of("edit-layout-preview", self._move())
+        self.assertTrue(any("spotlight" in step for step in structured["data"]["scene"]["steps"]))
+        said = json.loads(texts[-1])["data"]["scene"]["steps"]
+        self.assertTrue(said and all(sorted(step) == ["number", "words"] for step in said))
+
     def test_a_refused_preview_still_draws_the_plan_as_it_stands(self):
         given = self._move(part="TactileButton", pin="1.l", hole="no-such-hole.x", turn=90)
         texts, structured, is_error = calls.result_of("edit-layout-preview", given)
@@ -514,7 +521,8 @@ class SparkSideTest(ScratchStore):
         said = json.loads(text)
         self.assertIsNone(said["data"].get("svg"))
         self.assertIn("<svg", structured["data"]["svg"])
-        self.assertEqual(said["data"]["steps"], structured["data"]["steps"])
+        # P1549: Claude's steps are the App's less each step's `spotlight`, the veil's key
+        self.assertEqual(said["data"]["steps"], [{key: value for key, value in step.items() if key != "spotlight"} for step in structured["data"]["steps"]])
         self.assertLess(len(text), len(json.dumps(structured)) // 2)
         self.assertNotIn(str(self.store.name), text)
 
@@ -983,6 +991,8 @@ class RoundTripTest(ScratchStore):
         shown = result["structuredContent"]
         bare = dict(shown, data={key: value for key, value in shown["data"].items() if key != "preview"})
         bare["data"]["scene"] = {key: value for key, value in bare["data"]["scene"].items() if key != "svg"}
+        # P1549: and each step's `spotlight`, the veil's key, which only the App reads
+        bare["data"]["scene"]["steps"] = [{key: value for key, value in step.items() if key != "spotlight"} for step in bare["data"]["scene"]["steps"]]
         self.assertEqual(json.loads(result["content"][1]["text"]), bare)
 
     def test_tools_call_edit_layout_preview_keeps_the_picture_out_of_the_text_and_writes_nothing(self):

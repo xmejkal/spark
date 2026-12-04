@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-674Myr6fjUhb8ghmvDnKPd8RKJWb6oiWr/Sj6z/H2Rw='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Il1eHrfg8b0vEIJtkk6yQ+u1FRDw8oGecQD3ZxNk5Bc='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -924,7 +924,7 @@ function mount(root, scene, unsafeWords = "The picture holds a script and is not
     joins.set(n, [...joins.get(n) ?? [], g]);
   }
   const faces = collectFaces(svg.querySelectorAll("g[data-face]"));
-  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "" };
+  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children) };
 }
 function show(mounted, scene, n) {
   const parts = new Set(partsAt(scene, n));
@@ -1086,8 +1086,12 @@ var VEIL = "#0B0C0E";
 var VEIL_OPACITY = "0.25";
 var HOLE_RADIUS = 5;
 var RING2 = "#0F766E";
-function veilMarks(spotlight, holes, viewBox) {
-  const [x, y, width, height] = viewBox.split(" ");
+function plateOf(order, whole) {
+  const plate = Array.from(order).find((e) => e.localName === "rect" && e.getAttribute("rx") !== null);
+  return plate ? ["x", "y", "width", "height"].map((k) => plate.getAttribute(k) ?? "0") : whole.split(" ");
+}
+function veilMarks(spotlight, holes, plate) {
+  const [x, y, width, height] = plate;
   const at = new Map(holes.map((hole) => [hole.name, hole.at]));
   const rings = spotlight.holes.flatMap((name) => {
     const point = at.get(name);
@@ -1095,25 +1099,32 @@ function veilMarks(spotlight, holes, viewBox) {
       return [];
     return [{ name: "circle", attrs: { cx: String(point[0]), cy: String(point[1]), r: String(HOLE_RADIUS), fill: "none", stroke: RING2, "stroke-width": "1.5" } }];
   });
-  const veil = { name: "rect", attrs: { x, y, width, height, rx: "4.3", fill: VEIL, "fill-opacity": VEIL_OPACITY } };
-  return { name: "g", attrs: { class: "step-veil" }, children: [veil, ...rings] };
+  const rect = { name: "rect", attrs: { x, y, width, height, rx: "4.3", fill: VEIL, "fill-opacity": VEIL_OPACITY } };
+  return { veil: { name: "g", attrs: { class: "step-veil" }, children: [rect] }, rings: { name: "g", attrs: { class: "step-rings" }, children: rings } };
 }
 function drawVeil(mounted, holes, spotlight, step, unsafeWords) {
-  mounted.svg.querySelector(".step-veil")?.remove();
-  if (!spotlight)
-    return;
-  const mark = veilMarks(spotlight, holes ?? [], mounted.whole);
-  if (unsafeIn(asNode(mark)))
-    throw new SceneError(unsafeWords);
-  const group = build(mounted.svg.ownerDocument, mark, unsafeWords);
-  group.setAttribute("aria-hidden", "true");
-  group.style.pointerEvents = "none";
-  mounted.svg.appendChild(group);
-  for (const id of spotlight.parts)
-    for (const g of mounted.parts.get(id) ?? [])
-      mounted.svg.appendChild(g);
-  for (const g of mounted.joins.get(step) ?? [])
-    mounted.svg.appendChild(g);
+  const svg = mounted.svg;
+  const kids = Array.from(svg.children);
+  for (const old of kids)
+    if (["step-veil", "step-rings"].includes(old.getAttribute("class") ?? ""))
+      old.remove();
+  const marks = kids.find((c) => c.getAttribute("class") === "preview-marks") ?? null;
+  const top = [];
+  if (spotlight) {
+    const { veil, rings } = veilMarks(spotlight, holes ?? [], plateOf(mounted.order, mounted.whole));
+    const made = [veil, rings].map((mark) => {
+      if (unsafeIn(asNode(mark)))
+        throw new SceneError(unsafeWords);
+      const group = build(svg.ownerDocument, mark, unsafeWords);
+      group.setAttribute("aria-hidden", "true");
+      group.style.pointerEvents = "none";
+      return group;
+    });
+    const raised = [...spotlight.parts.flatMap((id) => mounted.parts.get(id) ?? []), ...mounted.joins.get(step) ?? []].filter((g) => g.parentNode === svg);
+    top.push(made[0], ...raised, made[1]);
+  }
+  for (const child of [...mounted.order, ...top])
+    svg.insertBefore(child, marks);
 }
 
 // src/words_box.ts

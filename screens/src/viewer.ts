@@ -10,6 +10,7 @@ export interface Mounted {
   joins: Map<number, SVGGElement[]>;
   faces: Map<string, Face>; // a perfboard's face groups by name, each with its own box; empty when the scene has none
   whole: string; // the SVG's own viewBox as mount set it: both faces
+  order: Element[]; // the svg's children as mount left them (P1549): the veil puts them back before it raises a group
 }
 
 // What unsafeIn reads of an element: tests pass plain objects.
@@ -72,7 +73,7 @@ export function mount(root: HTMLElement, scene: Scene, unsafeWords = "The pictur
     joins.set(n, [...(joins.get(n) ?? []), g]);
   }
   const faces = collectFaces(svg.querySelectorAll<SVGGElement>("g[data-face]"));
-  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "" };
+  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children) };
 }
 
 // The record of a part by its partId or of a join by its step, as Python wrote it; null when the scene has none. A part's name is
