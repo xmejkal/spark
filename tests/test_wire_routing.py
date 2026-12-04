@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import board_marks, breadboard_scene, drawing, label_measure, sheet, svg_diagram, wire_pills, wire_routing  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
+from spark.layout.surface import Hole  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
 #: The walk's fixture and those of the golden sheets with a picture (the rebuild's runs as its golden only), and the
@@ -675,6 +676,101 @@ class TheRailCrossingTest(unittest.TestCase):
     def test_open_refuses_a_rail_hole_when_the_goal_is_no_rail_hole(self):
         routing, over, search = self.open_cell()
         self.assertFalse(routing._open(over, VERTICAL, search._replace(goal=search.start)))
+
+
+def _part(part_id, *holes):
+    """A PlacedPart with the given terminal holes, one pin each."""
+    return drawing.PlacedPart(part_id, "t", {}, 0, 0, 0, {"p%d" % number: hole for number, hole in enumerate(holes)}, None)
+
+
+def _hole(group, name=None):
+    return Hole(name or group + ".x", 0, 0, group, 1)
+
+
+def _wire(step, one, other, role="signal"):
+    return drawing.Jumper(_hole(one), _hole(other), step, role=role)
+
+
+class FakeLayout:
+    """The two things a BusFinder reads of a layout: its parts and its jumpers."""
+
+    def __init__(self, parts, jumpers):
+        self.parts, self.jumpers = parts, jumpers
+
+
+class TheBusFinderTest(unittest.TestCase):
+    """P1587: which jumpers are one bus (`BusFinder`). A bus on the board is the signal jumpers between the same two parts,
+    two or more; it is not the records' `bus` (spi, i2c, i2s)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.routed = {fixture: routed(fixture) for fixture in ("epaper", "walk-c6", "button-light", "wake-button")}
+
+    def test_the_base_finds_none_the_null_object_of_one_pass_and_rail_crossing(self):
+        layout, _, _ = self.routed["epaper"]
+        self.assertEqual(wire_routing.BusFinder().buses_of(layout), {})
+
+    def test_the_epaper_s_six_signal_wires_between_the_board_and_the_module_are_one_bus(self):
+        layout, _, _ = self.routed["epaper"]
+        found = wire_routing.SamePartsBusFinder().buses_of(layout)
+        self.assertEqual(sorted(found), [5, 6, 7, 8, 11, 12])
+        self.assertEqual(len(set(found.values())), 1)
+
+    def test_the_walk_s_six_signal_wires_are_one_bus_too(self):
+        layout, _, _ = self.routed["walk-c6"]
+        self.assertEqual(sorted(wire_routing.SamePartsBusFinder().buses_of(layout)), [6, 7, 10, 11, 12, 13])
+
+    def test_a_project_with_no_two_wires_between_two_parts_has_no_bus(self):
+        for fixture in ("button-light", "wake-button"):
+            with self.subTest(fixture):
+                self.assertEqual(wire_routing.SamePartsBusFinder().buses_of(self.routed[fixture][0]), {})
+
+    def test_a_lone_signal_wire_is_no_bus(self):
+        parts = [_part("a", _hole("1b")), _part("b", _hole("2b"))]
+        self.assertEqual(wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, [_wire(1, "1b", "2b")])), {})
+
+    def test_two_signal_wires_between_two_parts_are_one_bus(self):
+        parts = [_part("a", _hole("1b"), _hole("3b")), _part("b", _hole("2b"), _hole("4b"))]
+        found = wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, [_wire(1, "1b", "2b"), _wire(2, "3b", "4b")]))
+        self.assertEqual(sorted(found), [1, 2])
+        self.assertEqual(found[1], found[2])
+
+    def test_wires_between_two_other_pairs_of_parts_are_two_buses(self):
+        parts = [_part("a", _hole("1b"), _hole("3b")), _part("b", _hole("2b"), _hole("4b")),
+                 _part("c", _hole("5b"), _hole("7b")), _part("d", _hole("6b"), _hole("8b"))]
+        jumpers = [_wire(1, "1b", "2b"), _wire(2, "3b", "4b"), _wire(3, "5b", "6b"), _wire(4, "7b", "8b")]
+        found = wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, jumpers))
+        self.assertEqual((found[1] == found[2], found[3] == found[4], found[1] == found[3]), (True, True, False))
+
+    def test_a_power_wire_and_a_ground_wire_are_no_bus(self):
+        parts = [_part("a", _hole("1b"), _hole("3b")), _part("b", _hole("2b"), _hole("4b"))]
+        for role in ("power", "ground"):
+            with self.subTest(role):
+                jumpers = [_wire(1, "1b", "2b"), _wire(2, "3b", "4b", role=role)]
+                self.assertEqual(wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, jumpers)), {})
+
+    def test_a_wire_of_role_unknown_never_joins_a_bus(self):
+        parts = [_part("a", _hole("1b"), _hole("3b")), _part("b", _hole("2b"), _hole("4b"))]
+        jumpers = [_wire(1, "1b", "2b"), _wire(2, "3b", "4b", role="unknown")]
+        self.assertEqual(wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, jumpers)), {})
+
+    def test_a_wire_to_a_rail_is_no_bus(self):
+        parts = [_part("a", _hole("1b"), _hole("3b")), _part("b", _hole("2b"))]
+        jumpers = [_wire(1, "1b", "2b"), _wire(2, "3b", "bp")]
+        self.assertEqual(wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, jumpers)), {})
+
+    def test_a_wire_inside_one_part_is_no_bus(self):
+        parts = [_part("a", _hole("1b"), _hole("2b"), _hole("3b"), _hole("4b"))]
+        jumpers = [_wire(1, "1b", "2b"), _wire(2, "3b", "4b")]
+        self.assertEqual(wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, jumpers)), {})
+
+    def test_a_pull_up_resistor_that_shares_a_module_s_row_leaves_the_bus(self):
+        # today's rule: the row holds the pins of two parts (the module's and the resistor's), so its wire joins no bus
+        parts = [_part("a", _hole("1b"), _hole("3b"), _hole("5b")), _part("b", _hole("2b"), _hole("4b")),
+                 _part("R1", _hole("5b", "5b.y"), _hole("9b"))]
+        jumpers = [_wire(1, "1b", "2b"), _wire(2, "3b", "4b"), _wire(3, "5b", "4b")]
+        found = wire_routing.SamePartsBusFinder().buses_of(FakeLayout(parts, jumpers))
+        self.assertEqual(sorted(found), [1, 2])
 
 
 if __name__ == "__main__":

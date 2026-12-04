@@ -29,6 +29,7 @@ import math
 
 from spark.breadboard.pixels import round_px
 from spark.breadboard.spacing import BodyBox
+from spark.breadboard.wiring_steps import POWER, GROUND, SIGNAL
 from spark.layout.grid_search import GridSearch, SearchRules
 
 #: Value: one jumper's drawn way, its points in px from its first hole to its other (rounded once), the number of its
@@ -218,6 +219,38 @@ def is_beside_an_end(piece, end, clearance=TrackWeights().end_clearance_px):
     length = (x2 - x1) ** 2 + (y2 - y1) ** 2
     share = min(1, max(0, ((end[0] - x1) * (x2 - x1) + (end[1] - y1) * (y2 - y1)) / length)) if length else 0
     return math.dist((x1 + share * (x2 - x1), y1 + share * (y2 - y1)), end) < clearance
+
+
+class BusFinder:
+    """
+    Strategy (P1587): which jumpers of a layout are one bus, `buses_of(layout)` gives {step: its bus} for each jumper that
+    is in one, the bus a hashable key. The base finds none, the Null Object of `one-pass` and `rail-crossing`. A bus on the
+    board is not the records' `bus` (spi, i2c, i2s): see `SamePartsBusFinder`.
+    """
+
+    def buses_of(self, layout):
+        return {}
+
+
+class SamePartsBusFinder(BusFinder):
+    """
+    Strategy: the signal jumpers that join the same two parts are one bus, two or more of them, the key the sorted pair
+    of the parts' ids. A jumper's end counts for a part when its hole's group holds pins of that one part only, so a wire
+    to a rail (no part), a wire inside one part and a wire to a row that a second part also holds (a pull-up resistor's
+    row, as today's rule gives) are in no bus. Only a jumper of role SIGNAL is in one: power, ground and unknown are not.
+    """
+
+    def buses_of(self, layout):
+        owners = {}
+        for part in layout.parts:
+            for hole in part.holes.values():
+                owners.setdefault(hole.group, set()).add(part.id)
+        pairs = {}
+        for jumper in layout.jumpers:
+            parts = [owners.get(hole.group, ()) for hole in jumper.holes]
+            if jumper.role == SIGNAL and all(len(one) == 1 for one in parts) and parts[0] != parts[1]:
+                pairs.setdefault(tuple(sorted(next(iter(one)) for one in parts)), []).append(jumper.step)
+        return {step: pair for pair, steps in pairs.items() if len(steps) >= 2 for step in steps}
 
 
 class TrackJumperRouter(JumperRouter):
