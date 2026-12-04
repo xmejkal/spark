@@ -121,9 +121,13 @@ _JOIN_EDIT = {"type": "object", "required": ["ends", "holes", "kept"], "properti
     "ends": {"type": "array", "items": _STRING, "minItems": 1, "maxItems": 2}, "holes": {"type": "array", "items": _STRING},
     "kept": {"type": ["boolean", "null"]}}}
 
+#: The history block (P1485): the words of the last kept edit (null with none) and how many edits an undo and a redo hold.
+_HISTORY = {"type": "object", "required": ["last", "undo", "redo"],
+            "properties": {"last": {"type": ["string", "null"]}, "undo": {"type": "integer"}, "redo": {"type": "integer"}}}
+
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
 #: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`. `edits` came
-#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, and a part's optional `words` with P1483, so the schema stays 1.
+#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, and a part's optional `words` with P1483, and `history` with P1485, so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
     "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps", "edits", "join_edits"],
@@ -138,6 +142,7 @@ SCENE_SCHEMA = {
         "steps": {"type": "array", "items": _STEP},
         "edits": {"type": "array", "items": _EDIT},
         "join_edits": {"type": "array", "items": _JOIN_EDIT},
+        "history": _HISTORY,
         "view_box": dict(_NUMBERS, type=["array", "null"], minItems=4, maxItems=4),
         "svg": {"type": ["string", "null"]},
     },

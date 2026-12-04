@@ -39,8 +39,10 @@ class EditHistory:
 
     @staticmethod
     def label_of(edit):
-        """The label of edit-layout's `edit`: its keys but the surface, with None and a false `clear` left out."""
-        return {key: edit[key] for key in LABEL_KEYS if edit.get(key) is not None and edit.get(key) is not False}
+        """The label of edit-layout's `edit`: the keys of its form (a put-back's part or join and `clear`, a join move's join and holes, a
+        part move's part, pin, hole and turn), none that is None."""
+        keys = ("part", "join", "clear") if edit.get("clear") else ("join", "holes") if edit.get("join") else ("part", "pin", "hole", "turn")
+        return {key: edit[key] for key in keys if edit.get(key) is not None}
 
     @staticmethod
     def words_of(label):

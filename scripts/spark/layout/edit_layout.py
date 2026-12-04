@@ -23,6 +23,7 @@ from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.footprint import TURNS
 from spark.layout.layout_codes import HOLE_UNKNOWN, NO_KEPT_EDIT, join_subject, turn_words
+from spark.layout.edit_history import EditHistory
 from spark.layout.layout_edits import RECORD_FILE, JoinEdit, PartEdit
 from spark.layout.move_preview import MovePreview, join_keys
 from spark.layout import show_layout
@@ -198,7 +199,7 @@ layout.py show."""
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
-    data_keys = ("scene", "edit", "changed", "tell", "written", "ways_compared", "preview")
+    data_keys = ("scene", "edit", "changed", "tell", "written", "ways_compared", "preview", "history")
     privacy_for = staticmethod(paths_privacy)
 
     def __init__(self, kind_for=None):
@@ -230,7 +231,9 @@ layout.py show."""
         refusal = None if clear else why_not_standing(kind, subject, before, after, joins)
         if refusal is not None and refusal.code == HOLE_UNKNOWN and not edit["join"]:
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
-        return self._answer(project, edit, (proposal, before, after, chosen, kind, view.svg), refusal, dry_run)
+        kept = proposal.with_history(edits.history.kept(edit["surface"], EditHistory.label_of(edit), edits.state_of(edit["surface"]),
+                                                        proposal.state_of(edit["surface"])))  # P1485: a write pushes this row, the redo side dropped
+        return self._answer(project, edit, (kept, before, after, chosen, kind, view.svg), refusal, dry_run)
 
     @staticmethod
     def _refuse_a_bad_mix(edit):
@@ -278,16 +281,18 @@ layout.py show."""
         stands = refusal is None
         if stands and not dry_run:
             save(project, proposal)
+            after[1]["history"] = proposal.history.counts(edit["surface"])  # the file's, as this write leaves it
         if not stands:
             data = {"scene": before[1], "edit": edit, "changed": {"parts": [], "joins": []}, "tell": None, "written": False,
-                    "ways_compared": False, "preview": None}
+                    "ways_compared": False, "preview": None, "history": before[1]["history"]}
             return OperationResult(data, [refusal], headline=Headline(REFUSED_EDIT_HEADLINE, Headline.of_status(PROBLEMS),
                                                                       blocker=refusal.code))
         tell = tell_of(edit, not dry_run)
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if svg else ({}, {})
         changed = changed_between(before[1], after[1], ways)
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run, "ways_compared": svg,
-                "preview": MovePreview(edit, not dry_run).of(before[1], after[1], changed, ways, tell)}  # None with no picture
+                "preview": MovePreview(edit, not dry_run).of(before[1], after[1], changed, ways, tell),  # None with no picture
+                "history": after[1]["history"]}
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))
