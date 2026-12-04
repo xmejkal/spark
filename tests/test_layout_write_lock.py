@@ -9,11 +9,15 @@ Operation's read and its save.
 """
 
 import contextlib
+import fcntl
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -65,7 +69,7 @@ class TheSaveTest(unittest.TestCase):
         self.assertEqual(refused.exception.code, LAYOUT_RECORD_CHANGED)
         self.assertEqual(text_of(project), kept)
         self.assertEqual(sorted(record(project)["surfaces"]), ["perf"])
-        self.assertEqual(sorted(found.name for found in (project / ".spark").iterdir()), ["layout-edits.json"])
+        self.assertEqual(sorted(found.name for found in (project / ".spark").iterdir()), ["layout-edits.json", "layout-edits.lock"])  # the lock file stays
 
     def test_a_save_that_read_after_the_other_save_is_kept(self):
         project = copied()
@@ -93,6 +97,47 @@ class TheSaveTest(unittest.TestCase):
     def test_add_surface_and_undo_reach_the_one_save(self):
         self.assertIs(add_surface.save, edit_layout.save)
         self.assertIs(undo_redo.save, edit_layout.save)
+
+
+class TheLockTest(unittest.TestCase):
+    def test_two_saves_released_together_give_one_written_and_one_refused_every_time(self):
+        for attempt in range(50):
+            project = copied()
+            if attempt % 2:
+                edit_layout.save(project, read_edits(project).with_surface("first", "perfboard", "x"))
+            reads, gate, answers = [read_edits(project), read_edits(project)], threading.Barrier(2), []
+
+            def save_one(edits, surface):
+                gate.wait()
+                try:
+                    edit_layout.save(project, edits.with_surface(surface, "perfboard", "y"))
+                    answers.append("written")
+                except LayoutRecordError as refused:
+                    answers.append(refused.code)
+
+            threads = [threading.Thread(target=save_one, args=(reads[0], "a")), threading.Thread(target=save_one, args=(reads[1], "b"))]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+            self.assertEqual(sorted(answers), ["layout_record_changed", "written"], attempt)
+            self.assertEqual(len([one for one in record(project)["surfaces"] if one in ("a", "b")]), 1)
+
+    def test_a_run_that_holds_the_lock_blocks_the_other_save(self):
+        project = copied()
+        edits = read_edits(project)
+        (project / ".spark").mkdir(exist_ok=True)
+        done = threading.Event()
+        with open(project / ".spark" / "layout-edits.lock", "a") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            thread = threading.Thread(target=lambda: (edit_layout.save(project, edits.with_surface("a", "perfboard", "x")), done.set()))
+            thread.start()
+            time.sleep(0.3)
+            self.assertFalse(done.is_set())
+            self.assertFalse((project / ".spark" / "layout-edits.json").exists())
+        thread.join(10)
+        self.assertTrue(done.is_set())
+        self.assertEqual(sorted(record(project)["surfaces"]), ["a"])
 
 
 class TheOperationsTest(unittest.TestCase):
@@ -134,3 +179,15 @@ class AWriteHasAPartOfItsOwnTest(unittest.TestCase):
             store.write_file(target, "second\n")
             self.assertEqual((target.read_text(), live.read_text()), ("second\n", "first, half"))
         live.unlink()
+
+
+class ADeadWritersPartIsRemovedTest(unittest.TestCase):
+    def test_a_write_removes_the_parts_of_dead_processes_and_keeps_a_live_one(self):
+        folder = Path(tempfile.mkdtemp())
+        target = folder / "record.json"
+        ended = subprocess.run([sys.executable, "-c", "import os; print(os.getpid())"], capture_output=True, text=True).stdout.strip()
+        dead, live, other = folder / ("record.json.%s.0123abcd.part" % ended), part_of(target), folder / ("other.json.%s.0123abcd.part" % ended)
+        for left in (dead, live, other):
+            left.write_text("half of a write")
+        store.write_file(target, "new\n")
+        self.assertEqual((dead.exists(), live.exists(), other.exists(), target.read_text()), (False, True, True, "new\n"))

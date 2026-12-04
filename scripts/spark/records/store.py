@@ -25,7 +25,7 @@ import urllib.parse
 from pathlib import Path
 
 from spark.records import records_codes
-from spark.records.part_name import PART_SUFFIX, part_of
+from spark.records.part_name import PART_SUFFIX, clear_dead_parts, part_of
 from spark.core import outcomes
 from spark.core.errors import CodedMessageError
 from spark.core.text_guards import CONTROL
@@ -167,7 +167,7 @@ class StoreError(CodedMessageError):
     """Error: a store spark cannot read, or a write it will not make. The message is the whole sentence; its values are flattened (P444), and its `code` is records_codes'."""
 
 
-#: What a write says when its `.part` is taken by a link, a folder or a FIFO, or made again by another run (P1054).
+#: What a write says when its `.part` is taken by a link, a folder or a FIFO, or made again by another run (P1054). The second still happens to `keep`, whose `.part` has the fixed name.
 PART_IN_THE_WAY = "%s is in the way: spark makes a new file there before the file takes its name, and never writes through a link, a folder or a FIFO — delete it if it is not yours"
 PART_BEING_WRITTEN = "%s is being written by another run: run it again once that one is done"
 
@@ -227,13 +227,14 @@ def write_file(path, text, private=False):
 def replace_file(path, text, private=False):
     """
     Write `path` whole, whatever it holds now (P1035 PR 2): `text` goes to `.part`, which is renamed over it, so a write
-    that fails halfway leaves the old file whole and no `.part` behind. A link or a FIFO at `path` is replaced by the file,
+    that fails halfway leaves the old file whole and no `.part` behind (a killed one leaves its own, removed by the next write). A link or a FIFO at `path` is replaced by the file,
     never written through. Its `.part` is its own (`part_of`, P1608) and made new (P1054); a link, a folder or a FIFO at the old fixed `.part`
-    is PartTakenError, a file a killed older write left there is removed, and a private one is 0600 before it holds a byte. `write_file` calls it once the bytes
+    is PartTakenError, a file a killed older write left there is removed, as is any `.part` of a dead process (`clear_dead_parts`), and a private one is 0600 before it holds a byte. `write_file` calls it once the bytes
     differ; the page calls it directly, so an old page that is not UTF-8 never stops its write.
     """
     path = Path(path)
     _clear_part(path.with_name(path.name + PART_SUFFIX))  # the fixed name no write uses now: a link, a folder or a FIFO there is refused, what a killed older write left is removed
+    clear_dead_parts(path)
     part = part_of(path)
     descriptor = _new_part(part, 0o600 if private else 0o666)  # before the try: a `.part` it refused is never removed
     try:
