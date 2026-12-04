@@ -44,8 +44,8 @@ export function fitWords(doc: Document, words: HTMLElement, scene: Scene): void 
 }
 
 // What a host gives the walk: a sink that hears each pick, and the way Tell Claude sends a message. The dev page has no host, so
-// it gives none: no pick is told, and the Tell Claude button hides. `runner` runs an Operation of spark (P1575); no button reads it
-// until P1577, and where it is not available() a button falls back to Tell Claude, which needs no server tool.
+// it gives none: no pick is told, and the Tell Claude button hides. `runner` runs an Operation of spark (P1575); the kept-board toggle (P1592) reads it,
+// and P1577's buttons will; where it is not available() a button falls back to Tell Claude, which needs no server tool.
 export interface Host {
   sink?: ContextSink;
   send?: (text: string) => Promise<boolean>;
