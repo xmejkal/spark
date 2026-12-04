@@ -1,0 +1,128 @@
+[
+ {
+  "file": "scripts/spark/layout/scene_fingerprint.py",
+  "name": "P1579: the fingerprint leaves out the layout record (test_show_layout TheFingerprintTest record test)",
+  "find": "        names = (layout_edits.RECORD_FILE.as_posix(), *kind.input_files(surface))",
+  "replace": "        names = tuple(kind.input_files(surface))"
+ },
+ {
+  "file": "scripts/spark/layout/scene_fingerprint.py",
+  "name": "P1579: the fingerprint leaves out the kind's input files (test_show_layout TheFingerprintTest file test)",
+  "find": "        names = (layout_edits.RECORD_FILE.as_posix(), *kind.input_files(surface))",
+  "replace": "        names = (layout_edits.RECORD_FILE.as_posix(),)"
+ },
+ {
+  "file": "scripts/spark/layout/scene_fingerprint.py",
+  "name": "P1579: the fingerprint leaves out the holes and the picture of the view (test_show_layout TheFingerprintTest view test)",
+  "find": "\"view\": [view.surface, view.all_holes, view.svg]",
+  "replace": "\"view\": [view.surface]"
+ },
+ {
+  "file": "scripts/spark/layout/scene_fingerprint.py",
+  "name": "P1579: a setting at its default counts as a chosen one (test_show_layout TheFingerprintTest setting test)",
+  "find": "if chosen.get(one.name) not in (None, one.default)}",
+  "replace": "if chosen.get(one.name) is not None}"
+ },
+ {
+  "file": "scripts/spark/layout/scene_fingerprint.py",
+  "name": "P1579: a file that cannot be read stops the run instead of giving no fingerprint (test_show_layout TheFingerprintTest OSError test)",
+  "find": "        except OSError:\n            return None",
+  "replace": "        except OSError:\n            raise"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P1579: any --seen is current, with no compare (test_show_layout TheSeenFingerprintTest older-fingerprint test)",
+  "find": "if fingerprint and values.get(\"seen\") == fingerprint:",
+  "replace": "if fingerprint and values.get(\"seen\"):"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P1579: a current answer still plans (test_show_layout TheSeenFingerprintTest no-plan test)",
+  "find": "            if fingerprint and values.get(\"seen\") == fingerprint:",
+  "replace": "            kind.plan(project, kind.read(project, ref), edits)\n            if fingerprint and values.get(\"seen\") == fingerprint:"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P1579: an answer with a finding carries a fingerprint (test_show_layout TheFingerprintTest finding test)",
+  "find": "if fingerprint and not findings else {}",
+  "replace": "if fingerprint else {}"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P1579: the history is the default surface's, not the shown one's (test_show_layout TheFingerprintTest history test)",
+  "find": "edits.history.counts(surface)}",
+  "replace": "edits.history.counts(kind_for_module.DEFAULT_SURFACE)}"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1579: seen is listed to Claude (test_mcp_server seen-is-hidden test)",
+  "find": "return super().hidden(operation) | {SVG_KEY, SEEN_KEY}",
+  "replace": "return super().hidden(operation) | {SVG_KEY}"
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1579: the plan's inputs leave out requirements.json (test_show_layout TheFilesOfTheRealKindsTest)",
+  "find": "    \"requirements.json\",\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1579: the plan's inputs leave out circuit.json (test_show_layout TheFilesOfTheRealKindsTest)",
+  "find": "    built_circuit.CIRCUIT.as_posix(),\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1579: the plan's inputs leave out built-from.json (test_show_layout TheFilesOfTheRealKindsTest)",
+  "find": "    built_circuit.BUILT_FROM.as_posix(),\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1579: the plan's inputs leave out breadboard.json, the Wokwi diagram whose moves the plan keeps (test_show_layout TheFilesOfTheRealKindsTest)",
+  "find": "    EDITABLE_DRAWING.FILE_NAME,\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1579: the plan's inputs leave out wiring-record.json (test_show_layout TheFilesOfTheRealKindsTest)",
+  "find": "    bench_changes.WiringLog.FILE_NAME,\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1579: the plan's inputs leave out the project's parts folder (test_show_layout TheFilesOfTheRealKindsTest)",
+  "find": "    \"parts\",\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1579: the plan's inputs leave out the project's boards folder (test_show_layout TheFilesOfTheRealKindsTest)",
+  "find": "    \"boards\",\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1579: the plan's inputs leave out spark's library of parts (test_show_layout TheFilesOfTheRealKindsTest)",
+  "find": "    \"spark:parts\",\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1579: the plan's inputs leave out spark's library of boards (test_show_layout TheFilesOfTheRealKindsTest)",
+  "find": "    \"spark:boards\",\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1579: the plan's inputs leave out the store's shelf (test_show_layout TheFilesOfTheRealKindsTest)",
+  "find": "    \"store:\" + store.PLACES[\"shelf\"],\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/layout/scene_fingerprint.py",
+  "name": "P1579: the fingerprint leaves out the kind's name (test_show_layout TheFingerprintTest another-kind test)",
+  "find": "\"kind\": kind.name, ",
+  "replace": ""
+ }
+]

@@ -57,8 +57,14 @@ JOIN_EDIT_CODES = (JOIN_NOT_IN_PLAN, JOIN_OFF_GROUP, JOIN_EDIT_NOT_KEPT)
 NO_ROOM_FIX = "pick another place for %s: the board has no room with it kept there"
 #: What a rebuild or show-layout says of a layout edit it did not keep, filled with the reason's fix.
 EDIT_NOT_KEPT_MESSAGE = "your layout edit is not kept, so spark placed it: %s"
+#: undo-layout-edit and redo-layout-edit find no row (P1485), problems: nothing is written, and the answer's history says so.
+NOTHING_TO_UNDO = Code("nothing_to_undo", "the surface has no kept edit left to undo", "nothing to undo on %(surface)s: keep an edit first with edit-layout")
+NOTHING_TO_REDO = Code("nothing_to_redo", "the surface has no undone edit left to redo",
+                       "nothing to redo on %(surface)s: an undo comes before a redo, and a new edit drops what was undone")
 EDIT_CODES = (PART_NOT_IN_PLAN, PIN_UNKNOWN, HOLE_UNKNOWN, NO_KEPT_EDIT, LAYOUT_RECORD_UNREADABLE, LAYOUT_RECORD_NEWER,
               LAYOUT_RECORD_KEY_UNKNOWN)
+#: undo-layout-edit and redo-layout-edit's two codes (P1485), a tuple of their own, as ADD_CODES is.
+HISTORY_CODES = (NOTHING_TO_UNDO, NOTHING_TO_REDO)
 #: add-surface's refusals (P1500): a record that no surface kind takes for a board of its own, could-not-run, and a surface id
 #: that another entry or another kind's name holds, a problem. Each fix is a template its site fills.
 RECORD_NOT_A_SURFACE = Code("record_not_a_surface", "the record is no board of holes that spark can add as a surface",
@@ -67,7 +73,7 @@ SURFACE_TAKEN = Code("surface_taken", "the surface id is held by another surface
                      "give --surface another id: %s holds another surface")
 ADD_CODES = (RECORD_NOT_A_SURFACE, SURFACE_TAKEN)
 #: Each Code of the layout area and the one sentence that says what it means (PLANNER_FAULT's is in drawing.CODES).
-CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + JOIN_EDIT_CODES + ADD_CODES}
+CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + JOIN_EDIT_CODES + ADD_CODES + HISTORY_CODES}
 
 #: A part's turn in words, for show-layout's text view and an edit's tell.
 TURNED, NOT_TURNED = "turned %d", "not turned"
@@ -81,10 +87,45 @@ KEEP_JOIN_TELL, KEPT_JOIN_TELL = "Keep the join %s in holes %s on %s.", "I kept 
 BACK_JOIN_TELL, BACK_JOIN_DONE_TELL = "Put the join %s back in spark's place on %s.", "I put the join %s back in spark's place on %s."
 #: The second sentence of a tell (P1496), when the edit moves more than its own part or join: a dry run's and a write's.
 ALSO_MOVES, ALSO_MOVED = "It also moves %s.", "It also moved %s."
+#: What an edit is called in the history (P1485): the words of a kept edit's label, ids and holes only, each through `printable`; the
+#: history block's `last`, and the sentence each of undo-layout-edit and redo-layout-edit tells, a dry run's and a write's.
+LABEL_PART, LABEL_JOIN = "%s, pin %s, in hole %s, %s", "the join %s in holes %s"
+LABEL_BACK, LABEL_BACK_JOIN, LABEL_ALL_BACK = "%s put back in spark's place", "the join %s put back in spark's place", "every part and join put back in spark's place"
+LAST_WORDS = "Last kept: %s"
+UNDO_TELL, UNDONE_TELL = "Undo the kept edit on %s: %s.", "I undid the kept edit on %s: %s."
+REDO_TELL, REDONE_TELL = "Redo the edit on %s: %s.", "I redid the edit on %s: %s."
+#: The why of a dry run's next step (the write), the why of the next after a write, and the status lines of undo-layout-edit and redo-layout-edit.
+UNDO_WHY, REDO_WHY = "undo this kept layout edit in .spark/layout-edits.json", "redo this layout edit in .spark/layout-edits.json"
+UNDO_SHOW_WHY = "draw the layout as the step leaves it: show-layout reads the layout record"
+UNDO_STANDS_HEADLINE = "the undo stands: the next line writes it to .spark/layout-edits.json"
+UNDONE_HEADLINE = "the edit is undone in .spark/layout-edits.json: show-layout draws it now"
+REDO_STANDS_HEADLINE = "the redo stands: the next line writes it to .spark/layout-edits.json"
+REDONE_HEADLINE = "the edit is redone in .spark/layout-edits.json: show-layout draws it now"
+NOTHING_UNDO_HEADLINE, NOTHING_REDO_HEADLINE = "nothing is undone: no kept edit is left to undo", "nothing is redone: no undone edit is left to redo"
+REFUSED_UNDO_HEADLINE, REFUSED_REDO_HEADLINE = ("nothing is undone: the place check refuses the earlier layout",
+                                               "nothing is redone: the place check refuses the later layout")
 #: How a join is named in a finding, a record and a tell: its ends, joined by this (the scene's `ends`).
 JOIN_ENDS_SEPARATOR = " to "
 #: The why of a dry run's next step, the write; the note of a write; the fix of a move that moves another kept part.
 KEEP_WHY = "keep this layout edit in .spark/layout-edits.json"
+#: The viewer's strip over a move it draws on the finished board (P1504): a dry run's, whose move is kept by nobody yet, and a write's. The tags
+#: it puts by a mark: what the person asked for, what spark moved to make it fit (a part, a join by its holes, a join by its way alone), and a put-back.
+PREVIEW_STRIP, PREVIEW_KEPT, PREVIEW_CLEARED = "Preview: nothing is kept yet.", "Kept. This move is now the layout.", "Put back. This is now the layout."
+PREVIEW_MOVED, PREVIEW_REPLANNED, PREVIEW_REWIRED, PREVIEW_REROUTED, PREVIEW_PUT_BACK = (
+    "moved", "moved to fit", "rewired", "re-routed", "put back")
+#: The sentence that follows the strip's word, for the person (P1593), one template of each by tense: [0] a dry run's, [1] a kept move's. Python writes
+#: it from the edit and the tagged parts and joins; edit-layout's `tell` is for Claude and stays out of the strip. `%s` is a part, a join
+#: or a list of names; a count of joins picks the singular or the plural.
+PREVIEW_PART_MOVE = ("%s moves to %s%s.", "%s moved to %s%s.")
+PREVIEW_PIN, PREVIEW_TURNED = "%s, pin %s,", ", turned %d\u00b0"
+PREVIEW_STAYS = ("%s stays where it is.", "%s stayed where it was.")
+PREVIEW_JOIN_MOVE = ("%s moves to holes %s.", "%s moved to holes %s.")
+PREVIEW_BACK = ("%s goes back to where spark placed it.", "%s went back to where spark placed it.")
+#: A join by its two ends, by its one end, and everything at once. `%s %s` is the surface kind's noun for a join and its ends.
+PREVIEW_JOIN_SUBJECT, PREVIEW_JOIN_AT, PREVIEW_ALL_SUBJECT = "The %s %s", "The %s at %s", "Every move"
+PREVIEW_FIT = (("%s moves to fit", "%s move to fit"), ("%s moved to fit", "%s moved to fit"))
+PREVIEW_FIT_ALSO = (("%s also moves to fit", "%s also move to fit"), ("%s also moved to fit", "%s also moved to fit"))
+PREVIEW_JOINS = (("%d %s is %s", "%d %ss are %s"), ("%d %s was %s", "%d %ss were %s"))
 #: The why of the first next of a kept edit, show-layout, which Claude's MCP server serves.
 SHOW_WHY = "draw the layout with the kept edit: show-layout reads the layout record"
 #: What edit-layout adds to an unknown hole's fix: a hole it tried, which is free and which the plan keeps (P1507).
@@ -109,6 +150,22 @@ PIN_CLAIM, BODY_CLAIM = "%s %s", "%s, which covers it"
 def join_subject(ends):
     """The one name of a join, for a finding's subject and a tell: its ends joined by " to " (`board D3 to TactileButton A`)."""
     return JOIN_ENDS_SEPARATOR.join(ends)
+
+
+def label_words(label):
+    """The words of a history label (P1485), as edit-layout's `edit` names its parts: a part move, a join move or a put-back."""
+    if label.get("clear"):
+        if label.get("part"):
+            return LABEL_BACK % label["part"]
+        return LABEL_BACK_JOIN % join_subject(label["join"]) if label.get("join") else LABEL_ALL_BACK
+    if label.get("join"):
+        return LABEL_JOIN % (join_subject(label["join"]), ", ".join(label.get("holes") or ()))
+    return LABEL_PART % (label.get("part"), label.get("pin"), label.get("hole"), turn_words(label.get("turn") or 0))
+
+
+def names_list(names):
+    """`A`, `A and B`, `A, B and C`."""
+    return " and ".join([", ".join(names[:-1])] * (len(names) > 1) + list(names[-1:]))
 
 
 def turn_words(turn):

@@ -320,7 +320,7 @@ class TheTrailSpacingTest(unittest.TestCase):
     def test_the_kind_declares_the_setting_with_its_members_and_default_and_a_breadboard_declares_none(self):
         setting, = PerfboardSurfaceKind.settings
         self.assertEqual((setting.name, setting.members, setting.default), ("trail-spacing", ("close", "one-free-pad", "strict"), "one-free-pad"))
-        self.assertEqual(SURFACE_KINDS["breadboard"].settings, ())
+        self.assertEqual([one.name for one in SURFACE_KINDS["breadboard"].settings], ["track-routing"])  # P1559: its one setting
         self.assertIs(SURFACE_KINDS["breadboard"]().with_settings({}).__class__, SURFACE_KINDS["breadboard"])
 
     def test_the_flag_is_built_from_the_declaration_on_both_verbs_and_takes_the_three_members(self):

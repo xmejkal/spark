@@ -18,15 +18,26 @@ Two shells host it: the dev page and the MCP App (A3, P1302), which Claude Deskt
 - `src/player.ts`: pure functions with no DOM. `firstStep`, `lastStep`, `stepFrom`, `partsAt`, `isShown`, `joinsAt` and `wordsAt`. A part shows once its step and the step of each of its pins are at most n, and
   those are the scene's own `step` fields, never the SVG's `data-step`. A pin dot (`data-pin`) shows from its pin's step (`isShown`); the rest of a part, from the step of its last pin.
 - `src/viewer.ts`: `mount(root, scene)` puts the scene's SVG in the page; `show(mounted, scene, n)` shows step n;
-  `nameAt(scene, partId or step)` returns the part's or join's own record; `watch` calls it from one pointer listener.
-  `show` is checked by bun (`walk.test.ts` runs it over the fixture's elements, with plain objects for the DOM elements). `watch` and `mount` are checked only by the Chrome check, because no DOM library is added. No keyboard focus yet (a card under P1438, after release B). Words for a record wait for A2 (P1404).
+  `nameAt(scene, partId or step)` returns the part's or join's own record.
+  `show` is checked by bun (`walk.test.ts` runs it over the fixture's elements, with plain objects for the DOM elements). `mount` is checked only by the Chrome check, because no DOM library is added.
 - `src/faces.ts` (P1524): no DOM. `collectFaces` keeps each `g[data-face]` group with a `data-box` of four finite numbers; `showFace(view, name)` sets the SVG's `viewBox` to that face's box (the whole one for "" or an unknown name) and sets `aria-hidden` on the other face; `wireFaces` shows the faces control when there are two faces, opens on both and wires its three buttons with `onclick`. Checked by bun with plain objects (`faces.test.ts`; `shell.test.ts` checks the buttons' `data-face` against the fixture's faces); the call from `mount` and the control's look are checked in Chrome.
-- `src/screen.ts`: `open(scene, document)` draws the scene and walks its steps from step 1 (the top row's faces control, Back, Next, the arrow keys); `refuse(document, text)` puts a refusal where the step's words go. Both shells use it.
+- `src/pick.ts` (P1483): no DOM. `Pick` holds the picked part: `order(n)` the parts a step lets a person pick (each with `words`, shown at n), `choose`, `move` (the arrows, round the ends) and `reconcile` (Back clears a pick the step hides). The words are Python's `parts[].words`.
+- `src/picker.ts` (P1483): `wirePicker` makes each part body a `role="radio"` of one radiogroup "Pick a part" (the picture), with a roving tabindex, `aria-checked` and the words as its name; click, Space, Enter and the arrows pick; a 3 px #0F766E ring on a white casing marks the pick and a 1.5 px one the pointer (`svgRing`); `inRadiogroup` lets Back and Next leave the arrows inside the group alone. Checked by bun with plain objects; the ring's look is checked in Chrome.
+- `src/context_sink.ts` (P1483): `ContextSink` (`tell(text)`), `HostContextSink` (the bridge's `ui/update-model-context`), `FakeContextSink`, and the pick's line (`pickLine`, `tellPick`).
+- `src/tell_copy.ts` (P1483): the Tell Claude (`ui/message`) and Copy buttons over the pick's line; Copy falls back to selecting the readout when the clipboard is refused.
+- `src/preview_marks.ts` (P1504): `marksOf(preview)` (no DOM) turns edit-layout's `data.preview` into marks, each in spark's own SVG vocabulary (the old place a dashed #5B6270 box with the part's ghost at 35%, the new place a teal #0F766E box at 15%, a changed jumper 4 wide in #B45309 on a 7 wide white casing, its old way faint and dashed, and Python's tag by each); `drawMarks` measures each part's own drawing with `getBBox` (the ghost for the old place, the live part for the new one; Python's holes box is the fallback) and builds them in one group over the picture, refuses the group whole when anything is outside the vocabulary (`unsafeIn`) and gives it no pointer. `previewOf(envelope)` in `src/envelope.ts` reads and checks `data.preview` (a SceneError when it does not fit); `openingStep` and `marksShown` in `player.ts` say where a preview opens (the last step) and where its marks show (there only). `showPreview` in `screen.ts` hides the marks on every other step, but a move not yet kept (P1594) keeps its strip ("Preview: nothing is kept yet.") and its line "Preview · step N of M" on every step, because the picture is the unkept layout on any step; a kept move shows its strip and marks on the last step, a plain "Step N of M" before it and no strip. The words of the strip are Python's.
+- `src/screen.ts`: `open(scene, document, host, preview)` draws the scene and walks its steps from step 1, or, with a `preview`, from the last (the finished board, marked, under the `#strip` of Python's words) and Back still walks (the top row's faces control, the pick, Back, Next, the arrow keys); `refuse(document, text)` puts a refusal where the step's words go. Both shells use it.
 - `src/page.ts` and `shells/page.html`: the dev shell, for the Chrome check only. It reads `?scene=` and calls `open`.
 - `src/app.ts`, `shells/app.html`, `src/mcp_app_bridge.ts` and `src/envelope.ts`: the App. `mcp_app_bridge.ts` is the host's
-  JSON-RPC over `postMessage` (the handshake and the tool-result, by hand, no package); `app.ts` draws the envelope in
+  JSON-RPC over `postMessage` (the handshake, the tool-result and the tool-input, by hand, no package); `app.ts` draws the envelope in
   `structuredContent` with `open`, or shows the envelope's finding (`findingWords`) when the call is an error. It calls no
-  tool and sends nothing to Claude.
+  tool but show-layout, to revalidate (below); it tells Claude a pick (the sink) and Tell Claude's message.
+- `src/revalidator.ts` (P1579): `SceneRevalidator` holds the arguments of the show-layout call that opened the App (the host's tool-input) and the
+  `fingerprint` of the scene it drew, and runs show-layout again with `seen` set to it, when the window gets focus, when the document turns visible
+  and every 30 s (`REVALIDATE_MS`, no setting) while it is visible, one run at a time. Python answers current (`envelope.isCurrent`: ok, `data` null) and the view
+  stays as it is, or a new scene, which `app.ts` draws again on the step the person is at, if the new scene still has it (`open`'s `stay`; a redraw clears the pick, as any draw does).
+  It runs only while a show-layout scene is on screen (`track`; a move's preview or a written edit calls `untrack`, and so does a refusal), and with no `serverTools` or no tool-input it asks nothing. A run that was out when what is on screen changed draws nothing. A scene that had a finding has no fingerprint: it is asked for with no `seen` and replaced only by a scene that has one. A revalidation that could not run shows its finding as any refusal, drops the fingerprint and asks on with no `seen`, so a fixed record is drawn. `src/app_draw.ts` (`AppDrawer`, `connectApp`) holds what `app.ts` does with each answer, so it is tested.
+  A revalidated redraw sends nothing to Claude, not even the clearing of a pick: P1578 (the ContextSink) tells Claude. Not checked in Claude Desktop: that the host sends tool-input, that an App's `tools/call` reaches the local server, and that `focus` and `visibilitychange` reach the frame; where they fail the App is as it was.
 
 ## Test and look
 
@@ -41,7 +52,7 @@ python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
 Then open `http://127.0.0.1:8765/shells/page.html?scene=fixtures/button-light-xiao.scene.json`. Back, Next and the arrow
-keys walk the steps from step 1; the record under the pointer shows below the picture. `dist/` is not committed.
+keys walk the steps from step 1; a click on a part picks it and its words show below the picture. `dist/` is not committed.
 
 ## The App's bundle
 

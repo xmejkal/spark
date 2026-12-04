@@ -117,6 +117,9 @@
           "turn": {
             "type": "integer"
           },
+          "words": {
+            "type": "string"
+          },
           "pins": {
             "type": "array",
             "items": {
@@ -304,6 +307,31 @@
         "string",
         "null"
       ]
+    },
+    "fingerprint": {
+      "type": "string"
+    },
+    "history": {
+      "type": "object",
+      "required": [
+        "last",
+        "undo",
+        "redo"
+      ],
+      "properties": {
+        "last": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "undo": {
+          "type": "integer"
+        },
+        "redo": {
+          "type": "integer"
+        }
+      }
     }
   }
 }

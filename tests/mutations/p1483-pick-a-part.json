@@ -1,0 +1,8 @@
+[
+  {"file": "scripts/spark/layout/json_scene.py", "name": "P1483: a part's pins read in reverse (test_json_scene.ThePartsWordsTest.test_the_words_are_the_id_the_record_s_whole_name_and_each_pin_in_its_hole)", "find": "for pin in pins)\n\n\ndef part_words", "replace": "for pin in reversed(pins))\n\n\ndef part_words"},
+  {"file": "scripts/spark/layout/json_scene.py", "name": "P1483: the words are joined by a comma, not the middle dot (test_json_scene.ThePartsWordsTest.test_the_words_are_the_id_the_record_s_whole_name_and_each_pin_in_its_hole)", "find": "WORDS_SEPARATOR = \"%s in %s\", \" · \"", "replace": "WORDS_SEPARATOR = \"%s in %s\", \", \""},
+  {"file": "scripts/spark/layout/json_scene.py", "name": "P1483: a part with no record name gets a title of None (test_json_scene.ThePartsWordsTest.test_a_part_with_no_record_name_has_no_invented_title)", "find": "name if isinstance(name, str) else \"\"", "replace": "str(name)"},
+  {"file": "scripts/spark/layout/json_scene.py", "name": "P1483: a part with no pins keeps an empty piece and a trailing separator (test_json_scene.ThePartsWordsTest.test_a_part_with_no_pins_has_no_list)", "find": "listed) if item)", "replace": "listed))"},
+  {"file": "scripts/spark/layout/json_scene.py", "name": "P1483: a part with nine pins still lists them (test_json_scene.ThePartsWordsTest.test_a_part_with_many_pins_gives_their_count_not_the_list)", "find": "MANY_PINS = 8", "replace": "MANY_PINS = 9"},
+  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P1483: the App's resource asks for no clipboard write (test_mcp_server.RoundTripTest.test_the_app_asks_the_host_for_the_clipboard_write_it_needs_for_copy_and_for_nothing_else)", "find": "{\"clipboardWrite\": {}}", "replace": "{}"}
+]

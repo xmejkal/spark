@@ -211,14 +211,20 @@ How to read this page:
 ### layout
 
 - `op:show-layout`
-  - Effects: none, it only reads. Data keys: schema, surface, surfaces, holes, parts, joins, steps, edits, join_edits, view_box, svg.
+  - Effects: none, it only reads. Data keys: schema, surface, surfaces, holes, parts, joins, steps, edits, join_edits, view_box, svg, fingerprint, history.
   - Summary: show the layout the next build draws as data: each part's holes and step, each join and each step (P1237)
 - `op:edit-layout`
-  - Effects: writes. Data keys: scene, edit, changed, tell, written.
+  - Effects: writes. Data keys: scene, edit, changed, tell, written, ways_compared, preview, history.
   - Summary: move or turn one part, or move one join to two other holes, on the project's breadboard or a perfboard, or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237)
 - `op:add-surface`
   - Effects: writes. Data keys: surface, tell, written.
   - Summary: add a board of holes to the project's layout record as a surface, from the id of its part record: run with --dry-run first, its next is the exact write (P1500)
+- `op:undo-layout-edit`
+  - Effects: writes. Data keys: scene, edit, changed, tell, written, history.
+  - Summary: undo the newest kept layout edit of a surface: put the part or join back where it was before, through the one place check; run with --dry-run first, its next is the exact write (P1485)
+- `op:redo-layout-edit`
+  - Effects: writes. Data keys: scene, edit, changed, tell, written, history.
+  - Summary: redo the newest undone layout edit of a surface: put the part or join where the undone edit had it, through the one place check; run with --dry-run first, its next is the exact write (P1485)
 
 ### firmware
 

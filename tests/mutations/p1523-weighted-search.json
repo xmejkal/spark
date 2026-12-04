@@ -140,8 +140,8 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1523: edit-layout's show next step drops the chosen settings (test_perfboard_kind.TheTrailSpacingTest.test_edit_layout_carries_the_flag_in_its_write_and_in_its_show_next_step)",
-  "find": "                        + kind_for_module.setting_flags(chosen), words.SHOW_WHY",
-  "replace": "                        + [], words.SHOW_WHY"
+  "find": "\"--surface\", surface] + kind_for_module.setting_flags(chosen),",
+  "replace": "\"--surface\", surface] + [],"
  },
  {
   "file": "scripts/spark/layout/grid_search.py",

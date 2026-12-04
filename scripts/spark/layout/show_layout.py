@@ -6,14 +6,17 @@ build, plans as the next build does and writes the scene. It reads and never wri
 
 import collections
 
+from spark.core import outcomes
 from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
 from spark.core.result import Finding, Headline, OperationResult
 from spark.core.text_guards import printable
 from spark.layout import kind_for as kind_for_module
 from spark.layout import surface_kind
+from spark.layout.json_scene import pin_list
 from spark.layout.layout_codes import turn_words
 from spark.layout.layout_edits import read_layout_edits, scene_edits, scene_join_edits
+from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
@@ -28,6 +31,9 @@ PART_LINE, JOIN_LINE = "  %s, %s: %s", "  step %d, %s: %s"
 FINDING_LINE, FIX_LINE, NOTE_LINE = "  %s", "    fix: %s", "  %s"
 #: Value: what a scene shows: the surface id, every hole or the taken ones, and the picture or not.
 View = collections.namedtuple("View", "surface all_holes svg", defaults=(False, False))
+#: The note and the status line of a run whose `--seen` is the fingerprint now (P1579): the scene the caller holds is current, so none is planned.
+CURRENT_NOTE = {"subject": None, "code": "scene_current", "sentence": "the layout is as you hold it: nothing it is drawn from has changed"}
+CURRENT_LINE = "the layout is as you hold it"
 #: The status line of a run that could not read the project or its surface: the finding under it says why.
 REFUSED_HEADLINE = "no layout is shown: the project or its surface cannot be read"
 
@@ -42,7 +48,7 @@ def write_text_lines(scene):
     taken = sum(1 for hole in scene["holes"] if hole["taken_by"] and not hole["taken_by"].get("body"))
     lines = [COUNT_LINE % (surface, len(scene["parts"]), len(scene["joins"]), taken)]
     for part in scene["parts"]:
-        pins = ", ".join("%s in %s" % (pin["pin"], pin["hole"]) for pin in part["pins"]) or "no pins"
+        pins = pin_list(part["pins"]) or "no pins"
         lines.append(PART_LINE % (part["id"], turn_words(part["turn"]), pins))
     lines += [JOIN_LINE % (join["step"], " to ".join(join["ends"]), ", ".join(join["holes"])) for join in scene["joins"]]
     return [printable(line) for line in lines]
@@ -75,7 +81,12 @@ def plan_and_scene(kind, project, read, edits, view):
     refused, stopped = kind.refused_edits(plan), scene["parts"] is None
     scene["edits"] = scene_edits(edits.parts_of(view.surface), refused, stopped)
     scene["join_edits"] = scene_join_edits(edits.joins_of(view.surface), refused, stopped)
-    return plan, {key: scene[key] for key in surface_kind.SCENE_SCHEMA["properties"] if key in scene}
+    return plan, in_schema_order(scene)
+
+
+def in_schema_order(scene):
+    """`scene` with its keys in the order of `surface_kind.SCENE_SCHEMA`, a key that is not in the schema left out."""
+    return {key: scene[key] for key in surface_kind.SCENE_SCHEMA["properties"] if key in scene}
 
 
 class ShowLayout(Operation):
@@ -89,13 +100,17 @@ class ShowLayout(Operation):
     summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step "
                "(P1237)")
     details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins, steps and
-edits (each part edit of .spark/layout-edits.json with kept), and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds). A hole's taken_by is
+edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds). A hole's taken_by is
 {"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
 {"part": ID, "body": true}. When the plan stops, holes, parts and joins are null.
 
 After you move a part in Wokwi and before the next build, this shows the moved part, as the next build will draw it.
 
 --trail-spacing (a perfboard's setting, for this run only: nothing is written to the layout record) picks how far the solder trails keep from another net's trail and pins: close, one-free-pad (the default) or strict, which never lets one lie beside and may leave an insulated wire; a breadboard refuses it.
+
+--track-routing (a breadboard's setting, for this run only) picks how a wire to a rail runs in the picture: rail-crossing (the default), which lets a wire to a rail pass
+straight over the other rail's hole in its column, with fewer bends, or one-pass, which never passes over a hole. The sheet follows the default (breadboard.svg, the Wokwi diagram), so one-pass
+draws a picture that differs from breadboard.svg. A perfboard refuses it.
 
 --holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 124 KB), and its view_box. A call for
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
@@ -113,6 +128,8 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
                           "every hole, and the holes under a body are marked too", TAKEN, choices=(TAKEN, ALL)),
                  Argument(("--svg",), "svg", bool, "add the picture of the surface (a breadboard's is the sheet's breadboard.svg) and its view_box"),
                  *kind_for_module.setting_arguments(),
+                 Argument(("--seen",), "seen", str, "the fingerprint of a scene you hold (data.fingerprint of an earlier run with the same flags): when nothing it is drawn from has changed, "
+                          "data is null and a note says the layout is current, with no plan made", None, metavar="FINGERPRINT"),
                  COMMON_ARGUMENTS["json"])
     effects = (READS,)
     data_keys = tuple(surface_kind.SCENE_SCHEMA["properties"])
@@ -131,12 +148,18 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
             edits = read_edits(project)
             ref = kind_for_module.surface_of(edits, surface)
             kind = kind_for_module.kind_with(self.kind_for(ref.kind), kind_for_module.chosen_settings(values), surface)
+            view = View(surface, values.get("holes") == ALL, bool(values.get("svg")))
+            fingerprint = SceneFingerprint.of(project, kind, ref, view, kind_for_module.chosen_settings(values))
+            if fingerprint and values.get("seen") == fingerprint:  # only an answer with no finding has one, and the same inputs plan the same
+                return OperationResult(None, [], lines=[CURRENT_LINE], notes=[CURRENT_NOTE], headline=Headline(CURRENT_LINE, Headline.of_status(outcomes.OK)))
             read = kind.read(project, ref)
-            plan, scene = plan_and_scene(kind, project, read, edits, View(surface, values.get("holes") == ALL, bool(values.get("svg"))))
+            plan, scene = plan_and_scene(kind, project, read, edits, view)
         except SparkError as refused:  # its status line and its finding say why, also in the text view
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
         findings, notes = kind.findings(plan), kind.notes(plan)
+        counts = {"history": edits.history.counts(surface)}
+        scene = in_schema_order(dict(scene, **counts, **({"fingerprint": fingerprint} if fingerprint and not findings else {})))  # none over a finding
         lines = write_text_lines(scene) + write_finding_lines(findings, notes)
         return OperationResult(scene, findings, lines=lines, notes=notes or None, assumptions=kind.assumptions(plan))
 # --- end MVP ---

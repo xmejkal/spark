@@ -19,6 +19,18 @@ export function lastStep(scene: Scene): number | null {
   return numbers(scene).at(-1) ?? null;
 }
 
+// The step a walk opens on (P1504): a move's preview opens on the last, the finished board; any other scene on its first, or, when
+// it is a redraw (P1579) and the scene still holds the step `stay` that the person was at, on that one.
+export function openingStep(scene: Scene, preview: boolean, stay: number | null = null): number | null {
+  if (preview) return lastStep(scene);
+  return stay !== null && numbers(scene).includes(stay) ? stay : firstStep(scene);
+}
+
+// Whether a preview's marks show at step n of a walk that ends on `last`: on the last step only, never on the steps that Back walks to.
+export function marksShown(n: number, last: number): boolean {
+  return n === last;
+}
+
 // The step d steps away from n, kept inside the scene's steps.
 export function stepFrom(scene: Scene, n: number, d: number): number {
   const all = numbers(scene);
@@ -52,6 +64,7 @@ export function wordsAt(scene: Scene, n: number): string | null {
 }
 
 // The step line above the words: "Step N of M".
-export function stepLine(n: number, last: number): string {
-  return `Step ${n} of ${last}`;
+// Only an unkept move (one not kept yet, a preview that is not written) says so, on every step: "Preview · step 9 of 9" (P1504, P1594). A kept move's line is plain.
+export function stepLine(n: number, last: number, preview = false): string {
+  return preview ? `Preview · step ${n} of ${last}` : `Step ${n} of ${last}`;
 }

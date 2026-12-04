@@ -36,7 +36,7 @@ describe("the scene of button-light-xiao", () => {
     expect(scene.joins?.map((j) => j.step)).toEqual([5, 6, 7, 8, 9]);
   });
   test("the picture and its view box", () => {
-    expect(scene.view_box).toEqual([-17.2, -26.1, 360, 269.1]);
+    expect(scene.view_box).toEqual([-17.2, -26.1, 360, 260.8]);
     expect(scene.svg?.startsWith("<svg ")).toBe(true);
   });
 });
@@ -105,6 +105,30 @@ describe("what the reader keeps", () => {
   });
 });
 
+describe("a part's words (P1483)", () => {
+  test("every part of each fixture holds the words Python wrote, and they start with the part's id", () => {
+    for (const name of ["button-light-xiao", "button-light", "button-light.perfboard"]) {
+      for (const part of sceneOf(answer(name)).parts!) expect(part.words?.startsWith(part.id)).toBe(true);
+    }
+  });
+  test("the LED's words are the id, the record's name and each pin in its hole", () => {
+    const led = sceneOf(answer("button-light-xiao")).parts!.find((p) => p.id === "LedRed5mm")!;
+    expect(led.words).toMatch(/^LedRed5mm \u00b7 Kingbright L-7113ID 5 mm red LED \u00b7 A in \S+, K in \S+$/);
+  });
+  test("a part with no words key is read, and has no words (it is not pickable)", () => {
+    const d = answer("button-light-xiao").data;
+    delete d.parts[3].words;
+    expect(readScene(d).parts![3].words).toBeUndefined();
+  });
+  test("words that are not text are refused", () => {
+    const d = answer("button-light-xiao").data;
+    d.parts[3] = { ...d.parts[3], words: 7 };
+    expect(() => readScene(d)).toThrow("parts");
+    d.parts[3] = { ...d.parts[3], words: null };
+    expect(() => readScene(d)).toThrow("parts");
+  });
+});
+
 describe("schema 1, as Python writes it to schema/scene-1.json", () => {
   for (const name of ["button-light-xiao", "button-light", "button-light.perfboard"]) {
     test(`the keys readScene returns for ${name} are the schema's properties`, () => {
@@ -114,6 +138,27 @@ describe("schema 1, as Python writes it to schema/scene-1.json", () => {
       for (const key of schema.required) expect(Object.keys(answer(name).data)).toContain(key);
     });
   }
+});
+
+describe("the fingerprint and the history (P1579)", () => {
+  test("a show-layout fixture carries both, read as Python wrote them", () => {
+    const d = answer("button-light-xiao").data;
+    const scene = readScene(d);
+    expect(scene.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(scene.fingerprint).toBe(d.fingerprint);
+    expect(scene.history).toEqual({ last: null, undo: 0, redo: 0 });
+  });
+  test("a scene with neither (an edit-layout preview's) reads them as null", () => {
+    const { fingerprint, history, ...d } = answer("button-light-xiao").data;
+    const scene = readScene(d);
+    expect([scene.fingerprint, scene.history]).toEqual([null, null]);
+  });
+  test("a fingerprint that is not text, or a history that does not fit, is refused", () => {
+    const d = answer("button-light-xiao").data;
+    expect(() => readScene({ ...d, fingerprint: 7 })).toThrow("fingerprint");
+    expect(() => readScene({ ...d, history: { last: null, undo: "0", redo: 0 } })).toThrow("history");
+    expect(() => readScene({ ...d, history: { last: 3, undo: 0, redo: 0 } })).toThrow("history");
+  });
 });
 
 describe("the edits and the record", () => {
@@ -153,5 +198,26 @@ describe("the edits and the record", () => {
     const d = answer("button-light-xiao").data;
     d.holes[0] = { ...d.holes[0], at: ["1", "2"] };
     expect(() => readScene(d)).toThrow("holes");
+  });
+});
+
+describe("the scene of edit-layout-preview's answer (P1575)", () => {
+  const preview = (): any =>
+    JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "edit-layout-preview.answer.json"), "utf8"));
+  test("the scene is the answer's data.scene, read by the same walk as show-layout's", () => {
+    const answer = preview();
+    const scene = sceneOf(answer);
+    expect(scene.svg?.startsWith("<svg ")).toBe(true);
+    expect(scene).toEqual(readScene(answer.data.scene));
+    expect(scene.parts?.map((p) => p.id)).toEqual(["board", "TactileButton", "LedRed5mm", "R1"]);
+  });
+  test("an edit-layout answer with no scene is refused in words, not drawn blank", () => {
+    const answer = preview();
+    delete answer.data.scene;
+    expect(() => sceneOf(answer)).toThrow(SceneError);
+    expect(() => sceneOf({ ...preview(), data: null })).toThrow(SceneError);
+  });
+  test("an answer of any other operation is still refused", () => {
+    expect(() => sceneOf({ ...preview(), op: "add-surface" })).toThrow("not show-layout");
   });
 });

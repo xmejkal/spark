@@ -755,15 +755,15 @@ class TheLayoutAreaTest(unittest.TestCase):
     imports the top (design.md's import direction)."""
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
     #: The library, which imports spark.core and the layout only, and no module of the top; `layout_edits` came in L3.
-    LIBRARY = ["connected", "footprint", "grid_search", "hole_runs", "joins", "json_scene", "layout_codes", "layout_edits", "placement", "surface", "surface_kind"]
+    LIBRARY = ["connected", "footprint", "grid_search", "hole_runs", "joins", "json_scene", "layout_codes", "layout_edits", "move_preview", "placement", "surface", "surface_kind"]
     #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction);
     #: `edit_layout` came in L3.
-    TOP = ["add_surface", "edit_layout", "kind_for", "layout_operations", "show_layout"]
+    TOP = ["add_surface", "edit_layout", "kind_for", "layout_operations", "scene_fingerprint", "show_layout", "undo_redo"]
     MODULES = sorted(LIBRARY + TOP)
     #: What each top module may import, by package under spark. A kind joins kind_for's before kind_for imports it.
     TOP_IMPORTS = {"kind_for": {"core", "layout", "breadboard", "perfboard"}, "show_layout": {"core", "layout", "records"},
-                   "layout_operations": {"layout"}, "edit_layout": {"core", "layout", "records", "flow"},
-                   "add_surface": {"core", "layout", "records", "sourcing", "flow"}}
+                   "layout_operations": {"layout"}, "scene_fingerprint": {"layout", "records"}, "edit_layout": {"core", "layout", "records", "flow"},
+                   "add_surface": {"core", "layout", "records", "sourcing", "flow"}, "undo_redo": {"core", "layout", "records", "flow"}}
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         modules = sorted(path.stem for path in self.LAYOUT.glob("*.py") if path.name != "__init__.py")
@@ -795,7 +795,7 @@ class TheLayoutAreaTest(unittest.TestCase):
         self.assertEqual(said, [])
 
     def test_the_scan_sees_each_form_of_an_import_of_the_top(self):
-        top = ["kind_for", "layout_operations", "show_layout"]
+        top = ["kind_for", "layout_operations", "show_layout", "undo_redo"]
         for source, name in (("from spark.layout.kind_for import kind_for", "spark.layout.kind_for"),
                              ("from spark.layout import show_layout", "spark.layout.show_layout"),
                              ("import spark.layout.layout_operations", "spark.layout.layout_operations")):

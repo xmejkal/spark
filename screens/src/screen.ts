@@ -1,10 +1,17 @@
 // The one walk of both shells (the dev page and the MCP App): draw the scene, then Back, Next and the arrow keys from
-// step 1. Every step's words are the scene's; a shell writes none of its own. A shell holds the ids sheet, words, step,
-// name, back and next, and the faces control (the top row's #faces with its three buttons).
+// step 1, and the pick of a part (picker.ts). Every step's words and every part's words are the scene's; a shell writes
+// none of its own. A shell holds the ids sheet (with its data-pick-label), words, step, readout (with its data-label),
+// back and next, and the faces control (the top row's #faces with its three buttons).
+import type { Preview } from "./envelope";
 import { wireFaces } from "./faces";
-import { firstStep, lastStep, stepFrom, stepLine, wordsAt } from "./player";
+import { wireTellCopy } from "./tell_copy";
+import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine, wordsAt } from "./player";
 import type { Scene } from "./scene";
-import { mount, show, watch } from "./viewer";
+import { type ContextSink, pickLine, tellPick } from "./context_sink";
+import type { OperationRunner } from "./operation_runner";
+import { inRadiogroup, wirePicker } from "./picker";
+import { drawMarks } from "./preview_marks";
+import { mount, show } from "./viewer";
 import { WordsBox } from "./words_box";
 
 const byId = (doc: Document, id: string): HTMLElement => doc.getElementById(id) as HTMLElement;
@@ -35,25 +42,72 @@ export function fitWords(doc: Document, words: HTMLElement, scene: Scene): void 
   if (Observer) new Observer(fit).observe(words);
 }
 
-// Draw `scene` in the shell and open on its first step. Throws a SceneError when the scene cannot be drawn.
-export function open(scene: Scene, doc: Document): void {
+// What a host gives the walk: a sink that hears each pick, and the way Tell Claude sends a message. The dev page has no host, so
+// it gives none: no pick is told, and the Tell Claude button hides. `runner` runs an Operation of spark (P1575); no button reads it
+// until P1577, and where it is not available() a button falls back to Tell Claude, which needs no server tool.
+export interface Host {
+  sink?: ContextSink;
+  send?: (text: string) => Promise<boolean>;
+  runner?: OperationRunner;
+}
+
+// What a step shows of a move's preview (P1504, P1594): the marks on the last step only. A move that is not kept yet says so on every step, with the
+// line "Preview · step N of M" and the strip, because the picture is the unkept layout on any step, Back or not. A kept move (a write) shows its marks
+// and its strip (Python's words, preview.words) on the last step, and a plain line and no strip before it. A scene with no preview has no marks, no strip and a plain line.
+export function showPreview(doc: Document, marks: { style: { display: string } } | null, preview: Preview | null, n: number, last: number): void {
+  const unkept = preview !== null && !preview.written;
+  const onLast = preview !== null && marksShown(n, last);
+  if (marks) marks.style.display = onLast ? "" : "none";
+  const strip = doc.getElementById("strip");
+  if (strip) strip.hidden = !(unkept || onLast);
+  byId(doc, "step").textContent = stepLine(n, last, unkept);
+}
+
+// Draw `scene` in the shell and open on its first step, or, with the `preview` of a move (P1504, a scene fact, never a host's), on its last: the
+// finished board, with the marks and the strip of Python's words over it, on that step only (Back walks: the earlier steps show no marks, but an unkept move keeps its strip and its Preview line).
+// A redraw (P1579) opens on `stay`, the step the person was at, when the new scene still holds it. Returns the step the walk is at now.
+// Throws a SceneError when the scene cannot be drawn.
+export function open(scene: Scene, doc: Document, host: Host = {}, preview: Preview | null = null, stay: number | null = null): () => number {
   const words = byId(doc, "words");
-  const mounted = mount(byId(doc, "sheet"), scene);
+  const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe); // the refusal's words are the shell's own
   const first = firstStep(scene);
   if (first === null) throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;
-  let n = first;
+  const marks = preview ? drawMarks(mounted.svg, preview, words.dataset.unsafe ?? "", mounted.parts) : null;
+  const strip = doc.getElementById("strip"); // a shell with no strip shows the marks only
+  if (strip) strip.textContent = preview ? preview.words : ""; // render() shows it where the marks show
+  let n = openingStep(scene, preview !== null, stay) ?? first;
   words.classList.remove("refused");
   const control = byId(doc, "faces");
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted);
-  watch(mounted, scene, (record) => {
-    byId(doc, "name").textContent = record === null ? "" : JSON.stringify(record);
+  const readout = byId(doc, "readout");
+  const label = readout.dataset.label ?? "";
+  let line = "";
+  const picked = wireTellCopy(byId(doc, "pickbar"), byId(doc, "tell") as HTMLButtonElement, byId(doc, "copy") as HTMLButtonElement, byId(doc, "told"), {
+    line: () => line,
+    send: host.send,
+    write: (text) => (doc.defaultView as Window).navigator.clipboard.writeText(text),
+    select: () => (doc.defaultView as Window).getSelection()?.selectAllChildren(readout),
   });
+  const picker = wirePicker(mounted, scene, {
+    step: () => n,
+    label: byId(doc, "sheet").dataset.pickLabel,
+    changed: (words) => {
+      line = pickLine(label, words);
+      readout.textContent = line;
+      picked();
+      if (host.sink) tellPick(host.sink, label, words);
+    },
+  });
+  readout.textContent = ""; // a new picture has no pick: no old readout, and no buttons (picked() hides the bar)
+  picked();
+  control.onclick = () => picker.refresh(); // a face change hides parts from a screen reader
 
   function render(): void {
     show(mounted, scene, n);
+    showPreview(doc, marks, preview, n, last);
+    picker.refresh();
     words.textContent = wordsAt(scene, n);
-    byId(doc, "step").textContent = stepLine(n, last);
     (byId(doc, "back") as HTMLButtonElement).disabled = n === first;
     (byId(doc, "next") as HTMLButtonElement).disabled = n === last;
     doc.body.dataset.step = String(n);
@@ -65,11 +119,13 @@ export function open(scene: Scene, doc: Document): void {
   byId(doc, "back").onclick = () => go(-1);
   byId(doc, "next").onclick = () => go(1);
   doc.onkeydown = (e) => {
+    if (inRadiogroup(e.target)) return; // the arrows inside the radiogroup move the pick, not the step
     if (e.key === "ArrowLeft") go(-1);
     if (e.key === "ArrowRight") go(1);
   };
   fitWords(doc, words, scene);
   render();
+  return () => n;
 }
 
 // Put a refusal's words where the step's words go, never a blank frame.
@@ -78,5 +134,12 @@ export function refuse(doc: Document, text: string): void {
   words.style.height = "";
   words.textContent = text;
   words.classList.add("refused");
+  const strip = doc.getElementById("strip");
+  if (strip) strip.hidden = true; // no old move's strip over a refusal
   byId(doc, "faces").hidden = true; // the old picture, if any, has no control over it
+  // the old pick has no readout or buttons over a refusal (a shell that holds none has nothing to clear)
+  const bar = doc.getElementById("pickbar");
+  if (bar) bar.hidden = true;
+  const readout = doc.getElementById("readout");
+  if (readout) readout.textContent = "";
 }

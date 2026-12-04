@@ -2,6 +2,7 @@
 import { collectFaces, type Face } from "./faces";
 import { isShown, joinsAt, partsAt } from "./player";
 import { type Join, type Part, type Scene, SceneError } from "./scene";
+import { ATTRIBUTES, ELEMENTS, HREFS, isSafeHref, NAMESPACE_ATTRIBUTES, SVG_NAMESPACE } from "./svg_vocabulary";
 
 export interface Mounted {
   svg: SVGSVGElement;
@@ -11,12 +12,48 @@ export interface Mounted {
   whole: string; // the SVG's own viewBox as mount set it: both faces
 }
 
+// What unsafeIn reads of an element: tests pass plain objects.
+export interface Node_ {
+  localName: string;
+  namespaceURI: string | null;
+  attributes: ArrayLike<{ name: string; value: string }>;
+  children: ArrayLike<Node_>;
+}
+
+// A value that runs code or loads a file by itself: javascript: after the spaces and control characters a browser drops, or a CSS url()
+// that is not a link to a gradient inside the picture.
+const runsCode = (value: string): boolean => {
+  const bare = value.replace(/[\u0000- ]/g, "").toLowerCase();
+  return value.includes("\\") || bare.startsWith("javascript:") || /url\((?!#)/.test(bare);
+};
+
+// Whether a picture is not spark's own SVG vocabulary (svg_vocabulary.ts): every element must be an SVG-namespace element of the list,
+// every attribute one of the list (so no handler and no animation), no value may run code, and a link may only point inside the picture or
+// hold an embedded png, jpeg or gif. Anything else refuses the whole picture; the App holds the host's channel (the PO's D2 on #2139).
+export function unsafeIn(node: Node_): boolean {
+  if (node.namespaceURI !== SVG_NAMESPACE || !ELEMENTS.includes(node.localName)) return true;
+  for (const { name, value } of Array.from(node.attributes)) {
+    const key = name.toLowerCase();
+    if (runsCode(value)) return true;
+    if (Object.hasOwn(NAMESPACE_ATTRIBUTES, key)) {
+      if (NAMESPACE_ATTRIBUTES[key] !== value) return true;
+    } else if (HREFS.includes(key)) {
+      if (!isSafeHref(value)) return true;
+    } else if (!ATTRIBUTES.includes(key)) return true;
+  }
+  return Array.from(node.children).some(unsafeIn);
+}
+
 // Parse the scene's SVG (never innerHTML), put it in root at the root's full width, and return its groups:
-// each part's by its partId (data-part), each join's by data-step.
-export function mount(root: HTMLElement, scene: Scene): Mounted {
+// each part's by its partId (data-part), each join's by data-step. A picture that unsafeIn refuses is not drawn, and the old one goes.
+export function mount(root: HTMLElement, scene: Scene, unsafeWords = "The picture holds a script and is not drawn."): Mounted {
   if (scene.svg === null) throw new SceneError("The scene has no svg: show-layout gives it with --svg.");
   const doc = new DOMParser().parseFromString(scene.svg, "image/svg+xml");
   if (doc.getElementsByTagName("parsererror").length > 0) throw new SceneError("The scene's svg does not parse.");
+  if (unsafeIn(doc.documentElement as unknown as Node_)) {
+    root.replaceChildren();
+    throw new SceneError(unsafeWords);
+  }
   const svg = document.importNode(doc.documentElement, true) as unknown as SVGSVGElement;
   if (!svg.hasAttribute("viewBox") && scene.view_box !== null) svg.setAttribute("viewBox", scene.view_box.join(" "));
   svg.setAttribute("width", "100%");
@@ -38,22 +75,11 @@ export function mount(root: HTMLElement, scene: Scene): Mounted {
   return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "" };
 }
 
-// The record under the pointer, as Python wrote it: a part's by its partId, a join's by its step. The scene needs no human name (the PO,
-// 2026-11-30): a part's name is its id, and its caption shows the human name. Null when the scene has none.
+// The record of a part by its partId or of a join by its step, as Python wrote it; null when the scene has none. A part's name is
+// its id (the PO, 2026-11-30); the words of a pick, that a person reads, are the part's own `words` (P1483, the PO, 2026-12-03).
 export function nameAt(scene: Scene, target: string | number): Part | Join | null {
   if (typeof target === "string") return (scene.parts ?? []).find((p) => p.id === target) ?? null;
   return (scene.joins ?? []).find((j) => j.step === target) ?? null;
-}
-
-// Call `named` with the record under the pointer, or null once it is over nothing. One listener, on the SVG; no
-// keyboard focus in A1 (A3, the first host, adds it).
-export function watch(mounted: Mounted, scene: Scene, named: (record: Part | Join | null) => void): void {
-  mounted.svg.addEventListener("pointerover", (e) => {
-    const from = e.target as Element;
-    const part = from.closest<SVGElement>("[data-part]");
-    const join = from.closest<SVGElement>("[data-step]");
-    named(part ? nameAt(scene, part.dataset.part as string) : join ? nameAt(scene, Number(join.dataset.step)) : null);
-  });
 }
 
 // Show what step n shows, and hide the rest: a pin dot by its pin's step, every other element of a part by the part's.

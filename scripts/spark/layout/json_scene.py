@@ -16,6 +16,27 @@ from spark.layout import surface_kind
 SceneLayout = collections.namedtuple("SceneLayout", "surface parts joins")
 
 
+#: The words of a pin in its hole and the mark between the parts of a part's words (P1483).
+PIN_WORDS, WORDS_SEPARATOR = "%s in %s", " · "
+#: A part with more pins than this gives their count in its words, not the list (a dev board's 32 pins would fill a live region).
+MANY_PINS = 8
+
+
+def pin_list(pins):
+    """`pins` (each a dict with `pin` and `hole`) as "A in 18b.f, K in 17b.f", or "" when there are none. The scene's
+    `words` and `show-layout`'s text both write a part's pins with it."""
+    return ", ".join(PIN_WORDS % (pin["pin"], pin["hole"]) for pin in pins)
+
+
+def part_words(part_id, record, pins):
+    """P1483: what a person reads and Claude is told of a picked part: its id, the record's whole name and each pin in its
+    hole, joined by a middle dot. A part with no record name has no title (none is invented), one with no pins no list, and one
+    with more than `MANY_PINS` pins their count."""
+    name = record.get("name") if isinstance(record, dict) else None
+    listed = "%d pins" % len(pins) if len(pins) > MANY_PINS else pin_list(pins)
+    return WORDS_SEPARATOR.join(item for item in (part_id, name if isinstance(name, str) else "", listed) if item)
+
+
 class JsonScene:
     """
     Renderer: one planned layout as the scene of schema 1. `render(surface, layout, steps, put_in, all_holes)` gives the
@@ -64,7 +85,8 @@ class JsonScene:
             pins = [{"pin": names.get(pin, pin), "hole": hole.name, "step": put_in.get((part.id, pin), put_in.get((part.id, None)))}
                     for pin, hole in part.holes.items()]
             numbers = [number for (id_, _), number in put_in.items() if id_ == part.id]
-            parts.append({"id": part.id, "step": min(numbers, default=None), "turn": part.rotate, "pins": pins})
+            parts.append({"id": part.id, "step": min(numbers, default=None), "turn": part.rotate, "pins": pins,
+                          "words": part_words(part.id, getattr(part, "record", None), pins)})
         joins = [self._join(join) for join in layout.joins]
         return {"holes": holes, "parts": parts, "joins": joins}
 # --- end MVP ---

@@ -48,6 +48,7 @@ class PerfboardSurfaceKind(SurfaceKind):
     """Strategy: the perfboard, as show-layout reads it (`SurfaceKind`). `maker` makes its surface from the part record."""
 
     name = NAME
+    join_noun = "trail"  # a perfboard's join is a solder trail, not a jumper (P1593)
     settings = (Setting(TRAIL_SPACING, tuple(TRAIL_SPACINGS), DEFAULT_TRAIL_SPACING, words.TRAIL_SPACING_MEANS),)
 
     def __init__(self, maker=None, picture=None, planner=None, spacing=DEFAULT_TRAIL_SPACING):
@@ -83,6 +84,10 @@ class PerfboardSurfaceKind(SurfaceKind):
         except planned_layout.REFUSALS as stopped:
             raise planned_layout.refused(stopped) from stopped
         return BoardRead(surface, board, build)
+
+    def input_files(self, surface):
+        """The plan's files: the build and every layer of part and board records, which holds the board's own record too."""
+        return planned_layout.PLAN_INPUTS
 
     def plan(self, project, read, edits=None):
         """Each part of the build on the pads, or what stopped it (a LayoutError: its code and subject)."""

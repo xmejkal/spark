@@ -7,7 +7,7 @@ planner reads the steps from `BreadboardSteps.anchored()`, so it never decides t
 pin and hole comes from `data/wokwi-geometry.json`, measured once in Wokwi. A leg over a hole connects in Wokwi with no
 connection entry, so only the jumpers are connections. Power and ground go to the rails (P953, `rails`).
 
-    BreadboardPlanner(geometry, catalog).plan(steps)  ->  BreadboardLayout  ->  BreadboardSceneMaker().make(layout)
+    BreadboardPlanner(geometry, catalog).plan(steps)  ->  BreadboardLayout  ->  planned_layout.SCENE_MAKER.make(layout)
     BreadboardScene  ->  WokwiBreadboardDiagram().text(scene), SvgBreadboardDiagram().text(scene)
 """
 

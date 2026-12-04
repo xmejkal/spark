@@ -13,6 +13,7 @@ export interface Part {
   id: string;
   step: number | null;
   turn: number;
+  words?: string; // what a person reads and Claude is told of the part, as Python wrote it (P1483); a part with none is not pickable
   pins: { pin: string; hole: string; step: number | null }[];
 }
 export interface Join {
@@ -37,6 +38,12 @@ export interface JoinEdit {
   holes: string[];
   kept: boolean | null;
 }
+// What an edit-layout or undo would hold (P1485): the words of the newest edit that can be undone, and how many each side holds.
+export interface History {
+  last: string | null;
+  undo: number;
+  redo: number;
+}
 export interface Scene {
   schema: typeof SCHEMA;
   surface: { id: string; kind: string; record: string | null };
@@ -49,6 +56,8 @@ export interface Scene {
   join_edits: JoinEdit[];
   view_box: [number, number, number, number] | null;
   svg: string | null;
+  fingerprint: string | null; // show-layout's sha256 of what the scene is drawn from (P1579); null in an edit-layout's scene
+  history: History | null; // show-layout's counts of undo and redo (P1579); null in an edit-layout's scene
 }
 
 export class SceneError extends Error {
@@ -74,7 +83,8 @@ const okHole = (x: unknown): boolean =>
   (x.taken_by === null || isObj(x.taken_by));
 const okPin = (x: unknown): boolean => isObj(x) && isStr(x.pin) && isStr(x.hole) && (x.step === null || isInt(x.step));
 const okPart = (x: unknown): boolean =>
-  isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin);
+  isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) &&
+  (x.words === undefined || isStr(x.words));
 const okJoin = (x: unknown): boolean =>
   isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
 const okEdit = (x: unknown): boolean =>
@@ -103,6 +113,12 @@ export function readScene(value: unknown): Scene {
   }
   const svg = value.svg;
   if (svg !== null && svg !== undefined && !isStr(svg)) throw new SceneError("The scene's svg is not text.");
+  const fingerprint = value.fingerprint;
+  if (fingerprint !== null && fingerprint !== undefined && !isStr(fingerprint)) throw new SceneError("The scene's fingerprint is not text.");
+  const history = value.history;
+  if (history !== null && history !== undefined && !(isObj(history) && (history.last === null || isStr(history.last)) && isInt(history.undo) && isInt(history.redo))) {
+    throw new SceneError("The scene's history does not fit schema 1.");
+  }
   return {
     schema: SCHEMA,
     surface: surface as Scene["surface"],
@@ -115,14 +131,21 @@ export function readScene(value: unknown): Scene {
     join_edits: list<JoinEdit>("join_edits", value.join_edits, okJoinEdit, false) as JoinEdit[],
     view_box: (viewBox ?? null) as Scene["view_box"],
     svg: (svg ?? null) as string | null,
+    fingerprint: (fingerprint ?? null) as string | null,
+    history: (history ?? null) as History | null,
   };
 }
 
-// The scene of one show-layout answer, the envelope that the CLI prints with --json.
+// The scene of one answer that holds a picture: show-layout's envelope (the scene is its `data`), or edit-layout's, the move
+// preview of P1491 (the scene is its `data.scene`). The envelope is the one the CLI prints with --json.
 export function sceneOf(answer: unknown): Scene {
   if (!isObj(answer)) throw new SceneError("The answer is not an object.");
+  if (answer.op === "edit-layout") {
+    if (!isObj(answer.data) || !isObj(answer.data.scene)) throw new SceneError("The edit-layout answer holds no scene to draw.");
+    return readScene(answer.data.scene);
+  }
   if (answer.op !== "show-layout") {
-    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout.`);
+    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout or edit-layout.`);
   }
   return readScene(answer.data);
 }

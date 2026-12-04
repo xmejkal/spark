@@ -1,6 +1,7 @@
 """The rules of the MCP server's second transport, Streamable HTTP (P1451), with no SDK: `McpRunPolicy` holds the rules of a
-call, this holds the rules of the address. It serves loopback only, because it has no auth yet. Its one guard against a
-tunnel is the secret path, new on each start. The SDK's Host check is a DNS-rebinding guard, not a tunnel guard."""
+call, this holds the rules of the address. It serves loopback only: a tunnel is how claude.ai reaches it. Two guards
+stand against a tunnel: the secret path, new on each start, and the bearer token (`authenticator`, P1581). The SDK's Host check
+is a DNS-rebinding guard, not a tunnel guard."""
 
 import secrets
 
@@ -23,7 +24,7 @@ class HttpTransportSettings:
         """None for a loopback host, else the one sentence that says why no other address is served."""
         if self.host in self.LOOPBACK:
             return None
-        return ("spark's MCP server binds only to 127.0.0.1, localhost or ::1. It has no auth yet, so it serves no other address. "
+        return ("spark's MCP server binds only to 127.0.0.1, localhost or ::1. Its tunnel is the way in, so it serves no other address. "
                 "Run a tunnel to reach it from claude.ai (servers/mcp/README.md)")
 
     @property

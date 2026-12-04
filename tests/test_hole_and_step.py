@@ -88,7 +88,7 @@ class TheLedsPinAIsNeverWalledInTest(unittest.TestCase):
         scene = shown(project)
         start, goal = holes_of_step(scene, 5)
         self.assertEqual(start, "4b.j")
-        self.assertTrue(goal.startswith("13b.") and goal != "13b.f", goal)
+        self.assertEqual(goal, "25b.f")  # R1 keeps its far leg right (P1486), so wire 5 joins row 25b, and 25b.f is free
         self.assertNotIn(NOT_DRAWN, scene["svg"])
 
     #: Positions that lost a wire on main (19b.f, 10b.g, 13b.g, 19b.g: wire 5 or wire 8) and positions the rows file

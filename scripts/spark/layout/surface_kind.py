@@ -43,7 +43,7 @@ class SurfaceKind:
     `findings(plan)` gives the plan's Findings, and `notes(plan)` the envelope's notes, each a dict with `subject`,
     `code` and `sentence`. `moves_not_kept(plan)` gives the notes that are a move of the person's that the plan did not keep
     (the same dicts; none by default), which `edit-layout` compares: a note of another sort never refuses a move.
-    `refused_edits(plan)` gives {part: Finding} of each layout edit the plan did not keep. `rebuild_notes()` gives the notes of
+    `refused_edits(plan)` gives {part: Finding} of each layout edit the plan did not keep. `join_ways(plan)` gives {step: points} of each join's path where a join's route is more than its holes (none by default), and `rebuild_notes()` gives the notes of
     a written edit that the kind's next build has still to draw (none by default).
     `settings` lists the kind's `Setting`s (none by default), and `with_settings(chosen)` gives the kind that plans with
     `chosen`, {setting name: member}, the kind itself when it holds no setting (a kind never ignores a name it has no setting
@@ -52,6 +52,7 @@ class SurfaceKind:
 
     name = None
     settings = ()
+    join_noun = "jumper"  # what the person calls a join of this board (P1593): the strip says "4 jumpers are rewired"
 
     def with_settings(self, chosen):
         return self
@@ -62,6 +63,11 @@ class SurfaceKind:
 
     def read(self, project, surface):
         raise NotImplementedError
+
+    def input_files(self, surface):
+        """The files of the project that `read` and `plan` read, as names in the project (P1579): what the scene's `fingerprint` hashes
+        besides the layout record. A kind that reads none says (), and its scene never changes with a file."""
+        return ()
 
     def plan(self, project, read, edits=None):
         raise NotImplementedError
@@ -78,6 +84,11 @@ class SurfaceKind:
     def moves_not_kept(self, plan):
         """None: a kind whose notes are no move of the person's that it did not keep."""
         return []
+
+    def join_ways(self, plan):
+        """{step: the points of that join's path} of the plan, {} here: a kind whose join `holes` already say its way (a
+        perfboard's trail is its holes) has no route apart from them. `edit-layout` lists a join whose way differs."""
+        return {}
 
     def rebuild_notes(self):
         """A `Rebuild`, empty here: a written edit of this kind is all that `show-layout` draws. A kind whose next build still
@@ -100,7 +111,7 @@ _HOLE = {"type": "object", "required": ["name", "group", "at", "taken_by"], "pro
     "taken_by": {"type": ["object", "null"], "properties": {"part": _STRING, "join": {"type": "integer"}, "body": {"type": "boolean"}}}}}
 _PART = {"type": "object", "required": ["id", "step", "turn", "pins"], "properties": {
     "id": _STRING, "step": {"type": ["integer", "null"]}, "turn": {"type": "integer"},
-    "pins": {"type": "array", "items": {"type": "object", "required": ["pin", "hole", "step"],
+    "words": _STRING, "pins": {"type": "array", "items": {"type": "object", "required": ["pin", "hole", "step"],
                                         "properties": {"pin": _STRING, "hole": _STRING,
                                                        "step": {"type": ["integer", "null"]}}}}}}
 _JOIN = {"type": "object", "required": ["kind", "holes", "ends", "step"], "properties": {
@@ -117,8 +128,8 @@ _JOIN_EDIT = {"type": "object", "required": ["ends", "holes", "kept"], "properti
     "kept": {"type": ["boolean", "null"]}}}
 
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
-#: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`. `edits` came
-#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, so the schema stays 1.
+#: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`, `fingerprint` only on an answer with no findings. `edits` came
+#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, and a part's optional `words` with P1483, `fingerprint` and `history` with P1579, so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
     "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps", "edits", "join_edits"],
@@ -135,6 +146,9 @@ SCENE_SCHEMA = {
         "join_edits": {"type": "array", "items": _JOIN_EDIT},
         "view_box": dict(_NUMBERS, type=["array", "null"], minItems=4, maxItems=4),
         "svg": {"type": ["string", "null"]},
+        "fingerprint": _STRING,
+        "history": {"type": "object", "required": ["last", "undo", "redo"], "properties": {
+            "last": {"type": ["string", "null"]}, "undo": {"type": "integer"}, "redo": {"type": "integer"}}},
     },
 }
 # --- end MVP ---

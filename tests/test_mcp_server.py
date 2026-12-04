@@ -11,6 +11,7 @@ reports as could-not-run (`check_commit.mcp_refusal`), never a pass.
 import json
 import os
 import re
+import secrets
 import shutil
 import socket
 import subprocess
@@ -43,6 +44,7 @@ from spark_mcp import policy  # noqa: E402
 from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
 from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
+from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.sourcing.make_picture import MakePicture  # noqa: E402
@@ -108,10 +110,15 @@ class HttpTransportSettingsTest(unittest.TestCase):
         self.assertEqual(settings.connector_url("x.example"), "https://x.example/abc/mcp")
 
 
+def tree_of(folder):
+    """Each file of `folder` with its bytes, by relative path: equal before and after a call that writes nothing."""
+    return {str(found.relative_to(folder)): found.read_bytes() for found in sorted(folder.rglob("*")) if found.is_file()}
+
+
 class SparkSideTest(ScratchStore):
     def test_the_list_is_exactly_the_allow_list_with_the_catalogue_s_own_words(self):
         tools = calls.listed()
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "add-surface", "make-picture"])
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit"])
         self.assertEqual(tools[0]["description"], summary_of(ShowLayout) + " " + calls.APP_SAYS["show-layout"])
         self.assertTrue(tools[0]["description"].endswith("and plays its steps."))
         self.assertEqual(tools[0]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
@@ -120,7 +127,7 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(tools[0]["inputSchema"]["required"], ["project"])
 
     def test_make_picture_is_listed_read_only_with_the_help_of_its_flag_and_no_app(self):
-        tool = calls.listed()[3]
+        tool = calls.listed()[4]
         self.assertEqual((tool["name"], tool["description"]), ("make-picture", summary_of(MakePicture)))
         self.assertEqual(tool["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
         self.assertNotIn("_meta", tool)
@@ -200,13 +207,13 @@ class SparkSideTest(ScratchStore):
     def test_edit_layout_is_listed_with_its_summary_its_arguments_and_write_hints(self):
         tool = calls.listed()[1]
         self.assertEqual(tool["name"], "edit-layout")
-        self.assertEqual(tool["description"], summary_of(EditLayout))
-        self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "surface", "part", "pin", "hole", "turn", "join", "holes", "clear", "dry_run", "trail_spacing"]))
+        self.assertEqual(tool["description"], summary_of(EditLayout) + " " + calls.APP_SAYS["edit-layout"])
+        self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "surface", "part", "pin", "hole", "turn", "join", "holes", "clear", "dry_run", "track_routing", "trail_spacing"]))
         self.assertEqual(tool["inputSchema"]["required"], ["project"])
         self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
 
     def test_add_surface_is_listed_with_write_hints_for_the_model_only_and_its_write_next_is_served(self):
-        tool = calls.listed()[2]
+        tool = calls.listed()[3]
         self.assertEqual((tool["name"], tool["description"]), ("add-surface", summary_of(AddSurface)))
         self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "record", "surface", "dry_run"]))
         self.assertEqual(tool["inputSchema"]["required"], ["project"])
@@ -226,6 +233,36 @@ class SparkSideTest(ScratchStore):
         self.assertEqual((structured["data"]["written"], structured["next"][0]["op"]), (True, "show-layout"))
         self.assertIn(structured["next"][0]["op"], calls.ALLOW)
 
+    def test_undo_and_redo_are_listed_as_writes_for_the_model_only_with_no_app_and_no_preview(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        for name, summary in (("undo-layout-edit", summary_of(UndoLayoutEdit)), ("redo-layout-edit", summary_of(RedoLayoutEdit))):
+            tool = tools[name]
+            self.assertEqual(tool["description"], summary)
+            self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "surface", "dry_run", "track_routing", "trail_spacing"]))
+            self.assertEqual(tool["inputSchema"]["required"], ["project"])
+            self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
+            self.assertEqual(tool["_meta"], {"ui": {"visibility": ["model"]}})
+            self.assertNotIn(name + "-preview", tools)
+            self.assertNotIn(name, calls.APP_FOR)
+            self.assertNotIn(name, calls.PREVIEWED)
+
+    def test_an_undo_over_mcp_writes_and_its_next_is_served_and_a_relative_project_is_refused(self):
+        copy = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, copy)
+        move = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
+        calls.result_of("edit-layout", move)
+        _, structured, is_error = calls.result_of("undo-layout-edit", {"project": str(copy), "dry_run": True})
+        self.assertFalse(is_error)
+        self.assertEqual((structured["data"]["written"], structured["next"][0]["op"]), (False, "undo-layout-edit"))
+        self.assertIn(structured["next"][0]["op"], calls.ALLOW)
+        _, structured, _ = calls.result_of("undo-layout-edit", {"project": str(copy)})
+        self.assertEqual((structured["data"]["written"], structured["data"]["history"]["redo"], structured["next"][0]["op"]), (True, 1, "show-layout"))
+        _, structured, _ = calls.result_of("redo-layout-edit", {"project": str(copy)})
+        self.assertEqual((structured["data"]["written"], structured["data"]["history"]["undo"]), (True, 1))
+        _, structured, is_error = calls.result_of("redo-layout-edit", {"project": "relative/folder"})
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+
     def test_show_layout_of_a_perfboard_places_each_part_on_its_pads_and_the_app_is_told_to_draw_it(self):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
@@ -242,8 +279,77 @@ class SparkSideTest(ScratchStore):
 
     def test_a_tool_that_is_not_read_only_is_for_the_model_only_and_a_read_is_not_restricted(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
-        self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"visibility": ["model"]}})
+        self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"resourceUri": calls.APP_URI, "visibility": ["model"]}})  # P1504: drawn, still for the model only
         self.assertNotIn("visibility", tools["show-layout"]["_meta"]["ui"])
+
+    def test_edit_layout_preview_is_listed_read_only_with_no_dry_run_no_svg_and_no_visibility_limit(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        tool = tools["edit-layout-preview"]
+        self.assertEqual(tool["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
+        self.assertEqual(tool["_meta"], {"ui": {"resourceUri": calls.APP_URI}})  # the viewer draws it (P1575), and no visibility limit
+        write = tools["edit-layout"]
+        self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(set(write["inputSchema"]["properties"]) - {"dry_run"}))
+        self.assertNotIn("svg", tool["inputSchema"]["properties"])
+        self.assertEqual(tool["inputSchema"]["required"], ["project"])
+        self.assertEqual((write["annotations"]["readOnlyHint"], write["_meta"]["ui"]["visibility"]), (False, ["model"]))
+        self.assertEqual(calls.listed()[2], tool)  # right after its write tool
+
+    def test_the_preview_s_description_is_the_summary_the_fixed_sentence_and_the_viewer_s_own(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        said = summary_of(EditLayout) + " " + calls.PREVIEW_SAYS % "edit-layout"
+        self.assertEqual(tools["edit-layout-preview"]["description"], said + " " + calls.APP_SAYS["edit-layout-preview"])
+        self.assertIn("Reads only: the same run as `edit-layout` with `dry_run` true; nothing is written.", said)
+        self.assertEqual(tools["edit-layout"]["description"], summary_of(EditLayout) + " " + calls.APP_SAYS["edit-layout"])
+
+    def test_the_viewer_is_linked_by_the_tool_name_so_the_preview_and_the_write_tool_both_have_it(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        self.assertEqual(tools["edit-layout"]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board too
+        self.assertEqual(tools["edit-layout-preview"]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
+        self.assertEqual(sorted(calls.APP_FOR), ["edit-layout", "edit-layout-preview", "show-layout"])  # P1575 #2238: sceneOf reads data.scene
+
+    def test_the_app_s_sentence_is_looked_up_by_the_tool_name_and_the_write_tool_has_its_own(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        self.assertEqual(sorted(calls.APP_SAYS), ["edit-layout", "edit-layout-preview", "show-layout"])
+        self.assertNotIn(calls.APP_SAYS["show-layout"], tools["edit-layout-preview"]["description"])
+        self.assertNotIn(calls.APP_SAYS["edit-layout-preview"], tools["edit-layout"]["description"])
+        self.assertNotIn(calls.APP_SAYS["show-layout"], tools["edit-layout"]["description"])
+
+    def test_the_picture_is_set_by_the_operation_s_name_on_the_preview_runner_only(self):
+        self.assertEqual(calls.policy(True).values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})
+        self.assertEqual(calls.policy().values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})  # P1504: the write is drawn too
+
+    def test_svg_is_hidden_by_the_operation_s_name_on_both_runners(self):
+        for preview in (False, True):
+            row = {row["op"]: row for row in calls.runner(preview).describe()["operations"]}["edit-layout"]
+            self.assertNotIn("svg", row["arguments"])
+        self.assertIn("dry_run", {row["op"]: row for row in calls.runner().describe()["operations"]}["edit-layout"]["arguments"])
+        self.assertNotIn("dry_run", {row["op"]: row for row in calls.runner(True).describe()["operations"]}["edit-layout"]["arguments"])
+
+    def test_seen_is_hidden_from_claude_and_the_app_s_seen_answers_current_with_no_scene(self):
+        """P1579: the App sends `seen`; Claude's listed schema does not hold it."""
+        for preview in (False, True):
+            for row in calls.runner(preview).describe()["operations"]:
+                self.assertNotIn("seen", row["arguments"], row["op"])
+        tool = {tool["name"]: tool for tool in calls.listed()}["show-layout"]
+        self.assertNotIn("seen", tool["inputSchema"]["properties"])
+        _, first, is_error = calls.result_of("show-layout", {"project": str(GOLDEN)})
+        fingerprint = first["data"]["fingerprint"]
+        self.assertFalse(is_error)
+        texts, again, is_error = calls.result_of("show-layout", {"project": str(GOLDEN), "seen": fingerprint})
+        self.assertEqual((is_error, again["status"], again["data"], [note["code"] for note in again["notes"]]), (False, "ok", None, ["scene_current"]))
+        _, other, _ = calls.result_of("show-layout", {"project": str(GOLDEN), "seen": "0" * 64})
+        self.assertEqual(other["data"]["fingerprint"], fingerprint)
+
+    def test_only_an_operation_with_a_dry_run_in_the_allow_list_is_previewed_and_show_layout_and_make_picture_are_not(self):
+        rows = {row["op"]: row for row in calls.runner().describe()["operations"]}
+        for op in calls.PREVIEWED:
+            self.assertIn(op, calls.ALLOW)
+            self.assertTrue(rows[op]["dry_run"])
+            self.assertFalse(rows[op]["apply"])
+        names = [tool["name"] for tool in calls.listed()]
+        self.assertNotIn("show-layout-preview", names)
+        self.assertNotIn("make-picture-preview", names)
+        self.assertNotIn("add-surface-preview", names)
 
     def test_the_hints_and_the_visibility_follow_the_effect_words(self):
         self.assertEqual(hints_of((READS,)), {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
@@ -258,13 +364,92 @@ class SparkSideTest(ScratchStore):
         shutil.copytree(GOLDEN, copy)  # the golden folder is never written
         return dict({"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}, **more)
 
+    def test_the_marks_of_a_move_go_to_the_app_and_never_to_claude_s_text_P1504(self):
+        given = self._move()
+        for name, more in (("edit-layout-preview", {}), ("edit-layout", {"dry_run": True})):
+            texts, structured, _ = calls.result_of(name, dict(given, **more))
+            self.assertEqual(sorted(structured["data"]["preview"]), ["joins", "parts", "words", "written"])
+            self.assertIn("ghost", structured["data"]["preview"]["parts"][0])
+            self.assertNotIn("preview", json.loads(texts[-1])["data"])
+            self.assertNotIn("ghost", texts[-1])
+
+    def test_a_refused_write_has_no_viewer_sentence_as_a_refused_preview_has_none_P1504(self):
+        given = self._move(hole="nope")
+        for name in ("edit-layout", "edit-layout-preview"):
+            texts, structured, _ = calls.result_of(name, given)
+            self.assertEqual(structured["status"], "problems")
+            self.assertNotIn(calls.APP_SAYS[name], texts)
+
+    def test_a_preview_call_writes_nothing_says_edit_layout_and_names_the_write_as_its_next(self):
+        given = self._move()
+        before = tree_of(Path(given["project"]))
+        texts, structured, is_error = calls.result_of("edit-layout-preview", given)
+        self.assertFalse(is_error)
+        self.assertEqual(tree_of(Path(given["project"])), before)
+        self.assertEqual((structured["op"], structured["status"], structured["data"]["written"]), ("edit-layout", "ok", False))
+        self.assertEqual(structured["next"][0]["op"], "edit-layout")
+        self.assertIn(structured["next"][0]["op"], calls.ALLOW)
+        self.assertTrue(structured["data"]["tell"].startswith("Keep LedRed5mm"))
+
+    def test_a_preview_call_that_says_dry_run_false_still_writes_nothing(self):
+        given = self._move(dry_run=False)
+        _, structured, is_error = calls.result_of("edit-layout-preview", given)
+        self.assertFalse(is_error)
+        self.assertEqual(structured["data"]["written"], False)
+        self.assertFalse((Path(given["project"]) / ".spark" / "layout-edits.json").exists())
+
+    def test_a_preview_call_keeps_the_picture_in_the_structured_envelope_and_out_of_claude_s_text(self):
+        texts, structured, _ = calls.result_of("edit-layout-preview", self._move())
+        self.assertIn("<svg", structured["data"]["scene"]["svg"])
+        self.assertEqual(len(texts), 2)  # the viewer's sentence first (P1575), then the envelope
+        self.assertEqual(texts[0], calls.APP_SAYS["edit-layout-preview"])
+        texts = texts[1:]
+        said = json.loads(texts[0])
+        self.assertNotIn("svg", said["data"]["scene"])
+        self.assertEqual(said["data"]["tell"], structured["data"]["tell"])
+        self.assertLess(len(texts[0]), len(json.dumps(structured)) // 2)
+
+    def test_a_refused_preview_still_draws_the_plan_as_it_stands(self):
+        given = self._move(part="TactileButton", pin="1.l", hole="no-such-hole.x", turn=90)
+        texts, structured, is_error = calls.result_of("edit-layout-preview", given)
+        self.assertFalse(is_error)
+        self.assertNotIn(calls.APP_SAYS["edit-layout-preview"], texts)  # the App shows the refusal's words, so Claude is not told of a move shown
+        self.assertEqual(len(texts), 1)
+        self.assertEqual((structured["status"], structured["problems"][0]["code"]), ("problems", "hole_unknown"))
+        self.assertEqual((structured["data"]["tell"], structured["data"]["written"]), (None, False))
+        self.assertIn("<svg", structured["data"]["scene"]["svg"])
+
+    def test_a_preview_answers_what_the_cli_s_dry_run_prints_apart_from_the_tool_and_the_next_s_argv(self):
+        given = self._move()
+        _, structured, _ = calls.result_of("edit-layout-preview", given)
+        with tempfile.TemporaryDirectory() as store:
+            said = subprocess.run([sys.executable, "scripts/layout.py", "edit", "--project", given["project"], "--part", "LedRed5mm", "--pin", "A",
+                                   "--hole", "19b.f", "--dry-run", "--svg", "--json"], cwd=str(ROOT), capture_output=True, text=True,
+                                  timeout=120, env=dict(os.environ, SPARK_HOME=store))
+        cli = json.loads(said.stdout)
+
+        def plain(envelope):
+            steps = [{key: value for key, value in step.items() if key not in ("argv", "env")} for step in envelope["next"]]
+            return dict(without_tool(envelope), next=steps)
+        self.assertEqual(plain(structured), plain(cli))
+        self.assertEqual(structured["next"][0]["argv"][-2:], cli["next"][0]["argv"][-2:])
+
+    def test_a_tool_that_is_no_preview_of_an_operation_is_refused_and_a_write_call_gets_the_picture_the_server_sets(self):
+        _, structured, is_error = calls.result_of("show-layout-preview", {"project": str(GOLDEN)})
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "not_served")
+        _, structured, is_error = calls.result_of("edit-layout", self._move(dry_run=True, svg=False))
+        self.assertFalse(is_error)
+        self.assertIn("<svg", structured["data"]["scene"]["svg"])  # P1504: the write's tool is drawn, so the server asks for the picture whatever the call says
+
     def test_a_dry_run_answers_the_tell_and_writes_nothing(self):
         given = self._move(dry_run=True)
         texts, structured, is_error = calls.result_of("edit-layout", given)
         self.assertFalse(is_error)
         self.assertEqual(structured["status"], "ok")
-        self.assertEqual(len(texts), 1)
-        said = json.loads(texts[0])
+        self.assertEqual(len(texts), 2)  # P1504: the viewer's sentence, then the envelope
+        self.assertEqual(texts[0], calls.APP_SAYS["edit-layout"])
+        said = json.loads(texts[1])
         self.assertTrue(said["data"]["tell"].startswith("Keep LedRed5mm"))
         self.assertEqual(said["next"][0]["op"], "edit-layout")
         self.assertFalse((Path(given["project"]) / ".spark" / "layout-edits.json").exists())
@@ -414,7 +599,8 @@ class SparkSideTest(ScratchStore):
     def test_the_policy_sets_svg_for_the_app_s_operations_only(self):
         policy = calls.policy()
         self.assertEqual(policy.values_for("show-layout", {"project": "/p"}), {"project": "/p", "svg": True})
-        self.assertEqual(policy.values_for("edit-layout", {"project": "/p"}), {"project": "/p"})
+        self.assertEqual(policy.values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})  # P1504
+        self.assertEqual(policy.values_for("make-picture", {"project": "/p", "svg": True}), {"project": "/p"})
         self.assertEqual(policy.values_for("show-layout", None), None)
 
     def test_a_project_that_is_not_built_is_an_error_whose_finding_the_app_can_show(self):
@@ -455,8 +641,8 @@ class HttpClient:
     """A Streamable HTTP client of one MCP server, standard library only. An answer is JSON or an SSE stream, whose `data:` lines
     hold the frame."""
 
-    def __init__(self, url, host=None):
-        self.url, self.host, self.session, self.next_id, self.version = url, host, None, 1, None
+    def __init__(self, url, host=None, token=None):
+        self.url, self.host, self.session, self.next_id, self.version, self.token = url, host, None, 1, None, token
 
     def post(self, message, host=None, url=None, extra=None):
         """(status, frame or None) of one POST."""
@@ -467,6 +653,8 @@ class HttpClient:
             headers["Mcp-Session-Id"] = self.session
         if self.version:
             headers["MCP-Protocol-Version"] = self.version
+        if self.token:
+            headers["Authorization"] = "Bearer " + self.token
         headers.update(extra or {})
         request = urllib.request.Request(url or self.url, data=json.dumps(message).encode(), headers=headers, method="POST")
         try:
@@ -523,7 +711,8 @@ class HttpRoundTripTest(unittest.TestCase):
     def setUpClass(cls):
         cls.store = tempfile.TemporaryDirectory()
         cls.port = free_port()
-        env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"))
+        cls.token = secrets.token_urlsafe(32)  # P1581: made here at run time, never a fixed one; the environment wins over the Keychain, which is never asked
+        env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), SPARK_MCP_TOKEN=cls.token)
         cls.log = Path(cls.store.name) / "server.stderr"
         with open(cls.log, "w") as stderr:
             cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--port", str(cls.port), "--allow-host", cls.TUNNEL,
@@ -569,13 +758,13 @@ class HttpRoundTripTest(unittest.TestCase):
 
     def test_tools_list_over_http_equals_the_list_over_stdio(self):
         over_stdio, _ = self.stdio_tools()
-        client = HttpClient(self.url)
+        client = HttpClient(self.url, token=self.token)
         client.start_legacy_session()
         self.assertEqual(client.request("tools/list")["result"]["tools"], over_stdio)
 
     def test_tools_list_on_the_modern_path_equals_the_list_over_stdio(self):
         over_stdio, _ = self.stdio_tools()
-        client = HttpClient(self.url)
+        client = HttpClient(self.url, token=self.token)
         self.assertIn(MODERN, client.modern_request("server/discover")["result"]["supportedVersions"])
         tools = client.modern_request("tools/list")["result"]["tools"]
         self.assertEqual(tools, over_stdio)
@@ -584,7 +773,7 @@ class HttpRoundTripTest(unittest.TestCase):
         _, stdio = self.stdio_tools()
         arguments = {"name": "show-layout", "arguments": {"project": str(GOLDEN)}}
         expected = stdio.request("tools/call", arguments)["result"]
-        client = HttpClient(self.url)
+        client = HttpClient(self.url, token=self.token)
         client.start_legacy_session()
         result = client.request("tools/call", arguments)["result"]
         self.assertFalse(result["isError"])
@@ -592,14 +781,14 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertEqual(result["structuredContent"], expected["structuredContent"])
 
     def test_resources_read_over_http_gives_the_bundle_with_the_app_s_mime(self):
-        client = HttpClient(self.url)
+        client = HttpClient(self.url, token=self.token)
         client.start_legacy_session()
         contents = client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
         self.assertEqual(contents["mimeType"], calls.APP_MIME)
         self.assertEqual(contents["text"], calls.APP_HTML.read_text(encoding="utf-8"))
 
     def test_the_path_needs_the_secret_and_the_host_is_checked(self):
-        client = HttpClient(self.url)
+        client = HttpClient(self.url, token=self.token)
         ping = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
                                                                               "clientInfo": {"name": "test", "version": "0"}}}
         self.assertEqual(client.post(ping, url="http://127.0.0.1:%d/mcp" % self.port)[0], 404)
@@ -607,11 +796,86 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertEqual(client.post(ping, host=self.TUNNEL)[0], 200)
 
     def test_the_server_logs_nothing_with_the_secret_path_and_prints_it_once(self):
-        client = HttpClient(self.url)
+        client = HttpClient(self.url, token=self.token)
         client.start_legacy_session()
         client.request("tools/list")
         self.assertIn(self.secret, self.start_lines[1])  # the connector URL, in the person's terminal
         self.assertNotIn(self.secret, "\n".join(self.log.read_text().splitlines()[2:]))
+
+    def raw_post(self, authorization=None, url=None, host=None):
+        """(status, body, headers) of one initialize POST with the given Authorization header, whatever the answer."""
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        if authorization:
+            headers["Authorization"] = authorization
+        if host:
+            headers["Host"] = host
+        message = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                                                  "clientInfo": {"name": "test", "version": "0"}}}
+        request = urllib.request.Request(url or self.url, data=json.dumps(message).encode(), headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=60) as answer:
+                return answer.status, answer.read(), answer.headers
+        except urllib.error.HTTPError as refused:
+            return refused.code, refused.read(), refused.headers
+
+    def test_a_request_without_the_right_token_gets_a_bare_401(self):
+        for authorization in (None, "Bearer " + secrets.token_urlsafe(32), "Basic " + self.token, self.token, "Bearer "):
+            status, body, headers = self.raw_post(authorization)
+            self.assertEqual((status, body, headers["WWW-Authenticate"]), (401, b"", "Bearer"), authorization)
+
+    def test_the_token_is_asked_before_the_path_and_the_host(self):
+        wrong_path = "http://127.0.0.1:%d/mcp" % self.port
+        self.assertEqual(self.raw_post(url=wrong_path)[0], 401)
+        self.assertEqual(self.raw_post("Bearer " + self.token, url=wrong_path)[0], 404)
+        self.assertEqual(self.raw_post(host="other.example")[0], 401)
+        self.assertEqual(self.raw_post("Bearer " + self.token, host="other.example")[0], 421)
+        self.assertEqual(self.raw_post("bearer " + self.token)[0], 200)
+
+    def test_the_token_is_in_no_log_line_no_start_line_and_no_answer(self):
+        self.assertIn("(token: set)", self.start_lines[0])
+        client = HttpClient(self.url, token=self.token)
+        client.start_legacy_session()
+        answers = [client.request("tools/list"), client.request("tools/call", {"name": "show-layout", "arguments": {"project": str(GOLDEN)}}),
+                   client.request("resources/read", {"uri": calls.APP_URI})]
+        self.assertNotIn(self.token, json.dumps(answers))
+        self.assertNotIn(self.token, self.log.read_text())
+        self.assertEqual(self.raw_post()[1], b"")
+
+    def run_without_a_token(self, *flags, token=None):
+        """`python -m spark_mcp` with a fake `security` that holds nothing on the path: the real Keychain is never asked."""
+        with tempfile.TemporaryDirectory() as folder:
+            fake = Path(folder) / "security"
+            fake.write_text("#!/bin/sh\nexit 44\n")
+            fake.chmod(0o755)
+            env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), PATH=folder)
+            env.pop("SPARK_MCP_TOKEN", None)
+            if token is not None:
+                env["SPARK_MCP_TOKEN"] = token
+            return subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", *flags], capture_output=True, text=True, timeout=20, env=env,
+                                  cwd=str(ROOT), stdin=subprocess.DEVNULL)  # a server that starts anyway never exits: the timeout fails the test
+
+    def test_with_no_token_or_a_short_one_the_server_refuses_to_start_before_any_bind(self):
+        for token in (None, "", "a" * 31):
+            said = self.run_without_a_token("--http", "--port", str(free_port()), token=token)
+            self.assertEqual(said.returncode, 2, token)
+            self.assertIn("no token: run `python -m spark_mcp --make-token`", said.stderr)
+
+    def test_http_make_token_and_revoke_token_are_one_job_each(self):
+        for flags in (("--http", "--make-token"), ("--make-token", "--revoke-token"), ("--http", "--revoke-token")):
+            said = self.run_without_a_token(*flags)
+            self.assertEqual(said.returncode, 2, flags)
+            self.assertIn("not allowed with", said.stderr)
+
+    def test_a_short_variable_is_named_on_stderr_and_never_shown(self):
+        said = self.run_without_a_token("--http", "--port", str(free_port()), token="tooshort-xyz")
+        self.assertIn("SPARK_MCP_TOKEN is set but ignored", said.stderr)
+        self.assertNotIn("tooshort-xyz", said.stderr)
+
+    def test_make_token_refuses_when_stderr_is_not_a_terminal_and_shows_no_token(self):
+        said = self.run_without_a_token("--make-token")
+        self.assertEqual(said.returncode, 2)
+        self.assertIn("only to a terminal", said.stderr)
+        self.assertEqual(said.stdout, "")
 
     def test_a_host_that_is_not_loopback_is_refused_before_any_bind(self):
         env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"))
@@ -686,14 +950,16 @@ class RoundTripTest(ScratchStore):
         self.assertIn("result", first)
         self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-    def test_tools_list_holds_the_four_tools_and_only_show_layout_has_the_app(self):
+    def test_tools_list_holds_the_served_tools_in_order_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "add-surface", "make-picture"])
+        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit"])
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
-        self.assertNotIn("resourceUri", tools[1]["_meta"]["ui"])
+        self.assertEqual(tools[1]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board
         self.assertEqual(tools[1]["_meta"]["ui"]["visibility"], ["model"])
         self.assertFalse(tools[1]["annotations"]["readOnlyHint"])
+        self.assertEqual(tools[2]["_meta"], {"ui": {"resourceUri": calls.APP_URI}})  # the viewer draws the preview (P1575), no visibility limit
+        self.assertTrue(tools[2]["annotations"]["readOnlyHint"])
 
     def test_tools_call_edit_layout_dry_run_gives_the_envelope_as_text_and_structured_content(self):
         copy = Path(self.store.name) / "p"
@@ -701,7 +967,25 @@ class RoundTripTest(ScratchStore):
         arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f", "dry_run": True}
         result = self.client.request("tools/call", {"name": "edit-layout", "arguments": arguments})["result"]
         self.assertFalse(result["isError"])
-        self.assertEqual(json.loads(result["content"][0]["text"]), result["structuredContent"])
+        self.assertEqual(len(result["content"]), 2)  # P1504: the viewer's sentence, then the envelope without its picture and its marks
+        self.assertEqual(result["content"][0]["text"], calls.APP_SAYS["edit-layout"])
+        shown = result["structuredContent"]
+        bare = dict(shown, data={key: value for key, value in shown["data"].items() if key != "preview"})
+        bare["data"]["scene"] = {key: value for key, value in bare["data"]["scene"].items() if key != "svg"}
+        self.assertEqual(json.loads(result["content"][1]["text"]), bare)
+
+    def test_tools_call_edit_layout_preview_keeps_the_picture_out_of_the_text_and_writes_nothing(self):
+        copy = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, copy)
+        arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
+        result = self.client.request("tools/call", {"name": "edit-layout-preview", "arguments": arguments})["result"]
+        self.assertFalse(result["isError"])
+        self.assertEqual(result["structuredContent"]["op"], "edit-layout")
+        self.assertIn("<svg", result["structuredContent"]["data"]["scene"]["svg"])
+        self.assertEqual(len(result["content"]), 2)  # the viewer's sentence, then the envelope
+        self.assertEqual(result["content"][0]["text"], calls.APP_SAYS["edit-layout-preview"])
+        self.assertNotIn("<svg", result["content"][1]["text"])
+        self.assertFalse((copy / ".spark" / "layout-edits.json").exists())
 
     def test_resources_read_gives_the_bundle_with_the_app_s_mime(self):
         listed = self.client.request("resources/list")["result"]["resources"]
@@ -709,6 +993,11 @@ class RoundTripTest(ScratchStore):
         contents = self.client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
         self.assertEqual(contents["mimeType"], calls.APP_MIME)
         self.assertEqual(contents["text"], calls.APP_HTML.read_text(encoding="utf-8"))
+
+    def test_the_app_asks_the_host_for_the_clipboard_write_it_needs_for_copy_and_for_nothing_else(self):
+        """P1483: the sandboxed frame writes the clipboard only when the resource's `_meta.ui.permissions` asks for it."""
+        contents = self.client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
+        self.assertEqual(contents["_meta"], {"ui": {"permissions": {"clipboardWrite": {}}}})
 
     def test_an_unknown_resource_is_resource_not_found(self):
         frame = self.client.request("resources/read", {"uri": "ui://spark/other.html"})

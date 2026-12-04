@@ -821,7 +821,9 @@
     "edits",
     "join_edits",
     "view_box",
-    "svg"
+    "svg",
+    "fingerprint",
+    "history"
    ],
    "network": false
   },
@@ -838,7 +840,10 @@
     "edit",
     "changed",
     "tell",
-    "written"
+    "written",
+    "ways_compared",
+    "preview",
+    "history"
    ],
    "network": false
   },
@@ -854,6 +859,42 @@
     "surface",
     "tell",
     "written"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:undo-layout-edit",
+   "op": "undo-layout-edit",
+   "area": "layout",
+   "summary": "undo the newest kept layout edit of a surface: put the part or join back where it was before, through the one place check; run with --dry-run first, its next is the exact write (P1485)",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "scene",
+    "edit",
+    "changed",
+    "tell",
+    "written",
+    "history"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:redo-layout-edit",
+   "op": "redo-layout-edit",
+   "area": "layout",
+   "summary": "redo the newest undone layout edit of a surface: put the part or join where the undone edit had it, through the one place check; run with --dry-run first, its next is the exact write (P1485)",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "scene",
+    "edit",
+    "changed",
+    "tell",
+    "written",
+    "history"
    ],
    "network": false
   },

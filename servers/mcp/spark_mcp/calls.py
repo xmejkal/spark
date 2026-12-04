@@ -20,20 +20,43 @@ from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
 #: gets APP_FOR and APP_SAYS.
-ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture")
-#: The App that draws an Operation's answer, by Operation: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
+ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit")
+#: The Operations whose dry run the server lists as a second tool, `<op>-preview` (P1491): a read, so its hints say so and the
+#: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A second one is added here.
+PREVIEWED = ("edit-layout",)
+#: The suffix of a preview tool's name; the Operation's own name stays in the envelope's `op`.
+PREVIEW_SUFFIX = "-preview"
+#: The value a preview runner sets on every call, whatever the call says: the Operation's dry run.
+#: The tools' names of the previews: the App draws one only when its move stands (status ok), so the viewer's sentence is said only then.
+PREVIEW_TOOLS = tuple(op + PREVIEW_SUFFIX for op in PREVIEWED)
+PREVIEW_PRESET = {"dry_run": True}
+#: What a preview tool's description says after the Operation's summary: `%s` is the Operation's name.
+PREVIEW_SAYS = "Reads only: the same run as `%s` with `dry_run` true; nothing is written."
+#: The App that draws a tool's answer, by TOOL name: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
 #: server edits both and nothing else.
-APP_FOR = {"show-layout": "ui://spark/viewer.html"}
-#: What each App does, as a fact for Claude, by Operation. It is appended to the tool's description and put before the
+#: The preview tool is drawn by the same viewer: `sceneOf` takes its `data.scene` (P1575 #2238).
+#: A written edit's tool is drawn too (P1504): the viewer opens it on the finished board with what moved marked, as it does a preview. Who may
+#: call the write does not change: its `_meta.ui.visibility` stays ["model"].
+APP_FOR = {"show-layout": "ui://spark/viewer.html", "edit-layout": "ui://spark/viewer.html", "edit-layout-preview": "ui://spark/viewer.html"}
+#: What each App does, as a fact for Claude, by TOOL name. It is appended to the tool's description and put before the
 #: text of a call that the App drew, because Claude reads only those.
-APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps."}
+APP_SAYS = {
+    "show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps.",
+    "edit-layout-preview": "The spark viewer already shows this move to the person, drawn from the plan's own picture as it would stand.",
+    "edit-layout": "The spark viewer already shows this move to the person on the finished board, drawn from the plan's own picture, with what moved marked.",
+}
 APP_URI = APP_FOR["show-layout"]
 APP_MIME = "text/html;profile=mcp-app"
+#: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
+#: which its Copy button needs (P1483). It asks for no camera, no microphone, no location.
+APP_META = {"ui": {"permissions": {"clipboardWrite": {}}}}
 #: The App's one committed file (`bun screens/build_app.ts` writes it): a person with no bun still serves it.
 APP_HTML = CHECKOUT / "screens" / "app" / "viewer.html"
 #: The envelope's `tool` names the frontend that ran the Operation, as the CLI's names its script: `spark-mcp`. The MCP
 #: server's own name, `spark` (`__main__.make_server`, and the key of Claude Desktop's entry), names the product.
 TOOL = "spark-mcp"
+#: The data key of an edit's marks (edit-layout's `preview`, P1504): the App draws it, and Claude's text leaves it out.
+PREVIEW_KEY = "preview"
 
 
 def _privacy_of(project):
@@ -42,38 +65,56 @@ def _privacy_of(project):
     return paths_privacy(project if project is not None and Path(project).is_absolute() else None)
 
 
-def policy():
-    """The McpRunPolicy of this server: the paths' mask, and `svg` set on the Operations of APP_FOR only, and the checkout for the fix of a relative path."""
-    return McpRunPolicy(_privacy_of, tuple(APP_FOR), CHECKOUT)
+def tool_name(op, preview=False):
+    """The name of the tool that runs Operation `op`: its own, or with PREVIEW_SUFFIX for its preview."""
+    return op + PREVIEW_SUFFIX if preview else op
 
 
-def runner():
-    """The CatalogueRunner of this server: its slice of the catalogue, the area's outside builder, stderr for events and
-    the paths' mask on every run."""
-    registry = {op: operation_catalogue.CATALOGUE[op] for op in ALLOW}
+def policy(preview=False):
+    """The McpRunPolicy of this server: the paths' mask, and `svg` set on the Operations whose tool APP_FOR draws (looked up by the
+    tool's name, kept by the Operation's) and on every PREVIEWED one, and the checkout for the fix of a relative path. A preview
+    policy also presets `dry_run`."""
+    ops = PREVIEWED if preview else tuple(op for op in ALLOW if op in APP_FOR)
+    return McpRunPolicy(_privacy_of, ops, CHECKOUT, PREVIEW_PRESET if preview else None)
+
+
+def runner(preview=False):
+    """The CatalogueRunner of this server: its slice of the catalogue (with `preview`, the PREVIEWED Operations, run as a dry run),
+    the area's outside builder, stderr for events and the paths' mask on every run."""
+    registry = {op: operation_catalogue.CATALOGUE[op] for op in (PREVIEWED if preview else ALLOW)}
     return CatalogueRunner(registry, operation_catalogue.outside_builder_for, TerminalReporter(sys.stderr),
-                           policy(), TOOL)
+                           policy(preview), TOOL)
 
 
 def listed():
     """The tools of the allow-list: the rows of `runner().describe()`, which say what `--describe` says, and the hints
-    and `_meta` that MCP adds."""
-    classes = runner().registry
+    and `_meta` that MCP adds. Each PREVIEWED Operation's preview tool follows its own, with the hints of the Operation's own
+    `effects_of` for a dry run."""
+    served, previews = runner(), runner(True)
+    previewed = {row["op"]: row for row in previews.describe()["operations"]}
     tools = []
-    for row in runner().describe()["operations"]:
-        schema = {"type": "object", "properties": McpRunPolicy.listed_schema(row["arguments"]), "additionalProperties": False, "required": list(REQUIRED)}
-        says = " " + APP_SAYS[row["op"]] if row["op"] in APP_SAYS else ""
-        tool = {"name": row["op"], "description": row["summary"] + says, "inputSchema": schema, "annotations": hints_of(classes[row["op"]].effects)}
-        ui = {}
-        if row["op"] in APP_FOR:
-            ui["resourceUri"] = APP_FOR[row["op"]]
-        visibility = visibility_of(classes[row["op"]].effects)
-        if visibility:
-            ui["visibility"] = visibility
-        if ui:
-            tool["_meta"] = {"ui": ui}
-        tools.append(tool)
+    for row in served.describe()["operations"]:
+        op = row["op"]
+        tools.append(_tool(row, op, served.registry[op].effects, ""))
+        if op in previewed:
+            tools.append(_tool(previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET), " " + PREVIEW_SAYS % op))
     return tools
+
+
+def _tool(row, name, effects, says):
+    """One tool of `listed`: `name` runs the row's Operation, `says` follows the summary, and the App's sentence (by `name`) follows that."""
+    schema = {"type": "object", "properties": McpRunPolicy.listed_schema(row["arguments"]), "additionalProperties": False, "required": list(REQUIRED)}
+    tool = {"name": name, "description": row["summary"] + says + (" " + APP_SAYS[name] if name in APP_SAYS else ""),
+            "inputSchema": schema, "annotations": hints_of(effects)}
+    ui = {}
+    if name in APP_FOR:
+        ui["resourceUri"] = APP_FOR[name]
+    visibility = visibility_of(effects)
+    if visibility:
+        ui["visibility"] = visibility
+    if ui:
+        tool["_meta"] = {"ui": ui}
+    return tool
 
 
 def _for_claude(envelope, app_draws=True, operation=None, arguments=None):
@@ -84,7 +125,24 @@ def _for_claude(envelope, app_draws=True, operation=None, arguments=None):
         return envelope
     if not app_draws:
         return _capped(envelope, data, operation, arguments or {})
-    return dict(envelope, data={key: value for key, value in data.items() if key != SVG_KEY})
+    return dict(envelope, data=_without_svg(data))
+
+
+def _scene_of(data):
+    """The dict that holds the picture's SVG_KEY: `data` itself (show-layout's data is its scene), or `data.scene` (a preview's), else None."""
+    scene = data.get("scene")
+    return data if SVG_KEY in data else scene if isinstance(scene, dict) and SVG_KEY in scene else None
+
+
+def _without_svg(data):
+    """`data` without its picture, wherever `_scene_of` finds it, and without `preview` (P1504), the marks that only the App draws."""
+    data = {key: value for key, value in data.items() if key != PREVIEW_KEY}
+    held = _scene_of(data)
+    if held is None:
+        return data
+    if held is data:
+        return {key: value for key, value in data.items() if key != SVG_KEY}
+    return dict(data, scene={key: value for key, value in held.items() if key != SVG_KEY})
 
 
 def _capped(envelope, data, operation, arguments):
@@ -106,21 +164,31 @@ def _capped(envelope, data, operation, arguments):
     return dict(capped, status=outcomes.PROBLEMS, problems=list(envelope.get("problems") or []) + [problem])
 
 
+def _served(name):
+    """(the runner, the Operation's name) of the tool `name`: the preview runner and the Operation of a PREVIEWED one's preview tool,
+    else the main runner and `name` as it is, which it refuses when it is no tool of ALLOW."""
+    for op in PREVIEWED:
+        if name == tool_name(op, True):
+            return runner(True), op
+    return runner(), name
+
+
 def result_of(name, given):
     """(the texts for Claude, the envelope for `structured_content`, is_error) of one call. For an Operation that an App draws the
     texts are the envelope without `data.svg` and the envelope is whole, for the App. For any other the text and the envelope are
     one, capped (`_capped`): no picture over SVG_TEXT_MAX_BYTES leaves the server. Before the text the App's sentence (APP_SAYS) when the envelope carries the picture; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
     is true on could-not-run. A call with no absolute project is refused with a fix by the policy, before any run."""
-    served = runner()
-    answer = served.run(name, served.policy.values_for(name, {} if given is None else given))
+    served, op = _served(name)
+    answer = served.run(op, served.policy.values_for(op, {} if given is None else given))
     for line in answer.diagnostics:
         print(line, file=sys.stderr)
     envelope = answer.envelope
-    data = envelope.get("data")
-    drawn = (name in APP_FOR and isinstance(data, dict) and isinstance(data.get(SVG_KEY), str)
+    held = _scene_of(envelope["data"]) if isinstance(envelope.get("data"), dict) else None
+    drawn = (name in APP_FOR and held is not None and isinstance(held.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)
-    app = name in APP_FOR
-    claude = _for_claude(envelope, app, served.registry.get(name), {} if given is None else given)
+    drawn = drawn and (envelope["status"] == outcomes.OK or name not in PREVIEW_TOOLS + PREVIEWED)  # the App shows a refused move's words, not a plan
+    app = name in APP_FOR or name in [tool_name(one, True) for one in PREVIEWED]  # the picture goes to the structured envelope only
+    claude = _for_claude(envelope, app, served.registry.get(op), {} if given is None else given)
     texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(claude)]
     return texts, envelope if app else claude, envelope["status"] == outcomes.COULD_NOT_RUN
 

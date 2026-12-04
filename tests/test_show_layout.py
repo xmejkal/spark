@@ -29,11 +29,17 @@ from spark import operation_catalogue  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
 from spark.layout import layout_operations, surface_kind  # noqa: E402
-from spark.layout.kind_for import kind_for, surface_of  # noqa: E402
+from spark.breadboard import planned_layout, sheet  # noqa: E402
+from spark.core.codes import BAD_ARGUMENT  # noqa: E402
+from spark.core.errors import SparkError  # noqa: E402
+from spark.layout.kind_for import SURFACE_KINDS, kind_for, kind_with, surface_of  # noqa: E402
+from spark.perfboard.perfboard_kind import PerfboardSurfaceKind  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
-from spark.layout.show_layout import ShowLayout  # noqa: E402
+from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
+from spark.layout.scene_fingerprint import SceneFingerprint  # noqa: E402
+from spark.layout.show_layout import ShowLayout, View  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind, SurfaceRef  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 
@@ -137,7 +143,188 @@ class TheOperationTest(unittest.TestCase):
         self.assertIs(ShowLayout().data_schema(), surface_kind.SCENE_SCHEMA)
         self.assertIs(operation_catalogue.CATALOGUE["show-layout"], ShowLayout)
         # P1237 L3: the table gains edit-layout, which test_operation_catalogue asks of every Operation
-        self.assertEqual(layout_operations.OPERATIONS, {"show-layout": ShowLayout, "edit-layout": EditLayout, "add-surface": AddSurface})
+        self.assertEqual(layout_operations.OPERATIONS, {"show-layout": ShowLayout, "edit-layout": EditLayout, "add-surface": AddSurface,
+                                                       "undo-layout-edit": UndoLayoutEdit, "redo-layout-edit": RedoLayoutEdit})
+
+
+class FilesKind(FakeKind):
+    """A FakeKind that reads one file of the project, `circuit.json`, as a real kind reads the build (P1579)."""
+
+    def input_files(self, surface):
+        return ("circuit.json",)
+
+
+class TheFingerprintTest(unittest.TestCase):
+    """P1579: the scene's `fingerprint` is the sha256 of what it is drawn from (the layout record, the kind's files, the view),
+    and its `history` is the shown surface's counts of undo and redo."""
+
+    def setUp(self):
+        self.project = Path(tempfile.mkdtemp())
+        (self.project / "circuit.json").write_text("[]")
+
+    def tearDown(self):
+        shutil.rmtree(self.project, ignore_errors=True)
+
+    def shown(self, kind=None, **values):
+        kind = kind or FilesKind()
+        return run(ShowLayout(kind_for=lambda surface: kind), project=self.project, **values).data
+
+    def test_the_scene_holds_a_sha256_and_the_history_in_the_schema_s_order(self):
+        data = self.shown()
+        self.assertRegex(data["fingerprint"], r"^[0-9a-f]{64}$")
+        self.assertEqual(data["history"], {"last": None, "undo": 0, "redo": 0})
+        self.assertEqual(list(data), [key for key in surface_kind.SCENE_SCHEMA["properties"] if key in data])
+        self.assertEqual(schema_errors(data["history"], surface_kind.SCENE_SCHEMA["properties"]["history"]), [])
+
+    def test_the_same_inputs_give_the_same_fingerprint(self):
+        self.assertEqual(self.shown()["fingerprint"], self.shown()["fingerprint"])
+
+    def test_the_maker_alone_gives_the_scene_s_fingerprint_and_none_for_a_file_it_cannot_read(self):
+        ref = SurfaceRef("breadboard", "fake", None)
+        made = SceneFingerprint.of(self.project, FilesKind(), ref, View("breadboard", False, False), {})
+        self.assertEqual(made, self.shown()["fingerprint"])
+        (self.project / "circuit.json").chmod(0)
+        try:
+            self.assertIsNone(SceneFingerprint.of(self.project, FilesKind(), ref, View("breadboard", False, False), {}))
+        finally:
+            (self.project / "circuit.json").chmod(0o644)
+
+    def test_a_change_of_the_layout_record_gives_a_new_fingerprint(self):
+        before = self.shown()["fingerprint"]
+        (self.project / ".spark").mkdir()
+        (self.project / ".spark" / "layout-edits.json").write_text(json.dumps({"schema": 1, "surfaces": {}}))
+        self.assertNotEqual(self.shown()["fingerprint"], before)
+
+    def test_a_change_of_a_file_the_kind_reads_gives_a_new_fingerprint(self):
+        before = self.shown()["fingerprint"]
+        (self.project / "circuit.json").write_text("[1]")
+        self.assertNotEqual(self.shown()["fingerprint"], before)
+
+    def test_a_file_the_kind_does_not_name_changes_nothing(self):
+        before = self.shown()["fingerprint"]
+        (self.project / "other.json").write_text("[1]")
+        self.assertEqual(self.shown()["fingerprint"], before)
+
+    def test_another_kind_with_the_same_files_gives_another_fingerprint(self):
+        class OtherKind(FilesKind):
+            name = "other"
+
+        self.assertNotEqual(self.shown(OtherKind())["fingerprint"], self.shown()["fingerprint"])
+
+    def test_a_change_of_the_view_gives_another_fingerprint(self):
+        plain = self.shown()["fingerprint"]
+        prints = {plain, self.shown(holes="all")["fingerprint"], self.shown(svg=True)["fingerprint"]}
+        self.assertEqual(len(prints), 3)
+
+    def test_a_chosen_setting_gives_another_fingerprint_and_the_default_named_gives_the_same(self):
+        class SettingKind(FilesKind):
+            settings = (surface_kind.Setting("track-routing", ("one-pass", "rail-crossing"), "rail-crossing", "means"),)
+
+        one_pass, default, none = (self.shown(SettingKind(), **values)["fingerprint"] for values in
+                                   ({"track_routing": "one-pass"}, {"track_routing": "rail-crossing"}, {}))
+        self.assertEqual(default, none)
+        self.assertNotEqual(one_pass, none)
+
+    def test_an_answer_with_a_finding_has_no_fingerprint(self):
+        found = Finding(outcomes.PROBLEMS, "R1 end 1", "not_joined", "R1 end 1 is not joined", "wire it")
+        data = self.shown(FilesKind([found]))
+        self.assertNotIn("fingerprint", data)
+        self.assertIn("history", data)
+
+    def test_a_file_that_cannot_be_read_gives_no_fingerprint_and_the_plan_goes_on(self):
+        (self.project / "circuit.json").chmod(0)  # read_bytes raises PermissionError, an OSError
+        try:
+            data = self.shown()
+        finally:
+            (self.project / "circuit.json").chmod(0o644)
+        self.assertNotIn("fingerprint", data)
+        self.assertEqual(data["parts"][0]["id"], "Btn")
+
+    def test_the_history_is_the_shown_surface_s(self):
+        row = {"label": {"part": "Btn", "pin": "1.l", "hole": "1t.a", "turn": 0}, "state": {"parts": [], "joins": []}}
+        record = {"schema": 1, "surfaces": {"breadboard": {"kind": "fake", "record": None, "parts": []},
+                                            "second": {"kind": "fake", "record": None, "parts": []}},
+                  "history": {"second": {"past": [row, row], "future": [row]}}}
+        (self.project / ".spark").mkdir()
+        (self.project / ".spark" / "layout-edits.json").write_text(json.dumps(record))
+        SURFACE_KINDS["fake"] = FilesKind
+        self.addCleanup(SURFACE_KINDS.pop, "fake")
+        shown = self.shown(surface="second")["history"]
+        default = self.shown()["history"]
+        self.assertEqual((shown["undo"], shown["redo"], default["undo"]), (2, 1, 0))
+
+
+class TheSeenFingerprintTest(unittest.TestCase):
+    """P1579: `--seen FINGERPRINT` with the fingerprint of the scene now answers that the scene is current, and plans nothing."""
+
+    class Counting(FilesKind):
+        def __init__(self, *given):
+            super().__init__(*given)
+            self.planned = 0
+
+        def plan(self, project, read, edits=None):
+            self.planned += 1
+            return super().plan(project, read, edits)
+
+    def setUp(self):
+        self.project = Path(tempfile.mkdtemp())
+        (self.project / "circuit.json").write_text("[]")
+        self.kind = self.Counting()
+        self.operation = ShowLayout(kind_for=lambda surface: self.kind)
+
+    def tearDown(self):
+        shutil.rmtree(self.project, ignore_errors=True)
+
+    def shown(self, **values):
+        return run(self.operation, project=self.project, **values)
+
+    def test_the_fingerprint_now_gives_no_data_a_note_and_no_plan(self):
+        seen = self.shown().data["fingerprint"]
+        self.kind.planned = 0
+        result = self.shown(seen=seen)
+        self.assertEqual((result.data, result.status(), self.kind.planned), (None, outcomes.OK, 0))
+        self.assertEqual([note["code"] for note in result.notes], ["scene_current"])
+        self.assertEqual(result.lines, ["the layout is as you hold it"])
+
+    def test_an_older_fingerprint_gives_the_whole_scene(self):
+        seen = self.shown().data["fingerprint"]
+        (self.project / "circuit.json").write_text("[1]")
+        result = self.shown(seen=seen)
+        self.assertEqual((result.data["parts"][0]["id"], self.kind.planned), ("Btn", 2))
+        self.assertNotEqual(result.data["fingerprint"], seen)
+
+    def test_a_fingerprint_of_another_view_gives_the_whole_scene(self):
+        seen = self.shown(svg=True).data["fingerprint"]
+        self.assertIsNotNone(self.shown(seen=seen).data)
+
+    def test_a_record_that_cannot_be_read_is_still_refused(self):
+        seen = self.shown().data["fingerprint"]
+        (self.project / ".spark").mkdir()
+        (self.project / ".spark" / "layout-edits.json").write_text("{")
+        result = self.shown(seen=seen)
+        self.assertEqual((result.data, result.status()), (None, outcomes.COULD_NOT_RUN))
+
+    def test_a_seen_that_is_no_fingerprint_gives_the_whole_scene(self):
+        self.assertIsNotNone(self.shown(seen="not a fingerprint").data)
+
+    def test_the_cli_takes_the_flag_and_prints_the_status_line(self):
+        shutil.copy(DATA / "button-light-xiao" / "requirements.json", self.project / "requirements.json")
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--seen", "abc"])
+        self.assertEqual(code, 2)  # an unbuilt project, still refused: the flag is taken
+        self.assertIn("nothing is built at", out)
+
+
+class TheFilesOfTheRealKindsTest(unittest.TestCase):
+    """P1579: each real kind names the files its plan reads, so a rebuild, a Wokwi move, a wiring change or a changed part record changes the fingerprint."""
+
+    NAMED = ("requirements.json", "dist/board/circuit.json", "dist/board/built-from.json", "breadboard.json", "wiring-record.json",
+             "parts", "boards", "spark:parts", "spark:boards", "store:shelf")
+
+    def test_the_breadboard_names_the_build_the_diagram_the_wiring_record_and_every_layer_of_records(self):
+        self.assertEqual(SURFACE_KINDS["breadboard"]().input_files(SurfaceRef("breadboard", "breadboard", None)), self.NAMED)
+
+    def test_the_perfboard_names_the_same_and_its_own_record_is_among_them(self):
+        self.assertEqual(SURFACE_KINDS["perfboard"]().input_files(SurfaceRef("perfboard", "perfboard", "FIT0193")), self.NAMED)
 
 
 class TheTextViewWhenItStopsTest(unittest.TestCase):
@@ -240,6 +427,107 @@ class TheSceneEditsTest(unittest.TestCase):
 
     def test_with_no_record_the_scene_s_edits_are_empty(self):
         self.assertEqual(run(ShowLayout(kind_for=lambda surface: FakeKind())).data["edits"], [])
+
+
+class TheTrackRoutingTest(unittest.TestCase):
+    """P1559 stage 2: the setting `breadboard-track-routing` is `--track-routing` on show-layout and edit-layout, for one run."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = Path(tempfile.mkdtemp()) / "walk-c6"
+        shutil.copytree(DATA / "walk-c6", cls.project)
+
+    def show(self, *flags):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--svg", "--json", *flags])
+        return code, json.loads(out)
+
+    def test_the_kind_declares_the_setting_with_its_members_and_the_default_rail_crossing(self):
+        setting, = SURFACE_KINDS["breadboard"].settings
+        self.assertEqual((setting.name, setting.members, setting.default), ("track-routing", ("one-pass", "rail-crossing"), "rail-crossing"))
+
+    def test_the_default_is_rail_crossing_and_one_pass_is_the_way_back_in_the_picture_alone(self):
+        code, default = self.show()
+        _, named = self.show("--track-routing", "rail-crossing")
+        code_off, off = self.show("--track-routing", "one-pass")
+        self.assertEqual((code, code_off, off["status"]), (0, 0, "ok"))
+        self.assertEqual(default["data"], named["data"])
+        self.assertNotIn("passes_over", json.dumps(default["data"]))
+        self.assertEqual(schema_errors(off["data"], surface_kind.SCENE_SCHEMA), [])
+        for key in ("holes", "parts", "joins", "steps", "edits", "join_edits"):
+            self.assertEqual(off["data"][key], default["data"][key], key)
+        self.assertNotEqual(off["data"]["svg"], default["data"]["svg"])
+
+    def test_the_default_kind_routes_rail_crossing_as_the_sheet_does_and_one_pass_does_not(self):
+        self.assertTrue(SURFACE_KINDS["breadboard"]().json_scene.maker.router.rail_crossing)
+        self.assertTrue(sheet.SCENE_MAKER.router.rail_crossing)
+        off = SURFACE_KINDS["breadboard"]().with_settings({"track-routing": "one-pass"})
+        self.assertFalse(off.json_scene.maker.router.rail_crossing)
+
+    def test_one_maker_for_a_member_the_sheet_and_the_kind_build_the_same_way(self):
+        self.assertIs(type(planned_layout.scene_maker_for("rail-crossing")), type(sheet.SCENE_MAKER))
+        self.assertIs(type(planned_layout.scene_maker_for("one-pass").router), type(sheet.SCENE_MAKER.router))
+        off = SURFACE_KINDS["breadboard"]().with_settings({"track-routing": "one-pass"}).json_scene.maker
+        self.assertIs(off.pictures, sheet.SCENE_MAKER.pictures)
+        self.assertIs(off.colors, sheet.SCENE_MAKER.colors)
+
+    def test_a_member_that_is_none_is_refused_with_the_two_names(self):
+        with self.assertRaises(SparkError) as refused:
+            SURFACE_KINDS["breadboard"]().with_settings({"track-routing": "two-pass"})
+        self.assertEqual((refused.exception.code, refused.exception.fix), (BAD_ARGUMENT, "give --track-routing one of: one-pass, rail-crossing"))
+
+    def test_a_breadboard_still_refuses_the_trail_spacing_and_a_perfboard_the_track_routing(self):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--trail-spacing", "strict", "--json"])
+        self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "bad_argument"))
+        self.assertIn("--trail-spacing is no setting of a breadboard", json.loads(out)["unchecked"][0]["sentence"])
+        with self.assertRaises(SparkError) as refused:
+            kind_with(PerfboardSurfaceKind(), {"track-routing": "rail-crossing"}, "perfboard")
+        self.assertIn("--track-routing is no setting of a perfboard", str(refused.exception))
+
+    def test_edit_layout_repeats_the_flag_in_its_next_steps(self):
+        code, out, _ = run_cli(["edit", "--project", str(self.project), "--clear", "--dry-run", "--track-routing", "one-pass", "--json"])
+        write, = json.loads(out)["next"]
+        self.assertEqual((code, write["argv"][-3:]), (0, ["--track-routing", "one-pass", "--clear"]))
+
+    def test_the_help_says_the_sheet_follows_the_default(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            layout.main(["show", "--help"])
+        text = " ".join(out.getvalue().split())
+        self.assertIn("--track-routing MEMBER", text)
+        self.assertIn("The sheet follows the default", text)
+
+
+class TheProjectRecordsAreInputsTest(unittest.TestCase):
+    """P1579 review: the design loader reads the project's own parts/ and boards/, so a change there is a change of the scene."""
+
+    def setUp(self):
+        self.project = Path(tempfile.mkdtemp()) / "button-light-xiao"
+        shutil.copytree(DATA / "button-light-xiao", self.project)
+        self.addCleanup(shutil.rmtree, self.project.parent, True)
+
+    def show(self, *flags):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--json", *flags])
+        return json.loads(out)
+
+    def test_a_changed_part_record_of_the_project_gives_a_new_fingerprint(self):
+        before = self.show()["data"]["fingerprint"]
+        (self.project / "parts").mkdir()
+        (self.project / "parts" / "tactile-button.json").write_text((ROOT / "parts" / "tactile-button.json").read_text() + "\n")
+        self.assertNotEqual(self.show()["data"]["fingerprint"], before)
+
+    def test_a_changed_board_record_of_the_project_gives_a_new_fingerprint(self):
+        before = self.show()["data"]["fingerprint"]
+        board = next((self.project / "boards").glob("*.json"))
+        board.write_text(board.read_text() + "\n")
+        self.assertNotEqual(self.show()["data"]["fingerprint"], before)
+
+    def test_a_broken_part_record_with_seen_is_could_not_run_never_current(self):
+        seen = self.show()["data"]["fingerprint"]
+        (self.project / "parts").mkdir()
+        (self.project / "parts" / "tactile-button.json").write_text("{")
+        answer = self.show("--seen", seen)
+        self.assertEqual((answer["status"], answer["data"]), ("could-not-run", None))
+        self.assertNotIn("scene_current", json.dumps(answer))
 
 
 class TheBreadboardThroughTheCliTest(unittest.TestCase):
