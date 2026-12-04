@@ -179,3 +179,24 @@ describe("the edits and the record", () => {
     expect(() => readScene(d)).toThrow("holes");
   });
 });
+
+describe("the scene of edit-layout-preview's answer (P1575)", () => {
+  const preview = (): any =>
+    JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "edit-layout-preview.answer.json"), "utf8"));
+  test("the scene is the answer's data.scene, read by the same walk as show-layout's", () => {
+    const answer = preview();
+    const scene = sceneOf(answer);
+    expect(scene.svg?.startsWith("<svg ")).toBe(true);
+    expect(scene).toEqual(readScene(answer.data.scene));
+    expect(scene.parts?.map((p) => p.id)).toEqual(["board", "TactileButton", "LedRed5mm", "R1"]);
+  });
+  test("an edit-layout answer with no scene is refused in words, not drawn blank", () => {
+    const answer = preview();
+    delete answer.data.scene;
+    expect(() => sceneOf(answer)).toThrow(SceneError);
+    expect(() => sceneOf({ ...preview(), data: null })).toThrow(SceneError);
+  });
+  test("an answer of any other operation is still refused", () => {
+    expect(() => sceneOf({ ...preview(), op: "add-surface" })).toThrow("not show-layout");
+  });
+});

@@ -7,6 +7,7 @@ import { wireTellCopy } from "./tell_copy";
 import { firstStep, lastStep, stepFrom, stepLine, wordsAt } from "./player";
 import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick } from "./context_sink";
+import type { OperationRunner } from "./operation_runner";
 import { inRadiogroup, wirePicker } from "./picker";
 import { mount, show } from "./viewer";
 import { WordsBox } from "./words_box";
@@ -40,16 +41,18 @@ export function fitWords(doc: Document, words: HTMLElement, scene: Scene): void 
 }
 
 // What a host gives the walk: a sink that hears each pick, and the way Tell Claude sends a message. The dev page has no host, so
-// it gives none: no pick is told, and the Tell Claude button hides.
+// it gives none: no pick is told, and the Tell Claude button hides. `runner` runs an Operation of spark (P1575); no button reads it
+// until P1577, and where it is not available() a button falls back to Tell Claude, which needs no server tool.
 export interface Host {
   sink?: ContextSink;
   send?: (text: string) => Promise<boolean>;
+  runner?: OperationRunner;
 }
 
 // Draw `scene` in the shell and open on its first step. Throws a SceneError when the scene cannot be drawn.
 export function open(scene: Scene, doc: Document, host: Host = {}): void {
   const words = byId(doc, "words");
-  const mounted = mount(byId(doc, "sheet"), scene);
+  const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe); // the refusal's words are the shell's own
   const first = firstStep(scene);
   if (first === null) throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;

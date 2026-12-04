@@ -20,3 +20,9 @@ export function findingWords(envelope: unknown): string | null {
   }
   return lines.length === 0 ? null : lines.join("\n");
 }
+
+// An edit-layout answer (the move preview) that is not ok: the place check refused the move. Its plan is the old one, so the App
+// shows the finding's words and no picture. Any other answer is drawn as before.
+export function isRefusedMove(envelope: unknown): boolean {
+  return isObj(envelope) && envelope.op === "edit-layout" && envelope.status !== "ok";
+}

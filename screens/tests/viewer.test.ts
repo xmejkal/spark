@@ -64,3 +64,4 @@ describe("a perfboard with its parts and its solder trails", () => {
     expect(board.joins!.every((j) => j.kind === "bare-wire")).toBe(true);
   });
 });
+

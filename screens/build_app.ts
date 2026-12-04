@@ -19,7 +19,18 @@ if (!built.success) {
 const code = (await built.outputs[0].text()).replace(/<\/script/gi, "<\\/script");
 const shell = readFileSync(join(here, "shells/app.html"), "utf8");
 mkdirSync(out, { recursive: true });
-writeFileSync(join(out, "viewer.html"), shell.replace("<!--APP_SCRIPT-->", () => "<script>\n" + code + "\n</script>"));
+// The second layer under the viewer's SVG allow-list (P1575): a CSP in the page itself. The host's own default (MCP Apps 2026-01-26) is
+// default-src 'none', script-src 'self' 'unsafe-inline' and frame-src 'none'; a meta adds to it (the strictest of both holds), and its
+// script-src admits this one inline script by its hash, so no inline handler and no javascript: URL runs, whatever a picture holds.
+const script = "\n" + code + "\n";
+const hash = createHash("sha256").update(script).digest("base64");
+const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
+writeFileSync(
+  join(out, "viewer.html"),
+  shell
+    .replace("<!--APP_CSP-->", () => `<meta http-equiv="Content-Security-Policy" content="${csp}">`)
+    .replace("<!--APP_SCRIPT-->", () => "<script>" + script + "</script>"),
+);
 
 const sources = [...readdirSync(join(here, "src")).sort().map((name) => "src/" + name), "shells/app.html", "build_app.ts"];
 const bundle = createHash("sha256").update(readFileSync(join(out, "viewer.html"))).digest("hex");

@@ -1,23 +1,25 @@
 {
   "bun": "1.4.2",
-  "bundle": "9c86c14ca1e09e6e85bc2bbb819403429886eea3cdb57260785b87f27ae73285",
+  "bundle": "a848f8951236917f61a69b7d7b3bc091e8f9956adab8598e963dc1ca16812452",
   "sources": {
-    "src/app.ts": "7ed9bcd4d22366e87c7775744fe8fc7c2ff8ba7bba863c73d54b8071e8d3f3fa",
+    "src/app.ts": "07fc7fa0611c46d67ac0b7eeb49e81cf20f16f171ec41bdc62004e9b4771f3a7",
     "src/context_sink.ts": "4be1630cdba60030f7647422161b5346521df5a0910e56221bcf133e80f2e227",
-    "src/envelope.ts": "8f273c90730f45d6c0a223d13b4c75cb1ed4e78ac831e00495d72c52bd87f000",
+    "src/envelope.ts": "6e3df54fbbb41fba75f1b8d4ba2988503c2d5f69af3b8c7b8f1bf4204b253f32",
     "src/faces.ts": "53a024e4fa6611b25f73dcb8369dca7771e6405fbf3a75a36cd4f2e1fb643ce5",
-    "src/mcp_app_bridge.ts": "abe160a69305828b5d2e946b0cebc70d984bdff2e54a3806de2b21d925b43ac2",
+    "src/mcp_app_bridge.ts": "b23e61b3283487191c0600feb9d3946d01db98c90fc0fadb243b9746e0e55b92",
+    "src/operation_runner.ts": "561338c21adb3e05cb8684b4175c032f63bb91227218c4dbf730fb1ff78986b5",
     "src/page.ts": "9ac6a310b0c70349b4efe4e8056f30fa3786e84c5c136dbad0e6b908f0127b01",
     "src/pick.ts": "b815fdc30faa904ce8dc184c1c2d6e2f3cfa05c444f96687c383f5bf5b677767",
     "src/picker.ts": "c3cd2c712541c52868c9a0c39d3f51c5030e206874c685d584cadc8b1c49bdfb",
     "src/player.ts": "bbcd54b6104252c815a7509d196e6ebae787af0156bce78e059fd9f7a3c90836",
-    "src/scene.ts": "75bc93996f3524f59a5323f09013f9911b5f8266baa44518e52bf08374ef42c7",
-    "src/screen.ts": "0cf8981bfac401af88ba3e4921fc24e913002325c500f20d092e3faadb2b60a3",
+    "src/scene.ts": "0384362ce814620f3f9dc29e064dc50b815b49072302132ad18e4b0066dae9bf",
+    "src/screen.ts": "3a9ffdf477431a1dcc01549f5bead51f6dba9488d5eb5b6ca3ca8ae4b45a97f5",
+    "src/svg_vocabulary.ts": "df2d382699db67d04cf3461224554bdf8268937544c65f07004f672a400c19df",
     "src/tell_copy.ts": "81e463a4c73958cf4c4f9b20dd97f8cbbdf86bf8577d8530dddb876791b4558c",
-    "src/viewer.ts": "9d9709a51ff9f51b11a039521892014ca614fa1d94aa6803b8b0e7aceb93a582",
+    "src/viewer.ts": "fe44117b2256f423c4d0abdb7d41878dd5f6ab655ef486065671bab750d7f8db",
     "src/words_box.ts": "47528e991008fa10d9159e0949ac9b3b17ca71e050f9913fac48fc8fef1fc41d",
-    "shells/app.html": "117da0ebb0dba5fd44bb8e1224965043ea6f516191015afae687649704afeb1e",
-    "build_app.ts": "084dc9509eaaa086114d5ec8a91c66fc8f6acf12d1fc1d0f84d8c65fce9ad388"
+    "shells/app.html": "6bc0809533a9d840fe46dbd3ba0d68dbf78788f354c8bae1c3ddee9af4cc0fce",
+    "build_app.ts": "9f6ab53709bf88c940c7de690820bacff7361b2f57793d24fd5cd39c48ec29a7"
   },
   "packages": []
 }

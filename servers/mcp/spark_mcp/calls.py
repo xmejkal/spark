@@ -27,16 +27,21 @@ PREVIEWED = ("edit-layout",)
 #: The suffix of a preview tool's name; the Operation's own name stays in the envelope's `op`.
 PREVIEW_SUFFIX = "-preview"
 #: The value a preview runner sets on every call, whatever the call says: the Operation's dry run.
+#: The tools' names of the previews: the App draws one only when its move stands (status ok), so the viewer's sentence is said only then.
+PREVIEW_TOOLS = tuple(op + PREVIEW_SUFFIX for op in PREVIEWED)
 PREVIEW_PRESET = {"dry_run": True}
 #: What a preview tool's description says after the Operation's summary: `%s` is the Operation's name.
 PREVIEW_SAYS = "Reads only: the same run as `%s` with `dry_run` true; nothing is written."
 #: The App that draws a tool's answer, by TOOL name: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
 #: server edits both and nothing else.
-# The preview tool has no App yet: the viewer reads only show-layout's answer (`sceneOf`), until P1575 #2238 adds it here and to APP_SAYS.
-APP_FOR = {"show-layout": "ui://spark/viewer.html"}
+#: The preview tool is drawn by the same viewer: `sceneOf` takes its `data.scene` (P1575 #2238).
+APP_FOR = {"show-layout": "ui://spark/viewer.html", "edit-layout-preview": "ui://spark/viewer.html"}
 #: What each App does, as a fact for Claude, by TOOL name. It is appended to the tool's description and put before the
 #: text of a call that the App drew, because Claude reads only those.
-APP_SAYS = {"show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps."}
+APP_SAYS = {
+    "show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps.",
+    "edit-layout-preview": "The spark viewer already shows this move to the person, drawn from the plan's own picture as it would stand.",
+}
 APP_URI = APP_FOR["show-layout"]
 APP_MIME = "text/html;profile=mcp-app"
 #: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
@@ -175,6 +180,7 @@ def result_of(name, given):
     held = _scene_of(envelope["data"]) if isinstance(envelope.get("data"), dict) else None
     drawn = (name in APP_FOR and held is not None and isinstance(held.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)
+    drawn = drawn and (envelope["status"] == outcomes.OK or name not in PREVIEW_TOOLS)  # the App shows a refused move's words, not a plan
     app = name in APP_FOR or name in [tool_name(one, True) for one in PREVIEWED]  # the picture goes to the structured envelope only
     claude = _for_claude(envelope, app, served.registry.get(op), {} if given is None else given)
     texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(claude)]

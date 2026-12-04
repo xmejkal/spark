@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Z2qaU19Z//EsykRiZYZ9PyOsRTgBI33qnJYysdv2vnc='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -51,7 +52,7 @@
     <button type="button" data-face="back" aria-pressed="false">Back face</button>
   </div>
 </header>
-<p id="words" class="words" aria-live="polite">Waiting for the layout.</p>
+<p id="words" class="words" aria-live="polite" data-unsafe="Not drawn: the picture holds something spark does not draw (a script, a handler, a link or an element outside spark's own pictures).">Waiting for the layout.</p>
 <div id="sheet" data-pick-label="Pick a part"></div>
 <p id="readout" data-label="Picked" aria-live="polite"></p>
 <div id="pickbar" hidden>
@@ -101,6 +102,9 @@ function findingWords(envelope) {
   return lines.length === 0 ? null : lines.join(`
 `);
 }
+function isRefusedMove(envelope) {
+  return isObj(envelope) && envelope.op === "edit-layout" && envelope.status !== "ok";
+}
 
 // src/mcp_app_bridge.ts
 var PROTOCOL = "2026-01-26";
@@ -111,6 +115,7 @@ class McpAppBridge {
   timeoutMs;
   nextId = 1;
   connected = false;
+  hostCapabilities = {};
   pending = new Map;
   handler = () => {};
   onError = () => {};
@@ -129,6 +134,8 @@ class McpAppBridge {
       appCapabilities: {},
       protocolVersion: PROTOCOL
     });
+    const announced = result?.hostCapabilities;
+    this.hostCapabilities = typeof announced === "object" && announced !== null && !Array.isArray(announced) ? announced : {};
     this.connected = true;
     this.send({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
     return result;
@@ -139,15 +146,28 @@ class McpAppBridge {
   updateContext(text) {
     return this.ask("ui/update-model-context", { content: text === "" ? [] : [{ type: "text", text }] });
   }
-  async ask(method, params) {
+  hostCan(name) {
+    const found = this.hostCapabilities[name];
+    return typeof found === "object" && found !== null;
+  }
+  async callTool(name, args) {
     if (!this.connected)
-      return false;
+      return { answered: false, refusal: "not connected" };
+    if (!this.hostCan("serverTools"))
+      return { answered: false, refusal: "the host announced no serverTools" };
+    const sent = await this.safe("tools/call", { name, arguments: args });
+    return sent.ok ? { answered: true, result: sent.result ?? {} } : { answered: false, refusal: sent.error.message };
+  }
+  async ask(method, params) {
+    return this.connected && (await this.safe(method, params)).ok;
+  }
+  async safe(method, params) {
     try {
-      await this.request(method, params);
-      return true;
+      return { ok: true, result: await this.request(method, params) };
     } catch (e) {
-      this.onError(e instanceof Error ? e : new Error(String(e)));
-      return false;
+      const error = e instanceof Error ? e : new Error(String(e));
+      this.onError(error);
+      return { ok: false, error };
     }
   }
   request(method, params) {
@@ -217,10 +237,40 @@ class McpAppBridge {
     }
   }
   answer(m) {
-    if (m.method === "ui/resource-teardown")
+    if (m.method === "ui/resource-teardown" || m.method === "ping")
       this.send({ jsonrpc: "2.0", id: m.id, result: {} });
     else
       this.send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "method not found" } });
+  }
+}
+
+// src/operation_runner.ts
+class McpHostRunner {
+  bridge;
+  allowed;
+  listeners = [];
+  constructor(bridge, allowed) {
+    this.bridge = bridge;
+    this.allowed = allowed;
+  }
+  available() {
+    return this.bridge.hostCan("serverTools");
+  }
+  async run(op, values) {
+    if (!this.allowed.includes(op))
+      return { ok: false, refused: true, finding: null };
+    const call = await this.bridge.callTool(op, values);
+    if (!call.answered)
+      return { ok: false, refused: true, finding: null };
+    const { isError, structuredContent, content } = call.result;
+    if (isError)
+      return { ok: false, refused: false, finding: findingWords(structuredContent) };
+    const text = (content ?? []).map((part) => part.text ?? "").join(`
+`);
+    return { ok: true, structured: structuredContent ?? {}, text };
+  }
+  onChanged(listener) {
+    this.listeners.push(listener);
   }
 }
 
@@ -285,8 +335,13 @@ function readScene(value) {
 function sceneOf(answer) {
   if (!isObj2(answer))
     throw new SceneError("The answer is not an object.");
+  if (answer.op === "edit-layout") {
+    if (!isObj2(answer.data) || !isObj2(answer.data.scene))
+      throw new SceneError("The edit-layout answer holds no scene to draw.");
+    return readScene(answer.data.scene);
+  }
   if (answer.op !== "show-layout") {
-    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout.`);
+    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout or edit-layout.`);
   }
   return readScene(answer.data);
 }
@@ -560,13 +615,117 @@ function wirePicker(mounted, scene, hooks) {
   return { pick, refresh };
 }
 
+// src/svg_vocabulary.ts
+var W3 = "http" + "://www.w3.org/";
+var SVG_NAMESPACE = W3 + "2000/svg";
+var XLINK_NAMESPACE = W3 + "1999/xlink";
+var ELEMENTS = [
+  "svg",
+  "g",
+  "defs",
+  "title",
+  "text",
+  "tspan",
+  "path",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "image"
+];
+var ATTRIBUTES = [
+  "aria-label",
+  "class",
+  "cx",
+  "cy",
+  "d",
+  "data-board",
+  "data-box",
+  "data-face",
+  "data-pad",
+  "data-part",
+  "data-pin",
+  "data-step",
+  "dominant-baseline",
+  "fill",
+  "fill-opacity",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "height",
+  "id",
+  "offset",
+  "opacity",
+  "paint-order",
+  "points",
+  "preserveaspectratio",
+  "r",
+  "role",
+  "rx",
+  "ry",
+  "stop-color",
+  "stop-opacity",
+  "stroke",
+  "stroke-dasharray",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-opacity",
+  "stroke-width",
+  "text-anchor",
+  "transform",
+  "viewbox",
+  "width",
+  "x",
+  "x1",
+  "x2",
+  "y",
+  "y1",
+  "y2"
+];
+var HREFS = ["href", "xlink:href"];
+var NAMESPACE_ATTRIBUTES = { xmlns: SVG_NAMESPACE, "xmlns:xlink": XLINK_NAMESPACE };
+function isSafeHref(value) {
+  return /^#[A-Za-z][A-Za-z0-9_-]*$/.test(value) || /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+/=\s]*$/.test(value);
+}
+
 // src/viewer.ts
-function mount(root, scene) {
+var runsCode = (value) => {
+  const bare = value.replace(/[\u0000- ]/g, "").toLowerCase();
+  return value.includes("\\") || bare.startsWith("javascript:") || /url\((?!#)/.test(bare);
+};
+function unsafeIn(node) {
+  if (node.namespaceURI !== SVG_NAMESPACE || !ELEMENTS.includes(node.localName))
+    return true;
+  for (const { name, value } of Array.from(node.attributes)) {
+    const key = name.toLowerCase();
+    if (runsCode(value))
+      return true;
+    if (Object.hasOwn(NAMESPACE_ATTRIBUTES, key)) {
+      if (NAMESPACE_ATTRIBUTES[key] !== value)
+        return true;
+    } else if (HREFS.includes(key)) {
+      if (!isSafeHref(value))
+        return true;
+    } else if (!ATTRIBUTES.includes(key))
+      return true;
+  }
+  return Array.from(node.children).some(unsafeIn);
+}
+function mount(root, scene, unsafeWords = "The picture holds a script and is not drawn.") {
   if (scene.svg === null)
     throw new SceneError("The scene has no svg: show-layout gives it with --svg.");
   const doc = new DOMParser().parseFromString(scene.svg, "image/svg+xml");
   if (doc.getElementsByTagName("parsererror").length > 0)
     throw new SceneError("The scene's svg does not parse.");
+  if (unsafeIn(doc.documentElement)) {
+    root.replaceChildren();
+    throw new SceneError(unsafeWords);
+  }
   const svg = document.importNode(doc.documentElement, true);
   if (!svg.hasAttribute("viewBox") && scene.view_box !== null)
     svg.setAttribute("viewBox", scene.view_box.join(" "));
@@ -648,7 +807,7 @@ function fitWords(doc, words, scene) {
 }
 function open(scene, doc, host = {}) {
   const words = byId(doc, "words");
-  const mounted = mount(byId(doc, "sheet"), scene);
+  const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe);
   const first = firstStep(scene);
   if (first === null)
     throw new Error("The scene has no steps.");
@@ -725,6 +884,7 @@ var bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 var sized = false;
 var sink = new HostContextSink(bridge);
+var runner = new McpHostRunner(bridge, ["edit-layout-preview", "show-layout"]);
 var drawn = false;
 bridge.onToolResult((result) => {
   if (drawn)
@@ -734,8 +894,10 @@ bridge.onToolResult((result) => {
   try {
     if (result.isError)
       refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
+    else if (isRefusedMove(envelope))
+      refuse(document, findingWords(envelope) ?? "The move was refused and gave no finding.");
     else
-      open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text) });
+      open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text), runner });
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
   }

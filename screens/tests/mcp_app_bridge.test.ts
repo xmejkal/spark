@@ -177,3 +177,88 @@ test("a host that never answers a message times out to false, and never throws",
   c.bridge.onError = () => {};
   expect(await c.bridge.sendMessage("x")).toBe(false);
 });
+
+// P1575: what the host can do (its capabilities at ui/initialize), the ping, and the App's one call, tools/call.
+async function connectedWith(hostCapabilities: unknown) {
+  const f = fake();
+  const bridge = new McpAppBridge(f.win, undefined, 50);
+  const done = bridge.connect();
+  f.say({ jsonrpc: "2.0", id: f.sent[0].id, result: { ...INIT, hostCapabilities } });
+  await done;
+  return { ...f, bridge };
+}
+
+test("hostCan is true only for a capability the host announced as an object", async () => {
+  expect((await connectedWith({})).bridge.hostCan("serverTools")).toBe(false);
+  expect((await connectedWith({ serverTools: {} })).bridge.hostCan("serverTools")).toBe(true);
+  expect((await connectedWith({ serverTools: { listChanged: true } })).bridge.hostCan("serverTools")).toBe(true);
+  expect((await connectedWith({ serverTools: true })).bridge.hostCan("serverTools")).toBe(false);
+  expect((await connectedWith({ serverTools: null })).bridge.hostCan("serverTools")).toBe(false);
+  expect((await connectedWith(undefined)).bridge.hostCan("serverTools")).toBe(false);
+  expect((await connectedWith("serverTools")).bridge.hostCan("serverTools")).toBe(false);
+  expect((await connectedWith({ openLinks: {} })).bridge.hostCan("serverTools")).toBe(false);
+});
+
+test("hostCan is false before connect", () => {
+  expect(new McpAppBridge(fake().win).hostCan("serverTools")).toBe(false);
+});
+
+test("a ping from the host is answered with {} and the same id, and an unknown request is still an error", async () => {
+  const c = await connected();
+  c.say({ jsonrpc: "2.0", id: "p1", method: "ping" });
+  expect(c.sent[2]).toEqual({ jsonrpc: "2.0", id: "p1", result: {} });
+  c.say({ jsonrpc: "2.0", id: 9, method: "nope" });
+  expect(c.sent[3].error.code).toBe(-32601);
+});
+
+test("a host with no serverTools still takes Tell Claude's message and the pick: the fallback of a button needs no server tool", async () => {
+  const c = await connectedWith({});
+  void c.bridge.sendMessage("Picked R1");
+  expect(c.sent[2].method).toBe("ui/message");
+  void c.bridge.updateContext("Picked R1");
+  expect(c.sent[3].method).toBe("ui/update-model-context");
+});
+
+test("callTool asks the host for tools/call with the name and the arguments, and returns the tool's result", async () => {
+  const c = await connectedWith({ serverTools: {} });
+  const called = c.bridge.callTool("edit-layout-preview", { project: "/p", part: "R1" });
+  expect(c.sent[2]).toEqual({
+    jsonrpc: "2.0", id: c.sent[2].id, method: "tools/call",
+    params: { name: "edit-layout-preview", arguments: { project: "/p", part: "R1" } },
+  });
+  c.say({ jsonrpc: "2.0", id: c.sent[2].id, result: GOLDEN });
+  expect(await called).toEqual({ answered: true, result: GOLDEN });
+});
+
+test("a tool's own error is an answer, not a refusal: its isError result comes back whole", async () => {
+  const c = await connectedWith({ serverTools: {} });
+  const called = c.bridge.callTool("x", {});
+  const bad = { isError: true, content: [], structuredContent: { problems: [{ sentence: "no" }] } };
+  c.say({ jsonrpc: "2.0", id: c.sent[2].id, result: bad });
+  expect(await called).toEqual({ answered: true, result: bad });
+});
+
+test("no tools/call goes out before connect, or when the host announced no serverTools", async () => {
+  const f = fake();
+  const early = new McpAppBridge(f.win, undefined, 50);
+  expect((await early.callTool("x", {})).answered).toBe(false);
+  expect(f.sent).toEqual([]);
+  const c = await connectedWith({});
+  const refused = await c.bridge.callTool("x", {});
+  expect(refused.answered).toBe(false);
+  expect(c.sent.length).toBe(2); // ui/initialize and initialized only
+});
+
+test("a host that refuses tools/call, or never answers, is a refusal for that call, reported to onError and never thrown", async () => {
+  const c = await connectedWith({ serverTools: {} });
+  const errors: Error[] = [];
+  c.bridge.onError = (e) => errors.push(e);
+  const first = c.bridge.callTool("x", {});
+  c.say({ jsonrpc: "2.0", id: c.sent[2].id, error: { code: -32601, message: "method not found" } });
+  expect(await first).toEqual({ answered: false, refusal: "method not found" });
+  expect((await c.bridge.callTool("x", {})).answered).toBe(false); // times out
+  expect(errors.length).toBe(2);
+  expect(c.bridge.hostCan("serverTools")).toBe(true); // a refusal counts for that call only
+  void c.bridge.callTool("x", {});
+  expect(c.sent[c.sent.length - 1].method).toBe("tools/call"); // the next call is asked again
+});
