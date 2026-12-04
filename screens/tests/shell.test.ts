@@ -35,6 +35,13 @@ for (const name of ["app.html", "page.html"]) {
     expect(row.indexOf('id="step"')).toBeLessThan(row.indexOf('id="faces"'));
     expect(row).toMatch(/<div id="faces" role="group" aria-label="Faces" hidden>/);
   });
+  // P1545: the board's title, an h1 at the top row's left, over the step line.
+  test(`${name}: the top row's h1 holds the board's title, over the step line`, () => {
+    const row = html.match(/<header id="top">([\s\S]*?)<\/header>/)![1];
+    expect(row).toMatch(/<h1 id="title"/);
+    expect(row.indexOf('id="title"')).toBeLessThan(row.indexOf('id="step"'));
+    expect(row.indexOf('id="step"')).toBeLessThan(row.indexOf('id="faces"'));
+  });
   test(`${name}: three native buttons, Both faces, Front face, Back face, with the fixture's face names as data-face`, () => {
     const buttons = [...html.matchAll(/<button type="button" data-face="([^"]*)" aria-pressed="(true|false)">([^<]*)<\/button>/g)];
     expect(buttons.map((m) => m[3])).toEqual(["Both faces", "Front face", "Back face"]);

@@ -12,7 +12,14 @@ describe("the scene of button-light-xiao", () => {
   const scene = sceneOf(answer("button-light-xiao"));
   test("schema 1 on a breadboard", () => {
     expect(scene.schema).toBe(1);
-    expect(scene.surface).toEqual({ id: "breadboard", kind: "breadboard", record: null });
+    expect(scene.surface).toEqual({ id: "breadboard", kind: "breadboard", record: null, title: "Breadboard" });
+  });
+  test("a scene with no title reads as null, and a title that is not a string is refused", () => {
+    const d = answer("button-light-xiao");
+    const { title, ...bare } = d.surface;
+    expect(title).toBe("Breadboard");
+    expect(readScene({ ...d, surface: bare }).surface.title).toBeNull();
+    expect(() => readScene({ ...d, surface: { ...bare, title: 3 } })).toThrow("surface");
   });
   test("each part with its step, the board first", () => {
     expect(scene.parts?.map((p) => [p.id, p.step])).toEqual([

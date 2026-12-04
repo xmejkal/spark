@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { open, refuse, showPreview } from "../src/screen";
+import { open, refuse, showPreview, showTitle } from "../src/screen";
 import type { Scene } from "../src/scene";
 import type { Preview } from "../src/envelope";
 
@@ -46,4 +46,20 @@ test("a refusal after a draw that throws hides the strip, though an unkept previ
   expect(() => open({ steps: [], svg: null } as unknown as Scene, doc, {}, preview)).toThrow();
   refuse(doc, "Not drawn.");
   expect([r.strip.hidden, r.step.textContent]).toEqual([true, ""]);
+});
+
+// P1545: the board's title is the top row's h1 and the document's title; a scene with no title shows none.
+const titled = (title: string | null) => {
+  const h1 = { textContent: "", title: "", hidden: false };
+  const doc = { title: "spark layout", getElementById: (id: string) => (id === "title" ? h1 : null) } as unknown as Document;
+  showTitle(doc, title);
+  return { h1, doc };
+};
+test("the title is shown in the h1, in its tooltip and in the document's title", () => {
+  const { h1, doc } = titled("Breadboard");
+  expect([h1.textContent, h1.title, h1.hidden, doc.title]).toEqual(["Breadboard", "Breadboard", false, "Breadboard"]);
+});
+test("no title hides the h1 and leaves the document's title", () => {
+  const { h1, doc } = titled(null);
+  expect([h1.textContent, h1.hidden, doc.title]).toEqual(["", true, "spark layout"]);
 });
