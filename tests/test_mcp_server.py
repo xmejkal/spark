@@ -205,7 +205,7 @@ class SparkSideTest(ScratchStore):
     def test_edit_layout_is_listed_with_its_summary_its_arguments_and_write_hints(self):
         tool = calls.listed()[1]
         self.assertEqual(tool["name"], "edit-layout")
-        self.assertEqual(tool["description"], summary_of(EditLayout))
+        self.assertEqual(tool["description"], summary_of(EditLayout) + " " + calls.APP_SAYS["edit-layout"])
         self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "surface", "part", "pin", "hole", "turn", "join", "holes", "clear", "dry_run", "track_routing", "trail_spacing"]))
         self.assertEqual(tool["inputSchema"]["required"], ["project"])
         self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
@@ -247,7 +247,7 @@ class SparkSideTest(ScratchStore):
 
     def test_a_tool_that_is_not_read_only_is_for_the_model_only_and_a_read_is_not_restricted(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
-        self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"visibility": ["model"]}})
+        self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"resourceUri": calls.APP_URI, "visibility": ["model"]}})  # P1504: drawn, still for the model only
         self.assertNotIn("visibility", tools["show-layout"]["_meta"]["ui"])
 
     def test_edit_layout_preview_is_listed_read_only_with_no_dry_run_no_svg_and_no_visibility_limit(self):
@@ -267,24 +267,24 @@ class SparkSideTest(ScratchStore):
         said = summary_of(EditLayout) + " " + calls.PREVIEW_SAYS % "edit-layout"
         self.assertEqual(tools["edit-layout-preview"]["description"], said + " " + calls.APP_SAYS["edit-layout-preview"])
         self.assertIn("Reads only: the same run as `edit-layout` with `dry_run` true; nothing is written.", said)
-        self.assertEqual(tools["edit-layout"]["description"], summary_of(EditLayout))
+        self.assertEqual(tools["edit-layout"]["description"], summary_of(EditLayout) + " " + calls.APP_SAYS["edit-layout"])
 
-    def test_the_viewer_is_linked_by_the_tool_name_so_the_preview_has_it_and_the_write_tool_has_not(self):
+    def test_the_viewer_is_linked_by_the_tool_name_so_the_preview_and_the_write_tool_both_have_it(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
-        self.assertNotIn("resourceUri", tools["edit-layout"]["_meta"]["ui"])
+        self.assertEqual(tools["edit-layout"]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board too
         self.assertEqual(tools["edit-layout-preview"]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
-        self.assertEqual(sorted(calls.APP_FOR), ["edit-layout-preview", "show-layout"])  # P1575 #2238: sceneOf reads data.scene
+        self.assertEqual(sorted(calls.APP_FOR), ["edit-layout", "edit-layout-preview", "show-layout"])  # P1575 #2238: sceneOf reads data.scene
 
-    def test_the_app_s_sentence_is_looked_up_by_the_tool_name_and_the_write_tool_has_none(self):
+    def test_the_app_s_sentence_is_looked_up_by_the_tool_name_and_the_write_tool_has_its_own(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
-        self.assertEqual(sorted(calls.APP_SAYS), ["edit-layout-preview", "show-layout"])
+        self.assertEqual(sorted(calls.APP_SAYS), ["edit-layout", "edit-layout-preview", "show-layout"])
         self.assertNotIn(calls.APP_SAYS["show-layout"], tools["edit-layout-preview"]["description"])
         self.assertNotIn(calls.APP_SAYS["edit-layout-preview"], tools["edit-layout"]["description"])
         self.assertNotIn(calls.APP_SAYS["show-layout"], tools["edit-layout"]["description"])
 
     def test_the_picture_is_set_by_the_operation_s_name_on_the_preview_runner_only(self):
         self.assertEqual(calls.policy(True).values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})
-        self.assertEqual(calls.policy().values_for("edit-layout", {"project": "/p"}), {"project": "/p"})
+        self.assertEqual(calls.policy().values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})  # P1504: the write is drawn too
 
     def test_svg_is_hidden_by_the_operation_s_name_on_both_runners(self):
         for preview in (False, True):
@@ -316,6 +316,15 @@ class SparkSideTest(ScratchStore):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)  # the golden folder is never written
         return dict({"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}, **more)
+
+    def test_the_marks_of_a_move_go_to_the_app_and_never_to_claude_s_text_P1504(self):
+        given = self._move()
+        for name, more in (("edit-layout-preview", {}), ("edit-layout", {"dry_run": True})):
+            texts, structured, _ = calls.result_of(name, dict(given, **more))
+            self.assertEqual(sorted(structured["data"]["preview"]), ["joins", "parts", "words"])
+            self.assertIn("ghost", structured["data"]["preview"]["parts"][0])
+            self.assertNotIn("preview", json.loads(texts[-1])["data"])
+            self.assertNotIn("ghost", texts[-1])
 
     def test_a_preview_call_writes_nothing_says_edit_layout_and_names_the_write_as_its_next(self):
         given = self._move()
@@ -371,21 +380,22 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(plain(structured), plain(cli))
         self.assertEqual(structured["next"][0]["argv"][-2:], cli["next"][0]["argv"][-2:])
 
-    def test_a_tool_that_is_no_preview_of_an_operation_is_refused_and_a_write_call_with_svg_gets_no_picture(self):
+    def test_a_tool_that_is_no_preview_of_an_operation_is_refused_and_a_write_call_gets_the_picture_the_server_sets(self):
         _, structured, is_error = calls.result_of("show-layout-preview", {"project": str(GOLDEN)})
         self.assertTrue(is_error)
         self.assertEqual(structured["unchecked"][0]["code"], "not_served")
-        _, structured, is_error = calls.result_of("edit-layout", self._move(dry_run=True, svg=True))
+        _, structured, is_error = calls.result_of("edit-layout", self._move(dry_run=True, svg=False))
         self.assertFalse(is_error)
-        self.assertNotIn("svg", structured["data"]["scene"])
+        self.assertIn("<svg", structured["data"]["scene"]["svg"])  # P1504: the write's tool is drawn, so the server asks for the picture whatever the call says
 
     def test_a_dry_run_answers_the_tell_and_writes_nothing(self):
         given = self._move(dry_run=True)
         texts, structured, is_error = calls.result_of("edit-layout", given)
         self.assertFalse(is_error)
         self.assertEqual(structured["status"], "ok")
-        self.assertEqual(len(texts), 1)
-        said = json.loads(texts[0])
+        self.assertEqual(len(texts), 2)  # P1504: the viewer's sentence, then the envelope
+        self.assertEqual(texts[0], calls.APP_SAYS["edit-layout"])
+        said = json.loads(texts[1])
         self.assertTrue(said["data"]["tell"].startswith("Keep LedRed5mm"))
         self.assertEqual(said["next"][0]["op"], "edit-layout")
         self.assertFalse((Path(given["project"]) / ".spark" / "layout-edits.json").exists())
@@ -535,7 +545,8 @@ class SparkSideTest(ScratchStore):
     def test_the_policy_sets_svg_for_the_app_s_operations_only(self):
         policy = calls.policy()
         self.assertEqual(policy.values_for("show-layout", {"project": "/p"}), {"project": "/p", "svg": True})
-        self.assertEqual(policy.values_for("edit-layout", {"project": "/p"}), {"project": "/p"})
+        self.assertEqual(policy.values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})  # P1504
+        self.assertEqual(policy.values_for("make-picture", {"project": "/p", "svg": True}), {"project": "/p"})
         self.assertEqual(policy.values_for("show-layout", None), None)
 
     def test_a_project_that_is_not_built_is_an_error_whose_finding_the_app_can_show(self):
@@ -807,12 +818,12 @@ class RoundTripTest(ScratchStore):
         self.assertIn("result", first)
         self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-    def test_tools_list_holds_the_five_tools_and_only_show_layout_and_the_preview_have_the_app(self):
+    def test_tools_list_holds_the_five_tools_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
         self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture"])
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
-        self.assertNotIn("resourceUri", tools[1]["_meta"]["ui"])
+        self.assertEqual(tools[1]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board
         self.assertEqual(tools[1]["_meta"]["ui"]["visibility"], ["model"])
         self.assertFalse(tools[1]["annotations"]["readOnlyHint"])
         self.assertEqual(tools[2]["_meta"], {"ui": {"resourceUri": calls.APP_URI}})  # the viewer draws the preview (P1575), no visibility limit
@@ -824,7 +835,12 @@ class RoundTripTest(ScratchStore):
         arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f", "dry_run": True}
         result = self.client.request("tools/call", {"name": "edit-layout", "arguments": arguments})["result"]
         self.assertFalse(result["isError"])
-        self.assertEqual(json.loads(result["content"][0]["text"]), result["structuredContent"])
+        self.assertEqual(len(result["content"]), 2)  # P1504: the viewer's sentence, then the envelope without its picture and its marks
+        self.assertEqual(result["content"][0]["text"], calls.APP_SAYS["edit-layout"])
+        shown = result["structuredContent"]
+        bare = dict(shown, data={key: value for key, value in shown["data"].items() if key != "preview"})
+        bare["data"]["scene"] = {key: value for key, value in bare["data"]["scene"].items() if key != "svg"}
+        self.assertEqual(json.loads(result["content"][1]["text"]), bare)
 
     def test_tools_call_edit_layout_preview_keeps_the_picture_out_of_the_text_and_writes_nothing(self):
         copy = Path(self.store.name) / "p"
