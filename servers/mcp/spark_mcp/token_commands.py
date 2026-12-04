@@ -3,10 +3,12 @@ revoke it. The token is shown only to a terminal, never to an agent's transcript
 
 import secrets
 
+from spark_mcp.authenticator import CACHE_SECONDS
 from spark_mcp.token_store import ENV_NAME, is_token, run_security
 
 NO_TOKEN = ("no token: run `python -m spark_mcp --make-token` in your own terminal first (or set %s to a token of at least 32 characters). "
             "The server never serves --http without one" % ENV_NAME)
+FOLLOWS = "Note: a running --http server follows within about %d seconds." % CACHE_SECONDS
 NOT_A_TERMINAL = ("--make-token shows the token once, only to a terminal. Run it in your own terminal, not through an agent or a pipe, "
                   "so that no transcript or log holds it")
 
@@ -51,7 +53,8 @@ class TokenMaker:
                  " In claude.ai: Settings, Connectors, Add custom connector, open Advanced, then either",
                  "  - Request headers: header Authorization with the value  Bearer %s" % token,
                  "  - or, in the form with Send as: Authorization: Bearer, the token alone:  %s" % token,
-                 "Claude cannot edit a connector's auth after adding it: remove the old connector and add it again."]
+                 "Claude cannot edit a connector's auth after adding it: remove the old connector and add it again.",
+                 FOLLOWS]
         if self.environ.get(ENV_NAME):
             lines.append("%s is set and wins over the Keychain: unset it, or the server serves that token and not this one." % ENV_NAME)
         return "\n".join(lines)
@@ -61,7 +64,7 @@ class TokenMaker:
         if self.keychain.read():
             print("The token is still in the macOS Keychain: `security` did not remove it. Nothing else was changed.", file=out)
             return 1
-        print("The token is removed from the macOS Keychain. --http now refuses to start until you make a new one.", file=out)
+        print("The token is removed from the macOS Keychain. --http now refuses to start until you make a new one. " + FOLLOWS, file=out)
         if self.environ.get(ENV_NAME):
             print("%s is still set and still serves: unset it to revoke that token too." % ENV_NAME, file=out)
         return 0
