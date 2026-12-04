@@ -6,7 +6,9 @@ no move not kept; `--clear` always stands. Only a
 standing proposal is written, to `.spark/layout-edits.json` through `store.write_file`; `--dry-run` reads only.
 `layout.py edit` is its CLI.
 
-    EditLayout().run(project, part, pin, hole, turn, join, holes, dry_run)  ->  data: scene, edit, changed, tell, written
+A kept edit also pushes a row of the history (`layout_edits.EditHistory`, P1485), which `undo_redo.py` steps.
+
+    EditLayout().run(project, part, pin, hole, turn, join, holes, dry_run)  ->  data: scene, edit, changed, tell, written, history
 """
 
 import re
@@ -23,7 +25,7 @@ from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.footprint import TURNS
 from spark.layout.layout_codes import HOLE_UNKNOWN, NO_KEPT_EDIT, join_subject, turn_words
-from spark.layout.layout_edits import RECORD_FILE, JoinEdit, PartEdit
+from spark.layout.layout_edits import RECORD_FILE, EditHistory, JoinEdit, PartEdit
 from spark.layout.move_preview import MovePreview, join_keys
 from spark.layout import show_layout
 from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
@@ -95,6 +97,24 @@ def tell_of(edit, written):
             join_subject(edit["join"]), " and ".join(edit["holes"]), edit["surface"]))
     return printable((words.KEPT_TELL if written else words.KEEP_TELL) % (
         edit["part"], edit["pin"], edit["hole"], edit["surface"], turn_words(edit["turn"])))
+
+
+def refused_result(refused):
+    """The OperationResult of a run that could not read the project, its record or its surface: one finding of the error's, no data.
+    edit-layout and the undo and redo of it answer so."""
+    found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
+    return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
+
+
+def written_result(project, kind, surface, chosen, answer):
+    """The OperationResult of a write that stands: `answer` is (data, tell, headline, why). Its next steps are show-layout, with `why`
+    (the picture is current now), and the build when the kind says a rebuild is owed."""
+    data, tell, headline, why = answer
+    rebuild = kind.rebuild_notes()
+    show = NextStep(show_layout.ShowLayout.name, ["--project", str(whole(project)), "--surface", surface] + kind_for_module.setting_flags(chosen),
+                    why, (READS,), False)
+    return OperationResult(data, [], next=[show] + ([build_step(project)] if rebuild.notes else []), lines=[tell], notes=rebuild.notes,
+                           headline=Headline(headline + rebuild.headline, Headline.of_status(OK)))
 
 
 def argv_of(project, edit, chosen=None):
@@ -172,12 +192,12 @@ class EditLayout(Operation):
 the scene's join names (board D3 and TactileButton A), and --holes, its two holes, one in each group the join joins (on a breadboard a join is a jumper, and a group is a row): the rest is
 routed round them. --clear --part or --clear --join puts one back in spark's place, and --clear alone every part and join of the
 surface. A perfboard keeps no join edit yet: it refuses one by join_edit_not_kept. Run with --dry-run first: it reads only, and its next is
-the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record; the next
+the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record, with a history row that layout.py undo puts back; the next
 build draws the sheet from it (a perfboard has no sheet: show-layout is all that draws it). After a write, its next is layout.py show
 (the picture is current now) and then, on a breadboard, that build.
 
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
-holes move, each join by its ends, and with --svg each join whose way differs; a join row says moved: holes or way), tell (one sentence for Claude, or null when nothing stands), written, ways_compared (true with --svg) and preview (the facts and words the viewer marks the move with on the finished board, or null: it needs --svg and a move that stands). Without --svg a rerouted wire with the same holes is not listed. A move stands when the
+holes move, each join by its ends, and with --svg each join whose way differs; a join row says moved: holes or way), tell (one sentence for Claude, or null when nothing stands), written, ways_compared (true with --svg), history (what layout.py undo and redo hold after this run: last, undo, redo) and preview (the facts and words the viewer marks the move with on the finished board, or null: it needs --svg and a move that stands). Without --svg a rerouted wire with the same holes is not listed. A move stands when the
 place check keeps it, it adds no difference and it moves no other kept part or join; --clear always stands. --svg adds the picture to
 data.scene (20 to 124 KB), drawn from the plan after the edit, or as it stands when the place check refuses the edit (an edit refused before any plan has no picture); spark's MCP server sets it on the preview tool, never a model. To see the layout, run
 layout.py show."""
@@ -198,7 +218,7 @@ layout.py show."""
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
-    data_keys = ("scene", "edit", "changed", "tell", "written", "ways_compared", "preview")
+    data_keys = ("scene", "edit", "changed", "tell", "written", "ways_compared", "preview", "history")
     privacy_for = staticmethod(paths_privacy)
 
     def __init__(self, kind_for=None):
@@ -224,13 +244,14 @@ layout.py show."""
             before = plan_and_scene(kind, project, read, edits, view)
             after = plan_and_scene(kind, project, read, proposal, view)
         except SparkError as refused:
-            found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
-            return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
+            return refused_result(refused)
         joins = {one.subject for one in edits.joins_of(edit["surface"])}
         refusal = None if clear else why_not_standing(kind, subject, before, after, joins)
         if refusal is not None and refusal.code == HOLE_UNKNOWN and not edit["join"]:
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
-        return self._answer(project, edit, (proposal, before, after, chosen, kind, view.svg), refusal, dry_run)
+        kept = proposal.with_history(edits.history.kept(edit["surface"], EditHistory.label_of(edit), edits.state_of(edit["surface"]),
+                                                        proposal.state_of(edit["surface"])))  # P1485: a write pushes this row, the redo side dropped
+        return self._answer(project, edit, (kept, before, after, chosen, kind, view.svg, edits.history), refusal, dry_run)
 
     @staticmethod
     def _refuse_a_bad_mix(edit):
@@ -272,29 +293,26 @@ layout.py show."""
         return refusal
 
     def _answer(self, project, edit, planned, refusal, dry_run):
-        """The answer of a run. `planned` ends with `svg`, whether the picture was asked for: only then are the ways of the joins compared, because each
+        """The answer of a run. `planned` ends with `svg`, whether the picture was asked for, and `held`, the history the file holds now (P1485): only then are the ways of the joins compared, because each
         plan's scene is made once for the picture and the ways share it, while a way on its own costs 4 s more on walk-c6 (P1573)."""
-        proposal, before, after, chosen, kind, svg = planned
+        proposal, before, after, chosen, kind, svg, held = planned
         stands = refusal is None
         if stands and not dry_run:
             save(project, proposal)
+        history = (held if dry_run or not stands else proposal.history).counts(edit["surface"])  # the file's, as this run leaves it
         if not stands:
             data = {"scene": before[1], "edit": edit, "changed": {"parts": [], "joins": []}, "tell": None, "written": False,
-                    "ways_compared": False, "preview": None}
+                    "ways_compared": False, "preview": None, "history": history}
             return OperationResult(data, [refusal], headline=Headline(REFUSED_EDIT_HEADLINE, Headline.of_status(PROBLEMS),
                                                                       blocker=refusal.code))
         tell = tell_of(edit, not dry_run)
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if svg else ({}, {})
         changed = changed_between(before[1], after[1], ways)
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run, "ways_compared": svg,
-                "preview": MovePreview(edit, not dry_run).of(before[1], after[1], changed, ways, tell)}  # None with no picture
+                "preview": MovePreview(edit, not dry_run).of(before[1], after[1], changed, ways, tell),  # None with no picture
+                "history": history}
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))
-        rebuild = kind.rebuild_notes()
-        notes = rebuild.notes
-        show = NextStep(show_layout.ShowLayout.name, ["--project", str(whole(project)), "--surface", edit["surface"]]
-                        + kind_for_module.setting_flags(chosen), words.SHOW_WHY, (READS,), False)
-        return OperationResult(data, [], next=[show] + ([build_step(project)] if notes else []), lines=[tell], notes=notes,
-                               headline=Headline(WRITTEN_HEADLINE + rebuild.headline, Headline.of_status(OK)))
+        return written_result(project, kind, edit["surface"], chosen, (data, tell, WRITTEN_HEADLINE, words.SHOW_WHY))
 # --- end MVP ---
