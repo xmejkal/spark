@@ -191,3 +191,15 @@ class ADeadWritersPartIsRemovedTest(unittest.TestCase):
             left.write_text("half of a write")
         store.write_file(target, "new\n")
         self.assertEqual((dead.exists(), live.exists(), other.exists(), target.read_text()), (False, True, True, "new\n"))
+
+    def test_a_name_no_process_can_have_or_a_folder_at_a_dead_name_never_stops_the_write(self):
+        folder = Path(tempfile.mkdtemp())
+        target = folder / "record.json"
+        huge = folder / "record.json.99999999999999999999.0123abcd.part"
+        huge.write_text("a pid that no process has")
+        ended = subprocess.run([sys.executable, "-c", "import os; print(os.getpid())"], capture_output=True, text=True).stdout.strip()
+        taken = folder / ("record.json.%s.0123abcd.part" % ended)
+        taken.mkdir()
+        (taken / "inside").write_text("not ours")
+        store.write_file(target, "new\n")
+        self.assertEqual((target.read_text(), huge.exists(), (taken / "inside").exists()), ("new\n", False, True))
