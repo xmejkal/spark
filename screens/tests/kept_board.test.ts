@@ -2,7 +2,9 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { AppDrawer, keptCall, keptShown } from "../src/app_draw";
+import { AppDrawer, keptCall, keptShown, sheetHold } from "../src/app_draw";
+import { openingStep } from "../src/player";
+import { sceneOf } from "../src/scene";
 import { contextLine } from "../src/context_sink";
 import { FakeOperationRunner } from "../src/operation_runner";
 
@@ -35,17 +37,21 @@ function withButton(runner: FakeOperationRunner) {
   const attrs: Record<string, string> = {};
   const row = { hidden: true, dataset: {} as Record<string, string> };
   const strip = { textContent: "" };
-  const kept = { ownerDocument: { getElementById: () => strip }, parentElement: row, dataset: { toldKept: "KEPT", toldMove: "MOVE" }, setAttribute: (k: string, v: string) => void (attrs[k] = v) };
+  const sheet = { offsetHeight: 306, style: { minHeight: "" } };
+  const kept = { ownerDocument: { getElementById: (id: string) => (id === "sheet" ? sheet : strip) }, parentElement: row, dataset: { toldKept: "KEPT", toldMove: "MOVE" }, setAttribute: (k: string, v: string) => void (attrs[k] = v) };
   const steps: Array<number | null> = [];
+  const at = { step: 1 };
+  const keeps: boolean[] = [];
   const deps: any = {
     doc: {},
     host: { runner, sink: { tell: (t: string) => void told.push(t) } },
     revalidator: { track: () => {}, untrack: () => {} },
-    open: (_s: any, _d: any, host: any, preview: any, stay: number | null) => {
+    open: (_s: any, _d: any, host: any, preview: any, stay: number | null, keep = false) => {
       steps.push(stay);
+      keeps.push(keep);
       opens.push(preview === null ? "kept" : "move");
       host.sink.tell("Picked R1");
-      return () => 1;
+      return () => at.step;
     },
     refuse: (_doc: any, words: string) => void refusals.push(words),
     tell: () => {},
@@ -54,7 +60,7 @@ function withButton(runner: FakeOperationRunner) {
   };
   const d = new AppDrawer(deps);
   d.use({ project: "/p" });
-  return { d, deps, steps, strip, opens, told, refusals, attrs, row };
+  return { d, deps, steps, keeps, strip, sheet, at, opens, told, refusals, attrs, row };
 }
 
 test("a press runs show-layout once, shows the kept board with no marks and tells Claude the board line, which a later pick keeps; the press back runs nothing", async () => {
@@ -143,7 +149,30 @@ test("the kept board opens on the step the person was on, and the press back kee
   d.draw({ structuredContent: PREVIEW });
   await d.switchBoard();
   await d.switchBoard();
-  expect(steps).toEqual([null, 1, 1]); // the fake open's walk stands on step 1
+  expect(steps).toEqual([null, 1, 1]);
+});
+
+test("a walk that stands on step 3 opens the kept board on 3 and the press back on 3, not on the move's last step", async () => {
+  const { d, steps, keeps, at } = withButton(new FakeOperationRunner({ "show-layout": KEPT }));
+  d.draw({ structuredContent: PREVIEW });
+  at.step = 3;
+  await d.switchBoard();
+  await d.switchBoard();
+  expect([steps, keeps]).toEqual([[null, 3, 3], [false, false, true]]);
+  expect([openingStep(sceneOf(PREVIEW), true, 3, true), openingStep(sceneOf(PREVIEW), true, 3)]).toEqual([3, 9]);
+});
+
+test("the sheet keeps the move's height while the kept board shows, and is freed on the press back and on a new draw", async () => {
+  expect([sheetHold(306, true), sheetHold(306, false)]).toEqual(["306px", ""]);
+  const { d, sheet } = withButton(new FakeOperationRunner({ "show-layout": KEPT }));
+  d.draw({ structuredContent: PREVIEW });
+  await d.switchBoard();
+  expect(sheet.style.minHeight).toBe("306px");
+  await d.switchBoard();
+  expect(sheet.style.minHeight).toBe("");
+  await d.switchBoard();
+  d.draw({ structuredContent: PREVIEW });
+  expect(sheet.style.minHeight).toBe("");
 });
 
 test("the kept board keeps the move's strip space, and the move's own board drops that mark", async () => {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kK01OpKiT3bF2H/2/I/ehNoajih/n/1yxrWLY7XZXrM='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jVTpiDP9Do7sFj3S8oLkgbn6UTZCqZzDw3pMEBSCoHw='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -12,7 +12,7 @@
   .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
   #words.refused { color: #b00020; }
   #strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
-  #sheet { background: #ECEAE4; padding: 8px; border-radius: 12px; }
+  #sheet { box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
   #sheet svg { max-width: 100%; height: auto; }
   #readout { color: #15181D; font-size: 0.95rem; min-height: 1.4em; margin: 0.5rem 0 0; }
   #sheet g[role="radio"] { cursor: pointer; outline: none; }
@@ -242,6 +242,7 @@ function keptCall(args, envelope) {
   const surface = data !== null && isObject(data.edit) ? data.edit.surface : null;
   return typeof args.project === "string" && typeof surface === "string" ? { project: args.project, surface } : null;
 }
+var sheetHold = (height, kept) => kept ? `${height}px` : "";
 var keptShown = (envelope, available) => available && previewOf(envelope)?.written === false;
 var NO_FINDING = "The call failed and gave no finding.";
 
@@ -269,6 +270,7 @@ class AppDrawer {
     const runner = this.d.host.runner;
     if (!kept || !runner || !this.held)
       return;
+    const sheet = kept.ownerDocument?.getElementById("sheet");
     const to = !this.keptOn;
     const epoch = ++this.epoch;
     try {
@@ -280,10 +282,14 @@ class AppDrawer {
         if (ran === null || !ran.ok)
           return this.d.refuse(this.d.doc, (ran?.ok === false ? ran.finding : null) ?? NO_FINDING);
         this.board = kept.dataset.toldKept ?? "";
+        if (sheet)
+          sheet.style.minHeight = sheetHold(sheet.offsetHeight, true);
         this.stepNow = this.d.open(sceneOf(ran.structured), this.d.doc, this.host(), null, this.stepNow());
       } else {
         this.board = kept.dataset.toldMove ?? "";
-        this.stepNow = this.d.open(this.held.scene, this.d.doc, this.host(), this.held.preview, this.stepNow());
+        if (sheet)
+          sheet.style.minHeight = sheetHold(0, false);
+        this.stepNow = this.d.open(this.held.scene, this.d.doc, this.host(), this.held.preview, this.stepNow(), true);
       }
       const strip = kept.ownerDocument?.getElementById("strip");
       if (strip)
@@ -314,6 +320,9 @@ class AppDrawer {
         kept.parentElement.hidden = true;
         kept.parentElement.dataset.board = "";
       }
+      const sheet = kept.ownerDocument?.getElementById("sheet");
+      if (sheet)
+        sheet.style.minHeight = sheetHold(0, false);
     }
     this.d.revalidator.untrack();
     try {
@@ -683,8 +692,8 @@ function firstStep(scene) {
 function lastStep(scene) {
   return numbers(scene).at(-1) ?? null;
 }
-function openingStep(scene, preview, stay = null) {
-  if (preview)
+function openingStep(scene, preview, stay = null, keep = false) {
+  if (preview && !keep)
     return lastStep(scene);
   return stay !== null && numbers(scene).includes(stay) ? stay : firstStep(scene);
 }
@@ -1279,7 +1288,7 @@ function showTitle(doc, title) {
   h1.textContent = h1.title = title ?? "";
   h1.hidden = title === null;
 }
-function open(scene, doc, host = {}, preview = null, stay = null) {
+function open(scene, doc, host = {}, preview = null, stay = null, keep = false) {
   const words = byId(doc, "words");
   const oldStrip = doc.getElementById("strip");
   if (oldStrip)
@@ -1297,7 +1306,7 @@ function open(scene, doc, host = {}, preview = null, stay = null) {
   const strip = doc.getElementById("strip");
   if (strip)
     strip.textContent = preview ? preview.words : "";
-  let n = openingStep(scene, preview !== null, stay) ?? first;
+  let n = openingStep(scene, preview !== null, stay, keep) ?? first;
   words.classList.remove("refused");
   const control = byId(doc, "faces");
   wireFaces(control, [...control.querySelectorAll("button")], mounted);

@@ -33,6 +33,9 @@ export function keptCall(args: Record<string, unknown>, envelope: unknown): { pr
 }
 
 // The switch shows on a move that is not kept yet, when the host can run a tool; the call is built when it is pressed.
+// The sheet keeps the height the move's picture had while the kept board shows (its view box may be shorter), so the toggle stays under the pointer.
+export const sheetHold = (height: number, kept: boolean): string => (kept ? `${height}px` : "");
+
 export const keptShown = (envelope: unknown, available: boolean): boolean => available && previewOf(envelope)?.written === false;
 
 const NO_FINDING = "The call failed and gave no finding.";
@@ -64,6 +67,7 @@ export class AppDrawer {
     const { kept } = this.d;
     const runner = this.d.host.runner;
     if (!kept || !runner || !this.held) return;
+    const sheet = kept.ownerDocument?.getElementById("sheet");
     const to = !this.keptOn;
     const epoch = ++this.epoch;
     try {
@@ -73,10 +77,12 @@ export class AppDrawer {
         if (epoch !== this.epoch) return;
         if (ran === null || !ran.ok) return this.d.refuse(this.d.doc, (ran?.ok === false ? ran.finding : null) ?? NO_FINDING);
         this.board = kept.dataset.toldKept ?? "";
+        if (sheet) sheet.style.minHeight = sheetHold(sheet.offsetHeight, true);
         this.stepNow = this.d.open(sceneOf(ran.structured), this.d.doc, this.host(), null, this.stepNow());
       } else {
         this.board = kept.dataset.toldMove ?? "";
-        this.stepNow = this.d.open(this.held.scene, this.d.doc, this.host(), this.held.preview, this.stepNow());
+        if (sheet) sheet.style.minHeight = sheetHold(0, false);
+        this.stepNow = this.d.open(this.held.scene, this.d.doc, this.host(), this.held.preview, this.stepNow(), true);
       }
       // the kept board has no strip: it keeps the move's strip space (hidden, not gone) so the row stays under the pointer
       const strip = kept.ownerDocument?.getElementById("strip");
@@ -106,6 +112,8 @@ export class AppDrawer {
         kept.parentElement.hidden = true;
         kept.parentElement.dataset.board = "";
       }
+      const sheet = kept.ownerDocument?.getElementById("sheet");
+      if (sheet) sheet.style.minHeight = sheetHold(0, false);
     }
     this.d.revalidator.untrack(); // a preview, a written edit or a refusal is asked for nothing
     try {

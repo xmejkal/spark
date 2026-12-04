@@ -1,9 +1,9 @@
 {
   "bun": "1.4.2",
-  "bundle": "7b01189dbeb89b4f7b35af252aa12d7b7978608ea60ca74e585a87801732a3c9",
+  "bundle": "26fe50ff13adb9749e01e8ecb9cc6081ad7d5682c77b60601c3436deedc7d8b8",
   "sources": {
     "src/app.ts": "f6055886d5494d0d91d9fd3284891346e362e9a3e1174f8d1f2f9de5143fba01",
-    "src/app_draw.ts": "eda630953848b98861e2d8983095ccefc25963631ea999c69b0e3806f1ea23c6",
+    "src/app_draw.ts": "b05c89462b251ecca6c772ed2d36b2a68ec9f1c8e3ee93d90b6875c8085bcb67",
     "src/context_sink.ts": "ce21fdd8b483fb42cb9e650b8d953215dbeede61a0ee9becfc919ed579e6c07f",
     "src/envelope.ts": "d9d6d137098dbeb150e03ca9339c4567eab430a5b4cc9f6a3f71e87830567ef5",
     "src/faces.ts": "53a024e4fa6611b25f73dcb8369dca7771e6405fbf3a75a36cd4f2e1fb643ce5",
@@ -12,17 +12,17 @@
     "src/page.ts": "a9a8dc902593960d832245f528be50dbdc7abe87e31ed7814f553fbca2e49dce",
     "src/pick.ts": "b815fdc30faa904ce8dc184c1c2d6e2f3cfa05c444f96687c383f5bf5b677767",
     "src/picker.ts": "c3cd2c712541c52868c9a0c39d3f51c5030e206874c685d584cadc8b1c49bdfb",
-    "src/player.ts": "207a7dfcbdb1c85ffa94dffd9ca8776956c3e0394555878c8144c87891c148ce",
+    "src/player.ts": "9c094f7deb037a8e9d07c7770ca8a5a6325344ee3bea7cccc89d689c771e676b",
     "src/preview_marks.ts": "66f9d1ef20fb95d21636385ec17e1ce64f51552ff530a9c6a1e33623b54135b6",
     "src/revalidator.ts": "bfa1671cd9de116793fc615b375b0d4d4341f932609c2bf8cbf14a376dc2e376",
     "src/scene.ts": "b4bcd3ef2fe9d76f46288dc08d467bd853fdc055aa305ae47c221ce90ea996df",
-    "src/screen.ts": "361f9d3df28ef5890926ba29b7f3479e410298c6b336e1c85ef90f8e4c60d618",
+    "src/screen.ts": "ca110be7f3dca3dd7122560930925fc1f36c30e26686df2033e92fa2c0d7dab7",
     "src/step_veil.ts": "c310cff383f1fd27dd22e99d538586b8235084497b45195d020b82003a4d48ff",
     "src/svg_vocabulary.ts": "df2d382699db67d04cf3461224554bdf8268937544c65f07004f672a400c19df",
     "src/tell_copy.ts": "81e463a4c73958cf4c4f9b20dd97f8cbbdf86bf8577d8530dddb876791b4558c",
     "src/viewer.ts": "3782ec288bf4544c9ac3feae12b4fc440d5f5b902e4e6bac1b38c36703e7b518",
     "src/words_box.ts": "47528e991008fa10d9159e0949ac9b3b17ca71e050f9913fac48fc8fef1fc41d",
-    "shells/app.html": "e29606db6c8760f934c8d12a5ee4b1141825d6a4e92ea75cc441fee3ea30ccdc",
+    "shells/app.html": "9518d7ce7cc469e4dd1a2c903d107ca2e5a2da77c82d139425964fa917ac106d",
     "build_app.ts": "9f6ab53709bf88c940c7de690820bacff7361b2f57793d24fd5cd39c48ec29a7"
   },
   "packages": []
