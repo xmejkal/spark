@@ -5,7 +5,7 @@
 import type { Preview } from "./envelope";
 import { wireFaces } from "./faces";
 import { wireTellCopy } from "./tell_copy";
-import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine, wordsAt } from "./player";
+import { firstStep, lastStep, marksShown, openingStep, PREVIEW_LABEL, stepFrom, stepLine, wordsAt } from "./player";
 import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick } from "./context_sink";
 import type { OperationRunner } from "./operation_runner";
@@ -135,7 +135,8 @@ export function refuse(doc: Document, text: string): void {
   words.textContent = text;
   words.classList.add("refused");
   const strip = doc.getElementById("strip");
-  if (strip) strip.hidden = true; // no old move's strip over a refusal
+  // no old move's strip over a refusal, but the unkept picture stays with its label and strip (the step line says Preview, P1595)
+  if (strip && !doc.getElementById("step")?.textContent?.startsWith(PREVIEW_LABEL)) strip.hidden = true;
   byId(doc, "faces").hidden = true; // the old picture, if any, has no control over it
   // the old pick has no readout or buttons over a refusal (a shell that holds none has nothing to clear)
   const bar = doc.getElementById("pickbar");
