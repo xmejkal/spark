@@ -52,7 +52,7 @@ export interface History {
 }
 export interface Scene {
   schema: typeof SCHEMA;
-  surface: { id: string; kind: string; record: string | null };
+  surface: { id: string; kind: string; record: string | null; title: string | null };
   surfaces: string[];
   holes: Hole[] | null;
   parts: Part[] | null;
@@ -111,7 +111,7 @@ export function readScene(value: unknown): Scene {
   }
   const surface = value.surface;
   if (!isObj(surface) || !isStr(surface.id) || !isStr(surface.kind) ||
-      !(surface.record === null || isStr(surface.record))) {
+      !(surface.record === null || isStr(surface.record)) || !(surface.title == null || isStr(surface.title))) {
     throw new SceneError("The scene's surface does not fit schema 1.");
   }
   const viewBox = value.view_box;
@@ -129,7 +129,7 @@ export function readScene(value: unknown): Scene {
   }
   return {
     schema: SCHEMA,
-    surface: surface as Scene["surface"],
+    surface: { ...surface, title: surface.title ?? null } as Scene["surface"], // a scene with no title key has none
     surfaces: list<string>("surfaces", value.surfaces, isStr, false) as string[],
     holes: list<Hole>("holes", value.holes, okHole, true),
     parts: list<Part>("parts", value.parts, okPart, true),

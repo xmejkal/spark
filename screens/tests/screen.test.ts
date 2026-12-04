@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { open, refuse, showPreview } from "../src/screen";
+import { open, refuse, showPreview, showTitle } from "../src/screen";
 import type { Scene } from "../src/scene";
 import type { Preview } from "../src/envelope";
 
@@ -46,4 +46,20 @@ test("a refusal after a draw that throws hides the strip, though an unkept previ
   expect(() => open({ steps: [], svg: null } as unknown as Scene, doc, {}, preview)).toThrow();
   refuse(doc, "Not drawn.");
   expect([r.strip.hidden, r.step.textContent]).toEqual([true, ""]);
+});
+
+// P1545: the board's title is the top row's h1; a scene with no title shows none.
+const titled = (title: string | null) => {
+  const h1 = { textContent: "", title: "", hidden: false };
+  const doc = { getElementById: (id: string) => (id === "title" ? h1 : null) } as unknown as Document;
+  showTitle(doc, title);
+  return { h1 };
+};
+test("the title is shown in the h1, and in its tooltip", () => {
+  const { h1 } = titled("Breadboard");
+  expect([h1.textContent, h1.title, h1.hidden]).toEqual(["Breadboard", "Breadboard", false]);
+});
+test("no title hides the h1", () => {
+  const { h1 } = titled(null);
+  expect([h1.textContent, h1.hidden]).toEqual(["", true]);
 });

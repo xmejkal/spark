@@ -1,0 +1,14 @@
+[
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1545: a breadboard's scene carries no title (test_breadboard_kind.TheSceneTest)",
+  "find": "\"title\": BREADBOARD.capitalize()}",
+  "replace": "\"title\": None}"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1545: the title is the kind's word as it stands, not as a name (test_breadboard_kind.TheSceneTest)",
+  "find": "\"title\": BREADBOARD.capitalize()}",
+  "replace": "\"title\": BREADBOARD}"
+ }
+]

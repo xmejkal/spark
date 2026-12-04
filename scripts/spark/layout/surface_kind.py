@@ -138,7 +138,8 @@ SCENE_SCHEMA = {
     "properties": {
         "schema": {"const": SCHEMA},
         "surface": {"type": "object", "required": ["id", "kind", "record"],
-                    "properties": {"id": _STRING, "kind": _STRING, "record": {"type": ["string", "null"]}}},
+                    "properties": {"id": _STRING, "kind": _STRING, "record": {"type": ["string", "null"]},
+                                   "title": {"type": ["string", "null"]}}},  # optional: the board's name for a person (P1545)
         "surfaces": {"type": "array", "items": _STRING},
         "holes": {"type": ["array", "null"], "items": _HOLE},
         "parts": {"type": ["array", "null"], "items": _PART},

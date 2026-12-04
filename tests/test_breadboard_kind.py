@@ -111,7 +111,7 @@ class TheSceneTest(unittest.TestCase):
     def test_the_default_answer_has_the_keys_of_schema_1_and_no_svg(self):
         self.assertEqual(list(self.taken), ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps"])
         self.assertEqual((self.taken["schema"], self.taken["surface"], self.taken["surfaces"]),
-                         (1, {"id": "breadboard", "kind": "breadboard", "record": None}, []))
+                         (1, {"id": "breadboard", "kind": "breadboard", "record": None, "title": "Breadboard"}, []))
 
     def test_each_step_after_the_first_says_what_it_is_about_for_the_veil(self):
         """P1549: a place step holds the part's holes, a jumper step its two end holes; step 1 holds no key."""
