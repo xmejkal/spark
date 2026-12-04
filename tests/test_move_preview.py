@@ -43,6 +43,10 @@ class TheGhostTest(unittest.TestCase):
         self.assertEqual(lifted(PART_SVG, "B"), '<g class="part"><rect/></g>')
         self.assertNotIn("pad-labels", lifted(PART_SVG, "A"))
 
+    def test_the_pad_labels_group_that_comes_first_is_not_the_part(self):
+        pad_first = '<svg><g class="pad-labels" data-part="A"><text>x</text></g><g class="part" data-part="A"><rect/></g></svg>'
+        self.assertEqual(lifted(pad_first, "A"), '<g class="part"><rect/></g>')
+
     def test_a_part_the_picture_lacks_has_no_ghost(self):
         self.assertIsNone(lifted(PART_SVG, "C"))
 

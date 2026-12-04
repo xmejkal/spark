@@ -326,6 +326,13 @@ class SparkSideTest(ScratchStore):
             self.assertNotIn("preview", json.loads(texts[-1])["data"])
             self.assertNotIn("ghost", texts[-1])
 
+    def test_a_refused_write_has_no_viewer_sentence_as_a_refused_preview_has_none_P1504(self):
+        given = self._move(hole="nope")
+        for name in ("edit-layout", "edit-layout-preview"):
+            texts, structured, _ = calls.result_of(name, given)
+            self.assertEqual(structured["status"], "problems")
+            self.assertNotIn(calls.APP_SAYS[name], texts)
+
     def test_a_preview_call_writes_nothing_says_edit_layout_and_names_the_write_as_its_next(self):
         given = self._move()
         before = tree_of(Path(given["project"]))
