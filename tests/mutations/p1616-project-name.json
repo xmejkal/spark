@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/records/brief.py",
+  "name": "P1616: a name that is not a text reads as a name (test_project_name.TheBriefHoldsTheNameTest)",
+  "find": "name=data[\"name\"] if isinstance(data.get(\"name\"), str) else None,",
+  "replace": "name=data.get(\"name\"),"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P1616: the title ignores the name (test_project_name.TheSceneTitleTest)",
+  "find": "    if name and title:",
+  "replace": "    if False:"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P1616: a scene with no title gets one from the name (test_project_name.TheSceneTitleTest)",
+  "find": "    if name and title:",
+  "replace": "    if name:"
+ },
+ {
+  "file": "scripts/spark/layout/scene_fingerprint.py",
+  "name": "P1616: the brief is no input of the fingerprint (test_project_name.TheSceneTitleTest)",
+  "find": "RECORD_FILE.as_posix(), BRIEF_FILE, *kind",
+  "replace": "RECORD_FILE.as_posix(), *kind"
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1616: a plain run asks too (test_project_name.InitAsksForTheNameTest)",
+  "find": "not (given.get(\"ask_name\") or given.get(\"replies\"))",
+  "replace": "False"
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1616: a name already in the brief is asked again (test_project_name.InitAsksForTheNameTest)",
+  "find": "                or Brief.from_project(project).name:",
+  "replace": "                or False:"
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1616: a dry run asks (test_project_name.InitAsksForTheNameTest)",
+  "find": "        if given.get(\"dry_run\") or not",
+  "replace": "        if not"
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1616: a blank reply is the name (test_project_name.InitAsksForTheNameTest)",
+  "find": "isinstance(reply.value, str) and reply.value.strip()",
+  "replace": "reply.value is not None"
+ }
+]

@@ -129,9 +129,8 @@ class AKind(SurfaceKind):
 
 class TheSceneTitleTest(unittest.TestCase):
     def title(self, root, title="Breadboard"):
-        edits = mock.Mock(surfaces=(), parts_of=lambda surface: (), joins_of=lambda surface: ())
-        with mock.patch.object(show_layout, "scene_edits", return_value=[]), mock.patch.object(show_layout, "scene_join_edits", return_value=[]):
-            return show_layout.plan_and_scene(AKind(title), root, "read", edits, show_layout.View("fake"))[1]["surface"]["title"]
+        edits = show_layout.read_edits(root)
+        return show_layout.plan_and_scene(AKind(title), root, "read", edits, show_layout.View("fake"))[1]["surface"]["title"]
 
     def test_the_name_follows_the_title_after_a_middle_dot(self):
         self.assertEqual(self.title(a_project({"name": "Waving bin"})), "Breadboard · Waving bin")
