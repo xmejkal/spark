@@ -13,7 +13,6 @@ A kept edit also pushes a row of the history (`layout_edits.EditHistory`, P1485)
 
 import fcntl
 import os
-import re
 from pathlib import Path
 
 from spark.core.codes import BAD_ARGUMENT
@@ -41,9 +40,6 @@ MIX_FIX = ("move a part with --part, --pin, --hole and --turn, move a join with 
 JOIN_ENDS = (1, 2)
 #: What a row of `changed.joins` says `moved`: its holes, or its way alone (the holes the same, the route another, P1573).
 HOLES, WAY = "holes", "way"
-#: A terminal hole's name (12t.e), and the most holes that edit-layout tries, nearest the named one first, to name a hole
-#: that stands in the fix of a hole the surface does not hold (P1507).
-TERMINAL_HOLE, MOST_TRIES = re.compile(r"(\d+)[a-z]+\.[a-z]$"), 6
 #: The status line of a proposal that does not stand: the finding under it says why.
 REFUSED_EDIT_HEADLINE = "nothing is kept: the place check refuses this edit"
 #: The status lines of a standing proposal: a dry run's, whose Next is the write, and a write's, whose Next is show-layout and then the build.
@@ -311,15 +307,11 @@ layout.py show."""
 
     @staticmethod
     def _with_hole_that_stands(kind, planned, edit, before, refusal):
-        """`refusal` (hole_unknown) with a hole in its fix that the plan keeps for this edit: the free terminal holes of the
-        plan without the edit, nearest in column to the hole named, each planned as the edit's, the first that stands (at
-        most MOST_TRIES). The refusal as it is when none stands."""
+        """`refusal` (hole_unknown) with a hole in its fix that the plan keeps for this edit: the holes that the kind gives
+        (`holes_that_may_stand`, none for a kind with no search), each planned as the edit's, the first that stands. The refusal
+        as it is when none stands."""
         project, read, edits = planned
-        asked = TERMINAL_HOLE.match(edit["hole"])
-        wanted = int(asked.group(1)) if asked else 0
-        free = [(abs(int(found.group(1)) - wanted), hole["name"]) for hole in kind.scene(read, before[0], True, False)["holes"] or ()
-                if hole["taken_by"] is None and (found := TERMINAL_HOLE.match(hole["name"]))]
-        for _, name in sorted(free)[:MOST_TRIES]:
+        for name in kind.holes_that_may_stand(read, before[0], edit["hole"]):
             moved = dict(edit, hole=name)
             proposal = proposal_of(edits, kind, moved)
             after = plan_and_scene(kind, project, read, proposal, View(edit["surface"]))

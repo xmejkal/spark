@@ -6,10 +6,10 @@
   "replace": "        if False and refusal.code == HOLE_UNKNOWN and not edit[\"join\"]:"
  },
  {
-  "file": "scripts/spark/layout/edit_layout.py",
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
   "name": "P1507: the holes are tried farthest first, so the hole is far from the one named (test_edit_layout.TheUnknownHoleWordsTest.test_the_hole_it_suggests_is_free_and_stands_as_the_edit)",
-  "find": "for _, name in sorted(free)[:MOST_TRIES]:",
-  "replace": "for _, name in sorted(free, reverse=True)[:MOST_TRIES]:"
+  "find": "return [name for _, name in sorted(free)[:MOST_TRIES]]",
+  "replace": "return [name for _, name in sorted(free, reverse=True)[:MOST_TRIES]]"
  },
  {
   "file": "scripts/spark/layout/edit_layout.py",

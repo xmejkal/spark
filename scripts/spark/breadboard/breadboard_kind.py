@@ -4,6 +4,7 @@ its layout in the project folder as the next build does (`planned_layout.plan_in
 Wokwi), and gives the scene through `BreadboardJsonScene`. `show-layout` reaches it through `layout.kind_for`.
 """
 
+import re
 from pathlib import Path
 
 from spark.breadboard import drawing
@@ -36,6 +37,11 @@ NOT_REBUILT = ("show-layout draws this edit already; the sheet's files (breadboa
                "diagram) are not rebuilt until the build runs")
 REBUILD_HEADLINE = ", the next build draws the sheet"
 
+
+
+#: A terminal hole's name (12t.e), and the most holes that the breadboard gives, nearest the named one first, to name a hole
+#: that stands in the fix of a hole the sheet does not hold (P1507).
+TERMINAL_HOLE, MOST_TRIES = re.compile(r"(\d+)[a-z]+\.[a-z]$"), 6
 
 
 class BreadboardSurfaceKind(SurfaceKind):
@@ -79,6 +85,14 @@ class BreadboardSurfaceKind(SurfaceKind):
 
     def scene(self, read, plan, all_holes, svg):
         return self.json_scene.render(plan.layout, read.steps, all_holes, svg)
+
+    def holes_that_may_stand(self, read, plan, asked):
+        """The free terminal holes of the plan, nearest in column to the hole `asked`, at most MOST_TRIES (P1507)."""
+        found_asked = TERMINAL_HOLE.match(asked)
+        wanted = int(found_asked.group(1)) if found_asked else 0
+        free = [(abs(int(found.group(1)) - wanted), hole["name"]) for hole in self.scene(read, plan, True, False)["holes"] or ()
+                if hole["taken_by"] is None and (found := TERMINAL_HOLE.match(hole["name"]))]
+        return [name for _, name in sorted(free)[:MOST_TRIES]]
 
     def join_ways(self, plan):
         """{step: the points of the jumper's path} of the scene this kind's maker makes of the plan, the one the picture draws
