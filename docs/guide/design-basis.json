@@ -839,7 +839,8 @@
     "changed",
     "tell",
     "written",
-    "ways_compared"
+    "ways_compared",
+    "preview"
    ],
    "network": false
   },
