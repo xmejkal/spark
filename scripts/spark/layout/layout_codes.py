@@ -122,6 +122,8 @@ PREVIEW_MOVED, PREVIEW_REPLANNED, PREVIEW_REWIRED, PREVIEW_REROUTED, PREVIEW_PUT
 #: or a list of names; a count of joins picks the singular or the plural.
 PREVIEW_PART_MOVE = ("%s moves to %s%s.", "%s moved to %s%s.")
 PREVIEW_PIN, PREVIEW_TURNED = "%s, pin %s,", ", turned %d\u00b0"
+PREVIEW_UNCHANGED = "Nothing changed."  # the strip's word of a kept edit that moved nothing (P1597), with no "now the layout"
+PREVIEW_TURN_IN_PLACE = ("%s turns %d\u00b0, pin %s stays in %s.", "%s turned %d\u00b0, pin %s stayed in %s.")
 PREVIEW_STAYS = ("%s stays where it is.", "%s stayed where it was.")
 PREVIEW_JOIN_MOVE = ("%s moves to holes %s.", "%s moved to holes %s.")
 PREVIEW_BACK = ("%s goes back to where spark placed it.", "%s went back to where spark placed it.")

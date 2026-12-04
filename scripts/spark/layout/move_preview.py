@@ -91,12 +91,21 @@ class MovePreview:
             return None
         parts = [self._part(row, before, after) for row in changed["parts"]]
         joins = self._joins(changed["joins"], before, after, ways)
-        return {"words": "%s %s" % (self._strip(), self._sentence(parts, joins, changed["joins"])), "written": self.written, "parts": parts, "joins": joins}
+        self.in_place = self._pin_hole(before) == self.edit["hole"]
+        nothing = not (parts or joins)  # a kept edit that moved nothing says so (P1597)
+        return {"words": "%s %s" % (self._strip(nothing), self._sentence(parts, joins, changed["joins"])), "written": self.written, "parts": parts, "joins": joins}
 
-    def _strip(self):
-        """The strip's own word: a preview's, a kept move's, or a kept put-back's."""
+    def _pin_hole(self, scene):
+        """The hole the edit's pin has in `scene`, else None (no pin given, or none found)."""
+        pins = next((one["pins"] for one in scene["parts"] or () if one["id"] == self.edit["part"]), ())
+        return next((pin["hole"] for pin in pins if pin["pin"] == self.edit["pin"]), None) if self.edit["pin"] else None
+
+    def _strip(self, nothing):
+        """The strip's own word: a preview's, a kept move's, a kept put-back's, or that a kept edit changed nothing."""
         if not self.written:
             return words.PREVIEW_STRIP
+        if nothing:
+            return words.PREVIEW_UNCHANGED
         return words.PREVIEW_CLEARED if self.edit["clear"] else words.PREVIEW_KEPT
 
     def _sentence(self, parts, joins, rows):
@@ -119,6 +128,8 @@ class MovePreview:
         moved = next((one for one in parts if one["id"] == edit["part"]), None)
         if moved is None:
             return words.PREVIEW_STAYS[now] % edit["part"]
+        if moved["turned"] and self.in_place:  # the pin's hole is the one it had: only the turn changed
+            return words.PREVIEW_TURN_IN_PLACE[now] % (edit["part"], edit["turn"], edit["pin"], edit["hole"])
         turned = words.PREVIEW_TURNED % edit["turn"] if moved["turned"] else ""  # the part's own turn changed, whatever it ends at
         return words.PREVIEW_PART_MOVE[now] % (words.PREVIEW_PIN % (edit["part"], edit["pin"]) if edit["pin"] else edit["part"], edit["hole"], turned)
 
