@@ -1,5 +1,5 @@
 // The App shell: the host's tool-result carries the whole show-layout, edit-layout or edit-layout-preview envelope as structuredContent. The
-// App draws it with the one walk of screen.ts (a move's preview, P1504, opens on the last step with its marks), or shows the envelope's finding when the call is an error. It calls no tool yet: it
+// App draws it with the one walk of screen.ts (a move's preview, P1504, opens on the last step with its marks; an unkept one says Preview and keeps its strip on every step, P1594), or shows the envelope's finding when the call is an error. It calls no tool yet: it
 // holds a runner (McpHostRunner, P1575) for the buttons of P1577, available only when the host announced serverTools. It tells
 // Claude a pick of a part (ui/update-model-context, through a ContextSink), and nothing else unless the person presses
 // Tell Claude; Claude reads the text of the answer.

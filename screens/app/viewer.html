@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OeXVwBIruH0k3j1F8HUFbJPQ8+ybfIKX22HWgB8Dfx4='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+41uP6edygbUSPQnz/BefOSTbVSwnugG1Eglqay1P+A='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -970,13 +970,14 @@ function fitWords(doc, words, scene) {
     new Observer(fit).observe(words);
 }
 function showPreview(doc, marks, preview, n, last) {
-  const shown = preview !== null && marksShown(n, last);
+  const unkept = preview !== null && !preview.written;
+  const onLast = preview !== null && marksShown(n, last);
   if (marks)
-    marks.style.display = shown ? "" : "none";
+    marks.style.display = onLast ? "" : "none";
   const strip = doc.getElementById("strip");
   if (strip)
-    strip.hidden = !shown;
-  byId(doc, "step").textContent = stepLine(n, last, shown && !preview.written);
+    strip.hidden = !(unkept || onLast);
+  byId(doc, "step").textContent = stepLine(n, last, unkept);
 }
 function open(scene, doc, host = {}, preview = null) {
   const words = byId(doc, "words");

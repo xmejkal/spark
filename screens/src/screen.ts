@@ -51,18 +51,20 @@ export interface Host {
   runner?: OperationRunner;
 }
 
-// What a step shows of a move's preview (P1504): its marks, its strip and the "Preview · step N of M" line on the last step only, where a move that is
-// not kept yet is shown; on any earlier step (Back), and for a scene with no preview, the marks and the strip are hidden and the line is plain.
+// What a step shows of a move's preview (P1504, P1594): the marks on the last step only. A move that is not kept yet says so on every step, with the
+// line "Preview · step N of M" and the strip, because the picture is the unkept layout on any step, Back or not. A kept move (a write) shows its marks
+// and its strip (Python's words, preview.words) on the last step, and a plain line and no strip before it. A scene with no preview has no marks, no strip and a plain line.
 export function showPreview(doc: Document, marks: { style: { display: string } } | null, preview: Preview | null, n: number, last: number): void {
-  const shown = preview !== null && marksShown(n, last);
-  if (marks) marks.style.display = shown ? "" : "none";
+  const unkept = preview !== null && !preview.written;
+  const onLast = preview !== null && marksShown(n, last);
+  if (marks) marks.style.display = onLast ? "" : "none";
   const strip = doc.getElementById("strip");
-  if (strip) strip.hidden = !shown;
-  byId(doc, "step").textContent = stepLine(n, last, shown && !preview.written);
+  if (strip) strip.hidden = !(unkept || onLast);
+  byId(doc, "step").textContent = stepLine(n, last, unkept);
 }
 
 // Draw `scene` in the shell and open on its first step, or, with the `preview` of a move (P1504, a scene fact, never a host's), on its last: the
-// finished board, with the marks and the strip of Python's words over it, on that step only (Back walks, and the earlier steps show none).
+// finished board, with the marks and the strip of Python's words over it, on that step only (Back walks: the earlier steps show no marks, but an unkept move keeps its strip and its Preview line).
 // Throws a SceneError when the scene cannot be drawn.
 export function open(scene: Scene, doc: Document, host: Host = {}, preview: Preview | null = null): void {
   const words = byId(doc, "words");
