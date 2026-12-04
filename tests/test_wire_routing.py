@@ -773,5 +773,147 @@ class TheBusFinderTest(unittest.TestCase):
         self.assertEqual(sorted(found), [1, 2])
 
 
+class TheBusCostsTest(unittest.TestCase):
+    """P1587: what `_moves` adds for the member `bus-together`, on a NoTries routing of the epaper (no wire taken, the bus's
+    cells and boxes set by the test). The four readings: beside = a routed wire of the same bus one pitch (2 cells) away
+    on the same axis; the first wire of a bus pays on every cell; the box of a bus's ends includes its edge; the start
+    legs and the goal move pay like any step."""
+
+    BUS_WEIGHTS = dict(bus_together=4, power_away=6)
+    OTHER_BUS = ("x", "y")
+
+    @classmethod
+    def setUpClass(cls):
+        layout, bodies, _ = routed("epaper")
+        obstacles = _obstacles(layout, bodies)
+        cls.finder = wire_routing.SamePartsBusFinder()
+        cls.layout = layout
+        cls.base = wire_routing.TrackRouting(layout, obstacles, NoTries(), True, cls.finder)
+        cls.together = wire_routing.TrackRouting(layout, obstacles, NoTries(**cls.BUS_WEIGHTS), True, cls.finder)
+        cls.bus = cls.together.bus_of[5]
+        cls.box = cls.together.boxes[cls.bus]
+        by_step = {jumper.step: jumper for jumper in layout.jumpers}
+        cls.signal = cls.together._of(by_step[5], 4, False)
+        cls.power = cls.together._of(by_step[3], 4, False)
+
+    def setUp(self):
+        self.together.bus_cells, self.together.boxes = {}, {self.bus: self.box}
+
+    def free_run(self, axis, search=None):
+        """(state, the next cell) of a free run along `axis` for the search, found on the routing with no weights."""
+        search = search or self.signal
+        grid = self.base.grid
+        came = 0 if axis == HORIZONTAL else 1
+        for v in range(grid.low[1], grid.high[1]):
+            for u in range(grid.low[0], grid.high[0]):
+                state = (u, v, came, 0, 2, 2)
+                for nxt, _ in self.base._moves(state, search):
+                    if nxt[2] == came and nxt[:2] != search.goal:
+                        return state, nxt[:2]
+        self.fail("no free run")
+
+    def extra(self, axis, search=None, state_next=None):
+        """What the member adds to the move into one cell, over the same move with both weights 0."""
+        search = search or self.signal
+        state, nxt = state_next or self.free_run(axis, search)
+        cost = {n[:2]: c for n, c in self.together._moves(state, search)}[nxt]
+        return cost - {n[:2]: c for n, c in self.base._moves(state, search)}[nxt]
+
+    def mate(self, cell, axis, bus=None, du=0, dv=0):
+        self.together.bus_cells = {bus or self.bus: {(cell[0] + du, cell[1] + dv): {axis}}}
+
+    def test_the_first_wire_of_a_bus_pays_on_every_cell(self):
+        self.assertEqual((self.extra(HORIZONTAL), self.extra(VERTICAL)), (4, 4))
+
+    def test_a_mate_one_pitch_across_on_the_same_axis_makes_the_cell_free_either_side(self):
+        for axis, offsets in ((HORIZONTAL, ((0, 2), (0, -2))), (VERTICAL, ((2, 0), (-2, 0)))):
+            _, nxt = self.free_run(axis)
+            for du, dv in offsets:
+                with self.subTest(axis=axis, offset=(du, dv)):
+                    self.mate(nxt, axis, du=du, dv=dv)
+                    self.assertEqual(self.extra(axis), 0)
+
+    def test_a_mate_at_1_cell_or_at_3_or_4_cells_or_in_the_run_does_not_count(self):
+        _, nxt = self.free_run(HORIZONTAL)
+        for offset in ((0, 1), (0, -1), (0, 3), (0, 4), (2, 0), (0, 0)):
+            with self.subTest(offset=offset):
+                self.mate(nxt, HORIZONTAL, du=offset[0], dv=offset[1])
+                self.assertEqual(self.extra(HORIZONTAL), 4)
+
+    def test_a_mate_on_the_other_axis_or_of_another_bus_does_not_count(self):
+        _, nxt = self.free_run(HORIZONTAL)
+        self.mate(nxt, VERTICAL, dv=2)
+        self.assertEqual(self.extra(HORIZONTAL), 4)
+        self.mate(nxt, HORIZONTAL, bus=self.OTHER_BUS, dv=2)
+        self.assertEqual(self.extra(HORIZONTAL), 4)
+
+    def test_a_wire_in_no_bus_pays_nothing_for_the_bus(self):
+        self.assertEqual(self.extra(HORIZONTAL, search=self.signal._replace(bus=None)), 0)
+
+    def test_a_power_wire_pays_power_away_in_the_box_of_a_bus_and_its_edge_counts(self):
+        state_next = self.free_run(HORIZONTAL, self.power)
+        u, v = state_next[1]
+        for box, paid in (((u - 1, v - 1, u + 3, v + 1), 6), ((u, v, u, v), 6), ((u - 3, v - 1, u - 1, v + 1), 0),
+                          ((u + 1, v - 1, u + 3, v + 1), 0), ((u - 1, v + 1, u + 1, v + 3), 0), ((u - 1, v - 3, u + 1, v - 1), 0)):
+            with self.subTest(box=box):
+                self.together.boxes = {self.bus: box}
+                self.assertEqual(self.extra(HORIZONTAL, self.power, state_next), paid)
+
+    def test_a_ground_wire_pays_power_away_as_a_power_wire_does(self):
+        ground = self.together._of(next(jumper for jumper in self.layout.jumpers if jumper.role == "ground"), 4, False)
+        state_next = self.free_run(HORIZONTAL, ground)
+        u, v = state_next[1]
+        self.together.boxes = {self.bus: (u, v, u, v)}
+        self.assertEqual(self.extra(HORIZONTAL, ground, state_next), 6)
+
+    def test_a_bus_wire_pays_no_power_away_and_a_power_wire_no_bus_together(self):
+        state_next = self.free_run(HORIZONTAL, self.power)
+        u, v = state_next[1]
+        self.together.boxes = {self.bus: (u, v, u, v)}
+        self.assertEqual(self.extra(HORIZONTAL, self.signal, state_next), 4)
+        self.assertEqual(self.extra(HORIZONTAL, self.power, state_next), 6)
+
+    def test_the_box_of_a_bus_is_its_ends_holes_edge_included(self):
+        cells = [self.together.grid.cell(hole.x, hole.y) for jumper in self.layout.jumpers if jumper.step in self.together.bus_of
+                 for hole in jumper.holes]
+        self.assertEqual(self.together.boxes[self.bus], (min(u for u, _ in cells), min(v for _, v in cells),
+                                                         max(u for u, _ in cells), max(v for _, v in cells)))
+
+    def test_the_start_legs_pay_like_any_step(self):
+        taken = []
+        for routing in (self.base, self.together):
+            with mock.patch.object(routing.grid_search, "best_path", side_effect=lambda starts, rules, budget: taken.append(starts)):
+                routing._search(self.signal)
+        base, together = taken
+        self.assertEqual([weight for _, weight in together], [weight + 4 for _, weight in base])
+        self.mate(self.signal.start, VERTICAL, du=2, dv=1)
+        with mock.patch.object(self.together.grid_search, "best_path", side_effect=lambda starts, rules, budget: taken.append(starts)):
+            self.together._search(self.signal)
+        self.assertEqual(sorted(weight for _, weight in taken[-1]), sorted(weight + 4 * (state[1] != self.signal.start[1] + 1)
+                                                                          for state, weight in base))
+
+    def test_the_goal_move_pays_like_any_step(self):
+        goal = self.signal.goal
+        state = (goal[0], goal[1] - 1, 1, 1, 2, 2)
+        goal_move = {n[:2]: c for n, c in self.together._moves(state, self.signal)}[goal]
+        self.assertEqual(goal_move - {n[:2]: c for n, c in self.base._moves(state, self.signal)}[goal], 4)
+        self.mate(goal, VERTICAL, du=2)
+        self.assertEqual({n[:2]: c for n, c in self.together._moves(state, self.signal)}[goal],
+                         {n[:2]: c for n, c in self.base._moves(state, self.signal)}[goal])
+
+    def test_with_both_weights_0_a_bus_routing_costs_what_no_finder_costs(self):
+        plain = wire_routing.TrackRouting(self.layout, _obstacles(self.layout, [BodyBox.of(part, self.layout.geometry.part(part.type))
+                                                                                for part in self.layout.parts]), NoTries(), True)
+        state, _ = self.free_run(HORIZONTAL)
+        self.assertEqual(list(self.base._moves(state, self.signal)), list(plain._moves(state, self.signal)))
+
+    def test_a_taken_wire_of_a_bus_is_a_mate_for_the_next(self):
+        routing = wire_routing.TrackRouting(self.layout, _obstacles(self.layout, [BodyBox.of(part, self.layout.geometry.part(part.type))
+                                                                                  for part in self.layout.parts]),
+                                            wire_routing.BUS_TOGETHER_WEIGHTS, True, self.finder)
+        self.assertEqual(sorted(routing.bus_cells), [self.bus])
+        self.assertEqual(sorted(routing.bus_of), [5, 6, 7, 8, 11, 12])
+
+
 if __name__ == "__main__":
     unittest.main()

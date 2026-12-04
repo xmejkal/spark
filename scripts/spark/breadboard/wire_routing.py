@@ -29,7 +29,7 @@ import math
 
 from spark.breadboard.pixels import round_px
 from spark.breadboard.spacing import BodyBox
-from spark.breadboard.wiring_steps import POWER, GROUND, SIGNAL
+from spark.breadboard.wiring_steps import GROUND, POWER, SIGNAL
 from spark.layout.grid_search import GridSearch, SearchRules
 
 #: Value: one jumper's drawn way, its points in px from its first hole to its other (rounded once), the number of its
@@ -260,21 +260,23 @@ class TrackJumperRouter(JumperRouter):
     (the setting `breadboard-track-routing`, P1559, default on); off, the one-pass way."""
 
     rail_crossing = False
+    weights = buses = None
 
-    def __init__(self, rail_crossing=False):
-        self.rail_crossing = rail_crossing
+    def __init__(self, rail_crossing=False, weights=None, buses=None):
+        self.rail_crossing, self.weights, self.buses = rail_crossing, weights, buses
 
     def route(self, layout, obstacles):
         return self.routing(layout, obstacles).paths
 
     def routing(self, layout, obstacles):
-        return TrackRouting(layout, obstacles, rail_crossing=self.rail_crossing)
+        return TrackRouting(layout, obstacles, self.weights, rail_crossing=self.rail_crossing, buses=self.buses)
 
 
 #: Value: one search's jumper, its holes' cells, the cells next to them along their column (`legs`), its most bends, and
 #: `close`: True for a last try, drawn dashed, which may pass within `end_clearance_px` of another jumper's end or run
-#: half a pitch from a wire.
-Search = collections.namedtuple("Search", "step start goal legs most close")
+#: half a pitch from a wire. `bus`: the key of the bus its jumper is in, else None, and `power`: True for a power or ground
+#: jumper (P1587).
+Search = collections.namedtuple("Search", "step start goal legs most close bus power", defaults=(None, False))
 
 
 class TrackRouting:
@@ -291,8 +293,9 @@ class TrackRouting:
     that there is no way.
     """
 
-    def __init__(self, layout, obstacles, weights=None, rail_crossing=False):
+    def __init__(self, layout, obstacles, weights=None, rail_crossing=False, buses=None):
         self.weights, self.rail_crossing = weights or TrackWeights(), rail_crossing
+        self.bus_of, self.bus_cells, self.boxes = (buses or BusFinder()).buses_of(layout), {}, {}
         self.grid = TrackGrid(layout.geometry.surface, obstacles)
         self.axes, self.near, self.no_cross, self.rings, self.ends = {}, {}, set(), {}, set()
         for jumper in layout.jumpers:
@@ -301,6 +304,9 @@ class TrackRouting:
                 for cell in self._ring(hole):
                     self.rings.setdefault(cell, set()).add(jumper.step)
                 self.no_cross |= self._no_cross_near(hole, layout.geometry.surface.pitch)
+        for jumper in layout.jumpers:
+            if jumper.step in self.bus_of:
+                self._widen_box(self.bus_of[jumper.step], jumper)
         self.grid_search, self.paths = GridSearch(), {}
         order = sorted(layout.jumpers, key=lambda one: (abs(one.one.x - one.other.x), one.step))
         for most, fallback, close in self.weights.tries():
@@ -310,6 +316,13 @@ class TrackRouting:
                     self.paths[jumper.step] = self._taken(jumper, cells, fallback)
         for jumper in order:
             self.paths.setdefault(jumper.step, JumperPath((), 0, NO_WAY))
+
+    def _widen_box(self, bus, jumper):
+        """The box of a bus's ends grows to hold the cells of this jumper's two holes: its edge belongs to it."""
+        cells = [self.grid.cell(hole.x, hole.y) for hole in jumper.holes]
+        u0, v0, u1, v1 = self.boxes.get(bus) or (cells[0] + cells[0])
+        self.boxes[bus] = (min([u0] + [u for u, _ in cells]), min([v0] + [v for _, v in cells]),
+                           max([u1] + [u for u, _ in cells]), max([v1] + [v for _, v in cells]))
 
     def _ring(self, hole):
         """The cells beside an end that only its own jumper may take: each neighbour cell that is_beside_an_end
@@ -331,13 +344,13 @@ class TrackRouting:
     def _of(self, jumper, most, close):
         start, goal = self.grid.cell(jumper.one.x, jumper.one.y), self.grid.cell(jumper.other.x, jumper.other.y)
         legs = {(u, v + dv) for u, v in (start, goal) for dv in (1, -1)}
-        return Search(jumper.step, start, goal, legs, most, close)
+        return Search(jumper.step, start, goal, legs, most, close, self.bus_of.get(jumper.step), jumper.role in (POWER, GROUND))
 
     def _search(self, search):
         """The cells of the best way from the search's start to its goal, else None: `grid_search` takes it under
         `TrackRules`. A state is (u, v, the way it came, its bends, the cells since its last bend and since its last
         crossing, each counted to 2). The two legs out of the start's hole are its starts, each at the weight of a cell."""
-        starts = [(leg + (move, 0, 1, 2), self.weights.cell) for move in (1, 3)
+        starts = [(leg + (move, 0, 1, 2), self.weights.cell + self._together(leg, VERTICAL, search)) for move in (1, 3)
                   for leg in (_step(search.start, move),) if self._leg_ok(leg, search)]
         found = self.grid_search.best_path(starts, TrackRules(self, search), budget=self.weights.budget)
         return found and [search.start] + [state[:2] for state in found.states]
@@ -382,7 +395,7 @@ class TrackRouting:
             nxt = (u + du, v + dv)
             if nxt == search.goal:
                 if axis == VERTICAL:
-                    yield nxt + (move, bends + turn, 1, 2), weights.cell + weights.bend * turn
+                    yield nxt + (move, bends + turn, 1, 2), weights.cell + weights.bend * turn + self._together(nxt, axis, search)
                 continue
             if not self._open(nxt, axis, search):
                 continue
@@ -393,7 +406,28 @@ class TrackRouting:
             extra = (weights.outside if self.grid.outside(nxt) else weights.cell) + weights.bend * turn
             extra += weights.cross * crossing
             extra += weights.beside_a_line * (axis == HORIZONTAL and self.grid.beside_a_line(nxt))
+            extra += self._together(nxt, axis, search)
             yield (u + du, v + dv, move, bends + turn, run, 0 if crossing else min(crossed + 1, 2)), extra
+
+    def _together(self, cell, axis, search):
+        """What the cell adds for the member `bus-together` (P1587), 0 when both weights are 0. Four readings: a cell of a
+        bus wire is *beside a mate* when a routed wire of the same bus runs along the same axis one pitch (2 cells) across
+        from it, and pays `bus_together` when it is not, so the first wire of a bus pays on every cell. A cell of a power
+        or ground wire pays `power_away` when it lies in the box of a bus's ends, the edge of the box included. The start
+        legs and the goal move pay as any step does."""
+        extra = 0
+        if self.weights.bus_together and search.bus is not None and not self._beside_a_mate(cell, axis, search.bus):
+            extra += self.weights.bus_together
+        if self.weights.power_away and search.power and any(
+                u0 <= cell[0] <= u1 and v0 <= cell[1] <= v1 for u0, v0, u1, v1 in self.boxes.values()):
+            extra += self.weights.power_away
+        return extra
+
+    def _beside_a_mate(self, cell, axis, bus):
+        """True when a wire of the bus runs along `axis` 2 cells across from the cell."""
+        du, dv = (0, 2) if axis == HORIZONTAL else (2, 0)
+        mates = self.bus_cells.get(bus, {})
+        return any(axis in mates.get((cell[0] + sign * du, cell[1] + sign * dv), ()) for sign in (1, -1))
 
     def _open(self, cell, axis, search):
         """True when a run along `axis` may enter the cell: a leg's cell clear for a leg, any other free on the grid,
@@ -447,6 +481,8 @@ class TrackRouting:
             axis = HORIZONTAL if one[1] == other[1] else VERTICAL
             for u, v in (one, other):
                 self.axes.setdefault((u, v), set()).add(axis)
+                if jumper.step in self.bus_of:
+                    self.bus_cells.setdefault(self.bus_of[jumper.step], {}).setdefault((u, v), set()).add(axis)
                 for du, dv in MOVES if (u, v) not in (cells[0], cells[-1]) else ():  # an end's `rings` keep its sides
                     self.near.setdefault((u + du, v + dv), set()).add(axis)
         corners = [cell for before, cell, after in zip(cells, cells[1:], cells[2:])
