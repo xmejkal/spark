@@ -35,6 +35,9 @@ export interface PickerHooks {
   step(): number;
   // The pick changed: its words, or null when it was cleared. Called once per change, never for a hover.
   changed(words: string | null): void;
+  // The words of the part under a mouse or a pen, or null: off a part, on the picked one, on one the step refuses, or on leaving (P1460).
+  // Never a pick: no sink hears it. A touch fires pointerover too, and calls nothing; a touch reads a part from its aria-label.
+  hovered?(words: string | null): void;
   // How a ring is made for a part's group; the default draws two rects inside the group.
   ring?(g: RadioEl): Ring;
   label?: string;
@@ -159,9 +162,13 @@ export function wirePicker(mounted: PickerMount, scene: Scene, hooks: PickerHook
   mounted.svg.addEventListener("pointerover", (e) => {
     const id = idOf(e.target);
     for (const [other, group] of radios) for (const { ring } of group) if (other !== pick.picked) ring.set(other === id ? "hover" : null);
+    if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+    const shown = id !== null && id !== pick.picked && pick.order(hooks.step()).includes(id);
+    hooks.hovered?.(shown ? (words.get(id) ?? null) : null);
   });
   mounted.svg.addEventListener("pointerleave", () => {
     for (const [other, group] of radios) for (const { ring } of group) if (other !== pick.picked) ring.set(null);
+    hooks.hovered?.(null);
   });
   refresh();
   return { pick, refresh };

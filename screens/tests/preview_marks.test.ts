@@ -132,7 +132,7 @@ describe("the marks' data", () => {
 
 describe("the strip of Python's words in each shell", () => {
   for (const name of ["app.html", "page.html"]) {
-    const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8");
+    const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8") + "\n" + readFileSync(join(import.meta.dir, "..", "shells", "viewer.css"), "utf8"); // the stylesheet moved (P1460)
     test(`${name}: a hidden status element above the words, in the #FFFBEB look, holding no sentence of its own`, () => {
       expect(html).toMatch(/<p id="strip" role="status" hidden><\/p>/);
       expect(html.indexOf('id="strip"')).toBeLessThan(html.indexOf('id="words"'));

@@ -118,12 +118,15 @@ class TheAppBundleIsCurrentTest(unittest.TestCase):
 
     def test_the_sources_are_the_ones_the_bundle_was_built_from(self):
         sources = self.manifest()["sources"]
-        on_disk = sorted(["src/" + path.name for path in (SCREENS / "src").iterdir()] + ["shells/app.html", "build_app.ts"])
+        on_disk = sorted(["src/" + path.name for path in (SCREENS / "src").iterdir()] + ["shells/app.html", "shells/viewer.css", "build_app.ts"])
         self.assertEqual(sorted(sources), on_disk, "a source was added or removed; rebuild with: %s" % REBUILD)
         for name, digest in sources.items():
             with self.subTest(source=name):
                 self.assertEqual(hashlib.sha256((SCREENS / name).read_bytes()).hexdigest(), digest,
                                  "%s changed after the bundle was built; rebuild with: %s" % (name, REBUILD))
+
+    def test_the_app_holds_the_one_stylesheet(self):
+        self.assertIn((SCREENS / "shells" / "viewer.css").read_text(), (APP / "viewer.html").read_text())
 
     def test_the_bundle_is_the_one_the_manifest_names(self):
         self.assertEqual(hashlib.sha256((APP / "viewer.html").read_bytes()).hexdigest(), self.manifest()["bundle"],

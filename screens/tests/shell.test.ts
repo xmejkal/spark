@@ -15,14 +15,17 @@ const groups = [...(perfboard.svg ?? "").matchAll(/<g data-face="([^"]*)"([^>]*)
 }));
 const faceKeys = [...collectFaces(groups).keys()];
 
+// The one stylesheet of both shells (P1460): a CSS assert finds its rule in it, a markup assert in the shell.
+const css = readFileSync(join(import.meta.dir, "..", "shells", "viewer.css"), "utf8");
+
 for (const name of ["app.html", "page.html"]) {
-  const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8");
+  const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8") + "\n" + css;
   test(`${name}: the step line stands above the words, in 17 px bold, and nothing is clamped`, () => {
     expect(html.indexOf('id="step"')).toBeGreaterThan(-1);
     expect(html.indexOf('id="step"')).toBeLessThan(html.indexOf('id="words"'));
     expect(html).toMatch(/\.words \{[^}]*font-size: 17px;[^}]*font-weight: bold;/);
     expect(html).toMatch(/<p id="words" class="words"/);
-    expect(html).not.toMatch(/line-clamp|ellipsis/);
+    expect(html).not.toMatch(/\.words \{[^}]*(line-clamp|ellipsis)/); // P1460: the title below is clamped, the words never
     expect(html).not.toMatch(/\.words \{[^}]*(max-height|overflow: hidden)/);
   });
   // P1524: the top row and the faces control.
@@ -67,6 +70,13 @@ for (const name of ["app.html", "page.html"]) {
     expect(html).toMatch(/#faces button:first-child \{[^}]*border-radius: 7px 0 0 7px/);
     expect(html).toMatch(/#faces button:last-child \{[^}]*border-radius: 0 7px 7px 0/);
   });
+  // P1460: the body is the card, and a long title takes two lines at most (its tooltip, set by screen.ts, holds it whole)
+  test(`${name}: the body is the white card with its rim, the step line is 13 px 600 #5B6270, the title clamps to two lines`, () => {
+    expect(html).toMatch(/body \{[^}]*background: #FFFFFF;[^}]*border: 1px solid #E4E1D8;[^}]*border-radius: 12px/);
+    expect(html).toMatch(/#step \{[^}]*font: 600 13px[^}]*color: #5B6270/);
+    expect(html).toMatch(/#heading \{[^}]*flex: 1 1 12rem;[^}]*min-width: 0/);
+    expect(html).toMatch(/#top h1 \{[^}]*-webkit-line-clamp: 2/);
+  });
   test(`${name}: the picture sits in the canvas's box`, () => {
     expect(html).toMatch(/#sheet \{[^}]*background: #ECEAE4;[^}]*padding: 8px;[^}]*border-radius: 12px/);
   });
@@ -76,6 +86,9 @@ for (const name of ["app.html", "page.html"]) {
     expect(html).toMatch(/<p id="readout"[^>]* data-label="Picked" aria-live="polite">/);
     expect(html.indexOf('id="sheet"')).toBeLessThan(html.indexOf('id="readout"'));
     expect(html.indexOf('id="readout"')).toBeLessThan(html.indexOf('id="back"'));
+  });
+  test(`${name}: the readout holds the label for the part under the pointer (P1460)`, () => {
+    expect(html).toMatch(/<p id="readout"[^>]* data-hover-label="Under the pointer"/);
   });
   // P1592: the action row, only in the App's shell (the dev page has no runner): one quiet toggle, its two context lines are the shell's data.
   if (name === "app.html") {

@@ -49,11 +49,13 @@ function setup(parts = ["board", "TactileButton", "LedRed5mm", "R1"], hiddenFace
   };
   let step = 9;
   const told: (string | null)[] = [];
+  const hovers: (string | null)[] = [];
   const rings = new Map<FakeEl, Ring>();
   const mounted = { svg, parts: new Map([...els].map(([id, el]) => [id, [el]])) };
   const picker = wirePicker(mounted as any, scene, {
     step: () => step,
     changed: (words) => told.push(words),
+    hovered: (words) => hovers.push(words),
     ring: (g) => {
       const ring = { set: (s: RingState) => void ((g as FakeEl).ringState = s) };
       rings.set(g as FakeEl, ring);
@@ -66,9 +68,9 @@ function setup(parts = ["board", "TactileButton", "LedRed5mm", "R1"], hiddenFace
     return e;
   };
   return {
-    els, pins, svg, picker, told, focused, key, handlers,
+    els, pins, svg, picker, told, hovers, focused, key, handlers,
     click: (target: FakeEl) => handlers.click({ target }),
-    hover: (target: FakeEl | null) => handlers.pointerover({ target }),
+    hover: (target: FakeEl | null, pointerType = "mouse") => handlers.pointerover({ target, pointerType }),
     at: (n: number) => {
       step = n;
       picker.refresh();
@@ -207,6 +209,45 @@ describe("the ring and the pointer", () => {
   });
 });
 
+describe("the words under the pointer (P1460)", () => {
+  test("a mouse over a part gives its words, off a part gives null, and leaving gives null; no pick is made", () => {
+    const t = setup();
+    t.hover(t.els.get("R1")!);
+    t.hover(t.els.get("board")!);
+    t.hover(null);
+    t.hover(t.els.get("R1")!);
+    t.handlers.pointerleave({});
+    expect(t.hovers).toEqual([words("R1"), words("board"), null, words("R1"), null]);
+    expect(t.told).toEqual([]);
+    expect(t.picker.pick.picked).toBeNull();
+  });
+  test("a pen counts as a pointer, a touch does not", () => {
+    const t = setup();
+    t.hover(t.els.get("R1")!, "pen");
+    t.hover(t.els.get("board")!, "touch");
+    expect(t.hovers).toEqual([words("R1")]);
+  });
+  test("the picked part gives null, so no old line stays when the pointer moves onto it", () => {
+    const t = setup();
+    t.click(t.els.get("R1")!);
+    t.hover(t.els.get("board")!);
+    t.hover(t.els.get("R1")!);
+    expect(t.hovers).toEqual([words("board"), null]);
+  });
+  test("a part the step refuses gives null", () => {
+    const t = setup();
+    t.at(1); // step 1 shows only the board
+    t.hover(t.els.get("board")!);
+    t.hover(t.els.get("R1")!);
+    expect(t.hovers).toEqual([words("board"), null]);
+  });
+  test("a hover never calls the sink or changes the pick", () => {
+    const t = setup();
+    t.hover(t.els.get("R1")!);
+    expect(t.told).toEqual([]);
+  });
+});
+
 describe("a step that hides the pick", () => {
   test("Back clears the pick, the ring and the check, and tells that nothing is picked", () => {
     const t = setup();
@@ -236,9 +277,9 @@ describe("what Claude is told (P1483)", () => {
     t.click(t.els.get("LedRed5mm")!);
     t.hover(t.els.get("R1")!);
     forward();
-    expect(sink.told).toEqual(["Picked " + words("LedRed5mm")]);
+    expect(sink.told).toEqual(["Picked: " + words("LedRed5mm")]);
     t.at(2);
     forward();
-    expect(sink.told).toEqual(["Picked " + words("LedRed5mm"), ""]);
+    expect(sink.told).toEqual(["Picked: " + words("LedRed5mm"), ""]);
   });
 });

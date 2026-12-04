@@ -2,56 +2,56 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jVTpiDP9Do7sFj3S8oLkgbn6UTZCqZzDw3pMEBSCoHw='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hVmOWNwB04ZkZFe/VnVBjqLtgSmK0b/hLP6+Y5LV6AM='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  body { font-family: system-ui, sans-serif; margin: 1rem; }
-  #step { font-variant-numeric: tabular-nums; color: #666; font-size: 0.85rem; margin: 0 0 0.25rem; }
-  /* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
-  .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
-  #words.refused { color: #b00020; }
-  #strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
-  #sheet { box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
-  #sheet svg { max-width: 100%; height: auto; }
-  #readout { color: #15181D; font-size: 0.95rem; min-height: 1.4em; margin: 0.5rem 0 0; }
-  #sheet g[role="radio"] { cursor: pointer; outline: none; }
-  #sheet g[role="radio"]:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
-  [hidden] { display: none; }
-  #pickbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.25rem 0 0; }
-  #pickbar[hidden] { display: none; }
-  #told { color: #B00020; font-size: 0.85rem; }
-  #pickbar button { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
-  #pickbar button:hover { background: #F6F5F1; }
-  #pickbar button:active { background: #ECEAE4; }
-  #pickbar button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
-  body:has(#moves[data-board="kept"]) #strip[hidden] { display: block; visibility: hidden; }
-  #moves { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }
-  #moves[hidden] { display: none; }
-  #kept { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
-  #kept:hover { background: #F6F5F1; }
-  #kept[aria-pressed="true"], #kept[aria-pressed="true"]:hover { background: #EEF0F3; border-color: #15181D; }
-  #kept:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
-  #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
-  #heading { max-width: 300px; }
-  #top h1 { margin: 0; font: 600 15px system-ui, sans-serif; color: #15181D; line-height: 1.3; max-height: 2.6em; overflow: hidden; }
-  #top h1[hidden] { display: none; }
-  #top #step { margin: 0; }
-  #faces { display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; }
-  #faces[hidden] { display: none; }
-  #faces button { min-height: 44px; padding: 0 14px; border: 0; border-left: 1px solid #C9C3B6; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
-  #faces button:first-child { border-left: 0; border-radius: 7px 0 0 7px; }
-  #faces button:last-child { border-radius: 0 7px 7px 0; }
-  #faces button:hover { background: #F6F5F1; }
-  #faces button:active { background: #ECEAE4; }
-  #faces button[aria-pressed="true"],
-  #faces button[aria-pressed="true"]:hover { background: #15181D; color: #FFFFFF; }
-  #faces button:focus-visible, nav button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
-  nav button { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
-  nav button:hover { background: #F6F5F1; }
-  nav button:active { background: #ECEAE4; }
-  nav button:disabled { border: 1px dashed #C9C3B6; background: #F6F5F1; color: #9AA0A8; cursor: default; }
-  nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
+body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 12px; }
+#step { font: 600 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #5B6270; margin: 0 0 0.25rem; }
+/* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
+.words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
+#words.refused { color: #b00020; }
+#strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
+#sheet { box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
+#sheet svg { max-width: 100%; height: auto; }
+#readout { color: #15181D; font-size: 0.95rem; min-height: 1.4em; margin: 0.5rem 0 0; }
+#sheet g[role="radio"] { cursor: pointer; outline: none; }
+#sheet g[role="radio"]:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+[hidden] { display: none; }
+#pickbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.25rem 0 0; }
+#pickbar[hidden] { display: none; }
+#told { color: #B00020; font-size: 0.85rem; }
+#pickbar button { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#pickbar button:hover { background: #F6F5F1; }
+#pickbar button:active { background: #ECEAE4; }
+#pickbar button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+body:has(#moves[data-board="kept"]) #strip[hidden] { display: block; visibility: hidden; }
+#moves { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }
+#moves[hidden] { display: none; }
+#kept { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#kept:hover { background: #F6F5F1; }
+#kept[aria-pressed="true"], #kept[aria-pressed="true"]:hover { background: #EEF0F3; border-color: #15181D; }
+#kept:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+#top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
+#heading { flex: 1 1 12rem; min-width: 0; }
+#top h1 { margin: 0; font: 600 15px system-ui, sans-serif; color: #15181D; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+#top h1[hidden] { display: none; }
+#top #step { margin: 0; }
+#faces { display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; }
+#faces[hidden] { display: none; }
+#faces button { min-height: 44px; padding: 0 14px; border: 0; border-left: 1px solid #C9C3B6; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#faces button:first-child { border-left: 0; border-radius: 7px 0 0 7px; }
+#faces button:last-child { border-radius: 0 7px 7px 0; }
+#faces button:hover { background: #F6F5F1; }
+#faces button:active { background: #ECEAE4; }
+#faces button[aria-pressed="true"],
+#faces button[aria-pressed="true"]:hover { background: #15181D; color: #FFFFFF; }
+#faces button:focus-visible, nav button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+nav button { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+nav button:hover { background: #F6F5F1; }
+nav button:active { background: #ECEAE4; }
+nav button:disabled { border: 1px dashed #C9C3B6; background: #F6F5F1; color: #9AA0A8; cursor: default; }
+nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
 </style>
 </head>
 <body>
@@ -69,7 +69,7 @@
 <p id="strip" role="status" hidden></p>
 <p id="words" class="words" aria-live="polite" data-unsafe="Not drawn: the picture holds something spark does not draw (a script, a handler, a link or an element outside spark's own pictures).">Waiting for the layout.</p>
 <div id="sheet" data-pick-label="Pick a part"></div>
-<p id="readout" data-label="Picked" aria-live="polite"></p>
+<p id="readout" data-hover-label="Under the pointer" data-label="Picked" aria-live="polite"></p>
 <div id="pickbar" hidden>
   <button id="tell" type="button" data-failed="Not sent, use Copy">Tell Claude</button>
   <button id="copy" type="button">Copy</button>
@@ -94,7 +94,19 @@ class HostContextSink {
   }
 }
 function pickLine(label, words) {
-  return words === null ? "" : `${label} ${words}`;
+  return words === null ? "" : `${label}: ${words}`;
+}
+function readoutLine(pick, hoverLabel, hover) {
+  return hover === null ? pick : pickLine(hoverLabel, hover);
+}
+function writeReadout(el, pick, hover, fresh = false) {
+  if (hover !== null)
+    el.setAttribute("aria-live", "off");
+  if (fresh)
+    el.setAttribute("aria-live", "polite");
+  el.textContent = readoutLine(pick, el.dataset.hoverLabel ?? "", hover);
+  if (hover === null && !fresh)
+    el.setAttribute("aria-live", "polite");
 }
 function contextLine(board, pick) {
   return [board, pick].filter((line) => line !== "").join(`
@@ -886,12 +898,17 @@ function wirePicker(mounted, scene, hooks) {
       for (const { ring } of group)
         if (other !== pick.picked)
           ring.set(other === id ? "hover" : null);
+    if (e.pointerType !== "mouse" && e.pointerType !== "pen")
+      return;
+    const shown = id !== null && id !== pick.picked && pick.order(hooks.step()).includes(id);
+    hooks.hovered?.(shown ? words.get(id) ?? null : null);
   });
   mounted.svg.addEventListener("pointerleave", () => {
     for (const [other, group] of radios)
       for (const { ring } of group)
         if (other !== pick.picked)
           ring.set(null);
+    hooks.hovered?.(null);
   });
   refresh();
   return { pick, refresh };
@@ -1322,15 +1339,16 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
   const picker = wirePicker(mounted, scene, {
     step: () => n,
     label: byId(doc, "sheet").dataset.pickLabel,
+    hovered: (words) => writeReadout(readout, line, words),
     changed: (words) => {
       line = pickLine(label, words);
-      readout.textContent = line;
+      writeReadout(readout, line, null, true);
       picked();
       if (host.sink)
         tellPick(host.sink, label, words);
     }
   });
-  readout.textContent = "";
+  writeReadout(readout, "", null);
   picked();
   control.onclick = () => picker.refresh();
   function render() {
@@ -1338,6 +1356,7 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
     drawVeil(mounted, scene.holes, veilAt(scene, n, preview !== null, last), n, words.dataset.unsafe ?? "");
     showPreview(doc, marks, preview, n, last);
     picker.refresh();
+    writeReadout(readout, line, null);
     words.textContent = wordsAt(scene, n);
     byId(doc, "back").disabled = n === first;
     byId(doc, "next").disabled = n === last;
