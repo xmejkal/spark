@@ -29,9 +29,15 @@ Two shells host it: the dev page and the MCP App (A3, P1302), which Claude Deskt
 - `src/screen.ts`: `open(scene, document, host, preview)` draws the scene and walks its steps from step 1, or, with a `preview`, from the last (the finished board, marked, under the `#strip` of Python's words) and Back still walks (the top row's faces control, the pick, Back, Next, the arrow keys); `refuse(document, text)` puts a refusal where the step's words go. Both shells use it.
 - `src/page.ts` and `shells/page.html`: the dev shell, for the Chrome check only. It reads `?scene=` and calls `open`.
 - `src/app.ts`, `shells/app.html`, `src/mcp_app_bridge.ts` and `src/envelope.ts`: the App. `mcp_app_bridge.ts` is the host's
-  JSON-RPC over `postMessage` (the handshake and the tool-result, by hand, no package); `app.ts` draws the envelope in
+  JSON-RPC over `postMessage` (the handshake, the tool-result and the tool-input, by hand, no package); `app.ts` draws the envelope in
   `structuredContent` with `open`, or shows the envelope's finding (`findingWords`) when the call is an error. It calls no
-  tool; it tells Claude a pick (the sink) and Tell Claude's message.
+  tool but show-layout, to revalidate (below); it tells Claude a pick (the sink) and Tell Claude's message.
+- `src/revalidator.ts` (P1579): `SceneRevalidator` holds the arguments of the show-layout call that opened the App (the host's tool-input) and the
+  `fingerprint` of the scene it drew, and runs show-layout again with `seen` set to it, when the window gets focus, when the document turns visible
+  and every 30 s (`REVALIDATE_MS`, no setting) while it is visible, one run at a time. Python answers current (`envelope.isCurrent`: ok, `data` null) and the view
+  stays as it is, or a new scene, which `app.ts` draws again on the step the person is at, if the new scene still has it (`open`'s `stay`; a redraw clears the pick, as any draw does).
+  It runs only in an App that a show-layout scene opened: a move's preview or a written edit holds no fingerprint, and with no `serverTools` or no tool-input it asks nothing.
+  Claude is not told of a redraw here (the ContextSink of P1578). Not checked in Claude Desktop: that the host sends tool-input, that an App's `tools/call` reaches the local server, and that `focus` and `visibilitychange` reach the frame; where they fail the App is as it was.
 
 ## Test and look
 

@@ -39,10 +39,17 @@ export class SceneRevalidator {
     }
   }
 
-  // Revalidate on the window's focus and on the timer `every` sets up.
-  watch(win: { addEventListener(type: "focus", fn: () => void): void }, every: (fn: () => void, ms: number) => void): void {
-    const ask = (): void => void this.revalidate();
+  // Revalidate on the window's focus and on the timer `every` sets up. With `doc`, also when it turns visible, and never while it is hidden.
+  watch(
+    win: { addEventListener(type: "focus", fn: () => void): void },
+    every: (fn: () => void, ms: number) => void,
+    doc?: { visibilityState: string; addEventListener(type: "visibilitychange", fn: () => void): void },
+  ): void {
+    const ask = (): void => {
+      if (doc === undefined || doc.visibilityState === "visible") void this.revalidate();
+    };
     win.addEventListener("focus", ask);
+    doc?.addEventListener("visibilitychange", ask);
     every(ask, REVALIDATE_MS);
   }
 }

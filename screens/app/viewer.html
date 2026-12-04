@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zdny3kM45VwvmO/mbOB/e3hnRX7C/j9C3/abw4xqDxo='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JKgefLFOHxqgZyW9ZvmPLQmBYAYsnBH4AzLruidVMA8='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -187,6 +187,9 @@ function findingWords(envelope) {
 }
 function isRefusedMove(envelope) {
   return isObj2(envelope) && envelope.op === "edit-layout" && envelope.status !== "ok";
+}
+function isCurrent(envelope) {
+  return isObj2(envelope) && envelope.op === "show-layout" && envelope.status === "ok" && envelope.data === null;
 }
 var isNum = (v) => typeof v === "number" && Number.isFinite(v);
 var isStr2 = (v) => typeof v === "string";
@@ -389,6 +392,48 @@ class McpHostRunner {
   }
 }
 
+// src/revalidator.ts
+var REVALIDATE_MS = 30000;
+
+class SceneRevalidator {
+  runner;
+  redraw;
+  args = null;
+  fingerprint = null;
+  busy = false;
+  constructor(runner, redraw) {
+    this.runner = runner;
+    this.redraw = redraw;
+  }
+  use(args) {
+    this.args = args;
+  }
+  hold(fingerprint) {
+    this.fingerprint = fingerprint;
+  }
+  async revalidate() {
+    if (this.busy || this.args === null || this.fingerprint === null || !this.runner.available())
+      return;
+    this.busy = true;
+    try {
+      const ran = await this.runner.run("show-layout", { ...this.args, seen: this.fingerprint });
+      if (ran.ok && !isCurrent(ran.structured) && typeof ran.structured.data === "object" && ran.structured.data !== null)
+        this.redraw(ran.structured);
+    } finally {
+      this.busy = false;
+    }
+  }
+  watch(win, every, doc) {
+    const ask = () => {
+      if (doc === undefined || doc.visibilityState === "visible")
+        this.revalidate();
+    };
+    win.addEventListener("focus", ask);
+    doc?.addEventListener("visibilitychange", ask);
+    every(ask, REVALIDATE_MS);
+  }
+}
+
 // src/faces.ts
 var fourNumbers = (box) => {
   const parts = (box ?? "").trim().split(/\s+/).map(Number);
@@ -467,8 +512,10 @@ function firstStep(scene) {
 function lastStep(scene) {
   return numbers(scene).at(-1) ?? null;
 }
-function openingStep(scene, preview) {
-  return preview ? lastStep(scene) : firstStep(scene);
+function openingStep(scene, preview, stay = null) {
+  if (preview)
+    return lastStep(scene);
+  return stay !== null && numbers(scene).includes(stay) ? stay : firstStep(scene);
 }
 function marksShown(n, last) {
   return n === last;
@@ -998,7 +1045,7 @@ function showPreview(doc, marks, preview, n, last) {
     strip.hidden = !(unkept || onLast);
   byId(doc, "step").textContent = stepLine(n, last, unkept);
 }
-function open(scene, doc, host = {}, preview = null) {
+function open(scene, doc, host = {}, preview = null, stay = null) {
   const words = byId(doc, "words");
   const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe);
   const first = firstStep(scene);
@@ -1009,7 +1056,7 @@ function open(scene, doc, host = {}, preview = null) {
   const strip = doc.getElementById("strip");
   if (strip)
     strip.textContent = preview ? preview.words : "";
-  let n = openingStep(scene, preview !== null) ?? first;
+  let n = openingStep(scene, preview !== null, stay) ?? first;
   words.classList.remove("refused");
   const control = byId(doc, "faces");
   wireFaces(control, [...control.querySelectorAll("button")], mounted);
@@ -1061,6 +1108,7 @@ function open(scene, doc, host = {}, preview = null) {
   };
   fitWords(doc, words, scene);
   render();
+  return () => n;
 }
 function refuse(doc, text) {
   const words = byId(doc, "words");
@@ -1080,24 +1128,33 @@ function refuse(doc, text) {
 }
 
 // src/app.ts
+var isObject = (v) => typeof v === "object" && v !== null;
 var bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 var sized = false;
 var sink = new HostContextSink(bridge);
 var runner = new McpHostRunner(bridge, ["edit-layout-preview", "show-layout"]);
 var drawn = false;
-bridge.onToolResult((result) => {
+var stepNow = () => 1;
+var revalidator = new SceneRevalidator(runner, (envelope) => draw({ structuredContent: envelope }, true));
+bridge.onToolInput((args) => revalidator.use(args));
+revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
+function draw(result, revalidated) {
   if (drawn)
     sink.tell("");
   drawn = true;
   const envelope = result.structuredContent;
+  revalidator.hold(null);
   try {
     if (result.isError)
       refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
     else if (isRefusedMove(envelope))
       refuse(document, findingWords(envelope) ?? "The move was refused and gave no finding.");
-    else
-      open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text), runner }, previewOf(envelope));
+    else {
+      const scene = sceneOf(envelope);
+      stepNow = open(scene, document, { sink, send: (text) => bridge.sendMessage(text), runner }, previewOf(envelope), revalidated ? stepNow() : null);
+      revalidator.hold(isObject(envelope) && envelope.op === "show-layout" ? scene.fingerprint : null);
+    }
   } catch (e) {
     refuse(document, e instanceof Error ? e.message : String(e));
   }
@@ -1105,7 +1162,8 @@ bridge.onToolResult((result) => {
     sized = true;
     bridge.reportSize(document, () => window.innerWidth);
   }
-});
+}
+bridge.onToolResult((result) => draw(result, false));
 bridge.connect().catch((e) => {
   refuse(document, "Not connected: " + e.message);
   if (!sized) {

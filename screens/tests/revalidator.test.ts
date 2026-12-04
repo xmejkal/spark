@@ -94,3 +94,26 @@ test("it revalidates on focus and every REVALIDATE_MS", async () => {
   await revalidator.revalidate();
   expect(runner.calls.length).toBe(2);
 });
+
+// A document that says whether it is visible and records its listener.
+function shown(state: "visible" | "hidden") {
+  const listeners: Record<string, () => void> = {};
+  const doc = { visibilityState: state, addEventListener: (type: string, fn: () => void) => void (listeners[type] = fn) };
+  return { doc, listeners };
+}
+
+test("it revalidates when the document turns visible, and never while it is hidden (P1579 4b)", async () => {
+  const { runner, revalidator } = held(CURRENT);
+  const w = watched();
+  const d = shown("hidden");
+  revalidator.watch(w.win, w.every, d.doc);
+  w.listeners.focus();
+  w.timers[0].fn();
+  d.listeners.visibilitychange();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(runner.calls).toEqual([]);
+  d.doc.visibilityState = "visible";
+  d.listeners.visibilitychange();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(runner.calls.length).toBe(1);
+});
