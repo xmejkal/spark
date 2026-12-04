@@ -48,18 +48,18 @@ test("a refusal after a draw that throws hides the strip, though an unkept previ
   expect([r.strip.hidden, r.step.textContent]).toEqual([true, ""]);
 });
 
-// P1545: the board's title is the top row's h1 and the document's title; a scene with no title shows none.
+// P1545: the board's title is the top row's h1; a scene with no title shows none.
 const titled = (title: string | null) => {
   const h1 = { textContent: "", title: "", hidden: false };
-  const doc = { title: "spark layout", getElementById: (id: string) => (id === "title" ? h1 : null) } as unknown as Document;
+  const doc = { getElementById: (id: string) => (id === "title" ? h1 : null) } as unknown as Document;
   showTitle(doc, title);
-  return { h1, doc };
+  return { h1 };
 };
-test("the title is shown in the h1, in its tooltip and in the document's title", () => {
-  const { h1, doc } = titled("Breadboard");
-  expect([h1.textContent, h1.title, h1.hidden, doc.title]).toEqual(["Breadboard", "Breadboard", false, "Breadboard"]);
+test("the title is shown in the h1, and in its tooltip", () => {
+  const { h1 } = titled("Breadboard");
+  expect([h1.textContent, h1.title, h1.hidden]).toEqual(["Breadboard", "Breadboard", false]);
 });
-test("no title hides the h1 and leaves the document's title", () => {
-  const { h1, doc } = titled(null);
-  expect([h1.textContent, h1.hidden, doc.title]).toEqual(["", true, "spark layout"]);
+test("no title hides the h1", () => {
+  const { h1 } = titled(null);
+  expect([h1.textContent, h1.hidden]).toEqual(["", true]);
 });

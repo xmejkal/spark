@@ -63,13 +63,12 @@ export function showPreview(doc: Document, marks: { style: { display: string } }
   byId(doc, "step").textContent = stepLine(n, last, unkept);
 }
 
-// The board's title (P1545) at the top row's left and as the document's title; no title hides the h1 (a perfboard's comes with its own card).
+// The board's title (P1545) at the top row's left; no title hides the h1 (a perfboard's comes with its own card).
 export function showTitle(doc: Document, title: string | null): void {
   const h1 = doc.getElementById("title"); // a shell with no title shows none
   if (!h1) return;
   h1.textContent = h1.title = title ?? "";
   h1.hidden = title === null;
-  if (title !== null) doc.title = title;
 }
 
 // Draw `scene` in the shell and open on its first step, or, with the `preview` of a move (P1504, a scene fact, never a host's), on its last: the

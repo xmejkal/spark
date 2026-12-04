@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rtPi3gJL8pqMr16NxTe7w+botvx/42sbIECc6TOqJH8='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ueyELwA9U/cFfScFuo2mvNIk1BBnr8PHtWipYfR8mYY='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -27,7 +27,7 @@
   #pickbar button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
   #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
   #heading { max-width: 300px; }
-  #top h1 { margin: 0; font: 600 15px system-ui, sans-serif; color: #15181D; max-height: 2.6em; overflow: hidden; }
+  #top h1 { margin: 0; font: 600 15px system-ui, sans-serif; color: #15181D; line-height: 1.3; max-height: 2.6em; overflow: hidden; }
   #top h1[hidden] { display: none; }
   #top #step { margin: 0; }
   #faces { display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; }
@@ -1134,8 +1134,6 @@ function showTitle(doc, title) {
     return;
   h1.textContent = h1.title = title ?? "";
   h1.hidden = title === null;
-  if (title !== null)
-    doc.title = title;
 }
 function open(scene, doc, host = {}, preview = null, stay = null) {
   const words = byId(doc, "words");
