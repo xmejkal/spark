@@ -77,6 +77,10 @@ change only the `--json` answer: the text view lists the parts and the joins.
   and the sentence `your layout edit is not kept, so spark placed it:` and the filled fix. A layout record that cannot
   be read is exit 2 (`layout_record_unreadable`, `layout_record_newer`, `layout_record_key_unknown`); its fix says to
   move `.spark/layout-edits.json` aside, never to delete it.
+- Two sessions on one project: `edit`, `undo`, `redo` and `add` write the record only when the file is still the text
+  the run read. If another session wrote in between, the run is exit 2 with `layout_record_changed`, nothing is
+  written, and its fix says to run it again (P1608). Run it again: it reads the other session's edit and plans on it.
+  The check and the write happen under a lock on `.spark/layout-edits.lock`, which stays in the project and is never deleted.
 
 Its paths are masked as the audit's and the flow's are: the project as `<project>`, the store as `<store>` and the
 home folder as `~`.
