@@ -2,7 +2,7 @@
 The scene's fingerprint (P1579): the sha256 of what show-layout draws a scene from, so a frontend that holds a scene asks again
 with `--seen FINGERPRINT` and is told the scene is current, with no plan made. The inputs are the layout record (its history
 too), the files that the surface's kind names (`SurfaceKind.input_files`), the kind's name and the view: the surface, the holes, the
-picture and the settings of the run. The kind's files include every layer of part and board records, which the design loader reads (`planned_layout.PLAN_INPUTS`).
+picture and the settings of the run. The kind's files include every layer of part and board records, which the design loader reads (`planned_layout.PLAN_INPUTS`), and the brief, whose name is in the title.
 
     SceneFingerprint.of(project, kind, surface, view, chosen)  ->  a 64-digit hex string, or None when a file cannot be read
 """
@@ -12,6 +12,9 @@ import json
 
 from spark.layout import layout_edits
 from spark.records import check_record
+
+#: The brief, which holds the project's name that the scene's title carries (P1616).
+BRIEF_FILE = ".spark/project.json"
 
 
 class SceneFingerprint:
@@ -24,7 +27,7 @@ class SceneFingerprint:
         usual and carries none."""
         names = (layout_edits.RECORD_FILE.as_posix(), *kind.input_files(surface))
         try:
-            files = check_record.inputs_sha256(project, names)
+            files = check_record.inputs_sha256(project, (*names, BRIEF_FILE))
         except OSError:
             return None
         moved = {one.name: chosen[one.name] for one in kind.settings if chosen.get(one.name) not in (None, one.default)}  # the default named is the default unnamed

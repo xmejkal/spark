@@ -780,7 +780,8 @@
     "unanswered",
     "written",
     "would_write",
-    "dry_run"
+    "dry_run",
+    "open"
    ],
    "network": false
   },

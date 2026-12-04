@@ -6,7 +6,7 @@ it reads the same in every script that asks. `research.py` asks (below), and `lo
 ([P865](https://github.com/xmejkal/spark/issues/1231), [the look's question](#the-looks-question)). `deploy.py`, `grant.py
 --minutes`, `reach.py` and `live.py` ask the same board question before they touch a board
 ([P892](https://github.com/xmejkal/spark/issues/1266), [the deploy's question](#the-deploys-question),
-[the question of the grant, reach and live](#the-question-of-the-grant-reach-and-live)).
+[the question of the grant, reach and live](#the-question-of-the-grant-reach-and-live)). `init_project.py --ask-name` asks for the project's name, key `project.name` ([P1616](https://github.com/xmejkal/spark/issues/2293)).
 
 ## What a run with open questions prints
 

@@ -350,12 +350,13 @@ def answers_in(answers_path, brief_path):
     `decided` a list), or when the brief at `brief_path` exists and is no JSON object, so nothing could be merged into it.
     Nothing is written either way. A null is no answer: `write_brief` keeps the brief's value.
     """
-    fields = [key for key in PROJECT_TEMPLATE if not key.startswith("//")]
+    fields = ["name"] + [key for key in PROJECT_TEMPLATE if not key.startswith("//")]  # P1616: the name is no null field to list
     name = Path(answers_path).name
 
     def texts(value):
         return isinstance(value, list) and all(isinstance(each, str) for each in value)
-    shapes = {"goal": ("a text", lambda value: isinstance(value, str) and value.strip() != ""),
+    text = ("a text", lambda value: isinstance(value, str) and value.strip() != "")
+    shapes = {"goal": text, "name": text,
               "must": ("a list of texts", texts), "prefer": ("a list of texts", texts),
               "sellers": ("a list of texts", texts), "decided": ("a list", lambda value: isinstance(value, list))}
     try:

@@ -85,6 +85,12 @@ hook of the person's that stages another file gets that file into spark's commit
 ${CLAUDE_PLUGIN_ROOT}/scripts/init_project.py --project . --answers '<file>'
 ```
 
+The project's name is the brief's `name`, and the App's title shows it as `Breadboard · <name>`
+([P1616](https://github.com/xmejkal/spark/issues/2293)). In the conversation, ask the person for it and put it in the
+answers file. Never take it from the folder, because the folder name is private. Without a conversation, `--ask-name`
+asks for it: exit 2 with `needs_reply`, the question in `.spark/research-replies.json`, and a `next` step that keeps
+your other arguments and adds `--replies`. A name that the brief already holds is never asked again.
+
 It writes `.spark/rules.json`, `.spark/project.json`, `boards/active.json` and a `package.json`
 naming tscircuit's cli (so `npm install && npx --no tsci build` works in the project; without the file
 tsci climbs to your home folder looking for a root — never rewritten once you add to it), and names the

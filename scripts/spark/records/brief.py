@@ -2,6 +2,7 @@
 The project's brief: what `.spark/project.json` says, read on each call.
 
     goal     what the person wants, in their words (a string), or None when the brief does not say (P777)
+    name     what the person calls the project (a string), or None when the brief does not say (P1616)
     must     lines the design must meet (strings; anything else is dropped)
     prefer   vendors to research in, lower-cased, or None when the brief does not say
     sellers  where the person buys, lower-cased, or None when the brief does not say
@@ -21,6 +22,14 @@ from pathlib import Path
 PROBLEM_BAD_JSON, PROBLEM_NOT_OBJECT, PROBLEM_MUST_NOT_LIST = "bad-json", "not-object", "must-not-list"
 
 
+NAME_LIMIT = 60  # characters a widget title can show
+
+
+def _name(value):
+    """The project's name with its whitespace collapsed, at most NAME_LIMIT characters; None when it is no text or blank."""
+    return " ".join(value.split())[:NAME_LIMIT] or None if isinstance(value, str) else None
+
+
 # --- MVP ---
 def _names(value):
     """A non-empty list of strings as a lower-cased tuple, else None."""
@@ -37,6 +46,7 @@ class Brief:
     must: tuple = ()
     prefer: tuple = None
     goal: str = None
+    name: str = None
     sellers: tuple = None
     problem: str = None
 
@@ -57,6 +67,7 @@ class Brief:
         must, goal = data.get("must"), data.get("goal")
         return cls(
             goal=goal if isinstance(goal, str) else None,
+            name=_name(data.get("name")),
             must=tuple(each for each in must if isinstance(each, str)) if isinstance(must, list) else (),
             prefer=_names(data.get("prefer")),
             sellers=_names(data.get("sellers")),

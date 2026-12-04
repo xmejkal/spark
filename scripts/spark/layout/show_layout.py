@@ -17,6 +17,7 @@ from spark.layout.json_scene import pin_list
 from spark.layout.layout_codes import turn_words
 from spark.layout.layout_edits import read_layout_edits, scene_edits, scene_join_edits
 from spark.layout.scene_fingerprint import SceneFingerprint
+from spark.records.brief import Brief
 from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
@@ -71,12 +72,19 @@ def read_edits(project):
     return read_layout_edits(project, kind_for_module.SURFACE_KINDS)
 
 
+#: The surface's title with the project's name after it (P1616).
+TITLE_WITH_NAME = "%s · %s"
+
+
 def plan_and_scene(kind, project, read, edits, view):
     """(plan, scene) of one surface: the kind plans with the layout record `edits` and makes the scene as `view` (a
     View) asks, and the scene gains `edits` and `join_edits`, the record's part and join edits of the surface with `kept`
     (`layout_edits.scene_edits`, `scene_join_edits`), in the schema's order. show-layout and edit-layout plan through it."""
     plan = kind.plan(project, read, edits)
     scene = kind.scene(read, plan, view.all_holes, view.svg)
+    name, title = Brief.from_project(project).name, scene["surface"].get("title")
+    if name and title:  # P1616: the project's name follows the board's; none is invented
+        scene["surface"]["title"] = TITLE_WITH_NAME % (title, name)
     scene["surfaces"] = [one for one in dict.fromkeys([kind_for_module.DEFAULT_SURFACE, *edits.surfaces]) if one != view.surface]
     refused, stopped = kind.refused_edits(plan), scene["parts"] is None
     scene["edits"] = scene_edits(edits.parts_of(view.surface), refused, stopped)
