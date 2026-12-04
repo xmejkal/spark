@@ -17,5 +17,5 @@ Steps 1 to 3 of the plan only; P1573 is its own card. This file holds the acted,
 | 10 | The approved test keeps the 13b name and docstring | review | acted | renamed `test_wire_5_joins_row_25b_and_is_drawn`, docstring says 13b.f was P1506's case, R1's side is now fixed and the sweep test is the wall-in guard; no assertion changed |
 | 11 | The docs and the docstring say "a resistor" but `turns_far_leg_right` applies to every pinned part | review | acted | layout.md and `place_rules` say "a pinned part" |
 | 12 | `also_moved` assumes a join end starts with the part id and a space | review | acted | a one-line comment at `mine` |
-| 13 | "1 more" stands in for the last name when exactly seven parts move | review | dropped because | the cap bounds the line; naming the seventh would break the cap |
-| 14 | the tests import `copied` and `run_cli` across test files | review | dropped because | accepted: the same helpers the sibling files already use |
+| 13 | "1 more" stands in for the last name when exactly seven parts move | review | rejected | dropped because the cap bounds the line; naming the seventh would break the cap |
+| 14 | the tests import `copied` and `run_cli` across test files | review | rejected | dropped because accepted: the same helpers the sibling files already use |
