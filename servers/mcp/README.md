@@ -54,20 +54,26 @@ server another store than the default. The venv stays in the default store whate
 | the transport | stdio; Streamable HTTP with `--http` | the command |
 | the port of `--http` | 3917 | the command (`--port`) |
 | the tunnel's host | none | the command (`--allow-host HOST`, repeatable, exact) |
-| the address of `--http` | loopback only (127.0.0.1, localhost, ::1); any other host is refused, because there is no auth yet | code (`HttpTransportSettings`) |
+| the address of `--http` | loopback only (127.0.0.1, localhost, ::1); any other host is refused: a tunnel is the way in | code (`HttpTransportSettings`) |
+| the bearer token of `--http` | none: the server refuses to start without one. A token has 32 or more characters of `A-Z a-z 0-9 - _`; the environment variable `SPARK_MCP_TOKEN` wins, then the macOS Keychain item `spark-mcp` (account `bearer`) | your machine (`--make-token`, `--revoke-token`) |
 
 ## Serve claude.ai through a tunnel (P1451)
 
 `python -m spark_mcp --http --allow-host <the tunnel's host>` serves the same tools over Streamable HTTP on 127.0.0.1:3917, at a **secret path** (`/<secret path>/mcp`) that is new on each start and has 192 bits. `python -m spark_mcp --help` is the one help of its flags. The tunnel is outside spark. Run it yourself, in your own terminal: the start line prints the secret path once to stderr, and an agent's transcript would keep it.
 
+0. Once, in your own terminal (never through an agent: it refuses a pipe, so no transcript holds the token): `SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --make-token`. It keeps a new token in the macOS Keychain, copies it to your clipboard and shows it once, in both forms of Claude's dialog.
 1. Terminal A, the tunnel first: `ssh -R 80:127.0.0.1:3917 nokey@localhost.run` (free, no account, no install; the domain rotates on each run). Note its host, like `<id>.lhr.life`.
-2. Terminal B: `SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --http --allow-host <that host>`. Copy the connector URL from its start line.
-3. claude.ai: Settings, Connectors, Add custom connector, and paste the URL. Then ask for `show-layout` of a built project.
-4. At the end stop both with Ctrl-C. The old secret path is dead.
+2. Terminal B: `SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --http --allow-host <that host>`. Copy the connector URL from its start line. It ends with `(token: set)`: without a token the server exits 2 and says "no token: run `python -m spark_mcp --make-token` in your own terminal first" (then the rest of its sentence), and never serves open.
+3. claude.ai: Settings, Connectors, Add custom connector, paste the URL, open Advanced and give the token in the form your dialog has: in **Request headers**, header `Authorization` with the value `Bearer <the token>`; or, where the form says **Send as: Authorization: Bearer**, the token alone. Then ask for `show-layout` of a built project.
+4. At the end stop both with Ctrl-C. The old secret path is dead; the token stays until you make a new one (`--make-token` again replaces it) or remove it (`--revoke-token`; if `SPARK_MCP_TOKEN` is set, that variable still serves and you unset it).
+
+Claude cannot edit a connector's auth after you add it. After a new token, or a wrong paste, remove the connector and add it again (the secret path changes on each start anyway, so the URL needs a paste each time).
 
 A Cloudflare quick tunnel does not work: claude.ai stops after `initialize` (spike P1449).
 
-**The one guard against a tunnel is the secret path.** There is no auth yet, so anyone who has the URL can call every tool while the server runs, and `edit-layout` writes (`edit-layout-preview` reads only). The SDK's Host check is a DNS-rebinding guard, not a tunnel guard: a tunnel that rewrites Host to `127.0.0.1:<port>` (with the port; a Host with no port gets 421) passes the loopback rule even without `--allow-host`. The tunnel's operator (localhost.run ends TLS there) and claude.ai both see the whole URL, secret path included, and can keep it. So run it only while you try it. The access log of uvicorn is off, because it prints the path. Real auth (OAuth) comes later, with a stable tunnel; until then a bind to any other address is refused. A call runs at a time: a long one blocks the others.
+**Two guards stand against a tunnel: the secret path and the bearer token.** Every request needs `Authorization: Bearer <token>` (a wrong or missing one gets a bare 401 with an empty body, asked before the path (404) and the Host check (421); the compare is `hmac.compare_digest`), and the path holds a secret that is new on each start. The token is made by `--make-token` (`secrets.token_urlsafe(32)`, 256 bits), kept in the Keychain through the stdin of `security -i`, so it never shows in `ps`, and shown only to a terminal. It guards against a leaked URL, not against the tunnel's operator: localhost.run ends TLS, so it sees the headers as well as the URL. The SDK's Host check is a DNS-rebinding guard, not a tunnel guard: a tunnel that rewrites Host to `127.0.0.1:<port>` (with the port; a Host with no port gets 421) passes the loopback rule even without `--allow-host`. `edit-layout` writes (`edit-layout-preview` reads only), so run the tunnel only while you try it. The access log of uvicorn is off, because it prints the path. A bind to any other address is refused. The guard is an `Authenticator` (`spark_mcp/authenticator.py`): `BearerToken` is the first member, and OAuth, which claude.ai's custom connectors do not yet manage, will be the next behind the same seam in `serve_http`. A call runs at a time: a long one blocks the others.
+
+Whether claude.ai sends the `Authorization` header on every request, `initialize` included, is unchecked until the PO's try. The Keychain read through `security -i` is unchecked on a real Keychain; `--make-token` reads it back and shows no token when it does not match.
 
 Whether claude.ai shows the viewer, and whether it asks before `edit-layout`, is unchecked until the PO's try. claude.ai likely uses protocol 2026-07-28 (`server/discover`), which the tests cover for `tools/list` only.
 
@@ -94,8 +100,11 @@ Claude's context is checked by a person (the PR's checklist). The App calls no t
 | no project in the call | an error result, `could-not-run`, with a fix that names `project` (and the checkout's folder of that name, when there is one); the App shows it | Claude calls again with `project` |
 | a project that is not built | an error result with the finding's sentence and fix (`not_built`); the App shows them | build the project (`check_spine.py --keep .`) |
 | HTTP: 421 `Invalid Host header` | claude.ai or the tunnel is refused by the Host check | start the server with `--allow-host <the tunnel's current host>` (the free domain rotates) |
+| HTTP: 401, empty body | the connector has no token or an old one (after `--make-token` again) | remove the connector and add it again with the new token (its auth cannot be edited) |
 | HTTP: 404 | the connector's URL holds an old secret path (the server restarted) | copy the new connector URL into the connector |
-| `--host` that is not loopback | exit 2 with "binds only to 127.0.0.1, localhost or ::1" | none: there is no auth yet; use a tunnel |
+| `--host` that is not loopback | exit 2 with "binds only to 127.0.0.1, localhost or ::1" | none: use a tunnel |
+| `--http` with no token | exit 2 with "no token: run `python -m spark_mcp --make-token` in your own terminal first" | `--make-token` in your own terminal |
+| `--make-token` with no terminal | exit 2, no token shown or kept | run it in your own terminal |
 | a store problem (`store_problem`, `breadboard/planned_layout.py`) | an error result with that finding; the App shows it. Untested: it was not reproduced, because `show-layout` on the golden projects never reads the store | the fix in the finding |
 
 The App tells the host the document's size (`ui/notifications/size-changed`, `{ width, height }`) once after the first render and again when its content changes size, so the host can size the frame. The step line "Step N of M" stands above the words, and the words box is sized once per width to the tallest step's words, so nothing is cut and the sheet does not move between steps.
@@ -105,4 +114,4 @@ The App shows every finding of the envelope, in the envelope's own order, whenev
 ## Tests
 
 `tests/test_mcp_server.py`: the spark side with no SDK, and a round trip that starts the server with the store's venv and
-speaks JSON-RPC to it over stdio. `HttpTransportSettingsTest` tests the HTTP rules with no SDK, and `HttpRoundTripTest` starts `--http` once on loopback and compares its tool list with stdio's, on both protocol paths. Without the venv the gate stops (`check_commit.mcp_refusal`).
+speaks JSON-RPC to it over stdio. `HttpTransportSettingsTest` tests the HTTP rules with no SDK, and `HttpRoundTripTest` starts `--http` once on loopback with a token made at run time and compares its tool list with stdio's, on both protocol paths, and checks the 401. `tests/test_mcp_bearer.py` tests the guard, the token store and the make and revoke jobs with no SDK and a fake runner: no test reads or writes a real Keychain. Without the venv the gate stops (`check_commit.mcp_refusal`).

@@ -11,6 +11,7 @@ reports as could-not-run (`check_commit.mcp_refusal`), never a pass.
 import json
 import os
 import re
+import secrets
 import shutil
 import socket
 import subprocess
@@ -576,8 +577,8 @@ class HttpClient:
     """A Streamable HTTP client of one MCP server, standard library only. An answer is JSON or an SSE stream, whose `data:` lines
     hold the frame."""
 
-    def __init__(self, url, host=None):
-        self.url, self.host, self.session, self.next_id, self.version = url, host, None, 1, None
+    def __init__(self, url, host=None, token=None):
+        self.url, self.host, self.session, self.next_id, self.version, self.token = url, host, None, 1, None, token
 
     def post(self, message, host=None, url=None, extra=None):
         """(status, frame or None) of one POST."""
@@ -588,6 +589,8 @@ class HttpClient:
             headers["Mcp-Session-Id"] = self.session
         if self.version:
             headers["MCP-Protocol-Version"] = self.version
+        if self.token:
+            headers["Authorization"] = "Bearer " + self.token
         headers.update(extra or {})
         request = urllib.request.Request(url or self.url, data=json.dumps(message).encode(), headers=headers, method="POST")
         try:
@@ -644,7 +647,8 @@ class HttpRoundTripTest(unittest.TestCase):
     def setUpClass(cls):
         cls.store = tempfile.TemporaryDirectory()
         cls.port = free_port()
-        env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"))
+        cls.token = secrets.token_urlsafe(32)  # P1581: made here at run time, never a fixed one; the environment wins over the Keychain, which is never asked
+        env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), SPARK_MCP_TOKEN=cls.token)
         cls.log = Path(cls.store.name) / "server.stderr"
         with open(cls.log, "w") as stderr:
             cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--port", str(cls.port), "--allow-host", cls.TUNNEL,
@@ -690,13 +694,13 @@ class HttpRoundTripTest(unittest.TestCase):
 
     def test_tools_list_over_http_equals_the_list_over_stdio(self):
         over_stdio, _ = self.stdio_tools()
-        client = HttpClient(self.url)
+        client = HttpClient(self.url, token=self.token)
         client.start_legacy_session()
         self.assertEqual(client.request("tools/list")["result"]["tools"], over_stdio)
 
     def test_tools_list_on_the_modern_path_equals_the_list_over_stdio(self):
         over_stdio, _ = self.stdio_tools()
-        client = HttpClient(self.url)
+        client = HttpClient(self.url, token=self.token)
         self.assertIn(MODERN, client.modern_request("server/discover")["result"]["supportedVersions"])
         tools = client.modern_request("tools/list")["result"]["tools"]
         self.assertEqual(tools, over_stdio)
@@ -705,7 +709,7 @@ class HttpRoundTripTest(unittest.TestCase):
         _, stdio = self.stdio_tools()
         arguments = {"name": "show-layout", "arguments": {"project": str(GOLDEN)}}
         expected = stdio.request("tools/call", arguments)["result"]
-        client = HttpClient(self.url)
+        client = HttpClient(self.url, token=self.token)
         client.start_legacy_session()
         result = client.request("tools/call", arguments)["result"]
         self.assertFalse(result["isError"])
@@ -713,14 +717,14 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertEqual(result["structuredContent"], expected["structuredContent"])
 
     def test_resources_read_over_http_gives_the_bundle_with_the_app_s_mime(self):
-        client = HttpClient(self.url)
+        client = HttpClient(self.url, token=self.token)
         client.start_legacy_session()
         contents = client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
         self.assertEqual(contents["mimeType"], calls.APP_MIME)
         self.assertEqual(contents["text"], calls.APP_HTML.read_text(encoding="utf-8"))
 
     def test_the_path_needs_the_secret_and_the_host_is_checked(self):
-        client = HttpClient(self.url)
+        client = HttpClient(self.url, token=self.token)
         ping = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
                                                                               "clientInfo": {"name": "test", "version": "0"}}}
         self.assertEqual(client.post(ping, url="http://127.0.0.1:%d/mcp" % self.port)[0], 404)
@@ -728,11 +732,86 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertEqual(client.post(ping, host=self.TUNNEL)[0], 200)
 
     def test_the_server_logs_nothing_with_the_secret_path_and_prints_it_once(self):
-        client = HttpClient(self.url)
+        client = HttpClient(self.url, token=self.token)
         client.start_legacy_session()
         client.request("tools/list")
         self.assertIn(self.secret, self.start_lines[1])  # the connector URL, in the person's terminal
         self.assertNotIn(self.secret, "\n".join(self.log.read_text().splitlines()[2:]))
+
+    def raw_post(self, authorization=None, url=None, host=None):
+        """(status, body, headers) of one initialize POST with the given Authorization header, whatever the answer."""
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        if authorization:
+            headers["Authorization"] = authorization
+        if host:
+            headers["Host"] = host
+        message = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                                                                                  "clientInfo": {"name": "test", "version": "0"}}}
+        request = urllib.request.Request(url or self.url, data=json.dumps(message).encode(), headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=60) as answer:
+                return answer.status, answer.read(), answer.headers
+        except urllib.error.HTTPError as refused:
+            return refused.code, refused.read(), refused.headers
+
+    def test_a_request_without_the_right_token_gets_a_bare_401(self):
+        for authorization in (None, "Bearer " + secrets.token_urlsafe(32), "Basic " + self.token, self.token, "Bearer "):
+            status, body, headers = self.raw_post(authorization)
+            self.assertEqual((status, body, headers["WWW-Authenticate"]), (401, b"", "Bearer"), authorization)
+
+    def test_the_token_is_asked_before_the_path_and_the_host(self):
+        wrong_path = "http://127.0.0.1:%d/mcp" % self.port
+        self.assertEqual(self.raw_post(url=wrong_path)[0], 401)
+        self.assertEqual(self.raw_post("Bearer " + self.token, url=wrong_path)[0], 404)
+        self.assertEqual(self.raw_post(host="other.example")[0], 401)
+        self.assertEqual(self.raw_post("Bearer " + self.token, host="other.example")[0], 421)
+        self.assertEqual(self.raw_post("bearer " + self.token)[0], 200)
+
+    def test_the_token_is_in_no_log_line_no_start_line_and_no_answer(self):
+        self.assertIn("(token: set)", self.start_lines[0])
+        client = HttpClient(self.url, token=self.token)
+        client.start_legacy_session()
+        answers = [client.request("tools/list"), client.request("tools/call", {"name": "show-layout", "arguments": {"project": str(GOLDEN)}}),
+                   client.request("resources/read", {"uri": calls.APP_URI})]
+        self.assertNotIn(self.token, json.dumps(answers))
+        self.assertNotIn(self.token, self.log.read_text())
+        self.assertEqual(self.raw_post()[1], b"")
+
+    def run_without_a_token(self, *flags, token=None):
+        """`python -m spark_mcp` with a fake `security` that holds nothing on the path: the real Keychain is never asked."""
+        with tempfile.TemporaryDirectory() as folder:
+            fake = Path(folder) / "security"
+            fake.write_text("#!/bin/sh\nexit 44\n")
+            fake.chmod(0o755)
+            env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), PATH=folder)
+            env.pop("SPARK_MCP_TOKEN", None)
+            if token is not None:
+                env["SPARK_MCP_TOKEN"] = token
+            return subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", *flags], capture_output=True, text=True, timeout=20, env=env,
+                                  cwd=str(ROOT), stdin=subprocess.DEVNULL)  # a server that starts anyway never exits: the timeout fails the test
+
+    def test_with_no_token_or_a_short_one_the_server_refuses_to_start_before_any_bind(self):
+        for token in (None, "", "a" * 31):
+            said = self.run_without_a_token("--http", "--port", str(free_port()), token=token)
+            self.assertEqual(said.returncode, 2, token)
+            self.assertIn("no token: run `python -m spark_mcp --make-token`", said.stderr)
+
+    def test_http_make_token_and_revoke_token_are_one_job_each(self):
+        for flags in (("--http", "--make-token"), ("--make-token", "--revoke-token"), ("--http", "--revoke-token")):
+            said = self.run_without_a_token(*flags)
+            self.assertEqual(said.returncode, 2, flags)
+            self.assertIn("not allowed with", said.stderr)
+
+    def test_a_short_variable_is_named_on_stderr_and_never_shown(self):
+        said = self.run_without_a_token("--http", "--port", str(free_port()), token="tooshort-xyz")
+        self.assertIn("SPARK_MCP_TOKEN is set but ignored", said.stderr)
+        self.assertNotIn("tooshort-xyz", said.stderr)
+
+    def test_make_token_refuses_when_stderr_is_not_a_terminal_and_shows_no_token(self):
+        said = self.run_without_a_token("--make-token")
+        self.assertEqual(said.returncode, 2)
+        self.assertIn("only to a terminal", said.stderr)
+        self.assertEqual(said.stdout, "")
 
     def test_a_host_that_is_not_loopback_is_refused_before_any_bind(self):
         env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"))
