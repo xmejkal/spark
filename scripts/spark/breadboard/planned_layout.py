@@ -65,6 +65,22 @@ DRAWING_RENDERERS = (wokwi_diagram.WokwiBreadboardDiagram(), svg_diagram.SvgBrea
 EDITABLE_DRAWING = next(renderer for renderer in DRAWING_RENDERERS
                         if isinstance(renderer, wokwi_diagram.WokwiBreadboardDiagram))
 
+#: What a plan reads, as names the scene's `fingerprint` hashes (P1579; a folder by its files, a root's by `<root>:`): the requirements, the build,
+#: the Wokwi diagram whose moves the plan keeps, the wiring record, and every layer of part and board records the design loader reads (the
+#: project's own, the store's shelf with its boards, spark's library). Written by hand from what the loader reads (a raised row).
+PLAN_INPUTS = (
+    "requirements.json",
+    built_circuit.CIRCUIT.as_posix(),
+    built_circuit.BUILT_FROM.as_posix(),
+    EDITABLE_DRAWING.FILE_NAME,
+    bench_changes.WiringLog.FILE_NAME,
+    "parts",
+    "boards",
+    "spark:parts",
+    "spark:boards",
+    "store:" + store.PLACES["shelf"],
+)
+
 
 # --- MVP ---
 #: The id and the kind of the one surface a breadboard build plans (the scene's `surface`).

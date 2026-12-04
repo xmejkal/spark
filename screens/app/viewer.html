@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+41uP6edygbUSPQnz/BefOSTbVSwnugG1Eglqay1P+A='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pw04qpDnWfXZeBd7yEiumaCo69H4svAQ65Jvxd7uEZM='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -128,6 +128,13 @@ function readScene(value) {
   const svg = value.svg;
   if (svg !== null && svg !== undefined && !isStr(svg))
     throw new SceneError("The scene's svg is not text.");
+  const fingerprint = value.fingerprint;
+  if (fingerprint !== null && fingerprint !== undefined && !isStr(fingerprint))
+    throw new SceneError("The scene's fingerprint is not text.");
+  const history = value.history;
+  if (history !== null && history !== undefined && !(isObj(history) && (history.last === null || isStr(history.last)) && isInt(history.undo) && isInt(history.redo))) {
+    throw new SceneError("The scene's history does not fit schema 1.");
+  }
   return {
     schema: SCHEMA,
     surface,
@@ -139,7 +146,9 @@ function readScene(value) {
     edits: list("edits", value.edits, okEdit, false),
     join_edits: list("join_edits", value.join_edits, okJoinEdit, false),
     view_box: viewBox ?? null,
-    svg: svg ?? null
+    svg: svg ?? null,
+    fingerprint: fingerprint ?? null,
+    history: history ?? null
   };
 }
 function sceneOf(answer) {
@@ -179,6 +188,9 @@ function findingWords(envelope) {
 function isRefusedMove(envelope) {
   return isObj2(envelope) && envelope.op === "edit-layout" && envelope.status !== "ok";
 }
+function isCurrent(envelope) {
+  return isObj2(envelope) && envelope.op === "show-layout" && envelope.status === "ok" && envelope.data === null;
+}
 var isNum = (v) => typeof v === "number" && Number.isFinite(v);
 var isStr2 = (v) => typeof v === "string";
 var okBox = (v) => v === null || Array.isArray(v) && v.length === 4 && v.every(isNum);
@@ -202,8 +214,53 @@ function previewOf(answer) {
   return found;
 }
 
+// src/app_draw.ts
+var isObject = (v) => typeof v === "object" && v !== null;
+
+class AppDrawer {
+  d;
+  drawn = false;
+  stepNow = () => 1;
+  constructor(d) {
+    this.d = d;
+  }
+  draw(result, revalidated = false) {
+    if (this.drawn && !revalidated)
+      this.d.tell("");
+    this.drawn = true;
+    const envelope = result.structuredContent;
+    this.d.revalidator.untrack();
+    try {
+      if (result.isError)
+        this.d.refuse(this.d.doc, findingWords(envelope) ?? "The call failed and gave no finding.");
+      else if (isRefusedMove(envelope))
+        this.d.refuse(this.d.doc, findingWords(envelope) ?? "The move was refused and gave no finding.");
+      else {
+        const scene = sceneOf(envelope);
+        this.stepNow = this.d.open(scene, this.d.doc, this.d.host, previewOf(envelope), revalidated ? this.stepNow() : null);
+        if (isObject(envelope) && envelope.op === "show-layout")
+          this.d.revalidator.track(scene.fingerprint);
+      }
+    } catch (e) {
+      this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
+    }
+    this.d.afterDraw();
+  }
+  refusal(words) {
+    this.d.refuse(this.d.doc, words);
+  }
+}
+function connectApp(bridge, drawer, revalidator) {
+  bridge.onToolInput((args) => revalidator.use(args));
+  bridge.onToolResult((result) => drawer.draw(result, false));
+}
+
 // src/mcp_app_bridge.ts
 var PROTOCOL = "2026-01-26";
+var argumentsOf = (params) => {
+  const found = params?.arguments;
+  return typeof found === "object" && found !== null && !Array.isArray(found) ? found : {};
+};
 
 class McpAppBridge {
   win;
@@ -214,6 +271,7 @@ class McpAppBridge {
   hostCapabilities = {};
   pending = new Map;
   handler = () => {};
+  inputHandler = () => {};
   onError = () => {};
   constructor(win, appInfo = { name: "spark-viewer", version: "0.1.0" }, timeoutMs = 30000) {
     this.win = win;
@@ -223,6 +281,9 @@ class McpAppBridge {
   }
   onToolResult(handler) {
     this.handler = handler;
+  }
+  onToolInput(handler) {
+    this.inputHandler = handler;
   }
   async connect() {
     const result = await this.request("ui/initialize", {
@@ -296,6 +357,8 @@ class McpAppBridge {
         this.answer(m);
       else if (m.method === "ui/notifications/tool-result")
         this.handler(m.params);
+      else if (m.method === "ui/notifications/tool-input")
+        this.inputHandler(argumentsOf(m.params));
     } else if (hasId && (("result" in m) || ("error" in m))) {
       const p = this.pending.get(m.id);
       if (!p)
@@ -367,6 +430,83 @@ class McpHostRunner {
   }
   onChanged(listener) {
     this.listeners.push(listener);
+  }
+}
+
+// src/revalidator.ts
+var REVALIDATE_MS = 30000;
+var isObj3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+
+class SceneRevalidator {
+  runner;
+  redraw;
+  refuse;
+  args = null;
+  on = false;
+  fingerprint = null;
+  epoch = 0;
+  busy = false;
+  constructor(runner, redraw, refuse = () => {}) {
+    this.runner = runner;
+    this.redraw = redraw;
+    this.refuse = refuse;
+  }
+  use(args) {
+    this.args = args;
+  }
+  track(fingerprint) {
+    this.on = true;
+    this.fingerprint = fingerprint;
+    this.epoch++;
+  }
+  untrack() {
+    this.on = false;
+    this.fingerprint = null;
+    this.epoch++;
+  }
+  async revalidate() {
+    if (this.busy || !this.on || this.args === null || !this.runner.available())
+      return;
+    this.busy = true;
+    const epoch = this.epoch;
+    const seen = this.fingerprint;
+    try {
+      const ran = await this.runner.run("show-layout", seen === null ? { ...this.args } : { ...this.args, seen });
+      if (epoch !== this.epoch)
+        return;
+      this.answered(ran, seen);
+    } finally {
+      this.busy = false;
+    }
+  }
+  answered(ran, seen) {
+    if (!ran.ok) {
+      if (!ran.refused)
+        this.stop(ran.finding);
+      return;
+    }
+    if (isCurrent(ran.structured))
+      return;
+    const data = ran.structured.data;
+    if (!isObj3(data))
+      return this.stop(findingWords(ran.structured));
+    if (seen === null && typeof data.fingerprint !== "string")
+      return;
+    this.redraw(ran.structured);
+  }
+  stop(words) {
+    this.fingerprint = null;
+    this.epoch++;
+    this.refuse(words ?? "The layout could not be read again and gave no finding.");
+  }
+  watch(win, every, doc) {
+    const ask = () => {
+      if (doc === undefined || doc.visibilityState === "visible")
+        this.revalidate();
+    };
+    win.addEventListener("focus", ask);
+    doc?.addEventListener("visibilitychange", ask);
+    every(ask, REVALIDATE_MS);
   }
 }
 
@@ -448,8 +588,10 @@ function firstStep(scene) {
 function lastStep(scene) {
   return numbers(scene).at(-1) ?? null;
 }
-function openingStep(scene, preview) {
-  return preview ? lastStep(scene) : firstStep(scene);
+function openingStep(scene, preview, stay = null) {
+  if (preview)
+    return lastStep(scene);
+  return stay !== null && numbers(scene).includes(stay) ? stay : firstStep(scene);
 }
 function marksShown(n, last) {
   return n === last;
@@ -979,7 +1121,7 @@ function showPreview(doc, marks, preview, n, last) {
     strip.hidden = !(unkept || onLast);
   byId(doc, "step").textContent = stepLine(n, last, unkept);
 }
-function open(scene, doc, host = {}, preview = null) {
+function open(scene, doc, host = {}, preview = null, stay = null) {
   const words = byId(doc, "words");
   const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe);
   const first = firstStep(scene);
@@ -990,7 +1132,7 @@ function open(scene, doc, host = {}, preview = null) {
   const strip = doc.getElementById("strip");
   if (strip)
     strip.textContent = preview ? preview.words : "";
-  let n = openingStep(scene, preview !== null) ?? first;
+  let n = openingStep(scene, preview !== null, stay) ?? first;
   words.classList.remove("refused");
   const control = byId(doc, "faces");
   wireFaces(control, [...control.querySelectorAll("button")], mounted);
@@ -1042,6 +1184,7 @@ function open(scene, doc, host = {}, preview = null) {
   };
   fitWords(doc, words, scene);
   render();
+  return () => n;
 }
 function refuse(doc, text) {
   const words = byId(doc, "words");
@@ -1066,27 +1209,23 @@ bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 var sized = false;
 var sink = new HostContextSink(bridge);
 var runner = new McpHostRunner(bridge, ["edit-layout-preview", "show-layout"]);
-var drawn = false;
-bridge.onToolResult((result) => {
-  if (drawn)
-    sink.tell("");
-  drawn = true;
-  const envelope = result.structuredContent;
-  try {
-    if (result.isError)
-      refuse(document, findingWords(envelope) ?? "The call failed and gave no finding.");
-    else if (isRefusedMove(envelope))
-      refuse(document, findingWords(envelope) ?? "The move was refused and gave no finding.");
-    else
-      open(sceneOf(envelope), document, { sink, send: (text) => bridge.sendMessage(text), runner }, previewOf(envelope));
-  } catch (e) {
-    refuse(document, e instanceof Error ? e.message : String(e));
-  }
-  if (!sized) {
-    sized = true;
-    bridge.reportSize(document, () => window.innerWidth);
+var revalidator = new SceneRevalidator(runner, (envelope) => drawer.draw({ structuredContent: envelope }, true), (words) => drawer.refusal(words));
+var drawer = new AppDrawer({
+  doc: document,
+  host: { sink, send: (text) => bridge.sendMessage(text), runner },
+  revalidator,
+  open,
+  refuse,
+  tell: (text) => sink.tell(text),
+  afterDraw: () => {
+    if (!sized) {
+      sized = true;
+      bridge.reportSize(document, () => window.innerWidth);
+    }
   }
 });
+connectApp(bridge, drawer, revalidator);
+revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
 bridge.connect().catch((e) => {
   refuse(document, "Not connected: " + e.message);
   if (!sized) {

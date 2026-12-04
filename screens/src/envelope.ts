@@ -29,6 +29,12 @@ export function isRefusedMove(envelope: unknown): boolean {
   return isObj(envelope) && envelope.op === "edit-layout" && envelope.status !== "ok";
 }
 
+// A show-layout answer that says the scene the App holds is current (P1579): ok, and no scene in it. Python says so (`--seen`); the App
+// compares nothing.
+export function isCurrent(envelope: unknown): boolean {
+  return isObj(envelope) && envelope.op === "show-layout" && envelope.status === "ok" && envelope.data === null;
+}
+
 // The marks of a move on the finished board (P1504): edit-layout's `data.preview`, as Python wrote it. A box is [x, y, w, h] and a way a
 // list of [x, y], in the picture's units; `ghost` is the part's own group from the picture before the edit; a tag is Python's word.
 export type Box = [number, number, number, number];

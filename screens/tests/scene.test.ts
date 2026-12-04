@@ -140,6 +140,27 @@ describe("schema 1, as Python writes it to schema/scene-1.json", () => {
   }
 });
 
+describe("the fingerprint and the history (P1579)", () => {
+  test("a show-layout fixture carries both, read as Python wrote them", () => {
+    const d = answer("button-light-xiao").data;
+    const scene = readScene(d);
+    expect(scene.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(scene.fingerprint).toBe(d.fingerprint);
+    expect(scene.history).toEqual({ last: null, undo: 0, redo: 0 });
+  });
+  test("a scene with neither (an edit-layout preview's) reads them as null", () => {
+    const { fingerprint, history, ...d } = answer("button-light-xiao").data;
+    const scene = readScene(d);
+    expect([scene.fingerprint, scene.history]).toEqual([null, null]);
+  });
+  test("a fingerprint that is not text, or a history that does not fit, is refused", () => {
+    const d = answer("button-light-xiao").data;
+    expect(() => readScene({ ...d, fingerprint: 7 })).toThrow("fingerprint");
+    expect(() => readScene({ ...d, history: { last: null, undo: "0", redo: 0 } })).toThrow("history");
+    expect(() => readScene({ ...d, history: { last: 3, undo: 0, redo: 0 } })).toThrow("history");
+  });
+});
+
 describe("the edits and the record", () => {
   test("a layout's edits are read", () => {
     const d = answer("button-light-xiao").data;

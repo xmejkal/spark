@@ -65,8 +65,9 @@ export function showPreview(doc: Document, marks: { style: { display: string } }
 
 // Draw `scene` in the shell and open on its first step, or, with the `preview` of a move (P1504, a scene fact, never a host's), on its last: the
 // finished board, with the marks and the strip of Python's words over it, on that step only (Back walks: the earlier steps show no marks, but an unkept move keeps its strip and its Preview line).
+// A redraw (P1579) opens on `stay`, the step the person was at, when the new scene still holds it. Returns the step the walk is at now.
 // Throws a SceneError when the scene cannot be drawn.
-export function open(scene: Scene, doc: Document, host: Host = {}, preview: Preview | null = null): void {
+export function open(scene: Scene, doc: Document, host: Host = {}, preview: Preview | null = null, stay: number | null = null): () => number {
   const words = byId(doc, "words");
   const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe); // the refusal's words are the shell's own
   const first = firstStep(scene);
@@ -75,7 +76,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const marks = preview ? drawMarks(mounted.svg, preview, words.dataset.unsafe ?? "", mounted.parts) : null;
   const strip = doc.getElementById("strip"); // a shell with no strip shows the marks only
   if (strip) strip.textContent = preview ? preview.words : ""; // render() shows it where the marks show
-  let n = openingStep(scene, preview !== null) ?? first;
+  let n = openingStep(scene, preview !== null, stay) ?? first;
   words.classList.remove("refused");
   const control = byId(doc, "faces");
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted);
@@ -124,6 +125,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   };
   fitWords(doc, words, scene);
   render();
+  return () => n;
 }
 
 // Put a refusal's words where the step's words go, never a blank frame.

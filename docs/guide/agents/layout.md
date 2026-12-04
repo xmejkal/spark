@@ -31,6 +31,10 @@ until that build.
 | `svg` | The picture's text, with `--svg` only. On a breadboard it is byte for byte the sheet's `breadboard.svg` after the next build; on a perfboard it is the board's own picture (see the last section). |
 | `edits` | `[{part, pin, hole, turn, kept}]`, the layout record's part edits of the surface in its order (L3). `kept` is `true` or `false`, and `null` when the plan stopped. `[]` with no record. |
 | `join_edits` | `[{ends, holes, kept}]`, the record's join edits of the surface in its order (L4). `kept` is `true` or `false` (`false` on a perfboard, which keeps none yet), `null` when the plan stopped. `[]` with no record. The plan's `joins` hold the held join at its holes. |
+| `fingerprint` | The sha256 (64 hex digits) of what the scene is drawn from (P1579), below. Only on an answer with no finding, and not when a file cannot be read. |
+| `history` | `{last, undo, redo}` of the shown surface (P1579, P1485): `last` is the words of the newest edit that `layout.py undo` would undo (`null` with none), `undo` and `redo` how many edits each side holds. |
+
+`fingerprint` (P1579) hashes the layout record, the files that the surface's kind reads (a breadboard's and a perfboard's: `requirements.json`, `dist/board/circuit.json`, `dist/board/built-from.json`, `breadboard.json`, `wiring-record.json`, and every layer of part and board records that the design loader reads: the project's `parts/` and `boards/`, the store's shelf and spark's own `parts/` and `boards/`) and the view (`--surface`, `--holes`, `--svg` and a setting not at its default). A frontend that holds the scene sends the fingerprint back as `--seen`.
 
 `parts[].words` (P1483) is the id, the record's whole name and each pin in its hole (`A in 18b.f, K in 17b.f`), joined by ` · `. A part with no record name has no title, a part with no pins no list, and a part with more than 8 pins gives their count (`32 pins`). The pin words are the text view's part lines' own.
 
@@ -45,6 +49,10 @@ its caption, its pad labels and each of its pin dots carry `data-part`, so pick 
 
 A `null` is not a value to fill in. When the plan stops, `holes`, `parts` and `joins` are `null`, never `[]`, and
 with `--svg` so are `view_box` and `svg`; the `problems` or `unchecked` item says why.
+
+## `--seen`: ask whether the scene you hold is current (P1579)
+
+`layout.py show --seen FINGERPRINT` (with the same flags that gave the scene) asks again with the `data.fingerprint` that you hold. When nothing the scene is drawn from has changed, `data` is `null`, the status is `ok`, and a note with the code `scene_current` says that the layout is as you hold it. Nothing is planned. Any other `--seen`, an older fingerprint or text that is no fingerprint, gives the whole scene as with no `--seen`, and a record that cannot be read is refused as ever. The viewer App sends it on its own, and the MCP server leaves it out of the tool's listed schema: Claude does not fill it. A `null` here is not "no layout": read `notes`.
 
 ## Size
 

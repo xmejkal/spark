@@ -63,6 +63,9 @@ class BreadboardSurfaceKind(SurfaceKind):
         except planned_layout.REFUSALS as stopped:
             raise planned_layout.refused(stopped) from stopped
 
+    def input_files(self, surface):
+        return planned_layout.PLAN_INPUTS
+
     def plan(self, project, read, edits=None):
         try:
             return planned_layout.plan_in(read, project, edits).planned

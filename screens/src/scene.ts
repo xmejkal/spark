@@ -38,6 +38,12 @@ export interface JoinEdit {
   holes: string[];
   kept: boolean | null;
 }
+// What an edit-layout or undo would hold (P1485): the words of the newest edit that can be undone, and how many each side holds.
+export interface History {
+  last: string | null;
+  undo: number;
+  redo: number;
+}
 export interface Scene {
   schema: typeof SCHEMA;
   surface: { id: string; kind: string; record: string | null };
@@ -50,6 +56,8 @@ export interface Scene {
   join_edits: JoinEdit[];
   view_box: [number, number, number, number] | null;
   svg: string | null;
+  fingerprint: string | null; // show-layout's sha256 of what the scene is drawn from (P1579); null in an edit-layout's scene
+  history: History | null; // show-layout's counts of undo and redo (P1579); null in an edit-layout's scene
 }
 
 export class SceneError extends Error {
@@ -105,6 +113,12 @@ export function readScene(value: unknown): Scene {
   }
   const svg = value.svg;
   if (svg !== null && svg !== undefined && !isStr(svg)) throw new SceneError("The scene's svg is not text.");
+  const fingerprint = value.fingerprint;
+  if (fingerprint !== null && fingerprint !== undefined && !isStr(fingerprint)) throw new SceneError("The scene's fingerprint is not text.");
+  const history = value.history;
+  if (history !== null && history !== undefined && !(isObj(history) && (history.last === null || isStr(history.last)) && isInt(history.undo) && isInt(history.redo))) {
+    throw new SceneError("The scene's history does not fit schema 1.");
+  }
   return {
     schema: SCHEMA,
     surface: surface as Scene["surface"],
@@ -117,6 +131,8 @@ export function readScene(value: unknown): Scene {
     join_edits: list<JoinEdit>("join_edits", value.join_edits, okJoinEdit, false) as JoinEdit[],
     view_box: (viewBox ?? null) as Scene["view_box"],
     svg: (svg ?? null) as string | null,
+    fingerprint: (fingerprint ?? null) as string | null,
+    history: (history ?? null) as History | null,
   };
 }
 

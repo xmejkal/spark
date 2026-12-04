@@ -173,3 +173,12 @@ Words for a pick in the App ([P1483](https://github.com/xmejkal/spark/issues/211
 | `TokenStore` | where the bearer token lives, in order: the variable `SPARK_MCP_TOKEN`, then the macOS Keychain (`KeychainToken`, through the stdin of `security -i`, with an injected runner). A token under 32 characters is no token | a secret path, which is new on each start and not kept | `spark_mcp.token_store` |
 | `unsafeIn` | the viewer's check of a scene picture: only spark's own SVG vocabulary (`svg_vocabulary.ts`) is drawn; any other element, attribute, namespace or link refuses it, with the shell's `data-unsafe` words | a Python check | `viewer.ts` |
 | `hostCan` | the bridge's yes or no for a capability the host announced at `ui/initialize` (`serverTools` for the runner) | a tool's `visibility`, which is the server's word on who may call it | `mcp_app_bridge.ts` |
+
+Words for a scene that a frontend holds ([P1579](https://github.com/xmejkal/spark/issues/2242)), in `spark.layout`.
+
+| Word | Means | It is not | Where |
+|---|---|---|---|
+| fingerprint (the scene's) | `data.fingerprint` of show-layout: the full sha256 (64 hex digits) of what the scene is drawn from, the layout record, the files of the kind's `input_files`, the kind and the view. It comes only on an answer with no finding. The flow's `seen` is the first 12 digits of the flow's own fingerprint | the flow's fingerprint, which hashes other files; "revision", a board's hardware revision | `layout/scene_fingerprint.SceneFingerprint` |
+| `history` (the scene's) | `data.history` of show-layout: `{last, undo, redo}`, the words of the newest edit that can be undone and how many edits each side of the shown surface's layout history holds (P1485) | the store's event log, which "history" means everywhere else | `layout_edits.EditHistory.counts` |
+| `scene_current` | the note code of a show-layout run whose `--seen` is the scene's fingerprint now: `data` is null and the note says the scene you hold is up to date. A held scene is then not drawn again | "current" bare, which is `CheckRecord.current` (a check record's inputs hash to its kept sha256); "unchanged"; "stale" | `layout/show_layout.CURRENT_NOTE` |
+| revalidate | the App's second read of show-layout with `seen`, on focus, when the view turns visible and every 30 s: Python answers current or a new scene, and the App compares nothing. `SceneRevalidator` | `refresh` (`picker.refresh()` re-reads which parts a face shows), `watch` (`RequestChannel.watch`, the page script's), `held` (a held join edit) | `screens/src/revalidator.ts` |
