@@ -22,9 +22,15 @@ export interface Join {
   ends: string[];
   step: number;
 }
+// What one step is about, for the App's veil (P1549): the holes and the parts that it puts in. Python writes it for a breadboard's steps after the first.
+export interface Spotlight {
+  holes: string[];
+  parts: string[];
+}
 export interface Step {
   number: number;
   words: string;
+  spotlight?: Spotlight;
 }
 export interface Edit {
   part: string;
@@ -93,7 +99,9 @@ const okEdit = (x: unknown): boolean =>
 const okJoinEdit = (x: unknown): boolean =>
   isObj(x) && Array.isArray(x.ends) && (x.ends.length === 1 || x.ends.length === 2) && x.ends.every(isStr) && Array.isArray(x.holes) && x.holes.every(isStr) &&
   (x.kept === null || typeof x.kept === "boolean");
-const okStep = (x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words);
+const okSpotlight = (x: unknown): boolean =>
+  isObj(x) && Array.isArray(x.holes) && x.holes.every(isStr) && Array.isArray(x.parts) && x.parts.every(isStr);
+const okStep = (x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words) && (x.spotlight === undefined || okSpotlight(x.spotlight));
 
 // Read a scene of schema 1, or throw a SceneError that says what does not fit.
 export function readScene(value: unknown): Scene {

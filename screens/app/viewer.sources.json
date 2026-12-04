@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "f4f8ebddd5b6bb9ba9d67f16b09be85919b51654260a0e68c163b9108f0acccc",
+  "bundle": "ec0d200716b9fe7736ba89c369ebeb3ad1ad9ece01cc7255eef635319604fa36",
   "sources": {
     "src/app.ts": "040665170fab6b757a15f85a9dd88473ddfbf747e26bc48155fd5523176399ec",
     "src/app_draw.ts": "8c362bc38db3dcce18945d47dbb2704fa9eb394d037d13cc4bde56643778b9cb",
@@ -12,14 +12,15 @@
     "src/page.ts": "a9a8dc902593960d832245f528be50dbdc7abe87e31ed7814f553fbca2e49dce",
     "src/pick.ts": "b815fdc30faa904ce8dc184c1c2d6e2f3cfa05c444f96687c383f5bf5b677767",
     "src/picker.ts": "c3cd2c712541c52868c9a0c39d3f51c5030e206874c685d584cadc8b1c49bdfb",
-    "src/player.ts": "d8274c805f003836dfee4d9a0d0a3dd251d68454620668d1e530b9bf1219c40b",
-    "src/preview_marks.ts": "cbe2748403156a7fb2dc327007e22a6f38a896b74b81ed87b8d7d8b54fa0bd2e",
+    "src/player.ts": "207a7dfcbdb1c85ffa94dffd9ca8776956c3e0394555878c8144c87891c148ce",
+    "src/preview_marks.ts": "66f9d1ef20fb95d21636385ec17e1ce64f51552ff530a9c6a1e33623b54135b6",
     "src/revalidator.ts": "bfa1671cd9de116793fc615b375b0d4d4341f932609c2bf8cbf14a376dc2e376",
-    "src/scene.ts": "36cbaa872562c82b946e192804ddc367a3449f27256ede4dbac74be4f7890ecd",
-    "src/screen.ts": "c8ce2ee4d0d5a51d3d6220d77edc87538ae19205844416f895214d11ca995b0c",
+    "src/scene.ts": "b4bcd3ef2fe9d76f46288dc08d467bd853fdc055aa305ae47c221ce90ea996df",
+    "src/screen.ts": "100491644250111f4956501524d84ab43cd7e4029d61398df30f504754c36b5b",
+    "src/step_veil.ts": "c310cff383f1fd27dd22e99d538586b8235084497b45195d020b82003a4d48ff",
     "src/svg_vocabulary.ts": "df2d382699db67d04cf3461224554bdf8268937544c65f07004f672a400c19df",
     "src/tell_copy.ts": "81e463a4c73958cf4c4f9b20dd97f8cbbdf86bf8577d8530dddb876791b4558c",
-    "src/viewer.ts": "fe44117b2256f423c4d0abdb7d41878dd5f6ab655ef486065671bab750d7f8db",
+    "src/viewer.ts": "3782ec288bf4544c9ac3feae12b4fc440d5f5b902e4e6bac1b38c36703e7b518",
     "src/words_box.ts": "47528e991008fa10d9159e0949ac9b3b17ca71e050f9913fac48fc8fef1fc41d",
     "shells/app.html": "04c905ff349a97028c070f18e68bfbde712d3b1a3718dae685b7f97ba317b658",
     "build_app.ts": "9f6ab53709bf88c940c7de690820bacff7361b2f57793d24fd5cd39c48ec29a7"

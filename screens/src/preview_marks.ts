@@ -100,7 +100,7 @@ export function asNode(mark: Mark): Node_ {
   };
 }
 
-function build(doc: Document, mark: Mark, unsafeWords: string): Element {
+export function build(doc: Document, mark: Mark, unsafeWords: string): Element {
   const el = doc.createElementNS(SVG_NAMESPACE, mark.name);
   for (const [name, value] of Object.entries(mark.attrs)) el.setAttribute(name, value);
   if (mark.text !== undefined) el.textContent = mark.text;

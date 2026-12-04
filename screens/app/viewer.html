@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ueyELwA9U/cFfScFuo2mvNIk1BBnr8PHtWipYfR8mYY='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-41PPH7/5sfITnAvGszAfwVIdsQb8B+066GbtcjuQXv0='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -116,7 +116,8 @@ var okPart = (x) => isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)
 var okJoin = (x) => isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
 var okEdit = (x) => isObj(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) && (x.kept === null || typeof x.kept === "boolean");
 var okJoinEdit = (x) => isObj(x) && Array.isArray(x.ends) && (x.ends.length === 1 || x.ends.length === 2) && x.ends.every(isStr) && Array.isArray(x.holes) && x.holes.every(isStr) && (x.kept === null || typeof x.kept === "boolean");
-var okStep = (x) => isObj(x) && isInt(x.number) && isStr(x.words);
+var okSpotlight = (x) => isObj(x) && Array.isArray(x.holes) && x.holes.every(isStr) && Array.isArray(x.parts) && x.parts.every(isStr);
+var okStep = (x) => isObj(x) && isInt(x.number) && isStr(x.words) && (x.spotlight === undefined || okSpotlight(x.spotlight));
 function readScene(value) {
   if (!isObj(value))
     throw new SceneError("The scene is not an object.");
@@ -626,6 +627,11 @@ function stepLine(n, last, preview = false) {
   return preview ? `${UNKEPT_LABEL} step ${n} of ${last}` : `Step ${n} of ${last}`;
 }
 var UNKEPT_LABEL = "Preview ·";
+function veilAt(scene, n, preview, last) {
+  if (n === firstStep(scene) || preview && marksShown(n, last))
+    return null;
+  return scene.steps.find((s) => s.number === n)?.spotlight ?? null;
+}
 
 // src/pick.ts
 class Pick {
@@ -924,7 +930,7 @@ function mount(root, scene, unsafeWords = "The picture holds a script and is not
     joins.set(n, [...joins.get(n) ?? [], g]);
   }
   const faces = collectFaces(svg.querySelectorAll("g[data-face]"));
-  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "" };
+  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children) };
 }
 function show(mounted, scene, n) {
   const parts = new Set(partsAt(scene, n));
@@ -997,6 +1003,14 @@ function joinMarks(join) {
 }
 function marksOf(preview, measured = new Map) {
   return [...preview.parts.flatMap((part) => partMarks(part, measured.get(part.id))), ...preview.joins.flatMap(joinMarks)];
+}
+function asNode(mark) {
+  return {
+    localName: mark.name,
+    namespaceURI: SVG_NAMESPACE,
+    attributes: Object.entries(mark.attrs).map(([name, value]) => ({ name, value })),
+    children: (mark.children ?? []).map(asNode)
+  };
 }
 function build(doc, mark, unsafeWords) {
   const el = doc.createElementNS(SVG_NAMESPACE, mark.name);
@@ -1071,6 +1085,48 @@ function drawMarks(svg, preview, unsafeWords, parts = new Map) {
   group.style.pointerEvents = "none";
   svg.appendChild(group);
   return group;
+}
+
+// src/step_veil.ts
+var VEIL = "#0B0C0E";
+var VEIL_OPACITY = "0.25";
+var HOLE_RADIUS = 5;
+var RING2 = "#0F766E";
+function veilMarks(spotlight, holes, viewBox) {
+  const [x, y, width, height] = viewBox;
+  const at = new Map(holes.map((hole) => [hole.name, hole.at]));
+  const rings = spotlight.holes.flatMap((name) => {
+    const point = at.get(name);
+    if (!point)
+      return [];
+    return [{ name: "circle", attrs: { cx: String(point[0]), cy: String(point[1]), r: String(HOLE_RADIUS), fill: "none", stroke: RING2, "stroke-width": "1.5" } }];
+  });
+  const rect = { name: "rect", attrs: { x, y, width, height, rx: "4.3", fill: VEIL, "fill-opacity": VEIL_OPACITY } };
+  return { veil: { name: "g", attrs: { class: "step-veil" }, children: [rect] }, rings: { name: "g", attrs: { class: "step-rings" }, children: rings } };
+}
+function drawVeil(mounted, holes, spotlight, step, unsafeWords) {
+  const svg = mounted.svg;
+  const kids = Array.from(svg.children);
+  for (const old of kids)
+    if (["step-veil", "step-rings"].includes(old.getAttribute("class") ?? ""))
+      old.remove();
+  const marks = kids.find((c) => c.getAttribute("class") === "preview-marks") ?? null;
+  const top = [];
+  if (spotlight) {
+    const { veil, rings } = veilMarks(spotlight, holes ?? [], mounted.whole.split(" "));
+    const made = [veil, rings].map((mark) => {
+      if (unsafeIn(asNode(mark)))
+        throw new SceneError(unsafeWords);
+      const group = build(svg.ownerDocument, mark, unsafeWords);
+      group.setAttribute("aria-hidden", "true");
+      group.style.pointerEvents = "none";
+      return group;
+    });
+    const raised = [...spotlight.parts.flatMap((id) => mounted.parts.get(id) ?? []), ...mounted.joins.get(step) ?? []].filter((g) => g.parentNode === svg);
+    top.push(made[0], ...raised, made[1]);
+  }
+  for (const child of [...mounted.order, ...top])
+    svg.insertBefore(child, marks);
 }
 
 // src/words_box.ts
@@ -1182,6 +1238,7 @@ function open(scene, doc, host = {}, preview = null, stay = null) {
   control.onclick = () => picker.refresh();
   function render() {
     show(mounted, scene, n);
+    drawVeil(mounted, scene.holes, veilAt(scene, n, preview !== null, last), n, words.dataset.unsafe ?? "");
     showPreview(doc, marks, preview, n, last);
     picker.refresh();
     words.textContent = wordsAt(scene, n);

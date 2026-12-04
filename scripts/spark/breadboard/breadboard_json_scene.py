@@ -36,7 +36,7 @@ class BreadboardJsonScene:
     """
 
     def __init__(self, maker=None, picture=None):
-        self.scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)])
+        self.scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)], spotlight=True)
         self.maker = maker or planned_layout.SCENE_MAKER
         self.picture = picture or next(renderer for renderer in planned_layout.DRAWING_RENDERERS
                                        if isinstance(renderer, svg_diagram.SvgBreadboardDiagram))

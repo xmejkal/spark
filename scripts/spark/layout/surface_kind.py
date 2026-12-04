@@ -119,7 +119,9 @@ _JOIN = {"type": "object", "required": ["kind", "holes", "ends", "step"], "prope
     "ends": {"type": "array", "items": _STRING, "minItems": 1, "maxItems": 2}, "step": {"type": "integer"},
     "tight": {"type": "array", "items": {"type": "object", "required": ["hole", "beside_hole"],
                                          "properties": {"hole": _STRING, "beside_hole": _STRING}}}}}
-_STEP = {"type": "object", "required": ["number", "words"], "properties": {"number": {"type": "integer"}, "words": _STRING}}
+_STEP = {"type": "object", "required": ["number", "words"], "properties": {"number": {"type": "integer"}, "words": _STRING,
+         "spotlight": {"type": "object", "required": ["holes", "parts"], "properties": {
+             "holes": {"type": "array", "items": _STRING}, "parts": {"type": "array", "items": _STRING}}}}}
 _EDIT = {"type": "object", "required": ["part", "pin", "hole", "turn", "kept"], "properties": {
     "part": _STRING, "pin": _STRING, "hole": _STRING, "turn": {"type": "integer"}, "kept": {"type": ["boolean", "null"]}}}
 
@@ -129,7 +131,7 @@ _JOIN_EDIT = {"type": "object", "required": ["ends", "holes", "kept"], "properti
 
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
 #: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`, `fingerprint` only on an answer with no findings. `edits` came
-#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, and a part's optional `words` with P1483, `fingerprint` and `history` with P1579, so the schema stays 1.
+#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a part's optional `words` with P1483, a step's optional `spotlight` with P1549, `fingerprint` and `history` with P1579, so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
     "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps", "edits", "join_edits"],

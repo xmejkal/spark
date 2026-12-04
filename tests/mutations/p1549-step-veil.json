@@ -1,0 +1,45 @@
+[
+ {
+  "file": "scripts/spark/layout/json_scene.py",
+  "name": "P1549: the spotlight is written whether asked or not (test_json_scene.TheSpotlightTest.test_with_the_flag_off_or_a_plan_that_stopped_no_step_has_the_key)",
+  "find": "            if self.spotlight:\n                self._spotlight(data)",
+  "replace": "            if True:\n                self._spotlight(data)"
+ },
+ {
+  "file": "scripts/spark/layout/json_scene.py",
+  "name": "P1549: the first step is not skipped (test_json_scene.TheSpotlightTest.test_a_pin_s_step_holds_its_hole_and_its_part_and_the_first_step_holds_nothing)",
+  "find": "for step in data[\"steps\"][1:]:",
+  "replace": "for step in data[\"steps\"][0:]:"
+ },
+ {
+  "file": "scripts/spark/layout/json_scene.py",
+  "name": "P1549: a pin of an earlier step is lit too (test_json_scene.TheSpotlightTest.test_a_pin_s_step_holds_its_hole_and_its_part_and_the_first_step_holds_nothing)",
+  "find": "for pin in part[\"pins\"] if pin[\"step\"] == n]",
+  "replace": "for pin in part[\"pins\"] if pin[\"step\"] is not None and pin[\"step\"] <= n]"
+ },
+ {
+  "file": "scripts/spark/layout/json_scene.py",
+  "name": "P1549: a join's holes are left out (test_json_scene.TheSpotlightTest.test_a_join_s_step_holds_its_holes_after_the_pins_each_once)",
+  "find": "for join in data[\"joins\"] if join[\"step\"] == n for hole in join[\"holes\"]]",
+  "replace": "for join in data[\"joins\"] if join[\"step\"] == n for hole in []]"
+ },
+ {
+  "file": "scripts/spark/layout/json_scene.py",
+  "name": "P1549: a step that opens nothing still gets the key (test_json_scene.TheSpotlightTest.test_a_step_that_opens_nothing_has_no_key)",
+  "find": "            if holes or parts:\n",
+  "replace": "            if True:\n"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1549: the breadboard does not ask for the spotlight (test_breadboard_kind.TheSceneTest.test_each_step_after_the_first_says_what_it_is_about_for_the_veil)",
+  "find": "round_px(hole.y)], spotlight=True)",
+  "replace": "round_px(hole.y)], spotlight=False)"
+ }
+ ,
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1549: Claude's text keeps each step's spotlight (test_mcp_server.SparkSideTest.test_the_steps_spotlight_goes_to_the_app_and_not_to_claude)",
+  "find": "shown[\"steps\"] = [_without_spotlight(step) for step in shown[\"steps\"]]",
+  "replace": "shown[\"steps\"] = list(shown[\"steps\"])"
+ }
+]
