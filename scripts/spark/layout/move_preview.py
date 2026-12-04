@@ -91,33 +91,27 @@ class MovePreview:
             return None
         parts = [self._part(row, before, after) for row in changed["parts"]]
         joins = self._joins(changed["joins"], before, after, ways)
-        self.in_place = self._pin_hole(before) == self.edit["hole"]
         nothing = not (parts or joins)  # a kept edit that moved nothing says so (P1597)
-        return {"words": "%s %s" % (self._strip(nothing), self._sentence(parts, joins, changed["joins"])), "written": self.written, "parts": parts, "joins": joins}
-
-    def _pin_hole(self, scene):
-        """The hole the edit's pin has in `scene`, else None (no pin given, or none found)."""
-        pins = next((one["pins"] for one in scene["parts"] or () if one["id"] == self.edit["part"]), ())
-        return next((pin["hole"] for pin in pins if pin["pin"] == self.edit["pin"]), None) if self.edit["pin"] else None
+        return {"words": "%s %s" % (self._strip(nothing), self._sentence(parts, joins, changed)), "written": self.written, "parts": parts, "joins": joins}
 
     def _strip(self, nothing):
-        """The strip's own word: a preview's, a kept move's, a kept put-back's, or that a kept edit changed nothing."""
+        """The strip's own word: a preview's, a kept move's, a kept put-back's, or that a kept edit moved nothing."""
         if not self.written:
             return words.PREVIEW_STRIP
-        if nothing:
-            return words.PREVIEW_UNCHANGED
+        if nothing and not self.edit["clear"]:  # a put-back keeps its own word
+            return words.PREVIEW_NOTHING_MOVED
         return words.PREVIEW_CLEARED if self.edit["clear"] else words.PREVIEW_KEPT
 
-    def _sentence(self, parts, joins, rows):
+    def _sentence(self, parts, joins, changed):
         """The sentence for the person: what the person asked for, then the parts that move to fit and the joins that follow, in one clause."""
         now = int(self.written)
         clauses = self._followers(parts, joins, now)
-        return " ".join(part for part in (self._own(parts, joins, rows, now), ", and ".join(clauses) + "." if clauses else "") if part)
+        return " ".join(part for part in (self._own(parts, joins, changed, now), ", and ".join(clauses) + "." if clauses else "") if part)
 
-    def _own(self, parts, joins, rows, now):
+    def _own(self, parts, joins, changed, now):
         """The move the person asked for, a put-back, or that the place is the one it already has."""
         edit = self.edit
-        ends = next((row["ends"] for row, one in zip(rows, joins) if one["tag"] in (words.PREVIEW_MOVED, words.PREVIEW_PUT_BACK)), edit["join"])
+        ends = next((row["ends"] for row, one in zip(changed["joins"], joins) if one["tag"] in (words.PREVIEW_MOVED, words.PREVIEW_PUT_BACK)), edit["join"])
         if edit["clear"]:
             subject = self._join_name(ends) if edit["join"] else edit["part"] or words.PREVIEW_ALL_SUBJECT
             return words.PREVIEW_BACK[now] % subject
@@ -128,7 +122,9 @@ class MovePreview:
         moved = next((one for one in parts if one["id"] == edit["part"]), None)
         if moved is None:
             return words.PREVIEW_STAYS[now] % edit["part"]
-        if moved["turned"] and self.in_place:  # the pin's hole is the one it had: only the turn changed
+        row = next(one for one in changed["parts"] if one["id"] == edit["part"])
+        # holes, not pin names (a pin has an old name too): a hole of the part that is the edit's before and after is a pin that did not move
+        if moved["turned"] and edit["pin"] and any(was == now_hole == edit["hole"] for was, now_hole in zip(row["before"], row["after"])):
             return words.PREVIEW_TURN_IN_PLACE[now] % (edit["part"], edit["turn"], edit["pin"], edit["hole"])
         turned = words.PREVIEW_TURNED % edit["turn"] if moved["turned"] else ""  # the part's own turn changed, whatever it ends at
         return words.PREVIEW_PART_MOVE[now] % (words.PREVIEW_PIN % (edit["part"], edit["pin"]) if edit["pin"] else edit["part"], edit["hole"], turned)

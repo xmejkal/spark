@@ -1,26 +1,26 @@
 [
  {
   "file": "scripts/spark/layout/move_preview.py",
-  "name": "P1597: a kept edit that moved nothing keeps the Kept word (test_move_preview.TheStripSentenceTest.test_a_kept_edit_that_moved_nothing_says_nothing_changed_and_a_dry_run_keeps_its_word)",
-  "find": "        if nothing:\n            return words.PREVIEW_UNCHANGED",
-  "replace": "        if False:\n            return words.PREVIEW_UNCHANGED"
+  "name": "P1597: a kept edit that moved nothing keeps the Kept word (test_move_preview.TheStripSentenceTest.test_a_kept_edit_that_moved_nothing_says_nothing_moved_and_a_dry_run_and_a_put_back_keep_their_words)",
+  "find": "        if nothing and not self.edit[\"clear\"]:  # a put-back keeps its own word\n            return words.PREVIEW_NOTHING_MOVED",
+  "replace": "        if False:\n            return words.PREVIEW_NOTHING_MOVED"
  },
  {
   "file": "scripts/spark/layout/move_preview.py",
-  "name": "P1597: a kept edit with a part that moved says nothing changed (test_move_preview.TheStripSentenceTest.test_a_kept_edit_that_moved_nothing_says_nothing_changed_and_a_dry_run_keeps_its_word)",
+  "name": "P1597: a kept edit with a part that moved says nothing changed (test_move_preview.TheStripSentenceTest.test_a_kept_edit_that_moved_nothing_says_nothing_moved_and_a_dry_run_and_a_put_back_keep_their_words)",
   "find": "nothing = not (parts or joins)",
   "replace": "nothing = not parts"
  },
  {
   "file": "scripts/spark/layout/move_preview.py",
   "name": "P1597: a turn in place is told as a move (test_move_preview.TheStripSentenceTest.test_a_turn_in_place_says_the_pin_stays_in_its_hole_in_both_tenses_and_on_both_boards)",
-  "find": "if moved[\"turned\"] and self.in_place:",
+  "find": "if moved[\"turned\"] and edit[\"pin\"] and any(was == now_hole == edit[\"hole\"] for was, now_hole in zip(row[\"before\"], row[\"after\"])):",
   "replace": "if False:"
  },
  {
   "file": "scripts/spark/layout/move_preview.py",
   "name": "P1597: a move that changes the pin's hole is told as a turn in place (test_move_preview.TheStripSentenceTest.test_a_turn_in_place_says_the_pin_stays_in_its_hole_in_both_tenses_and_on_both_boards)",
-  "find": "if moved[\"turned\"] and self.in_place:",
+  "find": "if moved[\"turned\"] and edit[\"pin\"] and any(was == now_hole == edit[\"hole\"] for was, now_hole in zip(row[\"before\"], row[\"after\"])):",
   "replace": "if moved[\"turned\"]:"
  },
  {
@@ -28,5 +28,11 @@
   "name": "P1597: the turn in place is always in the present (test_move_preview.TheStripSentenceTest.test_a_turn_in_place_says_the_pin_stays_in_its_hole_in_both_tenses_and_on_both_boards)",
   "find": "\"%s turned %d\\u00b0, pin %s stayed in %s.\"",
   "replace": "\"%s turns %d\\u00b0, pin %s stays in %s.\""
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1597: a put-back that moved nothing says Nothing moved (test_move_preview.TheStripSentenceTest.test_a_kept_edit_that_moved_nothing_says_nothing_moved_and_a_dry_run_and_a_put_back_keep_their_words)",
+  "find": "if nothing and not self.edit[\"clear\"]:",
+  "replace": "if nothing:"
  }
 ]
