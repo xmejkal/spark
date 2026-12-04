@@ -821,7 +821,9 @@
     "edits",
     "join_edits",
     "view_box",
-    "svg"
+    "svg",
+    "fingerprint",
+    "history"
    ],
    "network": false
   },

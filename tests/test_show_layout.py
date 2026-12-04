@@ -38,7 +38,8 @@ from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
-from spark.layout.show_layout import ShowLayout  # noqa: E402
+from spark.layout.scene_fingerprint import SceneFingerprint  # noqa: E402
+from spark.layout.show_layout import ShowLayout, View  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind, SurfaceRef  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 
@@ -178,6 +179,16 @@ class TheFingerprintTest(unittest.TestCase):
     def test_the_same_inputs_give_the_same_fingerprint(self):
         self.assertEqual(self.shown()["fingerprint"], self.shown()["fingerprint"])
 
+    def test_the_maker_alone_gives_the_scene_s_fingerprint_and_none_for_a_file_it_cannot_read(self):
+        ref = SurfaceRef("breadboard", "fake", None)
+        made = SceneFingerprint.of(self.project, FilesKind(), ref, View("breadboard", False, False), {})
+        self.assertEqual(made, self.shown()["fingerprint"])
+        (self.project / "circuit.json").chmod(0)
+        try:
+            self.assertIsNone(SceneFingerprint.of(self.project, FilesKind(), ref, View("breadboard", False, False), {}))
+        finally:
+            (self.project / "circuit.json").chmod(0o644)
+
     def test_a_change_of_the_layout_record_gives_a_new_fingerprint(self):
         before = self.shown()["fingerprint"]
         (self.project / ".spark").mkdir()
@@ -215,8 +226,11 @@ class TheFingerprintTest(unittest.TestCase):
         self.assertIn("history", data)
 
     def test_a_file_that_cannot_be_read_gives_no_fingerprint_and_the_plan_goes_on(self):
-        with mock.patch("pathlib.Path.read_bytes", side_effect=OSError("denied")):
+        (self.project / "circuit.json").chmod(0)  # read_bytes raises PermissionError, an OSError
+        try:
             data = self.shown()
+        finally:
+            (self.project / "circuit.json").chmod(0o644)
         self.assertNotIn("fingerprint", data)
         self.assertEqual(data["parts"][0]["id"], "Btn")
 
@@ -227,9 +241,10 @@ class TheFingerprintTest(unittest.TestCase):
                   "history": {"second": {"past": [row, row], "future": [row]}}}
         (self.project / ".spark").mkdir()
         (self.project / ".spark" / "layout-edits.json").write_text(json.dumps(record))
-        with mock.patch.dict(SURFACE_KINDS, {"fake": FilesKind}):
-            shown = self.shown(surface="second")["history"]
-            default = self.shown()["history"]
+        SURFACE_KINDS["fake"] = FilesKind
+        self.addCleanup(SURFACE_KINDS.pop, "fake")
+        shown = self.shown(surface="second")["history"]
+        default = self.shown()["history"]
         self.assertEqual((shown["undo"], shown["redo"], default["undo"]), (2, 1, 0))
 
 
