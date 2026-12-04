@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dXSP9VaJSQoxJHs3Ee0VP7tUk+bra1vpFWptqG3KoEE='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -614,22 +615,106 @@ function wirePicker(mounted, scene, hooks) {
   return { pick, refresh };
 }
 
+// src/svg_vocabulary.ts
+var W3 = "http" + "://www.w3.org/";
+var SVG_NAMESPACE = W3 + "2000/svg";
+var XLINK_NAMESPACE = W3 + "1999/xlink";
+var ELEMENTS = [
+  "svg",
+  "g",
+  "defs",
+  "title",
+  "text",
+  "tspan",
+  "path",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "image"
+];
+var ATTRIBUTES = [
+  "aria-label",
+  "class",
+  "cx",
+  "cy",
+  "d",
+  "data-board",
+  "data-box",
+  "data-face",
+  "data-pad",
+  "data-part",
+  "data-pin",
+  "data-step",
+  "dominant-baseline",
+  "fill",
+  "fill-opacity",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "height",
+  "id",
+  "offset",
+  "opacity",
+  "paint-order",
+  "points",
+  "preserveaspectratio",
+  "r",
+  "role",
+  "rx",
+  "ry",
+  "stop-color",
+  "stop-opacity",
+  "stroke",
+  "stroke-dasharray",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-opacity",
+  "stroke-width",
+  "text-anchor",
+  "transform",
+  "viewbox",
+  "width",
+  "x",
+  "x1",
+  "x2",
+  "y",
+  "y1",
+  "y2"
+];
+var HREFS = ["href", "xlink:href"];
+var NAMESPACE_ATTRIBUTES = { xmlns: SVG_NAMESPACE, "xmlns:xlink": XLINK_NAMESPACE };
+function isSafeHref(value) {
+  return /^#[A-Za-z][A-Za-z0-9_-]*$/.test(value) || /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+/=\s]*$/.test(value);
+}
+
 // src/viewer.ts
+var runsCode = (value) => {
+  const bare = value.replace(/[\u0000- ]/g, "").toLowerCase();
+  return bare.startsWith("javascript:") || /url\((?!#)/.test(bare);
+};
 function unsafeIn(node) {
-  const tag = node.localName.toLowerCase();
-  if (tag === "script" || tag === "foreignobject")
+  if (node.namespaceURI !== SVG_NAMESPACE || !ELEMENTS.includes(node.localName))
     return true;
-  let setsEvent = false;
   for (const { name, value } of Array.from(node.attributes)) {
     const key = name.toLowerCase();
-    if (key.startsWith("on"))
+    if (runsCode(value))
       return true;
-    if (key === "attributename" && value.trim().toLowerCase().startsWith("on"))
-      setsEvent = true;
-    if ((key === "href" || key.endsWith(":href")) && value.replace(/[\u0000- ]/g, "").toLowerCase().startsWith("javascript:"))
+    if (Object.hasOwn(NAMESPACE_ATTRIBUTES, key)) {
+      if (NAMESPACE_ATTRIBUTES[key] !== value)
+        return true;
+    } else if (HREFS.includes(key)) {
+      if (!isSafeHref(value))
+        return true;
+    } else if (!ATTRIBUTES.includes(key))
       return true;
   }
-  return setsEvent || Array.from(node.children).some(unsafeIn);
+  return Array.from(node.children).some(unsafeIn);
 }
 function mount(root, scene, unsafeWords = "The picture holds a script and is not drawn.") {
   if (scene.svg === null)

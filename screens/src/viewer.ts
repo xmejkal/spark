@@ -2,6 +2,7 @@
 import { collectFaces, type Face } from "./faces";
 import { isShown, joinsAt, partsAt } from "./player";
 import { type Join, type Part, type Scene, SceneError } from "./scene";
+import { ATTRIBUTES, ELEMENTS, HREFS, isSafeHref, NAMESPACE_ATTRIBUTES, SVG_NAMESPACE } from "./svg_vocabulary";
 
 export interface Mounted {
   svg: SVGSVGElement;
@@ -14,23 +15,33 @@ export interface Mounted {
 // What unsafeIn reads of an element: tests pass plain objects.
 export interface Node_ {
   localName: string;
+  namespaceURI: string | null;
   attributes: ArrayLike<{ name: string; value: string }>;
   children: ArrayLike<Node_>;
 }
 
-// Whether a picture can run code in the App: a script, a foreignObject (its HTML), an event attribute (on...), a link to javascript:, or
-// an animation that sets an event attribute. The App holds the host's channel, so it draws no such picture (the PO's D2 on #2139).
+// A value that runs code or loads a file by itself: javascript: after the spaces and control characters a browser drops, or a CSS url()
+// that is not a link to a gradient inside the picture.
+const runsCode = (value: string): boolean => {
+  const bare = value.replace(/[\u0000- ]/g, "").toLowerCase();
+  return bare.startsWith("javascript:") || /url\((?!#)/.test(bare);
+};
+
+// Whether a picture is not spark's own SVG vocabulary (svg_vocabulary.ts): every element must be an SVG-namespace element of the list,
+// every attribute one of the list (so no handler and no animation), no value may run code, and a link may only point inside the picture or
+// hold an embedded png, jpeg or gif. Anything else refuses the whole picture; the App holds the host's channel (the PO's D2 on #2139).
 export function unsafeIn(node: Node_): boolean {
-  const tag = node.localName.toLowerCase();
-  if (tag === "script" || tag === "foreignobject") return true;
-  let setsEvent = false;
+  if (node.namespaceURI !== SVG_NAMESPACE || !ELEMENTS.includes(node.localName)) return true;
   for (const { name, value } of Array.from(node.attributes)) {
     const key = name.toLowerCase();
-    if (key.startsWith("on")) return true;
-    if (key === "attributename" && value.trim().toLowerCase().startsWith("on")) setsEvent = true;
-    if ((key === "href" || key.endsWith(":href")) && value.replace(/[\u0000- ]/g, "").toLowerCase().startsWith("javascript:")) return true;
+    if (runsCode(value)) return true;
+    if (Object.hasOwn(NAMESPACE_ATTRIBUTES, key)) {
+      if (NAMESPACE_ATTRIBUTES[key] !== value) return true;
+    } else if (HREFS.includes(key)) {
+      if (!isSafeHref(value)) return true;
+    } else if (!ATTRIBUTES.includes(key)) return true;
   }
-  return setsEvent || Array.from(node.children).some(unsafeIn);
+  return Array.from(node.children).some(unsafeIn);
 }
 
 // Parse the scene's SVG (never innerHTML), put it in root at the root's full width, and return its groups:
