@@ -363,6 +363,7 @@ class ThePinsRuleTest(unittest.TestCase):
     def test_a_pin_a_millimetre_and_a_half_off_gives_no_picture_and_the_note(self):
         picture = self.picture({"A": (1.0, 0.0), "C": (3.54, 3.0)})
         self.assertEqual((picture.pins, picture.note), (None, "the thing: picture not shown (pin A lies 1.5 mm from its hole)"))
+        self.assertEqual(picture.missing, ("pin A lies 1.5 mm from its hole",))  # the reason is for Claude too
         self.assertIsInstance(picture, part_pictures.NoPicture)
 
     def test_a_mirrored_pair_of_pins_gives_no_picture_and_the_note(self):
@@ -421,6 +422,7 @@ class TheFrameGateIsGoneTest(unittest.TestCase):
             chain = PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS)
             picture = MadePartPictures(chain).picture(placed_part("wokwi-e-paper", record))
         self.assertEqual(picture.note, "e-paper: kept picture not shown (the record has no frame; the record names no family; the record holds no measured features)")
+        self.assertEqual(picture.missing, (picture.note.split(" (", 1)[1][:-1],))
 
 
 class TheKeptFileRootsTest(unittest.TestCase):

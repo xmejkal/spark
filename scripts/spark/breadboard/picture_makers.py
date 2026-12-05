@@ -340,15 +340,15 @@ class MadePartPictures(part_pictures.PartPictures):
             made = result.candidate
             refused = self.misplaced(made.pins, part) if made.pins else None
             if refused:
-                return part_pictures.NoPicture("%s: picture not shown (%s)" % (named, refused), ())
+                return part_pictures.NoPicture("%s: picture not shown (%s)" % (named, refused), (refused,))
             return part_pictures.Picture(made.markup, made.view_box, made.credit, "", made.pins, made.made_by, made.likeness)
         if isinstance(record.get("pictures"), dict) and BREADBOARD_TOP in record["pictures"]:
             why = "; ".join(decline.reason for decline in result.declines) or "the record holds no frame"
-            return part_pictures.NoPicture("%s: kept picture not shown (%s)" % (named, why), ())
+            return part_pictures.NoPicture("%s: kept picture not shown (%s)" % (named, why), (why,))
         if isinstance(record.get("physical"), dict) and record["physical"].get("features"):
             why = next((decline.reason for decline in result.declines if decline.maker == FeaturesPictureMaker.NAME),
                        "no maker of the build draws them")
-            return part_pictures.NoPicture("%s: measured features not shown (%s)" % (named, why), ())
+            return part_pictures.NoPicture("%s: measured features not shown (%s)" % (named, why), (why,))
         missing = tuple(dict.fromkeys(one for decline in result.declines for one in decline.missing))
         return part_pictures.NoPicture("%s: no top view%s" % (named, " (%s)" % missing[0] if missing else ""), missing)
 

@@ -176,6 +176,7 @@ class TheBuildTest(unittest.TestCase):
         picture = self.picture(record)
         self.assertIsInstance(picture, NoPicture)
         self.assertTrue(picture.note.startswith("synthetic-board: measured features not shown (MCU breaks feature_over_pad"), picture.note)
+        self.assertTrue(picture.missing[0].startswith("MCU breaks feature_over_pad"), picture.missing)
 
     def test_no_features_no_features_note(self):
         picture = self.picture(features_fixture.board())
