@@ -44,7 +44,7 @@ class TheOperationsAreWiredTest(unittest.TestCase):
         for operation in (UndoLayoutEdit, RedoLayoutEdit):
             self.assertIs(operation_catalogue.CATALOGUE[operation.name], operation)
             self.assertEqual(renderers.OP_SCRIPTS[operation.name], "layout.py")
-            self.assertEqual(operation.data_keys, ("scene", "edit", "changed", "tell", "written", "history"))
+            self.assertEqual(operation.data_keys, ("scene", "edit", "changed", "tell", "written", "history", "preview", "fingerprint"))
         self.assertEqual((renderers.OP_VERBS["undo-layout-edit"], renderers.OP_VERBS["redo-layout-edit"]), ("undo", "redo"))
         self.assertEqual(EditHistory().counts("breadboard")["undo"], 0)
 
@@ -54,7 +54,7 @@ class TheHistoryIsKeptTest(unittest.TestCase):
         project = copied()
         code, envelope = edit(project, *MOVE_A)
         self.assertEqual(code, 0)
-        self.assertEqual(envelope["data"]["history"], {"last": "Last kept: LedRed5mm, pin A, in hole 19b.f, not turned", "undo": 1, "redo": 0})
+        self.assertEqual(envelope["data"]["history"], {"last": "Last kept: LedRed5mm, pin A, in hole 19b.f, not turned", "redo_last": None, "undo": 1, "redo": 0})
         self.assertEqual(record(project)["schema"], 1)
         self.assertEqual(record(project)["history"]["breadboard"]["past"],
                          [{"label": {"part": "LedRed5mm", "pin": "A", "hole": "19b.f", "turn": 0}, "state": {"parts": []}}])
@@ -119,15 +119,15 @@ class TheUndoAndRedoTest(unittest.TestCase):
         code, undone = step("undo", project)
         data = undone["data"]
         self.assertEqual((code, data["written"]), (0, True))
-        self.assertEqual(data["tell"], "I undid the kept edit on breadboard: LedRed5mm, pin A, in hole 19b.f, not turned.")
-        self.assertEqual(data["history"], {"last": None, "undo": 0, "redo": 1})
+        self.assertEqual(data["tell"], "The kept edit on breadboard is undone: LedRed5mm, pin A, in hole 19b.f, not turned.")
+        self.assertEqual(data["history"], {"last": None, "redo_last": "Redo brings back: LedRed5mm, pin A, in hole 19b.f, not turned", "undo": 0, "redo": 1})
         self.assertEqual(record(project)["surfaces"]["breadboard"]["parts"], [])
         self.assertNotEqual(pins(data["scene"], "LedRed5mm")["A"], "19b.f")
         self.assertEqual(data["edit"]["part"], "LedRed5mm")
         self.assertIn("LedRed5mm", [one["id"] for one in data["changed"]["parts"]])
         self.assertEqual(undone["next"][0]["op"], "show-layout")
         code, redone = step("redo", project)
-        self.assertEqual((code, redone["data"]["tell"]), (0, "I redid the edit on breadboard: LedRed5mm, pin A, in hole 19b.f, not turned."))
+        self.assertEqual((code, redone["data"]["tell"]), (0, "The edit on breadboard is redone: LedRed5mm, pin A, in hole 19b.f, not turned."))
         self.assertEqual(redone["data"]["history"]["undo"], 1)
         self.assertEqual(redone["data"]["history"]["redo"], 0)
         self.assertEqual(pins(redone["data"]["scene"], "LedRed5mm")["A"], "19b.f")
@@ -144,7 +144,7 @@ class TheUndoAndRedoTest(unittest.TestCase):
         self.assertEqual(record(project)["surfaces"]["breadboard"]["parts"], [])
         _, redone = step("redo", project)
         self.assertEqual(record(project)["surfaces"]["breadboard"]["parts"][0]["hole"], "19b.f")
-        self.assertEqual(redone["data"]["history"], {"last": "Last kept: LedRed5mm, pin A, in hole 19b.f, not turned", "undo": 1, "redo": 1})
+        self.assertEqual(redone["data"]["history"], {"last": "Last kept: LedRed5mm, pin A, in hole 19b.f, not turned", "redo_last": "Redo brings back: LedRed5mm, pin A, in hole 55b.f, not turned", "undo": 1, "redo": 1})
 
     def test_a_new_kept_edit_after_an_undo_drops_the_redo(self):
         project = copied()
@@ -162,12 +162,12 @@ class TheUndoAndRedoTest(unittest.TestCase):
         self.assertNotIn("joins", record(project)["surfaces"]["breadboard"])
         code, envelope = step("undo", project)
         self.assertEqual((code, envelope["data"]["tell"]),
-                         (0, "I undid the kept edit on breadboard: every part and join put back in spark's place."))
+                         (0, "The kept edit on breadboard is undone: every part and join put back in spark's place."))
         self.assertEqual(record(project)["surfaces"]["breadboard"]["joins"][0]["holes"], ["20b.j", "32t.c"])
         code, envelope = step("undo", project)
         self.assertEqual(code, 0)
         self.assertNotIn("joins", record(project)["surfaces"]["breadboard"])
-        self.assertEqual(envelope["data"]["history"], {"last": None, "undo": 0, "redo": 2})
+        self.assertEqual(envelope["data"]["history"], {"last": None, "redo_last": "Redo brings back: the join board D3 to TactileButton A in holes 20b.j, 32t.c", "undo": 0, "redo": 2})
         step("redo", project)
         self.assertEqual(record(project)["surfaces"]["breadboard"]["joins"][0]["holes"], ["20b.j", "32t.c"])
 
@@ -200,7 +200,7 @@ class TheUndoAndRedoTest(unittest.TestCase):
         before = shas(project)
         code, envelope = step("undo", project)
         self.assertEqual((code, envelope["status"], envelope["problems"][0]["code"]), (1, "problems", "nothing_to_undo"))
-        self.assertEqual(envelope["data"]["history"], {"last": None, "undo": 0, "redo": 0})
+        self.assertEqual(envelope["data"]["history"], {"last": None, "redo_last": None, "undo": 0, "redo": 0})
         self.assertEqual((envelope["data"]["written"], envelope["data"]["tell"]), (False, None))
         self.assertEqual(shas(project), before)
         self.assertNotIn("%(", envelope["problems"][0]["fix"])
@@ -213,7 +213,7 @@ class TheUndoAndRedoTest(unittest.TestCase):
         code, envelope = edit(project, "--surface", "perfboard", "--part", "TactileButton", "--pin", "A", "--hole", "k20")
         self.assertEqual((code, envelope["data"]["history"]["undo"]), (0, 1))
         code, envelope = step("undo", project, "--surface", "perfboard")
-        self.assertEqual((code, envelope["data"]["history"]), (0, {"last": None, "undo": 0, "redo": 1}))
+        self.assertEqual((code, envelope["data"]["history"]), (0, {"last": None, "redo_last": "Redo brings back: TactileButton, pin A, in hole k20, not turned", "undo": 0, "redo": 1}))
         held = record(project)
         self.assertEqual(held["surfaces"]["perfboard"]["parts"], [])
         self.assertEqual(held["surfaces"]["breadboard"]["parts"][0]["hole"], "19b.f")
@@ -252,6 +252,134 @@ class TheUndoAndRedoTest(unittest.TestCase):
         self.assertIn("layout.py undo", lines[-1])
         self.assertNotIn("--dry-run", lines[-1])
         self.assertEqual(step("undo", project, "--part", "X")[0], 2)
+
+
+class TheSeenGuardTest(unittest.TestCase):
+    """P1629: undo and redo take --seen as edit-layout does, answer the fingerprint of the board and the strip of the step."""
+
+    def setUp(self):
+        self.project = copied()
+        self.show = ["show", "--project", str(self.project), "--svg"]
+        edit(self.project, *MOVE_A)
+
+    def seen(self):
+        return run_cli(self.show)[1]["data"]["fingerprint"]
+
+    def test_the_current_seen_undoes_and_the_answer_carries_the_fingerprint_that_show_layout_gives_after_it(self):
+        code, undone = step("undo", self.project, "--svg", "--seen", self.seen())
+        self.assertEqual((code, undone["data"]["written"]), (0, True))
+        self.assertEqual(undone["data"]["fingerprint"], self.seen())
+        seen = undone["data"]["fingerprint"]
+        code, redone = step("redo", self.project, "--svg", "--seen", seen)
+        self.assertEqual((code, redone["data"]["written"]), (0, True))
+        self.assertEqual(redone["data"]["fingerprint"], self.seen())
+        self.assertNotEqual(redone["data"]["fingerprint"], seen)
+
+    def test_a_write_by_edit_layout_answers_the_fingerprint_that_an_undo_may_take_straight_away(self):
+        code, kept = edit(self.project, *MOVE_B, "--svg")
+        code, undone = step("undo", self.project, "--svg", "--seen", kept["data"]["fingerprint"])
+        self.assertEqual((code, undone["data"]["written"]), (0, True))
+
+    def test_a_seen_from_before_another_kept_edit_undoes_nothing(self):
+        seen = self.seen()
+        edit(self.project, *MOVE_B)
+        before = shas(self.project)
+        code, envelope = step("undo", self.project, "--svg", "--seen", seen)
+        self.assertEqual((code, envelope["status"], envelope["data"], envelope["problems"][0]["code"]), (1, "problems", None, "scene_changed"))
+        self.assertEqual(envelope["problems"][0]["sentence"], "Not undone. The layout changed since this view, so nothing was changed.")
+        self.assertEqual(envelope["problems"][0]["fix"], "Look at the layout as it is now, then press again.")
+        self.assertEqual(shas(self.project), before)
+        code, envelope = step("redo", self.project, "--svg", "--seen", seen)
+        self.assertEqual(envelope["problems"][0]["sentence"], "Not redone. The layout changed since this view, so nothing was changed.")
+
+    def test_a_stale_seen_on_an_empty_history_is_scene_changed_not_nothing_to_undo(self):
+        seen = self.seen()
+        step("undo", self.project)
+        code, envelope = step("undo", self.project, "--svg", "--seen", seen)
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "scene_changed"))
+        self.assertEqual(step("undo", self.project, "--svg")[1]["problems"][0]["code"], "nothing_to_undo")
+
+    def test_a_part_record_changed_between_the_view_and_the_undo_is_caught(self):
+        seen = self.seen()
+        needs = self.project / "requirements.json"
+        needs.write_text(needs.read_text() + "\n")
+        before = shas(self.project)
+        code, envelope = step("undo", self.project, "--svg", "--seen", seen)
+        self.assertEqual((code, envelope["problems"][0]["code"], shas(self.project)), (1, "scene_changed", before))
+
+    def test_no_seen_steps_as_before_and_a_dry_run_answers_the_fingerprint_of_the_view_with_no_preview(self):
+        seen = self.seen()
+        code, dry = step("undo", self.project, "--svg", "--dry-run")
+        self.assertEqual((code, dry["data"]["fingerprint"], dry["data"]["preview"]), (0, seen, None))
+        self.assertEqual(step("undo", self.project)[0], 0)
+
+    def test_the_nothing_and_the_refused_answers_carry_no_fingerprint_and_no_preview(self):
+        step("undo", self.project)
+        _, nothing = step("undo", self.project, "--svg")
+        self.assertEqual((nothing["data"]["fingerprint"], nothing["data"]["preview"]), (None, None))
+
+    def test_a_board_with_a_finding_gives_no_fingerprint_on_a_write_or_a_dry_run(self):
+        from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
+        from spark.core.result import Finding
+
+        class FindingKind(BreadboardSurfaceKind):
+            def findings(self, plan):
+                return [Finding.of("problems", None, "x", "x", "x")]
+
+        run = lambda **values: UndoLayoutEdit(kind_for=lambda name: FindingKind()).run(  # noqa: E731
+            outside=None, project=self.project, surface="breadboard", svg=True, **values)
+        self.assertIsNone(run(dry_run=True).data["fingerprint"])
+        answer = run()
+        self.assertEqual((answer.data["written"], answer.data["fingerprint"]), (True, None))
+
+    def test_the_record_text_stands_for_the_file_in_the_fingerprint(self):
+        from spark.layout.layout_edits import read_layout_edits
+        from spark.layout.scene_fingerprint import SceneFingerprint
+        from spark.layout.show_layout import View
+        from spark.layout import kind_for as kind_for_module
+        edits = read_layout_edits(self.project, None)
+        ref = kind_for_module.surface_of(edits, "breadboard")
+        kind = kind_for_module.kind_for(ref.kind)
+        view = View("breadboard", svg=True)
+        now = SceneFingerprint.of(self.project, kind, ref, view, {})
+        self.assertEqual(SceneFingerprint.of(self.project, kind, ref, view, {}, edits.text()), now)
+        self.assertNotEqual(SceneFingerprint.of(self.project, kind, ref, view, {}, edits.text() + " "), now)
+
+
+class TheStripTest(unittest.TestCase):
+    """P1629: a written undo or redo answers the strip and the marks of the step, as edit-layout's write does."""
+
+    def test_the_undo_strip_names_the_part_and_pin_and_the_part_is_moved_never_put_back(self):
+        project = copied()
+        edit(project, *MOVE_A)
+        _, undone = step("undo", project, "--svg")
+        preview = undone["data"]["preview"]
+        self.assertEqual(preview["words"], "Undone. LedRed5mm, pin A, is back where it was before.")
+        self.assertTrue(preview["written"])
+        self.assertEqual([one["tag"] for one in preview["parts"] if one["id"] == "LedRed5mm"], ["moved"])
+        _, redone = step("redo", project, "--svg")
+        self.assertEqual(redone["data"]["preview"]["words"], "Redone. This move is the layout again.")
+
+    def test_an_undone_clear_tags_the_parts_it_moves_away_from_spark_s_place_as_moved(self):
+        project = copied()
+        edit(project, *MOVE_A)
+        edit(project, "--clear")
+        _, undone = step("undo", project, "--svg")
+        self.assertEqual(undone["data"]["preview"]["words"], "Undone. The layout is back where it was before.")
+        tags = {one["tag"] for one in undone["data"]["preview"]["parts"]}
+        self.assertNotIn("put back", tags)
+        self.assertIn("moved", tags)
+
+    def test_an_undone_join_names_the_join(self):
+        project = copied()
+        edit(project, *JOIN_6)
+        _, undone = step("undo", project, "--svg")
+        self.assertTrue(undone["data"]["preview"]["words"].startswith("Undone. The join "))
+
+    def test_no_picture_asked_gives_no_preview(self):
+        project = copied()
+        edit(project, *MOVE_A)
+        self.assertIsNone(step("undo", project)[1]["data"]["preview"])
 
 
 if __name__ == "__main__":

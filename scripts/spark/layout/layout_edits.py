@@ -24,7 +24,7 @@ from spark.core.outcomes import PROBLEMS
 from spark.core.result import Finding
 from spark.core.text_guards import printable
 from spark.layout.footprint import TURNS
-from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, JOIN_NOT_IN_PLAN, LAST_WORDS, join_subject, HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN,
+from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, JOIN_NOT_IN_PLAN, LAST_WORDS, REDO_LAST_WORDS, join_subject, HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN,
                                        LAYOUT_RECORD_NEWER, LAYOUT_RECORD_UNREADABLE, PART_NOT_IN_PLAN, PIN_UNKNOWN, label_words)
 from spark.layout.joins import JoinRouter
 from spark.layout.placement import NotHereResult, PartPlacement, Place, check_place, claim_place
@@ -100,10 +100,11 @@ class EditHistory:
         return row, self._with(surface, past + ({"label": row["label"], "state": now},), future[:-1])
 
     def counts(self, surface):
-        """The history block of an answer: `last`, the words of the newest edit that can be undone (None with none), and how many
-        edits `undo` and `redo` hold."""
+        """The history block of an answer: `last`, the words of the newest edit that can be undone (None with none), `redo_last`, the words of
+        the edit a redo brings back (None with none), and how many edits `undo` and `redo` hold."""
         past, future = self.stacks.get(surface, ((), ()))
-        return {"last": printable(LAST_WORDS % label_words(past[-1]["label"])) if past else None, "undo": len(past), "redo": len(future)}
+        return {"last": printable(LAST_WORDS % label_words(past[-1]["label"])) if past else None,
+                "redo_last": printable(REDO_LAST_WORDS % label_words(future[-1]["label"])) if future else None, "undo": len(past), "redo": len(future)}
 
     def to_json(self):
         """The history as the record writes it: {surface: {"past": rows, "future": rows}}, an empty side left out."""

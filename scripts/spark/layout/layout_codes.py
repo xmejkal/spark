@@ -106,8 +106,21 @@ LABEL_PART, LABEL_JOIN = "%s, pin %s, in hole %s, %s", "the join %s %s %s"
 LABEL_IN_HOLES = ("in hole", "in holes")  # P1653; a trail through one pad says `through pad` (P1645)
 LABEL_BACK, LABEL_BACK_JOIN, LABEL_ALL_BACK = "%s put back in spark's place", "the join %s put back in spark's place", "every part and join put back in spark's place"
 LAST_WORDS = "Last kept: %s"
-UNDO_TELL, UNDONE_TELL = "Undo the kept edit on %s: %s.", "I undid the kept edit on %s: %s."
-REDO_TELL, REDONE_TELL = "Redo the edit on %s: %s.", "I redid the edit on %s: %s."
+REDO_LAST_WORDS = "Redo brings back: %s"  # P1629: the redo side's newest row, what a redo brings back
+#: A write's tell says no "I": the caller may be Claude or the person's press in the App (P1629).
+UNDO_TELL, UNDONE_TELL = "Undo the kept edit on %s: %s.", "The kept edit on %s is undone: %s."
+REDO_TELL, REDONE_TELL = "Redo the edit on %s: %s.", "The edit on %s is redone: %s."
+#: The viewer's strip over an undo or a redo that was written (P1629): its word, then a sentence for the person.
+UNDONE_STRIP, REDONE_STRIP = "Undone.", "Redone."
+UNDONE_PART, UNDONE_JOIN, UNDONE_ALL = ("%s, pin %s, is back where it was before.", "The join %s is back where it was before.",
+                                        "The layout is back where it was before.")
+REDONE_SENTENCE = "This move is the layout again."
+#: The finding of an undo or a redo given a `--seen` that is not the fingerprint now: the sentence, its fix and the status lines.
+UNDO_CHANGED = "Not undone. The layout changed since this view, so nothing was changed."
+REDO_CHANGED = "Not redone. The layout changed since this view, so nothing was changed."
+HISTORY_CHANGED_FIX = "Look at the layout as it is now, then press again."
+UNDO_CHANGED_HEADLINE = "nothing is undone: the layout changed since the view you hold"
+REDO_CHANGED_HEADLINE = "nothing is redone: the layout changed since the view you hold"
 #: The why of a dry run's next step (the write), the why of the next after a write, and the status lines of undo-layout-edit and redo-layout-edit.
 UNDO_WHY, REDO_WHY = "undo this kept layout edit in .spark/layout-edits.json", "redo this layout edit in .spark/layout-edits.json"
 UNDO_SHOW_WHY = "draw the layout as the step leaves it: show-layout reads the layout record"

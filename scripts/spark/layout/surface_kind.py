@@ -159,8 +159,8 @@ SCENE_SCHEMA = {
         "view_box": dict(_NUMBERS, type=["array", "null"], minItems=4, maxItems=4),
         "svg": {"type": ["string", "null"]},
         "fingerprint": _STRING,
-        "history": {"type": "object", "required": ["last", "undo", "redo"], "properties": {
-            "last": {"type": ["string", "null"]}, "undo": {"type": "integer"}, "redo": {"type": "integer"}}},
+        "history": {"type": "object", "required": ["last", "redo_last", "undo", "redo"], "properties": {  # redo_last: P1629
+            "last": {"type": ["string", "null"]}, "redo_last": {"type": ["string", "null"]}, "undo": {"type": "integer"}, "redo": {"type": "integer"}}},
     },
 }
 # --- end MVP ---
