@@ -112,7 +112,7 @@ class PerfboardSurfaceKind(SurfaceKind):
         return {**(placement_for.refused if placement_for else {}), **(router.refused if router else {})}
 
     def scene(self, read, plan, all_holes, svg):
-        surface = {"id": read.ref.id, "kind": read.ref.kind, "record": read.ref.record}
+        surface = {"id": read.ref.id, "kind": read.ref.kind, "record": read.ref.record, "title": read.board.title}
         steps = PerfboardSteps(read.board, plan.layout)
         data = self.json_scene.render(surface, plan.layout, steps, steps.put_in(), all_holes)
         if svg:

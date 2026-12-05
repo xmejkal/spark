@@ -23,7 +23,7 @@ from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.layout_codes import LayoutError  # noqa: E402
 from spark.layout.placement import NotHereResult, PartPlacement, Place, PlaceHoles  # noqa: E402
-from spark.perfboard.perfboard_steps import PerfboardSteps, name_pads  # noqa: E402
+from spark.perfboard.perfboard_steps import PerfboardSteps, name_pads, pad_words  # noqa: E402
 from spark.layout.surface import HoleLedger  # noqa: E402
 from spark.perfboard.perfboard_planner import (BODY_GAP_PX, BodiesApart, BodyOnBoard, PerfboardFirstFitPartPlacement,  # noqa: E402
                                                PerfboardPlanner)
@@ -245,6 +245,15 @@ class NamePadsTest(unittest.TestCase):
         self.assertEqual(name_pads(self.pads("a1", "b1", "c1", "e1", "f1", "g1")), "pads a1 to c1 and e1 to g1")
 
 
+class PadWordsTest(unittest.TestCase):
+    """P1539: the turns of a trail are one pad or several, and a list joins with "and" before the last."""
+
+    def test_one_turn_says_pad_and_several_say_pads_with_and_before_the_last(self):
+        self.assertEqual(pad_words(["o12"], 1), "pad o12")
+        self.assertEqual(pad_words(["a11", "d11"], 2), "pads a11 and d11")
+        self.assertEqual(pad_words(["a11", "d11", "f11"], 3), "pads a11, d11 and f11")
+
+
 class TheStepsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -255,7 +264,7 @@ class TheStepsTest(unittest.TestCase):
     def test_step_one_lays_the_perfboard_and_names_it_a_perfboard(self):
         first = self.steps.numbered()[0]
         self.assertEqual(first.number, 1)
-        self.assertEqual(first.words, "Lay the perfboard ProtoBoard Pro - Double Sided (100x75mm) (dfrobot-fit0193) on the bench, "
+        self.assertEqual(first.words, "Lay the perfboard ProtoBoard Pro (100x75mm) on the bench, "
                                       "front face up: rows a to z from the top, columns 1 to 36 from the left.")
 
     def test_then_one_step_per_part_in_placing_order_each_naming_its_pads(self):

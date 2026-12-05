@@ -56,6 +56,11 @@ def owes(record):
             [key for key in CHAIN_FACTS if _absent(key, record.get(key))])
 
 
+def short_name_of(record):
+    """What a person calls a record on the bench: its `short_name`, else its `id` (P1539; the one rule of every step and caption)."""
+    return record.get("short_name") or record.get("id")
+
+
 def _shape_problems(check, record, path, what):
     """A check's problems — or, when the record is too malformed for the check to read, one saying so (§5.4: never a traceback)."""
     try:

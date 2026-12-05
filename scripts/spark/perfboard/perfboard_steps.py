@@ -6,18 +6,18 @@ same way."""
 from spark.breadboard.wiring_steps import NumberedStep
 from spark.layout.hole_runs import fewest_runs
 from spark.layout.joins import BARE_WIRE, JUMPER
+from spark.layout.layout_codes import names_list
 from spark.perfboard import perfboard_codes as words
 
 # --- MVP ---
-def name_list(items):
-    """Words in a list: "7", "7 and 9", "7, 8 and 9"."""
-    items = [str(item) for item in items]
-    return items[0] if len(items) == 1 else words.LIST_JOIN.join(items[:-1]) + words.LIST_LAST + items[-1]
+def listed(items):
+    """Words in a list: "7", "7 and 9", "7, 8 and 9" (the layout's `names_list`, which takes strings)."""
+    return names_list([str(item) for item in items])
 
 
 def name_numbers(numbers):
     """A list of step numbers in words, with its noun: ("step", "7"), ("steps", "7 and 9")."""
-    return (words.STEP_ONE_WORD if len(numbers) == 1 else words.STEPS_WORD), name_list(numbers)
+    return (words.STEP_ONE_WORD if len(numbers) == 1 else words.STEPS_WORD), listed(numbers)
 
 
 def name_pads(holes):
@@ -31,12 +31,12 @@ def name_pads(holes):
             pieces.append(words.PAD_RUN % (run[0].name, run[-1].name))
         else:
             pieces.extend(hole.name for hole in run)
-    if not pieces:
-        return ""
-    if len(holes) == 1:
-        return words.PAD_ONE % pieces[0]
-    listed = pieces[0] if len(pieces) == 1 else words.LIST_JOIN.join(pieces[:-1]) + words.LIST_LAST + pieces[-1]
-    return words.PADS % listed
+    return pad_words(pieces, len(holes)) if pieces else ""
+
+
+def pad_words(pieces, count):
+    """`pieces` (pad names, or runs of them) as one noun phrase for `count` pads (P1539): "pad o12", "pads a11 and d11"."""
+    return (words.PAD_ONE if count == 1 else words.PADS) % listed(pieces)
 
 
 class PerfboardSteps:
@@ -52,7 +52,7 @@ class PerfboardSteps:
 
     def numbered(self):
         last_row = chr(ord("a") + self.surface.rows - 1)
-        steps = [NumberedStep(1, words.STEP_ONE % (self.surface.name, self.surface.record, last_row, self.surface.columns), None)]
+        steps = [NumberedStep(1, words.STEP_ONE % (self.surface.title, last_row, self.surface.columns), None)]
         for number, part in enumerate(self.parts, 2):
             steps.append(NumberedStep(number, words.PART_STEP % (part.id, name_pads(part.holes.values())), None))
         for number, join in enumerate(self.trails, len(self.parts) + 2):
@@ -68,9 +68,9 @@ class PerfboardSteps:
         turns = [here.name for before, here, after in zip(holes, holes[1:], holes[2:])
                  if (here.cell[0] - before.cell[0], here.cell[1] - before.cell[1]) != (after.cell[0] - here.cell[0], after.cell[1] - here.cell[1])]
         text = words.TRAIL_STEP % (holes[0].name, join.ends[0], holes[-1].name, join.ends[-1],
-                                   words.TRAIL_TURNS % ", ".join(turns) if turns else "")
+                                   words.TRAIL_TURNS % pad_words(turns, len(turns)) if turns else "")
         text += words.BARE_WIRE_STEP if join.kind == BARE_WIRE else ""
-        text += words.UNDER_PART_STEP % name_list(join.under) if join.under else ""
+        text += words.UNDER_PART_STEP % listed(join.under) if join.under else ""
         return text + "".join(words.TIGHT_PAD_STEP % (hole.name, self._net_of(beside), beside.name) for hole, beside in join.tight)
 
     def _net_of(self, hole):

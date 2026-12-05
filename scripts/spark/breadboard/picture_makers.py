@@ -393,4 +393,4 @@ def place_drawn(drawn, geometry=None):
 
 
 def _named(record, part):
-    return record.get("short_name") or record.get("id") or part.id
+    return record_kind.short_name_of(record) or part.id

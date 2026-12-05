@@ -141,17 +141,17 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(data["holes"][0], {"name": "a1", "group": "a1", "at": [20.976, 21.732], "taken_by": {"part": "board"}})
 
     def test_the_surface_is_the_one_with_its_record_and_each_part_has_its_step_after_the_perfboard_s(self):
-        self.assertEqual(self.data["surface"], {"id": "perfboard", "kind": "perfboard", "record": RECORD_ID})
+        self.assertEqual(self.data["surface"], {"id": "perfboard", "kind": "perfboard", "record": RECORD_ID, "title": "ProtoBoard Pro (100x75mm)"})
         steps = self.data["steps"]
         self.assertEqual([step["number"] for step in steps], list(range(1, 11)))
         self.assertEqual(steps[0]["words"], (
-            "Lay the perfboard ProtoBoard Pro - Double Sided (100x75mm) (dfrobot-fit0193) on the bench, front face up: "
+            "Lay the perfboard ProtoBoard Pro (100x75mm) on the bench, front face up: "
             "rows a to z from the top, columns 1 to 36 from the left."))
         self.assertEqual(steps[2]["words"], "Put TactileButton on the perfboard, its pins on pads a12, c12, a15 and c15.")
         self.assertEqual([(part["id"], part["step"], {pin["step"] for pin in part["pins"]}) for part in self.data["parts"]],
                          [("board", 2, {2}), ("TactileButton", 3, {3}), ("LedRed5mm", 4, {4}), ("R1", 5, {5})])
         self.assertEqual(steps[5]["words"], "Solder a trail on the back face from pad c12 (TactileButton B) to pad o10 (board GND), "
-                                            "turning at pads o12. Lay a tinned wire under it.")
+                                            "turning at pad o12. Lay a tinned wire under it.")
 
     def test_a_trail_lists_the_tight_pads_it_makes_and_its_step_names_each(self):
         joins = {join["step"]: join for join in self.data["joins"]}
@@ -207,7 +207,7 @@ class TheShowTest(unittest.TestCase):
         project = project_with_a_perfboard({"perfboard-2": SurfaceEdits("perfboard", RECORD_ID, ())})
         code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard-2", "--json"])
         data = json.loads(out)["data"]
-        self.assertEqual((code, data["surface"]), (0, {"id": "perfboard-2", "kind": "perfboard", "record": RECORD_ID}))
+        self.assertEqual((code, data["surface"]), (0, {"id": "perfboard-2", "kind": "perfboard", "record": RECORD_ID, "title": "ProtoBoard Pro (100x75mm)"}))
         self.assertEqual(data["surfaces"], ["breadboard"])
 
 

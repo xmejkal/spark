@@ -216,7 +216,7 @@ Wokwi's box) and a dot on each pin with `data-part` and `data-pin`, each trail d
 The trails (P1501): each point of the circuit is joined by trails along neighbouring pads, one `joins` entry for each connection
 (a point of n ends has n-1), each with `kind`, `holes` from its start pad to the pad it meets, `ends` (the end it starts at and the end
 that owns the pad it meets) and `step`, the step that says it ("Solder a trail on the back face from pad d14 (LED1 A) to pad f21
-(R1 end 1), turning at pads d21."). Every join of a perfboard is on its back face, and the front face draws it faint and dashed, a trail grey and a jumper in its own colour, and the back face draws the join itself. The `kind` is
+(R1 end 1), turning at pad d21."). Every join of a perfboard is on its back face, and the front face draws it faint and dashed, a trail grey and a jumper in its own colour, and the back face draws the join itself. The `kind` is
 `bridge` for a signal trail of up to four pads (both end pads counted), solder only, and `bare-wire` for a longer one and for every
 ground, power or unknown trail: its step adds "Lay a tinned wire under it.". Every pin pad of every part is blocked, the board's unused pins
 included; a trail never takes another net's pad and weighs a pad beside one (P1523). The router tries the points in the
