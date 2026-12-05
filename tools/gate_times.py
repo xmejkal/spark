@@ -25,16 +25,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from spark.records import store  # noqa: E402
+from mutate import _stamp  # noqa: E402  (beside this file) the ledger's own stamp: now, with the zone, in whole seconds
 
 FILE = "gate-times.jsonl"
 #: The whole gate's own line: not a step, so the chart's shares are of it and it is never counted twice.
 WHOLE = "gate"
 BAR_WIDTH = 30
-
-
-def _stamp():
-    """Now, with the machine's zone, in whole seconds (as the mutation ledger's `date`)."""
-    return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 class GateTimes:

@@ -13,7 +13,7 @@
  },
  {
   "file": "tools/check_commit.py",
-  "name": "P1568: the append is out of the finally, so an early return skips it (test_check_commit, the refused row)",
+  "name": "P1568: the finally is an except that no early return reaches, so no steps are kept at all (test_check_commit, the clean gate and the refused row)",
   "find": "    finally:  # a push that stops early still keeps the steps it ran; a write that fails never changes the exit code (P1568)",
   "replace": "    except KeyError:  # a push that stops early still keeps the steps it ran; a write that fails never changes the exit code (P1568)"
  },
