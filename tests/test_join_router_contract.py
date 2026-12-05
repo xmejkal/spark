@@ -19,8 +19,9 @@ from spark.layout.connected import ConnectedGroups  # noqa: E402
 from spark.layout.joins import KINDS, JoinRouter  # noqa: E402
 from spark.layout.layout_edits import EditKeepingJoinRouter, JoinEdit  # noqa: E402
 from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
+from spark.perfboard.kept_trails import PerfboardJoinEditRules  # noqa: E402
 from spark.perfboard.trail_router import JumperFallback, PadLatticeJoinRouter, PointPads  # noqa: E402
-from spark.perfboard.trail_search import BreadthFirstTrailSearch  # noqa: E402
+from spark.perfboard.trail_search import BreadthFirstTrailSearch, WeightedTrailSearch  # noqa: E402
 
 SURFACE = drawing.BreadboardSurface.load_full()
 HOLES = {hole.name: hole for hole in SURFACE.holes}
@@ -99,6 +100,9 @@ PERFBOARD_MEMBERS = [
     ("the pad lattice's breadth first trails with the jumper fallback",
      lambda: PadLatticeJoinRouter(JumperFallback(), search=BreadthFirstTrailSearch()), walled_perfboard_case),
 ]
+PERFBOARD_MEMBERS.append(("join edits (P1552), a trail held through a pad, over the pad lattice's trails",
+                          lambda: EditKeepingJoinRouter(PadLatticeJoinRouter(), [JoinEdit(("A", "B"), ("5.2",))],
+                                                        PerfboardJoinEditRules(WeightedTrailSearch())), perfboard_case))
 MEMBERS = BREADBOARD_MEMBERS + PERFBOARD_MEMBERS
 
 

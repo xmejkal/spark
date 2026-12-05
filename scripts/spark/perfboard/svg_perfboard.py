@@ -22,10 +22,11 @@ from dataclasses import dataclass
 from spark.breadboard import wiring_steps
 from spark.breadboard.board_marks import BoardPalette
 from spark.breadboard.drawing_catalog import MODULE_TYPE
-from spark.breadboard.part_pictures import DATA_PART, DATA_PIN, DATA_STEP, SVG_NAMESPACE
+from spark.breadboard.part_pictures import DATA_ENDS, DATA_PART, DATA_PIN, DATA_STEP, SVG_NAMESPACE
 from spark.breadboard.pixels import round_px
 from spark.breadboard.svg_part import GradientDefinitions, SvgPartPicture, svg_element, svg_tag
 from spark.layout.joins import BRIDGE, JUMPER
+from spark.layout.layout_codes import join_subject
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.perfboard_surface import PX_PER_MM
 
@@ -215,7 +216,7 @@ class SvgPerfboardDiagram:
         dashes = {"stroke-dasharray": " ".join(str(round_px(one * surface.pitch)) for one in self.TRAIL_DASH_PITCHES)} if on_front else {}
         for join in sorted(joins, key=lambda one: one.kind == JUMPER):  # the jumpers last, a stable sort
             name = "jumper" if join.kind == JUMPER else "trail"
-            group_of = svg_element(group, "g", **{"class": name, DATA_STEP: str(join.step), "opacity": opacity})
+            group_of = svg_element(group, "g", **{"class": name, DATA_STEP: str(join.step), DATA_ENDS: join_subject(join.ends), "opacity": opacity})
             if not on_front:
                 self._arc(group_of, surface, join, face) if name == "jumper" else self._solder_trail(group_of, surface, join, face, paint)
                 continue
