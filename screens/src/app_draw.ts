@@ -5,7 +5,10 @@
 import { contextLine } from "./context_sink";
 import type { DragHost } from "./drag_view";
 import { findingWords, isRefusedMove, previewOf, tellOf } from "./envelope";
-import { fingerprintOf, keepOutcome, keepValues } from "./keep";
+import { fingerprintOf, keepValues, writeOutcome } from "./keep";
+import type { WriteOutcome } from "./keep";
+import { blocked, historyOf, historyWords, stepValues } from "./history_line";
+import type { Blocked } from "./history_line";
 import type { Preview } from "./envelope";
 import type { ToolResult } from "./mcp_app_bridge";
 import type { Tracker } from "./revalidator";
@@ -26,6 +29,17 @@ export interface AppDrawerDeps {
   kept?: HTMLElement | null; // the kept-board toggle (P1592); the dev page has none
   keep?: HTMLButtonElement | null; // Keep this move (P1577), in the same row; the dev page has none
   keepNote?: HTMLElement | null; // why Keep cannot run on this preview: the shell's sentence, shown when the preview has no fingerprint
+  history?: HistoryLine | null; // Undo and Redo on a board as it stands (P1629); the dev page has none
+}
+
+// The History line's elements (P1629): its words, the two buttons and the why of each when it cannot run.
+export interface HistoryLine {
+  line: HTMLElement;
+  words: HTMLElement;
+  undo: HTMLButtonElement;
+  redo: HTMLButtonElement;
+  undoWhy: HTMLElement;
+  redoWhy: HTMLElement;
 }
 
 // The call that shows the kept board: the tool input's project and the move's own surface (never a default: a perfboard's preview
@@ -44,6 +58,7 @@ export const keptShown = (envelope: unknown, available: boolean): boolean => ava
 
 const NO_FINDING = "The call failed and gave no finding.";
 const NOT_KEPT = "Nothing was kept and the answer gave no finding.";
+const NOT_STEPPED = "Nothing was changed and the answer gave no finding.";
 
 export class AppDrawer {
   private drawn = false;
@@ -52,7 +67,9 @@ export class AppDrawer {
   private args: Record<string, unknown> = {};
   // the moved board, for the press back; `values` are the call that made the preview (null: the tool input, which may come after the result)
   private held: { envelope: unknown; scene: Scene; preview: Preview | null; values: Record<string, unknown> | null } | null = null;
-  private keeping = false; // a Keep is out: no drag starts, no second press runs
+  private keeping = false; // a write (Keep, Undo, Redo) is out: no drag starts, no second press runs
+  // the History line's board: its surface, the fingerprint a press guards with, the words and why each button cannot run (null: the line is hidden)
+  private step: { surface: string; fingerprint: string | null; words: string | null; blocked: { undo: Blocked; redo: Blocked } } | null = null;
   private keptOn = false;
   private board = ""; // the shell's line of which board shows
   private holes = new Map<string, Promise<Hole[]>>(); // a surface's every hole, asked once (P1637)
@@ -144,60 +161,123 @@ export class AppDrawer {
   // drawing of a refusal or a failure, never a kept move's.
   async keep(): Promise<void> {
     const { keep } = this.d;
-    const runner = this.d.host.runner;
-    if (!keep || !runner || !this.held || this.keeping) return;
+    if (!keep || !this.d.host.runner || !this.held) return;
     const preview = this.held.values ?? this.args;
     if (typeof preview.project !== "string") return; // the host's tool input has not come yet: Keep never sends a call with no project
     const values = keepValues(preview, fingerprintOf(this.held.envelope));
     if (values === null) return;
+    await this.press(keep, "edit-layout", values, NOT_KEPT, (outcome, words, stripWas) => {
+      const strip = this.d.doc.getElementById?.("strip");
+      if (outcome.kind === "refused") keep.hidden = true; // a stale preview cannot be kept
+      if (strip) strip.textContent = stripWas;
+      this.d.refuse(this.d.doc, words);
+    }, false);
+  }
+
+  // Undo's and Redo's press (P1629 #2313): the board's own project, surface and settings, `seen` the fingerprint of the board on screen. The same
+  // press as Keep's. A written step is drawn as a written edit. A refusal (the layout changed since the view) draws the board as it is now, so the
+  // buttons match it, and says Python's words; a run that did not happen says the shell's words and draws nothing.
+  async historyStep(which: "undo" | "redo"): Promise<void> {
+    const h = this.d.history;
+    const runner = this.d.host.runner;
+    const at = this.step;
+    if (!h || !runner || at === null || at.blocked[which] !== null) return;
+    const values = stepValues(this.args.project, at.surface, this.drag().settings(), at.fingerprint);
+    if (values === null) return;
+    await this.press(h[which], `${which}-layout-edit`, values, NOT_STEPPED, async (outcome, words) => {
+      if (outcome.kind !== "refused") return; // nothing ran: the board on screen is the one the person saw
+      const { seen: _seen, ...board } = values;
+      const epoch = this.epoch;
+      const ran = await runner.run("show-layout", board);
+      if (epoch !== this.epoch) return;
+      if (ran.ok && ran.structured.status === "ok") this.draw({ structuredContent: ran.structured });
+      else this.d.refuse(this.d.doc, (ran.ok ? findingWords(ran.structured) : ran.finding) ?? words);
+    }, true);
+  }
+
+  // The one press of a write button (Keep, Undo, Redo): busy words, one run, then Python's answer. `notWritten` shows a refusal or a failure;
+  // `words` is Python's finding or the button's own `data-failed`. A kept or stepped answer is drawn and Claude is told its `tell`. Claude's one
+  // quiet line for a refusal is the button's `data-told-refused` (scene_changed), for a failure its `data-told-failed`, else Python's words.
+  private async press(
+    button: HTMLButtonElement,
+    op: string,
+    values: Record<string, unknown>,
+    none: string,
+    notWritten: (outcome: Exclude<WriteOutcome, { kind: "written" }>, words: string, stripWas: string) => void | Promise<void>,
+    focusFailure: boolean,
+  ): Promise<void> {
+    const runner = this.d.host.runner;
+    if (!runner || this.keeping) return;
     const epoch = ++this.epoch;
     this.keeping = true;
-    const label = keep.textContent;
+    const label = button.textContent;
     const strip = this.d.doc.getElementById?.("strip");
     const stripWas = strip?.textContent ?? "";
-    keep.textContent = keep.dataset.busy ?? label; // the artboard's words while the call runs
-    keep.setAttribute?.("aria-busy", "true");
-    keep.setAttribute?.("aria-disabled", "true"); // not `disabled`: the focus stays on the button while the call runs
-    if (strip && keep.dataset.keeping) strip.textContent = keep.dataset.keeping;
+    button.textContent = button.dataset.busy ?? label; // the artboard's words while the call runs
+    button.setAttribute?.("aria-busy", "true");
+    button.setAttribute?.("aria-disabled", "true"); // not `disabled`: the focus stays on the button while the call runs
+    if (strip && button.dataset.keeping) {
+      strip.textContent = button.dataset.keeping;
+      if (focusFailure) strip.hidden = false; // the History line works on a board with no strip showing
+    }
     try {
-      const outcome = keepOutcome(await runner.run("edit-layout", values));
-      if (outcome.kind === "kept") {
+      const outcome = writeOutcome(await runner.run(op, values));
+      if (outcome.kind === "written") {
         this.draw({ structuredContent: outcome.envelope });
-        this.say(strip, "kept", null); // the written preview's own words stay; the strip takes the teal and the focus
+        this.say(strip, "kept", null, true); // the written step's own words stay; the strip takes the teal and the focus
         const told = tellOf(outcome.envelope);
         if (told !== null) this.d.host.sink?.tell(told);
       } else if (epoch === this.epoch) {
-        if (outcome.kind === "refused") keep.hidden = true; // a stale preview cannot be kept
-        const words = outcome.words ?? (outcome.kind === "refused" ? NOT_KEPT : keep.dataset.failed ?? NOT_KEPT);
-        if (strip) strip.textContent = stripWas;
-        this.d.refuse(this.d.doc, words);
-        this.say(strip, outcome.kind, words); // the strip says the same, never "Preview: nothing is kept yet."
+        const words = outcome.words ?? (outcome.kind === "refused" ? none : button.dataset.failed ?? none);
+        await notWritten(outcome, words, stripWas);
+        this.say(strip, outcome.kind, words, outcome.kind !== "failed" || focusFailure); // the strip says the same, never "Preview: nothing is kept yet."
         // Claude's one quiet line: the shell's own for scene_changed and for a call the host refused, else spark's finding
-        const line = outcome.kind === "refused" && outcome.code === "scene_changed" ? keep.dataset.toldRefused : outcome.words ?? (outcome.kind === "failed" ? keep.dataset.toldFailed : null);
+        const line = outcome.kind === "refused" && outcome.code === "scene_changed" ? button.dataset.toldRefused : outcome.words ?? (outcome.kind === "failed" ? button.dataset.toldFailed : null);
         if (line) this.d.host.sink?.tell(line);
       }
     } catch (e) {
       if (epoch === this.epoch) this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
     } finally {
       this.keeping = false;
-      keep.textContent = label;
-      keep.removeAttribute?.("aria-busy");
-      keep.removeAttribute?.("aria-disabled");
+      button.textContent = label;
+      button.removeAttribute?.("aria-busy");
+      button.removeAttribute?.("aria-disabled");
+      this.paintHistory();
     }
     this.d.afterDraw();
   }
 
-  // The strip's state (the artboard's colours, by `data-state` in viewer.css) and, with `words`, its text. Kept moves the focus to the strip.
-  private say(strip: HTMLElement | null | undefined, state: "kept" | "refused" | "failed", words: string | null): void {
+  // The strip's state (the artboard's colours, by `data-state` in viewer.css) and, with `words`, its text. `focus` moves the focus to the strip: Keep's
+  // failure leaves it on the button, which is still there to press again.
+  private say(strip: HTMLElement | null | undefined, state: "kept" | "refused" | "failed", words: string | null, focus: boolean): void {
     if (!strip) return;
     strip.dataset.state = state;
     if (words !== null) {
       strip.textContent = words;
       strip.hidden = false;
     }
-    if (state !== "failed") { // Keep is gone (kept or refused): the focus goes to the strip, not the page top; on a failure the button keeps it
+    if (focus) {
       strip.tabIndex = -1;
       strip.focus?.();
+    }
+  }
+
+  // The History line as `this.step` says: shown with its words, each button dashed and `aria-disabled` with its why while it cannot run or a write is out.
+  private paintHistory(): void {
+    const h = this.d.history;
+    if (!h) return;
+    const at = this.step;
+    h.line.hidden = at === null;
+    if (at === null) return;
+    h.words.textContent = at.words ?? h.words.dataset.nothing ?? "";
+    for (const which of ["undo", "redo"] as const) {
+      const button = h[which];
+      const why = h[`${which}Why`];
+      const reason = at.blocked[which];
+      if (reason !== null || this.keeping) button.setAttribute?.("aria-disabled", "true");
+      else button.removeAttribute?.("aria-disabled");
+      why.hidden = reason === null;
+      why.textContent = reason === null ? "" : why.dataset[reason] ?? "";
     }
   }
 
@@ -208,6 +288,7 @@ export class AppDrawer {
     this.keptOn = false;
     this.board = "";
     this.held = null;
+    this.step = null;
     const envelope = result.structuredContent;
     const kept = this.d.kept;
     const stripNow = this.d.doc.getElementById?.("strip");
@@ -238,10 +319,17 @@ export class AppDrawer {
           if (this.d.keepNote) this.d.keepNote.hidden = provable;
         }
         if (isObject(envelope) && envelope.op === "show-layout") this.d.revalidator.track(scene.fingerprint);
+        // the History line shows on a board as it stands, never on a preview that nobody has kept (there Keep is the action, and an undo would stale it)
+        const history = historyOf(envelope);
+        if (history !== null && !!this.d.host.runner?.available() && preview?.written !== false) {
+          const fingerprint = fingerprintOf(envelope);
+          this.step = { surface: scene.surface.id, fingerprint, words: historyWords(history), blocked: { undo: blocked(history.undo, fingerprint), redo: blocked(history.redo, fingerprint) } };
+        }
       }
     } catch (e) {
       this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
     }
+    this.paintHistory();
     this.d.afterDraw();
   }
 

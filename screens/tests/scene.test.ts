@@ -162,7 +162,7 @@ describe("the fingerprint and the history (P1579)", () => {
     const scene = readScene(d);
     expect(scene.fingerprint).toMatch(/^[0-9a-f]{64}$/);
     expect(scene.fingerprint).toBe(d.fingerprint);
-    expect(scene.history).toEqual({ last: null, undo: 0, redo: 0 });
+    expect(scene.history).toEqual({ last: null, redo_last: null, undo: 0, redo: 0 });
   });
   test("a scene with neither (an edit-layout preview's) reads them as null", () => {
     const { fingerprint, history, ...d } = answer("button-light-xiao").data;
@@ -174,6 +174,7 @@ describe("the fingerprint and the history (P1579)", () => {
     expect(() => readScene({ ...d, fingerprint: 7 })).toThrow("fingerprint");
     expect(() => readScene({ ...d, history: { last: null, undo: "0", redo: 0 } })).toThrow("history");
     expect(() => readScene({ ...d, history: { last: 3, undo: 0, redo: 0 } })).toThrow("history");
+    expect(() => readScene({ ...d, history: { last: null, undo: 0, redo: 0 } })).toThrow("history"); // P1629: Python always sends redo_last
   });
 });
 
