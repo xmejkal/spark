@@ -84,22 +84,32 @@ test("a drop's own values are what Keep resends, not the tool input's", async ()
 
 test("a scene_changed refusal shows Python's words, hides Keep and tells Claude the shell's refused line", async () => {
   const runner = new FakeOperationRunner({ "edit-layout": { ok: true, structured: STALE, text: "" } });
-  const { d, told, refusals, keep } = drawer(runner);
+  const { d, told, refusals, keep, strip } = drawer(runner);
   d.draw({ structuredContent: PREVIEW });
   await d.keep();
-  expect([refusals, told.at(-1), keep.hidden, keep.textContent]).toEqual([["S. F."], "TOLD-R", true, "Keep this move"]);
+  // P1621: the words show in the strip once, never also in #words (no refuse call), and the strip says it is a refusal
+  expect([refusals, told.at(-1), keep.hidden, keep.textContent, strip.textContent, strip.dataset.state, strip.hidden]).toEqual([[], "TOLD-R", true, "Keep this move", "S. F.", "refused", false]);
 });
 
 test("a failed run with a finding shows and tells it, and Keep stays; with none it shows the shell's words and tells the shell's failed line", async () => {
   const runner = new FakeOperationRunner({ "edit-layout": { ok: false, refused: false, finding: "Could not." } });
-  const { d, told, refusals, keep } = drawer(runner);
+  const { d, told, refusals, keep, strip } = drawer(runner);
   d.draw({ structuredContent: PREVIEW });
   await d.keep();
-  expect([refusals, told.at(-1), keep.hidden]).toEqual([["Could not."], "Could not.", false]);
+  expect([refusals, told.at(-1), keep.hidden, strip.textContent, strip.dataset.state]).toEqual([[], "Could not.", false, "Could not.", "failed"]);
   const two = drawer(new FakeOperationRunner());
   two.d.draw({ structuredContent: PREVIEW });
   await two.d.keep();
-  expect([two.refusals, two.told.filter((t) => t !== ""), two.keep.hidden]).toEqual([["SHELL"], ["TOLD-F"], false]);
+  expect([two.refusals, two.told.filter((t) => t !== ""), two.keep.hidden, two.strip.textContent, two.strip.dataset.state]).toEqual([[], ["TOLD-F"], false, "SHELL", "failed"]);
+});
+
+test("a run that throws shows its message in the strip as a failure, never through refuse (P1621)", async () => {
+  const runner = new FakeOperationRunner();
+  runner.run = () => Promise.reject(new Error("The bridge broke."));
+  const { d, refusals, strip } = drawer(runner);
+  d.draw({ structuredContent: PREVIEW });
+  await d.keep();
+  expect([refusals, strip.textContent, strip.dataset.state]).toEqual([[], "The bridge broke.", "failed"]);
 });
 
 test("a second press while the run is out runs nothing, and the drag is busy until it ends", async () => {

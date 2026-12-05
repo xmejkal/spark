@@ -63,3 +63,17 @@ test("no title hides the h1", () => {
   const { h1 } = titled(null);
   expect([h1.textContent, h1.hidden]).toEqual(["", true]);
 });
+
+// P1621: a refusal stops the old walk: Back and Next are disabled and the arrows do nothing, so no next step's words are drawn over the refusal.
+test("a refusal disables Back and Next, drops the arrow keys and moves the focus from a disabled Next to the words", () => {
+  const words = { style: { height: "" }, textContent: "", classList: { add: () => {} }, tabIndex: 0, focused: 0, focus() { this.focused++; } };
+  const back = { disabled: false };
+  const next = { disabled: false };
+  const els: Record<string, unknown> = { words, faces: { hidden: false }, back, next };
+  const doc = { getElementById: (id: string) => els[id] ?? null, onkeydown: () => {}, activeElement: next } as unknown as Document;
+  refuse(doc, "The hole is taken.");
+  expect([back.disabled, next.disabled, doc.onkeydown, words.focused]).toEqual([true, true, null, 1]);
+  const bare = { getElementById: (id: string) => (id === "words" ? words : id === "faces" ? { hidden: false } : null), onkeydown: () => {} } as unknown as Document;
+  refuse(bare, "No back or next in this shell."); // a shell or a test with neither throws nothing
+  expect(bare.onkeydown).toBeNull();
+});

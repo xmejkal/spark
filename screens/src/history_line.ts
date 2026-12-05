@@ -21,11 +21,12 @@ export function historyWords(history: History): string | null {
   return words.length === 0 ? null : words.join(" · ");
 }
 
-export type Blocked = "none" | "proof" | null; // why a button cannot run, as the key of the shell's data-*; null: it can
+export type Blocked = "none" | "proof" | "listing" | null; // why a button cannot run, as the key of the shell's data-*; null: it can
 
-// A button runs only with an edit to step (`count`) and a fingerprint to guard the press (an answer over a finding carries none).
-export function blocked(count: number, fingerprint: string | null): Blocked {
-  return count === 0 ? "none" : fingerprint === null ? "proof" : null;
+// A button runs only with an edit to step (`count`) and a fingerprint to guard the press (an answer over a finding carries none). A `listing`
+// view (every hole) is no board that a press plans, so it has its own reason (P1621).
+export function blocked(count: number, fingerprint: string | null, listing = false): Blocked {
+  return count === 0 ? "none" : listing ? "listing" : fingerprint === null ? "proof" : null;
 }
 
 // The values of a press: the board's own project, surface and settings, and `seen` the fingerprint of the board on screen. Null with none of them.

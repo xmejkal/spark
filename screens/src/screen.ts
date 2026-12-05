@@ -228,6 +228,17 @@ export function refuse(doc: Document, text: string): void {
   // no old move's strip over a refusal, but the unkept picture stays with its label and strip (the step line says Preview, P1595)
   if (strip && !doc.getElementById("step")?.textContent?.startsWith(UNKEPT_LABEL)) strip.hidden = true;
   byId(doc, "faces").hidden = true; // the old picture, if any, has no control over it
+  // P1621: the old walk stops, so Back, Next and the arrows draw no step's words over the refusal; a new answer's open() wires them again.
+  // The pick and the keyboard drag stay (drag_view.ts, picker.ts own their keys). The focus leaves a Next that is disabled for the words.
+  for (const id of ["back", "next"]) {
+    const button = doc.getElementById(id) as HTMLButtonElement | null;
+    if (button) button.disabled = true;
+    if (button && doc.activeElement === button) {
+      words.tabIndex = -1;
+      words.focus?.();
+    }
+  }
+  doc.onkeydown = null;
   // the old pick has no readout or buttons over a refusal (a shell that holds none has nothing to clear)
   const bar = doc.getElementById("pickbar");
   if (bar) bar.hidden = true;

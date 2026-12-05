@@ -168,12 +168,9 @@ export class AppDrawer {
     if (typeof preview.project !== "string") return; // the host's tool input has not come yet: Keep never sends a call with no project
     const values = keepValues(preview, fingerprintOf(this.held.envelope));
     if (values === null) return;
-    await this.press(keep, "edit-layout", values, NOT_KEPT, (outcome, words, stripWas) => {
-      const strip = this.d.doc.getElementById?.("strip");
+    await this.press(keep, "edit-layout", values, NOT_KEPT, (outcome) => {
       if (outcome.kind === "refused") keep.hidden = true; // a stale preview cannot be kept
-      if (strip) strip.textContent = stripWas;
-      this.d.refuse(this.d.doc, words);
-    }, false);
+    }, false); // the words show in the strip only (P1621): the picture, its faces and its walk stay, the preview is still true
   }
 
   // Undo's and Redo's press (P1629 #2313): the board's own project, surface and settings, `seen` the fingerprint of the board on screen. The same
@@ -186,14 +183,14 @@ export class AppDrawer {
     if (!h || !runner || at === null || at.blocked[which] !== null) return;
     const values = stepValues(this.args.project, at.surface, this.drag().settings(), at.fingerprint);
     if (values === null) return;
-    await this.press(h[which], `${which}-layout-edit`, values, NOT_STEPPED, async (outcome, words) => {
+    await this.press(h[which], `${which}-layout-edit`, values, NOT_STEPPED, async (outcome, words): Promise<string | void> => {
       if (outcome.kind !== "refused") return; // nothing ran: the board on screen is the one the person saw
       const { seen: _seen, ...board } = values;
       const epoch = this.epoch;
       const ran = await runner.run("show-layout", board);
       if (epoch !== this.epoch) return;
       if (ran.ok && ran.structured.status === "ok") this.draw({ structuredContent: ran.structured }, true); // revalidated: stays on the step the person is at
-      else this.d.refuse(this.d.doc, (ran.ok ? findingWords(ran.structured) : ran.finding) ?? words);
+      else return (ran.ok ? findingWords(ran.structured) : ran.finding) ?? words; // the strip says why the board could not be read again
     }, true);
   }
 
@@ -205,7 +202,7 @@ export class AppDrawer {
     op: string,
     values: Record<string, unknown>,
     none: string,
-    notWritten: (outcome: Exclude<WriteOutcome, { kind: "written" }>, words: string, stripWas: string) => void | Promise<void>,
+    notWritten: (outcome: Exclude<WriteOutcome, { kind: "written" }>, words: string) => string | void | Promise<string | void>,
     focusFailure: boolean,
   ): Promise<void> {
     const runner = this.d.host.runner;
@@ -214,7 +211,6 @@ export class AppDrawer {
     this.keeping = true;
     const label = button.textContent;
     const strip = this.d.doc.getElementById?.("strip");
-    const stripWas = strip?.textContent ?? "";
     button.textContent = button.dataset.busy ?? label; // the artboard's words while the call runs
     button.setAttribute?.("aria-busy", "true");
     button.setAttribute?.("aria-disabled", "true"); // not `disabled`: the focus stays on the button while the call runs
@@ -231,14 +227,18 @@ export class AppDrawer {
         if (told !== null) this.d.host.sink?.tell(told);
       } else if (epoch === this.epoch) {
         const words = outcome.words ?? (outcome.kind === "refused" ? none : button.dataset.failed ?? none);
-        await notWritten(outcome, words, stripWas);
-        this.say(strip, outcome.kind, words, outcome.kind !== "failed"); // a failure leaves the focus on the button, so a retry works at once // the strip says the same, never "Preview: nothing is kept yet."
+        const said = await notWritten(outcome, words); // a callback may give other words for the strip
+        this.say(strip, outcome.kind, said ?? words, outcome.kind !== "failed"); // a failure leaves the focus on the button, so a retry works at once // the strip says the same, never "Preview: nothing is kept yet."
         // Claude's one quiet line: the shell's own for scene_changed and for a call the host refused, else spark's finding
         const line = outcome.kind === "refused" && outcome.code === "scene_changed" ? button.dataset.toldRefused : outcome.words ?? (outcome.kind === "failed" ? button.dataset.toldFailed : null);
         if (line) this.d.host.sink?.tell(line);
       }
     } catch (e) {
-      if (epoch === this.epoch) this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
+      if (epoch === this.epoch) {
+        const words = e instanceof Error ? e.message : String(e);
+        if (strip) this.say(strip, "failed", words, false);
+        else this.d.refuse(this.d.doc, words); // a shell with no strip has no Keep: the words go where a refusal's go
+      }
     } finally {
       this.keeping = false;
       button.textContent = label;
@@ -294,6 +294,10 @@ export class AppDrawer {
     const envelope = result.structuredContent;
     const kept = this.d.kept;
     const stripNow = this.d.doc.getElementById?.("strip");
+    // P1579's re-check redraws the board it already shows (`revalidated`): a refusal in the strip and the focus on it survive that
+    const said = revalidated && stripNow && ["refused", "failed"].includes(stripNow.dataset.state ?? "")
+      ? { words: stripNow.textContent ?? "", state: stripNow.dataset.state as "refused" | "failed", focus: stripNow.ownerDocument?.activeElement === stripNow }
+      : null;
     if (stripNow) stripNow.dataset.state = ""; // a new answer: the strip is amber again unless it shows a kept move (below)
     if (kept) {
       kept.setAttribute("aria-pressed", "false");
@@ -326,13 +330,15 @@ export class AppDrawer {
         const dry = isObject(envelope) && isObject(envelope.data) && envelope.data.written === false; // a dry run of an undo is not a board as it stands
         if (history !== null && !dry && !!this.d.host.runner?.available() && preview?.written !== false) {
           // a proof view (every hole) is another view than the press plans: nothing proves the layout is the same, so the line says so
-          const fingerprint = this.args.holes === "all" ? null : fingerprintOf(envelope);
-          this.step = { surface: scene.surface.id, fingerprint, words: historyWords(history), blocked: { undo: blocked(history.undo, fingerprint), redo: blocked(history.redo, fingerprint) } };
+          const listing = this.args.holes === "all";
+          const fingerprint = listing ? null : fingerprintOf(envelope);
+          this.step = { surface: scene.surface.id, fingerprint, words: historyWords(history), blocked: { undo: blocked(history.undo, fingerprint, listing), redo: blocked(history.redo, fingerprint, listing) } };
         }
       }
     } catch (e) {
       this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
     }
+    if (said) this.say(stripNow, said.state, said.words, said.focus);
     this.paintHistory();
     this.d.afterDraw();
   }

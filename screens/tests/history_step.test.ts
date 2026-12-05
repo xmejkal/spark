@@ -27,7 +27,7 @@ const PREVIEW = { ...MOVE, data: { ...MOVE.data, fingerprint: FP, history: HISTO
 test("historyOf reads the block of any answer, historyWords joins what Python wrote, and blocked says why a button cannot run", () => {
   expect([historyOf(SHOW), historyOf(UNDONE)?.redo_last, historyOf({ data: { history: { last: null, undo: 0, redo: 0 } } }), historyOf(null)]).toEqual([HISTORY, "Redo brings back: LedRed5mm", null, null]);
   expect([historyWords(HISTORY), historyWords({ last: "A", redo_last: "B", undo: 1, redo: 1 }), historyWords({ last: null, redo_last: null, undo: 0, redo: 0 })]).toEqual([HISTORY.last, "A · B", null]);
-  expect([blocked(0, FP), blocked(2, null), blocked(2, FP)]).toEqual(["none", "proof", null]);
+  expect([blocked(0, FP), blocked(2, null), blocked(2, FP), blocked(2, null, true), blocked(0, null, true)]).toEqual(["none", "proof", null, "listing", "none"]);
 });
 
 test("stepValues is the board's project, surface and settings with seen, and null with no project or no fingerprint", () => {
@@ -63,8 +63,8 @@ function drawer(runner: FakeOperationRunner) {
     words: { textContent: "", dataset: { nothing: "NOTHING" } },
     undo: Object.assign(els(), { textContent: "Undo", dataset: { busy: "Undoing…", keeping: "Undoing…", failed: "SHELL-U", toldRefused: "TOLD-R", toldFailed: "TOLD-F" } }),
     redo: Object.assign(els(), { textContent: "Redo", dataset: { busy: "Redoing…", keeping: "Redoing…", failed: "SHELL-R", toldRefused: "TOLD-R2", toldFailed: "TOLD-F2" } }),
-    undoWhy: { hidden: true, textContent: "", dataset: { none: "NO-UNDO", proof: "NO-PROOF" } },
-    redoWhy: { hidden: true, textContent: "", dataset: { none: "NO-REDO", proof: "NO-PROOF" } },
+    undoWhy: { hidden: true, textContent: "", dataset: { none: "NO-UNDO", proof: "NO-PROOF", listing: "NO-LISTING" } },
+    redoWhy: { hidden: true, textContent: "", dataset: { none: "NO-REDO", proof: "NO-PROOF", listing: "NO-LISTING" } },
   };
   const strip: any = { hidden: true, textContent: "", dataset: {} as Record<string, string>, tabIndex: 0, focused: 0, focus() { this.focused++; } };
   const d = new AppDrawer({
@@ -139,12 +139,36 @@ test("a refusal re-reads the board with the same values and no seen, draws it, t
   expect([opens, strip.textContent, strip.dataset.state, strip.hidden, strip.focused, refusals, told.at(-1)]).toEqual([["board", "board"], "Not undone. Look again.", "refused", false, 1, [], "TOLD-R"]);
 });
 
-test("a refusal whose re-read fails shows the finding through refuse", async () => {
+test("a refusal whose re-read fails shows the finding in the strip, never through refuse (P1621: refuse stops the walk)", async () => {
   const runner = new FakeOperationRunner({ "undo-layout-edit": ok(STALE), "show-layout": { ok: false, refused: false, finding: "Could not read." } });
-  const { d, refusals } = drawer(runner);
+  const { d, refusals, strip } = drawer(runner);
   d.draw({ structuredContent: SHOW });
   await d.historyStep("undo");
-  expect(refusals).toEqual(["Could not read."]);
+  expect([refusals, strip.textContent, strip.dataset.state]).toEqual([[], "Could not read.", "refused"]);
+});
+
+test("P1621: a redraw after a refusal (P1579's re-check) keeps the strip's words, its state and the focus", async () => {
+  const runner = new FakeOperationRunner({ "undo-layout-edit": ok(STALE), "show-layout": ok(SHOW) });
+  const { d, strip } = drawer(runner);
+  d.draw({ structuredContent: SHOW });
+  await d.historyStep("undo");
+  const focused = strip.focused;
+  strip.ownerDocument = { activeElement: strip }; // the focus is on the strip
+  strip.hidden = true; // open() hides the strip on a redraw
+  d.draw({ structuredContent: SHOW }, true);
+  expect([strip.textContent, strip.dataset.state, strip.hidden, strip.focused - focused]).toEqual(["Not undone. Look again.", "refused", false, 1]);
+  d.draw({ structuredContent: SHOW }); // a new answer from Claude or a drag clears it
+  expect(strip.dataset.state).toBe("");
+});
+
+test("P1621: a proof view (every hole) gives its own why, not the finding's", () => {
+  const one = drawer(new FakeOperationRunner());
+  one.d.use({ project: "/p", holes: "all" });
+  one.d.draw({ structuredContent: SHOW });
+  expect([one.history.undoWhy.textContent, one.history.undoWhy.hidden]).toEqual(["NO-LISTING", false]);
+  const two = drawer(new FakeOperationRunner());
+  two.d.draw({ structuredContent: { ...SHOW, data: { ...SHOW.data, fingerprint: null } } });
+  expect(two.history.undoWhy.textContent).toBe("NO-PROOF");
 });
 
 test("a failed run shows the shell's words and tells the shell's failed line, and does not re-read the board", async () => {
@@ -206,7 +230,7 @@ test("a press sends every kind setting of the tool input, and a proof view (ever
   const proof = drawer(new FakeOperationRunner());
   proof.d.use({ project: "/p", holes: "all" });
   proof.d.draw({ structuredContent: SHOW });
-  expect([proof.history.undo.attrs["aria-disabled"], proof.history.undoWhy.textContent]).toEqual(["true", "NO-PROOF"]);
+  expect([proof.history.undo.attrs["aria-disabled"], proof.history.undoWhy.textContent]).toEqual(["true", "NO-LISTING"]);
   expect(history.line.hidden).toBe(false);
 });
 
