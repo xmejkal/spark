@@ -26,7 +26,7 @@ import xml.etree.ElementTree as ElementTree
 
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 #: The plain shapes: the only elements a picture that stands in a page may hold (P949). None runs a script, loads a
-#: file or holds a style; the pictograms use svg, g, path, rect and circle.
+#: file or holds a style; spark's own drawings use svg, g, path, rect and circle.
 PLAIN_SHAPES = ("svg", "g", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan", "title")
 #: The breadboard's keys, as data attributes (never an `id`): a jumper's group holds its step, and a part's body
 #: group, caption, pad labels and pin dots each hold the part's id, so a player finds each (P949, P1404). A pin dot's pad
@@ -35,7 +35,7 @@ DATA_STEP, DATA_PART, DATA_PAD = "data-step", "data-part", "data-pad"
 #: A pin dot's fourth key (P1464): the pin it marks, as `parts[].pins[].pin` of the scene, so a player shows it from its pin's step.
 DATA_PIN = "data-pin"
 #: The only attributes such a picture may hold, by lowercase name: the geometry and the presentation that spark's
-#: breadboard and its pictograms draw with, and the breadboard's keys. No `style`, no `href`, no handler.
+#: breadboard and its drawings use, and the breadboard's keys. No `style`, no `href`, no handler.
 PLAIN_ATTRIBUTES = ("x", "y", "width", "height", "viewbox", "cx", "cy", "r", "rx", "ry", "d", "points", "x1", "y1", "x2",
                     "y2", "transform", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
                     "stroke-dasharray", "opacity", "fill-opacity", "stroke-opacity", "paint-order", "font-size",
@@ -89,7 +89,7 @@ def drawn_id(markup, own_id):
     return "picture-%s-%s" % (hashlib.sha256(markup.encode("utf-8")).hexdigest()[:12], own_id)
 
 #: Value: one part's picture: its inner SVG markup, its viewBox as (x, y, width, height), the credit a drawing prints
-#: for it ("" for spark's own pictograms), the note the drawing adds under it ("" for none, P946) and its `pins`, {pin: (x, y)}
+#: for it ("" for a drawing with no credit), the note the drawing adds under it ("" for none, P946) and its `pins`, {pin: (x, y)}
 #: in the viewBox's units (mm), keyed by the names of the part's holes, None for a picture with no pins (P1450 L1).
 Picture = collections.namedtuple("Picture", "markup view_box credit note pins made_by likeness", defaults=("", None, None, None))
 
@@ -119,7 +119,7 @@ class PartPictures:
 
 def read_picture(text):
     """Picture from one SVG's text: its root's children as markup, less its first `<title>`, which is its credit, and its
-    viewBox. A pictogram and a kept picture (`picture_makers`) are read alike."""
+    viewBox. A kept picture and a maker's drawing (`picture_makers`) are read alike."""
     root = ElementTree.fromstring(text)
     view_box = tuple(float(number) for number in re.split(r"[\s,]+", root.get("viewBox").strip()))
     ElementTree.register_namespace("", SVG_NAMESPACE)
