@@ -97,6 +97,7 @@ interface Kit<G> {
   hint: string; // the picture's things that say, when the drag is not on, where to go to move them
   pickUp?(): G | null; // the part the picker holds, as a grab: the keyboard path starts from it
   tab: boolean; // the board is one tab stop while the drag is on (a breadboard's parts are the picker's)
+  captureOnDown: boolean; // the pointer is captured at the press (a perfboard's trail), not at the first move (a breadboard's part: a click must reach the picker)
   reach: boolean; // a drop takes the nearest hole within the mouse's reach, where half a pitch is less than that in px
 }
 
@@ -124,9 +125,16 @@ function perfboardKit(w: DragWire): Kit<Trail> | null {
     },
     hint: "g.trail[data-ends]",
     tab: true,
+    captureOnDown: true,
     reach: false,
   };
 }
+
+// The mouse's reach in the picture's units, from the picture's px per unit.
+export const mouseReach = (pxPerUnit: number): number => MOUSE_REACH_PX / (pxPerUnit || 1);
+
+// A part's own transform with a translate put in front of it, so the turn it has is kept.
+export const lift = (own: string | null, dx: number, dy: number): string => `translate(${dx} ${dy})${own ? ` ${own}` : ""}`;
 
 // A breadboard: the scene's holes (every one once the host has fetched them), a part held by a pin or a jumper by an end. A held part is the
 // picture's own elements moved with a translate put in front of their own transform (so a turn is kept) and put back after; a held jumper is dimmed.
@@ -163,7 +171,7 @@ function breadboardKit(w: DragWire): Kit<Grab> | null {
       for (const el of w.mounted.parts.get(g.part) ?? []) {
         const own = el.getAttribute("transform");
         lifted.set(el, own);
-        el.setAttribute("transform", `translate(${dx} ${dy})${own ? ` ${own}` : ""}`);
+        el.setAttribute("transform", lift(own, dx, dy));
       }
     },
     hint: "[data-pin], g.wire",
@@ -172,6 +180,7 @@ function breadboardKit(w: DragWire): Kit<Grab> | null {
       return id === null ? null : mover.ofPart(id);
     },
     tab: false,
+    captureOnDown: false,
     reach: true,
   };
 }
@@ -221,7 +230,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
   const toPicture = (e: { clientX: number; clientY: number }): Pt | null => {
     const ctm = svg.getScreenCTM();
     if (!ctm) return null;
-    if (kit.reach) snap.reach = MOUSE_REACH_PX / (ctm.a || 1);
+    if (kit.reach) snap.reach = mouseReach(ctm.a);
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
     return [p.x, p.y];
   };
@@ -292,6 +301,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
       e.preventDefault();
     } else if (session.state === "idle" && ((pressed = at), session.down(...at, reachOf(e)))) {
       if (!sheet.hasAttribute("tabindex")) sheet.tabIndex = -1; // a breadboard's sheet is no tab stop, but it takes the focus for Esc and the arrows
+      if (kit.captureOnDown && e.pointerType !== "touch") svg.setPointerCapture(e.pointerId);
       sheet.focus({ preventScroll: true }); // Escape and the arrows reach the sheet's keys; preventDefault below would not move the focus
       e.preventDefault();
     }

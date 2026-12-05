@@ -58,5 +58,29 @@
   "name": "P1637: a drop takes only a hole within half a pitch, never the mouse's reach (breadboard_drag.test, the reach test)",
   "find": "Math.max(this.pitch / 2, this.reach)",
   "replace": "this.pitch / 2"
+ },
+ {
+  "file": "screens/src/drag_view.ts",
+  "name": "P1637: a held part's translate replaces its own transform, so its turn is lost (drag_marks.test, the lift test)",
+  "find": "`translate(${dx} ${dy})${own ? ` ${own}` : \"\"}`",
+  "replace": "`translate(${dx} ${dy})`"
+ },
+ {
+  "file": "screens/src/drag_view.ts",
+  "name": "P1637: the mouse's reach is not scaled to the picture's units (drag_marks.test, the reach test)",
+  "find": "MOUSE_REACH_PX / (pxPerUnit || 1);",
+  "replace": "MOUSE_REACH_PX;"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: a run that could not run tells Claude the shell's failed label (breadboard_drag.test, the failed-run test)",
+  "find": "if (finding !== null) this.d.told?.(finding);",
+  "replace": "this.d.told?.(this.words);"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1637: the rest hint joins no enter label (breadboard_drag.test, the rest hint test)",
+  "find": "[shell.grab, shell.enter]",
+  "replace": "[shell.grab]"
  }
 ]

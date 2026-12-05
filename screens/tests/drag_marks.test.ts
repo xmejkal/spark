@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dragMarks, INK, RING_RED, TEAL } from "../src/drag_view";
+import { dragMarks, INK, lift, mouseReach, RING_RED, TEAL } from "../src/drag_view";
 import { asNode } from "../src/preview_marks";
 import { unsafeIn } from "../src/viewer";
 
@@ -37,4 +37,14 @@ describe("dragMarks", () => {
     expect(all.length).toBeGreaterThan(4);
     for (const m of all) expect(unsafeIn(asNode(m))).toBe(false);
   });
+});
+
+test("P1637: a held part's translate goes in front of its own transform, and a part with none gets the translate alone", () => {
+  expect(lift("translate(126 90.4) rotate(90 14 13)", 3, -4)).toBe("translate(3 -4) translate(126 90.4) rotate(90 14 13)");
+  expect(lift(null, 3, -4)).toBe("translate(3 -4)");
+});
+
+test("P1637: the mouse reaches 12 px: 8.5 units on a board drawn at 1.414 px a unit, and a drop takes the hole within it where half a pitch is 4.8", () => {
+  expect(mouseReach(1.4137)).toBeCloseTo(8.49, 1);
+  expect(mouseReach(0)).toBe(12);
 });
