@@ -61,7 +61,7 @@ sys.path.append(str(ROOT / "tests"))  # after the rest: only suite_runs is wante
 
 sys.path.append(str(ROOT / "servers" / "mcp"))  # spark_mcp.venv, the one owner of the MCP venv's path, which needs no `mcp` package
 from spark_mcp import venv  # noqa: E402
-from spark.records import store  # noqa: E402  (before suite_runs, which loads unittest: under it store.py swaps SPARK_HOME for a scratch store, P1568)
+from spark.records import store  # noqa: E402  (P1568) venv imported it above, before suite_runs loads unittest: under unittest store.py swaps SPARK_HOME for a scratch store
 import gate_times  # noqa: E402  (beside this file, P1568)
 from spark.core.outcomes import EXIT_FOR, EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, status_of  # noqa: E402
 from suite_runs import GATE_ARCHIVE, GATE_TREE, SLOW_PREFIX  # noqa: E402

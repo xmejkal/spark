@@ -20,9 +20,9 @@
  },
  {
   "file": "tools/check_commit.py",
-  "name": "P1568: the store is imported after unittest is loaded, so the gate would write a scratch store (test_check_commit, the subprocess)",
-  "find": "from spark.records import store  # noqa: E402  (before suite_runs",
-  "replace": "import unittest; from spark.records import store  # noqa: E402  (before suite_runs"
+  "name": "P1568: unittest is loaded before the store, so the gate would write a scratch store (test_check_commit, the subprocess)",
+  "find": "from spark_mcp import venv  # noqa: E402",
+  "replace": "import suite_runs; from spark_mcp import venv  # noqa: E402"
  },
  {
   "file": "tools/gate_times.py",
