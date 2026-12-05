@@ -244,17 +244,17 @@ class SparkSideTest(ScratchStore):
         self.assertEqual((structured["data"]["written"], structured["next"][0]["op"]), (True, "show-layout"))
         self.assertIn(structured["next"][0]["op"], calls.ALLOW)
 
-    def test_undo_and_redo_are_listed_as_writes_for_the_model_only_with_no_app_and_no_preview(self):
+    def test_undo_and_redo_are_listed_as_writes_for_the_model_and_the_app_with_the_viewer_and_no_preview(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
         for name, summary in (("undo-layout-edit", summary_of(UndoLayoutEdit)), ("redo-layout-edit", summary_of(RedoLayoutEdit))):
             tool = tools[name]
-            self.assertEqual(tool["description"], summary)
-            self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "surface", "dry_run", "track_routing", "trail_spacing"]))
+            self.assertEqual(tool["description"], summary + " " + calls.APP_SAYS[name])
+            self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "surface", "dry_run", "track_routing", "trail_spacing"]))  # no seen, no svg
             self.assertEqual(tool["inputSchema"]["required"], ["project"])
             self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
-            self.assertEqual(tool["_meta"], {"ui": {"visibility": ["model"]}})
+            self.assertEqual(tool["_meta"], {"ui": {"resourceUri": calls.APP_URI, "visibility": ["model", "app"]}})
             self.assertNotIn(name + "-preview", tools)
-            self.assertNotIn(name, calls.APP_FOR)
+            self.assertIn(name, calls.APP_FOR)
             self.assertNotIn(name, calls.PREVIEWED)
 
     def test_an_undo_over_mcp_writes_and_its_next_is_served_and_a_relative_project_is_refused(self):
@@ -288,18 +288,34 @@ class SparkSideTest(ScratchStore):
         self.assertEqual([step["number"] for step in data["steps"]], list(range(1, 11)))
         self.assertEqual(texts[0], calls.APP_SAYS["show-layout"])
 
+    def test_an_undo_from_the_app_asks_for_the_picture_hides_seen_and_a_stale_seen_writes_nothing(self):
+        """P1629: undo is in APP_FOR, so the policy sets svg (the fingerprint must match the shown board's) and seen is hidden from the schema."""
+        self.assertTrue(calls.policy().values_for("undo-layout-edit", {"project": "/p"})["svg"])
+        copy = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, copy)
+        calls.result_of("edit-layout", {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        before = (copy / ".spark" / "layout-edits.json").read_text()
+        texts, structured, is_error = calls.result_of("undo-layout-edit", {"project": str(copy), "seen": "0" * 64})
+        self.assertEqual((is_error, structured["status"], structured["problems"][0]["code"]), (False, "problems", "scene_changed"))
+        self.assertEqual((copy / ".spark" / "layout-edits.json").read_text(), before)
+        self.assertNotIn(calls.APP_SAYS["undo-layout-edit"], texts)  # a refused undo does not say the viewer shows the layout after it
+        shown = calls.result_of("show-layout", {"project": str(copy)})[1]["data"]["fingerprint"]
+        texts, structured, _ = calls.result_of("undo-layout-edit", {"project": str(copy), "seen": shown})
+        self.assertEqual((structured["data"]["written"], structured["data"]["preview"]["words"][:7]), (True, "Undone."))
+        self.assertEqual(texts[0], calls.APP_SAYS["undo-layout-edit"])
+        self.assertNotIn("svg", json.loads(texts[1])["data"]["scene"])
+
     def test_a_tool_that_is_not_read_only_is_for_the_model_only_and_a_read_is_not_restricted(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
         self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"resourceUri": calls.APP_URI, "visibility": ["model", "app"]}})  # P1577: Keep runs it from the App
         self.assertNotIn("visibility", tools["show-layout"]["_meta"]["ui"])
 
     def test_only_the_app_writable_list_is_for_the_app_and_it_is_served(self):
-        """P1577: the press on Keep on a shown preview is the yes, for edit-layout only; undo and redo wait for P1629."""
+        """P1577, P1629: the press on Keep, Undo or Redo is the yes, for these three only."""
         tools = {tool["name"]: tool for tool in calls.listed()}
-        self.assertEqual(calls.APP_WRITES, ("edit-layout",))
+        self.assertEqual(calls.APP_WRITES, ("edit-layout", "undo-layout-edit", "redo-layout-edit"))
         self.assertTrue(set(calls.APP_WRITES) <= set(calls.ALLOW))
-        for name in ("undo-layout-edit", "redo-layout-edit", "add-surface"):
-            self.assertEqual(tools[name]["_meta"]["ui"]["visibility"], ["model"], name)
+        self.assertEqual(tools["add-surface"]["_meta"]["ui"]["visibility"], ["model"])
 
     def test_the_app_s_list_of_runs_is_the_reads_it_has_and_the_app_writable_list(self):
         """P1577: screens/src/app.ts holds APP_RUNS, the App's own refusal before the bridge; it is the two reads and APP_WRITES."""
@@ -339,11 +355,11 @@ class SparkSideTest(ScratchStore):
         tools = {tool["name"]: tool for tool in calls.listed()}
         self.assertEqual(tools["edit-layout"]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board too
         self.assertEqual(tools["edit-layout-preview"]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
-        self.assertEqual(sorted(calls.APP_FOR), ["edit-layout", "edit-layout-preview", "show-layout"])  # P1575 #2238: sceneOf reads data.scene
+        self.assertEqual(sorted(calls.APP_FOR), ["edit-layout", "edit-layout-preview", "redo-layout-edit", "show-layout", "undo-layout-edit"])  # P1575 #2238: sceneOf reads data.scene
 
     def test_the_app_s_sentence_is_looked_up_by_the_tool_name_and_the_write_tool_has_its_own(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
-        self.assertEqual(sorted(calls.APP_SAYS), ["edit-layout", "edit-layout-preview", "show-layout"])
+        self.assertEqual(sorted(calls.APP_SAYS), ["edit-layout", "edit-layout-preview", "redo-layout-edit", "show-layout", "undo-layout-edit"])
         self.assertNotIn(calls.APP_SAYS["show-layout"], tools["edit-layout-preview"]["description"])
         self.assertNotIn(calls.APP_SAYS["edit-layout-preview"], tools["edit-layout"]["description"])
         self.assertNotIn(calls.APP_SAYS["show-layout"], tools["edit-layout"]["description"])
