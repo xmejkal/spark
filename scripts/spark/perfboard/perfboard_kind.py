@@ -10,6 +10,7 @@ import collections
 from pathlib import Path
 
 from spark.breadboard import drawing, drawing_match, part_pictures, planned_layout
+from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.pixels import round_px
 from spark.core.codes import BAD_ARGUMENT
 from spark.core.errors import SparkError
@@ -24,11 +25,12 @@ from spark.perfboard import perfboard_codes as words
 from spark.perfboard.kept_trails import PerfboardJoinEditRules
 from spark.perfboard.join_weights import DEFAULT_TRAIL_SPACING, TRAIL_SPACINGS
 from spark.perfboard.perfboard_planner import KeptEditsPlacementFor, PerfboardPlanner, lattice_router
-from spark.perfboard.perfboard_steps import PerfboardSteps, name_numbers
+from spark.perfboard.perfboard_steps import PerfboardSteps, name_numbers, resistor_values
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker
 from spark.perfboard.svg_perfboard import SvgPerfboardDiagram, colour_assumption
 from spark.perfboard.tight_pads import TightPads
 from spark.sourcing import part_records
+from spark.sourcing.part_records import marks_of, marks_unverified
 
 # --- MVP ---
 #: Value: what `read` gives: the surface's `ref` (a SurfaceRef), its `board` (a PerfboardSurface) and the project's `build`
@@ -113,7 +115,8 @@ class PerfboardSurfaceKind(SurfaceKind):
 
     def scene(self, read, plan, all_holes, svg):
         surface = {"id": read.ref.id, "kind": read.ref.kind, "record": read.ref.record, "title": read.board.title}
-        steps = PerfboardSteps(read.board, plan.layout)
+        steps = PerfboardSteps(read.board, plan.layout, drawing_match.contacts_of(plan.layout.parts, plan.geometry) if plan.layout else (),
+                               resistor_values(read.build.steps.points))
         data = self.json_scene.render(surface, plan.layout, steps, steps.put_in(), all_holes)
         if svg:
             parts = [(part, plan.geometry.part(part.type), planned_layout.PART_PICTURES.picture(part)) for part in plan.layout.parts] if plan.layout else []
@@ -174,5 +177,12 @@ class PerfboardSurfaceKind(SurfaceKind):
     def assumptions(self, plan):
         """The area's fixed assumptions, and one more when the board is drawn in the default look (`colour_assumption`)."""
         more = colour_assumption(plan.read.board.board_colour)
-        return list(words.ASSUMPTIONS) + ([more] if more else [])
+        return list(words.ASSUMPTIONS) + ([more] if more else []) + self._mark_assumptions(plan)
+
+    @staticmethod
+    def _mark_assumptions(plan):
+        """One line for each mark of a placed part that its record does not call verified (P1538)."""
+        return [words.MARK_UNCHECKED % (said, PartCaption.words(part)[0], pin)
+                for part in (plan.layout.parts if plan.layout else ()) if marks_unverified(part.record)
+                for pin, said in marks_of(part.record).items()]
 # --- end MVP ---

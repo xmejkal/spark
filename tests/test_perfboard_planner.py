@@ -19,11 +19,11 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import drawing, planned_layout  # noqa: E402
+from spark.breadboard import drawing, drawing_match, planned_layout  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.layout_codes import LayoutError  # noqa: E402
 from spark.layout.placement import NotHereResult, PartPlacement, Place, PlaceHoles  # noqa: E402
-from spark.perfboard.perfboard_steps import PerfboardSteps, name_pads, pad_words  # noqa: E402
+from spark.perfboard.perfboard_steps import PartPlaceWords, PerfboardSteps, name_pads, pad_runs, pad_words, resistor_values  # noqa: E402
 from spark.layout.surface import HoleLedger  # noqa: E402
 from spark.perfboard.perfboard_planner import (BODY_GAP_PX, BodiesApart, BodyOnBoard, PerfboardFirstFitPartPlacement,  # noqa: E402
                                                PerfboardPlanner)
@@ -271,12 +271,48 @@ class PadWordsTest(unittest.TestCase):
         self.assertEqual(pad_words(["a11", "d11", "f11"], 3), "pads a11, d11 and f11")
 
 
+class ThePlaceWordsTest(unittest.TestCase):
+    """`PartPlaceWords`, one part alone: a record with no name, a resistor with no value, a 7-pin row and a mark."""
+
+    @staticmethod
+    def part(part_id, pads, record=None, names=()):
+        holes = {pin: HOLES[pad] for pin, pad in pads.items()}
+        return drawing.PlacedPart(part_id, "x", {}, 0, 0, 0, holes, record, (), names)
+
+    def test_a_part_with_no_record_name_has_no_title(self):
+        words = PartPlaceWords((), {}).words(self.part("X1", {"1": "a1", "2": "a5"}, {"id": "x"}))
+        self.assertEqual(words, "Put X1: 1 in pad a1, 2 in pad a5.")
+
+    def test_a_resistor_with_no_value_is_a_resistor(self):
+        self.assertEqual(PartPlaceWords((), {"R2": ""}).words(self.part("R2", {"1": "a1", "2": "a7"})),
+                         "Put R2, a resistor: end 1 in pad a1, end 2 in pad a7.")
+
+    def test_a_joined_pair_is_one_pin_in_both_pads(self):
+        part = self.part("S1", {"1.l": "a1", "1.r": "a4"}, None, (("1.l", "A"),))
+        self.assertEqual(PartPlaceWords([(part, ["1.l", "1.r"])], {}).words(part), "Put S1: A in pads a1 and a4.")
+
+    def test_a_row_of_seven_pads_is_a_module_named_by_the_first_pin_of_its_run(self):
+        part = self.part("M1", {"P%d" % n: "a%d" % n for n in range(1, 8)}, {"name": "A module, with more"})
+        self.assertEqual(PartPlaceWords((), {}).words(part), "Put M1, a A module, in pads a1 to a7: P1 in pad a1.")
+
+    def test_a_mark_names_the_pad_of_its_pin_through_the_record_names(self):
+        record = {"marks": {"K": "the flat of the rim", "verified": False}}
+        part = self.part("L1", {"A": "d19", "C": "d18"}, record, (("C", "K"),))
+        self.assertTrue(PartPlaceWords((), {}).words(part).endswith(", the flat of the rim by pad d18."))
+
+    def test_the_board_runs_give_the_pin_at_each_run_start(self):
+        holes = [HOLES[name] for name in ("a1", "b1", "c1", "a10", "b10", "c10")]
+        self.assertEqual([run[0].name for run in pad_runs(holes)], ["a1", "a10"])
+
+
 class TheStepsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         geometry, catalog = inputs_of("button-light")
         cls.layout = PerfboardPlanner().plan(SURFACE, geometry, catalog)
-        cls.steps = PerfboardSteps(SURFACE, cls.layout)
+        read = planned_layout.read_build(DATA / "breadboard" / "button-light" / "requirements.json")
+        cls.steps = PerfboardSteps(SURFACE, cls.layout, drawing_match.contacts_of(cls.layout.parts, geometry),
+                                   resistor_values(read.steps.points))
 
     def test_step_one_lays_the_perfboard_and_names_it_a_perfboard(self):
         first = self.steps.numbered()[0]
@@ -287,10 +323,12 @@ class TheStepsTest(unittest.TestCase):
     def test_then_one_step_per_part_in_placing_order_each_naming_its_pads(self):
         numbered = self.steps.numbered()
         self.assertEqual([step.number for step in numbered], [1, 2, 3, 4, 5])
-        self.assertEqual(numbered[2].words, "Put TactileButton on the perfboard, its pins on pads a12, c12, a15 and c15.")
-        self.assertEqual(numbered[3].words, "Put LedRed5mm on the perfboard, its pins on pads d18 and d19.")
-        self.assertEqual(numbered[4].words, "Put R1 on the perfboard, its pins on pads a22 and a28.")
-        self.assertEqual(numbered[1].words, "Put board on the perfboard, its pins on pads a1 to n1 and a10 to r10.")
+        self.assertEqual(numbered[2].words, "Put TactileButton, a 6x6 mm tactile push button: A in pads a12 and a15, B in pads c12 and c15.")
+        self.assertEqual(numbered[3].words, "Put LedRed5mm, a Kingbright L-7113ID 5 mm red LED: A in pad d19, K in pad d18, "
+                                            "the flat of the rim by pad d18.")
+        self.assertEqual(numbered[4].words, "Put R1, a 330Ω resistor: end 1 in pad a22, end 2 in pad a28.")
+        self.assertEqual(numbered[1].words, "Put the board, a DFRobot FireBeetle 2 ESP32-S3, in pads a1 to n1 and a10 to r10: "
+                                            "D10 in pad a1, RX in pad a10.")
         self.assertTrue(all(step.edge is None for step in numbered))
 
     def test_each_part_is_put_in_by_its_own_step_with_no_pin_named(self):
