@@ -161,7 +161,7 @@ class TheSceneTest(unittest.TestCase):
         self.assertIn("#", self.rough)
         self.assertEqual(self.router.calls, 1)
         self.assertEqual(hashlib.sha256(text.encode()).hexdigest(),
-                         "53dd6b3bb0ddc8302e0838608d6410be68716a5bbbe7eea6d587a8aed1f876c8")  # P1450 L4: the default maker draws the dashed "no top view" mark, not a pictogram (the old pin: 6731af0a, P1464). P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1351's picture
+                         "d53c12ead4cb0ad17e4890542e7fb5e1fd10ee549ef170b7e30d4754f3ddc148")  # P1450 L4: the default maker draws the dashed "no top view" mark, not a pictogram (the old pin: 6731af0a, P1464). P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1351's picture
 
     def test_each_jumper_s_step_is_at_its_pill_and_the_dashed_wires_are_dotted(self):
         # (2) the rough view places nothing: each step at its pill's cell, as the scene placed it

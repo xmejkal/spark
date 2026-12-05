@@ -52,7 +52,7 @@ describe("the scene of button-light-xiao", () => {
     expect(scene.joins?.map((j) => j.step)).toEqual([5, 6, 7, 8, 9]);
   });
   test("the picture and its view box", () => {
-    expect(scene.view_box).toEqual([-17.2, -26.1, 360, 270.4]);
+    expect(scene.view_box).toEqual([-17.2, -26.1, 360, 280]);
     expect(scene.svg?.startsWith("<svg ")).toBe(true);
   });
 });

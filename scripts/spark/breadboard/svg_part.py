@@ -18,7 +18,7 @@ from spark.breadboard.pixels import round_px
 #: The dashes of a wire that needs more bends than a wire may have, and of the box of a part with no top view (P1450 L4).
 DASHES = "4 2"
 #: The mark of a part that no maker draws (P1450 L4): the stroke of its box, the colour and size of its words.
-NO_TOP_VIEW = {"words": "no top view", "stroke": "#8a8a8a", "font_px": 8}
+NO_TOP_VIEW = {"words": "no top view", "stroke": "#8a8a8a", "font_px": 8, "fill_opacity": 0.85}
 
 
 def svg_tag(tag):
@@ -85,7 +85,11 @@ class GradientDefinitions:
 
 
 class SvgPartPicture:
-    """Renderer: one placed part, as one group under the canvas's root (`draw`)."""
+    """Renderer: one placed part, as one group under the canvas's root (`draw`). `page` is the colour of the drawing's
+    background, which the box of a part with no top view is lightly filled with, so that its words read over the holes."""
+
+    def __init__(self, page="#ffffff"):
+        self.page = page
 
     def draw(self, root, part, part_px, picture, gradients):
         """The group of `part` (a PlacedPart), whose `part_px` is its geometry and `picture` its picture: turned about its
@@ -102,13 +106,12 @@ class SvgPartPicture:
             ElementTree.SubElement(group, svg_tag("title")).text = picture.credit
         return group
 
-    @staticmethod
-    def no_top_view(group, part, part_px):
-        """The mark of a part with no top view (P1450 L4): a dashed box over the part's own box, the one that the router and the
+    def no_top_view(self, group, part, part_px):
+        """The mark of a part with no top view (P1450 L4): a dashed box, lightly filled with the page's colour, over the part's own box, the one that the router and the
         captions keep clear, and the words "no top view" at its center, turned back so that they read upright."""
         width, height = part_px["size"]
-        svg_element(group, "rect", x=0, y=0, width=width, height=height, fill="none", stroke=NO_TOP_VIEW["stroke"],
-                    **{"stroke-width": 1, "stroke-dasharray": DASHES})
+        svg_element(group, "rect", x=0, y=0, width=width, height=height, fill=self.page, stroke=NO_TOP_VIEW["stroke"],
+                    **{"stroke-width": 1, "stroke-dasharray": DASHES, "fill-opacity": NO_TOP_VIEW["fill_opacity"]})
         svg_element(group, "text", NO_TOP_VIEW["words"], x=width / 2, y=height / 2, fill=NO_TOP_VIEW["stroke"],
                     **{"font-size": NO_TOP_VIEW["font_px"], "text-anchor": "middle", "dominant-baseline": "middle",
                        "transform": "rotate(%s %s %s)" % (-part.rotate, round_px(width / 2), round_px(height / 2))})

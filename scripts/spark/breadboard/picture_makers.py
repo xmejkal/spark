@@ -29,6 +29,7 @@ from pathlib import Path
 from spark.breadboard import drawing, family_drawings, part_pictures, part_shape
 from spark.breadboard.feature_check import FeatureCheck
 from spark.breadboard.features_picture import FeaturesDrawing
+from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.picture_check import PictureCheck
 from spark.breadboard.picture_transform import PictureTransform
 from spark.records import board_records, record_kind, store
@@ -331,10 +332,11 @@ class MadePartPictures(part_pictures.PartPictures):
     def picture(self, part):
         record = part.record if isinstance(part.record, dict) else {}
         named = _named(record, part)
+        shown = PartCaption.words(part)[0]  # the name the sheet shows the part by, in the line that says it has no top view
         try:
             request = request_of(record, part.attrs)
         except part_shape.NotDrawnError as unknown:
-            return part_pictures.NoPicture("%s: no top view (%s)" % (named, unknown), (str(unknown),))
+            return part_pictures.NoPicture("%s: no top view (%s)" % (shown, unknown), (str(unknown),))
         result = self.chain.first(request)
         if result.candidate:
             made = result.candidate
@@ -350,7 +352,7 @@ class MadePartPictures(part_pictures.PartPictures):
                        "no maker of the build draws them")
             return part_pictures.NoPicture("%s: measured features not shown (%s)" % (named, why), (why,))
         missing = tuple(dict.fromkeys(one for decline in result.declines for one in decline.missing))
-        return part_pictures.NoPicture("%s: no top view%s" % (named, " (%s)" % missing[0] if missing else ""), missing)
+        return part_pictures.NoPicture("%s: no top view%s" % (shown, " (%s)" % missing[0] if missing else ""), missing)
 
     @staticmethod
     def misplaced(pins, part):

@@ -85,7 +85,7 @@ class TheNoTopViewMarkTest(unittest.TestCase):
         (group,) = list(root)
         rect, text = list(group)
         self.assertEqual(tags(group), ["rect", "text"])
-        self.assertEqual((rect.get("width"), rect.get("height"), rect.get("fill")), ("40", "20", "none"))
+        self.assertEqual((rect.get("width"), rect.get("height"), rect.get("fill"), rect.get("fill-opacity")), ("40", "20", "#ffffff", "0.85"))  # the page, lightly, so the words read over the holes
         self.assertEqual(rect.get("stroke-dasharray"), DASHES)
         self.assertEqual(text.text, "no top view")
         self.assertEqual(root.findall(".//" + svg_tag("defs")), [])

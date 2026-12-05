@@ -162,7 +162,7 @@ class SvgPerfboardDiagram:
         group = self._face(root, surface, front, look)
         self._joins(group, surface, joins, front)
         for part, part_px, picture in parts:
-            drawn = SvgPartPicture().draw(group, part, part_px, picture, gradients)
+            drawn = SvgPartPicture(COLORS["page"]).draw(group, part, part_px, picture, gradients)
             if look.outline and self._is_outlined(part, picture):
                 self._outline(drawn, part, part_px, look.outline)
         self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": self.PIN_EDGE_PX})  # last, so no picture covers a pin

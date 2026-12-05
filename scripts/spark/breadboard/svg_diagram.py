@@ -12,10 +12,12 @@ the inside of a pill. `sheet` makes the scene once, for this picture and the Wok
 """
 
 import collections
+import textwrap
 import xml.etree.ElementTree as ElementTree
 
 from spark.breadboard import part_pictures
 from spark.breadboard.board_marks import BoardPalette
+from spark.breadboard.label_measure import PxLabelMeasure
 from spark.breadboard.breadboard_scene import PAD_FREE, PAD_HELD, PAD_USED
 from spark.breadboard.pixels import round_px
 from spark.breadboard.part_captions import PartCaption
@@ -117,7 +119,7 @@ class SvgBreadboardDiagram:
 
     def __init__(self, palette=None):
         self.palette = palette or BoardPalette.load()
-        self.part_picture = SvgPartPicture()
+        self.part_picture = SvgPartPicture(self.palette.colors["page"])
 
     def why_not_written(self, layout):
         """None: the picture is written for any layout."""
@@ -128,7 +130,7 @@ class SvgBreadboardDiagram:
         each pad's state and holds each part's picture and the note's lines: this draws them."""
         ElementTree.register_namespace("", part_pictures.SVG_NAMESPACE)
         layout = scene.layout
-        notes = scene.notes()
+        notes = self.note_lines(scene)
         left, top, width, height = self.view_box(scene)
         root = ElementTree.Element(svg_tag("svg"), {"width": str(width), "height": str(height),
                                                    "viewBox": "%s %s %s %s" % (left, top, width, height),
@@ -144,6 +146,13 @@ class SvgBreadboardDiagram:
         self._words(root, scene, notes, (left + self.MARGIN_PX, top + height))
         return ElementTree.tostring(root, encoding="unicode") + "\n"
 
+    def note_lines(self, scene):
+        """The scene's note (`scene.notes()`) in lines that fit the width of the holes' extent: a long line is wrapped at a space
+        (P1450 L4), at the character width of a caption's text at the note's size."""
+        extent, size = scene.grid.extent, scene.marks.sizes["note"]
+        room = int((extent.right - extent.left) / (PxLabelMeasure.CAPTION_PER_CHARACTER * size))
+        return [one for line in scene.notes() for one in textwrap.wrap(line, room)]
+
     def view_box(self, scene):
         """(left, top, width, height) of the canvas, rounded, the picture's viewBox in the px of its holes: the scene's
         extent, with MARGIN_PX round it, and NOTE_PX a line of the scene's note (`scene.notes()`) under it, so it is
@@ -151,7 +160,7 @@ class SvgBreadboardDiagram:
         extent = scene.grid.extent
         left, top = extent.left - self.MARGIN_PX, extent.top - self.MARGIN_PX
         width = round_px(extent.right + self.MARGIN_PX - left)
-        height = round_px(extent.bottom + self.MARGIN_PX - top + self.NOTE_PX * len(scene.notes()))
+        height = round_px(extent.bottom + self.MARGIN_PX - top + self.NOTE_PX * len(self.note_lines(scene)))
         return round_px(left), round_px(top), width, height
 
     def _words(self, root, scene, notes, corner):

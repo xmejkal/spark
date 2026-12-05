@@ -129,7 +129,7 @@ class TheSvgTest(unittest.TestCase):
         # Seen in a render on 2026-10-16 (P268): a change to the picture is a decision, made by updating this number.
         # P949: the keys data-step and data-part, and the dot of each pin used or free, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "9bda3a654b3742c860ebd65dc718bf1e056b11e5ed00b411f557186c0b4b53eb")  # P1450 L4: the XIAO is the dashed "no top view" box (old pin: 1a89575a); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
+                         "4a1bbd1e010c83667f30d6d3505148c5f8d8adb5e357f99faff99ba1476e7810")  # P1450 L4: the XIAO is the dashed "no top view" box, lightly filled, its note wrapped (old pin: 1a89575a; spark-main looked at the sheets on 2026-12-05 and asked for the fill and the wrap); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
 
     def test_no_jumper_bends_on_a_hole(self):
         # The refuter (P268): a bend on a hole of another group looks like a joint that is not there.
@@ -954,10 +954,22 @@ class TheNoteTest(unittest.TestCase):
             lines[fixture] = [note.text for note in notes]
         self.assertEqual(lines, {
             "walk-c6": ["DFRobot FireBeetle 2 ESP32-C6: pads, row side and USB end not verified.",
-                        "MH-ET LIVE 2.9 Inch E-paper Module: pads and header side not verified. e-paper: no top view (pictures.breadboard-top: "
-                        "parts.py --keep-picture FILE --part epaper-2in9-bwr-mh-et-live --project .)",
+                        "MH-ET LIVE 2.9 Inch E-paper Module: pads and header side not verified. MH-ET LIVE 2.9 Inch E-paper Module: no top view "
+                        "(pictures.breadboard-top: parts.py --keep-picture FILE --part",
+                        "epaper-2in9-bwr-mh-et-live --project .)",  # the long line wraps at the sheet's width (L1)
                         "wires 7, 10 and 11 bend more than 4 times to go around the parts and are drawn dashed"],
             "button-light": ["DFRobot FireBeetle 2 ESP32-S3: pads, USB end and the pads in a dashed ring not verified."]})
+
+    def test_a_long_note_line_wraps_inside_the_sheet_and_says_the_part_by_its_shown_name(self):
+        # P1450 L4, the look check: the XIAO's line ran past the right edge; it starts with the caption's name, not the record id
+        text, layout = fixture_svg("button-light-xiao")
+        root = ElementTree.fromstring(text)
+        notes = [note.text for note in root.findall("svg:text[@class='note']", NS)]
+        self.assertGreater(len(notes), 1)
+        self.assertTrue(notes[0].startswith("Seeed Studio XIAO ESP32-C6: no top view ("), notes[0])
+        left, _, width, _ = [float(number) for number in root.get("viewBox").split()]
+        for note in root.findall("svg:text[@class='note']", NS):
+            self.assertLessEqual(len(note.text) * 0.55 * float(note.get("font-size")), width, note.text)
 
     def test_a_part_names_its_id_only_when_its_record_has_no_name(self):
         # the review of PR #1379: the note follows the caption's rule, so a record id shows only where no name is

@@ -89,7 +89,7 @@ in the store and names it in the record's `documents` and `pictures.breadboard-t
 nothing. `verified` follows the frame's size fact (`body_mm.verified`). The next build draws it, with spark's pads
 and labels over it: the build asks the makers in the order `picture_makers.BUILD_MAKERS` (the kept picture, then
 spark's drawing of the part's family, then of the measured features, below), else no picture: the part is drawn as a dashed box of its own size with the words "no top view" (`NoPicture`, P1450 L4), and its line of the note
-names the next command, `<part>: no top view (<the field or command that gives one>)`. spark has no icon for a part. A kept file is read from the
+names the next command, `<part>: no top view (<the field or command that gives one>)`, with the name the sheet shows the part by. A long line of the note wraps at the width of the board. The box is lightly filled with the page's colour, so its words read over the holes. spark has no icon for a part. A kept file is read from the
 person's store, then from spark's own `data/sources/<sha256>/<file>` (the FireBeetle 2 ESP32-S3's top view is there).
 
 A picture that holds its pins is placed by them ([P1450](https://github.com/xmejkal/spark/issues/2075)): at true scale, 96

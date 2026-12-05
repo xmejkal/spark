@@ -466,7 +466,7 @@ class TheNoPictureTest(unittest.TestCase):
         part = placed_part("wokwi-led", {"id": "b", "short_name": "the b", "physical": {"width_mm": 10}})
         picture = MadePartPictures(PictureMakerChain([])).picture(part)
         self.assertIsInstance(picture, part_pictures.NoPicture)
-        self.assertEqual(picture.missing, (picture.note[len("the b: no top view ("):-1],))
+        self.assertEqual(picture.missing, (picture.note[len("b: no top view ("):-1],))
         self.assertTrue(picture.missing[0])
 
     def test_no_file_of_spark_stands_in_for_a_part_that_no_maker_draws(self):
