@@ -1,0 +1,388 @@
+// The drag of a move on a board (P1636, shared with P1637): no DOM. A person picks a thing up (a trail), carries it over the board's pads and
+// drops it; each pad it rests on is a dry run of spark's own `edit-layout-preview`, and a drop on an allowed pad hands spark's answer to
+// the shell, which draws it as any preview. The App decides nothing: it snaps to the nearest pad, calls, and shows Python's words. A `Mover`
+// is the Strategy of one kind of board (what is grabbed, which holes it owns, which call a drop makes); the session, the snap and the dry
+// runs are the same for every board.
+import { findingWords, previewOf } from "./envelope";
+import type { OperationRunner, RunResult } from "./operation_runner";
+
+export type Pt = [number, number];
+export interface Pad {
+  name: string;
+  at: Pt;
+}
+
+// The pads of a board face, by the nearest to a point. The pitch is read from the pads (the shortest gap between two), never held here.
+export class HoleSnap {
+  readonly pitch: number;
+  private byName = new Map<string, Pad>();
+
+  constructor(readonly pads: Pad[]) {
+    let best = Infinity;
+    for (let i = 0; i < pads.length; i++) {
+      this.byName.set(pads[i].name, pads[i]);
+      for (let j = i + 1; j < pads.length; j++) {
+        const d = Math.hypot(pads[i].at[0] - pads[j].at[0], pads[i].at[1] - pads[j].at[1]);
+        if (d > 0 && d < best) best = d;
+      }
+    }
+    this.pitch = Number.isFinite(best) ? best : 0;
+  }
+
+  get(name: string): Pad | null {
+    return this.byName.get(name) ?? null;
+  }
+
+  // The pad nearest to (x, y) when it lies within half a pitch; else null.
+  nearest(x: number, y: number): Pad | null {
+    let found: Pad | null = null;
+    let best = this.pitch / 2;
+    for (const pad of this.pads) {
+      const d = Math.hypot(pad.at[0] - x, pad.at[1] - y);
+      if (d <= best) {
+        best = d;
+        found = pad;
+      }
+    }
+    return found;
+  }
+
+  // The pad `n` pitches from `from` in the direction (dx, dy) on the picture; `from` itself when none lies there.
+  step(from: Pad, dx: number, dy: number, n: number): Pad {
+    return this.nearest(from.at[0] + dx * this.pitch * n, from.at[1] + dy * this.pitch * n) ?? from;
+  }
+}
+
+// What a drag needs of a kind of board; `G` is what is grabbed.
+export interface Mover<G> {
+  all(): G[]; // every grabbable thing, in the order the arrow keys walk
+  grabAt(x: number, y: number, r: number): G | null;
+  key(g: G): string;
+  label(g: G): string; // the words the picture holds for it (data-ends): never composed here
+  anchors(g: G): Pt[]; // the points the rubber band runs from
+  own(g: G): string[]; // the holes it already holds: a drop there asks nothing
+  start(g: G): string; // the hole a keyboard drag starts on
+  values(g: G, hole: string): Record<string, unknown>; // the call's own values for a drop on `hole`
+  after(g: G, envelope: Record<string, unknown>): Pt[] | null; // the path the answer's picture gives it, for the faint line
+}
+
+export interface Clock {
+  set(fn: () => void, ms: number): unknown;
+  clear(handle: unknown): void;
+}
+export const realClock: Clock = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };
+
+export const OPERATION = "edit-layout-preview";
+
+// The dry runs of a drag: after a pause on a pad, one run at a time and at most one waiting, the latest pad (the others are dropped); an answer is
+// kept by its key, so a drop on the pad the hover checked asks nothing again; `cancel` drops the waiting run and the answer of a run still out.
+export class DryRuns {
+  private cache = new Map<string, RunResult>();
+  private flight = new Map<string, Promise<RunResult>>();
+  private waiting: { key: string; values: Record<string, unknown>; done: (r: RunResult) => void } | null = null;
+  private timer: unknown = null;
+  private busy = false;
+  private epoch = 0;
+
+  constructor(private runner: OperationRunner, private clock: Clock = realClock, private pause = 150) {}
+
+  cached(key: string): RunResult | null {
+    return this.cache.get(key) ?? null;
+  }
+
+  // The answer of one call, from the cache or the run already out for this key, else a new run.
+  result(key: string, values: Record<string, unknown>): Promise<RunResult> {
+    const hit = this.cache.get(key);
+    if (hit) return Promise.resolve(hit);
+    const out = this.flight.get(key);
+    if (out) return out;
+    const run = this.runner
+      .run(OPERATION, values)
+      .catch((): RunResult => ({ ok: false, refused: false, finding: null }))
+      .then((r) => {
+        this.flight.delete(key);
+        if (r.ok) this.cache.set(key, r);
+        return r;
+      });
+    this.flight.set(key, run);
+    return run;
+  }
+
+  // Ask after the pause; `done` hears the answer unless `cancel` or a later `ask` came first.
+  ask(key: string, values: Record<string, unknown>, done: (r: RunResult) => void): void {
+    this.drop();
+    const hit = this.cache.get(key);
+    if (hit) return done(hit);
+    this.waiting = { key, values, done };
+    this.timer = this.clock.set(() => {
+      this.timer = null;
+      this.pump();
+    }, this.pause);
+  }
+
+  private pump(): void {
+    if (this.busy || !this.waiting) return;
+    const { key, values, done } = this.waiting;
+    this.waiting = null;
+    this.busy = true;
+    const epoch = this.epoch;
+    void this.result(key, values).then((r) => {
+      this.busy = false;
+      if (epoch === this.epoch) done(r);
+      if (this.timer === null) this.pump();
+    });
+  }
+
+  private drop(): void {
+    if (this.timer !== null) this.clock.clear(this.timer);
+    this.timer = null;
+    this.waiting = null;
+    this.epoch++;
+  }
+
+  cancel(): void {
+    this.drop();
+  }
+}
+
+// A trail's line in the readout: the shell's label, then the picture's own words for it (never composed here).
+export const trailLine = (label: string, words: string): string => `${label} ${words}`;
+
+export type DragState = "idle" | "picked" | "held" | "dropping";
+export type Verdict = "checking" | "ok" | "refused";
+
+// The shell's words: its own labels, never the App's.
+export interface DragLabels {
+  grab: string; // a trail's line is `grab` and the picture's words for it
+  enter: string; // the keyboard pick's line ends with this
+  checking: string; // "Through {pad}, checking": the session fills in the pad's name only
+  failed: string; // a run that could not run and said nothing
+}
+
+export interface DragDeps<G> {
+  mover: Mover<G>;
+  snap: HoleSnap;
+  runs: DryRuns;
+  base: () => Record<string, unknown>; // the call's values that are not the move's: project, surface, settings
+  labels: DragLabels;
+  radius: number; // a grab's reach, in the picture's units; a pointer press may bring its own
+  preview: (envelope: Record<string, unknown>) => void; // an allowed drop: draw spark's answer
+  render: () => void; // the session changed
+}
+
+const ARROWS: Record<string, Pt> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const SHIFT_PADS = 5;
+
+// One drag at a time. Its fields are what a view draws.
+export class DragSession<G> {
+  state: DragState = "idle";
+  grab: G | null = null;
+  pad: Pad | null = null; // the pad the carry rests on
+  verdict: Verdict | null = null;
+  words = ""; // the readout: spark's words, or the shell's
+  pointer: Pt | null = null;
+  faint: Pt[] | null = null; // the path spark's answer gives the grab over `pad`
+  sprung = false; // the last drag ended with the thing springing back
+  private byKeys = false;
+  private turn = 0;
+
+  constructor(private d: DragDeps<G>) {}
+
+  private pickWords(g: G): string {
+    return `${trailLine(this.d.labels.grab, this.d.mover.label(g))} ${this.d.labels.enter}`;
+  }
+
+  private reset(): void {
+    this.pad = null;
+    this.verdict = null;
+    this.pointer = null;
+    this.faint = null;
+    this.words = "";
+  }
+
+  private end(sprung: boolean): void {
+    this.turn++;
+    this.d.runs.cancel();
+    this.state = "idle";
+    this.grab = null;
+    this.byKeys = false;
+    this.reset();
+    this.sprung = sprung;
+    this.d.render();
+  }
+
+  // Pointer: down on a thing picks it up and holds it.
+  down(x: number, y: number, reach = this.d.radius): boolean {
+    if (this.state !== "idle") return false;
+    const grab = this.d.mover.grabAt(x, y, reach);
+    if (grab === null) return false;
+    this.grab = grab;
+    this.state = "held";
+    this.sprung = false;
+    this.byKeys = false;
+    this.reset();
+    this.pointer = [x, y];
+    this.d.render();
+    return true;
+  }
+
+  move(x: number, y: number): void {
+    if (this.state !== "held") return;
+    this.pointer = [x, y];
+    this.over(this.d.snap.nearest(x, y));
+  }
+
+  // Pointer up: a drop on a pad that is not the grab's own, else it springs back with no run. A release outside the board is `up(…, false)`.
+  up(x: number, y: number, inside = true): void {
+    if (this.state !== "held") return;
+    const pad = inside ? this.d.snap.nearest(x, y) : null;
+    if (pad === null || this.isOwn(pad)) return this.end(true);
+    void this.drop(pad);
+  }
+
+  cancel(): void {
+    if (this.state !== "idle") this.end(this.state === "held" || this.state === "dropping");
+  }
+
+  // A step or a face change: what the last drag left (a refusal's words and its red mark) is old. A drag in the air is `cancel`'s.
+  forget(): void {
+    if (this.state !== "idle" || (this.words === "" && !this.sprung)) return;
+    this.reset();
+    this.sprung = false;
+    this.d.render();
+  }
+
+  private isOwn(pad: Pad): boolean {
+    return this.d.mover.own(this.grab as G).includes(pad.name);
+  }
+
+  private call(pad: Pad): { key: string; values: Record<string, unknown> } {
+    const grab = this.grab as G;
+    return { key: `${this.d.mover.key(grab)}>${pad.name}`, values: { ...this.d.base(), ...this.d.mover.values(grab, pad.name) } };
+  }
+
+  private over(pad: Pad | null): void {
+    if (pad?.name === this.pad?.name) return;
+    this.d.runs.cancel();
+    this.clearOver();
+    this.pad = pad;
+    if (pad !== null && !this.isOwn(pad)) {
+      const { key, values } = this.call(pad);
+      const turn = this.turn;
+      this.verdict = "checking";
+      this.words = this.d.labels.checking.replace("{pad}", pad.name);
+      this.d.runs.ask(key, values, (r) => {
+        if (turn === this.turn && this.state === "held" && this.pad?.name === pad.name) this.answered(r);
+      });
+    }
+    this.d.render();
+  }
+
+  private clearOver(): void {
+    this.verdict = null;
+    this.faint = null;
+    this.words = "";
+  }
+
+  // What a run's answer says: an ok run of an ok envelope is allowed, with the preview's words and its faint path; any other is refused.
+  private answered(r: RunResult): void {
+    const grab = this.grab as G;
+    if (r.ok && r.structured.status === "ok") {
+      this.verdict = "ok";
+      let words = "";
+      try {
+        words = previewOf(r.structured)?.words ?? "";
+      } catch {
+        /* a preview that does not fit has no words here: the drop draws or refuses it */
+      }
+      this.words = words;
+      this.faint = this.d.mover.after(grab, r.structured);
+    } else {
+      this.verdict = "refused";
+      this.faint = null;
+      this.words = (r.ok ? findingWords(r.structured) : r.finding) ?? this.d.labels.failed;
+    }
+    this.d.render();
+  }
+
+  private async drop(pad: Pad): Promise<void> {
+    const { key, values } = this.call(pad);
+    const turn = ++this.turn;
+    this.d.runs.cancel();
+    this.state = "dropping";
+    this.pad = pad;
+    this.d.render();
+    const r = await this.d.runs.result(key, values);
+    if (turn !== this.turn) return; // cancelled while the run was out
+    if (r.ok && r.structured.status === "ok") {
+      const envelope = r.structured;
+      this.end(false);
+      this.d.preview(envelope);
+    } else {
+      this.answered(r);
+      const words = this.words;
+      this.end(true);
+      this.words = words; // the refusal's words stay in the readout
+      this.d.render();
+    }
+  }
+
+  // Keys. Arrows pick the previous or next thing; Enter picks it up (on its middle hole) and then drops it; arrows then move it one pad, Shift five;
+  // Esc backs out one level. True when the key was the drag's.
+  key(e: { key: string; shiftKey?: boolean }): boolean {
+    const { mover } = this.d;
+    const all = mover.all();
+    if (e.key === "Escape") {
+      if (this.state === "idle") return false;
+      if (this.state === "held" && this.byKeys) {
+        this.d.runs.cancel();
+        this.turn++;
+        this.state = "picked";
+        this.byKeys = false;
+        this.reset();
+        this.words = this.pickWords(this.grab as G);
+        this.d.render();
+      } else this.end(this.state !== "picked");
+      return true;
+    }
+    if (this.state === "dropping") return false;
+    if (e.key === "Enter") {
+      if (this.state === "picked") {
+        const pad = this.d.snap.get(mover.start(this.grab as G));
+        if (pad === null) return true;
+        this.state = "held";
+        this.byKeys = true;
+        this.sprung = false;
+        this.reset();
+        this.words = trailLine(this.d.labels.grab, mover.label(this.grab as G));
+        this.pointer = pad.at;
+        this.pad = pad;
+        this.d.render();
+        return true;
+      }
+      if (this.state === "held" && this.pad !== null && !this.isOwn(this.pad)) void this.drop(this.pad);
+      return this.state === "held";
+    }
+    const dir = ARROWS[e.key];
+    if (!dir) return false;
+    if (this.state === "held") {
+      if (!this.byKeys || this.pad === null) return false;
+      const pad = this.d.snap.step(this.pad, dir[0], dir[1], e.shiftKey ? SHIFT_PADS : 1);
+      this.pointer = pad.at;
+      this.pad = null; // `over` sees a new pad even when the step did not move
+      this.over(pad);
+      return true;
+    }
+    if (all.length === 0) return false;
+    const at = this.grab === null ? -1 : all.findIndex((g) => mover.key(g) === mover.key(this.grab as G));
+    const forward = dir[0] + dir[1] > 0;
+    const next = at < 0 ? (forward ? 0 : all.length - 1) : (at + (forward ? 1 : -1) + all.length) % all.length;
+    this.grab = all[next];
+    this.state = "picked";
+    this.sprung = false;
+    this.reset();
+    this.words = this.pickWords(all[next]);
+    this.d.render();
+    return true;
+  }
+}

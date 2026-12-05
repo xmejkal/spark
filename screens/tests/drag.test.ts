@@ -1,0 +1,395 @@
+import { describe, expect, test } from "bun:test";
+import { type Clock, DragSession, DryRuns, HoleSnap, OPERATION, trailLine } from "../src/drag";
+import type { OperationRunner, RunResult } from "../src/operation_runner";
+import { TrailMover } from "../src/trail_mover";
+import { pads, scene, subjects } from "./perfboard_fixture";
+
+const snap = new HoleSnap(pads);
+const mover = new TrailMover(scene.joins ?? [], snap, subjects);
+const at = (name: string) => snap.get(name)!.at;
+const trail8 = mover.all()[2]; // TactileButton A to board D3: a12 a11 b11 c11 d11 d10
+
+const ok = (words: string, joins: unknown[] = []): RunResult => ({
+  ok: true,
+  text: "",
+  structured: { op: "edit-layout", status: "ok", data: { preview: { words, written: false, parts: [], joins: [] }, scene: { joins } } },
+});
+const refusedRun = (sentence: string): RunResult => ({
+  ok: true,
+  text: "",
+  structured: { op: "edit-layout", status: "problems", problems: [{ sentence, fix: "Pick another pad." }], data: null },
+});
+
+// A runner that answers by the through pad, at once, or when a test says so.
+class ScriptedRunner implements OperationRunner {
+  calls: Record<string, unknown>[] = [];
+  held: Array<{ values: Record<string, unknown>; settle: (r: RunResult) => void }> = [];
+  constructor(private answer: (pad: string) => RunResult | null = () => null) {}
+  available = () => true;
+  onChanged = () => {};
+  run(op: string, values: Record<string, unknown>): Promise<RunResult> {
+    expect(op).toBe(OPERATION);
+    this.calls.push(values);
+    const now = this.answer(values.through as string);
+    if (now) return Promise.resolve(now);
+    return new Promise((settle) => this.held.push({ values, settle }));
+  }
+}
+
+class FakeClock implements Clock {
+  fns: Array<() => void> = [];
+  set(fn: () => void): unknown {
+    this.fns.push(fn);
+    return this.fns.length - 1;
+  }
+  clear(handle: unknown): void {
+    this.fns[handle as number] = () => {};
+  }
+  tick(): void {
+    const run = this.fns;
+    this.fns = [];
+    run.forEach((f) => f());
+  }
+}
+const settle = () => new Promise((r) => setTimeout(r, 0));
+const LABELS = { grab: "Drag to lay this trail through another pad.", enter: "Enter to move.", checking: "Through {pad}, checking", failed: "Could not check this pad: the chat did not pass the call to spark." };
+
+function setup(answer: (pad: string) => RunResult | null) {
+  const runner = new ScriptedRunner(answer);
+  const clock = new FakeClock();
+  const shown: Record<string, unknown>[] = [];
+  const session = new DragSession({
+    mover,
+    snap,
+    runs: new DryRuns(runner, clock, 150),
+    base: () => ({ project: "p", surface: "perfboard" }),
+    labels: LABELS,
+    radius: 12,
+    preview: (e) => shown.push(e),
+    render: () => {},
+  });
+  return { runner, clock, shown, session };
+}
+const pick = (s: DragSession<typeof trail8>) => s.down(...at("b11"));
+const over = (s: DragSession<typeof trail8>, pad: string) => s.move(...at(pad));
+
+describe("a pointer drag", () => {
+  test("a press on a trail holds it; a press on nothing does not", () => {
+    const { session } = setup(() => null);
+    expect(session.down(5000, 5000)).toBe(false);
+    expect(session.state).toBe("idle");
+    expect(pick(session)).toBe(true);
+    expect(session.state).toBe("held");
+  });
+
+  test("a pad is checked after the pause, one call with the card's values, and an allowed answer shows spark's words and the faint path", async () => {
+    const joined = [{ kind: "bare-wire", ends: trail8.ends, holes: ["a12", "e9", "d10"], step: 8 }];
+    const { session, runner, clock } = setup(() => ok("Keep the join through pad e9.", joined));
+    pick(session);
+    over(session, "e9");
+    expect(session.verdict).toBe("checking");
+    expect(session.words).toBe("Through e9, checking");
+    expect(runner.calls).toHaveLength(0);
+    clock.tick();
+    await settle();
+    expect(runner.calls).toEqual([{ project: "p", surface: "perfboard", join: ["TactileButton A", "board D3"], through: "e9" }]);
+    expect(session.verdict).toBe("ok");
+    expect(session.words).toBe("Keep the join through pad e9.");
+    expect(session.faint).toEqual([at("a12"), at("e9"), at("d10")]);
+  });
+
+  test("a drop on the pad the hover checked opens spark's preview and asks nothing again", async () => {
+    const { session, runner, clock, shown } = setup(() => ok("words"));
+    pick(session);
+    over(session, "e9");
+    clock.tick();
+    await settle();
+    session.up(...at("e9"));
+    await settle();
+    expect(runner.calls).toHaveLength(1);
+    expect(shown).toHaveLength(1);
+    expect(session.state).toBe("idle");
+    expect(session.sprung).toBe(false);
+  });
+
+  test("a drop before the hover's run asked runs once and opens the preview", async () => {
+    const { session, runner, shown } = setup(() => ok("words"));
+    pick(session);
+    over(session, "e9");
+    session.up(...at("e9"));
+    await settle();
+    expect(runner.calls).toHaveLength(1);
+    expect(shown).toHaveLength(1);
+  });
+
+  test("a refused pad shows spark's words, and a drop there springs back with them and opens nothing", async () => {
+    const { session, clock, shown } = setup(() => refusedRun("No trail runs there."));
+    pick(session);
+    over(session, "a20");
+    clock.tick();
+    await settle();
+    expect(session.verdict).toBe("refused");
+    expect(session.words).toBe("No trail runs there. Pick another pad.");
+    session.up(...at("a20"));
+    await settle();
+    expect(shown).toHaveLength(0);
+    expect(session.state).toBe("idle");
+    expect(session.sprung).toBe(true);
+    expect(session.words).toBe("No trail runs there. Pick another pad.");
+  });
+
+  test("a run that could not run springs back with its finding, or the shell's words when it has none", async () => {
+    const { session, shown } = setup(() => ({ ok: false, refused: true, finding: null }));
+    pick(session);
+    over(session, "e9");
+    session.up(...at("e9"));
+    await settle();
+    expect(shown).toHaveLength(0);
+    expect(session.sprung).toBe(true);
+    expect(session.words).toBe(LABELS.failed);
+    const again = setup(() => ({ ok: false, refused: false, finding: "The record is gone." }));
+    pick(again.session);
+    over(again.session, "e9");
+    again.session.up(...at("e9"));
+    await settle();
+    expect(again.session.words).toBe("The record is gone.");
+  });
+
+  test("a drop on the trail's own pad, off the pads or outside the board makes no run and springs back", async () => {
+    const { session, runner, shown } = setup(() => ok("words"));
+    pick(session);
+    session.up(...at("c11"));
+    expect(session.sprung).toBe(true);
+    pick(session);
+    session.up(5000, 5000);
+    expect(session.sprung).toBe(true);
+    pick(session);
+    session.up(...at("e9"), false);
+    expect(session.sprung).toBe(true);
+    await settle();
+    expect(runner.calls).toHaveLength(0);
+    expect(shown).toHaveLength(0);
+  });
+
+  test("moving over the trail's own pad, or off the pads, asks nothing", async () => {
+    const { session, runner, clock } = setup(() => ok("words"));
+    pick(session);
+    over(session, "c11");
+    expect(session.verdict).toBeNull();
+    session.move(5000, 5000);
+    clock.tick();
+    await settle();
+    expect(runner.calls).toHaveLength(0);
+  });
+
+  test("Escape in a drag makes no run, springs back, and an answer that arrives after it is dropped", async () => {
+    const { session, runner, clock, shown } = setup(() => null);
+    pick(session);
+    over(session, "e9");
+    clock.tick();
+    expect(runner.held).toHaveLength(1);
+    expect(session.key({ key: "Escape" })).toBe(true);
+    runner.held[0].settle(ok("late"));
+    await settle();
+    expect(session.state).toBe("idle");
+    expect(session.sprung).toBe(true);
+    expect(session.verdict).toBeNull();
+    expect(shown).toHaveLength(0);
+  });
+
+  test("a drop cancelled while its run is out opens nothing", async () => {
+    const { session, runner, shown } = setup(() => null);
+    pick(session);
+    over(session, "e9");
+    session.up(...at("e9"));
+    expect(session.state).toBe("dropping");
+    session.cancel();
+    runner.held[0].settle(ok("late"));
+    await settle();
+    expect(shown).toHaveLength(0);
+    expect(session.state).toBe("idle");
+  });
+});
+
+describe("the snap's edge", () => {
+  test("a point exactly half a pitch from a pad is on it", () => {
+    const edge = new HoleSnap([{ name: "a", at: [0, 0] }, { name: "b", at: [10, 0] }]);
+    expect(edge.pitch).toBe(10);
+    expect(edge.nearest(5, 0)).not.toBeNull();
+    expect(edge.nearest(5.01, 0)?.name).toBe("b");
+    expect(edge.nearest(2.5, 5.01)).toBeNull();
+  });
+});
+
+describe("forget", () => {
+  test("a refusal's words and red mark end when the step or the face changes (the view calls forget after cancel)", async () => {
+    const { session } = setup(() => refusedRun("No trail runs there."));
+    pick(session);
+    over(session, "a20");
+    session.up(...at("a20"));
+    await settle();
+    expect(session.words).not.toBe("");
+    expect(session.sprung).toBe(true);
+    session.cancel();
+    session.forget();
+    expect(session.words).toBe("");
+    expect(session.sprung).toBe(false);
+    expect(session.verdict).toBeNull();
+  });
+  test("it leaves a drag in the air alone", () => {
+    const { session } = setup(() => null);
+    pick(session);
+    session.forget();
+    expect(session.state).toBe("held");
+  });
+});
+
+describe("the dry runs", () => {
+  test("a fast sweep over four pads asks for the last one only, once", async () => {
+    const { session, runner, clock } = setup(() => ok("words"));
+    pick(session);
+    for (const pad of ["e9", "e8", "e7", "e6"]) over(session, pad);
+    clock.tick();
+    await settle();
+    expect(runner.calls.map((c) => c.through)).toEqual(["e6"]);
+  });
+
+  test("while one run is out, the waiting runs are one, the latest", async () => {
+    const { session, runner, clock } = setup(() => null);
+    pick(session);
+    over(session, "e9");
+    clock.tick(); // e9 is out
+    over(session, "e8");
+    clock.tick(); // e8 waits for the run
+    over(session, "e7");
+    clock.tick(); // e7 replaces e8
+    expect(runner.held.map((h) => h.values.through)).toEqual(["e9"]);
+    runner.held[0].settle(ok("words"));
+    await settle();
+    expect(runner.held.map((h) => h.values.through)).toEqual(["e9", "e7"]);
+  });
+
+  test("a cancel drops the waiting run too: when the run out settles, only it was ever asked", async () => {
+    const { session, runner, clock } = setup(() => null);
+    pick(session);
+    over(session, "e9");
+    clock.tick(); // e9 out
+    over(session, "e8");
+    clock.tick(); // e8 waits
+    session.cancel();
+    runner.held[0].settle(ok("words"));
+    await settle();
+    expect(runner.held.map((h) => h.values.through)).toEqual(["e9"]);
+  });
+
+  test("an answer that comes after a cancel is not told to the asker", async () => {
+    const runner = new ScriptedRunner(() => null);
+    const clock = new FakeClock();
+    const runs = new DryRuns(runner, clock, 150);
+    const told: RunResult[] = [];
+    runs.ask("k", { through: "e9" }, (r) => told.push(r));
+    clock.tick();
+    runs.cancel();
+    runner.held[0].settle(ok("late"));
+    await settle();
+    expect(told).toEqual([]);
+    runs.ask("k2", { through: "e8" }, (r) => told.push(r));
+    clock.tick();
+    runner.held[1].settle(ok("now"));
+    await settle();
+    expect(told).toHaveLength(1);
+  });
+
+  test("an answer is kept: coming back to a pad asks nothing", async () => {
+    const { session, runner, clock } = setup(() => ok("words"));
+    pick(session);
+    over(session, "e9");
+    clock.tick();
+    await settle();
+    over(session, "e8");
+    over(session, "e9");
+    expect(session.verdict).toBe("ok");
+    expect(runner.calls).toHaveLength(1);
+  });
+});
+
+describe("a keyboard drag", () => {
+  const key = (s: DragSession<typeof trail8>, k: string, shiftKey = false) => s.key({ key: k, shiftKey });
+
+  test("the arrows pick the next or previous trail and read it with the shell's label and the picture's words", () => {
+    const { session } = setup(() => null);
+    expect(key(session, "ArrowDown")).toBe(true);
+    expect(session.state).toBe("picked");
+    expect(session.words).toBe("Drag to lay this trail through another pad. TactileButton B to board GND Enter to move.");
+    key(session, "ArrowRight");
+    expect(session.words).toBe("Drag to lay this trail through another pad. LedRed5mm K to TactileButton B Enter to move.");
+    key(session, "ArrowLeft");
+    key(session, "ArrowLeft");
+    expect(session.words).toContain("R1 end 1 to board A5"); // round the end
+  });
+
+  test("Enter picks up at the middle pad, an arrow moves one pad, Shift five, and Enter drops and runs", async () => {
+    const { session, runner, clock, shown } = setup(() => ok("words"));
+    key(session, "ArrowDown");
+    key(session, "ArrowDown");
+    key(session, "ArrowDown"); // trail 8
+    key(session, "Enter");
+    expect(session.state).toBe("held");
+    expect(session.pad?.name).toBe("c11");
+    key(session, "ArrowRight"); // one pad right on the picture: columns run right to left on the back
+    expect(session.pad!.name).toBe("c10");
+    key(session, "ArrowRight", true); // five pads
+    expect(session.pad!.name).toBe("c5");
+    clock.tick();
+    await settle();
+    key(session, "Enter");
+    await settle();
+    expect(runner.calls).toHaveLength(1);
+    expect(runner.calls[0].through).toBe("c5");
+    expect(shown).toHaveLength(1);
+    expect(session.state).toBe("idle");
+  });
+
+  test("Enter picks the trail up and the readout says the grab line, without \"Enter to move.\"; each arrow says the checking line of its pad", () => {
+    const { session } = setup(() => null);
+    key(session, "ArrowDown");
+    key(session, "Enter");
+    expect(session.words).toBe(trailLine(LABELS.grab, "TactileButton B to board GND"));
+    key(session, "ArrowRight");
+    key(session, "ArrowDown"); // off the trail's own pads
+    key(session, "ArrowDown");
+    expect(session.words).toBe(`Through ${session.pad!.name}, checking`);
+  });
+
+  test("the hover line of a trail is the grab label and its words, with no key hint", () => {
+    expect(trailLine(LABELS.grab, "A to B")).toBe("Drag to lay this trail through another pad. A to B");
+  });
+
+  test("Enter on the trail's own pad runs nothing", async () => {
+    const { session, runner } = setup(() => ok("words"));
+    key(session, "ArrowDown");
+    key(session, "Enter");
+    key(session, "Enter");
+    await settle();
+    expect(runner.calls).toHaveLength(0);
+    expect(session.state).toBe("held");
+  });
+
+  test("Escape backs out one level: held, then picked, then none", () => {
+    const { session } = setup(() => null);
+    key(session, "ArrowDown");
+    key(session, "Enter");
+    expect(key(session, "Escape")).toBe(true);
+    expect(session.state).toBe("picked");
+    expect(session.words).toContain("TactileButton B to board GND");
+    expect(key(session, "Escape")).toBe(true);
+    expect(session.state).toBe("idle");
+    expect(key(session, "Escape")).toBe(false);
+  });
+
+  test("a key the drag does not use is not taken", () => {
+    const { session } = setup(() => null);
+    expect(key(session, "Enter")).toBe(false);
+    expect(key(session, "a")).toBe(false);
+  });
+});

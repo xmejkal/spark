@@ -67,6 +67,8 @@ SOLDER_GRADIENT = ('<radialGradient id="solder" cx="0.42" cy="0.38" r="0.62"><st
                    '<stop offset="0.58" stop-color="#AEB5BC"/><stop offset="0.86" stop-color="#7E868E"/><stop offset="1" stop-color="#9AA1A8"/></radialGradient>')
 #: The attribute that tells a face's group (P1385): `front` or `back`. No face carries a `data-step` or a `data-part`.
 DATA_FACE = "data-face"
+#: The attribute that names the hole a circle of the back face draws (P1636): the App finds each pad's place on the mirrored face from it, and does no geometry.
+DATA_HOLE = "data-hole"
 #: The attribute that holds a face's own box, `left top width height` in px, on its group (P1524); the viewer sets the picture's `viewBox` to it to show that face alone.
 DATA_BOX = "data-box"
 FRONT, BACK = "front", "back"
@@ -185,7 +187,7 @@ class SvgPerfboardDiagram:
                  fill=look.board, stroke=look.edge, **{"stroke-width": self.BODY_EDGE_PX, "data-board": "body"})
         holes = svg_element(group, "g", fill=look.hole, stroke=COLORS["copper"], **{"stroke-width": self.RING_PX})
         for hole in surface.holes:
-            svg_element(holes, "circle", cx=face.x(hole.x), cy=hole.y, r=self.HOLE_PX)
+            svg_element(holes, "circle", cx=face.x(hole.x), cy=hole.y, r=self.HOLE_PX, **({DATA_HOLE: hole.name} if face.name == BACK else {}))
         self._marks(group, surface, face)
         return group
 

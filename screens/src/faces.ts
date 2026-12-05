@@ -55,15 +55,17 @@ export interface FaceButton {
   setAttribute(name: string, value: string): void;
 }
 
-// Wire the faces control to a newly drawn picture: it shows only when the picture has two faces or more, opens on both faces (the empty
-// name), and a press shows the button's face and presses that button alone. onclick, not addEventListener, so that the next open replaces
-// the handlers of the last picture.
-export function wireFaces(control: { hidden: boolean | string }, buttons: FaceButton[], view: FaceView): void {
+// Wire the faces control to a newly drawn picture: it shows only when the picture has two faces or more, opens on `start` (P1636: the face the
+// person was on, when the new picture has it) or else on both faces (the empty name), and a press shows the button's face and presses that
+// button alone. `changed` hears each face shown, the opening one too. onclick, not addEventListener, so that the next open replaces the
+// handlers of the last picture.
+export function wireFaces(control: { hidden: boolean | string }, buttons: FaceButton[], view: FaceView, start = "", changed?: (name: string) => void): void {
   control.hidden = view.faces.size < 2;
   const choose = (name: string): void => {
     showFace(view, name);
     for (const b of buttons) b.setAttribute("aria-pressed", String((b.dataset.face ?? "") === name));
+    changed?.(view.faces.has(name) ? name : "");
   };
   for (const b of buttons) b.onclick = () => choose(b.dataset.face ?? "");
-  choose("");
+  choose(view.faces.size >= 2 && view.faces.has(start) ? start : "");
 }
