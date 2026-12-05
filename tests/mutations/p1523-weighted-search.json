@@ -104,8 +104,8 @@
  {
   "file": "scripts/spark/perfboard/perfboard_planner.py",
   "name": "P1523: a trail under a part is not found (test_perfboard_kind.TheShowTest.test_a_trail_under_a_part_says_so_by_the_part_s_id_and_one_that_runs_under_none_says_nothing)",
-  "find": "        middle = trail.holes[1:-1]",
-  "replace": "        middle = ()"
+  "find": "middle, ends = trail.holes[1:-1], {trail.holes[0], trail.holes[-1]}",
+  "replace": "middle, ends = (), {trail.holes[0], trail.holes[-1]}"
  },
  {
   "file": "scripts/spark/perfboard/perfboard_steps.py",

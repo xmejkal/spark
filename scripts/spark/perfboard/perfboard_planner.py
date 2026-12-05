@@ -10,6 +10,7 @@ from spark.breadboard.breadboard_codes import BODY_OFF_BOUNDS
 from spark.breadboard.drawing import NOT_DRAWN_YET, drawn_part, placed_part, refuse_unknown_pins
 from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.breadboard.spacing import BodyBox, covered_px, rotate
+from spark.breadboard.wiring_steps import THE_BOARD
 from spark.layout.json_scene import SceneLayout
 from spark.layout.layout_codes import LayoutError
 from spark.layout.layout_edits import EditKeepingPartPlacement, NamedFootprints, PartEditRules, PlanFootprints
@@ -201,7 +202,8 @@ class PerfboardPlanner:
         builder = PointPadsBuilder(geometry, catalog)
         wanted = builder.points(points, placed)
         trails = self.router.route(wanted, builder.ledger(surface, placed))
-        numbered = [trail._replace(step=len(placed) + 1 + number) for number, trail in enumerate(trails, 1)]
+        nets = {name: next((end.label for end in point.ends if end.component == THE_BOARD), None) for point, pads in zip(points, wanted) for name in pads.ends}
+        numbered = [trail._replace(step=len(placed) + 1 + number, net=nets.get(trail.ends[0])) for number, trail in enumerate(trails, 1)]
         tight = TightPads(numbered)
         return tuple(trail._replace(tight=tuple((pair.hole, pair.beside) for pair in tight.of(index)),
                                     under=self._under(trail, geometry, placed))
@@ -209,9 +211,9 @@ class PerfboardPlanner:
 
     @staticmethod
     def _under(trail, geometry, placed):
-        """The ids of the parts whose body one of the trail's middle pads lies under: the library's one body rule
-        (`spacing.covered_px`), asked of the pads between its ends. A trail may run under a body, as the ledger holds pin pads only."""
-        middle = trail.holes[1:-1]
+        """The ids of the parts whose body one of the trail's middle pads lies under, less the parts it starts or ends at (P1563):
+        the library's one body rule (`spacing.covered_px`), asked of the pads between its ends. A trail may run under a body, as the ledger holds pin pads only."""
+        middle, ends = trail.holes[1:-1], {trail.holes[0], trail.holes[-1]}
         return tuple(part.id for part in placed
-                     if covered_px(geometry.part(part.type), part.rotate, (part.left, part.top), middle, set()))
+                     if not ends & set(part.holes.values()) and covered_px(geometry.part(part.type), part.rotate, (part.left, part.top), middle, set()))
 # --- end MVP ---
