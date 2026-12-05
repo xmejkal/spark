@@ -21,7 +21,6 @@ from pathlib import Path
 from spark.breadboard import breadboard_scene, drawing
 from spark.breadboard.drawing import NotDrawnError
 from spark.design import footprint_emitter
-from spark.sourcing import part_records
 
 #: Pixels per millimetre: Wokwi draws 96 px to the inch.
 PX_PER_MM = 96 / 25.4
@@ -338,7 +337,7 @@ class ModuleShapeSource(ShapeSource):
         proof = record.get("physical_proof") if isinstance(record.get("physical_proof"), dict) else {}
         verified, source = proof.get("verified") is True, proof.get("source") or "the part record's physical block"
         why = proof.get("why_it_matters") or "a pad read wrong wires the wrong pin"
-        name = part_records.short_name_of(record)
+        name = record.get("short_name") or record.get("id")
         groups = {"pads": {"value": pad_count, "verified": verified, "source": source, "why_it_matters": why,
                            "note": "%s pads not verified" % name, "words": "pads"}}
         if face == OneRowHeaderPlacer.BACK:
@@ -352,7 +351,7 @@ class ModuleShapeSource(ShapeSource):
         if shape is None:
             return None
         part_px = project_to_px(shape, usb_mark=False, labels=breadboard_scene.LABELS_INTO_BODY, full_surface=False)
-        return dict(part_px, name=part_records.short_name_of(record))
+        return dict(part_px, name=record.get("short_name") or record.get("id"))
 
     def find_pin_names(self, record):
         """{pin as the steps print it: its pad's printed label}, for every pin of pin_order."""
