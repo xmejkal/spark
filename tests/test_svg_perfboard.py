@@ -119,7 +119,7 @@ class TheDiagramTest(unittest.TestCase):
         self.assertNotIn(" id=", self.text)
 
     def test_the_picture_is_small(self):
-        self.assertLess(len(self.text.encode()), 102_000)
+        self.assertLess(len(self.text.encode()), 110_000)  # P1636: was 102_000; data-hole on each back pad adds about 5.8 KB
 
     def test_a_record_with_no_body_size_still_gets_a_body_round_its_holes(self):
         bare = {key: value for key, value in RECORD.items() if key != "body_mm"}
@@ -168,6 +168,12 @@ class TheBackFaceTest(unittest.TestCase):
         self.assertEqual((left, top), (-margin, -(margin + self.diagram.LABEL_ROW_PX)))
         self.assertGreaterEqual(left + width, self.left + self.width + margin - 0.001)
         self.assertGreaterEqual(top + height, self.surface.body.height + margin)
+
+    def test_each_back_pad_circle_names_its_hole_and_no_front_circle_does(self):
+        """P1636: the App reads each pad's place on the back face from `data-hole`."""
+        named = [c.get("data-hole") for c in holes_of(self.root, "back").iter(NS + "circle")]
+        self.assertEqual(named, [hole.name for hole in self.surface.holes])
+        self.assertEqual([c.get("data-hole") for c in holes_of(self.root, "front").iter(NS + "circle")], [None] * len(self.surface.holes))
 
     def test_the_two_faces_hold_the_same_marks(self):
         def marks(name):
