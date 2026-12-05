@@ -7,7 +7,7 @@ import { AppDrawer } from "../src/app_draw";
 import { BreadboardMover, type Grab } from "../src/breadboard_mover";
 import { type Clock, DragSession, DryRuns, HoleSnap, type Pad } from "../src/drag";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { dragShell, restHint } from "../src/screen";
+import { atRest, dragShell, restHint } from "../src/screen";
 import { sceneOf } from "../src/scene";
 
 const read = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8"));
@@ -40,10 +40,9 @@ describe("HoleSnap on a breadboard", () => {
     own.reach = 8.5;
     expect(own.nearest(x, y + 6)?.name).toBe("20t.e");
   });
-  test("it stays where it is when no hole lies that way, and honours the limit", () => {
+  test("it stays where it is when no hole lies that way", () => {
     const top = every.reduce((a, b) => (b.at[1] < a.at[1] ? b : a));
     expect(snap.cone(top, 0, -1, 1)).toBe(top);
-    expect(snap.cone(snap.get("20t.e")!, 0, 1, 1, (p) => p.group === "20t").name).toBe("20t.e");
   });
 });
 
@@ -59,11 +58,13 @@ describe("BreadboardMover", () => {
     expect(mover.values(pin("LedRed5mm", "A"), "41b.f")).toEqual({ part: "LedRed5mm", pin: "A", hole: "41b.f" });
     expect(mover.values(end("20b.j"), "20b.j")).toEqual({ join: ["board D3", "TactileButton A"], holes: ["20b.j", "32t.a"] });
   });
-  test("a jumper's end keeps its row, a pin goes to any hole", () => {
-    const j = end("32t.a");
-    expect(mover.allows(j, snap.get("32t.c")!)).toBe(true);
-    expect(mover.allows(j, snap.get("33t.c")!)).toBe(false);
-    expect(mover.allows(pin("LedRed5mm", "A"), snap.get("33t.c")!)).toBe(true);
+  test("the rubber band runs from what stays: a pin's own hole, a jumper's other end; a refused drop springs back to the grabbed hole", () => {
+    expect(mover.anchors(pin("LedRed5mm", "A"))).toEqual([at("39b.f")]);
+    expect(mover.anchors(end("20b.j"))).toEqual([at("32t.a")]);
+    expect(mover.home(end("20b.j"))).toEqual(at("20b.j"));
+  });
+  test("a keyboard carry's words are the shell's template with the names filled in", () => {
+    expect(mover.holding(pin("LedRed5mm", "A"), "Holding {part} by pin {pin}. Over {hole}.", "40b.f")).toBe("Holding LedRed5mm by pin A. Over 40b.f.");
   });
   test("the picker's part is picked up by its first pin; a part the scene lacks is nothing", () => {
     expect(mover.ofPart("LedRed5mm")).toMatchObject({ kind: "pin", pin: "A", hole: "39b.f" });
@@ -72,10 +73,6 @@ describe("BreadboardMover", () => {
   test("its words are the scene's: a part's `words`, a jumper's ends", () => {
     expect(mover.label(pin("R1", "1"))).toBe(scene.parts!.find((p) => p.id === "R1")!.words!);
     expect(mover.label(end("20b.j"))).toBe("board D3 to TactileButton A");
-  });
-  test("an answer's tell is what it says, and a refusal says none", () => {
-    expect(mover.says(answers.led)).toBe(answers.led.data.tell);
-    expect(mover.says(answers.r1)).toBeNull();
   });
 });
 
@@ -105,7 +102,7 @@ class Clock0 implements Clock {
   }
 }
 const settle = () => new Promise((r) => setTimeout(r, 0));
-const LABELS = { grab: "Drag a pin or a jumper's end to a hole.", enter: "Enter to move the picked part.", checking: "Hole {pad}, checking", failed: "Could not check this hole." };
+const LABELS = { grab: "Drag a pin or a jumper's end to a hole.", enter: "Enter to move the picked part.", checking: "Hole {pad}, checking", failed: "Could not check this hole.", holding: "Holding {part} by pin {pin}. Over {hole}: checking. Arrows." };
 
 function setup() {
   const runner = new Runner();
@@ -135,7 +132,7 @@ describe("a drag on a breadboard", () => {
     clock.tick();
     await settle();
     expect(session.verdict).toBe("ok");
-    expect(session.words).toBe(answers.led.data.tell);
+    expect(session.words).toBe(answers.led.data.preview.words); // the preview's words, as on the perfboard; the tell is Claude's
     session.up(...at("41b.f"));
     await settle();
     expect(runner.calls).toEqual([{ project: "p", surface: "breadboard", part: "LedRed5mm", pin: "A", hole: "41b.f" }]);
@@ -157,14 +154,19 @@ describe("a drag on a breadboard", () => {
     expect(told).toHaveLength(1);
     expect(told[0]).toContain("move the part R1 joins");
   });
-  test("a jumper's end snaps only to holes of its row: another row is no pad, and a drop there springs back with no run", async () => {
-    const { session, runner } = setup();
+  test("a jumper's end over another row is asked of spark, which decides the row, and its refusal shows in red", async () => {
+    const { session, runner, clock } = setup();
+    runner.run = async (_op, values) => {
+      runner.calls.push(values);
+      return { ok: true, structured: answers.r1, text: "" };
+    };
     session.down(...at("32t.a"));
     session.move(...at("33t.a"));
-    expect(session.pad).toBeNull();
-    session.up(...at("33t.a"));
-    expect(session.sprung).toBe(true);
-    expect(runner.calls).toEqual([]);
+    expect(session.pad!.name).toBe("33t.a");
+    clock.tick();
+    await settle();
+    expect(session.verdict).toBe("refused");
+    expect(runner.calls).toEqual([{ project: "p", surface: "breadboard", join: ["board D3", "TactileButton A"], holes: ["33t.a", "20b.j"] }]);
   });
   test("a jumper's end dropped in its row sends the new hole first and the other end", async () => {
     const { session, runner, clock } = setup();
@@ -208,6 +210,7 @@ describe("a drag on a breadboard", () => {
     expect(session.state).toBe("held");
     expect(session.pad!.name).toBe("39b.f");
     session.key({ key: "ArrowRight" });
+    expect(session.words).toBe("Holding LedRed5mm by pin A. Over 40b.f: checking. Arrows.");
     expect(session.pad!.at[0]).toBeGreaterThan(at("39b.f")[0]);
     expect(session.pad!.at[1]).toBe(at("39b.f")[1]);
     clock.tick();
@@ -291,14 +294,21 @@ describe("the shell's words of the breadboard drag", () => {
       holeAgainLabel: "A new move replaces the one shown.",
       holeCheckingLabel: "Hole {pad}, checking",
       holeFailedLabel: "No.",
+      holeHoldingLabel: "Holding {part}.",
     },
   } as unknown as HTMLElement;
   test("a breadboard reads its own `hole` labels, and a shown move adds that a new one replaces it", () => {
-    expect(dragShell(sheet, true, false)).toEqual({ grab: "Drag a pin.", enter: "Enter.", back: "Go to the last step to move a part.", checking: "Hole {pad}, checking", failed: "No." });
+    expect(dragShell(sheet, true, false)).toEqual({ grab: "Drag a pin.", enter: "Enter.", back: "Go to the last step to move a part.", checking: "Hole {pad}, checking", failed: "No.", holding: "Holding {part}." });
     expect(dragShell(sheet, true, true).grab).toBe("Drag a pin. A new move replaces the one shown.");
   });
   test("the hint at rest is the grab label and the enter label, as the PO approved it", () => {
     expect(restHint(sheet)).toBe("Drag a pin. Enter.");
+  });
+  test("a pick's line ends with the enter hint on the last step of a breadboard, nothing picked reads the hint, and an earlier step reads the line as it is", () => {
+    expect(atRest("Picked: R1", "Drag.", "Enter to move the picked part.", true)).toBe("Picked: R1 Enter to move the picked part.");
+    expect(atRest("", "Drag.", "Enter.", true)).toBe("Drag.");
+    expect(atRest("Picked: R1", "Drag.", "Enter.", false)).toBe("Picked: R1");
+    expect(atRest("", "Drag.", "Enter.", false)).toBe("");
   });
   test("a perfboard keeps the trail's labels whatever it previews", () => {
     expect(dragShell(sheet, false, true)).toMatchObject({ grab: "trail grab", back: "trail back" });

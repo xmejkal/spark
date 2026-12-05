@@ -7,14 +7,8 @@
  },
  {
   "file": "screens/src/drag.ts",
-  "name": "P1637: a Mover's limit does not narrow the snap, so a jumper's end snaps to another row (breadboard_drag.test, the row tests)",
-  "find": "      if (!ok(pad)) continue;\n    ",
-  "replace": "    "
- },
- {
-  "file": "screens/src/drag.ts",
   "name": "P1637: a refused drop tells Claude nothing (breadboard_drag.test, the R1 test)",
-  "find": "      this.d.told?.(words);",
+  "find": "if (finding !== null) this.d.told?.(finding);",
   "replace": ""
  },
  {
@@ -25,21 +19,9 @@
  },
  {
   "file": "screens/src/breadboard_mover.ts",
-  "name": "P1637: a jumper's end may leave its row (breadboard_drag.test, the row tests)",
-  "find": "return g.kind === \"pin\" || (pad.group !== undefined && pad.group === this.snap.get(g.hole)?.group);",
-  "replace": "return true;"
- },
- {
-  "file": "screens/src/breadboard_mover.ts",
   "name": "P1637: a jumper's call sends the other end first (breadboard_drag.test, the values and jumper tests)",
   "find": "holes: [hole, g.other]",
   "replace": "holes: [g.other, hole]"
- },
- {
-  "file": "screens/src/breadboard_mover.ts",
-  "name": "P1637: the readout has spark's preview words, not its tell (breadboard_drag.test, the pin drop test)",
-  "find": "says = (envelope: Record<string, unknown>): string | null => tellOf(envelope);",
-  "replace": "says = (): string | null => null;"
  },
  {
   "file": "screens/src/picker.ts",
@@ -82,5 +64,23 @@
   "name": "P1637: the rest hint joins no enter label (breadboard_drag.test, the rest hint test)",
   "find": "[shell.grab, shell.enter]",
   "replace": "[shell.grab]"
+ },
+ {
+  "file": "screens/src/breadboard_mover.ts",
+  "name": "P1637: a jumper's band runs from the grabbed end, not from the end that stays (breadboard_drag.test, the anchors test)",
+  "find": "g.kind === \"pin\" ? this.at(g) : (this.snap.get(g.other)?.at ?? this.at(g))",
+  "replace": "this.at(g)"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: a keyboard carry over a hole reads the checking label, not the holding words (breadboard_drag.test, the keyboard test)",
+  "find": "this.byKeys && holding && this.d.mover.holding ?",
+  "replace": "false ?"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1637: a pick's line has no enter hint after it on a breadboard's last step (breadboard_drag.test, the atRest test)",
+  "find": "[pick, enter].filter((x) => x !== \"\").join(\" \")",
+  "replace": "pick"
  }
 ]

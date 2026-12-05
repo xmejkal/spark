@@ -72,6 +72,7 @@ export interface DragShell {
   enter: string;
   checking: string;
   failed: string;
+  holding?: string;
 }
 
 export interface DragWire {
@@ -136,6 +137,17 @@ export const mouseReach = (pxPerUnit: number): number => MOUSE_REACH_PX / (pxPer
 // A part's own transform with a translate put in front of it, so the turn it has is kept.
 export const lift = (own: string | null, dx: number, dy: number): string => `translate(${dx} ${dy})${own ? ` ${own}` : ""}`;
 
+// A faint copy of an element at its place, put in front of it: not a part, a pin or a step to anything that looks for one (the picker, the veil).
+function oldPlace(el: Element): Element {
+  const copy = el.cloneNode(true) as SVGElement;
+  for (const name of ["data-part", "data-pin", "data-step", "role", "tabindex", "aria-label", "aria-checked", "id"]) copy.removeAttribute(name);
+  copy.setAttribute("aria-hidden", "true");
+  copy.style.opacity = "0.4";
+  copy.style.pointerEvents = "none";
+  el.parentNode?.insertBefore(copy, el);
+  return copy;
+}
+
 // A breadboard: the scene's holes (every one once the host has fetched them), a part held by a pin or a jumper by an end. A held part is the
 // picture's own elements moved with a translate put in front of their own transform (so a turn is kept) and put back after; a held jumper is dimmed.
 function breadboardKit(w: DragWire): Kit<Grab> | null {
@@ -145,6 +157,7 @@ function breadboardKit(w: DragWire): Kit<Grab> | null {
   void w.host.holes?.(w.scene).then((all) => snap.set(all.map(pad)), () => {});
   const mover = new BreadboardMover(w.scene, snap);
   const lifted = new Map<Element, string | null>();
+  const left: Element[] = []; // the faint copies that stand at a held part's old place
   const put = (): void => {
     for (const [el, was] of lifted) {
       if (was === null) el.removeAttribute("transform");
@@ -152,6 +165,7 @@ function breadboardKit(w: DragWire): Kit<Grab> | null {
       (el as SVGElement).style.opacity = "";
     }
     lifted.clear();
+    for (const copy of left.splice(0)) copy.remove();
   };
   return {
     snap,
@@ -171,6 +185,7 @@ function breadboardKit(w: DragWire): Kit<Grab> | null {
       for (const el of w.mounted.parts.get(g.part) ?? []) {
         const own = el.getAttribute("transform");
         lifted.set(el, own);
+        left.push(oldPlace(el)); // before the lift: it stands where the part stood
         el.setAttribute("transform", lift(own, dx, dy));
       }
     },
@@ -219,7 +234,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
     snap,
     runs: new DryRuns(w.runner),
     base: () => ({ project: w.host.project(), surface: w.scene.surface.id, ...w.host.settings() }),
-    labels: { grab: w.shell.grab, enter: w.shell.enter, checking: w.shell.checking, failed: w.shell.failed },
+    labels: { grab: w.shell.grab, enter: w.shell.enter, checking: w.shell.checking, failed: w.shell.failed, holding: w.shell.holding },
     radius: MOUSE_REACH_PX,
     preview: (envelope) => w.host.preview(envelope),
     told: (words) => w.host.told?.(words),
@@ -248,14 +263,14 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
     overlay.replaceChildren(...marks.map((m) => build(svg.ownerDocument, m, "")));
   }
 
-  function spring(from: Pt, anchors: Pt[]): void {
+  function spring(from: Pt, anchors: Pt[], home: Pt): void {
     if (reduced) return render(null, false);
     const start = performance.now();
     const turn = ++springing;
     const frame = (now: number): void => {
       if (turn !== springing) return;
       const t = Math.min(1, (now - start) / SPRING_MS);
-      const at: Pt = [from[0] + (anchors[0][0] - from[0]) * t, from[1] + (anchors[0][1] - from[1]) * t];
+      const at: Pt = [from[0] + (home[0] - from[0]) * t, from[1] + (home[1] - from[1]) * t];
       if (t >= 1) return render(null, false);
       overlay.replaceChildren(...dragMarks({ pitch: snap.pitch, halo: null, band: { from: anchors, to: at }, ring: null, faint: null }).map((m) => build(svg.ownerDocument, m, "")));
       requestAnimationFrame(frame);
@@ -263,7 +278,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
     requestAnimationFrame(frame);
   }
 
-  let last: { pointer: Pt | null; anchors: Pt[] } = { pointer: null, anchors: [] };
+  let last: { pointer: Pt | null; anchors: Pt[]; home: Pt } = { pointer: null, anchors: [], home: [0, 0] };
   function draw(): void {
     const trail = session.grab;
     const carried = session.state === "held" || session.state === "dropping";
@@ -281,12 +296,12 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
       w.say(text === "" ? null : text, true, session.verdict === "refused" || (session.state === "idle" && session.sprung && text !== ""));
     }
     if (session.state === "held" || session.state === "dropping") {
-      last = { pointer: session.pointer, anchors: trail ? mover.anchors(trail) : [] };
+      last = { pointer: session.pointer, anchors: trail ? mover.anchors(trail) : [], home: trail ? mover.home(trail) : [0, 0] };
       render(session.pointer, session.pad !== null);
     } else if (session.sprung && last.pointer && last.anchors.length > 0) {
-      const { pointer, anchors } = last;
-      last = { pointer: null, anchors: [] };
-      spring(pointer as Pt, anchors);
+      const { pointer, anchors, home } = last;
+      last = { pointer: null, anchors: [], home: [0, 0] };
+      spring(pointer as Pt, anchors, home);
     } else render(null, false);
   }
 
@@ -349,7 +364,14 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
   // onkeydown, not addEventListener: the sheet outlives a picture, and the next open replaces this handler
   svg.addEventListener("keydown", () => (before = w.picked()), true);
   sheet.onkeydown = (e) => {
-    if (!on()) return;
+    if (!on()) {
+      // the drag is off here (a breadboard's earlier step): Enter on a part already picked says where to go to move it
+      if (kit.pickUp && e.key === "Enter" && before !== null && before === w.picked()) {
+        w.say(w.shell.back, false, false);
+        hinted = true;
+      }
+      return;
+    }
     if (kit.pickUp && (session.state === "idle" || session.state === "picked")) {
       // the picker owns the keys until a part it holds is picked up: Enter on a part that was already picked (D6), Esc to let go
       const grab = e.key === "Enter" && before !== null && before === w.picked() ? kit.pickUp() : null;
@@ -363,6 +385,8 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
     held: () => session.state === "held" || session.state === "dropping",
     // The step changed: what is on screen changed with it, so a drag in the air ends and the hover is taken again.
     stepped(): void {
+      if (hinted) w.say(null, false, false);
+      hinted = false;
       session.cancel();
       session.forget();
       hover = null;

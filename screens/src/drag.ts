@@ -43,12 +43,11 @@ export class HoleSnap {
     return this.byName.get(name) ?? null;
   }
 
-  // The pad nearest to (x, y) when it lies within half a pitch, or `reach` if that is more (and `ok`); else null.
-  nearest(x: number, y: number, ok: (pad: Pad) => boolean = () => true): Pad | null {
+  // The pad nearest to (x, y) when it lies within half a pitch, or `reach` if that is more; else null.
+  nearest(x: number, y: number): Pad | null {
     let found: Pad | null = null;
     let best = Math.max(this.pitch / 2, this.reach);
     for (const pad of this.pads) {
-      if (!ok(pad)) continue;
       const d = Math.hypot(pad.at[0] - x, pad.at[1] - y);
       if (d <= best) {
         best = d;
@@ -65,7 +64,7 @@ export class HoleSnap {
 
   // The nearest pad within 45 degrees of the direction (dx, dy), `n` times over: a breadboard's holes sit on one grid with a trench and rails
   // between, so a step goes to the next hole that way and not to the spot a pitch away. `from` itself when none lies that way.
-  cone(from: Pad, dx: number, dy: number, n: number, ok: (pad: Pad) => boolean = () => true): Pad {
+  cone(from: Pad, dx: number, dy: number, n: number): Pad {
     let at = from;
     for (let i = 0; i < n; i++) {
       let next: Pad | null = null;
@@ -73,7 +72,7 @@ export class HoleSnap {
       for (const pad of this.pads) {
         const [vx, vy] = [pad.at[0] - at.at[0], pad.at[1] - at.at[1]];
         const d = Math.hypot(vx, vy);
-        if (d === 0 || !ok(pad) || (vx * dx + vy * dy) / d < Math.SQRT1_2 - 1e-9) continue;
+        if (d === 0 || (vx * dx + vy * dy) / d < Math.SQRT1_2 - 1e-9) continue;
         if (d < best) {
           best = d;
           next = pad;
@@ -98,9 +97,9 @@ export interface Mover<G> {
   values(g: G, hole: string): Record<string, unknown>; // the call's own values for a drop on `hole`
   after(g: G, envelope: Record<string, unknown>): Pt[] | null; // the path the answer's picture gives it, for the faint line
   halo(g: G): Pt[]; // the line the teal halo runs along
-  allows?(g: G, pad: Pad): boolean; // the holes a drop may rest on, when not every one (a jumper's end keeps its row)
   step?(g: G, from: Pad, dx: number, dy: number, n: number): Pad; // the keyboard's step, when not HoleSnap.step
-  says?(envelope: Record<string, unknown>): string | null; // the words of an allowed answer, when not the preview's
+  holding?(g: G, template: string, hole: string): string; // the shell's words for a keyboard carry over `hole`, its names filled in
+  home(g: G): Pt; // where a refused drop springs back to
 }
 
 export interface Clock {
@@ -205,6 +204,7 @@ export interface DragLabels {
   enter: string; // the keyboard pick's line ends with this
   checking: string; // "Through {pad}, checking": the session fills in the pad's name only
   failed: string; // a run that could not run and said nothing
+  holding?: string; // a keyboard carry over a hole: "Holding {part} by pin {pin}. Over {hole}: checking. ..." (a breadboard's)
 }
 
 export interface DragDeps<G> {
@@ -282,13 +282,13 @@ export class DragSession<G> {
   move(x: number, y: number): void {
     if (this.state !== "held") return;
     this.pointer = [x, y];
-    this.over(this.snapAt(x, y));
+    this.over(this.d.snap.nearest(x, y));
   }
 
   // Pointer up: a drop on a pad that is not the grab's own, else it springs back with no run. A release outside the board is `up(…, false)`.
   up(x: number, y: number, inside = true): void {
     if (this.state !== "held") return;
-    const pad = inside ? this.snapAt(x, y) : null;
+    const pad = inside ? this.d.snap.nearest(x, y) : null;
     if (pad === null || this.isOwn(pad)) return this.end(true);
     void this.drop(pad);
   }
@@ -303,12 +303,6 @@ export class DragSession<G> {
     this.reset();
     this.sprung = false;
     this.d.render();
-  }
-
-  private snapAt(x: number, y: number): Pad | null {
-    const { mover } = this.d;
-    const grab = this.grab as G;
-    return this.d.snap.nearest(x, y, mover.allows ? (pad) => (mover.allows as NonNullable<Mover<G>["allows"]>)(grab, pad) : undefined);
   }
 
   // Pick up a thing already picked elsewhere (the picker's part): the keys then go on as for any picked thing (D6).
@@ -341,7 +335,8 @@ export class DragSession<G> {
       const { key, values } = this.call(pad);
       const turn = this.turn;
       this.verdict = "checking";
-      this.words = this.d.labels.checking.replace("{pad}", pad.name);
+      const { holding } = this.d.labels;
+      this.words = this.byKeys && holding && this.d.mover.holding ? this.d.mover.holding(this.grab as G, holding, pad.name) : this.d.labels.checking.replace("{pad}", pad.name);
       this.d.runs.ask(key, values, (r) => {
         if (turn === this.turn && this.state === "held" && this.pad?.name === pad.name) this.answered(r);
       });
@@ -360,9 +355,9 @@ export class DragSession<G> {
     const grab = this.grab as G;
     if (r.ok && r.structured.status === "ok") {
       this.verdict = "ok";
-      let words = this.d.mover.says?.(r.structured) ?? "";
+      let words = "";
       try {
-        words ||= previewOf(r.structured)?.words ?? "";
+        words = previewOf(r.structured)?.words ?? "";
       } catch {
         /* a preview that does not fit has no words here: the drop draws or refuses it */
       }

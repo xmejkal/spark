@@ -1,8 +1,7 @@
 // The Mover of a breadboard (P1637): what a person grabs is a part by one of its pins, or a jumper by one of its ends, and a drop is the one hole
 // that pin or end goes to. The grab points are the scene's own (a part's pins, a join's holes) placed by the hole snap; no geometry is made here.
-// A jumper's end keeps its row (the Mover's `allows`), and the keyboard steps to the next hole within 45 degrees of the arrow.
+// A jumper's end may be dropped on any hole: spark decides the row (a move out of it is refused), and the keyboard steps to the next hole within 45 degrees of the arrow.
 import { type HoleSnap, type Mover, type Pad, type Pt } from "./drag";
-import { tellOf } from "./envelope";
 import { type Scene } from "./scene";
 
 export type Grab =
@@ -52,21 +51,20 @@ export class BreadboardMover implements Mover<Grab> {
 
   key = (g: Grab): string => (g.kind === "pin" ? `${g.part} ${g.pin}` : `${g.step} ${g.hole}`);
   label = (g: Grab): string => g.words;
-  anchors = (g: Grab): Pt[] => [this.at(g)];
+  // The rubber band runs from what stays: the part's pin hole, or the jumper's other end.
+  anchors = (g: Grab): Pt[] => [g.kind === "pin" ? this.at(g) : (this.snap.get(g.other)?.at ?? this.at(g))];
+  home = (g: Grab): Pt => this.at(g);
   halo = (g: Grab): Pt[] => [this.at(g), this.at(g)];
   own = (g: Grab): string[] => [g.hole];
   start = (g: Grab): string => g.hole;
   values = (g: Grab, hole: string): Record<string, unknown> =>
     g.kind === "pin" ? { part: g.part, pin: g.pin, hole } : { join: g.ends, holes: [hole, g.other] };
   after = (): Pt[] | null => null;
-  says = (envelope: Record<string, unknown>): string | null => tellOf(envelope);
 
-  // A jumper's end stays in its row: a move to another row would be a different wire, and spark's own words for it are for a later card.
-  allows(g: Grab, pad: Pad): boolean {
-    return g.kind === "pin" || (pad.group !== undefined && pad.group === this.snap.get(g.hole)?.group);
-  }
+  holding = (g: Grab, template: string, hole: string): string =>
+    g.kind === "pin" ? template.replace("{part}", g.part).replace("{pin}", g.pin).replace("{hole}", hole) : template.replace("{hole}", hole);
 
   step(g: Grab, from: Pad, dx: number, dy: number, n: number): Pad {
-    return this.snap.cone(from, dx, dy, n, (pad) => this.allows(g, pad));
+    return this.snap.cone(from, dx, dy, n);
   }
 }

@@ -33,6 +33,7 @@ for (const name of ["app.html", "page.html"]) {
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-enter-label="Enter to move the picked part\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-last-label="Go to the last step to move a part\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-again-label="A new move replaces the one shown\."/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-hole-holding-label="Holding \{part\} by pin \{pin\}\. Over \{hole\}: checking\. Arrows move it, Enter drops it, Esc puts it back\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-checking-label="Hole \{pad\}, checking"/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-failed-label="Could not check this hole: /);
   });

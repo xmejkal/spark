@@ -85,6 +85,7 @@ export function dragShell(sheet: HTMLElement, breadboard: boolean, previewing: b
     back: breadboard ? word("lastLabel") : word("backLabel"),
     checking: word("checkingLabel"),
     failed: word("failedLabel"),
+    holding: breadboard ? word("holdingLabel") : undefined,
   };
 }
 
@@ -93,6 +94,10 @@ export const restHint = (sheet: HTMLElement): string => {
   const shell = dragShell(sheet, true, false);
   return [shell.grab, shell.enter].filter((x) => x !== "").join(" ");
 };
+
+// The readout's line with no hover: on the last step of a breadboard with a drag, the hint when nothing is picked, and the pick's line with the enter hint after it.
+export const atRest = (pick: string, hint: string, enter: string, onLast: boolean): string =>
+  !onLast ? pick : pick === "" ? hint : [pick, enter].filter((x) => x !== "").join(" ");
 
 // Draw `scene` in the shell and open on its first step, or, with the `preview` of a move (P1504, a scene fact, never a host's), on its last: the
 // finished board, with the marks and the strip of Python's words over it, on that step only (Back walks: the earlier steps show no marks, but an unkept move keeps its strip and its Preview line).
@@ -128,8 +133,9 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const readout = byId(doc, "readout");
   const label = readout.dataset.label ?? "";
   let line = "";
+  let enterHint = ""; // and ends a pick's line, there
   let rest = ""; // a breadboard whose drag is wired says on its last step how to move something, while nothing is hovered, picked or held
-  const shownLine = (): string => (line === "" && n === last ? rest : line);
+  const shownLine = (): string => atRest(line, rest, enterHint, n === last);
   const picked = wireTellCopy(byId(doc, "pickbar"), byId(doc, "tell") as HTMLButtonElement, byId(doc, "copy") as HTMLButtonElement, byId(doc, "told"), {
     line: () => line,
     send: host.send,
@@ -179,6 +185,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     faceChanged(shown);
     if (dragged && scene.surface.kind === "breadboard") {
       rest = restHint(sheet);
+      enterHint = dragShell(sheet, true, false).enter;
       writeReadout(readout, shownLine(), null);
     }
   }
