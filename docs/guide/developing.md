@@ -143,7 +143,7 @@ It reports:
   seconds are the tests alone, and the board check and the size line come on top: the gate prints its whole time. The
   board check reads both boards at about 1 GraphQL point per 100 cards ([P811](https://github.com/xmejkal/spark/issues/1153)).
   No budget fails the push: the time is printed and not capped, as the size line is
-  ([W15](../../scrum/WORKING_AGREEMENTS.md#w15--an-orphan-fails-the-suite)), and the retro decides any cap;
+  ([W15](../../scrum/WORKING_AGREEMENTS.md#w15--an-orphan-fails-the-suite)), and the retro decides any cap. Each run also appends its steps' seconds to `gate-times.jsonl` in the store ([P1568](https://github.com/xmejkal/spark/issues/2230)); `python3 tools/gate_times.py [--days N]` shows where the time goes, and a write that fails never fails the push;
 - what the suite left behind ([P172](https://github.com/xmejkal/spark/issues/112)): the suite runs with an empty temp
   folder of the gate's own, and anything left in it fails the push with one line,
   `temp: the suite left N entries behind (…) — P172`. A folder the gate cannot list is could-not-run, which exits 2
