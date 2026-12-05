@@ -16,6 +16,7 @@ export interface Pad {
 // The pads of a board face, by the nearest to a point. The pitch is read from the pads (the shortest gap between two), never held here.
 export class HoleSnap {
   pitch = 0;
+  reach = 0; // the least a pointer's hit may reach, in the picture's units: a board whose half pitch is a few px still takes a 12 px hit
   pads: Pad[] = [];
   private byName = new Map<string, Pad>();
 
@@ -42,10 +43,10 @@ export class HoleSnap {
     return this.byName.get(name) ?? null;
   }
 
-  // The pad nearest to (x, y) when it lies within half a pitch (and `ok`); else null.
+  // The pad nearest to (x, y) when it lies within half a pitch, or `reach` if that is more (and `ok`); else null.
   nearest(x: number, y: number, ok: (pad: Pad) => boolean = () => true): Pad | null {
     let found: Pad | null = null;
-    let best = this.pitch / 2;
+    let best = Math.max(this.pitch / 2, this.reach);
     for (const pad of this.pads) {
       if (!ok(pad)) continue;
       const d = Math.hypot(pad.at[0] - x, pad.at[1] - y);

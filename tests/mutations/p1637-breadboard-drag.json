@@ -1,0 +1,62 @@
+[
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: the keyboard step takes any hole, not one within 45 degrees of the arrow (breadboard_drag.test, the cone tests)",
+  "find": "Math.SQRT1_2 - 1e-9",
+  "replace": "-1"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: a Mover's limit does not narrow the snap, so a jumper's end snaps to another row (breadboard_drag.test, the row tests)",
+  "find": "      if (!ok(pad)) continue;\n    ",
+  "replace": "    "
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: a refused drop tells Claude nothing (breadboard_drag.test, the R1 test)",
+  "find": "      this.d.told?.(words);",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: a part can be picked up over a drag in the air (breadboard_drag.test, the pickUp test)",
+  "find": "    if (this.state !== \"idle\" && this.state !== \"picked\") return;\n    this.grab = g;",
+  "replace": "    this.grab = g;"
+ },
+ {
+  "file": "screens/src/breadboard_mover.ts",
+  "name": "P1637: a jumper's end may leave its row (breadboard_drag.test, the row tests)",
+  "find": "return g.kind === \"pin\" || (pad.group !== undefined && pad.group === this.snap.get(g.hole)?.group);",
+  "replace": "return true;"
+ },
+ {
+  "file": "screens/src/breadboard_mover.ts",
+  "name": "P1637: a jumper's call sends the other end first (breadboard_drag.test, the values and jumper tests)",
+  "find": "holes: [hole, g.other]",
+  "replace": "holes: [g.other, hole]"
+ },
+ {
+  "file": "screens/src/breadboard_mover.ts",
+  "name": "P1637: the readout has spark's preview words, not its tell (breadboard_drag.test, the pin drop test)",
+  "find": "says = (envelope: Record<string, unknown>): string | null => tellOf(envelope);",
+  "replace": "says = (): string | null => null;"
+ },
+ {
+  "file": "screens/src/picker.ts",
+  "name": "P1637: the picker keeps the arrows while a drag holds a part (picker.test, the held test)",
+  "find": "      if (hooks.held?.()) return;\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1637: the holes are asked again for each open (breadboard_drag.test, the once test)",
+  "find": "      this.holes.set(key, asked);\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: a drop takes only a hole within half a pitch, never the mouse's reach (breadboard_drag.test, the reach test)",
+  "find": "Math.max(this.pitch / 2, this.reach)",
+  "replace": "this.pitch / 2"
+ }
+]

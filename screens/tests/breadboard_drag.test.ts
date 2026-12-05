@@ -33,6 +33,13 @@ describe("HoleSnap on a breadboard", () => {
     expect(snap.cone(e, 1, 0, 1).at[1]).toBe(e.at[1]);
     expect(snap.cone(e, 0, 1, 5).name).not.toBe(snap.cone(e, 0, 1, 1).name);
   });
+  test("a hit lands on the nearest hole within the mouse's reach when that is more than half a pitch (6.8 px is under 12 px)", () => {
+    const [x, y] = at("20t.e");
+    const own = new HoleSnap(every);
+    expect(own.nearest(x, y + 6)).toBeNull(); // 6 units into the trench is more than half the 9.6 pitch
+    own.reach = 8.5;
+    expect(own.nearest(x, y + 6)?.name).toBe("20t.e");
+  });
   test("it stays where it is when no hole lies that way, and honours the limit", () => {
     const top = every.reduce((a, b) => (b.at[1] < a.at[1] ? b : a));
     expect(snap.cone(top, 0, -1, 1)).toBe(top);

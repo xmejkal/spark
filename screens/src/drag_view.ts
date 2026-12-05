@@ -93,10 +93,11 @@ interface Kit<G> {
   snap: HoleSnap;
   mover: Mover<G>;
   active(face: string): boolean;
-  ghost(grab: G | null, at: Pt | null): void; // the held thing shown at `at`, or put back when `grab` is null
+  ghost(grab: G | null, by: Pt | null): void; // the held thing shown moved by `by`, or put back when `grab` is null
   hint: string; // the picture's things that say, when the drag is not on, where to go to move them
   pickUp?(): G | null; // the part the picker holds, as a grab: the keyboard path starts from it
   tab: boolean; // the board is one tab stop while the drag is on (a breadboard's parts are the picker's)
+  reach: boolean; // a drop takes the nearest hole within the mouse's reach, where half a pitch is less than that in px
 }
 
 // A perfboard: the back face's pads and the trails drawn there; the trail held is dimmed.
@@ -123,6 +124,7 @@ function perfboardKit(w: DragWire): Kit<Trail> | null {
     },
     hint: "g.trail[data-ends]",
     tab: true,
+    reach: false,
   };
 }
 
@@ -147,7 +149,7 @@ function breadboardKit(w: DragWire): Kit<Grab> | null {
     snap,
     mover,
     active: () => w.onLast(),
-    ghost(g, at) {
+    ghost(g, by) {
       put();
       if (g === null) return;
       if (g.kind === "end") {
@@ -157,8 +159,7 @@ function breadboardKit(w: DragWire): Kit<Grab> | null {
         }
         return;
       }
-      const from = mover.anchors(g)[0];
-      const [dx, dy] = at ? [at[0] - from[0], at[1] - from[1]] : [0, 0];
+      const [dx, dy] = by ?? [0, 0];
       for (const el of w.mounted.parts.get(g.part) ?? []) {
         const own = el.getAttribute("transform");
         lifted.set(el, own);
@@ -171,6 +172,7 @@ function breadboardKit(w: DragWire): Kit<Grab> | null {
       return id === null ? null : mover.ofPart(id);
     },
     tab: false,
+    reach: true,
   };
 }
 
@@ -200,6 +202,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
   let hinted = false; // the readout holds the shell's "go there to move" words
   let springing = 0;
   let spoken = "";
+  let pressed: Pt | null = null; // where the press took the grab
   let before: string | null = null; // the pick as a key found it, before the picker acted on it
 
   const session = new DragSession<G>({
@@ -218,6 +221,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
   const toPicture = (e: { clientX: number; clientY: number }): Pt | null => {
     const ctm = svg.getScreenCTM();
     if (!ctm) return null;
+    if (kit.reach) snap.reach = MOUSE_REACH_PX / (ctm.a || 1);
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
     return [p.x, p.y];
   };
@@ -254,7 +258,11 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
   function draw(): void {
     const trail = session.grab;
     const carried = session.state === "held" || session.state === "dropping";
-    kit.ghost(carried ? trail : null, session.pad?.at ?? session.pointer);
+    // the carry moves by how far the pad it rests on is from its own grab point, or, before it rests on a pad, how far the pointer went from the press
+    const from = trail ? mover.anchors(trail)[0] : null;
+    const to = session.pad?.at ?? null;
+    const by: Pt | null = from && to ? [to[0] - from[0], to[1] - from[1]] : session.pointer && pressed ? [session.pointer[0] - pressed[0], session.pointer[1] - pressed[1]] : null;
+    kit.ghost(carried ? trail : null, by);
     svg.style.touchAction = session.state === "held" ? "none" : "";
     svg.style.cursor = session.state === "held" || session.state === "dropping" ? "grabbing" : hover ? "grab" : "";
     sheet.dataset.drag = session.state;
@@ -282,8 +290,8 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
       session.move(...at);
       session.up(...at);
       e.preventDefault();
-    } else if (session.state === "idle" && session.down(...at, reachOf(e))) {
-      if (e.pointerType !== "touch") svg.setPointerCapture(e.pointerId);
+    } else if (session.state === "idle" && ((pressed = at), session.down(...at, reachOf(e)))) {
+      if (!sheet.hasAttribute("tabindex")) sheet.tabIndex = -1; // a breadboard's sheet is no tab stop, but it takes the focus for Esc and the arrows
       sheet.focus({ preventScroll: true }); // Escape and the arrows reach the sheet's keys; preventDefault below would not move the focus
       e.preventDefault();
     }
@@ -291,7 +299,11 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
   svg.addEventListener("pointermove", (e) => {
     const at = toPicture(e);
     if (!at) return;
-    if (session.state === "held") return session.move(...at);
+    if (session.state === "held") {
+      // captured at the first move, not at the press: a press and release on one thing is a click, which the picker hears on the part
+      if (e.pointerType !== "touch" && !svg.hasPointerCapture(e.pointerId)) svg.setPointerCapture(e.pointerId);
+      return session.move(...at);
+    }
     if (!on() || e.pointerType === "touch" || session.state !== "idle") return;
     const over = mover.grabAt(at[0], at[1], reachOf(e));
     if (over !== hover) {
