@@ -179,7 +179,7 @@ class DeployService:
             for index, command in enumerate(planned.commands):
                 self.report(Event.line(DeployPhase.FLASH, flat_line("running: %s", shlex.join(command)), raw=True))  # P677: a command; P1320: one line
                 try:
-                    self._run_flash(command, planned.flasher, consent, retry=index == 0)
+                    self._run_flash(command, planned.flasher, consent, look, retry=index == 0)
                 except (OSError, subprocess.CalledProcessError) as failed:
                     hint = planned.flasher.boot_hint
                     raise FlashError("`%s` failed (%s)%s", shlex.join(command), failed, ": " + hint if hint else "",
@@ -189,7 +189,8 @@ class DeployService:
     def require_same_board(self, look):
         """P1638: list the ports again, and raise a DeployError (board_swapped, nothing erased) when the board on the look's
         port shows a MAC in its USB serial that is not the look's. shortcut: a board whose USB serial is no MAC (a bridge, a
-        firmware serial) or a port that is not listed passes, as the list cannot tell; upgrade when esptool has a serial filter."""
+        firmware serial) or a port that is not listed passes (P290: a port re-enumerates), as the list cannot tell; and a swap between this list
+        and esptool opening the port stays open. Upgrade when esptool has a serial filter."""
         row = self.find_row(look.port)
         shown = row and known_board.mac_part_of(row)
         if shown and known_board.comparable_key(shown) != known_board.comparable_key(look.reading.mac):
@@ -228,7 +229,7 @@ class DeployService:
             failed.log_error = str(unwritten)
             return None
 
-    def _run_flash(self, command, flasher, consent, retry):
+    def _run_flash(self, command, flasher, consent, look, retry):
         """Run one flash command; the flash tool's own output goes where `outside.run` echoes it. With `retry`, a stop with the
         flasher's RETRY_EXIT_CODE runs it once more, after the flasher's wait, while the yes still holds (P290: the erase
         right after the look's reset)."""
@@ -246,6 +247,7 @@ class DeployService:
                 first, *more = str(shut).split("\n")  # P1320: a stop such as NO_TERMINAL keeps its own line under the head
                 raise FlashError.of_lines([flat_line("`%s` failed (%s), and its retry did not run: %s", shlex.join(command), failed, first)]
                                           + more, reason=shut.reason)  # the yes ended: grant_ended
+            self.require_same_board(look)  # P1638: the wait is when a board is swapped in; the flash's handler logs the refusal as a flash not finished
             self.run(command, check=True)
 
     def verify(self, look, planned):
