@@ -832,3 +832,58 @@ class TheTellNamesWhatMovedTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheSeenGuardTest(unittest.TestCase):
+    """P1577: a dry run with --svg carries show-layout's fingerprint, and a write that is given --seen keeps nothing when that is not the
+    fingerprint of the inputs now (scene_changed)."""
+
+    def setUp(self):
+        self.project = copied()
+        self.show = ["show", "--project", str(self.project), "--svg"]
+        self.preview = ["edit", "--project", str(self.project), "--svg"] + MOVE
+
+    def test_a_dry_run_with_svg_carries_the_fingerprint_that_show_layout_gives(self):
+        _, shown = run_cli(self.show)
+        _, envelope = run_cli(self.preview + ["--dry-run"])
+        self.assertRegex(shown["data"]["fingerprint"], r"^[0-9a-f]{64}$")
+        self.assertEqual(envelope["data"]["fingerprint"], shown["data"]["fingerprint"])
+
+    def test_a_write_with_the_current_seen_keeps_the_edit_and_carries_no_fingerprint(self):
+        seen = run_cli(self.preview + ["--dry-run"])[1]["data"]["fingerprint"]
+        code, envelope = run_cli(self.preview + ["--seen", seen])
+        self.assertEqual((code, envelope["data"]["written"], envelope["data"]["fingerprint"]), (0, True, None))
+        self.assertTrue(record(self.project))
+
+    def test_a_write_with_a_seen_from_before_another_kept_edit_keeps_nothing(self):
+        seen = run_cli(self.preview + ["--dry-run"])[1]["data"]["fingerprint"]
+        self.assertEqual(run_cli(["edit", "--project", str(self.project), "--svg"] + MOVE[:-4] + ["--hole", "49t.e"])[0], 0)
+        before = shas(self.project)
+        code, envelope = run_cli(self.preview + ["--seen", seen])
+        self.assertEqual(code, 1)
+        self.assertEqual((envelope["status"], envelope["data"], envelope["problems"][0]["code"]), ("problems", None, "scene_changed"))
+        self.assertEqual(shas(self.project), before)
+
+    def test_an_input_file_changed_between_the_preview_and_the_write_is_caught(self):
+        seen = run_cli(self.preview + ["--dry-run"])[1]["data"]["fingerprint"]
+        needs = self.project / "requirements.json"  # one of the kind's inputs, read before the plan
+        needs.write_text(needs.read_text() + "\n")
+        before = shas(self.project)
+        code, envelope = run_cli(self.preview + ["--seen", seen])
+        self.assertEqual((code, envelope["problems"][0]["code"], shas(self.project)), (1, "scene_changed", before))
+
+    def test_a_seen_with_an_input_that_cannot_be_read_is_refused(self):
+        from spark.layout.scene_fingerprint import SceneFingerprint
+        with mock.patch.object(SceneFingerprint, "of", return_value=None):
+            code, envelope = run_cli(self.preview + ["--seen", "0" * 64])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "scene_changed"))
+
+    def test_no_seen_writes_as_before(self):
+        code, envelope = run_cli(self.preview)
+        self.assertEqual((code, envelope["data"]["written"]), (0, True))
+
+    def test_a_plan_with_a_finding_carries_no_fingerprint(self):
+        from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
+        with mock.patch.object(BreadboardSurfaceKind, "findings", return_value=[Finding.of("problems", None, "x", "x", "x")]):
+            _, envelope = run_cli(self.preview + ["--dry-run"])
+        self.assertIsNone(envelope["data"]["fingerprint"])

@@ -81,7 +81,10 @@ ADD_CODES = (RECORD_NOT_A_SURFACE, SURFACE_TAKEN)
 #: The one save's refusal (P1608), could-not-run: the layout record is not the text this run read, so another session wrote in between; nothing is written.
 LAYOUT_RECORD_CHANGED = Code("layout_record_changed", "the layout record changed since this run read it, so nothing was written",
                              "another session changed the layout since this run read it; run it again")
-CHANGED_CODES = (LAYOUT_RECORD_CHANGED,)
+#: A write that was given `--seen` (P1577): what the layout is drawn from is not what the preview was made from, so nothing is planned or written.
+SCENE_CHANGED = Code("scene_changed", "what the layout is drawn from changed since the preview you hold was made, so nothing was kept",
+                     "the layout changed since this preview (another edit, an undo or a changed record): look at the layout as it is now, and move it again")
+CHANGED_CODES = (LAYOUT_RECORD_CHANGED, SCENE_CHANGED)
 #: Each Code of the layout area and the one sentence that says what it means (PLANNER_FAULT's is in drawing.CODES).
 CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + JOIN_EDIT_CODES + ADD_CODES + HISTORY_CODES + CHANGED_CODES}
 
