@@ -99,7 +99,7 @@ class PerfboardSurfaceKind(SurfaceKind):
             points = read.build.steps.points
             placement_for = KeptEditsPlacementFor(kept, catalog)
             router = EditKeepingJoinRouter(self.planner.router, joins, PerfboardJoinEditRules(self.planner.router.search)) if joins else None
-            layout = self.planner.plan(read.board, geometry, catalog, points, placement_for, router)
+            layout = (PerfboardPlanner(router) if router else self.planner).plan(read.board, geometry, catalog, points, placement_for)
             differs = drawing_match.DrawnNets(layout.parts, layout.joins, geometry).differences(points, catalog)
         except LayoutError as stopped:
             return PerfboardPlan(read, kept, None, stopped, None, refused=self._refused(placement_for, router), joins=joins)

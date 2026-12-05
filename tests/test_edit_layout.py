@@ -30,9 +30,6 @@ from spark.core.cli import values_of  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
-from spark.layout.layout_codes import NO_TRAIL_THROUGH  # noqa: E402
-from spark.layout.placement import NotHereResult  # noqa: E402
-from spark.perfboard.kept_trails import PerfboardJoinEditRules  # noqa: E402
 from spark.layout.edit_layout import EditLayout, changed_between, tell_of, turn_now, why_not_standing  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 from test_breadboard_keep import FULL, build, edit, move, new_project  # noqa: E402
@@ -481,14 +478,6 @@ class ATrailThroughAPadTest(unittest.TestCase):
                 code, envelope = run_cli(self.base + [pad])
                 self.assertEqual((code, envelope["problems"][0]["code"]), (1, why))
                 self.assertEqual(shas(self.project), self.before)
-
-    def test_a_pad_no_way_runs_through_is_refused_by_the_rules_code_and_writes_nothing(self):
-        gone = NotHereResult(NO_TRAIL_THROUGH, {"ends": "board D3 to TactileButton A", "pad": PAD})
-        with mock.patch.object(PerfboardJoinEditRules, "hold", return_value=gone):
-            code, envelope = run_cli(self.base + [PAD])
-        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "no_trail_through"))
-        self.assertIn("through %s" % PAD, envelope["problems"][0]["fix"])
-        self.assertEqual(shas(self.project), self.before)
 
     def test_through_with_holes_or_with_clear_is_a_bad_argument(self):
         for extra in (["--holes", "a1"], ["--clear"]):

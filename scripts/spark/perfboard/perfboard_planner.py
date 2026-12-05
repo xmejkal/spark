@@ -172,14 +172,13 @@ class PerfboardPlanner:
     for a part with no place, `not_drawn_yet` for a point with a supply from off the board. `placement_for(surface, geometry)`
     makes the plan's PartPlacement (the geometry is the surface's), so a plan on another surface makes its own: the planner calls its
     `reserve_first` once, then its `place` for each part in the catalog's order. The search order sets the bytes of every layout
-    and fixture (`PerfboardFirstFitPartPlacement`). `router` is the router of this one plan, else the planner's own (P1552: the kind
-    wraps it to hold the join edits).
+    and fixture (`PerfboardFirstFitPartPlacement`).
     """
 
     def __init__(self, router=None):
         self.router = router or lattice_router()
 
-    def plan(self, surface, geometry, catalog, points=(), placement_for=None, router=None):
+    def plan(self, surface, geometry, catalog, points=(), placement_for=None):
         geometry = geometry.with_surface(surface)
         for component in catalog.undrawn:
             drawn_part(component, catalog)  # raises: nothing says how to draw it, and no part is placed before it is known
@@ -193,15 +192,15 @@ class PerfboardPlanner:
         for component, drawn in catalog.items():
             refuse_unknown_pins(drawn, geometry.part(drawn.type))
             placed.append(placement.place(component, drawn, ledger))
-        return SceneLayout(surface, tuple(placed), self._trails(surface, geometry, catalog, points, placed, router or self.router))
+        return SceneLayout(surface, tuple(placed), self._trails(surface, geometry, catalog, points, placed))
 
-    def _trails(self, surface, geometry, catalog, points, placed, router):
+    def _trails(self, surface, geometry, catalog, points, placed):
         """The trails of `points`: the router's answer over the pads of the pins only (the ledger has no body claim, so a
         trail may run under a body), each numbered after the parts. `_replace(step=...)` needs a `step` field, so the router and
         its fallback return joins that have one (`trail_router.Trail` and the fallback's `JumperWire` do)."""
         builder = PointPadsBuilder(geometry, catalog)
         wanted = builder.points(points, placed)
-        trails = router.route(wanted, builder.ledger(surface, placed))
+        trails = self.router.route(wanted, builder.ledger(surface, placed))
         numbered = [trail._replace(step=len(placed) + 1 + number) for number, trail in enumerate(trails, 1)]
         tight = TightPads(numbered)
         return tuple(trail._replace(tight=tuple((pair.hole, pair.beside) for pair in tight.of(index)),
