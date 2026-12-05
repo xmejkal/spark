@@ -2,7 +2,7 @@
 // picture as one marks group (a teal halo and a hand on a trail, the ghost of the held one, the rubber band, the ring on a pad, the faint path).
 // It writes no sentence: the words are the session's (spark's) or the shell's labels. Checked in Chrome, as `mount` and the marks are; the data half
 // (`dragMarks`) is pure and tested by bun.
-import { DragSession, DryRuns, HoleSnap, type Pad, type Pt, type Verdict } from "./drag";
+import { DragSession, DryRuns, HoleSnap, type Pad, type Pt, trailLine, type Verdict } from "./drag";
 import type { OperationRunner } from "./operation_runner";
 import { build, type Mark } from "./preview_marks";
 import type { Scene } from "./scene";
@@ -12,7 +12,8 @@ import type { Mounted } from "./viewer";
 
 export const TEAL = "#0F766E";
 export const INK = "#15181D";
-export const RED = "#B00020";
+export const RED = "#B00020"; // the words under the board
+export const RING_RED = "#F87171"; // the refused ring: 3:1 against the black board (WCAG 1.4.11)
 export const HALO_WIDTH = 10;
 export const MOUSE_REACH_PX = 12; // a hit stroke of 24 px
 export const TOUCH_REACH_PX = 22; // and of 44 px
@@ -50,12 +51,12 @@ export function dragMarks(m: MarksIn): Mark[] {
   if (m.band) for (const from of m.band.from) marks.push(line(from, m.band.to, TEAL, { "stroke-dasharray": "4 3" }));
   if (m.ring) {
     const { at, verdict } = m.ring;
-    const colour = verdict === "ok" ? TEAL : verdict === "refused" ? RED : INK;
+    const colour = verdict === "ok" ? TEAL : verdict === "refused" ? RING_RED : INK;
     const r = m.pitch * 0.75; // a ring of 1.5 pitches across
     marks.push({ name: "circle", attrs: { cx: String(at[0]), cy: String(at[1]), r: String(r), fill: "none", stroke: colour, "stroke-width": "1.5" } });
     if (verdict === "refused") {
       const d = r * 0.7;
-      marks.push(line([at[0] - d, at[1] - d], [at[0] + d, at[1] + d], RED), line([at[0] - d, at[1] + d], [at[0] + d, at[1] - d], RED));
+      marks.push(line([at[0] - d, at[1] - d], [at[0] + d, at[1] + d], RING_RED), line([at[0] - d, at[1] + d], [at[0] + d, at[1] - d], RING_RED));
     }
   }
   return marks;
@@ -65,6 +66,7 @@ export function dragMarks(m: MarksIn): Mark[] {
 export interface DragShell {
   grab: string;
   back: string;
+  enter: string;
   checking: string;
   failed: string;
 }
@@ -113,7 +115,7 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
     snap,
     runs: new DryRuns(w.runner),
     base: () => ({ project: w.host.project(), surface: w.scene.surface.id, ...w.host.settings() }),
-    labels: { grab: w.shell.grab, checking: w.shell.checking, failed: w.shell.failed },
+    labels: { grab: w.shell.grab, enter: w.shell.enter, checking: w.shell.checking, failed: w.shell.failed },
     radius: MOUSE_REACH_PX,
     preview: (envelope) => w.host.preview(envelope),
     render: () => draw(),
@@ -204,6 +206,7 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
     if (face !== "back" || e.pointerType === "touch" || session.state !== "idle") return;
     const over = mover.grabAt(at[0], at[1], reachOf(e));
     if (over !== hover) {
+      if (over || hover) w.say(over ? trailLine(w.shell.grab, mover.label(over)) : null, false, false); // a mouse on a trail reads its grab line
       hover = over;
       draw();
     }
@@ -220,6 +223,7 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
   svg.addEventListener("pointercancel", () => session.cancel());
   svg.addEventListener("pointerleave", () => {
     if (hover !== null && session.state === "idle") {
+      w.say(null, false, false);
       hover = null;
       draw();
     }

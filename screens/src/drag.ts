@@ -5,7 +5,6 @@
 // runs are the same for every board.
 import { findingWords, previewOf } from "./envelope";
 import type { OperationRunner, RunResult } from "./operation_runner";
-import { pickLine } from "./context_sink";
 
 export type Pt = [number, number];
 export interface Pad {
@@ -146,13 +145,17 @@ export class DryRuns {
   }
 }
 
+// A trail's line in the readout: the shell's label, then the picture's own words for it (never composed here).
+export const trailLine = (label: string, words: string): string => `${label} ${words}`;
+
 export type DragState = "idle" | "picked" | "held" | "dropping";
 export type Verdict = "checking" | "ok" | "refused";
 
 // The shell's words: its own labels, never the App's.
 export interface DragLabels {
-  grab: string; // the keyboard pick's line is `grab: words`
-  checking: string;
+  grab: string; // a trail's line is `grab` and the picture's words for it
+  enter: string; // the keyboard pick's line ends with this
+  checking: string; // "Through {pad}, checking": the session fills in the pad's name only
   failed: string; // a run that could not run and said nothing
 }
 
@@ -184,6 +187,10 @@ export class DragSession<G> {
   private turn = 0;
 
   constructor(private d: DragDeps<G>) {}
+
+  private pickWords(g: G): string {
+    return `${trailLine(this.d.labels.grab, this.d.mover.label(g))} ${this.d.labels.enter}`;
+  }
 
   private reset(): void {
     this.pad = null;
@@ -263,7 +270,7 @@ export class DragSession<G> {
       const { key, values } = this.call(pad);
       const turn = this.turn;
       this.verdict = "checking";
-      this.words = this.d.labels.checking;
+      this.words = this.d.labels.checking.replace("{pad}", pad.name);
       this.d.runs.ask(key, values, (r) => {
         if (turn === this.turn && this.state === "held" && this.pad?.name === pad.name) this.answered(r);
       });
@@ -333,7 +340,7 @@ export class DragSession<G> {
         this.state = "picked";
         this.byKeys = false;
         this.reset();
-        this.words = pickLine(this.d.labels.grab, mover.label(this.grab as G));
+        this.words = this.pickWords(this.grab as G);
         this.d.render();
       } else this.end(this.state !== "picked");
       return true;
@@ -347,6 +354,7 @@ export class DragSession<G> {
         this.byKeys = true;
         this.sprung = false;
         this.reset();
+        this.words = trailLine(this.d.labels.grab, mover.label(this.grab as G));
         this.pointer = pad.at;
         this.pad = pad;
         this.d.render();
@@ -373,7 +381,7 @@ export class DragSession<G> {
     this.state = "picked";
     this.sprung = false;
     this.reset();
-    this.words = pickLine(this.d.labels.grab, mover.label(all[next]));
+    this.words = this.pickWords(all[next]);
     this.d.render();
     return true;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Clock, DragSession, DryRuns, HoleSnap, OPERATION } from "../src/drag";
+import { type Clock, DragSession, DryRuns, HoleSnap, OPERATION, trailLine } from "../src/drag";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { TrailMover } from "../src/trail_mover";
 import { pads, scene, subjects } from "./perfboard_fixture";
@@ -52,7 +52,7 @@ class FakeClock implements Clock {
   }
 }
 const settle = () => new Promise((r) => setTimeout(r, 0));
-const LABELS = { grab: "Drag a trail to another pad", checking: "Checking", failed: "Could not check" };
+const LABELS = { grab: "Drag to lay this trail through another pad.", enter: "Enter to move.", checking: "Through {pad}, checking", failed: "Could not check this pad: the chat did not pass the call to spark." };
 
 function setup(answer: (pad: string) => RunResult | null) {
   const runner = new ScriptedRunner(answer);
@@ -88,7 +88,7 @@ describe("a pointer drag", () => {
     pick(session);
     over(session, "e9");
     expect(session.verdict).toBe("checking");
-    expect(session.words).toBe("Checking");
+    expect(session.words).toBe("Through e9, checking");
     expect(runner.calls).toHaveLength(0);
     clock.tick();
     await settle();
@@ -146,7 +146,7 @@ describe("a pointer drag", () => {
     await settle();
     expect(shown).toHaveLength(0);
     expect(session.sprung).toBe(true);
-    expect(session.words).toBe("Could not check");
+    expect(session.words).toBe(LABELS.failed);
     const again = setup(() => ({ ok: false, refused: false, finding: "The record is gone." }));
     pick(again.session);
     over(again.session, "e9");
@@ -320,9 +320,9 @@ describe("a keyboard drag", () => {
     const { session } = setup(() => null);
     expect(key(session, "ArrowDown")).toBe(true);
     expect(session.state).toBe("picked");
-    expect(session.words).toBe("Drag a trail to another pad: TactileButton B to board GND");
+    expect(session.words).toBe("Drag to lay this trail through another pad. TactileButton B to board GND Enter to move.");
     key(session, "ArrowRight");
-    expect(session.words).toBe("Drag a trail to another pad: LedRed5mm K to TactileButton B");
+    expect(session.words).toBe("Drag to lay this trail through another pad. LedRed5mm K to TactileButton B Enter to move.");
     key(session, "ArrowLeft");
     key(session, "ArrowLeft");
     expect(session.words).toContain("R1 end 1 to board A5"); // round the end
@@ -348,6 +348,21 @@ describe("a keyboard drag", () => {
     expect(runner.calls[0].through).toBe("c5");
     expect(shown).toHaveLength(1);
     expect(session.state).toBe("idle");
+  });
+
+  test("Enter picks the trail up and the readout says the grab line, without \"Enter to move.\"; each arrow says the checking line of its pad", () => {
+    const { session } = setup(() => null);
+    key(session, "ArrowDown");
+    key(session, "Enter");
+    expect(session.words).toBe(trailLine(LABELS.grab, "TactileButton B to board GND"));
+    key(session, "ArrowRight");
+    key(session, "ArrowDown"); // off the trail's own pads
+    key(session, "ArrowDown");
+    expect(session.words).toBe(`Through ${session.pad!.name}, checking`);
+  });
+
+  test("the hover line of a trail is the grab label and its words, with no key hint", () => {
+    expect(trailLine(LABELS.grab, "A to B")).toBe("Drag to lay this trail through another pad. A to B");
   });
 
   test("Enter on the trail's own pad runs nothing", async () => {

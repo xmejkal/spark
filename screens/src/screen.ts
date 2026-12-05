@@ -134,7 +134,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   if (host.drag && host.runner?.available()) {
     const dragged = wireDrag({
       svg: mounted.svg, mounted, scene, sheet, runner: host.runner, host: host.drag, shown: (step) => joinsAt(scene, n).includes(step),
-      shell: { grab: sheet.dataset.grabLabel ?? "", back: sheet.dataset.backLabel ?? "", checking: sheet.dataset.checkingLabel ?? "", failed: sheet.dataset.failedLabel ?? "" },
+      shell: { grab: sheet.dataset.grabLabel ?? "", enter: sheet.dataset.enterLabel ?? "", back: sheet.dataset.backLabel ?? "", checking: sheet.dataset.checkingLabel ?? "", failed: sheet.dataset.failedLabel ?? "" },
       say: (text, loud, refused) => {
         readout.classList.toggle("refused", refused);
         dragSays = text !== null;

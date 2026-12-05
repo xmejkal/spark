@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dragMarks, INK, RED, TEAL } from "../src/drag_view";
+import { dragMarks, INK, RING_RED, TEAL } from "../src/drag_view";
 import { asNode } from "../src/preview_marks";
 import { unsafeIn } from "../src/viewer";
 
@@ -27,7 +27,10 @@ describe("dragMarks", () => {
     expect(ring("ok")[0].attrs.stroke).toBe(TEAL);
     const refused = ring("refused");
     expect(refused).toHaveLength(3);
-    expect(refused.every((m) => m.attrs.stroke === RED)).toBe(true);
+    expect(refused.every((m) => m.attrs.stroke === RING_RED)).toBe(true);
+  });
+  test("the refused ring is #F87171, 3:1 against the black board (WCAG 1.4.11)", () => {
+    expect(RING_RED).toBe("#F87171");
   });
   test("every mark is in spark's SVG vocabulary", () => {
     const all = dragMarks({ pitch: 9.6, halo: [[0, 0], [1, 1]], band: { from: [[0, 0]], to: [5, 5] }, ring: { at: [1, 1], verdict: "refused" }, faint: [[0, 0], [2, 2]] });
