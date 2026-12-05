@@ -56,7 +56,7 @@
  {
   "file": "tools/check_commit.py",
   "name": "the gate runs the suite on a page script that drifted (P1061)",
-  "find": "    drift = compiles and script_drift(scratch, which(\"tsc\"), run)",
-  "replace": "    drift = None"
+  "find": "                    drift = script_drift(scratch, which(\"tsc\"), run)",
+  "replace": "                    drift = None"
  }
 ]
