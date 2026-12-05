@@ -42,6 +42,7 @@ class GateTimes:
 
     def __init__(self):
         self.steps = []
+        self.run = None  # story, quick or full: set when the gate knows it
 
     @contextlib.contextmanager
     def step(self, name):

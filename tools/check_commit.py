@@ -58,6 +58,8 @@ sys.path.append(str(ROOT / "tests"))  # after the rest: only suite_runs is wante
 
 sys.path.append(str(ROOT / "servers" / "mcp"))  # spark_mcp.venv, the one owner of the MCP venv's path, which needs no `mcp` package
 from spark_mcp import venv  # noqa: E402
+from spark.records import store  # noqa: E402  (before suite_runs, which loads unittest: under it store.py swaps SPARK_HOME for a scratch store, P1568)
+import gate_times  # noqa: E402  (beside this file, P1568)
 from spark.core.outcomes import EXIT_FOR, EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, status_of  # noqa: E402
 from suite_runs import GATE_ARCHIVE, GATE_TREE, SLOW_PREFIX  # noqa: E402
 import story_tests  # noqa: E402  (beside this file)
@@ -432,52 +434,70 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
     """Archive `commit` into `scratch`, check the page script, measure it, say the lines; the exit code. `which` and
     `run` find and run node and tsc (a test's swaps)."""
     began = time.monotonic()
-    try:
-        archive(root, commit, scratch)
-    except (ValueError, subprocess.CalledProcessError) as broken:
-        print("could not archive %s: %s" % (commit, broken), file=sys.stderr)
-        return EXIT_COULD_NOT_RUN
-    changed = None if full else changed_files(root, commit)
-    story = None if full else story_tests_in(scratch, changed)
-    compiles = needs_tsc(scratch, changed, full)
-    refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which) or (compiles and tsc_refusal(which, run)) or mcp_refusal(story)
-    if refused:
-        print(refused)
-        return EXIT_COULD_NOT_RUN
-    drift = compiles and script_drift(scratch, which("tsc"), run)
-    if drift:
-        print(drift)
-        return EXIT_PROBLEMS
-    stale, row_count, table_count, compiled = refused_rows(scratch, changed)
-    if stale:
-        for line in stale:
-            print("  [refused] " + line)
-        print(ROWS_FIX)
-        return EXIT_PROBLEMS
-    suite, ok, left, red = measure(scratch, full=full, story=story)
+    times = gate_times.GateTimes()
     short = subprocess.run(["git", "-C", str(root), "rev-parse", "--short", commit],
                            capture_output=True, text=True).stdout.strip()
-    print("%s as committed, %s" % (short, suite))
-    for line in red_shown(red):  # a red push names its tests (P797)
-        print("    " + line)
-    if story is not None and story.state == story_tests.QUICK_RUN:
-        print("  no story run: " + story.why)
-    if left != []:
-        print("  " + temp_line(left))
-    print("  " + size_line(root, commit))
-    if table_count:
-        print("  rows: every anchor of %d rows in %d tables occurs once, and the mutants of the %d rows checked compile"
-              % (row_count, table_count, compiled))
-    if compiles:
-        print("  page script: the committed %s is tsc %s's compiled output of %s (P1061)"
-              % (Path(SCRIPT_SOURCES[1]).name, TSC_VERSION, Path(SCRIPT_SOURCES[0]).name))
-    sys.path.insert(0, str(ROOT / "tools"))
-    import check_backlog
-    backlog = check_backlog.main()
-    if not full:
-        print("  {} run: the seconds above are the tests alone; the board check and the size line come on top, "
-              "{:.0f} s for the whole gate".format(story.run_word(), time.monotonic() - began))
-    return EXIT_FOR[status_of(problems=not ok or backlog != 0 or bool(left), unchecked=left is None)]
+    run_word = RUN_FULL if full else story_tests.RUN_QUICK
+    try:
+        with times.step(gate_times.WHOLE):
+            with times.step("archive"):
+                try:
+                    archive(root, commit, scratch)
+                except (ValueError, subprocess.CalledProcessError) as broken:
+                    print("could not archive %s: %s" % (commit, broken), file=sys.stderr)
+                    return EXIT_COULD_NOT_RUN
+            with times.step("checks"):
+                changed = None if full else changed_files(root, commit)
+                story = None if full else story_tests_in(scratch, changed)
+                times.run = RUN_FULL if full else story.run_word()
+                compiles = needs_tsc(scratch, changed, full)
+                refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which) or (compiles and tsc_refusal(which, run)) or mcp_refusal(story)
+                if refused:
+                    print(refused)
+                    return EXIT_COULD_NOT_RUN
+            drift = None
+            if compiles:  # no step, no line, when there is nothing to compile
+                with times.step("drift"):
+                    drift = script_drift(scratch, which("tsc"), run)
+            if drift:
+                print(drift)
+                return EXIT_PROBLEMS
+            with times.step("rows"):
+                stale, row_count, table_count, compiled = refused_rows(scratch, changed)
+                if stale:
+                    for line in stale:
+                        print("  [refused] " + line)
+                    print(ROWS_FIX)
+                    return EXIT_PROBLEMS
+            with times.step("suite"):
+                suite, ok, left, red = measure(scratch, full=full, story=story)
+            print("%s as committed, %s" % (short, suite))
+            for line in red_shown(red):  # a red push names its tests (P797)
+                print("    " + line)
+            if story is not None and story.state == story_tests.QUICK_RUN:
+                print("  no story run: " + story.why)
+            if left != []:
+                print("  " + temp_line(left))
+            with times.step("size"):
+                print("  " + size_line(root, commit))
+            if table_count:
+                print("  rows: every anchor of %d rows in %d tables occurs once, and the mutants of the %d rows checked compile"
+                      % (row_count, table_count, compiled))
+            if compiles:
+                print("  page script: the committed %s is tsc %s's compiled output of %s (P1061)"
+                      % (Path(SCRIPT_SOURCES[1]).name, TSC_VERSION, Path(SCRIPT_SOURCES[0]).name))
+            sys.path.insert(0, str(ROOT / "tools"))
+            import check_backlog
+            with times.step("board"):
+                backlog = check_backlog.main()
+            if not full:
+                print("  {} run: the seconds above are the tests alone; the board check and the size line come on top, "
+                      "{:.0f} s for the whole gate".format(story.run_word(), time.monotonic() - began))
+            return EXIT_FOR[status_of(problems=not ok or backlog != 0 or bool(left), unchecked=left is None)]
+    finally:  # a push that stops early still keeps the steps it ran; a write that fails never changes the exit code (P1568)
+        reason = times.append(store.home() / gate_times.FILE, short, times.run or run_word)
+        if reason:
+            print("  times: not kept (%s)" % reason)
 
 
 if __name__ == "__main__":

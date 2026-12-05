@@ -472,6 +472,55 @@ def gate(left, ok=True, board=0):
     return code, said.getvalue()
 
 
+class TheGateKeepsItsStepTimesTest(unittest.TestCase):
+    """P1568: each gate run appends its steps' seconds to <store>/gate-times.jsonl, and a write that fails never fails the push."""
+    OUTCOMES = TheCommittedTreeIsMeasuredTest.OUTCOMES
+    ROW = TheGateChecksTheMutationRowsTest.GOOD
+    TABLE = TheGateChecksTheMutationRowsTest.TABLE
+    TEST = ("import sys, unittest\nsys.path.insert(0, '.')\nimport m\n"
+            "class T(unittest.TestCase):\n    def test_add(self): self.assertEqual(m.add(1, 2), 3)\n")
+
+    def run_gate(self, text, home=None):
+        """(exit code, what it printed, the steps kept) with a store of this test's own."""
+        root = repo_with({"scripts/spark/core/outcomes.py": self.OUTCOMES, "m.py": text, "tests/test_m.py": self.TEST,
+                          self.TABLE: json.dumps([self.ROW])})
+        store_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, store_dir, True)
+        said = io.StringIO()
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(home or store_dir)}), a_good_board(), contextlib.redirect_stdout(said):
+            code = check_commit.gate(root, "HEAD", Path(tempfile.mkdtemp()), which=lambda _name: None)
+        kept = store_dir / "gate-times.jsonl"
+        return code, said.getvalue(), [json.loads(line)["step"] for line in kept.read_text().splitlines()] if kept.is_file() else []
+
+    def test_a_clean_gate_keeps_its_steps(self):
+        code, said, steps = self.run_gate("def add(a, b):\n    return a + b\n")
+        self.assertEqual(code, check_commit.EXIT_OK, said)
+        self.assertEqual(steps, ["archive", "checks", "rows", "suite", "size", "board", "gate"])
+
+    def test_a_gate_that_stops_on_a_refused_row_still_keeps_the_steps_it_ran(self):
+        code, said, steps = self.run_gate("def add(a, b):\n    return a * b\n")
+        self.assertEqual(code, check_commit.EXIT_PROBLEMS, said)
+        self.assertEqual(steps, ["archive", "checks", "rows", "gate"])
+
+    def test_a_store_that_cannot_be_written_tells_it_and_keeps_the_exit_code(self):
+        blocker = Path(tempfile.mkdtemp()) / "file"
+        blocker.write_text("x")
+        self.addCleanup(shutil.rmtree, blocker.parent, True)
+        good = "def add(a, b):\n    return a + b\n"
+        code, said, _ = self.run_gate(good, home=blocker)
+        self.assertEqual(code, self.run_gate(good)[0])
+        self.assertIn("times: not kept (", said)
+
+    def test_the_store_is_imported_before_the_suite_runs_so_the_gate_writes_the_real_one(self):
+        """The hook's process loads unittest (suite_runs); store.py swaps SPARK_HOME at import when unittest is there."""
+        home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home, True)
+        code = "import sys; sys.path.insert(0, 'tools'); import check_commit; from spark.records import store; print(store.home())"
+        answer = subprocess.run([sys.executable, "-c", code], cwd=str(Path(__file__).resolve().parent.parent), capture_output=True,
+                                text=True, env=dict(os.environ, SPARK_HOME=home))
+        self.assertEqual(answer.stdout.strip(), home, answer.stderr)
+
+
 class TheSuiteLeavesNoTempBehindTest(unittest.TestCase):
     """
     P172: one run of the suite on main c49a17e left 2,291 entries (26 MB) in an empty temp folder, and the
