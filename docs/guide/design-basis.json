@@ -878,7 +878,9 @@
     "changed",
     "tell",
     "written",
-    "history"
+    "history",
+    "preview",
+    "fingerprint"
    ],
    "network": false
   },
@@ -896,7 +898,9 @@
     "changed",
     "tell",
     "written",
-    "history"
+    "history",
+    "preview",
+    "fingerprint"
    ],
    "network": false
   },

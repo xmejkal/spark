@@ -117,6 +117,12 @@ for (const name of ["app.html", "page.html"]) {
       expect(html).toMatch(/#moves\[hidden\] \{ display: none; \}/);
       expect(html).toMatch(/#kept\[aria-pressed="true"\][^{]*\{[^}]*background: #EEF0F3;[^}]*border-color: #15181D/);
     });
+    // P1629: the History line, hidden, after Back and Next; each button holds its own words and its why is a span it describes it by.
+    test(`${name}: the History line holds Undo and Redo with their words, each with the why of a button that cannot run, after Back and Next`, () => {
+      expect(html).toMatch(/<div id="history" hidden>\s*<span id="history-words" data-nothing="Nothing to undo\. No layout edit is kept yet\."><\/span>\s*<button id="undo" type="button" aria-describedby="undo-why" data-busy="Undoing…"[^>]* data-failed="Could not undo it:[^"]+" data-told-refused="Undo refused \(scene_changed\)[^"]+" data-told-failed="Undo failed:[^"]+">Undo<\/button>\s*<span id="undo-why" hidden data-none="[^"]+" data-proof="[^"]+"><\/span>\s*<button id="redo" type="button" aria-describedby="redo-why" data-busy="Redoing…"[^>]*>Redo<\/button>\s*<span id="redo-why" hidden data-none="[^"]+" data-proof="[^"]+"><\/span>\s*<\/div>/);
+      expect(html.indexOf('id="next"')).toBeLessThan(html.indexOf('id="history"'));
+      expect(html).toMatch(/#undo\[aria-disabled="true"\], #redo\[aria-disabled="true"\] \{ border: 1px dashed/);
+    });
   }
   test(`${name}: Tell Claude and Copy follow the readout, hidden until a pick, and the failure's words are the button's own`, () => {
     expect(html).toMatch(/<div id="pickbar" hidden>\s*<button id="tell" type="button" data-failed="Not sent, use Copy">Tell Claude<\/button>\s*<button id="copy" type="button">Copy<\/button>\s*<span id="told" role="status"><\/span>\s*<\/div>/);

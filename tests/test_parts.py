@@ -422,6 +422,17 @@ class WhatNobodyHasCheckedTest(unittest.TestCase):
         self.assertNotIn("next:", out.getvalue())
         self.assertIn("repair the file by hand", out.getvalue())
 
+    def test_a_marks_block_is_not_written_by_fact_set_and_the_answer_says_to_edit_the_record(self):
+        home = Path(tempfile.mkdtemp())
+        project = Path(tempfile.mkdtemp()) / "plant-alarm"
+        (project / "parts").mkdir(parents=True)
+        (project / "parts" / "x-led.json").write_text(json.dumps(part("x-led", marks={
+            "K": "the flat", "verified": False, "source": "a drawing", "why_it_matters": "it matters"})))
+        with in_store(home), contextlib.redirect_stdout(io.StringIO()) as out:
+            parts.main(["--unverified", "x-led", "--project", str(project)])
+        self.assertIn("--fact-set cannot write x-led.marks: edit that block in the part's record by hand.", out.getvalue())
+        self.assertNotIn("next: parts.py --fact-set", out.getvalue())
+
     def test_the_next_step_carries_the_project_and_writes_when_run_as_printed(self):
         # P987 review: the step had no --project, so a listed project's record was refused when run as printed
         home, project = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp()) / "plant-alarm"

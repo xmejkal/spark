@@ -184,5 +184,5 @@ class PerfboardSurfaceKind(SurfaceKind):
         """One line for each mark of a placed part that its record does not call verified (P1538)."""
         return [words.MARK_UNCHECKED % (said, PartCaption.words(part)[0], pin)
                 for part in (plan.layout.parts if plan.layout else ()) if marks_unverified(part.record)
-                for pin, said in marks_of(part.record).items()]
+                for pin, said in marks_of(part.record).items() if pin in {part.name_of(one) for one in part.holes}]
 # --- end MVP ---

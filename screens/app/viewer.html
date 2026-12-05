@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JUT1SANEaZnMEEdtQZk8mRvpArivf6x8fAgN0AZf2jw='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-njNrsfajxp+KipyqHJho5BtJBAsdAsRf+/L8Q41pi7Y='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -14,6 +14,15 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 #strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
 #strip[data-state="kept"] { background: #F2F8F7; color: #0F766E; border-color: #B9DCD6; border-left-color: #0F766E; }
 #strip[data-state="refused"], #strip[data-state="failed"] { background: #FEF2F2; color: #B91C1C; border-color: #F2C4C4; border-left-color: #B91C1C; }
+#history { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-top: 0.75rem; }
+#history[hidden], #history [hidden] { display: none; }
+#history-words { flex: 1 1 100%; color: #15181D; font: 600 14px/1.4 system-ui, sans-serif; }
+#undo, #redo { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#undo:hover, #redo:hover { background: #F6F5F1; }
+#undo[aria-disabled="true"], #redo[aria-disabled="true"] { border: 1px dashed #C9C3B6; background: #F6F5F1; color: #9AA0A8; cursor: default; }
+#undo[aria-busy="true"], #redo[aria-busy="true"] { cursor: progress; }
+#undo:focus-visible, #redo:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+#undo-why, #redo-why { color: #15181D; font: 14px/1.4 system-ui, sans-serif; }
 #strip:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
 #sheet { box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
 #sheet svg { max-width: 100%; height: auto; }
@@ -95,6 +104,13 @@ nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
   <button id="back" type="button">Back</button>
   <button id="next" type="button">Next</button>
 </nav>
+<div id="history" hidden>
+  <span id="history-words" data-nothing="Nothing to undo. No layout edit is kept yet."></span>
+  <button id="undo" type="button" aria-describedby="undo-why" data-busy="Undoing…" data-keeping="Undoing…" data-failed="Could not undo it: the chat did not pass the call to spark. Check the layout before you go on." data-told-refused="Undo refused (scene_changed): the layout changed since the view. Nothing undone." data-told-failed="Undo failed: the host refused the App's call. It is not known that anything was undone.">Undo</button>
+  <span id="undo-why" hidden data-none="Nothing to undo." data-proof="Undo is not available here: spark reports a problem with this board, so it cannot tell whether the layout changed."></span>
+  <button id="redo" type="button" aria-describedby="redo-why" data-busy="Redoing…" data-keeping="Redoing…" data-failed="Could not redo it: the chat did not pass the call to spark. Check the layout before you go on." data-told-refused="Redo refused (scene_changed): the layout changed since the view. Nothing redone." data-told-failed="Redo failed: the host refused the App's call. It is not known that anything was redone.">Redo</button>
+  <span id="redo-why" hidden data-none="Nothing to redo." data-proof="Redo is not available here: spark reports a problem with this board, so it cannot tell whether the layout changed."></span>
+</div>
 <script>
 // src/context_sink.ts
 class HostContextSink {
@@ -131,6 +147,7 @@ function tellPick(sink, label, words) {
 
 // src/scene.ts
 var SCHEMA = 1;
+var EDIT_OPS = ["edit-layout", "undo-layout-edit", "redo-layout-edit"];
 
 class SceneError extends Error {
   name = "SceneError";
@@ -178,7 +195,7 @@ function readScene(value) {
   if (fingerprint !== null && fingerprint !== undefined && !isStr(fingerprint))
     throw new SceneError("The scene's fingerprint is not text.");
   const history = value.history;
-  if (history !== null && history !== undefined && !(isObj(history) && (history.last === null || isStr(history.last)) && isInt(history.undo) && isInt(history.redo))) {
+  if (history !== null && history !== undefined && !(isObj(history) && (history.last === null || isStr(history.last)) && (history.redo_last === null || isStr(history.redo_last)) && isInt(history.undo) && isInt(history.redo))) {
     throw new SceneError("The scene's history does not fit schema 1.");
   }
   return {
@@ -200,13 +217,13 @@ function readScene(value) {
 function sceneOf(answer) {
   if (!isObj(answer))
     throw new SceneError("The answer is not an object.");
-  if (answer.op === "edit-layout") {
+  if (EDIT_OPS.includes(answer.op)) {
     if (!isObj(answer.data) || !isObj(answer.data.scene))
-      throw new SceneError("The edit-layout answer holds no scene to draw.");
+      throw new SceneError("The answer of an edit holds no scene to draw.");
     return readScene(answer.data.scene);
   }
   if (answer.op !== "show-layout") {
-    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout or edit-layout.`);
+    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout or an edit.`);
   }
   return readScene(answer.data);
 }
@@ -236,7 +253,7 @@ function tellOf(envelope) {
   return data !== null && typeof data.tell === "string" && data.tell !== "" ? data.tell : null;
 }
 function isRefusedMove(envelope) {
-  return isObj2(envelope) && envelope.op === "edit-layout" && envelope.status !== "ok";
+  return isObj2(envelope) && EDIT_OPS.includes(envelope.op) && envelope.status !== "ok";
 }
 function isCurrent(envelope) {
   return isObj2(envelope) && envelope.op === "show-layout" && envelope.status === "ok" && envelope.data === null;
@@ -248,7 +265,7 @@ var okWay = (v) => v === null || Array.isArray(v) && v.every((p) => Array.isArra
 var okPartMark = (v) => isObj2(v) && isStr2(v.id) && isStr2(v.tag) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr2(v.ghost));
 var okJoinMark = (v) => isObj2(v) && Number.isInteger(v.step) && isStr2(v.tag) && okWay(v.way_before) && okWay(v.way_after);
 function previewOf(answer) {
-  if (!isObj2(answer) || answer.op !== "edit-layout" || !isObj2(answer.data))
+  if (!isObj2(answer) || !EDIT_OPS.includes(answer.op) || !isObj2(answer.data))
     return null;
   const found = answer.data.preview;
   if (found === null || found === undefined)
@@ -276,14 +293,36 @@ function keepValues(values, fingerprint) {
   const { dry_run: _dry, ...rest } = values;
   return { ...rest, seen: fingerprint };
 }
-function keepOutcome(ran) {
+function writeOutcome(ran) {
   if (!ran.ok)
     return { kind: "failed", words: ran.finding };
   const written = isObj3(ran.structured.data) && ran.structured.data.written === true;
   if (ran.structured.status === "ok")
-    return written ? { kind: "kept", envelope: ran.structured } : { kind: "failed", words: null };
+    return written ? { kind: "written", envelope: ran.structured } : { kind: "failed", words: null };
   const found = Array.isArray(ran.structured.problems) ? ran.structured.problems[0] : null;
   return { kind: "refused", words: findingWords(ran.structured), code: isObj3(found) && typeof found.code === "string" ? found.code : null };
+}
+
+// src/history_line.ts
+var isObj4 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isStr3 = (v) => typeof v === "string";
+function historyOf(envelope) {
+  const data = isObj4(envelope) && isObj4(envelope.data) ? envelope.data : null;
+  const h = data !== null && isObj4(data.history) ? data.history : null;
+  if (h === null)
+    return null;
+  const ok = (h.last === null || isStr3(h.last)) && (h.redo_last === null || isStr3(h.redo_last)) && Number.isInteger(h.undo) && Number.isInteger(h.redo);
+  return ok ? h : null;
+}
+function historyWords(history) {
+  const words = [history.last, history.redo_last].filter((w) => w !== null);
+  return words.length === 0 ? null : words.join(" · ");
+}
+function blocked(count, fingerprint) {
+  return count === 0 ? "none" : fingerprint === null ? "proof" : null;
+}
+function stepValues(project, surface, settings, fingerprint) {
+  return typeof project === "string" && fingerprint !== null ? { project, surface, ...settings, seen: fingerprint } : null;
 }
 
 // src/app_draw.ts
@@ -295,8 +334,10 @@ function keptCall(args, envelope) {
 }
 var sheetHold = (height, kept) => kept ? `${height}px` : "";
 var keptShown = (envelope, available) => available && previewOf(envelope)?.written === false;
+var KIND_SETTINGS = ["track_routing", "trail_spacing"];
 var NO_FINDING = "The call failed and gave no finding.";
 var NOT_KEPT = "Nothing was kept and the answer gave no finding.";
+var NOT_STEPPED = "Nothing was changed and the answer gave no finding.";
 
 class AppDrawer {
   d;
@@ -306,6 +347,7 @@ class AppDrawer {
   args = {};
   held = null;
   keeping = false;
+  step = null;
   keptOn = false;
   board = "";
   holes = new Map;
@@ -323,7 +365,7 @@ class AppDrawer {
   drag() {
     return {
       project: () => typeof this.args.project === "string" ? this.args.project : null,
-      settings: () => typeof this.args.trail_spacing === "string" ? { trail_spacing: this.args.trail_spacing } : {},
+      settings: () => Object.fromEntries(KIND_SETTINGS.filter((k) => typeof this.args[k] === "string").map((k) => [k, this.args[k]])),
       preview: (envelope, values) => this.draw({ structuredContent: envelope }, false, values),
       busy: () => this.keeping,
       holes: (scene) => this.everyHole(scene),
@@ -390,8 +432,7 @@ class AppDrawer {
   }
   async keep() {
     const { keep } = this.d;
-    const runner = this.d.host.runner;
-    if (!keep || !runner || !this.held || this.keeping)
+    if (!keep || !this.d.host.runner || !this.held)
       return;
     const preview = this.held.values ?? this.args;
     if (typeof preview.project !== "string")
@@ -399,33 +440,68 @@ class AppDrawer {
     const values = keepValues(preview, fingerprintOf(this.held.envelope));
     if (values === null)
       return;
+    await this.press(keep, "edit-layout", values, NOT_KEPT, (outcome, words, stripWas) => {
+      const strip = this.d.doc.getElementById?.("strip");
+      if (outcome.kind === "refused")
+        keep.hidden = true;
+      if (strip)
+        strip.textContent = stripWas;
+      this.d.refuse(this.d.doc, words);
+    }, false);
+  }
+  async historyStep(which) {
+    const h = this.d.history;
+    const runner = this.d.host.runner;
+    const at = this.step;
+    if (!h || !runner || at === null || at.blocked[which] !== null)
+      return;
+    const values = stepValues(this.args.project, at.surface, this.drag().settings(), at.fingerprint);
+    if (values === null)
+      return;
+    await this.press(h[which], `${which}-layout-edit`, values, NOT_STEPPED, async (outcome, words) => {
+      if (outcome.kind !== "refused")
+        return;
+      const { seen: _seen, ...board } = values;
+      const epoch = this.epoch;
+      const ran = await runner.run("show-layout", board);
+      if (epoch !== this.epoch)
+        return;
+      if (ran.ok && ran.structured.status === "ok")
+        this.draw({ structuredContent: ran.structured }, true);
+      else
+        this.d.refuse(this.d.doc, (ran.ok ? findingWords(ran.structured) : ran.finding) ?? words);
+    }, true);
+  }
+  async press(button, op, values, none, notWritten, focusFailure) {
+    const runner = this.d.host.runner;
+    if (!runner || this.keeping)
+      return;
     const epoch = ++this.epoch;
     this.keeping = true;
-    const label = keep.textContent;
+    const label = button.textContent;
     const strip = this.d.doc.getElementById?.("strip");
     const stripWas = strip?.textContent ?? "";
-    keep.textContent = keep.dataset.busy ?? label;
-    keep.setAttribute?.("aria-busy", "true");
-    keep.setAttribute?.("aria-disabled", "true");
-    if (strip && keep.dataset.keeping)
-      strip.textContent = keep.dataset.keeping;
+    button.textContent = button.dataset.busy ?? label;
+    button.setAttribute?.("aria-busy", "true");
+    button.setAttribute?.("aria-disabled", "true");
+    if (strip && button.dataset.keeping) {
+      strip.textContent = button.dataset.keeping;
+      if (focusFailure)
+        strip.hidden = false;
+    }
     try {
-      const outcome = keepOutcome(await runner.run("edit-layout", values));
-      if (outcome.kind === "kept") {
+      const outcome = writeOutcome(await runner.run(op, values));
+      if (outcome.kind === "written") {
         this.draw({ structuredContent: outcome.envelope });
-        this.say(strip, "kept", null);
+        this.say(strip, "kept", null, true);
         const told = tellOf(outcome.envelope);
         if (told !== null)
           this.d.host.sink?.tell(told);
       } else if (epoch === this.epoch) {
-        if (outcome.kind === "refused")
-          keep.hidden = true;
-        const words = outcome.words ?? (outcome.kind === "refused" ? NOT_KEPT : keep.dataset.failed ?? NOT_KEPT);
-        if (strip)
-          strip.textContent = stripWas;
-        this.d.refuse(this.d.doc, words);
-        this.say(strip, outcome.kind, words);
-        const line = outcome.kind === "refused" && outcome.code === "scene_changed" ? keep.dataset.toldRefused : outcome.words ?? (outcome.kind === "failed" ? keep.dataset.toldFailed : null);
+        const words = outcome.words ?? (outcome.kind === "refused" ? none : button.dataset.failed ?? none);
+        await notWritten(outcome, words, stripWas);
+        this.say(strip, outcome.kind, words, outcome.kind !== "failed");
+        const line = outcome.kind === "refused" && outcome.code === "scene_changed" ? button.dataset.toldRefused : outcome.words ?? (outcome.kind === "failed" ? button.dataset.toldFailed : null);
         if (line)
           this.d.host.sink?.tell(line);
       }
@@ -434,13 +510,14 @@ class AppDrawer {
         this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
     } finally {
       this.keeping = false;
-      keep.textContent = label;
-      keep.removeAttribute?.("aria-busy");
-      keep.removeAttribute?.("aria-disabled");
+      button.textContent = label;
+      button.removeAttribute?.("aria-busy");
+      button.removeAttribute?.("aria-disabled");
+      this.paintHistory();
     }
     this.d.afterDraw();
   }
-  say(strip, state, words) {
+  say(strip, state, words, focus) {
     if (!strip)
       return;
     strip.dataset.state = state;
@@ -448,9 +525,30 @@ class AppDrawer {
       strip.textContent = words;
       strip.hidden = false;
     }
-    if (state !== "failed") {
+    if (focus) {
       strip.tabIndex = -1;
       strip.focus?.();
+    }
+  }
+  paintHistory() {
+    const h = this.d.history;
+    if (!h)
+      return;
+    const at = this.step;
+    h.line.hidden = at === null;
+    if (at === null)
+      return;
+    h.words.textContent = at.words ?? h.words.dataset.nothing ?? "";
+    for (const which of ["undo", "redo"]) {
+      const button = h[which];
+      const why = h[`${which}Why`];
+      const reason = at.blocked[which];
+      if (reason !== null || this.keeping)
+        button.setAttribute?.("aria-disabled", "true");
+      else
+        button.removeAttribute?.("aria-disabled");
+      why.hidden = reason === null;
+      why.textContent = reason === null ? "" : why.dataset[reason] ?? "";
     }
   }
   draw(result, revalidated = false, values = null) {
@@ -461,6 +559,7 @@ class AppDrawer {
     this.keptOn = false;
     this.board = "";
     this.held = null;
+    this.step = null;
     const envelope = result.structuredContent;
     const kept = this.d.kept;
     const stripNow = this.d.doc.getElementById?.("strip");
@@ -500,10 +599,17 @@ class AppDrawer {
         }
         if (isObject(envelope) && envelope.op === "show-layout")
           this.d.revalidator.track(scene.fingerprint);
+        const history = historyOf(envelope);
+        const dry = isObject(envelope) && isObject(envelope.data) && envelope.data.written === false;
+        if (history !== null && !dry && !!this.d.host.runner?.available() && preview?.written !== false) {
+          const fingerprint = this.args.holes === "all" ? null : fingerprintOf(envelope);
+          this.step = { surface: scene.surface.id, fingerprint, words: historyWords(history), blocked: { undo: blocked(history.undo, fingerprint), redo: blocked(history.redo, fingerprint) } };
+        }
       }
     } catch (e) {
       this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
     }
+    this.paintHistory();
     this.d.afterDraw();
   }
   refusal(words) {
@@ -698,7 +804,7 @@ class McpHostRunner {
 
 // src/revalidator.ts
 var REVALIDATE_MS = 30000;
-var isObj4 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isObj5 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 
 class SceneRevalidator {
   runner;
@@ -751,7 +857,7 @@ class SceneRevalidator {
     if (isCurrent(ran.structured))
       return;
     const data = ran.structured.data;
-    if (!isObj4(data))
+    if (!isObj5(data))
       return this.stop(findingWords(ran.structured));
     if (seen === null && typeof data.fingerprint !== "string")
       return;
@@ -2464,11 +2570,16 @@ function refuse(doc, text) {
 }
 
 // src/app.ts
+function historyLine(doc) {
+  const get = (id) => doc.getElementById(id);
+  const [line, words, undo, redo, undoWhy, redoWhy] = [get("history"), get("history-words"), get("undo"), get("redo"), get("undo-why"), get("redo-why")];
+  return line && words && undo && redo && undoWhy && redoWhy ? { line, words, undo, redo, undoWhy, redoWhy } : null;
+}
 var bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 var sized = false;
 var sink = new HostContextSink(bridge);
-var APP_RUNS = ["edit-layout-preview", "show-layout", "edit-layout"];
+var APP_RUNS = ["edit-layout-preview", "show-layout", "edit-layout", "undo-layout-edit", "redo-layout-edit"];
 var runner = new McpHostRunner(bridge, APP_RUNS);
 var revalidator = new SceneRevalidator(runner, (envelope) => drawer.draw({ structuredContent: envelope }, true), (words) => drawer.refusal(words));
 var drawer = new AppDrawer({
@@ -2480,6 +2591,7 @@ var drawer = new AppDrawer({
   kept: document.getElementById("kept"),
   keep: document.getElementById("keep"),
   keepNote: document.getElementById("keepnote"),
+  history: historyLine(document),
   tell: (text) => sink.tell(text),
   afterDraw: () => {
     if (!sized) {
@@ -2491,6 +2603,8 @@ var drawer = new AppDrawer({
 connectApp(bridge, drawer, revalidator);
 document.getElementById("keep")?.addEventListener("click", () => void drawer.keep());
 document.getElementById("kept")?.addEventListener("click", () => void drawer.switchBoard());
+document.getElementById("undo")?.addEventListener("click", () => void drawer.historyStep("undo"));
+document.getElementById("redo")?.addEventListener("click", () => void drawer.historyStep("redo"));
 revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
 bridge.connect().catch((e) => {
   refuse(document, "Not connected: " + e.message);

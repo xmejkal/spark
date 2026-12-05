@@ -287,6 +287,10 @@ class ThePlaceWordsTest(unittest.TestCase):
         self.assertEqual(PartPlaceWords((), {"R2": ""}).words(self.part("R2", {"1": "a1", "2": "a7"})),
                          "Put R2, a resistor: end 1 in pad a1, end 2 in pad a7.")
 
+    def test_the_article_follows_the_sound_of_the_value(self):
+        words = PartPlaceWords((), {"R3": "820Ω"}).words(self.part("R3", {"1": "a1", "2": "a7"}))
+        self.assertEqual(words, "Put R3, an 820Ω resistor: end 1 in pad a1, end 2 in pad a7.")
+
     def test_a_joined_pair_is_one_pin_in_both_pads(self):
         part = self.part("S1", {"1.l": "a1", "1.r": "a4"}, None, (("1.l", "A"),))
         self.assertEqual(PartPlaceWords([(part, ["1.l", "1.r"])], {}).words(part), "Put S1: A in pads a1 and a4.")
@@ -297,7 +301,7 @@ class ThePlaceWordsTest(unittest.TestCase):
 
     def test_a_row_of_seven_pads_is_a_module_named_by_the_first_pin_of_its_run(self):
         part = self.part("M1", {"P%d" % n: "a%d" % n for n in range(1, 8)}, {"name": "A module, with more"})
-        self.assertEqual(PartPlaceWords((), {}).words(part), "Put M1, a A module, in pads a1 to a7: P1 in pad a1.")
+        self.assertEqual(PartPlaceWords((), {}).words(part), "Put M1, an A module, in pads a1 to a7: P1 in pad a1.")
 
     def test_a_mark_names_the_pad_of_its_pin_through_the_record_names(self):
         record = {"marks": {"K": "the flat of the rim", "verified": False}}

@@ -23,7 +23,7 @@ PART_STEP = "Put %s%s: %s."
 #: The step of a module, a part with a run of SHORTEST_RUN pads or more: its pads, then the first pin of each run in its pad.
 MODULE_STEP = "Put %s%s, in %s: %s."
 #: A part's title after its id: the record's name up to its first comma, and a resistor's value.
-TITLE = ", a %s"
+TITLE = ", %s %s"
 RESISTOR_NOUN, RESISTOR_BARE = "%s resistor", "resistor"
 #: A mark of a part by the pad of its pin (P1538): "the flat of the rim by pad d18".
 MARK_STEP = "%s by %s"

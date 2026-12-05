@@ -86,7 +86,7 @@
  {
   "file": "screens/src/app_draw.ts",
   "name": "P1577: the focus never goes to the strip (keep.test, the strip test)",
-  "find": "if (state !== \"failed\") {",
+  "find": "if (focus) {",
   "replace": "if (false) {"
  },
  {

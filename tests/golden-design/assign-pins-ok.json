@@ -46,7 +46,7 @@
       "assumed": {
         "K": "the flat of the rim"
       },
-      "why_it_matters": "",
+      "why_it_matters": "a flat read wrong puts the LED in backwards",
       "source": "Datasheet page 1, Package Dimensions: the end view draws a flat on the flange rim (diameter 5.9 mm) on the side of the lead labelled 'Cathode'. The drawing shows the flat but no words tie it to the cathode. Read off the package drawing, so unverified by the researcher's rule; confirm on the part that the flat is by the cathode, the shorter leg.",
       "write": "marks"
     }

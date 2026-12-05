@@ -8,7 +8,7 @@ from spark.breadboard.wiring_steps import RESISTOR, RESISTOR_END, THE_BOARD, Num
 from spark.layout.hole_runs import fewest_runs
 from spark.layout.joins import BARE_WIRE, JUMPER
 from spark.layout.json_scene import PIN_WORDS
-from spark.layout.layout_codes import names_list
+from spark.layout.layout_codes import article, names_list
 from spark.sourcing.part_records import marks_of
 from spark.perfboard import perfboard_codes as words
 
@@ -74,9 +74,11 @@ class PartPlaceWords:
 
     def _title(self, part):
         if part.id in self.resistors:
-            return words.TITLE % (words.RESISTOR_NOUN % self.resistors[part.id] if self.resistors[part.id] else words.RESISTOR_BARE)
-        name, named = PartCaption.words(part)
-        return words.TITLE % name if named else ""
+            noun = words.RESISTOR_NOUN % self.resistors[part.id] if self.resistors[part.id] else words.RESISTOR_BARE
+        else:
+            name, named = PartCaption.words(part)
+            noun = name if named else ""
+        return words.TITLE % (article(noun), noun) if noun else ""
 
     def _pins(self, part):
         """Each contact group once, in the order of the part's holes, as "label in pads": the pin the record names, else the first."""

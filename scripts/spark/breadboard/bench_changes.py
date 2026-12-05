@@ -19,13 +19,13 @@ been swapped when its value differs. A line names a resistor end by its job too,
 import collections
 import datetime
 import json
-import re
 from pathlib import Path
 
 from spark.breadboard import wiring_steps
 from spark.build.build_record import STAGE_SUFFIX, StagedFile
 from spark.core import zone_time
 from spark.core.clock import SystemClock
+from spark.layout.layout_codes import article
 
 #: The codes of WiringChange. A code decides; ChangeList writes the words.
 ADDED, REMOVED, REROUTED, SWAPPED = "added", "removed", "rerouted", "swapped"
@@ -289,14 +289,6 @@ def _moved(old, new):
     return [WiringChange(REROUTED, new.kind, new.source, color, old.to, new.to, new.marks, new.sign)]
 
 
-def _article(word):
-    """"a" or "an" for a color or a value, as it is said: an orange jumper, an 820Ω resistor, a 330Ω one."""
-    digits = re.match(r"\d+", word)
-    if digits:
-        return "an" if digits.group().startswith("8") or digits.group() in ("11", "18") else "a"
-    return "an" if word[:1].lower() in "aeiou" else "a"
-
-
 SINCE_SHEET_HEADING = "Changes since the sheet spark wrote on "
 EARLIER_SHEET_HEADING = "Changes since an earlier sheet spark wrote (spark did not note when)"
 NOTHING_TO_CHANGE = "Nothing to change on the bench."
@@ -337,7 +329,7 @@ class ChangeList:
         after = "%s, which you mark %s" % (rail, change.marks) if change.marks else change.after
         if change.code == SWAPPED:
             return "Swap %s, %s, for %s %s resistor in the same rows." % (
-                change.name, change.before, _article(change.after), change.after)
+                change.name, change.before, article(change.after), change.after)
         if change.code == REMOVED:
             if change.kind == RESISTOR:
                 return "Take out %s." % ", ".join([change.name, " ".join(filter(None, (change.before, change.after)))])
@@ -361,13 +353,13 @@ class ChangeList:
             return "Put %s %s." % (change.name, self._rail_leg(jumper, after)[len("put it "):])
         if change.kind == SUPPLY:
             return "Connect %s to %s." % (change.name, after)
-        return "Run %s %s from %s to %s." % (_article(jumper), jumper, change.name, after)
+        return "Run %s %s from %s to %s." % (article(jumper), jumper, change.name, after)
 
     @staticmethod
     def _rail_leg(jumper, rail):
         """The words that bring a rail leg in (P960): a free row close to the row of its other end, and a jumper to the rail."""
         return "put it in a free row close to the row of its other end, and run %s %s from that row to %s" % (
-            _article(jumper), jumper, rail)
+            article(jumper), jumper, rail)
 
     def render(self, changes):
         return [self.line(change) for change in changes]

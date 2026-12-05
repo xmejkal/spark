@@ -126,7 +126,7 @@ class TheMarkAssumptionTest(unittest.TestCase):
 
     @staticmethod
     def said(verified):
-        part = SimpleNamespace(id="L1", record={"name": "An LED", "marks": {"K": "the flat", "verified": verified}})
+        part = SimpleNamespace(id="L1", holes={"C": 1}, name_of=lambda pin: "K", record={"name": "An LED", "marks": {"K": "the flat", "verified": verified}})
         return PerfboardSurfaceKind._mark_assumptions(SimpleNamespace(layout=SimpleNamespace(parts=[part])))
 
     def test_an_unverified_mark_is_said_and_a_verified_one_is_not(self):

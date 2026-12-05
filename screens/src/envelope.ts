@@ -2,7 +2,7 @@
 // envelope's own order (its `problems`, then its `unchecked`, as its keys come, each list in its order). Nothing ranks a
 // problem over an unchecked: the App shows what the envelope holds. The App shows these when a call is an error, never a
 // blank frame. Null when the envelope holds no finding.
-import { SceneError } from "./scene";
+import { EDIT_OPS, SceneError } from "./scene";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -29,10 +29,10 @@ export function tellOf(envelope: unknown): string | null {
   return data !== null && typeof data.tell === "string" && data.tell !== "" ? data.tell : null;
 }
 
-// An edit-layout answer (the move preview) that is not ok: the place check refused the move. Its plan is the old one, so the App
+// An edit-layout (or undo or redo) answer that is not ok: the place check refused the move. Its plan is the old one, so the App
 // shows the finding's words and no picture. Any other answer is drawn as before.
 export function isRefusedMove(envelope: unknown): boolean {
-  return isObj(envelope) && envelope.op === "edit-layout" && envelope.status !== "ok";
+  return isObj(envelope) && EDIT_OPS.includes(envelope.op as string) && envelope.status !== "ok";
 }
 
 // A show-layout answer that says the scene the App holds is current (P1579): ok, and no scene in it. Python says so (`--seen`); the App
@@ -77,7 +77,7 @@ const okJoinMark = (v: unknown): boolean => isObj(v) && Number.isInteger(v.step)
 // The preview of an edit-layout answer, or null when it has none (a show-layout answer, a refused move, a run with no picture). A preview
 // that does not fit is a SceneError, never guessed.
 export function previewOf(answer: unknown): Preview | null {
-  if (!isObj(answer) || answer.op !== "edit-layout" || !isObj(answer.data)) return null;
+  if (!isObj(answer) || !EDIT_OPS.includes(answer.op as string) || !isObj(answer.data)) return null;
   const found = answer.data.preview;
   if (found === null || found === undefined) return null;
   if (!isObj(found) || !isStr(found.words)) throw new SceneError("The preview's words are not text.");

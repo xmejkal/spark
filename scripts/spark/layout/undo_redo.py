@@ -4,9 +4,10 @@
 and their words, so one Service holds the run. The row's state goes back into the record, planned with and without it as
 edit-layout plans (`show_layout.plan_and_scene`), and it is written only when every part and join edit it brings back still
 places: a plan that changed since the edit refuses it with the place check's finding, and the history is unchanged. `--dry-run`
-reads only. `layout.py undo` and `layout.py redo` are their CLI.
+reads only. `--seen` is the fingerprint of the layout the caller holds (P1629): when what the layout is drawn from changed since, nothing is stepped
+(scene_changed), so an App's Undo never takes back an edit that the person did not see. `layout.py undo` and `layout.py redo` are their CLI.
 
-    UndoLayoutEdit().run(project, surface, dry_run)  ->  data: scene, edit, changed, tell, written, history
+    UndoLayoutEdit().run(project, surface, dry_run)  ->  data: scene, edit, changed, tell, written, history, preview, fingerprint
     RedoLayoutEdit().run(...)                         the same, the other way
 """
 
@@ -20,8 +21,10 @@ from spark.core.text_guards import printable
 from spark.flow.offer_steps import whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
-from spark.layout.edit_layout import changed_between, refused_result, save, why_not_standing, written_result
+from spark.layout.edit_layout import SEEN_ARGUMENT, changed_between, refusal_if_stale, refused_result, save, why_not_standing, written_result
 from spark.layout.layout_edits import EditHistory
+from spark.layout.move_preview import HistoryStepPreview
+from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.layout.show_layout import View, plan_and_scene, read_edits
 from spark.records.paths_privacy import paths_privacy
 
@@ -58,14 +61,16 @@ class HistoryStepService:
                           % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
                  Argument(("--dry-run",), "dry_run", bool, "check the step and write nothing; its next is the write"),
                  Argument(("--svg",), "svg", bool, "add the picture of the surface after the step (of the plan as it stands, when the place check refuses it) to data.scene, with its view_box"),
+                 SEEN_ARGUMENT,
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
-    data_keys = ("scene", "edit", "changed", "tell", "written", "history")
+    data_keys = ("scene", "edit", "changed", "tell", "written", "history", "preview", "fingerprint")
     privacy_for = staticmethod(paths_privacy)
     #: What each of the two says: the history's method, the code for no row, the tells (a dry run's, then a write's), the why of a dry
-    #: run's next step and the headlines.
-    direction = nothing_code = tells = why = headlines = None
+    #: run's next step, the headlines, the strip (its word, and a function from the label to its sentence) and the finding of a stale `--seen`
+    #: (its sentence and the status line).
+    direction = nothing_code = tells = why = headlines = strip = stale = None
 
     def __init__(self, kind_for=None):
         self.kind_for = kind_for or kind_for_module.kind_for
@@ -81,37 +86,50 @@ class HistoryStepService:
             ref = kind_for_module.surface_of(edits, surface)
             chosen = kind_for_module.chosen_settings(values)
             kind = kind_for_module.kind_with(self.kind_for(ref.kind), chosen, surface)
+            read = kind.read(project, ref)
+            fingerprint = SceneFingerprint.of(project, kind, ref, view, chosen)  # after the read, as edit-layout: a file changed since is not in what was planned
+            stale = refusal_if_stale(values.get("seen"), fingerprint, self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0])
+            if stale:
+                return stale  # before the history is looked at: a stale view is told it is stale, not that there is nothing
             moved = getattr(edits.history, self.direction)(surface, edits.state_of(surface))
             if moved is None:
                 return self._nothing(edits, surface)
             row, history = moved
             restored = edits.with_state(surface, kind.name, row["state"]).with_history(history)
-            read = kind.read(project, ref)
             before, after = (plan_and_scene(kind, project, read, one, view) for one in (edits, restored))
         except SparkError as refused:
             return refused_result(refused)
         edit = edit_of(surface, row["label"])
         refusal = restored_not_standing(kind, edits, restored, surface, (before, after))
         if refusal is not None:
-            data = {"scene": before[1], "edit": edit, "changed": EMPTY_CHANGED, "tell": None, "written": False, "history": edits.history.counts(surface)}
-            return OperationResult(data, [refusal], headline=Headline(self.headlines["refused"], Headline.of_status(PROBLEMS), blocker=refusal.code))
+            return self._refused(refusal, edit, before[1], edits.history.counts(surface))
         if not dry_run:
             save(project, restored)
         tell = printable(self.tells[not dry_run] % (surface, EditHistory.words_of(row["label"])))
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if view.svg else ({}, {})
-        data = {"scene": after[1], "edit": edit, "changed": changed_between(before[1], after[1], ways), "tell": tell, "written": not dry_run,
-                "history": (edits if dry_run else restored).history.counts(surface)}
+        changed = changed_between(before[1], after[1], ways)
+        preview = None if dry_run else HistoryStepPreview(edit, self.strip, self.sentence_of(row["label"]), kind.join_noun).of(before[1], after[1], changed, ways)
+        shown = (SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0])) if dry_run  # a write: the kept board's, by the text just saved
+                 else SceneFingerprint.after_write(project, kind, ref, (view, chosen), (restored.text(), kind.findings(after[0]))))
+        data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run,
+                "history": (edits if dry_run else restored).history.counts(surface), "preview": preview, "fingerprint": shown}
         if not dry_run:
             return written_result(project, kind, surface, chosen, (data, tell, self.headlines["written"], words.UNDO_SHOW_WHY))
         step = NextStep(type(self).name, ["--project", str(whole(project)), "--surface", surface] + kind_for_module.setting_flags(chosen),
                         self.why, (READS, WRITES), False)
         return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(self.headlines["stands"], Headline.of_status(OK)))
 
+    def _refused(self, refusal, edit, scene, history):
+        """The answer when the place check refuses the restored layout: its finding, the scene before, nothing written and no fingerprint."""
+        data = {"scene": scene, "edit": edit, "changed": EMPTY_CHANGED, "tell": None, "written": False, "history": history, "preview": None, "fingerprint": None}
+        return OperationResult(data, [refusal], headline=Headline(self.headlines["refused"], Headline.of_status(PROBLEMS), blocker=refusal.code))
+
     def _nothing(self, edits, surface):
         """The answer when the history has no row: a problem with nothing written, and the history block, so a button can grey out."""
         fix = self.nothing_code.fix % {"surface": surface}
         found = Finding.of(PROBLEMS, surface, self.nothing_code, self.nothing_code.meaning, fix)
-        data = {"scene": None, "edit": None, "changed": EMPTY_CHANGED, "tell": None, "written": False, "history": edits.history.counts(surface)}
+        data = {"scene": None, "edit": None, "changed": EMPTY_CHANGED, "tell": None, "written": False, "history": edits.history.counts(surface),
+                "preview": None, "fingerprint": None}
         return OperationResult(data, [found], headline=Headline(self.headlines["nothing"], Headline.of_status(PROBLEMS), blocker=self.nothing_code))
 
 
@@ -130,14 +148,29 @@ and writes nothing. Run with --dry-run first: it reads only, and its next is the
 its next is layout.py show.
 
 With --json, data holds scene (show-layout's, as the undo leaves it), edit (edit-layout's keys, of the edit that was undone, or null with none),
-changed (each part and join whose holes move, as edit-layout's), tell (one sentence for Claude, or null when nothing stands), written and
-history (last: the words of the newest kept edit that can still be undone, or null; undo and redo: how many edits each holds). --svg adds the picture to data.scene."""
+changed (each part and join whose holes move, as edit-layout's), tell (one sentence for Claude, or null when nothing stands), written,
+history (last: the words of the newest kept edit that can still be undone, or null; redo_last: the words of the edit a redo brings back, or null;
+undo and redo: how many edits each holds), preview (with --svg, after a write: the words and marks the viewer draws, as edit-layout's, or null) and
+fingerprint (the sha256 of what the layout is drawn from, as show-layout's: of the layout now on a dry run, of the layout the write kept after one;
+null over a finding or an answer with no plan). --seen FINGERPRINT (an earlier run's, with the same flags) refuses with scene_changed, and steps
+nothing, when that has changed since. --svg adds the picture to data.scene."""
     nothing_code = words.NOTHING_TO_UNDO
     direction = "undone"
     tells = (words.UNDO_TELL, words.UNDONE_TELL)
     why = words.UNDO_WHY
     headlines = {"stands": words.UNDO_STANDS_HEADLINE, "written": words.UNDONE_HEADLINE, "nothing": words.NOTHING_UNDO_HEADLINE,
                  "refused": words.REFUSED_UNDO_HEADLINE}
+    strip = words.UNDONE_STRIP
+    stale = (words.UNDO_CHANGED, words.UNDO_CHANGED_HEADLINE)
+
+    @staticmethod
+    def sentence_of(label):
+        """The strip's sentence: the part and pin, or the join, or the layout, that is back where it was before."""
+        if label.get("part") and label.get("pin"):
+            return printable(words.UNDONE_PART % (label["part"], label["pin"]))
+        if label.get("join"):
+            return printable(words.UNDONE_JOIN % words.join_subject(label["join"]))
+        return words.UNDONE_ALL
 
 
 
@@ -152,11 +185,18 @@ so there is nothing to redo after one. The restored layout is planned as edit-la
 a part or join it brings back no longer places; nothing is written then and the history stays. With nothing to redo it is a problem,
 nothing_to_redo, and writes nothing. Run with --dry-run first: it reads only, and its next is the exact write. After a write, its next is layout.py show.
 
-With --json, data holds the same keys as undo-layout-edit's: scene, edit (the edit that was redone), changed, tell, written and history."""
+With --json, data holds the same keys as undo-layout-edit's: scene, edit (the edit that was redone), changed, tell, written, history, preview and fingerprint,
+and --seen guards it the same way."""
     nothing_code = words.NOTHING_TO_REDO
     direction = "redone"
     tells = (words.REDO_TELL, words.REDONE_TELL)
     why = words.REDO_WHY
     headlines = {"stands": words.REDO_STANDS_HEADLINE, "written": words.REDONE_HEADLINE, "nothing": words.NOTHING_REDO_HEADLINE,
                  "refused": words.REFUSED_REDO_HEADLINE}
+    strip = words.REDONE_STRIP
+    stale = (words.REDO_CHANGED, words.REDO_CHANGED_HEADLINE)
+
+    @staticmethod
+    def sentence_of(label):
+        return words.REDONE_SENTENCE
 # --- end MVP ---
