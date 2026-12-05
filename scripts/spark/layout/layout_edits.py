@@ -43,7 +43,7 @@ JOIN_EDIT_KEYS = {"ends", "holes"}
 #: The most rows a surface keeps on each side: the oldest drops.
 HISTORY_DEPTH = 20
 #: The keys of a label, those of edit-layout's `edit` but the surface, and the keys of a surface's stacks.
-LABEL_KEYS, STACK_KEYS = ("part", "pin", "hole", "turn", "join", "holes", "clear"), ("past", "future")
+LABEL_KEYS, STACK_KEYS = ("part", "pin", "hole", "turn", "join", "holes", "through", "clear"), ("past", "future")
 
 
 class EditHistory:
@@ -63,7 +63,7 @@ class EditHistory:
     def label_of(edit):
         """The label of edit-layout's `edit`: the keys of its form (a put-back's part or join and `clear`, a join move's join and holes, a
         part move's part, pin, hole and turn), none that is None."""
-        keys = ("part", "join", "clear") if edit.get("clear") else ("join", "holes") if edit.get("join") else ("part", "pin", "hole", "turn")
+        keys = ("part", "join", "clear") if edit.get("clear") else ("join", "holes", "through") if edit.get("join") else ("part", "pin", "hole", "turn")
         return {key: edit[key] for key in keys if edit.get(key) is not None}
 
     @staticmethod
@@ -297,7 +297,7 @@ def _row(surface, row):
 
 
 def _label_is_typed(label):
-    texts = all(isinstance(label.get(key, ""), str) for key in ("part", "pin", "hole"))
+    texts = all(isinstance(label.get(key, ""), str) for key in ("part", "pin", "hole", "through"))
     lists = all(isinstance(label.get(key, []), list) and all(isinstance(one, str) for one in label.get(key, [])) for key in ("join", "holes"))
     return texts and lists and type(label.get("turn", 0)) is int and type(label.get("clear", True)) is bool
 

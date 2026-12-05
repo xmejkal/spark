@@ -100,7 +100,8 @@ BACK_JOIN_TELL, BACK_JOIN_DONE_TELL = "Put the join %s back in spark's place on 
 ALSO_MOVES, ALSO_MOVED = "It also moves %s.", "It also moved %s."
 #: What an edit is called in the history (P1485): the words of a kept edit's label, ids and holes only, each through `printable`; the
 #: history block's `last`, and the sentence each of undo-layout-edit and redo-layout-edit tells, a dry run's and a write's.
-LABEL_PART, LABEL_JOIN = "%s, pin %s, in hole %s, %s", "the join %s in holes %s"
+LABEL_PART, LABEL_JOIN = "%s, pin %s, in hole %s, %s", "the join %s %s %s"
+LABEL_IN_HOLES = ("in hole", "in holes")  # P1653; a trail through one pad says `through pad` (P1645)
 LABEL_BACK, LABEL_BACK_JOIN, LABEL_ALL_BACK = "%s put back in spark's place", "the join %s put back in spark's place", "every part and join put back in spark's place"
 LAST_WORDS = "Last kept: %s"
 UNDO_TELL, UNDONE_TELL = "Undo the kept edit on %s: %s.", "I undid the kept edit on %s: %s."
@@ -173,7 +174,9 @@ def label_words(label):
             return LABEL_BACK % label["part"]
         return LABEL_BACK_JOIN % join_subject(label["join"]) if label.get("join") else LABEL_ALL_BACK
     if label.get("join"):
-        return LABEL_JOIN % (join_subject(label["join"]), ", ".join(label.get("holes") or ()))
+        holes = label.get("holes") or ()
+        where = PREVIEW_THROUGH_PAD if label.get("through") else LABEL_IN_HOLES[len(holes) > 1]
+        return LABEL_JOIN % (join_subject(label["join"]), where, ", ".join(holes))
     return LABEL_PART % (label.get("part"), label.get("pin"), label.get("hole"), turn_words(label.get("turn") or 0))
 
 

@@ -101,6 +101,9 @@ class TheValueTest(unittest.TestCase):
         words = EditHistory.words_of
         self.assertEqual(words({"join": ["board D3", "TactileButton A"], "holes": ["1t.a", "2b.a"]}),
                          "the join board D3 to TactileButton A in holes 1t.a, 2b.a")
+        self.assertEqual(words({"join": ["board D3", "R1 A"], "holes": ["e9"], "through": "e9"}), "the join board D3 to R1 A through pad e9")
+        self.assertEqual(words({"join": ["board D3", "R1 A"], "holes": ["e9"]}), "the join board D3 to R1 A in hole e9")
+        self.assertEqual(EditHistory.label_of({"join": ["a", "b"], "holes": ["e9"], "through": "e9"}), {"join": ["a", "b"], "holes": ["e9"], "through": "e9"})
         self.assertEqual(words({"clear": True, "part": "LedRed5mm"}), "LedRed5mm put back in spark's place")
         self.assertEqual(words({"clear": True, "join": ["board D3"]}), "the join board D3 put back in spark's place")
         self.assertEqual(words({"clear": True}), "every part and join put back in spark's place")
