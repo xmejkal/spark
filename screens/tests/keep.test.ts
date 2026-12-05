@@ -36,10 +36,19 @@ function drawer(runner: FakeOperationRunner) {
   const hosts: any[] = [];
   const row = { hidden: true, dataset: {} as Record<string, string> };
   const kept = { ownerDocument: { getElementById: () => null }, parentElement: row, dataset: {}, setAttribute: () => {} };
-  const keep: any = { hidden: false, disabled: false, dataset: { failed: "SHELL", toldRefused: "TOLD-R", toldFailed: "TOLD-F", busy: "BUSY" }, textContent: "Keep this move" };
+  const attrs: Record<string, string> = {};
+  const keep: any = {
+    hidden: false,
+    attrs,
+    dataset: { failed: "SHELL", toldRefused: "TOLD-R", toldFailed: "TOLD-F", busy: "BUSY" },
+    textContent: "Keep this move",
+    setAttribute: (k: string, v: string) => void (attrs[k] = v),
+    removeAttribute: (k: string) => void delete attrs[k],
+  };
+  const strip: any = { hidden: true, textContent: "Preview: nothing is kept yet.", dataset: {} as Record<string, string>, tabIndex: 0, focused: 0, focus() { this.focused++; } };
   const note = { hidden: true };
   const d = new AppDrawer({
-    doc: {} as any,
+    doc: { getElementById: (id: string) => (id === "strip" ? strip : null) } as any,
     host: { runner, sink: { tell: (t: string) => void told.push(t) } },
     revalidator: { track: () => {}, untrack: () => {} },
     open: ((_s: any, _d: any, h: any, preview: any) => (hosts.push(h), opens.push(preview?.written ? "kept" : "move"), () => 1)) as any,
@@ -51,7 +60,7 @@ function drawer(runner: FakeOperationRunner) {
     keepNote: note as any,
   });
   d.use({ project: "/p", part: "LedRed5mm", pin: "A", hole: "16t.e" });
-  return { d, told, refusals, opens, keep, row, hosts, note };
+  return { d, told, refusals, opens, keep, row, hosts, note, strip };
 }
 
 test("a press runs edit-layout once with the preview's values and seen; a kept move is drawn and Claude is told its tell once", async () => {
@@ -62,7 +71,7 @@ test("a press runs edit-layout once with the preview's values and seen; a kept m
   await d.keep();
   expect(runner.calls).toEqual([{ op: "edit-layout", values: { project: "/p", part: "LedRed5mm", pin: "A", hole: "16t.e", seen: FP } }]);
   expect([opens, told.filter((t) => t !== "")]).toEqual([["move", "kept"], ["Kept LedRed5mm."]]);
-  expect([row.hidden, keep.disabled]).toEqual([true, false]);
+  expect([row.hidden, keep.attrs]).toEqual([true, {}]);
 });
 
 test("a drop's own values are what Keep resends, not the tool input's", async () => {
@@ -103,7 +112,7 @@ test("a second press while the run is out runs nothing, and the drag is busy unt
   expect(drag.busy()).toBe(false);
   const first = d.keep();
   const second = d.keep();
-  expect([keep.disabled, drag.busy(), runner.calls.length]).toEqual([true, true, 1]);
+  expect([keep.attrs["aria-disabled"], keep.textContent, drag.busy(), runner.calls.length]).toEqual(["true", "BUSY", true, 1]);
   release({ ok: true, structured: WRITTEN, text: "" });
   await Promise.all([first, second]);
   expect([runner.calls.length, drag.busy()]).toEqual([1, false]);
@@ -144,4 +153,40 @@ test("the App's runner with its list refuses undo before the bridge", async () =
   const runner = new McpHostRunner(bridge, ["edit-layout-preview", "show-layout", "edit-layout"]);
   expect(await runner.run("undo-layout-edit", {})).toEqual({ ok: false, refused: true, finding: null });
   expect(calls).toEqual([]);
+});
+
+test("the strip takes the kept move's teal and the focus after a Keep; a refusal's words and the focus; a failure's words and the button keeps the focus", async () => {
+  const kept = drawer(new FakeOperationRunner({ "edit-layout": { ok: true, structured: WRITTEN, text: "" } }));
+  kept.d.draw({ structuredContent: PREVIEW });
+  await kept.d.keep();
+  expect([kept.strip.dataset.state, kept.strip.focused, kept.strip.tabIndex]).toEqual(["kept", 1, -1]);
+  const refused = drawer(new FakeOperationRunner({ "edit-layout": { ok: true, structured: STALE, text: "" } }));
+  refused.d.draw({ structuredContent: PREVIEW });
+  await refused.d.keep();
+  expect([refused.strip.dataset.state, refused.strip.textContent, refused.strip.hidden, refused.strip.focused]).toEqual(["refused", "S. F.", false, 1]);
+  const failed = drawer(new FakeOperationRunner());
+  failed.d.draw({ structuredContent: PREVIEW });
+  await failed.d.keep();
+  expect([failed.strip.dataset.state, failed.strip.textContent, failed.strip.focused, failed.keep.hidden, failed.keep.attrs]).toEqual(["failed", "SHELL", 0, false, {}]);
+});
+
+test("a new draw puts the strip back to its amber state", () => {
+  const { d, strip } = drawer(new FakeOperationRunner());
+  strip.dataset.state = "refused";
+  d.draw({ structuredContent: PREVIEW });
+  expect(strip.dataset.state).toBe("");
+  d.draw({ structuredContent: WRITTEN });
+  expect(strip.dataset.state).toBe("kept");
+});
+
+test("Keep does nothing before the host's tool input has a project, and sends the call once it has", async () => {
+  const runner = new FakeOperationRunner({ "edit-layout": { ok: true, structured: WRITTEN, text: "" } });
+  const { d } = drawer(runner);
+  d.use({});
+  d.draw({ structuredContent: PREVIEW });
+  await d.keep();
+  expect(runner.calls).toEqual([]);
+  d.use({ project: "/p" });
+  await d.keep();
+  expect(runner.calls.length).toBe(1);
 });

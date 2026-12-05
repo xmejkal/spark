@@ -4,6 +4,9 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
 #words.refused { color: #b00020; }
 #strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
+#strip[data-state="kept"] { background: #F2F8F7; color: #0F766E; border-color: #B9DCD6; border-left-color: #0F766E; }
+#strip[data-state="refused"], #strip[data-state="failed"] { background: #FEF2F2; color: #B91C1C; border-color: #F2C4C4; border-left-color: #B91C1C; }
+#strip:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
 #sheet { box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
 #sheet svg { max-width: 100%; height: auto; }
 #readout.refused { color: #B00020; }

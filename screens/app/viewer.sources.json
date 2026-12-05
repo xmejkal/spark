@@ -1,9 +1,9 @@
 {
   "bun": "1.4.2",
-  "bundle": "21fb856b7afedd5d84a134bc0161f1ffb9c49cbb1069564d2ca59ef90259f9e1",
+  "bundle": "c26883bbace75f51183fa624ea231db393f4a159f852f2e20218ee0331305f4b",
   "sources": {
     "src/app.ts": "9c6c8c820df3341db38875a9e3c6446e762688f2caa957c5d6026203a06af8cc",
-    "src/app_draw.ts": "fed2311d4cdc87f4bab077b52cc4eef539b548ef799c7ec65552ee5bab5c933d",
+    "src/app_draw.ts": "3f5b11a2bfa5b3952fb628f38754810dbaf6a1eb43a24af154c2d37b06d86362",
     "src/breadboard_mover.ts": "11407063d83ca665efa24503c555f4984837f774a4bf4bfb4338da0f2a89756c",
     "src/context_sink.ts": "3f12f3098d0dba87af6660203788b8e2f0bd2849b23d8f6843ee3317823ab45e",
     "src/drag.ts": "7c565eefef8f9cf9d30d3dc1adb954d861c3e1d0e9b7368b9e204033f3c706f1",
@@ -28,7 +28,7 @@
     "src/viewer.ts": "3782ec288bf4544c9ac3feae12b4fc440d5f5b902e4e6bac1b38c36703e7b518",
     "src/words_box.ts": "47528e991008fa10d9159e0949ac9b3b17ca71e050f9913fac48fc8fef1fc41d",
     "shells/app.html": "0f7090629801c2a0af61e74a2f3c401c18b3d1066ff03d2e8f4ad9a50a328d64",
-    "shells/viewer.css": "56ba909869709e7b577eab784846d773521320f5910969e5126acd8cf97a69dc",
+    "shells/viewer.css": "046d8cad579ed68b0adad15a8eb018ced9eea6247600376146e2721563342c75",
     "build_app.ts": "2c10c55a82bd3fd686e6a977e7b6b1ff21075e974f9357f87ee5ccade4324f5b"
   },
   "packages": []

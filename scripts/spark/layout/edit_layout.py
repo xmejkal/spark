@@ -327,7 +327,9 @@ layout.py show."""
         kept = proposal.with_history(edits.history.kept(edit["surface"], EditHistory.label_of(edit), edits.state_of(edit["surface"]),
                                                         proposal.state_of(edit["surface"])))  # P1485: a write pushes this row, the redo side dropped
         shown = SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0]))  # the one rule of show-layout's (P1579)
-        return self._answer(project, edit, (kept, before, after, (chosen, kind, view.svg, edits.history), shown), refusal, dry_run)
+        # a write answers with the fingerprint of the board it kept (asked after the save), which show-layout gives the same
+        now = lambda: SceneFingerprint.unless_finding(SceneFingerprint.of(project, kind, ref, view, chosen), kind.findings(after[0]))  # noqa: E731
+        return self._answer(project, edit, (kept, before, after, (chosen, kind, view.svg, edits.history), (shown, now)), refusal, dry_run)
 
     @staticmethod
     def _refuse_a_bad_mix(edit):
@@ -365,9 +367,9 @@ layout.py show."""
         return refusal
 
     def _answer(self, project, edit, planned, refusal, dry_run):
-        """The answer of a run. `planned` is the proposal, the two plans, (the settings, the kind, `svg`, whether the picture was asked for, and `held`, the history the file holds now, P1485) and the fingerprint to show: only then are the ways of the joins compared, because each
+        """The answer of a run. `planned` is the proposal, the two plans, (the settings, the kind, `svg`, whether the picture was asked for, and `held`, the history the file holds now, P1485) and (the fingerprint to show, and a function for the kept board's): only then are the ways of the joins compared, because each
         plan's scene is made once for the picture and the ways share it, while a way on its own costs 4 s more on walk-c6 (P1573)."""
-        proposal, before, after, (chosen, kind, svg, held), fingerprint = planned
+        proposal, before, after, (chosen, kind, svg, held), (fingerprint, kept_fingerprint) = planned
         stands = refusal is None
         if stands and not dry_run:
             save(project, proposal)
@@ -382,7 +384,7 @@ layout.py show."""
         tell = tell_of(edit, not dry_run, changed, kind.join_noun)
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run, "ways_compared": svg,
                 "preview": MovePreview(edit, not dry_run, kind.join_noun).of(before[1], after[1], changed, ways),  # None with no picture
-                "history": history, "fingerprint": fingerprint if dry_run else None}  # a write changed what the fingerprint hashes
+                "history": history, "fingerprint": fingerprint if dry_run else kept_fingerprint()}  # a write changed what the fingerprint hashes: the kept board's
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))

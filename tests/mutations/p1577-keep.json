@@ -64,5 +64,35 @@
   "name": "P1577: the drag is not busy while Keep runs (keep.test, the second-press test)",
   "find": "busy: () => this.keeping,",
   "replace": "busy: () => false,"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1577: a dry run over a finding still carries a fingerprint (test_edit_layout, the finding test)",
+  "find": "shown = SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0]))",
+  "replace": "shown = SceneFingerprint.unless_finding(fingerprint, [])"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1577: a write carries no fingerprint of the kept board (test_edit_layout, the kept-board test)",
+  "find": "else kept_fingerprint()}",
+  "replace": "else None}"
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1577: Keep sends a call with no project (keep.test, the no-project test)",
+  "find": "    if (typeof preview.project !== \"string\") return; // the host's tool input has not come yet: Keep never sends a call with no project\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1577: the focus never goes to the strip (keep.test, the strip test)",
+  "find": "if (state !== \"failed\") {",
+  "replace": "if (false) {"
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1577: a refusal leaves the strip's old words (keep.test, the strip test)",
+  "find": "      strip.textContent = words;\n      strip.hidden = false;",
+  "replace": "      strip.hidden = false;"
  }
 ]

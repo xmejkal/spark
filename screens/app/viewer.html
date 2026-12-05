@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-40t/jdYn1WWq926iMGBzWX1IoNtIg+0We023nvUBoIc='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-pk6zL1ncQnGfBlwsM1h800gBqCmb6bpYCG2KPDenC2U='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -12,6 +12,9 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
 #words.refused { color: #b00020; }
 #strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
+#strip[data-state="kept"] { background: #F2F8F7; color: #0F766E; border-color: #B9DCD6; border-left-color: #0F766E; }
+#strip[data-state="refused"], #strip[data-state="failed"] { background: #FEF2F2; color: #B91C1C; border-color: #F2C4C4; border-left-color: #B91C1C; }
+#strip:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
 #sheet { box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
 #sheet svg { max-width: 100%; height: auto; }
 #readout.refused { color: #B00020; }
@@ -390,31 +393,38 @@ class AppDrawer {
     const runner = this.d.host.runner;
     if (!keep || !runner || !this.held || this.keeping)
       return;
-    const values = keepValues(this.held.values ?? this.args, fingerprintOf(this.held.envelope));
+    const preview = this.held.values ?? this.args;
+    if (typeof preview.project !== "string")
+      return;
+    const values = keepValues(preview, fingerprintOf(this.held.envelope));
     if (values === null)
       return;
     const epoch = ++this.epoch;
-    this.keeping = keep.disabled = true;
+    this.keeping = true;
     const label = keep.textContent;
     const strip = this.d.doc.getElementById?.("strip");
     const stripWas = strip?.textContent ?? "";
     keep.textContent = keep.dataset.busy ?? label;
     keep.setAttribute?.("aria-busy", "true");
+    keep.setAttribute?.("aria-disabled", "true");
     if (strip && keep.dataset.keeping)
       strip.textContent = keep.dataset.keeping;
     try {
       const outcome = keepOutcome(await runner.run("edit-layout", values));
       if (outcome.kind === "kept") {
         this.draw({ structuredContent: outcome.envelope });
+        this.say(strip, "kept", null);
         const told = tellOf(outcome.envelope);
         if (told !== null)
           this.d.host.sink?.tell(told);
       } else if (epoch === this.epoch) {
         if (outcome.kind === "refused")
           keep.hidden = true;
+        const words = outcome.words ?? (outcome.kind === "refused" ? NOT_KEPT : keep.dataset.failed ?? NOT_KEPT);
         if (strip)
           strip.textContent = stripWas;
-        this.d.refuse(this.d.doc, outcome.words ?? (outcome.kind === "refused" ? NOT_KEPT : keep.dataset.failed ?? NOT_KEPT));
+        this.d.refuse(this.d.doc, words);
+        this.say(strip, outcome.kind, words);
         const line = outcome.kind === "refused" && outcome.code === "scene_changed" ? keep.dataset.toldRefused : outcome.words ?? (outcome.kind === "failed" ? keep.dataset.toldFailed : null);
         if (line)
           this.d.host.sink?.tell(line);
@@ -423,11 +433,25 @@ class AppDrawer {
       if (epoch === this.epoch)
         this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
     } finally {
-      this.keeping = keep.disabled = false;
+      this.keeping = false;
       keep.textContent = label;
       keep.removeAttribute?.("aria-busy");
+      keep.removeAttribute?.("aria-disabled");
     }
     this.d.afterDraw();
+  }
+  say(strip, state, words) {
+    if (!strip)
+      return;
+    strip.dataset.state = state;
+    if (words !== null) {
+      strip.textContent = words;
+      strip.hidden = false;
+    }
+    if (state !== "failed") {
+      strip.tabIndex = -1;
+      strip.focus?.();
+    }
   }
   draw(result, revalidated = false, values = null) {
     if (this.drawn && !revalidated)
@@ -439,6 +463,9 @@ class AppDrawer {
     this.held = null;
     const envelope = result.structuredContent;
     const kept = this.d.kept;
+    const stripNow = this.d.doc.getElementById?.("strip");
+    if (stripNow)
+      stripNow.dataset.state = "";
     if (kept) {
       kept.setAttribute("aria-pressed", "false");
       if (kept.parentElement) {
@@ -458,6 +485,8 @@ class AppDrawer {
       else {
         const scene = sceneOf(envelope);
         const preview = previewOf(envelope);
+        if (stripNow && preview?.written)
+          stripNow.dataset.state = "kept";
         this.stepNow = this.d.open(scene, this.d.doc, this.host(), preview, revalidated ? this.stepNow() : null);
         if (kept && keptShown(envelope, !!this.d.host.runner?.available())) {
           this.held = { envelope, scene, preview, values };

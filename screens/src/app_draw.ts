@@ -146,26 +146,32 @@ export class AppDrawer {
     const { keep } = this.d;
     const runner = this.d.host.runner;
     if (!keep || !runner || !this.held || this.keeping) return;
-    const values = keepValues(this.held.values ?? this.args, fingerprintOf(this.held.envelope));
+    const preview = this.held.values ?? this.args;
+    if (typeof preview.project !== "string") return; // the host's tool input has not come yet: Keep never sends a call with no project
+    const values = keepValues(preview, fingerprintOf(this.held.envelope));
     if (values === null) return;
     const epoch = ++this.epoch;
-    this.keeping = keep.disabled = true;
+    this.keeping = true;
     const label = keep.textContent;
     const strip = this.d.doc.getElementById?.("strip");
     const stripWas = strip?.textContent ?? "";
     keep.textContent = keep.dataset.busy ?? label; // the artboard's words while the call runs
     keep.setAttribute?.("aria-busy", "true");
+    keep.setAttribute?.("aria-disabled", "true"); // not `disabled`: the focus stays on the button while the call runs
     if (strip && keep.dataset.keeping) strip.textContent = keep.dataset.keeping;
     try {
       const outcome = keepOutcome(await runner.run("edit-layout", values));
       if (outcome.kind === "kept") {
         this.draw({ structuredContent: outcome.envelope });
+        this.say(strip, "kept", null); // the written preview's own words stay; the strip takes the teal and the focus
         const told = tellOf(outcome.envelope);
         if (told !== null) this.d.host.sink?.tell(told);
       } else if (epoch === this.epoch) {
         if (outcome.kind === "refused") keep.hidden = true; // a stale preview cannot be kept
+        const words = outcome.words ?? (outcome.kind === "refused" ? NOT_KEPT : keep.dataset.failed ?? NOT_KEPT);
         if (strip) strip.textContent = stripWas;
-        this.d.refuse(this.d.doc, outcome.words ?? (outcome.kind === "refused" ? NOT_KEPT : keep.dataset.failed ?? NOT_KEPT));
+        this.d.refuse(this.d.doc, words);
+        this.say(strip, outcome.kind, words); // the strip says the same, never "Preview: nothing is kept yet."
         // Claude's one quiet line: the shell's own for scene_changed and for a call the host refused, else spark's finding
         const line = outcome.kind === "refused" && outcome.code === "scene_changed" ? keep.dataset.toldRefused : outcome.words ?? (outcome.kind === "failed" ? keep.dataset.toldFailed : null);
         if (line) this.d.host.sink?.tell(line);
@@ -173,11 +179,26 @@ export class AppDrawer {
     } catch (e) {
       if (epoch === this.epoch) this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
     } finally {
-      this.keeping = keep.disabled = false;
+      this.keeping = false;
       keep.textContent = label;
       keep.removeAttribute?.("aria-busy");
+      keep.removeAttribute?.("aria-disabled");
     }
     this.d.afterDraw();
+  }
+
+  // The strip's state (the artboard's colours, by `data-state` in viewer.css) and, with `words`, its text. Kept moves the focus to the strip.
+  private say(strip: HTMLElement | null | undefined, state: "kept" | "refused" | "failed", words: string | null): void {
+    if (!strip) return;
+    strip.dataset.state = state;
+    if (words !== null) {
+      strip.textContent = words;
+      strip.hidden = false;
+    }
+    if (state !== "failed") { // Keep is gone (kept or refused): the focus goes to the strip, not the page top; on a failure the button keeps it
+      strip.tabIndex = -1;
+      strip.focus?.();
+    }
   }
 
   draw(result: ToolResult, revalidated = false, values: Record<string, unknown> | null = null): void {
@@ -189,6 +210,8 @@ export class AppDrawer {
     this.held = null;
     const envelope = result.structuredContent;
     const kept = this.d.kept;
+    const stripNow = this.d.doc.getElementById?.("strip");
+    if (stripNow) stripNow.dataset.state = ""; // a new answer: the strip is amber again unless it shows a kept move (below)
     if (kept) {
       kept.setAttribute("aria-pressed", "false");
       if (kept.parentElement) {
@@ -205,6 +228,7 @@ export class AppDrawer {
       else {
         const scene = sceneOf(envelope);
         const preview = previewOf(envelope);
+        if (stripNow && preview?.written) stripNow.dataset.state = "kept";
         this.stepNow = this.d.open(scene, this.d.doc, this.host(), preview, revalidated ? this.stepNow() : null);
         if (kept && keptShown(envelope, !!this.d.host.runner?.available())) {
           this.held = { envelope, scene, preview, values };

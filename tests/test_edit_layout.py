@@ -830,10 +830,6 @@ class TheTellNamesWhatMovedTest(unittest.TestCase):
                          "Keep the join board D8 to R1 end 1 in holes 1a.a and 2a.a on breadboard. It also moves 1 jumper.")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TheSeenGuardTest(unittest.TestCase):
     """P1577: a dry run with --svg carries show-layout's fingerprint, and a write that is given --seen keeps nothing when that is not the
     fingerprint of the inputs now (scene_changed)."""
@@ -849,11 +845,24 @@ class TheSeenGuardTest(unittest.TestCase):
         self.assertRegex(shown["data"]["fingerprint"], r"^[0-9a-f]{64}$")
         self.assertEqual(envelope["data"]["fingerprint"], shown["data"]["fingerprint"])
 
-    def test_a_write_with_the_current_seen_keeps_the_edit_and_carries_no_fingerprint(self):
+    def test_a_write_with_the_current_seen_keeps_the_edit_and_carries_the_fingerprint_of_the_kept_board(self):
         seen = run_cli(self.preview + ["--dry-run"])[1]["data"]["fingerprint"]
         code, envelope = run_cli(self.preview + ["--seen", seen])
-        self.assertEqual((code, envelope["data"]["written"], envelope["data"]["fingerprint"]), (0, True, None))
+        self.assertEqual((code, envelope["data"]["written"]), (0, True))
         self.assertTrue(record(self.project))
+        self.assertNotEqual(envelope["data"]["fingerprint"], seen)  # the board changed
+        self.assertEqual(envelope["data"]["fingerprint"], run_cli(self.show)[1]["data"]["fingerprint"])  # and show-layout gives the same one now
+
+    def test_a_dry_run_with_svg_on_a_board_with_a_finding_carries_no_fingerprint(self):
+        from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
+
+        class FindingKind(BreadboardSurfaceKind):
+            def findings(self, plan):
+                return [Finding.of("problems", None, "x", "x", "x")]
+
+        answer = EditLayout(kind_for=lambda name: FindingKind()).run(
+            outside=None, project=self.project, surface="breadboard", dry_run=True, svg=True, part="TactileButton", pin="1.l", hole="50t.e", turn=90)
+        self.assertIsNone(answer.data["fingerprint"])
 
     def test_a_write_with_a_seen_from_before_another_kept_edit_keeps_nothing(self):
         seen = run_cli(self.preview + ["--dry-run"])[1]["data"]["fingerprint"]
@@ -891,3 +900,7 @@ class TheSeenGuardTest(unittest.TestCase):
     def test_a_fingerprint_is_shown_only_over_no_finding_and_none_stays_none(self):
         from spark.layout.scene_fingerprint import SceneFingerprint
         self.assertEqual([SceneFingerprint.unless_finding("f", []), SceneFingerprint.unless_finding("f", [object()]), SceneFingerprint.unless_finding(None, [])], ["f", None, None])
+
+
+if __name__ == "__main__":
+    unittest.main()
