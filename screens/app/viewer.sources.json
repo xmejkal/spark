@@ -1,9 +1,9 @@
 {
   "bun": "1.4.2",
-  "bundle": "9921e674f55d5be15f57ee2018c5cb86c20299a169f005f947e6541cbd99fffe",
+  "bundle": "429b0bef3ba1020bf9dbca3f0fca23eb54ea405c18e74bd5b043dbe3a7fd8ca5",
   "sources": {
     "src/app.ts": "4e0816d0cbc34fe97e07c7c33841a69acd61aeff2f3e558a65a321d46347e1eb",
-    "src/app_draw.ts": "155ea9f25a0c50c391d4c58a043d4f46d78d2f8855ed59944e570fc87393444c",
+    "src/app_draw.ts": "3672ca3659f6d4cda66ca31d0876bef2fd5de904dd8116cc2a2a157b4b668fae",
     "src/breadboard_mover.ts": "11407063d83ca665efa24503c555f4984837f774a4bf4bfb4338da0f2a89756c",
     "src/context_sink.ts": "3f12f3098d0dba87af6660203788b8e2f0bd2849b23d8f6843ee3317823ab45e",
     "src/drag.ts": "7c565eefef8f9cf9d30d3dc1adb954d861c3e1d0e9b7368b9e204033f3c706f1",

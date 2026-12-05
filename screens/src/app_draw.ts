@@ -56,6 +56,8 @@ export const sheetHold = (height: number, kept: boolean): string => (kept ? `${h
 
 export const keptShown = (envelope: unknown, available: boolean): boolean => available && previewOf(envelope)?.written === false;
 
+// The kind settings a view is drawn with (the fingerprint hashes them): a press and a drag send the tool input's, so they plan what the picture shows.
+const KIND_SETTINGS = ["track_routing", "trail_spacing"];
 const NO_FINDING = "The call failed and gave no finding.";
 const NOT_KEPT = "Nothing was kept and the answer gave no finding.";
 const NOT_STEPPED = "Nothing was changed and the answer gave no finding.";
@@ -93,7 +95,7 @@ export class AppDrawer {
   private drag(): DragHost {
     return {
       project: () => (typeof this.args.project === "string" ? this.args.project : null),
-      settings: () => (typeof this.args.trail_spacing === "string" ? { trail_spacing: this.args.trail_spacing } : {}),
+      settings: () => Object.fromEntries(KIND_SETTINGS.filter((k) => typeof this.args[k] === "string").map((k) => [k, this.args[k]])),
       preview: (envelope, values) => this.draw({ structuredContent: envelope }, false, values),
       busy: () => this.keeping,
       holes: (scene) => this.everyHole(scene),
@@ -190,7 +192,7 @@ export class AppDrawer {
       const epoch = this.epoch;
       const ran = await runner.run("show-layout", board);
       if (epoch !== this.epoch) return;
-      if (ran.ok && ran.structured.status === "ok") this.draw({ structuredContent: ran.structured });
+      if (ran.ok && ran.structured.status === "ok") this.draw({ structuredContent: ran.structured }, true); // revalidated: stays on the step the person is at
       else this.d.refuse(this.d.doc, (ran.ok ? findingWords(ran.structured) : ran.finding) ?? words);
     }, true);
   }
@@ -230,7 +232,7 @@ export class AppDrawer {
       } else if (epoch === this.epoch) {
         const words = outcome.words ?? (outcome.kind === "refused" ? none : button.dataset.failed ?? none);
         await notWritten(outcome, words, stripWas);
-        this.say(strip, outcome.kind, words, outcome.kind !== "failed" || focusFailure); // the strip says the same, never "Preview: nothing is kept yet."
+        this.say(strip, outcome.kind, words, outcome.kind !== "failed"); // a failure leaves the focus on the button, so a retry works at once // the strip says the same, never "Preview: nothing is kept yet."
         // Claude's one quiet line: the shell's own for scene_changed and for a call the host refused, else spark's finding
         const line = outcome.kind === "refused" && outcome.code === "scene_changed" ? button.dataset.toldRefused : outcome.words ?? (outcome.kind === "failed" ? button.dataset.toldFailed : null);
         if (line) this.d.host.sink?.tell(line);
@@ -321,8 +323,10 @@ export class AppDrawer {
         if (isObject(envelope) && envelope.op === "show-layout") this.d.revalidator.track(scene.fingerprint);
         // the History line shows on a board as it stands, never on a preview that nobody has kept (there Keep is the action, and an undo would stale it)
         const history = historyOf(envelope);
-        if (history !== null && !!this.d.host.runner?.available() && preview?.written !== false) {
-          const fingerprint = fingerprintOf(envelope);
+        const dry = isObject(envelope) && isObject(envelope.data) && envelope.data.written === false; // a dry run of an undo is not a board as it stands
+        if (history !== null && !dry && !!this.d.host.runner?.available() && preview?.written !== false) {
+          // a proof view (every hole) is another view than the press plans: nothing proves the layout is the same, so the line says so
+          const fingerprint = this.args.holes === "all" ? null : fingerprintOf(envelope);
           this.step = { surface: scene.surface.id, fingerprint, words: historyWords(history), blocked: { undo: blocked(history.undo, fingerprint), redo: blocked(history.redo, fingerprint) } };
         }
       }

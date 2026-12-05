@@ -30,6 +30,8 @@ PREVIEWED = ("edit-layout",)
 APP_WRITES = ("edit-layout", "undo-layout-edit", "redo-layout-edit")
 #: The suffix of a preview tool's name; the Operation's own name stays in the envelope's `op`.
 PREVIEW_SUFFIX = "-preview"
+#: The writes of APP_WRITES that step the history: the App draws their answer only when it was written (a dry run is not a board as it stands).
+HISTORY_STEPS = ("undo-layout-edit", "redo-layout-edit")
 #: The value a preview runner sets on every call, whatever the call says: the Operation's dry run.
 #: The tools' names of the previews: the App draws one only when its move stands (status ok), so the viewer's sentence is said only then.
 PREVIEW_TOOLS = tuple(op + PREVIEW_SUFFIX for op in PREVIEWED)
@@ -200,6 +202,7 @@ def result_of(name, given):
     held = _scene_of(envelope["data"]) if isinstance(envelope.get("data"), dict) else None
     drawn = (name in APP_FOR and held is not None and isinstance(held.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)
+    drawn = drawn and not (name in HISTORY_STEPS and not envelope["data"].get("written"))  # a dry run of an undo or redo shows nothing
     drawn = drawn and (envelope["status"] == outcomes.OK or name not in PREVIEW_TOOLS + APP_WRITES)  # the App shows a refused move's words, not a plan (nor 'the layout after the undo')
     app = name in APP_FOR or name in [tool_name(one, True) for one in PREVIEWED]  # the picture goes to the structured envelope only
     claude = _for_claude(envelope, app, served.registry.get(op), {} if given is None else given)

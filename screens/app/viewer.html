@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-SxyNq7b10SC9Qo7i/WbHp9KJvuwy3FoKkQ152Zr9hb0='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-njNrsfajxp+KipyqHJho5BtJBAsdAsRf+/L8Q41pi7Y='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -334,6 +334,7 @@ function keptCall(args, envelope) {
 }
 var sheetHold = (height, kept) => kept ? `${height}px` : "";
 var keptShown = (envelope, available) => available && previewOf(envelope)?.written === false;
+var KIND_SETTINGS = ["track_routing", "trail_spacing"];
 var NO_FINDING = "The call failed and gave no finding.";
 var NOT_KEPT = "Nothing was kept and the answer gave no finding.";
 var NOT_STEPPED = "Nothing was changed and the answer gave no finding.";
@@ -364,7 +365,7 @@ class AppDrawer {
   drag() {
     return {
       project: () => typeof this.args.project === "string" ? this.args.project : null,
-      settings: () => typeof this.args.trail_spacing === "string" ? { trail_spacing: this.args.trail_spacing } : {},
+      settings: () => Object.fromEntries(KIND_SETTINGS.filter((k) => typeof this.args[k] === "string").map((k) => [k, this.args[k]])),
       preview: (envelope, values) => this.draw({ structuredContent: envelope }, false, values),
       busy: () => this.keeping,
       holes: (scene) => this.everyHole(scene),
@@ -466,7 +467,7 @@ class AppDrawer {
       if (epoch !== this.epoch)
         return;
       if (ran.ok && ran.structured.status === "ok")
-        this.draw({ structuredContent: ran.structured });
+        this.draw({ structuredContent: ran.structured }, true);
       else
         this.d.refuse(this.d.doc, (ran.ok ? findingWords(ran.structured) : ran.finding) ?? words);
     }, true);
@@ -499,7 +500,7 @@ class AppDrawer {
       } else if (epoch === this.epoch) {
         const words = outcome.words ?? (outcome.kind === "refused" ? none : button.dataset.failed ?? none);
         await notWritten(outcome, words, stripWas);
-        this.say(strip, outcome.kind, words, outcome.kind !== "failed" || focusFailure);
+        this.say(strip, outcome.kind, words, outcome.kind !== "failed");
         const line = outcome.kind === "refused" && outcome.code === "scene_changed" ? button.dataset.toldRefused : outcome.words ?? (outcome.kind === "failed" ? button.dataset.toldFailed : null);
         if (line)
           this.d.host.sink?.tell(line);
@@ -599,8 +600,9 @@ class AppDrawer {
         if (isObject(envelope) && envelope.op === "show-layout")
           this.d.revalidator.track(scene.fingerprint);
         const history = historyOf(envelope);
-        if (history !== null && !!this.d.host.runner?.available() && preview?.written !== false) {
-          const fingerprint = fingerprintOf(envelope);
+        const dry = isObject(envelope) && isObject(envelope.data) && envelope.data.written === false;
+        if (history !== null && !dry && !!this.d.host.runner?.available() && preview?.written !== false) {
+          const fingerprint = this.args.holes === "all" ? null : fingerprintOf(envelope);
           this.step = { surface: scene.surface.id, fingerprint, words: historyWords(history), blocked: { undo: blocked(history.undo, fingerprint), redo: blocked(history.redo, fingerprint) } };
         }
       }

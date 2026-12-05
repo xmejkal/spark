@@ -45,6 +45,7 @@ function drawer(runner: FakeOperationRunner) {
   const told: string[] = [];
   const refusals: string[] = [];
   const opens: string[] = [];
+  const stays: Array<number | null> = [];
   const els = () => ({
     hidden: true,
     textContent: "",
@@ -70,14 +71,14 @@ function drawer(runner: FakeOperationRunner) {
     doc: { getElementById: (id: string) => (id === "strip" ? strip : null) } as any,
     host: { runner, sink: { tell: (t: string) => void told.push(t) } },
     revalidator: { track: () => {}, untrack: () => {} },
-    open: ((_s: any, _d: any, _h: any, preview: any) => (opens.push(preview?.written ? "written" : preview ? "preview" : "board"), () => 1)) as any,
+    open: ((_s: any, _d: any, _h: any, preview: any, stay: number | null) => (stays.push(stay), opens.push(preview?.written ? "written" : preview ? "preview" : "board"), () => 1)) as any,
     refuse: (_doc: any, words: string) => void refusals.push(words),
     tell: () => {},
     afterDraw: () => {},
     history,
   });
   d.use({ project: "/p", trail_spacing: "wide" });
-  return { d, told, refusals, opens, history, strip };
+  return { d, told, refusals, opens, history, strip, stays };
 }
 const ok = (structured: any) => ({ ok: true as const, structured, text: "" });
 
@@ -152,7 +153,7 @@ test("a failed run shows the shell's words and tells the shell's failed line, an
   d.draw({ structuredContent: SHOW });
   await d.historyStep("undo");
   expect(runner.calls.map((c) => c.op)).toEqual(["undo-layout-edit"]);
-  expect([strip.textContent, strip.dataset.state, strip.focused, refusals, told.filter((t) => t !== ""), history.undo.attrs]).toEqual(["SHELL-U", "failed", 1, [], ["TOLD-F"], {}]);
+  expect([strip.textContent, strip.dataset.state, strip.focused, refusals, told.filter((t) => t !== ""), history.undo.attrs]).toEqual(["SHELL-U", "failed", 0, [], ["TOLD-F"], {}]);
 });
 
 test("a second press while the run is out runs nothing, and the busy words show", async () => {
@@ -193,4 +194,33 @@ test("the App's runner with the new list runs undo and redo and still refuses an
   await runner.run("undo-layout-edit", {});
   expect(await runner.run("add-surface", {})).toEqual({ ok: false, refused: true, finding: null });
   expect(calls).toEqual(["undo-layout-edit"]);
+});
+
+test("a press sends every kind setting of the tool input, and a proof view (every hole) gives no fingerprint to guard with", async () => {
+  const runner = new FakeOperationRunner({ "undo-layout-edit": ok(UNDONE) });
+  const { d, history } = drawer(runner);
+  d.use({ project: "/p", trail_spacing: "wide", track_routing: "bus-together" });
+  d.draw({ structuredContent: SHOW });
+  await d.historyStep("undo");
+  expect(runner.calls[0].values).toEqual({ project: "/p", surface: "breadboard", track_routing: "bus-together", trail_spacing: "wide", seen: FP });
+  const proof = drawer(new FakeOperationRunner());
+  proof.d.use({ project: "/p", holes: "all" });
+  proof.d.draw({ structuredContent: SHOW });
+  expect([proof.history.undo.attrs["aria-disabled"], proof.history.undoWhy.textContent]).toEqual(["true", "NO-PROOF"]);
+  expect(history.line.hidden).toBe(false);
+});
+
+test("the answer of a dry run of an undo does not show the History line", () => {
+  const dry = { ...UNDONE, data: { ...UNDONE.data, written: false } };
+  const { d, history } = drawer(new FakeOperationRunner());
+  d.draw({ structuredContent: dry });
+  expect(history.line.hidden).toBe(true);
+});
+
+test("a refusal's re-read stays on the step the person is at, not step 1", async () => {
+  const runner = new FakeOperationRunner({ "undo-layout-edit": ok(STALE), "show-layout": ok(SHOW) });
+  const { d, stays } = drawer(runner);
+  d.draw({ structuredContent: SHOW });
+  await d.historyStep("undo");
+  expect(stays).toEqual([null, 1]); // the first draw opens at its own step; the re-read is a revalidated draw that keeps the walk's step (here 1)
 });

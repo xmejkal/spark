@@ -76,5 +76,17 @@
   "name": "P1629: a failed step re-reads the board (history_step.test, the failed test)",
   "find": "if (outcome.kind !== \"refused\") return; // nothing ran",
   "replace": "if (false) return; // nothing ran"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1629: a dry run of an undo is told as drawn (test_mcp_server, the dry-run test)",
+  "find": "not (name in HISTORY_STEPS and not envelope[\"data\"].get(\"written\"))",
+  "replace": "not (False)"
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1629: a press sends no track_routing (history_step.test, the settings test)",
+  "find": "const KIND_SETTINGS = [\"track_routing\", \"trail_spacing\"];",
+  "replace": "const KIND_SETTINGS = [\"trail_spacing\"];"
  }
 ]

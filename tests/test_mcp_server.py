@@ -305,6 +305,15 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(texts[0], calls.APP_SAYS["undo-layout-edit"])
         self.assertNotIn("svg", json.loads(texts[1])["data"]["scene"])
 
+    def test_a_dry_run_of_an_undo_is_not_told_as_drawn(self):
+        copy = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, copy)
+        calls.result_of("edit-layout", {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        texts, _, _ = calls.result_of("undo-layout-edit", {"project": str(copy), "dry_run": True})
+        self.assertNotIn(calls.APP_SAYS["undo-layout-edit"], texts)
+        texts, _, _ = calls.result_of("undo-layout-edit", {"project": str(copy)})
+        self.assertEqual(texts[0], calls.APP_SAYS["undo-layout-edit"])
+
     def test_a_tool_that_is_not_read_only_is_for_the_model_only_and_a_read_is_not_restricted(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
         self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"resourceUri": calls.APP_URI, "visibility": ["model", "app"]}})  # P1577: Keep runs it from the App
