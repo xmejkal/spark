@@ -342,8 +342,8 @@ class TheSeenGuardTest(unittest.TestCase):
         kind = kind_for_module.kind_for(ref.kind)
         view = View("breadboard", svg=True)
         now = SceneFingerprint.of(self.project, kind, ref, view, {})
-        self.assertEqual(SceneFingerprint.of(self.project, kind, ref, view, {}, edits.text()), now)
-        self.assertNotEqual(SceneFingerprint.of(self.project, kind, ref, view, {}, edits.text() + " "), now)
+        self.assertEqual(SceneFingerprint.after_write(self.project, kind, ref, (view, {}), (edits.text(), [])), now)
+        self.assertNotEqual(SceneFingerprint.after_write(self.project, kind, ref, (view, {}), (edits.text() + " ", [])), now)
 
 
 class TheStripTest(unittest.TestCase):

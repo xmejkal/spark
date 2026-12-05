@@ -26,8 +26,8 @@
  {
   "file": "scripts/spark/layout/scene_fingerprint.py",
   "name": "P1629: a written step's fingerprint is shown over a finding (test_undo_layout_edit, the finding test)",
-  "find": "return SceneFingerprint.unless_finding(SceneFingerprint.of(project, kind, surface, view, chosen, record_text), findings)",
-  "replace": "return SceneFingerprint.of(project, kind, surface, view, chosen, record_text)"
+  "find": "return SceneFingerprint.unless_finding(SceneFingerprint._hash(project, kind, surface, run, text), findings)",
+  "replace": "return SceneFingerprint._hash(project, kind, surface, run, text)"
  },
  {
   "file": "scripts/spark/layout/scene_fingerprint.py",
@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1629: a kept edit answers no fingerprint, so an Undo after a Keep is refused (test_undo_layout_edit, the keep-then-undo test)",
-  "find": "kept.text(), kind.findings(after[0]))  # noqa: E731",
-  "replace": "kept.text(), [object()])  # noqa: E731"
+  "find": "(kept.text(), kind.findings(after[0])))  # noqa: E731",
+  "replace": "(kept.text(), [object()]))  # noqa: E731"
  },
  {
   "file": "scripts/spark/layout/move_preview.py",

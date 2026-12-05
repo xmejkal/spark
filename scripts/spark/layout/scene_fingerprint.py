@@ -6,32 +6,34 @@ picture and the settings of the run. The kind's files include every layer of par
 
     SceneFingerprint.of(project, kind, surface, view, chosen)  ->  a 64-digit hex string, or None when a file cannot be read
     SceneFingerprint.unless_finding(fingerprint, findings)     ->  the fingerprint of an answer with no finding, else None (P1577)
-    SceneFingerprint.after_write(project, kind, surface, view, chosen, text, findings)  ->  the same for the board a write just kept (P1629)
+    SceneFingerprint.after_write(project, kind, surface, (view, chosen), (text, findings))  ->  the same for the board a write just kept (P1629)
 """
 
 import hashlib
 import json
 
-from spark.core.operation import Argument
 from spark.layout import layout_edits
 from spark.records import check_record
 
 #: The brief, which holds the project's name that the scene's title carries (P1616).
 BRIEF_FILE = ".spark/project.json"
-#: `--seen` of every write that a frontend guards (edit-layout, undo-layout-edit, redo-layout-edit): one Argument, one help.
-SEEN_ARGUMENT = Argument(("--seen",), "seen", str, "the fingerprint of the layout you hold (data.fingerprint of an earlier run with the same flags): "
-                         "when anything it is drawn from changed since, nothing is written (scene_changed)", None, metavar="FINGERPRINT")
 
 
 class SceneFingerprint:
     """Value maker: the fingerprint of one scene's inputs. It reads and never writes."""
 
     @staticmethod
-    def of(project, kind, surface, view, chosen, record_text=None):
+    def of(project, kind, surface, view, chosen):
         """The fingerprint of the scene of `surface` (a `SurfaceRef`) that `kind` draws in `project` as `view` (a show_layout.View)
         and the settings `chosen` ({name: member}; a member that is the kind's default counts as none) ask, or None when a file cannot be read (OSError): the scene is then planned as
-        usual and carries none. `record_text` is the text just saved in the layout record: it stands for the file, so a write by another session
-        between the save and this hash is not taken for ours."""
+        usual and carries none."""
+        return SceneFingerprint._hash(project, kind, surface, (view, chosen), None)
+
+    @staticmethod
+    def _hash(project, kind, surface, run, record_text):
+        """`of` for `run`, (the view, the settings). `record_text` is the text just saved in the layout record: it stands for the file, so a
+        write by another session between the save and this hash is not taken for ours."""
+        view, chosen = run
         names = (layout_edits.RECORD_FILE.as_posix(), *kind.input_files(surface))
         try:
             files = check_record.inputs_sha256(project, (*names, BRIEF_FILE))
@@ -50,7 +52,8 @@ class SceneFingerprint:
         return fingerprint if fingerprint and not findings else None
 
     @staticmethod
-    def after_write(project, kind, surface, view, chosen, record_text, findings):
+    def after_write(project, kind, surface, run, saved):
         """The fingerprint of the board a write kept (edit-layout, undo, redo), which show-layout gives the same: of the inputs now, the layout
-        record by the `record_text` that was saved, and None over a finding (`unless_finding`)."""
-        return SceneFingerprint.unless_finding(SceneFingerprint.of(project, kind, surface, view, chosen, record_text), findings)
+        record by the text that was saved, and None over a finding (`unless_finding`). `run` is (the view, the settings), `saved` (the text, the findings)."""
+        text, findings = saved
+        return SceneFingerprint.unless_finding(SceneFingerprint._hash(project, kind, surface, run, text), findings)

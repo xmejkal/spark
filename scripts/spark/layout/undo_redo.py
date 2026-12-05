@@ -21,10 +21,10 @@ from spark.core.text_guards import printable
 from spark.flow.offer_steps import whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
-from spark.layout.edit_layout import changed_between, refusal_if_stale, refused_result, save, why_not_standing, written_result
+from spark.layout.edit_layout import SEEN_ARGUMENT, changed_between, refusal_if_stale, refused_result, save, why_not_standing, written_result
 from spark.layout.layout_edits import EditHistory
 from spark.layout.move_preview import HistoryStepPreview
-from spark.layout.scene_fingerprint import SEEN_ARGUMENT, SceneFingerprint
+from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.layout.show_layout import View, plan_and_scene, read_edits
 from spark.records.paths_privacy import paths_privacy
 
@@ -88,7 +88,7 @@ class HistoryStepService:
             kind = kind_for_module.kind_with(self.kind_for(ref.kind), chosen, surface)
             read = kind.read(project, ref)
             fingerprint = SceneFingerprint.of(project, kind, ref, view, chosen)  # after the read, as edit-layout: a file changed since is not in what was planned
-            stale = refusal_if_stale(values.get("seen"), fingerprint, self.stale[1], sentence=self.stale[0], fix=words.HISTORY_CHANGED_FIX)
+            stale = refusal_if_stale(values.get("seen"), fingerprint, self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0])
             if stale:
                 return stale  # before the history is looked at: a stale view is told it is stale, not that there is nothing
             moved = getattr(edits.history, self.direction)(surface, edits.state_of(surface))
@@ -102,18 +102,15 @@ class HistoryStepService:
         edit = edit_of(surface, row["label"])
         refusal = restored_not_standing(kind, edits, restored, surface, (before, after))
         if refusal is not None:
-            data = {"scene": before[1], "edit": edit, "changed": EMPTY_CHANGED, "tell": None, "written": False, "history": edits.history.counts(surface),
-                    "preview": None, "fingerprint": None}
-            return OperationResult(data, [refusal], headline=Headline(self.headlines["refused"], Headline.of_status(PROBLEMS), blocker=refusal.code))
+            return self._refused(refusal, edit, before[1], edits.history.counts(surface))
         if not dry_run:
             save(project, restored)
         tell = printable(self.tells[not dry_run] % (surface, EditHistory.words_of(row["label"])))
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if view.svg else ({}, {})
         changed = changed_between(before[1], after[1], ways)
         preview = None if dry_run else HistoryStepPreview(edit, self.strip, self.sentence_of(row["label"]), kind.join_noun).of(before[1], after[1], changed, ways)
-        # a dry run keeps the fingerprint of the view (none over a finding); a write answers the kept board's, the record by the text just saved
-        shown = (SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0])) if dry_run
-                 else SceneFingerprint.after_write(project, kind, ref, view, chosen, restored.text(), kind.findings(after[0])))
+        shown = (SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0])) if dry_run  # a write: the kept board's, by the text just saved
+                 else SceneFingerprint.after_write(project, kind, ref, (view, chosen), (restored.text(), kind.findings(after[0]))))
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run,
                 "history": (edits if dry_run else restored).history.counts(surface), "preview": preview, "fingerprint": shown}
         if not dry_run:
@@ -121,6 +118,11 @@ class HistoryStepService:
         step = NextStep(type(self).name, ["--project", str(whole(project)), "--surface", surface] + kind_for_module.setting_flags(chosen),
                         self.why, (READS, WRITES), False)
         return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(self.headlines["stands"], Headline.of_status(OK)))
+
+    def _refused(self, refusal, edit, scene, history):
+        """The answer when the place check refuses the restored layout: its finding, the scene before, nothing written and no fingerprint."""
+        data = {"scene": scene, "edit": edit, "changed": EMPTY_CHANGED, "tell": None, "written": False, "history": history, "preview": None, "fingerprint": None}
+        return OperationResult(data, [refusal], headline=Headline(self.headlines["refused"], Headline.of_status(PROBLEMS), blocker=refusal.code))
 
     def _nothing(self, edits, surface):
         """The answer when the history has no row: a problem with nothing written, and the history block, so a button can grey out."""

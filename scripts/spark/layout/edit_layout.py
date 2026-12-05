@@ -29,7 +29,7 @@ from spark.layout.layout_codes import HOLE_UNKNOWN, LAYOUT_RECORD_CHANGED, NO_KE
 from spark.layout.layout_edits import NOT_READ, RECORD_FILE, EditHistory, JoinEdit, LayoutRecordError, PartEdit
 from spark.layout.move_preview import MovePreview, join_keys
 from spark.layout import show_layout
-from spark.layout.scene_fingerprint import SEEN_ARGUMENT, SceneFingerprint
+from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
 from spark.records import store
 from spark.records.paths_privacy import paths_privacy
@@ -134,6 +134,11 @@ def tell_words(edit, written):
         edit["part"], edit["pin"], edit["hole"], edit["surface"], turn_words(edit["turn"]))
 
 
+#: `--seen` of every write that a frontend guards (edit-layout, undo-layout-edit, redo-layout-edit): one Argument, one help.
+SEEN_ARGUMENT = Argument(("--seen",), "seen", str, "the fingerprint of the layout you hold (data.fingerprint of an earlier run with the same flags): "
+                         "when anything it is drawn from changed since, nothing is written (scene_changed)", None, metavar="FINGERPRINT")
+
+
 def refused_result(refused):
     """The OperationResult of a run that could not read the project, its record or its surface: one finding of the error's, no data.
     edit-layout and the undo and redo of it answer so."""
@@ -145,13 +150,13 @@ def refused_result(refused):
 CHANGED_HEADLINE = "nothing is kept: the layout changed since the preview you hold"
 
 
-def refusal_if_stale(seen, fingerprint, headline=CHANGED_HEADLINE, code=words.SCENE_CHANGED, fix=None, sentence=None):
-    """The one guard of a write that carries `--seen` (edit-layout; P1629's undo and redo reuse it with their own `headline`, `sentence` and `fix`):
+def refusal_if_stale(seen, fingerprint, headline=CHANGED_HEADLINE, fix=None, sentence=None):
+    """The one guard of a write that carries `--seen` (edit-layout; P1629's undo and redo reuse it with their own `headline`, `sentence` and `fix`; the code is always scene_changed):
     None when `seen` is not given or is the `fingerprint` of the inputs now, else a problems answer with no data. A `fingerprint` of None (a
     file cannot be read) cannot prove the inputs the same, so it refuses too."""
     if seen is None or seen == fingerprint:
         return None
-    return OperationResult(None, [Finding.of(PROBLEMS, None, code, sentence or code.meaning, fix or code.fix)], headline=Headline(headline, Headline.of_status(PROBLEMS), blocker=code))
+    return OperationResult(None, [Finding.of(PROBLEMS, None, words.SCENE_CHANGED, sentence or words.SCENE_CHANGED.meaning, fix or words.SCENE_CHANGED.fix)], headline=Headline(headline, Headline.of_status(PROBLEMS), blocker=words.SCENE_CHANGED))
 
 
 def written_result(project, kind, surface, chosen, answer):
@@ -327,7 +332,7 @@ layout.py show."""
                                                         proposal.state_of(edit["surface"])))  # P1485: a write pushes this row, the redo side dropped
         shown = SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0]))  # the one rule of show-layout's (P1579)
         # a write answers with the fingerprint of the board it kept (asked after the save), which show-layout gives the same
-        now = lambda: SceneFingerprint.after_write(project, kind, ref, view, chosen, kept.text(), kind.findings(after[0]))  # noqa: E731
+        now = lambda: SceneFingerprint.after_write(project, kind, ref, (view, chosen), (kept.text(), kind.findings(after[0])))  # noqa: E731
         return self._answer(project, edit, (kept, before, after, (chosen, kind, view.svg, edits.history), (shown, now)), refusal, dry_run)
 
     @staticmethod
