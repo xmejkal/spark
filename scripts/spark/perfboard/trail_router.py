@@ -21,12 +21,13 @@ PointPads = collections.namedtuple("PointPads", "kind holes ends contacts", defa
 #: Value: one trail, its kind, the holes it runs through from its start pad to the met pad, the names of the two ends it joins
 #: (the one it starts at, and the owner of the met pad), its `step`, None until the planner numbers it, and its `tight`, the
 #: pairs (its pad, the other net's pad beside it) that the planner finds once every trail is numbered (`tight_pads.TightPads`),
-#: and `under`, the ids of the parts whose body one of its middle pads lies under (the planner finds them too). A Join's shape.
-Trail = collections.namedtuple("Trail", "kind holes ends step tight under", defaults=(None, (), ()))
+#: and `under`, the ids of the parts whose body one of its middle pads lies under (the planner finds them too), and `net`, the name
+#: of the connection point it belongs to (its board pin, or None for a point with no board end; the planner sets it, P1563). A Join's shape.
+Trail = collections.namedtuple("Trail", "kind holes ends step tight under net", defaults=(None, (), (), None))
 #: Value: one jumper (P1502 S3b), an insulated wire on the back face, soldered onto two joints, the pin pads of two of the
-#: point's ends. A Join's three names, `step`, `tight` and `under` (both always empty), as `Trail` has them. Not the breadboard's
+#: point's ends. A Join's three names, `step`, `tight` and `under` (both always empty) and `net`, as `Trail` has them. Not the breadboard's
 #: `drawing.Jumper`.
-JumperWire = collections.namedtuple("JumperWire", "kind holes ends step tight under", defaults=(None, (), ()))
+JumperWire = collections.namedtuple("JumperWire", "kind holes ends step tight under net", defaults=(None, (), (), None))
 #: Result: one connection the lattice left open: the point, the pads the point `held` and the pads of the end `apart`.
 OpenConnection = collections.namedtuple("OpenConnection", "point held apart")
 

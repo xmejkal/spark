@@ -74,8 +74,8 @@ class PerfboardSteps:
         return text + "".join(words.TIGHT_PAD_STEP % (hole.name, self._net_of(beside), beside.name) for hole, beside in join.tight)
 
     def _net_of(self, hole):
-        """The name of the end that the trail through `hole` meets: the end the words call that trail by."""
-        return next(join.ends[-1] for join in self.trails if hole in join.holes[1:-1])
+        """The name of the net of the trail through `hole` (P1563): its board pin, else the end it meets."""
+        return next(join.net or join.ends[-1] for join in self.trails if hole in join.holes[1:-1])
 
     def put_in(self):
         return {(part.id, None): number for number, part in enumerate(self.parts, 2)}
