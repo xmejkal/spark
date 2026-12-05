@@ -30,7 +30,7 @@ from spark.core.cli import values_of  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
-from spark.layout.edit_layout import EditLayout, changed_between, tell_of, why_not_standing  # noqa: E402
+from spark.layout.edit_layout import EditLayout, changed_between, tell_of, turn_now, why_not_standing  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 from test_breadboard_keep import FULL, build, edit, move, new_project  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
@@ -576,6 +576,7 @@ class TheArgumentsTest(unittest.TestCase):
         self.assertEqual(EditLayout().effects_of({"dry_run": False}), ("reads", "writes"))
         turn = EditLayout().input_schema()["properties"]["turn"]
         self.assertEqual((turn["type"], turn["enum"]), ("integer", [0, 90, 180, 270]))
+        self.assertNotIn("default", turn)  # P1515: no turn named keeps the part's own
 
     def test_an_absolute_project_shows_no_home_path_and_its_data_no_project_path(self):
         # the next step is runnable, so its argv keeps the project; the data and the text are masked (paths_privacy)
@@ -586,6 +587,39 @@ class TheArgumentsTest(unittest.TestCase):
             layout.main(["edit", "--project", str(project), "--dry-run", "--json"] + MOVE)
         self.assertNotIn(str(Path.home()), out.getvalue())
         self.assertNotIn(str(project), json.dumps(json.loads(out.getvalue())["data"]))
+
+
+class TheTurnNowTest(unittest.TestCase):
+    """P1515: a part move with no --turn keeps the part's current turn; an explicit --turn 0 still turns it to 0."""
+
+    PIN_A = ["--part", "TactileButton", "--pin", "A", "--hole", "20t.e"]
+
+    def test_a_move_with_no_turn_keeps_the_turn_the_button_has(self):
+        code, envelope = run_cli(["edit", "--project", str(copied()), "--dry-run"] + self.PIN_A)
+        self.assertEqual((code, envelope["status"], envelope["data"]["edit"]["turn"]), (0, "ok", 90))
+        self.assertEqual(envelope["next"][0]["argv"][-2:], ["--turn", "90"])
+
+    def test_an_explicit_turn_0_still_turns_it_to_0(self):
+        code, envelope = run_cli(["edit", "--project", str(copied()), "--dry-run"] + self.PIN_A + ["--turn", "0"])
+        self.assertEqual((envelope["status"], envelope["data"]["edit"]["turn"]), ("problems", 0))
+
+    def test_a_perfboard_move_with_no_turn_keeps_a_kept_turn(self):
+        project = project_with_a_perfboard()
+        first = ["edit", "--project", str(project), "--surface", "perfboard", "--part", "TactileButton", "--pin", "A"]
+        code, _ = run_cli(first + ["--hole", "a12", "--turn", "90"])
+        self.assertEqual(code, 0)
+        code, envelope = run_cli(first + ["--hole", "a13", "--dry-run"])
+        self.assertEqual(envelope["data"]["edit"]["turn"], 90)
+        self.assertIn("turned 90", envelope["data"]["tell"])
+
+    def test_turn_now_is_0_for_a_join_a_clear_no_parts_and_an_unknown_part(self):
+        scene = {"parts": [{"id": "TactileButton", "turn": 90}]}
+        base = {"clear": False, "join": None, "part": "TactileButton"}
+        self.assertEqual(turn_now(scene, base), 90)
+        self.assertEqual(turn_now(scene, dict(base, join=["a", "b"])), 0)
+        self.assertEqual(turn_now(scene, dict(base, clear=True)), 0)
+        self.assertEqual(turn_now({"parts": None}, base), 0)
+        self.assertEqual(turn_now(scene, dict(base, part="Nope")), 0)
 
 
 class StubKind:

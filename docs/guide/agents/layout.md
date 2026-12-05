@@ -96,7 +96,7 @@ python3 scripts/layout.py edit --project . --join "board D3" "TactileButton A" -
 python3 scripts/layout.py edit --project . --clear --join "board D3" "TactileButton A" --dry-run --json
 ```
 
-A move needs `--part`, `--pin` and `--hole` (`--turn` 0, 90, 180 or 270, default 0). A pin is named as the part's record names it (P1482): `K` and `A` on the LED, `A` and `B` on the button, the names the scene's `parts[].pins[].pin` and the SVG's `data-pin` carry. Wokwi's name for the same pin (`C`, `1.l`) is still read from an older layout record, and a pin the record does not name (the button's `1.r`, `2.r`) keeps Wokwi's. `pin_unknown` lists the record's names. `--clear --part` puts one part
+A move needs `--part`, `--pin` and `--hole` (`--turn` 0, 90, 180 or 270; default: the turn it has now, after any kept edit, and `--turn 0` turns it to 0). A pin is named as the part's record names it (P1482): `K` and `A` on the LED, `A` and `B` on the button, the names the scene's `parts[].pins[].pin` and the SVG's `data-pin` carry. Wokwi's name for the same pin (`C`, `1.l`) is still read from an older layout record, and a pin the record does not name (the button's `1.r`, `2.r`) keeps Wokwi's. `pin_unknown` lists the record's names. `--clear --part` puts one part
 back in spark's place, `--clear` alone every part and join. A join move (L4) needs `--join`, the one or two `ends` of one of the plan's joins
 (a join's `ends` in the scene: `board D3` and `TactileButton A`, in either order), and `--holes`, its two holes. On a breadboard a join is a jumper:
 one hole in each of the two rows it joins, both free. `--clear --join END [END]` puts one join back. The join is held at those holes and the

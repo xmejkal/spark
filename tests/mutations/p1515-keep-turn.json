@@ -1,0 +1,6 @@
+[
+  {"file": "scripts/spark/layout/edit_layout.py", "name": "P1515: a move with no --turn turns to 0 (test_edit_layout.TheTurnNowTest)", "find": "if edit[\"turn\"] is None:", "replace": "if False:"},
+  {"file": "scripts/spark/layout/edit_layout.py", "name": "P1515: an explicit --turn 0 keeps the current turn (test_edit_layout.TheTurnNowTest)", "find": "if edit[\"turn\"] is None:", "replace": "if not edit[\"turn\"]:"},
+  {"file": "scripts/spark/layout/edit_layout.py", "name": "P1515: the current turn is not the scene's (test_edit_layout.TheTurnNowTest)", "find": "return next((one[\"turn\"] for one in scene[\"parts\"] or () if one[\"id\"] == edit[\"part\"]), 0)", "replace": "return 0"},
+  {"file": "scripts/spark/layout/edit_layout.py", "name": "P1515: the MCP schema lists a default turn (test_edit_layout.TheArgumentsTest)", "find": "\"the part's turn in degrees: 0, 90, 180 or 270 (default: the turn it has now)\", choices=TURNS)", "replace": "\"the part's turn in degrees: 0, 90, 180 or 270 (default: the turn it has now)\", 0, choices=TURNS)"}
+]
