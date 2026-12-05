@@ -187,8 +187,7 @@ class SvgPerfboardDiagram:
                  fill=look.board, stroke=look.edge, **{"stroke-width": self.BODY_EDGE_PX, "data-board": "body"})
         holes = svg_element(group, "g", fill=look.hole, stroke=COLORS["copper"], **{"stroke-width": self.RING_PX})
         for hole in surface.holes:
-            named = {DATA_HOLE: hole.name} if face.name == BACK else {}
-            svg_element(holes, "circle", cx=face.x(hole.x), cy=hole.y, r=self.HOLE_PX, **named)
+            svg_element(holes, "circle", cx=face.x(hole.x), cy=hole.y, r=self.HOLE_PX, **({DATA_HOLE: hole.name} if face.name == BACK else {}))
         self._marks(group, surface, face)
         return group
 
