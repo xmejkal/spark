@@ -62,11 +62,10 @@ def drawn_part_of(record):
 
 #: One component on the breadboard: its id, type, attrs, top-left corner in px, its turn, {Wokwi pin: Hole}, its
 #: record, as its DrawnPart has it, and `covered`, the holes under its body besides its pins, the rail holes claimed under
-#: it after all parts too (P1237 L2).
+#: it after all parts too (P1237 L2). `moves_with` is the id of the part whose row a resistor's leg is in (P1646), else None.
 class PlacedPart(collections.namedtuple("PlacedPart", "id type attrs left top rotate holes record covered names moves_with",
                                         defaults=(None, (), (), None))):
-    """Value: one component on the breadboard. `names` is (Wokwi pin, the name a person reads) pairs (P1482); `holes` keeps Wokwi's.
-    `moves_with` is the id of the part whose row a resistor's leg is in, which the resistor only moves with (P1646), else None."""
+    """Value: one component on the breadboard. `names` is (Wokwi pin, the person's name) pairs (P1482); `holes` keeps Wokwi's. `moves_with`: P1646, below."""
 
     def name_of(self, pin):
         """The record's name for a Wokwi pin of this part (`K` for the LED's `C`), or `pin` when no record names it."""
@@ -483,8 +482,7 @@ class BreadboardPlanner:
                                    % component, NOT_DRAWN_YET, component)
                 joined = [(self._pin(end), self._group_of(anchor, placed, {})) for end, anchor in pinned]
                 joins = pinned[0][1].component if joined else None
-                one = self._place_apart(spacing, component, ledger, joined[0] if joined else None, joins)
-                placed[component] = one._replace(moves_with=joins)
+                placed[component] = self._place_apart(spacing, component, ledger, joined[0] if joined else None, joins)._replace(moves_with=joins)
             waiting = [one for one in waiting if one[0] not in placed]
 
     def _drawn(self, component):

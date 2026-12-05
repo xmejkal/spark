@@ -2,7 +2,7 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1623: a refusal over a move names no edit (test_edit_layout.TheRefusalNamesItsEditTest)",
-  "find": "refusal = None if clear else why_not_standing(kind, subject, before, after, joins, named)",
+  "find": "refusal = None if clear else named_refusal(why_not_standing(kind, subject, before, after, joins), edit)",
   "replace": "refusal = None if clear else why_not_standing(kind, subject, before, after, joins)"
  },
  {
@@ -14,8 +14,8 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1623: the refusal's sentence holds its fix again, so the fix is said twice (test_edit_layout.TheRefusalNamesItsEditTest)",
-  "find": "return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % named, refused.fix)",
-  "replace": "return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % named + \": \" + refused.fix, refused.fix)"
+  "find": "return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % words.THIS_EDIT, refused.fix)",
+  "replace": "return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % words.THIS_EDIT + \": \" + refused.fix, refused.fix)"
  },
  {
   "file": "scripts/spark/layout/layout_codes.py",
@@ -62,8 +62,8 @@
  {
   "file": "scripts/spark/breadboard/drawing.py",
   "name": "P1646: a resistor is drawn without the part it moves with (test_breadboard_kind.TheSceneTest)",
-  "find": "placed[component] = one._replace(moves_with=joins)",
-  "replace": "placed[component] = one._replace(moves_with=None)"
+  "find": "joined[0] if joined else None, joins)._replace(moves_with=joins)",
+  "replace": "joined[0] if joined else None, joins)._replace(moves_with=None)"
  },
  {
   "file": "scripts/spark/layout/json_scene.py",
