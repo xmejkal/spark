@@ -139,7 +139,9 @@ export const mouseReach = (pxPerUnit: number): number => MOUSE_REACH_PX / (pxPer
 export const lift = (own: string | null, dx: number, dy: number): string => `translate(${dx} ${dy})${own ? ` ${own}` : ""}`;
 
 // A faint copy of an element at its place, put in front of it: not a part, a pin or a step to anything that looks for one (the picker, the veil).
-function oldPlace(el: Element): Element {
+// A part's caption gets none (P1652): the held caption shows once, and a copy over it reads as one smeared line.
+export function oldPlace(el: Element): Element | null {
+  if (el.getAttribute("class") === "caption") return null;
   const copy = el.cloneNode(true) as SVGElement;
   for (const name of ["data-part", "data-pin", "data-step", "role", "tabindex", "aria-label", "aria-checked", "id"]) copy.removeAttribute(name);
   copy.setAttribute("aria-hidden", "true");
@@ -186,7 +188,8 @@ function breadboardKit(w: DragWire): Kit<Grab> | null {
       for (const el of w.mounted.parts.get(g.part) ?? []) {
         const own = el.getAttribute("transform");
         lifted.set(el, own);
-        left.push(oldPlace(el)); // before the lift: it stands where the part stood
+        const copy = oldPlace(el);
+        if (copy) left.push(copy); // before the lift: it stands where the part stood
         el.setAttribute("transform", lift(own, dx, dy));
       }
     },

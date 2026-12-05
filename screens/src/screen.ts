@@ -97,7 +97,7 @@ export const restHint = (sheet: HTMLElement): string => {
 
 // The readout's line with no hover: on the last step of a breadboard with a drag, the hint when nothing is picked, and the pick's line with the enter hint after it.
 export const atRest = (pick: string, hint: string, enter: string, onLast: boolean): string =>
-  !onLast ? pick : pick === "" ? hint : [pick, enter].filter((x) => x !== "").join(" ");
+  !onLast ? pick : pick === "" ? hint : enter === "" ? pick : `${pick}${/[.!?]$/.test(pick) ? "" : "."} ${enter}`; // P1651: the part's words end without a stop
 
 // Draw `scene` in the shell and open on its first step, or, with the `preview` of a move (P1504, a scene fact, never a host's), on its last: the
 // finished board, with the marks and the strip of Python's words over it, on that step only (Back walks: the earlier steps show no marks, but an unkept move keeps its strip and its Preview line).
