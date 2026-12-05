@@ -184,6 +184,7 @@ MAY_READ = {
     "flow_codes.CAUSE_WORDS": AGREEMENT + ": its codes against board_log.REASONS, the bench's table of the same codes (P1043-D1, P1092)",
     "board_log.REASONS": AGREEMENT + ": its codes against flow_codes.CAUSE_WORDS, so every reason a board log can hold has the "
                          "flow's words (P1092)",
+    "planned_layout.PART_PICTURES": STRUCTURE + " (P1450 L4: the build's one picture source, which a drawing is made with; the test then reads the drawing's bytes and its credit as the record writes them)",
     "planned_layout.TRACK_ROUTINGS": AGREEMENT + ": the members of breadboard-track-routing against the MCP enum, the help, the agents' page and the README, and a literal tuple (P1587)",
     "planned_layout.TRACK_ROUTER_OF": STRUCTURE + " (P1587: each member's router is the one scene_maker_for hands to the scene maker)",
     "planned_layout.DEFAULT_TRACK_ROUTING": PINNED + " (P1587: the default stays rail-crossing, written as a literal)",

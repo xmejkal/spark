@@ -294,9 +294,9 @@ class TheBuildDrawsAKeptPictureTest(unittest.TestCase):
     def test_a_part_with_no_kept_picture_gets_the_no_top_view_mark_and_no_kept_picture_note(self):
         root = self.draw(lambda home, record: record.pop("pictures"))
         self.assertFalse([text for text in root.iter(SVG + "text") if text.text and "kept picture" in text.text])
-        board = next(group for group in root if group.get("data-part") == "board")
-        self.assertTrue(any(rect.get("stroke-dasharray") for rect in board.iter(SVG + "rect")))
-        self.assertIn("no top view", [text.text for text in board.iter(SVG + "text")])
+        epaper = next(group for group in root if group.get("data-part") == "Epaper2in9BwrMhEtLive")
+        self.assertTrue(any(rect.get("stroke-dasharray") for rect in epaper.iter(SVG + "rect")))
+        self.assertIn("no top view", [text.text for text in epaper.iter(SVG + "text")])
 
     def test_the_sheet_draws_with_the_build_s_makers(self):
         self.assertIsInstance(sheet.SCENE_MAKER.pictures, MadePartPictures)
@@ -421,6 +421,40 @@ class TheFrameGateIsGoneTest(unittest.TestCase):
             chain = PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS)
             picture = MadePartPictures(chain).picture(placed_part("wokwi-e-paper", record))
         self.assertEqual(picture.note, "e-paper: kept picture not shown (the record has no frame; the record names no family; the record holds no measured features)")
+
+
+class TheKeptFileRootsTest(unittest.TestCase):
+    """P1450 L4: a kept file is read from the person's store, then from spark's own data/sources, each under its sha256."""
+
+    def setUp(self):
+        self.store, self.spark = tempfile.mkdtemp(), Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.store, True)
+        self.addCleanup(shutil.rmtree, self.spark, True)
+        self.data = b"<svg/>"
+        self.entry = {"sha256": hashlib.sha256(self.data).hexdigest(), "file": "a.svg"}
+        each = mock.patch.dict(os.environ, {"SPARK_HOME": self.store})
+        each.start()
+        self.addCleanup(each.stop)
+        self.maker = StoredPictureMaker(self.spark)
+
+    def keep(self, root, data):
+        place = Path(root) / self.entry["sha256"]
+        place.mkdir(parents=True, exist_ok=True)
+        (place / "a.svg").write_bytes(data)
+
+    def test_a_file_only_spark_holds_is_read(self):
+        self.keep(self.spark, self.data)
+        self.assertEqual(self.maker.kept_bytes(self.entry), self.data)
+
+    def test_a_store_file_with_the_wrong_bytes_gives_way_to_spark_s_whole_one(self):
+        self.keep(Path(self.store) / "sources", b"broken")
+        self.keep(self.spark, self.data)
+        self.assertEqual(self.maker.kept_bytes(self.entry), self.data)
+
+    def test_a_file_that_is_whole_nowhere_is_read_so_that_its_bytes_are_refused_and_a_missing_one_is_none(self):
+        self.assertIsNone(self.maker.kept_bytes(self.entry))
+        self.keep(Path(self.store) / "sources", b"broken")
+        self.assertEqual(self.maker.kept_bytes(self.entry), b"broken")
 
 
 class TheNoPictureTest(unittest.TestCase):

@@ -95,7 +95,7 @@ Picture = collections.namedtuple("Picture", "markup view_box credit note pins ma
 
 
 class NoPicture(collections.namedtuple("NoPicture", "note missing")):
-    """Null Object: stands where a `Picture` stands for a part that no maker draws (P1450 L4): the renderer draws a dashed box
+    """Value (a Null Object): stands where a `Picture` stands for a part that no maker draws (P1450 L4): the renderer draws a dashed box
     with the words "no top view". Its `note` is the part's line under the drawing, and `missing` the fields and commands that
     would give it a top view, in order. Every other field reads as a `Picture`'s does: nothing."""
     markup, credit, pins, view_box, made_by, likeness = "", "", None, None, None, None

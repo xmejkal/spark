@@ -583,6 +583,22 @@ class TheBreadboardThroughTheCliTest(unittest.TestCase):
         self.assertEqual(tuple(self.envelope["data"]), ShowLayout.data_keys)
         self.assertEqual(schema_errors(self.envelope["data"], surface_kind.SCENE_SCHEMA), [])
 
+    def test_each_part_says_who_drew_its_top_view_or_what_a_missing_one_lacks(self):
+        # P1450 L4: the key comes with --svg; a drawn part has `missing: []`, a part with no top view has made_by null
+        parts = {part["id"]: part["picture"] for part in self.envelope["data"]["parts"]}
+        self.assertEqual(parts["R1"]["made_by"], "family")
+        self.assertEqual(parts["R1"]["missing"], [])
+        self.assertIsNone(parts["board"]["made_by"])
+        self.assertTrue(any("physical.header.doubtful_pads" in one for one in parts["board"]["missing"]), parts["board"])
+        plain, _ = shown_json("button-light-xiao")
+        self.assertTrue(all("picture" not in part for part in plain["parts"]))
+
+    def test_a_kept_top_view_names_its_maker_and_how_near_it_is(self):
+        data, _ = shown_json("button-light", "--svg")
+        board = next(part["picture"] for part in data["parts"] if part["id"] == "board")
+        self.assertEqual((board["made_by"], board["likeness"], board["missing"]), ("the PO", "near", []))
+        self.assertIn("6954d56a", board["credit"])
+
     def test_the_walker_sees_a_broken_answer(self):
         broken = dict(self.envelope["data"], schema=2, joins=[{"kind": "rope", "holes": [], "ends": [], "step": "7"}])
         self.assertEqual(schema_errors(broken, surface_kind.SCENE_SCHEMA),

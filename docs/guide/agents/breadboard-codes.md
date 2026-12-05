@@ -88,13 +88,14 @@ parts at their places and no glow or shadow, take the guide group out, and keep 
 in the store and names it in the record's `documents` and `pictures.breadboard-top` in one write, or keeps
 nothing. `verified` follows the frame's size fact (`body_mm.verified`). The next build draws it, with spark's pads
 and labels over it: the build asks the makers in the order `picture_makers.BUILD_MAKERS` (the kept picture, then
-spark's drawing of the part's family, then of the measured features, below), then
-spark's pictograms in `data/pictograms/`, the one named by the record's id before the one named by its Wokwi type.
+spark's drawing of the part's family, then of the measured features, below), else no picture: the part is drawn as a dashed box of its own size with the words "no top view" (`NoPicture`, P1450 L4), and its line of the note
+names the next command, `<part>: no top view (<the field or command that gives one>)`. spark has no icon for a part. A kept file is read from the
+person's store, then from spark's own `data/sources/<sha256>/<file>` (the FireBeetle 2 ESP32-S3's top view is there).
 
 A picture that holds its pins is placed by them ([P1450](https://github.com/xmejkal/spark/issues/2075)): at true scale, 96
 px to the inch, its pins' mean on the mean of the part's holes and turned with the part, where a picture with none fills
 Wokwi's box. A kept picture's pins are its record's frame pins. They must be the part's hole names, and each lies within
-1 mm of its hole once placed, else the part gets its pictogram and the note `<part>: picture not shown (<why>)`. The
+1 mm of its hole once placed, else the part gets the no-top-view box and the note `<part>: picture not shown (<why>)`. The
 makers are asked for every part. A kept picture on a record with no frame reads `<part>: kept picture not shown (the
 record has no frame; the record names no family; the record holds no measured features)`.
 
@@ -105,7 +106,7 @@ record, gives its ohms (the part's
 its two holes six holes apart, and the four bands of its ohms in the datasheet's colours, the tolerance band gold (5 %)
 last. The circuit names no wattage or tolerance, so the 1/4 W and the gold band are assumed, and the picture's credit says
 so. Each band has a thin dark outline, a convention of the family file, so that the gold shows on the body. A value of three
-figures or more keeps the pictogram.
+figures or more gets no top view.
 
 A record that names its `family` is drawn by it. The repository's red LED (`led-red-5mm`, `{"id": "led-round-5mm", "parameters":
 {"lens_color": "red"}}`) is drawn as a Kingbright L-7113ID: its flange 5.9 mm across with its flat on the cathode side, its lens
@@ -113,7 +114,7 @@ A record that names its `family` is drawn by it. The repository's red LED (`led-
 datasheet's end view and is marked unverified in the family file: check it on the part. The drawing's pins are `A` and `K`, and
 the maker renames them by the record's own Wokwi pin map (`K` is Wokwi's `C`). A record with no `family`, or a broken one, is
 declined with "the record names no family", and a `lens_color` the family cannot draw is declined with the drawing's sentence: the
-part keeps its pictogram. The record's `family` is checked by `validate`: its id must be a family of the file, and its parameters
+part gets the no-top-view box. The record's `family` is checked by `validate`: its id must be a family of the file, and its parameters
 the ones the family names.
 
 The repository's button (`tactile-button`, family `tactile-button-6mm`, no parameter) is drawn as an Omron B3F-1000, though its record
@@ -122,7 +123,7 @@ names no maker (its `//family` line says so): the body 6 mm square with four cor
 inside its hole, as a real one bends into them. The drawing's pins are the datasheet's terminals `1` to `4`: the record's
 `simulation.wokwi.picture_pin_names` names the Wokwi pin of each (`4` is `1.l`, `3` is `1.r`, `2` is `2.l`, `1` is `2.r`, the pairs 4-3
 and 2-1 joined), and the maker renames the picture's pins by the record's Wokwi `pins` and then by it. A name that is not a string
-is ignored, and a mirror of the map is refused by the 1 mm rule (the part keeps its pictogram).
+is ignored, and a mirror of the map is refused by the 1 mm rule (the part gets the no-top-view box).
 
 To see what the build will draw for a part before it builds, run `parts.py --make-picture <id> --project .`: it asks the same
 makers in the same order, holds the picture's pins to the part's holes by the same 1 mm rule (the part placed alone on an empty
@@ -136,7 +137,7 @@ gives `svg` null and the code `no_picture`. A family that is not in `data/part-f
 `--make-picture` answers `data` with `svg` (one whole SVG file in mm, also the whole text output), `view_box` (`[x, y, W, H]`), `pins`
 (`{name: [x, y]}` in the picture's mm, or null), `pins_on_holes`, `made_by`, `likeness`, `credit`, `declines` (`[{maker, reason,
 missing}]`, the makers that declined before the one that answered) and `families`. `pins_on_holes` is `true` when spark placed the
-part alone as the build does and the pins sit on its holes, `false` when they do not (the build would draw its pictogram, so `svg` is
+part alone as the build does and the pins sit on its holes, `false` when they do not (the build would draw the no-top-view box, so `svg` is
 null), and `null` when nothing was checked: it is no pass. With no picture the status is `problems` (exit 1) with one `no_picture` item
 whose `fix` is the first `missing` entry. An unknown `--family` is `no_such_family`, and `families` then lists `[{id, title,
 parameters}]` (the parameters' words carry the unit); it is null otherwise. A record that lacks a field of its frame is a problem with
@@ -147,7 +148,7 @@ the error's code and no `data`, an unknown part is `no_such_part`, and a bad arg
 A part's picture is checked by `picture_check.PictureCheck`
 against the part's frame before `parts.py --keep-picture` keeps it, and again before the build draws it. Each problem
 names its code and the element, as a path from the root: `svg/g[0]/image[0]`. A refused picture is not kept. A kept
-picture that is refused at the build is drawn as the part's pictogram, with a note under the drawing:
+picture that is refused at the build is drawn as the no-top-view box, with a note under the drawing:
 `<part>: kept picture not shown (<why>)`. Draw the picture again in the frame (`parts.py --picture-frame <id>`) and keep it again.
 
 | code | the picture breaks this rule |
@@ -203,8 +204,8 @@ holes and the silkscreen words that name no pad. Boards only in this version.
    axis by the outline and turns the picture so that the USB end is at the bottom. It never mirrors. It writes
    `physical.features` in mm in the board's frame and `physical.colour`, each with its source and `verified` false, and
    replaces the old ones whole. Its answer gives each anchor's offset from its pad.
-4. Build. The build asks the kept picture first, then spark's drawing of the features (`features_picture`), then the
-   pictogram. A record whose features cannot be drawn gets the pictogram, with a note under the drawing:
+4. Build. The build asks the kept picture first, then spark's drawing of the features (`features_picture`), then
+   the no-top-view box. A record whose features cannot be drawn gets the box, with a note under the drawing:
    `<board>: measured features not shown (<why>)`.
 
 Only the pads and the mounting holes can be checked against the maker's dimension drawing, through the record. A

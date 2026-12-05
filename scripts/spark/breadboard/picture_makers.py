@@ -98,6 +98,9 @@ class StoredPictureMaker(PartPictureMaker):
 
     NAME = "stored"
 
+    def __init__(self, spark_sources=SPARK_SOURCES):
+        self.spark_sources = Path(spark_sources)
+
     def uses(self):
         return MakerUses((), ("kept-file",), None, False)
 
@@ -125,12 +128,11 @@ class StoredPictureMaker(PartPictureMaker):
                                 dict(request.shape.pins))
 
 
-    @staticmethod
-    def kept_bytes(entry):
+    def kept_bytes(self, entry):
         """The bytes of a kept file: the person's store first, then spark's own `data/sources` (P1450 L4), each under its sha256.
         The first root that holds the file whole wins; else the first that holds one (so its bytes can be refused); else None."""
         found = []
-        for root in (lambda: store.place("sources"), lambda: SPARK_SOURCES):
+        for root in (lambda: store.place("sources"), lambda: self.spark_sources):
             try:
                 data = (root() / entry["sha256"] / entry["file"]).read_bytes()
             except (OSError, store.StoreError):
