@@ -1,16 +1,16 @@
 {
   "bun": "1.4.2",
-  "bundle": "60b5b1050e2d9e39272d900a52f5ff6cd90ac7d53445990cde33adfee93b35bd",
+  "bundle": "fb713d7664c2fdb15b7734498b02b634592921dd6d921b72f338c707b6f9b3b5",
   "sources": {
     "src/app.ts": "e104727febaa7c0f818e914d361f41801b7db7a7182ec5abede0a690639b659c",
-    "src/app_draw.ts": "2299fe14675b0055ee76f7a2ea367be9eace66927475c808c2b1f52748e32324",
+    "src/app_draw.ts": "3fafa0ed435a6388a7a902b8d17d34975c7564859ecdfcc1acf7ecff8078aff9",
     "src/breadboard_mover.ts": "11407063d83ca665efa24503c555f4984837f774a4bf4bfb4338da0f2a89756c",
     "src/context_sink.ts": "3f12f3098d0dba87af6660203788b8e2f0bd2849b23d8f6843ee3317823ab45e",
     "src/drag.ts": "7c565eefef8f9cf9d30d3dc1adb954d861c3e1d0e9b7368b9e204033f3c706f1",
     "src/drag_view.ts": "9335159e8318a163b031deb06e268063ae799ef7da43c47ac54e9e4bdc305be3",
     "src/envelope.ts": "abf03b0fb9860dcc71ff6198f9a8149e20a93c0d2bc7f6668a6e52b204141c13",
     "src/faces.ts": "b9bcd7e44ffa549434c3be5763ea8fc7f5c9bd4a1bffdcd8ed636f5cc963a7c0",
-    "src/keep.ts": "28dac6e772c1b0d34ede0d8188df84e6d0a5783bbdaffcadd69a3b348a72c2b1",
+    "src/keep.ts": "a8f9bcc9aeb3c0903f531b192b70d27a1dc47274d7aeff7957d41609477bcb26",
     "src/mcp_app_bridge.ts": "bd24b4fc58b42a385bf63c1c4f7be524fa2ebe0e0209604d808395fbaef4319a",
     "src/operation_runner.ts": "561338c21adb3e05cb8684b4175c032f63bb91227218c4dbf730fb1ff78986b5",
     "src/page.ts": "303311a03b7fbdb7da88ad387f3b7d8491cb231c515647eb486c1d669a641e14",
@@ -27,7 +27,7 @@
     "src/trail_mover.ts": "c2c156caedfcd8ff79667706056ba8312c7529a2a9149a9ebf3543ec028fb71c",
     "src/viewer.ts": "3782ec288bf4544c9ac3feae12b4fc440d5f5b902e4e6bac1b38c36703e7b518",
     "src/words_box.ts": "47528e991008fa10d9159e0949ac9b3b17ca71e050f9913fac48fc8fef1fc41d",
-    "shells/app.html": "69fd15908e59242a37071fe1b4e824ccd64351be44d7e47e2f5c7a9cbc72bf95",
+    "shells/app.html": "ef7c8b508b45868bd01f1fa922dc2b70fc2e629b9f02a1aa92a4cdbfe44265cd",
     "shells/viewer.css": "6758075ea2e69e77a37bed662e205c38b9a69dc63db515ec17f41122d5ff350d",
     "build_app.ts": "2c10c55a82bd3fd686e6a977e7b6b1ff21075e974f9357f87ee5ccade4324f5b"
   },

@@ -23,7 +23,7 @@ test("keepValues drops dry_run, adds seen, and is null with no fingerprint", () 
 
 test("keepOutcome tells a kept move, a refused one and a failed run apart", () => {
   expect(keepOutcome({ ok: true, structured: WRITTEN, text: "" })).toEqual({ kind: "kept", envelope: WRITTEN });
-  expect(keepOutcome({ ok: true, structured: STALE, text: "" })).toEqual({ kind: "refused", words: "S. F." });
+  expect(keepOutcome({ ok: true, structured: STALE, text: "" })).toEqual({ kind: "refused", words: "S. F.", code: "scene_changed" });
   expect(keepOutcome({ ok: false, refused: false, finding: "Words." })).toEqual({ kind: "failed", words: "Words." });
   expect(keepOutcome({ ok: false, refused: true, finding: null })).toEqual({ kind: "failed", words: null });
   expect(keepOutcome({ ok: true, structured: PREVIEW, text: "" })).toEqual({ kind: "failed", words: null }); // ok but nothing written
@@ -36,7 +36,7 @@ function drawer(runner: FakeOperationRunner) {
   const hosts: any[] = [];
   const row = { hidden: true, dataset: {} as Record<string, string> };
   const kept = { ownerDocument: { getElementById: () => null }, parentElement: row, dataset: {}, setAttribute: () => {} };
-  const keep: any = { hidden: false, disabled: false, dataset: { failed: "SHELL" } };
+  const keep: any = { hidden: false, disabled: false, dataset: { failed: "SHELL", toldRefused: "TOLD-R", toldFailed: "TOLD-F", busy: "BUSY" }, textContent: "Keep this move" };
   const d = new AppDrawer({
     doc: {} as any,
     host: { runner, sink: { tell: (t: string) => void told.push(t) } },
@@ -71,15 +71,15 @@ test("a drop's own values are what Keep resends, not the tool input's", async ()
   expect(runner.calls[0].values).toEqual({ project: "/p", surface: "breadboard", part: "R1", pin: "1", hole: "5t.e", seen: FP });
 });
 
-test("a refusal shows Python's words, hides Keep and tells Claude the same words", async () => {
+test("a scene_changed refusal shows Python's words, hides Keep and tells Claude the shell's refused line", async () => {
   const runner = new FakeOperationRunner({ "edit-layout": { ok: true, structured: STALE, text: "" } });
   const { d, told, refusals, keep } = drawer(runner);
   d.draw({ structuredContent: PREVIEW });
   await d.keep();
-  expect([refusals, told.at(-1), keep.hidden]).toEqual([["S. F."], "S. F.", true]);
+  expect([refusals, told.at(-1), keep.hidden, keep.textContent]).toEqual([["S. F."], "TOLD-R", true, "Keep this move"]);
 });
 
-test("a failed run with a finding shows and tells it, and Keep stays; with none it shows the shell's words and tells nothing", async () => {
+test("a failed run with a finding shows and tells it, and Keep stays; with none it shows the shell's words and tells the shell's failed line", async () => {
   const runner = new FakeOperationRunner({ "edit-layout": { ok: false, refused: false, finding: "Could not." } });
   const { d, told, refusals, keep } = drawer(runner);
   d.draw({ structuredContent: PREVIEW });
@@ -88,7 +88,7 @@ test("a failed run with a finding shows and tells it, and Keep stays; with none 
   const two = drawer(new FakeOperationRunner());
   two.d.draw({ structuredContent: PREVIEW });
   await two.d.keep();
-  expect([two.refusals, two.told.filter((t) => t !== ""), two.keep.hidden]).toEqual([["SHELL"], [], false]);
+  expect([two.refusals, two.told.filter((t) => t !== ""), two.keep.hidden]).toEqual([["SHELL"], ["TOLD-F"], false]);
 });
 
 test("a second press while the run is out runs nothing, and the drag is busy until it ends", async () => {

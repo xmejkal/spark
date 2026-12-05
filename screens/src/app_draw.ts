@@ -149,6 +149,12 @@ export class AppDrawer {
     if (values === null) return;
     const epoch = ++this.epoch;
     this.keeping = keep.disabled = true;
+    const label = keep.textContent;
+    const strip = this.d.doc.getElementById?.("strip");
+    const stripWas = strip?.textContent ?? "";
+    keep.textContent = keep.dataset.busy ?? label; // the artboard's words while the call runs
+    keep.setAttribute?.("aria-busy", "true");
+    if (strip && keep.dataset.keeping) strip.textContent = keep.dataset.keeping;
     try {
       const outcome = keepOutcome(await runner.run("edit-layout", values));
       if (outcome.kind === "kept") {
@@ -157,13 +163,18 @@ export class AppDrawer {
         if (told !== null) this.d.host.sink?.tell(told);
       } else if (epoch === this.epoch) {
         if (outcome.kind === "refused") keep.hidden = true; // a stale preview cannot be kept
+        if (strip) strip.textContent = stripWas;
         this.d.refuse(this.d.doc, outcome.words ?? (outcome.kind === "refused" ? NOT_KEPT : keep.dataset.failed ?? NOT_KEPT));
-        if (outcome.words !== null) this.d.host.sink?.tell(outcome.words);
+        // Claude's one quiet line: the shell's own for scene_changed and for a call the host refused, else spark's finding
+        const line = outcome.kind === "refused" && outcome.code === "scene_changed" ? keep.dataset.toldRefused : outcome.words ?? (outcome.kind === "failed" ? keep.dataset.toldFailed : null);
+        if (line) this.d.host.sink?.tell(line);
       }
     } catch (e) {
       if (epoch === this.epoch) this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
     } finally {
       this.keeping = keep.disabled = false;
+      keep.textContent = label;
+      keep.removeAttribute?.("aria-busy");
     }
     this.d.afterDraw();
   }

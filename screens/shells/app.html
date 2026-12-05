@@ -29,7 +29,7 @@
   <span id="told" role="status"></span>
 </div>
 <div id="moves" hidden>
-  <button id="keep" type="button" data-failed="Not kept: the chat did not pass the call to spark.">Keep this move</button>
+  <button id="keep" type="button" data-busy="Keeping…" data-keeping="Keeping this move…" data-failed="Could not keep it: the chat did not pass the call to spark. Check the layout before you go on." data-told-refused="Keep refused (scene_changed): the layout changed since the preview. Nothing kept." data-told-failed="Keep failed: the host refused the App's call. It is not known that anything was kept.">Keep this move</button>
   <button id="kept" type="button" aria-pressed="false" data-told-kept="The viewer shows the kept board, without the move." data-told-move="The viewer shows the move. Nothing is kept yet.">Show the kept board</button>
 </div>
 <nav>
