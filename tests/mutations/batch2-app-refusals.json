@@ -1,0 +1,80 @@
+[
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1623: a refusal over a move names no edit (test_edit_layout.TheRefusalNamesItsEditTest)",
+  "find": "refusal = None if clear else why_not_standing(kind, subject, before, after, joins, named)",
+  "replace": "refusal = None if clear else why_not_standing(kind, subject, before, after, joins)"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1623: the hole-that-stands refusal names no edit (test_edit_layout.TheRefusalNamesItsEditTest)",
+  "find": "return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % named, fix)",
+  "replace": "return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % words.THIS_EDIT, fix)"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1623: the refusal's sentence holds its fix again, so the fix is said twice (test_edit_layout.TheRefusalNamesItsEditTest)",
+  "find": "return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % named, refused.fix)",
+  "replace": "return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % named + \": \" + refused.fix, refused.fix)"
+ },
+ {
+  "file": "scripts/spark/layout/layout_codes.py",
+  "name": "P1623: the edit is named 'this edit' always (test_edit_layout.TheRefusalNamesItsEditTest)",
+  "find": "EDIT_NAMED = \"the edit %s\"",
+  "replace": "EDIT_NAMED = \"this edit\""
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1621: a refused or failed write goes through refuse again, so its words show twice (keep.test.ts)",
+  "find": "      if (outcome.kind === \"refused\") keep.hidden = true; // a stale preview cannot be kept\n",
+  "replace": "      if (outcome.kind === \"refused\") keep.hidden = true; // a stale preview cannot be kept\n      this.d.refuse(this.d.doc, \"x\");\n"
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1621: a run that throws goes through refuse, not the strip (keep.test.ts)",
+  "find": "        if (strip) this.say(strip, \"failed\", words, false);",
+  "replace": "        if (false) this.say(strip, \"failed\", words, false);"
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1621: a redraw by the re-check drops the refusal in the strip (history_step.test.ts)",
+  "find": "    if (said) this.say(stripNow, said.state, said.words, said.focus);",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1621: a refusal leaves the arrow keys wired (screen.test.ts)",
+  "find": "  doc.onkeydown = null;\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1621: a refusal leaves Back and Next enabled (screen.test.ts)",
+  "find": "    if (button) button.disabled = true;",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/history_line.ts",
+  "name": "P1621: a proof view gives the finding's why, not its own (history_step.test.ts)",
+  "find": "count === 0 ? \"none\" : listing ? \"listing\" : fingerprint",
+  "replace": "count === 0 ? \"none\" : fingerprint"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1646: a resistor is drawn without the part it moves with (test_breadboard_kind.TheSceneTest)",
+  "find": "placed[component] = one._replace(moves_with=joins)",
+  "replace": "placed[component] = one._replace(moves_with=None)"
+ },
+ {
+  "file": "scripts/spark/layout/json_scene.py",
+  "name": "P1646: the scene never writes moves_with (test_breadboard_kind.TheSceneTest, test_screens_contract)",
+  "find": "            if getattr(part, \"moves_with\", None):",
+  "replace": "            if False:"
+ },
+ {
+  "file": "screens/src/breadboard_mover.ts",
+  "name": "P1646: the mover offers a grab on a part that moves with another (breadboard_drag.test.ts)",
+  "find": ".filter((p) => p.moves_with === undefined)",
+  "replace": ""
+ }
+]

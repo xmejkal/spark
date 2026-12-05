@@ -365,12 +365,12 @@ layout.py show."""
         (`holes_that_may_stand`, none for a kind with no search), each planned as the edit's, the first that stands. The refusal
         as it is when none stands."""
         project, read, edits = planned
+        named = named_edit(edit)
         for name in kind.holes_that_may_stand(read, before[0], edit["hole"]):
             moved = dict(edit, hole=name)
             proposal = proposal_of(edits, kind, moved)
             after = plan_and_scene(kind, project, read, proposal, View(edit["surface"]))
             if why_not_standing(kind, edit["part"], before, after) is None:
-                named = named_edit(edit)
                 fix = words.HOLE_THAT_STANDS % (refusal.fix, name, edit["pin"])
                 return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % named, fix)
         return refusal

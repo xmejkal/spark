@@ -126,6 +126,9 @@
           "words": {
             "type": "string"
           },
+          "moves_with": {
+            "type": "string"
+          },
           "picture": {
             "type": "object",
             "required": [

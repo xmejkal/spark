@@ -15,6 +15,7 @@ export interface Part {
   id: string;
   step: number | null;
   turn: number;
+  moves_with?: string; // the id of the part this one only moves with (a resistor, with the part its leg joins): spark refuses its edit, so it has no grab (P1646)
   words?: string; // what a person reads and Claude is told of the part, as Python wrote it (P1483); a part with none is not pickable
   pins: { pin: string; hole: string; step: number | null }[];
 }
@@ -94,7 +95,7 @@ const okHole = (x: unknown): boolean =>
 const okPin = (x: unknown): boolean => isObj(x) && isStr(x.pin) && isStr(x.hole) && (x.step === null || isInt(x.step));
 const okPart = (x: unknown): boolean =>
   isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) &&
-  (x.words === undefined || isStr(x.words));
+  (x.words === undefined || isStr(x.words)) && (x.moves_with === undefined || isStr(x.moves_with));
 const okJoin = (x: unknown): boolean =>
   isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
 const okEdit = (x: unknown): boolean =>

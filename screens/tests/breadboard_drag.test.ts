@@ -17,6 +17,11 @@ const answers = { led: read("button-light.move-led-a.answer.json"), end: read("b
 
 const snap = new HoleSnap(every);
 const mover = new BreadboardMover(scene, snap);
+// P1646: the scene gives R1 a `moves_with`, so the mover offers no grab on it. A scene without the key still holds R1's pins: the tests that need the
+// grab Python refuses (resistor_not_editable) build it by hand from that scene, as an older scene or a host that hands one over would.
+const raw = read("button-light.scene.json");
+const bare = new BreadboardMover(sceneOf({ ...raw, data: { ...raw.data, parts: raw.data.parts.map(({ moves_with: _m, ...part }: any) => part) } }), snap);
+const bareR1 = bare.all().find((g) => g.kind === "pin" && g.part === "R1")!;
 const at = (hole: string) => snap.get(hole)!.at;
 const pin = (part: string, name: string) => mover.all().find((g) => g.kind === "pin" && g.part === part && g.pin === name)!;
 const end = (hole: string) => mover.all().find((g) => g.kind === "end" && g.hole === hole)!;
@@ -70,8 +75,15 @@ describe("BreadboardMover", () => {
     expect(mover.ofPart("LedRed5mm")).toMatchObject({ kind: "pin", pin: "A", hole: "39b.f" });
     expect(mover.ofPart("nobody")).toBeNull();
   });
+  test("a part that only moves with another (a resistor, its `moves_with`) has no grab: no pin, no pick by the keyboard, no hit by the pointer", () => {
+    expect(scene.parts!.filter((p) => p.moves_with).map((p) => [p.id, p.moves_with])).toEqual([["R1", "LedRed5mm"]]);
+    expect([mover.all().some((g) => g.kind === "pin" && g.part === "R1"), mover.ofPart("R1")]).toEqual([false, null]);
+    const [x, y] = at("45b.g"); // R1's pin 1
+    expect(mover.grabAt(x, y, 5)).toBeNull();
+    expect(bare.grabAt(x, y, 5)).toMatchObject({ kind: "pin", part: "R1" });
+  });
   test("its words are the scene's: a part's `words`, a jumper's ends", () => {
-    expect(mover.label(pin("R1", "1"))).toBe(scene.parts!.find((p) => p.id === "R1")!.words!);
+    expect(bare.label(bareR1)).toBe(scene.parts!.find((p) => p.id === "R1")!.words!);
     expect(mover.label(end("20b.j"))).toBe("board D3 to TactileButton A");
   });
 });
@@ -104,13 +116,13 @@ class Clock0 implements Clock {
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const LABELS = { grab: "Drag a pin or a jumper's end to a hole.", enter: "Enter to move the picked part.", checking: "Hole {pad}, checking", failed: "Could not check this hole.", holding: "Holding {part} by pin {pin}. Over {hole}: checking. Arrows." };
 
-function setup() {
+function setup(grabs: BreadboardMover = mover) {
   const runner = new Runner();
   const clock = new Clock0();
   const shown: unknown[] = [];
   const told: string[] = [];
   const session = new DragSession<Grab>({
-    mover,
+    mover: grabs,
     snap,
     runs: new DryRuns(runner, clock, 150),
     base: () => ({ project: "p", surface: "breadboard" }),
@@ -140,7 +152,7 @@ describe("a drag on a breadboard", () => {
     expect(told).toEqual([answers.led.data.tell]);
   });
   test("R1 is refused on each hole with spark's reason, springs back, draws nothing, and Claude is told the reason", async () => {
-    const { session, clock, shown, told } = setup();
+    const { session, clock, shown, told } = setup(bare);
     session.down(...at("45b.g"));
     session.move(...at("44b.g"));
     clock.tick();
@@ -223,7 +235,7 @@ describe("a drag on a breadboard", () => {
   test("a part that is not idle or picked is not picked up over the drag in the air", () => {
     const { session } = setup();
     session.down(...at("39b.f"));
-    session.pickUp(pin("R1", "1"));
+    session.pickUp(bareR1);
     expect(session.grab).toBe(pin("LedRed5mm", "A"));
   });
 });

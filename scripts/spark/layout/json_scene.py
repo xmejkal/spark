@@ -102,6 +102,8 @@ class JsonScene:
             numbers = [number for (id_, _), number in put_in.items() if id_ == part.id]
             parts.append({"id": part.id, "step": min(numbers, default=None), "turn": part.rotate, "pins": pins,
                           "words": part_words(part.id, getattr(part, "record", None), pins)})
+            if getattr(part, "moves_with", None):  # P1646: only a part that has one carries the key, as `spotlight` and `tight` do
+                parts[-1]["moves_with"] = part.moves_with
         joins = [self._join(join) for join in layout.joins]
         return {"holes": holes, "parts": parts, "joins": joins}
 # --- end MVP ---

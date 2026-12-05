@@ -12,7 +12,7 @@ export class BreadboardMover implements Mover<Grab> {
   private grabs: Grab[];
 
   constructor(scene: Scene, private snap: HoleSnap) {
-    const pins: Grab[] = (scene.parts ?? []).flatMap((p) =>
+    const pins: Grab[] = (scene.parts ?? []).filter((p) => p.moves_with === undefined).flatMap((p) => // a part that only moves with another has no grab (P1646)
       p.pins.map((q): Grab => ({ kind: "pin", part: p.id, pin: q.pin, hole: q.hole, words: p.words ?? p.id })),
     );
     const ends: Grab[] = (scene.joins ?? []).flatMap((j) =>
