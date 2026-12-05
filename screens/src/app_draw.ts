@@ -25,6 +25,7 @@ export interface AppDrawerDeps {
   afterDraw: () => void; // the frame's size
   kept?: HTMLElement | null; // the kept-board toggle (P1592); the dev page has none
   keep?: HTMLButtonElement | null; // Keep this move (P1577), in the same row; the dev page has none
+  keepNote?: HTMLElement | null; // why Keep cannot run on this preview: the shell's sentence, shown when the preview has no fingerprint
 }
 
 // The call that shows the kept board: the tool input's project and the move's own surface (never a default: a perfboard's preview
@@ -208,7 +209,9 @@ export class AppDrawer {
         if (kept && keptShown(envelope, !!this.d.host.runner?.available())) {
           this.held = { envelope, scene, preview, values };
           if (kept.parentElement) kept.parentElement.hidden = false;
-          if (this.d.keep) this.d.keep.hidden = fingerprintOf(envelope) === null; // nothing proves a preview with no fingerprint is the layout's
+          const provable = fingerprintOf(envelope) !== null; // nothing proves a preview with no fingerprint is the layout's: Keep is hidden and the row says why
+          if (this.d.keep) this.d.keep.hidden = !provable;
+          if (this.d.keepNote) this.d.keepNote.hidden = provable;
         }
         if (isObject(envelope) && envelope.op === "show-layout") this.d.revalidator.track(scene.fingerprint);
       }

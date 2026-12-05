@@ -141,6 +141,19 @@ def refused_result(refused):
     return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
 
 
+#: The status line of a write whose `--seen` is not the fingerprint now: the finding under it says why.
+CHANGED_HEADLINE = "nothing is kept: the layout changed since the preview you hold"
+
+
+def refusal_if_stale(seen, fingerprint, headline=CHANGED_HEADLINE, code=words.SCENE_CHANGED, fix=None):
+    """The one guard of a write that carries `--seen` (edit-layout; P1629's undo and redo reuse it with their own `headline`, `code` and `fix`):
+    None when `seen` is not given or is the `fingerprint` of the inputs now, else a problems answer with no data. A `fingerprint` of None (a
+    file cannot be read) cannot prove the inputs the same, so it refuses too."""
+    if seen is None or seen == fingerprint:
+        return None
+    return OperationResult(None, [Finding.of(PROBLEMS, None, code, code.meaning, fix or code.fix)], headline=Headline(headline, Headline.of_status(PROBLEMS), blocker=code))
+
+
 def written_result(project, kind, surface, chosen, answer):
     """The OperationResult of a write that stands: `answer` is (data, tell, headline, why). Its next steps are show-layout, with `why`
     (the picture is current now), and the build when the kind says a rebuild is owed."""
@@ -297,7 +310,7 @@ layout.py show."""
                 raise SparkError("a join of %s takes --%s, not --%s", edit["surface"], kind.join_edit_argument, given, code=wrong, status=PROBLEMS, fix=wrong.fix)
             read = kind.read(project, ref)
             fingerprint = SceneFingerprint.of(project, kind, ref, view, chosen)  # after the read: a record changed since is not in what was planned
-            stale = SceneFingerprint.refusal_if_stale(values.get("seen"), fingerprint)
+            stale = refusal_if_stale(values.get("seen"), fingerprint)
             if stale:
                 return stale
             before = plan_and_scene(kind, project, read, edits, view)
@@ -313,8 +326,8 @@ layout.py show."""
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
         kept = proposal.with_history(edits.history.kept(edit["surface"], EditHistory.label_of(edit), edits.state_of(edit["surface"]),
                                                         proposal.state_of(edit["surface"])))  # P1485: a write pushes this row, the redo side dropped
-        shown = None if kind.findings(before[0]) else fingerprint  # none over a finding, as show-layout's (P1579)
-        return self._answer(project, edit, (kept, before, after, chosen, kind, view.svg, edits.history), refusal, dry_run, shown)
+        shown = SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0]))  # the one rule of show-layout's (P1579)
+        return self._answer(project, edit, (kept, before, after, (chosen, kind, view.svg, edits.history), shown), refusal, dry_run)
 
     @staticmethod
     def _refuse_a_bad_mix(edit):
@@ -351,10 +364,10 @@ layout.py show."""
                 return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % fix, fix)
         return refusal
 
-    def _answer(self, project, edit, planned, refusal, dry_run, fingerprint):
-        """The answer of a run. `planned` ends with `svg`, whether the picture was asked for, and `held`, the history the file holds now (P1485): only then are the ways of the joins compared, because each
+    def _answer(self, project, edit, planned, refusal, dry_run):
+        """The answer of a run. `planned` is the proposal, the two plans, (the settings, the kind, `svg`, whether the picture was asked for, and `held`, the history the file holds now, P1485) and the fingerprint to show: only then are the ways of the joins compared, because each
         plan's scene is made once for the picture and the ways share it, while a way on its own costs 4 s more on walk-c6 (P1573)."""
-        proposal, before, after, chosen, kind, svg, held = planned
+        proposal, before, after, (chosen, kind, svg, held), fingerprint = planned
         stands = refusal is None
         if stands and not dry_run:
             save(project, proposal)

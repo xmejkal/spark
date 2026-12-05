@@ -29,6 +29,8 @@ body:has(#moves[data-board="kept"]) #strip[hidden] { display: block; visibility:
 #keep { min-height: 44px; padding: 0 14px; border: 1px solid #15181D; border-radius: 8px; background: #15181D; color: #FFFFFF; font: 600 14px system-ui, sans-serif; cursor: pointer; }
 #keep:hover { background: #2B3038; }
 #keep[hidden] { display: none; }
+#keepnote { flex: 1 1 100%; color: #15181D; font: 600 14px/1.4 system-ui, sans-serif; }
+#keepnote[hidden] { display: none; }
 #keep:disabled { opacity: 0.6; cursor: progress; }
 #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
 #heading { flex: 1 1 12rem; min-width: 0; }

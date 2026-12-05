@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KQX4L4kp+3Tr+b70MFOTHmlphZwJEbycNGBlUuSM5IU='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-40t/jdYn1WWq926iMGBzWX1IoNtIg+0We023nvUBoIc='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -37,6 +37,8 @@ body:has(#moves[data-board="kept"]) #strip[hidden] { display: block; visibility:
 #keep { min-height: 44px; padding: 0 14px; border: 1px solid #15181D; border-radius: 8px; background: #15181D; color: #FFFFFF; font: 600 14px system-ui, sans-serif; cursor: pointer; }
 #keep:hover { background: #2B3038; }
 #keep[hidden] { display: none; }
+#keepnote { flex: 1 1 100%; color: #15181D; font: 600 14px/1.4 system-ui, sans-serif; }
+#keepnote[hidden] { display: none; }
 #keep:disabled { opacity: 0.6; cursor: progress; }
 #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
 #heading { flex: 1 1 12rem; min-width: 0; }
@@ -84,6 +86,7 @@ nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
 <div id="moves" hidden>
   <button id="keep" type="button" data-busy="Keeping…" data-keeping="Keeping this move…" data-failed="Could not keep it: the chat did not pass the call to spark. Check the layout before you go on." data-told-refused="Keep refused (scene_changed): the layout changed since the preview. Nothing kept." data-told-failed="Keep failed: the host refused the App's call. It is not known that anything was kept.">Keep this move</button>
   <button id="kept" type="button" aria-pressed="false" data-told-kept="The viewer shows the kept board, without the move." data-told-move="The viewer shows the move. Nothing is kept yet.">Show the kept board</button>
+  <span id="keepnote" role="status" hidden>Keep is not available here: spark reports a problem with this board, so it cannot tell whether the layout changed. Ask Claude to keep it.</span>
 </div>
 <nav>
   <button id="back" type="button">Back</button>
@@ -460,8 +463,11 @@ class AppDrawer {
           this.held = { envelope, scene, preview, values };
           if (kept.parentElement)
             kept.parentElement.hidden = false;
+          const provable = fingerprintOf(envelope) !== null;
           if (this.d.keep)
-            this.d.keep.hidden = fingerprintOf(envelope) === null;
+            this.d.keep.hidden = !provable;
+          if (this.d.keepNote)
+            this.d.keepNote.hidden = provable;
         }
         if (isObject(envelope) && envelope.op === "show-layout")
           this.d.revalidator.track(scene.fingerprint);
@@ -2440,6 +2446,7 @@ var drawer = new AppDrawer({
   refuse,
   kept: document.getElementById("kept"),
   keep: document.getElementById("keep"),
+  keepNote: document.getElementById("keepnote"),
   tell: (text) => sink.tell(text),
   afterDraw: () => {
     if (!sized) {

@@ -167,8 +167,9 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
             return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
         findings, notes = kind.findings(plan), kind.notes(plan)
+        shown = SceneFingerprint.unless_finding(fingerprint, findings)
         counts = {"history": edits.history.counts(surface)}
-        scene = in_schema_order(dict(scene, **counts, **({"fingerprint": fingerprint} if fingerprint and not findings else {})))  # none over a finding
+        scene = in_schema_order(dict(scene, **counts, **({"fingerprint": shown} if shown else {})))  # none over a finding
         lines = write_text_lines(scene) + write_finding_lines(findings, notes)
         return OperationResult(scene, findings, lines=lines, notes=notes or None, assumptions=kind.assumptions(plan))
 # --- end MVP ---

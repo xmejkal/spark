@@ -31,6 +31,7 @@ const drawer = new AppDrawer({
   refuse,
   kept: document.getElementById("kept"),
   keep: document.getElementById("keep") as HTMLButtonElement | null,
+  keepNote: document.getElementById("keepnote"),
   tell: (text) => sink.tell(text),
   afterDraw: () => {
     // The frame's size: told once after the first render, and again whenever the content changes size.

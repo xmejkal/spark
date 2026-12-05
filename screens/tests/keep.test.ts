@@ -37,6 +37,7 @@ function drawer(runner: FakeOperationRunner) {
   const row = { hidden: true, dataset: {} as Record<string, string> };
   const kept = { ownerDocument: { getElementById: () => null }, parentElement: row, dataset: {}, setAttribute: () => {} };
   const keep: any = { hidden: false, disabled: false, dataset: { failed: "SHELL", toldRefused: "TOLD-R", toldFailed: "TOLD-F", busy: "BUSY" }, textContent: "Keep this move" };
+  const note = { hidden: true };
   const d = new AppDrawer({
     doc: {} as any,
     host: { runner, sink: { tell: (t: string) => void told.push(t) } },
@@ -47,9 +48,10 @@ function drawer(runner: FakeOperationRunner) {
     afterDraw: () => {},
     kept: kept as any,
     keep,
+    keepNote: note as any,
   });
   d.use({ project: "/p", part: "LedRed5mm", pin: "A", hole: "16t.e" });
-  return { d, told, refusals, opens, keep, row, hosts };
+  return { d, told, refusals, opens, keep, row, hosts, note };
 }
 
 test("a press runs edit-layout once with the preview's values and seen; a kept move is drawn and Claude is told its tell once", async () => {
@@ -126,13 +128,13 @@ test("Keep is hidden with no fingerprint, and the bar is hidden on show-layout, 
   const off = new FakeOperationRunner();
   off.canRun = false;
   const bar = (runner: FakeOperationRunner, answer: any) => {
-    const { d, row, keep } = drawer(runner);
+    const { d, row, keep, note } = drawer(runner);
     row.hidden = false;
     d.draw({ structuredContent: answer });
-    return [!row.hidden, keep.hidden];
+    return [!row.hidden, keep.hidden, note.hidden];
   };
-  expect(bar(new FakeOperationRunner(), BASE)).toEqual([true, true]);
-  expect(bar(new FakeOperationRunner(), PREVIEW)).toEqual([true, false]);
+  expect(bar(new FakeOperationRunner(), BASE)).toEqual([true, true, false]); // no fingerprint: Keep is hidden and the row says why
+  expect(bar(new FakeOperationRunner(), PREVIEW)).toEqual([true, false, true]);
   expect([bar(new FakeOperationRunner(), SHOW)[0], bar(new FakeOperationRunner(), WRITTEN)[0], bar(off, PREVIEW)[0]]).toEqual([false, false, false]);
 });
 
