@@ -32,7 +32,7 @@ class FakeEl {
   }
 }
 
-function setup(parts = ["board", "TactileButton", "LedRed5mm", "R1"], hiddenFace: string[] = []) {
+function setup(parts = ["board", "TactileButton", "LedRed5mm", "R1"], hiddenFace: string[] = [], held: () => boolean = () => false) {
   const focused = { on: null as FakeEl | null };
   const els = new Map(parts.map((id) => [id, new FakeEl({ part: id }, focused, hiddenFace.includes(id))]));
   const pins = [new FakeEl({ part: "R1", pin: "1" }, focused)]; // a pin dot of the picture: never a radio
@@ -54,6 +54,7 @@ function setup(parts = ["board", "TactileButton", "LedRed5mm", "R1"], hiddenFace
   const mounted = { svg, parts: new Map([...els].map(([id, el]) => [id, [el]])) };
   const picker = wirePicker(mounted as any, scene, {
     step: () => step,
+    held,
     changed: (words) => told.push(words),
     hovered: (words) => hovers.push(words),
     ring: (g) => {
@@ -78,6 +79,20 @@ function setup(parts = ["board", "TactileButton", "LedRed5mm", "R1"], hiddenFace
   };
 }
 const words = (id: string) => scene.parts!.find((p) => p.id === id)!.words!;
+
+describe("a drag that holds a part", () => {
+  test("P1637: the arrows are the drag's while it holds a part, and the pick stays", () => {
+    let held = false;
+    const t = setup(undefined, [], () => held);
+    t.click(t.els.get("R1")!);
+    held = true;
+    const e = t.key(t.els.get("R1")!, "ArrowLeft");
+    expect(e.prevented).toBe(false);
+    expect(t.told.at(-1)).toBe(words("R1"));
+    held = false;
+    expect(t.key(t.els.get("R1")!, "ArrowLeft").prevented).toBe(true);
+  });
+});
 
 describe("the parts become one radiogroup", () => {
   test("the picture is a radiogroup named Pick a part, and each part body a radio with its words as its name", () => {

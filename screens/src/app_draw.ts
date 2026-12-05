@@ -9,7 +9,7 @@ import type { Preview } from "./envelope";
 import type { ToolResult } from "./mcp_app_bridge";
 import type { Tracker } from "./revalidator";
 import { sceneOf } from "./scene";
-import type { Scene } from "./scene";
+import type { Hole, Scene } from "./scene";
 import type { Host, open as openScene, refuse as refuseScene } from "./screen";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -49,6 +49,7 @@ export class AppDrawer {
   private held: { envelope: unknown; scene: Scene; preview: Preview | null } | null = null; // the moved board, for the press back
   private keptOn = false;
   private board = ""; // the shell's line of which board shows
+  private holes = new Map<string, Promise<Hole[]>>(); // a surface's every hole, asked once (P1637)
 
   constructor(private d: AppDrawerDeps) {}
 
@@ -71,7 +72,28 @@ export class AppDrawer {
       project: () => (typeof this.args.project === "string" ? this.args.project : null),
       settings: () => (typeof this.args.trail_spacing === "string" ? { trail_spacing: this.args.trail_spacing } : {}),
       preview: (envelope) => this.draw({ structuredContent: envelope }),
+      holes: (scene) => this.everyHole(scene),
+      told: (words) => this.d.host.sink?.tell(words), // after the draw, which tells "" first
     };
+  }
+
+  // A breadboard's every hole: show-layout with holes "all", once for each project and surface; a failed ask is asked again at the next open.
+  private everyHole(scene: Scene): Promise<Hole[]> {
+    const runner = this.d.host.runner;
+    const project = this.args.project;
+    if (!runner || typeof project !== "string") return Promise.reject(new Error("no project"));
+    const key = `${project}|${scene.surface.id}`;
+    let asked = this.holes.get(key);
+    if (!asked) {
+      asked = runner.run("show-layout", { project, surface: scene.surface.id, holes: "all" }).then((r) => {
+        const holes = r.ok ? sceneOf(r.structured).holes : null;
+        if (holes === null) throw new Error("no holes");
+        return holes;
+      });
+      this.holes.set(key, asked);
+      asked.catch(() => this.holes.delete(key));
+    }
+    return asked;
   }
 
   // The switch's press: the kept board is show-layout's scene as it is (no marks); the press back draws the held moved scene, no run.

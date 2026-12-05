@@ -55,6 +55,7 @@ export class TrailMover implements Mover<Trail> {
   key = (t: Trail): string => String(t.step);
   label = (t: Trail): string => t.subject;
   anchors = (t: Trail): Pt[] => [t.points[0], t.points[t.points.length - 1]];
+  halo = (t: Trail): Pt[] => t.points;
   own = (t: Trail): string[] => t.holes;
   start = (t: Trail): string => t.holes[Math.floor(t.holes.length / 2)];
   values = (t: Trail, hole: string): Record<string, unknown> => ({ join: t.ends, through: hole });

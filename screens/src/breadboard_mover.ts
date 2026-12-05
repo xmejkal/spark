@@ -1,0 +1,72 @@
+// The Mover of a breadboard (P1637): what a person grabs is a part by one of its pins, or a jumper by one of its ends, and a drop is the one hole
+// that pin or end goes to. The grab points are the scene's own (a part's pins, a join's holes) placed by the hole snap; no geometry is made here.
+// A jumper's end keeps its row (the Mover's `allows`), and the keyboard steps to the next hole within 45 degrees of the arrow.
+import { type HoleSnap, type Mover, type Pad, type Pt } from "./drag";
+import { tellOf } from "./envelope";
+import { type Scene } from "./scene";
+
+export type Grab =
+  | { kind: "pin"; part: string; pin: string; hole: string; words: string }
+  | { kind: "end"; step: number; ends: string[]; hole: string; other: string; words: string };
+
+export class BreadboardMover implements Mover<Grab> {
+  private grabs: Grab[];
+
+  constructor(private scene: Scene, private snap: HoleSnap) {
+    const pins: Grab[] = (scene.parts ?? []).flatMap((p) =>
+      p.pins.map((q): Grab => ({ kind: "pin", part: p.id, pin: q.pin, hole: q.hole, words: p.words ?? p.id })),
+    );
+    const ends: Grab[] = (scene.joins ?? []).flatMap((j) =>
+      j.holes.length === 2
+        ? j.holes.map((hole, i): Grab => ({ kind: "end", step: j.step, ends: j.ends, hole, other: j.holes[1 - i], words: j.ends.join(" to ") }))
+        : [],
+    );
+    this.grabs = [...pins, ...ends].filter((g) => snap.get(g.hole) !== null);
+  }
+
+  all(): Grab[] {
+    return this.grabs;
+  }
+
+  // The part's first pin: the keyboard picks a part, and the part is moved by one pin.
+  ofPart(id: string): Grab | null {
+    return this.grabs.find((g) => g.kind === "pin" && g.part === id) ?? null;
+  }
+
+  // The grab point nearest to (x, y) within r: a pin before a jumper's end.
+  grabAt(x: number, y: number, r: number): Grab | null {
+    let found: Grab | null = null;
+    let best = r;
+    for (const g of this.grabs) {
+      const [px, py] = this.at(g);
+      const d = Math.hypot(px - x, py - y);
+      if (d < best || (d === best && g.kind === "pin" && found?.kind === "end")) {
+        best = d;
+        found = g;
+      }
+    }
+    return found;
+  }
+
+  private at = (g: Grab): Pt => (this.snap.get(g.hole) as Pad).at;
+
+  key = (g: Grab): string => (g.kind === "pin" ? `${g.part} ${g.pin}` : `${g.step} ${g.hole}`);
+  label = (g: Grab): string => g.words;
+  anchors = (g: Grab): Pt[] => [this.at(g)];
+  halo = (g: Grab): Pt[] => [this.at(g), this.at(g)];
+  own = (g: Grab): string[] => [g.hole];
+  start = (g: Grab): string => g.hole;
+  values = (g: Grab, hole: string): Record<string, unknown> =>
+    g.kind === "pin" ? { part: g.part, pin: g.pin, hole } : { join: g.ends, holes: [hole, g.other] };
+  after = (): Pt[] | null => null;
+  says = (envelope: Record<string, unknown>): string | null => tellOf(envelope);
+
+  // A jumper's end stays in its row: a move to another row would be a different wire, and spark's own words for it are for a later card.
+  allows(g: Grab, pad: Pad): boolean {
+    return g.kind === "pin" || (pad.group !== undefined && pad.group === this.snap.get(g.hole)?.group);
+  }
+
+  step(g: Grab, from: Pad, dx: number, dy: number, n: number): Pad {
+    return this.snap.cone(from, dx, dy, n, (pad) => this.allows(g, pad));
+  }
+}

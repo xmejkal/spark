@@ -28,6 +28,14 @@ for (const name of ["app.html", "page.html"]) {
     expect(html).toMatch(/<div id="sheet"[^>]*data-failed-label="Could not check this pad: the chat did not pass the call to spark\."/);
     expect(html).toMatch(/#readout\.refused \{ color: #B00020; \}/);
   });
+  test(`${name}: P1637 the sheet holds the shell's words of the breadboard drag, with the word hole`, () => {
+    expect(html).toMatch(/<div id="sheet"[^>]*data-hole-grab-label="Drag a pin or a jumper's end to a hole\."/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-hole-enter-label="Enter to move the picked part\."/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-hole-last-label="Go to the last step to move a part\."/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-hole-again-label="A new move replaces the one shown\."/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-hole-checking-label="Hole \{pad\}, checking"/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-hole-failed-label="Could not check this hole: /);
+  });
   test(`${name}: the step line stands above the words, in 17 px bold, and nothing is clamped`, () => {
     expect(html.indexOf('id="step"')).toBeGreaterThan(-1);
     expect(html.indexOf('id="step"')).toBeLessThan(html.indexOf('id="words"'));

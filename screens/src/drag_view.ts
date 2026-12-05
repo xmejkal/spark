@@ -2,10 +2,11 @@
 // picture as one marks group (a teal halo and a hand on a trail, the ghost of the held one, the rubber band, the ring on a pad, the faint path).
 // It writes no sentence: the words are the session's (spark's) or the shell's labels. Checked in Chrome, as `mount` and the marks are; the data half
 // (`dragMarks`) is pure and tested by bun.
-import { DragSession, DryRuns, HoleSnap, type Pad, type Pt, trailLine, type Verdict } from "./drag";
+import { BreadboardMover, type Grab } from "./breadboard_mover";
+import { DragSession, DryRuns, HoleSnap, type Mover, type Pad, type Pt, trailLine, type Verdict } from "./drag";
 import type { OperationRunner } from "./operation_runner";
 import { build, type Mark } from "./preview_marks";
-import type { Scene } from "./scene";
+import type { Hole, Scene } from "./scene";
 import { type Trail, TrailMover } from "./trail_mover";
 import { SVG_NAMESPACE } from "./svg_vocabulary";
 import type { Mounted } from "./viewer";
@@ -24,6 +25,8 @@ export interface DragHost {
   project(): string | null;
   preview(envelope: Record<string, unknown>): void;
   settings(): Record<string, unknown>;
+  holes?(scene: Scene): Promise<Hole[]>; // a breadboard's every hole, once per surface (the scene holds only the taken ones)
+  told?(words: string): void; // after a drop: what Claude is told, drawn after the preview
 }
 
 export interface MarksIn {
@@ -80,12 +83,25 @@ export interface DragWire {
   host: DragHost;
   shell: DragShell;
   shown: (step: number) => boolean; // whether a join's step is on screen now
+  onLast: () => boolean; // a breadboard moves on its last step only
+  picked: () => string | null; // the part the picker holds picked, for the keyboard path
   say: (text: string | null, loud: boolean, refused: boolean) => void; // the readout: null gives it back to the pick's line
 }
 
-// Wire the drag onto a mounted perfboard picture; null when the picture holds no back-face pad to snap to.
-export function wireDrag(w: DragWire): { face(name: string): void; stepped(): void } | null {
-  const { svg, sheet } = w;
+// What a kind of board gives the one drag: the holes it snaps to, its Mover, when it is on, how a held thing is shown, and what says it is not on.
+interface Kit<G> {
+  snap: HoleSnap;
+  mover: Mover<G>;
+  active(face: string): boolean;
+  ghost(grab: G | null, at: Pt | null): void; // the held thing shown at `at`, or put back when `grab` is null
+  hint: string; // the picture's things that say, when the drag is not on, where to go to move them
+  pickUp?(): G | null; // the part the picker holds, as a grab: the keyboard path starts from it
+  tab: boolean; // the board is one tab stop while the drag is on (a breadboard's parts are the picker's)
+}
+
+// A perfboard: the back face's pads and the trails drawn there; the trail held is dimmed.
+function perfboardKit(w: DragWire): Kit<Trail> | null {
+  const { svg } = w;
   const pads: Pad[] = [...svg.querySelectorAll<SVGCircleElement>('g[data-face="back"] circle[data-hole]')].map((c) => ({
     name: c.dataset.hole as string,
     at: [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))],
@@ -94,7 +110,83 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
   const subjects = new Map<number, string>();
   for (const g of svg.querySelectorAll<SVGGElement>('g[data-face="back"] g.trail[data-ends]')) subjects.set(Number(g.dataset.step), g.dataset.ends as string);
   const snap = new HoleSnap(pads);
-  const mover = new TrailMover(w.scene.joins ?? [], snap, subjects, w.shown);
+  let held: SVGGElement | null = null;
+  return {
+    snap,
+    mover: new TrailMover(w.scene.joins ?? [], snap, subjects, w.shown),
+    active: (face) => face === "back",
+    ghost(trail) {
+      const now = trail ? svg.querySelector<SVGGElement>(`g[data-face="back"] g.trail[data-step="${trail.step}"]`) : null;
+      if (held && held !== now) held.style.opacity = "";
+      if (now) now.style.opacity = "0.4";
+      held = now;
+    },
+    hint: "g.trail[data-ends]",
+    tab: true,
+  };
+}
+
+// A breadboard: the scene's holes (every one once the host has fetched them), a part held by a pin or a jumper by an end. A held part is the
+// picture's own elements moved with a translate put in front of their own transform (so a turn is kept) and put back after; a held jumper is dimmed.
+function breadboardKit(w: DragWire): Kit<Grab> | null {
+  const pad = (h: Hole): Pad => ({ name: h.name, at: h.at, group: h.group });
+  const snap = new HoleSnap((w.scene.holes ?? []).map(pad));
+  if (snap.pads.length === 0) return null;
+  void w.host.holes?.(w.scene).then((all) => snap.set(all.map(pad)), () => {});
+  const mover = new BreadboardMover(w.scene, snap);
+  const lifted = new Map<Element, string | null>();
+  const put = (): void => {
+    for (const [el, was] of lifted) {
+      if (was === null) el.removeAttribute("transform");
+      else el.setAttribute("transform", was);
+      (el as SVGElement).style.opacity = "";
+    }
+    lifted.clear();
+  };
+  return {
+    snap,
+    mover,
+    active: () => w.onLast(),
+    ghost(g, at) {
+      put();
+      if (g === null) return;
+      if (g.kind === "end") {
+        for (const el of w.mounted.joins.get(g.step) ?? []) {
+          lifted.set(el, el.getAttribute("transform"));
+          el.style.opacity = "0.4";
+        }
+        return;
+      }
+      const from = mover.anchors(g)[0];
+      const [dx, dy] = at ? [at[0] - from[0], at[1] - from[1]] : [0, 0];
+      for (const el of w.mounted.parts.get(g.part) ?? []) {
+        const own = el.getAttribute("transform");
+        lifted.set(el, own);
+        el.setAttribute("transform", `translate(${dx} ${dy})${own ? ` ${own}` : ""}`);
+      }
+    },
+    hint: "[data-pin], g.wire",
+    pickUp: () => {
+      const id = w.picked();
+      return id === null ? null : mover.ofPart(id);
+    },
+    tab: false,
+  };
+}
+
+// Wire the drag onto a mounted picture; null when the picture holds nothing to snap to.
+export function wireDrag(w: DragWire): { face(name: string): void; stepped(): void; held(): boolean } | null {
+  if (w.scene.surface.kind === "breadboard") {
+    const kit = breadboardKit(w);
+    return kit && wire(w, kit);
+  }
+  const kit = perfboardKit(w);
+  return kit && wire(w, kit);
+}
+
+function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(): void; held(): boolean } {
+  const { svg, sheet } = w;
+  const { snap, mover } = kit;
   const overlay = svg.ownerDocument.createElementNS(SVG_NAMESPACE, "g") as SVGGElement;
   overlay.setAttribute("aria-hidden", "true");
   overlay.setAttribute("class", "drag-marks");
@@ -104,13 +196,13 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
   const reduced = (svg.ownerDocument.defaultView as Window).matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
   let face = "";
-  let hover: Trail | null = null; // the trail under a mouse, in the back face
-  let hinted = false; // the readout holds the shell's "show the back face" words
+  let hover: G | null = null; // the thing under a mouse, when the drag is on
+  let hinted = false; // the readout holds the shell's "go there to move" words
   let springing = 0;
   let spoken = "";
-  let held: SVGGElement | null = null; // the back group of the held trail, shown as the ghost
+  let before: string | null = null; // the pick as a key found it, before the picker acted on it
 
-  const session = new DragSession<Trail>({
+  const session = new DragSession<G>({
     mover,
     snap,
     runs: new DryRuns(w.runner),
@@ -118,8 +210,10 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
     labels: { grab: w.shell.grab, enter: w.shell.enter, checking: w.shell.checking, failed: w.shell.failed },
     radius: MOUSE_REACH_PX,
     preview: (envelope) => w.host.preview(envelope),
+    told: (words) => w.host.told?.(words),
     render: () => draw(),
   });
+  const on = (): boolean => kit.active(face);
 
   const toPicture = (e: { clientX: number; clientY: number }): Pt | null => {
     const ctm = svg.getScreenCTM();
@@ -130,11 +224,11 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
   const reachOf = (e: PointerEvent): number => (e.pointerType === "touch" ? TOUCH_REACH_PX : MOUSE_REACH_PX) / (svg.getScreenCTM()?.a || 1);
 
   function render(band: Pt | null, ring: boolean): void {
-    const trail = session.grab as Trail | null;
+    const grab = session.grab;
     const marks = dragMarks({
       pitch: snap.pitch,
-      halo: session.state === "picked" && trail ? trail.points : session.state === "idle" ? (hover?.points ?? null) : null,
-      band: trail && band ? { from: mover.anchors(trail), to: band } : null,
+      halo: session.state === "picked" && grab ? mover.halo(grab) : session.state === "idle" && hover ? mover.halo(hover) : null,
+      band: grab && band ? { from: mover.anchors(grab), to: band } : null,
       ring: ring && session.pad ? { at: session.pad.at, verdict: session.verdict } : null,
       faint: session.state === "held" || session.state === "dropping" ? session.faint : null,
     });
@@ -158,14 +252,9 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
 
   let last: { pointer: Pt | null; anchors: Pt[] } = { pointer: null, anchors: [] };
   function draw(): void {
-    const trail = session.grab as Trail | null;
-    const wasHeld = held;
-    const nowHeld = (session.state === "held" || session.state === "dropping") && trail
-      ? svg.querySelector<SVGGElement>(`g[data-face="back"] g.trail[data-step="${trail.step}"]`)
-      : null;
-    if (wasHeld && wasHeld !== nowHeld) wasHeld.style.opacity = "";
-    if (nowHeld) nowHeld.style.opacity = "0.4";
-    held = nowHeld;
+    const trail = session.grab;
+    const carried = session.state === "held" || session.state === "dropping";
+    kit.ghost(carried ? trail : null, session.pad?.at ?? session.pointer);
     svg.style.touchAction = session.state === "held" ? "none" : "";
     svg.style.cursor = session.state === "held" || session.state === "dropping" ? "grabbing" : hover ? "grab" : "";
     sheet.dataset.drag = session.state;
@@ -185,7 +274,7 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
   }
 
   svg.addEventListener("pointerdown", (e) => {
-    if (face !== "back" || e.button !== 0) return;
+    if (!on() || e.button !== 0) return;
     const at = toPicture(e);
     if (!at) return;
     if (session.state === "held" && e.pointerType === "touch") {
@@ -203,7 +292,7 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
     const at = toPicture(e);
     if (!at) return;
     if (session.state === "held") return session.move(...at);
-    if (face !== "back" || e.pointerType === "touch" || session.state !== "idle") return;
+    if (!on() || e.pointerType === "touch" || session.state !== "idle") return;
     const over = mover.grabAt(at[0], at[1], reachOf(e));
     if (over !== hover) {
       if (over || hover) w.say(over ? trailLine(mover.label(over), w.shell.grab) : null, false, false); // a mouse on a trail reads its grab line
@@ -228,19 +317,28 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
       draw();
     }
   });
-  // In both faces and the front, a trail under the pointer says where to move it (the shell's words).
+  // While the drag is off (a perfboard's front face, a breadboard's earlier step), a thing under the pointer says where to move it (the shell's words).
   svg.addEventListener("pointerover", (e) => {
-    if (face === "back" || e.pointerType === "touch") return;
-    const onTrail = (e.target as Element | null)?.closest?.("g.trail[data-ends]") != null;
+    if (on() || e.pointerType === "touch") return;
+    const onTrail = (e.target as Element | null)?.closest?.(kit.hint) != null;
     if (onTrail !== hinted) w.say(onTrail ? w.shell.back : null, false, false); // a part's hover words are the picker's, not to be cleared by this
     hinted = onTrail;
   });
   // onkeydown, not addEventListener: the sheet outlives a picture, and the next open replaces this handler
+  svg.addEventListener("keydown", () => (before = w.picked()), true);
   sheet.onkeydown = (e) => {
-    if (face === "back" && session.key(e)) e.preventDefault();
+    if (!on()) return;
+    if (kit.pickUp && (session.state === "idle" || session.state === "picked")) {
+      // the picker owns the keys until a part it holds is picked up: Enter on a part that was already picked (D6), Esc to let go
+      const grab = e.key === "Enter" && before !== null && before === w.picked() ? kit.pickUp() : null;
+      if (grab !== null) session.pickUp(grab);
+      else if (e.key !== "Escape") return;
+    }
+    if (session.key(e)) e.preventDefault();
   };
 
   return {
+    held: () => session.state === "held" || session.state === "dropping",
     // The step changed: what is on screen changed with it, so a drag in the air ends and the hover is taken again.
     stepped(): void {
       session.cancel();
@@ -256,8 +354,7 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
       session.cancel();
       session.forget();
       hover = null;
-      const back = name === "back";
-      if (back) {
+      if (kit.tab && kit.active(name)) {
         sheet.tabIndex = 0;
         sheet.setAttribute("role", "group");
         sheet.setAttribute("aria-label", w.shell.grab);

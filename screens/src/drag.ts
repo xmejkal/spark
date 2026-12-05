@@ -3,21 +3,30 @@
 // the shell, which draws it as any preview. The App decides nothing: it snaps to the nearest pad, calls, and shows Python's words. A `Mover`
 // is the Strategy of one kind of board (what is grabbed, which holes it owns, which call a drop makes); the session, the snap and the dry
 // runs are the same for every board.
-import { findingWords, previewOf } from "./envelope";
+import { findingWords, previewOf, tellOf } from "./envelope";
 import type { OperationRunner, RunResult } from "./operation_runner";
 
 export type Pt = [number, number];
 export interface Pad {
   name: string;
   at: Pt;
+  group?: string; // the row a breadboard hole joins, as the scene writes it
 }
 
 // The pads of a board face, by the nearest to a point. The pitch is read from the pads (the shortest gap between two), never held here.
 export class HoleSnap {
-  readonly pitch: number;
+  pitch = 0;
+  pads: Pad[] = [];
   private byName = new Map<string, Pad>();
 
-  constructor(readonly pads: Pad[]) {
+  constructor(pads: Pad[]) {
+    this.set(pads);
+  }
+
+  // Every pad of the board, once they are known (a breadboard's free holes arrive after the picture).
+  set(pads: Pad[]): void {
+    this.pads = pads;
+    this.byName.clear();
     let best = Infinity;
     for (let i = 0; i < pads.length; i++) {
       this.byName.set(pads[i].name, pads[i]);
@@ -33,11 +42,12 @@ export class HoleSnap {
     return this.byName.get(name) ?? null;
   }
 
-  // The pad nearest to (x, y) when it lies within half a pitch; else null.
-  nearest(x: number, y: number): Pad | null {
+  // The pad nearest to (x, y) when it lies within half a pitch (and `ok`); else null.
+  nearest(x: number, y: number, ok: (pad: Pad) => boolean = () => true): Pad | null {
     let found: Pad | null = null;
     let best = this.pitch / 2;
     for (const pad of this.pads) {
+      if (!ok(pad)) continue;
       const d = Math.hypot(pad.at[0] - x, pad.at[1] - y);
       if (d <= best) {
         best = d;
@@ -50,6 +60,28 @@ export class HoleSnap {
   // The pad `n` pitches from `from` in the direction (dx, dy) on the picture; `from` itself when none lies there.
   step(from: Pad, dx: number, dy: number, n: number): Pad {
     return this.nearest(from.at[0] + dx * this.pitch * n, from.at[1] + dy * this.pitch * n) ?? from;
+  }
+
+  // The nearest pad within 45 degrees of the direction (dx, dy), `n` times over: a breadboard's holes sit on one grid with a trench and rails
+  // between, so a step goes to the next hole that way and not to the spot a pitch away. `from` itself when none lies that way.
+  cone(from: Pad, dx: number, dy: number, n: number, ok: (pad: Pad) => boolean = () => true): Pad {
+    let at = from;
+    for (let i = 0; i < n; i++) {
+      let next: Pad | null = null;
+      let best = Infinity;
+      for (const pad of this.pads) {
+        const [vx, vy] = [pad.at[0] - at.at[0], pad.at[1] - at.at[1]];
+        const d = Math.hypot(vx, vy);
+        if (d === 0 || !ok(pad) || (vx * dx + vy * dy) / d < Math.SQRT1_2 - 1e-9) continue;
+        if (d < best) {
+          best = d;
+          next = pad;
+        }
+      }
+      if (next === null) break;
+      at = next;
+    }
+    return at;
   }
 }
 
@@ -64,6 +96,10 @@ export interface Mover<G> {
   start(g: G): string; // the hole a keyboard drag starts on
   values(g: G, hole: string): Record<string, unknown>; // the call's own values for a drop on `hole`
   after(g: G, envelope: Record<string, unknown>): Pt[] | null; // the path the answer's picture gives it, for the faint line
+  halo(g: G): Pt[]; // the line the teal halo runs along
+  allows?(g: G, pad: Pad): boolean; // the holes a drop may rest on, when not every one (a jumper's end keeps its row)
+  step?(g: G, from: Pad, dx: number, dy: number, n: number): Pad; // the keyboard's step, when not HoleSnap.step
+  says?(envelope: Record<string, unknown>): string | null; // the words of an allowed answer, when not the preview's
 }
 
 export interface Clock {
@@ -178,6 +214,7 @@ export interface DragDeps<G> {
   labels: DragLabels;
   radius: number; // a grab's reach, in the picture's units; a pointer press may bring its own
   preview: (envelope: Record<string, unknown>) => void; // an allowed drop: draw spark's answer
+  told?: (words: string) => void; // after each drop, once its answer is drawn: spark's words for Claude (an allowed drop's, or a refusal's)
   render: () => void; // the session changed
 }
 
@@ -244,13 +281,13 @@ export class DragSession<G> {
   move(x: number, y: number): void {
     if (this.state !== "held") return;
     this.pointer = [x, y];
-    this.over(this.d.snap.nearest(x, y));
+    this.over(this.snapAt(x, y));
   }
 
   // Pointer up: a drop on a pad that is not the grab's own, else it springs back with no run. A release outside the board is `up(…, false)`.
   up(x: number, y: number, inside = true): void {
     if (this.state !== "held") return;
-    const pad = inside ? this.d.snap.nearest(x, y) : null;
+    const pad = inside ? this.snapAt(x, y) : null;
     if (pad === null || this.isOwn(pad)) return this.end(true);
     void this.drop(pad);
   }
@@ -264,6 +301,23 @@ export class DragSession<G> {
     if (this.state !== "idle" || (this.words === "" && !this.sprung)) return;
     this.reset();
     this.sprung = false;
+    this.d.render();
+  }
+
+  private snapAt(x: number, y: number): Pad | null {
+    const { mover } = this.d;
+    const grab = this.grab as G;
+    return this.d.snap.nearest(x, y, mover.allows ? (pad) => (mover.allows as NonNullable<Mover<G>["allows"]>)(grab, pad) : undefined);
+  }
+
+  // Pick up a thing already picked elsewhere (the picker's part): the keys then go on as for any picked thing (D6).
+  pickUp(g: G): void {
+    if (this.state !== "idle" && this.state !== "picked") return;
+    this.grab = g;
+    this.state = "picked";
+    this.sprung = false;
+    this.reset();
+    this.words = this.pickWords(g);
     this.d.render();
   }
 
@@ -305,9 +359,9 @@ export class DragSession<G> {
     const grab = this.grab as G;
     if (r.ok && r.structured.status === "ok") {
       this.verdict = "ok";
-      let words = "";
+      let words = this.d.mover.says?.(r.structured) ?? "";
       try {
-        words = previewOf(r.structured)?.words ?? "";
+        words ||= previewOf(r.structured)?.words ?? "";
       } catch {
         /* a preview that does not fit has no words here: the drop draws or refuses it */
       }
@@ -332,14 +386,17 @@ export class DragSession<G> {
     if (turn !== this.turn) return; // cancelled while the run was out
     if (r.ok && r.structured.status === "ok") {
       const envelope = r.structured;
+      const told = tellOf(envelope);
       this.end(false);
       this.d.preview(envelope);
+      if (told !== null) this.d.told?.(told);
     } else {
       this.answered(r);
       const words = this.words;
       this.end(true);
       this.words = words; // the refusal's words stay in the readout
       this.d.render();
+      this.d.told?.(words);
     }
   }
 
@@ -383,7 +440,9 @@ export class DragSession<G> {
     if (!dir) return false;
     if (this.state === "held") {
       if (!this.byKeys || this.pad === null) return false;
-      const pad = this.d.snap.step(this.pad, dir[0], dir[1], e.shiftKey ? SHIFT_PADS : 1);
+      const n = e.shiftKey ? SHIFT_PADS : 1;
+      const grab = this.grab as G;
+      const pad = mover.step ? mover.step(grab, this.pad, dir[0], dir[1], n) : this.d.snap.step(this.pad, dir[0], dir[1], n);
       this.pointer = pad.at;
       this.pad = null; // `over` sees a new pad even when the step did not move
       this.over(pad);
