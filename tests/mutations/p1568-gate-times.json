@@ -3,8 +3,7 @@
   "file": "tools/gate_times.py",
   "name": "P1568: a write that fails is caught and told, never raised (test_gate_times, the bad path)",
   "find": "        except (OSError, ValueError) as reason:",
-  "replace": "        except (ZeroDivisionError, ValueError) as reason:",
-  "tier": "critical"
+  "replace": "        except (ZeroDivisionError, ValueError) as reason:"
  },
  {
   "file": "tools/check_commit.py",

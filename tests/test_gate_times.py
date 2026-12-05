@@ -10,6 +10,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import gate_times  # noqa: E402
 
