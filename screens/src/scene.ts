@@ -2,6 +2,8 @@
 // docs/guide/agents/layout.md). Python writes it; this file only reads it. A null stays null.
 
 export const SCHEMA = 1;
+// The Operations whose answer is a written or previewed edit of the layout, drawn the same way: edit-layout's, and the undo and redo of it (P1629).
+export const EDIT_OPS = ["edit-layout", "undo-layout-edit", "redo-layout-edit"];
 
 export interface Hole {
   name: string;
@@ -44,9 +46,11 @@ export interface JoinEdit {
   holes: string[];
   kept: boolean | null;
 }
-// What an edit-layout or undo would hold (P1485): the words of the newest edit that can be undone, and how many each side holds.
+// What an edit-layout or undo would hold (P1485): the words of the newest edit that can be undone, the words of the edit a redo brings back
+// (P1629), and how many each side holds.
 export interface History {
   last: string | null;
+  redo_last: string | null;
   undo: number;
   redo: number;
 }
@@ -124,7 +128,7 @@ export function readScene(value: unknown): Scene {
   const fingerprint = value.fingerprint;
   if (fingerprint !== null && fingerprint !== undefined && !isStr(fingerprint)) throw new SceneError("The scene's fingerprint is not text.");
   const history = value.history;
-  if (history !== null && history !== undefined && !(isObj(history) && (history.last === null || isStr(history.last)) && isInt(history.undo) && isInt(history.redo))) {
+  if (history !== null && history !== undefined && !(isObj(history) && (history.last === null || isStr(history.last)) && (history.redo_last === null || isStr(history.redo_last)) && isInt(history.undo) && isInt(history.redo))) {
     throw new SceneError("The scene's history does not fit schema 1.");
   }
   return {
@@ -148,12 +152,12 @@ export function readScene(value: unknown): Scene {
 // preview of P1491 (the scene is its `data.scene`). The envelope is the one the CLI prints with --json.
 export function sceneOf(answer: unknown): Scene {
   if (!isObj(answer)) throw new SceneError("The answer is not an object.");
-  if (answer.op === "edit-layout") {
-    if (!isObj(answer.data) || !isObj(answer.data.scene)) throw new SceneError("The edit-layout answer holds no scene to draw.");
+  if (EDIT_OPS.includes(answer.op as string)) {
+    if (!isObj(answer.data) || !isObj(answer.data.scene)) throw new SceneError("The answer of an edit holds no scene to draw.");
     return readScene(answer.data.scene);
   }
   if (answer.op !== "show-layout") {
-    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout or edit-layout.`);
+    throw new SceneError(`The answer is of ${String(answer.op)}, not show-layout or an edit.`);
   }
   return readScene(answer.data);
 }

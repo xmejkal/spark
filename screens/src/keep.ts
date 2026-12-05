@@ -20,15 +20,15 @@ export function keepValues(values: Obj, fingerprint: string | null): Obj | null 
   return { ...rest, seen: fingerprint };
 }
 
-export type KeepOutcome =
-  | { kind: "kept"; envelope: Obj } // the edit is written: its envelope is drawn as a kept move
+export type WriteOutcome =
+  | { kind: "written"; envelope: Obj } // the edit is written: its envelope is drawn as a kept move
   | { kind: "refused"; words: string | null; code: string | null } // Python ran and refused (scene_changed, or the place check): nothing was written
   | { kind: "failed"; words: string | null }; // the run did not happen or could not run: words only when Python gave a finding
 
-export function keepOutcome(ran: RunResult): KeepOutcome {
+export function writeOutcome(ran: RunResult): WriteOutcome {
   if (!ran.ok) return { kind: "failed", words: ran.finding };
   const written = isObj(ran.structured.data) && ran.structured.data.written === true;
-  if (ran.structured.status === "ok") return written ? { kind: "kept", envelope: ran.structured } : { kind: "failed", words: null };
+  if (ran.structured.status === "ok") return written ? { kind: "written", envelope: ran.structured } : { kind: "failed", words: null };
   const found = Array.isArray(ran.structured.problems) ? ran.structured.problems[0] : null;
   return { kind: "refused", words: findingWords(ran.structured), code: isObj(found) && typeof found.code === "string" ? found.code : null };
 }

@@ -172,7 +172,7 @@ class TheFingerprintTest(unittest.TestCase):
     def test_the_scene_holds_a_sha256_and_the_history_in_the_schema_s_order(self):
         data = self.shown()
         self.assertRegex(data["fingerprint"], r"^[0-9a-f]{64}$")
-        self.assertEqual(data["history"], {"last": None, "undo": 0, "redo": 0})
+        self.assertEqual(data["history"], {"last": None, "redo_last": None, "undo": 0, "redo": 0})
         self.assertEqual(list(data), [key for key in surface_kind.SCENE_SCHEMA["properties"] if key in data])
         self.assertEqual(schema_errors(data["history"], surface_kind.SCENE_SCHEMA["properties"]["history"]), [])
 

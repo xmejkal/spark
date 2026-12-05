@@ -26,30 +26,36 @@ ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layo
 PREVIEWED = ("edit-layout",)
 #: The writes that the viewer App runs with no ask (P1577 #2240): the person's press on Keep on a shown preview is the yes, so their
 #: `_meta.ui.visibility` is ["model", "app"]. Every other write stays ["model"]. `APP_RUNS` in screens/src/app.ts is the App's own list
-#: of what it may run, and a test keeps the two in step. P1629 adds undo-layout-edit and redo-layout-edit.
-APP_WRITES = ("edit-layout",)
+#: of what it may run, and a test keeps the two in step. The History line (P1629) runs undo-layout-edit and redo-layout-edit.
+APP_WRITES = ("edit-layout", "undo-layout-edit", "redo-layout-edit")
 #: The suffix of a preview tool's name; the Operation's own name stays in the envelope's `op`.
 PREVIEW_SUFFIX = "-preview"
+#: The writes of APP_WRITES that step the history: the App draws their answer only when it was written (a dry run is not a board as it stands).
+HISTORY_STEPS = ("undo-layout-edit", "redo-layout-edit")
 #: The value a preview runner sets on every call, whatever the call says: the Operation's dry run.
 #: The tools' names of the previews: the App draws one only when its move stands (status ok), so the viewer's sentence is said only then.
 PREVIEW_TOOLS = tuple(op + PREVIEW_SUFFIX for op in PREVIEWED)
 PREVIEW_PRESET = {"dry_run": True}
 #: What a preview tool's description says after the Operation's summary: `%s` is the Operation's name.
 PREVIEW_SAYS = "Reads only: the same run as `%s` with `dry_run` true; nothing is written."
+#: The one viewer App's uri.
+APP_URI = "ui://spark/viewer.html"
 #: The App that draws a tool's answer, by TOOL name: the tool's `_meta.ui.resourceUri`. Beside ALLOW, so a wider
 #: server edits both and nothing else.
 #: The preview tool is drawn by the same viewer: `sceneOf` takes its `data.scene` (P1575 #2238).
 #: A written edit's tool is drawn too (P1504): the viewer opens it on the finished board with what moved marked, as it does a preview. Who may
-#: call the write: the model and, by APP_WRITES, the App (Keep).
-APP_FOR = {"show-layout": "ui://spark/viewer.html", "edit-layout": "ui://spark/viewer.html", "edit-layout-preview": "ui://spark/viewer.html"}
+#: call the write: the model and, by APP_WRITES, the App (Keep, Undo and Redo).
+APP_FOR = {"show-layout": APP_URI, "edit-layout": APP_URI, "edit-layout-preview": APP_URI,
+           "undo-layout-edit": APP_URI, "redo-layout-edit": APP_URI}
 #: What each App does, as a fact for Claude, by TOOL name. It is appended to the tool's description and put before the
 #: text of a call that the App drew, because Claude reads only those.
 APP_SAYS = {
     "show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps.",
     "edit-layout-preview": "The spark viewer already shows this move to the person, drawn from the plan's own picture as it would stand.",
     "edit-layout": "The spark viewer already shows this move to the person on the finished board, drawn from the plan's own picture, with what moved marked.",
+    "undo-layout-edit": "The spark viewer already shows the layout after the undo to the person, with what moved marked.",
+    "redo-layout-edit": "The spark viewer already shows the layout after the redo to the person, with what moved marked.",
 }
-APP_URI = APP_FOR["show-layout"]
 APP_MIME = "text/html;profile=mcp-app"
 #: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
 #: which its Copy button needs (P1483). It asks for no camera, no microphone, no location.
@@ -196,7 +202,8 @@ def result_of(name, given):
     held = _scene_of(envelope["data"]) if isinstance(envelope.get("data"), dict) else None
     drawn = (name in APP_FOR and held is not None and isinstance(held.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)
-    drawn = drawn and (envelope["status"] == outcomes.OK or name not in PREVIEW_TOOLS + PREVIEWED)  # the App shows a refused move's words, not a plan
+    drawn = drawn and not (name in HISTORY_STEPS and not envelope["data"].get("written"))  # a dry run of an undo or redo shows nothing
+    drawn = drawn and (envelope["status"] == outcomes.OK or name not in PREVIEW_TOOLS + APP_WRITES)  # the App shows a refused move's words, not a plan (nor 'the layout after the undo')
     app = name in APP_FOR or name in [tool_name(one, True) for one in PREVIEWED]  # the picture goes to the structured envelope only
     claude = _for_claude(envelope, app, served.registry.get(op), {} if given is None else given)
     texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(claude)]

@@ -220,10 +220,10 @@ How to read this page:
   - Effects: writes. Data keys: surface, tell, written.
   - Summary: add a board of holes to the project's layout record as a surface, from the id of its part record: run with --dry-run first, its next is the exact write (P1500)
 - `op:undo-layout-edit`
-  - Effects: writes. Data keys: scene, edit, changed, tell, written, history.
+  - Effects: writes. Data keys: scene, edit, changed, tell, written, history, preview, fingerprint.
   - Summary: undo the newest kept layout edit of a surface: put the part or join back where it was before, through the one place check; run with --dry-run first, its next is the exact write (P1485)
 - `op:redo-layout-edit`
-  - Effects: writes. Data keys: scene, edit, changed, tell, written, history.
+  - Effects: writes. Data keys: scene, edit, changed, tell, written, history, preview, fingerprint.
   - Summary: redo the newest undone layout edit of a surface: put the part or join where the undone edit had it, through the one place check; run with --dry-run first, its next is the exact write (P1485)
 
 ### firmware

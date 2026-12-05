@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AppDrawer } from "../src/app_draw";
-import { fingerprintOf, keepOutcome, keepValues } from "../src/keep";
+import { fingerprintOf, writeOutcome, keepValues } from "../src/keep";
 import { FakeOperationRunner, McpHostRunner } from "../src/operation_runner";
 
 const fixture = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8"));
@@ -21,12 +21,12 @@ test("keepValues drops dry_run, adds seen, and is null with no fingerprint", () 
   expect([fingerprintOf(PREVIEW), fingerprintOf(BASE), fingerprintOf(null)]).toEqual([FP, null, null]);
 });
 
-test("keepOutcome tells a kept move, a refused one and a failed run apart", () => {
-  expect(keepOutcome({ ok: true, structured: WRITTEN, text: "" })).toEqual({ kind: "kept", envelope: WRITTEN });
-  expect(keepOutcome({ ok: true, structured: STALE, text: "" })).toEqual({ kind: "refused", words: "S. F.", code: "scene_changed" });
-  expect(keepOutcome({ ok: false, refused: false, finding: "Words." })).toEqual({ kind: "failed", words: "Words." });
-  expect(keepOutcome({ ok: false, refused: true, finding: null })).toEqual({ kind: "failed", words: null });
-  expect(keepOutcome({ ok: true, structured: PREVIEW, text: "" })).toEqual({ kind: "failed", words: null }); // ok but nothing written
+test("writeOutcome tells a kept move, a refused one and a failed run apart", () => {
+  expect(writeOutcome({ ok: true, structured: WRITTEN, text: "" })).toEqual({ kind: "written", envelope: WRITTEN });
+  expect(writeOutcome({ ok: true, structured: STALE, text: "" })).toEqual({ kind: "refused", words: "S. F.", code: "scene_changed" });
+  expect(writeOutcome({ ok: false, refused: false, finding: "Words." })).toEqual({ kind: "failed", words: "Words." });
+  expect(writeOutcome({ ok: false, refused: true, finding: null })).toEqual({ kind: "failed", words: null });
+  expect(writeOutcome({ ok: true, structured: PREVIEW, text: "" })).toEqual({ kind: "failed", words: null }); // ok but nothing written
 });
 
 function drawer(runner: FakeOperationRunner) {

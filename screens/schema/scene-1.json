@@ -377,11 +377,18 @@
       "type": "object",
       "required": [
         "last",
+        "redo_last",
         "undo",
         "redo"
       ],
       "properties": {
         "last": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "redo_last": {
           "type": [
             "string",
             "null"

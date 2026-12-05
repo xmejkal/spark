@@ -39,16 +39,25 @@ def state(count):
 
 class TheValueTest(unittest.TestCase):
     def test_no_history_counts_nothing_and_says_no_last(self):
-        self.assertEqual(EditHistory().counts("breadboard"), {"last": None, "undo": 0, "redo": 0})
+        self.assertEqual(EditHistory().counts("breadboard"), {"last": None, "redo_last": None, "undo": 0, "redo": 0})
 
     def test_a_kept_edit_is_one_to_undo_and_names_its_words(self):
         history = EditHistory().kept("breadboard", LED, EMPTY, ONE)
         self.assertEqual(history.counts("breadboard"),
-                         {"last": "Last kept: LedRed5mm, pin A, in hole 20b.f, not turned", "undo": 1, "redo": 0})
+                         {"last": "Last kept: LedRed5mm, pin A, in hole 20b.f, not turned", "redo_last": None, "undo": 1, "redo": 0})
 
     def test_last_is_the_words_of_the_newest_row(self):
         history = EditHistory().kept("breadboard", dict(LED, hole="1b.f"), EMPTY, state(1)).kept("breadboard", dict(LED, hole="2b.f"), state(1), state(2))
         self.assertEqual(history.counts("breadboard")["last"], "Last kept: LedRed5mm, pin A, in hole 2b.f, not turned")
+
+    def test_redo_last_names_what_a_redo_brings_back_and_a_new_edit_drops_it(self):
+        history = EditHistory().kept("breadboard", dict(LED, hole="1b.f"), EMPTY, state(1)).kept("breadboard", dict(LED, hole="2b.f"), state(1), state(2))
+        self.assertIsNone(history.counts("breadboard")["redo_last"])
+        _, undone = history.undone("breadboard", state(2))
+        self.assertEqual(undone.counts("breadboard")["redo_last"], "Redo brings back: LedRed5mm, pin A, in hole 2b.f, not turned")
+        _, redone = undone.redone("breadboard", state(1))
+        self.assertIsNone(redone.counts("breadboard")["redo_last"])
+        self.assertIsNone(undone.kept("breadboard", dict(LED, hole="3b.f"), state(1), state(3)).counts("breadboard")["redo_last"])
 
     def test_a_kept_edit_that_changes_nothing_is_no_row(self):
         history = EditHistory().kept("breadboard", LED, ONE, ONE)
@@ -56,7 +65,7 @@ class TheValueTest(unittest.TestCase):
 
     def test_the_stacks_of_two_surfaces_are_apart(self):
         history = EditHistory().kept("breadboard", LED, EMPTY, ONE)
-        self.assertEqual(history.counts("perfboard"), {"last": None, "undo": 0, "redo": 0})
+        self.assertEqual(history.counts("perfboard"), {"last": None, "redo_last": None, "undo": 0, "redo": 0})
 
     def test_the_depth_is_twenty_and_the_oldest_drops(self):
         history = EditHistory()

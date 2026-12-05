@@ -196,3 +196,21 @@ class MovePreview:
         if own and self.edit["clear"]:
             return words.PREVIEW_PUT_BACK
         return mine if own else other
+
+
+class HistoryStepPreview(MovePreview):
+    """Service (P1629): the `data.preview` of a written undo or redo. The marks are MovePreview's; the strip is the step's word and sentence
+    (`strip`, `sentence`), and a part is never "put back": undoing a put-back moves it away from spark's place."""
+
+    def __init__(self, edit, strip, sentence, join_noun="jumper"):
+        super().__init__(edit, True, join_noun)
+        self.strip, self.sentence = strip, sentence
+
+    def _strip(self, nothing):
+        return self.strip
+
+    def _sentence(self, parts, joins, changed):
+        return self.sentence
+
+    def _tag(self, own, mine, other):
+        return mine if own else other
