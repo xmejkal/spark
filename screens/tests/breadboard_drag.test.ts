@@ -176,6 +176,18 @@ describe("a drag on a breadboard", () => {
     await settle();
     expect(runner.calls).toEqual([{ project: "p", surface: "breadboard", join: ["board D3", "TactileButton A"], holes: ["32t.c", "20b.j"] }]);
   });
+  test("a run that could not run tells Claude nothing: the shell's failed label is the App's sentence, never Claude's", async () => {
+    const told: string[] = [];
+    const session = new DragSession<Grab>({
+      mover, snap, runs: new DryRuns({ available: () => true, onChanged: () => {}, run: async () => ({ ok: false, refused: true, finding: null }) }, new Clock0(), 150),
+      base: () => ({}), labels: LABELS, radius: 12, preview: () => {}, told: (w) => told.push(w), render: () => {},
+    });
+    session.down(...at("39b.f"));
+    session.up(...at("41b.f"));
+    await settle();
+    expect(session.words).toBe(LABELS.failed);
+    expect(told).toEqual([]);
+  });
   test("Esc lets go with no run and no word to Claude", async () => {
     const { session, runner, clock, told } = setup();
     session.down(...at("39b.f"));

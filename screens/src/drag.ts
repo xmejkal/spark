@@ -392,12 +392,13 @@ export class DragSession<G> {
       this.d.preview(envelope);
       if (told !== null) this.d.told?.(told);
     } else {
+      const finding = r.ok ? findingWords(r.structured) : r.finding; // only spark's words go to Claude, never the shell's failed label
       this.answered(r);
       const words = this.words;
       this.end(true);
       this.words = words; // the refusal's words stay in the readout
       this.d.render();
-      this.d.told?.(words);
+      if (finding !== null) this.d.told?.(finding);
     }
   }
 
