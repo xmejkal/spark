@@ -305,7 +305,8 @@ describe("the shell's words of the breadboard drag", () => {
     expect(restHint(sheet)).toBe("Drag a pin. Enter.");
   });
   test("a pick's line ends with the enter hint on the last step of a breadboard, nothing picked reads the hint, and an earlier step reads the line as it is", () => {
-    expect(atRest("Picked: R1", "Drag.", "Enter to move the picked part.", true)).toBe("Picked: R1 Enter to move the picked part.");
+    expect(atRest("Picked: R1", "Drag.", "Enter to move the picked part.", true)).toBe("Picked: R1. Enter to move the picked part.");
+    expect(atRest("Picked: R1.", "Drag.", "Enter.", true)).toBe("Picked: R1. Enter.");
     expect(atRest("", "Drag.", "Enter.", true)).toBe("Drag.");
     expect(atRest("Picked: R1", "Drag.", "Enter.", false)).toBe("Picked: R1");
     expect(atRest("", "Drag.", "Enter.", false)).toBe("");
