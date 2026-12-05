@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dragMarks, INK, lift, mouseReach, RING_RED, TEAL } from "../src/drag_view";
+import { dragMarks, INK, lift, mouseReach, oldPlace, RING_RED, TEAL } from "../src/drag_view";
 import { asNode } from "../src/preview_marks";
 import { unsafeIn } from "../src/viewer";
 
@@ -47,4 +47,10 @@ test("P1637: a held part's translate goes in front of its own transform, and a p
 test("P1637: the mouse reaches 12 px: 8.5 units on a board drawn at 1.414 px a unit, and a drop takes the hole within it where half a pitch is 4.8", () => {
   expect(mouseReach(1.4137)).toBeCloseTo(8.49, 1);
   expect(mouseReach(0)).toBe(12);
+});
+
+// P1652: the faint copy at a held part's old place has no caption.
+test("a held part's caption leaves no copy at the old place", () => {
+  const caption = { getAttribute: (name: string) => (name === "class" ? "caption" : null) } as unknown as Element;
+  expect(oldPlace(caption)).toBeNull();
 });

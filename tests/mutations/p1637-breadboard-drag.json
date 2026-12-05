@@ -80,7 +80,13 @@
  {
   "file": "screens/src/screen.ts",
   "name": "P1637: a pick's line has no enter hint after it on a breadboard's last step (breadboard_drag.test, the atRest test)",
-  "find": "[pick, enter].filter((x) => x !== \"\").join(\" \")",
+  "find": "`${pick}${/[.!?]$/.test(pick) ? \"\" : \".\"} ${enter}`",
   "replace": "pick"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1651: a pick's line gets no full stop before the enter hint (breadboard_drag.test, the atRest test)",
+  "find": "/[.!?]$/.test(pick) ? \"\" : \".\"",
+  "replace": "\"\""
  }
 ]

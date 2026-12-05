@@ -118,7 +118,8 @@ class MovePreview:
         if edit["join"]:
             if not any(one["tag"] == words.PREVIEW_MOVED for one in joins):
                 return words.PREVIEW_STAYS[now] % self._join_name(ends)
-            return words.PREVIEW_JOIN_MOVE[now] % (self._join_name(ends), words.names_list(edit["holes"]))
+            where = words.PREVIEW_THROUGH_PAD if edit.get("through") else words.PREVIEW_TO_HOLES[len(edit["holes"]) > 1]
+            return words.PREVIEW_JOIN_MOVE[now] % (self._join_name(ends), where, words.names_list(edit["holes"]))
         moved = next((one for one in parts if one["id"] == edit["part"]), None)
         if moved is None:
             return words.PREVIEW_STAYS[now] % edit["part"]

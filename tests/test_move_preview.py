@@ -204,6 +204,11 @@ class TheStripSentenceTest(unittest.TestCase):
         edit = {"part": None, "pin": None, "hole": None, "join": ["x1", "y"], "holes": ["a", "b"]}
         self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to holes a and b.")
 
+    def test_a_join_moved_to_one_hole_says_hole_and_a_trail_through_one_pad_says_through_pad(self):
+        edit = {"part": None, "pin": None, "hole": None, "join": ["x1", "y"], "holes": ["e9"]}
+        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to hole e9.")
+        self.assertEqual(self.words_of({**edit, "through": "e9"}, parts=(), joins=("holes",), noun="trail"), self.DRY + "The trail x1 to y moves through pad e9.")
+
     def test_a_join_given_with_one_end_is_named_by_both_ends_the_record_gives(self):
         edit = {"part": None, "pin": None, "hole": None, "join": ["x1"], "holes": ["a", "b"]}
         self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to holes a and b.")
