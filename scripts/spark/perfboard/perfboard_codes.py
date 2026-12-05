@@ -17,24 +17,22 @@ PAD_NAME = "%s%d"
 RAIL_HOLE_NAME = "%s%d"
 
 #: The first step: lay the perfboard on the bench. "Board" alone is the dev board, so this says perfboard.
-STEP_ONE = "Lay the perfboard %s (%s) on the bench, front face up: rows a to %s from the top, columns 1 to %d from the left."
+STEP_ONE = "Lay the perfboard %s on the bench, front face up: rows a to %s from the top, columns 1 to %d from the left."
 #: The step of one part: its id and its pads, named as `name_pads` names them ("pads a1 to n1 and a10 to r10").
 PART_STEP = "Put %s on the perfboard, its pins on %s."
-#: The words of a list of pads (P1529): one pad, several, a run of neighbouring pads, and the list's two joiners.
+#: The words of a list of pads (P1529): one pad, several and a run of neighbouring pads; the list joins as `names_list` does.
 PAD_ONE = "pad %s"
 PADS = "pads %s"
 PAD_RUN = "%s to %s"
-LIST_JOIN = ", "
-LIST_LAST = " and "
 #: The fewest pads that make a run in words: "a1 to a3". Two neighbours are "d18 and d19" (a count of pads).
 SHORTEST_RUN = 3
 
 #: The words above the two faces of the picture (P1385): the back face is the board turned over like a page.
 FRONT_FACE = "Front face"
 BACK_FACE = "Back face, turned over"
-#: The step of one trail: the pad and the end it starts at, the pad and the end it meets, and the pads where it turns (` , turning at pads d21`, or nothing for a straight one).
+#: The step of one trail: the pad and the end it starts at, the pad and the end it meets, and the pads where it turns (`, turning at pad d21`, or nothing for a straight one).
 TRAIL_STEP = "Solder a trail on the back face from pad %s (%s) to pad %s (%s)%s."
-TRAIL_TURNS = ", turning at pads %s"
+TRAIL_TURNS = ", turning at %s"
 #: The step of one jumper (P1502): the pad and the end of its first joint, and of its second.
 JUMPER_STEP = "Solder an insulated wire on the back face from the joint at pad %s (%s) to the joint at pad %s (%s)."
 #: What a bare-wire trail adds to its step.

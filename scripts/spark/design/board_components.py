@@ -6,7 +6,7 @@ and where each goes on the first-draft layout.
 import re
 
 from spark.design import loader
-from spark.sourcing import part_facts
+from spark.sourcing import part_facts, part_records
 
 
 # --- MVP ---
@@ -83,8 +83,8 @@ def component_name(part):
 
 
 def record_short_name(part):
-    """What a person calls a part's record on the bench: its `short_name`, else its `name` (P945)."""
-    return part.get("short_name") or part.get("name")
+    """What a person calls a part's record on the bench (P945): `part_records.short_name_of`, the one rule."""
+    return part_records.short_name_of(part)
 
 
 def short_names(part_list):

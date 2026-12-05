@@ -73,6 +73,17 @@ def box_of(scene, holes):
             round(max(ys) - min(ys) + 2 * margin, 1)]
 
 
+def followers(edit, changed):
+    """The rows of `changed["joins"]` that follow `edit` (P1647), the one list that the tell and the strip both count: the joins whose holes moved,
+    less the edited join (found by its ends as a subset, as `_joins` does: the person may give one end) and those with an end on the edited part
+    (their move is the edit's own). A clear of every part and join has none: all of them move."""
+    if edit["clear"] and edit["part"] is None and edit["join"] is None:
+        return []
+    mine = (edit["part"] or "") + " "  # a join end is named "<part id> <pin>" (`join_subject`)
+    return [row for row in changed["joins"] if row["moved"] == "holes" and not row["ends"][0].startswith(mine) and not row["ends"][-1].startswith(mine)
+            and not (edit["join"] and set(edit["join"]) <= set(row["ends"]))]
+
+
 def way_of(points):
     """A way as a list of `[x, y]`, else None."""
     return [list(point) for point in points] if points else None
@@ -105,7 +116,9 @@ class MovePreview:
     def _sentence(self, parts, joins, changed):
         """The sentence for the person: what the person asked for, then the parts that move to fit and the joins that follow, in one clause."""
         now = int(self.written)
-        clauses = self._followers(parts, joins, now)
+        fit, joined, two = self._followers(parts, joins, changed, now)
+        # the parts and the joins are two sentences when the joins hold two counts after a not drawn one: "B moves to fit. 2 jumpers are rewired, and 1 is not drawn."
+        clauses = [". ".join(filter(None, (", and ".join(fit), ", and ".join(joined))))] if two and fit else fit + joined
         return " ".join(part for part in (self._own(parts, joins, changed, now), ", and ".join(clauses) + "." if clauses else "") if part)
 
     def _own(self, parts, joins, changed, now):
@@ -130,17 +143,23 @@ class MovePreview:
         turned = words.PREVIEW_TURNED % edit["turn"] if moved["turned"] else ""  # the part's own turn changed, whatever it ends at
         return words.PREVIEW_PART_MOVE[now] % (words.PREVIEW_PIN % (edit["part"], edit["pin"]) if edit["pin"] else edit["part"], edit["hole"], turned)
 
-    def _followers(self, parts, joins, now):
-        """The clauses of what moves to fit and of the joins that follow: a put-back's parts move to fit `also`."""
+    def _followers(self, parts, joins, changed, now):
+        """(the clauses of what moves to fit, the clauses of the joins, whether they are two sentences): the joins that follow (`followers`, the tell's count)
+        are rewired, the joins the picture does not draw are not drawn (every one) and the joins re-routed follow; a put-back's parts move to fit `also`."""
         fit = [one["id"] for one in parts if one["tag"] == words.PREVIEW_REPLANNED]
         templates = words.PREVIEW_FIT_ALSO if self.edit["clear"] else words.PREVIEW_FIT
-        clauses = [templates[now][len(fit) > 1] % words.names_list(fit)] if fit else []
+        clauses, joined = [templates[now][len(fit) > 1] % words.names_list(fit)] if fit else [], []
         # a clear of everything puts every join back, so none is "rewired"; a clear of one part leaves the others to follow it
-        for tag in (words.PREVIEW_REWIRED, words.PREVIEW_REROUTED):
-            count = sum(1 for one in joins if one["tag"] == tag)
-            if count:
-                clauses.append(words.PREVIEW_JOINS[now][count > 1] % (count, self.join_noun, tag))
-        return clauses
+        follow = followers(self.edit, changed)
+        for tag in (words.PREVIEW_REWIRED, words.PREVIEW_NOT_DRAWN, words.PREVIEW_REROUTED):
+            # a jumper not drawn is counted wherever it is, the joins on the moved part too (P1598); a rewired one only if it follows
+            count = sum(1 for one, row in zip(joins, changed["joins"]) if one["tag"] == tag and (tag != words.PREVIEW_REWIRED or row in follow))
+            if count and tag == words.PREVIEW_NOT_DRAWN and joined:  # after another count the noun is said once: "2 jumpers are rewired, and 1 is not drawn"
+                joined.append(words.PREVIEW_COUNT_ONLY[now][count > 1] % (count, tag))
+            elif count:
+                joined.append(words.PREVIEW_JOINS[now][count > 1] % (count, self.join_noun, tag))
+        two = len(joined) > 1 and any(words.PREVIEW_NOT_DRAWN in one for one in joined)
+        return clauses, joined, two
 
     def _join_name(self, ends):
         """`The jumper x to y` by its two ends, `The jumper at x` by the one the person gave."""
@@ -166,6 +185,8 @@ class MovePreview:
             own = bool(self.edit["join"]) and set(self.edit["join"]) <= set(row["ends"])
             own = own or self.edit["clear"] and self.edit["part"] is None and self.edit["join"] is None
             rewired = words.PREVIEW_REWIRED if row["moved"] == "holes" else words.PREVIEW_REROUTED
+            if rewired == words.PREVIEW_REWIRED and not ways[1].get(row["step"], True):  # a key with no points; a surface with no ways of its own has no key
+                rewired = words.PREVIEW_NOT_DRAWN
             out.append({"step": row["step"], "tag": self._tag(own, words.PREVIEW_MOVED, rewired),
                         "way_before": way_of(ways[0].get(old["step"])) if old else None, "way_after": way_of(ways[1].get(row["step"]))})
         return out

@@ -141,17 +141,17 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(data["holes"][0], {"name": "a1", "group": "a1", "at": [20.976, 21.732], "taken_by": {"part": "board"}})
 
     def test_the_surface_is_the_one_with_its_record_and_each_part_has_its_step_after_the_perfboard_s(self):
-        self.assertEqual(self.data["surface"], {"id": "perfboard", "kind": "perfboard", "record": RECORD_ID})
+        self.assertEqual(self.data["surface"], {"id": "perfboard", "kind": "perfboard", "record": RECORD_ID, "title": "ProtoBoard Pro (100x75mm)"})
         steps = self.data["steps"]
         self.assertEqual([step["number"] for step in steps], list(range(1, 11)))
         self.assertEqual(steps[0]["words"], (
-            "Lay the perfboard ProtoBoard Pro - Double Sided (100x75mm) (dfrobot-fit0193) on the bench, front face up: "
+            "Lay the perfboard ProtoBoard Pro (100x75mm) on the bench, front face up: "
             "rows a to z from the top, columns 1 to 36 from the left."))
         self.assertEqual(steps[2]["words"], "Put TactileButton on the perfboard, its pins on pads a12, c12, a15 and c15.")
         self.assertEqual([(part["id"], part["step"], {pin["step"] for pin in part["pins"]}) for part in self.data["parts"]],
                          [("board", 2, {2}), ("TactileButton", 3, {3}), ("LedRed5mm", 4, {4}), ("R1", 5, {5})])
         self.assertEqual(steps[5]["words"], "Solder a trail on the back face from pad c12 (TactileButton B) to pad o10 (board GND), "
-                                            "turning at pads o12. Lay a tinned wire under it.")
+                                            "turning at pad o12. Lay a tinned wire under it.")
 
     def test_a_trail_lists_the_tight_pads_it_makes_and_its_step_names_each(self):
         joins = {join["step"]: join for join in self.data["joins"]}
@@ -159,15 +159,14 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(joins[8]["tight"], [{"hole": "d11", "beside_hole": "d12"}])
         self.assertEqual(joins[10]["tight"], [{"hole": "d14", "beside_hole": "d15"}])
         steps = {step["number"]: step["words"] for step in self.data["steps"]}
-        self.assertTrue(steps[8].endswith(" Pad d11 sits next to the board GND trail at d12: solder it small and check for a bridge."))
-        self.assertTrue(steps[10].endswith(" Pad d14 sits next to the TactileButton B trail at d15: solder it small and check for a bridge."))
+        self.assertTrue(steps[8].endswith(" Pad d11 sits next to the GND trail at d12: solder it small and check for a bridge."))
+        self.assertTrue(steps[10].endswith(" Pad d14 sits next to the GND trail at d15: solder it small and check for a bridge."))
         self.assertNotIn("sits next to", steps[6] + steps[7] + steps[9])
 
     def test_a_trail_under_a_part_says_so_by_the_part_s_id_and_one_that_runs_under_none_says_nothing(self):
         steps = {step["number"]: step["words"] for step in self.data["steps"]}
-        self.assertIn(" Lay a tinned wire under it. It runs under LedRed5mm.", steps[7])
-        self.assertIn(" Lay a tinned wire under it. It runs under board, TactileButton and LedRed5mm. Pad d14", steps[10])
-        self.assertNotIn("It runs under", steps[6] + steps[8])
+        self.assertIn(" Lay a tinned wire under it. It runs under TactileButton and LedRed5mm. Pad d14", steps[10])  # P1563: not under board, its own end
+        self.assertNotIn("It runs under", steps[6] + steps[7] + steps[8] + steps[9])  # step 7 only leaves the LED's own pin (P1563)
 
     def test_the_scene_meets_the_schema_and_lists_the_other_surface(self):
         self.assertEqual(schema_errors(self.data, surface_kind.SCENE_SCHEMA), [])
@@ -207,7 +206,7 @@ class TheShowTest(unittest.TestCase):
         project = project_with_a_perfboard({"perfboard-2": SurfaceEdits("perfboard", RECORD_ID, ())})
         code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard-2", "--json"])
         data = json.loads(out)["data"]
-        self.assertEqual((code, data["surface"]), (0, {"id": "perfboard-2", "kind": "perfboard", "record": RECORD_ID}))
+        self.assertEqual((code, data["surface"]), (0, {"id": "perfboard-2", "kind": "perfboard", "record": RECORD_ID, "title": "ProtoBoard Pro (100x75mm)"}))
         self.assertEqual(data["surfaces"], ["breadboard"])
 
 
@@ -471,6 +470,18 @@ def plan_with(*edits):
     project, kind = project_with_a_perfboard(), PerfboardSurfaceKind()
     read = kind.read(project, SurfaceRef("perfboard", "perfboard", RECORD_ID))
     return kind, kind.plan(project, read, LayoutEdits({"perfboard": SurfaceEdits("perfboard", RECORD_ID, edits)}))
+
+
+class TheTrailsOfAPlanTest(unittest.TestCase):
+    def test_a_trail_runs_under_no_part_it_starts_or_ends_at_and_carries_the_board_pin_of_its_point(self):
+        """P1563: `under` leaves out the parts that hold an end pad of the trail, and `net` is the board pin of its point, None with no board end."""
+        _, plan = plan_with()
+        joins = plan.layout.joins
+        parts = {part.id: set(part.holes.values()) for part in plan.layout.parts}
+        for join in joins:
+            self.assertFalse([one for one in join.under if {join.holes[0], join.holes[-1]} & parts[one]], join)
+        self.assertEqual([(join.step, join.net, join.under) for join in joins],
+                         [(6, "GND", ()), (7, "GND", ()), (8, "D3", ()), (9, None, ()), (10, "A5", ("TactileButton", "LedRed5mm"))])
 
 
 class TheKeptEditsTest(unittest.TestCase):
