@@ -35,7 +35,7 @@ from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
 #: The one fix of a bad mix of the arguments (the core's bad_argument): its three forms. A join has one or two ends.
-MIX_FIX = ("move a part with --part, --pin, --hole and --turn, move a join with --join (one or two ends) and --holes, or put one back "
+MIX_FIX = ("move a part with --part, --pin, --hole and --turn, move a join with --join (one or two ends) and --holes (on a perfboard --through PAD), or put one back "
            "with --clear (with --part or --join for one, and with neither for every part and join)")
 JOIN_ENDS = (1, 2)
 #: What a row of `changed.joins` says `moved`: its holes, or its way alone (the holes the same, the route another, P1573).
@@ -155,7 +155,7 @@ def argv_of(project, edit, chosen=None):
     if edit["clear"]:
         return argv + ["--clear"] + (["--part", edit["part"]] if edit["part"] else []) + (["--join", *edit["join"]] if edit["join"] else [])
     if edit["join"]:
-        return argv + ["--join", *edit["join"], "--holes", *edit["holes"]]
+        return argv + ["--join", *edit["join"]] + (["--through", edit["through"]] if edit.get("through") else ["--holes", *edit["holes"]])
     return argv + ["--part", edit["part"], "--pin", edit["pin"], "--hole", edit["hole"], "--turn", str(edit["turn"])]
 
 
@@ -226,14 +226,15 @@ class EditLayout(Operation):
     """
 
     name = "edit-layout"
-    summary = ("move or turn one part, or move one join to two other holes, on the project's breadboard or a perfboard, "
+    summary = ("move or turn one part, or move one join to two other holes (a perfboard's solder trail through one pad), on the project's breadboard or a perfboard, "
                "or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is "
                "the exact write (P1237)")
     details = """A part move needs --part, --pin and --hole, and --turn (default: the turn the part has now, after any
 kept edit; --turn 0 turns it to 0). A join move needs --join, the one or two ends
 the scene's join names (board D3 and TactileButton A), and --holes, its two holes, one in each group the join joins (on a breadboard a join is a jumper, and a group is a row): the rest is
 routed round them. --clear --part or --clear --join puts one back in spark's place, and --clear alone every part and join of the
-surface. A perfboard keeps no join edit yet: it refuses one by join_edit_not_kept. Run with --dry-run first: it reads only, and its next is
+surface. On a perfboard a join is a solder trail: --join names its two ends and --through PAD the one pad it runs through (no --holes), and the rest is routed round it.
+One point takes one edit: a second on the same point is join_not_in_plan. Run with --dry-run first: it reads only, and its next is
 the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record, with a history row that layout.py undo puts back; the next
 build draws the sheet from it (a perfboard has no sheet: show-layout is all that draws it). After a write, its next is layout.py show
 (the picture is current now) and then, on a breadboard, that build.
@@ -254,6 +255,8 @@ layout.py show."""
                           nargs="+", metavar="END"),
                  Argument(("--holes",), "holes", str, "the two holes that --join is held in, one in each group it joins (20b.j 32t.c)",
                           nargs="+", metavar="HOLE"),
+                 Argument(("--through",), "through", str, "a perfboard's join is a solder trail: the one pad --join runs through (k12), instead of --holes",
+                          metavar="PAD"),
                  Argument(("--clear",), "clear", bool, "put --part or --join, or every part and join, back in spark's place"),
                  Argument(("--dry-run",), "dry_run", bool, "check the edit and write nothing; its next is the write"),
                  Argument(("--svg",), "svg", bool, "add the picture of the surface after the edit (of the plan as it stands, when the place check refuses the edit) to data.scene, with its view_box"),
@@ -270,17 +273,22 @@ layout.py show."""
         return (READS,) if values.get("dry_run") else (READS, WRITES)
 
     def run(self, *, outside, **values):
-        edit = {key: values.get(key) for key in ("surface", "part", "pin", "hole", "turn", "clear", "join", "holes")}
+        edit = {key: values.get(key) for key in ("surface", "part", "pin", "hole", "turn", "clear", "join", "holes", "through")}
         edit["surface"] = edit["surface"] or kind_for_module.DEFAULT_SURFACE
         project, dry_run, clear = values.get("project", Path(".")), values.get("dry_run"), edit["clear"]
         view = View(edit["surface"], svg=bool(values.get("svg")))
         self._refuse_a_bad_mix(edit)
+        if edit["through"]:
+            edit["holes"] = [edit["through"]]  # the record keeps the pad as the join edit's one hole (P1552)
         subject = join_subject(edit["join"]) if edit["join"] else edit["part"]
         try:
             edits = read_edits(project)
             ref = kind_for_module.surface_of(edits, edit["surface"])
             chosen = kind_for_module.chosen_settings(values)
             kind = kind_for_module.kind_with(self.kind_for(ref.kind), chosen, edit["surface"])
+            if edit["join"] and edit["holes"] and not edit["through"] and not clear and kind.join_noun == "trail":
+                raise SparkError("a %s is held through one pad: --holes is a breadboard's", kind.join_noun, code=words.THROUGH_ONE_PAD,
+                                 status=PROBLEMS, fix=words.THROUGH_ONE_PAD.fix)
             read = kind.read(project, ref)
             before = plan_and_scene(kind, project, read, edits, view)
             if edit["turn"] is None:
@@ -303,17 +311,17 @@ layout.py show."""
         --hole), a join move (--join of one or two ends, --holes) or --clear, alone or with --part or --join."""
         part_args = [edit[key] for key in ("part", "pin", "hole")]
         if edit["clear"]:
-            if edit["pin"] or edit["hole"] or edit["holes"]:
-                raise SparkError("--clear takes no --pin, --hole or --holes", code=BAD_ARGUMENT, fix=MIX_FIX)
+            if edit["pin"] or edit["hole"] or edit["holes"] or edit["through"]:
+                raise SparkError("--clear takes no --pin, --hole, --holes or --through", code=BAD_ARGUMENT, fix=MIX_FIX)
             if edit["part"] and edit["join"]:
                 raise SparkError("--clear takes --part or --join, not both", code=BAD_ARGUMENT, fix=MIX_FIX)
         elif edit["join"]:
             if any(part_args) or edit["turn"]:
                 raise SparkError("a join move takes --join and --holes, no --part, --pin, --hole or --turn", code=BAD_ARGUMENT, fix=MIX_FIX)
-            if not edit["holes"]:
-                raise SparkError("a join move needs --holes", code=BAD_ARGUMENT, fix=MIX_FIX)
-        elif edit["holes"] or not all(part_args):
-            raise SparkError("a move needs --part, --pin and --hole, or --join and --holes", code=BAD_ARGUMENT, fix=MIX_FIX)
+            if bool(edit["holes"]) == bool(edit["through"]):
+                raise SparkError("a join move needs --holes or --through, one of them", code=BAD_ARGUMENT, fix=MIX_FIX)
+        elif edit["holes"] or edit["through"] or not all(part_args):
+            raise SparkError("a move needs --part, --pin and --hole, or --join and --holes or --through", code=BAD_ARGUMENT, fix=MIX_FIX)
         if edit["join"] and len(edit["join"]) not in JOIN_ENDS:
             raise SparkError("--join takes one or two ends, not %d", len(edit["join"]), code=BAD_ARGUMENT, fix=MIX_FIX)
 

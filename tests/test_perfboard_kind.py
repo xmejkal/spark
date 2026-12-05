@@ -34,7 +34,7 @@ from spark.core.errors import SparkError  # noqa: E402
 from spark.layout.edit_layout import EditLayout, save, why_not_standing  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.layout.kind_for import SURFACE_KINDS, surface_of  # noqa: E402
-from spark.layout.layout_edits import JoinEdit, LayoutEdits, PartEdit, SurfaceEdits  # noqa: E402
+from spark.layout.layout_edits import JoinEdit, LayoutEdits, PartEdit, SurfaceEdits, scene_join_edits  # noqa: E402
 from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.layout.layout_codes import HOLE_TAKEN, LayoutError  # noqa: E402
@@ -657,25 +657,46 @@ class TheKindTest(unittest.TestCase):
 
 
 class TheJoinEditOnAPerfboardTest(unittest.TestCase):
-    """P1237 L4 (R-1): no perfboard plan keeps a join edit yet, so each is refused as `join_edit_not_kept`, never dropped in silence, and
-    the plan is the one it was."""
-    JOIN = JoinEdit(("board D3", "TactileButton A"), ("a1", "a2"))
+    """P1552: a perfboard plan keeps a join edit, a trail through one pad, or refuses it by a code in a note; a refused one leaves the plan as it was."""
+    JOIN = JoinEdit(("board D3", "TactileButton A"), ("e11",))
+    SUBJECT = "board D3 to TactileButton A"
 
-    def test_a_join_edit_is_a_note_a_refused_edit_and_not_kept_in_the_plan(self):
-        project = project_with_a_perfboard({"perfboard": SurfaceEdits("perfboard", RECORD_ID, (), (self.JOIN,))})
-        code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
-        envelope = json.loads(out)
-        notes = [note for note in envelope["notes"] if note["subject"] == "board D3 to TactileButton A"]
-        self.assertEqual([(note["code"]) for note in notes], ["join_edit_not_kept"])
-        self.assertIn("spark lays every join of a perfboard itself", notes[0]["sentence"])
-        plain = json.loads(run_cli(["show", "--project", str(project_with_a_perfboard()), "--surface", "perfboard", "--json"])[1])
-        self.assertEqual((envelope["data"]["parts"], envelope["data"]["joins"]), (plain["data"]["parts"], plain["data"]["joins"]))
+    def show(self, *joins):
+        project = project_with_a_perfboard({"perfboard": SurfaceEdits("perfboard", RECORD_ID, (), joins)})
+        return json.loads(run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])[1])
+
+    def test_a_join_edit_is_kept_through_its_pad_and_the_other_connections_are_joined(self):
+        plain, shown = self.show(), self.show(self.JOIN)
+        self.assertEqual(shown["data"]["join_edits"], [{"ends": list(self.JOIN.ends), "holes": ["e11"], "kept": True}])
+        self.assertEqual([note for note in shown.get("notes", []) if note["subject"] == self.SUBJECT], [])
+        held = next(join for join in shown["data"]["joins"] if set(join["ends"]) == set(self.JOIN.ends))
+        self.assertIn("e11", held["holes"])
+        self.assertEqual(len(shown["data"]["joins"]), len(plain["data"]["joins"]))
+        self.assertEqual(shown["problems"], [])  # the same-pins check passes
+
+    def test_a_bad_pad_is_a_note_by_its_code_and_first_fit_lays_the_trail_as_it_was(self):
+        plain = self.show()
+        for pad, code in ((("a12",), "hole_taken"), (("a1", "a2"), "through_one_pad")):
+            with self.subTest(pad):
+                shown = self.show(JoinEdit(self.JOIN.ends, pad))
+                notes = [note for note in shown["notes"] if note["subject"] == self.SUBJECT]
+                self.assertEqual([note["code"] for note in notes], [code])
+                self.assertEqual(shown["data"]["join_edits"][0]["kept"], False)
+                self.assertEqual((shown["data"]["parts"], shown["data"]["joins"]), (plain["data"]["parts"], plain["data"]["joins"]))
 
     def test_the_refusal_is_by_the_join_s_subject_next_to_a_part_edit_s(self):
         kind, plan = plan_with()
-        plan = plan._replace(joins=(self.JOIN,), edits=(PartEdit("R1", "1", "a1", 0),), refused={})
-        self.assertEqual(sorted(kind.refused_edits(plan)), ["board D3 to TactileButton A"])
-        self.assertEqual(kind.refused_edits(plan)["board D3 to TactileButton A"].code, "join_edit_not_kept")
+        plan = plan._replace(joins=(self.JOIN,), edits=(PartEdit("R1", "1", "a1", 0),), refused={self.SUBJECT: NotHereResult(HOLE_TAKEN, {"hole": "e11", "by": "x"})})
+        self.assertEqual(sorted(kind.refused_edits(plan)), [self.SUBJECT])
+        self.assertEqual(kind.refused_edits(plan)[self.SUBJECT].code, "hole_taken")
+
+    def test_a_stopped_plan_never_runs_the_router_so_a_join_edit_has_no_refusal_of_its_own_and_is_not_kept(self):
+        stopped = LayoutError("no room", "part_does_not_fit", "R1")
+        plan = PerfboardPlan(None, (), None, stopped, None, joins=(self.JOIN,))
+        kind = PerfboardSurfaceKind()
+        self.assertEqual(kind.refused_edits(plan), {})
+        self.assertEqual([found.code for found in kind.findings(plan)], ["part_does_not_fit"])
+        self.assertEqual(scene_join_edits(plan.joins, plan.refused, plan.stopped), [{"ends": list(self.JOIN.ends), "holes": ["e11"], "kept": None}])
 
     def test_a_stopped_plan_with_a_join_edit_keeps_the_part_fix_and_never_reads_the_join_as_a_part(self):
         stopped = LayoutError("no room", "part_does_not_fit", "R1")
