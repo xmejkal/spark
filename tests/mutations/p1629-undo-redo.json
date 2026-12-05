@@ -1,0 +1,80 @@
+[
+ {
+  "file": "scripts/spark/layout/undo_redo.py",
+  "name": "P1629: a stale seen undoes anyway (test_undo_layout_edit, the stale-seen test)",
+  "find": "            if stale:\n                return stale  # before the history",
+  "replace": "            if False:\n                return stale  # before the history"
+ },
+ {
+  "file": "scripts/spark/layout/undo_redo.py",
+  "name": "P1629: the guard comes after the history step, so a stale view on an empty history says nothing to undo (test_undo_layout_edit, the stale-on-empty test)",
+  "find": "            if stale:\n                return stale  # before the history is looked at: a stale view is told it is stale, not that there is nothing\n            moved = getattr(edits.history, self.direction)(surface, edits.state_of(surface))\n            if moved is None:\n                return self._nothing(edits, surface)",
+  "replace": "            moved = getattr(edits.history, self.direction)(surface, edits.state_of(surface))\n            if moved is None:\n                return self._nothing(edits, surface)\n            if stale:\n                return stale"
+ },
+ {
+  "file": "scripts/spark/layout/layout_edits.py",
+  "name": "P1629: redo_last names the undo side's newest row (test_edit_history, the redo_last test)",
+  "find": "label_words(future[-1][\"label\"])) if future else None",
+  "replace": "label_words(past[-1][\"label\"])) if future else None"
+ },
+ {
+  "file": "scripts/spark/layout/layout_edits.py",
+  "name": "P1629: redo_last is given with no redo row (test_edit_history, the no-history test)",
+  "find": "label_words(future[-1][\"label\"])) if future else None",
+  "replace": "label_words(future[-1][\"label\"])) if past else None"
+ },
+ {
+  "file": "scripts/spark/layout/scene_fingerprint.py",
+  "name": "P1629: a written step's fingerprint is shown over a finding (test_undo_layout_edit, the finding test)",
+  "find": "return SceneFingerprint.unless_finding(SceneFingerprint.of(project, kind, surface, view, chosen, record_text), findings)",
+  "replace": "return SceneFingerprint.of(project, kind, surface, view, chosen, record_text)"
+ },
+ {
+  "file": "scripts/spark/layout/scene_fingerprint.py",
+  "name": "P1629: the record text does not stand for the file (test_undo_layout_edit, the record-text test)",
+  "find": "if record_text is not None:",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1629: a kept edit answers no fingerprint, so an Undo after a Keep is refused (test_undo_layout_edit, the keep-then-undo test)",
+  "find": "kept.text(), kind.findings(after[0]))  # noqa: E731",
+  "replace": "kept.text(), [object()])  # noqa: E731"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1629: an undone put-back is tagged put back (test_undo_layout_edit, the undone-clear tag test)",
+  "find": "    def _tag(self, own, mine, other):\n        return mine if own else other\n",
+  "replace": "    def _tag(self, own, mine, other):\n        return super()._tag(own, mine, other)\n"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1629: undo is not drawn by the App, so the server sets no svg (test_mcp_server, the svg test)",
+  "find": "\"undo-layout-edit\": APP_URI, \"redo-layout-edit\": APP_URI}",
+  "replace": "\"redo-layout-edit\": APP_URI}"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1629: a refused undo is told as drawn (test_mcp_server, the refused-undo test)",
+  "find": "name not in PREVIEW_TOOLS + APP_WRITES)",
+  "replace": "name not in PREVIEW_TOOLS + PREVIEWED)"
+ },
+ {
+  "file": "screens/src/history_line.ts",
+  "name": "P1629: Undo runs with nothing to undo (history_step.test, the blocked test)",
+  "find": "return count === 0 ? \"none\"",
+  "replace": "return count < 0 ? \"none\""
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1629: a refused step does not re-read the board (history_step.test, the refusal test)",
+  "find": "      const ran = await runner.run(\"show-layout\", board);",
+  "replace": "      const ran = { ok: true as const, structured: { status: \"problems\" } as never, text: \"\" };"
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1629: a failed step re-reads the board (history_step.test, the failed test)",
+  "find": "if (outcome.kind !== \"refused\") return; // nothing ran",
+  "replace": "if (false) return; // nothing ran"
+ }
+]
