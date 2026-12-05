@@ -1,0 +1,12 @@
+[
+ {"file": "scripts/spark/perfboard/kept_trails.py", "name": "T1 P1552: a join edit matches a point by the whole set of its ends (test_kept_trails.TheHeldTrailTest)", "find": "return len(edit.ends) == 2 and set(edit.ends) <= set(point.ends)", "replace": "return set(edit.ends) == set(point.ends)"},
+ {"file": "scripts/spark/perfboard/kept_trails.py", "name": "T2 P1552: the pad's free check is dropped (test_kept_trails.TheHeldTrailTest, test_edit_layout.ATrailThroughAPadTest)", "find": "if not ledger.is_free(pad):", "replace": "if False:"},
+ {"file": "scripts/spark/perfboard/kept_trails.py", "name": "T3 P1552: the lattice check of the pad is dropped (test_kept_trails.TheHeldTrailTest)", "find": "if surface.pin_hole_at(pad.cell) is None:", "replace": "if False:"},
+ {"file": "scripts/spark/perfboard/kept_trails.py", "name": "T4 P1552: leg 1's pads are not taken before leg 2 (test_kept_trails.TheHeldTrailTest, TheRestTest)", "find": "run.taken.add(surface.cells[cell].name)", "replace": "pass"},
+ {"file": "scripts/spark/perfboard/kept_trails.py", "name": "T5 P1552: a point of three ends or more leaves no rest (test_kept_trails.TheRestTest)", "find": "if len(point.ends) < 3:", "replace": "if True:"},
+ {"file": "scripts/spark/layout/layout_edits.py", "name": "T6 P1552: the join router drops the rest of a held point (test_layout_edits.TheJoinRouterTest)", "find": "left.append(self.rules.rest(wanted[index], found))", "replace": "pass"},
+ {"file": "scripts/spark/perfboard/perfboard_kind.py", "name": "T7 P1552: the perfboard's refusals leave out the router's (test_edit_layout.ATrailThroughAPadTest)", "find": "**(router.refused if router else {})}", "replace": "}"},
+ {"file": "scripts/spark/layout/edit_layout.py", "name": "T8 P1552: --through is not the join edit's one hole (test_edit_layout.ATrailThroughAPadTest)", "find": "edit[\"holes\"] = [edit[\"through\"]]", "replace": "pass"},
+ {"file": "scripts/spark/layout/edit_layout.py", "name": "T9 P1552: the dry run's next leaves out --through (test_edit_layout.ATrailThroughAPadTest)", "find": "([\"--through\", edit[\"through\"]] if edit.get(\"through\") else [\"--holes\", *edit[\"holes\"]])", "replace": "[\"--holes\", *edit[\"holes\"]]"},
+ {"file": "scripts/spark/perfboard/svg_perfboard.py", "name": "T10 P1552: a trail's group holds no data-ends (test_svg_perfboard.TheTrailsTest)", "find": "DATA_ENDS: join_subject(join.ends), ", "replace": ""}
+]
