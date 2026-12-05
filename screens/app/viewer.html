@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G5u1RUJdQEYurifblba/VgVv9JREfHosmd90/dLUV6Y='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1NYufKVp8C0ye9FqO7L1EWe2k9qxEgpDbqNBmi0bhkw='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -724,6 +724,7 @@ class DryRuns {
   timer = null;
   busy = false;
   epoch = 0;
+  token = 0;
   constructor(runner, clock = realClock, pause = 150) {
     this.runner = runner;
     this.clock = clock;
@@ -765,8 +766,11 @@ class DryRuns {
     const { key, values, done } = this.waiting;
     this.waiting = null;
     this.busy = true;
+    const token = this.token;
     const epoch = this.epoch;
     this.result(key, values).then((r) => {
+      if (token !== this.token)
+        return;
       this.busy = false;
       if (epoch === this.epoch)
         done(r);
@@ -781,8 +785,13 @@ class DryRuns {
     this.waiting = null;
     this.epoch++;
   }
+  supersede() {
+    this.drop();
+  }
   cancel() {
     this.drop();
+    this.busy = false;
+    this.token++;
   }
 }
 var trailLine = (words, ...labels) => [`${words}.`, ...labels].join(" ");
@@ -877,7 +886,7 @@ class DragSession {
   over(pad) {
     if (pad?.name === this.pad?.name)
       return;
-    this.d.runs.cancel();
+    this.d.runs.supersede();
     this.clearOver();
     this.pad = pad;
     if (pad !== null && this.isOwn(pad))

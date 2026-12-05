@@ -82,7 +82,8 @@ export class DryRuns {
   private waiting: { key: string; values: Record<string, unknown>; done: (r: RunResult) => void } | null = null;
   private timer: unknown = null;
   private busy = false;
-  private epoch = 0;
+  private epoch = 0; // an answer is told only while its ask is the latest
+  private token = 0; // the run out now; a cancel makes it old
 
   constructor(private runner: OperationRunner, private clock: Clock = realClock, private pause = 150) {}
 
@@ -125,8 +126,10 @@ export class DryRuns {
     const { key, values, done } = this.waiting;
     this.waiting = null;
     this.busy = true;
+    const token = this.token;
     const epoch = this.epoch;
     void this.result(key, values).then((r) => {
+      if (token !== this.token) return; // a cancel came first: this run is no longer the one out, and it frees nothing
       this.busy = false;
       if (epoch === this.epoch) done(r);
       if (this.timer === null) this.pump();
@@ -140,8 +143,16 @@ export class DryRuns {
     this.epoch++;
   }
 
+  // The asker moved to another pad: the waiting run and any answer to come are dropped, but the run out keeps its place (one at a time).
+  supersede(): void {
+    this.drop();
+  }
+
+  // The drag ended: as `supersede`, and the run out is no longer the one out, so a run that never settles blocks no later pad.
   cancel(): void {
     this.drop();
+    this.busy = false;
+    this.token++;
   }
 }
 
@@ -267,7 +278,7 @@ export class DragSession<G> {
 
   private over(pad: Pad | null): void {
     if (pad?.name === this.pad?.name) return;
-    this.d.runs.cancel();
+    this.d.runs.supersede();
     this.clearOver();
     this.pad = pad;
     if (pad !== null && this.isOwn(pad)) this.words = this.holdWords(); // no check runs on its own pad: the readout keeps the grab line

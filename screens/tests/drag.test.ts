@@ -400,9 +400,9 @@ describe("a keyboard drag", () => {
 });
 
 describe("no dry run stays waiting (P1649)", () => {
-  // A mouse drag is refused and dropped while its run is out, then a keyboard drag walks pads while the earlier answer arrives late.
-  for (const lateAt of [0, 1, 2, 3, 4]) {
-    test(`every pad the keyboard reaches gets its answer, the earlier answer arriving after ${lateAt} arrows`, async () => {
+  // A mouse drag is refused and dropped while its run is out, then a keyboard drag walks pads while the earlier answer arrives late, or never.
+  for (const lateAt of [0, 1, 2, 3, 4, "never"]) {
+    test(`every pad the keyboard reaches gets its answer, the earlier answer arriving: ${lateAt}`, async () => {
       const { session, runner, clock } = setup((pad) => (pad === "e9" ? null : ok(`Through ${pad}.`)));
       const key = (k: string) => session.key({ key: k });
       pick(session);
@@ -420,41 +420,73 @@ describe("no dry run stays waiting (P1649)", () => {
         clock.tick();
         if (i + 1 === lateAt) late();
         await settle();
-        if (i + 1 >= lateAt) {
-          const own = mover.own(session.grab!).includes(session.pad!.name);
-          expect(session.verdict).toBe(own ? null : "ok");
-          expect(session.words).not.toContain("checking");
-        }
+        const own = mover.own(session.grab!).includes(session.pad!.name);
+        expect(session.verdict).toBe(own ? null : "ok"); // answered at once, whether the old run has settled or not
+        expect(session.words).not.toContain("checking");
       }
     });
   }
+
+  test("a run that never settles, then a cancel: the next pad is still heard and answered", async () => {
+    const runner = new ScriptedRunner((pad) => (pad === "a" ? null : ok(`Through ${pad}.`)));
+    const clock = new FakeClock();
+    const runs = new DryRuns(runner, clock, 150);
+    const heard: string[] = [];
+    runs.ask("a", { through: "a" }, () => heard.push("a"));
+    clock.tick(); // the run of "a" is out and never settles
+    runs.cancel();
+    runs.ask("b", { through: "b" }, () => heard.push("b"));
+    clock.tick();
+    await settle();
+    expect(heard).toEqual(["b"]);
+    runner.held[0].settle(ok("late")); // the old run, long after: it tells nobody and frees nothing
+    await settle();
+    expect(heard).toEqual(["b"]);
+  });
+
+  test("an old run that settles after a cancel frees nothing: the newer run out keeps its place", async () => {
+    const runner = new ScriptedRunner(() => null);
+    const clock = new FakeClock();
+    const runs = new DryRuns(runner, clock, 150);
+    runs.ask("a", { through: "a" }, () => {});
+    clock.tick();
+    runs.cancel();
+    runs.ask("b", { through: "b" }, () => {});
+    clock.tick(); // b is out
+    runner.held[0].settle(ok("late")); // a, long after
+    await settle();
+    runs.ask("c", { through: "c" }, () => {});
+    clock.tick();
+    await settle();
+    expect(runner.calls.map((v) => v.through)).toEqual(["a", "b"]); // c waits for b
+    runner.held[1].settle(ok("b"));
+    await settle();
+    expect(runner.calls.map((v) => v.through)).toEqual(["a", "b", "c"]);
+  });
 });
 
 describe("a run that throws leaves nothing waiting (P1649)", () => {
-  for (const how of ["runner"]) {
-    test(`a ${how} that throws at once does not stop the next pad's run`, async () => {
-      const runner = new ScriptedRunner((pad) => ok(`Through ${pad}.`));
-      const run = runner.run.bind(runner);
-      let bad = true;
-      runner.run = (op, values) => {
-        if (bad && how === "runner") {
-          bad = false;
-          throw new Error("the chat is gone");
-        }
-        return run(op, values);
-      };
-      const clock = new FakeClock();
-      const runs = new DryRuns(runner, clock, 150);
-      const heard: string[] = [];
-      runs.ask("a", { through: "a" }, () => {
-        heard.push("a");
-      });
-      clock.tick();
-      await settle();
-      runs.ask("b", { through: "b" }, () => heard.push("b"));
-      clock.tick();
-      await settle();
-      expect(heard.at(-1)).toBe("b");
-    });
-  }
+  // A guard only: both real runners are async, so a throw at once is not a shipped path.
+  test("a runner that throws at once does not stop the next pad's run", async () => {
+    const runner = new ScriptedRunner((pad) => ok(`Through ${pad}.`));
+    const run = runner.run.bind(runner);
+    let bad = true;
+    runner.run = (op, values) => {
+      if (bad) {
+        bad = false;
+        throw new Error("the chat is gone");
+      }
+      return run(op, values);
+    };
+    const clock = new FakeClock();
+    const runs = new DryRuns(runner, clock, 150);
+    const heard: string[] = [];
+    runs.ask("a", { through: "a" }, () => heard.push("a"));
+    clock.tick();
+    await settle();
+    runs.ask("b", { through: "b" }, () => heard.push("b"));
+    clock.tick();
+    await settle();
+    expect(heard.at(-1)).toBe("b");
+  });
 });

@@ -1,7 +1,7 @@
 [
  {
   "file": "screens/src/drag.ts",
-  "name": "P1649: a runner that throws at once leaves the dry run out for good (drag.test, the throwing runner test)",
+  "name": "P1649: a runner that throws at once leaves the dry run out for good (drag.test, the throwing runner test; a guard, both real runners are async)",
   "find": "new Promise<RunResult>((go) => go(this.runner.run(OPERATION, values)))",
   "replace": "Promise.resolve(this.runner.run(OPERATION, values))"
  },
@@ -16,5 +16,17 @@
   "name": "P1649: the trail's line has no stop after its name (drag.test, the pick line tests)",
   "find": "[`${words}.`, ...labels]",
   "replace": "[words, ...labels]"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1649: an old run that settles after a cancel still frees the run out and tells its answer (drag.test, the never-settling run test)",
+  "find": "      if (token !== this.token) return;",
+  "replace": "      if (false) return;"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1649: a cancel leaves a run that never settles as the run out, so the next pad waits for ever (drag.test, the never-settling run test)",
+  "find": "    this.busy = false;\n    this.token++;",
+  "replace": "    this.token++;"
  }
 ]
