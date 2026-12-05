@@ -37,7 +37,7 @@ from spark.layout.kind_for import SURFACE_KINDS, surface_of  # noqa: E402
 from spark.layout.layout_edits import JoinEdit, LayoutEdits, PartEdit, SurfaceEdits, scene_join_edits  # noqa: E402
 from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
-from spark.layout.layout_codes import HOLE_TAKEN, LayoutError  # noqa: E402
+from spark.layout.layout_codes import HOLE_TAKEN, NO_TRAIL_THROUGH, LayoutError  # noqa: E402
 from spark.layout.placement import NotHereResult  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.perfboard.perfboard_planner import BODY_GAP_PX  # noqa: E402
@@ -689,6 +689,14 @@ class TheJoinEditOnAPerfboardTest(unittest.TestCase):
         plan = plan._replace(joins=(self.JOIN,), edits=(PartEdit("R1", "1", "a1", 0),), refused={self.SUBJECT: NotHereResult(HOLE_TAKEN, {"hole": "e11", "by": "x"})})
         self.assertEqual(sorted(kind.refused_edits(plan)), [self.SUBJECT])
         self.assertEqual(kind.refused_edits(plan)[self.SUBJECT].code, "hole_taken")
+
+    def test_a_trail_with_no_way_reaches_the_person_with_its_fix_filled_in(self):
+        kind, plan = plan_with()
+        plan = plan._replace(joins=(self.JOIN,), edits=(), refused={self.SUBJECT: NotHereResult(NO_TRAIL_THROUGH, {"ends": self.SUBJECT, "pad": "e11"})})
+        found = kind.refused_edits(plan)[self.SUBJECT]
+        self.assertEqual(found.code, "no_trail_through")
+        self.assertIn("through e11", found.fix)
+        self.assertNotIn("%(", found.fix)
 
     def test_a_stopped_plan_never_runs_the_router_so_a_join_edit_has_no_refusal_of_its_own_and_is_not_kept(self):
         stopped = LayoutError("no room", "part_does_not_fit", "R1")
