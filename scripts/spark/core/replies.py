@@ -19,6 +19,7 @@ from collections import namedtuple
 from pathlib import Path
 
 from spark.core import outcomes
+from spark.core.part_name import clear_dead_parts, part_of
 from spark.core.codes import (BAD_ARGUMENT_REPLIES_UNREADABLE, BAD_ARGUMENT_REPLIES_UNWRITABLE, BAD_REPLY, BAD_REPLY_AS_ASKED, NEEDS_REPLY,
                               UNKNOWN_REPLY, UNKNOWN_REPLY_NEAR)
 from spark.core.errors import SparkError
@@ -236,10 +237,28 @@ class TextFileWriter:
     """Adapter: `write(path, text)` writes a text file, making its folder first; the one place in the core that may (rule T1).
     `RepliesStore` writes through it. It is not an OutsideWorld field yet: `write` enters there with its first Operation."""
 
+    def __init__(self, replace=os.replace):
+        self.replace = replace  # the rename step, swapped in a test to cut a write halfway
+
     def write(self, path, text):
+        """The whole text to this write's own `.part` (`part_name.part_of`, made new with O_EXCL, so a link planted there is never written
+        through), then renamed over `path` (P1635): a write cut halfway leaves the old file whole, and the next write removes a killed one's
+        `.part`. A file its owner made read-only is refused before any write. The new file gets the umask's mode and replaces a link at
+        `path`; no caller writes a private or linked file through it (the store's `replace_file` does that)."""
         path = Path(path)
+        if path.exists() and not os.access(path, os.W_OK):  # a rename would replace a file its owner made read-only
+            raise PermissionError("%s is not writable" % path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        clear_dead_parts(path)
+        part = part_of(path)
+        descriptor = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)  # before the try: a `.part` it refused is never removed
+        try:
+            with open(descriptor, "w", encoding="utf-8") as out:
+                out.write(text)
+            self.replace(part, path)
+        except BaseException:
+            part.unlink(missing_ok=True)
+            raise
 
 
 class RepliesStore:

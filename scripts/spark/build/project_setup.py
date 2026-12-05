@@ -27,6 +27,7 @@ import json
 import os
 from pathlib import Path
 
+from spark.core.replies import TextFileWriter
 from spark.records import board_records
 from spark.design import footprint_emitter
 from spark.build import build_codes
@@ -326,11 +327,10 @@ def write(path, payload, force, brief=False, merge=None, dry_run=False):
             merge.extend(not_yet_stated(was, payload))
             payload = merged(was, payload)
             if not dry_run:
-                path.write_text(json.dumps(payload, indent=2) + "\n")
+                TextFileWriter().write(path, json.dumps(payload, indent=2) + "\n")
             return True, ("merged into %s — every answer already in it was kept" % path.name)
     if not dry_run:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(payload, indent=2) + "\n")
+        TextFileWriter().write(path, json.dumps(payload, indent=2) + "\n")  # P1635: a cut write leaves the old brief whole
     return True, "wrote %s" % path.name
 
 

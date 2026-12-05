@@ -35,7 +35,7 @@ from spark.layout.layout_codes import CODES, LAYOUT_RECORD_CHANGED  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, LayoutRecordError  # noqa: E402
 from spark.layout.show_layout import read_edits  # noqa: E402
 from spark.records import store  # noqa: E402
-from spark.records.part_name import part_of  # noqa: E402
+from spark.core.part_name import part_of  # noqa: E402
 from test_edit_layout import copied, record, run_cli  # noqa: E402
 
 LED = ["--part", "LedRed5mm", "--pin", "A", "--hole"]
