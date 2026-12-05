@@ -6,7 +6,7 @@ import type { Preview } from "./envelope";
 import { wireFaces } from "./faces";
 import { type DragHost, wireDrag } from "./drag_view";
 import { wireTellCopy } from "./tell_copy";
-import { firstStep, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, wordsAt } from "./player";
+import { firstStep, joinsAt, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, wordsAt } from "./player";
 import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick, writeReadout } from "./context_sink";
 import type { OperationRunner } from "./operation_runner";
@@ -101,6 +101,8 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   let n = openingStep(scene, preview !== null, stay, keep) ?? first;
   words.classList.remove("refused");
   let faceChanged = (_name: string): void => {};
+  let stepped = (): void => {}; // a trail drag in the air ends with the step
+  let dragSays = false; // the readout holds a trail drag's words
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted, faceWas, (name) => faceChanged(name));
   const readout = byId(doc, "readout");
   const label = readout.dataset.label ?? "";
@@ -114,7 +116,9 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const picker = wirePicker(mounted, scene, {
     step: () => n,
     label: byId(doc, "sheet").dataset.pickLabel,
-    hovered: (words) => writeReadout(readout, line, words),
+    hovered: (words) => {
+      if (!dragSays) writeReadout(readout, line, words); // a drag's words (or its hint) are not a hover's to clear
+    },
     changed: (words) => {
       line = pickLine(label, words);
       writeReadout(readout, line, null, true); // a new pick is read aloud, even right after a hover
@@ -129,10 +133,11 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const shown = control.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.dataset.face ?? "";
   if (host.drag && host.runner?.available()) {
     const dragged = wireDrag({
-      svg: mounted.svg, mounted, scene, sheet, runner: host.runner, host: host.drag,
+      svg: mounted.svg, mounted, scene, sheet, runner: host.runner, host: host.drag, shown: (step) => joinsAt(scene, n).includes(step),
       shell: { grab: sheet.dataset.grabLabel ?? "", back: sheet.dataset.backLabel ?? "", checking: sheet.dataset.checkingLabel ?? "", failed: sheet.dataset.failedLabel ?? "" },
       say: (text, loud, refused) => {
         readout.classList.toggle("refused", refused);
+        dragSays = text !== null;
         if (text === null) writeReadout(readout, line, null);
         else {
           readout.setAttribute("aria-live", loud ? "polite" : "off");
@@ -140,7 +145,10 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
         }
       },
     });
-    if (dragged) faceChanged = dragged.face;
+    if (dragged) {
+      faceChanged = dragged.face;
+      stepped = dragged.stepped;
+    }
     faceChanged(shown);
   }
 
@@ -149,6 +157,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     drawVeil(mounted, scene.holes, veilAt(scene, n, preview !== null, last), n, words.dataset.unsafe ?? ""); // P1549: the veil; a preview's marks show on the last step, which has none
     showPreview(doc, marks, preview, n, last);
     picker.refresh();
+    stepped();
     writeReadout(readout, line, null); // a step change leaves no old hover line
     words.textContent = wordsAt(scene, n);
     (byId(doc, "back") as HTMLButtonElement).disabled = n === first;

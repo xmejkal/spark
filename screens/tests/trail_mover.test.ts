@@ -45,6 +45,12 @@ describe("TrailMover", () => {
     expect(mover.grabAt(x + 5, y, 6)?.step).toBe(8);
     expect(mover.grabAt(x, y + 200, 24)).toBeNull();
   });
+  test("a trail the step has not drawn yet is not there to grab or to walk to", () => {
+    const early = new TrailMover(scene.joins ?? [], snap, subjects, (step) => step <= 7);
+    expect(early.all().map((t) => t.step)).toEqual([6, 7]);
+    const [x, y] = at("b11"); // trail 8's
+    expect(early.grabAt(x, y, 6)).toBeNull();
+  });
   test("an end pad grabs the trail", () => {
     const [x, y] = at("a12");
     expect(mover.grabAt(x, y, 6)?.step).toBe(8);

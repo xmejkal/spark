@@ -22,8 +22,9 @@ const segment = (p: Pt, a: Pt, b: Pt): number => {
 export class TrailMover implements Mover<Trail> {
   readonly trails: Trail[];
 
-  // `subjects` maps a step to the data-ends of the picture's `g.trail` of that step: a join with no entry is no trail.
-  constructor(joins: Join[], private snap: HoleSnap, subjects: Map<number, string>) {
+  // `subjects` maps a step to the data-ends of the picture's `g.trail` of that step: a join with no entry is no trail. `shown` says whether a
+  // trail's step is on screen now: a trail the step has not drawn yet is not there to grab.
+  constructor(joins: Join[], private snap: HoleSnap, subjects: Map<number, string>, private shown: (step: number) => boolean = () => true) {
     this.trails = joins.flatMap((j) => {
       const subject = subjects.get(j.step);
       const points = j.holes.map((h) => snap.get(h)?.at).filter((p): p is Pt => p !== undefined);
@@ -32,14 +33,14 @@ export class TrailMover implements Mover<Trail> {
   }
 
   all(): Trail[] {
-    return this.trails;
+    return this.trails.filter((t) => this.shown(t.step));
   }
 
   // The trail with the nearest segment, within r of (x, y).
   grabAt(x: number, y: number, r: number): Trail | null {
     let found: Trail | null = null;
     let best = r;
-    for (const t of this.trails) {
+    for (const t of this.all()) {
       for (let i = 0; i < Math.max(1, t.points.length - 1); i++) {
         const d = segment([x, y], t.points[i], t.points[i + 1] ?? t.points[i]);
         if (d <= best) {

@@ -46,33 +46,54 @@ def schema_text():
     return json.dumps(SCENE_SCHEMA, indent=2) + "\n"
 
 
-def run_layout(store, folder, *argv):
+def run_layout(store, folder, *argv, exits=(0,)):
     result = subprocess.run([sys.executable, "scripts/layout.py", *argv], cwd=str(folder), capture_output=True, text=True,
                             timeout=120, env=dict(os.environ, SPARK_HOME=store))
-    if result.returncode != 0:
+    if result.returncode not in exits:
         raise AssertionError("layout.py %s exited %s:\n%s" % (" ".join(argv), result.returncode, result.stderr[-1000:]))
     return result.stdout
 
 
+def perfboard_copy(scratch, name, store):
+    """The golden `name` in a scratch copy with the FIT0193's test record in its parts/ and `layout.py add` run (P1552)."""
+    copy = Path(scratch) / name
+    shutil.copytree(ROOT / "tests" / "data" / "breadboard" / name, copy)
+    (copy / "parts").mkdir(exist_ok=True)
+    shutil.copy(ROOT / "parts" / "dfrobot-fit0193.json", copy / "parts")
+    run_layout(store, ROOT, "add", "--project", str(copy), "--record", "dfrobot-fit0193")
+    return copy
+
+
 def fixture_text(project):
     """What `layout.py show --json --svg` prints on a golden project, in a scratch store. The project `NAME.perfboard` is the
-    golden `NAME` in a scratch copy with the FIT0193's test record in its parts/ and `layout.py add` run, shown with `--surface perfboard`."""
+    golden `NAME` in a scratch copy (`perfboard_copy`), shown with `--surface perfboard`."""
     with tempfile.TemporaryDirectory() as store, tempfile.TemporaryDirectory() as scratch:
         name, _, board = project.partition(".")
         if not board:
             return run_layout(store, ROOT, "show", "--project", "tests/data/breadboard/%s" % name, "--svg", "--json")
-        copy = Path(scratch) / name
-        shutil.copytree(ROOT / "tests" / "data" / "breadboard" / name, copy)
-        (copy / "parts").mkdir(exist_ok=True)
-        shutil.copy(ROOT / "parts" / "dfrobot-fit0193.json", copy / "parts")
-        run_layout(store, ROOT, "add", "--project", str(copy), "--record", "dfrobot-fit0193")
+        copy = perfboard_copy(scratch, name, store)
         return run_layout(store, ROOT, "show", "--project", str(copy), "--surface", "perfboard", "--svg", "--json")
+
+
+#: The dev page's answers for a trail dragged through a pad (P1636): the dry run of `layout.py edit --join TactileButton A "board D3" --through PAD`
+#: on the perfboard copy. A free pad is allowed, with its picture; a pad out of reach is refused (`no_trail_through`), which needs no picture.
+THROUGH_ANSWERS = {"button-light.perfboard.through-e9.answer.json": ("e9", True), "button-light.perfboard.through-a20.answer.json": ("a20", False)}
+
+
+def through_text(pad, svg):
+    with tempfile.TemporaryDirectory() as store, tempfile.TemporaryDirectory() as scratch:
+        copy = perfboard_copy(scratch, "button-light", store)
+        argv = ["edit", "--project", str(copy), "--surface", "perfboard", "--join", "TactileButton A", "board D3", "--through", pad, "--dry-run", "--json"]
+        text = run_layout(store, ROOT, *argv, *(["--svg"] if svg else []), exits=(0, 1))  # a refused edit exits 1 and prints its envelope
+        return text.replace(str(copy), "button-light")  # its `next` names the scratch folder: a fixed name keeps the file the same on every run
 
 
 def expected_files():
     files = {SCHEMA_FILE: schema_text()}
     for project in PROJECTS:
         files[FIXTURES / ("%s.scene.json" % project)] = fixture_text(project)
+    for name, (pad, svg) in THROUGH_ANSWERS.items():
+        files[FIXTURES / name] = through_text(pad, svg)
     return files
 
 
@@ -96,6 +117,19 @@ class TheContractIsPinnedTest(unittest.TestCase):
         for project in PROJECTS:
             with self.subTest(project=project):
                 self.check(FIXTURES / ("%s.scene.json" % project), fixture_text(project))
+
+    def test_each_through_answer_is_what_the_dry_run_of_the_drag_writes_today(self):
+        for name, (pad, svg) in THROUGH_ANSWERS.items():
+            with self.subTest(answer=name):
+                self.check(FIXTURES / name, through_text(pad, svg))
+
+    def test_the_through_answers_say_allowed_and_refused(self):
+        """P1636: the dev page's two answers: e9 is allowed with its picture and its words, a20 is refused with spark's finding and no picture."""
+        allowed = json.loads((FIXTURES / "button-light.perfboard.through-e9.answer.json").read_text())
+        refused = json.loads((FIXTURES / "button-light.perfboard.through-a20.answer.json").read_text())
+        self.assertEqual((allowed["status"], refused["status"]), ("ok", "problems"))
+        self.assertTrue(allowed["data"]["scene"]["svg"] and allowed["data"]["preview"]["words"])
+        self.assertEqual(refused["problems"][0]["code"], "no_trail_through")
 
     def test_each_fixture_holds_a_scene_of_schema_1(self):
         for project in PROJECTS:

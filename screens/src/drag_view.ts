@@ -7,6 +7,7 @@ import type { OperationRunner } from "./operation_runner";
 import { build, type Mark } from "./preview_marks";
 import type { Scene } from "./scene";
 import { type Trail, TrailMover } from "./trail_mover";
+import { SVG_NAMESPACE } from "./svg_vocabulary";
 import type { Mounted } from "./viewer";
 
 export const TEAL = "#0F766E";
@@ -76,13 +77,12 @@ export interface DragWire {
   runner: OperationRunner;
   host: DragHost;
   shell: DragShell;
+  shown: (step: number) => boolean; // whether a join's step is on screen now
   say: (text: string | null, loud: boolean, refused: boolean) => void; // the readout: null gives it back to the pick's line
 }
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-
 // Wire the drag onto a mounted perfboard picture; null when the picture holds no back-face pad to snap to.
-export function wireDrag(w: DragWire): { face(name: string): void } | null {
+export function wireDrag(w: DragWire): { face(name: string): void; stepped(): void } | null {
   const { svg, sheet } = w;
   const pads: Pad[] = [...svg.querySelectorAll<SVGCircleElement>('g[data-face="back"] circle[data-hole]')].map((c) => ({
     name: c.dataset.hole as string,
@@ -92,8 +92,8 @@ export function wireDrag(w: DragWire): { face(name: string): void } | null {
   const subjects = new Map<number, string>();
   for (const g of svg.querySelectorAll<SVGGElement>('g[data-face="back"] g.trail[data-ends]')) subjects.set(Number(g.dataset.step), g.dataset.ends as string);
   const snap = new HoleSnap(pads);
-  const mover = new TrailMover(w.scene.joins ?? [], snap, subjects);
-  const overlay = svg.ownerDocument.createElementNS(SVG_NS, "g");
+  const mover = new TrailMover(w.scene.joins ?? [], snap, subjects, w.shown);
+  const overlay = svg.ownerDocument.createElementNS(SVG_NAMESPACE, "g") as SVGGElement;
   overlay.setAttribute("aria-hidden", "true");
   overlay.setAttribute("class", "drag-marks");
   overlay.style.pointerEvents = "none";
@@ -103,6 +103,7 @@ export function wireDrag(w: DragWire): { face(name: string): void } | null {
 
   let face = "";
   let hover: Trail | null = null; // the trail under a mouse, in the back face
+  let hinted = false; // the readout holds the shell's "show the back face" words
   let springing = 0;
   let spoken = "";
   let held: SVGGElement | null = null; // the back group of the held trail, shown as the ghost
@@ -192,6 +193,7 @@ export function wireDrag(w: DragWire): { face(name: string): void } | null {
       e.preventDefault();
     } else if (session.state === "idle" && session.down(...at, reachOf(e))) {
       if (e.pointerType !== "touch") svg.setPointerCapture(e.pointerId);
+      sheet.focus({ preventScroll: true }); // Escape and the arrows reach the sheet's keys; preventDefault below would not move the focus
       e.preventDefault();
     }
   });
@@ -226,7 +228,8 @@ export function wireDrag(w: DragWire): { face(name: string): void } | null {
   svg.addEventListener("pointerover", (e) => {
     if (face === "back" || e.pointerType === "touch") return;
     const onTrail = (e.target as Element | null)?.closest?.("g.trail[data-ends]") != null;
-    w.say(onTrail ? w.shell.back : null, false, false);
+    if (onTrail !== hinted) w.say(onTrail ? w.shell.back : null, false, false); // a part's hover words are the picker's, not to be cleared by this
+    hinted = onTrail;
   });
   // onkeydown, not addEventListener: the sheet outlives a picture, and the next open replaces this handler
   sheet.onkeydown = (e) => {
@@ -234,9 +237,17 @@ export function wireDrag(w: DragWire): { face(name: string): void } | null {
   };
 
   return {
+    // The step changed: what is on screen changed with it, so a drag in the air ends and the hover is taken again.
+    stepped(): void {
+      session.cancel();
+      hover = null;
+      draw();
+    },
     // The face shown changed: the board is one tab stop only in the back face, and a drag does not outlive it.
     face(name: string): void {
       face = name;
+      if (hinted) w.say(null, false, false);
+      hinted = false;
       session.cancel();
       hover = null;
       const back = name === "back";

@@ -21,7 +21,7 @@ const css = readFileSync(join(import.meta.dir, "..", "shells", "viewer.css"), "u
 for (const name of ["app.html", "page.html"]) {
   const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8") + "\n" + css;
   test(`${name}: P1636 the sheet holds the shell's words of the trail drag, and the refused readout is red`, () => {
-    expect(html).toMatch(/<div id="sheet"[^>]*data-grab-label="Drag to lay a trail through another pad\."/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-grab-label="Drag to lay a trail through another pad"/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-back-label="Show the back face to move a trail\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-checking-label="Checking"/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-failed-label="[^"]+"/);

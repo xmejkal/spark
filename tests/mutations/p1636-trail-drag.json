@@ -1,0 +1,14 @@
+[
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1636: the back face's pad circles name their holes (test_svg_perfboard back pad test)",
+  "find": "            named = {DATA_HOLE: hole.name} if face.name == BACK else {}",
+  "replace": "            named = {}"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1636: only the back face's pad circles name their holes, the front's carry none (test_svg_perfboard back pad test)",
+  "find": "            named = {DATA_HOLE: hole.name} if face.name == BACK else {}",
+  "replace": "            named = {DATA_HOLE: hole.name} if face.name == FRONT else {}"
+ }
+]

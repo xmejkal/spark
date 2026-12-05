@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p4SDHhQpdLM4ZlBFHA87H22OtKwIsRTNKGEM4CoEPr0='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hWQhmLCq5LCKW36EcdvTKzvrxFZXQsIMla4hgFffMMA='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -14,6 +14,8 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 #strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
 #sheet { box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
 #sheet svg { max-width: 100%; height: auto; }
+#readout.refused { color: #B00020; }
+#sheet:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
 #readout { color: #15181D; font-size: 0.95rem; min-height: 1.4em; margin: 0.5rem 0 0; }
 #sheet g[role="radio"] { cursor: pointer; outline: none; }
 #sheet g[role="radio"]:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
@@ -68,7 +70,7 @@ nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
 </header>
 <p id="strip" role="status" hidden></p>
 <p id="words" class="words" aria-live="polite" data-unsafe="Not drawn: the picture holds something spark does not draw (a script, a handler, a link or an element outside spark's own pictures).">Waiting for the layout.</p>
-<div id="sheet" data-pick-label="Pick a part"></div>
+<div id="sheet" data-pick-label="Pick a part" data-grab-label="Drag to lay a trail through another pad" data-back-label="Show the back face to move a trail." data-checking-label="Checking" data-failed-label="Could not check this pad."></div>
 <p id="readout" data-hover-label="Under the pointer" data-label="Picked" aria-live="polite"></p>
 <div id="pickbar" hidden>
   <button id="tell" type="button" data-failed="Not sent, use Copy">Tell Claude</button>
@@ -275,7 +277,15 @@ class AppDrawer {
   }
   host() {
     const sink = this.d.host.sink;
-    return sink ? { ...this.d.host, sink: { tell: (text) => sink.tell(contextLine(this.board, text)) } } : this.d.host;
+    const host = sink ? { ...this.d.host, sink: { tell: (text) => sink.tell(contextLine(this.board, text)) } } : this.d.host;
+    return { ...host, drag: host.drag ?? this.drag() };
+  }
+  drag() {
+    return {
+      project: () => typeof this.args.project === "string" ? this.args.project : null,
+      settings: () => typeof this.args.trail_spacing === "string" ? { trail_spacing: this.args.trail_spacing } : {},
+      preview: (envelope) => this.draw({ structuredContent: envelope })
+    };
   }
   async switchBoard() {
     const { kept } = this.d;
@@ -651,46 +661,410 @@ function showFace(view, name) {
       face.el.removeAttribute("aria-hidden");
   }
 }
-function wireFaces(control, buttons, view) {
+function wireFaces(control, buttons, view, start = "", changed) {
   control.hidden = view.faces.size < 2;
   const choose = (name) => {
     showFace(view, name);
     for (const b of buttons)
       b.setAttribute("aria-pressed", String((b.dataset.face ?? "") === name));
+    changed?.(view.faces.has(name) ? name : "");
   };
   for (const b of buttons)
     b.onclick = () => choose(b.dataset.face ?? "");
-  choose("");
+  choose(view.faces.size >= 2 && view.faces.has(start) ? start : "");
 }
 
-// src/tell_copy.ts
-function wireTellCopy(bar, tell, copy, told, deps) {
-  tell.hidden = deps.send === undefined;
-  tell.onclick = async () => {
-    const text = deps.line();
-    if (text === "" || deps.send === undefined)
-      return;
-    told.textContent = "";
-    const sent = await deps.send(text);
-    if (!sent)
-      told.textContent = tell.dataset.failed ?? "";
-  };
-  copy.onclick = async () => {
-    const text = deps.line();
-    if (text === "")
-      return;
-    try {
-      await deps.write(text);
-    } catch {
-      deps.select();
+// src/drag.ts
+class HoleSnap {
+  pads;
+  pitch;
+  byName = new Map;
+  constructor(pads) {
+    this.pads = pads;
+    let best = Infinity;
+    for (let i = 0;i < pads.length; i++) {
+      this.byName.set(pads[i].name, pads[i]);
+      for (let j = i + 1;j < pads.length; j++) {
+        const d = Math.hypot(pads[i].at[0] - pads[j].at[0], pads[i].at[1] - pads[j].at[1]);
+        if (d > 0 && d < best)
+          best = d;
+      }
     }
-  };
-  const changed = () => {
-    bar.hidden = deps.line() === "";
-    told.textContent = "";
-  };
-  changed();
-  return changed;
+    this.pitch = Number.isFinite(best) ? best : 0;
+  }
+  get(name) {
+    return this.byName.get(name) ?? null;
+  }
+  nearest(x, y) {
+    let found = null;
+    let best = this.pitch / 2;
+    for (const pad of this.pads) {
+      const d = Math.hypot(pad.at[0] - x, pad.at[1] - y);
+      if (d <= best) {
+        best = d;
+        found = pad;
+      }
+    }
+    return found;
+  }
+  step(from, dx, dy, n) {
+    return this.nearest(from.at[0] + dx * this.pitch * n, from.at[1] + dy * this.pitch * n) ?? from;
+  }
+}
+var realClock = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h) };
+var OPERATION = "edit-layout-preview";
+
+class DryRuns {
+  runner;
+  clock;
+  pause;
+  cache = new Map;
+  flight = new Map;
+  waiting = null;
+  timer = null;
+  busy = false;
+  epoch = 0;
+  constructor(runner, clock = realClock, pause = 150) {
+    this.runner = runner;
+    this.clock = clock;
+    this.pause = pause;
+  }
+  cached(key) {
+    return this.cache.get(key) ?? null;
+  }
+  result(key, values) {
+    const hit = this.cache.get(key);
+    if (hit)
+      return Promise.resolve(hit);
+    const out = this.flight.get(key);
+    if (out)
+      return out;
+    const run = this.runner.run(OPERATION, values).catch(() => ({ ok: false, refused: false, finding: null })).then((r) => {
+      this.flight.delete(key);
+      if (r.ok)
+        this.cache.set(key, r);
+      return r;
+    });
+    this.flight.set(key, run);
+    return run;
+  }
+  ask(key, values, done) {
+    this.drop();
+    const hit = this.cache.get(key);
+    if (hit)
+      return done(hit);
+    this.waiting = { key, values, done };
+    this.timer = this.clock.set(() => {
+      this.timer = null;
+      this.pump();
+    }, this.pause);
+  }
+  pump() {
+    if (this.busy || !this.waiting)
+      return;
+    const { key, values, done } = this.waiting;
+    this.waiting = null;
+    this.busy = true;
+    const epoch = this.epoch;
+    this.result(key, values).then((r) => {
+      this.busy = false;
+      if (epoch === this.epoch)
+        done(r);
+      if (this.timer === null)
+        this.pump();
+    });
+  }
+  drop() {
+    if (this.timer !== null)
+      this.clock.clear(this.timer);
+    this.timer = null;
+    this.waiting = null;
+    this.epoch++;
+  }
+  cancel() {
+    this.drop();
+  }
+}
+var ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+var SHIFT_PADS = 5;
+
+class DragSession {
+  d;
+  state = "idle";
+  grab = null;
+  pad = null;
+  verdict = null;
+  words = "";
+  pointer = null;
+  faint = null;
+  sprung = false;
+  byKeys = false;
+  turn = 0;
+  constructor(d) {
+    this.d = d;
+  }
+  reset() {
+    this.pad = null;
+    this.verdict = null;
+    this.pointer = null;
+    this.faint = null;
+    this.words = "";
+  }
+  end(sprung) {
+    this.turn++;
+    this.d.runs.cancel();
+    this.state = "idle";
+    this.grab = null;
+    this.byKeys = false;
+    this.reset();
+    this.sprung = sprung;
+    this.d.render();
+  }
+  down(x, y, reach = this.d.radius) {
+    if (this.state !== "idle")
+      return false;
+    const grab = this.d.mover.grabAt(x, y, reach);
+    if (grab === null)
+      return false;
+    this.grab = grab;
+    this.state = "held";
+    this.sprung = false;
+    this.byKeys = false;
+    this.reset();
+    this.pointer = [x, y];
+    this.d.render();
+    return true;
+  }
+  move(x, y) {
+    if (this.state !== "held")
+      return;
+    this.pointer = [x, y];
+    this.over(this.d.snap.nearest(x, y));
+  }
+  up(x, y, inside = true) {
+    if (this.state !== "held")
+      return;
+    const pad = inside ? this.d.snap.nearest(x, y) : null;
+    if (pad === null || this.isOwn(pad))
+      return this.end(true);
+    this.drop(pad);
+  }
+  cancel() {
+    if (this.state !== "idle")
+      this.end(this.state === "held" || this.state === "dropping");
+  }
+  isOwn(pad) {
+    return this.d.mover.own(this.grab).includes(pad.name);
+  }
+  call(pad) {
+    const grab = this.grab;
+    return { key: `${this.d.mover.key(grab)}>${pad.name}`, values: { ...this.d.base(), ...this.d.mover.values(grab, pad.name) } };
+  }
+  over(pad) {
+    if (pad?.name === this.pad?.name)
+      return;
+    this.d.runs.cancel();
+    this.clearOver();
+    this.pad = pad;
+    if (pad !== null && !this.isOwn(pad)) {
+      const { key, values } = this.call(pad);
+      const turn = this.turn;
+      this.verdict = "checking";
+      this.words = this.d.labels.checking;
+      this.d.runs.ask(key, values, (r) => {
+        if (turn === this.turn && this.state === "held" && this.pad?.name === pad.name)
+          this.answered(r);
+      });
+    }
+    this.d.render();
+  }
+  clearOver() {
+    this.verdict = null;
+    this.faint = null;
+    this.words = "";
+  }
+  answered(r) {
+    const grab = this.grab;
+    if (r.ok && r.structured.status === "ok") {
+      this.verdict = "ok";
+      let words = "";
+      try {
+        words = previewOf(r.structured)?.words ?? "";
+      } catch {}
+      this.words = words;
+      this.faint = this.d.mover.after(grab, r.structured);
+    } else {
+      this.verdict = "refused";
+      this.faint = null;
+      this.words = (r.ok ? findingWords(r.structured) : r.finding) ?? this.d.labels.failed;
+    }
+    this.d.render();
+  }
+  async drop(pad) {
+    const { key, values } = this.call(pad);
+    const turn = ++this.turn;
+    this.d.runs.cancel();
+    this.state = "dropping";
+    this.pad = pad;
+    this.d.render();
+    const r = await this.d.runs.result(key, values);
+    if (turn !== this.turn)
+      return;
+    if (r.ok && r.structured.status === "ok") {
+      const envelope = r.structured;
+      this.end(false);
+      this.d.preview(envelope);
+    } else {
+      this.answered(r);
+      const words = this.words;
+      this.end(true);
+      this.words = words;
+      this.d.render();
+    }
+  }
+  key(e) {
+    const { mover } = this.d;
+    const all = mover.all();
+    if (e.key === "Escape") {
+      if (this.state === "idle")
+        return false;
+      if (this.state === "held" && this.byKeys) {
+        this.d.runs.cancel();
+        this.turn++;
+        this.state = "picked";
+        this.byKeys = false;
+        this.reset();
+        this.words = pickLine(this.d.labels.grab, mover.label(this.grab));
+        this.d.render();
+      } else
+        this.end(this.state !== "picked");
+      return true;
+    }
+    if (this.state === "dropping")
+      return false;
+    if (e.key === "Enter") {
+      if (this.state === "picked") {
+        const pad = this.d.snap.get(mover.start(this.grab));
+        if (pad === null)
+          return true;
+        this.state = "held";
+        this.byKeys = true;
+        this.sprung = false;
+        this.reset();
+        this.pointer = pad.at;
+        this.pad = pad;
+        this.d.render();
+        return true;
+      }
+      if (this.state === "held" && this.pad !== null && !this.isOwn(this.pad))
+        this.drop(this.pad);
+      return this.state === "held";
+    }
+    const dir = ARROWS[e.key];
+    if (!dir)
+      return false;
+    if (this.state === "held") {
+      if (!this.byKeys || this.pad === null)
+        return false;
+      const pad = this.d.snap.step(this.pad, dir[0], dir[1], e.shiftKey ? SHIFT_PADS : 1);
+      this.pointer = pad.at;
+      this.pad = null;
+      this.over(pad);
+      return true;
+    }
+    if (all.length === 0)
+      return false;
+    const at = this.grab === null ? -1 : all.findIndex((g) => mover.key(g) === mover.key(this.grab));
+    const forward = dir[0] + dir[1] > 0;
+    const next = at < 0 ? forward ? 0 : all.length - 1 : (at + (forward ? 1 : -1) + all.length) % all.length;
+    this.grab = all[next];
+    this.state = "picked";
+    this.sprung = false;
+    this.reset();
+    this.words = pickLine(this.d.labels.grab, mover.label(all[next]));
+    this.d.render();
+    return true;
+  }
+}
+
+// src/svg_vocabulary.ts
+var W3 = "http" + "://www.w3.org/";
+var SVG_NAMESPACE = W3 + "2000/svg";
+var XLINK_NAMESPACE = W3 + "1999/xlink";
+var ELEMENTS = [
+  "svg",
+  "g",
+  "defs",
+  "title",
+  "text",
+  "tspan",
+  "path",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "image"
+];
+var ATTRIBUTES = [
+  "aria-label",
+  "class",
+  "cx",
+  "cy",
+  "d",
+  "data-board",
+  "data-box",
+  "data-ends",
+  "data-face",
+  "data-hole",
+  "data-pad",
+  "data-part",
+  "data-pin",
+  "data-step",
+  "dominant-baseline",
+  "fill",
+  "fill-opacity",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "height",
+  "id",
+  "offset",
+  "opacity",
+  "paint-order",
+  "points",
+  "preserveaspectratio",
+  "r",
+  "role",
+  "rx",
+  "ry",
+  "stop-color",
+  "stop-opacity",
+  "stroke",
+  "stroke-dasharray",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-opacity",
+  "stroke-width",
+  "text-anchor",
+  "transform",
+  "viewbox",
+  "width",
+  "x",
+  "x1",
+  "x2",
+  "y",
+  "y1",
+  "y2"
+];
+var HREFS = ["href", "xlink:href"];
+var NAMESPACE_ATTRIBUTES = { xmlns: SVG_NAMESPACE, "xmlns:xlink": XLINK_NAMESPACE };
+function isSafeHref(value) {
+  return /^#[A-Za-z][A-Za-z0-9_-]*$/.test(value) || /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+/=\s]*$/.test(value);
 }
 
 // src/player.ts
@@ -740,257 +1114,6 @@ function veilAt(scene, n, preview, last) {
   if (n === firstStep(scene) || preview && marksShown(n, last))
     return null;
   return scene.steps.find((s) => s.number === n)?.spotlight ?? null;
-}
-
-// src/pick.ts
-class Pick {
-  scene;
-  usable;
-  picked = null;
-  constructor(scene, usable = () => true) {
-    this.scene = scene;
-    this.usable = usable;
-  }
-  order(n) {
-    return (this.scene.parts ?? []).filter((p) => p.words !== undefined && isShown(this.scene, n, p.id) && this.usable(p.id)).map((p) => p.id);
-  }
-  words() {
-    return (this.scene.parts ?? []).find((p) => p.id === this.picked)?.words ?? null;
-  }
-  choose(id, n) {
-    if (!this.order(n).includes(id) || id === this.picked)
-      return false;
-    this.picked = id;
-    return true;
-  }
-  move(d, n) {
-    const order = this.order(n);
-    if (order.length === 0)
-      return null;
-    const at = this.picked === null ? -1 : order.indexOf(this.picked);
-    const to = at === -1 ? d > 0 ? 0 : order.length - 1 : ((at + d) % order.length + order.length) % order.length;
-    this.picked = order[to];
-    return this.picked;
-  }
-  reconcile(n) {
-    if (this.picked === null || this.order(n).includes(this.picked))
-      return false;
-    this.picked = null;
-    return true;
-  }
-}
-
-// src/picker.ts
-var RING = { colour: "#0F766E", casing: "#FFFFFF", picked: 3, casingWidth: 9, hover: 1.5 };
-function svgRing(g) {
-  const group = g;
-  let rects = null;
-  const make = () => {
-    const box = group.getBBox();
-    const rect = () => {
-      const r = document.createElementNS(group.namespaceURI, "rect");
-      for (const [k, v] of Object.entries({ x: box.x, y: box.y, width: box.width, height: box.height, fill: "none", "pointer-events": "none", "data-ring": "" })) {
-        r.setAttribute(k, String(v));
-      }
-      group.appendChild(r);
-      return r;
-    };
-    return { casing: rect(), ring: rect() };
-  };
-  return {
-    set(state) {
-      if (state !== null)
-        rects ??= make();
-      if (!rects)
-        return;
-      const paint = (r, colour, width) => {
-        r.setAttribute("stroke", colour);
-        r.setAttribute("stroke-width", String(width));
-        r.style.display = "";
-      };
-      rects.casing.style.display = state === "picked" ? "" : "none";
-      rects.ring.style.display = state === null ? "none" : "";
-      if (state === "picked") {
-        paint(rects.casing, RING.casing, RING.casingWidth);
-        paint(rects.ring, RING.colour, RING.picked);
-      } else if (state === "hover")
-        paint(rects.ring, RING.colour, RING.hover);
-    }
-  };
-}
-var RADIO = "g[data-part]";
-var KEYS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
-var inRadiogroup = (target) => typeof target?.closest === "function" && target.closest('[role="radiogroup"]') !== null;
-function wirePicker(mounted, scene, hooks) {
-  const radios = new Map;
-  for (const el of mounted.svg.querySelectorAll(RADIO)) {
-    const id = el.dataset.part;
-    if (id === undefined || el.dataset.pin !== undefined)
-      continue;
-    if (!(scene.parts ?? []).some((p) => p.id === id && p.words !== undefined))
-      continue;
-    radios.set(id, [...radios.get(id) ?? [], { el, ring: (hooks.ring ?? svgRing)(el) }]);
-  }
-  const usable = (id) => (radios.get(id) ?? []).some(({ el }) => el.closest('[aria-hidden="true"]') === null);
-  const pick = new Pick(scene, usable);
-  if (radios.size > 0) {
-    mounted.svg.setAttribute("role", "radiogroup");
-    mounted.svg.setAttribute("aria-label", hooks.label ?? "Pick a part");
-  }
-  const words = new Map((scene.parts ?? []).map((p) => [p.id, p.words]));
-  const refresh = () => {
-    const n = hooks.step();
-    if (pick.reconcile(n))
-      hooks.changed(null);
-    const order = pick.order(n);
-    const stop = pick.picked ?? order[0] ?? null;
-    for (const [id, group] of radios) {
-      for (const { el, ring } of group) {
-        el.setAttribute("role", "radio");
-        el.setAttribute("aria-label", words.get(id) ?? id);
-        el.setAttribute("aria-checked", String(id === pick.picked));
-        el.setAttribute("tabindex", id === stop && order.includes(id) ? "0" : "-1");
-        ring.set(id === pick.picked ? "picked" : null);
-      }
-    }
-  };
-  const picked = (id) => {
-    if (id === null)
-      return;
-    refresh();
-    radios.get(id)?.[0]?.el.focus();
-    hooks.changed(pick.words());
-  };
-  const idOf = (target) => {
-    const el = target?.closest?.(RADIO);
-    const id = el?.dataset.part;
-    return el && id !== undefined && el.dataset.pin === undefined && radios.has(id) ? id : null;
-  };
-  mounted.svg.addEventListener("click", (e) => {
-    const id = idOf(e.target);
-    if (id !== null && pick.choose(id, hooks.step()))
-      picked(id);
-    else if (id !== null)
-      radios.get(id)?.[0]?.el.focus();
-  });
-  mounted.svg.addEventListener("keydown", (e) => {
-    const id = idOf(e.target);
-    if (id === null)
-      return;
-    if (e.key in KEYS) {
-      e.preventDefault();
-      const before = pick.picked;
-      pick.picked = id;
-      const to = pick.move(KEYS[e.key], hooks.step());
-      if (to === null)
-        pick.picked = before;
-      else if (to !== before)
-        picked(to);
-    } else if (e.key === " " || e.key === "Enter") {
-      e.preventDefault();
-      if (pick.choose(id, hooks.step()))
-        picked(id);
-    }
-  });
-  mounted.svg.addEventListener("pointerover", (e) => {
-    const id = idOf(e.target);
-    for (const [other, group] of radios)
-      for (const { ring } of group)
-        if (other !== pick.picked)
-          ring.set(other === id ? "hover" : null);
-    if (e.pointerType !== "mouse" && e.pointerType !== "pen")
-      return;
-    const shown = id !== null && id !== pick.picked && pick.order(hooks.step()).includes(id);
-    hooks.hovered?.(shown ? words.get(id) ?? null : null);
-  });
-  mounted.svg.addEventListener("pointerleave", () => {
-    for (const [other, group] of radios)
-      for (const { ring } of group)
-        if (other !== pick.picked)
-          ring.set(null);
-    hooks.hovered?.(null);
-  });
-  refresh();
-  return { pick, refresh };
-}
-
-// src/svg_vocabulary.ts
-var W3 = "http" + "://www.w3.org/";
-var SVG_NAMESPACE = W3 + "2000/svg";
-var XLINK_NAMESPACE = W3 + "1999/xlink";
-var ELEMENTS = [
-  "svg",
-  "g",
-  "defs",
-  "title",
-  "text",
-  "tspan",
-  "path",
-  "rect",
-  "circle",
-  "ellipse",
-  "line",
-  "polyline",
-  "polygon",
-  "linearGradient",
-  "radialGradient",
-  "stop",
-  "image"
-];
-var ATTRIBUTES = [
-  "aria-label",
-  "class",
-  "cx",
-  "cy",
-  "d",
-  "data-board",
-  "data-box",
-  "data-ends",
-  "data-face",
-  "data-pad",
-  "data-part",
-  "data-pin",
-  "data-step",
-  "dominant-baseline",
-  "fill",
-  "fill-opacity",
-  "font-family",
-  "font-size",
-  "font-weight",
-  "height",
-  "id",
-  "offset",
-  "opacity",
-  "paint-order",
-  "points",
-  "preserveaspectratio",
-  "r",
-  "role",
-  "rx",
-  "ry",
-  "stop-color",
-  "stop-opacity",
-  "stroke",
-  "stroke-dasharray",
-  "stroke-linecap",
-  "stroke-linejoin",
-  "stroke-opacity",
-  "stroke-width",
-  "text-anchor",
-  "transform",
-  "viewbox",
-  "width",
-  "x",
-  "x1",
-  "x2",
-  "y",
-  "y1",
-  "y2"
-];
-var HREFS = ["href", "xlink:href"];
-var NAMESPACE_ATTRIBUTES = { xmlns: SVG_NAMESPACE, "xmlns:xlink": XLINK_NAMESPACE };
-function isSafeHref(value) {
-  return /^#[A-Za-z][A-Za-z0-9_-]*$/.test(value) || /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+/=\s]*$/.test(value);
 }
 
 // src/viewer.ts
@@ -1202,6 +1325,488 @@ function drawMarks(svg, preview, unsafeWords, parts = new Map) {
   return group;
 }
 
+// src/trail_mover.ts
+var segment = (p, a, b) => {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const len = dx * dx + dy * dy;
+  const t = len === 0 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len));
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+};
+
+class TrailMover {
+  snap;
+  shown;
+  trails;
+  constructor(joins, snap, subjects, shown = () => true) {
+    this.snap = snap;
+    this.shown = shown;
+    this.trails = joins.flatMap((j) => {
+      const subject = subjects.get(j.step);
+      const points = j.holes.map((h) => snap.get(h)?.at).filter((p) => p !== undefined);
+      return subject === undefined || points.length === 0 ? [] : [{ step: j.step, ends: j.ends, holes: j.holes, points, subject }];
+    });
+  }
+  all() {
+    return this.trails.filter((t) => this.shown(t.step));
+  }
+  grabAt(x, y, r) {
+    let found = null;
+    let best = r;
+    for (const t of this.all()) {
+      for (let i = 0;i < Math.max(1, t.points.length - 1); i++) {
+        const d = segment([x, y], t.points[i], t.points[i + 1] ?? t.points[i]);
+        if (d <= best) {
+          best = d;
+          found = t;
+        }
+      }
+    }
+    return found;
+  }
+  key = (t) => String(t.step);
+  label = (t) => t.subject;
+  anchors = (t) => [t.points[0], t.points[t.points.length - 1]];
+  own = (t) => t.holes;
+  start = (t) => t.holes[Math.floor(t.holes.length / 2)];
+  values = (t, hole) => ({ join: t.ends, through: hole });
+  after(t, envelope) {
+    const data = envelope.data;
+    const joined = data?.scene?.joins?.find((j) => j.ends.length === t.ends.length && j.ends.every((e, i) => e === t.ends[i]));
+    const points = joined?.holes.map((h) => this.snap.get(h)?.at).filter((p) => p !== undefined) ?? [];
+    return points.length > 1 ? points : null;
+  }
+}
+
+// src/drag_view.ts
+var TEAL = "#0F766E";
+var INK2 = "#15181D";
+var RED = "#B00020";
+var HALO_WIDTH = 10;
+var MOUSE_REACH_PX = 12;
+var TOUCH_REACH_PX = 22;
+var SPRING_MS = 150;
+var line2 = (a, b, stroke, extra = {}) => ({
+  name: "line",
+  attrs: { x1: String(a[0]), y1: String(a[1]), x2: String(b[0]), y2: String(b[1]), stroke, "stroke-width": "1.5", "stroke-linecap": "round", ...extra }
+});
+var path = (points, attrs) => ({
+  name: "polyline",
+  attrs: { points: points.map((p) => p.join(",")).join(" "), fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round", ...attrs }
+});
+function dragMarks(m) {
+  const marks = [];
+  if (m.halo)
+    marks.push(path(m.halo, { stroke: TEAL, "stroke-width": String(HALO_WIDTH), "stroke-opacity": "0.45" }));
+  if (m.faint)
+    marks.push(path(m.faint, { stroke: TEAL, "stroke-width": "3", "stroke-opacity": "0.55" }));
+  if (m.band)
+    for (const from of m.band.from)
+      marks.push(line2(from, m.band.to, TEAL, { "stroke-dasharray": "4 3" }));
+  if (m.ring) {
+    const { at, verdict } = m.ring;
+    const colour = verdict === "ok" ? TEAL : verdict === "refused" ? RED : INK2;
+    const r = m.pitch * 0.75;
+    marks.push({ name: "circle", attrs: { cx: String(at[0]), cy: String(at[1]), r: String(r), fill: "none", stroke: colour, "stroke-width": "1.5" } });
+    if (verdict === "refused") {
+      const d = r * 0.7;
+      marks.push(line2([at[0] - d, at[1] - d], [at[0] + d, at[1] + d], RED), line2([at[0] - d, at[1] + d], [at[0] + d, at[1] - d], RED));
+    }
+  }
+  return marks;
+}
+function wireDrag(w) {
+  const { svg, sheet } = w;
+  const pads = [...svg.querySelectorAll('g[data-face="back"] circle[data-hole]')].map((c) => ({
+    name: c.dataset.hole,
+    at: [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))]
+  }));
+  if (pads.length === 0)
+    return null;
+  const subjects = new Map;
+  for (const g of svg.querySelectorAll('g[data-face="back"] g.trail[data-ends]'))
+    subjects.set(Number(g.dataset.step), g.dataset.ends);
+  const snap = new HoleSnap(pads);
+  const mover = new TrailMover(w.scene.joins ?? [], snap, subjects, w.shown);
+  const overlay = svg.ownerDocument.createElementNS(SVG_NAMESPACE, "g");
+  overlay.setAttribute("aria-hidden", "true");
+  overlay.setAttribute("class", "drag-marks");
+  overlay.style.pointerEvents = "none";
+  svg.appendChild(overlay);
+  w.mounted.order.push(overlay);
+  const reduced = svg.ownerDocument.defaultView.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  let face = "";
+  let hover = null;
+  let hinted = false;
+  let springing = 0;
+  let spoken = "";
+  let held = null;
+  const session = new DragSession({
+    mover,
+    snap,
+    runs: new DryRuns(w.runner),
+    base: () => ({ project: w.host.project(), surface: w.scene.surface.id, ...w.host.settings() }),
+    labels: { grab: w.shell.grab, checking: w.shell.checking, failed: w.shell.failed },
+    radius: MOUSE_REACH_PX,
+    preview: (envelope) => w.host.preview(envelope),
+    render: () => draw()
+  });
+  const toPicture = (e) => {
+    const ctm = svg.getScreenCTM();
+    if (!ctm)
+      return null;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+    return [p.x, p.y];
+  };
+  const reachOf = (e) => (e.pointerType === "touch" ? TOUCH_REACH_PX : MOUSE_REACH_PX) / (svg.getScreenCTM()?.a || 1);
+  function render(band, ring) {
+    const trail = session.grab;
+    const marks = dragMarks({
+      pitch: snap.pitch,
+      halo: session.state === "picked" && trail ? trail.points : session.state === "idle" ? hover?.points ?? null : null,
+      band: trail && band ? { from: mover.anchors(trail), to: band } : null,
+      ring: ring && session.pad ? { at: session.pad.at, verdict: session.verdict } : null,
+      faint: session.state === "held" || session.state === "dropping" ? session.faint : null
+    });
+    overlay.replaceChildren(...marks.map((m) => build(svg.ownerDocument, m, "")));
+  }
+  function spring(from, anchors) {
+    if (reduced)
+      return render(null, false);
+    const start = performance.now();
+    const turn = ++springing;
+    const frame = (now) => {
+      if (turn !== springing)
+        return;
+      const t = Math.min(1, (now - start) / SPRING_MS);
+      const at = [from[0] + (anchors[0][0] - from[0]) * t, from[1] + (anchors[0][1] - from[1]) * t];
+      if (t >= 1)
+        return render(null, false);
+      overlay.replaceChildren(...dragMarks({ pitch: snap.pitch, halo: null, band: { from: anchors, to: at }, ring: null, faint: null }).map((m) => build(svg.ownerDocument, m, "")));
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+  let last = { pointer: null, anchors: [] };
+  function draw() {
+    const trail = session.grab;
+    const wasHeld = held;
+    const nowHeld = (session.state === "held" || session.state === "dropping") && trail ? svg.querySelector(`g[data-face="back"] g.trail[data-step="${trail.step}"]`) : null;
+    if (wasHeld && wasHeld !== nowHeld)
+      wasHeld.style.opacity = "";
+    if (nowHeld)
+      nowHeld.style.opacity = "0.4";
+    held = nowHeld;
+    svg.style.touchAction = session.state === "held" ? "none" : "";
+    svg.style.cursor = session.state === "held" || session.state === "dropping" ? "grabbing" : hover ? "grab" : "";
+    sheet.dataset.drag = session.state;
+    const text = session.words;
+    if (text !== spoken) {
+      spoken = text;
+      w.say(text === "" ? null : text, true, session.verdict === "refused" || session.state === "idle" && session.sprung && text !== "");
+    }
+    if (session.state === "held" || session.state === "dropping") {
+      last = { pointer: session.pointer, anchors: trail ? mover.anchors(trail) : [] };
+      render(session.pointer, session.pad !== null);
+    } else if (session.sprung && last.pointer && last.anchors.length > 0) {
+      const { pointer, anchors } = last;
+      last = { pointer: null, anchors: [] };
+      spring(pointer, anchors);
+    } else
+      render(null, false);
+  }
+  svg.addEventListener("pointerdown", (e) => {
+    if (face !== "back" || e.button !== 0)
+      return;
+    const at = toPicture(e);
+    if (!at)
+      return;
+    if (session.state === "held" && e.pointerType === "touch") {
+      session.move(...at);
+      session.up(...at);
+      e.preventDefault();
+    } else if (session.state === "idle" && session.down(...at, reachOf(e))) {
+      if (e.pointerType !== "touch")
+        svg.setPointerCapture(e.pointerId);
+      sheet.focus({ preventScroll: true });
+      e.preventDefault();
+    }
+  });
+  svg.addEventListener("pointermove", (e) => {
+    const at = toPicture(e);
+    if (!at)
+      return;
+    if (session.state === "held")
+      return session.move(...at);
+    if (face !== "back" || e.pointerType === "touch" || session.state !== "idle")
+      return;
+    const over = mover.grabAt(at[0], at[1], reachOf(e));
+    if (over !== hover) {
+      hover = over;
+      draw();
+    }
+  });
+  svg.addEventListener("pointerup", (e) => {
+    if (session.state !== "held" || e.pointerType === "touch")
+      return;
+    const at = toPicture(e);
+    const box = svg.getBoundingClientRect();
+    const inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+    if (svg.hasPointerCapture(e.pointerId))
+      svg.releasePointerCapture(e.pointerId);
+    if (at)
+      session.up(...at, inside);
+    else
+      session.cancel();
+  });
+  svg.addEventListener("pointercancel", () => session.cancel());
+  svg.addEventListener("pointerleave", () => {
+    if (hover !== null && session.state === "idle") {
+      hover = null;
+      draw();
+    }
+  });
+  svg.addEventListener("pointerover", (e) => {
+    if (face === "back" || e.pointerType === "touch")
+      return;
+    const onTrail = e.target?.closest?.("g.trail[data-ends]") != null;
+    if (onTrail !== hinted)
+      w.say(onTrail ? w.shell.back : null, false, false);
+    hinted = onTrail;
+  });
+  sheet.onkeydown = (e) => {
+    if (face === "back" && session.key(e))
+      e.preventDefault();
+  };
+  return {
+    stepped() {
+      session.cancel();
+      hover = null;
+      draw();
+    },
+    face(name) {
+      face = name;
+      if (hinted)
+        w.say(null, false, false);
+      hinted = false;
+      session.cancel();
+      hover = null;
+      const back = name === "back";
+      if (back) {
+        sheet.tabIndex = 0;
+        sheet.setAttribute("role", "group");
+        sheet.setAttribute("aria-label", w.shell.grab);
+      } else {
+        sheet.removeAttribute("tabindex");
+        sheet.removeAttribute("role");
+        sheet.removeAttribute("aria-label");
+      }
+      draw();
+    }
+  };
+}
+
+// src/tell_copy.ts
+function wireTellCopy(bar, tell, copy, told, deps) {
+  tell.hidden = deps.send === undefined;
+  tell.onclick = async () => {
+    const text = deps.line();
+    if (text === "" || deps.send === undefined)
+      return;
+    told.textContent = "";
+    const sent = await deps.send(text);
+    if (!sent)
+      told.textContent = tell.dataset.failed ?? "";
+  };
+  copy.onclick = async () => {
+    const text = deps.line();
+    if (text === "")
+      return;
+    try {
+      await deps.write(text);
+    } catch {
+      deps.select();
+    }
+  };
+  const changed = () => {
+    bar.hidden = deps.line() === "";
+    told.textContent = "";
+  };
+  changed();
+  return changed;
+}
+
+// src/pick.ts
+class Pick {
+  scene;
+  usable;
+  picked = null;
+  constructor(scene, usable = () => true) {
+    this.scene = scene;
+    this.usable = usable;
+  }
+  order(n) {
+    return (this.scene.parts ?? []).filter((p) => p.words !== undefined && isShown(this.scene, n, p.id) && this.usable(p.id)).map((p) => p.id);
+  }
+  words() {
+    return (this.scene.parts ?? []).find((p) => p.id === this.picked)?.words ?? null;
+  }
+  choose(id, n) {
+    if (!this.order(n).includes(id) || id === this.picked)
+      return false;
+    this.picked = id;
+    return true;
+  }
+  move(d, n) {
+    const order = this.order(n);
+    if (order.length === 0)
+      return null;
+    const at = this.picked === null ? -1 : order.indexOf(this.picked);
+    const to = at === -1 ? d > 0 ? 0 : order.length - 1 : ((at + d) % order.length + order.length) % order.length;
+    this.picked = order[to];
+    return this.picked;
+  }
+  reconcile(n) {
+    if (this.picked === null || this.order(n).includes(this.picked))
+      return false;
+    this.picked = null;
+    return true;
+  }
+}
+
+// src/picker.ts
+var RING = { colour: "#0F766E", casing: "#FFFFFF", picked: 3, casingWidth: 9, hover: 1.5 };
+function svgRing(g) {
+  const group = g;
+  let rects = null;
+  const make = () => {
+    const box = group.getBBox();
+    const rect = () => {
+      const r = document.createElementNS(group.namespaceURI, "rect");
+      for (const [k, v] of Object.entries({ x: box.x, y: box.y, width: box.width, height: box.height, fill: "none", "pointer-events": "none", "data-ring": "" })) {
+        r.setAttribute(k, String(v));
+      }
+      group.appendChild(r);
+      return r;
+    };
+    return { casing: rect(), ring: rect() };
+  };
+  return {
+    set(state) {
+      if (state !== null)
+        rects ??= make();
+      if (!rects)
+        return;
+      const paint = (r, colour, width) => {
+        r.setAttribute("stroke", colour);
+        r.setAttribute("stroke-width", String(width));
+        r.style.display = "";
+      };
+      rects.casing.style.display = state === "picked" ? "" : "none";
+      rects.ring.style.display = state === null ? "none" : "";
+      if (state === "picked") {
+        paint(rects.casing, RING.casing, RING.casingWidth);
+        paint(rects.ring, RING.colour, RING.picked);
+      } else if (state === "hover")
+        paint(rects.ring, RING.colour, RING.hover);
+    }
+  };
+}
+var RADIO = "g[data-part]";
+var KEYS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+var inRadiogroup = (target) => typeof target?.closest === "function" && target.closest('[role="radiogroup"]') !== null;
+function wirePicker(mounted, scene, hooks) {
+  const radios = new Map;
+  for (const el of mounted.svg.querySelectorAll(RADIO)) {
+    const id = el.dataset.part;
+    if (id === undefined || el.dataset.pin !== undefined)
+      continue;
+    if (!(scene.parts ?? []).some((p) => p.id === id && p.words !== undefined))
+      continue;
+    radios.set(id, [...radios.get(id) ?? [], { el, ring: (hooks.ring ?? svgRing)(el) }]);
+  }
+  const usable = (id) => (radios.get(id) ?? []).some(({ el }) => el.closest('[aria-hidden="true"]') === null);
+  const pick = new Pick(scene, usable);
+  if (radios.size > 0) {
+    mounted.svg.setAttribute("role", "radiogroup");
+    mounted.svg.setAttribute("aria-label", hooks.label ?? "Pick a part");
+  }
+  const words = new Map((scene.parts ?? []).map((p) => [p.id, p.words]));
+  const refresh = () => {
+    const n = hooks.step();
+    if (pick.reconcile(n))
+      hooks.changed(null);
+    const order = pick.order(n);
+    const stop = pick.picked ?? order[0] ?? null;
+    for (const [id, group] of radios) {
+      for (const { el, ring } of group) {
+        el.setAttribute("role", "radio");
+        el.setAttribute("aria-label", words.get(id) ?? id);
+        el.setAttribute("aria-checked", String(id === pick.picked));
+        el.setAttribute("tabindex", id === stop && order.includes(id) ? "0" : "-1");
+        ring.set(id === pick.picked ? "picked" : null);
+      }
+    }
+  };
+  const picked = (id) => {
+    if (id === null)
+      return;
+    refresh();
+    radios.get(id)?.[0]?.el.focus();
+    hooks.changed(pick.words());
+  };
+  const idOf = (target) => {
+    const el = target?.closest?.(RADIO);
+    const id = el?.dataset.part;
+    return el && id !== undefined && el.dataset.pin === undefined && radios.has(id) ? id : null;
+  };
+  mounted.svg.addEventListener("click", (e) => {
+    const id = idOf(e.target);
+    if (id !== null && pick.choose(id, hooks.step()))
+      picked(id);
+    else if (id !== null)
+      radios.get(id)?.[0]?.el.focus();
+  });
+  mounted.svg.addEventListener("keydown", (e) => {
+    const id = idOf(e.target);
+    if (id === null)
+      return;
+    if (e.key in KEYS) {
+      e.preventDefault();
+      const before = pick.picked;
+      pick.picked = id;
+      const to = pick.move(KEYS[e.key], hooks.step());
+      if (to === null)
+        pick.picked = before;
+      else if (to !== before)
+        picked(to);
+    } else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (pick.choose(id, hooks.step()))
+        picked(id);
+    }
+  });
+  mounted.svg.addEventListener("pointerover", (e) => {
+    const id = idOf(e.target);
+    for (const [other, group] of radios)
+      for (const { ring } of group)
+        if (other !== pick.picked)
+          ring.set(other === id ? "hover" : null);
+    if (e.pointerType !== "mouse" && e.pointerType !== "pen")
+      return;
+    const shown = id !== null && id !== pick.picked && pick.order(hooks.step()).includes(id);
+    hooks.hovered?.(shown ? words.get(id) ?? null : null);
+  });
+  mounted.svg.addEventListener("pointerleave", () => {
+    for (const [other, group] of radios)
+      for (const { ring } of group)
+        if (other !== pick.picked)
+          ring.set(null);
+    hooks.hovered?.(null);
+  });
+  refresh();
+  return { pick, refresh };
+}
+
 // src/step_veil.ts
 var VEIL = "#0B0C0E";
 var VEIL_OPACITY = "0.25";
@@ -1314,7 +1919,13 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
   const oldStep = doc.getElementById("step");
   if (oldStep)
     oldStep.textContent = "";
-  const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe);
+  const control = byId(doc, "faces");
+  const faceWas = control.querySelector('button[aria-pressed="true"]')?.dataset.face ?? "";
+  const sheet = byId(doc, "sheet");
+  sheet.onkeydown = null;
+  for (const name of ["tabindex", "role", "aria-label"])
+    sheet.removeAttribute(name);
+  const mounted = mount(sheet, scene, words.dataset.unsafe);
   showTitle(doc, scene.surface.title);
   const first = firstStep(scene);
   if (first === null)
@@ -1326,8 +1937,10 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
     strip.textContent = preview ? preview.words : "";
   let n = openingStep(scene, preview !== null, stay, keep) ?? first;
   words.classList.remove("refused");
-  const control = byId(doc, "faces");
-  wireFaces(control, [...control.querySelectorAll("button")], mounted);
+  let faceChanged = (_name) => {};
+  let stepped = () => {};
+  let dragSays = false;
+  wireFaces(control, [...control.querySelectorAll("button")], mounted, faceWas, (name) => faceChanged(name));
   const readout = byId(doc, "readout");
   const label = readout.dataset.label ?? "";
   let line = "";
@@ -1340,7 +1953,10 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
   const picker = wirePicker(mounted, scene, {
     step: () => n,
     label: byId(doc, "sheet").dataset.pickLabel,
-    hovered: (words) => writeReadout(readout, line, words),
+    hovered: (words) => {
+      if (!dragSays)
+        writeReadout(readout, line, words);
+    },
     changed: (words) => {
       line = pickLine(label, words);
       writeReadout(readout, line, null, true);
@@ -1349,14 +1965,44 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
         tellPick(host.sink, label, words);
     }
   });
+  readout.classList.remove("refused");
   writeReadout(readout, "", null);
   picked();
   control.onclick = () => picker.refresh();
+  const shown = control.querySelector('button[aria-pressed="true"]')?.dataset.face ?? "";
+  if (host.drag && host.runner?.available()) {
+    const dragged = wireDrag({
+      svg: mounted.svg,
+      mounted,
+      scene,
+      sheet,
+      runner: host.runner,
+      host: host.drag,
+      shown: (step) => joinsAt(scene, n).includes(step),
+      shell: { grab: sheet.dataset.grabLabel ?? "", back: sheet.dataset.backLabel ?? "", checking: sheet.dataset.checkingLabel ?? "", failed: sheet.dataset.failedLabel ?? "" },
+      say: (text, loud, refused) => {
+        readout.classList.toggle("refused", refused);
+        dragSays = text !== null;
+        if (text === null)
+          writeReadout(readout, line, null);
+        else {
+          readout.setAttribute("aria-live", loud ? "polite" : "off");
+          readout.textContent = text;
+        }
+      }
+    });
+    if (dragged) {
+      faceChanged = dragged.face;
+      stepped = dragged.stepped;
+    }
+    faceChanged(shown);
+  }
   function render() {
     show(mounted, scene, n);
     drawVeil(mounted, scene.holes, veilAt(scene, n, preview !== null, last), n, words.dataset.unsafe ?? "");
     showPreview(doc, marks, preview, n, last);
     picker.refresh();
+    stepped();
     writeReadout(readout, line, null);
     words.textContent = wordsAt(scene, n);
     byId(doc, "back").disabled = n === first;
@@ -1370,7 +2016,7 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
   byId(doc, "back").onclick = () => go(-1);
   byId(doc, "next").onclick = () => go(1);
   doc.onkeydown = (e) => {
-    if (inRadiogroup(e.target))
+    if (e.defaultPrevented || inRadiogroup(e.target))
       return;
     if (e.key === "ArrowLeft")
       go(-1);
