@@ -21,13 +21,13 @@ from spark_mcp.tools import hints_of, visibility_of
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
 #: gets APP_FOR and APP_SAYS.
 ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit")
+#: The Operations whose dry run the server lists as a second tool, `<op>-preview` (P1491): a read, so its hints say so and the
+#: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A second one is added here.
+PREVIEWED = ("edit-layout",)
 #: The writes that the viewer App runs with no ask (P1577 #2240): the person's press on Keep on a shown preview is the yes, so their
 #: `_meta.ui.visibility` is ["model", "app"]. Every other write stays ["model"]. `APP_RUNS` in screens/src/app.ts is the App's own list
 #: of what it may run, and a test keeps the two in step. P1629 adds undo-layout-edit and redo-layout-edit.
 APP_WRITES = ("edit-layout",)
-#: The Operations whose dry run the server lists as a second tool, `<op>-preview` (P1491): a read, so its hints say so and the
-#: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A second one is added here.
-PREVIEWED = ("edit-layout",)
 #: The suffix of a preview tool's name; the Operation's own name stays in the envelope's `op`.
 PREVIEW_SUFFIX = "-preview"
 #: The value a preview runner sets on every call, whatever the call says: the Operation's dry run.
