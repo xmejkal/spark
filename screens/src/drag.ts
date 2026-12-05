@@ -237,6 +237,14 @@ export class DragSession<G> {
     if (this.state !== "idle") this.end(this.state === "held" || this.state === "dropping");
   }
 
+  // A step or a face change: what the last drag left (a refusal's words and its red mark) is old. A drag in the air is `cancel`'s.
+  forget(): void {
+    if (this.state !== "idle" || (this.words === "" && !this.sprung)) return;
+    this.reset();
+    this.sprung = false;
+    this.d.render();
+  }
+
   private isOwn(pad: Pad): boolean {
     return this.d.mover.own(this.grab as G).includes(pad.name);
   }

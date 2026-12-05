@@ -211,6 +211,29 @@ describe("a pointer drag", () => {
   });
 });
 
+describe("forget", () => {
+  test("a refusal's words and red mark end when the step or the face changes (the view calls forget after cancel)", async () => {
+    const { session } = setup(() => refusedRun("No trail runs there."));
+    pick(session);
+    over(session, "a20");
+    session.up(...at("a20"));
+    await settle();
+    expect(session.words).not.toBe("");
+    expect(session.sprung).toBe(true);
+    session.cancel();
+    session.forget();
+    expect(session.words).toBe("");
+    expect(session.sprung).toBe(false);
+    expect(session.verdict).toBeNull();
+  });
+  test("it leaves a drag in the air alone", () => {
+    const { session } = setup(() => null);
+    pick(session);
+    session.forget();
+    expect(session.state).toBe("held");
+  });
+});
+
 describe("the dry runs", () => {
   test("a fast sweep over four pads asks for the last one only, once", async () => {
     const { session, runner, clock } = setup(() => ok("words"));

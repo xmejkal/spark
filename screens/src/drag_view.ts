@@ -240,6 +240,7 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
     // The step changed: what is on screen changed with it, so a drag in the air ends and the hover is taken again.
     stepped(): void {
       session.cancel();
+      session.forget();
       hover = null;
       draw();
     },
@@ -249,6 +250,7 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
       if (hinted) w.say(null, false, false);
       hinted = false;
       session.cancel();
+      session.forget();
       hover = null;
       const back = name === "back";
       if (back) {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hWQhmLCq5LCKW36EcdvTKzvrxFZXQsIMla4hgFffMMA='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Yxt4NeJhZh5YXc1Iq1iUrGiqz8SXWwbF6L5qUmN3inQ='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -853,6 +853,13 @@ class DragSession {
     if (this.state !== "idle")
       this.end(this.state === "held" || this.state === "dropping");
   }
+  forget() {
+    if (this.state !== "idle" || this.words === "" && !this.sprung)
+      return;
+    this.reset();
+    this.sprung = false;
+    this.d.render();
+  }
   isOwn(pad) {
     return this.d.mover.own(this.grab).includes(pad.name);
   }
@@ -1580,6 +1587,7 @@ function wireDrag(w) {
   return {
     stepped() {
       session.cancel();
+      session.forget();
       hover = null;
       draw();
     },
@@ -1589,6 +1597,7 @@ function wireDrag(w) {
         w.say(null, false, false);
       hinted = false;
       session.cancel();
+      session.forget();
       hover = null;
       const back = name === "back";
       if (back) {
