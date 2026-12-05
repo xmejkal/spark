@@ -251,6 +251,18 @@ class TheJoinRouterTest(unittest.TestCase):
         self.assertEqual(self.holes["1.a"].group, [hole for hole in answer[0].holes][0].group)
         self.assertTrue(all(not self.ledger.is_free(hole) for join in answer for hole in join.holes))
 
+    def test_the_rest_of_a_held_join_goes_to_the_wrapped_router_after_the_others_and_none_is_no_rest(self):
+        class Rest(HandJoinRules):
+            def rest(self, join, held):
+                return join._replace(ends=("rest of",) + join.ends)
+
+        router = EditKeepingJoinRouter(AsPlanned(), [JoinEdit(("board D4", "Led A"), ("3.b", "4.b"))], Rest())
+        answer = router.route(self.wanted, self.ledger)
+        self.assertEqual(router.router.asked, [[("board D3", "Btn A"), ("board GND", "Btn B"), ("rest of", "board D4", "Led A")]])
+        self.assertEqual([join.ends for join in answer[:3]], [join.ends for join in self.wanted])
+        self.assertEqual(answer[3].ends, ("rest of", "board D4", "Led A"))
+        self.assertEqual(len(answer), 4)
+
     def test_ends_no_join_has_are_refused_as_join_not_in_plan_with_the_joins_named(self):
         router, answer = self.route(JoinEdit(("board D9", "Fan"), ("1.b", "2.c")))
         self.assertEqual(router.refused, {"board D9 to Fan": NotHereResult(

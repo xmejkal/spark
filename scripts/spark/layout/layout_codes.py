@@ -50,9 +50,13 @@ JOIN_NOT_IN_PLAN = Code("join_not_in_plan", "the edit names ends that no join of
                         "pick the ends of one of the plan's joins: %(joins)s")
 JOIN_OFF_GROUP = Code("join_off_group", "a hole of the join lies in a group the join does not join",
                       "put the join's holes in the groups it joins, %(groups)s, such as %(free)s")
-JOIN_EDIT_NOT_KEPT = Code("join_edit_not_kept", "this kind of surface keeps no join edit: spark lays each join itself",
-                          "spark lays every join of a %(kind)s itself: move a part to change where a join runs")
-JOIN_EDIT_CODES = (JOIN_NOT_IN_PLAN, JOIN_OFF_GROUP, JOIN_EDIT_NOT_KEPT)
+#: A perfboard's join edit is a trail held through one pad (P1552, `--through`): `through_one_pad` when the edit holds another number
+#: of holes or comes by --holes, `no_trail_through` when no free way runs from both ends through the pad.
+THROUGH_ONE_PAD = Code("through_one_pad", "a perfboard trail is held through one pad, and the edit names another number of holes",
+                       "name the one pad the trail runs through with --through PAD, and no --holes")
+NO_TRAIL_THROUGH = Code("no_trail_through", "no free way runs from both ends of the trail through that pad",
+                        "pick another free pad that both ends can reach: no trail runs from %(ends)s through %(pad)s")
+JOIN_EDIT_CODES = (JOIN_NOT_IN_PLAN, JOIN_OFF_GROUP, THROUGH_ONE_PAD, NO_TRAIL_THROUGH)
 #: The fix of a move that leaves a plan with no room, when the plan stood without it (`edit-layout`).
 NO_ROOM_FIX = "pick another place for %s: the board has no room with it kept there"
 #: What a rebuild or show-layout says of a layout edit it did not keep, filled with the reason's fix.
