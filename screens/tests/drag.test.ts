@@ -320,9 +320,9 @@ describe("a keyboard drag", () => {
     const { session } = setup(() => null);
     expect(key(session, "ArrowDown")).toBe(true);
     expect(session.state).toBe("picked");
-    expect(session.words).toBe("Drag to lay this trail through another pad. TactileButton B to board GND Enter to move.");
+    expect(session.words).toBe("TactileButton B to board GND. Drag to lay this trail through another pad. Enter to move.");
     key(session, "ArrowRight");
-    expect(session.words).toBe("Drag to lay this trail through another pad. LedRed5mm K to TactileButton B Enter to move.");
+    expect(session.words).toBe("LedRed5mm K to TactileButton B. Drag to lay this trail through another pad. Enter to move.");
     key(session, "ArrowLeft");
     key(session, "ArrowLeft");
     expect(session.words).toContain("R1 end 1 to board A5"); // round the end
@@ -354,15 +354,20 @@ describe("a keyboard drag", () => {
     const { session } = setup(() => null);
     key(session, "ArrowDown");
     key(session, "Enter");
-    expect(session.words).toBe(trailLine(LABELS.grab, "TactileButton B to board GND"));
+    expect(session.words).toBe(trailLine("TactileButton B to board GND", LABELS.grab));
     key(session, "ArrowRight");
     key(session, "ArrowDown"); // off the trail's own pads
     key(session, "ArrowDown");
     expect(session.words).toBe(`Through ${session.pad!.name}, checking`);
+    key(session, "ArrowUp");
+    key(session, "ArrowUp");
+    key(session, "ArrowLeft"); // back onto the trail's own pad: no check runs there, the grab line stays
+    expect(mover.own(session.grab!)).toContain(session.pad!.name);
+    expect(session.words).toBe(trailLine("TactileButton B to board GND", LABELS.grab));
   });
 
-  test("the hover line of a trail is the grab label and its words, with no key hint", () => {
-    expect(trailLine(LABELS.grab, "A to B")).toBe("Drag to lay this trail through another pad. A to B");
+  test("the hover line of a trail is its words with a stop, then the grab label, with no key hint", () => {
+    expect(trailLine("A to B", LABELS.grab)).toBe("A to B. Drag to lay this trail through another pad.");
   });
 
   test("Enter on the trail's own pad runs nothing", async () => {

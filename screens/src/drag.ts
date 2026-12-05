@@ -145,8 +145,8 @@ export class DryRuns {
   }
 }
 
-// A trail's line in the readout: the shell's label, then the picture's own words for it (never composed here).
-export const trailLine = (label: string, words: string): string => `${label} ${words}`;
+// A trail's line in the readout: the picture's own words for it first, with its stop, then the shell's labels (never composed here).
+export const trailLine = (words: string, ...labels: string[]): string => [`${words}.`, ...labels].join(" ");
 
 export type DragState = "idle" | "picked" | "held" | "dropping";
 export type Verdict = "checking" | "ok" | "refused";
@@ -189,7 +189,11 @@ export class DragSession<G> {
   constructor(private d: DragDeps<G>) {}
 
   private pickWords(g: G): string {
-    return `${trailLine(this.d.labels.grab, this.d.mover.label(g))} ${this.d.labels.enter}`;
+    return trailLine(this.d.mover.label(g), this.d.labels.grab, this.d.labels.enter);
+  }
+
+  private holdWords(): string {
+    return trailLine(this.d.mover.label(this.grab as G), this.d.labels.grab);
   }
 
   private reset(): void {
@@ -266,6 +270,7 @@ export class DragSession<G> {
     this.d.runs.cancel();
     this.clearOver();
     this.pad = pad;
+    if (pad !== null && this.isOwn(pad)) this.words = this.holdWords(); // no check runs on its own pad: the readout keeps the grab line
     if (pad !== null && !this.isOwn(pad)) {
       const { key, values } = this.call(pad);
       const turn = this.turn;
@@ -354,7 +359,7 @@ export class DragSession<G> {
         this.byKeys = true;
         this.sprung = false;
         this.reset();
-        this.words = trailLine(this.d.labels.grab, mover.label(this.grab as G));
+        this.words = this.holdWords();
         this.pointer = pad.at;
         this.pad = pad;
         this.d.render();

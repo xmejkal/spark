@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AEr+FPEAjgy8W1+LkULnWJqHGASflNTrpzEthSYB+7c='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G5u1RUJdQEYurifblba/VgVv9JREfHosmd90/dLUV6Y='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -739,7 +739,7 @@ class DryRuns {
     const out = this.flight.get(key);
     if (out)
       return out;
-    const run = this.runner.run(OPERATION, values).catch(() => ({ ok: false, refused: false, finding: null })).then((r) => {
+    const run = new Promise((go) => go(this.runner.run(OPERATION, values))).catch(() => ({ ok: false, refused: false, finding: null })).then((r) => {
       this.flight.delete(key);
       if (r.ok)
         this.cache.set(key, r);
@@ -785,7 +785,7 @@ class DryRuns {
     this.drop();
   }
 }
-var trailLine = (label, words) => `${label} ${words}`;
+var trailLine = (words, ...labels) => [`${words}.`, ...labels].join(" ");
 var ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 var SHIFT_PADS = 5;
 
@@ -805,7 +805,10 @@ class DragSession {
     this.d = d;
   }
   pickWords(g) {
-    return `${trailLine(this.d.labels.grab, this.d.mover.label(g))} ${this.d.labels.enter}`;
+    return trailLine(this.d.mover.label(g), this.d.labels.grab, this.d.labels.enter);
+  }
+  holdWords() {
+    return trailLine(this.d.mover.label(this.grab), this.d.labels.grab);
   }
   reset() {
     this.pad = null;
@@ -877,6 +880,8 @@ class DragSession {
     this.d.runs.cancel();
     this.clearOver();
     this.pad = pad;
+    if (pad !== null && this.isOwn(pad))
+      this.words = this.holdWords();
     if (pad !== null && !this.isOwn(pad)) {
       const { key, values } = this.call(pad);
       const turn = this.turn;
@@ -962,7 +967,7 @@ class DragSession {
         this.byKeys = true;
         this.sprung = false;
         this.reset();
-        this.words = trailLine(this.d.labels.grab, mover.label(this.grab));
+        this.words = this.holdWords();
         this.pointer = pad.at;
         this.pad = pad;
         this.d.render();
@@ -1554,7 +1559,7 @@ function wireDrag(w) {
     const over = mover.grabAt(at[0], at[1], reachOf(e));
     if (over !== hover) {
       if (over || hover)
-        w.say(over ? trailLine(w.shell.grab, mover.label(over)) : null, false, false);
+        w.say(over ? trailLine(mover.label(over), w.shell.grab) : null, false, false);
       hover = over;
       draw();
     }

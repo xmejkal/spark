@@ -4,5 +4,17 @@
   "name": "P1649: a runner that throws at once leaves the dry run out for good (drag.test, the throwing runner test)",
   "find": "new Promise<RunResult>((go) => go(this.runner.run(OPERATION, values)))",
   "replace": "Promise.resolve(this.runner.run(OPERATION, values))"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1649: an arrow onto the trail's own pad empties the readout (drag.test, the keyboard readout test)",
+  "find": "    if (pad !== null && this.isOwn(pad)) this.words = this.holdWords();",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1649: the trail's line has no stop after its name (drag.test, the pick line tests)",
+  "find": "[`${words}.`, ...labels]",
+  "replace": "[words, ...labels]"
  }
 ]
