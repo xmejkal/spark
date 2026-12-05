@@ -9,7 +9,7 @@ import collections
 
 from pathlib import Path
 
-from spark.breadboard import drawing, drawing_match, planned_layout
+from spark.breadboard import drawing, drawing_match, part_pictures, planned_layout
 from spark.breadboard.pixels import round_px
 from spark.core.codes import BAD_ARGUMENT
 from spark.core.errors import SparkError
@@ -110,6 +110,8 @@ class PerfboardSurfaceKind(SurfaceKind):
         data = self.json_scene.render(surface, plan.layout, steps, steps.put_in(), all_holes)
         if svg:
             parts = [(part, plan.geometry.part(part.type), planned_layout.PART_PICTURES.picture(part)) for part in plan.layout.parts] if plan.layout else []
+            for part, _, picture in parts:
+                next(one for one in data["parts"] if one["id"] == part.id)["picture"] = part_pictures.picture_key(picture)
             data["view_box"], data["svg"] = list(self.picture.view_box(read.board)), self.picture.text(read.board, parts, plan.layout.joins if plan.layout else ())
         return data
 

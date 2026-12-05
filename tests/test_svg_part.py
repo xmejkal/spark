@@ -16,8 +16,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from fakes import placed_part  # noqa: E402
-from spark.breadboard.part_pictures import DATA_PART, DRAWN_ID, SVG_NAMESPACE, Picture, drawn_id  # noqa: E402
-from spark.breadboard.svg_part import GradientDefinitions, SvgPartPicture, svg_element, svg_tag  # noqa: E402
+from spark.breadboard.part_pictures import DATA_PART, DRAWN_ID, SVG_NAMESPACE, NoPicture, Picture, drawn_id  # noqa: E402
+from spark.breadboard.svg_part import DASHES, GradientDefinitions, SvgPartPicture, svg_element, svg_tag  # noqa: E402
 from spark.layout.surface import Hole  # noqa: E402
 
 PART_PX = {"size": [40, 20], "center": [20, 10]}
@@ -75,6 +75,25 @@ class TheDrawnPartTest(unittest.TestCase):
         self.assertEqual((element.text, element.get("fill")), ("a1", "#fff"))
         self.assertEqual(element.tag, svg_tag("text"))
         self.assertEqual(element.get("x"), "1.235")
+
+
+class TheNoTopViewMarkTest(unittest.TestCase):
+    """P1450 L4: a part with no picture is a dashed box over its own box and the words "no top view", upright on a turned part."""
+
+    def test_it_is_one_dashed_rect_of_the_box_and_the_words_with_no_defs_and_no_title(self):
+        root = drawn(placed_part("wokwi-led", left=10, top=5), NoPicture("a note", ("a command",)))
+        (group,) = list(root)
+        rect, text = list(group)
+        self.assertEqual(tags(group), ["rect", "text"])
+        self.assertEqual((rect.get("width"), rect.get("height"), rect.get("fill")), ("40", "20", "none"))
+        self.assertEqual(rect.get("stroke-dasharray"), DASHES)
+        self.assertEqual(text.text, "no top view")
+        self.assertEqual(root.findall(".//" + svg_tag("defs")), [])
+
+    def test_the_words_are_turned_back_on_a_turned_part(self):
+        group = list(drawn(placed_part("wokwi-led", rotate=90), NoPicture("", ())))[0]
+        self.assertEqual(group.get("transform"), "translate(0 0) rotate(90 20 10)")
+        self.assertEqual(group.find(svg_tag("text")).get("transform"), "rotate(-90 20 10)")
 
 
 class TheGradientsTest(unittest.TestCase):

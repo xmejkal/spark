@@ -1,6 +1,6 @@
 """
 The breadboard as a picture (P268, #302): breadboard.svg beside the sheet, drawn by spark from the same layout as the
-Wokwi diagram, with spark's own pictograms (data/pictograms/).
+Wokwi diagram, with a dashed "no top view" box for a part no maker draws (P1450 L4).
 
     python3 -m unittest tests.test_breadboard_svg
 """
@@ -25,7 +25,7 @@ from fakes import FakePartPictures, placed_part  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import board_marks as board_marks_module, breadboard_scene, drawing, label_measure, part_captions, part_pictures, sheet, svg_diagram, wire_pills, wire_routing, wiring_steps  # noqa: E402
+from spark.breadboard import board_marks as board_marks_module, breadboard_scene, drawing, label_measure, part_captions, part_pictures, planned_layout, sheet, svg_diagram, wire_pills, wire_routing, wiring_steps  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from test_breadboard_layout import EPAPER, RECORD_BOARD, epaper_inputs, record_inputs  # noqa: E402
 
@@ -45,51 +45,23 @@ def xiao_svg(pictures=None):
     return svg_diagram.SvgBreadboardDiagram().text(breadboard_scene.BreadboardSceneMaker(pictures=pictures).make(layout)), layout
 
 
-class ThePictogramsTest(unittest.TestCase):
-    def test_each_has_a_view_box_and_only_plain_shapes(self):
-        # The senior (P268 council): an id, a style or a url( in a file pasted twice would collide in one drawing.
-        files = sorted(part_pictures.PICTOGRAMS.glob("*.svg"))
-        self.assertGreaterEqual(len(files), 5)
-        for path in files:
-            text = path.read_text()
-            with self.subTest(path.name):
-                self.assertIsNotNone(ElementTree.fromstring(text).get("viewBox"))
-                for forbidden in (" id=", "<defs", "<style", "<use", "url(", "<?xml"):
-                    self.assertNotIn(forbidden, text)
-
-    def test_a_type_with_no_pictogram_gets_the_labeled_box(self):
-        pictures = part_pictures.PictogramPartPictures()
-        self.assertEqual(pictures.picture(placed_part("wokwi-servo")), pictures.picture(placed_part(part_pictures.FALLBACK)))
-
-    def test_a_record_s_own_picture_comes_before_its_type_s_and_another_id_of_the_type_gets_the_box(self):
-        # P946: the FireBeetle's Wokwi type is the DevKitC stand-in, so a picture by type would show on every DevKitC too
-        pictures = part_pictures.PictogramPartPictures()
-        beetle = pictures.picture(placed_part("board-esp32-s3-devkitc-1", {"id": "firebeetle2-esp32s3"}))
-        self.assertIn('fill="#16202a"', beetle.markup)
-        self.assertEqual(beetle.view_box, (0.0, 0.0, 25.4, 60.0))
-        self.assertEqual(pictures.picture(placed_part("board-esp32-s3-devkitc-1", {"id": "another-board"})),
-                         pictures.picture(placed_part(part_pictures.FALLBACK)))
-        self.assertEqual(pictures.picture(placed_part("board-esp32-s3-devkitc-1")), pictures.picture(placed_part(part_pictures.FALLBACK)))
-
-    def test_a_part_with_no_record_picture_keeps_its_type_pictogram(self):
-        pictures = part_pictures.PictogramPartPictures()
-        led = part_pictures.read_picture((part_pictures.PICTOGRAMS / "wokwi-led.svg").read_text())
-        self.assertEqual(pictures.picture(placed_part("wokwi-led")), led)
-        self.assertEqual(pictures.picture(placed_part("wokwi-led", {"id": "led-with-no-picture"})), led)
-        self.assertEqual(pictures.picture(placed_part("wokwi-led", {"no": "id"})), led)
-        self.assertEqual(pictures.picture(placed_part("wokwi-led", {"id": "../pictograms/module"})), led)  # an id is a plain name only
-
+class ThePictureTest(unittest.TestCase):
     def test_a_picture_s_first_title_is_its_credit_and_stays_out_of_its_markup(self):
         picture = part_pictures.read_picture('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 1"><title>by someone'
                                              '</title><rect width="2" height="1"/></svg>')
         self.assertEqual((picture.credit, "title" in picture.markup, picture.note), ("by someone", False, ""))
-        self.assertEqual(part_pictures.read_picture((part_pictures.PICTOGRAMS / "module.svg").read_text()).credit, "")
 
 
 class TheFireBeetlePictureTest(unittest.TestCase):
     """P946: the FireBeetle drawn from the PO's old wiring page's group (MIT), turned a quarter into spark's frame."""
 
-    PATH = part_pictures.PICTOGRAMS / "firebeetle2-esp32s3.svg"
+    BOARD = json.loads((ROOT / "boards" / "firebeetle2-esp32s3.json").read_text())
+    ENTRY = BOARD["documents"]["top-view"]
+    PATH = ROOT / "data" / "sources" / ENTRY["sha256"] / ENTRY["file"]
+
+    def test_the_record_keeps_it_by_its_checksum(self):
+        self.assertEqual(hashlib.sha256(self.PATH.read_bytes()).hexdigest(), self.ENTRY["sha256"])
+        self.assertEqual(self.BOARD["pictures"]["breadboard-top"]["document"], "top-view")
 
     def test_it_is_turned_a_quarter_clockwise_never_mirrored(self):
         root = ElementTree.fromstring(self.PATH.read_text())
@@ -157,7 +129,7 @@ class TheSvgTest(unittest.TestCase):
         # Seen in a render on 2026-10-16 (P268): a change to the picture is a decision, made by updating this number.
         # P949: the keys data-step and data-part, and the dot of each pin used or free, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "1a89575a28e1014c2e0c72f4f1723f72d8de93591136160577253451888b04e1")  # P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
+                         "9bda3a654b3742c860ebd65dc718bf1e056b11e5ed00b411f557186c0b4b53eb")  # P1450 L4: the XIAO is the dashed "no top view" box (old pin: 1a89575a); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
 
     def test_no_jumper_bends_on_a_hole(self):
         # The refuter (P268): a bend on a hole of another group looks like a joint that is not there.
@@ -274,7 +246,8 @@ def without_pictures(text):
     root = ElementTree.fromstring(text)
     for group in root.findall("svg:g", NS):
         for child in list(group):
-            if child.tag.endswith("title") or (child.get("transform") or "").startswith("scale"):
+            mark = group.get("class") == "part" and child.tag.endswith(("rect", "text"))  # the no top view mark is a picture too
+            if child.tag.endswith("title") or (child.get("transform") or "").startswith("scale") or mark:
                 group.remove(child)
     return ElementTree.tostring(root, encoding="unicode")
 
@@ -283,7 +256,7 @@ def record_svg():
     with in_store():
         read = sheet._read_build(RECORD_BOARD / "requirements.json")
     layout = drawing.BreadboardPlanner(*record_inputs(read)).plan(read.steps)
-    return svg_diagram.SvgBreadboardDiagram().text(breadboard_scene.BreadboardSceneMaker().make(layout)), layout
+    return svg_diagram.SvgBreadboardDiagram().text(breadboard_scene.BreadboardSceneMaker(pictures=planned_layout.PART_PICTURES).make(layout)), layout
 
 
 class TheRecordBoardSvgTest(unittest.TestCase):
@@ -327,14 +300,15 @@ class TheRecordBoardSvgTest(unittest.TestCase):
         self.assertEqual(len(self.root.findall("svg:line", NS)), 4)
 
     def test_the_same_layout_gives_the_same_bytes(self):
-        self.assertEqual(self.text, svg_diagram.SvgBreadboardDiagram().text(breadboard_scene.BreadboardSceneMaker().make(self.layout)))
+        self.assertEqual(self.text, svg_diagram.SvgBreadboardDiagram().text(
+            breadboard_scene.BreadboardSceneMaker(pictures=planned_layout.PART_PICTURES).make(self.layout)))
 
     def test_the_picture_is_the_one_looked_at_on_2026_11_20(self):
         # rendered and looked at once (pad labels, rings, USB end, note); regenerate the hash only on purpose. P949: the keys,
         # and the dot of each pin used or free, seen in a render on 2026-11-20. P946: the FireBeetle drawn from the old
         # page's group (no glow, each word upright or sideways on the sheet), BAT then on the RX edge (P1334 moved RX to the other edge, 2026-11-28), and no "row side not verified" in the note, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "ba9bad723ffb51eb0d61534352ce54025da46dbbd9f0eeebd26410ffdc349272")  # P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1351: the wires' ties break another way, wire 5 two tracks lower (y 94.2 to 113.4), seen in Chrome on 2026-11-29. Before it, P1334: the FireBeetle's 14-pin row and BAT on one edge, D10 farthest from USB-C, RX on the other, seen in Chrome on 2026-11-28. Before it, P1240: the 6 mm button over the gap in e30, e32, f30, f32, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex; PR 4b: the pads in the steps' words read bottom to top, a caption per part and its note line, seen in a render on 2026-11-20
+                         "ad342eb525fe7c67e055a01cb96db6a56488d41de28db8748c08cb14dfa1bd69")  # P1450 L4: the FireBeetle is its kept top view, placed by its pins (old pin: ba9bad72); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1351: the wires' ties break another way, wire 5 two tracks lower (y 94.2 to 113.4), seen in Chrome on 2026-11-29. Before it, P1334: the FireBeetle's 14-pin row and BAT on one edge, D10 farthest from USB-C, RX on the other, seen in Chrome on 2026-11-28. Before it, P1240: the 6 mm button over the gap in e30, e32, f30, f32, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex; PR 4b: the pads in the steps' words read bottom to top, a caption per part and its note line, seen in a render on 2026-11-20
 
     def test_the_board_is_drawn_from_its_record_s_picture_with_its_credit(self):
         board = next(group for group in self.root.findall("svg:g", NS) if group.get("data-part") == wiring_steps.THE_BOARD and group.get("class") == "part")
@@ -980,7 +954,8 @@ class TheNoteTest(unittest.TestCase):
             lines[fixture] = [note.text for note in notes]
         self.assertEqual(lines, {
             "walk-c6": ["DFRobot FireBeetle 2 ESP32-C6: pads, row side and USB end not verified.",
-                        "MH-ET LIVE 2.9 Inch E-paper Module: pads and header side not verified.",
+                        "MH-ET LIVE 2.9 Inch E-paper Module: pads and header side not verified. e-paper: no top view (pictures.breadboard-top: "
+                        "parts.py --keep-picture FILE --part epaper-2in9-bwr-mh-et-live --project .)",
                         "wires 7, 10 and 11 bend more than 4 times to go around the parts and are drawn dashed"],
             "button-light": ["DFRobot FireBeetle 2 ESP32-S3: pads, USB end and the pads in a dashed ring not verified."]})
 
@@ -1272,8 +1247,7 @@ class TheResistorIsDrawnAtTrueScaleTest(unittest.TestCase):
                   if group.get("class") == "part" and group.get("data-part") not in ("R1", "LedRed5mm", "TactileButton")]
         self.assertEqual([group.get("data-part") for group in others], ["board"])
         for group in others:
-            inner = next(child for child in group if child.tag == "{%s}g" % NS["svg"])
-            self.assertNotIn("scale(3.78 3.78)", inner.get("transform") or "", group.get("data-part"))
+            self.assertEqual([child.tag.rsplit("}", 1)[-1] for child in group], ["rect", "text"], group.get("data-part"))  # the no top view mark: no picture at all
 
     def test_its_markup_is_what_the_family_maker_gives_for_330(self):
         from spark.breadboard import picture_makers

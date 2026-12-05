@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import features_picture, picture_makers  # noqa: E402
 from spark.breadboard.feature_measure import FileFeatureMeasurer  # noqa: E402
+from spark.breadboard.part_pictures import NoPicture  # noqa: E402
 from spark.breadboard.picture_check import PictureCheck  # noqa: E402
 from spark.records import record_kind  # noqa: E402
 
@@ -161,7 +162,7 @@ class TheBuildTest(unittest.TestCase):
 
     def picture(self, record):
         pictures = picture_makers.MadePartPictures(picture_makers.PictureMakerChain(
-            picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS), _Pictogram())
+            picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS))
         return pictures.picture(placed_part("board-x", record))
 
     def test_a_board_with_features_is_drawn_from_them(self):
@@ -173,17 +174,13 @@ class TheBuildTest(unittest.TestCase):
         record = measured_board()
         record["physical"]["features"][2].update(x=0.5, y=4.5)
         picture = self.picture(record)
-        self.assertEqual(picture.markup, "pictogram")
+        self.assertIsInstance(picture, NoPicture)
         self.assertTrue(picture.note.startswith("synthetic-board: measured features not shown (MCU breaks feature_over_pad"), picture.note)
 
-    def test_no_features_no_note(self):
-        self.assertEqual(self.picture(features_fixture.board()).note, "")
-
-
-class _Pictogram:
-    def picture(self, part):
-        from spark.breadboard.part_pictures import Picture
-        return Picture("pictogram", (0, 0, 1, 1), "")
+    def test_no_features_no_features_note(self):
+        picture = self.picture(features_fixture.board())
+        self.assertIsInstance(picture, NoPicture)
+        self.assertNotIn("measured features", picture.note)
 
 
 if __name__ == "__main__":

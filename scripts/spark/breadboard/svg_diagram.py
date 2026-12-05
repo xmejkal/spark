@@ -19,7 +19,7 @@ from spark.breadboard.board_marks import BoardPalette
 from spark.breadboard.breadboard_scene import PAD_FREE, PAD_HELD, PAD_USED
 from spark.breadboard.pixels import round_px
 from spark.breadboard.part_captions import PartCaption
-from spark.breadboard.svg_part import GradientDefinitions, SvgPartPicture, svg_element, svg_tag
+from spark.breadboard.svg_part import DASHES, GradientDefinitions, SvgPartPicture, svg_element, svg_tag
 from spark.breadboard.wire_pills import WIRE_SIZES_PX
 
 #: Value: what the dot on a part's pin says, its fill and the legend's words (P949, the praised page's colours), by the
@@ -110,7 +110,7 @@ class SvgBreadboardDiagram:
     #: The one font of every text spark writes, set on the root.
     FONT = "Helvetica,Arial,sans-serif"
     #: The dashes of a wire that needs more bends than a wire may have.
-    DASHES = "4 2"
+    DASHES = DASHES
     #: A pill's disc: its radius and its centre from the pill's left end, and the gap between the disc and the words,
     #: in px (the visual spec, section 7, P953).
     DISC_R, DISC_AT, WORDS_GAP = 3.4, 4.8, 1.6

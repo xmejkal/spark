@@ -7,6 +7,7 @@ renderer (`planned_layout`), so the picture is the sheet's `breadboard.svg`.
 """
 
 from spark.breadboard import drawing
+from spark.breadboard import part_pictures
 from spark.breadboard import planned_layout
 from spark.breadboard import svg_diagram
 from spark.breadboard.pixels import round_px
@@ -64,6 +65,9 @@ class BreadboardJsonScene:
         data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
         if svg:
             scene = self.made(layout) if layout else None
+            pictures = {one.part.id: one.picture for one in scene.parts} if scene else {}
+            for part in data["parts"]:
+                part["picture"] = part_pictures.picture_key(pictures[part["id"]])
             data["view_box"] = list(self.picture.view_box(scene)) if scene else None
             data["svg"] = self.picture.text(scene) if scene else None
         return data

@@ -1139,10 +1139,14 @@ class TheInlinePictureTest(unittest.TestCase):
                 self.assertNotIn(FIGURE, text)
                 self.assertEqual(text.count("data:image/svg+xml;base64,"), 1)
 
-    def test_spark_s_own_breadboard_and_every_pictogram_stand_in_the_page(self):
-        pictograms = sorted((ROOT / "data" / "pictograms").glob("*.svg"))
-        self.assertGreaterEqual(len(pictograms), 5)
-        for name, svg in [("breadboard.svg", self.svg)] + [(each.name, each.read_text()) for each in pictograms]:
+    def test_spark_s_own_breadboard_and_the_no_top_view_mark_stand_in_the_page(self):
+        from xml.etree import ElementTree
+        from spark.breadboard.part_pictures import NoPicture
+        from spark.breadboard.svg_part import GradientDefinitions, SvgPartPicture, svg_tag
+        from fakes import placed_part
+        root = ElementTree.Element(svg_tag("svg"), {"viewBox": "0 0 40 20"})
+        SvgPartPicture().draw(root, placed_part("wokwi-led"), {"size": [40, 20], "center": [20, 10]}, NoPicture("", ()), GradientDefinitions(root))
+        for name, svg in (("breadboard.svg", self.svg), ("no top view", ElementTree.tostring(root, encoding="unicode"))):
             with self.subTest(name):
                 text = page_of(a_phase("one"), pictures=[Picture("Breadboard", svg, None)])
                 self.assertEqual((text.count(FIGURE), text.count("data:image/svg+xml;base64,")), (1, 0))

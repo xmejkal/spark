@@ -23,7 +23,6 @@ from spark.breadboard import drawing_catalog
 from spark.breadboard import drawing_match
 from spark.breadboard import kept_edits
 from spark.breadboard import kept_moves
-from spark.breadboard import part_pictures
 from spark.breadboard import part_shape
 from spark.breadboard import picture_makers
 from spark.breadboard import svg_diagram
@@ -35,10 +34,9 @@ from spark.breadboard import wokwi_diagram
 #: sheet's color line, the record and both drawings say the scene's words.
 JUMPER_COLORS = wiring_steps.JumperColors()
 #: The part pictures of a build, the one object that every surface draws its parts from (P1359 S2): the maker chain of
-#: `picture_makers.BUILD_MAKERS`, and a pictogram for a part none of them draws.
+#: `picture_makers.BUILD_MAKERS`, and `NoPicture` for a part none of them draws.
 PART_PICTURES = picture_makers.MadePartPictures(
-    picture_makers.PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS),
-    part_pictures.PictogramPartPictures())
+    picture_makers.PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS))
 #: The members of the setting `breadboard-track-routing` (P1559, P1587), the flag `--track-routing`: how the track router runs a
 #: wire. `one-pass` never passes over a rail's hole; `rail-crossing` lets a wire to a rail pass straight over the other rail's
 #: hole in its column; `bus-together` is rail-crossing, and a bus (the signal wires between the same two parts) runs side by side

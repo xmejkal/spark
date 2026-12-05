@@ -18,12 +18,13 @@ labels over any picture. The build's order is `BUILD_MAKERS`. It writes no file.
 `MadePartPictures` asks the chain for every part, with its record or None (the makers decline what they lack), and gives the
 picture of the first that answers. A candidate that holds `pins` (a kept picture's are its frame's) is held to the part: its
 pin names are the part's hole names, and each pin lies within `PIN_TOLERANCE_MM` of its hole once placed by them
-(`picture_transform`, P1450 L1). Else the part gets the fallback's pictogram with a note that says why.
+(`picture_transform`, P1450 L1). Else the part gets `NoPicture` with a note that says why.
 """
 
 import collections
 import hashlib
 import math
+from pathlib import Path
 
 from spark.breadboard import drawing, family_drawings, part_pictures, part_shape
 from spark.breadboard.feature_check import FeatureCheck
@@ -49,6 +50,8 @@ PictureCandidate = collections.namedtuple("PictureCandidate", "markup view_box m
 Decline = collections.namedtuple("Decline", "maker reason missing")
 #: Result: the first candidate (None when no maker answered) and every Decline before it.
 MadePictureResult = collections.namedtuple("MadePictureResult", "candidate declines")
+#: spark's own kept files, by sha256, read after the person's store (P1450 L4): the same layout as the store's `sources`.
+SPARK_SOURCES = Path(__file__).resolve().parents[3] / "data" / "sources"
 #: The view the drawn breadboard shows.
 BREADBOARD_TOP = "breadboard-top"
 
@@ -109,9 +112,8 @@ class StoredPictureMaker(PartPictureMaker):
         entry = documents.get(block.get("document")) if isinstance(block.get("document"), str) else None
         if not board_records.names_a_kept_file(entry):
             return Decline(self.NAME, "the document %r names no kept file" % (block.get("document"),), ())
-        try:
-            data = (store.place("sources") / entry["sha256"] / entry["file"]).read_bytes()
-        except (OSError, store.StoreError):
+        data = self.kept_bytes(entry)
+        if data is None:
             return Decline(self.NAME, "the kept file is not in the store", ())
         if hashlib.sha256(data).hexdigest() != entry["sha256"]:
             return Decline(self.NAME, "the kept file's bytes are not the ones kept", ())
@@ -121,6 +123,22 @@ class StoredPictureMaker(PartPictureMaker):
         picture = part_pictures.read_picture(data.decode("utf-8"))
         return PictureCandidate(picture.markup, picture.view_box, block.get("made_by"), block.get("likeness"), block.get("credit"),
                                 dict(request.shape.pins))
+
+
+    @staticmethod
+    def kept_bytes(entry):
+        """The bytes of a kept file: the person's store first, then spark's own `data/sources` (P1450 L4), each under its sha256.
+        The first root that holds the file whole wins; else the first that holds one (so its bytes can be refused); else None."""
+        found = []
+        for root in (lambda: store.place("sources"), lambda: SPARK_SOURCES):
+            try:
+                data = (root() / entry["sha256"] / entry["file"]).read_bytes()
+            except (OSError, store.StoreError):
+                continue
+            if hashlib.sha256(data).hexdigest() == entry["sha256"]:
+                return data
+            found.append(data)
+        return found[0] if found else None
 
 
 class FramePictureMaker(PartPictureMaker):
@@ -289,7 +307,7 @@ class PictureMakerChain:
 MAKERS = {"stored": StoredPictureMaker, "frame": FramePictureMaker, "features": FeaturesPictureMaker,
           "family": FamilyPictureMaker}
 #: The order the build asks the makers in: a kept picture, then spark's drawing of the part's family (P1467 F1), then of the
-#: measured features (P956), else the pictogram (P951 makes it a setting).
+#: measured features (P956), else no picture (`NoPicture`, P1450 L4).
 BUILD_MAKERS = ("stored", "family", "features")
 
 
@@ -299,36 +317,38 @@ PIN_TOLERANCE_MM = 1.0
 
 
 class MadePartPictures(part_pictures.PartPictures):
-    """Decorator: a part's picture from the chain of makers when a maker answers, else the `fallback`'s (spark's
-    pictograms). A record that holds a picture for the view that no maker shows gets the fallback's picture with a note that
-    says why, and so does a record whose measured features no maker draws (P956), and a picture whose pins do not fit the
-    part: its names are not the part's hole names, or a pin lies more than `PIN_TOLERANCE_MM` from its hole (P1450 L1)."""
+    """Strategy: a part's picture from the chain of makers when a maker answers, else `NoPicture` (P1450 L4), with a note that
+    says why and the `missing` that the makers lacked (a Decline's, in order). A record that holds a picture for the view that no
+    maker shows gets the note "kept picture not shown", so does a record whose measured features no maker draws (P956), and a
+    picture whose pins do not fit the part: its names are not the part's hole names, or a pin lies more than
+    `PIN_TOLERANCE_MM` from its hole (P1450 L1)."""
 
-    def __init__(self, chain, fallback):
-        self.chain, self.fallback = chain, fallback
+    def __init__(self, chain):
+        self.chain = chain
 
     def picture(self, part):
-        fallback = self.fallback.picture(part)
         record = part.record if isinstance(part.record, dict) else {}
+        named = _named(record, part)
         try:
             request = request_of(record, part.attrs)
-        except part_shape.NotDrawnError:
-            return fallback
+        except part_shape.NotDrawnError as unknown:
+            return part_pictures.NoPicture("%s: no top view (%s)" % (named, unknown), (str(unknown),))
         result = self.chain.first(request)
         if result.candidate:
             made = result.candidate
             refused = self.misplaced(made.pins, part) if made.pins else None
             if refused:
-                return fallback._replace(note="%s: picture not shown (%s)" % (_named(record, part), refused))
-            return part_pictures.Picture(made.markup, made.view_box, made.credit, "", made.pins)
+                return part_pictures.NoPicture("%s: picture not shown (%s)" % (named, refused), ())
+            return part_pictures.Picture(made.markup, made.view_box, made.credit, "", made.pins, made.made_by, made.likeness)
         if isinstance(record.get("pictures"), dict) and BREADBOARD_TOP in record["pictures"]:
             why = "; ".join(decline.reason for decline in result.declines) or "the record holds no frame"
-            return fallback._replace(note="%s: kept picture not shown (%s)" % (_named(record, part), why))
+            return part_pictures.NoPicture("%s: kept picture not shown (%s)" % (named, why), ())
         if isinstance(record.get("physical"), dict) and record["physical"].get("features"):
             why = next((decline.reason for decline in result.declines if decline.maker == FeaturesPictureMaker.NAME),
                        "no maker of the build draws them")
-            return fallback._replace(note="%s: measured features not shown (%s)" % (_named(record, part), why))
-        return fallback
+            return part_pictures.NoPicture("%s: measured features not shown (%s)" % (named, why), ())
+        missing = tuple(dict.fromkeys(one for decline in result.declines for one in decline.missing))
+        return part_pictures.NoPicture("%s: no top view%s" % (named, " (%s)" % missing[0] if missing else ""), missing)
 
     @staticmethod
     def misplaced(pins, part):
