@@ -33,7 +33,7 @@ from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.picture_check import PictureCheck
 from spark.breadboard.picture_transform import PictureTransform
 from spark.records import board_records, record_kind, store
-from spark.sourcing import part_families
+from spark.sourcing import part_families, part_records
 
 #: Value: what a maker uses to run: the tools.json entries it calls, the inputs it reads (words), the cost of one run
 #: (None, or a sentence with the price) and whether it runs only on the person's yes.
@@ -393,4 +393,4 @@ def place_drawn(drawn, geometry=None):
 
 
 def _named(record, part):
-    return record_kind.short_name_of(record) or part.id
+    return part_records.short_name_of(record) or part.id

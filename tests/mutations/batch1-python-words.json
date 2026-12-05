@@ -12,7 +12,7 @@
   "replace": "words.STEP_ONE % (self.surface.name,"
  },
  {
-  "file": "scripts/spark/records/record_kind.py",
+  "file": "scripts/spark/sourcing/part_records.py",
   "name": "P1539: the short name rule drops short_name (test_perfboard_kind step 1 and the scene's title)",
   "find": "return record.get(\"short_name\") or record.get(\"id\")",
   "replace": "return record.get(\"id\")"
@@ -20,7 +20,7 @@
  {
   "file": "scripts/spark/perfboard/perfboard_surface.py",
   "name": "P1539: the surface's title is the record's long name (test_perfboard_kind: the scene's title)",
-  "find": "surface.title = record_kind.short_name_of(record)",
+  "find": "surface.title = part_records.short_name_of(record)",
   "replace": "surface.title = record.get(\"name\", record[\"id\"])"
  },
  {

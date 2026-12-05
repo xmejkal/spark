@@ -10,7 +10,7 @@ import collections
 from spark.core.errors import SparkError
 from spark.layout.surface import Hole, Surface
 from spark.perfboard import perfboard_codes as words
-from spark.records import record_kind
+from spark.sourcing import part_records
 
 # --- MVP ---
 #: The pitch in px that every board of holes draws at (the breadboard's), and so the px of a mm at the record's 2.54 mm pitch.
@@ -66,7 +66,7 @@ class PerfboardSurfaceMaker:
                  for name, column, x, y in rows]
         surface = PerfboardSurface(holes, record["id"], record.get("name", record["id"]), PadGrid(grid["columns"], grid["rows"]),
                                    self._body(record, holes, (least_x, least_y)))
-        surface.title = record_kind.short_name_of(record)
+        surface.title = part_records.short_name_of(record)
         surface.board_colour = self._board_colour(record)
         return surface
 

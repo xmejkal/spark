@@ -10,7 +10,7 @@ from spark.breadboard.breadboard_codes import BODY_OFF_BOUNDS
 from spark.breadboard.drawing import NOT_DRAWN_YET, drawn_part, placed_part, refuse_unknown_pins
 from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.breadboard.spacing import BodyBox, covered_px, rotate
-from spark.design.circuit_ends import THE_BOARD
+from spark.breadboard.wiring_steps import THE_BOARD
 from spark.layout.json_scene import SceneLayout
 from spark.layout.layout_codes import LayoutError
 from spark.layout.layout_edits import EditKeepingPartPlacement, NamedFootprints, PartEditRules, PlanFootprints
