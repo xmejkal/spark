@@ -3,6 +3,7 @@
 // revalidated redraw stays on the step the person is at and does not clear Claude's pick (telling Claude of a redraw is P1578's); `connectApp`
 // hands the host's tool-result to `draw` and the call's arguments to the revalidator. The seams (open, refuse) are injected for a test.
 import { contextLine } from "./context_sink";
+import type { DragHost } from "./drag_view";
 import { findingWords, isRefusedMove, previewOf } from "./envelope";
 import type { Preview } from "./envelope";
 import type { ToolResult } from "./mcp_app_bridge";
@@ -59,7 +60,18 @@ export class AppDrawer {
   // The host the walk gets: its sink tells the board line with each pick line.
   private host(): Host {
     const sink = this.d.host.sink;
-    return sink ? { ...this.d.host, sink: { tell: (text) => sink.tell(contextLine(this.board, text)) } } : this.d.host;
+    const host: Host = sink ? { ...this.d.host, sink: { tell: (text) => sink.tell(contextLine(this.board, text)) } } : this.d.host;
+    return { ...host, drag: host.drag ?? this.drag() };
+  }
+
+  // What a trail's drag takes of the App (P1636): the tool input's project, the picture's own trail spacing (a dry run plans what the picture shows),
+  // and a drop's preview drawn as any tool result is.
+  private drag(): DragHost {
+    return {
+      project: () => (typeof this.args.project === "string" ? this.args.project : null),
+      settings: () => (typeof this.args.trail_spacing === "string" ? { trail_spacing: this.args.trail_spacing } : {}),
+      preview: (envelope) => this.draw({ structuredContent: envelope }),
+    };
   }
 
   // The switch's press: the kept board is show-layout's scene as it is (no marks); the press back draws the held moved scene, no run.

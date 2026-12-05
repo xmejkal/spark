@@ -6,6 +6,8 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 #strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
 #sheet { box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
 #sheet svg { max-width: 100%; height: auto; }
+#readout.refused { color: #B00020; }
+#sheet:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
 #readout { color: #15181D; font-size: 0.95rem; min-height: 1.4em; margin: 0.5rem 0 0; }
 #sheet g[role="radio"] { cursor: pointer; outline: none; }
 #sheet g[role="radio"]:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }

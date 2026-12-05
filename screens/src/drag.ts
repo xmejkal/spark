@@ -162,7 +162,7 @@ export interface DragDeps<G> {
   runs: DryRuns;
   base: () => Record<string, unknown>; // the call's values that are not the move's: project, surface, settings
   labels: DragLabels;
-  radius: number; // a grab's reach, in the picture's units
+  radius: number; // a grab's reach, in the picture's units; a pointer press may bring its own
   preview: (envelope: Record<string, unknown>) => void; // an allowed drop: draw spark's answer
   render: () => void; // the session changed
 }
@@ -205,9 +205,9 @@ export class DragSession<G> {
   }
 
   // Pointer: down on a thing picks it up and holds it.
-  down(x: number, y: number): boolean {
+  down(x: number, y: number, reach = this.d.radius): boolean {
     if (this.state !== "idle") return false;
-    const grab = this.d.mover.grabAt(x, y, this.d.radius);
+    const grab = this.d.mover.grabAt(x, y, reach);
     if (grab === null) return false;
     this.grab = grab;
     this.state = "held";

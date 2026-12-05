@@ -144,6 +144,25 @@ describe("wireFaces over plain objects", () => {
     expect(second.attributes.viewBox).toBe("1 0 1 1");
     expect(first.attributes.viewBox).toBe("0 0 1 1");
   });
+  test("a redraw opens on the face it is given when the new picture has it, else on both, and tells each face shown", () => {
+    const control = { hidden: true };
+    const buttons = [button("", "false"), button("front", "false"), button("back", "false")];
+    const first = faced();
+    const told: string[] = [];
+    wireFaces(control, buttons, first.view, "back", (name) => told.push(name));
+    expect(first.attributes.viewBox).toBe("1 0 1 1");
+    expect(pressed(buttons)).toEqual(["false", "false", "true"]);
+    expect(told).toEqual(["back"]);
+    buttons[0].onclick!();
+    expect(told).toEqual(["back", ""]);
+    const second = faced();
+    wireFaces(control, buttons, second.view, "nope");
+    expect(second.attributes.viewBox).toBe("0 0 2 1");
+    expect(pressed(buttons)).toEqual(["true", "false", "false"]);
+    const one = { attributes: { viewBox: "0 0 1 1" } as Record<string, string>, faces: collectFaces([fake("front", "0 0 1 1")]), whole: "0 0 1 1" };
+    wireFaces(control, buttons, { ...one, svg: { setAttribute: (n: string, v: string) => void (one.attributes[n] = v) } }, "back");
+    expect(one.attributes.viewBox).toBe("0 0 1 1");
+  });
   test("fewer than two faces hide the control, also after a picture that had two", () => {
     const control = { hidden: true };
     const buttons = [button("", "true"), button("front", "false"), button("back", "false")];

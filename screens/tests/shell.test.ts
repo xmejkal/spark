@@ -20,6 +20,13 @@ const css = readFileSync(join(import.meta.dir, "..", "shells", "viewer.css"), "u
 
 for (const name of ["app.html", "page.html"]) {
   const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8") + "\n" + css;
+  test(`${name}: P1636 the sheet holds the shell's words of the trail drag, and the refused readout is red`, () => {
+    expect(html).toMatch(/<div id="sheet"[^>]*data-grab-label="Drag to lay a trail through another pad\."/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-back-label="Show the back face to move a trail\."/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-checking-label="Checking"/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-failed-label="[^"]+"/);
+    expect(html).toMatch(/#readout\.refused \{ color: #B00020; \}/);
+  });
   test(`${name}: the step line stands above the words, in 17 px bold, and nothing is clamped`, () => {
     expect(html.indexOf('id="step"')).toBeGreaterThan(-1);
     expect(html.indexOf('id="step"')).toBeLessThan(html.indexOf('id="words"'));
@@ -82,7 +89,7 @@ for (const name of ["app.html", "page.html"]) {
   });
   // P1483: the pick's words that the shell holds, and the order a Tab walks.
   test(`${name}: the picture names its radiogroup, and a polite readout with its label follows it, before Back and Next`, () => {
-    expect(html).toMatch(/<div id="sheet" data-pick-label="Pick a part">/);
+    expect(html).toMatch(/<div id="sheet" data-pick-label="Pick a part"[^>]*>/);
     expect(html).toMatch(/<p id="readout"[^>]* data-label="Picked" aria-live="polite">/);
     expect(html.indexOf('id="sheet"')).toBeLessThan(html.indexOf('id="readout"'));
     expect(html.indexOf('id="readout"')).toBeLessThan(html.indexOf('id="back"'));

@@ -4,6 +4,7 @@
 // back and next, and the faces control (the top row's #faces with its three buttons).
 import type { Preview } from "./envelope";
 import { wireFaces } from "./faces";
+import { type DragHost, wireDrag } from "./drag_view";
 import { wireTellCopy } from "./tell_copy";
 import { firstStep, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, wordsAt } from "./player";
 import type { Scene } from "./scene";
@@ -50,6 +51,7 @@ export interface Host {
   sink?: ContextSink;
   send?: (text: string) => Promise<boolean>;
   runner?: OperationRunner;
+  drag?: DragHost; // P1636: what a trail's drag needs of the host; with a runner that is available() and a picture with a back face, the drag is wired
 }
 
 // What a step shows of a move's preview (P1504, P1594): the marks on the last step only. A move that is not kept yet says so on every step, with the
@@ -83,7 +85,12 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   if (oldStrip) oldStrip.hidden = true;
   const oldStep = doc.getElementById("step");
   if (oldStep) oldStep.textContent = "";
-  const mounted = mount(byId(doc, "sheet"), scene, words.dataset.unsafe); // the refusal's words are the shell's own
+  const control = byId(doc, "faces");
+  const faceWas = control.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.dataset.face ?? ""; // P1636: a redraw keeps the face the person is on
+  const sheet = byId(doc, "sheet");
+  sheet.onkeydown = null; // the last picture's drag, if any, is gone
+  for (const name of ["tabindex", "role", "aria-label"]) sheet.removeAttribute(name);
+  const mounted = mount(sheet, scene, words.dataset.unsafe); // the refusal's words are the shell's own
   showTitle(doc, scene.surface.title);
   const first = firstStep(scene);
   if (first === null) throw new Error("The scene has no steps.");
@@ -93,8 +100,8 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   if (strip) strip.textContent = preview ? preview.words : ""; // render() shows it where the marks show
   let n = openingStep(scene, preview !== null, stay, keep) ?? first;
   words.classList.remove("refused");
-  const control = byId(doc, "faces");
-  wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted);
+  let faceChanged = (_name: string): void => {};
+  wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted, faceWas, (name) => faceChanged(name));
   const readout = byId(doc, "readout");
   const label = readout.dataset.label ?? "";
   let line = "";
@@ -115,9 +122,27 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
       if (host.sink) tellPick(host.sink, label, words);
     },
   });
+  readout.classList.remove("refused");
   writeReadout(readout, "", null); // a new picture has no pick: no old readout, and no buttons (picked() hides the bar)
   picked();
   control.onclick = () => picker.refresh(); // a face change hides parts from a screen reader
+  const shown = control.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.dataset.face ?? "";
+  if (host.drag && host.runner?.available()) {
+    const dragged = wireDrag({
+      svg: mounted.svg, mounted, scene, sheet, runner: host.runner, host: host.drag,
+      shell: { grab: sheet.dataset.grabLabel ?? "", back: sheet.dataset.backLabel ?? "", checking: sheet.dataset.checkingLabel ?? "", failed: sheet.dataset.failedLabel ?? "" },
+      say: (text, loud, refused) => {
+        readout.classList.toggle("refused", refused);
+        if (text === null) writeReadout(readout, line, null);
+        else {
+          readout.setAttribute("aria-live", loud ? "polite" : "off");
+          readout.textContent = text;
+        }
+      },
+    });
+    if (dragged) faceChanged = dragged.face;
+    faceChanged(shown);
+  }
 
   function render(): void {
     show(mounted, scene, n);
@@ -137,7 +162,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   byId(doc, "back").onclick = () => go(-1);
   byId(doc, "next").onclick = () => go(1);
   doc.onkeydown = (e) => {
-    if (inRadiogroup(e.target)) return; // the arrows inside the radiogroup move the pick, not the step
+    if (e.defaultPrevented || inRadiogroup(e.target)) return; // a held or picked trail takes the arrows (P1636); the arrows inside the radiogroup move the pick, not the step
     if (e.key === "ArrowLeft") go(-1);
     if (e.key === "ArrowRight") go(1);
   };
