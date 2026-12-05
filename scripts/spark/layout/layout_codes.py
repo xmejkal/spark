@@ -164,7 +164,10 @@ PREVIEW_JOINS = (("%d %s is %s", "%d %ss are %s"), ("%d %s was %s", "%d %ss were
 SHOW_WHY = "draw the layout with the kept edit: show-layout reads the layout record"
 #: What edit-layout adds to an unknown hole's fix: a hole it tried, which is free and which the plan keeps (P1507).
 HOLE_THAT_STANDS = "%s; %s is free and the plan keeps it for pin %s"
-EDIT_REFUSED = "this edit is refused and the layout record is unchanged: %s"
+#: A refusal of edit-layout, filled with the edit's words (`EDIT_NAMED`, or `THIS_EDIT` where none is at hand); its fix is the Finding's `fix`, said once.
+EDIT_REFUSED = "%s is refused and the layout record is unchanged"
+EDIT_NAMED = "the edit %s"
+THIS_EDIT = "this edit"
 ADDS_NOT_KEPT_FIX = "pick another place for %s: this one moves a part or join the person keeps"
 #: The fix of a part move that would leave a kept join edit of one of its pins not kept (R-4): put the join back first.
 JOIN_BACK_FIX = "put the join %s back in spark's place first (--clear for that join), then move %s: the move leaves the join in holes of the old group"

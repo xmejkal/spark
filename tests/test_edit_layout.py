@@ -242,6 +242,24 @@ class ARefusalTest(unittest.TestCase):
                 self.assertEqual((code, envelope["problems"][0]["code"]), (1, wanted))
 
 
+class TheRefusalNamesItsEditTest(unittest.TestCase):
+    """P1623: a refusal names the edit it refused, and its sentence ends before its fix, which `fix` holds once."""
+
+    def test_a_resistor_move_is_refused_by_name_and_the_fix_is_not_in_the_sentence(self):
+        code, envelope = run_cli(["edit", "--project", str(copied()), "--part", "R1", "--pin", "1", "--hole", "44b.g", "--dry-run"])
+        problem = envelope["problems"][0]
+        self.assertEqual(code, 1)
+        self.assertEqual(problem["sentence"], "the edit R1, pin 1, in hole 44b.g, turned 180 is refused and the layout record is unchanged")
+        self.assertIn("move the part R1 joins", problem["fix"])
+        self.assertNotIn(problem["fix"], problem["sentence"])
+
+    def test_the_hole_that_stands_refusal_names_its_edit_too(self):
+        code, envelope = run_cli(["edit", "--project", str(copied()), "--part", "LedRed5mm", "--pin", "A", "--hole", "18b.e", "--dry-run"])
+        problem = envelope["problems"][0]
+        self.assertTrue(problem["sentence"].startswith("the edit LedRed5mm, pin A, in hole 18b.e"), problem["sentence"])
+        self.assertTrue(problem["sentence"].endswith("is refused and the layout record is unchanged"), problem["sentence"])
+
+
 class TheUnknownHoleWordsTest(unittest.TestCase):
     """P1507: the sentence of a hole the surface does not hold, from the PO's test drive of 2026-12-01."""
 

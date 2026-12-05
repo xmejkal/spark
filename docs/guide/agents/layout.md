@@ -135,7 +135,7 @@ move, no join move and no clear (a join of three ends too), and the three record
 off its rows is refused with the fix "put the join ... back in spark's place first (--clear for that join), then move ...". Edits are claimed before spark's own parts, so a move loses a hole only to an
 older edit.
 
-A refusal of `edit-layout` says "this edit is refused and the layout record is unchanged:" and the fix, since an earlier
+A refusal of `edit-layout` says "the edit ... is refused and the layout record is unchanged" (the edit named by the words of the History line, "this edit" where none is at hand) and holds the fix in `fix` only, since an earlier
 edit of the part stays kept. For `hole_unknown` the fix names the holes the surface takes (`Surface.hole_words`): on a breadboard the rows (`a` to `e` on the top half `t`, `f` to `j` on the
 bottom half `b`), on a perfboard its pads ("the pads are a1 to z36: rows a to z from the top, columns 1 to 36"; a rail hole takes no pin, so no rail is named), and on a breadboard it ends with a hole that is free and that the plan keeps for the pin (the nearest in column to the
 hole named, at most six tried; each try is a whole plan of the layout, so a refused `hole_unknown` plans up to seven times, `MOST_TRIES` in `breadboard_kind.py`; a perfboard names none, `SurfaceKind.holes_that_may_stand`): `... 18b.e is none; the rows are a to e on the top half t and f to j on the bottom half b;
