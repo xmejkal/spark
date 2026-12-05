@@ -129,6 +129,8 @@ PREVIEW_MOVED, PREVIEW_REPLANNED, PREVIEW_REWIRED, PREVIEW_REROUTED, PREVIEW_PUT
     "moved", "moved to fit", "rewired", "re-routed", "put back")
 #: The tag of a join whose holes moved and whose way the picture draws nowhere (P1598): the sheet says "finds no way around the parts and is not drawn".
 PREVIEW_NOT_DRAWN = "not drawn"
+#: The count alone, when a count of joins came before it (P1598): "2 jumpers are rewired, and 1 is not drawn".
+PREVIEW_COUNT_ONLY = (("%d is %s", "%d are %s"), ("%d was %s", "%d were %s"))
 #: The sentence that follows the strip's word, for the person (P1593), one template of each by tense: [0] a dry run's, [1] a kept move's. Python writes
 #: it from the edit and the tagged parts and joins; edit-layout's `tell` is for Claude and stays out of the strip. `%s` is a part, a join
 #: or a list of names; a count of joins picks the singular or the plural.

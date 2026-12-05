@@ -14,8 +14,8 @@
  {
   "file": "scripts/spark/sourcing/part_records.py",
   "name": "P1539: the short name rule drops short_name (test_perfboard_kind step 1 and the scene's title)",
-  "find": "return record.get(\"short_name\") or record.get(\"id\")",
-  "replace": "return record.get(\"id\")"
+  "find": "return record.get(\"short_name\") or record.get(\"name\") or record.get(\"id\")",
+  "replace": "return record.get(\"name\") or record.get(\"id\")"
  },
  {
   "file": "scripts/spark/perfboard/perfboard_surface.py",
@@ -56,7 +56,7 @@
  {
   "file": "scripts/spark/layout/move_preview.py",
   "name": "P1647: the strip counts every rewired join, not the followers (test_move_preview the strip counts what the tell counts)",
-  "find": "(tag == words.PREVIEW_REROUTED or row in follow)",
+  "find": "(tag != words.PREVIEW_REWIRED or row in follow)",
   "replace": "True"
  },
  {

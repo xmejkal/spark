@@ -39,8 +39,8 @@ KIND_FUNCTION = {"rtc": ("keep-time", "rtc"), "regulator": ("power", "regulator"
 
 
 def short_name_of(record):
-    """What a person calls a part's record on the bench: its `short_name`, else its `id` (P1539; the one rule of every step and caption)."""
-    return record.get("short_name") or record.get("id")
+    """What a person calls a part's record on the bench: its `short_name`, else its `name`, else its `id` (P945, P1539; the one rule of every step and caption)."""
+    return record.get("short_name") or record.get("name") or record.get("id")
 
 
 def function_of(record, board=False):

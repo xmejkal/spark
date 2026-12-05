@@ -53,7 +53,7 @@ class SurfaceKind:
     name = None
     settings = ()
     join_edit_argument = "holes"  # the argument of edit-layout that a join edit of this board takes: "holes" or "through" (P1552)
-    join_noun = "jumper"  # what the person calls a join of this board (P1593): the strip says "4 jumpers are rewired"
+    join_noun = "jumper"  # what the person calls a join of this board (P1593): the strip says "2 jumpers are rewired, and 1 is not drawn"
 
     def with_settings(self, chosen):
         return self

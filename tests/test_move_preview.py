@@ -289,6 +289,14 @@ class TheUndrawnJoinTest(unittest.TestCase):
         kept = MovePreview(self.EDIT, True).of(self.BEFORE, self.AFTER, self.CHANGED, ({8: ((0, 0),)}, {8: ()}))
         self.assertTrue(kept["words"].endswith("1 jumper was not drawn."), kept["words"])
 
+    def test_a_count_after_another_says_the_noun_once_and_a_kept_one_is_in_the_past(self):
+        changed = dict(self.CHANGED, joins=self.CHANGED["joins"] + [dict(self.CHANGED["joins"][0], step=9, ends=["p", "q"])])
+        ways = ({8: ((0, 0),), 9: ((0, 0),)}, {8: (), 9: ((1, 1),)})
+        out = MovePreview(self.EDIT, False).of(self.BEFORE, self.AFTER, changed, ways)["words"]
+        self.assertTrue(out.endswith("moves to h2. 1 jumper is rewired, and 1 is not drawn."), out)
+        kept = MovePreview(self.EDIT, True).of(self.BEFORE, self.AFTER, changed, ways)["words"]
+        self.assertTrue(kept.endswith("moved to h2. 1 jumper was rewired, and 1 was not drawn."), kept)
+
     def test_a_join_with_a_way_is_rewired_and_a_surface_with_no_ways_of_its_own_never_says_not_drawn(self):
         self.assertEqual(self.preview(({8: ((0, 0), (1, 1))}, {8: ((0, 0), (2, 2))}))["joins"][0]["tag"], words.PREVIEW_REWIRED)
         out = self.preview(({}, {}), noun="trail")  # a perfboard's `join_ways` is {}: no key means no separate route, not an undrawn one
@@ -368,6 +376,21 @@ class TheStoryTest(unittest.TestCase):
         self.assertEqual(written["data"]["preview"]["parts"][0]["tag"], words.PREVIEW_MOVED)
         _, unsvg = run_cli(["edit", "--project", str(copied())] + MOVE)
         self.assertIsNone(unsvg["data"]["preview"])
+
+    def test_the_card_s_move_of_the_led_says_the_jumper_that_is_not_drawn_though_it_is_on_the_moved_part(self):
+        """P1598: join 8 has no way after the move and sits on the LED, so it is no follower, yet the strip counts it."""
+        _, envelope = run_cli(["edit", "--project", str(copied()), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "18b.f", "--turn", "180"])
+        preview = envelope["data"]["preview"]
+        self.assertEqual({one["step"]: one["tag"] for one in preview["joins"]}[8], words.PREVIEW_NOT_DRAWN)
+        self.assertTrue(preview["words"].endswith("board, TactileButton and R1 move to fit. 4 jumpers are rewired, and 1 is not drawn."), preview["words"])
+        self.assertTrue(envelope["data"]["tell"].endswith("It also moves board, TactileButton, R1 and 4 jumpers."))  # the tell stays as it was (choice B)
+
+    def test_the_card_s_move_to_16t_e_has_one_count_in_the_tell_and_in_the_strip(self):
+        """P1647: the tell's 3 jumpers are the strip's 2 rewired and 1 not drawn."""
+        _, envelope = run_cli(["edit", "--project", str(copied()), "--dry-run", "--svg", "--part", "TactileButton", "--pin", "1.l", "--hole", "16t.e"])
+        said = envelope["data"]["preview"]["words"]
+        self.assertTrue(said.endswith("move to fit. 2 jumpers are rewired, and 1 is not drawn."), said)
+        self.assertTrue(envelope["data"]["tell"].endswith("It also moves board, LedRed5mm, R1 and 3 jumpers."), envelope["data"]["tell"])
 
     def test_a_perfboard_move_says_trails_and_never_jumpers(self):
         _, envelope = run_cli(["edit", "--project", str(project_with_a_perfboard()), "--surface", "perfboard", "--dry-run", "--svg",

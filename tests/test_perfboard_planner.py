@@ -245,6 +245,23 @@ class NamePadsTest(unittest.TestCase):
         self.assertEqual(name_pads(self.pads("a1", "b1", "c1", "e1", "f1", "g1")), "pads a1 to c1 and e1 to g1")
 
 
+class ShortNameTest(unittest.TestCase):
+    """P1539: one rule, `short_name or name or id`, for the perfboard's title, step 1 and `board_components.record_short_name`."""
+
+    def test_a_record_with_no_short_name_is_called_by_its_name_and_one_with_neither_by_its_id(self):
+        from spark.design import board_components
+        from spark.sourcing import part_records
+        record = {key: value for key, value in RECORD.items() if key != "short_name"}
+        self.assertEqual(PerfboardSurfaceMaker().make(record).title, record["name"])
+        self.assertEqual(part_records.short_name_of({"id": "x", "name": "X board"}), "X board")
+        self.assertEqual(part_records.short_name_of({"id": "x"}), "x")
+        self.assertEqual(part_records.short_name_of({"id": "x", "name": "X board", "short_name": "X"}), "X")
+        self.assertEqual(board_components.record_short_name({"id": "x", "name": "X board"}), "X board")
+        self.assertEqual(board_components.record_short_name({"id": "x"}), "x")
+        steps = PerfboardSteps(PerfboardSurfaceMaker().make(record), None).numbered()
+        self.assertTrue(steps[0].words.startswith("Lay the perfboard %s on the bench" % record["name"]))
+
+
 class PadWordsTest(unittest.TestCase):
     """P1539: the turns of a trail are one pad or several, and a list joins with "and" before the last."""
 
