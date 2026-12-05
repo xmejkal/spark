@@ -39,7 +39,7 @@ NEEDS_YES_MESSAGE = "%s writes, and this frontend runs a write only with yes"
 
 class RunPolicy:
     """Strategy: what a CatalogueRunner runs (P1402). The base is the MCP server's: the client asks the person before a
-    tool that is not read-only, by its hints, so it refuses nothing. `preset` holds the values the frontend sets itself
+    model's call of a tool that is not read-only, by its hints, and an App's call of an App-writable tool (P1577) runs with no ask; it refuses nothing. `preset` holds the values the frontend sets itself
     (None: none). `make_consent(line)` gives the ConsentStrategy that asks the person in the frontend, or is None: the
     area's own consent stays. Both are the instance's, never the class's. `make_consent` never raises when it is
     called, because deploy calls it before it looks for a grant (deploy_image.py) and issue-grant reads any SparkError
