@@ -44,6 +44,8 @@ RELAYED_YES_REFUSED = "relayed_yes_refused"
 NO_SIM_TOML, FIRMWARE_LINE_BAD, NO_IMAGE = "no_sim_toml", "firmware_line_bad", "no_image"
 LOG_UNREADABLE, CHIP_UNKNOWN = "log_unreadable", "chip_unknown"
 EVIDENCE_REFUSES, IMAGE_CHANGED = "evidence_refuses", "image_changed"
+#: P1638: the board on the port after the yes has another MAC than the look read.
+BOARD_SWAPPED = "board_swapped"
 #: What deploy.py reports on its own: the flash and the board's start.
 FLASH_FAILED = "flash_failed"
 #: The board log's reason of a flash that a Ctrl-C ended (P1096). It reaches no envelope: the Ctrl-C goes on.
@@ -139,6 +141,7 @@ CODES = {
     CHIP_UNKNOWN: "the chip of the project's board record cannot be read",
     EVIDENCE_REFUSES: "the evidence refuses the image: no passed run names it, or another check failed",
     IMAGE_CHANGED: "the image changed after the person's yes",
+    BOARD_SWAPPED: "the board on the port after the person's yes has another MAC than the look read",
     FLASH_FAILED: "a flash command failed, so the board may be erased and not written",
     # the flash log's own sentence names the flash on purpose; flow_codes.CAUSE_WORDS say "during the deploy" (P1110)
     INTERRUPTED: "a Ctrl-C interrupted the flash, so the board may be erased and not written",

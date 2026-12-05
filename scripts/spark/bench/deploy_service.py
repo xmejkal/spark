@@ -23,6 +23,7 @@ from spark.bench import board_log
 from spark.bench.board_log import BoardLog, write_board_log
 from spark.bench import board_start
 from spark.bench import deploy_gate
+from spark.bench import known_board
 from spark.records import deploy_record_store
 from spark.bench import download_mode
 from spark.bench import image_evidence
@@ -172,6 +173,7 @@ class DeployService:
             raise DeployError("the image changed after your yes: run look.py again. not flashed.", reason=board_codes.IMAGE_CHANGED)
         consent.require_ready()  # a deploy grant can end while the plan reads the image
         image_sha256 = image.sha256  # read once, after the token's check: the image the flash commands are given
+        self.require_same_board(look)
         self.report(Event.begin(DeployPhase.FLASH))
         with self.logs_what_ends(look, image_sha256, FLASH_NOT_FINISHED_LOG):
             for index, command in enumerate(planned.commands):
@@ -183,6 +185,16 @@ class DeployService:
                     raise FlashError("`%s` failed (%s)%s", shlex.join(command), failed, ": " + hint if hint else "",
                                      reason=board_codes.FLASH_FAILED)
         return planned._replace(image_sha256=image_sha256)
+
+    def require_same_board(self, look):
+        """P1638: list the ports again, and raise a DeployError (board_swapped, nothing erased) when the board on the look's
+        port shows a MAC in its USB serial that is not the look's. shortcut: a board whose USB serial is no MAC (a bridge, a
+        firmware serial) or a port that is not listed passes, as the list cannot tell; upgrade when esptool has a serial filter."""
+        row = self.find_row(look.port)
+        shown = row and known_board.mac_part_of(row)
+        if shown and known_board.comparable_key(shown) != known_board.comparable_key(look.reading.mac):
+            raise DeployError("the board on %s is not the one the look read (MAC ends %s, the look read %s). not flashed: run look.py again.",
+                              look.port, known_board.mac_ends(shown), known_board.mac_ends(look.reading.mac), reason=board_codes.BOARD_SWAPPED)
 
     @contextlib.contextmanager
     def logs_what_ends(self, look, image_sha256, logged):

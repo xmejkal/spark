@@ -1,0 +1,14 @@
+[
+ {
+  "file": "scripts/spark/bench/deploy_service.py",
+  "name": "P1638: the deploy does not read the board's MAC again before the erase (test_deploy_service.TheFlashTest)",
+  "find": "        self.require_same_board(look)\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/bench/deploy_service.py",
+  "name": "P1638: the deploy refuses the same MAC and lets another through (test_deploy_service.TheFlashTest)",
+  "find": "if shown and known_board.comparable_key(shown) != ",
+  "replace": "if shown and known_board.comparable_key(shown) == "
+ }
+]

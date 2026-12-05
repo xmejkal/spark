@@ -705,10 +705,10 @@ class TheBoardInDownloadModeTest(GateCase):
         self.ran.append("reset")
 
     def test_a_press_of_r_after_download_mode_runs_the_ready_check_again(self):
-        # the calls of mpremote devs: the look, the port after the flash, then the wait: here, gone, back
-        self.uncopied, self.answers_after_devs = self.unread, 5
+        # the calls of mpremote devs: the look, the deploy's second list (P1638), the port after the flash, then the wait: here, gone, back
+        self.uncopied, self.answers_after_devs = self.unread, 6
         probe = FakeConsoleProbe("boot:0x4 (DOWNLOAD)\nwaiting for download\n")
-        code, said, _ = self.flash(probe, [self.LISTED] * 3 + [self.GONE, self.LISTED])
+        code, said, _ = self.flash(probe, [self.LISTED] * 4 + [self.GONE, self.LISTED])
         self.assertEqual((code, probe.asked), (0, ["console"]))
         self.assertIn("press the board's RESET (R, top left, beside the USB-C) once", said)
         self.assertIn("ready seen", said)
@@ -724,7 +724,7 @@ class TheBoardInDownloadModeTest(GateCase):
 
     def test_a_restart_that_left_download_mode_is_not_counted_and_the_wait_goes_on(self):
         # P472 bench: the port went and came back and the ROM still waited, so the deploy reads the board and finds it silent
-        code, said, _ = self.flash(FakeConsoleProbe("waiting for download\n"), [self.LISTED] * 3 + [self.GONE, self.LISTED])
+        code, said, _ = self.flash(FakeConsoleProbe("waiting for download\n"), [self.LISTED] * 4 + [self.GONE, self.LISTED])
         self.assertEqual(code, 2)
         self.assertEqual(said.count("the board restarted and still waits in download mode: press its RESET (R, top left, beside the USB-C) once"), 1)
         self.assertIn("ready unknown: the board still waits in download mode after 60 s: "

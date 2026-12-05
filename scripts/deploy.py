@@ -21,7 +21,10 @@ of the board by its MAC.
 Before the erase, deploy.py looks at the board as look.py does (P219). Before that read it asks the board question of
 look.py for a board that spark cannot tell, and stops for another board or a project that keeps no board (P892). It
 refuses a stop, a token that is not this board's and this image's, and a deploy with no yes: one typed in the person's own terminal, or the standing yes of a
-deploy grant (deploy_gate.py, board_grant.py). The chip comes from
+deploy grant (deploy_gate.py, board_grant.py). After the yes and before the erase it lists the ports again and
+refuses with `board_swapped`, erasing nothing, when the board on the port shows another MAC than the look read (P1638). The check
+works where the USB serial is the MAC (a board on Espressif's own USB): a USB bridge board, or a port the list no longer
+holds, stays open. The chip comes from
 the project's board (requirements.json's `board`), and esptool refuses a board with another chip too.
 When each of the five stages starts (plan, look, gate, flash, verify), deploy.py prints a heading, `[n/5] <stage>`, and
 one `why:` line that says why the stage happens (P476, P478). The run ends with one status line, the last line of
