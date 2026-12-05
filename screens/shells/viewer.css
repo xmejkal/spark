@@ -4,6 +4,9 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
 #words.refused { color: #b00020; }
 #strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
+#strip[data-state="kept"] { background: #F2F8F7; color: #0F766E; border-color: #B9DCD6; border-left-color: #0F766E; }
+#strip[data-state="refused"], #strip[data-state="failed"] { background: #FEF2F2; color: #B91C1C; border-color: #F2C4C4; border-left-color: #B91C1C; }
+#strip:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
 #sheet { box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
 #sheet svg { max-width: 100%; height: auto; }
 #readout.refused { color: #B00020; }
@@ -25,7 +28,13 @@ body:has(#moves[data-board="kept"]) #strip[hidden] { display: block; visibility:
 #kept { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
 #kept:hover { background: #F6F5F1; }
 #kept[aria-pressed="true"], #kept[aria-pressed="true"]:hover { background: #EEF0F3; border-color: #15181D; }
-#kept:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+#kept:focus-visible, #keep:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+#keep { min-height: 44px; padding: 0 14px; border: 1px solid #15181D; border-radius: 8px; background: #15181D; color: #FFFFFF; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#keep:hover { background: #2B3038; }
+#keep[hidden] { display: none; }
+#keepnote { flex: 1 1 100%; color: #15181D; font: 600 14px/1.4 system-ui, sans-serif; }
+#keepnote[hidden] { display: none; }
+#keep:disabled { opacity: 0.6; cursor: progress; }
 #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
 #heading { flex: 1 1 12rem; min-width: 0; }
 #top h1 { margin: 0; font: 600 15px system-ui, sans-serif; color: #15181D; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }

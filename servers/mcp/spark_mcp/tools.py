@@ -15,5 +15,6 @@ def hints_of(effects):
 
 def visibility_of(effects):
     """`_meta.ui.visibility` of an Operation's effects: `["model"]` for a tool that is not read-only, so a viewer App cannot
-    run it without Claude (the PO's rule: a write needs Claude or the yes card); None for a read, which has no restriction."""
+    run it without Claude (the PO's rule: a write needs Claude or the yes card); None for a read, which has no restriction. A write
+    that an App may run (`calls.APP_WRITES`, P1577) is listed by its caller, not here: the person's press on Keep on a shown preview is its yes."""
     return None if set(effects) == {READS} else ["model"]

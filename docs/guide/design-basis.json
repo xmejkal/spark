@@ -844,7 +844,8 @@
     "written",
     "ways_compared",
     "preview",
-    "history"
+    "history",
+    "fingerprint"
    ],
    "network": false
   },

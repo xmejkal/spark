@@ -214,7 +214,7 @@ export interface DragDeps<G> {
   base: () => Record<string, unknown>; // the call's values that are not the move's: project, surface, settings
   labels: DragLabels;
   radius: number; // a grab's reach, in the picture's units; a pointer press may bring its own
-  preview: (envelope: Record<string, unknown>) => void; // an allowed drop: draw spark's answer
+  preview: (envelope: Record<string, unknown>, values: Record<string, unknown>) => void; // an allowed drop: draw spark's answer, with the values of the call that made it (Keep resends them, P1577)
   told?: (words: string) => void; // after each drop, once its answer is drawn: spark's words for Claude (an allowed drop's, or a refusal's)
   render: () => void; // the session changed
 }
@@ -384,7 +384,7 @@ export class DragSession<G> {
       const envelope = r.structured;
       const told = tellOf(envelope);
       this.end(false);
-      this.d.preview(envelope);
+      this.d.preview(envelope, values);
       if (told !== null) this.d.told?.(told);
     } else {
       const finding = r.ok ? findingWords(r.structured) : r.finding; // only spark's words go to Claude, never the shell's failed label

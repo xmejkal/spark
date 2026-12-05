@@ -58,6 +58,7 @@ function setup(answer: (pad: string) => RunResult | null) {
   const runner = new ScriptedRunner(answer);
   const clock = new FakeClock();
   const shown: Record<string, unknown>[] = [];
+  const valuesShown: Record<string, unknown>[] = [];
   const session = new DragSession({
     mover,
     snap,
@@ -65,10 +66,10 @@ function setup(answer: (pad: string) => RunResult | null) {
     base: () => ({ project: "p", surface: "perfboard" }),
     labels: LABELS,
     radius: 12,
-    preview: (e) => shown.push(e),
+    preview: (e, values) => (shown.push(e), valuesShown.push(values)),
     render: () => {},
   });
-  return { runner, clock, shown, session };
+  return { runner, clock, shown, valuesShown, session };
 }
 const pick = (s: DragSession<typeof trail8>) => s.down(...at("b11"));
 const over = (s: DragSession<typeof trail8>, pad: string) => s.move(...at(pad));
@@ -110,6 +111,16 @@ describe("a pointer drag", () => {
     expect(shown).toHaveLength(1);
     expect(session.state).toBe("idle");
     expect(session.sprung).toBe(false);
+  });
+
+  test("P1577: a drop hands the preview the exact values of the call that made it, for Keep to resend", async () => {
+    const { session, runner, valuesShown } = setup(() => ok("words"));
+    pick(session);
+    over(session, "e9");
+    session.up(...at("e9"));
+    await settle();
+    expect(valuesShown).toEqual([runner.calls[0]]);
+    expect(valuesShown[0].project).toBe("p");
   });
 
   test("a drop before the hover's run asked runs once and opens the preview", async () => {

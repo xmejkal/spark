@@ -42,10 +42,10 @@
   "replace": "            kind.plan(project, kind.read(project, ref), edits)\n            if fingerprint and values.get(\"seen\") == fingerprint:"
  },
  {
-  "file": "scripts/spark/layout/show_layout.py",
+  "file": "scripts/spark/layout/scene_fingerprint.py",
   "name": "P1579: an answer with a finding carries a fingerprint (test_show_layout TheFingerprintTest finding test)",
-  "find": "if fingerprint and not findings else {}",
-  "replace": "if fingerprint else {}"
+  "find": "if fingerprint and not findings else None",
+  "replace": "if fingerprint else None"
  },
  {
   "file": "scripts/spark/layout/show_layout.py",

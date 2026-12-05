@@ -8,7 +8,7 @@ standing proposal is written, to `.spark/layout-edits.json` through `store.write
 
 A kept edit also pushes a row of the history (`layout_edits.EditHistory`, P1485), which `undo_redo.py` steps.
 
-    EditLayout().run(project, part, pin, hole, turn, join, holes, dry_run)  ->  data: scene, edit, changed, tell, written, history
+    EditLayout().run(project, part, pin, hole, turn, join, holes, dry_run)  ->  data: scene, edit, changed, tell, written, history, fingerprint
 """
 
 import fcntl
@@ -29,6 +29,7 @@ from spark.layout.layout_codes import HOLE_UNKNOWN, LAYOUT_RECORD_CHANGED, NO_KE
 from spark.layout.layout_edits import NOT_READ, RECORD_FILE, EditHistory, JoinEdit, LayoutRecordError, PartEdit
 from spark.layout.move_preview import MovePreview, join_keys
 from spark.layout import show_layout
+from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
 from spark.records import store
 from spark.records.paths_privacy import paths_privacy
@@ -138,6 +139,19 @@ def refused_result(refused):
     edit-layout and the undo and redo of it answer so."""
     found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
     return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
+
+
+#: The status line of a write whose `--seen` is not the fingerprint now: the finding under it says why.
+CHANGED_HEADLINE = "nothing is kept: the layout changed since the preview you hold"
+
+
+def refusal_if_stale(seen, fingerprint, headline=CHANGED_HEADLINE, code=words.SCENE_CHANGED, fix=None):
+    """The one guard of a write that carries `--seen` (edit-layout; P1629's undo and redo reuse it with their own `headline`, `code` and `fix`):
+    None when `seen` is not given or is the `fingerprint` of the inputs now, else a problems answer with no data. A `fingerprint` of None (a
+    file cannot be read) cannot prove the inputs the same, so it refuses too."""
+    if seen is None or seen == fingerprint:
+        return None
+    return OperationResult(None, [Finding.of(PROBLEMS, None, code, code.meaning, fix or code.fix)], headline=Headline(headline, Headline.of_status(PROBLEMS), blocker=code))
 
 
 def written_result(project, kind, surface, chosen, answer):
@@ -262,10 +276,12 @@ layout.py show."""
                  Argument(("--clear",), "clear", bool, "put --part or --join, or every part and join, back in spark's place"),
                  Argument(("--dry-run",), "dry_run", bool, "check the edit and write nothing; its next is the write"),
                  Argument(("--svg",), "svg", bool, "add the picture of the surface after the edit (of the plan as it stands, when the place check refuses the edit) to data.scene, with its view_box"),
+                 Argument(("--seen",), "seen", str, "the fingerprint of the layout the preview you hold was planned on (data.fingerprint of an earlier run with the same flags): "
+                          "when anything it is drawn from changed since, nothing is planned or written (scene_changed)", None, metavar="FINGERPRINT"),
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
-    data_keys = ("scene", "edit", "changed", "tell", "written", "ways_compared", "preview", "history")
+    data_keys = ("scene", "edit", "changed", "tell", "written", "ways_compared", "preview", "history", "fingerprint")
     privacy_for = staticmethod(paths_privacy)
 
     def __init__(self, kind_for=None):
@@ -293,6 +309,10 @@ layout.py show."""
                 wrong = words.THROUGH_ONE_PAD if given == "holes" else words.JOIN_HOLES_NOT_THROUGH
                 raise SparkError("a join of %s takes --%s, not --%s", edit["surface"], kind.join_edit_argument, given, code=wrong, status=PROBLEMS, fix=wrong.fix)
             read = kind.read(project, ref)
+            fingerprint = SceneFingerprint.of(project, kind, ref, view, chosen)  # after the read: a record changed since is not in what was planned
+            stale = refusal_if_stale(values.get("seen"), fingerprint)
+            if stale:
+                return stale
             before = plan_and_scene(kind, project, read, edits, view)
             if edit["turn"] is None:
                 edit["turn"] = turn_now(before[1], edit)
@@ -306,7 +326,10 @@ layout.py show."""
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
         kept = proposal.with_history(edits.history.kept(edit["surface"], EditHistory.label_of(edit), edits.state_of(edit["surface"]),
                                                         proposal.state_of(edit["surface"])))  # P1485: a write pushes this row, the redo side dropped
-        return self._answer(project, edit, (kept, before, after, chosen, kind, view.svg, edits.history), refusal, dry_run)
+        shown = SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0]))  # the one rule of show-layout's (P1579)
+        # a write answers with the fingerprint of the board it kept (asked after the save), which show-layout gives the same
+        now = lambda: SceneFingerprint.unless_finding(SceneFingerprint.of(project, kind, ref, view, chosen), kind.findings(after[0]))  # noqa: E731
+        return self._answer(project, edit, (kept, before, after, (chosen, kind, view.svg, edits.history), (shown, now)), refusal, dry_run)
 
     @staticmethod
     def _refuse_a_bad_mix(edit):
@@ -344,16 +367,16 @@ layout.py show."""
         return refusal
 
     def _answer(self, project, edit, planned, refusal, dry_run):
-        """The answer of a run. `planned` ends with `svg`, whether the picture was asked for, and `held`, the history the file holds now (P1485): only then are the ways of the joins compared, because each
+        """The answer of a run. `planned` is the proposal, the two plans, (the settings, the kind, `svg`, whether the picture was asked for, and `held`, the history the file holds now, P1485) and (the fingerprint to show, and a function for the kept board's): only then are the ways of the joins compared, because each
         plan's scene is made once for the picture and the ways share it, while a way on its own costs 4 s more on walk-c6 (P1573)."""
-        proposal, before, after, chosen, kind, svg, held = planned
+        proposal, before, after, (chosen, kind, svg, held), (fingerprint, kept_fingerprint) = planned
         stands = refusal is None
         if stands and not dry_run:
             save(project, proposal)
         history = (held if dry_run or not stands else proposal.history).counts(edit["surface"])  # the file's, as this run leaves it
         if not stands:
             data = {"scene": before[1], "edit": edit, "changed": {"parts": [], "joins": []}, "tell": None, "written": False,
-                    "ways_compared": False, "preview": None, "history": history}
+                    "ways_compared": False, "preview": None, "history": history, "fingerprint": fingerprint}
             return OperationResult(data, [refusal], headline=Headline(REFUSED_EDIT_HEADLINE, Headline.of_status(PROBLEMS),
                                                                       blocker=refusal.code))
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if svg else ({}, {})
@@ -361,7 +384,7 @@ layout.py show."""
         tell = tell_of(edit, not dry_run, changed, kind.join_noun)
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run, "ways_compared": svg,
                 "preview": MovePreview(edit, not dry_run, kind.join_noun).of(before[1], after[1], changed, ways),  # None with no picture
-                "history": history}
+                "history": history, "fingerprint": fingerprint if dry_run else kept_fingerprint()}  # a write changed what the fingerprint hashes: the kept board's
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)
             return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(STANDS_HEADLINE, Headline.of_status(OK)))

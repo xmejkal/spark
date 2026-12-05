@@ -830,5 +830,77 @@ class TheTellNamesWhatMovedTest(unittest.TestCase):
                          "Keep the join board D8 to R1 end 1 in holes 1a.a and 2a.a on breadboard. It also moves 1 jumper.")
 
 
+class TheSeenGuardTest(unittest.TestCase):
+    """P1577: a dry run with --svg carries show-layout's fingerprint, and a write that is given --seen keeps nothing when that is not the
+    fingerprint of the inputs now (scene_changed)."""
+
+    def setUp(self):
+        self.project = copied()
+        self.show = ["show", "--project", str(self.project), "--svg"]
+        self.preview = ["edit", "--project", str(self.project), "--svg"] + MOVE
+
+    def test_a_dry_run_with_svg_carries_the_fingerprint_that_show_layout_gives(self):
+        _, shown = run_cli(self.show)
+        _, envelope = run_cli(self.preview + ["--dry-run"])
+        self.assertRegex(shown["data"]["fingerprint"], r"^[0-9a-f]{64}$")
+        self.assertEqual(envelope["data"]["fingerprint"], shown["data"]["fingerprint"])
+
+    def test_a_write_with_the_current_seen_keeps_the_edit_and_carries_the_fingerprint_of_the_kept_board(self):
+        seen = run_cli(self.preview + ["--dry-run"])[1]["data"]["fingerprint"]
+        code, envelope = run_cli(self.preview + ["--seen", seen])
+        self.assertEqual((code, envelope["data"]["written"]), (0, True))
+        self.assertTrue(record(self.project))
+        self.assertNotEqual(envelope["data"]["fingerprint"], seen)  # the board changed
+        self.assertEqual(envelope["data"]["fingerprint"], run_cli(self.show)[1]["data"]["fingerprint"])  # and show-layout gives the same one now
+
+    def test_a_dry_run_with_svg_on_a_board_with_a_finding_carries_no_fingerprint(self):
+        from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
+
+        class FindingKind(BreadboardSurfaceKind):
+            def findings(self, plan):
+                return [Finding.of("problems", None, "x", "x", "x")]
+
+        answer = EditLayout(kind_for=lambda name: FindingKind()).run(
+            outside=None, project=self.project, surface="breadboard", dry_run=True, svg=True, part="TactileButton", pin="1.l", hole="50t.e", turn=90)
+        self.assertIsNone(answer.data["fingerprint"])
+
+    def test_a_write_with_a_seen_from_before_another_kept_edit_keeps_nothing(self):
+        seen = run_cli(self.preview + ["--dry-run"])[1]["data"]["fingerprint"]
+        self.assertEqual(run_cli(["edit", "--project", str(self.project), "--svg"] + MOVE[:-4] + ["--hole", "49t.e"])[0], 0)
+        before = shas(self.project)
+        code, envelope = run_cli(self.preview + ["--seen", seen])
+        self.assertEqual(code, 1)
+        self.assertEqual((envelope["status"], envelope["data"], envelope["problems"][0]["code"]), ("problems", None, "scene_changed"))
+        self.assertEqual(shas(self.project), before)
+
+    def test_an_input_file_changed_between_the_preview_and_the_write_is_caught(self):
+        seen = run_cli(self.preview + ["--dry-run"])[1]["data"]["fingerprint"]
+        needs = self.project / "requirements.json"  # one of the kind's inputs, read before the plan
+        needs.write_text(needs.read_text() + "\n")
+        before = shas(self.project)
+        code, envelope = run_cli(self.preview + ["--seen", seen])
+        self.assertEqual((code, envelope["problems"][0]["code"], shas(self.project)), (1, "scene_changed", before))
+
+    def test_the_guard_refuses_a_seen_when_the_fingerprint_is_none_and_lets_a_missing_or_equal_seen_pass(self):
+        from spark.layout.edit_layout import refusal_if_stale
+        self.assertEqual(refusal_if_stale("0" * 64, None).findings[0].code, "scene_changed")
+        self.assertIsNone(refusal_if_stale(None, None))
+        self.assertIsNone(refusal_if_stale("a", "a"))
+        self.assertEqual(refusal_if_stale("a", "b").headline.sentence, "nothing is kept: the layout changed since the preview you hold")
+
+    def test_the_guard_takes_a_headline_and_a_fix_of_its_own_for_undo(self):
+        from spark.layout.edit_layout import refusal_if_stale
+        found = refusal_if_stale("a", "b", headline="H", fix="F")
+        self.assertEqual((found.headline.sentence, found.findings[0].fix), ("H", "F"))
+
+    def test_no_seen_writes_as_before(self):
+        code, envelope = run_cli(self.preview)
+        self.assertEqual((code, envelope["data"]["written"]), (0, True))
+
+    def test_a_fingerprint_is_shown_only_over_no_finding_and_none_stays_none(self):
+        from spark.layout.scene_fingerprint import SceneFingerprint
+        self.assertEqual([SceneFingerprint.unless_finding("f", []), SceneFingerprint.unless_finding("f", [object()]), SceneFingerprint.unless_finding(None, [])], ["f", None, None])
+
+
 if __name__ == "__main__":
     unittest.main()

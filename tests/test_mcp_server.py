@@ -290,8 +290,31 @@ class SparkSideTest(ScratchStore):
 
     def test_a_tool_that_is_not_read_only_is_for_the_model_only_and_a_read_is_not_restricted(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
-        self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"resourceUri": calls.APP_URI, "visibility": ["model"]}})  # P1504: drawn, still for the model only
+        self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"resourceUri": calls.APP_URI, "visibility": ["model", "app"]}})  # P1577: Keep runs it from the App
         self.assertNotIn("visibility", tools["show-layout"]["_meta"]["ui"])
+
+    def test_only_the_app_writable_list_is_for_the_app_and_it_is_served(self):
+        """P1577: the press on Keep on a shown preview is the yes, for edit-layout only; undo and redo wait for P1629."""
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        self.assertEqual(calls.APP_WRITES, ("edit-layout",))
+        self.assertTrue(set(calls.APP_WRITES) <= set(calls.ALLOW))
+        for name in ("undo-layout-edit", "redo-layout-edit", "add-surface"):
+            self.assertEqual(tools[name]["_meta"]["ui"]["visibility"], ["model"], name)
+
+    def test_the_app_s_list_of_runs_is_the_reads_it_has_and_the_app_writable_list(self):
+        """P1577: screens/src/app.ts holds APP_RUNS, the App's own refusal before the bridge; it is the two reads and APP_WRITES."""
+        source = (ROOT / "screens" / "src" / "app.ts").read_text()
+        held = re.search(r"APP_RUNS\s*=\s*\[([^\]]*)\]", source)
+        self.assertIsNotNone(held)
+        self.assertEqual(sorted(re.findall(r'"([^"]+)"', held.group(1))), sorted(["edit-layout-preview", "show-layout", *calls.APP_WRITES]))
+
+    def test_a_write_with_a_seen_that_is_not_the_fingerprint_now_keeps_nothing(self):
+        project = Path(tempfile.mkdtemp()) / "button-light-xiao"
+        shutil.copytree(GOLDEN, project)
+        before = sorted((one.relative_to(project), one.read_bytes()) for one in project.rglob("*") if one.is_file())
+        texts, structured, is_error = calls.result_of("edit-layout", {"project": str(project), "seen": "0" * 64, "part": "TactileButton", "pin": "1.l", "hole": "50t.e"})
+        self.assertEqual((structured["status"], structured["data"], structured["problems"][0]["code"]), ("problems", None, "scene_changed"))
+        self.assertEqual(before, sorted((one.relative_to(project), one.read_bytes()) for one in project.rglob("*") if one.is_file()))
 
     def test_edit_layout_preview_is_listed_read_only_with_no_dry_run_no_svg_and_no_visibility_limit(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
@@ -302,7 +325,7 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(set(write["inputSchema"]["properties"]) - {"dry_run"}))
         self.assertNotIn("svg", tool["inputSchema"]["properties"])
         self.assertEqual(tool["inputSchema"]["required"], ["project"])
-        self.assertEqual((write["annotations"]["readOnlyHint"], write["_meta"]["ui"]["visibility"]), (False, ["model"]))
+        self.assertEqual((write["annotations"]["readOnlyHint"], write["_meta"]["ui"]["visibility"]), (False, ["model", "app"]))
         self.assertEqual(calls.listed()[2], tool)  # right after its write tool
 
     def test_the_preview_s_description_is_the_summary_the_fixed_sentence_and_the_viewer_s_own(self):
@@ -341,8 +364,9 @@ class SparkSideTest(ScratchStore):
         for preview in (False, True):
             for row in calls.runner(preview).describe()["operations"]:
                 self.assertNotIn("seen", row["arguments"], row["op"])
-        tool = {tool["name"]: tool for tool in calls.listed()}["show-layout"]
-        self.assertNotIn("seen", tool["inputSchema"]["properties"])
+        for name in ("show-layout", "edit-layout"):
+            tool = {tool["name"]: tool for tool in calls.listed()}[name]
+            self.assertNotIn("seen", tool["inputSchema"]["properties"])
         _, first, is_error = calls.result_of("show-layout", {"project": str(GOLDEN)})
         fingerprint = first["data"]["fingerprint"]
         self.assertFalse(is_error)
@@ -984,7 +1008,7 @@ class RoundTripTest(ScratchStore):
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
         self.assertEqual(tools[1]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board
-        self.assertEqual(tools[1]["_meta"]["ui"]["visibility"], ["model"])
+        self.assertEqual(tools[1]["_meta"]["ui"]["visibility"], ["model", "app"])
         self.assertFalse(tools[1]["annotations"]["readOnlyHint"])
         self.assertEqual(tools[2]["_meta"], {"ui": {"resourceUri": calls.APP_URI}})  # the viewer draws the preview (P1575), no visibility limit
         self.assertTrue(tools[2]["annotations"]["readOnlyHint"])

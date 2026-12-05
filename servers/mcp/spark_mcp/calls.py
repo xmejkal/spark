@@ -24,6 +24,10 @@ ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layo
 #: The Operations whose dry run the server lists as a second tool, `<op>-preview` (P1491): a read, so its hints say so and the
 #: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A second one is added here.
 PREVIEWED = ("edit-layout",)
+#: The writes that the viewer App runs with no ask (P1577 #2240): the person's press on Keep on a shown preview is the yes, so their
+#: `_meta.ui.visibility` is ["model", "app"]. Every other write stays ["model"]. `APP_RUNS` in screens/src/app.ts is the App's own list
+#: of what it may run, and a test keeps the two in step. P1629 adds undo-layout-edit and redo-layout-edit.
+APP_WRITES = ("edit-layout",)
 #: The suffix of a preview tool's name; the Operation's own name stays in the envelope's `op`.
 PREVIEW_SUFFIX = "-preview"
 #: The value a preview runner sets on every call, whatever the call says: the Operation's dry run.
@@ -36,7 +40,7 @@ PREVIEW_SAYS = "Reads only: the same run as `%s` with `dry_run` true; nothing is
 #: server edits both and nothing else.
 #: The preview tool is drawn by the same viewer: `sceneOf` takes its `data.scene` (P1575 #2238).
 #: A written edit's tool is drawn too (P1504): the viewer opens it on the finished board with what moved marked, as it does a preview. Who may
-#: call the write does not change: its `_meta.ui.visibility` stays ["model"].
+#: call the write: the model and, by APP_WRITES, the App (Keep).
 APP_FOR = {"show-layout": "ui://spark/viewer.html", "edit-layout": "ui://spark/viewer.html", "edit-layout-preview": "ui://spark/viewer.html"}
 #: What each App does, as a fact for Claude, by TOOL name. It is appended to the tool's description and put before the
 #: text of a call that the App drew, because Claude reads only those.
@@ -109,7 +113,7 @@ def _tool(row, name, effects, says):
     ui = {}
     if name in APP_FOR:
         ui["resourceUri"] = APP_FOR[name]
-    visibility = visibility_of(effects)
+    visibility = ["model", "app"] if name in APP_WRITES else visibility_of(effects)
     if visibility:
         ui["visibility"] = visibility
     if ui:

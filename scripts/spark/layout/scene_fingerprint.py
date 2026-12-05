@@ -5,6 +5,7 @@ too), the files that the surface's kind names (`SurfaceKind.input_files`), the k
 picture and the settings of the run. The kind's files include every layer of part and board records, which the design loader reads (`planned_layout.PLAN_INPUTS`), and the brief, whose name is in the title.
 
     SceneFingerprint.of(project, kind, surface, view, chosen)  ->  a 64-digit hex string, or None when a file cannot be read
+    SceneFingerprint.unless_finding(fingerprint, findings)     ->  the fingerprint of an answer with no finding, else None (P1577)
 """
 
 import hashlib
@@ -33,3 +34,9 @@ class SceneFingerprint:
         moved = {one.name: chosen[one.name] for one in kind.settings if chosen.get(one.name) not in (None, one.default)}  # the default named is the default unnamed
         inputs = {"files": files, "kind": kind.name, "view": [view.surface, view.all_holes, view.svg], "settings": moved}
         return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+
+    @staticmethod
+    def unless_finding(fingerprint, findings):
+        """`fingerprint` for an answer with no finding, else None: only a scene with no finding is one a frontend can hold and ask about again
+        (the one rule of show-layout and edit-layout). None stays None."""
+        return fingerprint if fingerprint and not findings else None
