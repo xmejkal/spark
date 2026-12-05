@@ -119,7 +119,7 @@ class TheDiagramTest(unittest.TestCase):
         self.assertNotIn(" id=", self.text)
 
     def test_the_picture_is_small(self):
-        self.assertLess(len(self.text.encode()), 110_000)  # P1636: was 102_000; data-hole on each back pad adds about 5.8 KB
+        self.assertLess(len(self.text.encode()), 110_000)  # P1636: was 102_000; data-hole on 1,004 back pads adds 15,812 bytes (91,949 to 107,761)
 
     def test_a_record_with_no_body_size_still_gets_a_body_round_its_holes(self):
         bare = {key: value for key, value in RECORD.items() if key != "body_mm"}
