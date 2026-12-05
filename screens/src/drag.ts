@@ -96,8 +96,8 @@ export class DryRuns {
     if (hit) return Promise.resolve(hit);
     const out = this.flight.get(key);
     if (out) return out;
-    const run = this.runner
-      .run(OPERATION, values)
+    // a runner that throws at once is a run that failed, never a run that stays out
+    const run = new Promise<RunResult>((go) => go(this.runner.run(OPERATION, values)))
       .catch((): RunResult => ({ ok: false, refused: false, finding: null }))
       .then((r) => {
         this.flight.delete(key);

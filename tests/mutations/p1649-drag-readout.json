@@ -1,0 +1,8 @@
+[
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1649: a runner that throws at once leaves the dry run out for good (drag.test, the throwing runner test)",
+  "find": "new Promise<RunResult>((go) => go(this.runner.run(OPERATION, values)))",
+  "replace": "Promise.resolve(this.runner.run(OPERATION, values))"
+ }
+]

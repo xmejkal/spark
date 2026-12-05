@@ -393,3 +393,63 @@ describe("a keyboard drag", () => {
     expect(key(session, "a")).toBe(false);
   });
 });
+
+describe("no dry run stays waiting (P1649)", () => {
+  // A mouse drag is refused and dropped while its run is out, then a keyboard drag walks pads while the earlier answer arrives late.
+  for (const lateAt of [0, 1, 2, 3, 4]) {
+    test(`every pad the keyboard reaches gets its answer, the earlier answer arriving after ${lateAt} arrows`, async () => {
+      const { session, runner, clock } = setup((pad) => (pad === "e9" ? null : ok(`Through ${pad}.`)));
+      const key = (k: string) => session.key({ key: k });
+      pick(session);
+      over(session, "e9");
+      clock.tick(); // the mouse's run is out
+      session.up(...at("e9")); // dropped on the pad: the same run
+      key("Escape"); // cancelled while out
+      expect(session.state).toBe("idle");
+      key("ArrowDown");
+      key("Enter");
+      const late = () => runner.held[0].settle(refusedRun("No trail runs there."));
+      if (lateAt === 0) late();
+      for (const [i, arrow] of ["ArrowRight", "ArrowDown", "ArrowDown", "ArrowDown"].entries()) {
+        key(arrow);
+        clock.tick();
+        if (i + 1 === lateAt) late();
+        await settle();
+        if (i + 1 >= lateAt) {
+          const own = mover.own(session.grab!).includes(session.pad!.name);
+          expect(session.verdict).toBe(own ? null : "ok");
+          expect(session.words).not.toContain("checking");
+        }
+      }
+    });
+  }
+});
+
+describe("a run that throws leaves nothing waiting (P1649)", () => {
+  for (const how of ["runner"]) {
+    test(`a ${how} that throws at once does not stop the next pad's run`, async () => {
+      const runner = new ScriptedRunner((pad) => ok(`Through ${pad}.`));
+      const run = runner.run.bind(runner);
+      let bad = true;
+      runner.run = (op, values) => {
+        if (bad && how === "runner") {
+          bad = false;
+          throw new Error("the chat is gone");
+        }
+        return run(op, values);
+      };
+      const clock = new FakeClock();
+      const runs = new DryRuns(runner, clock, 150);
+      const heard: string[] = [];
+      runs.ask("a", { through: "a" }, () => {
+        heard.push("a");
+      });
+      clock.tick();
+      await settle();
+      runs.ask("b", { through: "b" }, () => heard.push("b"));
+      clock.tick();
+      await settle();
+      expect(heard.at(-1)).toBe("b");
+    });
+  }
+});
