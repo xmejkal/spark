@@ -13,4 +13,4 @@ Cards: [P1647 #2344](https://github.com/xmejkal/spark/issues/2344), [P1598 #2274
 | 7 | P1563's Done-when line "the module carries its title in the trail words" | plan choice E | raised | not built: the trail words keep the key ("board GND"), the PO's P1538 spec; the card line is dropped with this reason |
 | 8 | the hand-kept `screens/tests/fixtures/edit-layout-move-preview.answer.json` still says "4 jumpers" | review | raised | a recorded TS fixture, not made by `--write`; destination: batch 2 (TypeScript) |
 | 9 | the other copies of the list helper (`part_captions._listed`, `pad_order._listed`, `pin_assigner`, `breadboard_scene`) | plan | raised | stay for P1550 #2208 |
-| 10 | 13 mutation rows in `tests/mutations/batch1-python-words.json`; 7 older rows re-anchored | build | acted | `tools/mutate.py --anchors`: every anchor present, once |
+| 10 | 13 mutation rows in `tests/mutations/batch1-python-words.json`; 7 older rows re-anchored | build | acted | `tools/mutate.py --anchors tests/mutations/*.json`: every anchor present, once; the rows were not run by hand (a run takes the whole suite for each row) |
