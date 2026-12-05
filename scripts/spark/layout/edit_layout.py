@@ -159,6 +159,15 @@ def argv_of(project, edit, chosen=None):
     return argv + ["--part", edit["part"], "--pin", edit["pin"], "--hole", edit["hole"], "--turn", str(edit["turn"])]
 
 
+def turn_now(scene, edit):
+    """The turn a part move keeps when it names none: its part's turn in `scene` (show-layout's, after the kept edits; a
+    kept edit that is refused gives the turn it is drawn at, spark's, because the part stands there). 0 for a join or a
+    clear, and for a part the scene lacks (a plan that stopped, an unknown part)."""
+    if edit["clear"] or edit["join"]:
+        return 0
+    return next((one["turn"] for one in scene["parts"] or () if one["id"] == edit["part"]), 0)
+
+
 def proposal_of(edits, kind, edit):
     """The layout record with `edit` in it: the move last in its surface's entry, or the part's or join's edit, or every part
     and join edit of the surface, taken out. A SparkError (no_kept_edit, a problem) when --clear --part or --clear --join
@@ -220,7 +229,8 @@ class EditLayout(Operation):
     summary = ("move or turn one part, or move one join to two other holes, on the project's breadboard or a perfboard, "
                "or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is "
                "the exact write (P1237)")
-    details = """A part move needs --part, --pin and --hole, and --turn (default 0). A join move needs --join, the one or two ends
+    details = """A part move needs --part, --pin and --hole, and --turn (default: the turn the part has now, after any
+kept edit; --turn 0 turns it to 0). A join move needs --join, the one or two ends
 the scene's join names (board D3 and TactileButton A), and --holes, its two holes, one in each group the join joins (on a breadboard a join is a jumper, and a group is a row): the rest is
 routed round them. --clear --part or --clear --join puts one back in spark's place, and --clear alone every part and join of the
 surface. A perfboard keeps no join edit yet: it refuses one by join_edit_not_kept. Run with --dry-run first: it reads only, and its next is
@@ -239,7 +249,7 @@ layout.py show."""
                  Argument(("--part",), "part", str, "the part's id, as show-layout names it (TactileButton)", metavar="ID"),
                  Argument(("--pin",), "pin", str, "the part's pin that goes in --hole, as its record names it (K, A)", metavar="PIN"),
                  Argument(("--hole",), "hole", str, "the hole the pin goes in (50t.e on a breadboard, k20 on a perfboard)", metavar="HOLE"),
-                 Argument(("--turn",), "turn", int, "the part's turn in degrees: 0, 90, 180 or 270", 0, choices=TURNS),
+                 Argument(("--turn",), "turn", int, "the part's turn in degrees: 0, 90, 180 or 270 (default: the turn it has now)", choices=TURNS),
                  Argument(("--join",), "join", str, "the join's ends, one or two names as the scene's join has them (board D3 TactileButton A)",
                           nargs="+", metavar="END"),
                  Argument(("--holes",), "holes", str, "the two holes that --join is held in, one in each group it joins (20b.j 32t.c)",
@@ -261,7 +271,7 @@ layout.py show."""
 
     def run(self, *, outside, **values):
         edit = {key: values.get(key) for key in ("surface", "part", "pin", "hole", "turn", "clear", "join", "holes")}
-        edit["surface"], edit["turn"] = edit["surface"] or kind_for_module.DEFAULT_SURFACE, edit["turn"] or 0
+        edit["surface"] = edit["surface"] or kind_for_module.DEFAULT_SURFACE
         project, dry_run, clear = values.get("project", Path(".")), values.get("dry_run"), edit["clear"]
         view = View(edit["surface"], svg=bool(values.get("svg")))
         self._refuse_a_bad_mix(edit)
@@ -272,8 +282,10 @@ layout.py show."""
             chosen = kind_for_module.chosen_settings(values)
             kind = kind_for_module.kind_with(self.kind_for(ref.kind), chosen, edit["surface"])
             read = kind.read(project, ref)
-            proposal = proposal_of(edits, kind, edit)
             before = plan_and_scene(kind, project, read, edits, view)
+            if edit["turn"] is None:
+                edit["turn"] = turn_now(before[1], edit)
+            proposal = proposal_of(edits, kind, edit)
             after = plan_and_scene(kind, project, read, proposal, view)
         except SparkError as refused:
             return refused_result(refused)

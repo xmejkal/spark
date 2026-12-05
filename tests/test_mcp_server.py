@@ -384,6 +384,15 @@ class SparkSideTest(ScratchStore):
             self.assertNotIn("preview", json.loads(texts[-1])["data"])
             self.assertNotIn("ghost", texts[-1])
 
+    def test_a_preview_with_no_turn_keeps_the_turn_and_a_turn_0_turns_P1515(self):
+        copy = Path(self.store.name) / "turned"
+        shutil.copytree(ROOT / "tests" / "data" / "breadboard" / "button-light", copy)
+        given = {"project": str(copy), "part": "TactileButton", "pin": "A", "hole": "20t.e"}
+        _, kept, _ = calls.result_of("edit-layout-preview", given)
+        _, turned, _ = calls.result_of("edit-layout-preview", dict(given, turn=0))
+        self.assertEqual((kept["status"], kept["data"]["edit"]["turn"]), ("ok", 90))
+        self.assertEqual((turned["status"], turned["data"]["edit"]["turn"]), ("problems", 0))
+
     def test_a_refused_write_has_no_viewer_sentence_as_a_refused_preview_has_none_P1504(self):
         given = self._move(hole="nope")
         for name in ("edit-layout", "edit-layout-preview"):
