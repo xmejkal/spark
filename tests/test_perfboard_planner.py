@@ -291,6 +291,10 @@ class ThePlaceWordsTest(unittest.TestCase):
         part = self.part("S1", {"1.l": "a1", "1.r": "a4"}, None, (("1.l", "A"),))
         self.assertEqual(PartPlaceWords([(part, ["1.l", "1.r"])], {}).words(part), "Put S1: A in pads a1 and a4.")
 
+    def test_a_joined_pair_takes_the_pin_the_record_names_not_the_first(self):
+        part = self.part("S2", {"1.l": "a1", "1.r": "a4"}, None, (("1.r", "B"),))
+        self.assertEqual(PartPlaceWords([(part, ["1.l", "1.r"])], {}).words(part), "Put S2: B in pads a1 and a4.")
+
     def test_a_row_of_seven_pads_is_a_module_named_by_the_first_pin_of_its_run(self):
         part = self.part("M1", {"P%d" % n: "a%d" % n for n in range(1, 8)}, {"name": "A module, with more"})
         self.assertEqual(PartPlaceWords((), {}).words(part), "Put M1, a A module, in pads a1 to a7: P1 in pad a1.")
