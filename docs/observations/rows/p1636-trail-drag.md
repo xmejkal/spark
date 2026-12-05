@@ -16,3 +16,7 @@ Card: [P1636 #2331](https://github.com/xmejkal/spark/issues/2331). The plan chec
 | 10 | review 4: the new words rows lacked their fourth cell, and "through-pad" repeats "through pad (P1552)" | PR review | acted | `words.md`: four cells, the through-pad row folded into the P1552 row |
 | 11 | review: findings 4, 6 and 7 of the review | PR review | rejected | the coordinator's decision, as sent with this pass |
 | 12 | review 5: `wireDrag` is hardwired to `TrailMover` | PR review | raised | to P1637's plan, which adds `BreadboardMover` and makes the mover a parameter |
+| 13 | look check against the canvas: the labels, the mouse hover and the keyboard pick lines, the checking line, the ring contrast | spark-artifact look check | acted | the four labels and `data-enter-label` are shell words; `trailLine`; `{pad}` filled in by the session; the refused ring is #F87171. On a keyboard pickup the own pad is not checked, so the readout holds the grab line until the first arrow says "Through PAD, checking" |
+| 14 | the preview's marks on a perfboard | look check | raised | P1642 #2339 |
+| 15 | spark's fix said twice in a refusal | look check | raised | P1648 #2345 |
+| 16 | "moves to holes e9" in the dry run's words | look check | raised | P1645 #2342 |
