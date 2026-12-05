@@ -1,0 +1,4 @@
+[
+  {"file": "scripts/spark/layout/move_preview.py", "name": "P1653: one hole is told in the plural (test_move_preview.TheStripSentenceTest.test_a_join_moved_to_one_hole_says_hole_and_a_trail_through_one_pad_says_through_pad)", "find": "PREVIEW_TO_HOLES[len(edit[\"holes\"]) > 1]", "replace": "PREVIEW_TO_HOLES[1]"},
+  {"file": "scripts/spark/layout/move_preview.py", "name": "P1645: a trail through one pad is told as holes (test_move_preview.TheStripSentenceTest.test_a_join_moved_to_one_hole_says_hole_and_a_trail_through_one_pad_says_through_pad)", "find": "words.PREVIEW_THROUGH_PAD if edit.get(\"through\") else", "replace": "words.PREVIEW_THROUGH_PAD if False else"}
+]

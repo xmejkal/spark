@@ -132,7 +132,8 @@ PREVIEW_PIN, PREVIEW_TURNED = "%s, pin %s,", ", turned %d\u00b0"
 PREVIEW_NOTHING_MOVED = "Nothing moved."  # the strip's word of a kept edit that moved nothing (P1597), with no "now the layout"
 PREVIEW_TURN_IN_PLACE = ("%s turns %d\u00b0, pin %s stays in %s.", "%s turned %d\u00b0, pin %s stayed in %s.")
 PREVIEW_STAYS = ("%s stays where it is.", "%s stayed where it was.")
-PREVIEW_JOIN_MOVE = ("%s moves to holes %s.", "%s moved to holes %s.")
+PREVIEW_JOIN_MOVE = ("%s moves %s %s.", "%s moved %s %s.")  # P1653: the middle is `to hole`, `to holes` or `through pad`
+PREVIEW_TO_HOLES, PREVIEW_THROUGH_PAD = ("to hole", "to holes"), "through pad"
 PREVIEW_BACK = ("%s goes back to where spark placed it.", "%s went back to where spark placed it.")
 #: A join by its two ends, by its one end, and everything at once. `%s %s` is the surface kind's noun for a join and its ends.
 PREVIEW_JOIN_SUBJECT, PREVIEW_JOIN_AT, PREVIEW_ALL_SUBJECT = "The %s %s", "The %s at %s", "Every move"
