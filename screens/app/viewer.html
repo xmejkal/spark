@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1NYufKVp8C0ye9FqO7L1EWe2k9qxEgpDbqNBmi0bhkw='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ozH9HogeaqlQ0ve5zBOQLOrtKDR1MHy7EpeRgiPVyXw='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -70,7 +70,7 @@ nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
 </header>
 <p id="strip" role="status" hidden></p>
 <p id="words" class="words" aria-live="polite" data-unsafe="Not drawn: the picture holds something spark does not draw (a script, a handler, a link or an element outside spark's own pictures).">Waiting for the layout.</p>
-<div id="sheet" data-pick-label="Pick a part" data-grab-label="Drag to lay this trail through another pad." data-enter-label="Enter to move." data-back-label="Show the back face to move a trail." data-checking-label="Through {pad}, checking" data-failed-label="Could not check this pad: the chat did not pass the call to spark."></div>
+<div id="sheet" data-pick-label="Pick a part" data-grab-label="Drag to lay this trail through another pad." data-enter-label="Enter to move." data-back-label="Show the back face to move a trail." data-checking-label="Through {pad}, checking" data-failed-label="Could not check this pad: the chat did not pass the call to spark." data-hole-grab-label="Drag a pin or a jumper's end to a hole." data-hole-enter-label="Enter to move the picked part." data-hole-last-label="Go to the last step to move a part." data-hole-again-label="A new move replaces the one shown." data-hole-holding-label="Holding {part} by pin {pin}. Over {hole}: checking. Arrows move it, Enter drops it, Esc puts it back." data-hole-checking-label="Hole {pad}, checking" data-hole-failed-label="Could not check this hole: the chat did not pass the call to spark."></div>
 <p id="readout" data-hover-label="Under the pointer" data-label="Picked" aria-live="polite"></p>
 <div id="pickbar" hidden>
   <button id="tell" type="button" data-failed="Not sent, use Copy">Tell Claude</button>
@@ -220,6 +220,10 @@ function findingWords(envelope) {
   return lines.length === 0 ? null : lines.join(`
 `);
 }
+function tellOf(envelope) {
+  const data = isObj2(envelope) && isObj2(envelope.data) ? envelope.data : null;
+  return data !== null && typeof data.tell === "string" && data.tell !== "" ? data.tell : null;
+}
 function isRefusedMove(envelope) {
   return isObj2(envelope) && envelope.op === "edit-layout" && envelope.status !== "ok";
 }
@@ -269,6 +273,7 @@ class AppDrawer {
   held = null;
   keptOn = false;
   board = "";
+  holes = new Map;
   constructor(d) {
     this.d = d;
   }
@@ -284,8 +289,29 @@ class AppDrawer {
     return {
       project: () => typeof this.args.project === "string" ? this.args.project : null,
       settings: () => typeof this.args.trail_spacing === "string" ? { trail_spacing: this.args.trail_spacing } : {},
-      preview: (envelope) => this.draw({ structuredContent: envelope })
+      preview: (envelope) => this.draw({ structuredContent: envelope }),
+      holes: (scene) => this.everyHole(scene),
+      told: (words) => this.d.host.sink?.tell(words)
     };
+  }
+  everyHole(scene) {
+    const runner = this.d.host.runner;
+    const project = this.args.project;
+    if (!runner || typeof project !== "string")
+      return Promise.reject(new Error("no project"));
+    const key = `${project}|${scene.surface.id}`;
+    let asked = this.holes.get(key);
+    if (!asked) {
+      asked = runner.run("show-layout", { project, surface: scene.surface.id, holes: "all" }).then((r) => {
+        const holes = r.ok ? sceneOf(r.structured).holes : null;
+        if (holes === null)
+          throw new Error("no holes");
+        return holes;
+      });
+      this.holes.set(key, asked);
+      asked.catch(() => this.holes.delete(key));
+    }
+    return asked;
   }
   async switchBoard() {
     const { kept } = this.d;
@@ -674,13 +700,63 @@ function wireFaces(control, buttons, view, start = "", changed) {
   choose(view.faces.size >= 2 && view.faces.has(start) ? start : "");
 }
 
+// src/breadboard_mover.ts
+class BreadboardMover {
+  snap;
+  grabs;
+  constructor(scene, snap) {
+    this.snap = snap;
+    const pins = (scene.parts ?? []).flatMap((p) => p.pins.map((q) => ({ kind: "pin", part: p.id, pin: q.pin, hole: q.hole, words: p.words ?? p.id })));
+    const ends = (scene.joins ?? []).flatMap((j) => j.holes.length === 2 ? j.holes.map((hole, i) => ({ kind: "end", step: j.step, ends: j.ends, hole, other: j.holes[1 - i], words: j.ends.join(" to ") })) : []);
+    this.grabs = [...pins, ...ends].filter((g) => snap.get(g.hole) !== null);
+  }
+  all() {
+    return this.grabs;
+  }
+  ofPart(id) {
+    return this.grabs.find((g) => g.kind === "pin" && g.part === id) ?? null;
+  }
+  grabAt(x, y, r) {
+    let found = null;
+    let best = r;
+    for (const g of this.grabs) {
+      const [px, py] = this.at(g);
+      const d = Math.hypot(px - x, py - y);
+      if (d < best || d === best && g.kind === "pin" && found?.kind === "end") {
+        best = d;
+        found = g;
+      }
+    }
+    return found;
+  }
+  at = (g) => this.snap.get(g.hole).at;
+  key = (g) => g.kind === "pin" ? `${g.part} ${g.pin}` : `${g.step} ${g.hole}`;
+  label = (g) => g.words;
+  anchors = (g) => [g.kind === "pin" ? this.at(g) : this.snap.get(g.other)?.at ?? this.at(g)];
+  home = (g) => this.at(g);
+  halo = (g) => [this.at(g), this.at(g)];
+  own = (g) => [g.hole];
+  start = (g) => g.hole;
+  values = (g, hole) => g.kind === "pin" ? { part: g.part, pin: g.pin, hole } : { join: g.ends, holes: [hole, g.other] };
+  after = () => null;
+  holding = (g, template, hole) => g.kind === "pin" ? template.replace("{part}", g.part).replace("{pin}", g.pin).replace("{hole}", hole) : template.replace("{hole}", hole);
+  step(g, from, dx, dy, n) {
+    return this.snap.cone(from, dx, dy, n);
+  }
+}
+
 // src/drag.ts
 class HoleSnap {
-  pads;
-  pitch;
+  pitch = 0;
+  reach = 0;
+  pads = [];
   byName = new Map;
   constructor(pads) {
+    this.set(pads);
+  }
+  set(pads) {
     this.pads = pads;
+    this.byName.clear();
     let best = Infinity;
     for (let i = 0;i < pads.length; i++) {
       this.byName.set(pads[i].name, pads[i]);
@@ -697,7 +773,7 @@ class HoleSnap {
   }
   nearest(x, y) {
     let found = null;
-    let best = this.pitch / 2;
+    let best = Math.max(this.pitch / 2, this.reach);
     for (const pad of this.pads) {
       const d = Math.hypot(pad.at[0] - x, pad.at[1] - y);
       if (d <= best) {
@@ -709,6 +785,27 @@ class HoleSnap {
   }
   step(from, dx, dy, n) {
     return this.nearest(from.at[0] + dx * this.pitch * n, from.at[1] + dy * this.pitch * n) ?? from;
+  }
+  cone(from, dx, dy, n) {
+    let at = from;
+    for (let i = 0;i < n; i++) {
+      let next = null;
+      let best = Infinity;
+      for (const pad of this.pads) {
+        const [vx, vy] = [pad.at[0] - at.at[0], pad.at[1] - at.at[1]];
+        const d = Math.hypot(vx, vy);
+        if (d === 0 || (vx * dx + vy * dy) / d < Math.SQRT1_2 - 0.000000001)
+          continue;
+        if (d < best) {
+          best = d;
+          next = pad;
+        }
+      }
+      if (next === null)
+        break;
+      at = next;
+    }
+    return at;
   }
 }
 var realClock = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h) };
@@ -876,6 +973,16 @@ class DragSession {
     this.sprung = false;
     this.d.render();
   }
+  pickUp(g) {
+    if (this.state !== "idle" && this.state !== "picked")
+      return;
+    this.grab = g;
+    this.state = "picked";
+    this.sprung = false;
+    this.reset();
+    this.words = this.pickWords(g);
+    this.d.render();
+  }
   isOwn(pad) {
     return this.d.mover.own(this.grab).includes(pad.name);
   }
@@ -895,7 +1002,8 @@ class DragSession {
       const { key, values } = this.call(pad);
       const turn = this.turn;
       this.verdict = "checking";
-      this.words = this.d.labels.checking.replace("{pad}", pad.name);
+      const { holding } = this.d.labels;
+      this.words = this.byKeys && holding && this.d.mover.holding ? this.d.mover.holding(this.grab, holding, pad.name) : this.d.labels.checking.replace("{pad}", pad.name);
       this.d.runs.ask(key, values, (r) => {
         if (turn === this.turn && this.state === "held" && this.pad?.name === pad.name)
           this.answered(r);
@@ -937,14 +1045,20 @@ class DragSession {
       return;
     if (r.ok && r.structured.status === "ok") {
       const envelope = r.structured;
+      const told = tellOf(envelope);
       this.end(false);
       this.d.preview(envelope);
+      if (told !== null)
+        this.d.told?.(told);
     } else {
+      const finding = r.ok ? findingWords(r.structured) : r.finding;
       this.answered(r);
       const words = this.words;
       this.end(true);
       this.words = words;
       this.d.render();
+      if (finding !== null)
+        this.d.told?.(finding);
     }
   }
   key(e) {
@@ -992,7 +1106,9 @@ class DragSession {
     if (this.state === "held") {
       if (!this.byKeys || this.pad === null)
         return false;
-      const pad = this.d.snap.step(this.pad, dir[0], dir[1], e.shiftKey ? SHIFT_PADS : 1);
+      const n = e.shiftKey ? SHIFT_PADS : 1;
+      const grab = this.grab;
+      const pad = mover.step ? mover.step(grab, this.pad, dir[0], dir[1], n) : this.d.snap.step(this.pad, dir[0], dir[1], n);
       this.pointer = pad.at;
       this.pad = null;
       this.over(pad);
@@ -1392,6 +1508,8 @@ class TrailMover {
   key = (t) => String(t.step);
   label = (t) => t.subject;
   anchors = (t) => [t.points[0], t.points[t.points.length - 1]];
+  halo = (t) => t.points;
+  home = (t) => t.points[0];
   own = (t) => t.holes;
   start = (t) => t.holes[Math.floor(t.holes.length / 2)];
   values = (t, hole) => ({ join: t.ends, through: hole });
@@ -1440,8 +1558,8 @@ function dragMarks(m) {
   }
   return marks;
 }
-function wireDrag(w) {
-  const { svg, sheet } = w;
+function perfboardKit(w) {
+  const { svg } = w;
   const pads = [...svg.querySelectorAll('g[data-face="back"] circle[data-hole]')].map((c) => ({
     name: c.dataset.hole,
     at: [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))]
@@ -1452,7 +1570,102 @@ function wireDrag(w) {
   for (const g of svg.querySelectorAll('g[data-face="back"] g.trail[data-ends]'))
     subjects.set(Number(g.dataset.step), g.dataset.ends);
   const snap = new HoleSnap(pads);
-  const mover = new TrailMover(w.scene.joins ?? [], snap, subjects, w.shown);
+  let held = null;
+  return {
+    snap,
+    mover: new TrailMover(w.scene.joins ?? [], snap, subjects, w.shown),
+    active: (face) => face === "back",
+    ghost(trail) {
+      const now = trail ? svg.querySelector(`g[data-face="back"] g.trail[data-step="${trail.step}"]`) : null;
+      if (held && held !== now)
+        held.style.opacity = "";
+      if (now)
+        now.style.opacity = "0.4";
+      held = now;
+    },
+    hint: "g.trail[data-ends]",
+    tab: true,
+    captureOnDown: true,
+    reach: false
+  };
+}
+var mouseReach = (pxPerUnit) => MOUSE_REACH_PX / (pxPerUnit || 1);
+var lift = (own, dx, dy) => `translate(${dx} ${dy})${own ? ` ${own}` : ""}`;
+function oldPlace(el) {
+  const copy = el.cloneNode(true);
+  for (const name of ["data-part", "data-pin", "data-step", "role", "tabindex", "aria-label", "aria-checked", "id"])
+    copy.removeAttribute(name);
+  copy.setAttribute("aria-hidden", "true");
+  copy.style.opacity = "0.4";
+  copy.style.pointerEvents = "none";
+  el.parentNode?.insertBefore(copy, el);
+  return copy;
+}
+function breadboardKit(w) {
+  const pad = (h) => ({ name: h.name, at: h.at, group: h.group });
+  const snap = new HoleSnap((w.scene.holes ?? []).map(pad));
+  if (snap.pads.length === 0)
+    return null;
+  w.host.holes?.(w.scene).then((all) => snap.set(all.map(pad)), () => {});
+  const mover = new BreadboardMover(w.scene, snap);
+  const lifted = new Map;
+  const left = [];
+  const put = () => {
+    for (const [el, was] of lifted) {
+      if (was === null)
+        el.removeAttribute("transform");
+      else
+        el.setAttribute("transform", was);
+      el.style.opacity = "";
+    }
+    lifted.clear();
+    for (const copy of left.splice(0))
+      copy.remove();
+  };
+  return {
+    snap,
+    mover,
+    active: () => w.onLast(),
+    ghost(g, by) {
+      put();
+      if (g === null)
+        return;
+      if (g.kind === "end") {
+        for (const el of w.mounted.joins.get(g.step) ?? []) {
+          lifted.set(el, el.getAttribute("transform"));
+          el.style.opacity = "0.4";
+        }
+        return;
+      }
+      const [dx, dy] = by ?? [0, 0];
+      for (const el of w.mounted.parts.get(g.part) ?? []) {
+        const own = el.getAttribute("transform");
+        lifted.set(el, own);
+        left.push(oldPlace(el));
+        el.setAttribute("transform", lift(own, dx, dy));
+      }
+    },
+    hint: "[data-pin], g.wire",
+    pickUp: () => {
+      const id = w.picked();
+      return id === null ? null : mover.ofPart(id);
+    },
+    tab: false,
+    captureOnDown: false,
+    reach: true
+  };
+}
+function wireDrag(w) {
+  if (w.scene.surface.kind === "breadboard") {
+    const kit = breadboardKit(w);
+    return kit && wire(w, kit);
+  }
+  const kit = perfboardKit(w);
+  return kit && wire(w, kit);
+}
+function wire(w, kit) {
+  const { svg, sheet } = w;
+  const { snap, mover } = kit;
   const overlay = svg.ownerDocument.createElementNS(SVG_NAMESPACE, "g");
   overlay.setAttribute("aria-hidden", "true");
   overlay.setAttribute("class", "drag-marks");
@@ -1465,37 +1678,42 @@ function wireDrag(w) {
   let hinted = false;
   let springing = 0;
   let spoken = "";
-  let held = null;
+  let pressed = null;
+  let before = null;
   const session = new DragSession({
     mover,
     snap,
     runs: new DryRuns(w.runner),
     base: () => ({ project: w.host.project(), surface: w.scene.surface.id, ...w.host.settings() }),
-    labels: { grab: w.shell.grab, enter: w.shell.enter, checking: w.shell.checking, failed: w.shell.failed },
+    labels: { grab: w.shell.grab, enter: w.shell.enter, checking: w.shell.checking, failed: w.shell.failed, holding: w.shell.holding },
     radius: MOUSE_REACH_PX,
     preview: (envelope) => w.host.preview(envelope),
+    told: (words) => w.host.told?.(words),
     render: () => draw()
   });
+  const on = () => kit.active(face);
   const toPicture = (e) => {
     const ctm = svg.getScreenCTM();
     if (!ctm)
       return null;
+    if (kit.reach)
+      snap.reach = mouseReach(ctm.a);
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
     return [p.x, p.y];
   };
   const reachOf = (e) => (e.pointerType === "touch" ? TOUCH_REACH_PX : MOUSE_REACH_PX) / (svg.getScreenCTM()?.a || 1);
   function render(band, ring) {
-    const trail = session.grab;
+    const grab = session.grab;
     const marks = dragMarks({
       pitch: snap.pitch,
-      halo: session.state === "picked" && trail ? trail.points : session.state === "idle" ? hover?.points ?? null : null,
-      band: trail && band ? { from: mover.anchors(trail), to: band } : null,
+      halo: session.state === "picked" && grab ? mover.halo(grab) : session.state === "idle" && hover ? mover.halo(hover) : null,
+      band: grab && band ? { from: mover.anchors(grab), to: band } : null,
       ring: ring && session.pad ? { at: session.pad.at, verdict: session.verdict } : null,
       faint: session.state === "held" || session.state === "dropping" ? session.faint : null
     });
     overlay.replaceChildren(...marks.map((m) => build(svg.ownerDocument, m, "")));
   }
-  function spring(from, anchors) {
+  function spring(from, anchors, home) {
     if (reduced)
       return render(null, false);
     const start = performance.now();
@@ -1504,7 +1722,7 @@ function wireDrag(w) {
       if (turn !== springing)
         return;
       const t = Math.min(1, (now - start) / SPRING_MS);
-      const at = [from[0] + (anchors[0][0] - from[0]) * t, from[1] + (anchors[0][1] - from[1]) * t];
+      const at = [from[0] + (home[0] - from[0]) * t, from[1] + (home[1] - from[1]) * t];
       if (t >= 1)
         return render(null, false);
       overlay.replaceChildren(...dragMarks({ pitch: snap.pitch, halo: null, band: { from: anchors, to: at }, ring: null, faint: null }).map((m) => build(svg.ownerDocument, m, "")));
@@ -1512,16 +1730,14 @@ function wireDrag(w) {
     };
     requestAnimationFrame(frame);
   }
-  let last = { pointer: null, anchors: [] };
+  let last = { pointer: null, anchors: [], home: [0, 0] };
   function draw() {
     const trail = session.grab;
-    const wasHeld = held;
-    const nowHeld = (session.state === "held" || session.state === "dropping") && trail ? svg.querySelector(`g[data-face="back"] g.trail[data-step="${trail.step}"]`) : null;
-    if (wasHeld && wasHeld !== nowHeld)
-      wasHeld.style.opacity = "";
-    if (nowHeld)
-      nowHeld.style.opacity = "0.4";
-    held = nowHeld;
+    const carried = session.state === "held" || session.state === "dropping";
+    const from = trail ? mover.anchors(trail)[0] : null;
+    const to = session.pad?.at ?? null;
+    const by = from && to ? [to[0] - from[0], to[1] - from[1]] : session.pointer && pressed ? [session.pointer[0] - pressed[0], session.pointer[1] - pressed[1]] : null;
+    kit.ghost(carried ? trail : null, by);
     svg.style.touchAction = session.state === "held" ? "none" : "";
     svg.style.cursor = session.state === "held" || session.state === "dropping" ? "grabbing" : hover ? "grab" : "";
     sheet.dataset.drag = session.state;
@@ -1531,17 +1747,17 @@ function wireDrag(w) {
       w.say(text === "" ? null : text, true, session.verdict === "refused" || session.state === "idle" && session.sprung && text !== "");
     }
     if (session.state === "held" || session.state === "dropping") {
-      last = { pointer: session.pointer, anchors: trail ? mover.anchors(trail) : [] };
+      last = { pointer: session.pointer, anchors: trail ? mover.anchors(trail) : [], home: trail ? mover.home(trail) : [0, 0] };
       render(session.pointer, session.pad !== null);
     } else if (session.sprung && last.pointer && last.anchors.length > 0) {
-      const { pointer, anchors } = last;
-      last = { pointer: null, anchors: [] };
-      spring(pointer, anchors);
+      const { pointer, anchors, home } = last;
+      last = { pointer: null, anchors: [], home: [0, 0] };
+      spring(pointer, anchors, home);
     } else
       render(null, false);
   }
   svg.addEventListener("pointerdown", (e) => {
-    if (face !== "back" || e.button !== 0)
+    if (!on() || e.button !== 0)
       return;
     const at = toPicture(e);
     if (!at)
@@ -1550,8 +1766,10 @@ function wireDrag(w) {
       session.move(...at);
       session.up(...at);
       e.preventDefault();
-    } else if (session.state === "idle" && session.down(...at, reachOf(e))) {
-      if (e.pointerType !== "touch")
+    } else if (session.state === "idle" && (pressed = at, session.down(...at, reachOf(e)))) {
+      if (!sheet.hasAttribute("tabindex"))
+        sheet.tabIndex = -1;
+      if (kit.captureOnDown && e.pointerType !== "touch")
         svg.setPointerCapture(e.pointerId);
       sheet.focus({ preventScroll: true });
       e.preventDefault();
@@ -1561,9 +1779,12 @@ function wireDrag(w) {
     const at = toPicture(e);
     if (!at)
       return;
-    if (session.state === "held")
+    if (session.state === "held") {
+      if (e.pointerType !== "touch" && !svg.hasPointerCapture(e.pointerId))
+        svg.setPointerCapture(e.pointerId);
       return session.move(...at);
-    if (face !== "back" || e.pointerType === "touch" || session.state !== "idle")
+    }
+    if (!on() || e.pointerType === "touch" || session.state !== "idle")
       return;
     const over = mover.grabAt(at[0], at[1], reachOf(e));
     if (over !== hover) {
@@ -1595,19 +1816,38 @@ function wireDrag(w) {
     }
   });
   svg.addEventListener("pointerover", (e) => {
-    if (face === "back" || e.pointerType === "touch")
+    if (on() || e.pointerType === "touch")
       return;
-    const onTrail = e.target?.closest?.("g.trail[data-ends]") != null;
+    const onTrail = e.target?.closest?.(kit.hint) != null;
     if (onTrail !== hinted)
       w.say(onTrail ? w.shell.back : null, false, false);
     hinted = onTrail;
   });
+  svg.addEventListener("keydown", () => before = w.picked(), true);
   sheet.onkeydown = (e) => {
-    if (face === "back" && session.key(e))
+    if (!on()) {
+      if (kit.pickUp && e.key === "Enter" && before !== null && before === w.picked()) {
+        w.say(w.shell.back, false, false);
+        hinted = true;
+      }
+      return;
+    }
+    if (kit.pickUp && (session.state === "idle" || session.state === "picked")) {
+      const grab = e.key === "Enter" && before !== null && before === w.picked() ? kit.pickUp() : null;
+      if (grab !== null)
+        session.pickUp(grab);
+      else if (e.key !== "Escape")
+        return;
+    }
+    if (session.key(e))
       e.preventDefault();
   };
   return {
+    held: () => session.state === "held" || session.state === "dropping",
     stepped() {
+      if (hinted)
+        w.say(null, false, false);
+      hinted = false;
       session.cancel();
       session.forget();
       hover = null;
@@ -1621,8 +1861,7 @@ function wireDrag(w) {
       session.cancel();
       session.forget();
       hover = null;
-      const back = name === "back";
-      if (back) {
+      if (kit.tab && kit.active(name)) {
         sheet.tabIndex = 0;
         sheet.setAttribute("role", "group");
         sheet.setAttribute("aria-label", w.shell.grab);
@@ -1802,6 +2041,8 @@ function wirePicker(mounted, scene, hooks) {
     if (id === null)
       return;
     if (e.key in KEYS) {
+      if (hooks.held?.())
+        return;
       e.preventDefault();
       const before = pick.picked;
       pick.picked = id;
@@ -1942,6 +2183,23 @@ function showTitle(doc, title) {
   h1.textContent = h1.title = title ?? "";
   h1.hidden = title === null;
 }
+function dragShell(sheet, breadboard, previewing) {
+  const word = (name) => sheet.dataset[breadboard ? `hole${name[0].toUpperCase()}${name.slice(1)}` : name] ?? "";
+  const again = breadboard && previewing ? word("againLabel") : "";
+  return {
+    grab: [word("grabLabel"), again].filter((x) => x !== "").join(" "),
+    enter: word("enterLabel"),
+    back: breadboard ? word("lastLabel") : word("backLabel"),
+    checking: word("checkingLabel"),
+    failed: word("failedLabel"),
+    holding: breadboard ? word("holdingLabel") : undefined
+  };
+}
+var restHint = (sheet) => {
+  const shell = dragShell(sheet, true, false);
+  return [shell.grab, shell.enter].filter((x) => x !== "").join(" ");
+};
+var atRest = (pick, hint, enter, onLast) => !onLast ? pick : pick === "" ? hint : [pick, enter].filter((x) => x !== "").join(" ");
 function open(scene, doc, host = {}, preview = null, stay = null, keep = false) {
   const words = byId(doc, "words");
   const oldStrip = doc.getElementById("strip");
@@ -1971,10 +2229,14 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
   let faceChanged = (_name) => {};
   let stepped = () => {};
   let dragSays = false;
+  let dragHeld = () => false;
   wireFaces(control, [...control.querySelectorAll("button")], mounted, faceWas, (name) => faceChanged(name));
   const readout = byId(doc, "readout");
   const label = readout.dataset.label ?? "";
   let line = "";
+  let enterHint = "";
+  let rest = "";
+  const shownLine = () => atRest(line, rest, enterHint, n === last);
   const picked = wireTellCopy(byId(doc, "pickbar"), byId(doc, "tell"), byId(doc, "copy"), byId(doc, "told"), {
     line: () => line,
     send: host.send,
@@ -1984,13 +2246,14 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
   const picker = wirePicker(mounted, scene, {
     step: () => n,
     label: byId(doc, "sheet").dataset.pickLabel,
+    held: () => dragHeld(),
     hovered: (words) => {
       if (!dragSays)
-        writeReadout(readout, line, words);
+        writeReadout(readout, words === null ? shownLine() : line, words);
     },
     changed: (words) => {
       line = pickLine(label, words);
-      writeReadout(readout, line, null, true);
+      writeReadout(readout, shownLine(), null, true);
       picked();
       if (host.sink)
         tellPick(host.sink, label, words);
@@ -2010,12 +2273,14 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
       runner: host.runner,
       host: host.drag,
       shown: (step) => joinsAt(scene, n).includes(step),
-      shell: { grab: sheet.dataset.grabLabel ?? "", enter: sheet.dataset.enterLabel ?? "", back: sheet.dataset.backLabel ?? "", checking: sheet.dataset.checkingLabel ?? "", failed: sheet.dataset.failedLabel ?? "" },
+      onLast: () => n === last,
+      picked: () => picker.pick.picked,
+      shell: dragShell(sheet, scene.surface.kind === "breadboard", preview !== null),
       say: (text, loud, refused) => {
         readout.classList.toggle("refused", refused);
         dragSays = text !== null;
         if (text === null)
-          writeReadout(readout, line, null);
+          writeReadout(readout, shownLine(), null);
         else {
           readout.setAttribute("aria-live", loud ? "polite" : "off");
           readout.textContent = text;
@@ -2025,8 +2290,14 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
     if (dragged) {
       faceChanged = dragged.face;
       stepped = dragged.stepped;
+      dragHeld = dragged.held;
     }
     faceChanged(shown);
+    if (dragged && scene.surface.kind === "breadboard") {
+      rest = restHint(sheet);
+      enterHint = dragShell(sheet, true, false).enter;
+      writeReadout(readout, shownLine(), null);
+    }
   }
   function render() {
     show(mounted, scene, n);
@@ -2034,7 +2305,7 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
     showPreview(doc, marks, preview, n, last);
     picker.refresh();
     stepped();
-    writeReadout(readout, line, null);
+    writeReadout(readout, shownLine(), null);
     words.textContent = wordsAt(scene, n);
     byId(doc, "back").disabled = n === first;
     byId(doc, "next").disabled = n === last;

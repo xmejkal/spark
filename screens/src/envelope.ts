@@ -23,6 +23,12 @@ export function findingWords(envelope: unknown): string | null {
   return lines.length === 0 ? null : lines.join("\n");
 }
 
+// What Claude is told of a move that answered ok: edit-layout's `data.tell`, as Python wrote it. Null when there is none (a refused move's is null).
+export function tellOf(envelope: unknown): string | null {
+  const data = isObj(envelope) && isObj(envelope.data) ? envelope.data : null;
+  return data !== null && typeof data.tell === "string" && data.tell !== "" ? data.tell : null;
+}
+
 // An edit-layout answer (the move preview) that is not ok: the place check refused the move. Its plan is the old one, so the App
 // shows the finding's words and no picture. Any other answer is drawn as before.
 export function isRefusedMove(envelope: unknown): boolean {

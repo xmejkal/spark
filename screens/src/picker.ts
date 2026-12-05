@@ -41,6 +41,8 @@ export interface PickerHooks {
   // How a ring is made for a part's group; the default draws two rects inside the group.
   ring?(g: RadioEl): Ring;
   label?: string;
+  // A drag holds a part: the arrows are the drag's, not the pick's (P1637).
+  held?(): boolean;
 }
 
 // The real ring: a casing and a ring rect inside the part's group, round its body, so they turn with the part. The box is read when the ring is first
@@ -147,6 +149,7 @@ export function wirePicker(mounted: PickerMount, scene: Scene, hooks: PickerHook
     const id = idOf(e.target);
     if (id === null) return;
     if (e.key in KEYS) {
+      if (hooks.held?.()) return;
       e.preventDefault();
       // the arrows go on from the part that has the focus (the pick, or the first part before any pick)
       const before = pick.picked;

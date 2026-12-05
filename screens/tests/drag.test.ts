@@ -490,3 +490,21 @@ describe("a run that throws leaves nothing waiting (P1649)", () => {
     expect(heard.at(-1)).toBe("b");
   });
 });
+
+describe("P1637: what Claude is told after a perfboard drop", () => {
+  test("spark's tell after a drop that stands, a refusal's words after a refused one", async () => {
+    const told: string[] = [];
+    const answers: Record<string, RunResult> = {
+      e9: { ok: true, text: "", structured: { op: "edit-layout", status: "ok", data: { tell: "Keep the join through pad e9.", preview: { words: "w", written: false, parts: [], joins: [] }, scene: { joins: [] } } } },
+      a20: refusedRun("No trail runs there."),
+    };
+    for (const pad of ["e9", "a20"]) {
+      const runner = new ScriptedRunner((p) => answers[p]);
+      const session = new DragSession({ mover, snap, runs: new DryRuns(runner, new FakeClock(), 150), base: () => ({}), labels: LABELS, radius: 12, preview: () => {}, told: (w) => told.push(w), render: () => {} });
+      pick(session);
+      session.up(...at(pad));
+      await settle();
+    }
+    expect(told).toEqual(["Keep the join through pad e9.", "No trail runs there. Pick another pad."]);
+  });
+});

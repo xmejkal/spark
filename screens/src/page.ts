@@ -1,6 +1,7 @@
 // The dev shell: reads a scene file named by ?scene= and hands it to the one walk of screen.ts.
-// ?answers=e9=fixtures/a.json,*=fixtures/b.json (P1636) gives the page a runner for the trail drag, for the Chrome check only: a dry run through a
-// pad answers with that pad's file, else the `*` file (spark's own answers, written by tests/test_screens_contract.py), and a drop opens the answer.
+// ?answers=e9=fixtures/a.json,*=fixtures/b.json (P1636) gives the page a runner for the drag, for the Chrome check only: a dry run through a
+// pad (or, on a breadboard, to a hole or a jumper's first hole) answers with that file, else the `*` file (spark's own answers, written by
+// tests/test_screens_contract.py), and a drop opens the answer. ?holes=fixtures/c.scene.json (P1637) is the breadboard's every hole, as show-layout's holes "all".
 import { previewOf } from "./envelope";
 import type { OperationRunner, RunResult } from "./operation_runner";
 import { open, refuse } from "./screen";
@@ -27,7 +28,8 @@ function pageRunner(list: string): OperationRunner {
     available: () => true,
     onChanged: () => {},
     async run(op: string, values: Record<string, unknown>): Promise<RunResult> {
-      const file = files.get(String(values.through)) ?? files.get("*");
+      const where = values.through ?? values.hole ?? (values.holes as string[] | undefined)?.[0];
+      const file = files.get(String(where)) ?? files.get("*");
       if (op !== "edit-layout-preview" || file === undefined) return { ok: false, refused: true, finding: null };
       return { ok: true, structured: await load(file), text: "" };
     },
@@ -43,7 +45,14 @@ async function main(): Promise<void> {
   const host: Host = {};
   if (answers) {
     host.runner = pageRunner(answers);
-    host.drag = { project: () => "dev", settings: () => ({}), preview: (envelope) => open(sceneOf(envelope), document, host, previewOf(envelope)) };
+    const every = params.get("holes");
+    host.drag = {
+      project: () => "dev",
+      settings: () => ({}),
+      preview: (envelope) => open(sceneOf(envelope), document, host, previewOf(envelope)),
+      holes: every ? async () => (sceneOf(await load(every)).holes ?? []) : undefined,
+      told: (words) => void (document.body.dataset.told = words), // the dev page has no Claude: the line a host would get is shown to the check
+    };
   }
   open(sceneOf(found), document, host, previewOf(found)); // an edit-layout answer with a preview opens on the finished board, marked
 }

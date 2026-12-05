@@ -88,12 +88,30 @@ def through_text(pad, svg):
         return text.replace(str(copy), "button-light")  # its `next` names the scratch folder: a fixed name keeps the file the same on every run
 
 
+#: The dev page's breadboard files (P1637), `layout.py ARGV --project tests/data/breadboard/button-light --json`: every hole of the surface for the drag to snap to,
+#: and the dry runs of a part's pin and a jumper's end moved to a free hole (allowed, each with its picture) and of the resistor moved (refused, which needs none).
+BOARD_FILES = {
+    "button-light.holes.scene.json": ("show", "--holes", "all"),
+    "button-light.move-led-a.answer.json": ("edit", "--part", "LedRed5mm", "--pin", "A", "--hole", "41b.f", "--dry-run", "--svg"),
+    "button-light.move-jumper-end.answer.json": ("edit", "--join", "board D3", "TactileButton A", "--holes", "20b.j", "32t.c", "--dry-run", "--svg"),
+    "button-light.move-r1.answer.json": ("edit", "--part", "R1", "--pin", "1", "--hole", "44b.g", "--dry-run"),
+}
+
+
+def board_text(argv):
+    with tempfile.TemporaryDirectory() as store:
+        text = run_layout(store, ROOT, argv[0], "--project", "tests/data/breadboard/button-light", *argv[1:], "--json", exits=(0, 1))
+        return text.replace(str(ROOT) + "/", "")  # its `next` names the project by its whole path: a fixed one keeps the file the same on every checkout
+
+
 def expected_files():
     files = {SCHEMA_FILE: schema_text()}
     for project in PROJECTS:
         files[FIXTURES / ("%s.scene.json" % project)] = fixture_text(project)
     for name, (pad, svg) in THROUGH_ANSWERS.items():
         files[FIXTURES / name] = through_text(pad, svg)
+    for name, argv in BOARD_FILES.items():
+        files[FIXTURES / name] = board_text(argv)
     return files
 
 
@@ -130,6 +148,23 @@ class TheContractIsPinnedTest(unittest.TestCase):
         self.assertEqual((allowed["status"], refused["status"]), ("ok", "problems"))
         self.assertTrue(allowed["data"]["scene"]["svg"] and allowed["data"]["preview"]["words"])
         self.assertEqual(refused["problems"][0]["code"], "no_trail_through")
+
+    def test_each_breadboard_file_is_what_the_drag_asks_spark_today(self):
+        for name, argv in BOARD_FILES.items():
+            with self.subTest(file=name):
+                self.check(FIXTURES / name, board_text(argv))
+
+    def test_the_breadboard_answers_say_allowed_and_refused(self):
+        """P1637: a pin and a jumper's end moved to a free hole are allowed with spark's tell and a picture; the resistor is refused with its finding."""
+        read = lambda name: json.loads((FIXTURES / name).read_text())  # noqa: E731
+        for name in ("button-light.move-led-a.answer.json", "button-light.move-jumper-end.answer.json"):
+            data = read(name)
+            self.assertEqual(data["status"], "ok", name)
+            self.assertTrue(data["data"]["scene"]["svg"] and data["data"]["tell"], name)
+        refused = read("button-light.move-r1.answer.json")
+        self.assertEqual((refused["status"], refused["problems"][0]["code"]), ("problems", "resistor_not_editable"))
+        every = read("button-light.holes.scene.json")["data"]["holes"]
+        self.assertGreater(len(every), len(read("button-light.scene.json")["data"]["holes"]), "every hole, not only the taken ones")
 
     def test_each_fixture_holds_a_scene_of_schema_1(self):
         for project in PROJECTS:

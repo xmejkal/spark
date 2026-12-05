@@ -1,0 +1,86 @@
+[
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: the keyboard step takes any hole, not one within 45 degrees of the arrow (breadboard_drag.test, the cone tests)",
+  "find": "Math.SQRT1_2 - 1e-9",
+  "replace": "-1"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: a refused drop tells Claude nothing (breadboard_drag.test, the R1 test)",
+  "find": "if (finding !== null) this.d.told?.(finding);",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: a part can be picked up over a drag in the air (breadboard_drag.test, the pickUp test)",
+  "find": "    if (this.state !== \"idle\" && this.state !== \"picked\") return;\n    this.grab = g;",
+  "replace": "    this.grab = g;"
+ },
+ {
+  "file": "screens/src/breadboard_mover.ts",
+  "name": "P1637: a jumper's call sends the other end first (breadboard_drag.test, the values and jumper tests)",
+  "find": "holes: [hole, g.other]",
+  "replace": "holes: [g.other, hole]"
+ },
+ {
+  "file": "screens/src/picker.ts",
+  "name": "P1637: the picker keeps the arrows while a drag holds a part (picker.test, the held test)",
+  "find": "      if (hooks.held?.()) return;\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1637: the holes are asked again for each open (breadboard_drag.test, the once test)",
+  "find": "      this.holes.set(key, asked);\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: a drop takes only a hole within half a pitch, never the mouse's reach (breadboard_drag.test, the reach test)",
+  "find": "Math.max(this.pitch / 2, this.reach)",
+  "replace": "this.pitch / 2"
+ },
+ {
+  "file": "screens/src/drag_view.ts",
+  "name": "P1637: a held part's translate replaces its own transform, so its turn is lost (drag_marks.test, the lift test)",
+  "find": "`translate(${dx} ${dy})${own ? ` ${own}` : \"\"}`",
+  "replace": "`translate(${dx} ${dy})`"
+ },
+ {
+  "file": "screens/src/drag_view.ts",
+  "name": "P1637: the mouse's reach is not scaled to the picture's units (drag_marks.test, the reach test)",
+  "find": "MOUSE_REACH_PX / (pxPerUnit || 1);",
+  "replace": "MOUSE_REACH_PX;"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: a run that could not run tells Claude the shell's failed label (breadboard_drag.test, the failed-run test)",
+  "find": "if (finding !== null) this.d.told?.(finding);",
+  "replace": "this.d.told?.(this.words);"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1637: the rest hint joins no enter label (breadboard_drag.test, the rest hint test)",
+  "find": "[shell.grab, shell.enter]",
+  "replace": "[shell.grab]"
+ },
+ {
+  "file": "screens/src/breadboard_mover.ts",
+  "name": "P1637: a jumper's band runs from the grabbed end, not from the end that stays (breadboard_drag.test, the anchors test)",
+  "find": "g.kind === \"pin\" ? this.at(g) : (this.snap.get(g.other)?.at ?? this.at(g))",
+  "replace": "this.at(g)"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1637: a keyboard carry over a hole reads the checking label, not the holding words (breadboard_drag.test, the keyboard test)",
+  "find": "this.byKeys && holding && this.d.mover.holding ?",
+  "replace": "false ?"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1637: a pick's line has no enter hint after it on a breadboard's last step (breadboard_drag.test, the atRest test)",
+  "find": "[pick, enter].filter((x) => x !== \"\").join(\" \")",
+  "replace": "pick"
+ }
+]
