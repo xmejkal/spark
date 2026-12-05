@@ -68,7 +68,12 @@ class ServiceCase(GateCase):
     def said(self):
         return [event.text for event in self.outside.reporter.events if event.kind == LINE]
 
+    #: What `mpremote devs` lists after the look (P1638): nothing, so the port cannot be told and the deploy goes on.
+    listing = ""
+
     def fake_run(self, command, **kwargs):
+        if "devs" in command:  # the deploy's second list is no flash command
+            return subprocess.CompletedProcess(command, 0, self.listing, "")
         self.commands.append(command)
         if self.fails:
             raise subprocess.CalledProcessError(2, command)
@@ -123,6 +128,32 @@ class TheFlashTest(ServiceCase):
         with self.assertRaises(deploy_gate.GateClosedError):
             self.service().deploy(report, "aaaa-bbbb", FakeConsent(True))
         self.assertEqual((self.commands, self.said()), ([], []))
+
+    @needs_littlefs
+    def test_a_board_with_another_mac_on_the_port_after_the_yes_is_refused_and_nothing_is_erased(self):
+        report = self.look()
+        report.reading = report.reading._replace(mac="8c:bf:ea:00:00:01")
+        self.listing = "%s 8cbfea000002 303a:1001 Espressif USB JTAG/serial debug unit\n" % report.port
+        with self.assertRaises(project_image.DeployError) as swapped:
+            self.service().deploy(report, report.token(), FakeConsent(True))
+        self.assertEqual((swapped.exception.reason, self.commands, self.said()), ("board_swapped", [], []))
+        self.listing = "%s 8cbfea000001 303a:1001 Espressif USB JTAG/serial debug unit\n" % report.port
+        self.service().deploy(report, report.token(), FakeConsent(True))
+        self.assertEqual(len(self.commands), 2)
+
+    @needs_littlefs
+    def test_a_board_swapped_in_during_the_erase_retry_wait_is_refused_and_no_second_erase_runs(self):
+        report = self.look()
+        report.reading = report.reading._replace(mac="8c:bf:ea:00:00:01")
+        row = "%s %s 303a:1001 Espressif USB JTAG/serial debug unit\n"
+        self.listing = row % (report.port, "8cbfea000001")
+        test = self
+
+        self.fails = True  # the first erase exits 2: the retry waits
+        self.clock.sleep = lambda seconds: setattr(test, "listing", row % (report.port, "8cbfea000002"))
+        with self.assertRaises(project_image.DeployError) as swapped:
+            self.service().deploy(report, report.token(), FakeConsent(True))
+        self.assertEqual((swapped.exception.reason, len(self.commands)), ("board_swapped", 1))
 
     def test_a_yes_that_ends_before_the_flash_stops_it(self):
         class Ended(FakeConsent):

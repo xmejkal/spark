@@ -694,9 +694,14 @@ class DeployJsonTest(JsonCase, GateCase):
         # E2: the service names no stream; ProgramRunner sends an uncaptured child to fd 2 under --json (test_core)
         self.run_the_scenario()
         seen = []
+
+        def run(command, **kw):
+            if "devs" not in command:  # P1638: the port list before the erase is no flash command
+                seen.append(kw)
+            return done("")
         platform = firmware_platform.MicroPythonPlatform(self.project, test_deploy_gate.find_fake_tool)
         service = deploy_service.DeployService(self.project, platform, image_evidence.PassedRunEvidence(),
-                                               FakeOutsideWorld(lambda command, **kw: seen.append(kw) or done("")))
+                                               FakeOutsideWorld(run))
         service.deploy(self.look(), self.token(), FakeConsent(True))
         self.assertEqual(seen, [dict(check=True)] * 2)
 
@@ -867,7 +872,7 @@ class TheWaitsTest(GateCase):
         self.assertEqual([event for event in events if event[0] == "wait"], [look_wait, verify_wait])
 
     def test_the_reset_wait_follows_the_press_line_and_comes_back_after_a_restart_that_did_not_count(self):
-        events = self.events(probe=FakeConsoleProbe("waiting for download\n"), devs_text=[self.LISTED] * 3 + [self.GONE, self.LISTED])
+        events = self.events(probe=FakeConsoleProbe("waiting for download\n"), devs_text=[self.LISTED] * 4 + [self.GONE, self.LISTED])
         press = next(event for event in events if (event[2] or "").startswith("the board waits in download mode"))
         not_counted = ("the board restarted and still waits in download mode: press its RESET (R, top left, beside the USB-C) once. "
                        "Left and right as seen with the metal shield facing you, USB-C at the top")

@@ -23,6 +23,7 @@ from spark.bench import board_log
 from spark.bench.board_log import BoardLog, write_board_log
 from spark.bench import board_start
 from spark.bench import deploy_gate
+from spark.bench import known_board
 from spark.records import deploy_record_store
 from spark.bench import download_mode
 from spark.bench import image_evidence
@@ -172,17 +173,29 @@ class DeployService:
             raise DeployError("the image changed after your yes: run look.py again. not flashed.", reason=board_codes.IMAGE_CHANGED)
         consent.require_ready()  # a deploy grant can end while the plan reads the image
         image_sha256 = image.sha256  # read once, after the token's check: the image the flash commands are given
+        self.require_same_board(look)
         self.report(Event.begin(DeployPhase.FLASH))
         with self.logs_what_ends(look, image_sha256, FLASH_NOT_FINISHED_LOG):
             for index, command in enumerate(planned.commands):
                 self.report(Event.line(DeployPhase.FLASH, flat_line("running: %s", shlex.join(command)), raw=True))  # P677: a command; P1320: one line
                 try:
-                    self._run_flash(command, planned.flasher, consent, retry=index == 0)
+                    self._run_flash(command, planned.flasher, consent, look, retry=index == 0)
                 except (OSError, subprocess.CalledProcessError) as failed:
                     hint = planned.flasher.boot_hint
                     raise FlashError("`%s` failed (%s)%s", shlex.join(command), failed, ": " + hint if hint else "",
                                      reason=board_codes.FLASH_FAILED)
         return planned._replace(image_sha256=image_sha256)
+
+    def require_same_board(self, look):
+        """P1638: list the ports again, and raise a DeployError (board_swapped, nothing erased) when the board on the look's
+        port shows a MAC in its USB serial that is not the look's. shortcut: a board whose USB serial is no MAC (a bridge, a
+        firmware serial) or a port that is not listed passes (P290: a port re-enumerates), as the list cannot tell; and a swap between this list
+        and esptool opening the port stays open. Upgrade when esptool has a serial filter."""
+        row = self.find_row(look.port)
+        shown = row and known_board.mac_part_of(row)
+        if shown and known_board.comparable_key(shown) != known_board.comparable_key(look.reading.mac):
+            raise DeployError("the board on %s is not the one the look read (MAC ends %s, the look read %s). not flashed: run look.py again.",
+                              look.port, known_board.mac_ends(shown), known_board.mac_ends(look.reading.mac), reason=board_codes.BOARD_SWAPPED)
 
     @contextlib.contextmanager
     def logs_what_ends(self, look, image_sha256, logged):
@@ -216,7 +229,7 @@ class DeployService:
             failed.log_error = str(unwritten)
             return None
 
-    def _run_flash(self, command, flasher, consent, retry):
+    def _run_flash(self, command, flasher, consent, look, retry):
         """Run one flash command; the flash tool's own output goes where `outside.run` echoes it. With `retry`, a stop with the
         flasher's RETRY_EXIT_CODE runs it once more, after the flasher's wait, while the yes still holds (P290: the erase
         right after the look's reset)."""
@@ -234,6 +247,7 @@ class DeployService:
                 first, *more = str(shut).split("\n")  # P1320: a stop such as NO_TERMINAL keeps its own line under the head
                 raise FlashError.of_lines([flat_line("`%s` failed (%s), and its retry did not run: %s", shlex.join(command), failed, first)]
                                           + more, reason=shut.reason)  # the yes ended: grant_ended
+            self.require_same_board(look)  # P1638: the wait is when a board is swapped in; the flash's handler logs the refusal as a flash not finished
             self.run(command, check=True)
 
     def verify(self, look, planned):
