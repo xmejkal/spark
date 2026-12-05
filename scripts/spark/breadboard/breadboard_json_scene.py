@@ -66,7 +66,7 @@ class BreadboardJsonScene:
         if svg:
             scene = self.made(layout) if layout else None
             pictures = {one.part.id: one.picture for one in scene.parts} if scene else {}
-            for part in data["parts"]:
+            for part in data["parts"] or ():
                 part["picture"] = part_pictures.picture_key(pictures[part["id"]])
             data["view_box"] = list(self.picture.view_box(scene)) if scene else None
             data["svg"] = self.picture.text(scene) if scene else None
