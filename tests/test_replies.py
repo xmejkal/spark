@@ -267,5 +267,30 @@ class OpenListTest(unittest.TestCase):
         self.assertEqual(reply_problems({}, [HOLES]), [])
 
 
+
+def _disk_full(*_):
+    raise OSError("disk full")
+
+
+class AWriteCutHalfwayLeavesTheOldFileTest(unittest.TestCase):
+    """P1635: the replies file is written to a sibling file and renamed over the old one, so a cut write loses no answer."""
+
+    def test_a_failed_rename_leaves_the_old_answers_whole_and_no_part_file(self):
+        from spark.core.replies import TextFileWriter
+        folder = Path(tempfile.mkdtemp())
+        path = folder / "research-replies.json"
+        path.write_text('{"replies": {"a": {"value": 1}}}\n', encoding="utf-8")
+        with self.assertRaises(OSError):
+            TextFileWriter(replace=_disk_full).write(path, '{"replies": {}}\n')
+        self.assertEqual(path.read_text(encoding="utf-8"), '{"replies": {"a": {"value": 1}}}\n')
+        self.assertEqual(sorted(found.name for found in folder.iterdir()), ["research-replies.json"])
+
+    def test_a_whole_write_replaces_the_file(self):
+        from spark.core.replies import TextFileWriter
+        path = Path(tempfile.mkdtemp()) / "new" / "research-replies.json"
+        TextFileWriter().write(path, "x\n")
+        self.assertEqual(path.read_text(encoding="utf-8"), "x\n")
+
+
 if __name__ == "__main__":
     unittest.main()

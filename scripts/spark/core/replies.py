@@ -236,10 +236,22 @@ class TextFileWriter:
     """Adapter: `write(path, text)` writes a text file, making its folder first; the one place in the core that may (rule T1).
     `RepliesStore` writes through it. It is not an OutsideWorld field yet: `write` enters there with its first Operation."""
 
+    def __init__(self, replace=os.replace):
+        self.replace = replace  # the rename step, swapped in a test to cut a write halfway
+
     def write(self, path, text):
+        """The whole text to a sibling `.part-<pid>` file, then renamed over `path` (P1635): a write cut halfway leaves the old file whole."""
         path = Path(path)
+        if path.exists() and not os.access(path, os.W_OK):  # a rename would replace a file its owner made read-only
+            raise PermissionError("%s is not writable" % path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        part = path.with_name("%s.part-%d" % (path.name, os.getpid()))
+        try:
+            part.write_text(text, encoding="utf-8")
+            self.replace(part, path)
+        except BaseException:
+            part.unlink(missing_ok=True)
+            raise
 
 
 class RepliesStore:
