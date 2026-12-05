@@ -393,6 +393,11 @@ class TheTrailsTest(unittest.TestCase):
         self.assertEqual((line.get("stroke"), line.get("stroke-width"), line.get("stroke-dasharray")), ("#c9c9c9", "2.4", "4.8 3.84"))
         self.assertEqual(line.get("points").split(" "), ["%s,%s" % (round(hole.x, 3), round(hole.y, 3)) for hole in self.trail.holes])
 
+    def test_each_trail_group_holds_its_ends_on_both_faces_for_a_player_to_find_it_by_when_the_steps_move(self):
+        """P1552: `data-ends` is the trail's ends as the edit's subject says them."""
+        for face in ("front", "back"):
+            self.assertEqual([one.get("data-ends") for one in groups_of(self.root, face, "trail")], ["A to B"])
+
     def test_each_trail_has_one_group_on_each_face_with_the_same_step(self):
         self.assertEqual([one.get("data-step") for one in groups_of(self.root, "front", "trail")], ["6"])
         self.assertEqual([one.get("data-step") for one in groups_of(self.root, "back", "trail")], ["6"])

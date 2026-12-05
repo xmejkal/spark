@@ -41,6 +41,11 @@ SEARCH_BUDGET = 200000
 BRIDGE_MAX_PADS = 4
 
 
+def trail_kind(point_kind, pads):
+    """The kind of a trail of `pads` pads (both end pads counted) of a point of `point_kind`: a bridge is a bare wire above `BRIDGE_MAX_PADS`."""
+    return BARE_WIRE if point_kind == BRIDGE and pads > BRIDGE_MAX_PADS else point_kind
+
+
 class TrailFallback:
     """Strategy: what joins a connection the lattice left open. `connect(point, held, apart, ledger)` gives joins; S3a's gives
     none, so the connection stays open and the kind's check names it."""
@@ -193,10 +198,7 @@ class OrderRun:
             for hole in node:
                 owner.setdefault(hole.cell, name)
             held |= set(path) | {hole.cell for hole in node}
-            kind = point.kind
-            if kind == BRIDGE and len(path) > BRIDGE_MAX_PADS:
-                kind = BARE_WIRE
-            trails.append(Trail(kind, tuple(self.surface.cells[cell] for cell in path), (name, met)))
+            trails.append(Trail(trail_kind(point.kind, len(path)), tuple(self.surface.cells[cell] for cell in path), (name, met)))
 
 
 class PadLatticeJoinRouter(JoinRouter):

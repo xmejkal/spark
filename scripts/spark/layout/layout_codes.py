@@ -50,9 +50,15 @@ JOIN_NOT_IN_PLAN = Code("join_not_in_plan", "the edit names ends that no join of
                         "pick the ends of one of the plan's joins: %(joins)s")
 JOIN_OFF_GROUP = Code("join_off_group", "a hole of the join lies in a group the join does not join",
                       "put the join's holes in the groups it joins, %(groups)s, such as %(free)s")
-JOIN_EDIT_NOT_KEPT = Code("join_edit_not_kept", "this kind of surface keeps no join edit: spark lays each join itself",
-                          "spark lays every join of a %(kind)s itself: move a part to change where a join runs")
-JOIN_EDIT_CODES = (JOIN_NOT_IN_PLAN, JOIN_OFF_GROUP, JOIN_EDIT_NOT_KEPT)
+#: A perfboard's join edit is a trail held through one pad (P1552, `--through`): `through_one_pad` when the edit holds another number
+#: of holes or comes by --holes, `no_trail_through` when no free way runs from both ends through the pad.
+THROUGH_ONE_PAD = Code("through_one_pad", "a perfboard trail is held through one pad, and the edit names another number of holes",
+                       "name the one pad the trail runs through with --through PAD, and no --holes")
+NO_TRAIL_THROUGH = Code("no_trail_through", "no free way runs from both ends of the trail through that pad",
+                        "pick another free pad that both ends can reach: no trail runs from %(ends)s through %(pad)s")
+JOIN_HOLES_NOT_THROUGH = Code("join_holes_not_through", "a breadboard join is a jumper held in two holes, and the edit names a pad",
+                              "name the jumper's two holes with --holes HOLE HOLE, and no --through")
+JOIN_EDIT_CODES = (JOIN_NOT_IN_PLAN, JOIN_OFF_GROUP, THROUGH_ONE_PAD, NO_TRAIL_THROUGH, JOIN_HOLES_NOT_THROUGH)
 #: The fix of a move that leaves a plan with no room, when the plan stood without it (`edit-layout`).
 NO_ROOM_FIX = "pick another place for %s: the board has no room with it kept there"
 #: What a rebuild or show-layout says of a layout edit it did not keep, filled with the reason's fix.
@@ -88,6 +94,7 @@ BACK_TELL, BACK_DONE_TELL = "Put %s back in spark's place on %s.", "I put %s bac
 ALL_BACK_TELL, ALL_BACK_DONE_TELL = "Put every part and join on %s back in spark's place.", "I put every part and join on %s back in spark's place."
 #: The same of a join (P1237 L4): kept in holes, and one join put back; ends and holes only, as the ids are.
 KEEP_JOIN_TELL, KEPT_JOIN_TELL = "Keep the join %s in holes %s on %s.", "I kept the join %s in holes %s on %s."
+KEEP_THROUGH_TELL, KEPT_THROUGH_TELL = "Keep the join %s through pad %s on %s.", "I kept the join %s through pad %s on %s."
 BACK_JOIN_TELL, BACK_JOIN_DONE_TELL = "Put the join %s back in spark's place on %s.", "I put the join %s back in spark's place on %s."
 #: The second sentence of a tell (P1496), when the edit moves more than its own part or join: a dry run's and a write's.
 ALSO_MOVES, ALSO_MOVED = "It also moves %s.", "It also moved %s."

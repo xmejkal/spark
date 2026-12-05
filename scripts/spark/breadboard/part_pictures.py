@@ -34,13 +34,15 @@ PLAIN_SHAPES = ("svg", "g", "path", "rect", "circle", "ellipse", "line", "polyli
 DATA_STEP, DATA_PART, DATA_PAD = "data-step", "data-part", "data-pad"
 #: A pin dot's fourth key (P1464): the pin it marks, as `parts[].pins[].pin` of the scene, so a player shows it from its pin's step.
 DATA_PIN = "data-pin"
+#: A perfboard trail's key (P1552): its ends as `join_subject` says them, so a player finds a trail by its ends when the steps move.
+DATA_ENDS = "data-ends"
 #: The only attributes such a picture may hold, by lowercase name: the geometry and the presentation that spark's
 #: breadboard and its drawings use, and the breadboard's keys. No `style`, no `href`, no handler.
 PLAIN_ATTRIBUTES = ("x", "y", "width", "height", "viewbox", "cx", "cy", "r", "rx", "ry", "d", "points", "x1", "y1", "x2",
                     "y2", "transform", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
                     "stroke-dasharray", "opacity", "fill-opacity", "stroke-opacity", "paint-order", "font-size",
                     "font-family", "font-weight", "text-anchor", "dominant-baseline", "class", DATA_STEP, DATA_PART,
-                    DATA_PAD, DATA_PIN)
+                    DATA_PAD, DATA_PIN, DATA_ENDS)
 #: The only attributes an embedded photo's <image> may hold (P946), by lowercase name: its place and size, and its href,
 #: which must be a JPEG embedded as base64 (`picture_check.is_embedded_jpeg`).
 IMAGE_ATTRIBUTES = ("x", "y", "width", "height", "preserveaspectratio", "transform", "opacity", "href")

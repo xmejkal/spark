@@ -411,12 +411,12 @@ class TheJoinEditTest(unittest.TestCase):
         code, envelope = run_cli(["edit", "--project", str(project)] + MOVE)
         self.assertEqual((code, envelope["problems"]), (0, []))
 
-    def test_a_perfboard_refuses_a_join_edit_by_its_code_and_writes_nothing(self):
+    def test_a_perfboard_refuses_a_join_edit_by_holes_and_writes_nothing(self):
         project = project_with_a_perfboard()
         before = shas(project)
         code, envelope = run_cli(["edit", "--project", str(project), "--surface", "perfboard", "--join", *STEP_6, "--holes", "a1", "a2"])
-        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "join_edit_not_kept"))
-        self.assertIn("spark lays every join of a perfboard itself", envelope["problems"][0]["fix"])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "through_one_pad"))
+        self.assertIn("--through PAD", envelope["problems"][0]["fix"])
         self.assertEqual(shas(project), before)
 
     def test_a_join_edit_on_the_half_board_that_writes_a_wokwi_diagram_stands(self):
@@ -425,6 +425,77 @@ class TheJoinEditTest(unittest.TestCase):
         code, envelope = run_cli(["edit", "--project", str(project), "--join", *GND, "--holes", "8b.j", "bn.5"])
         self.assertEqual((code, envelope["problems"], envelope["data"]["written"]), (0, [], True))
         self.assertEqual(jumper_of(envelope["data"]["scene"], GND), ["8b.j", "bn.5"])
+
+
+PAD = "e11"  # a free pad on button-light's perfboard that the D3 trail can run through
+
+
+class ATrailThroughAPadTest(unittest.TestCase):
+    """P1552: on a perfboard a join is a solder trail, kept through one pad by `--through`."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = project_with_a_perfboard()
+        cls.base = ["edit", "--project", str(cls.project), "--surface", "perfboard", "--join", *STEP_6, "--through"]
+        cls.before = shas(cls.project)
+        cls.code, cls.envelope = run_cli(cls.base + [PAD, "--dry-run"])
+
+    def test_the_dry_run_lists_the_trail_with_its_pads_before_and_after_and_writes_nothing(self):
+        self.assertEqual((self.code, self.envelope["problems"], shas(self.project)), (0, [], self.before))
+        row = next(one for one in self.envelope["data"]["changed"]["joins"] if set(one["ends"]) == set(STEP_6))
+        self.assertEqual(row["before"], ["a12", "a11", "b11", "c11", "d11", "d10"])
+        self.assertIn(PAD, row["after"])
+        self.assertEqual((row["after"][0], row["after"][-1]), ("a12", "d10"))
+        self.assertIn("Keep the join board D3 to TactileButton A through pad %s on perfboard" % PAD, self.envelope["data"]["tell"])
+
+    def test_its_next_is_the_same_edit_with_through_and_no_dry_run_and_it_writes_the_pad_and_draws_it(self):
+        step = self.envelope["next"][0]
+        values, _ = values_of(EditLayout(), step["argv"])
+        self.assertEqual((values["through"], values["join"], values["dry_run"], values["holes"]), (PAD, STEP_6, False, None))
+        project = project_with_a_perfboard()
+        code, envelope = run_cli(["edit", "--project", str(project)] + step["argv"][2:])
+        self.assertEqual((code, envelope["data"]["written"]), (0, True))
+        self.assertEqual(record(project)["surfaces"]["perfboard"]["joins"], [{"ends": STEP_6, "holes": [PAD]}])
+        code, shown = run_cli(["show", "--project", str(project), "--surface", "perfboard"])
+        self.assertEqual((code, shown["data"]["join_edits"]), (0, [{"ends": STEP_6, "holes": [PAD], "kept": True}]))
+        self.assertTrue(any(PAD in join["holes"] for join in shown["data"]["joins"]))
+        self.assertEqual(shown["problems"], [])
+
+    def test_a_reorder_keeps_the_match_every_row_pairs_the_same_ends_and_an_unchanged_trail_is_not_listed(self):
+        _, plain = run_cli(["show", "--project", str(self.project), "--surface", "perfboard"])
+        steps = lambda scene: {frozenset(join["ends"]): join["step"] for join in scene["joins"]}  # noqa: E731
+        self.assertNotEqual(steps(self.envelope["data"]["scene"]), steps(plain["data"]))  # the held trail took its point's place
+        was = {frozenset(join["ends"]): join["holes"] for join in plain["data"]["joins"]}
+        rows = self.envelope["data"]["changed"]["joins"]
+        self.assertTrue(rows)
+        for row in rows:
+            self.assertEqual(row["before"], was[frozenset(row["ends"])])
+            self.assertNotEqual(row["before"], row["after"])
+
+    def test_a_taken_pad_and_an_unknown_pad_are_refused_and_write_nothing(self):
+        for pad, why in (("a12", "hole_taken"), ("zz9", "hole_unknown")):
+            with self.subTest(pad):
+                code, envelope = run_cli(self.base + [pad])
+                self.assertEqual((code, envelope["problems"][0]["code"]), (1, why))
+                self.assertEqual(shas(self.project), self.before)
+
+    def test_each_kind_takes_one_argument_and_refuses_the_other_by_a_code_that_names_the_right_flag(self):
+        perfboard = project_with_a_perfboard()
+        code, envelope = run_cli(["edit", "--project", str(perfboard), "--surface", "perfboard", "--join", *STEP_6, "--holes", "a1"])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "through_one_pad"))
+        self.assertIn("--through PAD", envelope["problems"][0]["fix"])
+        breadboard = copied()
+        code, envelope = run_cli(["edit", "--project", str(breadboard), "--join", *STEP_6, "--through", "20b.j"])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "join_holes_not_through"))
+        self.assertIn("--holes HOLE HOLE", envelope["problems"][0]["fix"])
+        self.assertFalse((breadboard / ".spark").exists())
+
+    def test_through_with_holes_or_with_clear_is_a_bad_argument(self):
+        for extra in (["--holes", "a1"], ["--clear"]):
+            with self.subTest(extra):
+                code, envelope = run_cli(self.base + [PAD] + extra)
+                self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "bad_argument"))
+        self.assertEqual(shas(self.project), self.before)
 
 
 class TheJoinArgumentsTest(unittest.TestCase):

@@ -827,7 +827,7 @@ class ThePerfboardAreaTest(unittest.TestCase):
     `svg_part` (`SvgPartPicture`, `GradientDefinitions`, the SVG helpers), `pixels` and `wiring_steps` (`NumberedStep`, `role_of`); P1520 (#2159) moves some of
     them to the layout's library. Only `layout.kind_for` imports it, and the breadboard never does."""
     PERFBOARD = ROOT / "scripts" / "spark" / "perfboard"
-    MODULES = ["join_weights", "pad_lattice_rules", "perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps",
+    MODULES = ["join_weights", "kept_trails", "pad_lattice_rules", "perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps",
                "perfboard_surface", "point_pads", "svg_perfboard", "tight_pads", "trail_router", "trail_search"]
 
     def modules_importing_perfboard(self):

@@ -124,9 +124,9 @@ class TheEditWordsTest(unittest.TestCase):
         self.assertNotIn("delete", " ".join(code.fix for code in EDIT_CODES))
         self.assertIn("move .spark/layout-edits.json aside", EDIT_CODES[4].fix)
 
-    def test_the_three_join_edit_codes_are_codes_with_a_fix_and_no_command(self):
+    def test_the_join_edit_codes_are_codes_with_a_fix_and_no_command(self):
         """P1237 L4: a join edit's refusals, each a named template that names no command."""
-        self.assertEqual(sorted(JOIN_EDIT_CODES), ["join_edit_not_kept", "join_not_in_plan", "join_off_group"])
+        self.assertEqual(sorted(JOIN_EDIT_CODES), ["join_holes_not_through", "join_not_in_plan", "join_off_group", "no_trail_through", "through_one_pad"])
         for code in JOIN_EDIT_CODES:
             with self.subTest(code=code):
                 self.assertIsInstance(code, Code)

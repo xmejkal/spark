@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/perfboard/trail_router.py",
   "name": "P1501: a bridge of five pads stays a bridge (test_trail_router.TheOneTrailTest.test_a_bridge_of_four_pads_stays_a_bridge_and_one_of_five_is_a_bare_wire)",
-  "find": "len(path) > BRIDGE_MAX_PADS",
-  "replace": "len(path) >= BRIDGE_MAX_PADS"
+  "find": "pads > BRIDGE_MAX_PADS",
+  "replace": "pads >= BRIDGE_MAX_PADS"
  },
  {
   "file": "scripts/spark/perfboard/point_pads.py",

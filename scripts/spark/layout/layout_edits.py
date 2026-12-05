@@ -486,6 +486,8 @@ class JoinEditRules:
     NotHereResult with its Code and facts when the kind refuses it (nothing is claimed then).
     `reroute(join, held, ledger)` gives `join` with each hole whose name is in `held` replaced by a free hole of the same
     group, claimed in `ledger`, or raises a LayoutError when its group has none.
+    `rest(join, held)` gives what is left of the wanted `join` once `held` took its place, to be routed with the others, or None
+    (the breadboard's: a held jumper leaves nothing, P1552).
     """
 
     def matches(self, edit, join):
@@ -497,6 +499,9 @@ class JoinEditRules:
     def reroute(self, join, held, ledger):
         raise NotImplementedError
 
+    def rest(self, join, held):
+        return None
+
 
 class EditKeepingJoinRouter(JoinRouter):
     """
@@ -504,7 +509,7 @@ class EditKeepingJoinRouter(JoinRouter):
     rules hold it, else what `router` gives. Built for one plan: `route` works in four steps, in this order.
     1. Each edit, in the record's order, takes the first wanted join of its ends that no edit holds: with none, the plan has
        no such join (join_not_in_plan); a hole the surface lacks is hole_unknown; else `rules.hold`, which claims its holes.
-    2. `router` routes the wanted joins that no edit holds, in a ledger that holds the held holes.
+    2. `router` routes the wanted joins that no edit holds, and the `rules.rest` of each held one, in a ledger that holds the held holes.
     3. The answer's holes that the ledger lacks are claimed, so no join takes a hole twice.
     4. Each join of the answer that ends in a held hole is rerouted (`rules.reroute`) to a free hole of the same group.
     The answer is in `wanted`'s order, a held join where its wanted one was. `refused` is {edit subject: NotHereResult} for each
@@ -529,8 +534,8 @@ class EditKeepingJoinRouter(JoinRouter):
         return [join for join in answer if join is not None] + list(fresh)
 
     def _hold_edits(self, wanted, ledger):
-        """({index in wanted: the held join}, [(index, join)] of the wanted joins no edit holds)."""
-        held, names = {}, {hole.name for hole in ledger.surface.holes}
+        """({index in wanted: the held join}, [(index, join)] of the wanted joins no edit holds, then the rest of each held one)."""
+        held, names, left = {}, {hole.name for hole in ledger.surface.holes}, []
         for edit in self.edits:
             index = next((i for i, join in enumerate(wanted) if i not in held and self.rules.matches(edit, join)), None)
             unknown = next((name for name in edit.holes if name not in names), None)
@@ -545,7 +550,9 @@ class EditKeepingJoinRouter(JoinRouter):
                     self.refused[edit.subject] = found
                 else:
                     held[index] = found
-        return held, [(index, join) for index, join in enumerate(wanted) if index not in held]
+                    left.append(self.rules.rest(wanted[index], found))
+        rest = [(index, join) for index, join in enumerate(wanted) if index not in held]
+        return held, rest + [(len(wanted) + number, join) for number, join in enumerate(left) if join is not None]
 
 
 def refused_findings(edits, refused):

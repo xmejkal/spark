@@ -16,12 +16,12 @@ from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
 from spark.layout.json_scene import JsonScene
-from spark.layout.layout_codes import JOIN_EDIT_NOT_KEPT, UNKNOWN_SURFACE, LayoutError
-from spark.layout.layout_edits import read_layout_edits, refused_findings
+from spark.layout.layout_codes import UNKNOWN_SURFACE, LayoutError
+from spark.layout.layout_edits import EditKeepingJoinRouter, read_layout_edits, refused_findings
 from spark.layout.joins import JUMPER
-from spark.layout.placement import NotHereResult
 from spark.layout.surface_kind import Setting, SurfaceKind
 from spark.perfboard import perfboard_codes as words
+from spark.perfboard.kept_trails import PerfboardJoinEditRules
 from spark.perfboard.join_weights import DEFAULT_TRAIL_SPACING, TRAIL_SPACINGS
 from spark.perfboard.perfboard_planner import KeptEditsPlacementFor, PerfboardPlanner, lattice_router
 from spark.perfboard.perfboard_steps import PerfboardSteps, name_numbers
@@ -37,7 +37,7 @@ BoardRead = collections.namedtuple("BoardRead", "ref board build")
 #: Value: a perfboard's plan: the `read`, the part edits of the surface, the `layout` (a SceneLayout, None when the plan stopped),
 #: what `stopped` it (a LayoutError, else None), the `geometry` the parts were laid on, `differs`, each end the trails join differently
 #: from the points ([DrawingDiffersResult], P1501; () when none), `refused`, {part: NotHereResult} of each part edit it did not keep,
-#: and `joins`, the join edits of the surface, which no perfboard plan keeps yet (P1237 L4, R-1).
+#: and `joins`, the join edits of the surface, each held through its pad or refused (P1552), none when the plan stopped.
 PerfboardPlan = collections.namedtuple("PerfboardPlan", "read edits layout stopped geometry differs refused joins", defaults=((), {}, ()))
 NAME = "perfboard"
 #: The name of the setting `perfboard-trail-spacing` as the flag `--trail-spacing` and `chosen` give it.
@@ -48,6 +48,7 @@ class PerfboardSurfaceKind(SurfaceKind):
     """Strategy: the perfboard, as show-layout reads it (`SurfaceKind`). `maker` makes its surface from the part record."""
 
     name = NAME
+    join_edit_argument = "through"
     join_noun = "trail"  # a perfboard's join is a solder trail, not a jumper (P1593)
     settings = (Setting(TRAIL_SPACING, tuple(TRAIL_SPACINGS), DEFAULT_TRAIL_SPACING, words.TRAIL_SPACING_MEANS),)
 
@@ -93,16 +94,22 @@ class PerfboardSurfaceKind(SurfaceKind):
         """Each part of the build on the pads, or what stopped it (a LayoutError: its code and subject)."""
         edits = read_layout_edits(project) if edits is None else edits
         kept, joins = edits.parts_of(read.ref.id), edits.joins_of(read.ref.id)
-        placement_for = None
+        placement_for = router = None
         try:
             geometry, catalog = planned_layout.load_part_inputs(read.build)
             points = read.build.steps.points
             placement_for = KeptEditsPlacementFor(kept, catalog)
-            layout = self.planner.plan(read.board, geometry, catalog, points, placement_for)
+            router = EditKeepingJoinRouter(self.planner.router, joins, PerfboardJoinEditRules(self.planner.router.search)) if joins else None
+            layout = (PerfboardPlanner(router) if router else self.planner).plan(read.board, geometry, catalog, points, placement_for)
             differs = drawing_match.DrawnNets(layout.parts, layout.joins, geometry).differences(points, catalog)
         except LayoutError as stopped:
-            return PerfboardPlan(read, kept, None, stopped, None, refused=placement_for.refused if placement_for else {}, joins=joins)
-        return PerfboardPlan(read, kept, layout, None, geometry, tuple(differs), placement_for.refused, joins)
+            return PerfboardPlan(read, kept, None, stopped, None, refused=self._refused(placement_for, router), joins=joins)
+        return PerfboardPlan(read, kept, layout, None, geometry, tuple(differs), self._refused(placement_for, router), joins)
+
+    @staticmethod
+    def _refused(placement_for, router):
+        """{subject: NotHereResult} of each part edit and join edit that the plan did not keep: a part id and a join subject never clash."""
+        return {**(placement_for.refused if placement_for else {}), **(router.refused if router else {})}
 
     def scene(self, read, plan, all_holes, svg):
         surface = {"id": read.ref.id, "kind": read.ref.kind, "record": read.ref.record}
@@ -132,10 +139,9 @@ class PerfboardSurfaceKind(SurfaceKind):
         return [Finding.of(severity, stopped.subject, stopped.code, str(stopped), fix)]
 
     def refused_edits(self, plan):
-        """{subject: Finding} of each part edit of the surface that the plan did not keep, by its Code and fix, and each join edit:
-        no perfboard plan keeps one yet, so it is never dropped in silence (`join_edit_not_kept`)."""
-        not_kept = {edit.subject: NotHereResult(JOIN_EDIT_NOT_KEPT, {"kind": NAME}) for edit in plan.joins}
-        return {**refused_findings(plan.edits, plan.refused), **refused_findings(plan.joins, not_kept)}
+        """{subject: Finding} of each part edit and join edit of the surface that the plan did not keep, by its Code and fix. A plan that
+        stopped never ran its router, so a join edit has none then: the stop is the answer (P1552)."""
+        return refused_findings(plan.edits + plan.joins, plan.refused)
 
     def notes(self, plan):
         """`tight_pads`, when the trails leave a tight pad: how many, and the steps whose words name them; and `trail_spacing`,
