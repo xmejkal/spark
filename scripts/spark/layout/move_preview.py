@@ -142,13 +142,13 @@ class MovePreview:
         return words.PREVIEW_PART_MOVE[now] % (words.PREVIEW_PIN % (edit["part"], edit["pin"]) if edit["pin"] else edit["part"], edit["hole"], turned)
 
     def _followers(self, parts, joins, changed, now):
-        """The clauses of what moves to fit and of the joins that follow (`followers`, the tell's count, and the joins re-routed): a put-back's parts move to fit `also`."""
+        """The clauses of what moves to fit and of the joins that follow (`followers`, the tell's count, split into rewired and not drawn, and the joins re-routed): a put-back's parts move to fit `also`."""
         fit = [one["id"] for one in parts if one["tag"] == words.PREVIEW_REPLANNED]
         templates = words.PREVIEW_FIT_ALSO if self.edit["clear"] else words.PREVIEW_FIT
         clauses = [templates[now][len(fit) > 1] % words.names_list(fit)] if fit else []
         # a clear of everything puts every join back, so none is "rewired"; a clear of one part leaves the others to follow it
         follow = followers(self.edit, changed)
-        for tag in (words.PREVIEW_REWIRED, words.PREVIEW_REROUTED):
+        for tag in (words.PREVIEW_REWIRED, words.PREVIEW_NOT_DRAWN, words.PREVIEW_REROUTED):
             count = sum(1 for one, row in zip(joins, changed["joins"]) if one["tag"] == tag and (tag == words.PREVIEW_REROUTED or row in follow))
             if count:
                 clauses.append(words.PREVIEW_JOINS[now][count > 1] % (count, self.join_noun, tag))
@@ -178,6 +178,8 @@ class MovePreview:
             own = bool(self.edit["join"]) and set(self.edit["join"]) <= set(row["ends"])
             own = own or self.edit["clear"] and self.edit["part"] is None and self.edit["join"] is None
             rewired = words.PREVIEW_REWIRED if row["moved"] == "holes" else words.PREVIEW_REROUTED
+            if rewired == words.PREVIEW_REWIRED and not ways[1].get(row["step"], True):  # a key with no points; a surface with no ways of its own has no key
+                rewired = words.PREVIEW_NOT_DRAWN
             out.append({"step": row["step"], "tag": self._tag(own, words.PREVIEW_MOVED, rewired),
                         "way_before": way_of(ways[0].get(old["step"])) if old else None, "way_after": way_of(ways[1].get(row["step"]))})
         return out

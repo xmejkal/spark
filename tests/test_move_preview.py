@@ -270,6 +270,39 @@ class TheFollowersTest(unittest.TestCase):
         self.assertTrue(also_moved(EDIT, changed, "jumper").endswith("2 jumpers"))
 
 
+class TheUndrawnJoinTest(unittest.TestCase):
+    """P1598: a jumper whose way is empty after the edit is drawn nowhere, so it is `not drawn`, never `rewired`."""
+    EDIT = dict(EDIT, part="A")
+    BEFORE = scene({"h1": [10, 10], "h3": [30, 10]}, [part("A", "h1")], joins=[{"step": 8, "ends": ["x", "y"], "holes": ["a", "b"]}], svg="<svg/>")
+    AFTER = scene({"h1": [10, 10], "h3": [30, 10]}, [part("A", "h3")], joins=[{"step": 8, "ends": ["x", "y"], "holes": ["a", "c"]}], svg="<svg/>")
+    CHANGED = {"parts": [{"id": "A", "before": ["h1"], "after": ["h3"]}],
+               "joins": [{"step": 8, "ends": ["x", "y"], "before": ["a", "b"], "after": ["a", "c"], "moved": "holes"}]}
+
+    def preview(self, ways, noun="jumper"):
+        return MovePreview(self.EDIT, False, noun).of(self.BEFORE, self.AFTER, self.CHANGED, ways)
+
+    def test_a_join_with_an_empty_way_after_is_not_drawn_and_the_strip_says_so(self):
+        out = self.preview(({8: ((0, 0), (1, 1))}, {8: ()}))
+        self.assertEqual((out["joins"][0]["tag"], out["joins"][0]["way_after"]), (words.PREVIEW_NOT_DRAWN, None))
+        self.assertTrue(out["words"].endswith("1 jumper is not drawn."), out["words"])
+        self.assertNotIn("rewired", out["words"])
+        kept = MovePreview(self.EDIT, True).of(self.BEFORE, self.AFTER, self.CHANGED, ({8: ((0, 0),)}, {8: ()}))
+        self.assertTrue(kept["words"].endswith("1 jumper was not drawn."), kept["words"])
+
+    def test_a_join_with_a_way_is_rewired_and_a_surface_with_no_ways_of_its_own_never_says_not_drawn(self):
+        self.assertEqual(self.preview(({8: ((0, 0), (1, 1))}, {8: ((0, 0), (2, 2))}))["joins"][0]["tag"], words.PREVIEW_REWIRED)
+        out = self.preview(({}, {}), noun="trail")  # a perfboard's `join_ways` is {}: no key means no separate route, not an undrawn one
+        self.assertEqual(out["joins"][0]["tag"], words.PREVIEW_REWIRED)
+        self.assertTrue(out["words"].endswith("1 trail is rewired."), out["words"])
+
+    def test_the_two_clauses_add_up_to_the_tell_s_count(self):
+        changed = dict(self.CHANGED, joins=self.CHANGED["joins"] + [dict(self.CHANGED["joins"][0], step=9, ends=["p", "q"])])
+        out = MovePreview(self.EDIT, False).of(self.BEFORE, self.AFTER, changed, ({8: (), 9: ((0, 0),)}, {8: (), 9: ()}))
+        self.assertEqual(sorted(one["tag"] for one in out["joins"]), [words.PREVIEW_NOT_DRAWN, words.PREVIEW_NOT_DRAWN])
+        self.assertTrue(out["words"].endswith("2 jumpers are not drawn."), out["words"])
+        self.assertTrue(also_moved(self.EDIT, changed, "jumper").endswith("2 jumpers"))
+
+
 class TheJoinTest(unittest.TestCase):
     BEFORE = scene({}, joins=[{"step": 4, "ends": ["x", "y"], "holes": ["a", "b"]}, {"step": 6, "ends": ["p", "q"], "holes": ["c", "d"]}], svg="<svg/>")
     AFTER = scene({}, joins=[{"step": 5, "ends": ["y", "x"], "holes": ["a", "z"]}, {"step": 6, "ends": ["p", "q"], "holes": ["c", "d"]}], svg="<svg/>")
