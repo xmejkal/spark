@@ -12,7 +12,7 @@ export type Grab =
 export class BreadboardMover implements Mover<Grab> {
   private grabs: Grab[];
 
-  constructor(private scene: Scene, private snap: HoleSnap) {
+  constructor(scene: Scene, private snap: HoleSnap) {
     const pins: Grab[] = (scene.parts ?? []).flatMap((p) =>
       p.pins.map((q): Grab => ({ kind: "pin", part: p.id, pin: q.pin, hole: q.hole, words: p.words ?? p.id })),
     );
