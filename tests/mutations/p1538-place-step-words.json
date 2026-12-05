@@ -58,5 +58,17 @@
   "name": "P1538: marks left out of RECORD_TYPES (test_record_kind marks test)",
   "find": "    \"marks\": dict,",
   "replace": "    \"marks_x\": dict,"
+ },
+ {
+  "file": "scripts/spark/sourcing/list_unverified.py",
+  "name": "P1538: a marks row is offered to --fact-set (test_parts marks test)",
+  "find": "if q[\"write\"] and q[\"write\"] not in BY_HAND]",
+  "replace": "if q[\"write\"]]"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_steps.py",
+  "name": "P1538: no article rule before the name (the 820 and A module tests)",
+  "find": "words.TITLE % (article(noun), noun)",
+  "replace": "words.TITLE % (\"a\", noun)"
  }
 ]

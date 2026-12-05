@@ -65,7 +65,7 @@
 "find": "change._replace(color=None) if change.color in bench else change",
 "replace": "change"},
 {
-"file": "scripts/spark/breadboard/bench_changes.py",
+"file": "scripts/spark/layout/layout_codes.py",
 "name": "no-an",
 "find": "return \"an\" if digits.group().startswith(\"8\") or digits.group() in (\"11\", \"18\") else \"a\"",
 "replace": "return \"a\""},
