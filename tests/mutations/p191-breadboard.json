@@ -26,7 +26,7 @@
  {
   "file": "scripts/spark/design/circuit_ends.py",
   "name": "a resistor's end does not say which resistor or what it is for",
-  "find": "\"%s (%s %s), end %s\" % (tag, value, purpose, number),",
+  "find": "\"%s (%s %s), %s\" % (tag, value, purpose, RESISTOR_END % number),",
   "replace": "\"%s, end %s\" % (value, number),"
  },
  {
