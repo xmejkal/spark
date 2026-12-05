@@ -109,8 +109,8 @@ for (const name of ["app.html", "page.html"]) {
   });
   // P1592: the action row, only in the App's shell (the dev page has no runner): one quiet toggle, its two context lines are the shell's data.
   if (name === "app.html") {
-    test(`${name}: the action row, hidden, holds the kept-board toggle with its two context lines; it sits after the pickbar and before Back and Next`, () => {
-      expect(html).toMatch(/<div id="moves" hidden>\s*<button id="kept" type="button" aria-pressed="false" data-told-kept="[^"]+" data-told-move="[^"]+">Show the kept board<\/button>\s*<\/div>/);
+    test(`${name}: the action row, hidden, holds Keep this move (P1577) and the kept-board toggle with its two context lines; it sits after the pickbar and before Back and Next`, () => {
+      expect(html).toMatch(/<div id="moves" hidden>\s*<button id="keep" type="button" data-failed="Not kept: the chat did not pass the call to spark\.">Keep this move<\/button>\s*<button id="kept" type="button" aria-pressed="false" data-told-kept="[^"]+" data-told-move="[^"]+">Show the kept board<\/button>\s*<\/div>/);
       expect(html.indexOf('id="pickbar"')).toBeLessThan(html.indexOf('id="moves"'));
       expect(html.indexOf('id="moves"')).toBeLessThan(html.indexOf('id="back"'));
       expect(html).toMatch(/body:has\(#moves\[data-board="kept"\]\) #strip\[hidden\] \{ display: block; visibility: hidden; \}/);

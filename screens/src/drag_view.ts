@@ -23,7 +23,8 @@ export const SPRING_MS = 150;
 // What the host gives a drag: the project to run on, what a drop shows, and the settings the picture was drawn with.
 export interface DragHost {
   project(): string | null;
-  preview(envelope: Record<string, unknown>): void;
+  preview(envelope: Record<string, unknown>, values: Record<string, unknown>): void;
+  busy?(): boolean; // a Keep is out: no drag starts (P1577)
   settings(): Record<string, unknown>;
   holes?(scene: Scene): Promise<Hole[]>; // a breadboard's every hole, once per surface (the scene holds only the taken ones)
   told?(words: string): void; // after a drop: what Claude is told, drawn after the preview
@@ -236,7 +237,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
     base: () => ({ project: w.host.project(), surface: w.scene.surface.id, ...w.host.settings() }),
     labels: { grab: w.shell.grab, enter: w.shell.enter, checking: w.shell.checking, failed: w.shell.failed, holding: w.shell.holding },
     radius: MOUSE_REACH_PX,
-    preview: (envelope) => w.host.preview(envelope),
+    preview: (envelope, values) => w.host.preview(envelope, values),
     told: (words) => w.host.told?.(words),
     render: () => draw(),
   });
@@ -306,7 +307,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
   }
 
   svg.addEventListener("pointerdown", (e) => {
-    if (!on() || e.button !== 0) return;
+    if (!on() || e.button !== 0 || w.host.busy?.()) return;
     const at = toPicture(e);
     if (!at) return;
     if (session.state === "held" && e.pointerType === "touch") {
@@ -372,6 +373,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
       }
       return;
     }
+    if (w.host.busy?.()) return; // a Keep is out: the part stays where it is (P1577)
     if (kit.pickUp && (session.state === "idle" || session.state === "picked")) {
       // the picker owns the keys until a part it holds is picked up: Enter on a part that was already picked (D6), Esc to let go
       const grab = e.key === "Enter" && before !== null && before === w.picked() ? kit.pickUp() : null;

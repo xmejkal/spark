@@ -4,7 +4,8 @@
 // hands the host's tool-result to `draw` and the call's arguments to the revalidator. The seams (open, refuse) are injected for a test.
 import { contextLine } from "./context_sink";
 import type { DragHost } from "./drag_view";
-import { findingWords, isRefusedMove, previewOf } from "./envelope";
+import { findingWords, isRefusedMove, previewOf, tellOf } from "./envelope";
+import { fingerprintOf, keepOutcome, keepValues } from "./keep";
 import type { Preview } from "./envelope";
 import type { ToolResult } from "./mcp_app_bridge";
 import type { Tracker } from "./revalidator";
@@ -23,6 +24,7 @@ export interface AppDrawerDeps {
   tell: (text: string) => void; // the pick of the old picture is gone: Claude's context keeps none
   afterDraw: () => void; // the frame's size
   kept?: HTMLElement | null; // the kept-board toggle (P1592); the dev page has none
+  keep?: HTMLButtonElement | null; // Keep this move (P1577), in the same row; the dev page has none
 }
 
 // The call that shows the kept board: the tool input's project and the move's own surface (never a default: a perfboard's preview
@@ -40,13 +42,16 @@ export const sheetHold = (height: number, kept: boolean): string => (kept ? `${h
 export const keptShown = (envelope: unknown, available: boolean): boolean => available && previewOf(envelope)?.written === false;
 
 const NO_FINDING = "The call failed and gave no finding.";
+const NOT_KEPT = "Nothing was kept and the answer gave no finding.";
 
 export class AppDrawer {
   private drawn = false;
   private stepNow: () => number = () => 1; // the step the open walk is at
   private epoch = 0; // each draw and each press rises it: an answer of an older one is dropped
   private args: Record<string, unknown> = {};
-  private held: { envelope: unknown; scene: Scene; preview: Preview | null } | null = null; // the moved board, for the press back
+  // the moved board, for the press back; `values` are the call that made the preview (null: the tool input, which may come after the result)
+  private held: { envelope: unknown; scene: Scene; preview: Preview | null; values: Record<string, unknown> | null } | null = null;
+  private keeping = false; // a Keep is out: no drag starts, no second press runs
   private keptOn = false;
   private board = ""; // the shell's line of which board shows
   private holes = new Map<string, Promise<Hole[]>>(); // a surface's every hole, asked once (P1637)
@@ -71,7 +76,8 @@ export class AppDrawer {
     return {
       project: () => (typeof this.args.project === "string" ? this.args.project : null),
       settings: () => (typeof this.args.trail_spacing === "string" ? { trail_spacing: this.args.trail_spacing } : {}),
-      preview: (envelope) => this.draw({ structuredContent: envelope }),
+      preview: (envelope, values) => this.draw({ structuredContent: envelope }, false, values),
+      busy: () => this.keeping,
       holes: (scene) => this.everyHole(scene),
       told: (words) => this.d.host.sink?.tell(words), // after the draw, which tells "" first
     };
@@ -131,7 +137,38 @@ export class AppDrawer {
     this.d.afterDraw();
   }
 
-  draw(result: ToolResult, revalidated = false): void {
+  // Keep's press (P1577): the shown preview's own values with no dry run and `seen`, run as edit-layout. The press is the yes. Python decides: a kept
+  // move is drawn as a written edit and Claude is told its `tell`; a refusal (scene_changed or the place check) shows its words, hides Keep and tells
+  // them; a run that did not happen shows the shell's words and tells Claude nothing unless Python gave a finding. A newer draw drops only the
+  // drawing of a refusal or a failure, never a kept move's.
+  async keep(): Promise<void> {
+    const { keep } = this.d;
+    const runner = this.d.host.runner;
+    if (!keep || !runner || !this.held || this.keeping) return;
+    const values = keepValues(this.held.values ?? this.args, fingerprintOf(this.held.envelope));
+    if (values === null) return;
+    const epoch = ++this.epoch;
+    this.keeping = keep.disabled = true;
+    try {
+      const outcome = keepOutcome(await runner.run("edit-layout", values));
+      if (outcome.kind === "kept") {
+        this.draw({ structuredContent: outcome.envelope });
+        const told = tellOf(outcome.envelope);
+        if (told !== null) this.d.host.sink?.tell(told);
+      } else if (epoch === this.epoch) {
+        if (outcome.kind === "refused") keep.hidden = true; // a stale preview cannot be kept
+        this.d.refuse(this.d.doc, outcome.words ?? (outcome.kind === "refused" ? NOT_KEPT : keep.dataset.failed ?? NOT_KEPT));
+        if (outcome.words !== null) this.d.host.sink?.tell(outcome.words);
+      }
+    } catch (e) {
+      if (epoch === this.epoch) this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
+    } finally {
+      this.keeping = keep.disabled = false;
+    }
+    this.d.afterDraw();
+  }
+
+  draw(result: ToolResult, revalidated = false, values: Record<string, unknown> | null = null): void {
     if (this.drawn && !revalidated) this.d.tell("");
     this.drawn = true;
     this.epoch++;
@@ -158,8 +195,9 @@ export class AppDrawer {
         const preview = previewOf(envelope);
         this.stepNow = this.d.open(scene, this.d.doc, this.host(), preview, revalidated ? this.stepNow() : null);
         if (kept && keptShown(envelope, !!this.d.host.runner?.available())) {
-          this.held = { envelope, scene, preview };
+          this.held = { envelope, scene, preview, values };
           if (kept.parentElement) kept.parentElement.hidden = false;
+          if (this.d.keep) this.d.keep.hidden = fingerprintOf(envelope) === null; // nothing proves a preview with no fingerprint is the layout's
         }
         if (isObject(envelope) && envelope.op === "show-layout") this.d.revalidator.track(scene.fingerprint);
       }

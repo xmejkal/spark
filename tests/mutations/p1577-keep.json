@@ -1,0 +1,68 @@
+[
+ {
+  "file": "scripts/spark/layout/scene_fingerprint.py",
+  "name": "P1577: a stale seen never refuses (test_edit_layout, the stale-seen tests)",
+  "find": "if seen is None or seen == fingerprint:",
+  "replace": "if True:"
+ },
+ {
+  "file": "scripts/spark/layout/scene_fingerprint.py",
+  "name": "P1577: no seen refuses too (test_edit_layout, the no-seen-writes test)",
+  "find": "if seen is None or seen == fingerprint:",
+  "replace": "if seen == fingerprint:"
+ },
+ {
+  "file": "scripts/spark/layout/scene_fingerprint.py",
+  "name": "P1577: a seen with an unreadable input passes (test_edit_layout, the unreadable-input test)",
+  "find": "if seen is None or seen == fingerprint:",
+  "replace": "if seen is None or seen == fingerprint or fingerprint is None:"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1577: a dry run carries no fingerprint (test_edit_layout, the fingerprint-equals-show-layout test)",
+  "find": "shown = None if kind.findings(before[0]) else fingerprint",
+  "replace": "shown = None"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1577: a plan with a finding still carries a fingerprint (test_edit_layout, the finding test)",
+  "find": "shown = None if kind.findings(before[0]) else fingerprint",
+  "replace": "shown = fingerprint"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1577: no write is listed for the App (test_mcp_server, the visibility test)",
+  "find": "[\"model\", \"app\"] if name in APP_WRITES else",
+  "replace": "[\"model\", \"app\"] if False else"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1577: an App-writable tool is listed for the model only (test_mcp_server, the visibility test)",
+  "find": "[\"model\", \"app\"] if name in APP_WRITES else",
+  "replace": "[\"model\"] if name in APP_WRITES else"
+ },
+ {
+  "file": "screens/src/keep.ts",
+  "name": "P1577: Keep resends the preview's dry_run (keep.test, the keepValues test)",
+  "find": "const { dry_run: _dry, ...rest } = values;\n  return { ...rest, seen: fingerprint };",
+  "replace": "return { ...values, seen: fingerprint };"
+ },
+ {
+  "file": "screens/src/keep.ts",
+  "name": "P1577: a refused write counts as kept (keep.test, the keepOutcome and refusal tests)",
+  "find": "if (ran.structured.status === \"ok\") return written",
+  "replace": "if (true) return written"
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1577: a failed Keep hides Keep, so the person cannot press again (keep.test, the failed test)",
+  "find": "if (outcome.kind === \"refused\") keep.hidden = true;",
+  "replace": "keep.hidden = true;"
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1577: the drag is not busy while Keep runs (keep.test, the second-press test)",
+  "find": "busy: () => this.keeping,",
+  "replace": "busy: () => false,"
+ }
+]

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ozH9HogeaqlQ0ve5zBOQLOrtKDR1MHy7EpeRgiPVyXw='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-K1plE6mqhXjAJbl1j6Gpj3EQOZpQb60X8532ZAtgWUc='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -33,7 +33,11 @@ body:has(#moves[data-board="kept"]) #strip[hidden] { display: block; visibility:
 #kept { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
 #kept:hover { background: #F6F5F1; }
 #kept[aria-pressed="true"], #kept[aria-pressed="true"]:hover { background: #EEF0F3; border-color: #15181D; }
-#kept:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+#kept:focus-visible, #keep:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+#keep { min-height: 44px; padding: 0 14px; border: 1px solid #15181D; border-radius: 8px; background: #15181D; color: #FFFFFF; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#keep:hover { background: #2B3038; }
+#keep[hidden] { display: none; }
+#keep:disabled { opacity: 0.6; cursor: progress; }
 #top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.25rem; }
 #heading { flex: 1 1 12rem; min-width: 0; }
 #top h1 { margin: 0; font: 600 15px system-ui, sans-serif; color: #15181D; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
@@ -78,6 +82,7 @@ nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
   <span id="told" role="status"></span>
 </div>
 <div id="moves" hidden>
+  <button id="keep" type="button" data-failed="Not kept: the chat did not pass the call to spark.">Keep this move</button>
   <button id="kept" type="button" aria-pressed="false" data-told-kept="The viewer shows the kept board, without the move." data-told-move="The viewer shows the move. Nothing is kept yet.">Show the kept board</button>
 </div>
 <nav>
@@ -253,6 +258,27 @@ function previewOf(answer) {
   return found;
 }
 
+// src/keep.ts
+var isObj3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+function fingerprintOf(envelope) {
+  const data = isObj3(envelope) && isObj3(envelope.data) ? envelope.data : null;
+  return data !== null && typeof data.fingerprint === "string" && data.fingerprint !== "" ? data.fingerprint : null;
+}
+function keepValues(values, fingerprint) {
+  if (fingerprint === null)
+    return null;
+  const { dry_run: _dry, ...rest } = values;
+  return { ...rest, seen: fingerprint };
+}
+function keepOutcome(ran) {
+  if (!ran.ok)
+    return { kind: "failed", words: ran.finding };
+  const written = isObj3(ran.structured.data) && ran.structured.data.written === true;
+  if (ran.structured.status === "ok")
+    return written ? { kind: "kept", envelope: ran.structured } : { kind: "failed", words: null };
+  return { kind: "refused", words: findingWords(ran.structured) };
+}
+
 // src/app_draw.ts
 var isObject = (v) => typeof v === "object" && v !== null;
 function keptCall(args, envelope) {
@@ -263,6 +289,7 @@ function keptCall(args, envelope) {
 var sheetHold = (height, kept) => kept ? `${height}px` : "";
 var keptShown = (envelope, available) => available && previewOf(envelope)?.written === false;
 var NO_FINDING = "The call failed and gave no finding.";
+var NOT_KEPT = "Nothing was kept and the answer gave no finding.";
 
 class AppDrawer {
   d;
@@ -271,6 +298,7 @@ class AppDrawer {
   epoch = 0;
   args = {};
   held = null;
+  keeping = false;
   keptOn = false;
   board = "";
   holes = new Map;
@@ -289,7 +317,8 @@ class AppDrawer {
     return {
       project: () => typeof this.args.project === "string" ? this.args.project : null,
       settings: () => typeof this.args.trail_spacing === "string" ? { trail_spacing: this.args.trail_spacing } : {},
-      preview: (envelope) => this.draw({ structuredContent: envelope }),
+      preview: (envelope, values) => this.draw({ structuredContent: envelope }, false, values),
+      busy: () => this.keeping,
       holes: (scene) => this.everyHole(scene),
       told: (words) => this.d.host.sink?.tell(words)
     };
@@ -352,7 +381,39 @@ class AppDrawer {
     }
     this.d.afterDraw();
   }
-  draw(result, revalidated = false) {
+  async keep() {
+    const { keep } = this.d;
+    const runner = this.d.host.runner;
+    if (!keep || !runner || !this.held || this.keeping)
+      return;
+    const values = keepValues(this.held.values ?? this.args, fingerprintOf(this.held.envelope));
+    if (values === null)
+      return;
+    const epoch = ++this.epoch;
+    this.keeping = keep.disabled = true;
+    try {
+      const outcome = keepOutcome(await runner.run("edit-layout", values));
+      if (outcome.kind === "kept") {
+        this.draw({ structuredContent: outcome.envelope });
+        const told = tellOf(outcome.envelope);
+        if (told !== null)
+          this.d.host.sink?.tell(told);
+      } else if (epoch === this.epoch) {
+        if (outcome.kind === "refused")
+          keep.hidden = true;
+        this.d.refuse(this.d.doc, outcome.words ?? (outcome.kind === "refused" ? NOT_KEPT : keep.dataset.failed ?? NOT_KEPT));
+        if (outcome.words !== null)
+          this.d.host.sink?.tell(outcome.words);
+      }
+    } catch (e) {
+      if (epoch === this.epoch)
+        this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
+    } finally {
+      this.keeping = keep.disabled = false;
+    }
+    this.d.afterDraw();
+  }
+  draw(result, revalidated = false, values = null) {
     if (this.drawn && !revalidated)
       this.d.tell("");
     this.drawn = true;
@@ -383,9 +444,11 @@ class AppDrawer {
         const preview = previewOf(envelope);
         this.stepNow = this.d.open(scene, this.d.doc, this.host(), preview, revalidated ? this.stepNow() : null);
         if (kept && keptShown(envelope, !!this.d.host.runner?.available())) {
-          this.held = { envelope, scene, preview };
+          this.held = { envelope, scene, preview, values };
           if (kept.parentElement)
             kept.parentElement.hidden = false;
+          if (this.d.keep)
+            this.d.keep.hidden = fingerprintOf(envelope) === null;
         }
         if (isObject(envelope) && envelope.op === "show-layout")
           this.d.revalidator.track(scene.fingerprint);
@@ -587,7 +650,7 @@ class McpHostRunner {
 
 // src/revalidator.ts
 var REVALIDATE_MS = 30000;
-var isObj3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isObj4 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 
 class SceneRevalidator {
   runner;
@@ -640,7 +703,7 @@ class SceneRevalidator {
     if (isCurrent(ran.structured))
       return;
     const data = ran.structured.data;
-    if (!isObj3(data))
+    if (!isObj4(data))
       return this.stop(findingWords(ran.structured));
     if (seen === null && typeof data.fingerprint !== "string")
       return;
@@ -1047,7 +1110,7 @@ class DragSession {
       const envelope = r.structured;
       const told = tellOf(envelope);
       this.end(false);
-      this.d.preview(envelope);
+      this.d.preview(envelope, values);
       if (told !== null)
         this.d.told?.(told);
     } else {
@@ -1687,7 +1750,7 @@ function wire(w, kit) {
     base: () => ({ project: w.host.project(), surface: w.scene.surface.id, ...w.host.settings() }),
     labels: { grab: w.shell.grab, enter: w.shell.enter, checking: w.shell.checking, failed: w.shell.failed, holding: w.shell.holding },
     radius: MOUSE_REACH_PX,
-    preview: (envelope) => w.host.preview(envelope),
+    preview: (envelope, values) => w.host.preview(envelope, values),
     told: (words) => w.host.told?.(words),
     render: () => draw()
   });
@@ -1757,7 +1820,7 @@ function wire(w, kit) {
       render(null, false);
   }
   svg.addEventListener("pointerdown", (e) => {
-    if (!on() || e.button !== 0)
+    if (!on() || e.button !== 0 || w.host.busy?.())
       return;
     const at = toPicture(e);
     if (!at)
@@ -1832,6 +1895,8 @@ function wire(w, kit) {
       }
       return;
     }
+    if (w.host.busy?.())
+      return;
     if (kit.pickUp && (session.state === "idle" || session.state === "picked")) {
       const grab = e.key === "Enter" && before !== null && before === w.picked() ? kit.pickUp() : null;
       if (grab !== null)
@@ -2351,7 +2416,8 @@ var bridge = new McpAppBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 var sized = false;
 var sink = new HostContextSink(bridge);
-var runner = new McpHostRunner(bridge, ["edit-layout-preview", "show-layout"]);
+var APP_RUNS = ["edit-layout-preview", "show-layout", "edit-layout"];
+var runner = new McpHostRunner(bridge, APP_RUNS);
 var revalidator = new SceneRevalidator(runner, (envelope) => drawer.draw({ structuredContent: envelope }, true), (words) => drawer.refusal(words));
 var drawer = new AppDrawer({
   doc: document,
@@ -2360,6 +2426,7 @@ var drawer = new AppDrawer({
   open,
   refuse,
   kept: document.getElementById("kept"),
+  keep: document.getElementById("keep"),
   tell: (text) => sink.tell(text),
   afterDraw: () => {
     if (!sized) {
@@ -2369,6 +2436,7 @@ var drawer = new AppDrawer({
   }
 });
 connectApp(bridge, drawer, revalidator);
+document.getElementById("keep")?.addEventListener("click", () => void drawer.keep());
 document.getElementById("kept")?.addEventListener("click", () => void drawer.switchBoard());
 revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
 bridge.connect().catch((e) => {
