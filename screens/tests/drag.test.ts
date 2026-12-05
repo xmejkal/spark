@@ -320,9 +320,9 @@ describe("a keyboard drag", () => {
     const { session } = setup(() => null);
     expect(key(session, "ArrowDown")).toBe(true);
     expect(session.state).toBe("picked");
-    expect(session.words).toBe("Drag to lay this trail through another pad. TactileButton B to board GND Enter to move.");
+    expect(session.words).toBe("TactileButton B to board GND. Drag to lay this trail through another pad. Enter to move.");
     key(session, "ArrowRight");
-    expect(session.words).toBe("Drag to lay this trail through another pad. LedRed5mm K to TactileButton B Enter to move.");
+    expect(session.words).toBe("LedRed5mm K to TactileButton B. Drag to lay this trail through another pad. Enter to move.");
     key(session, "ArrowLeft");
     key(session, "ArrowLeft");
     expect(session.words).toContain("R1 end 1 to board A5"); // round the end
@@ -354,15 +354,20 @@ describe("a keyboard drag", () => {
     const { session } = setup(() => null);
     key(session, "ArrowDown");
     key(session, "Enter");
-    expect(session.words).toBe(trailLine(LABELS.grab, "TactileButton B to board GND"));
+    expect(session.words).toBe(trailLine("TactileButton B to board GND", LABELS.grab));
     key(session, "ArrowRight");
     key(session, "ArrowDown"); // off the trail's own pads
     key(session, "ArrowDown");
     expect(session.words).toBe(`Through ${session.pad!.name}, checking`);
+    key(session, "ArrowUp");
+    key(session, "ArrowUp");
+    key(session, "ArrowLeft"); // back onto the trail's own pad: no check runs there, the grab line stays
+    expect(mover.own(session.grab!)).toContain(session.pad!.name);
+    expect(session.words).toBe(trailLine("TactileButton B to board GND", LABELS.grab));
   });
 
-  test("the hover line of a trail is the grab label and its words, with no key hint", () => {
-    expect(trailLine(LABELS.grab, "A to B")).toBe("Drag to lay this trail through another pad. A to B");
+  test("the hover line of a trail is its words with a stop, then the grab label, with no key hint", () => {
+    expect(trailLine("A to B", LABELS.grab)).toBe("A to B. Drag to lay this trail through another pad.");
   });
 
   test("Enter on the trail's own pad runs nothing", async () => {
@@ -391,5 +396,97 @@ describe("a keyboard drag", () => {
     const { session } = setup(() => null);
     expect(key(session, "Enter")).toBe(false);
     expect(key(session, "a")).toBe(false);
+  });
+});
+
+describe("no dry run stays waiting (P1649)", () => {
+  // A mouse drag is refused and dropped while its run is out, then a keyboard drag walks pads while the earlier answer arrives late, or never.
+  for (const lateAt of [0, 1, 2, 3, 4, "never"]) {
+    test(`every pad the keyboard reaches gets its answer, the earlier answer arriving: ${lateAt}`, async () => {
+      const { session, runner, clock } = setup((pad) => (pad === "e9" ? null : ok(`Through ${pad}.`)));
+      const key = (k: string) => session.key({ key: k });
+      pick(session);
+      over(session, "e9");
+      clock.tick(); // the mouse's run is out
+      session.up(...at("e9")); // dropped on the pad: the same run
+      key("Escape"); // cancelled while out
+      expect(session.state).toBe("idle");
+      key("ArrowDown");
+      key("Enter");
+      const late = () => runner.held[0].settle(refusedRun("No trail runs there."));
+      if (lateAt === 0) late();
+      for (const [i, arrow] of ["ArrowRight", "ArrowDown", "ArrowDown", "ArrowDown"].entries()) {
+        key(arrow);
+        clock.tick();
+        if (i + 1 === lateAt) late();
+        await settle();
+        const own = mover.own(session.grab!).includes(session.pad!.name);
+        expect(session.verdict).toBe(own ? null : "ok"); // answered at once, whether the old run has settled or not
+        expect(session.words).not.toContain("checking");
+      }
+    });
+  }
+
+  test("a run that never settles, then a cancel: the next pad is still heard and answered", async () => {
+    const runner = new ScriptedRunner((pad) => (pad === "a" ? null : ok(`Through ${pad}.`)));
+    const clock = new FakeClock();
+    const runs = new DryRuns(runner, clock, 150);
+    const heard: string[] = [];
+    runs.ask("a", { through: "a" }, () => heard.push("a"));
+    clock.tick(); // the run of "a" is out and never settles
+    runs.cancel();
+    runs.ask("b", { through: "b" }, () => heard.push("b"));
+    clock.tick();
+    await settle();
+    expect(heard).toEqual(["b"]);
+    runner.held[0].settle(ok("late")); // the old run, long after: it tells nobody and frees nothing
+    await settle();
+    expect(heard).toEqual(["b"]);
+  });
+
+  test("an old run that settles after a cancel frees nothing: the newer run out keeps its place", async () => {
+    const runner = new ScriptedRunner(() => null);
+    const clock = new FakeClock();
+    const runs = new DryRuns(runner, clock, 150);
+    runs.ask("a", { through: "a" }, () => {});
+    clock.tick();
+    runs.cancel();
+    runs.ask("b", { through: "b" }, () => {});
+    clock.tick(); // b is out
+    runner.held[0].settle(ok("late")); // a, long after
+    await settle();
+    runs.ask("c", { through: "c" }, () => {});
+    clock.tick();
+    await settle();
+    expect(runner.calls.map((v) => v.through)).toEqual(["a", "b"]); // c waits for b
+    runner.held[1].settle(ok("b"));
+    await settle();
+    expect(runner.calls.map((v) => v.through)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("a run that throws leaves nothing waiting (P1649)", () => {
+  // A guard only: both real runners are async, so a throw at once is not a shipped path.
+  test("a runner that throws at once does not stop the next pad's run", async () => {
+    const runner = new ScriptedRunner((pad) => ok(`Through ${pad}.`));
+    const run = runner.run.bind(runner);
+    let bad = true;
+    runner.run = (op, values) => {
+      if (bad) {
+        bad = false;
+        throw new Error("the chat is gone");
+      }
+      return run(op, values);
+    };
+    const clock = new FakeClock();
+    const runs = new DryRuns(runner, clock, 150);
+    const heard: string[] = [];
+    runs.ask("a", { through: "a" }, () => heard.push("a"));
+    clock.tick();
+    await settle();
+    runs.ask("b", { through: "b" }, () => heard.push("b"));
+    clock.tick();
+    await settle();
+    expect(heard.at(-1)).toBe("b");
   });
 });

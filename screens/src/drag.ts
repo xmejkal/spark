@@ -82,7 +82,8 @@ export class DryRuns {
   private waiting: { key: string; values: Record<string, unknown>; done: (r: RunResult) => void } | null = null;
   private timer: unknown = null;
   private busy = false;
-  private epoch = 0;
+  private epoch = 0; // an answer is told only while its ask is the latest
+  private token = 0; // the run out now; a cancel makes it old
 
   constructor(private runner: OperationRunner, private clock: Clock = realClock, private pause = 150) {}
 
@@ -96,8 +97,8 @@ export class DryRuns {
     if (hit) return Promise.resolve(hit);
     const out = this.flight.get(key);
     if (out) return out;
-    const run = this.runner
-      .run(OPERATION, values)
+    // a runner that throws at once is a run that failed, never a run that stays out
+    const run = new Promise<RunResult>((go) => go(this.runner.run(OPERATION, values)))
       .catch((): RunResult => ({ ok: false, refused: false, finding: null }))
       .then((r) => {
         this.flight.delete(key);
@@ -125,8 +126,10 @@ export class DryRuns {
     const { key, values, done } = this.waiting;
     this.waiting = null;
     this.busy = true;
+    const token = this.token;
     const epoch = this.epoch;
     void this.result(key, values).then((r) => {
+      if (token !== this.token) return; // a cancel came first: this run is no longer the one out, and it frees nothing
       this.busy = false;
       if (epoch === this.epoch) done(r);
       if (this.timer === null) this.pump();
@@ -140,13 +143,21 @@ export class DryRuns {
     this.epoch++;
   }
 
+  // The asker moved to another pad: the waiting run and any answer to come are dropped, but the run out keeps its place (one at a time).
+  supersede(): void {
+    this.drop();
+  }
+
+  // The drag ended: as `supersede`, and the run out is no longer the one out, so a run that never settles blocks no later pad.
   cancel(): void {
     this.drop();
+    this.busy = false;
+    this.token++;
   }
 }
 
-// A trail's line in the readout: the shell's label, then the picture's own words for it (never composed here).
-export const trailLine = (label: string, words: string): string => `${label} ${words}`;
+// A trail's line in the readout: the picture's own words for it first, with its stop, then the shell's labels (never composed here).
+export const trailLine = (words: string, ...labels: string[]): string => [`${words}.`, ...labels].join(" ");
 
 export type DragState = "idle" | "picked" | "held" | "dropping";
 export type Verdict = "checking" | "ok" | "refused";
@@ -189,7 +200,11 @@ export class DragSession<G> {
   constructor(private d: DragDeps<G>) {}
 
   private pickWords(g: G): string {
-    return `${trailLine(this.d.labels.grab, this.d.mover.label(g))} ${this.d.labels.enter}`;
+    return trailLine(this.d.mover.label(g), this.d.labels.grab, this.d.labels.enter);
+  }
+
+  private holdWords(): string {
+    return trailLine(this.d.mover.label(this.grab as G), this.d.labels.grab);
   }
 
   private reset(): void {
@@ -263,9 +278,10 @@ export class DragSession<G> {
 
   private over(pad: Pad | null): void {
     if (pad?.name === this.pad?.name) return;
-    this.d.runs.cancel();
+    this.d.runs.supersede();
     this.clearOver();
     this.pad = pad;
+    if (pad !== null && this.isOwn(pad)) this.words = this.holdWords(); // no check runs on its own pad: the readout keeps the grab line
     if (pad !== null && !this.isOwn(pad)) {
       const { key, values } = this.call(pad);
       const turn = this.turn;
@@ -354,7 +370,7 @@ export class DragSession<G> {
         this.byKeys = true;
         this.sprung = false;
         this.reset();
-        this.words = trailLine(this.d.labels.grab, mover.label(this.grab as G));
+        this.words = this.holdWords();
         this.pointer = pad.at;
         this.pad = pad;
         this.d.render();

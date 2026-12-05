@@ -206,7 +206,7 @@ export function wireDrag(w: DragWire): { face(name: string): void; stepped(): vo
     if (face !== "back" || e.pointerType === "touch" || session.state !== "idle") return;
     const over = mover.grabAt(at[0], at[1], reachOf(e));
     if (over !== hover) {
-      if (over || hover) w.say(over ? trailLine(w.shell.grab, mover.label(over)) : null, false, false); // a mouse on a trail reads its grab line
+      if (over || hover) w.say(over ? trailLine(mover.label(over), w.shell.grab) : null, false, false); // a mouse on a trail reads its grab line
       hover = over;
       draw();
     }
