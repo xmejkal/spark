@@ -32,14 +32,14 @@
  {
   "file": "scripts/spark/perfboard/perfboard_steps.py",
   "name": "P1529: a run alone says 'pad' by its number of pieces (test_perfboard_planner NamePadsTest)",
-  "find": "if len(holes) == 1:",
-  "replace": "if len(pieces) == 1:"
+  "find": "pad_words(pieces, len(holes))",
+  "replace": "pad_words(pieces, len(pieces))"
  },
  {
-  "file": "scripts/spark/perfboard/perfboard_codes.py",
-  "name": "P1529: the last joiner is a comma (test_perfboard_planner, every list test)",
-  "find": "LIST_LAST = \" and \"",
-  "replace": "LIST_LAST = \", \""
+  "file": "scripts/spark/layout/layout_codes.py",
+  "name": "P1529: the last joiner is a comma (test_perfboard_planner, every list test; P1539: the list is the layout's names_list)",
+  "find": "return \" and \".join([\", \".join(names[:-1])]",
+  "replace": "return \", \".join([\", \".join(names[:-1])]"
  },
  {
   "file": "scripts/spark/breadboard/drawing.py",

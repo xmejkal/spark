@@ -1,0 +1,80 @@
+[
+ {
+  "file": "scripts/spark/perfboard/perfboard_steps.py",
+  "name": "P1539: one pad is said in the plural (test_perfboard_planner PadWordsTest, the kind's step 6)",
+  "find": "words.PAD_ONE if count == 1 else",
+  "replace": "words.PAD_ONE if count == 0 else"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_steps.py",
+  "name": "P1539: step 1 names the board by the record's name again (test_perfboard_kind and test_perfboard_planner step 1)",
+  "find": "words.STEP_ONE % (self.surface.title,",
+  "replace": "words.STEP_ONE % (self.surface.name,"
+ },
+ {
+  "file": "scripts/spark/records/record_kind.py",
+  "name": "P1539: the short name rule drops short_name (test_perfboard_kind step 1 and the scene's title)",
+  "find": "return record.get(\"short_name\") or record.get(\"id\")",
+  "replace": "return record.get(\"id\")"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_surface.py",
+  "name": "P1539: the surface's title is the record's long name (test_perfboard_kind: the scene's title)",
+  "find": "surface.title = record_kind.short_name_of(record)",
+  "replace": "surface.title = record.get(\"name\", record[\"id\"])"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_planner.py",
+  "name": "P1563: a trail runs under the parts it starts or ends at too (test_perfboard_kind TheTrailsOfAPlanTest, steps 7 and 10)",
+  "find": "if not ends & set(part.holes.values()) and covered_px(",
+  "replace": "if covered_px("
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_planner.py",
+  "name": "P1563: a trail carries no net (test_perfboard_kind: 'the GND trail' of steps 8 and 10)",
+  "find": "net=nets.get(trail.ends[0])",
+  "replace": "net=None"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_steps.py",
+  "name": "P1563: a net is named by the end it meets and not by its board pin (test_perfboard_kind step 10)",
+  "find": "join.net or join.ends[-1]",
+  "replace": "join.ends[-1]"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1647: the edited join is found by equal ends and not by a subset (test_move_preview TheFollowersTest one end)",
+  "find": "set(edit[\"join\"]) <= set(row[\"ends\"])",
+  "replace": "set(edit[\"join\"]) == set(row[\"ends\"])"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1647: a join that ends on the moved part is a follower (test_move_preview TheFollowersTest, the story's 2 jumpers)",
+  "find": "and not row[\"ends\"][-1].startswith(mine)",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1647: the strip counts every rewired join, not the followers (test_move_preview the strip counts what the tell counts)",
+  "find": "(tag == words.PREVIEW_REROUTED or row in follow)",
+  "replace": "True"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1598: an empty way is read as a missing key, so a perfboard's trails turn not drawn (test_move_preview TheUndrawnJoinTest, perfboard story)",
+  "find": "not ways[1].get(row[\"step\"], True)",
+  "replace": "not ways[1].get(row[\"step\"])"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1598: an undrawn join is tagged rewired (test_move_preview TheUndrawnJoinTest)",
+  "find": "                rewired = words.PREVIEW_NOT_DRAWN",
+  "replace": "                rewired = words.PREVIEW_REWIRED"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1598: the strip leaves the not drawn joins out of its clauses (test_move_preview TheUndrawnJoinTest)",
+  "find": "(words.PREVIEW_REWIRED, words.PREVIEW_NOT_DRAWN, words.PREVIEW_REROUTED)",
+  "replace": "(words.PREVIEW_REWIRED, words.PREVIEW_REROUTED)"
+ }
+]

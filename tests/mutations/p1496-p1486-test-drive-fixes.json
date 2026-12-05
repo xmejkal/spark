@@ -42,21 +42,21 @@
   "replace": "if True]"
  },
  {
-  "file": "scripts/spark/layout/edit_layout.py",
+  "file": "scripts/spark/layout/move_preview.py",
   "name": "P1496: a join with its first end on the edited part is counted (test_edit_layout.TheTellNamesWhatMovedTest)",
-  "find": "and not one[\"ends\"][0].startswith(mine) and not",
+  "find": "and not row[\"ends\"][0].startswith(mine) and not",
   "replace": "and True and not"
  },
  {
-  "file": "scripts/spark/layout/edit_layout.py",
+  "file": "scripts/spark/layout/move_preview.py",
   "name": "P1496: a join with its last end on the edited part is counted (test_edit_layout.TheTellNamesWhatMovedTest)",
-  "find": "and not one[\"ends\"][-1].startswith(mine)\n",
+  "find": "and not row[\"ends\"][-1].startswith(mine)\n",
   "replace": "\n"
  },
  {
-  "file": "scripts/spark/layout/edit_layout.py",
+  "file": "scripts/spark/layout/move_preview.py",
   "name": "P1496: the edited join is counted among the others (test_edit_layout.TheTellNamesWhatMovedTest)",
-  "find": "(edit[\"join\"] is None or set(one[\"ends\"]) != set(edit[\"join\"]))",
+  "find": "not (edit[\"join\"] and set(edit[\"join\"]) <= set(row[\"ends\"]))",
   "replace": "True"
  },
  {
@@ -84,9 +84,9 @@
   "replace": "\"s\""
  },
  {
-  "file": "scripts/spark/layout/edit_layout.py",
+  "file": "scripts/spark/layout/move_preview.py",
   "name": "P1496: a re-routed wire with the same holes is counted, so --svg changes the tell (test_edit_layout.TheTellNamesWhatMovedTest)",
-  "find": "one[\"moved\"] == HOLES and not",
+  "find": "row[\"moved\"] == \"holes\" and not",
   "replace": "not"
  },
  {

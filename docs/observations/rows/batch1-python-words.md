@@ -1,0 +1,16 @@
+# Batch 1, Python words: P1647, P1598, P1539, P1563
+
+Cards: [P1647 #2344](https://github.com/xmejkal/spark/issues/2344), [P1598 #2274](https://github.com/xmejkal/spark/issues/2274), [P1539 #2194](https://github.com/xmejkal/spark/issues/2194), [P1563 #2223](https://github.com/xmejkal/spark/issues/2223). 2026-12-05.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | the strip counted 4 jumpers where the tell said 2 (the button's own joins counted) | card P1647 | acted | `move_preview.followers(edit, changed)` is the one list; `also_moved` and the strip read it; the tell's rule wins (P1496), so the strip says 2 |
+| 2 | an undrawn jumper was "rewired" | card P1598 | acted | tag `not drawn` (`PREVIEW_NOT_DRAWN`), read from a `ways[1]` key with no points; a surface with no ways of its own has no key and is never "not drawn"; the integration case on button-light was not reproduced (P1586 changed the room), the unit tests pin the rule |
+| 3 | step 1 and the title named the board by its record's long name and id | card P1539 | acted | `record_kind.short_name_of` (`short_name or id`) is the one rule of `picture_makers`, `part_shape` and the perfboard surface's `title`, which step 1 and the scene's `title` use |
+| 4 | "turning at pads o12" | card P1539 | acted | `pad_words(pieces, count)` in `perfboard_steps.py`; the list is the layout's `names_list`; `name_list` is gone |
+| 5 | one GND net had two names and "runs under" its own end part | card P1563 | acted | `Trail.net` set where the planner routes `wanted` (board end's pin); `_under` leaves out the parts holding an end pad |
+| 6 | choice D: step 10 loses "board" in "runs under" | plan | raised | the card's rule is built; if the artboard keeps "runs under the FireBeetle", a bigger rule gets its own card (spark-artifact checks the artboard) |
+| 7 | P1563's Done-when line "the module carries its title in the trail words" | plan choice E | raised | not built: the trail words keep the key ("board GND"), the PO's P1538 spec; the card line is dropped with this reason |
+| 8 | the hand-kept `screens/tests/fixtures/edit-layout-move-preview.answer.json` still says "4 jumpers" | review | raised | a recorded TS fixture, not made by `--write`; destination: batch 2 (TypeScript) |
+| 9 | the other copies of the list helper (`part_captions._listed`, `pad_order._listed`, `pin_assigner`, `breadboard_scene`) | plan | raised | stay for P1550 #2208 |
+| 10 | 13 mutation rows in `tests/mutations/batch1-python-words.json`; 7 older rows re-anchored | build | acted | `tools/mutate.py --anchors`: every anchor present, once |
