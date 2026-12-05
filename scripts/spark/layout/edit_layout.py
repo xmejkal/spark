@@ -124,6 +124,8 @@ def tell_words(edit, written):
         return (words.BACK_JOIN_DONE_TELL if written else words.BACK_JOIN_TELL) % (join_subject(edit["join"]), edit["surface"])
     if edit["clear"]:
         return (words.BACK_DONE_TELL if written else words.BACK_TELL) % (edit["part"], edit["surface"])
+    if edit["join"] and edit.get("through"):
+        return (words.KEPT_THROUGH_TELL if written else words.KEEP_THROUGH_TELL) % (join_subject(edit["join"]), edit["through"], edit["surface"])
     if edit["join"]:
         return (words.KEPT_JOIN_TELL if written else words.KEEP_JOIN_TELL) % (
             join_subject(edit["join"]), " and ".join(edit["holes"]), edit["surface"])
@@ -286,9 +288,10 @@ layout.py show."""
             ref = kind_for_module.surface_of(edits, edit["surface"])
             chosen = kind_for_module.chosen_settings(values)
             kind = kind_for_module.kind_with(self.kind_for(ref.kind), chosen, edit["surface"])
-            if edit["join"] and edit["holes"] and not edit["through"] and not clear and kind.join_noun == "trail":
-                raise SparkError("a %s is held through one pad: --holes is a breadboard's", kind.join_noun, code=words.THROUGH_ONE_PAD,
-                                 status=PROBLEMS, fix=words.THROUGH_ONE_PAD.fix)
+            given = "through" if edit["through"] else "holes"
+            if edit["join"] and not clear and given != kind.join_edit_argument:  # each kind takes one argument, a perfboard's trail --through
+                wrong = words.THROUGH_ONE_PAD if given == "holes" else words.JOIN_HOLES_NOT_THROUGH
+                raise SparkError("a join of %s takes --%s, not --%s", edit["surface"], kind.join_edit_argument, given, code=wrong, status=PROBLEMS, fix=wrong.fix)
             read = kind.read(project, ref)
             before = plan_and_scene(kind, project, read, edits, view)
             if edit["turn"] is None:

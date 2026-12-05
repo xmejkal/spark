@@ -126,7 +126,7 @@ class TheEditWordsTest(unittest.TestCase):
 
     def test_the_join_edit_codes_are_codes_with_a_fix_and_no_command(self):
         """P1237 L4: a join edit's refusals, each a named template that names no command."""
-        self.assertEqual(sorted(JOIN_EDIT_CODES), ["join_not_in_plan", "join_off_group", "no_trail_through", "through_one_pad"])
+        self.assertEqual(sorted(JOIN_EDIT_CODES), ["join_holes_not_through", "join_not_in_plan", "join_off_group", "no_trail_through", "through_one_pad"])
         for code in JOIN_EDIT_CODES:
             with self.subTest(code=code):
                 self.assertIsInstance(code, Code)

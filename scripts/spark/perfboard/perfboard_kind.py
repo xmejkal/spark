@@ -48,6 +48,7 @@ class PerfboardSurfaceKind(SurfaceKind):
     """Strategy: the perfboard, as show-layout reads it (`SurfaceKind`). `maker` makes its surface from the part record."""
 
     name = NAME
+    join_edit_argument = "through"
     join_noun = "trail"  # a perfboard's join is a solder trail, not a jumper (P1593)
     settings = (Setting(TRAIL_SPACING, tuple(TRAIL_SPACINGS), DEFAULT_TRAIL_SPACING, words.TRAIL_SPACING_MEANS),)
 

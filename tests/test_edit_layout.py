@@ -446,7 +446,7 @@ class ATrailThroughAPadTest(unittest.TestCase):
         self.assertEqual(row["before"], ["a12", "a11", "b11", "c11", "d11", "d10"])
         self.assertIn(PAD, row["after"])
         self.assertEqual((row["after"][0], row["after"][-1]), ("a12", "d10"))
-        self.assertIn("Keep the join board D3 to TactileButton A in holes %s on perfboard" % PAD, self.envelope["data"]["tell"])
+        self.assertIn("Keep the join board D3 to TactileButton A through pad %s on perfboard" % PAD, self.envelope["data"]["tell"])
 
     def test_its_next_is_the_same_edit_with_through_and_no_dry_run_and_it_writes_the_pad_and_draws_it(self):
         step = self.envelope["next"][0]
@@ -478,6 +478,17 @@ class ATrailThroughAPadTest(unittest.TestCase):
                 code, envelope = run_cli(self.base + [pad])
                 self.assertEqual((code, envelope["problems"][0]["code"]), (1, why))
                 self.assertEqual(shas(self.project), self.before)
+
+    def test_each_kind_takes_one_argument_and_refuses_the_other_by_a_code_that_names_the_right_flag(self):
+        perfboard = project_with_a_perfboard()
+        code, envelope = run_cli(["edit", "--project", str(perfboard), "--surface", "perfboard", "--join", *STEP_6, "--holes", "a1"])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "through_one_pad"))
+        self.assertIn("--through PAD", envelope["problems"][0]["fix"])
+        breadboard = copied()
+        code, envelope = run_cli(["edit", "--project", str(breadboard), "--join", *STEP_6, "--through", "20b.j"])
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "join_holes_not_through"))
+        self.assertIn("--holes HOLE HOLE", envelope["problems"][0]["fix"])
+        self.assertFalse((breadboard / ".spark").exists())
 
     def test_through_with_holes_or_with_clear_is_a_bad_argument(self):
         for extra in (["--holes", "a1"], ["--clear"]):
