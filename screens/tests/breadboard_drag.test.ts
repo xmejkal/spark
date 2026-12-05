@@ -7,7 +7,7 @@ import { AppDrawer } from "../src/app_draw";
 import { BreadboardMover, type Grab } from "../src/breadboard_mover";
 import { type Clock, DragSession, DryRuns, HoleSnap, type Pad } from "../src/drag";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { dragShell } from "../src/screen";
+import { dragShell, restHint } from "../src/screen";
 import { sceneOf } from "../src/scene";
 
 const read = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8"));
@@ -296,6 +296,9 @@ describe("the shell's words of the breadboard drag", () => {
   test("a breadboard reads its own `hole` labels, and a shown move adds that a new one replaces it", () => {
     expect(dragShell(sheet, true, false)).toEqual({ grab: "Drag a pin.", enter: "Enter.", back: "Go to the last step to move a part.", checking: "Hole {pad}, checking", failed: "No." });
     expect(dragShell(sheet, true, true).grab).toBe("Drag a pin. A new move replaces the one shown.");
+  });
+  test("the hint at rest is the grab label and the enter label, as the PO approved it", () => {
+    expect(restHint(sheet)).toBe("Drag a pin. Enter.");
   });
   test("a perfboard keeps the trail's labels whatever it previews", () => {
     expect(dragShell(sheet, false, true)).toMatchObject({ grab: "trail grab", back: "trail back" });

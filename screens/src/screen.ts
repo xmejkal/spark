@@ -88,6 +88,12 @@ export function dragShell(sheet: HTMLElement, breadboard: boolean, previewing: b
   };
 }
 
+// The line a breadboard's readout holds at rest (the PO's words on the artboard): the shell's grab label and enter label.
+export const restHint = (sheet: HTMLElement): string => {
+  const shell = dragShell(sheet, true, false);
+  return [shell.grab, shell.enter].filter((x) => x !== "").join(" ");
+};
+
 // Draw `scene` in the shell and open on its first step, or, with the `preview` of a move (P1504, a scene fact, never a host's), on its last: the
 // finished board, with the marks and the strip of Python's words over it, on that step only (Back walks: the earlier steps show no marks, but an unkept move keeps its strip and its Preview line).
 // A redraw (P1579) opens on `stay`, the step the person was at, when the new scene still holds it. Returns the step the walk is at now.
@@ -122,6 +128,8 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const readout = byId(doc, "readout");
   const label = readout.dataset.label ?? "";
   let line = "";
+  let rest = ""; // a breadboard whose drag is wired says on its last step how to move something, while nothing is hovered, picked or held
+  const shownLine = (): string => (line === "" && n === last ? rest : line);
   const picked = wireTellCopy(byId(doc, "pickbar"), byId(doc, "tell") as HTMLButtonElement, byId(doc, "copy") as HTMLButtonElement, byId(doc, "told"), {
     line: () => line,
     send: host.send,
@@ -133,11 +141,11 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     label: byId(doc, "sheet").dataset.pickLabel,
     held: () => dragHeld(),
     hovered: (words) => {
-      if (!dragSays) writeReadout(readout, line, words); // a drag's words (or its hint) are not a hover's to clear
+      if (!dragSays) writeReadout(readout, words === null ? shownLine() : line, words); // a drag's words (or its hint) are not a hover's to clear
     },
     changed: (words) => {
       line = pickLine(label, words);
-      writeReadout(readout, line, null, true); // a new pick is read aloud, even right after a hover
+      writeReadout(readout, shownLine(), null, true); // a new pick is read aloud, even right after a hover
       picked();
       if (host.sink) tellPick(host.sink, label, words);
     },
@@ -156,7 +164,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
       say: (text, loud, refused) => {
         readout.classList.toggle("refused", refused);
         dragSays = text !== null;
-        if (text === null) writeReadout(readout, line, null);
+        if (text === null) writeReadout(readout, shownLine(), null);
         else {
           readout.setAttribute("aria-live", loud ? "polite" : "off");
           readout.textContent = text;
@@ -169,6 +177,10 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
       dragHeld = dragged.held;
     }
     faceChanged(shown);
+    if (dragged && scene.surface.kind === "breadboard") {
+      rest = restHint(sheet);
+      writeReadout(readout, shownLine(), null);
+    }
   }
 
   function render(): void {
@@ -177,7 +189,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     showPreview(doc, marks, preview, n, last);
     picker.refresh();
     stepped();
-    writeReadout(readout, line, null); // a step change leaves no old hover line
+    writeReadout(readout, shownLine(), null); // a step change leaves no old hover line
     words.textContent = wordsAt(scene, n);
     (byId(doc, "back") as HTMLButtonElement).disabled = n === first;
     (byId(doc, "next") as HTMLButtonElement).disabled = n === last;
