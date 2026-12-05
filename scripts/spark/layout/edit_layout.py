@@ -27,7 +27,7 @@ from spark.layout import layout_codes as words
 from spark.layout.footprint import TURNS
 from spark.layout.layout_codes import HOLE_UNKNOWN, LAYOUT_RECORD_CHANGED, NO_KEPT_EDIT, join_subject, turn_words
 from spark.layout.layout_edits import NOT_READ, RECORD_FILE, EditHistory, JoinEdit, LayoutRecordError, PartEdit
-from spark.layout.move_preview import MovePreview, join_keys
+from spark.layout.move_preview import MovePreview, followers, join_keys
 from spark.layout import show_layout
 from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
@@ -98,13 +98,11 @@ def rerouted(before, after):
 def also_moved(edit, changed, join_noun):
     """The words that name what else moves with `edit`, or "" when nothing does: the other parts of `changed` by id (the
     first MOST_NAMED, then "N more") and how many other joins by the surface's `join_noun` (a breadboard's jumper, a perfboard's trail): `changed`'s joins whose holes
-    moved, less the edited join and those with an end on the edited part (their move is the edit's own). Clearing every part and join names none: all of them move."""
+    moved, less the edited join and those with an end on the edited part (their move is the edit's own): `followers`, which the strip counts too. Clearing every part and join names none: all of them move."""
     if edit["clear"] and edit["part"] is None and edit["join"] is None:
         return ""
-    mine = (edit["part"] or "") + " "  # a join end is named "<part id> <pin>" (`join_subject`)
     names = [one["id"] for one in changed["parts"] if one["id"] != edit["part"]]
-    joins = [one for one in changed["joins"] if one["moved"] == HOLES and not one["ends"][0].startswith(mine) and not one["ends"][-1].startswith(mine)
-             and (edit["join"] is None or set(one["ends"]) != set(edit["join"]))]
+    joins = followers(edit, changed)
     items = names[:MOST_NAMED] + (["%d more" % (len(names) - MOST_NAMED)] if len(names) > MOST_NAMED else [])
     items += ["%d %s%s" % (len(joins), join_noun, "" if len(joins) == 1 else "s")] if joins else []
     return " and ".join([", ".join(items[:-1]), items[-1]] if len(items) > 1 else items)

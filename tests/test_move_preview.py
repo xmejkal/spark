@@ -15,10 +15,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.layout import layout_codes as words  # noqa: E402
-from spark.layout.edit_layout import EditLayout  # noqa: E402
+from spark.layout.edit_layout import EditLayout, also_moved  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardSurfaceKind  # noqa: E402
-from spark.layout.move_preview import MovePreview, box_of, lifted, pitch_of  # noqa: E402
+from spark.layout.move_preview import MovePreview, box_of, followers, lifted, pitch_of  # noqa: E402
 from test_edit_layout import MOVE, copied, run_cli  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
 
@@ -236,6 +236,40 @@ class TheStripSentenceTest(unittest.TestCase):
                          self.KEPT + "A, pin K, moved to h2. B moved to fit, and 1 jumper was rewired.")
 
 
+class TheFollowersTest(unittest.TestCase):
+    """P1647: the tell and the strip count one list, `followers`: the holes-moved joins less the edited join (even given by one end) and those on the edited part."""
+
+    @staticmethod
+    def rows(*ends, moved="holes"):
+        return {"parts": [], "joins": [{"step": n, "ends": list(one), "before": ["a"], "after": ["b"], "moved": moved} for n, one in enumerate(ends, 1)]}
+
+    def test_a_join_with_an_end_on_the_moved_part_is_left_out_and_so_is_one_that_only_moved_its_way(self):
+        changed = self.rows(("A K", "board D8"), ("board D9", "R1 end 1"), ("R1 end 2", "A A"))
+        self.assertEqual([one["step"] for one in followers(EDIT, changed)], [2])
+        self.assertEqual(followers(EDIT, self.rows(("board D9", "R1 end 1"), moved="way")), [])
+
+    def test_the_edited_join_is_found_by_one_end_as_well_as_by_both(self):
+        edit = dict(EDIT, part=None, join=["x1"])
+        changed = self.rows(("x1", "y"), ("p", "q"))
+        self.assertEqual([one["step"] for one in followers(edit, changed)], [2])
+        self.assertEqual([one["step"] for one in followers(dict(edit, join=["x1", "y"]), changed)], [2])
+
+    def test_a_clear_of_everything_has_none_and_a_clear_of_one_part_has_the_rest(self):
+        changed = self.rows(("A K", "board D8"), ("board D9", "R1 end 1"))
+        self.assertEqual(followers(dict(EDIT, clear=True, part=None), changed), [])
+        self.assertEqual([one["step"] for one in followers(dict(EDIT, clear=True), changed)], [2])
+
+    def test_the_strip_counts_what_the_tell_counts(self):
+        """Two joins on A, two off it: the strip says 2, as `also_moved` does."""
+        changed = dict(self.rows(("A K", "board D8"), ("board D9", "R1 end 1"), ("A A", "R1 end 2"), ("board D4", "R2 end 1")),
+                       parts=[{"id": "A", "before": ["h1"], "after": ["h3"]}])
+        before = scene({"h1": [10, 10], "h3": [30, 10]}, [part("A", "h1")], svg="<svg/>")
+        after = scene({"h1": [10, 10], "h3": [30, 10]}, [part("A", "h3")], svg="<svg/>")
+        said = MovePreview(EDIT, False).of(before, after, changed, ({}, {}))["words"]
+        self.assertTrue(said.endswith("2 jumpers are rewired."), said)
+        self.assertTrue(also_moved(EDIT, changed, "jumper").endswith("2 jumpers"))
+
+
 class TheJoinTest(unittest.TestCase):
     BEFORE = scene({}, joins=[{"step": 4, "ends": ["x", "y"], "holes": ["a", "b"]}, {"step": 6, "ends": ["p", "q"], "holes": ["c", "d"]}], svg="<svg/>")
     AFTER = scene({}, joins=[{"step": 5, "ends": ["y", "x"], "holes": ["a", "z"]}, {"step": 6, "ends": ["p", "q"], "holes": ["c", "d"]}], svg="<svg/>")
@@ -272,7 +306,7 @@ class TheStoryTest(unittest.TestCase):
                          [("TactileButton", "moved"), ("LedRed5mm", "moved to fit"), ("R1", "moved to fit")])
         self.assertEqual([(one["step"], one["tag"]) for one in self.preview["joins"]], [(5, "rewired"), (6, "rewired"), (8, "rewired"), (9, "rewired")])
         self.assertEqual(self.preview["words"], "Preview: nothing is kept yet. TactileButton, pin 1.l, moves to 50t.e. "  # the button already stood at 90, so the move turns nothing
-                         "LedRed5mm and R1 move to fit, and 4 jumpers are rewired.")
+                         "LedRed5mm and R1 move to fit, and 2 jumpers are rewired.")  # P1647: the tell's 2, not the 4 that the button's own joins make
         self.assertNotIn(self.envelope["data"]["tell"], self.preview["words"])
         self.assertEqual(self.preview["written"], False)
 
@@ -295,7 +329,7 @@ class TheStoryTest(unittest.TestCase):
         project = copied()
         _, written = run_cli(["edit", "--project", str(project), "--svg"] + MOVE)
         self.assertEqual(written["data"]["preview"]["words"], "Kept. This move is now the layout. TactileButton, pin 1.l, moved to 50t.e. "
-                         "LedRed5mm and R1 moved to fit, and 4 jumpers were rewired.")
+                         "LedRed5mm and R1 moved to fit, and 2 jumpers were rewired.")
         self.assertTrue(written["data"]["tell"].startswith("I kept"))
         self.assertEqual(written["data"]["preview"]["written"], True)
         self.assertEqual(written["data"]["preview"]["parts"][0]["tag"], words.PREVIEW_MOVED)
@@ -304,7 +338,7 @@ class TheStoryTest(unittest.TestCase):
 
     def test_a_perfboard_move_says_trails_and_never_jumpers(self):
         _, envelope = run_cli(["edit", "--project", str(project_with_a_perfboard()), "--surface", "perfboard", "--dry-run", "--svg",
-                               "--part", "LedRed5mm", "--pin", "A", "--hole", "e19"])
+                               "--part", "TactileButton", "--pin", "1.l", "--hole", "e30"])  # P1647: the LED's own trails are no follower
         said = envelope["data"]["preview"]["words"]
         self.assertRegex(said, r"\d+ trails? (is|are) rewired")
         self.assertNotIn("jumper", said)
