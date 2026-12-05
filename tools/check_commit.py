@@ -17,6 +17,9 @@ A doubt about a file makes it the quick run (P425): every test but the slow ones
 is the suite count. The full run, `--full`, runs every test, at a sweep: the end of a wave or an epic, or when the PO
 asks.
 
+Each run appends its steps' seconds to <store>/gate-times.jsonl (P1568, tools/gate_times.py shows them). A write that fails
+is told in one line and never changes the exit code.
+
 The suite runs with a temp folder of its own, and whatever it leaves there fails the push (P172): one run
 left 2,291 entries, 26 MB, and nothing counted them. The archive itself goes when the gate ends.
 

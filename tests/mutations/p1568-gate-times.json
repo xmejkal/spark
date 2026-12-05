@@ -1,0 +1,45 @@
+[
+ {
+  "file": "tools/gate_times.py",
+  "name": "P1568: a write that fails is caught and told, never raised (test_gate_times, the bad path)",
+  "find": "        except (OSError, ValueError) as reason:",
+  "replace": "        except (ZeroDivisionError, ValueError) as reason:",
+  "tier": "critical"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1568: the gate keeps nothing (test_check_commit, the clean gate)",
+  "find": "        reason = times.append(store.home() / gate_times.FILE, short, times.run or run_word)",
+  "replace": "        reason = None"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1568: the append is out of the finally, so an early return skips it (test_check_commit, the refused row)",
+  "find": "    finally:  # a push that stops early still keeps the steps it ran; a write that fails never changes the exit code (P1568)",
+  "replace": "    except KeyError:  # a push that stops early still keeps the steps it ran; a write that fails never changes the exit code (P1568)"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1568: the store is imported after unittest is loaded, so the gate would write a scratch store (test_check_commit, the subprocess)",
+  "find": "from spark.records import store  # noqa: E402  (before suite_runs",
+  "replace": "import unittest; from spark.records import store  # noqa: E402  (before suite_runs"
+ },
+ {
+  "file": "tools/gate_times.py",
+  "name": "P1568: the table sorts the smallest total first (test_gate_times, the sort)",
+  "find": "sorted(totals.items(), key=lambda item: item[1][1], reverse=True)",
+  "replace": "sorted(totals.items(), key=lambda item: item[1][1], reverse=False)"
+ },
+ {
+  "file": "tools/gate_times.py",
+  "name": "P1568: a step's total is its largest run, not the sum (test_gate_times, the total of two runs)",
+  "find": "        totals[record[\"step\"]] = (runs + 1, total + record[\"s\"])",
+  "replace": "        totals[record[\"step\"]] = (runs + 1, max(total, record[\"s\"]))"
+ },
+ {
+  "file": "tools/gate_times.py",
+  "name": "P1568: the count of broken lines stays 0 (test_gate_times, the broken line)",
+  "find": "            broken += 1\n            continue",
+  "replace": "            continue"
+ }
+]

@@ -144,6 +144,7 @@ It reports:
   board check reads both boards at about 1 GraphQL point per 100 cards ([P811](https://github.com/xmejkal/spark/issues/1153)).
   No budget fails the push: the time is printed and not capped, as the size line is
   ([W15](../../scrum/WORKING_AGREEMENTS.md#w15--an-orphan-fails-the-suite)), and the retro decides any cap;
+- the gate's step times ([P1568](https://github.com/xmejkal/spark/issues/2230)): each run appends one line per step it ran (`archive`, `checks`, `drift`, `rows`, `suite`, `size`, `board`, and `gate` for the whole) to `gate-times.jsonl` in the store. `python3 tools/gate_times.py [--days N]` shows the runs, total and mean seconds and share of each step, largest total first. A write that fails prints one `times: not kept (...)` line and never fails the push;
 - what the suite left behind ([P172](https://github.com/xmejkal/spark/issues/112)): the suite runs with an empty temp
   folder of the gate's own, and anything left in it fails the push with one line,
   `temp: the suite left N entries behind (…) — P172`. A folder the gate cannot list is could-not-run, which exits 2
