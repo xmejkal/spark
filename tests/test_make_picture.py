@@ -133,8 +133,7 @@ class TheAnswerTest(MakePictureTest):
         self.assertEqual([(one["maker"], one["reason"].startswith("picture not shown (")) for one in data["declines"]], [("family", True)])
         record = json.loads((ROOT / "parts" / "led-red-5mm.json").read_text())
         part = picture_makers.place_alone(record)
-        shown = picture_makers.MadePartPictures(picture_makers.PictureMakerChain([OffByTwoMillimetres()]),
-                                                part_pictures.PictogramPartPictures()).picture(part)
+        shown = picture_makers.MadePartPictures(picture_makers.PictureMakerChain([OffByTwoMillimetres()])).picture(part)
         self.assertIn("picture not shown", shown.note)
         self.assertNotIn("<rect/>", shown.markup)
 

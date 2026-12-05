@@ -258,7 +258,7 @@ class TheBuildDrawsAKeptPictureTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SPARK_HOME": home}):
             read = sheet._read_build(project / "requirements.json")
             layout = drawing.BreadboardPlanner(*sheet._drawing_inputs(read)).plan(read.steps)
-            pictures = MadePartPictures(PictureMakerChain([StoredPictureMaker()]), part_pictures.PictogramPartPictures())
+            pictures = MadePartPictures(PictureMakerChain([StoredPictureMaker()]))
             return ElementTree.fromstring(svg_diagram.SvgBreadboardDiagram().text(
                 breadboard_scene.BreadboardSceneMaker(pictures=pictures).make(layout)))
 
@@ -291,11 +291,12 @@ class TheBuildDrawsAKeptPictureTest(unittest.TestCase):
         self.assertEqual(len(notes), 1)
         self.assertIn("e-paper: kept picture not shown (the kept file's bytes are not the ones kept)", notes[0])
 
-    def test_a_part_with_no_kept_picture_keeps_its_pictogram_and_no_note(self):
+    def test_a_part_with_no_kept_picture_gets_the_no_top_view_mark_and_no_kept_picture_note(self):
         root = self.draw(lambda home, record: record.pop("pictures"))
         self.assertFalse([text for text in root.iter(SVG + "text") if text.text and "kept picture" in text.text])
-        board = next(group for group in root if group.get("data-part") == "board")
-        self.assertTrue(any(rect.get("fill") == "#16202a" for rect in board.iter(SVG + "rect")))
+        epaper = next(group for group in root if group.get("data-part") == "Epaper2in9BwrMhEtLive")
+        self.assertTrue(any(rect.get("stroke-dasharray") for rect in epaper.iter(SVG + "rect")))
+        self.assertIn("no top view", [text.text for text in epaper.iter(SVG + "text")])
 
     def test_the_sheet_draws_with_the_build_s_makers(self):
         self.assertIsInstance(sheet.SCENE_MAKER.pictures, MadePartPictures)
@@ -350,7 +351,7 @@ class ThePinsRuleTest(unittest.TestCase):
 
     def picture(self, pins, holes=None, record=RECORD):
         part = placed_part("wokwi-led", record, holes or holes_of(A=(100, 100), C=(109.6, 100)))
-        return MadePartPictures(PictureMakerChain([PinMaker(pins)]), part_pictures.PictogramPartPictures()).picture(part)
+        return MadePartPictures(PictureMakerChain([PinMaker(pins)])).picture(part)
 
     def test_pins_that_are_the_holes_are_kept_and_the_picture_says_so(self):
         picture = self.picture({"A": (1.0, 1.0), "C": (3.54, 1.0)})
@@ -359,21 +360,22 @@ class ThePinsRuleTest(unittest.TestCase):
     def test_a_pin_within_a_millimetre_of_its_hole_is_kept(self):
         self.assertEqual(self.picture({"A": (1.0, 1.5), "C": (3.54, 0.5)}).pins, {"A": (1.0, 1.5), "C": (3.54, 0.5)})
 
-    def test_a_pin_a_millimetre_and_a_half_off_gives_the_pictogram_and_the_note(self):
+    def test_a_pin_a_millimetre_and_a_half_off_gives_no_picture_and_the_note(self):
         picture = self.picture({"A": (1.0, 0.0), "C": (3.54, 3.0)})
         self.assertEqual((picture.pins, picture.note), (None, "the thing: picture not shown (pin A lies 1.5 mm from its hole)"))
-        self.assertNotEqual(picture.markup, "<rect/>")
+        self.assertEqual(picture.missing, ("pin A lies 1.5 mm from its hole",))  # the reason is for Claude too
+        self.assertIsInstance(picture, part_pictures.NoPicture)
 
-    def test_a_mirrored_pair_of_pins_gives_the_pictogram_and_the_note(self):
+    def test_a_mirrored_pair_of_pins_gives_no_picture_and_the_note(self):
         picture = self.picture({"A": (3.54, 1.0), "C": (1.0, 1.0)})
         self.assertEqual((picture.pins, picture.note), (None, "the thing: picture not shown (pin A lies 2.5 mm from its hole)"))
 
-    def test_a_pin_name_the_holes_lack_gives_the_pictogram_and_the_note(self):
+    def test_a_pin_name_the_holes_lack_gives_no_picture_and_the_note(self):
         picture = self.picture({"A": (1.0, 1.0), "D": (3.54, 1.0)})
         self.assertEqual(picture.pins, None)
         self.assertEqual(picture.note, "the thing: picture not shown (its pins ['A', 'D'] are not the part's holes ['A', 'C'])")
 
-    def test_a_hole_the_pins_lack_gives_the_pictogram_and_the_exact_note(self):
+    def test_a_hole_the_pins_lack_gives_no_picture_and_the_exact_note(self):
         # the holes lie 0.26 mm apart, so pin A (placed by its own mean) is on its hole: only the names rule refuses it
         picture = self.picture({"A": (1.0, 1.0)}, holes_of(A=(100, 100), C=(101, 100)))
         self.assertEqual((picture.pins, picture.note),
@@ -389,7 +391,7 @@ class TheFrameGateIsGoneTest(unittest.TestCase):
 
     def asked(self, record):
         maker = PinMaker()
-        MadePartPictures(PictureMakerChain([maker]), part_pictures.PictogramPartPictures()).picture(placed_part("wokwi-led", record))
+        MadePartPictures(PictureMakerChain([maker])).picture(placed_part("wokwi-led", record))
         return maker.requests
 
     def test_a_record_with_no_frame_reaches_the_makers_with_no_shape(self):
@@ -399,13 +401,17 @@ class TheFrameGateIsGoneTest(unittest.TestCase):
     def test_a_part_with_no_record_reaches_the_makers_with_no_record(self):
         self.assertEqual(self.asked(None), [PictureRequest(None, "breadboard-top", None)])
 
-    def test_the_real_makers_decline_a_part_with_no_record_and_the_part_keeps_its_pictogram(self):
+    def test_the_real_makers_decline_a_part_with_no_record_and_the_part_gets_no_picture(self):
         chain = PictureMakerChain([picture_makers.MAKERS[name]() for name in picture_makers.MAKERS])
-        pictures = part_pictures.PictogramPartPictures()
         part = placed_part("wokwi-led")
         result = chain.first(PictureRequest(None, "breadboard-top", None))
         self.assertEqual((result.candidate, [decline.maker for decline in result.declines]), (None, ["stored", "frame", "features", "family"]))
-        self.assertEqual(MadePartPictures(chain, pictures).picture(part), pictures.picture(part))
+        picture = MadePartPictures(chain).picture(part)
+        self.assertIsInstance(picture, part_pictures.NoPicture)
+        self.assertEqual(picture.missing[0], result.declines[0].missing[0])  # the stored maker's first (P1450 L4, U3)
+        self.assertEqual(len(set(picture.missing)), len(picture.missing))
+        self.assertEqual(picture.note, "%s: no top view (%s)" % (part.id, picture.missing[0]))
+        self.assertEqual((picture.markup, picture.pins, picture.made_by), ("", None, None))
 
     def test_a_kept_picture_on_a_record_with_no_frame_says_so_and_that_no_features_are_held(self):
         home = tempfile.mkdtemp()
@@ -414,8 +420,61 @@ class TheFrameGateIsGoneTest(unittest.TestCase):
             record = kept_epaper(home)
             del record["physical"]
             chain = PictureMakerChain(picture_makers.MAKERS[name]() for name in picture_makers.BUILD_MAKERS)
-            picture = MadePartPictures(chain, part_pictures.PictogramPartPictures()).picture(placed_part("wokwi-e-paper", record))
+            picture = MadePartPictures(chain).picture(placed_part("wokwi-e-paper", record))
         self.assertEqual(picture.note, "e-paper: kept picture not shown (the record has no frame; the record names no family; the record holds no measured features)")
+        self.assertEqual(picture.missing, (picture.note.split(" (", 1)[1][:-1],))
+
+
+class TheKeptFileRootsTest(unittest.TestCase):
+    """P1450 L4: a kept file is read from the person's store, then from spark's own data/sources, each under its sha256."""
+
+    def setUp(self):
+        self.store, self.spark = tempfile.mkdtemp(), Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.store, True)
+        self.addCleanup(shutil.rmtree, self.spark, True)
+        self.data = b"<svg/>"
+        self.entry = {"sha256": hashlib.sha256(self.data).hexdigest(), "file": "a.svg"}
+        each = mock.patch.dict(os.environ, {"SPARK_HOME": self.store})
+        each.start()
+        self.addCleanup(each.stop)
+        self.maker = StoredPictureMaker(self.spark)
+
+    def keep(self, root, data):
+        place = Path(root) / self.entry["sha256"]
+        place.mkdir(parents=True, exist_ok=True)
+        (place / "a.svg").write_bytes(data)
+
+    def test_a_file_only_spark_holds_is_read(self):
+        self.keep(self.spark, self.data)
+        self.assertEqual(self.maker.kept_bytes(self.entry), self.data)
+
+    def test_a_store_file_with_the_wrong_bytes_gives_way_to_spark_s_whole_one(self):
+        self.keep(Path(self.store) / "sources", b"broken")
+        self.keep(self.spark, self.data)
+        self.assertEqual(self.maker.kept_bytes(self.entry), self.data)
+
+    def test_a_file_that_is_whole_nowhere_is_read_so_that_its_bytes_are_refused_and_a_missing_one_is_none(self):
+        self.assertIsNone(self.maker.kept_bytes(self.entry))
+        self.keep(Path(self.store) / "sources", b"broken")
+        self.assertEqual(self.maker.kept_bytes(self.entry), b"broken")
+
+
+class TheNoPictureTest(unittest.TestCase):
+    """A part that no maker draws gets `NoPicture`, never an icon (P1450 L4)."""
+
+    def test_a_record_that_lacks_a_field_of_its_frame_gets_no_picture_that_names_the_field(self):
+        part = placed_part("wokwi-led", {"id": "b", "short_name": "the b", "physical": {"width_mm": 10}})
+        picture = MadePartPictures(PictureMakerChain([])).picture(part)
+        self.assertIsInstance(picture, part_pictures.NoPicture)
+        self.assertEqual(picture.missing, (picture.note[len("b: no top view ("):-1],))
+        self.assertTrue(picture.missing[0])
+
+    def test_no_file_of_spark_stands_in_for_a_part_that_no_maker_draws(self):
+        self.assertFalse((ROOT / "data" / "pictograms").exists())
+
+    def test_a_drawn_part_names_its_maker_and_how_near_in_its_picture(self):
+        picture = MadePartPictures(PictureMakerChain([PinMaker(None)])).picture(placed_part("wokwi-led", {"id": "thing"}))
+        self.assertEqual((picture.made_by, picture.likeness, part_pictures.picture_key(picture)["missing"]), ("pins", "rough", []))
 
 
 class ScriptDrawing:
@@ -671,7 +730,7 @@ class TheFamilyMakerTest(unittest.TestCase):
     def test_the_part_s_attrs_reach_the_chain_and_a_part_with_none_asks_with_none(self):
         maker = PinMaker()
         part = placed_part("wokwi-resistor")._replace(attrs={"value": "330"})
-        MadePartPictures(PictureMakerChain([maker]), part_pictures.PictogramPartPictures()).picture(part)
+        MadePartPictures(PictureMakerChain([maker])).picture(part)
         self.assertEqual(maker.requests, [PictureRequest(None, "breadboard-top", None, {"value": "330"}, picture_makers.FamilyChoice(
             picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"}, assumed=True))])
 

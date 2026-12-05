@@ -382,6 +382,25 @@
       "title": "ESP32-S3-DevKitC-1 (Wokwi stand-in for the FireBeetle 2 ESP32-S3)",
       "version": "commit 962b19d5",
       "//": "A stand-in: wokwi_is_stand_in, P409 #535."
+    },
+    "top-view": {
+      "url": "https://github.com/xmejkal/pixel-games",
+      "sha256": "ec0703673bbd1835354166dc836028b4984a59603981e79c31de5cb15c3cc62d",
+      "file": "firebeetle2-esp32s3.svg",
+      "retrieved": "2026-12-05",
+      "title": "FireBeetle 2 ESP32-S3 seen from above, the PO's own drawing from the pixel-games wiring page (MIT)",
+      "version": null,
+      "//": "P1450 L4: kept in spark's own data/sources/<sha256>/<file>, which the stored picture maker reads after the person's store. Added to spark in commit 6954d56a (P946)."
+    }
+  },
+  "//pictures": "P1450 L4: the board seen from above, for the breadboard. It passes the frame check against `physical`, so the drawing is placed by its pins at true scale.",
+  "pictures": {
+    "breadboard-top": {
+      "document": "top-view",
+      "made_by": "the PO",
+      "likeness": "near",
+      "credit": "FireBeetle 2 ESP32-S3: the PO's own drawing from his pixel-games wiring page (pixel-master/docs/wiring.html in https://github.com/xmejkal/pixel-games), MIT, kept in spark in commit 6954d56a",
+      "verified": false
     }
   },
   "//power": "What DFRobot document, and what only the component datasheets say. DFRobot publish no current rating for either rail and no quiescent figure at all.",

@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard.pixels import round_px  # noqa: E402
-from spark.breadboard.part_pictures import DRAWN_ID, GRADIENT_URL, Picture, PictogramPartPictures  # noqa: E402
+from spark.breadboard.part_pictures import DRAWN_ID, GRADIENT_URL, Picture, PartPictures  # noqa: E402
 from spark.perfboard.perfboard_planner import PerfboardPlanner  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
 from spark.perfboard.svg_perfboard import COLORS, LOOKS, SvgPerfboardDiagram, look_name  # noqa: E402
@@ -249,7 +249,7 @@ class TheGradientsTest(unittest.TestCase):
         geometry, catalog = planned_layout.load_part_inputs(read)
         cls.surface = PerfboardSurfaceMaker().make(RECORD)
         layout = PerfboardPlanner().plan(cls.surface, geometry, catalog)
-        cls.plain = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in layout.parts]
+        cls.plain = [(part, geometry.part(part.type), PartPictures().picture(part)) for part in layout.parts]
         colors = {"LedRed5mm": "#ff0000", "TactileButton": "#0000ff"}
         cls.parts = [(part, px, lens(colors[part.id]) if part.id in colors else picture) for part, px, picture in cls.plain]
         cls.text = SvgPerfboardDiagram().text(cls.surface, cls.parts)
@@ -272,7 +272,7 @@ class TheGradientsTest(unittest.TestCase):
                    and group.get("class") == "part"}
         self.assertEqual(painted, {"LedRed5mm": "#ff0000", "TactileButton": "#0000ff"})
 
-    def test_with_pictograms_the_defs_hold_only_the_solder_gradient(self):
+    def test_with_no_top_view_marks_the_defs_hold_only_the_solder_gradient(self):
         defs, = ElementTree.fromstring(SvgPerfboardDiagram().text(self.surface, self.plain)).findall(NS + "defs")
         self.assertEqual([gradient.get("id")[-7:] for gradient in defs], ["-solder"])
 
@@ -286,7 +286,7 @@ class ThePartsTest(unittest.TestCase):
         geometry, catalog = planned_layout.load_part_inputs(read)
         cls.surface = PerfboardSurfaceMaker().make(RECORD)
         cls.layout = PerfboardPlanner().plan(cls.surface, geometry, catalog)
-        cls.parts = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in cls.layout.parts]
+        cls.parts = [(part, geometry.part(part.type), PartPictures().picture(part)) for part in cls.layout.parts]
         cls.text = SvgPerfboardDiagram().text(cls.surface, cls.parts)
         cls.root = ElementTree.fromstring(cls.text)
 
@@ -530,7 +530,7 @@ class TheJumpersTest(unittest.TestCase):
         read = planned_layout.read_build(ROOT / "tests" / "data" / "breadboard" / "button-light" / "requirements.json")
         geometry, catalog = planned_layout.load_part_inputs(read)
         layout = PerfboardPlanner().plan(self.surface, geometry, catalog)
-        parts = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in layout.parts]
+        parts = [(part, geometry.part(part.type), PartPictures().picture(part)) for part in layout.parts]
         root = ElementTree.fromstring(self.diagram.text(self.surface, parts, (self.jumper, self.trail)))
         document = list(face(root, "back").iter())
         joints = [index for index, element in enumerate(document) if element.get("data-pin")]
@@ -543,7 +543,7 @@ class TheJumpersTest(unittest.TestCase):
         read = planned_layout.read_build(ROOT / "tests" / "data" / "breadboard" / "button-light" / "requirements.json")
         geometry, catalog = planned_layout.load_part_inputs(read)
         layout = PerfboardPlanner().plan(self.surface, geometry, catalog)
-        parts = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in layout.parts]
+        parts = [(part, geometry.part(part.type), PartPictures().picture(part)) for part in layout.parts]
         pin = next(hole for part, _, _ in parts for hole in part.holes.values())  # a pad of a pin, the end of the trail and of the jumper
         other = next(hole for hole in self.surface.holes if hole.column and hole.y == pin.y and hole.column == pin.column + 1)
         trail = Trail("bridge", (pin, other), ("A", "B"), 6)
@@ -626,7 +626,7 @@ class TheOutlineTest(unittest.TestCase):
         cls.surface = PerfboardSurfaceMaker().make(RECORD)
         cls.layout = PerfboardPlanner().plan(cls.surface, geometry, catalog)
         cls.geometry = geometry
-        cls.parts = [(part, geometry.part(part.type), PictogramPartPictures().picture(part)) for part in cls.layout.parts]
+        cls.parts = [(part, geometry.part(part.type), PartPictures().picture(part)) for part in cls.layout.parts]
 
     def groups(self, surface=None, parts=None):
         root = ElementTree.fromstring(SvgPerfboardDiagram().text(surface or self.surface, parts or self.parts))
@@ -634,7 +634,7 @@ class TheOutlineTest(unittest.TestCase):
 
     @staticmethod
     def outlines(group):
-        return [child for child in group if child.tag == NS + "rect"]
+        return [child for child in group if child.tag == NS + "rect" and not child.get("stroke-dasharray")]  # the no top view mark's box is dashed
 
     def test_the_board_is_outlined_and_the_parts_not_drawn_from_a_record_are_not(self):
         _, groups = self.groups()
@@ -649,11 +649,18 @@ class TheOutlineTest(unittest.TestCase):
         self.assertEqual(rect.get("stroke-width"), str(round_px(0.3 * 9.6 / 2.54)))
 
     def test_the_outline_stands_inside_the_part_s_group_after_its_picture_and_before_its_title(self):
-        _, groups = self.groups()
+        part, part_px, _ = self.parts[0]
+        _, groups = self.groups(parts=[(part, part_px, Picture("<rect/>", (0, 0, 1, 1), "by someone"))])
         board = groups["board"]
         self.assertEqual([child.tag.replace(NS, "") for child in board], ["g", "rect", "title"])
         ids = [index for index, child in enumerate(board) if child.tag == NS + "rect"]
         self.assertEqual(ids, [1])
+
+    def test_a_board_with_no_top_view_keeps_its_outline_and_its_mark(self):
+        _, groups = self.groups()
+        board = groups["board"]
+        self.assertEqual([child.tag.replace(NS, "") for child in board], ["rect", "rect", "text"])  # the dashed box, the outline, the words
+        self.assertEqual(len(self.outlines(board)), 1)
 
     def test_the_corner_is_the_record_s_corner_radius_in_px_and_none_when_it_states_none(self):
         part, part_px, picture = self.parts[0]
@@ -676,7 +683,7 @@ class TheOutlineTest(unittest.TestCase):
     def test_a_picture_placed_by_its_pins_is_never_outlined_even_a_module(self):
         part, part_px, picture = self.parts[0]
         module = part._replace(id="Module1", type="spark-module-some-record")
-        _, groups = self.groups(parts=[(module, part_px, picture._replace(pins={"1": [0, 0]}))])
+        _, groups = self.groups(parts=[(module, part_px, Picture("<rect/>", (0, 0, 1, 1), "", "", {"1": [0, 0]}))])
         self.assertEqual(self.outlines(groups["Module1"]), [])
 
     def test_the_back_face_holds_no_outline_and_no_part(self):

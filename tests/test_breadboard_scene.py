@@ -71,14 +71,14 @@ class CellLabels(label_measure.LabelMeasure):
         return 0
 
 
-class NotedPictures(part_pictures.PictogramPartPictures):
-    """spark's pictograms, with a note on the board's picture, as a kept picture that no maker shows gets one."""
+class NotedPictures(part_pictures.PartPictures):
+    """No picture for any part, with a note on the board's, as a kept picture that no maker shows gets one."""
 
     NOTE = "FireBeetle 2 ESP32-C6: kept picture not shown (no frame)"
 
     def picture(self, part):
-        picture = super().picture(part)
-        return picture._replace(note=self.NOTE) if isinstance(part.record, dict) and "c6" in part.record.get("id", "") else picture
+        noted = isinstance(part.record, dict) and "c6" in part.record.get("id", "")
+        return part_pictures.NoPicture(self.NOTE if noted else "", ())
 
 
 #: The rough view's character of a pad in use and of a free pad.
@@ -161,7 +161,7 @@ class TheSceneTest(unittest.TestCase):
         self.assertIn("#", self.rough)
         self.assertEqual(self.router.calls, 1)
         self.assertEqual(hashlib.sha256(text.encode()).hexdigest(),
-                         "6731af0a0487c13712da2ce2fc0eb69aa3cef46f5027ff522b33d1031010702e")  # P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1351's picture
+                         "d53c12ead4cb0ad17e4890542e7fb5e1fd10ee549ef170b7e30d4754f3ddc148")  # P1450 L4: the default maker draws the dashed "no top view" mark, not a pictogram (the old pin: 6731af0a, P1464). P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1351's picture
 
     def test_each_jumper_s_step_is_at_its_pill_and_the_dashed_wires_are_dotted(self):
         # (2) the rough view places nothing: each step at its pill's cell, as the scene placed it

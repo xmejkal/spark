@@ -179,7 +179,7 @@ class BreadboardSceneMaker:
     each part's body, each jumper's way from the `router` (a JumperRouter, swapped here and never in a view), each
     wire's colour from `colors`, then each pill (PillLayout), each caption (PartCaption) and each pad's label (the
     PadLabelLayout its part_px's `labels` names), placed through the `measure` (a LabelMeasure; PxLabelMeasure, the
-    SVG's, by default); each pad's state, and each part's picture from `pictures` (a PartPictures; spark's pictograms
+    SVG's, by default); each pad's state, and each part's picture from `pictures` (a PartPictures; none draw a picture
     by default) with its line of the note (PartNotes).
     """
 
@@ -188,7 +188,7 @@ class BreadboardSceneMaker:
         self.router = router or wire_routing.TrackJumperRouter()
         self.palette = palette or BoardPalette.load()
         self.measure = measure or PxLabelMeasure(self.palette.sizes["caption"])
-        self.pictures = pictures or part_pictures.PictogramPartPictures()
+        self.pictures = pictures or part_pictures.PartPictures()
         self.pill_layout = PillLayout(WIRE_SIZES_PX.under_stroke, WIRE_SIZES_PX.end_dot + WIRE_SIZES_PX.end_ring / 2, self.measure)
         self.label_layouts = {LABELS_BESIDE: BesideLabels(self.measure), LABELS_INTO_BODY: IntoBodyLabels(self.measure)}
 

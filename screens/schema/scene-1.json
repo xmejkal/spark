@@ -126,6 +126,41 @@
           "words": {
             "type": "string"
           },
+          "picture": {
+            "type": "object",
+            "required": [
+              "made_by",
+              "likeness",
+              "credit",
+              "missing"
+            ],
+            "properties": {
+              "made_by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "likeness": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "credit": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "pins": {
             "type": "array",
             "items": {
