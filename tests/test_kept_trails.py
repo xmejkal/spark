@@ -90,6 +90,9 @@ class TheRestTest(unittest.TestCase):
         self.assertEqual([trail.ends[0] for trail in answer], ["B", "C", "D"])
         used = [cell for trail in answer for cell in cells(trail)[1:-1]]
         self.assertEqual(len(used), len(set(used)))
+        self.assertEqual({name for trail in answer for name in trail.ends}, {"A", "B", "C", "D"})
+        pins = {(1, 1), (8, 1), (5, 8), (10, 8)}  # every end's pin pad is on a trail
+        self.assertEqual(pins - {cell for trail in answer for cell in cells(trail)}, set())
 
     def test_two_ends_leave_no_rest(self):
         surface = board(10, 8)
