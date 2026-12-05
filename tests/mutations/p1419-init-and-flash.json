@@ -56,8 +56,8 @@
  {
   "file": "scripts/spark/build/project_setup.py",
   "name": "P1419: a dry run writes the rules, the brief and the package file (test_init_project.TheDryRunTest.test_a_dry_run_writes_nothing_and_names_what_a_run_writes_on_a_yes)",
-  "find": "    if not dry_run:\n        path.parent.mkdir(parents=True, exist_ok=True)",
-  "replace": "    if True:\n        path.parent.mkdir(parents=True, exist_ok=True)"
+  "find": "    if not dry_run:\n        TextFileWriter().write(path, json.dumps(payload, indent=2) + \"\\n\")  # P1635",
+  "replace": "    if True:\n        TextFileWriter().write(path, json.dumps(payload, indent=2) + \"\\n\")  # P1635"
  },
  {
   "file": "scripts/spark/build/ai_files.py",
