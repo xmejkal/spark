@@ -10,5 +10,29 @@
   "name": "P1636: only the back face's pad circles name their holes, the front's carry none (test_svg_perfboard back pad test)",
   "find": "**({DATA_HOLE: hole.name} if face.name == BACK else {}))",
   "replace": "**({DATA_HOLE: hole.name} if face.name == FRONT else {}))"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1636: a cancel keeps the waiting run (drag.test, the cancel drops the waiting run test)",
+  "find": "    this.waiting = null;\n    this.epoch++;",
+  "replace": "    this.epoch++;"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1636: an answer after a cancel is told to the asker (drag.test, the stale answer test)",
+  "find": "      if (epoch === this.epoch) done(r);",
+  "replace": "      done(r);"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1636: a point exactly half a pitch from a pad is off it (drag.test, the snap's edge test)",
+  "find": "      if (d <= best) {",
+  "replace": "      if (d < best) {"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1636: a step or face change keeps a refusal's words (drag.test, forget tests)",
+  "find": "    if (this.state !== \"idle\" || (this.words === \"\" && !this.sprung)) return;",
+  "replace": "    return;"
  }
 ]

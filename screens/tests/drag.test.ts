@@ -211,6 +211,16 @@ describe("a pointer drag", () => {
   });
 });
 
+describe("the snap's edge", () => {
+  test("a point exactly half a pitch from a pad is on it", () => {
+    const edge = new HoleSnap([{ name: "a", at: [0, 0] }, { name: "b", at: [10, 0] }]);
+    expect(edge.pitch).toBe(10);
+    expect(edge.nearest(5, 0)).not.toBeNull();
+    expect(edge.nearest(5.01, 0)?.name).toBe("b");
+    expect(edge.nearest(2.5, 5.01)).toBeNull();
+  });
+});
+
 describe("forget", () => {
   test("a refusal's words and red mark end when the step or the face changes (the view calls forget after cancel)", async () => {
     const { session } = setup(() => refusedRun("No trail runs there."));
@@ -257,6 +267,37 @@ describe("the dry runs", () => {
     runner.held[0].settle(ok("words"));
     await settle();
     expect(runner.held.map((h) => h.values.through)).toEqual(["e9", "e7"]);
+  });
+
+  test("a cancel drops the waiting run too: when the run out settles, only it was ever asked", async () => {
+    const { session, runner, clock } = setup(() => null);
+    pick(session);
+    over(session, "e9");
+    clock.tick(); // e9 out
+    over(session, "e8");
+    clock.tick(); // e8 waits
+    session.cancel();
+    runner.held[0].settle(ok("words"));
+    await settle();
+    expect(runner.held.map((h) => h.values.through)).toEqual(["e9"]);
+  });
+
+  test("an answer that comes after a cancel is not told to the asker", async () => {
+    const runner = new ScriptedRunner(() => null);
+    const clock = new FakeClock();
+    const runs = new DryRuns(runner, clock, 150);
+    const told: RunResult[] = [];
+    runs.ask("k", { through: "e9" }, (r) => told.push(r));
+    clock.tick();
+    runs.cancel();
+    runner.held[0].settle(ok("late"));
+    await settle();
+    expect(told).toEqual([]);
+    runs.ask("k2", { through: "e8" }, (r) => told.push(r));
+    clock.tick();
+    runner.held[1].settle(ok("now"));
+    await settle();
+    expect(told).toHaveLength(1);
   });
 
   test("an answer is kept: coming back to a pad asks nothing", async () => {
