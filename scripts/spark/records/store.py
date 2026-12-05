@@ -25,7 +25,7 @@ import urllib.parse
 from pathlib import Path
 
 from spark.records import records_codes
-from spark.records.part_name import PART_SUFFIX, clear_dead_parts, part_of
+from spark.core.part_name import PART_SUFFIX, clear_dead_parts, part_of
 from spark.core import outcomes
 from spark.core.errors import CodedMessageError
 from spark.core.text_guards import CONTROL

@@ -3,6 +3,7 @@ chained), the one tty adapter, the project's replies file, and the Findings an o
 
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -278,6 +279,7 @@ class AWriteCutHalfwayLeavesTheOldFileTest(unittest.TestCase):
     def test_a_failed_rename_leaves_the_old_answers_whole_and_no_part_file(self):
         from spark.core.replies import TextFileWriter
         folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
         path = folder / "research-replies.json"
         path.write_text('{"replies": {"a": {"value": 1}}}\n', encoding="utf-8")
         with self.assertRaises(OSError):
@@ -287,9 +289,20 @@ class AWriteCutHalfwayLeavesTheOldFileTest(unittest.TestCase):
 
     def test_a_whole_write_replaces_the_file(self):
         from spark.core.replies import TextFileWriter
-        path = Path(tempfile.mkdtemp()) / "new" / "research-replies.json"
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = folder / "new" / "research-replies.json"
         TextFileWriter().write(path, "x\n")
         self.assertEqual(path.read_text(encoding="utf-8"), "x\n")
+
+    def test_a_killed_writes_part_is_removed_by_the_next_write(self):
+        from spark.core.replies import TextFileWriter
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = folder / "research-replies.json"
+        (folder / "research-replies.json.99999999.0123abcd.part").write_text("half")  # a pid no process has
+        TextFileWriter().write(path, "x\n")
+        self.assertEqual(sorted(found.name for found in folder.iterdir()), ["research-replies.json"])
 
 
 if __name__ == "__main__":

@@ -2,14 +2,20 @@
  {
   "file": "scripts/spark/core/replies.py",
   "name": "P1635: the replies file is written in place again (test_replies.AWriteCutHalfwayLeavesTheOldFileTest)",
-  "find": "        part = path.with_name(\"%s.part-%d\" % (path.name, os.getpid()))",
-  "replace": "        part = path"
+  "find": "        part = part_of(path)\n        descriptor",
+  "replace": "        part = path\n        descriptor"
  },
  {
   "file": "scripts/spark/core/replies.py",
   "name": "P1635: a cut write leaves its part file behind (test_replies.AWriteCutHalfwayLeavesTheOldFileTest)",
-  "find": "            part.unlink(missing_ok=True)\n            raise",
-  "replace": "            raise"
+  "find": "            self.replace(part, path)\n        except BaseException:\n            part.unlink(missing_ok=True)\n            raise",
+  "replace": "            self.replace(part, path)\n        except BaseException:\n            raise"
+ },
+ {
+  "file": "scripts/spark/core/replies.py",
+  "name": "P1635: a killed write's part is never removed (test_replies.AWriteCutHalfwayLeavesTheOldFileTest)",
+  "find": "        clear_dead_parts(path)\n        part = part_of(path)",
+  "replace": "        part = part_of(path)"
  },
  {
   "file": "scripts/spark/core/replies.py",
