@@ -39,6 +39,17 @@
       "at": "Package Dimensions, page 1"
     }
   },
+  "//marks": "A sign on the part by one pin, which a person reads once the legs are cut (P1538): the pin and the words of its sign, in the shape of body_mm, and spark's perfboard place step says it after the pins. Read off the package drawing (page 1, the end view draws the flat on the 5.9 mm rim by the cathode lead), so unverified by the researcher's rule: the drawing shows the flat but no words tie it to the cathode.",
+  "marks": {
+    "K": "the flat of the rim",
+    "verified": false,
+    "why_it_matters": "a flat read wrong puts the LED in backwards",
+    "source": "Datasheet page 1, Package Dimensions: the end view draws a flat on the flange rim (diameter 5.9 mm) on the side of the lead labelled 'Cathode'. The drawing shows the flat but no words tie it to the cathode. Read off the package drawing, so unverified by the researcher's rule; confirm on the part that the flat is by the cathode, the shorter leg.",
+    "cites": {
+      "document": "l-7113id-ver29a",
+      "at": "Package Dimensions, page 1"
+    }
+  },
   "footprint": "pinrow2",
   "//footprint": "A stand-in for the two leads, not the LED's outline: pinrow2 is two through-holes at 2.54 mm, which is the drawing's lead spacing (2.54 (0.1) mm, measured where the leads leave the package, page 1). The silkscreen is a pin header's, not the 5.9 mm round flange with its cathode flat, so placement must use body_mm, not the footprint, to keep clear of neighbours. Kingbright's recommended PCB layout (page 1) is two holes of 0.9 mm diameter at 2.54 mm; check pinrow2's drill against it before a PCB is ordered. The leads are 0.5 mm square (+0.25/-0.1).",
   "body_mm": {

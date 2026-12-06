@@ -20,6 +20,11 @@ def _reader_line(need):
     return "      read by %s (%s)" % (need.consumer, need.status if need.reads else "%s, %s" % (need.status, need.card))
 
 
+#: The `write` keys that `--fact-set` does not write (P1538): a block that a person edits in the record, and the line that says so.
+BY_HAND = ("marks",)
+BY_HAND_LINE = "  --fact-set cannot write %s.%s: edit that block in the part's record by hand."
+
+
 class ListUnverified(PartOperation):
     """Operation: `unverified` as parts.py answers it: each unchecked fact with why it matters and who reads it, as an
     assumption, and the `--fact-set` step that writes a result back; a part nobody has is a problem on the ids given."""
@@ -47,7 +52,8 @@ class ListUnverified(PartOperation):
             if read_by:
                 entry["read_by"] = [need.to_dict() for need in read_by]
             assumptions.append(entry)
-        owners = [q["part"] for q in questions if q["write"]]  # a row with no `write` cannot go back by --fact-set
+        owners = [q["part"] for q in questions if q["write"] and q["write"] not in BY_HAND]  # a row with no `write` cannot go back by --fact-set
+        lines += [BY_HAND_LINE % (q["part"], q["write"]) for q in questions if q["write"] in BY_HAND]
         follow = [add_env(step("fact-set", ["--fact-set", owners[0], "<file>"] + _with_project(project), WRITE_BACK_HINT, ["writes"]), store.read_given_env())] if owners else []
         return Answer({"parts": list(part_ids)}, lines, assumptions=assumptions, next=follow)
 # --- end MVP ---

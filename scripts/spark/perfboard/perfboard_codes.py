@@ -18,8 +18,17 @@ RAIL_HOLE_NAME = "%s%d"
 
 #: The first step: lay the perfboard on the bench. "Board" alone is the dev board, so this says perfboard.
 STEP_ONE = "Lay the perfboard %s on the bench, front face up: rows a to %s from the top, columns 1 to %d from the left."
-#: The step of one part: its id and its pads, named as `name_pads` names them ("pads a1 to n1 and a10 to r10").
-PART_STEP = "Put %s on the perfboard, its pins on %s."
+#: The step of one part (P1538): its id (or "the board"), its title, and each pin in its pads, as `name_pads` names them.
+PART_STEP = "Put %s%s: %s."
+#: The step of a module, a part with a run of SHORTEST_RUN pads or more: its pads, then the first pin of each run in its pad.
+MODULE_STEP = "Put %s%s, in %s: %s."
+#: A part's title after its id: the record's name up to its first comma, and a resistor's value.
+TITLE = ", %s %s"
+RESISTOR_NOUN, RESISTOR_BARE = "%s resistor", "resistor"
+#: A mark of a part by the pad of its pin (P1538): "the flat of the rim by pad d18".
+MARK_STEP = "%s by %s"
+#: The assumption of a mark that nobody checked on the part: its words, the part and the pin.
+MARK_UNCHECKED = "%s of %s is by its %s pin as its datasheet's drawing shows it, and nobody checked it on the part"
 #: The words of a list of pads (P1529): one pad, several and a run of neighbouring pads; the list joins as `names_list` does.
 PAD_ONE = "pad %s"
 PADS = "pads %s"

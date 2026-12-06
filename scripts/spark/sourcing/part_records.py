@@ -43,6 +43,18 @@ def short_name_of(record):
     return record.get("short_name") or record.get("name") or record.get("id")
 
 
+def marks_of(record):
+    """{pin: the words of its mark} of a part record's `marks` (P1538), a block shaped like `body_mm`: its pins, and the notes of
+    `provenance.BLOCK_NOTES` beside them. {} for a record with none."""
+    block = record.get("marks") if isinstance(record, dict) else None
+    return {pin: said for pin, said in block.items() if pin not in provenance.BLOCK_NOTES and isinstance(said, str)} if isinstance(block, dict) else {}
+
+
+def marks_unverified(record):
+    """Whether the record holds marks and its block is not verified (P1538)."""
+    return bool(marks_of(record)) and record["marks"].get("verified") is not True
+
+
 def function_of(record, board=False):
     """
     What a record does (§5.6): its own `function`, else what its kind says, else nothing. A board also does what its own

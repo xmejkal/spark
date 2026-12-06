@@ -24,7 +24,7 @@ from spark.design import circuit_ends
 from spark.design.circuit_ends import BOARD, PART, RESISTOR, THE_BOARD, CircuitEnds, ends_of, natural_key, off_board_supplies, points
 
 # The same objects, until N-K (P1386) renames their callers.
-End, Point = circuit_ends.End, circuit_ends.Point
+End, Point, RESISTOR_END = circuit_ends.End, circuit_ends.Point, circuit_ends.RESISTOR_END
 printed_label, pad_word, joined_as_one = circuit_ends.printed_label, circuit_ends.pad_word, circuit_ends.joined_as_one
 
 #: Which end anchors a point first: a part's pin sits in a fixed row, a resistor end goes anywhere, and a board pad

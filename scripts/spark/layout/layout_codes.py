@@ -1,6 +1,8 @@
 """The words of the layout area: a leaf, which imports nothing of spark but the core's leaf `codes`, so that
 every reader can use it."""
 
+import re
+
 from spark.core.codes import Code
 
 PLANNER_FAULT = "planner_fault"
@@ -169,7 +171,7 @@ HOLE_THAT_STANDS = "%s; %s is free and the plan keeps it for pin %s"
 MOVES_WITH_WORDS = "%s moves with %s. Drag %s to move both."
 EDIT_REFUSED = "%s is refused and the layout record is unchanged"
 EDIT_NAMED = "the edit %s"
-ARTICLE = "the "  # words that start with it (a join's) are named as they are
+DEFINITE = "the "  # words that start with it (a join's) are named as they are
 THIS_EDIT = "this edit"
 ADDS_NOT_KEPT_FIX = "pick another place for %s: this one moves a part or join the person keeps"
 #: The fix of a part move that would leave a kept join edit of one of its pins not kept (R-4): put the join back first.
@@ -203,6 +205,15 @@ def label_words(label):
         where = PREVIEW_THROUGH_PAD if label.get("through") else LABEL_IN_HOLES[len(holes) > 1]
         return LABEL_JOIN % (join_subject(label["join"]), where, ", ".join(holes))
     return LABEL_PART % (label.get("part"), label.get("pin"), label.get("hole"), turn_words(label.get("turn") or 0))
+
+
+def article(word):
+    """"a" or "an" for a word as it is said: an orange jumper, an 820Ω resistor, a 330Ω one, an A module (P1538; the one rule of the
+    breadboard's changes and the perfboard's steps). A name that starts with an acronym said with a vowel, "an LED", is not known."""
+    digits = re.match(r"\d+", word)
+    if digits:
+        return "an" if digits.group().startswith("8") or digits.group() in ("11", "18") else "a"
+    return "an" if word[:1].lower() in "aeiou" else "a"
 
 
 def names_list(names):

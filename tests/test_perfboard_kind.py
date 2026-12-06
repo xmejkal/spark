@@ -18,6 +18,7 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
@@ -87,28 +88,28 @@ def assumptions_with_colour(**change):
 class TheColourAssumptionTest(unittest.TestCase):
     """P1522: a record that states no colour, or one spark has no look for, is drawn green, and show-layout says so as one assumption more."""
 
-    def test_the_fit0193_states_black_so_it_keeps_the_six(self):
-        self.assertEqual(len(assumptions_with_colour(value="black solder mask")), 6)
+    def test_the_fit0193_states_black_so_it_keeps_the_six_and_the_leds_mark(self):
+        self.assertEqual(len(assumptions_with_colour(value="black solder mask")), 7)  # the six, and the LED's mark (P1538)
 
     def test_a_record_without_the_fact_gets_a_seventh_that_says_the_board_is_drawn_green(self):
         said = assumptions_with_colour()
-        self.assertEqual(len(said), 7)
+        self.assertEqual(len(said), 8)
         self.assertEqual(said[6], "the board is drawn green: its record states no board_colour that spark can read")
 
     def test_a_colour_with_no_look_gets_a_seventh_that_names_the_colour(self):
         for value in ("red solder mask", "matte black"):
             with self.subTest(value=value):
                 said = assumptions_with_colour(value=value)
-                self.assertEqual(len(said), 7)
+                self.assertEqual(len(said), 8)
                 self.assertEqual(said[6], "the board is drawn green: spark has no look for its record's board_colour '%s'" % value)
 
     def test_a_value_that_is_no_string_or_is_blank_is_no_colour_spark_can_read(self):
         for value in (7, {}, ["black"], "", "   "):
             with self.subTest(value=value):
-                self.assertEqual(assumptions_with_colour(value=value)[6:], ["the board is drawn green: its record states no board_colour that spark can read"])
+                self.assertEqual(assumptions_with_colour(value=value)[6:7], ["the board is drawn green: its record states no board_colour that spark can read"])
 
     def test_a_look_the_kind_knows_is_not_assumed_whatever_its_case(self):
-        self.assertEqual(len(assumptions_with_colour(value="Green matte")), 6)
+        self.assertEqual(len(assumptions_with_colour(value="Green matte")), 7)
 
     def test_the_kind_counts_it_on_a_plan_that_stopped_and_without_the_picture(self):
         kind = PerfboardSurfaceKind()
@@ -118,6 +119,19 @@ class TheColourAssumptionTest(unittest.TestCase):
         self.assertEqual(len(kind.assumptions(stopped)), 6)
         no_colour = read._replace(board=read.board.__class__(read.board.holes, read.board.record, read.board.name, read.board.grid, read.board.body))
         self.assertEqual(len(kind.assumptions(stopped._replace(read=no_colour))), 7)
+
+
+class TheMarkAssumptionTest(unittest.TestCase):
+    """P1538: only a mark that its record does not call verified is an assumption."""
+
+    @staticmethod
+    def said(verified):
+        part = SimpleNamespace(id="L1", holes={"C": 1}, name_of=lambda pin: "K", record={"name": "An LED", "marks": {"K": "the flat", "verified": verified}})
+        return PerfboardSurfaceKind._mark_assumptions(SimpleNamespace(layout=SimpleNamespace(parts=[part])))
+
+    def test_an_unverified_mark_is_said_and_a_verified_one_is_not(self):
+        self.assertEqual(self.said(False), ["the flat of An LED is by its K pin as its datasheet's drawing shows it, and nobody checked it on the part"])
+        self.assertEqual(self.said(True), [])
 
 
 class TheShowTest(unittest.TestCase):
@@ -147,7 +161,7 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(steps[0]["words"], (
             "Lay the perfboard ProtoBoard Pro (100x75mm) on the bench, front face up: "
             "rows a to z from the top, columns 1 to 36 from the left."))
-        self.assertEqual(steps[2]["words"], "Put TactileButton on the perfboard, its pins on pads a12, c12, a15 and c15.")
+        self.assertEqual(steps[2]["words"], "Put TactileButton, a 6x6 mm tactile push button: A in pads a12 and a15, B in pads c12 and c15.")
         self.assertEqual([(part["id"], part["step"], {pin["step"] for pin in part["pins"]}) for part in self.data["parts"]],
                          [("board", 2, {2}), ("TactileButton", 3, {3}), ("LedRed5mm", 4, {4}), ("R1", 5, {5})])
         self.assertEqual(steps[5]["words"], "Solder a trail on the back face from pad c12 (TactileButton B) to pad o10 (board GND), "
@@ -172,10 +186,12 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(schema_errors(self.data, surface_kind.SCENE_SCHEMA), [])
         self.assertEqual(self.data["surfaces"], ["breadboard"])
 
-    def test_the_one_note_names_the_tight_pads_and_the_assumptions_are_six(self):
+    def test_the_one_note_names_the_tight_pads_and_the_assumptions_are_seven(self):
         self.assertEqual(self.envelope["notes"], [{"subject": "perfboard", "code": "tight_pads", "sentence":
                          "4 tight pads, in steps 8 and 10: each step names the pad to solder small and check for a bridge."}])
-        self.assertEqual(len(self.envelope["assumptions"]), 6)
+        self.assertEqual(len(self.envelope["assumptions"]), 7)
+        self.assertEqual(self.envelope["assumptions"][6], "the flat of the rim of Kingbright L-7113ID 5 mm red LED is by its K pin as its "
+                         "datasheet's drawing shows it, and nobody checked it on the part")
         self.assertIn("a body's size is its drawing's box", self.envelope["assumptions"][3])
         self.assertIn("a trail keeps one free pad from another net's trail where it can", self.envelope["assumptions"][4])
         self.assertIn("a longer trail, and every ground, power or unknown trail, is a bare wire", self.envelope["assumptions"][5])

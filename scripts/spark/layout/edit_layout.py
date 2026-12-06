@@ -208,7 +208,7 @@ def proposal_of(edits, kind, edit):
 def named_edit(edit):
     """The edit as a refusal names it: the History line's words of its label, after \"the edit\" unless they start with \"the\"."""
     said = EditHistory.words_of(EditHistory.label_of(edit))
-    return said if said.startswith(words.ARTICLE) else words.EDIT_NAMED % said  # a join's words start with "the join"
+    return said if said.startswith(words.DEFINITE) else words.EDIT_NAMED % said  # a join's words start with "the join"
 
 
 def named_refusal(refusal, edit):

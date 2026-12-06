@@ -162,6 +162,16 @@ class AFamilyTypeTest(unittest.TestCase):
         self.assertEqual(type_problems({"family": {"id": "led-round-5mm", "parameters": {"lens_color": "red"}}}), [])
 
 
+class AMarksTypeTest(unittest.TestCase):
+    """P1538: a part record's `marks` is an object of a pin's words, shaped like body_mm."""
+
+    def test_marks_that_is_a_list_is_named(self):
+        self.assertEqual(type_problems({"marks": ["the flat"]}), ["marks is ['the flat'], but it is an object"])
+
+    def test_a_marks_block_that_holds_has_no_problem(self):
+        self.assertEqual(type_problems({"marks": {"K": "the flat of the rim", "verified": False}}), [])
+
+
 def _feature(**changed):
     """A good measured feature (P956) with `changed` set."""
     return dict({"name": "MCU", "kind": "chip", "x": 1.0, "y": 2.0, "w": 3.0, "h": 4.0, "colour": "#838383",
