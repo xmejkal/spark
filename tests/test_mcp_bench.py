@@ -38,13 +38,26 @@ def swapped(case, owner, name, value):
     setattr(owner, name, value)
 
 
+class ScratchHome(ScratchStore):
+    """A scratch store and a scratch HOME (P1661 fix pass): `~` and `Path.home()` name `self.home`, an empty folder in the scratch store,
+    so no test value, regression or mutation can reach the person's own home (a mutation sweep once wrote `~/i.bin` there)."""
+
+    def setUp(self):
+        super().setUp()
+        self.home = Path(self.store.name) / "home"
+        self.home.mkdir()
+        self.addCleanup(os.environ.__setitem__, "HOME", os.environ["HOME"])
+        os.environ["HOME"] = str(self.home)
+        self.assertEqual(Path.home(), self.home)
+
+
 def refusal_of(structured):
     """The code and the sentence of a refused call's one Finding."""
     found = structured["unchecked"][0]
     return found["code"], found["sentence"]
 
 
-class TheProjectToolsOverMcpTest(ScratchStore):
+class TheProjectToolsOverMcpTest(ScratchHome):
     """init-project and flash-image are served whole, behind the client's ask, and flash-image writes only inside its project's
     globs (`files` anywhere in it, `output` a `sim/*.bin`), of a project that holds requirements.json."""
 
@@ -79,11 +92,11 @@ class TheProjectToolsOverMcpTest(ScratchStore):
 
     def test_a_flash_image_outside_the_project_s_globs_is_refused_before_any_write(self):
         project = golden_bench.build_project(self.folder)
-        before, home = tree_of(self.folder), os.path.expanduser("~")
+        before = tree_of(self.folder)
         for dest, value in (("output", str(self.folder / "i.bin")), ("output", str(project / "sim" / ".." / ".." / "i.bin")),
                             ("output", "~/i.bin"), ("output", str(project / "i.bin")), ("output", str(project / "sim" / "i.txt")),
                             ("output", str(project / "sim" / "deeper" / "i.bin")), ("output", str(project / ".zshrc")),
-                            ("files", str(self.folder)), ("files", str(project / ".." )), ("files", home)):
+                            ("files", str(self.folder)), ("files", str(project / ".." )), ("files", str(self.home))):
             with self.subTest(dest=dest, value=value):
                 given = {"project": str(project), "files": str(project / "firmware"), "output": str(project / "sim" / "i.bin"),
                          "micropython": str(project / "micropython.bin")}
@@ -94,6 +107,7 @@ class TheProjectToolsOverMcpTest(ScratchStore):
                 self.assertIn("`%s`" % dest, sentence)
                 self.assertIn("not inside the project", sentence)
                 self.assertEqual(tree_of(self.folder), before)
+                self.assertEqual(list(self.home.iterdir()), [])  # `~/i.bin` names the scratch home, and nothing lands there
 
     def test_the_refuter_s_zshrc_write_is_refused(self):
         """The refuter's reproduction (plan check 1): a folder with no requirements.json as the project, its `.zshrc` as the output."""
@@ -132,7 +146,7 @@ class TheProjectToolsOverMcpTest(ScratchStore):
         self.assertEqual(tree_of(Path(self.store.name)), before)
 
 
-class TheInsideRuleTest(unittest.TestCase):
+class TheInsideRuleTest(ScratchHome):
     """`resolves_inside(root, path, pattern)`: the core's one test of a path against a glob relative to a root."""
 
     def test_the_globs(self):
@@ -160,7 +174,7 @@ class TtyStream(io.StringIO):
         return True
 
 
-class TheNoTerminalTest(unittest.TestCase):
+class TheNoTerminalTest(ScratchHome):
     """Decision 1: a frontend with no person at this process's terminal binds `terminal` false, and the bench's world then never asks
     in it, even when stdin and the Reporter's stream are a tty (`--http` started in a window): the consent answers `no_terminal`
     with the line for the person's own terminal."""
@@ -168,7 +182,7 @@ class TheNoTerminalTest(unittest.TestCase):
     def consent(self, terminal):
         reporter = TerminalReporter(TtyStream())
         swapped(self, sys, "stdin", TtyStream("yes\n"))
-        world = bench.build_project_outside_world(Path("."), (ASKS,), reporter, {"json": True, "terminal": terminal})
+        world = bench.build_project_outside_world(self.home, (ASKS,), reporter, {"json": True, "terminal": terminal})
         return world.make_consent("deploy.py --token T")
 
     def test_a_bound_terminal_false_refuses_with_the_line(self):
@@ -213,7 +227,7 @@ class Counter:
         return [command for command in self.commands if self.touches_flash(command)]
 
 
-class TheBoardOverMcpTest(ScratchStore):
+class TheBoardOverMcpTest(ScratchHome):
     """look and deploy are served whole. No MCP call erases or writes the board without the person's yes: typed in their own terminal
     (the answer names the line) or given earlier there as a deploy grant. The relayed yes never opens the erase."""
 
