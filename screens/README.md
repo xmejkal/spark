@@ -3,6 +3,7 @@
 Plain TypeScript, no framework. It **reads** the scene that Python writes (`layout.py show --json --svg`, schema 1) and
 nothing more: it writes no sentence, plans nothing and checks no rule. bun tests it; `tsc` checks the types of `src/`.
 Two shells host it: the dev page and the MCP App (A3, P1302), which Claude Desktop shows ([the server](../servers/mcp/README.md)).
+The App's one bundle also runs in a browser, served by `python -m spark_mcp --web` (P1687).
 
 ## The contract
 
@@ -39,6 +40,15 @@ Two shells host it: the dev page and the MCP App (A3, P1302), which Claude Deskt
   JSON-RPC over `postMessage` (the handshake, the tool-result and the tool-input, by hand, no package); `app.ts` draws the envelope in
   `structuredContent` with `open`, or shows the envelope's finding (`findingWords`) when the call is an error. It calls no
   tool but show-layout, to revalidate (below); it tells Claude a pick (the sink) and Tell Claude's message.
+- `src/host_bridge.ts` (P1687): `HostBridge`, the seam under the App: the union of `ToolBridge`, `AppBridge` and `ContextBridge`, with
+  `connect` and `reportSize`. `chooseBridge(window)` is the one place that knows the hosts: a frame gets `McpAppBridge` (Claude
+  Desktop), a top-level window `WebBridge`. `app.ts` passes Tell Claude's `send` only for `McpAppBridge`, so the button hides in a browser.
+- `src/web_bridge.ts` (P1687): `WebBridge`, the page of `python -m spark_mcp --web`. At `connect` it keeps the address fragment's token
+  in `sessionStorage` (a reload reads it there), clears the fragment with `history.replaceState`, and runs `show-layout` with
+  `project: ""` (the server fills in its one project) and the query's `surface`, handing the arguments and the result to the same two
+  handlers a host calls. `callTool` is one `fetch` POST to `/mcp` with the bearer and `Accept: application/json, text/event-stream`,
+  and no `MCP-Protocol-Version` header (a test pins it). `hostCan("serverTools")` is true once it holds a token; `updateContext`
+  answers false and `reportSize` does nothing.
 - `src/revalidator.ts` (P1579): `SceneRevalidator` holds the arguments of the show-layout call that opened the App (the host's tool-input) and the
   `fingerprint` of the scene it drew, and runs show-layout again with `seen` set to it, when the window gets focus, when the document turns visible
   and every 30 s (`REVALIDATE_MS`, no setting) while it is visible, one run at a time. Python answers current (`envelope.isCurrent`: ok, `data` null) and the view
@@ -65,6 +75,7 @@ keys walk the steps from step 1; a click on a part picks it and its words show b
 
 `bun screens/build_app.ts` writes two committed files in `app/`: `viewer.html`, the App with its script and style inline and no
 outside address, and `viewer.sources.json`, the bun version and the sha256 of each source (`src/`, `shells/app.html`, `shells/viewer.css` and
-`build_app.ts`; no npm package). The MCP server serves `viewer.html`, so a person with no bun can serve the App.
+`build_app.ts`; no npm package). The MCP server serves `viewer.html`, so a person with no bun can serve the App; `--web` serves the same file at `/`. Its CSP
+holds `connect-src 'self'` (P1687), so the browser's page may fetch its own `/mcp`; in Claude Desktop the host's own CSP still holds.
 `tests/test_screens_contract.py` fails when a source changed and the bundle did not (it needs no bun), and rebuilds into a
 temp folder to compare bytes when bun is the manifest's version. Rebuild with the command above after any source change.

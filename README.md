@@ -32,8 +32,8 @@ status and the date of its proof are in [What works today](#what-works-today).
 - **Python 3**: the core, the areas and the CLI in `scripts/`. Most scripts answer in JSON with `--json`.
 - **The Claude Code plugin**: the conversation, with commands, skills and agents that reach the core through the CLI.
 - **The MCP server** ([`servers/mcp`](servers/mcp/README.md)): `show-layout`, `edit-layout`, `add-surface`, `make-picture`, `undo-layout-edit` and `redo-layout-edit`, and (P1534) `show-flow`, `needs`, `match`, `offer`, `tally`, `requirements`, `pick`, `needs-set` and `build-board`, over stdio for Claude
-  Desktop and Claude Code, and over Streamable HTTP for claude.ai (P1451), on the official MCP Python SDK.
-- **TypeScript** ([`screens/`](screens/README.md)): the viewer of the breadboard sheet, an MCP App in Claude Desktop.
+  Desktop and Claude Code, over Streamable HTTP for claude.ai (P1451), and with `--web` to a browser on one project (P1687), on the official MCP Python SDK.
+- **TypeScript** ([`screens/`](screens/README.md)): the viewer and editor of the breadboard sheet, an MCP App in Claude Desktop and a page in a browser (`python -m spark_mcp --web`, P1687).
 - **The project page**: a private Claude Artifact that `/spark:page` publishes, with a button for the next step.
 - **Hardware and tools**: ESP32 dev boards, MicroPython, [tscircuit](https://tscircuit.com), [Wokwi](https://wokwi.com)
   and [the tools spark calls](docs/guide/how-it-works.md#the-tools-spark-calls).
