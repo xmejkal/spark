@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { previewOf, type Box, type Preview } from "../src/envelope";
 import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine } from "../src/player";
-import { asNode, DEFAULT_TAG_SIZE, marksOf, NEW, type Mark } from "../src/preview_marks";
+import { asNode, DEFAULT_TAG_SIZE, marksOf, NEW, wiresOf, type Mark } from "../src/preview_marks";
 import { showPreview } from "../src/screen";
 import { sceneOf, SceneError } from "../src/scene";
 import { unsafeIn } from "../src/viewer";
@@ -139,6 +139,26 @@ describe("the marks' data", () => {
     expect(out.indexOf(again[0])).toBeGreaterThan(out.findIndex((m) => m.attrs.class === "halo" && m.attrs["stroke-width"] === "6"));
     expect(preview.joins[0].moved).toEqual([false, true]);
     expect(out.filter((m) => m.attrs.class === "changed-end").length).toBe(6); // the rings stay
+  });
+  // A fake picture: a wire group with its step, a pill, and the attributes a clone must lose.
+  const fakeWire = (kept: string[]) => {
+    const attrs = new Map<string, string>([["class", "wire"], ["data-step", "5"], ["id", "w5"], ["role", "img"]]);
+    const own = {
+      cloneNode: () => ({ attrs: new Map(attrs), children: ["pill"], removeAttribute(n: string) { this.attrs.delete(n); } }),
+    };
+    return { querySelector: (sel: string) => (kept.some((step) => sel === `g.wire[data-step="${step}"]`) ? own : null) } as unknown as SVGSVGElement;
+  };
+  const show = (el: unknown): string => { const c = el as { attrs: Map<string, string>; children: string[] }; return `${[...c.attrs.keys()].join(",")}|${c.children.join(",")}`; };
+  test("the copied wire group keeps its pill and carries no data-step, and a wire the picture holds no group of is drawn from its color", () => {
+    const found = wiresOf(fakeWire(["5"]), preview, show);
+    expect([...found.keys()]).toEqual([5]); // only the join of step 5; the others have no group in this picture
+    expect(found.get(5)).toBe("class|pill"); // the pill stays; data-step, id and role went with the strip
+    const none = wiresOf(fakeWire([]), preview, show);
+    expect(none.size).toBe(0);
+    const drawn = flat(marksOf(preview, new Map(), none));
+    expect(drawn.some((m) => m.attrs.class === "wire-again")).toBe(false);
+    const body = drawn.find((m) => m.attrs.class === "new-way")!;
+    expect([body.attrs.stroke, body.attrs["stroke-width"]]).toEqual([preview.joins[0].color, "2.2"]);
   });
   test("a ring of 5 stands only on an end Python says moved, and a jumper with no old way has a ring on both ends", () => {
     const rings = (joins: Preview["joins"]) => flat(marksOf({ words: "w", written: false, tag_size: 7.2, parts: [], joins })).filter((m) => m.attrs.class === "changed-end");
@@ -350,10 +370,12 @@ describe("a trail on a perfboard's back face (P1642): a teal new way and a grey 
     const gone = trail.filter((m) => m.attrs.class === "old-way")[0];
     expect([gone.attrs["stroke-width"], gone.attrs["stroke-linecap"]]).toEqual(["1.92", "butt"]);
   });
-  test("a jumper join and a join with no kind are drawn in the wire's color, and a bridge is a trail", () => {
+  test("a jumper join and a join with no kind are drawn in the wire's color (ink when it names none), and a bridge is a trail", () => {
     const way = { step: 1, tag: "moved", way_before: [[0, 0], [9.6, 0]] as [number, number][], way_after: [[0, 0], [9.6, 9.6]] as [number, number][] };
     const kinds = (kind?: string) => flat(marksOf({ words: "w", written: false, tag_size: 9, pitch: 9.6, parts: [], joins: [{ ...way, kind }] })).filter((m) => m.attrs.class === "new-way").map((m) => m.attrs.stroke);
-    expect([kinds("jumper"), kinds(undefined), kinds("bridge")]).toEqual([["#15181D"], ["#15181D"], ["#C7CDD3"]]);
+    expect([kinds("jumper"), kinds(undefined), kinds("bridge")]).toEqual([["#15181D"], ["#15181D"], ["#C7CDD3"]]); // no color: ink
+    const colored = (kind?: string) => flat(marksOf({ words: "w", written: false, tag_size: 9, pitch: 9.6, parts: [], joins: [{ ...way, kind, color: "#d0202a" }] })).filter((m) => m.attrs.class === "new-way").map((m) => m.attrs.stroke);
+    expect([colored("jumper"), colored(undefined), colored("bridge")]).toEqual([["#d0202a"], ["#d0202a"], ["#C7CDD3"]]); // a named color wins for a jumper; a trail keeps its solder
   });
   test("a kind that is no text is a SceneError, never guessed", () => {
     const bad = () => previewOf({ op: "edit-layout", data: { preview: { words: "w", written: false, tag_size: 9, parts: [], joins: [{ step: 1, tag: "t", kind: 5, way_before: null, way_after: null }] } } });

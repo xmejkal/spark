@@ -221,12 +221,21 @@ function measure(preview: Preview, svg: SVGSVGElement, parts: Map<string, SVGEle
   return out;
 }
 
-// The picture's own wire group of each changed join (`g.wire` with its `data-step`), as markup with no `data-step`, so no step reaches the copy.
-function wiresOf(svg: SVGSVGElement, preview: Preview): Map<number, string> {
+// A copy of an element of the picture that is no part, pin, step or picked thing to anything that looks for one (the picker, the veil), and no stop for the keys.
+// The one clone-and-strip of a held part's faint old place (`oldPlace`) and of a changed wire drawn again (`wiresOf`).
+export function strippedCopy(el: Element): SVGElement {
+  const copy = el.cloneNode(true) as SVGElement;
+  for (const name of ["data-part", "data-pin", "data-step", "role", "tabindex", "aria-label", "aria-checked", "id"]) copy.removeAttribute(name);
+  return copy;
+}
+
+// The picture's own wire group of each changed join (`g.wire` with its `data-step`, its pill too) as markup of a stripped copy, so no step reaches it; a join the
+// picture holds no group of has none, and its marks draw it from its color.
+export function wiresOf(svg: SVGSVGElement, preview: Preview, serialize: (el: Element) => string = (el) => new XMLSerializer().serializeToString(el)): Map<number, string> {
   const out = new Map<number, string>();
   for (const join of preview.joins) {
     const own = svg.querySelector(`g.wire[data-step="${join.step}"]`);
-    if (own) out.set(join.step, new XMLSerializer().serializeToString(own).replace(/ data-step="[^"]*"/g, ""));
+    if (own) out.set(join.step, serialize(strippedCopy(own)));
   }
   return out;
 }

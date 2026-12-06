@@ -25,5 +25,6 @@
  {"file": "screens/shells/viewer.css", "name": "P1697: the halo breathes in 1 s (preview_marks.test.ts)", "find": "animation: breathe  6s", "replace": "animation: breathe  1s"},
  {"file": "screens/src/preview_marks.ts", "name": "P1697: the wire is drawn again without the picture's group, so its pill is covered (preview_marks.test.ts)", "find": "if (wire !== undefined) {", "replace": "if (false) {"},
  {"file": "scripts/spark/layout/undo_redo.py", "name": "P1697: a written undo or redo gives the preview no colors (test_undo_layout_edit.TheSeenGuardTest)", "find": "kind.join_colors(after[0]) if view.svg else {})", "replace": "{})"},
- {"file": "scripts/spark/perfboard/perfboard_kind.py", "name": "P1697: a perfboard's jumper has no color (test_perfboard_kind.TheCrowdedBoardTest)", "find": "{join.step: COLORS[\"jumper\"] for join in plan.layout.joins if join.kind == JUMPER}", "replace": "{}"}
+ {"file": "scripts/spark/perfboard/perfboard_kind.py", "name": "P1697: a perfboard's jumper has no color (test_perfboard_kind.TheCrowdedBoardTest)", "find": "{join.step: COLORS[\"jumper\"] for join in plan.layout.joins if join.kind == JUMPER}", "replace": "{}"},
+ {"file": "screens/src/preview_marks.ts", "name": "P1697: the copied wire group keeps its data-step (preview_marks.test.ts)", "find": "[\"data-part\", \"data-pin\", \"data-step\", \"role\"", "replace": "[\"data-part\", \"data-pin\", \"role\""}
 ]
