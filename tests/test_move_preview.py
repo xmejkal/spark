@@ -14,11 +14,13 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from spark.breadboard.part_captions import Caption  # noqa: E402
 from spark.layout import layout_codes as words  # noqa: E402
+from spark.layout.label_placer import Box  # noqa: E402
 from spark.layout.edit_layout import EditLayout, also_moved  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardSurfaceKind  # noqa: E402
-from spark.layout.move_preview import MovePreview, box_of, followers, lifted, pitch_of  # noqa: E402
+from spark.layout.move_preview import MovePreview, PreviewTags, box_of, followers, lifted, pitch_of  # noqa: E402
 from test_edit_layout import MOVE, copied, run_cli  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
 
@@ -412,6 +414,45 @@ class TheStoryTest(unittest.TestCase):
 
     def test_the_answer_is_json_the_cli_prints(self):
         json.dumps(self.preview)
+
+
+class TheTagTest(unittest.TestCase):
+    """P1591 (the tags half): each word tag of the preview has a place of its own, `tag_at`, that meets no part box and no other tag, and lies in the view;
+    the font size is Python's, once, as `tag_size`."""
+
+    @staticmethod
+    def boxes(preview):
+        """The BodyBox of each tag of `preview`, with its size and its words' width as MovePreview measures them."""
+        size = preview["tag_size"]
+        return [Caption(one["tag"], True, one["tag_at"][0], one["tag_at"][1], size, PreviewTags.width(one["tag"])).box()
+                for one in preview["parts"] + preview["joins"] if "tag_at" in one]
+
+    def check(self, preview, scene_after):
+        boxes = self.boxes(preview)
+        self.assertEqual(len(boxes), len(preview["parts"]) + len([one for one in preview["joins"] if one["way_after"]]))
+        for index, box in enumerate(boxes):
+            for other in boxes[:index]:
+                self.assertFalse(box.meets(other, 0), (box, other))
+            for part in scene_after["parts"]:
+                x, y, width, height = box_of(scene_after, [pin["hole"] for pin in part["pins"]])
+                self.assertFalse(box.meets(Box(x, y, x + width, y + height), 0), (part["id"], box))
+            left, top, width, height = scene_after["view_box"]
+            self.assertTrue(left <= box.left and top <= box.top and box.right <= left + width and box.bottom <= top + height, (box, scene_after["view_box"]))
+
+    def test_the_golden_move_has_no_two_tags_that_meet_and_none_over_a_part(self):
+        project = copied()
+        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg"] + MOVE)
+        preview = envelope["data"]["preview"]
+        self.assertEqual(preview["tag_size"], PreviewTags.SIZE)
+        self.check(preview, envelope["data"]["scene"])
+
+    def test_a_tag_that_would_cover_another_goes_somewhere_else(self):
+        before = scene({"h1": [10, 10], "g1": [50, 10]}, [part("A", "h1"), part("B", "g1")])
+        after = dict(scene({"h2": [10, 10], "g2": [14, 10]}, [part("A", "h2"), part("B", "g2")], svg="<svg/>"), view_box=[0, 0, 200, 100])
+        changed = {"parts": [{"id": "A", "before": ["h1"], "after": ["h2"]}, {"id": "B", "before": ["g1"], "after": ["g2"]}], "joins": []}
+        out = MovePreview(EDIT, False).of(dict(before, svg="<svg/>"), after, changed, ({}, {}))
+        self.assertNotEqual(out["parts"][0]["tag_at"], out["parts"][1]["tag_at"])
+        self.check(out, after)
 
 
 if __name__ == "__main__":

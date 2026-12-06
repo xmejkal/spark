@@ -5,21 +5,12 @@ record (`PartCaption`, `Caption`), and its line of the note under the picture (`
 `svg_diagram` draws them; nothing here draws.
 """
 
-import collections
-
-from spark.breadboard.spacing import BodyBox
-from spark.layout.label_placer import LabelPlacer
+from spark.layout.label_placer import Label, LabelPlacer
 
 
-class Caption(collections.namedtuple("Caption", "words named x y size width")):
-    """Value: one part's caption (P953): its words, `named` when they are the record's name (else an id, drawn muted),
-    the start of its baseline (x, y), its font size and its width in px, as the view's label measure gives them (P969)."""
-
-    #: The reach of the letters above and below the baseline, each times the size.
-    ASCENT, DESCENT = 0.75, 0.25
-
-    def box(self):
-        return BodyBox(self.x, self.y - self.ASCENT * self.size, self.x + self.width, self.y + self.DESCENT * self.size)
+#: Value: one part's caption (P953), a `Label` (its words, `named` when they are the record's name, the start of its baseline, its font size and its width in px, as the
+#: view's label measure gives them, P969).
+Caption = Label
 
 
 class PartCaption:
