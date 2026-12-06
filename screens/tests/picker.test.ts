@@ -309,3 +309,37 @@ describe("what Claude is told (P1483)", () => {
     expect(sink.told).toEqual(["Picked: " + words("LedRed5mm"), ""]);
   });
 });
+
+// P1665: a part's label stands outside its group (text.label, rect.label with data-part), so it stays upright; a click or a key on it picks the part.
+describe("a part's label (P1665)", () => {
+  const label = (id: string, focused: { on: FakeEl | null }) => {
+    const el = new FakeEl({ part: id }, focused);
+    el.closest = (selector: string) => (selector === ".label[data-part]" ? el : null);
+    return el;
+  };
+  test("a click on a label picks its part, as a click on the part does", () => {
+    const t = setup();
+    t.click(label("LedRed5mm", t.focused));
+    expect(t.picker.pick.picked).toBe("LedRed5mm");
+    expect(t.els.get("LedRed5mm")!.ringState).toBe("picked");
+    expect(t.focused.on).toBe(t.els.get("LedRed5mm"));
+    expect(t.told).toEqual([words("LedRed5mm")]);
+  });
+  test("Space and Enter on a label pick its part", () => {
+    for (const k of [" ", "Enter"]) {
+      const t = setup();
+      const e = t.key(label("R1", t.focused), k);
+      expect([t.picker.pick.picked, e.prevented, t.told]).toEqual(["R1", true, [words("R1")]]);
+    }
+  });
+  test("a label is no radio and no tab stop: the part's body is the one", () => {
+    const t = setup();
+    expect(label("R1", t.focused).attrs.role).toBeUndefined();
+    expect(t.els.get("R1")!.attrs.role).toBe("radio");
+  });
+  test("the pointer over a label rings its part thinly", () => {
+    const t = setup();
+    t.hover(label("R1", t.focused));
+    expect(t.els.get("R1")!.ringState).toBe("hover");
+  });
+});

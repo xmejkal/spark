@@ -54,3 +54,11 @@ test("a held part's caption leaves no copy at the old place", () => {
   const caption = { getAttribute: (name: string) => (name === "class" ? "caption" : null) } as unknown as Element;
   expect(oldPlace(caption)).toBeNull();
 });
+
+// P1665: a held part's label moves with it (it is one of the part's elements) and, like the caption, leaves no copy at the old place; its leader neither.
+test("a held part's label and leader leave no copy at the old place", () => {
+  for (const cls of ["label", "leader"]) {
+    const el = { getAttribute: (name: string) => (name === "class" ? cls : null) } as unknown as Element;
+    expect(oldPlace(el)).toBeNull();
+  }
+});
