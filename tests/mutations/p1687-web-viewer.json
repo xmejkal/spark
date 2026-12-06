@@ -1,0 +1,134 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1687: another folder is not refused (test_mcp_server.WebRunPolicyTest.test_another_folder_is_refused_and_so_is_the_project_s_parent)",
+  "find": "if dest == REQUIRED_PATHS[0] and path != self.project:",
+  "replace": "if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1687: a path outside the project is not refused (test_mcp_server.WebRunPolicyTest.test_any_path_outside_the_project_is_refused)",
+  "find": "            if not path.is_relative_to(self.project):",
+  "replace": "            if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1687: the path is compared unresolved (test_mcp_server.WebRunPolicyTest.test_any_path_outside_the_project_is_refused)",
+  "find": "            path = Path(value).resolve()",
+  "replace": "            path = Path(value)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1687: an empty project is not filled in (test_mcp_server.WebRunPolicyTest.test_an_empty_or_missing_project_is_the_start_s_project)",
+  "find": "given.get(REQUIRED_PATHS[0]) in (None, \"\"):",
+  "replace": "given.get(REQUIRED_PATHS[0]) is None:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1687: the web policy serves every Operation (test_mcp_server.WebRunPolicyTest.test_a_tool_outside_the_app_s_list_is_refused_as_not_served)",
+  "find": "        return op in self.ops",
+  "replace": "        return True"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1687: the project is listed in the web schema (test_mcp_server.WebRunPolicyTest.test_only_the_app_s_tools_are_listed_and_no_schema_names_the_project)",
+  "find": "        return super().hidden(operation) | {REQUIRED_PATHS[0]}",
+  "replace": "        return super().hidden(operation)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1687: required lists a hidden project (test_mcp_server.WebRunPolicyTest.test_only_the_app_s_tools_are_listed_and_no_schema_names_the_project)",
+  "find": "held = [dest for dest in cls.required_of(operation) if dest not in hidden]",
+  "replace": "held = cls.required_of(operation)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1687: the runner ignores what the policy serves (test_mcp_server.WebRunPolicyTest.test_only_the_app_s_tools_are_listed_and_no_schema_names_the_project)",
+  "find": "for op in (PREVIEWED if preview else ALLOW) if rules.serves(op)}",
+  "replace": "for op in (PREVIEWED if preview else ALLOW)}"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1687: --web serves every write of ALLOW (test_mcp_server.WebRunPolicyTest.test_a_tool_outside_the_app_s_list_is_refused_as_not_served)",
+  "find": "WEB_OPS = tuple(op for op in ALLOW if op in APP_FOR or op in APP_WRITES)",
+  "replace": "WEB_OPS = ALLOW"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1687: result_of drops the host's policy (test_mcp_server.WebRunPolicyTest.test_an_empty_or_missing_project_is_the_start_s_project)",
+  "find": "    served, op = _served(name, make_policy)",
+  "replace": "    served, op = _served(name, McpRunPolicy)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/authenticator.py",
+  "name": "P1687: an open path passes any method (test_mcp_bearer.AuthMiddlewareTest.test_an_open_path_passes_a_get_with_no_token_and_only_that_exact_path_and_method)",
+  "find": "scope.get(\"method\") == \"GET\" and ",
+  "replace": ""
+ },
+ {
+  "file": "servers/mcp/spark_mcp/authenticator.py",
+  "name": "P1687: an open path is a prefix (test_mcp_bearer.AuthMiddlewareTest.test_an_open_path_passes_a_get_with_no_token_and_only_that_exact_path_and_method)",
+  "find": "scope[\"path\"] in self.open_paths",
+  "replace": "scope[\"path\"].startswith(self.open_paths)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/http_settings.py",
+  "name": "P1687: the page's Origin is any loopback port (test_mcp_server.HttpTransportSettingsTest.test_a_web_start_lets_in_its_own_port_only_and_its_url_carries_the_token_in_the_fragment)",
+  "find": "return [\"%s:%d\" % (name, self.port) for name in",
+  "replace": "return [\"%s:*\" % name for name in"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/http_settings.py",
+  "name": "P1687: the token goes in the query, which a server logs (test_mcp_server.HttpTransportSettingsTest.test_a_web_start_lets_in_its_own_port_only_and_its_url_carries_the_token_in_the_fragment)",
+  "find": "return \"http://%s:%d/#%s\" % (host, self.port, token)",
+  "replace": "return \"http://%s:%d/?token=%s\" % (host, self.port, token)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/__main__.py",
+  "name": "P1687: --web takes --allow-host (test_mcp_server.WebRoundTripTest.test_web_refuses_allow_host_a_missing_project_and_a_folder_with_no_requirements)",
+  "find": "    if arguments.allowed_hosts:\n        return \"--web serves no tunnel",
+  "replace": "    if False:\n        return \"--web serves no tunnel"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/__main__.py",
+  "name": "P1687: --web serves the Keychain or variable token (test_mcp_server.WebRoundTripTest.test_the_token_is_a_new_one_of_this_start_and_never_the_variable_s)",
+  "find": "    token = secrets.token_urlsafe(32)\n",
+  "replace": "    token = os.environ.get(\"SPARK_MCP_TOKEN\") or secrets.token_urlsafe(32)\n"
+ },
+ {
+  "file": "screens/src/web_bridge.ts",
+  "name": "P1687: WebBridge sends the MCP Apps version header (screens/tests/web_bridge.test.ts, no MCP-Protocol-Version)",
+  "find": "headers: { \"Content-Type\": \"application/json\", Accept: ACCEPT, Authorization: \"Bearer \" + this.token },",
+  "replace": "headers: { \"Content-Type\": \"application/json\", Accept: ACCEPT, Authorization: \"Bearer \" + this.token, \"MCP-Protocol-Version\": \"2026-01-26\" },"
+ },
+ {
+  "file": "screens/src/web_bridge.ts",
+  "name": "P1687: the fragment stays in the address (screens/tests/web_bridge.test.ts, connect keeps the token)",
+  "find": "      this.win.history.replaceState(null, \"\", this.win.location.pathname + this.win.location.search);\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/web_bridge.ts",
+  "name": "P1687: the token is not kept for a reload (screens/tests/web_bridge.test.ts, a reload reads session storage)",
+  "find": "      this.win.sessionStorage.setItem(TOKEN_KEY, fromAddress);\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/web_bridge.ts",
+  "name": "P1687: the page sends no empty project (screens/tests/web_bridge.test.ts, connect opens show-layout)",
+  "find": "surface ? { project: \"\", surface } : { project: \"\" }",
+  "replace": "surface ? { surface } : {}"
+ },
+ {
+  "file": "screens/src/web_bridge.ts",
+  "name": "P1687: an HTTP refusal is an answer (screens/tests/web_bridge.test.ts, refusals)",
+  "find": "      if (!answer.ok) throw new Error(",
+  "replace": "      if (false) throw new Error("
+ },
+ {
+  "file": "screens/src/host_bridge.ts",
+  "name": "P1687: chooseBridge gives every window the McpAppBridge (screens/tests/web_bridge.test.ts, chooseBridge)",
+  "find": "return (win.parent as unknown) === win ? new WebBridge(win) : new McpAppBridge(win);",
+  "replace": "return new McpAppBridge(win);"
+ }
+]

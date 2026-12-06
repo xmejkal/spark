@@ -1588,10 +1588,11 @@ class WebRunPolicyTest(ScratchStore):
         rules = calls.policy(make_policy=self.web)
         inside = rules.why_not(build, {"project": str(self.project), "keep": str(self.project / "boards" / "kept")}, build.effects, False)
         self.assertTrue(inside is None or "outside the project" not in inside.sentence)
-        outside_path = str(Path(self.store.name) / "elsewhere")
-        refusal = rules.why_not(build, {"project": str(self.project), "keep": outside_path}, build.effects, False)
-        self.assertIsNotNone(refusal)
-        self.assertIn("`keep` lies outside the project", refusal.sentence)
+        for outside_path in (str(Path(self.store.name) / "elsewhere"), str(self.project / "boards" / ".." / ".." / "elsewhere")):
+            with self.subTest(keep=outside_path):
+                refusal = rules.why_not(build, {"project": str(self.project), "keep": outside_path}, build.effects, False)
+                self.assertIsNotNone(refusal)
+                self.assertIn("`keep` lies outside the project", refusal.sentence)
 
     def test_keep_and_undo_through_the_web_policy_write_and_step_back(self):
         move = {"project": "", "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
