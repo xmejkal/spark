@@ -22,7 +22,6 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -38,7 +37,7 @@ from spark import operation_catalogue  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from spark.core import outcomes, outside  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.core.operation import DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
@@ -854,10 +853,14 @@ class TheFirmwareOverMcpTest(ScratchStore):
         self.tools = {tool["name"]: tool for tool in calls.listed()}
 
     def refused(self, given):
-        """(structured, is_error) of a run-scenario call, with every program start of the core counted."""
-        with mock.patch("spark.core.outside.subprocess.run") as started:
+        """(structured, is_error) of a run-scenario call, with each program that the core would start counted instead of run."""
+        started, original = [], outside.subprocess.run
+        outside.subprocess.run = lambda command, **options: started.append(command)
+        try:
             _, structured, is_error = calls.result_of("run-scenario", given)
-        started.assert_not_called()
+        finally:
+            outside.subprocess.run = original
+        self.assertEqual(started, [])
         return structured, is_error
 
     def test_check_firmware_is_listed_as_a_write_for_the_model_and_run_scenario_with_the_hints_of_its_dry_run(self):

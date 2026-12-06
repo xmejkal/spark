@@ -12,5 +12,5 @@ spark-main, 2026-12-06). This file holds the acted, raised and rejected findings
 | 5 | the scenario must resolve inside the project | plan check | acted | `RunScenario.inside`, in `step_refusal` |
 | 6 | check-firmware's children run with spark's secrets in their environment | plan check | acted | `IsolatedPython` passes an environment without `SECRET_NAME` variables. Raised: the project's own tests are the project's Python, guarded only by Desktop's ask: a card |
 | 7 | `openWorldHint` of a Wokwi run | plan | raised | a card for declaring that a run reaches the internet (not served over MCP here) |
-| 8 | the plan's row on `scenario_run.py:280` (the token test) | plan | dropped because | the token is no gate over MCP now, and the area's own token test is not this PR's |
+| 8 | the plan's row on `scenario_run.py:280` (the token test) | plan | rejected | dropped because the token is no gate over MCP now, and the area's own token test is not this PR's |
 | 9 | the PO's word on whether a chat may ever start a paid run | spark-main | raised | the PR body asks him |
