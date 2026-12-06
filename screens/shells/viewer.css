@@ -64,6 +64,26 @@ nav button:hover { background: #F6F5F1; }
 nav button:active { background: #ECEAE4; }
 nav button:disabled { border: 1px dashed #C9C3B6; background: #F6F5F1; color: #9AA0A8; cursor: default; }
 nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
+/* The journey (P1688): every served tool's screen in a browser. Until a board is drawn, the board's parts stay hidden. */
+body[data-view="journey"] > :not(#journey):not(script) { display: none; }
+#journey[hidden] { display: none; }
+#journey { margin: 0 0 16px; min-width: 0; overflow-wrap: anywhere; }
+#journey input[type="text"], #journey input[type="number"], #journey textarea, #journey select:not(#tool) { width: 100%; box-sizing: border-box; }
+#journey .outcome { font: 600 15px system-ui, sans-serif; color: #0F766E; padding: 8px 12px; border: 1px solid #0F766E; border-radius: 8px; }
+#journey .outcome.problems, #journey .outcome.could-not-run { color: #B00020; border-color: #B00020; }
+#journey .toolbar { display: flex; gap: 8px; align-items: center; }
+#journey h2 { font-size: 17px; margin: 12px 0 4px; }
+#journey .description { color: #5B6270; margin: 0 0 10px; }
+#journey .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
+#journey textarea { font: 13px ui-monospace, monospace; }
+#journey button { min-height: 36px; padding: 0 12px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#journey button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+#journey .keep, #journey .yes-card button:first-of-type { border-color: #0F766E; color: #0F766E; }
+#journey .refusal { color: #B00020; }
+#journey .yes-card { padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }
+#journey .steps li { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+#journey .data dd { margin: 0 0 8px; white-space: pre-wrap; font: 12px ui-monospace, monospace; max-height: 16em; overflow: auto; }
+#journey .data dt { font-weight: 600; }
 
 /* The move preview's slow hints (P1697). The marks carry only classes, as spark's SVG vocabulary refuses style and animate; an animation multiplies
    the mark's own opacity (a stroke-opacity, a fill-opacity or an inner group's), and with reduced motion every mark stands at its own steady value. */

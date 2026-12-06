@@ -52,7 +52,7 @@ export interface PartMark {
   turned: boolean;
   before_box: Box | null;
   after_box: Box | null;
-  arrow?: [[number, number], [number, number]] | null; // from the old box's bottom middle to the new box's top middle, null under 8 units (P1697): Python's, the App only draws it
+  arrow?: [[number, number], [number, number]] | null; // from the old holes box's centre to the new one's, null under 8 units (P1697): Python's, the App only draws it
   ghost: string | null;
 }
 export interface JoinMark {

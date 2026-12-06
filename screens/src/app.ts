@@ -11,6 +11,7 @@ import { chooseBridge } from "./host_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { SceneRevalidator } from "./revalidator";
 import { open, refuse } from "./screen";
+import { HOME_TOOL, paintScreen, setView, ToolScreen } from "./tool_screen";
 
 // The envelope's findings, in its own order, are what an error shows (AppDrawer, app_draw.ts). The sentences there and below are fallbacks
 // only, for a frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
@@ -57,7 +58,30 @@ document.getElementById("kept")?.addEventListener("click", () => void drawer.swi
 document.getElementById("undo")?.addEventListener("click", () => void drawer.historyStep("undo")); // no Command Z: a keystroke is no press on a button
 document.getElementById("redo")?.addEventListener("click", () => void drawer.historyStep("redo"));
 revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
-bridge.connect().catch((e: Error) => {
+// The journey (P1688): a browser's page with no `?surface` opens on show-flow, every served tool a screen drawn from the server's own
+// list. Its runner runs only what that list holds; a tool an App draws hands its answer to the drawer, under the journey.
+async function openJourney(said: unknown): Promise<void> {
+  const root = document.getElementById("journey");
+  if (!root || !bridge.listTools || (said as { board?: boolean } | null)?.board !== false) return;
+  const tools = await bridge.listTools();
+  const screen: ToolScreen = new ToolScreen({
+    runner: new McpHostRunner(bridge, tools.map((tool) => tool.name)),
+    tools,
+    render: (state) => paintScreen(document, root, state, screen, tools),
+    clear: () => setView(document.body as unknown as Parameters<typeof setView>[0], "journey"),
+    draw: (result) => {
+      setView(document.body as unknown as Parameters<typeof setView>[0], "board");
+      const args = { project: "" }; // the server fills in its one project
+      revalidator.use(args);
+      drawer.use(args);
+      drawer.draw(result);
+    },
+    refused: root.dataset.refused ?? "",
+  });
+  root.hidden = false;
+  screen.open(HOME_TOOL);
+}
+bridge.connect().then(openJourney).catch((e: Error) => {
   refuse(document, "Not connected: " + e.message);
   if (!sized) {
     sized = true;

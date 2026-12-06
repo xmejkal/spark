@@ -40,6 +40,8 @@ from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes, outside  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
+from spark.core.renderers import script_of  # noqa: E402
+from spark.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
 from spark.records import store  # noqa: E402
 from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
@@ -348,6 +350,15 @@ class SparkSideTest(ScratchStore):
         held = re.search(r"APP_RUNS\s*=\s*\[([^\]]*)\]", source)
         self.assertIsNotNone(held)
         self.assertEqual(sorted(re.findall(r'"([^"]+)"', held.group(1))), sorted(["edit-layout-preview", "show-layout", *calls.APP_WRITES]))
+
+    def test_the_journey_s_preview_suffix_is_the_server_s(self):
+        """P1688: screens/src/tool_screen.ts finds a write's preview by PREVIEW_SUFFIX, the one constant it repeats."""
+        source = (ROOT / "screens" / "src" / "tool_screen.ts").read_text()
+        self.assertEqual(re.findall(r'PREVIEW_SUFFIX = "([^"]*)"', source), [calls.PREVIEW_SUFFIX])
+        view = (ROOT / "screens" / "src" / "envelope_view.ts").read_text()  # P1688 fix pass: the mask's word and the two `_meta` keys
+        self.assertEqual(re.findall(r'PROJECT_PLACEHOLDER = "([^"]*)"', view), [PROJECT_PLACEHOLDER])
+        card = (ROOT / "screens" / "src" / "yes_card.ts").read_text()
+        self.assertEqual(re.findall(r'(?:EFFECTS|PROJECT)_META = "([^"]*)"', card), [policy.EFFECTS_META, policy.PROJECT_META])
 
     def test_a_write_with_a_seen_that_is_not_the_fingerprint_now_keeps_nothing(self):
         project = Path(tempfile.mkdtemp()) / "button-light-xiao"
@@ -1014,7 +1025,7 @@ class TheThreeWritesTest(ScratchStore):
                 self.assertEqual(tools[op]["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
                 self.assertEqual(tools[op]["_meta"], {"ui": {"visibility": ["model"]}})
                 self.assertNotIn(op, calls.APP_WRITES)
-                self.assertNotIn(op + calls.PREVIEW_SUFFIX, [tool["name"] for tool in tools.values()])
+                self.assertEqual(tools[op + calls.PREVIEW_SUFFIX]["annotations"]["readOnlyHint"], True)  # P1688: each has its preview, a read
 
     def test_needs_set_takes_its_items_as_an_object_and_a_dry_run_writes_nothing_where_a_run_writes_the_needs(self):
         given = {"project_and_items": [str(self.project), [self.NEED]], "dry_run": True}
@@ -1047,6 +1058,16 @@ class TheThreeWritesTest(ScratchStore):
         self.assertFalse(is_error)  # a `~/p` left as it is would be refused as no absolute path
         self.assertEqual(structured["unchecked"], [])
         self.assertEqual(set(tree_of(self.project)) - {".spark/needs.json"}, set())  # a dry run writes nothing more
+
+    def test_each_new_preview_runs_on_stdio_with_no_svg_and_writes_nothing_P1688(self):
+        """Plan check finding 3: a preview policy set `svg` on every PREVIEWED Operation, which `needs-set` and the others refuse."""
+        for name, given in (("needs-set-preview", {"project_and_items": [str(self.project), [self.NEED]]}),
+                            ("pick-preview", {"project_and_picks": [str(self.project), "soil=nothing-of-that-name"]}),
+                            ("requirements-preview", {"project": str(self.project)})):
+            with self.subTest(name=name):
+                _, structured, _ = calls.result_of(name, given)
+                self.assertNotIn("bad_argument", [item.get("code") for item in structured["unchecked"]], structured["unchecked"])
+                self.assertEqual(tree_of(self.project), {})
 
     def test_a_dry_run_of_requirements_writes_nothing(self):
         calls.result_of("needs-set", {"project_and_items": [str(self.project), [self.NEED]]})
@@ -1583,8 +1604,13 @@ class RoundTripTest(ScratchStore):
         self.assertTrue(self.client.frames and all(frame.get("jsonrpc") == "2.0" for frame in self.client.frames))
 
 
-#: The tools that `--web` serves in slice 1 (P1687): the App's own, APP_FOR and APP_WRITES, in ALLOW's order.
-WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "undo-layout-edit", "redo-layout-edit"]
+#: The tools that `--web` serves (P1688): every tool of ALLOW but deploy, which waits for its own screen (slice 6), in ALLOW's order with each
+#: preview after its own.
+WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit",
+             "show-flow", "needs", "match", "offer", "tally", "requirements", "requirements-preview", "pick", "pick-preview",
+             "needs-set", "needs-set-preview", "build-board", "check-firmware", "run-scenario", "init-project", "flash-image", "look"]
+#: The places of the project that a `--web` page never names (P1688): the server fills each.
+PROJECT_PLACES = ("project", "keep", "requirements")
 
 
 class WebRunPolicyTest(ScratchStore):
@@ -1597,14 +1623,87 @@ class WebRunPolicyTest(ScratchStore):
         shutil.copytree(GOLDEN, self.project)
         self.web = calls.web_policy(str(self.project))
 
-    def test_only_the_app_s_tools_are_listed_and_no_schema_names_the_project(self):
+    def test_every_tool_but_deploy_is_listed_and_no_schema_names_a_project_place(self):
         tools = calls.listed(self.web)
         self.assertEqual([tool["name"] for tool in tools], WEB_TOOLS)
         for tool in tools:
             with self.subTest(tool=tool["name"]):
-                self.assertNotIn("project", tool["inputSchema"]["properties"])
-                self.assertNotIn("project", tool["inputSchema"]["required"])
+                for place in PROJECT_PLACES:
+                    self.assertNotIn(place, tool["inputSchema"]["properties"])
+                    self.assertNotIn(place, tool["inputSchema"]["required"])
         self.assertIn("project", calls.listed()[0]["inputSchema"]["required"])  # stdio still asks Claude for it
+
+    def test_a_list_s_token_0_is_not_listed_and_the_list_stays_required(self):
+        tools = {tool["name"]: tool["inputSchema"] for tool in calls.listed(self.web)}
+        pick, needs_set = tools["pick"]["properties"]["project_and_picks"], tools["needs-set"]["properties"]["project_and_items"]
+        self.assertEqual((pick["metavar"], pick["nargs"]), (["NEED=ID"], "+"))
+        self.assertEqual((needs_set["metavar"], needs_set["nargs"], needs_set["prefixItems"]), (["FILE"], 1, [{"type": ["object", "array"]}]))
+        self.assertNotIn("absolute path", needs_set["description"])
+        self.assertIn("project_and_picks", tools["pick"]["required"])
+        self.assertIn("project_and_items", tools["needs-set"]["required"])
+        stdio = {tool["name"]: tool["inputSchema"] for tool in calls.listed()}
+        self.assertEqual(list(stdio["pick"]["properties"]["project_and_picks"]["metavar"]), ["PROJECT", "NEED=ID"])  # stdio keeps it
+
+    def test_the_server_fills_every_project_place(self):
+        rules = calls.policy(make_policy=self.web)
+        project = str(self.project.resolve())
+        pick = rules.values_for(operation_catalogue.CATALOGUE["pick"], {"project_and_picks": ["light=x"]})
+        self.assertEqual(pick["project_and_picks"], [project, "light=x"])
+        build = rules.values_for(operation_catalogue.CATALOGUE["build-board"], {})
+        self.assertEqual((build["keep"], build["requirements"]), (project, str(Path(project) / "requirements.json")))
+        self.assertEqual(rules.values_for(operation_catalogue.CATALOGUE["show-flow"], {})["project"], project)
+
+    def test_each_web_tool_says_its_effects_and_the_project_s_name(self):
+        """P1688 fix pass, items 11 and 13: the yes card names what a write does and where, from the core's effect facts."""
+        tools = {tool["name"]: tool for tool in calls.listed(self.web)}
+        self.assertEqual(tools["build-board"]["_meta"][policy.EFFECTS_META], ["reads", "runs", "writes"])
+        self.assertEqual(tools["needs-set-preview"]["_meta"][policy.EFFECTS_META], ["reads"])
+        self.assertEqual({tool["_meta"][policy.PROJECT_META] for tool in tools.values()}, {"p"})
+        self.assertNotIn(policy.EFFECTS_META, json.dumps(calls.listed()))  # stdio lists no such key
+
+    def test_a_next_step_carries_the_line_a_person_pastes_or_none(self):
+        """P1688 fix pass, item 2: `renderers.copy_line`'s text, so the page builds no line of its own."""
+        home = Path(self.store.name) / "home"
+        scripts = home / "scripts"
+        scripts.mkdir(parents=True)
+        (scripts / script_of("build-board")).write_text("")
+        project = home / "p"
+        shutil.copytree(GOLDEN, project)
+        rules = calls.policy(make_policy=calls.web_policy(str(project)))
+        step = {"op": "build-board", "argv": [str(project / "requirements.json"), "--keep", str(project)], "why": "Build the board",
+                "effects": ["reads", "runs", "writes"], "needs_yes": False, "env": None}
+        masked = dict(step, argv=["<project>/requirements.json", "--keep", "<project>"])
+        envelope = rules.with_step_lines({"next": [step, masked, dict(step, env={"X": "1"})]}, home, scripts)
+        lines = [one["line"] for one in envelope["next"]]
+        self.assertEqual(lines[1:], [None, None])  # a masked argv or an env is no line to paste
+        self.assertEqual(lines[0], '"$HOME"/scripts/%s "$HOME"/p/requirements.json --keep "$HOME"/p' % script_of("build-board"))
+
+    def test_a_subfolder_in_any_project_place_is_refused(self):
+        """Decision 5: every project token and `keep` equal the project after resolve, and `requirements` its requirements.json."""
+        rules = calls.policy(make_policy=self.web)
+        sub = str(self.project / "firmware")
+        for op, given in (("show-flow", {"project": sub}),
+                          ("build-board", {"keep": sub, "requirements": str(Path(sub) / "requirements.json")}),
+                          ("build-board", {"keep": str(self.project), "requirements": str(self.project / "firmware" / "requirements.json")}),
+                          ("pick", {"project_and_picks": [sub, "light=x"], "dry_run": True}),
+                          ("needs-set", {"project_and_items": [sub, []]})):
+            with self.subTest(op=op, given=given):
+                operation = operation_catalogue.CATALOGUE[op]()
+                refusal = rules.why_not(operation, given, operation.effects, False)
+                self.assertIsNotNone(refusal)
+                if given.get("keep") != str(self.project):  # a wrong `requirements` alone meets build-board's own step refusal first
+                    self.assertIn("names another folder", refusal.sentence)
+
+    def test_a_subfolder_sent_by_the_page_never_reaches_a_write(self):
+        sub = self.project / "firmware"
+        sub.mkdir()
+        for name, given in (("needs-set", {"project_and_items": [str(sub), [{"id": "soil", "does": "sense", "what": "soil-moisture"}]]}),
+                            ("build-board", {"keep": str(sub)}), ("requirements", {"project": str(sub)})):
+            with self.subTest(name=name):
+                _, structured, is_error = calls.result_of(name, given, self.web)
+                self.assertTrue(is_error)
+                self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+        self.assertEqual(list(sub.iterdir()), [])
 
     def test_an_empty_or_missing_project_is_the_start_s_project(self):
         for given in ({"project": ""}, {}):
@@ -1627,17 +1726,16 @@ class WebRunPolicyTest(ScratchStore):
         _, _, is_error = calls.result_of("show-layout", {"project": str(self.project / "boards" / "..")}, self.web)
         self.assertFalse(is_error)
 
-    def test_a_tool_outside_the_app_s_list_is_refused_as_not_served(self):
-        for name in ("needs", "build-board", "make-picture", "show-flow"):
-            with self.subTest(name=name):
-                _, structured, is_error = calls.result_of(name, {"project": ""}, self.web)
-                self.assertTrue(is_error)
-                self.assertEqual(structured["unchecked"][0]["code"], "not_served")
+    def test_deploy_is_refused_as_not_served(self):
+        """Decision 2: deploy waits for its own screen (slice 6), so `--web` does not serve it."""
+        _, structured, is_error = calls.result_of("deploy", {"project": ""}, self.web)
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "not_served")
 
     def test_any_path_outside_the_project_is_refused(self):
         build = operation_catalogue.CATALOGUE["build-board"]()
         rules = calls.policy(make_policy=self.web)
-        kept = self.project / "boards" / "kept"
+        kept = self.project
         inside = rules.why_not(build, {"project": str(self.project), "keep": str(kept), "requirements": str(kept / "requirements.json")}, build.effects, False)
         self.assertTrue(inside is None or "outside the project" not in inside.sentence)
         for outside_path in (str(Path(self.store.name) / "elsewhere"), str(self.project / "boards" / ".." / ".." / "elsewhere")):
@@ -1717,6 +1815,9 @@ class WebRoundTripTest(unittest.TestCase):
         cls.store = tempfile.TemporaryDirectory()
         cls.project = Path(cls.store.name) / "p"
         shutil.copytree(GOLDEN, cls.project)
+        (cls.project / "firmware").mkdir()  # P1688: a two-file firmware/, so check-firmware checks something (plan check finding 5)
+        (cls.project / "firmware" / "main.py").write_text("import util\n")
+        (cls.project / "firmware" / "util.py").write_text("ANSWER = 42\n")
         (Path(cls.store.name) / "projects.json").write_text(json.dumps({"p": str(cls.project.resolve())}))  # decision 15: a listed project
         cls.port = free_port()
         cls.variable_token = secrets.token_urlsafe(32)  # a Keychain or variable token is never the page's
@@ -1782,7 +1883,32 @@ class WebRoundTripTest(unittest.TestCase):
         undone = client.call("undo-layout-edit", {"project": ""})
         self.assertEqual((undone["structuredContent"]["data"]["written"], undone["structuredContent"]["data"]["history"]["redo"]), (True, 1))
         self.assertTrue(client.call("show-layout", {"project": str(GOLDEN)})["isError"])
-        self.assertEqual(client.call("needs", {"project": ""})["structuredContent"]["unchecked"][0]["code"], "not_served")
+        self.assertEqual(client.call("deploy", {})["structuredContent"]["unchecked"][0]["code"], "not_served")
+
+    def test_show_flow_answers_the_start_s_project_with_no_values(self):
+        shown = self.client().call("show-flow", {})
+        self.assertTrue(all("line" in step for step in shown["structuredContent"]["next"]))  # P1688 fix pass: the page's copy line
+        self.assertEqual((shown["isError"], shown["structuredContent"]["op"], shown["structuredContent"]["data"]["name"]), (False, "show-flow", "p"))
+
+    def test_needs_set_s_preview_writes_nothing_and_keep_with_the_same_values_writes(self):
+        client = self.client()
+        values = {"project_and_items": [[{"id": "light", "does": "indicate", "what": "light"}]]}
+        needs = self.project / ".spark" / "needs.json"
+        before = needs.read_bytes() if needs.exists() else None
+        shown = client.call("needs-set-preview", values)
+        self.assertEqual((shown["isError"], shown["structuredContent"]["data"]["written"]), (False, False))
+        self.assertEqual(needs.read_bytes() if needs.exists() else None, before)
+        kept = client.call("needs-set", values)
+        self.assertEqual((kept["isError"], kept["structuredContent"]["data"]["written"]), (False, True))
+        self.assertIn(b'"light"', needs.read_bytes())
+
+    def test_a_subfolder_as_the_project_is_refused_through_the_page(self):
+        refused = self.client().call("check-firmware", {"project": str(self.project / "firmware")})
+        self.assertEqual((refused["isError"], refused["structuredContent"]["unchecked"][0]["code"]), (True, "bad_argument"))
+
+    def test_check_firmware_on_its_yes_checks_the_project_s_firmware(self):
+        checked = self.client().call("check-firmware", {})["structuredContent"]
+        self.assertEqual((checked["op"], checked["status"] in ("ok", "problems")), ("check-firmware", True), checked.get("unchecked"))
 
     def test_the_log_holds_no_token_after_the_start_line(self):
         self.client().call("show-layout", {"project": ""})

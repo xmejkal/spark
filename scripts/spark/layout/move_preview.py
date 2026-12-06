@@ -104,7 +104,8 @@ MIN_ARROW = 8
 
 
 def arrow_of(before, after):
-    """`[[x, y], [x, y]]` from the centre of the box `before` to the centre of the box `after`, None when either is missing or the centres are less than MIN_ARROW apart."""
+    """`[[x, y], [x, y]]` from the centre of the box `before` to the centre of the box `after`, None when either is missing or the centres are less than MIN_ARROW apart.
+    The tip is the holes box's centre, so it can stand a few units off the outline that the App measures round the drawn part."""
     if not before or not after:
         return None
     start, tip = ([round(box[0] + box[2] / 2, 1), round(box[1] + box[3] / 2, 1)] for box in (before, after))

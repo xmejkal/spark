@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fvimV4rjJ4ffTPgp02cfkW6yQwxwaLc6F+gbKRLyrPM='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BZM+qNFvrtoS+8dcpz3+T/CAceArK50zVeZc6OOxZGs='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -72,6 +72,26 @@ nav button:hover { background: #F6F5F1; }
 nav button:active { background: #ECEAE4; }
 nav button:disabled { border: 1px dashed #C9C3B6; background: #F6F5F1; color: #9AA0A8; cursor: default; }
 nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
+/* The journey (P1688): every served tool's screen in a browser. Until a board is drawn, the board's parts stay hidden. */
+body[data-view="journey"] > :not(#journey):not(script) { display: none; }
+#journey[hidden] { display: none; }
+#journey { margin: 0 0 16px; min-width: 0; overflow-wrap: anywhere; }
+#journey input[type="text"], #journey input[type="number"], #journey textarea, #journey select:not(#tool) { width: 100%; box-sizing: border-box; }
+#journey .outcome { font: 600 15px system-ui, sans-serif; color: #0F766E; padding: 8px 12px; border: 1px solid #0F766E; border-radius: 8px; }
+#journey .outcome.problems, #journey .outcome.could-not-run { color: #B00020; border-color: #B00020; }
+#journey .toolbar { display: flex; gap: 8px; align-items: center; }
+#journey h2 { font-size: 17px; margin: 12px 0 4px; }
+#journey .description { color: #5B6270; margin: 0 0 10px; }
+#journey .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
+#journey textarea { font: 13px ui-monospace, monospace; }
+#journey button { min-height: 36px; padding: 0 12px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#journey button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+#journey .keep, #journey .yes-card button:first-of-type { border-color: #0F766E; color: #0F766E; }
+#journey .refusal { color: #B00020; }
+#journey .yes-card { padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }
+#journey .steps li { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
+#journey .data dd { margin: 0 0 8px; white-space: pre-wrap; font: 12px ui-monospace, monospace; max-height: 16em; overflow: auto; }
+#journey .data dt { font-weight: 600; }
 
 /* The move preview's slow hints (P1697). The marks carry only classes, as spark's SVG vocabulary refuses style and animate; an animation multiplies
    the mark's own opacity (a stroke-opacity, a fill-opacity or an inner group's), and with reduced motion every mark stands at its own steady value. */
@@ -97,6 +117,7 @@ nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
 </style>
 </head>
 <body>
+<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}"></section>
 <header id="top">
   <div id="heading">
     <h1 id="title" hidden></h1>
@@ -835,13 +856,34 @@ class WebBridge {
     if (!this.token)
       throw new Error("no token: open the address that python -m spark_mcp --web printed");
     const surface = new URLSearchParams(this.win.location.search).get("surface");
-    const args = surface ? { project: "", surface } : { project: "" };
+    if (!surface)
+      return { board: false };
+    const args = { project: "", surface };
     this.inputHandler(args);
     const call = await this.callTool("show-layout", args);
     if (!call.answered)
       throw new Error(call.refusal);
     this.handler(call.result);
-    return {};
+    return { board: true };
+  }
+  async listTools() {
+    const frame = await this.post("tools/list", {});
+    return frame.result?.tools ?? [];
+  }
+  async post(method, params, label = method) {
+    if (this.token === null)
+      throw new Error("not connected");
+    const answer = await this.win.fetch("/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: ACCEPT, Authorization: "Bearer " + this.token },
+      body: JSON.stringify({ jsonrpc: "2.0", id: this.nextId++, method, params })
+    });
+    if (!answer.ok)
+      throw new Error(label + ": HTTP " + answer.status);
+    const frame = await answer.json();
+    if (!frame || frame.error || !frame.result)
+      throw new Error(label + ": " + (frame?.error?.message ?? "no result"));
+    return frame;
   }
   hostCan(name) {
     return name === "serverTools" && this.token !== null;
@@ -850,16 +892,7 @@ class WebBridge {
     if (this.token === null)
       return { answered: false, refusal: "not connected" };
     try {
-      const answer = await this.win.fetch("/mcp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: ACCEPT, Authorization: "Bearer " + this.token },
-        body: JSON.stringify({ jsonrpc: "2.0", id: this.nextId++, method: "tools/call", params: { name, arguments: args } })
-      });
-      if (!answer.ok)
-        throw new Error("tools/call " + name + ": HTTP " + answer.status);
-      const frame = await answer.json();
-      if (!frame || frame.error || !frame.result)
-        throw new Error("tools/call " + name + ": " + (frame?.error?.message ?? "no result"));
+      const frame = await this.post("tools/call", { name, arguments: args }, "tools/call " + name);
       return { answered: true, result: frame.result };
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
@@ -2786,6 +2819,338 @@ function refuse(doc, text) {
     readout.textContent = "";
 }
 
+// src/envelope_view.ts
+var PROJECT_PLACEHOLDER = "<project>";
+var isObj6 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+function viewOf(envelope, listed, project = null) {
+  const named = (text) => project === null ? text : text.split(PROJECT_PLACEHOLDER).join(project);
+  const e = isObj6(envelope) ? envelope : {};
+  const data = isObj6(e.data) ? Object.entries(e.data).map(([key, value]) => ({ key, value, text: named(typeof value === "string" ? value : JSON.stringify(value, null, 2)) })) : [];
+  const steps = (Array.isArray(e.next) ? e.next : []).filter(isObj6).map((step) => {
+    const op = typeof step.op === "string" ? step.op : "";
+    const byPerson = step.needs_person === true || step.needs_yes === true;
+    return { op, why: typeof step.why === "string" ? step.why : op, line: typeof step.line === "string" ? step.line : null, button: listed.includes(op) && !byPerson };
+  });
+  const findings = findingWords(e);
+  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), data, steps };
+}
+
+// src/operation_form.ts
+class FormError extends Error {
+}
+var typesOf = (prop) => Array.isArray(prop.type) ? prop.type : prop.type === undefined ? [] : [prop.type];
+function itemOf(prop, kind) {
+  const names = Array.isArray(prop.metavar) ? prop.metavar : prop.metavar === undefined ? [] : [prop.metavar];
+  const first = prop.prefixItems?.[0] ?? prop.items;
+  return kind === "lines" || kind === "json" && first !== undefined && typesOf(first).join() === "string" ? names[0] ?? null : null;
+}
+function kindOf(prop) {
+  const types = typesOf(prop);
+  if (prop.enum)
+    return { kind: "select", wrap: false };
+  if (types.length === 1 && types[0] === "boolean")
+    return { kind: "checkbox", wrap: false };
+  if (types.length === 1 && (types[0] === "integer" || types[0] === "number"))
+    return { kind: "number", wrap: false };
+  if (types.length === 1 && types[0] === "array" && prop.prefixItems)
+    return { kind: "json", wrap: prop.prefixItems.length === 1 };
+  if (types.length === 1 && types[0] === "array" && typesOf(prop.items ?? {}).join() === "string")
+    return { kind: "lines", wrap: false };
+  if (types.length === 1 && types[0] === "string")
+    return { kind: "text", wrap: false };
+  return { kind: "json", wrap: false };
+}
+function fieldsOf(schema) {
+  const required = schema.required ?? [];
+  return Object.entries(schema.properties ?? {}).filter(([, prop]) => !("const" in prop)).map(([name, prop]) => {
+    const { kind, wrap } = kindOf(prop);
+    return { name, label: prop.description ?? name, options: prop.enum ?? [], required: required.includes(name), kind, wrap, item: itemOf(prop, kind) };
+  });
+}
+function valuesOf(schema, raw) {
+  const values = {};
+  for (const [name, prop] of Object.entries(schema.properties ?? {}))
+    if ("const" in prop)
+      values[name] = prop.const;
+  for (const field of fieldsOf(schema)) {
+    const given = raw[field.name];
+    if (field.kind === "checkbox") {
+      if (given === true)
+        values[field.name] = true;
+      continue;
+    }
+    const text = typeof given === "string" ? given.trim() : "";
+    if (text === "")
+      continue;
+    if (field.kind === "number")
+      values[field.name] = Number.isFinite(Number(text)) ? Number(text) : text;
+    else if (field.kind === "lines")
+      values[field.name] = text.split(`
+`).map((line) => line.trim()).filter((line) => line !== "");
+    else if (field.kind === "json") {
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw new FormError(`${field.name}: the text is not JSON`);
+      }
+      values[field.name] = field.wrap ? [parsed] : parsed;
+    } else
+      values[field.name] = text;
+  }
+  return values;
+}
+
+// src/yes_card.ts
+var EFFECTS_META = "spark/effects";
+var PROJECT_META = "spark/project";
+function yesCardOf(tool, values) {
+  const meta = tool._meta ?? {};
+  const effects = Array.isArray(meta[EFFECTS_META]) ? meta[EFFECTS_META].map(String) : [];
+  const project = typeof meta[PROJECT_META] === "string" ? meta[PROJECT_META] : "";
+  return { tool: tool.name, effects, project, values: Object.keys(values).length === 0 ? "" : JSON.stringify(values, null, 2) };
+}
+
+// src/tool_screen.ts
+var PREVIEW_SUFFIX = "-preview";
+var HOME_TOOL = "show-flow";
+function pressOf(name, tools) {
+  if (tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint === true)
+    return "read";
+  return tools.some((tool) => tool.name === name + PREVIEW_SUFFIX) ? "preview" : "yes";
+}
+var menuOf = (tools) => tools.map((tool) => tool.name).filter((name) => !(name.endsWith(PREVIEW_SUFFIX) && tools.some((tool) => tool.name + PREVIEW_SUFFIX === name)));
+
+class ToolScreen {
+  d;
+  state = null;
+  values = {};
+  epoch = 0;
+  constructor(d) {
+    this.d = d;
+  }
+  tool(name) {
+    return this.d.tools.find((tool) => tool.name === name);
+  }
+  schema() {
+    const state = this.state;
+    const form = state.press === "preview" ? this.tool(state.tool.name + PREVIEW_SUFFIX) : state.tool;
+    return form?.inputSchema ?? {};
+  }
+  set(change) {
+    this.state = { ...this.state, ...change };
+    this.d.render(this.state);
+  }
+  open(name) {
+    this.epoch++;
+    this.values = {};
+    this.d.clear?.();
+    const tool = this.tool(name);
+    if (!tool) {
+      this.state = { tool: { name }, press: "yes", fields: [], stage: "answer", answer: null, refusal: this.d.refused, card: null, outcome: null };
+      this.d.render(this.state);
+      return;
+    }
+    const press = pressOf(name, this.d.tools);
+    this.state = { tool, press, fields: [], stage: "form", answer: null, refusal: null, card: null, outcome: null };
+    const fields = fieldsOf(this.schema()).map((field) => field.label === tool.description ? { ...field, label: "" } : field);
+    this.set({ fields });
+    if (fields.length === 0)
+      this.submit({});
+  }
+  async submit(raw) {
+    const state = this.state;
+    if (!state || state.stage === "busy")
+      return;
+    try {
+      this.values = valuesOf(this.schema(), raw);
+    } catch (e) {
+      if (!(e instanceof FormError))
+        throw e;
+      return this.set({ stage: "form", refusal: e.message, answer: null });
+    }
+    if (state.press === "yes")
+      return this.set({ stage: "yes", card: yesCardOf(state.tool, this.values), answer: null, refusal: null, outcome: null });
+    if (state.press === "preview")
+      return this.run(state.tool.name + PREVIEW_SUFFIX, "preview", "previewed");
+    return this.run(state.tool.name, "answer", "ran");
+  }
+  async keep() {
+    if (this.state?.stage === "preview")
+      await this.run(this.state.tool.name, "answer", "written");
+  }
+  async yes() {
+    if (this.state?.stage === "yes")
+      await this.run(this.state.tool.name, "answer", "written");
+  }
+  cancel() {
+    if (this.state?.stage === "yes")
+      this.set({ stage: "form", card: null });
+  }
+  async run(name, after, outcome) {
+    const epoch = this.epoch;
+    this.set({ stage: "busy", card: null });
+    const ran = await this.d.runner.run(name, this.values);
+    if (epoch !== this.epoch)
+      return;
+    if (!ran.ok)
+      return this.set({ stage: "answer", answer: null, refusal: ran.finding ?? this.d.refused, outcome: null });
+    const drawn = !!this.tool(name)?._meta?.ui?.resourceUri;
+    if (drawn)
+      this.d.draw({ structuredContent: ran.structured });
+    const project = this.state?.tool._meta?.[PROJECT_META];
+    const view = viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null);
+    const answer = drawn ? { ...view, data: [] } : view;
+    this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null, outcome });
+  }
+}
+var wordOf = (words, key, part) => words[key + part.charAt(0).toUpperCase() + part.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())];
+function outcomeLine(words, state) {
+  if (state.answer === null || state.outcome === null)
+    return null;
+  return (wordOf(words, "outcome", state.outcome) ?? "{status}").replace("{status}", state.answer.status);
+}
+function yesWords(words, card) {
+  const effects = card.effects.map((effect) => wordOf(words, "effect", effect) ?? effect).join(", ");
+  return (words.yesSays ?? "{effects}: {project}").replace("{project}", card.project).replace("{effects}", effects);
+}
+function paintScreen(doc, root, state, screen, tools) {
+  const words = root.dataset;
+  const el = (tag, text, cls) => {
+    const made = doc.createElement(tag);
+    if (text !== undefined)
+      made.textContent = text;
+    if (cls)
+      made.className = cls;
+    return made;
+  };
+  root.replaceChildren();
+  const pick = el("select");
+  pick.id = "tool";
+  pick.setAttribute("aria-label", words.tools ?? "Tool");
+  for (const name of menuOf(tools)) {
+    const option = el("option", name);
+    option.value = name;
+    option.selected = name === state.tool.name;
+    pick.append(option);
+  }
+  pick.addEventListener("change", () => screen.open(pick.value));
+  const bar = el("div", undefined, "toolbar");
+  bar.append(el("label", words.tools ?? "Tool"), pick);
+  root.append(bar, el("h2", state.tool.name), el("p", state.tool.description ?? "", "description"));
+  const outcome = outcomeLine(words, state);
+  if (outcome !== null) {
+    const line = el("p", outcome, "outcome " + (state.answer?.status ?? ""));
+    line.setAttribute("role", "status");
+    root.append(line);
+  }
+  const form = el("form");
+  for (const field of state.fields) {
+    const id = "field-" + field.name;
+    const hint = field.kind === "lines" ? [field.item, words.lines].filter(Boolean).join(", ") : field.kind === "json" ? field.item ?? words.json ?? "" : "";
+    const label = el("label", [field.label, hint].filter(Boolean).join(" — ") + (field.required ? " *" : ""));
+    label.htmlFor = id;
+    let input;
+    if (field.kind === "select") {
+      input = el("select");
+      for (const option of field.required ? field.options : ["", ...field.options]) {
+        const made = el("option", option);
+        made.value = option;
+        input.append(made);
+      }
+    } else if (field.kind === "lines" || field.kind === "json") {
+      input = el("textarea");
+      input.rows = field.kind === "json" ? 6 : 3;
+    } else {
+      input = el("input");
+      input.type = field.kind === "checkbox" ? "checkbox" : field.kind === "number" ? "number" : "text";
+    }
+    input.id = id;
+    input.name = field.name;
+    const row = el("div", undefined, "field " + field.kind);
+    row.append(label, input);
+    form.append(row);
+  }
+  const go = el("button", state.press === "read" ? words.run ?? "Run" : state.press === "preview" ? words.preview ?? "Preview" : words.continue ?? "Continue");
+  go.type = "submit";
+  form.append(go);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const raw = {};
+    for (const field of state.fields) {
+      const input = form.elements.namedItem(field.name);
+      if (input)
+        raw[field.name] = field.kind === "checkbox" ? input.checked : input.value;
+    }
+    screen.submit(raw);
+  });
+  if (state.fields.length > 0 || state.stage === "form")
+    root.append(form);
+  if (state.stage === "busy")
+    root.append(el("p", words.busy ?? "Running…", "status"));
+  if (state.refusal !== null)
+    root.append(el("p", state.refusal, "refusal"));
+  if (state.card !== null) {
+    const card = el("div", undefined, "yes-card");
+    card.setAttribute("role", "group");
+    card.append(el("p", yesWords(words, state.card)));
+    if (state.card.values)
+      card.append(el("pre", state.card.values));
+    const yes = el("button", words.yes ?? "Yes");
+    yes.addEventListener("click", () => void screen.yes());
+    const cancel = el("button", words.cancel ?? "Cancel");
+    cancel.addEventListener("click", () => screen.cancel());
+    card.append(yes, cancel);
+    root.append(card);
+  }
+  const answer = state.answer;
+  if (answer !== null) {
+    if (answer.findings)
+      root.append(el("p", answer.findings, "findings"));
+    if (state.stage === "preview") {
+      const keep = el("button", words.keep ?? "Keep");
+      keep.className = "keep";
+      keep.addEventListener("click", () => void screen.keep());
+      root.append(keep);
+    }
+    const steps = el("ul", undefined, "steps");
+    for (const step of answer.steps) {
+      const item = el("li");
+      if (step.button) {
+        const open = el("button", step.why);
+        open.addEventListener("click", () => screen.open(step.op));
+        item.append(open);
+      } else if (step.line !== null) {
+        const line = step.line;
+        const copy = el("button", words.copy ?? "Copy");
+        copy.addEventListener("click", () => void navigator.clipboard?.writeText(line));
+        item.append(el("span", step.why), el("code", line), copy);
+      } else
+        item.append(el("span", step.why), el("span", words.noLine ?? "", "no-line"));
+      steps.append(item);
+    }
+    if (answer.steps.length > 0)
+      root.append(steps);
+    const data = el("dl", undefined, "data");
+    for (const row of answer.data)
+      data.append(el("dt", row.key), el("dd", row.text));
+    if (answer.data.length > 0)
+      root.append(data);
+  }
+}
+function setView(body, view) {
+  body.dataset.view = view;
+  for (const part of Array.from(body.children)) {
+    if (part.id === "journey" || part.tagName === "SCRIPT")
+      continue;
+    part.inert = view === "journey";
+    if (view === "journey")
+      part.setAttribute("aria-hidden", "true");
+    else
+      part.removeAttribute("aria-hidden");
+  }
+}
+
 // src/app.ts
 function historyLine(doc) {
   const get = (id) => doc.getElementById(id);
@@ -2823,7 +3188,29 @@ document.getElementById("kept")?.addEventListener("click", () => void drawer.swi
 document.getElementById("undo")?.addEventListener("click", () => void drawer.historyStep("undo"));
 document.getElementById("redo")?.addEventListener("click", () => void drawer.historyStep("redo"));
 revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
-bridge.connect().catch((e) => {
+async function openJourney(said) {
+  const root = document.getElementById("journey");
+  if (!root || !bridge.listTools || said?.board !== false)
+    return;
+  const tools = await bridge.listTools();
+  const screen = new ToolScreen({
+    runner: new McpHostRunner(bridge, tools.map((tool) => tool.name)),
+    tools,
+    render: (state) => paintScreen(document, root, state, screen, tools),
+    clear: () => setView(document.body, "journey"),
+    draw: (result) => {
+      setView(document.body, "board");
+      const args = { project: "" };
+      revalidator.use(args);
+      drawer.use(args);
+      drawer.draw(result);
+    },
+    refused: root.dataset.refused ?? ""
+  });
+  root.hidden = false;
+  screen.open(HOME_TOOL);
+}
+bridge.connect().then(openJourney).catch((e) => {
   refuse(document, "Not connected: " + e.message);
   if (!sized) {
     sized = true;

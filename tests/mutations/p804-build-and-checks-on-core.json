@@ -8,8 +8,8 @@
  {
   "file": "scripts/spark/core/operation.py",
   "name": "P804: an argument with nargs \"?\" is an array in the input schema",
-  "find": "    many = argument.nargs not in (None, \"?\") or argument.repeats",
-  "replace": "    many = argument.nargs is not None or argument.repeats"
+  "find": "    return argument.nargs not in (None, \"?\") or argument.repeats",
+  "replace": "    return argument.nargs is not None or argument.repeats"
  },
  {
   "file": "scripts/spark/checks/check.py",

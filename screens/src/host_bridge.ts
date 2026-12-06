@@ -5,6 +5,7 @@ import type { AppBridge } from "./app_draw";
 import type { ContextBridge } from "./context_sink";
 import { McpAppBridge, type SizedDocument, type Win } from "./mcp_app_bridge";
 import type { ToolBridge } from "./operation_runner";
+import type { ListedTool } from "./tool_screen";
 import { WebBridge, type WebWin } from "./web_bridge";
 
 export interface HostBridge extends ToolBridge, AppBridge, ContextBridge {
@@ -12,6 +13,8 @@ export interface HostBridge extends ToolBridge, AppBridge, ContextBridge {
   reportSize(doc: SizedDocument, width: () => number): void;
   // Tell Claude (ui/message): only a host with Claude has it (McpAppBridge); a page with none hides the button.
   sendMessage?(text: string): Promise<boolean>;
+  // The server's own tool list (P1688): only a browser's page has it (WebBridge); in Claude Desktop the host holds the list.
+  listTools?(): Promise<ListedTool[]>;
   onError: (error: Error) => void;
 }
 

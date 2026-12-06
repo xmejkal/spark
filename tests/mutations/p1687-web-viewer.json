@@ -2,13 +2,13 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1687: another folder is not refused (test_mcp_server.WebRunPolicyTest.test_another_folder_is_refused_and_so_is_the_project_s_parent)",
-  "find": "if dest == REQUIRED_PATHS[0] and path != self.project:",
-  "replace": "if False:"
+  "find": "            if dest in places and path != Path(self._place_value(dest)).resolve():",
+  "replace": "            if False:"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1687: a path outside the project is not refused (test_mcp_server.WebRunPolicyTest.test_any_path_outside_the_project_is_refused)",
-  "find": "            if not path.is_relative_to(self.project):",
+  "find": "            if dest != REQUIRED_PATHS[0] and not path.is_relative_to(self.project):",
   "replace": "            if False:"
  },
  {
@@ -20,38 +20,32 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1687: an empty project is not filled in (test_mcp_server.WebRunPolicyTest.test_an_empty_or_missing_project_is_the_start_s_project)",
-  "find": "given.get(REQUIRED_PATHS[0]) in (None, \"\"):",
-  "replace": "given.get(REQUIRED_PATHS[0]) is None:"
+  "find": "                elif items in (None, \"\"):",
+  "replace": "                elif items is None:"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",
-  "name": "P1687: the web policy serves every Operation (test_mcp_server.WebRunPolicyTest.test_a_tool_outside_the_app_s_list_is_refused_as_not_served)",
+  "name": "P1687: the web policy serves every Operation (test_mcp_server.WebRunPolicyTest.test_deploy_is_refused_as_not_served)",
   "find": "        return op in self.served",
   "replace": "        return True"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",
-  "name": "P1687: the project is listed in the web schema (test_mcp_server.WebRunPolicyTest.test_only_the_app_s_tools_are_listed_and_no_schema_names_the_project)",
-  "find": "        return super().hidden(operation) | {REQUIRED_PATHS[0]}",
+  "name": "P1687: the project is listed in the web schema (test_mcp_server.WebRunPolicyTest.test_every_tool_but_deploy_is_listed_and_no_schema_names_a_project_place)",
+  "find": "        return super().hidden(operation) | {dest for dest in self.required_of(operation) if not self._is_list(operation, dest)}",
   "replace": "        return super().hidden(operation)"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",
-  "name": "P1687: required lists a hidden project (test_mcp_server.WebRunPolicyTest.test_only_the_app_s_tools_are_listed_and_no_schema_names_the_project)",
+  "name": "P1687: required lists a hidden project (test_mcp_server.WebRunPolicyTest.test_every_tool_but_deploy_is_listed_and_no_schema_names_a_project_place)",
   "find": "held = [dest for dest in cls.required_of(operation) if dest not in hidden]",
   "replace": "held = cls.required_of(operation)"
  },
  {
   "file": "servers/mcp/spark_mcp/calls.py",
-  "name": "P1687: the runner ignores what the policy serves (test_mcp_server.WebRunPolicyTest.test_only_the_app_s_tools_are_listed_and_no_schema_names_the_project)",
+  "name": "P1687: the runner ignores what the policy serves (test_mcp_server.WebRunPolicyTest.test_every_tool_but_deploy_is_listed_and_no_schema_names_a_project_place)",
   "find": "for op in (PREVIEWED if preview else ALLOW) if rules.serves(op)}",
   "replace": "for op in (PREVIEWED if preview else ALLOW)}"
- },
- {
-  "file": "servers/mcp/spark_mcp/calls.py",
-  "name": "P1687: --web serves every write of ALLOW (test_mcp_server.WebRunPolicyTest.test_a_tool_outside_the_app_s_list_is_refused_as_not_served)",
-  "find": "WEB_SERVED = tuple(op for op in ALLOW if op in APP_FOR or op in APP_WRITES)",
-  "replace": "WEB_SERVED = ALLOW"
  },
  {
   "file": "servers/mcp/spark_mcp/calls.py",
@@ -116,14 +110,14 @@
  {
   "file": "screens/src/web_bridge.ts",
   "name": "P1687: the page sends no empty project (screens/tests/web_bridge.test.ts, connect opens show-layout)",
-  "find": "surface ? { project: \"\", surface } : { project: \"\" }",
-  "replace": "surface ? { surface } : {}"
+  "find": "const args: Record<string, unknown> = { project: \"\", surface };",
+  "replace": "const args: Record<string, unknown> = { surface };"
  },
  {
   "file": "screens/src/web_bridge.ts",
   "name": "P1687: an HTTP refusal is an answer (screens/tests/web_bridge.test.ts, refusals)",
-  "find": "      if (!answer.ok) throw new Error(",
-  "replace": "      if (false) throw new Error("
+  "find": "    if (!answer.ok) throw new Error(label",
+  "replace": "    if (false) throw new Error(label"
  },
  {
   "file": "screens/src/host_bridge.ts",

@@ -121,8 +121,8 @@ def page(request):
 
 
 def serve_web(settings, project, log_level="warning"):
-    """Serve the viewer and editor to a browser (P1687): the bundle at `/`, and the same server at /mcp, stateless and JSON, on the
-    App's tools for `project` alone (`calls.web_policy`), behind a token made for this start, which goes in the address's fragment.
+    """Serve spark's journey to a browser (P1687, P1688): the bundle at `/`, and the same server at /mcp, stateless and JSON, on
+    WEB_SERVED for `project` alone (`calls.web_policy`), behind a token made for this start, which goes in the address's fragment.
     Host and Origin are the start's own port. The port is bound before the browser opens, so the page's first request waits for it."""
     token = secrets.token_urlsafe(32)
     app = http_app(make_server(make_policy=calls.web_policy(project)), settings, settings.web_hosts(), settings.web_origins(),
@@ -146,8 +146,9 @@ def parser():
     one_job = built.add_mutually_exclusive_group()
     one_job.add_argument("--http", action="store_true", help="serve Streamable HTTP on 127.0.0.1 instead of stdio, at a secret path that "
                         "changes on each start and is printed once to stderr, and only with the bearer token (make it with --make-token)")
-    one_job.add_argument("--web", action="store_true", help="serve the board viewer and editor to a browser on 127.0.0.1, for the one "
-                        "project of --project: opens http://127.0.0.1:PORT/#TOKEN, with a token made for this start (no Keychain token)")
+    one_job.add_argument("--web", action="store_true", help="serve spark's journey to a browser on 127.0.0.1, for the one project of "
+                        "--project: every served tool but deploy, from where the project stands (show-flow) to the board and the firmware check; "
+                        "opens http://127.0.0.1:PORT/#TOKEN, with a token made for this start (no Keychain token)")
     one_job.add_argument("--make-token", action="store_true", help="make a new bearer token, keep it in the macOS Keychain, show it once and "
                         "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the Keychain)")
     one_job.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start, and a running --http server refuses within about 5 seconds")
