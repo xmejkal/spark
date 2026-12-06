@@ -192,6 +192,9 @@ How to read this page:
 - `op:pick`
   - Effects: writes. Data keys: project, picks, reserved, released, written.
   - Summary: set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, and the other choice; a part whose record skips the simulation or names a stand-in says so
+- `op:assign-pins`
+  - Effects: writes. Data keys: tool, board, unverified, assignments, free.
+  - Summary: Work out which pin each signal should go on, and say why.
 
 ### build
 

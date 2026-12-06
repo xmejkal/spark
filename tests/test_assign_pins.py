@@ -1215,3 +1215,64 @@ class EachImpossibleCarriesItsCodeTest(unittest.TestCase):
         self.assertEqual(caught.exception.code, "named_pin_unsuitable")
         self.assertIn("BTN_BOOT", str(caught.exception))
 # --- end MVP ---
+
+
+# --- MVP --- (P1436 #2057)
+class TheAssignPinsOperationTest(unittest.TestCase):
+    """P1436: assign-pins is an Operation in the design table; assign_pins.py is one run_cli call over it."""
+
+    def test_the_catalogue_holds_it_with_its_effects_and_its_data(self):
+        from spark import operation_catalogue
+        from spark.design.pin_assignment import AssignPins
+        self.assertIs(operation_catalogue.CATALOGUE["assign-pins"], AssignPins)
+        self.assertEqual((AssignPins.effects, AssignPins.data_keys),
+                         (("reads", "writes"), ("tool", "board", "unverified", "assignments", "free")))
+        self.assertEqual((AssignPins().effects_of({}), AssignPins().effects_of({"emit_pins": Path("pins.py")})),
+                         (("reads",), ("reads", "writes")))
+
+    def test_a_refusal_under_json_is_the_envelope_with_its_code(self):
+        import json
+        root = TheDocumentedInvocationTest._project({"board": "firebeetle2-esp32s3", "parts": [],
+                                                     "signals": [{"name": "X", "pin": "D99"}]})
+        code, out = TheDocumentedInvocationTest._main(["requirements.json", "--json"], root)
+        envelope = json.loads(out)
+        self.assertEqual((code, envelope["op"], [item["code"] for item in envelope["problems"]]), (1, "assign-pins", ["no_such_pin"]))
+
+    def test_a_design_that_cannot_be_loaded_is_could_not_run_under_json_too(self):
+        import json
+        root = TheDocumentedInvocationTest._project({})
+        (root / "requirements.json").write_text("{not json")
+        code, out = TheDocumentedInvocationTest._main(["requirements.json", "--json"], root)
+        self.assertEqual((code, len(json.loads(out)["unchecked"])), (assign_pins.EXIT_COULD_NOT_RUN, 1))
+
+    def test_emit_pins_writes_the_map_and_the_run_without_it_writes_nothing(self):
+        root = TheDocumentedInvocationTest._project({"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"]})
+        code, _ = TheDocumentedInvocationTest._main(["requirements.json"], root)
+        self.assertEqual((code, (root / "firmware").exists()), (0, False))
+        code, _ = TheDocumentedInvocationTest._main(["requirements.json", "--emit-pins", "firmware/pins.py"], root)
+        self.assertEqual(code, 0)
+        self.assertIn("MOTOR_IA", (root / "firmware" / "pins.py").read_text())
+
+    def test_a_refusal_keeps_the_library_note_before_it(self):
+        import json
+        import tempfile
+        root = Path(tempfile.mkdtemp())  # no .spark and no boards/active.json up from here: the library's parts and boards
+        (root / "requirements.json").write_text(json.dumps({"board": "firebeetle2-esp32s3", "parts": [],
+                                                            "signals": [{"name": "X", "pin": "D99"}]}))
+        code, out = TheDocumentedInvocationTest._main(["requirements.json"], root)
+        self.assertEqual(code, 1)
+        self.assertLess(out.index("note: no project up from the requirements file"), out.index("cannot place every signal"))
+
+    def test_a_pin_map_that_cannot_be_written_is_a_coded_refusal_naming_the_file(self):
+        import json
+        root = TheDocumentedInvocationTest._project({"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"]})
+        (root / "pins.py").mkdir()  # a folder where the file goes
+        code, out = TheDocumentedInvocationTest._main(["requirements.json", "--emit-pins", "pins.py", "--json"], root)
+        envelope = json.loads(out)
+        self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (2, ["pin_map_not_written"]))
+        self.assertIn("pins.py", envelope["unchecked"][0]["sentence"])
+        self.assertTrue(envelope["unchecked"][0]["fix"])
+
+    def test_the_script_holds_no_logic_of_its_own(self):
+        self.assertEqual([name for name in vars(assign_pins) if name in ("assign", "pin_module", "loader")], [])
+# --- end MVP ---

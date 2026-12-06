@@ -114,7 +114,7 @@ Each by its name in check_all's answer:
 
 - `check_spine.py`: the one thing that has to work, a module list in and a board that builds out. Its libraries are in `spark/build/`.
 - `assign_pins.py`: which pin each signal should go on, and why. Scarce pins are spent last. `--emit-pins` writes the
-  map for the firmware.
+  map for the firmware. It is the Operation `pin_assignment.AssignPins` (op `assign-pins`, P1436) over `pin_assigner.py`.
 - `emit_board.py`: a pin map and a module list, as a board file you can build (here, `board.tsx`). Its library is `spark/design/board_emitter.py` with `board_sections.py`, `power_rails.py` and `board_components.py`.
 - `emit_footprint.py`: a board definition, turned into the footprint module its design imports.
 - `flash_image.py`: a flash image with MicroPython and the project's files, for a headless simulation. It is the Operation `MakeFlashImage` (op `flash-image`) on the core, with `--json` (P1419).

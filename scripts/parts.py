@@ -82,7 +82,7 @@ ORDER = ("list", "show", "validate", "signals", "unverified", "need", "skeleton"
          "catalog", "drawer", "drawer-set", "drawer-import", "function-set", "fact-set", "features-set", "audit", "needs", "needs-set", "match", "offer",
          "pick", "needs-drop", "move-hold", "requirements", "step", "tally", "describe")
 #: Every Operation parts.py offers, by the `op` it prints, in `ORDER`: the ONE registry the route and `--describe` read, so
-#: what an agent reads about an operation cannot drift from what runs (§6.4.3). `list-boards` is boards.py's and stays out.
+#: what an agent reads about an operation cannot drift from what runs (§6.4.3). `list-boards` is boards.py's and `assign-pins` is assign_pins.py's: both stay out.
 OPERATIONS = {name: {**operation_catalogue.CATALOGUE, DropNeedFlag.name: DropNeedFlag,
                      DescribeOperations.name: DescribeOperations}[name] for name in ORDER}
 #: The flags, for the prefix rule.
