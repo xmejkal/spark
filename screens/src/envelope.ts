@@ -52,6 +52,7 @@ export interface PartMark {
   turned: boolean;
   before_box: Box | null;
   after_box: Box | null;
+  arrow?: [[number, number], [number, number]] | null; // from the old box's bottom middle to the new box's top middle, null under 8 units (P1697): Python's, the App only draws it
   ghost: string | null;
 }
 export interface JoinMark {
@@ -59,6 +60,8 @@ export interface JoinMark {
   tag: string;
   tag_at?: [number, number];
   kind?: string; // the join's own kind as the scene gives it (a jumper, a bridge, a bare-wire): a trail is drawn as a trail (P1642)
+  color?: string | null; // the hex of the wire in the picture (P1697): Python's, so the App reads none back from the picture
+  moved?: [boolean, boolean]; // whether the first and the last end of the new way moved: the App rings a moved end and compares no point
   way_before: Way | null;
   way_after: Way | null;
 }
@@ -76,9 +79,12 @@ const isStr = (v: unknown): v is string => typeof v === "string";
 const okBox = (v: unknown): boolean => v === null || (Array.isArray(v) && v.length === 4 && v.every(isNum));
 const okWay = (v: unknown): boolean => v === null || (Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === 2 && p.every(isNum)));
 const okAt = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.length === 2 && v.every(isNum));
+const okPair = (v: unknown): boolean => Array.isArray(v) && v.length === 2 && v.every(isNum);
+const okArrow = (v: unknown): boolean => v === undefined || v === null || (Array.isArray(v) && v.length === 2 && v.every(okPair));
 const okPartMark = (v: unknown): boolean =>
-  isObj(v) && isStr(v.id) && isStr(v.tag) && okAt(v.tag_at) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr(v.ghost));
-const okJoinMark = (v: unknown): boolean => isObj(v) && Number.isInteger(v.step) && isStr(v.tag) && okAt(v.tag_at) && (v.kind === undefined || isStr(v.kind)) && okWay(v.way_before) && okWay(v.way_after);
+  isObj(v) && okArrow(v.arrow) && isStr(v.id) && isStr(v.tag) && okAt(v.tag_at) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr(v.ghost));
+const okJoinMark = (v: unknown): boolean => isObj(v) && Number.isInteger(v.step) && isStr(v.tag) && okAt(v.tag_at) && (v.kind === undefined || isStr(v.kind)) && (v.color === undefined || v.color === null || isStr(v.color)) &&
+  (v.moved === undefined || (Array.isArray(v.moved) && v.moved.length === 2 && v.moved.every((m) => typeof m === "boolean"))) && okWay(v.way_before) && okWay(v.way_after);
 
 // The preview of an edit-layout answer, or null when it has none (a show-layout answer, a refused move, a run with no picture). A preview
 // that does not fit is a SceneError, never guessed.
