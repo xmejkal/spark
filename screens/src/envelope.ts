@@ -48,6 +48,7 @@ export type Way = [number, number][];
 export interface PartMark {
   id: string;
   tag: string;
+  tag_at?: [number, number]; // where Python puts the tag (the start of its baseline), clear of the parts, the ways and the other tags (P1591)
   turned: boolean;
   before_box: Box | null;
   after_box: Box | null;
@@ -56,6 +57,7 @@ export interface PartMark {
 export interface JoinMark {
   step: number;
   tag: string;
+  tag_at?: [number, number];
   kind?: string; // the join's own kind as the scene gives it (a jumper, a bridge, a bare-wire): a trail is drawn as a trail (P1642)
   way_before: Way | null;
   way_after: Way | null;
@@ -64,6 +66,7 @@ export interface Preview {
   words: string;
   written: boolean; // the move is kept (a write), not only shown (a dry run)
   pitch?: number; // the surface's own gap between two holes, in the picture's units: the width of a trail's mark is a share of it
+  tag_size: number; // the font size of every tag, in the picture's units: Python's, written once
   parts: PartMark[];
   joins: JoinMark[];
 }
@@ -72,9 +75,10 @@ const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFin
 const isStr = (v: unknown): v is string => typeof v === "string";
 const okBox = (v: unknown): boolean => v === null || (Array.isArray(v) && v.length === 4 && v.every(isNum));
 const okWay = (v: unknown): boolean => v === null || (Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === 2 && p.every(isNum)));
+const okAt = (v: unknown): boolean => v === undefined || (Array.isArray(v) && v.length === 2 && v.every(isNum));
 const okPartMark = (v: unknown): boolean =>
-  isObj(v) && isStr(v.id) && isStr(v.tag) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr(v.ghost));
-const okJoinMark = (v: unknown): boolean => isObj(v) && Number.isInteger(v.step) && isStr(v.tag) && (v.kind === undefined || isStr(v.kind)) && okWay(v.way_before) && okWay(v.way_after);
+  isObj(v) && isStr(v.id) && isStr(v.tag) && okAt(v.tag_at) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr(v.ghost));
+const okJoinMark = (v: unknown): boolean => isObj(v) && Number.isInteger(v.step) && isStr(v.tag) && okAt(v.tag_at) && (v.kind === undefined || isStr(v.kind)) && okWay(v.way_before) && okWay(v.way_after);
 
 // The preview of an edit-layout answer, or null when it has none (a show-layout answer, a refused move, a run with no picture). A preview
 // that does not fit is a SceneError, never guessed.
@@ -85,6 +89,7 @@ export function previewOf(answer: unknown): Preview | null {
   if (!isObj(found) || !isStr(found.words)) throw new SceneError("The preview's words are not text.");
   if (typeof found.written !== "boolean") throw new SceneError("The preview does not say whether the move is kept.");
   if (found.pitch !== undefined && !(isNum(found.pitch) && found.pitch > 0)) throw new SceneError("The preview's pitch is not a number above 0.");
+  if (!(isNum(found.tag_size) && found.tag_size > 0)) throw new SceneError("The preview's tag size is not a number above 0.");
   if (!Array.isArray(found.parts) || !found.parts.every(okPartMark)) throw new SceneError("The preview's parts do not fit.");
   if (!Array.isArray(found.joins) || !found.joins.every(okJoinMark)) throw new SceneError("The preview's joins do not fit.");
   return found as unknown as Preview;

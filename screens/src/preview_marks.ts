@@ -49,11 +49,11 @@ const num = (n: number): string => String(Math.round(n * 10) / 10);
 const boxAttrs = (b: Box): Record<string, string> => ({ x: num(b[0]), y: num(b[1]), width: num(b[2]), height: num(b[3]), rx: "2" });
 const pathOf = (way: Way): string => way.map(([x, y], i) => `${i === 0 ? "M" : "L"}${num(x)} ${num(y)}`).join(" ");
 
-// A word by a mark, white-edged so it reads over the picture.
-const tag = (text: string, x: number, y: number): Mark => ({
+// A word by a mark, white-edged so it reads over the picture. Python's place (tag_at) when it gives one, else the mark's own; its size is Python's.
+const tag = (text: string, at: [number, number] | undefined, own: [number, number], size: number): Mark => ({
   name: "text",
   text,
-  attrs: { x: num(x), y: num(y), "font-size": "9", "font-weight": "700", fill: INK, stroke: "#FFFFFF", "stroke-width": "3", "paint-order": "stroke", "text-anchor": "start" },
+  attrs: { x: num((at ?? own)[0]), y: num((at ?? own)[1]), "font-size": String(size), "font-weight": "700", fill: INK, stroke: "#FFFFFF", "stroke-width": "3", "paint-order": "stroke", "text-anchor": "start" },
 });
 
 const line = (way: Way, attrs: Record<string, string>): Mark => ({
@@ -65,7 +65,7 @@ const line = (way: Way, attrs: Record<string, string>): Mark => ({
 // is not measured is Python's, round the part's holes, which is the fallback.
 export type Measured = Map<string, { before?: Box; after?: Box }>;
 
-function partMarks(part: PartMark, measured?: { before?: Box; after?: Box }): Mark[] {
+function partMarks(part: PartMark, size: number, measured?: { before?: Box; after?: Box }): Mark[] {
   const out: Mark[] = [];
   const before = measured?.before ?? part.before_box;
   const after = measured?.after ?? part.after_box;
@@ -76,7 +76,7 @@ function partMarks(part: PartMark, measured?: { before?: Box; after?: Box }): Ma
   }
   if (after) {
     out.push({ name: "rect", attrs: { ...boxAttrs(after), class: "new-place", fill: NEW, "fill-opacity": TINT, stroke: NEW, "stroke-width": "1.5" } });
-    out.push(tag(part.tag, after[0], after[1] - 3));
+    out.push(tag(part.tag, part.tag_at, [after[0], after[1] - 3], size));
   }
   return out;
 }
@@ -89,7 +89,7 @@ function middle(way: Way): [number, number] {
 }
 
 // A trail has its own look, drawn at the pitch the preview names; a jumper (or a join that names no kind) keeps the amber one.
-function joinMarks(join: JoinMark, pitch?: number): Mark[] {
+function joinMarks(join: JoinMark, size: number, pitch?: number): Mark[] {
   const trail = join.kind !== undefined && join.kind !== "jumper" && pitch !== undefined;
   const wide = (share: number): string => String(Math.round(share * (pitch ?? 0) * 100) / 100);
   const out: Mark[] = [];
@@ -113,14 +113,14 @@ function joinMarks(join: JoinMark, pitch?: number): Mark[] {
       out.push(line(join.way_after, { class: "new-way", stroke: JUMPER, "stroke-width": String(JUMPER_WIDTH) }));
     }
     const [x, y] = middle(join.way_after);
-    out.push(tag(join.tag, x + 4, y - 4));
+    out.push(tag(join.tag, join.tag_at, [x + 4, y - 4], size));
   }
   return out;
 }
 
 // Every mark of a preview, bottom to top: the parts' old places and new places with their words, then the jumpers.
 export function marksOf(preview: Preview, measured: Measured = new Map()): Mark[] {
-  return [...preview.parts.flatMap((part) => partMarks(part, measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, preview.pitch))];
+  return [...preview.parts.flatMap((part) => partMarks(part, preview.tag_size, measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, preview.tag_size, preview.pitch))];
 }
 
 // A mark as the plain node `unsafeIn` reads (a ghost's markup is the DOM half's to parse).
