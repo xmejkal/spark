@@ -11,6 +11,7 @@ import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick, writeReadout } from "./context_sink";
 import type { OperationRunner } from "./operation_runner";
 import { inRadiogroup, wirePicker } from "./picker";
+import { type ChangeList, wireChangeList } from "./change_list";
 import { drawMarks } from "./preview_marks";
 import { drawVeil } from "./step_veil";
 import { mount, show } from "./viewer";
@@ -63,6 +64,8 @@ export function showPreview(doc: Document, marks: { style: { display: string } }
   if (marks) marks.style.display = onLast ? "" : "none";
   const strip = doc.getElementById("strip");
   if (strip) strip.hidden = !(unkept || onLast);
+  const changes = doc.getElementById("changes"); // P1705: the change list stands where the marks do, and only when Python gave a list
+  if (changes) changes.hidden = !(onLast && (preview?.groups?.length ?? 0) > 0);
   byId(doc, "step").textContent = stepLine(n, last, unkept);
 }
 
@@ -112,6 +115,11 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   // a draw that throws below (an unsafe picture, bad marks) has no old label or strip to refuse over: refuse reads the step line (P1595)
   const oldStrip = doc.getElementById("strip");
   if (oldStrip) oldStrip.hidden = true;
+  const oldChanges = doc.getElementById("changes");
+  if (oldChanges) {
+    oldChanges.hidden = true;
+    oldChanges.replaceChildren();
+  }
   const oldStep = doc.getElementById("step");
   if (oldStep) oldStep.textContent = "";
   const control = byId(doc, "faces");
@@ -125,6 +133,8 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   if (first === null) throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;
   const marks = preview ? drawMarks(mounted.svg, preview, words.dataset.unsafe ?? "", mounted.parts) : null;
+  const changes = doc.getElementById("changes"); // a shell with none shows the marks only
+  const looking: ChangeList | null = preview && marks && changes ? wireChangeList(doc, { list: changes, marks, sheet, sink: host.sink }, preview) : null;
   const strip = doc.getElementById("strip"); // a shell with no strip shows the marks only
   if (strip) strip.textContent = preview ? preview.words : ""; // render() shows it where the marks show
   let n = openingStep(scene, preview !== null, stay, keep) ?? first;
@@ -214,6 +224,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   byId(doc, "next").onclick = () => go(1);
   doc.onkeydown = (e) => {
     if (e.defaultPrevented || inRadiogroup(e.target)) return; // a held or picked trail takes the arrows (P1636); the arrows inside the radiogroup move the pick, not the step
+    if (e.key === "Escape") looking?.clear(); // P1705: back to all the changes
     if (e.key === "ArrowLeft") go(-1);
     if (e.key === "ArrowRight") go(1);
   };
@@ -231,6 +242,10 @@ export function refuse(doc: Document, text: string): void {
   const strip = doc.getElementById("strip");
   // no old move's strip over a refusal, but the unkept picture stays with its label and strip (the step line says Preview, P1595)
   if (strip && !doc.getElementById("step")?.textContent?.startsWith(UNKEPT_LABEL)) strip.hidden = true;
+  if (strip?.hidden) {
+    const changes = doc.getElementById("changes");
+    if (changes) changes.hidden = true; // no list over a picture that is gone
+  }
   byId(doc, "faces").hidden = true; // the old picture, if any, has no control over it
   // P1621: the old walk stops, so Back, Next and the arrows draw no step's words over the refusal; a new answer's open() wires them again.
   // The pick and the keyboard drag stay (drag_view.ts, picker.ts own their keys). The focus leaves a Next that is disabled for the words.

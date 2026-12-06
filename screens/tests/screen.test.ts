@@ -77,3 +77,19 @@ test("a refusal disables Back and Next, drops the arrow keys and moves the focus
   refuse(bare, "No back or next in this shell."); // a shell or a test with neither throws nothing
   expect(bare.onkeydown).toBeNull();
 });
+
+// P1705: the change list stands where the marks do, on the last step, and only when Python gave a list.
+test("the change list shows on the last step of a preview that has groups, and on no earlier step or a preview with none", () => {
+  const changes = { hidden: true };
+  const els: Record<string, unknown> = { strip: { hidden: true }, step: { textContent: "" }, changes };
+  const doc = { getElementById: (id: string) => els[id] ?? null } as unknown as Document;
+  const listed = { ...preview, groups: [{ words: "Moved 1", members: [{ part: "A" }] }] } as unknown as Preview;
+  showPreview(doc, null, listed, 9, 9);
+  expect(changes.hidden).toBe(false);
+  showPreview(doc, null, listed, 8, 9);
+  expect(changes.hidden).toBe(true);
+  showPreview(doc, null, preview, 9, 9);
+  expect(changes.hidden).toBe(true);
+  showPreview(doc, null, null, 9, 9);
+  expect(changes.hidden).toBe(true);
+});

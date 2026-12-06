@@ -1,6 +1,6 @@
-// The marks of a move on the finished board (P1504, the PO's A and "on the finished board"; the look of P1697, round 2, in three tiers): the new place
-// of the part in a thin teal outline with corner ticks and an arrow from the old place, a changed jumper in its own color on a soft halo with a ring
-// on each end that moved, the old place and the old way faint, a small word by each. Their slow motion is the viewer page's CSS (shells/viewer.css),
+// The marks of a move on the finished board (P1504, the PO's A and "on the finished board"; the neutral ink look of P1705): the new place
+// of the part in an ink outline (dashed for a part moved to fit) with corner ticks and an arrow from the old place, a changed jumper in its own color on a soft halo with a ring
+// in that color on each end that moved, the old place and the old way faint, a small word by each. Each change's marks are one group, `change change-<i>`, by Python's `groups`. Their slow motion is the viewer page's CSS (shells/viewer.css),
 // by the marks' classes: the marks carry no style and no animation. The data half (`marksOf`) is pure: it turns Python's `preview` into
 // plain marks, each with spark's own SVG vocabulary (svg_vocabulary.ts) and no sentence of its own; the tags are Python's. The DOM half
 // (`drawMarks`) builds them in one group over the picture and refuses the whole group when anything in it is outside the vocabulary.
@@ -18,20 +18,25 @@ export interface Mark {
   children?: Mark[];
 }
 
-// The PO's look (the artboard ViewerBreadboardP1697D): the new place teal #0F766E, the old place at 30%, a changed jumper in its own color (`INK` when
-// Python names none) over two halo strokes of that color, 9 wide at 12% and 6 wide at 20%, and its old way dashed in that color, 1.1 wide at 55%.
+// The PO's look (the artboard ViewerBreadboardP1705): the new place in ink, the old place at 30%, a changed jumper in its own color (`INK` when
+// Python names none) over one halo stroke of that color, 8.8 wide at 25%, and its old way dashed 3 3 in that color at 35%. Teal stays only for a trail's casing.
 export const NEW = "#0F766E";
-export const INK = "#15181D";
-export const TAG_INK = "#3D434D";
+export const INK = "#2B2B2B";
+export const TAG_INK = INK;
+export const PAPER = "#FBFAF7";
+export const PAPER_EDGE = "#C9C3B6";
+const PILL_PAD = 3;
+const TAG_CHARACTER = 0.62; // Python's width of a letter, a share of the size (PreviewTags.CHARACTER)
 export const WHITE = "#FFFFFF";
 export const GHOST_OPACITY = "0.30";
-export const NEW_FILL_OPACITY = "0.06";
-export const HALO = [{ width: "9", opacity: "0.12" }, { width: "6", opacity: "0.20" }];
+export const OUTLINE = { off: 4, width: "1.5", dash: "4 3" }; // 4 off the body; the dash is a part moved to fit
+export const RANK_FITTED = 4; // Python's rank of a part spark moves to fit
+export const HALO = { width: "8.8", opacity: "0.25" };
 export const WIRE_CASING_WIDTH = 4;
 export const WIRE_WIDTH = 2.2;
 export const END_DOT = { r: "3", ring: "0.8" };
-export const OLD_WAY = { width: "1.1", opacity: "0.55" };
-export const RING_RADIUS = "5";
+export const OLD_WAY = { width: "1.1", opacity: "0.35", dash: "3 3" };
+export const RING = { r: "6.5", width: "1.4" };
 export const ARROW = { casing: "3.4", line: "1.2", head: 6, spread: 0.5, gap: 4 }; // the shaft stops `gap` before the tip; the head's two sides are `head` long, `spread` radians off the line
 export const TICK = 5;
 // A trail of a perfboard's back face (P1642, the PO's ViewerPerfboardGrab): the new way has a teal casing 0.98 pitch wide, so about 0.18 pitch shows on each
@@ -56,16 +61,23 @@ export const TRAIL_OLD_OPACITY = "0.5";
 export const DEFAULT_TAG_SIZE = 7.2;
 const tagSize = (preview: Preview): number => preview.tag_size ?? DEFAULT_TAG_SIZE;
 const num = (n: number): string => String(Math.round(n * 10) / 10);
-// The new place's outline is one unit larger than the part's box on each side.
-const outline = (b: Box): Box => [b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2];
+// The new place's outline stands OUTLINE.off from the part's box on each side.
+const outline = (b: Box): Box => [b[0] - OUTLINE.off, b[1] - OUTLINE.off, b[2] + 2 * OUTLINE.off, b[3] + 2 * OUTLINE.off];
 const pathOf = (way: Way): string => way.map(([x, y], i) => `${i === 0 ? "M" : "L"}${num(x)} ${num(y)}`).join(" ");
 
 // A word by a mark, white-edged so it reads over the picture. Its place is Python's (tag_at, clear of the parts, labels, ways and other tags) and its size is Python's.
-const tag = (text: string, at: [number, number], size: number): Mark => ({
-  name: "text",
-  text,
-  attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "600", fill: TAG_INK, stroke: WHITE, "stroke-width": "2.4", "paint-order": "stroke", "text-anchor": "start" },
-});
+// ink on a paper pill, which fades in once (the page's CSS, by the class).
+const tag = (text: string, at: [number, number], size: number): Mark => {
+  const [x, y, width, height] = [at[0] - PILL_PAD, at[1] - 0.75 * size - PILL_PAD / 2, TAG_CHARACTER * size * text.length + 2 * PILL_PAD, size + PILL_PAD];
+  return {
+    name: "g",
+    attrs: { class: "tag" },
+    children: [
+      { name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: num(height / 2), fill: PAPER, stroke: PAPER_EDGE, "stroke-width": "0.6" } },
+      { name: "text", text, attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "600", fill: TAG_INK, "text-anchor": "start" } },
+    ],
+  };
+};
 
 const line = (way: Way, attrs: Record<string, string>): Mark => ({
   name: "path",
@@ -76,7 +88,7 @@ const line = (way: Way, attrs: Record<string, string>): Mark => ({
 // part's holes, which is the fallback.
 export type Measured = Map<string, { after?: Box }>;
 
-// The arrow of a move (P1697): a white casing under a teal line that draw in, and a head; the shaft stops before the tip so the head is not on it.
+// The arrow of a move (P1697): a white casing under an ink line that draws in once, and a head; the shaft stops before the tip so the head is not on it.
 function arrowMarks(from: [number, number], tip: [number, number]): Mark[] {
   const angle = Math.atan2(tip[1] - from[1], tip[0] - from[0]);
   const back = (length: number, turn: number): [number, number] => [tip[0] - length * Math.cos(angle + turn), tip[1] - length * Math.sin(angle + turn)];
@@ -91,9 +103,9 @@ function arrowMarks(from: [number, number], tip: [number, number]): Mark[] {
     attrs: { class: "move-arrow" },
     children: [
       shaft(WHITE, ARROW.casing),
-      shaft(NEW, ARROW.line),
+      shaft(INK, ARROW.line),
       { name: "polygon", attrs: { points, class: "head", fill: WHITE, stroke: WHITE, "stroke-width": "2", "stroke-linejoin": "round" } },
-      { name: "polygon", attrs: { points, class: "head", fill: NEW } },
+      { name: "polygon", attrs: { points, class: "head", fill: INK } },
     ],
   }];
 }
@@ -108,11 +120,15 @@ function partMarks(part: PartMark, size: number, measured?: { after?: Box }): Ma
   const after = measured?.after ?? part.after_box;
   // the ghost sits in an animated group of its own, so the pulse multiplies its 30% and does not replace it
   if (part.before_box && part.ghost) out.push({ name: "g", attrs: { class: "before" }, children: [{ name: "g", attrs: { class: "ghost", opacity: GHOST_OPACITY }, markup: part.ghost }] });
+  else if (part.before_box) { // a part too wide for a ghost (Python's null): its old place is an outline only
+    const [x, y, width, height] = outline(part.before_box);
+    out.push({ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: "5", class: "before old-box", fill: "none", stroke: INK, "stroke-opacity": GHOST_OPACITY, "stroke-width": OUTLINE.width, "stroke-dasharray": OLD_WAY.dash } });
+  }
   if (part.arrow) out.push(...arrowMarks(part.arrow[0], part.arrow[1]));
   if (after) {
     const [x, y, width, height] = outline(after);
-    out.push({ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: "5", class: "new-place now", fill: NEW, "fill-opacity": NEW_FILL_OPACITY, stroke: NEW, "stroke-width": "1" } });
-    out.push({ name: "path", attrs: { d: cornerTicks(outline(after)), class: "corners", fill: "none", stroke: NEW, "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" } });
+    out.push({ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: "5", class: "new-place now", fill: "none", stroke: INK, "stroke-width": OUTLINE.width, ...(part.rank === RANK_FITTED ? { "stroke-dasharray": OUTLINE.dash } : {}) } });
+    out.push({ name: "path", attrs: { d: cornerTicks(outline(after)), class: "corners", fill: "none", stroke: INK, "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" } });
     if (part.tag_at) out.push(tag(part.tag, part.tag_at, size));
   }
   return out;
@@ -127,7 +143,7 @@ function joinMarks(join: JoinMark, size: number, pitch?: number, wire?: string):
   if (join.way_before && join.way_before.length > 1) {
     out.push(line(join.way_before, trail
       ? { class: "old-way", stroke: TRAIL_OLD, "stroke-width": wide(TRAIL_OLD_PITCHES), "stroke-linecap": "butt", "stroke-dasharray": "4 3", opacity: TRAIL_OLD_OPACITY }
-      : { class: "old-way before", stroke: color, "stroke-width": OLD_WAY.width, "stroke-dasharray": "4 3", "stroke-opacity": OLD_WAY.opacity }));
+      : { class: "old-way before", stroke: color, "stroke-width": OLD_WAY.width, "stroke-dasharray": OLD_WAY.dash, "stroke-opacity": OLD_WAY.opacity }));
   }
   if (join.way_after && join.way_after.length > 1) {
     if (trail) {
@@ -140,7 +156,7 @@ function joinMarks(join: JoinMark, size: number, pitch?: number, wire?: string):
       out.push(line(join.way_after.map(([x, y]) => [x + dx, y + dy] as [number, number]), { class: "light", stroke: SOLDER_LIGHT, "stroke-width": wide(light.pitches), opacity: light.opacity }));
       for (const [x, y] of join.way_after) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: wide(BEAD_PITCHES), fill: BEAD_FILL } });
     } else {
-      for (const halo of HALO) out.push(line(join.way_after, { class: "halo", stroke: color, "stroke-width": halo.width, "stroke-opacity": halo.opacity }));
+      out.push(line(join.way_after, { class: "halo", stroke: color, "stroke-width": HALO.width, "stroke-opacity": HALO.opacity }));
       const ends = [join.way_after[0], join.way_after[join.way_after.length - 1]];
       if (wire !== undefined) {
         out.push({ name: "g", attrs: { class: "wire-again" }, markup: wire }); // the picture's own wire group, its pill too, drawn again over the halo
@@ -150,7 +166,7 @@ function joinMarks(join: JoinMark, size: number, pitch?: number, wire?: string):
         for (const [x, y] of ends) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: END_DOT.r, fill: color, stroke: WHITE, "stroke-width": END_DOT.ring } });
       }
       ends.forEach(([x, y], at) => {
-        if (join.moved?.[at]) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: RING_RADIUS, class: "changed-end", fill: "none", stroke: NEW, "stroke-width": "1" } });
+        if (join.moved?.[at]) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: RING.r, class: "changed-end", fill: "none", stroke: color, "stroke-width": RING.width } });
       });
     }
     if (join.tag_at) out.push(tag(join.tag, join.tag_at, size));
@@ -160,8 +176,15 @@ function joinMarks(join: JoinMark, size: number, pitch?: number, wire?: string):
 
 // Every mark of a preview, bottom to top: the parts' old places and new places with their words, then the jumpers.
 // `wires` is the markup of the picture's own wire group by step (the DOM half's), which a jumper is drawn again with; a jumper with none is drawn from its color.
+// Each change's marks are one group `change change-<i>`, <i> its place in Python's `groups` (the change list's order); a preview with no `groups` has no wrappers.
 export function marksOf(preview: Preview, measured: Measured = new Map(), wires: Map<number, string> = new Map()): Mark[] {
-  return [...preview.parts.flatMap((part) => partMarks(part, tagSize(preview), measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, tagSize(preview), preview.pitch, wires.get(join.step)))];
+  const place = new Map<string, number>();
+  (preview.groups ?? []).flatMap((g) => g.members).forEach((m, i) => place.set("part" in m ? m.part : `#${m.step}`, i));
+  const wrap = (key: string, marks: Mark[]): Mark[] => (place.has(key) && marks.length > 0 ? [{ name: "g", attrs: { class: `change change-${place.get(key)}` }, children: marks }] : marks);
+  return [
+    ...preview.parts.flatMap((part) => wrap(part.id, partMarks(part, tagSize(preview), measured.get(part.id)))),
+    ...preview.joins.flatMap((join) => wrap(`#${join.step}`, joinMarks(join, tagSize(preview), preview.pitch, wires.get(join.step)))),
+  ];
 }
 
 // A mark as the plain node `unsafeIn` reads (a ghost's markup is the DOM half's to parse).
