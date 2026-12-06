@@ -4,6 +4,7 @@
 // (`dragMarks`) is pure and tested by bun.
 import { BreadboardMover, type Grab } from "./breadboard_mover";
 import { DragSession, DryRuns, HoleSnap, type Mover, type Pad, type Pt, trailLine, type Verdict } from "./drag";
+import { padsIn } from "./faces";
 import type { OperationRunner } from "./operation_runner";
 import { build, type Mark } from "./preview_marks";
 import type { Hole, Scene } from "./scene";
@@ -106,10 +107,8 @@ interface Kit<G> {
 // A perfboard: the back face's pads and the trails drawn there; the trail held is dimmed.
 function perfboardKit(w: DragWire): Kit<Trail> | null {
   const { svg } = w;
-  const pads: Pad[] = [...svg.querySelectorAll<SVGCircleElement>('g[data-face="back"] circle[data-hole]')].map((c) => ({
-    name: c.dataset.hole as string,
-    at: [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))],
-  }));
+  const back = svg.querySelector('g[data-face="back"]');
+  const pads: Pad[] = back ? padsIn(back) : [];
   if (pads.length === 0) return null;
   const subjects = new Map<number, string>();
   for (const g of svg.querySelectorAll<SVGGElement>('g[data-face="back"] g.trail[data-ends]')) subjects.set(Number(g.dataset.step), g.dataset.ends as string);

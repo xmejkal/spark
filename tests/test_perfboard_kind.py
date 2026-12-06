@@ -12,6 +12,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -167,6 +168,23 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(steps[5]["words"], "Solder a trail on the back face from pad c12 (TactileButton B) to pad o10 (board GND), "
                                             "turning at pad o12. Lay a tinned wire under it.")
 
+    def test_each_step_after_the_first_says_what_it_is_about_for_the_veil(self):
+        """P1631: the perfboard's steps carry `spotlight` as the breadboard's do: a part's step its pads and the part, a trail's step its pads."""
+        steps = {step["number"]: step for step in self.data["steps"]}
+        self.assertNotIn("spotlight", steps[1])
+        self.assertEqual(steps[3]["spotlight"], {"holes": ["a12", "c12", "a15", "c15"], "parts": ["TactileButton"]})
+        self.assertEqual(steps[6]["spotlight"]["parts"], [])
+        self.assertEqual(steps[6]["spotlight"]["holes"][0], "c12")
+
+    def test_a_link_inside_a_part_that_two_trails_reach_is_listed_on_the_part_and_said_by_the_later_trail_s_step(self):
+        """P1540: the button joins c12 and c15 inside it, step 6's trail ends on c12 and step 7's on c15; its other pair has one trail only."""
+        parts = {part["id"]: part for part in self.data["parts"]}
+        self.assertEqual(parts["TactileButton"]["links"], [{"holes": ["c15", "c12"], "ends": ["TactileButton B", "TactileButton B"], "step": 7, "source": "joined_pins"}])
+        self.assertEqual([part["id"] for part in parts.values() if "links" in part], ["TactileButton"])
+        steps = {step["number"]: step["words"] for step in self.data["steps"]}
+        self.assertIn(" TactileButton joins pads c15 and c12 inside it, so this trail reaches GND through step 6's trail. Keep TactileButton in place.", steps[7])
+        self.assertNotIn("inside it", " ".join(words for number, words in steps.items() if number != 7))
+
     def test_a_trail_lists_the_tight_pads_it_makes_and_its_step_names_each(self):
         joins = {join["step"]: join for join in self.data["joins"]}
         self.assertEqual([joins[step]["tight"] for step in (6, 7, 9)], [[], [], []])
@@ -211,7 +229,7 @@ class TheShowTest(unittest.TestCase):
         self.assertTrue(data["svg"].startswith("<svg"))
         self.assertEqual(data["svg"].count('class="part"'), 4)
         self.assertEqual(data["svg"].count("data-pin="), 80)
-        self.assertEqual(data["svg"].count("data-step="), 10)
+        self.assertEqual(data["svg"].count("data-step="), 11)  # the 5 trails on each face, and the one part-link (P1540)
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
 
     def test_the_breadboard_scene_of_the_same_project_lists_the_perfboard(self):
@@ -316,7 +334,8 @@ class TheCrowdedBoardTest(unittest.TestCase):
                          {"kind": "jumper", "holes": ["a25", "j18"], "ends": ["TactileButton A", "board D3"], "step": 10})
         self.assertEqual(self.envelope["data"]["steps"][-1],
                          {"number": 10, "words": "Solder an insulated wire on the back face from the joint at pad a25 "
-                                                 "(TactileButton A) to the joint at pad j18 (board D3)."})
+                                                 "(TactileButton A) to the joint at pad j18 (board D3).",
+                          "spotlight": {"holes": ["a25", "j18"], "parts": []}})  # P1631: the perfboard's steps carry the spotlight
         self.assertEqual(len(self.envelope["data"]["parts"]), 4)
 
 
@@ -739,6 +758,68 @@ class TheJoinEditOnAPerfboardTest(unittest.TestCase):
         self.assertEqual(found.code, "part_does_not_fit")
         self.assertIn("R1", found.fix)
         self.assertNotIn("board D3", found.fix)
+
+
+class TheLinkPictureTest(unittest.TestCase):
+    """P1540: the back face draws each link as one dotted line between its pads, shown at its step; the front face draws none."""
+
+    @classmethod
+    def setUpClass(cls):
+        project = project_with_a_perfboard()
+        cls.svg = json.loads(run_cli(["show", "--project", str(project), "--surface", "perfboard", "--svg", "--json"])[1])["data"]["svg"]
+        cls.front, cls.back = cls.svg.split('data-face="back"')
+
+    def test_the_back_face_holds_one_link_at_step_7_and_the_front_face_none(self):
+        self.assertEqual(re.findall(r'<g class="part-link" data-step="(\d+)"', self.back), ["7"])
+        self.assertNotIn("part-link", self.front)
+
+    def test_it_is_a_line_of_round_dots_in_the_pin_colour_a_quarter_pitch_wide(self):
+        found = re.search(r'<g class="part-link"[^>]*>(<polyline[^>]*>)', self.back)
+        self.assertIsNotNone(found)
+        line = found.group(1)
+        self.assertIn('stroke="#f2c94c"', line)
+        self.assertIn('stroke-linecap="round"', line)
+        self.assertIn('stroke-width="2.4"', line)  # 0.25 pitch of 9.6
+        self.assertRegex(line, r'stroke-dasharray="0 3\.84"')  # a dot each 0.4 pitch
+
+    def test_it_runs_between_the_two_pads_as_the_back_face_draws_them(self):
+        pad = lambda name: re.search(r'<circle cx="([^"]+)" cy="([^"]+)" r="[\d.]+" data-hole="%s"' % name, self.back).groups()  # noqa: E731
+        points = re.search(r'<g class="part-link"[^>]*><polyline points="([^"]+)"', self.back).group(1).split()
+        self.assertEqual(points, ["%s,%s" % pad("c15"), "%s,%s" % pad("c12")])
+
+
+class TheTrailPreviewTest(unittest.TestCase):
+    """P1642: a trail dragged through a pad shows its old and new way in the preview, in the back face's points, with its own kind."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = project_with_a_perfboard()
+        argv = ["edit", "--project", str(cls.project), "--surface", "perfboard", "--join", "TactileButton A", "board D3", "--through", "e9", "--dry-run", "--svg", "--json"]
+        cls.data = json.loads(run_cli(argv)[1])["data"]
+        cls.back = cls.data["scene"]["svg"][cls.data["scene"]["svg"].index('data-face="back"'):]
+
+    def pad(self, name):
+        """[cx, cy] of the back face's circle for `name`, as the picture draws it."""
+        found = re.search(r'<circle cx="([^"]+)" cy="([^"]+)" r="[\d.]+" data-hole="%s"' % name, self.back)
+        return [float(found.group(1)), float(found.group(2))]
+
+    def test_each_changed_trail_has_its_old_and_new_way_and_its_kind(self):
+        joins = self.data["preview"]["joins"]
+        self.assertTrue(joins)
+        for join in joins:
+            self.assertGreater(len(join["way_before"]), 1)
+            self.assertGreater(len(join["way_after"]), 1)
+            self.assertIn(join["kind"], ("bridge", "bare-wire"))
+
+    def test_the_way_is_the_back_face_s_points_through_the_pad(self):
+        moved = next(join for join in self.data["preview"]["joins"] if join["tag"] == "moved")
+        self.assertIn(self.pad("e9"), moved["way_after"])
+        self.assertEqual(moved["way_after"][0], self.pad("a12"))  # the trail starts at the button's pad, mirrored on the back face
+        self.assertGreater(min(point[0] for point in moved["way_after"]), 100)  # right of the front face
+
+    def test_the_preview_says_the_pitch_the_marks_are_drawn_by(self):
+        self.assertEqual(self.data["preview"]["pitch"], 9.6)
+        self.assertTrue(all("pitch" not in join for join in self.data["preview"]["joins"]))
 
 
 if __name__ == "__main__":

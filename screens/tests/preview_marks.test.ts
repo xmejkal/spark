@@ -198,3 +198,50 @@ describe("what a step shows of a preview (Back)", () => {
     expect(stepLine(9, 9, true)).toBe("Preview · step 9 of 9");
   });
 });
+
+describe("a trail on a perfboard's back face (P1642): a teal new way and a grey dashed old way, by the join's own kind", () => {
+  const through = previewOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light.perfboard.through-e9.answer.json"), "utf8"))) as Preview;
+  const trail = flat(marksOf(through));
+
+  test("the dry run's joins are trails with a way before, a way after and the pitch", () => {
+    expect(through.joins.length).toBeGreaterThan(0);
+    for (const j of through.joins) expect([["bridge", "bare-wire"].includes(j.kind!), j.way_before!.length > 1, j.way_after!.length > 1]).toEqual([true, true, true]);
+    expect(through.pitch).toBe(9.6);
+  });
+  test("a trail's new way is a teal casing 0.98 pitch wide with the solder drawn over it, no amber, and its old way is grey, dashed and at half", () => {
+    const fresh = trail.filter((m) => m.attrs.class === "new-way");
+    const gone = trail.filter((m) => m.attrs.class === "old-way");
+    expect([fresh.length, gone.length]).toEqual([through.joins.length, through.joins.length]);
+    const casings = trail.filter((m) => m.attrs.class === "casing");
+    expect([casings.length, casings[0].attrs.stroke, casings[0].attrs["stroke-width"]]).toEqual([through.joins.length, NEW, "9.41"]); // ViewerPerfboardGrab: about 9.4 at 9.6
+    expect([fresh[0].attrs.stroke, fresh[0].attrs["stroke-width"]]).toEqual(["#C7CDD3", "5.04"]); // the solder body, 0.525 pitch, over its 0.625 edge
+    expect(trail.filter((m) => m.attrs.class === "edge")[0].attrs["stroke-width"]).toBe("6");
+    expect(trail.indexOf(casings[0])).toBeLessThan(trail.indexOf(trail.filter((m) => m.attrs.class === "edge")[0]));
+    expect([gone[0].attrs.stroke, gone[0].attrs["stroke-dasharray"], gone[0].attrs.opacity]).toEqual(["#8E969E", "4 3", "0.5"]);
+    expect(trail.some((m) => m.attrs.stroke === JUMPER)).toBe(false);
+  });
+  test("the redrawn trail has its light centre line and a bead of 0.33 pitch at each point, as the sheet's solder has", () => {
+    const wire = through.joins.find((j) => j.kind === "bare-wire")!;
+    const marks = flat(marksOf({ ...through, joins: [wire] }));
+    const light = marks.find((m) => m.attrs.class === "light")!;
+    expect([light.attrs.stroke, light.attrs["stroke-width"], light.attrs.opacity]).toEqual(["#F4F6F8", "1.15", "0.9"]); // the tinned wire's line: 0.12 pitch at 0.9
+    const beads = marks.filter((m) => m.name === "circle");
+    expect(beads.length).toBe(wire.way_after!.length);
+    expect([beads[0].attrs.r, beads[0].attrs.fill]).toEqual(["3.17", "url(#solder)"]);
+    expect([beads[0].attrs.cx, beads[0].attrs.cy]).toEqual([String(Math.round(wire.way_after![0][0] * 10) / 10), String(Math.round(wire.way_after![0][1] * 10) / 10)]);
+    expect(marks.indexOf(light)).toBeGreaterThan(marks.findIndex((m) => m.attrs.class === "new-way"));
+  });
+  test("the old way is a dashed line 0.2 pitch wide with butt ends, so its gaps stay open", () => {
+    const gone = trail.filter((m) => m.attrs.class === "old-way")[0];
+    expect([gone.attrs["stroke-width"], gone.attrs["stroke-linecap"]]).toEqual(["1.92", "butt"]);
+  });
+  test("a jumper join keeps the amber look and a join with no kind is drawn as before", () => {
+    const way = { step: 1, tag: "moved", way_before: [[0, 0], [9.6, 0]] as [number, number][], way_after: [[0, 0], [9.6, 9.6]] as [number, number][] };
+    const kinds = (kind?: string) => flat(marksOf({ words: "w", written: false, pitch: 9.6, parts: [], joins: [{ ...way, kind }] })).filter((m) => m.attrs.class === "new-way").map((m) => m.attrs.stroke);
+    expect([kinds("jumper"), kinds(undefined), kinds("bridge")]).toEqual([[JUMPER], [JUMPER], ["#C7CDD3"]]);
+  });
+  test("a kind that is no text is a SceneError, never guessed", () => {
+    const bad = () => previewOf({ op: "edit-layout", data: { preview: { words: "w", written: false, parts: [], joins: [{ step: 1, tag: "t", kind: 5, way_before: null, way_after: null }] } } });
+    expect(bad).toThrow(SceneError);
+  });
+});
