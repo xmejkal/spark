@@ -445,7 +445,7 @@ class TheTagTest(unittest.TestCase):
         kind = BreadboardSurfaceKind()
         plan = kind.plan(project, kind.read(project, BREADBOARD_REF))
         obstacles = kind.obstacles(plan)
-        self.assertEqual(len(obstacles), 2 * len(plan.layout.parts))  # a body and a caption for each part
+        self.assertEqual(len(obstacles), 2 * len(plan.layout.parts) + len(plan.layout.jumpers))  # a body and a caption for each part, a pill for each wire
         self.check(preview, envelope["data"]["scene"]["view_box"], obstacles)
 
     def test_the_perfboard_led_move_has_no_tag_over_a_part_label(self):

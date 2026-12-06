@@ -80,7 +80,7 @@
  {
   "file": "scripts/spark/breadboard/breadboard_kind.py",
   "name": "P1591: a breadboard's obstacles leave out the captions (test_move_preview.TheTagTest)",
-  "find": " + [part.caption.box() for part in parts]",
+  "find": " + [part.caption.box() for part in made.parts]",
   "replace": ""
  },
  {
@@ -94,5 +94,11 @@
   "name": "P1591: the App draws a tag in its default size, not Python's tag_size (preview_marks.test.ts)",
   "find": "preview.tag_size ?? DEFAULT_TAG_SIZE",
   "replace": "DEFAULT_TAG_SIZE"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
+  "name": "P1591: a breadboard's obstacles leave out the wire pills (test_move_preview.TheTagTest)",
+  "find": " + [one.pill.box() for one in made.jumpers]",
+  "replace": ""
  }
 ]
