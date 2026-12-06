@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/firmware/firmware_scenario.py",
   "name": "P1078: a not-checked line leaves the JSON (test_firmware_scenario.ThePaidRunTest.test_a_not_checked_line_leaves_a_pass_ok_and_reaches_the_text)",
-  "find": "        name, lines = run.scenario.name, [LOG_LINE % data[\"log\"]] if data[\"log\"] else []\n        assumptions = run.not_checked() or None\n",
-  "replace": "        name, lines = run.scenario.name, [LOG_LINE % data[\"log\"]] if data[\"log\"] else []\n        assumptions = None\n"
+  "find": "        name, lines = run.scenario.name, [LOG_LINE % data[\"log\"]] if data[\"log\"] else []\n        lines.append(RunScenario.minutes_line(data[\"log\"]))\n        assumptions = run.not_checked() or None\n",
+  "replace": "        name, lines = run.scenario.name, [LOG_LINE % data[\"log\"]] if data[\"log\"] else []\n        lines.append(RunScenario.minutes_line(data[\"log\"]))\n        assumptions = None\n"
  },
  {
   "file": "scripts/spark/firmware/firmware_scenario.py",
@@ -68,8 +68,8 @@
  {
   "file": "scripts/spark/firmware/firmware_scenario.py",
   "name": "P1078: ran is true for a refusal (test_firmware_scenario.ThePaidRunTest.test_a_refusal_is_not_ran_and_a_pass_is)",
-  "find": "\"log\": None, \"ran\": False}",
-  "replace": "\"log\": None, \"ran\": True}"
+  "find": "\"log\": None, \"ran\": False, \"wokwi_minutes\": None}",
+  "replace": "\"log\": None, \"ran\": True, \"wokwi_minutes\": None}"
  },
  {
   "file": "scripts/spark/core/renderers.py",

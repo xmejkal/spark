@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.core.errors import SparkError  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
-from spark.layout.layout_codes import HOLE_TAKEN, JOIN_NOT_IN_PLAN  # noqa: E402
+from spark.layout.layout_codes import HOLE_TAKEN, HOLE_UNKNOWN, JOIN_NOT_IN_PLAN  # noqa: E402
 from spark.layout.layout_edits import (EditKeepingJoinRouter, EditKeepingPartPlacement, JoinEdit, JoinEditRules, LayoutEdits, LayoutRecordError, PartEdit,  # noqa: E402
                                        PartEditRules, PlanFootprints, claim_part_edits, read_layout_edits,
                                        refused_findings, scene_edits, scene_join_edits)
@@ -293,6 +293,13 @@ class TheJoinRouterTest(unittest.TestCase):
         self.assertEqual(list(found), ["board D9 to Fan"])
         self.assertEqual(found["board D9 to Fan"].code, "join_not_in_plan")
         self.assertIn("pick the ends of one of the plan's joins: a, b", found["board D9 to Fan"].fix)
+
+    def test_a_hole_with_a_line_break_in_a_kept_edit_stays_on_one_line_in_the_sentence(self):
+        # P1673 (#2386): the sentence holds the fix, whose hole comes from the record, and a sentence keeps its line breaks
+        edits = (PartEdit("Btn", "1", "1.a\nFAKELINE", 0),)
+        found = refused_findings(edits, {"Btn": NotHereResult(HOLE_UNKNOWN, {"hole": "1.a\nFAKELINE", "holes": "a to e"})})
+        self.assertEqual(found["Btn"].sentence.splitlines(), [found["Btn"].sentence])
+        self.assertIn("FAKELINE", found["Btn"].sentence)
 
 
 class TheEditsValueTest(unittest.TestCase):

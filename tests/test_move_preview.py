@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
+from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from spark.layout import layout_codes as words  # noqa: E402
 from spark.layout.label_placer import Box, Label, polyline_boxes  # noqa: E402
@@ -450,8 +451,54 @@ class TheTagTest(unittest.TestCase):
         kind = BreadboardSurfaceKind()
         plan = kind.plan(project, kind.read(project, BREADBOARD_REF))
         obstacles = kind.obstacles(plan)
-        self.assertEqual(len(obstacles), 2 * len(plan.layout.parts) + len(plan.layout.jumpers))  # a body and a caption for each part, a pill for each wire
+        self.assertEqual(len(obstacles), 2 * len(plan.layout.parts) + len(plan.layout.jumpers) + 36 + 4)  # a body and a caption for each part, a pill for each wire, the board's 36 letters and numbers and its 4 rail signs (P1668)
         self.check(preview, envelope["data"]["scene"]["view_box"], obstacles)
+
+    def test_the_breadboard_led_move_to_20b_f_has_no_tag_over_a_part_or_a_row_or_column_number_or_a_rail_sign(self):
+        """P1668: the number of a column and the sign of a rail are obstacles of a tag, as a part's body is."""
+        project = copied()
+        _, envelope = run_cli(["edit", "--project", str(project), "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
+        kind = BreadboardSurfaceKind()
+        made = kind.json_scene.made(kind.plan(project, kind.read(project, BREADBOARD_REF)).layout)
+        marks = list(made.marks.obstacles(()).marks) + list(made.marks.sign_boxes())
+        self.assertGreater(len(marks), 30)  # the letters, the numbers of both edges and the signs
+        self.check(envelope["data"]["preview"], envelope["data"]["scene"]["view_box"], [part.body for part in made.parts] + marks)
+
+    def overlaps(self, preview, obstacles):
+        """[(words, obstacle)] of each tag of `preview` over an obstacle."""
+        return [(one["tag"], other) for one, box in zip([one for one in preview["parts"] + preview["joins"] if "tag_at" in one], self.boxes(preview))
+                for other in obstacles if box.meets(other, 0)]
+
+    def breadboard_move(self, fixture, hole):
+        """(the preview of the LED's pin A moved to `hole` and kept, the bodies of the parts, the marks of the board) on the golden project `fixture`."""
+        project = copied(fixture)
+        _, envelope = run_cli(["edit", "--project", str(project), "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", hole])
+        kind = BreadboardSurfaceKind()
+        made = kind.json_scene.made(kind.plan(project, kind.read(project, BREADBOARD_REF)).layout)
+        return envelope["data"]["preview"], [part.body for part in made.parts], list(made.marks.obstacles(()).marks) + list(made.marks.sign_boxes())
+
+    def test_a_tag_with_no_clear_place_lies_over_no_part_body_on_a_xiao_board_with_the_led_at_20b_f(self):
+        """P1668: R1's "moved to fit" lay over two bodies (the first try, kept silently) when no place was clear."""
+        preview, bodies, marks = self.breadboard_move("button-light-xiao", "20b.f")
+        self.assertEqual(self.overlaps(preview, bodies), [])
+        self.assertEqual(self.overlaps(preview, marks), [])
+
+    def test_a_tag_with_no_clear_place_lies_over_no_part_body_with_the_led_at_10b_f(self):
+        """P1668: the LED's "moved" lay over 2 bodies and R1's "moved to fit" over 3."""
+        preview, bodies, marks = self.breadboard_move("button-light", "10b.f")
+        self.assertEqual(self.overlaps(preview, bodies), [])
+
+    def test_the_perfboard_button_move_to_a1_has_no_trail_tag_over_a_mark_of_the_back_face(self):
+        """P1668: a trail's tag stands on the back face, and its numbers and letters are obstacles too (found by the tag that met one when only the front's were)."""
+        project = project_with_a_perfboard()
+        _, envelope = run_cli(["edit", "--project", str(project), "--surface", "perfboard", "--svg", "--part", "TactileButton", "--pin", "A", "--hole", "a1"])
+        kind = PerfboardSurfaceKind()
+        board = kind.plan(project, kind.read(project, SurfaceRef("perfboard", "perfboard", "dfrobot-fit0193"))).read.board
+        diagram = kind.picture
+        size = diagram.FONT_PX
+        back = [Box(x - 0.3 * size * len(text), y - 0.75 * size, x + 0.3 * size * len(text), y + 0.25 * size) for text, x, y, _ in diagram.mark_texts(board, diagram.faces(board)[1])]
+        self.assertGreater(len(back), 15)
+        self.assertEqual(self.overlaps(envelope["data"]["preview"], back), [])
 
     def test_the_perfboard_led_move_has_no_tag_over_a_part_label(self):
         project = project_with_a_perfboard()
@@ -462,11 +509,21 @@ class TheTagTest(unittest.TestCase):
         self.assertEqual(len(obstacles), 2 * len(after["parts"]))
         self.check(envelope["data"]["preview"], after["view_box"], obstacles)
 
-    def test_the_kind_s_obstacles_hold_the_bodies_and_the_labels(self):
+    def test_the_perfboard_led_move_has_no_tag_over_a_body_or_a_letter_a_number_or_a_sign_of_either_face(self):
+        """P1668: the board's own marks are obstacles of a tag, on both faces (a trail's tag stands on the back face)."""
+        project = project_with_a_perfboard()
+        _, envelope = run_cli(["edit", "--project", str(project), "--surface", "perfboard", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "h20"])
+        kind = PerfboardSurfaceKind()
+        plan = kind.plan(project, kind.read(project, SurfaceRef("perfboard", "perfboard", "dfrobot-fit0193")))
+        marks = kind.picture.mark_boxes(plan.read.board)
+        self.assertGreater(len(marks), 30)
+        self.check(envelope["data"]["preview"], envelope["data"]["scene"]["view_box"], [BodyBox.of(part, plan.geometry.part(part.type)) for part in plan.layout.parts] + marks)
+
+    def test_the_kind_s_obstacles_hold_the_bodies_the_labels_and_the_marks(self):
         project = project_with_a_perfboard()
         kind = PerfboardSurfaceKind()
         plan = kind.plan(project, kind.read(project, SurfaceRef("perfboard", "perfboard", "dfrobot-fit0193")))
-        self.assertEqual(len(kind.obstacles(plan)), 2 * len(plan.layout.parts))
+        self.assertEqual(len(kind.obstacles(plan)), 2 * len(plan.layout.parts) + len(kind.picture.mark_boxes(plan.read.board)))
 
     def test_a_tag_that_would_cover_another_goes_somewhere_else(self):
         before = scene({"h1": [10, 10], "g1": [50, 10]}, [part("A", "h1"), part("B", "g1")])

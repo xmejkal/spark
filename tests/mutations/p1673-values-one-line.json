@@ -1,0 +1,74 @@
+[
+ {
+  "file": "scripts/spark/design/tally_cost.py",
+  "name": "P1673: the tally's not-listed sentence takes the project raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_one_value_makes_no_line_in_any_reading_operation_s_text_report)",
+  "find": "flat_line(\"%s is not on your list of projects, so no step of it was marked\", project)",
+  "replace": "\"%s is not on your list of projects, so no step of it was marked\" % project"
+ },
+ {
+  "file": "scripts/spark/sourcing/find_kept.py",
+  "name": "P1673: the kept's nothing-matches sentence takes the words raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_one_value_makes_no_line_in_any_reading_operation_s_text_report)",
+  "find": "flat_line(\n            \"nothing kept matches %s — fetch it, or --keep a file you have%s\", \" \".join(words), \"\" if project else \", or name the project with --project\")",
+  "replace": "\"nothing kept matches %s — fetch it, or --keep a file you have%s\" % (\n            \" \".join(words), \"\" if project else \", or name the project with --project\")"
+ },
+ {
+  "file": "scripts/spark/sourcing/datasheets.py",
+  "name": "P1673: a fact's name is the problem's subject raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_one_value_makes_no_line_in_any_reading_operation_s_text_report)",
+  "find": "_problem(flat_line(\"%s\", fact), \"not on a table row",
+  "replace": "_problem(fact, \"not on a table row"
+ },
+ {
+  "file": "scripts/spark/sourcing/datasheets.py",
+  "name": "P1673: the not-found line takes the fact raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_one_value_makes_no_line_in_any_reading_operation_s_text_report)",
+  "find": "flat_line(\"%-28s NOT FOUND — tried: %s\", fact, \", \".join(entry[\"tried\"]))",
+  "replace": "\"%-28s NOT FOUND — tried: %s\" % (fact, \", \".join(entry[\"tried\"]))"
+ },
+ {
+  "file": "scripts/spark/idea/move_hold.py",
+  "name": "P1673: the not-picked sentence takes the pick raw (test_needs.TheMoveHoldTest.test_a_line_break_in_a_pick_or_a_folder_name_stays_on_one_line_in_each_refusal_sentence)",
+  "find": "flat_line(NOT_PICKED_SENTENCE, sides[0].name, pick_id, sides[0].name, pick_id)",
+  "replace": "NOT_PICKED_SENTENCE % (sides[0].name, pick_id, sides[0].name, pick_id)"
+ },
+ {
+  "file": "scripts/spark/idea/move_hold.py",
+  "name": "P1673: the same-folder sentence takes the folder names raw (test_needs.TheMoveHoldTest.test_a_line_break_in_a_pick_or_a_folder_name_stays_on_one_line_in_each_refusal_sentence)",
+  "find": "flat_line(SAME_FOLDER_SENTENCE, source.name, target.name)",
+  "replace": "SAME_FOLDER_SENTENCE % (source.name, target.name)"
+ },
+ {
+  "file": "scripts/spark/layout/layout_edits.py",
+  "name": "P1673: the not-kept sentence takes the fix's hole raw (test_layout_edits.test_a_hole_with_a_line_break_in_a_kept_edit_stays_on_one_line_in_the_sentence)",
+  "find": "flat_line(EDIT_NOT_KEPT_MESSAGE, fix)",
+  "replace": "EDIT_NOT_KEPT_MESSAGE % fix"
+ },
+ {
+  "file": "scripts/spark/design/match_needs.py",
+  "name": "P1673: the no-needs sentence takes the project raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_one_value_makes_no_line_in_any_reading_operation_s_text_report)",
+  "find": "_cannot(flat_line(NO_NEEDS_SENTENCE, project),",
+  "replace": "_cannot(NO_NEEDS_SENTENCE % project,"
+ },
+ {
+  "file": "scripts/spark/design/find_offers.py",
+  "name": "P1673: the Research-it line takes the words raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_one_value_makes_no_line_in_any_reading_operation_s_text_report)",
+  "find": "lines = [flat_line(NEED_NOTHING, ",
+  "replace": "lines = [NEED_NOTHING % ("
+ },
+ {
+  "file": "scripts/spark/sourcing/make_picture.py",
+  "name": "P1673: the no-family sentence takes the family raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_one_value_makes_no_line_in_any_reading_operation_s_text_report)",
+  "find": "flat_line(\"no family %s in data/part-families.json\", family)",
+  "replace": "\"no family %s in data/part-families.json\" % family"
+ },
+ {
+  "file": "scripts/spark/sourcing/make_picture.py",
+  "name": "P1673: the no-family subject is the family raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_one_value_makes_no_line_in_any_reading_operation_s_text_report)",
+  "find": "_problem(\n                flat_line(\"%s\", family), ",
+  "replace": "_problem(\n                family, "
+ },
+ {
+  "file": "scripts/spark/sourcing/datasheets.py",
+  "name": "P1673: the page's own text is flattened too, so a no-break space reads as ? (test_parts.test_a_quote_with_a_no_break_space_is_read_back_unchanged)",
+  "find": "flat_line(\"%-28s\", fact) + \" %-10s p%d:%d  [%s]  %s\" % (entry[\"status\"], number, line, section or \"no heading\", text[:220])",
+  "replace": "flat_line(\"%-28s %-10s p%d:%d  [%s]  %s\", fact, entry[\"status\"], number, line, section or \"no heading\", text[:220])"
+ }
+]

@@ -95,6 +95,7 @@ def through_text(pad, svg):
 BOARD_FILES = {
     "button-light.holes.scene.json": ("show", "--holes", "all"),
     "button-light.move-led-a.answer.json": ("edit", "--part", "LedRed5mm", "--pin", "A", "--hole", "41b.f", "--dry-run", "--svg"),
+    "button-light.move-led-a-20b.answer.json": ("edit", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f", "--dry-run", "--svg"),  # P1668: its tags once met the column numbers
     "button-light.move-jumper-end.answer.json": ("edit", "--join", "board D3", "TactileButton A", "--holes", "20b.j", "32t.c", "--dry-run", "--svg"),
     "button-light.move-r1.answer.json": ("edit", "--part", "R1", "--pin", "1", "--hole", "44b.g", "--dry-run"),
 }

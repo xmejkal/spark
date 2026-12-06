@@ -14,6 +14,7 @@ import struct
 import urllib.parse
 from pathlib import Path
 
+from spark.core.text_guards import flat_line
 from spark.records import board_records, record_kind, records_codes, store, tool_finder
 from spark.records.record_kind import (
     Answer, _cannot, DEFINITION_SUFFIX, _parse, _problem, _write_record)
@@ -211,14 +212,14 @@ def read_datasheet(path, wanted, labels=None, project=None):
     lines = []
     for fact, entry in found.items():
         if entry["status"] == NOT_FOUND:
-            lines.append("%-28s NOT FOUND — tried: %s" % (fact, ", ".join(entry["tried"])))
+            lines.append(flat_line("%-28s NOT FOUND — tried: %s", fact, ", ".join(entry["tried"])))
         for number, line, section, text in entry["hits"][:3]:
-            lines.append("%-28s %-10s p%d:%d  [%s]  %s" % (fact, entry["status"], number, line, section or "no heading", text[:220]))
+            lines.append(flat_line("%-28s", fact) + " %-10s p%d:%d  [%s]  %s" % (entry["status"], number, line, section or "no heading", text[:220]))
     missing = [fact for fact, entry in found.items() if entry["status"] != FOUND]
     lines.append("read %d of the document's pages, %s" % (len(read), "stopping where the last fact was found" if not missing
                  else "%d fact(s) not on a table row: read those pages as images" % len(missing)))
     return Answer({"facts": found, "pages_read": read}, lines,
-                  problems=[_problem(fact, "not on a table row: read its pages as images") for fact in missing])
+                  problems=[_problem(flat_line("%s", fact), "not on a table row: read its pages as images") for fact in missing])
 
 
 def keep_local(path, url=None, dry_run=False):

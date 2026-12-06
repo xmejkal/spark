@@ -8,14 +8,14 @@
  {
   "file": "scripts/spark/layout/label_placer.py",
   "name": "P1537: a placed label is not taken for the next (test_label_placer, test_move_preview.TheTagTest)",
-  "find": "self.taken.append(found.box())",
-  "replace": "pass"
+  "find": "found = self.clear_of(tries) or fallback\n        self.taken.append(found.box())",
+  "replace": "found = self.clear_of(tries) or fallback"
  },
  {
   "file": "scripts/spark/layout/label_placer.py",
   "name": "P1537: the bounds are ignored, so a try may lie off the board or the view (test_label_placer)",
-  "find": "not (within and self.bounds) or (",
-  "replace": "True or ("
+  "find": "(not within or self._inside(box))",
+  "replace": "True"
  },
  {
   "file": "scripts/spark/perfboard/part_labels.py",
@@ -50,7 +50,7 @@
  {
   "file": "scripts/spark/layout/move_preview.py",
   "name": "P1591: a tag stands at the first place it tries and is placed by nothing (test_move_preview.TheTagTest)",
-  "find": "found = placer.place(tries, tries[0])",
+  "find": "found = placer.place_ranked(tries)",
   "replace": "found = tries[0]"
  },
  {

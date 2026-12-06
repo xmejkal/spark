@@ -112,8 +112,12 @@ def tell_of(edit, written, changed, join_noun, remaining=()):
     """The sentence for Claude of a proposal that stands, ids only, each through `printable`, with what else moves with it
     (`also_moved`) in a second one, and one for each of the `remaining` findings that the plan after still holds (P1662)."""
     also = also_moved(edit, changed, join_noun)
-    still = "".join(" " + words.STILL_HOLDS % (one.sentence, one.fix) for one in remaining)
-    return printable(tell_words(edit, written) + (" " + (words.ALSO_MOVED if written else words.ALSO_MOVES) % also if also else "") + still)
+    return printable(tell_words(edit, written) + (" " + (words.ALSO_MOVED if written else words.ALSO_MOVES) % also if also else "") + still_holds(remaining))
+
+
+def still_holds(remaining):
+    """One sentence for each finding that the plan after still holds, each with a space before it (P1662); undo and redo say them too (P1680)."""
+    return "".join(" " + words.STILL_HOLDS % (one.sentence, one.fix) for one in remaining)
 
 
 def tell_words(edit, written):

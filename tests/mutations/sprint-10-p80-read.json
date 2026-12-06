@@ -32,7 +32,7 @@
  {
   "file": "scripts/spark/sourcing/datasheets.py",
   "name": "a fact not found passes",
-  "find": "problems=[_problem(fact, \"not on a table row: read its pages as images\") for fact in missing])",
+  "find": "problems=[_problem(flat_line(\"%s\", fact), \"not on a table row: read its pages as images\") for fact in missing])",
   "replace": "problems=[])"
  },
  {

@@ -17,6 +17,12 @@ class Box(collections.namedtuple("Box", "left top right bottom")):
                 and other.top - by < self.bottom)
 
 
+class LightBox(Box):
+    """Value: a box that is cheaper to cover than another (a letter, a number or a sign of the board, against a part's body): `LabelPlacer.place_ranked` weighs it 1, any other box `HEAVY`."""
+
+    HEAVY = 1000
+
+
 class Label(collections.namedtuple("Label", "words x y size width named", defaults=(True,))):
     """Value: one label's text: its words, the start of its baseline (x, y), its font size and its width in px, as the view's measure gives them, and `named` when they
     are a record's name (an id is drawn muted; a caller with no such fact leaves it True)."""
@@ -45,16 +51,30 @@ class LabelPlacer:
     def __init__(self, taken, clear, bounds=None):
         self.taken, self.clear, self.bounds = list(taken), clear, bounds
 
+    def _inside(self, box):
+        """True when `box` lies in the bounds, or there are none."""
+        return not self.bounds or (box.left >= self.bounds.left and box.top >= self.bounds.top and box.right <= self.bounds.right and box.bottom <= self.bounds.bottom)
+
     def clear_of(self, tries, within=True):
         """The first of `tries` whose box meets no taken box (and lies in the bounds when `within`), else None; nothing is taken."""
         def fits(box):
-            return not any(box.meets(other, self.clear) for other in self.taken) and (
-                not (within and self.bounds) or (box.left >= self.bounds.left and box.top >= self.bounds.top
-                                                 and box.right <= self.bounds.right and box.bottom <= self.bounds.bottom))
+            return not any(box.meets(other, self.clear) for other in self.taken) and (not within or self._inside(box))
         return next((one for one in tries if fits(one.box())), None)
 
     def place(self, tries, fallback):
         """The first of `tries` that is clear and in the bounds, else `fallback`; its box is taken from now on."""
         found = self.clear_of(tries) or fallback
+        self.taken.append(found.box())
+        return found
+
+    def covered(self, box):
+        """What it costs to leave `box` where it is: `LightBox.HEAVY` for each taken box that is not a LightBox and 1 for each that is, of those it meets."""
+        return sum(1 if isinstance(other, LightBox) else LightBox.HEAVY for other in self.taken if box.meets(other, self.clear))
+
+    def place_ranked(self, tries):
+        """The first of `tries` that is clear and in the bounds, else the one inside the bounds that covers the least (`covered`, the earlier try on a tie), else the first;
+        its box is taken from now on. Where no try is clear, a tag then lies over a letter before a part (P1668)."""
+        inside = [one for one in tries if self._inside(one.box())]
+        found = self.clear_of(tries) or min(inside or tries, key=lambda one: self.covered(one.box()))
         self.taken.append(found.box())
         return found

@@ -5,6 +5,7 @@ a code, the log as `data.log`, and what it could not compare with the diagram as
 `paid_run_step` is the step that names the paid run, for an ok dry run and for the flow (`phase_steps.scenario_steps`).
 """
 
+import re
 from pathlib import Path
 
 from spark.core.events import Event
@@ -26,6 +27,11 @@ REFUSED_FIX = "fix what the sentence names, then run the scenario again: a refus
 RAN_FIX = "read the run's log in sim/runs/, fix what it names, then run the scenario again"
 #: The text line that names the log, and the code of the event that says each not-checked line before the paid run.
 LOG_LINE, FREE_CHECKS = "log: %s", "free_checks"
+#: A run that reached wokwi-cli says its minutes (P1323): wokwi-cli 0.28.0 prints no figure of them, so `data.wokwi_minutes`
+#: is None and this line says so. Spark never estimates one.
+MINUTES_LINE = "Wokwi minutes: %s does not report them, so spark cannot say how many this run used"
+#: The version line wokwi-cli prints first, which the run's log keeps.
+CLI_VERSION = re.compile(r"^Wokwi CLI v(\S+)", re.MULTILINE)
 #: The why of an ok dry run's next step: the paid run itself.
 PAID_RUN_WHY = "the free checks passed: the paid run spends Wokwi CI minutes, so the person runs it in their own terminal"
 
@@ -54,6 +60,9 @@ and the look lists the must lines that no passed scenario named.
 The log goes to sim/runs/<name>.log, and `data.log` names it: the date with its zone, the verdict, the step counts by kind
 and the step names (P345), the sha256 of the image it tested and of each file in that image, what the simulation cannot
 show, the scenario as run, and what wokwi-cli printed, which is the board's serial output among the scenario's progress.
+A run's text says "Wokwi minutes: wokwi-cli 0.28.0 does not report them" (P1323), with the version from the log, or
+"this wokwi-cli" when the log has no version line: wokwi-cli prints no figure of the minutes a run used, so
+`data.wokwi_minutes` is null, and spark never estimates one.
 deploy.py reads the verdict and the sha256s from the log's header (run_record, file_hashes).
 
 A pass whose scenario has no set-control step says the look's rule in its own words, "passed, but it has no set-control
@@ -102,7 +111,7 @@ class RunScenario(Operation):
                  Argument(("--dry-run",), "dry_run", bool, "make the free checks only: no token, no run, nothing written"),
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, RUNS, WRITES)
-    data_keys = ("project", "scenario", "log", "ran")
+    data_keys = ("project", "scenario", "log", "ran", "wokwi_minutes")
     text_renderer = RunReport
     #: A frontend that serves one project's runs keeps the scenario inside it (P1534; declared since P1661).
     inside_project = {"scenario": "**"}
@@ -117,7 +126,7 @@ class RunScenario(Operation):
     def run(self, scenario, project, dry_run, *, outside, **given):
         """`given` holds `micropython` and `timeout_ms`, the run's own values."""
         run = ScenarioRun(project, scenario, given["micropython"], given["timeout_ms"], outside=outside)
-        data = {"project": str(project), "scenario": str(scenario), "log": None, "ran": False}
+        data = {"project": str(project), "scenario": str(scenario), "log": None, "ran": False, "wokwi_minutes": None}
         if dry_run:
             return self.dry_answer(run, data, project, extra=self.extra_of(given))
         status, sentence, log, ran = run.start(lambda lines: [outside.report(Event.line(FREE_CHECKS, line)) for line in lines])
@@ -147,10 +156,17 @@ class RunScenario(Operation):
                                headline=Headline(DRY_RUN_HEADLINE % run.scenario.name, Headline.of_status(OK)))
 
     @staticmethod
+    def minutes_line(log):
+        """MINUTES_LINE naming the wokwi-cli version that the run's log holds, or "this wokwi-cli" when it holds none."""
+        found = CLI_VERSION.search(Path(log).read_text()) if log else None
+        return MINUTES_LINE % ("wokwi-cli " + found.group(1) if found else "this wokwi-cli")
+
+    @staticmethod
     def ran_answer(run, data, status, sentence):
         """The answer of a run that reached wokwi-cli: ok with its sentence (and its caveat as a note), or the Finding of
         its code. The not-checked lines were said before the run as events; here they are the assumptions."""
         name, lines = run.scenario.name, [LOG_LINE % data["log"]] if data["log"] else []
+        lines.append(RunScenario.minutes_line(data["log"]))
         assumptions = run.not_checked() or None
         if status == OK:
             notes = [str(sentence)] if sentence != PASSED else None

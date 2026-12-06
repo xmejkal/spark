@@ -27,6 +27,7 @@ from spark.breadboard.part_pictures import DATA_ENDS, DATA_PART, DATA_PIN, DATA_
 from spark.breadboard.pixels import round_px
 from spark.breadboard.svg_part import GradientDefinitions, SvgPartPicture, svg_element, svg_tag
 from spark.layout.joins import BRIDGE, JUMPER
+from spark.layout.label_placer import Box, Label
 from spark.layout.layout_codes import join_subject
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.part_labels import PartLabels
@@ -319,24 +320,35 @@ class SvgPerfboardDiagram:
                 svg_element(group, "circle", cx=face.x(hole.x), cy=hole.y, **look, **{DATA_PART: part.id, DATA_PIN: part.name_of(pin)})
 
     def _marks(self, group, surface, face):
-        """The row letters at the left (the right on the back face), the column numbers above the first row and below the last, and each rail's sign at both ends (the rail's first and last hole)."""
+        """The row letters, the column numbers and each rail's sign of one face, as `mark_texts` gives them."""
         marks = svg_element(group, "g", fill=COLORS["letters"], **{"font-size": self.FONT_PX, "text-anchor": "middle"})
+        for text, x, y, sign in self.mark_texts(surface, face):
+            svg_element(marks, "text", text, x=x, y=y, **({"fill": COLORS["mark"]} if sign else {}))
+
+    def mark_texts(self, surface, face):
+        """(text, x, baseline y, whether it is a rail's sign) of each mark of one face: the row letters at the left (the right on the back face), the column numbers above the
+        first row and below the last, and each rail's sign at both ends (the rail's first and last hole)."""
         pads = [hole for hole in surface.holes if hole.column]
-        for hole in (hole for hole in pads if hole.column == 1):
-            svg_element(marks, "text", hole.group[0], x=face.x(-self.MARGIN_PX * self.LETTERS_SHARE), y=hole.y + self.FONT_PX * self.BASELINE_SHARE)
+        out = [(hole.group[0], face.x(-self.MARGIN_PX * self.LETTERS_SHARE), hole.y + self.FONT_PX * self.BASELINE_SHARE, False) for hole in pads if hole.column == 1]
         last_row = chr(ord("a") + surface.rows - 1)
         numbered = [hole for hole in pads if hole.group[0] == "a" and self._numbered(hole.column)]
         low = [hole for hole in pads if hole.group[0] == last_row and self._numbered(hole.column)]
         for edge, y in ((numbered, -self.MARGIN_PX * self.NUMBERS_ABOVE_SHARE), (low, surface.body.height + self.MARGIN_PX * self.NUMBERS_BELOW_SHARE)):
-            for hole in edge:
-                svg_element(marks, "text", str(hole.column), x=face.x(hole.x), y=y)
+            out += [(str(hole.column), face.x(hole.x), y, False) for hole in edge]
         rails = {}
         for hole in surface.holes:
             if not hole.column:
                 rails.setdefault(hole.name.rstrip("0123456789"), []).append(hole)
         for sign, holes in rails.items():
-            for hole, side in ((holes[0], -1), (holes[-1], 1)):
-                svg_element(marks, "text", sign, x=face.x(hole.x + side * surface.pitch), y=hole.y + self.FONT_PX * self.BASELINE_SHARE, fill=COLORS["mark"])
+            out += [(sign, face.x(hole.x + side * surface.pitch), hole.y + self.FONT_PX * self.BASELINE_SHARE, True) for hole, side in ((holes[0], -1), (holes[-1], 1))]
+        return out
+
+    def mark_boxes(self, surface):
+        """The Boxes of every letter, number and sign of both faces, in px (P1668): what a preview's tag keeps clear of. A character is 0.6 of the font size wide, centred on its x
+        (the text's `middle` anchor), and a letter reaches `Label.ASCENT` of the size above its baseline and `Label.DESCENT` below."""
+        wide, size = 0.6 * self.FONT_PX, self.FONT_PX
+        return [Box(x - wide * len(text) / 2, y - Label.ASCENT * size, x + wide * len(text) / 2, y + Label.DESCENT * size)
+                for face in self.faces(surface) for text, x, y, _ in self.mark_texts(surface, face)]
 
     def _numbered(self, column):
         return column == 1 or column % self.NUMBERS_EVERY == 0

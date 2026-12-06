@@ -2259,6 +2259,18 @@ class TheMoveHoldTest(unittest.TestCase):
         self.assertEqual([(step["op"], step["argv"]) for step in said["next"]],
                          [("pick", ["--pick", str(self.other.absolute()), "moist=<part>", "brain=<part>"])])
 
+    def test_a_line_break_in_a_pick_or_a_folder_name_stays_on_one_line_in_each_refusal_sentence(self):
+        # P1673 (#2386): `findings_block` keeps a sentence's line breaks, so each value of a refusal is put on one line
+        from spark.idea.move_hold import MoveHold
+        said, _ = self.move("chime=speaker\nFAKELINE")
+        planted = MoveHold().plan(Path("/x/a\nFAKELINE"), Path("/x/a\nFAKELINE"), "chime", "speaker")
+        sentences = [item["sentence"] for item in said["problems"]] + [one.sentence for one in planted.findings]
+        self.assertGreaterEqual(len(sentences), 2)
+        for sentence in sentences:
+            with self.subTest(sentence=sentence):
+                self.assertEqual(sentence.splitlines(), [sentence])
+                self.assertIn("FAKELINE", sentence)
+
     def test_a_pick_by_its_drawer_entry_and_by_its_record_id_moves_the_one_stock(self):
         for given in ("moist=probe", "moist=x-soil"):
             with self.subTest(given=given):
