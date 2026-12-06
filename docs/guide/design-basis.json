@@ -755,6 +755,23 @@
    "network": false
   },
   {
+   "key": "op:assign-pins",
+   "op": "assign-pins",
+   "area": "design",
+   "summary": "Work out which pin each signal should go on, and say why.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "tool",
+    "board",
+    "unverified",
+    "assignments",
+    "free"
+   ],
+   "network": false
+  },
+  {
    "key": "op:build-board",
    "op": "build-board",
    "area": "build",

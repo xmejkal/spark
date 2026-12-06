@@ -36,9 +36,9 @@
   "replace": "             \"# for the %s.\" % one_line(board[\"name\"]), \"\"]"
  },
  {
-  "file": "scripts/assign_pins.py",
+  "file": "scripts/spark/design/pin_assignment.py",
   "name": "--emit-pins writes nothing",
-  "find": "        target.write_text(module)",
-  "replace": "        pass"
+  "find": "            TextFileWriter().write(emit_pins, module)",
+  "replace": "            pass"
  }
 ]
