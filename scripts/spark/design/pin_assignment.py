@@ -13,7 +13,7 @@ from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.replies import TextFileWriter
 from spark.core.renderers import JsonDocument, JsonEnvelope
 from spark.core.result import Finding, OperationResult
-from spark.design import loader
+from spark.design import design_codes, loader
 from spark.design.pin_assigner import ImpossibleError, assign, pin_module, pulled_up, render
 from spark.records import board_records
 from spark.records.paths_privacy import paths_privacy
@@ -23,6 +23,7 @@ from spark.sourcing import part_facts
 #: The words of a refusal and of the unverified part of the text, as assign_pins.py said them before it moved.
 NOT_LOADED, NOT_PLACED, NOT_WRITTEN = ("could not load the design: %s", "cannot place every signal on this board:\n\n  %s",
                                        "cannot write the pin map:\n\n  %s")
+NOT_SAVED = "could not write the pin map to %s: %s"
 UNVERIFIED_HEADING, UNVERIFIED_LINE, WHY_LINE = "\n  still unverified about these parts:", "    %s.%s", "      %s"
 EMIT_HELP = ("also write the map as a module the firmware imports (P36), with ONBOARD_LED, ONBOARD_BUTTON and ONBOARD_BATTERY_SENSE "
              "for a part on one pin, ONBOARD_<PART>_<LABEL> per label (ONBOARD_BUTTON_S1), ONBOARD_<PART>_<FACT> per fact "
@@ -38,9 +39,10 @@ class PinMapDocument(JsonDocument):
         return JsonDocument.render(result, tool, op) if result.data is not None else JsonEnvelope.render(result, tool, op)
 
 
-def refused(severity, error, template):
-    """The answer of a refusal: one Finding of `severity` with the error's code and sentence, which is also the text."""
-    return OperationResult(None, [Finding.of(severity, None, error.code, str(error))], lines=[template % error])
+def refused(severity, error, template, lines=()):
+    """The answer of a refusal: one Finding of `severity` with the error's code and sentence, which is also the text, after
+    the `lines` said before it (the library note)."""
+    return OperationResult(None, [Finding.of(severity, None, error.code, str(error))], lines=[*lines, template % error])
 
 
 class AssignPins(Operation):
@@ -55,7 +57,7 @@ class AssignPins(Operation):
     arguments = (Argument(("requirements",), "requirements", str, "the requirements file (a board and a list of parts)", required=True),
                  Argument(("--board",), "board", str, "board id (default: the requirements file's board, else boards.py --id's)"),
                  Argument(("--project",), "project", Path, "the project to resolve the board from"),
-                 COMMON_ARGUMENTS[JSON_DEST],
+                 COMMON_ARGUMENTS[JSON_DEST]._replace(help="the pin map as one JSON document; a refusal prints the envelope"),
                  Argument(("--emit-pins",), "emit_pins", Path, EMIT_HELP, metavar="FILE"))
     effects = (READS, WRITES)
     json_renderer = PinMapDocument
@@ -74,13 +76,18 @@ class AssignPins(Operation):
         try:
             pin_map = assign(loaded.board, loaded.signals)
         except ImpossibleError as impossible:
-            return refused(PROBLEMS, impossible, NOT_PLACED)
+            return refused(PROBLEMS, impossible, NOT_PLACED, lines)
         if emit_pins:
             try:
                 module = pin_module(loaded.board, pin_map.assignments, Path(requirements).name, pulled_up(loaded.parts))
             except ImpossibleError as impossible:
-                return refused(PROBLEMS, impossible, NOT_WRITTEN)
-            TextFileWriter().write(emit_pins, module)
+                return refused(PROBLEMS, impossible, NOT_WRITTEN, lines)
+            try:
+                TextFileWriter().write(emit_pins, module)
+            except OSError as why:  # the person's file: read-only, a folder, a folder that cannot be made
+                sentence = NOT_SAVED % (emit_pins, why.strerror or why)
+                return OperationResult(None, [Finding.of(COULD_NOT_RUN, None, design_codes.PIN_MAP_NOT_WRITTEN, sentence)],
+                                       lines=[*lines, sentence])
         # What the parts do not know about themselves travels with the answer: a map resting on unmeasured numbers must not look complete.
         open_questions = part_facts.unverified(list(dict.fromkeys(part["id"] for part in loaded.parts)), loaded.project)
         lines.append(render(loaded.board, pin_map.assignments, pin_map.leftover))

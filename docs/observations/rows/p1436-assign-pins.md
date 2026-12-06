@@ -12,3 +12,7 @@ plan. This file holds the acted, raised and rejected findings of the build. 2026
 | 5 | `data.tool` is `assign_pins` in the document, and no envelope names the op | build | raised | kept, so the golden stays; whether the document becomes the envelope is the PO's to choose, no card filed here |
 | 6 | the four mutation rows on `scripts/assign_pins.py` | build, `mutate.py --anchors` | acted | re-anchored to `pin_assignment.py`, intent unchanged; `p1436-assign-pins.json` adds four |
 | 7 | `assign-pins` is not on the MCP ALLOW list | the brief | raised | left to the builder of `servers/mcp` |
+| 8 | a refusal dropped the library note (`refused()` built fresh lines) | review (refuter) | acted | `refused` takes the earlier lines; `test_a_refusal_keeps_the_library_note_before_it` |
+| 9 | a write failure of `--emit-pins` was a crash | review (refuter) | acted | could-not-run with the code `pin_map_not_written` (design_codes), the file named; `test_a_pin_map_that_cannot_be_written_is_a_coded_refusal_naming_the_file` |
+| 10 | `--json` help said "envelope"; parts.py's comment named only list-boards | review (refuter) | acted | help and comment say it |
+| 11 | the file mode on rewrite; one envelope on success | review (refuter) | raised | cards P1669 #2380 and P1670 #2381 |

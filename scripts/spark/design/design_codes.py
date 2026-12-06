@@ -54,6 +54,9 @@ NO_PIN_LEFT = codes.Code('no_pin_left', 'no free pin of the board can do what a 
                           'free a pin (fewer signals, or a part on a bus), or use a board with more pins of this kind')
 SIGNAL_NAME_UNUSABLE = codes.Code('signal_name_unusable', "a signal's name is no Python name, or a name the pin map gives the board's own part",
                                    "rename the signal: a Python name (letters, digits and _, not starting with a digit), and not a name the pin map gives the board's own part")
+#: assign_pins --emit-pins: the file cannot be written.
+PIN_MAP_NOT_WRITTEN = codes.Code('pin_map_not_written', 'the pin map file cannot be written: it is read-only, or a folder, or its folder cannot be made',
+                                  'name another file with --emit-pins, or make the file writable (and not a folder), then run again')
 #: board_emitter: a part record lacks what a board is placed and traced from.
 NO_PART_FOOTPRINT = codes.Code('no_part_footprint', 'a part record states no footprint',
                                 'add the footprint to the part record from its datasheet (/spark:research), then run again')
@@ -114,5 +117,6 @@ CODES = {code: code.meaning for code in (
     BOARD_UNUSABLE, RULES_REFUSED, ENTRY_PICK_GONE, UNKNOWN_BUS, NOT_A_BUS_LINE, BUS_LINE_NOT_ON_BOARD, UNKNOWN_NEED,
     NO_SUCH_PIN, NAMED_PIN_UNSUITABLE, PIN_TAKEN, NO_PIN_LEFT, SIGNAL_NAME_UNUSABLE, NO_PART_FOOTPRINT, NO_PIN_ORDER,
     NO_OUTLINE, SERIES_RESISTOR_UNSIZED, BOARD_LACKS_FOOTPRINT, BOARD_DISAGREES, DRAWER_ENTRY_DANGLING, RECORD_UNREADABLE,
-    PROJECT_NOT_LISTED, OFFER_UNKNOWN, NO_NEEDS_YET, NOT_BUILT, BUILT_FROM_OTHER_REQUIREMENTS, BUILD_FAILED, BUILD_UNREADABLE)}
+    PROJECT_NOT_LISTED, OFFER_UNKNOWN, NO_NEEDS_YET, NOT_BUILT, BUILT_FROM_OTHER_REQUIREMENTS, BUILD_FAILED, BUILD_UNREADABLE,
+    PIN_MAP_NOT_WRITTEN)}
 # --- end MVP ---

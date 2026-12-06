@@ -1253,6 +1253,26 @@ class TheAssignPinsOperationTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("MOTOR_IA", (root / "firmware" / "pins.py").read_text())
 
+    def test_a_refusal_keeps_the_library_note_before_it(self):
+        import json
+        import tempfile
+        root = Path(tempfile.mkdtemp())  # no .spark and no boards/active.json up from here: the library's parts and boards
+        (root / "requirements.json").write_text(json.dumps({"board": "firebeetle2-esp32s3", "parts": [],
+                                                            "signals": [{"name": "X", "pin": "D99"}]}))
+        code, out = TheDocumentedInvocationTest._main(["requirements.json"], root)
+        self.assertEqual(code, 1)
+        self.assertLess(out.index("note: no project up from the requirements file"), out.index("cannot place every signal"))
+
+    def test_a_pin_map_that_cannot_be_written_is_a_coded_refusal_naming_the_file(self):
+        import json
+        root = TheDocumentedInvocationTest._project({"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"]})
+        (root / "pins.py").mkdir()  # a folder where the file goes
+        code, out = TheDocumentedInvocationTest._main(["requirements.json", "--emit-pins", "pins.py", "--json"], root)
+        envelope = json.loads(out)
+        self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (2, ["pin_map_not_written"]))
+        self.assertIn("pins.py", envelope["unchecked"][0]["sentence"])
+        self.assertTrue(envelope["unchecked"][0]["fix"])
+
     def test_the_script_holds_no_logic_of_its_own(self):
         self.assertEqual([name for name in vars(assign_pins) if name in ("assign", "pin_module", "loader")], [])
 # --- end MVP ---
