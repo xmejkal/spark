@@ -12,7 +12,6 @@ import os
 import shutil
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -41,7 +40,7 @@ RECORD = json.loads((ROOT / "parts" / "dfrobot-fit0193.json").read_text())
 
 
 class Routed:
-    """One project routed on the FIT0193: its points, its answer, the seconds it took and the check's differences."""
+    """One project routed on the FIT0193: its points, its answer (the router keeps the states it took) and the check's differences."""
 
     def __init__(self, name):
         board = PerfboardSurfaceMaker().make(RECORD)
@@ -52,9 +51,7 @@ class Routed:
         self.points = builder.points(read.steps.points, layout.parts)
         ledger = builder.ledger(board, layout.parts)
         self.router = PadLatticeJoinRouter()
-        started = time.perf_counter()
         self.trails = self.router.route(self.points, ledger)
-        self.seconds = time.perf_counter() - started
         self.differences = DrawnNets(layout.parts, self.trails, geometry).differences(read.steps.points, catalog)
         self.connections = sum(len(point.ends) - 1 for point in self.points)
 
@@ -77,7 +74,8 @@ class ThePassLineTest(unittest.TestCase):
         routed = Routed(name)
         self.assertEqual(len(routed.trails), routed.connections)
         self.assertEqual(routed.differences, [])
-        self.assertLess(routed.seconds, 1)
+        # P1703: the speed is held in states, not seconds, by test_perfboard_numbers (the states taken stay under a tenth
+        # over what the build saw): a clock bound failed pushes on a busy machine.
         owner = {}
         for trail in routed.trails:
             for hole in trail.holes[1:-1]:

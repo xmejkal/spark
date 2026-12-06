@@ -51,14 +51,31 @@ test("connect keeps the fragment's token in session storage, clears the fragment
   expect(c.results).toEqual([SHOWN]);
 });
 
-test("with no surface in the query the page asks for the project's own board", async () => {
-  const c = await connected();
-  expect(c.inputs).toEqual([{ project: "" }]);
-  expect(c.replaced).toEqual(["/"]);
+test("with no surface in the query the bridge opens no board, so the page opens the journey (P1688)", async () => {
+  const f = fakeWindow("#" + TOKEN, "");
+  const bridge = new WebBridge(f.win);
+  const inputs: any[] = [];
+  bridge.onToolInput((args) => inputs.push(args));
+  expect(await bridge.connect()).toEqual({ board: false });
+  expect([inputs, f.posts, f.replaced]).toEqual([[], [], ["/"]]);
+  expect(bridge.hostCan("serverTools")).toBe(true);
+});
+
+test("listTools is one tools/list POST, and a refused one throws", async () => {
+  const listed = [{ name: "show-flow" }];
+  const f = fakeWindow("#" + TOKEN, "", (body) => (body.method === "tools/list" ? { status: 200, json: { result: { tools: listed } } } : { status: 401 }));
+  const bridge = new WebBridge(f.win);
+  await bridge.connect();
+  expect(await bridge.listTools()).toEqual(listed);
+  expect(f.posts.map((post) => [post.body.method, post.init.headers.Authorization])).toEqual([["tools/list", "Bearer " + TOKEN]]);
+  const refused = fakeWindow("#" + TOKEN, "", () => ({ status: 401 }));
+  const other = new WebBridge(refused.win);
+  await other.connect();
+  await expect(other.listTools()).rejects.toThrow("401");
 });
 
 test("each call is one POST with the bearer, the transport's Accept and no MCP-Protocol-Version header", async () => {
-  const c = await connected();
+  const c = await connected("?surface=breadboard");
   const headers = c.posts[0].init.headers;
   expect(c.posts[0].init.method).toBe("POST");
   expect(Object.keys(headers).sort()).toEqual(["Accept", "Authorization", "Content-Type"]);
@@ -70,7 +87,7 @@ test("each call is one POST with the bearer, the transport's Accept and no MCP-P
 });
 
 test("a reload has no fragment and reads the token from session storage", async () => {
-  const f = fakeWindow("");
+  const f = fakeWindow("", "?surface=breadboard");
   f.stored.set(TOKEN_KEY, TOKEN);
   const bridge = new WebBridge(f.win);
   await bridge.connect();
@@ -114,12 +131,12 @@ test("a refused request, a JSON-RPC error and a fetch that throws are refusals; 
 });
 
 test("a show-layout that the server refuses fails the connect", async () => {
-  const f = fakeWindow("#" + TOKEN, "", () => ({ status: 401 }));
+  const f = fakeWindow("#" + TOKEN, "?surface=breadboard", () => ({ status: 401 }));
   await expect(new WebBridge(f.win).connect()).rejects.toThrow("401");
 });
 
 test("the context and the size go nowhere in a browser", async () => {
-  const c = await connected();
+  const c = await connected("?surface=breadboard");
   expect(await c.bridge.updateContext("Picked: R1")).toBe(false);
   c.bridge.reportSize();
   expect(c.posts.length).toBe(1);

@@ -44,11 +44,27 @@ The App's one bundle also runs in a browser, served by `python -m spark_mcp --we
   `connect` and `reportSize`. `chooseBridge(window)` is the one place that knows the hosts: a frame gets `McpAppBridge` (Claude
   Desktop), a top-level window `WebBridge`. `sendMessage` (Tell Claude) is optional: only `McpAppBridge` has it, so the button hides in a browser.
 - `src/web_bridge.ts` (P1687): `WebBridge`, the page of `python -m spark_mcp --web`. At `connect` it keeps the address fragment's token
-  in `sessionStorage` (a reload reads it there), clears the fragment with `history.replaceState`, and runs `show-layout` with
-  `project: ""` (the server fills in its one project) and the query's `surface`, handing the arguments and the result to the same two
+  in `sessionStorage` (a reload reads it there), clears the fragment with `history.replaceState`, and, with a `surface` in the query, runs `show-layout` with
+  `project: ""` (the server fills in its one project) and that `surface`, handing the arguments and the result to the same two
   handlers a host calls. `callTool` is one `fetch` POST to `/mcp` with the bearer and `Accept: application/json, text/event-stream`,
   and no `MCP-Protocol-Version` header (a test pins it). `hostCan("serverTools")` is true once it holds a token; `updateContext`
   answers false and `reportSize` does nothing.
+- The journey (P1688), for a browser's page with no `?surface`: `WebBridge.connect` then opens no board (it answers `board: false`), and
+  `app.ts` opens `ToolScreen` on `show-flow` (`HOME_TOOL`) over the server's own list (`WebBridge.listTools`, one `tools/list` POST). The
+  shell's `#journey` holds its words as `data-*`; until a board is drawn the body's `data-view="journey"` hides the board's parts.
+  - `src/operation_form.ts`: no DOM. `fieldsOf(schema)` gives a field per listed argument, labelled by its `description` (an `enum` a
+    select, a boolean a checkbox, an integer a number, a list of strings one per line, an object or `prefixItems` JSON text); a `const`
+    is no field. `valuesOf` sends every `const` and each field that holds something; only text that is no JSON is refused (`FormError`).
+  - `src/envelope_view.ts`: no DOM. `viewOf(envelope, listed)`: the status, `findingWords`, `data` by its keys, and each `next` step, a
+    button when its `op` is listed and needs no person's own act, else its `why` and the server's `line` to copy (none built here). Each
+    data row keeps its raw `value`; the mask's `<project>` shows as the project's name.
+  - `src/yes_card.ts`: `yesCardOf(tool, values)`: the Operation's effect words and the project's name (the tool's `_meta` `spark/effects`
+    and `spark/project`) and the values a Yes sends; the shell's `data-yes-says` and `data-effect-*` say them.
+  - `src/tool_screen.ts`: `pressOf` (a read runs, a write with a listed `<op>-preview` previews and Keep runs the write with the same
+    values, any other write shows the yes card), `menuOf` (the tools to pick, no preview), `ToolScreen` (the state, no DOM; a tool an App
+    draws also hands its answer to `AppDrawer`) and `paintScreen` (the DOM, checked in Chrome). `PREVIEW_SUFFIX` repeats Python's, and a
+    test of `tests/test_mcp_server.py` keeps the two in step; `tests/fixtures/web-tools.json`, the real `--web` tool list, is kept current
+    by `tests/test_screens_contract.py`.
 - `src/revalidator.ts` (P1579): `SceneRevalidator` holds the arguments of the show-layout call that opened the App (the host's tool-input) and the
   `fingerprint` of the scene it drew, and runs show-layout again with `seen` set to it, when the window gets focus, when the document turns visible
   and every 30 s (`REVALIDATE_MS`, no setting) while it is visible, one run at a time. Python answers current (`envelope.isCurrent`: ok, `data` null) and the view

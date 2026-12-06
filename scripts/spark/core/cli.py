@@ -16,7 +16,7 @@ from spark.core import codes, outcomes
 from spark.core.clock import SystemClock
 from spark.core.errors import CodedMessageError, SparkError
 from spark.core.events import Reporter, TerminalReporter
-from spark.core.operation import JSON_DEST, JSON_FLAG, TERMINAL_DEST, WRITES
+from spark.core.operation import JSON_DEST, JSON_FLAG, TERMINAL_DEST, WRITES, takes_many
 from spark.core.privacy import MaskingReporter, Privacy
 from spark.core.renderers import PlainPainter, TextReport, import_rich, painter_for  # noqa: F401  (test_core reads TextReport here)
 from spark.core.replies import Terminal
@@ -312,7 +312,7 @@ def _tokens_of(argument, value, positional):
         if not isinstance(value, bool):
             raise outcomes.BadArgumentError("argument %s: takes true or false", flag)
         return [flag] if value else []
-    if argument.repeats or argument.nargs not in (None, "?"):
+    if takes_many(argument):
         if not isinstance(value, (list, tuple)):
             raise outcomes.BadArgumentError("argument %s: takes a list", flag)
         items = [_token_of(argument, item, index) for index, item in enumerate(value)]

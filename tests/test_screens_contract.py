@@ -107,8 +107,20 @@ def board_text(argv):
         return text.replace(str(ROOT) + "/", "")  # its `next` names the project by its whole path: a fixed one keeps the file the same on every checkout
 
 
+#: The journey's tools (P1688): what `python -m spark_mcp --web` lists for a project, the schemas the bun tests of the form and the screen read.
+WEB_TOOLS_FILE = FIXTURES / "web-tools.json"
+
+
+def web_tools_text():
+    """`calls.listed` under the `--web` policy of a golden project: no path is in it, since every project place is the server's."""
+    sys.path.insert(0, str(ROOT / "servers" / "mcp"))
+    from spark_mcp import calls
+    listed = calls.listed(calls.web_policy(str(ROOT / "tests" / "data" / "breadboard" / "button-light")))
+    return json.dumps({"tools": listed}, indent=1, ensure_ascii=False) + "\n"  # an object, as tools/list's result and every fixture here
+
+
 def expected_files():
-    files = {SCHEMA_FILE: schema_text()}
+    files = {SCHEMA_FILE: schema_text(), WEB_TOOLS_FILE: web_tools_text()}
     for project in PROJECTS:
         files[FIXTURES / ("%s.scene.json" % project)] = fixture_text(project)
     for name, (pad, svg) in THROUGH_ANSWERS.items():
@@ -168,6 +180,9 @@ class TheContractIsPinnedTest(unittest.TestCase):
         self.assertEqual((refused["status"], refused["problems"][0]["code"]), ("problems", "resistor_not_editable"))
         every = read("button-light.holes.scene.json")["data"]["holes"]
         self.assertGreater(len(every), len(read("button-light.scene.json")["data"]["holes"]), "every hole, not only the taken ones")
+
+    def test_the_web_tools_are_what_the_web_server_lists_today(self):
+        self.check(WEB_TOOLS_FILE, web_tools_text())
 
     def test_each_fixture_holds_a_scene_of_schema_1(self):
         for project in PROJECTS:
