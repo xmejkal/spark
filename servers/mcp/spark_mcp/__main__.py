@@ -3,6 +3,7 @@ no logic. Stdout carries protocol frames only: every diagnostic goes to stderr."
 
 import argparse
 import os
+import signal
 import sys
 
 import anyio
@@ -51,8 +52,14 @@ def make_server():
     return Server("spark", on_list_tools=list_tools, on_call_tool=call_tool, on_list_resources=list_resources, on_read_resource=read_resource)
 
 
+def quit_as_interrupt():
+    """Make a SIGTERM (Claude Desktop quitting) the Ctrl-C of a run (P1661): a call runs in the main thread, so a deploy cut in its
+    flash takes the interrupt path that writes "flash not finished" in the board log and the store (P1096), not a silent end."""
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+
+
 async def serve_stdio():
-    calls.quit_as_interrupt()  # uvicorn's own handler lets a call of --http finish
+    quit_as_interrupt()  # uvicorn's own handler lets a call of --http finish
     server = make_server()
     async with stdio_server() as (read, write):
         await server.run(read, write, server.create_initialization_options())

@@ -6,7 +6,6 @@ Everything printed goes to stderr: stdout carries protocol frames only.
 """
 
 import shlex
-import signal
 import sys
 from pathlib import Path
 
@@ -240,12 +239,6 @@ def result_of(name, given):
     claude = _for_claude(envelope, app, served.registry.get(op), {} if given is None else given)
     texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(claude)]
     return texts, envelope if app else claude, envelope["status"] == outcomes.COULD_NOT_RUN
-
-
-def quit_as_interrupt():
-    """Make a SIGTERM (Claude Desktop quitting) the Ctrl-C of a run (P1661): a call runs in the main thread, so a deploy cut in its
-    flash takes the interrupt path that writes "flash not finished" in the board log and the store (P1096), not a silent end."""
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
 
 
 def app_html(uri, bundle=APP_HTML):

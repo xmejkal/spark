@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -1368,6 +1369,13 @@ class RoundTripTest(ScratchStore):
                                                    "clientInfo": {"name": "test", "version": "0"}})
         self.assertIn("result", first)
         self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def test_a_sigterm_is_the_ctrl_c_of_the_server(self):
+        """P1661: `serve_stdio` makes SIGTERM (Claude Desktop quitting) the Ctrl-C of a run, so a flash cut there takes the interrupt
+        path, which tests/test_mcp_bench.py shows writes "flash not finished". A KeyboardInterrupt that nothing catches ends Python
+        by SIGINT; with no handler, SIGTERM would end it by SIGTERM."""
+        self.client.process.send_signal(signal.SIGTERM)
+        self.assertEqual(self.client.process.wait(timeout=10), -signal.SIGINT)
 
     def test_tools_list_holds_the_served_tools_in_order_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]

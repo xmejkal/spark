@@ -360,7 +360,7 @@ class TheBoardOverMcpTest(ScratchHome):
         grant.write_text(golden_bench.deploy_grant_text())
         before = signal.getsignal(signal.SIGTERM)
         self.addCleanup(signal.signal, signal.SIGTERM, before)
-        calls.quit_as_interrupt()
+        signal.signal(signal.SIGTERM, signal.default_int_handler)  # as `__main__.quit_as_interrupt` does (the SDK's module; test_mcp_server's round trip pins it)
 
         def quit_in_the_write(command, **options):
             if "write-flash" in [str(part) for part in command]:
