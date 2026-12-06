@@ -85,7 +85,7 @@
  },
  {
   "file": "servers/mcp/spark_mcp/__main__.py",
-  "name": "P1687: --web takes --allow-host (test_mcp_server.WebRoundTripTest.test_web_refuses_allow_host_a_missing_project_and_a_folder_with_no_requirements)",
+  "name": "P1687: --web takes --allow-host (test_mcp_server.WebRoundTripTest.test_web_refuses_allow_host_a_missing_project_a_folder_with_no_requirements_and_an_unlisted_project)",
   "find": "    if arguments.allowed_hosts:\n        return \"--web serves no tunnel",
   "replace": "    if False:\n        return \"--web serves no tunnel"
  },
@@ -130,5 +130,17 @@
   "name": "P1687: chooseBridge gives every window the McpAppBridge (screens/tests/web_bridge.test.ts, chooseBridge)",
   "find": "return (win.parent as unknown) === win ? new WebBridge(win) : new McpAppBridge(win);",
   "replace": "return new McpAppBridge(win);"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1687 decision 15: the web rules skip the base's (test_mcp_server.WebRunPolicyTest.test_the_base_s_rules_come_first)",
+  "find": "        refusal = super().why_not(operation, given, effects, yes)  # first (decision 15)",
+  "replace": "        refusal = None  # first (decision 15)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/__main__.py",
+  "name": "P1687 decision 15: --web starts on an unlisted project (test_mcp_server.WebRoundTripTest.test_web_refuses_allow_host_a_missing_project_a_folder_with_no_requirements_and_an_unlisted_project)",
+  "find": "    if listed is None:\n",
+  "replace": "    if False:\n"
  }
 ]

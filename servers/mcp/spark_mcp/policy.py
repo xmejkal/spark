@@ -198,13 +198,14 @@ class WebRunPolicy(McpRunPolicy):
         return super().values_for(operation, given)
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
-        for dest, _, value in operation.paths_of(given):  # before the base's rules, so no rule reads another folder
-            if not os.path.isabs(value):
-                continue  # the base refuses it with its own words
-            path = Path(value).resolve()
+        refusal = super().why_not(operation, given, effects, yes)  # first (decision 15), so every guard of the base holds in a browser
+        if refusal is not None:
+            return refusal
+        for dest, _, value in operation.paths_of(given):
+            path = Path(value).resolve()  # absolute: the base refused anything else
             if dest == REQUIRED_PATHS[0] and path != self.project:
                 return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OTHER_PROJECT_SENTENCE % operation.name, OTHER_PROJECT_FIX)
             if not path.is_relative_to(self.project):
                 return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OUTSIDE_PROJECT_SENTENCE % (operation.name, dest),
                                   OUTSIDE_PROJECT_FIX % dest)
-        return super().why_not(operation, given, effects, yes)
+        return None

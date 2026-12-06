@@ -5,6 +5,7 @@ import argparse
 import functools
 import os
 import secrets
+import shlex
 import signal
 import socket
 import sys
@@ -21,7 +22,8 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import HTMLResponse
 from starlette.routing import Route
 
-from spark_mcp import calls
+from spark.records import store
+from spark_mcp import CHECKOUT, calls
 from spark_mcp.authenticator import AuthMiddleware, BearerToken
 from spark_mcp.http_settings import HttpTransportSettings
 from spark_mcp.token_commands import TokenMaker, ignored_variable_line, start_refusal
@@ -136,13 +138,21 @@ def serve_web(settings, project, log_level="warning"):
 
 def web_refusal(arguments):
     """The one sentence that stops a `--web` start, or None (P1687): a tunnel never carries the page's writes, and the project is one
-    folder that holds requirements.json."""
+    folder that holds requirements.json and is on the store's list of projects (decision 15), else the line that lists it."""
     if arguments.allowed_hosts:
         return "--web serves no tunnel, so --allow-host is for --http only"
     if arguments.project is None:
         return "--web needs --project: the folder of a built project, the one that holds requirements.json"
     if not (Path(arguments.project).expanduser() / "requirements.json").is_file():
         return "--web: the --project folder holds no requirements.json, so it is no project"
+    folder = Path(arguments.project).expanduser().resolve()
+    try:
+        listed = store.find_listed_name(folder)
+    except store.StoreError as broken:
+        return "--web: %s" % broken
+    if listed is None:
+        line = shlex.join([str(CHECKOUT / "scripts" / "init_project.py"), "--project", str(folder)])
+        return "--web: the --project folder is not on the store's list of projects; list it with: %s" % line
     return None
 
 

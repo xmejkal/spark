@@ -1586,13 +1586,23 @@ class WebRunPolicyTest(ScratchStore):
     def test_any_path_outside_the_project_is_refused(self):
         build = operation_catalogue.CATALOGUE["build-board"]()
         rules = calls.policy(make_policy=self.web)
-        inside = rules.why_not(build, {"project": str(self.project), "keep": str(self.project / "boards" / "kept")}, build.effects, False)
+        kept = self.project / "boards" / "kept"
+        inside = rules.why_not(build, {"project": str(self.project), "keep": str(kept), "requirements": str(kept / "requirements.json")}, build.effects, False)
         self.assertTrue(inside is None or "outside the project" not in inside.sentence)
         for outside_path in (str(Path(self.store.name) / "elsewhere"), str(self.project / "boards" / ".." / ".." / "elsewhere")):
             with self.subTest(keep=outside_path):
-                refusal = rules.why_not(build, {"project": str(self.project), "keep": outside_path}, build.effects, False)
+                given = {"project": str(self.project), "keep": outside_path, "requirements": str(Path(outside_path) / "requirements.json")}
+                refusal = rules.why_not(build, given, build.effects, False)
                 self.assertIsNotNone(refusal)
-                self.assertIn("`keep` lies outside the project", refusal.sentence)
+                self.assertIn("` lies outside the project that this page serves", refusal.sentence)
+
+    def test_the_base_s_rules_come_first(self):
+        """Decision 15: `why_not` asks McpRunPolicy's rules before its own, so a guard of the base (P1675's listed projects) holds in a browser."""
+        build = operation_catalogue.CATALOGUE["build-board"]()
+        rules = calls.policy(make_policy=self.web)
+        given = {"project": str(Path(self.store.name) / "other"), "keep": "relative", "requirements": str(self.project / "requirements.json")}
+        refusal = rules.why_not(build, given, build.effects, False)
+        self.assertIn("`keep` is missing or is not an absolute path", refusal.sentence)
 
     def test_keep_and_undo_through_the_web_policy_write_and_step_back(self):
         move = {"project": "", "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
@@ -1640,6 +1650,7 @@ class WebRoundTripTest(unittest.TestCase):
         cls.store = tempfile.TemporaryDirectory()
         cls.project = Path(cls.store.name) / "p"
         shutil.copytree(GOLDEN, cls.project)
+        (Path(cls.store.name) / "projects.json").write_text(json.dumps({"p": str(cls.project.resolve())}))  # decision 15: a listed project
         cls.port = free_port()
         cls.variable_token = secrets.token_urlsafe(32)  # a Keychain or variable token is never the page's
         env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), BROWSER="true", SPARK_MCP_TOKEN=cls.variable_token)
@@ -1715,11 +1726,15 @@ class WebRoundTripTest(unittest.TestCase):
         return subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--web", *flags], capture_output=True, text=True, timeout=20, env=env,
                               cwd=str(ROOT), stdin=subprocess.DEVNULL)  # a server that starts anyway never exits: the timeout fails the test
 
-    def test_web_refuses_allow_host_a_missing_project_and_a_folder_with_no_requirements(self):
+    def test_web_refuses_allow_host_a_missing_project_a_folder_with_no_requirements_and_an_unlisted_project(self):
         port = str(free_port())
+        unlisted = Path(self.store.name) / "unlisted"
+        if not unlisted.exists():
+            shutil.copytree(GOLDEN, unlisted)
         for flags, words in ((("--project", str(self.project), "--port", port, "--allow-host", "a.example"), "--allow-host"),
                              (("--port", port), "--project"),
-                             (("--project", self.store.name, "--port", port), "requirements.json")):
+                             (("--project", self.store.name, "--port", port), "requirements.json"),
+                             (("--project", str(unlisted), "--port", port), "init_project.py --project")):
             with self.subTest(flags=flags):
                 said = self.run_web(*flags)
                 self.assertEqual(said.returncode, 2, said.stderr)

@@ -58,7 +58,7 @@ server another store than the default. The venv stays in the default store whate
 | the served tools, `show-layout`, `edit-layout`, `edit-layout-preview`, `add-surface`, `make-picture`, `undo-layout-edit`, `redo-layout-edit`, `show-flow`, `needs`, `match`, `offer`, `tally`, `requirements`, `pick`, `needs-set`, `build-board`, `check-firmware`, `run-scenario`, `init-project`, `flash-image`, `look` and `deploy` | `ALLOW` in `calls.py` | code |
 | the Operations whose dry run is a tool of its own, `<op>-preview` (today `edit-layout`) | `PREVIEWED` in `calls.py` | code |
 | the transport | stdio; Streamable HTTP with `--http`; a browser's page with `--web` | the command |
-| the project of `--web` | none: `--web` refuses to start without `--project`, or on a folder with no `requirements.json` | the command (`--project`) |
+| the project of `--web` | none: `--web` refuses to start without `--project`, on a folder with no `requirements.json`, or on one that is not on the store's list of projects (its refusal names the `init_project.py --project` line that lists it) | the command (`--project`) |
 | the token of `--web` | a new one on each start (`secrets.token_urlsafe(32)`), in the address's fragment; never the Keychain's or `SPARK_MCP_TOKEN` | code |
 | the port of `--http` | 3917 | the command (`--port`) |
 | the tunnel's host | none | the command (`--allow-host HOST`, repeatable, exact) |
@@ -101,7 +101,9 @@ dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1
 
 - **One project per start.** The page sends `project: ""`, and the server fills in its own (`WebRunPolicy` in `policy.py`): the page
   holds no path, and the tool list names no `project`. A call that names any other folder (after `Path.resolve`) is refused, and so
-  is any other path of a call that lies outside the project.
+  is any other path of a call that lies outside the project. `McpRunPolicy`'s own rules run first, so every guard of the
+  base holds in the browser too (decision 15). The folder must be on the store's list of projects, or the start refuses with the
+  `init_project.py --project` line that lists it.
 - **Only the App's tools:** `show-layout`, `edit-layout`, `edit-layout-preview`, `undo-layout-edit` and `redo-layout-edit` (`WEB_OPS`
   in `calls.py`: `APP_FOR` and `APP_WRITES`). Any other tool answers `not_served`. A later slice widens the list one tool at a time.
 - **A token per start, in the fragment.** A fragment reaches no server, log or Referer. The page keeps the token in `sessionStorage`
