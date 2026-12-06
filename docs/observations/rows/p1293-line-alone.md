@@ -11,6 +11,8 @@ Card: [P1293 #1860](https://github.com/xmejkal/spark/issues/1860). The rows come
 | 5 | `forms_of` in privacy.py misses the printable form of a path | architecture lens 6 | raised | a comment on P1320 #1897 |
 | 6 | the deploy headline on stdout ends "build it with this line" and the line is only on stderr | review refuter 4 | raised | dropped because the headline is cut at the first line break by design, and the deploy's stderr carries the line; a card if the PO wants the line on stdout |
 | 7 | `LINE_ALONE` as one constant in `spark.core.text_guards` | architecture lens 5 | rejected | the DeployError template must be a constant string (rule V1), so the build's words stay one literal in `project_image.py` |
+| 8 | a board's raw output in a Finding sentence (`board_reach.py`) fakes a fix line | PR refuter | acted | `flat_line`, with a test |
+| 9 | a sentence's later lines are as deep as a `fix:` line | PR refuter | acted | later lines are indented 8, a `fix:` line 6; `test_no_line_of_a_sentence_is_as_deep_as_a_fix_line` |
 
 ## The inventory: every Finding sentence that holds a value
 
@@ -20,6 +22,9 @@ Checked in this PR, each value on one line at its source (the test beside it):
 - `why_outside_sim` (`flat_line` of the whole image): `test_project_image`.
 - `why_untested` and `why_other_runs` (`flat_line`): `TheCarriageReturnTest`.
 - `_why_image_differs`, `_why_no_main`, `_why_run_failed` and the compile sentences (`flat_line`): `test_image_evidence`.
+- `board_reach.py`'s "answered without printing reached" (the board's raw output): `flat_line` now, `test_board_reach`.
+- `known_board.py`'s question text (the port and the board's product): `printable` now, `test_known_board`.
+- `breadboard_kind.py`'s `differs.why`, made in `drawing_match.py` from the end names: `flat_line` now. No test with a line break in an end name: the names come from the project's own requirements, and the fixture of `test_breadboard_match` has no such end.
 - The gate's no-token line (`GateClosedError.of_lines` over a flat sentence): `test_deploy_gate`.
 
 Not checked here, left to the V1 follow-up card: the sentences that other areas build as plain strings and that reach `findings_block` (the architecture lens named `image_builder.py` `make_image`'s Refusal sentences, `import_probe.py` and a move-hold sentence in the layout area). Some may be flat since P1320.

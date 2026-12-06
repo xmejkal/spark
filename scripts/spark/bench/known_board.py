@@ -36,7 +36,7 @@ from spark.core import codes, outcomes
 from spark.core.errors import SparkError
 from spark.core.replies import PERSON, YES_NO, Question, RepliesStore
 from spark.core.result import Finding
-from spark.core.text_guards import flat_line
+from spark.core.text_guards import flat_line, printable
 from spark.records import deploy_record_store
 from spark.records import store
 
@@ -239,7 +239,7 @@ def question_for(state, row, port, known, touch=LOOK):
     makes it the project's board."""
     key = serial_key(row)
     why = _why(state, row, touch.verb) + ((REPLACE_WHY if state == CANNOT_TELL and known else "") if OTHER in touch.asks else "")
-    text = (SWITCH_QUESTION if state == OTHER else touch.question) % ("%s (%s, %s)" % (port, row.product, named(row)) if row else port)
+    text = (SWITCH_QUESTION if state == OTHER else touch.question) % printable("%s (%s, %s)" % (port, row.product, named(row)) if row else port)  # P1293: a Finding sentence keeps line breaks
     token = board_token(key or node_name(port))
     return Question(SWITCH_BOARD % (touch.name, token) if state == OTHER else TOUCH_KEY % (touch.name, touch.key_word, token),
                     text, YES_NO, PERSON, why)

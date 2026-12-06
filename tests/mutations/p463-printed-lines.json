@@ -8,7 +8,7 @@
  {
   "file": "scripts/spark/firmware/project_image.py",
   "name": "untested-hint-dropped",
-  "find": "\"run a scenario\", NO_SIMULATION_HINT % \"\")",
+  "find": "\"run a scenario\", NO_SIMULATION_HINT)",
   "replace": "\"run a scenario\", \"\")"
  },
  {

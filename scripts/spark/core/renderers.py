@@ -287,7 +287,7 @@ class TextReport:
             items = []
             for found in sorted([each for each in findings if each.severity == severity], key=lambda each: each.code != headline.blocker):
                 first, *later = guard_lines(found.sentence).split("\n")  # P1293: a sentence's own line breaks stay
-                items += [[("    - " + first, "fact")]] + [[("      " + line, "fact")] for line in later]
+                items += [[("    - " + first, "fact")]] + [[("        " + line, "fact")] for line in later]  # deeper than `fix:`
                 items += [[("      fix: " + printable(found.fix), "quiet")]] if found.fix and found.fix not in headline.verdict_fixes else []
             block += TextReport.section(heading, items)
         return block
