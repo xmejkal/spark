@@ -326,6 +326,13 @@ class TheJoinTest(unittest.TestCase):
         self.assertEqual((one["step"], one["way_before"], one["way_after"]), (5, [[0, 0], [1, 1]], [[0, 0], [9, 9]]))
         self.assertEqual((two["way_before"], two["way_after"]), ([[2, 2], [3, 3]], [[2, 2], [4, 4]]))
 
+    def test_a_clear_of_one_part_puts_its_own_joins_back_like_the_part_and_the_others_follow(self):
+        changed = {"parts": [], "joins": [{"step": 5, "ends": ["A K", "x"], "before": ["a", "b"], "after": ["a", "z"], "moved": "holes"},
+                                          {"step": 6, "ends": ["p", "q"], "before": ["c", "d"], "after": ["e", "d"], "moved": "holes"}]}
+        edit = {**EDIT, "clear": True, "pin": None, "hole": None}
+        out = MovePreview(edit, False).of(self.BEFORE, self.AFTER, changed, self.WAYS)
+        self.assertEqual([one["tag"] for one in out["joins"]], [words.PREVIEW_PUT_BACK, words.PREVIEW_REWIRED])
+
     def test_the_join_asked_for_is_moved_a_join_by_its_holes_is_rewired_and_one_by_its_way_is_re_routed(self):
         own = self.preview({"join": ["x", "y"], "holes": ["a", "z"]})["joins"]
         self.assertEqual([one["tag"] for one in own], [words.PREVIEW_MOVED, words.PREVIEW_REROUTED])
@@ -345,11 +352,17 @@ class TheStoryTest(unittest.TestCase):
     def test_the_preview_holds_the_three_parts_and_four_joins_the_move_re_plans_with_the_person_s_part_tagged_moved(self):
         self.assertEqual([(one["id"], one["tag"]) for one in self.preview["parts"]],
                          [("TactileButton", "moved"), ("LedRed5mm", "moved to fit"), ("R1", "moved to fit")])
-        self.assertEqual([(one["step"], one["tag"]) for one in self.preview["joins"]], [(5, "rewired"), (6, "rewired"), (8, "rewired"), (9, "rewired")])
+        self.assertEqual([(one["step"], one["tag"]) for one in self.preview["joins"]], [(5, "rewired"), (6, "moved"), (8, "rewired"), (9, "moved")])  # P1657: the button's own joins (6, 9) are moved, not rewired
         self.assertEqual(self.preview["words"], "Preview: nothing is kept yet. TactileButton, pin 1.l, moves to 50t.e. "  # the button already stood at 90, so the move turns nothing
                          "LedRed5mm and R1 move to fit, and 2 jumpers are rewired.")  # P1647: the tell's 2, not the 4 that the button's own joins make
         self.assertNotIn(self.envelope["data"]["tell"], self.preview["words"])
         self.assertEqual(self.preview["written"], False)
+
+    def test_the_joins_tagged_rewired_are_the_ones_the_strip_counts_and_the_edited_part_s_own_joins_are_moved(self):
+        """P1657: the strip counts 2 rewired joins, so the picture marks 2 as rewired and the button's own 2 as moved."""
+        tags = [one["tag"] for one in self.preview["joins"]]
+        self.assertEqual(tags.count(words.PREVIEW_REWIRED), 2)
+        self.assertEqual(tags.count(words.PREVIEW_MOVED), 2)
 
     def test_the_old_box_is_the_old_holes_and_the_new_box_the_new_ones_and_each_part_has_a_ghost_with_no_data_attribute(self):
         button = self.preview["parts"][0]
