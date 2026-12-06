@@ -16,7 +16,7 @@ export function findingWords(envelope: unknown): string | null {
     if (!Array.isArray(found)) continue;
     for (const item of found) {
       if (isObj(item) && typeof item.sentence === "string") {
-        lines.push(typeof item.fix === "string" ? `${item.sentence} ${item.fix}` : item.sentence);
+        lines.push(typeof item.fix === "string" ? `${item.sentence}${/[.!?]$/.test(item.sentence) ? "" : "."} ${item.fix}` : item.sentence); // two sentences (P1656)
       }
     }
   }

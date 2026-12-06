@@ -68,13 +68,43 @@
  {
   "file": "scripts/spark/layout/json_scene.py",
   "name": "P1646: the scene never writes moves_with (test_breadboard_kind.TheSceneTest, test_screens_contract)",
-  "find": "            if getattr(part, \"moves_with\", None):",
-  "replace": "            if False:"
+  "find": "            if with_part:\n",
+  "replace": "            if False:\n"
  },
  {
   "file": "screens/src/breadboard_mover.ts",
   "name": "P1646: the mover offers a grab on a part that moves with another (breadboard_drag.test.ts)",
   "find": ".filter((p) => p.moves_with === undefined)",
   "replace": ""
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1623: a join's refusal says \"the edit the join\" (test_edit_layout.TheEditNameTest)",
+  "find": "return said if said.startswith(\"the \") else",
+  "replace": "return"
+ },
+ {
+  "file": "screens/src/envelope.ts",
+  "name": "P1656: a finding's sentence and fix run together again (envelope.test.ts)",
+  "find": "${/[.!?]$/.test(item.sentence) ? \"\" : \".\"} ",
+  "replace": " "
+ },
+ {
+  "file": "screens/src/revalidator.ts",
+  "name": "P1621: the re-check asks with every argument of the opening call (revalidator.test.ts)",
+  "find": ".filter(([key]) => ASKED.includes(key))",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1646: R1's pick line keeps the Enter hint (breadboard_drag.test.ts)",
+  "find": "p.id === picked && p.moves_with !== undefined",
+  "replace": "false"
+ },
+ {
+  "file": "scripts/spark/layout/json_scene.py",
+  "name": "P1646: R1's words do not say why it has no grab (test_breadboard_kind.TheSceneTest)",
+  "find": "if with_part else words",
+  "replace": "if False else words"
  }
 ]

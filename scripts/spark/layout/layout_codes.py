@@ -165,6 +165,8 @@ SHOW_WHY = "draw the layout with the kept edit: show-layout reads the layout rec
 #: What edit-layout adds to an unknown hole's fix: a hole it tried, which is free and which the plan keeps (P1507).
 HOLE_THAT_STANDS = "%s; %s is free and the plan keeps it for pin %s"
 #: A refusal of edit-layout, filled with the edit's words (`EDIT_NAMED`, or `THIS_EDIT` where none is at hand); its fix is the Finding's `fix`, said once.
+#: The end of the words of a part that only moves with another (P1646): why it has no grab, and what to drag instead.
+MOVES_WITH_WORDS = "%s moves with %s. Drag %s to move both."
 EDIT_REFUSED = "%s is refused and the layout record is unchanged"
 EDIT_NAMED = "the edit %s"
 THIS_EDIT = "this edit"

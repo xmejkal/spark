@@ -7,7 +7,7 @@ import { AppDrawer } from "../src/app_draw";
 import { BreadboardMover, type Grab } from "../src/breadboard_mover";
 import { type Clock, DragSession, DryRuns, HoleSnap, type Pad } from "../src/drag";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { atRest, dragShell, restHint } from "../src/screen";
+import { atRest, dragShell, enterFor, restHint } from "../src/screen";
 import { sceneOf } from "../src/scene";
 
 const read = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8"));
@@ -81,6 +81,12 @@ describe("BreadboardMover", () => {
     const [x, y] = at("45b.g"); // R1's pin 1
     expect(mover.grabAt(x, y, 5)).toBeNull();
     expect(bare.grabAt(x, y, 5)).toMatchObject({ kind: "pin", part: "R1" });
+  });
+  test("the pick line of R1 says why in the scene's words and carries no Enter hint; another part's keeps it", () => {
+    const r1 = scene.parts!.find((p) => p.id === "R1")!;
+    expect(r1.words).toContain("R1 moves with LedRed5mm. Drag LedRed5mm to move both.");
+    expect([enterFor(scene, "R1", "Enter."), enterFor(scene, "LedRed5mm", "Enter."), enterFor(scene, null, "Enter.")]).toEqual(["", "Enter.", "Enter."]);
+    expect(atRest("Picked: R1 · moves with LedRed5mm.", "Drag.", enterFor(scene, "R1", "Enter."), true)).toBe("Picked: R1 · moves with LedRed5mm.");
   });
   test("its words are the scene's: a part's `words`, a jumper's ends", () => {
     expect(bare.label(bareR1)).toBe(scene.parts!.find((p) => p.id === "R1")!.words!);

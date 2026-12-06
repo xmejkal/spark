@@ -99,6 +99,10 @@ export const restHint = (sheet: HTMLElement): string => {
 export const atRest = (pick: string, hint: string, enter: string, onLast: boolean): string =>
   !onLast ? pick : pick === "" ? hint : enter === "" ? pick : `${pick}${/[.!?]$/.test(pick) ? "" : "."} ${enter}`; // P1651: the part's words end without a stop
 
+// The enter hint of a pick's line: none for a part that only moves with another (its words say why, and Enter would do nothing; P1646).
+export const enterFor = (scene: Scene, picked: string | null, enter: string): string =>
+  (scene.parts ?? []).some((p) => p.id === picked && p.moves_with !== undefined) ? "" : enter;
+
 // Draw `scene` in the shell and open on its first step, or, with the `preview` of a move (P1504, a scene fact, never a host's), on its last: the
 // finished board, with the marks and the strip of Python's words over it, on that step only (Back walks: the earlier steps show no marks, but an unkept move keeps its strip and its Preview line).
 // A redraw (P1579) opens on `stay`, the step the person was at, when the new scene still holds it. Returns the step the walk is at now.
@@ -135,7 +139,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   let line = "";
   let enterHint = ""; // and ends a pick's line, there
   let rest = ""; // a breadboard whose drag is wired says on its last step how to move something, while nothing is hovered, picked or held
-  const shownLine = (): string => atRest(line, rest, enterHint, n === last);
+  const shownLine = (): string => atRest(line, rest, enterFor(scene, picker.pick.picked, enterHint), n === last);
   const picked = wireTellCopy(byId(doc, "pickbar"), byId(doc, "tell") as HTMLButtonElement, byId(doc, "copy") as HTMLButtonElement, byId(doc, "told"), {
     line: () => line,
     send: host.send,

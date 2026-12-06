@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9Ijv/ZC8OYbMZt8pl6bw950gf1nwUUJ0l42Oji6QGJM='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wiNrqxC3p3dEPin2cDDImpcJhaJjazQTD/qY44737/4='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -241,7 +241,7 @@ function findingWords(envelope) {
       continue;
     for (const item of found) {
       if (isObj2(item) && typeof item.sentence === "string") {
-        lines.push(typeof item.fix === "string" ? `${item.sentence} ${item.fix}` : item.sentence);
+        lines.push(typeof item.fix === "string" ? `${item.sentence}${/[.!?]$/.test(item.sentence) ? "" : "."} ${item.fix}` : item.sentence);
       }
     }
   }
@@ -325,6 +325,85 @@ function stepValues(project, surface, settings, fingerprint) {
   return typeof project === "string" && fingerprint !== null ? { project, surface, ...settings, seen: fingerprint } : null;
 }
 
+// src/revalidator.ts
+var KIND_SETTINGS = ["track_routing", "trail_spacing"];
+var ASKED = ["project", "surface", "holes", ...KIND_SETTINGS];
+var REVALIDATE_MS = 30000;
+var isObj5 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+
+class SceneRevalidator {
+  runner;
+  redraw;
+  refuse;
+  args = null;
+  on = false;
+  fingerprint = null;
+  epoch = 0;
+  busy = false;
+  constructor(runner, redraw, refuse = () => {}) {
+    this.runner = runner;
+    this.redraw = redraw;
+    this.refuse = refuse;
+  }
+  use(args) {
+    this.args = Object.fromEntries(Object.entries(args).filter(([key]) => ASKED.includes(key)));
+  }
+  track(fingerprint) {
+    this.on = true;
+    this.fingerprint = fingerprint;
+    this.epoch++;
+  }
+  untrack() {
+    this.on = false;
+    this.fingerprint = null;
+    this.epoch++;
+  }
+  async revalidate() {
+    if (this.busy || !this.on || this.args === null || !this.runner.available())
+      return;
+    this.busy = true;
+    const epoch = this.epoch;
+    const seen = this.fingerprint;
+    try {
+      const ran = await this.runner.run("show-layout", seen === null ? { ...this.args } : { ...this.args, seen });
+      if (epoch !== this.epoch)
+        return;
+      this.answered(ran, seen);
+    } finally {
+      this.busy = false;
+    }
+  }
+  answered(ran, seen) {
+    if (!ran.ok) {
+      if (!ran.refused)
+        this.stop(ran.finding);
+      return;
+    }
+    if (isCurrent(ran.structured))
+      return;
+    const data = ran.structured.data;
+    if (!isObj5(data))
+      return this.stop(findingWords(ran.structured));
+    if (seen === null && typeof data.fingerprint !== "string")
+      return;
+    this.redraw(ran.structured);
+  }
+  stop(words) {
+    this.fingerprint = null;
+    this.epoch++;
+    this.refuse(words ?? "The layout could not be read again and gave no finding.");
+  }
+  watch(win, every, doc) {
+    const ask = () => {
+      if (doc === undefined || doc.visibilityState === "visible")
+        this.revalidate();
+    };
+    win.addEventListener("focus", ask);
+    doc?.addEventListener("visibilitychange", ask);
+    every(ask, REVALIDATE_MS);
+  }
+}
+
 // src/app_draw.ts
 var isObject = (v) => typeof v === "object" && v !== null;
 function keptCall(args, envelope) {
@@ -334,7 +413,6 @@ function keptCall(args, envelope) {
 }
 var sheetHold = (height, kept) => kept ? `${height}px` : "";
 var keptShown = (envelope, available) => available && previewOf(envelope)?.written === false;
-var KIND_SETTINGS = ["track_routing", "trail_spacing"];
 var NO_FINDING = "The call failed and gave no finding.";
 var NOT_KEPT = "Nothing was kept and the answer gave no finding.";
 var NOT_STEPPED = "Nothing was changed and the answer gave no finding.";
@@ -803,83 +881,6 @@ class McpHostRunner {
   }
   onChanged(listener) {
     this.listeners.push(listener);
-  }
-}
-
-// src/revalidator.ts
-var REVALIDATE_MS = 30000;
-var isObj5 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-
-class SceneRevalidator {
-  runner;
-  redraw;
-  refuse;
-  args = null;
-  on = false;
-  fingerprint = null;
-  epoch = 0;
-  busy = false;
-  constructor(runner, redraw, refuse = () => {}) {
-    this.runner = runner;
-    this.redraw = redraw;
-    this.refuse = refuse;
-  }
-  use(args) {
-    this.args = args;
-  }
-  track(fingerprint) {
-    this.on = true;
-    this.fingerprint = fingerprint;
-    this.epoch++;
-  }
-  untrack() {
-    this.on = false;
-    this.fingerprint = null;
-    this.epoch++;
-  }
-  async revalidate() {
-    if (this.busy || !this.on || this.args === null || !this.runner.available())
-      return;
-    this.busy = true;
-    const epoch = this.epoch;
-    const seen = this.fingerprint;
-    try {
-      const ran = await this.runner.run("show-layout", seen === null ? { ...this.args } : { ...this.args, seen });
-      if (epoch !== this.epoch)
-        return;
-      this.answered(ran, seen);
-    } finally {
-      this.busy = false;
-    }
-  }
-  answered(ran, seen) {
-    if (!ran.ok) {
-      if (!ran.refused)
-        this.stop(ran.finding);
-      return;
-    }
-    if (isCurrent(ran.structured))
-      return;
-    const data = ran.structured.data;
-    if (!isObj5(data))
-      return this.stop(findingWords(ran.structured));
-    if (seen === null && typeof data.fingerprint !== "string")
-      return;
-    this.redraw(ran.structured);
-  }
-  stop(words) {
-    this.fingerprint = null;
-    this.epoch++;
-    this.refuse(words ?? "The layout could not be read again and gave no finding.");
-  }
-  watch(win, every, doc) {
-    const ask = () => {
-      if (doc === undefined || doc.visibilityState === "visible")
-        this.revalidate();
-    };
-    win.addEventListener("focus", ask);
-    doc?.addEventListener("visibilitychange", ask);
-    every(ask, REVALIDATE_MS);
   }
 }
 
@@ -2427,6 +2428,7 @@ var restHint = (sheet) => {
   return [shell.grab, shell.enter].filter((x) => x !== "").join(" ");
 };
 var atRest = (pick, hint, enter, onLast) => !onLast ? pick : pick === "" ? hint : enter === "" ? pick : `${pick}${/[.!?]$/.test(pick) ? "" : "."} ${enter}`;
+var enterFor = (scene, picked, enter) => (scene.parts ?? []).some((p) => p.id === picked && p.moves_with !== undefined) ? "" : enter;
 function open(scene, doc, host = {}, preview = null, stay = null, keep = false) {
   const words = byId(doc, "words");
   const oldStrip = doc.getElementById("strip");
@@ -2463,7 +2465,7 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
   let line = "";
   let enterHint = "";
   let rest = "";
-  const shownLine = () => atRest(line, rest, enterHint, n === last);
+  const shownLine = () => atRest(line, rest, enterFor(scene, picker.pick.picked, enterHint), n === last);
   const picked = wireTellCopy(byId(doc, "pickbar"), byId(doc, "tell"), byId(doc, "copy"), byId(doc, "told"), {
     line: () => line,
     send: host.send,

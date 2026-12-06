@@ -8,6 +8,11 @@
 import { findingWords, isCurrent } from "./envelope";
 import type { OperationRunner } from "./operation_runner";
 
+// The settings of a kind of board that a call may carry (P1632): the one list of the App's asks (the History line's press reads it too).
+export const KIND_SETTINGS = ["track_routing", "trail_spacing"];
+// What show-layout takes of the call that opened the App: the call may be an edit-layout-preview (part, pin, hole), whose arguments show-layout refuses.
+const ASKED = ["project", "surface", "holes", ...KIND_SETTINGS];
+
 // A fixed 30 s, with no setting until a need shows.
 export const REVALIDATE_MS = 30000;
 
@@ -31,7 +36,7 @@ export class SceneRevalidator implements Tracker {
 
   // The arguments of the call that opened the App (the host's tool-input).
   use(args: Obj): void {
-    this.args = args;
+    this.args = Object.fromEntries(Object.entries(args).filter(([key]) => ASKED.includes(key)));
   }
 
   // A show-layout scene is on screen, drawn with this fingerprint (null: the scene had a finding, so it carries none).

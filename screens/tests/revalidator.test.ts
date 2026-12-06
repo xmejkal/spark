@@ -18,6 +18,14 @@ function held(answer: RunResult, canRun = true) {
   return { runner, drawn, refused, revalidator };
 }
 
+// P1621 review: an App opened by edit-layout-preview holds part, pin and hole, which show-layout refuses: the re-check asks with the board's own.
+test("a re-check after a preview-opened App asks with project, surface and the kind settings only, never the move's part, pin and hole", async () => {
+  const { runner, revalidator } = held(CURRENT);
+  revalidator.use({ project: "/p", surface: "breadboard", part: "LedRed5mm", pin: "A", hole: "16t.e", turn: 90, trail_spacing: "wide", dry_run: true });
+  await revalidator.revalidate();
+  expect(runner.calls).toEqual([{ op: "show-layout", values: { project: "/p", surface: "breadboard", trail_spacing: "wide", seen: "a".repeat(64) } }]);
+});
+
 test("it asks show-layout again with the call's arguments and the fingerprint it holds as seen", async () => {
   const { runner, revalidator } = held(CURRENT);
   await revalidator.revalidate();
@@ -132,7 +140,7 @@ test("a run that was out when what is on screen changed draws nothing (the race)
   expect(again.drawn).toEqual([]);
 });
 
-const REFUSED: RunResult = { ok: false, refused: false, finding: "nothing is built build again" };
+const REFUSED: RunResult = { ok: false, refused: false, finding: "nothing is built. build again" };
 
 test("an Operation that could not run is shown as a refusal, and the asking goes on with no seen until a fixed record gives a scene", async () => {
   const answers: RunResult[] = [REFUSED, REFUSED, NEW_SCENE];
@@ -157,7 +165,7 @@ test("an Operation that could not run is shown as a refusal, and the asking goes
 test("a could-not-run envelope that is no error result, and one with no words, are refusals too", async () => {
   const bare = held({ ok: true, structured: { op: "show-layout", status: "could-not-run", data: null, unchecked: [{ sentence: "no build", fix: "build" }] }, text: "" });
   await bare.revalidator.revalidate();
-  expect(bare.refused).toEqual(["no build build"]);
+  expect(bare.refused).toEqual(["no build. build"]);
   const empty = held({ ok: false, refused: false, finding: null });
   await empty.revalidator.revalidate();
   expect(empty.refused.length).toBe(1);

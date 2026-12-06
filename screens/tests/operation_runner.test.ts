@@ -26,7 +26,7 @@ test("the host runner runs an Operation by name and hands back the whole envelop
 test("an Operation's own error is not a refusal: its finding is the envelope's words", async () => {
   const envelope = { status: "could-not-run", problems: [], unchecked: [{ sentence: "no layout", fix: "build first" }] };
   const runner = runnerOf(bridgeOf(true, async () => ({ answered: true, result: { isError: true, structuredContent: envelope } })));
-  expect(await runner.run("edit-layout-preview", {})).toEqual({ ok: false, refused: false, finding: "no layout build first" });
+  expect(await runner.run("edit-layout-preview", {})).toEqual({ ok: false, refused: false, finding: "no layout. build first" });
   const bare = runnerOf(bridgeOf(true, async () => ({ answered: true, result: { isError: true } })));
   expect(await bare.run("x", {})).toEqual({ ok: false, refused: false, finding: null });
 });

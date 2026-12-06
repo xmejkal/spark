@@ -8,6 +8,7 @@ point of a hole in the picture's units. It imports the layout's `surface_kind` o
 import collections
 
 from spark.layout import surface_kind
+from spark.layout.layout_codes import MOVES_WITH_WORDS
 
 # --- MVP ---
 #: Value: the layout shape the scene reads. `surface` holds the `holes` (each with `name` and `group`, and the point
@@ -100,10 +101,12 @@ class JsonScene:
             pins = [{"pin": names.get(pin, pin), "hole": hole.name, "step": put_in.get((part.id, pin), put_in.get((part.id, None)))}
                     for pin, hole in part.holes.items()]
             numbers = [number for (id_, _), number in put_in.items() if id_ == part.id]
+            words = part_words(part.id, getattr(part, "record", None), pins)
+            with_part = getattr(part, "moves_with", None)  # P1646: only a part that has one carries the key, as `spotlight` and `tight` do
             parts.append({"id": part.id, "step": min(numbers, default=None), "turn": part.rotate, "pins": pins,
-                          "words": part_words(part.id, getattr(part, "record", None), pins)})
-            if getattr(part, "moves_with", None):  # P1646: only a part that has one carries the key, as `spotlight` and `tight` do
-                parts[-1]["moves_with"] = part.moves_with
+                          "words": WORDS_SEPARATOR.join([words, MOVES_WITH_WORDS % (part.id, with_part, with_part)]) if with_part else words})
+            if with_part:
+                parts[-1]["moves_with"] = with_part
         joins = [self._join(join) for join in layout.joins]
         return {"holes": holes, "parts": parts, "joins": joins}
 # --- end MVP ---
