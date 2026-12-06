@@ -2351,11 +2351,14 @@ class ReadingADatasheetStopsWhenItHasWhatItNeedsTest(unittest.TestCase):
 
     def test_a_quote_with_a_no_break_space_is_read_back_unchanged(self):
         # P1673: only the fact's name is flattened, never the page's own text (a no-break space is no line break)
-        from unittest import mock
         page = "  Parameter  Symbol  Typ.  Max.  Unit\n  Forward Voltage  VF  3.3\u00a0V  3.6  V  IF=10mA\n"
-        with mock.patch.object(datasheets.tool_finder, "find", return_value=mock.Mock(command=["x"])), \
-                mock.patch.object(datasheets, "datasheet_pages", side_effect=lambda path, command: iter([(1, page)])):
+        found_tool, found_pages = datasheets.tool_finder.find, datasheets.datasheet_pages
+        datasheets.tool_finder.find = lambda name, project=None: type("Tool", (), {"command": ["x"]})()
+        datasheets.datasheet_pages = lambda path, command: iter([(1, page)])
+        try:
             answer = datasheets.read_datasheet("any.pdf", ["forward_voltage_v"])
+        finally:
+            datasheets.tool_finder.find, datasheets.datasheet_pages = found_tool, found_pages
         self.assertTrue(any("3.3\u00a0V" in line for line in answer.lines), answer.lines)
 
     def test_a_prose_bullet_is_never_taken_for_the_table(self):
