@@ -870,12 +870,11 @@ class TheFirmwareOverMcpTest(ScratchStore):
         scenario = self.tools["run-scenario"]
         self.assertEqual(scenario["annotations"], hints_of(operation_catalogue.CATALOGUE["run-scenario"]().effects_of({"dry_run": True})))
         self.assertTrue(scenario["annotations"]["readOnlyHint"])
-        self.assertCountEqual(scenario["inputSchema"]["required"], ["project", "scenario"])
+        self.assertCountEqual(scenario["inputSchema"]["required"], ["project", "scenario", "dry_run"])
+        self.assertIs(scenario["inputSchema"]["properties"]["dry_run"]["const"], True)
         self.assertNotIn("resourceUri", scenario.get("_meta", {}).get("ui", {}))
-        said = scenario["inputSchema"]["properties"]["dry_run"]["description"]
-        self.assertIn("only a dry run is served", said)
-        self.assertIn("scripts/run_scenario.py", said)
         self.assertIn("only the dry run", scenario["description"])
+        self.assertNotIn("Wokwi", scenario["inputSchema"]["properties"]["dry_run"]["description"])
 
     def test_the_listed_required_is_the_required_paths_and_each_argument_marked_required_P1534(self):
         self.assertEqual(self.tools["add-surface"]["inputSchema"]["required"], ["project", "record"])
@@ -887,8 +886,18 @@ class TheFirmwareOverMcpTest(ScratchStore):
                 structured, is_error = self.refused(dict({"project": str(self.project), "scenario": self.SCENARIO}, **given))
                 self.assertTrue(is_error)
                 self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
-                self.assertIn("scripts/run_scenario.py", structured["unchecked"][0]["fix"])
+                self.assertIn(str(ROOT / "scripts" / "run_scenario.py"), structured["unchecked"][0]["fix"])
+                self.assertEqual(structured["unchecked"][0]["sentence"].count("Wokwi"), 1)
         self.assertEqual(tree_of(self.project), tree_of(GOLDEN))
+
+    def test_the_policy_refuses_a_paid_run_of_a_project_the_free_checks_would_reach_P1534(self):
+        (self.project / "sim").mkdir()  # past no_sim_project: only the gate stops a call with no dry_run
+        for name in ("diagram.json", "wokwi.toml"):
+            (self.project / "sim" / name).write_text("{}")
+        structured, _ = self.refused({"project": str(self.project), "scenario": self.SCENARIO})
+        self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+        structured, _ = self.refused({"project": str(self.project), "scenario": self.SCENARIO, "dry_run": True})
+        self.assertNotEqual(structured["unchecked"][0]["code"], "bad_argument")
 
     def test_a_dry_run_of_a_project_with_no_sim_is_could_not_run_with_its_code_and_nothing_ran(self):
         structured, is_error = self.refused({"project": str(self.project), "scenario": self.SCENARIO, "dry_run": True})
@@ -897,7 +906,7 @@ class TheFirmwareOverMcpTest(ScratchStore):
         self.assertEqual(tree_of(self.project), tree_of(GOLDEN))
 
     def test_a_scenario_that_is_not_inside_the_project_is_refused(self):
-        for scenario in ("../x.yaml", "sim/../../x.yaml", "/etc/hosts", "~/x.yaml", str(self.project.parent / "x.yaml")):
+        for scenario in ("../x.yaml", "sim/../../x.yaml", "/etc/hosts", "~/x.yaml", str(self.project.parent / "x.yaml"), "a\x00b"):
             with self.subTest(scenario=scenario):
                 structured, is_error = self.refused({"project": str(self.project), "scenario": scenario, "dry_run": True})
                 self.assertTrue(is_error)
