@@ -27,7 +27,7 @@ sh servers/mcp/setup.sh
 ```
 
 It makes the venv `<store>/venvs/mcp` if it is missing (the default store: `XDG_DATA_HOME/spark`, else
-`~/.local/share/spark`; `uv` or `python3.12`), installs `requirements.txt` into it on every run (`mcp==2.3.0`, and what
+`~/.local/share/spark`; `uv` or `python3.12`), installs `requirements.txt` into it when the venv cannot import one of its packages (`mcp==2.3.0`, and what
 the bench tools import in the server's process: `littlefs-python` for `flash-image`, `esptool` and `mpremote` for `look` and
 `deploy`, at `data/tools.json`'s versions; P1661). A venv made before P1661 lacks the bench tools, so they answer
 `tool_missing`: run `sh servers/mcp/setup.sh` again. It prints the entry for the `mcpServers` of Claude Desktop's config,
