@@ -397,6 +397,7 @@ class ThePathsOfAnOperationTest(unittest.TestCase):
     #: frontend reads, and the walk leaves it out.
     NOT_A_PATH = {("find-documents", "part_id"): "a part id", ("keep", "url"): "a URL", ("keep", "part_id"): "a part id",
                   ("keep-picture", "url"): "a URL", ("offer", "key"): "a record's id", ("assign-pins", "board"): "a board id", ("register-project", "origin"): "a remote's text",
+                  ("run-scenario", "scenario"): "relative to the project, joined by ScenarioRun",
                   ("check-design", "boards"): "a list of any length: a path_token marks one index, so its files wait for a card"}
 
     def test_every_str_argument_whose_help_names_a_file_or_folder_is_a_path_or_is_listed_with_its_reason(self):
@@ -416,6 +417,9 @@ class ThePathsOfAnOperationTest(unittest.TestCase):
         self.assertEqual(pick.path_arguments(), [("project_and_picks", 0)])
         self.assertEqual(pick.paths_of({"project_and_picks": ["/p", "a=b"]}), [("project_and_picks", 0, "/p")])
         self.assertNotIn("firmware", [dest for dest, _ in operation_catalogue.CATALOGUE["build-board"]().path_arguments()])
+
+    def test_run_scenario_s_scenario_is_relative_to_the_project_and_no_path_P1534(self):
+        self.assertEqual(operation_catalogue.CATALOGUE["run-scenario"].path_arguments(), [("project", None), ("micropython", None)])
 
     def test_a_path_token_may_name_several_items_and_a_short_list_gives_no_value(self):
         move = operation_catalogue.CATALOGUE["move-hold"]()

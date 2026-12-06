@@ -29,6 +29,13 @@ LOG_LINE, FREE_CHECKS = "log: %s", "free_checks"
 #: The why of an ok dry run's next step: the paid run itself.
 PAID_RUN_WHY = "the free checks passed: the paid run spends Wokwi CI minutes, so the person runs it in their own terminal"
 
+#: The refusals of a frontend that serves only the dry run (`RunScenario.step_refusal`, P1534).
+PAID_SENTENCE = "run-scenario: only the dry run is served here (`dry_run` true): a paid run spends Wokwi CI minutes, and that is the person's own decision"
+PAID_FIX = ("call again with `dry_run` true; to spend the minutes the person runs it themselves in their own terminal: "
+            "python3 scripts/run_scenario.py SCENARIO --project PROJECT")
+SCENARIO_SENTENCE = "run-scenario: `scenario` %s is not a file inside the project"
+SCENARIO_FIX = "call again with `scenario` relative to the project, such as sim/scenarios/<name>.scenario.yaml"
+
 #: What `--help` says after the arguments (P481): the contract of a run, moved from run_scenario.py's docstring.
 DETAILS = """The ready contract: the firmware prints `ready` once its setup is done, and nothing else containing that word before.
 This adds a wait for the first serial text containing `ready` before the scenario's first step, because a step sent
@@ -93,7 +100,7 @@ class RunScenario(Operation):
     name = "run-scenario"
     summary = "Run one scenario in Wokwi. A run spends Wokwi CI minutes."
     details = DETAILS
-    arguments = (Argument(("scenario",), "scenario", Path, "the scenario file, relative to the project: sim/scenarios/<name>.scenario.yaml",
+    arguments = (Argument(("scenario",), "scenario", str, "the scenario file, relative to the project: sim/scenarios/<name>.scenario.yaml",
                           required=True),
                  COMMON_ARGUMENTS["project"]._replace(help="the project folder with sim/ and firmware/ (default: here)"),
                  Argument(("--timeout-ms",), "timeout_ms", int, "simulated time the run may take", DEFAULT_TIMEOUT_MS),
@@ -103,6 +110,26 @@ class RunScenario(Operation):
     effects = (READS, RUNS, WRITES)
     data_keys = ("project", "scenario", "log", "ran")
     text_renderer = RunReport
+    #: What a frontend that serves only the dry run lists (P1534): `scenario` is required, and `dry_run` says what is served.
+    required_in_step = ("scenario",)
+    step_help = {"dry_run": "give true: only a dry run is served here (the free checks, no Wokwi minute); a paid run is the person's own decision "
+                            "and they run it in their own terminal: python3 scripts/run_scenario.py SCENARIO --project PROJECT"}
+
+    def step_refusal(self, values):
+        """`(sentence, fix)` for a call that is not the dry run of a scenario inside the project: a paid run spends Wokwi CI minutes,
+        so a frontend that serves only the dry run asks this (P1534). A missing `dry_run` is a paid run."""
+        if not values.get("dry_run"):
+            return PAID_SENTENCE, PAID_FIX
+        scenario, project = values.get("scenario"), values.get("project")
+        if isinstance(scenario, str) and project and not self.inside(project, scenario):
+            return SCENARIO_SENTENCE % scenario, SCENARIO_FIX
+        return None
+
+    @staticmethod
+    def inside(project, scenario):
+        """Whether `scenario`, a path relative to `project` or an absolute one, resolves to a place inside `project` (a leading `~` never does)."""
+        root = Path(project).resolve()
+        return not scenario.startswith("~") and (root / scenario).resolve().is_relative_to(root)
 
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects

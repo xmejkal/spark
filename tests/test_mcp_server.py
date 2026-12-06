@@ -22,6 +22,7 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -764,6 +765,11 @@ class EveryPathAbsoluteTest(ScratchStore):
         self.assertIsNone(self.refusal("requirements", {"project": "/p"}))
         self.assertIsNone(self.refusal("requirements", {"project": "/p", "replies": "/r.json"}))
 
+    def test_a_scenario_is_relative_to_the_project_and_passes_while_a_relative_micropython_is_refused_P1534(self):
+        given = {"project": "/p", "scenario": "sim/scenarios/a.scenario.yaml", "dry_run": True}
+        self.assertIsNone(self.refusal("run-scenario", given))
+        self.assertIn("`micropython`", self.refusal("run-scenario", dict(given, micropython="mp.bin")).sentence)
+
     def test_a_flash_image_is_relative_to_the_sim_dir_and_passes(self):
         given = {"requirements": "/p/requirements.json", "keep": "/p", "firmware": "firmware/main.bin"}
         self.assertIsNone(self.refusal("build-board", given))
@@ -799,7 +805,7 @@ class TheToolsMatchTheCatalogueTest(ScratchStore):
             with self.subTest(tool=tool["name"]):
                 preview = tool["name"] in calls.PREVIEW_TOOLS
                 operation = operation_catalogue.CATALOGUE[tool["name"].removesuffix(calls.PREVIEW_SUFFIX) if preview else tool["name"]]
-                effects = operation().effects_of(calls.PREVIEW_PRESET) if preview else operation.effects
+                effects = operation().effects_of(calls.PREVIEW_PRESET) if preview or tool["name"] in calls.DRY_ONLY else operation.effects
                 self.assertEqual(tool["annotations"], hints_of(effects))
                 self.assertTrue(tool["description"].startswith(summary_of(operation)))
                 hidden = calls.policy(preview).hidden(operation)
@@ -833,6 +839,78 @@ class TheToolsMatchTheCatalogueTest(ScratchStore):
             self.assertEqual(tree_of(copy), before)
             relative = calls.result_of("show-flow", {"project": "p"})
             self.assertTrue(relative[2])
+
+
+class TheFirmwareOverMcpTest(ScratchStore):
+    """P1534 PR 2: check-firmware is served whole, and run-scenario ONLY as its dry run: a call that is not one is refused before any
+    program starts, because a paid Wokwi run is the person's own decision (money)."""
+
+    SCENARIO = "sim/scenarios/a.scenario.yaml"
+
+    def setUp(self):
+        super().setUp()
+        self.project = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, self.project)
+        self.tools = {tool["name"]: tool for tool in calls.listed()}
+
+    def refused(self, given):
+        """(structured, is_error) of a run-scenario call, with every program start of the core counted."""
+        with mock.patch("spark.core.outside.subprocess.run") as started:
+            _, structured, is_error = calls.result_of("run-scenario", given)
+        started.assert_not_called()
+        return structured, is_error
+
+    def test_check_firmware_is_listed_as_a_write_for_the_model_and_run_scenario_with_the_hints_of_its_dry_run(self):
+        self.assertEqual(self.tools["check-firmware"]["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
+        self.assertEqual(self.tools["check-firmware"]["_meta"], {"ui": {"visibility": ["model"]}})
+        self.assertEqual(self.tools["check-firmware"]["inputSchema"]["required"], ["project"])
+        scenario = self.tools["run-scenario"]
+        self.assertEqual(scenario["annotations"], hints_of(operation_catalogue.CATALOGUE["run-scenario"]().effects_of({"dry_run": True})))
+        self.assertTrue(scenario["annotations"]["readOnlyHint"])
+        self.assertCountEqual(scenario["inputSchema"]["required"], ["project", "scenario"])
+        self.assertNotIn("resourceUri", scenario.get("_meta", {}).get("ui", {}))
+        said = scenario["inputSchema"]["properties"]["dry_run"]["description"]
+        self.assertIn("only a dry run is served", said)
+        self.assertIn("scripts/run_scenario.py", said)
+        self.assertIn("only the dry run", scenario["description"])
+
+    def test_add_surface_s_listed_required_is_unchanged(self):
+        self.assertEqual(self.tools["add-surface"]["inputSchema"]["required"], ["project"])
+
+    def test_a_call_with_no_dry_run_is_refused_naming_the_cli_line_and_no_program_starts(self):
+        for given in ({}, {"dry_run": False}, {"dry_run": None}):
+            with self.subTest(given=given):
+                structured, is_error = self.refused(dict({"project": str(self.project), "scenario": self.SCENARIO}, **given))
+                self.assertTrue(is_error)
+                self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+                self.assertIn("scripts/run_scenario.py", structured["unchecked"][0]["fix"])
+        self.assertEqual(tree_of(self.project), tree_of(GOLDEN))
+
+    def test_a_dry_run_of_a_project_with_no_sim_is_could_not_run_with_its_code_and_nothing_ran(self):
+        structured, is_error = self.refused({"project": str(self.project), "scenario": self.SCENARIO, "dry_run": True})
+        self.assertTrue(is_error)
+        self.assertEqual((structured["unchecked"][0]["code"], structured["data"]["ran"]), ("no_sim_project", False))
+        self.assertEqual(tree_of(self.project), tree_of(GOLDEN))
+
+    def test_a_scenario_that_is_not_inside_the_project_is_refused(self):
+        for scenario in ("../x.yaml", "sim/../../x.yaml", "/etc/hosts", "~/x.yaml", str(self.project.parent / "x.yaml")):
+            with self.subTest(scenario=scenario):
+                structured, is_error = self.refused({"project": str(self.project), "scenario": scenario, "dry_run": True})
+                self.assertTrue(is_error)
+                self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+                self.assertIn("`scenario`", structured["unchecked"][0]["sentence"])
+
+    def test_an_absolute_scenario_inside_the_project_is_not_refused_for_its_place(self):
+        structured, _ = self.refused({"project": str(self.project), "scenario": str(self.project / self.SCENARIO), "dry_run": True})
+        self.assertEqual(structured["unchecked"][0]["code"], "no_sim_project")
+
+    def test_check_firmware_answers_what_the_operation_does_on_a_copy_of_a_project(self):
+        (self.project / "firmware").mkdir()
+        (self.project / "firmware" / "main.py").write_text("import util\n")
+        (self.project / "firmware" / "util.py").write_text("ANSWER = 42\n")
+        texts, structured, is_error = calls.result_of("check-firmware", {"project": str(self.project)})
+        self.assertEqual((structured["op"], structured["status"] in ("ok", "problems"), is_error), ("check-firmware", True, False), structured.get("unchecked"))
+        self.assertEqual(len(texts), 1)
 
 
 class TheThreeWritesTest(ScratchStore):

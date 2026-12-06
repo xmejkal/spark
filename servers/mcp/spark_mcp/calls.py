@@ -21,10 +21,14 @@ from spark_mcp.tools import hints_of, visibility_of
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
 #: gets APP_FOR and APP_SAYS.
 ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit",
-         "show-flow", "needs", "match", "offer", "tally", "requirements", "pick", "needs-set", "build-board")
+         "show-flow", "needs", "match", "offer", "tally", "requirements", "pick", "needs-set", "build-board", "check-firmware", "run-scenario")
 #: The Operations whose dry run the server lists as a second tool, `<op>-preview` (P1491): a read, so its hints say so and the
 #: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A second one is added here.
 PREVIEWED = ("edit-layout",)
+#: The Operations served only as their dry run (P1534): a paid Wokwi run is the person's own decision, so the Operation's `step_refusal` refuses any
+#: call but the dry run, the tool lists the hints of the dry run's effects, and its description says so.
+DRY_ONLY = ("run-scenario",)
+DRY_ONLY_SAYS = " Over this server only the dry run is served (`dry_run` true): the free checks, which spend no Wokwi minute."
 #: The writes that the viewer App runs with no ask (P1577 #2240): the person's press on Keep on a shown preview is the yes, so their
 #: `_meta.ui.visibility` is ["model", "app"]. Every other write stays ["model"]. `APP_RUNS` in screens/src/app.ts is the App's own list
 #: of what it may run, and a test keeps the two in step. The History line (P1629) runs undo-layout-edit and redo-layout-edit.
@@ -108,7 +112,9 @@ def listed():
     tools = []
     for row in served.describe()["operations"]:
         op = row["op"]
-        tools.append(_tool(served.registry[op], row, op, served.registry[op].effects, ""))
+        dry = op in DRY_ONLY
+        tools.append(_tool(served.registry[op], row, op, served.registry[op]().effects_of(PREVIEW_PRESET) if dry else served.registry[op].effects,
+                           DRY_ONLY_SAYS if dry else ""))
         if op in previewed:
             tools.append(_tool(previews.registry[op], previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET), " " + PREVIEW_SAYS % op))
     return tools
@@ -117,7 +123,7 @@ def listed():
 def _tool(operation, row, name, effects, says):
     """One tool of `listed`: `name` runs `operation`, the row's, `says` follows the summary, and the App's sentence (by `name`) follows that."""
     schema = {"type": "object", "properties": McpRunPolicy.listed_schema(operation, row["arguments"]), "additionalProperties": False,
-              "required": McpRunPolicy.required_of(operation)}
+              "required": McpRunPolicy.listed_required(operation)}
     tool = {"name": name, "description": row["summary"] + says + (" " + APP_SAYS[name] if name in APP_SAYS else ""),
             "inputSchema": schema, "annotations": hints_of(effects)}
     ui = {}
