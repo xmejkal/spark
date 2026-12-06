@@ -8,6 +8,7 @@ reason, and a positive control (a planted grant) shows that the counter sees the
 """
 
 import io
+import json
 import os
 import shutil
 import signal
@@ -20,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
-from test_mcp_server import GOLDEN, ScratchStore, calls, tree_of  # noqa: E402  (the server's paths and the scratch store)
+from test_mcp_server import GOLDEN, ROOT, ScratchStore, calls, tree_of  # noqa: E402  (the server's paths and the scratch store)
 
 import golden_bench  # noqa: E402
 from spark import bench, operation_catalogue  # noqa: E402
@@ -165,6 +166,19 @@ class TheInsideRuleTest(ScratchHome):
     def test_the_two_operations_declare_their_globs(self):
         self.assertEqual(operation_catalogue.CATALOGUE["flash-image"].inside_project, {"files": "**", "output": "sim/*.bin"})
         self.assertEqual(operation_catalogue.CATALOGUE["run-scenario"].inside_project, {"scenario": "**"})
+
+
+class TheServersVenvTest(unittest.TestCase):
+    """The MCP venv holds what the bench tools import (fix pass): servers/mcp/requirements.txt pins littlefs-python, esptool and mpremote at
+    data/tools.json's versions, so flash-image, look and deploy never answer `tool_missing` over MCP."""
+
+    def test_the_venv_s_requirements_pin_the_bench_tools_at_their_tools_json_versions(self):
+        tools = json.loads((ROOT / "data" / "tools.json").read_text())
+        pinned = dict(line.split("==") for line in (ROOT / "servers" / "mcp" / "requirements.txt").read_text().split() if "==" in line)
+        for name in ("esptool", "mpremote"):
+            with self.subTest(name=name):
+                self.assertEqual(pinned.get(name), tools[name]["version"])
+        self.assertIn("littlefs-python", pinned)
 
 
 class TtyStream(io.StringIO):

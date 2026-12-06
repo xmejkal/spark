@@ -1,1 +1,6 @@
 mcp==2.3.0
+# What the bench tools import in this process (P1661): flash-image packs the files with littlefs, look and deploy run esptool and
+# mpremote. esptool and mpremote are data/tools.json's versions (tests/test_mcp_bench.py keeps them in step).
+littlefs-python==0.19.0
+esptool==5.5.0
+mpremote==1.29.0
