@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from spark import operation_catalogue
+from spark.bench import bench_privacy
 from spark.core import outcomes
 from spark.core.catalogue_runner import CatalogueRunner
 from spark.core.events import TerminalReporter
@@ -82,8 +83,10 @@ PREVIEW_KEY = "preview"
 
 def _privacy_of(project):
     """The paths' mask of a run. A relative `project` is refused, and the core would make it absolute from the working folder
-    (`/` in Claude Desktop), so the mask gets only an absolute one, and the checkout's path in the fix is masked right."""
-    return paths_privacy(project if project is not None and Path(project).is_absolute() else None)
+    (`/` in Claude Desktop), so the mask gets only an absolute one, and the checkout's path in the fix is masked right. The
+    bench's pasted places stay raw (`bench_privacy.PASTED`, P1661), as the Operation's own mask keeps them, so a line the person
+    runs in their terminal (`run_in_terminal`, the no_terminal sentence) is whole."""
+    return paths_privacy(project if project is not None and Path(project).is_absolute() else None, pasted=bench_privacy.PASTED)
 
 
 def tool_name(op, preview=False):

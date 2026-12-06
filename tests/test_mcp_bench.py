@@ -288,6 +288,18 @@ class TheBoardOverMcpTest(ScratchHome):
         self.assertIn("--token", deployed["unchecked"][0]["sentence"])
         self.assertEqual(self.counter.board_writes(), [])
 
+    def test_the_line_the_person_runs_in_their_terminal_is_whole(self):
+        """The fix pass: over MCP the bench's pasted places (`run_in_terminal`, the no_terminal sentence) keep the store and the project
+        raw, as the CLI's do, so the person can paste the line; `<store>` or `<project>` in it would not run."""
+        deployed = self.call("deploy", token=self.token())
+        line = deployed["data"]["run_in_terminal"]
+        for text in (line, deployed["unchecked"][0]["sentence"]):
+            with self.subTest(text=text):
+                self.assertIn(str(self.project.resolve()), text)  # the run's resolved forms (/private/var on macOS)
+                self.assertIn("SPARK_HOME=%s" % Path(self.store.name).resolve(), text)
+                self.assertNotIn("<project>", text)
+                self.assertNotIn("<store>", text)
+
     def test_a_yes_typed_in_the_server_s_own_terminal_is_never_asked_for(self):
         """`--http` started in a terminal: stdin and stderr are a tty, and stdin holds a yes. The run never reads it."""
         token = self.token()
