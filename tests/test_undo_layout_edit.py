@@ -397,5 +397,35 @@ class TheStripTest(unittest.TestCase):
         self.assertIsNone(step("undo", project)[1]["data"]["preview"])
 
 
+class TheUndrawnJumperIsSaidTest(unittest.TestCase):
+    """P1680: an undo or a redo that lands on a plan with an undrawn jumper (join_no_way) says it as edit-layout does (P1662), on a dry run and on a write."""
+
+    def setUp(self):
+        from spark.layout.edit_layout import save
+        from spark.layout.layout_edits import LayoutEdits, PartEdit
+        self.project = copied("button-light-xiao")
+        save(self.project, LayoutEdits({}).with_part("breadboard", "breadboard", PartEdit("LedRed5mm", "A", "12b.j", 0)))
+        code, kept = edit(self.project, "--part", "TactileButton", "--pin", "A", "--hole", "20t.e", "--svg")
+        self.assertEqual((code, kept["data"]["written"]), (0, True))
+        self.said = "The plan still holds a problem: the jumper of step 8"
+
+    def test_the_undo_and_the_redo_say_the_undrawn_jumper_on_a_dry_run_and_on_a_write(self):
+        for verb in ("undo", "redo"):
+            for argv in (["--dry-run"], []):
+                code, answer = step(verb, self.project, "--svg", *argv)
+                self.assertEqual((code, answer["status"]), (0, "ok"), (verb, argv))
+                self.assertIn(self.said, answer["data"]["tell"], (verb, argv))
+                self.assertIn("LedRed5mm K to GND rail", answer["data"]["tell"], (verb, argv))
+                self.assertIsNone(answer["data"]["fingerprint"], (verb, argv))
+                if not argv:
+                    self.assertEqual([one["tag"] for one in answer["data"]["preview"]["joins"]].count("not drawn"), 1, verb)
+            self.assertIn("join_no_way", [one["code"] for one in run_cli(["show", "--project", str(self.project), "--svg"])[1]["problems"]])
+
+    def test_an_undo_to_a_plan_with_no_problem_keeps_the_plain_tell(self):
+        project = copied()
+        edit(project, *MOVE_A)
+        self.assertNotIn("still holds", step("undo", project)[1]["data"]["tell"])
+
+
 if __name__ == "__main__":
     unittest.main()

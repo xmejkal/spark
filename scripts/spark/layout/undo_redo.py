@@ -21,7 +21,7 @@ from spark.core.text_guards import printable
 from spark.flow.offer_steps import whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
-from spark.layout.edit_layout import SEEN_ARGUMENT, changed_between, refusal_if_stale, refused_result, save, why_not_standing, written_result
+from spark.layout.edit_layout import SEEN_ARGUMENT, changed_between, refusal_if_stale, refused_result, save, still_holds, why_not_standing, written_result
 from spark.layout.layout_edits import EditHistory
 from spark.layout.move_preview import HistoryStepPreview, SurfaceFacts
 from spark.layout.scene_fingerprint import SceneFingerprint
@@ -103,14 +103,15 @@ class HistoryStepService:
         refusal = restored_not_standing(kind, edits, restored, surface, (before, after))
         if refusal is not None:
             return self._refused(refusal, edit, before[1], edits.history.counts(surface))
-        previewed = SceneFingerprint.unless_finding(previewed, kind.findings(after[0]))  # a preview's is taken only over a plan with no finding
+        remaining = kind.findings(after[0])
+        previewed = SceneFingerprint.unless_finding(previewed, remaining)  # a preview's is taken only over a plan with no finding
         if late := refusal_if_stale(values.get("seen"), (fingerprint, previewed), self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0]):
             return late
         if not dry_run:
             save(project, restored)
-        tell, (changed, preview) = printable(self.tells[not dry_run] % (surface, EditHistory.words_of(row["label"]))), self._marks(kind, (before, after), (edit, row), (view, dry_run))
+        tell, (changed, preview) = printable(self.tells[not dry_run] % (surface, EditHistory.words_of(row["label"])) + still_holds(remaining)), self._marks(kind, (before, after), (edit, row), (view, dry_run))
         shown = (previewed if dry_run  # a write: the kept board's, by the text just saved
-                 else SceneFingerprint.after_write(project, kind, ref, (view, chosen), (restored.text(), kind.findings(after[0]))))
+                 else SceneFingerprint.after_write(project, kind, ref, (view, chosen), (restored.text(), remaining)))
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run,
                 "history": (edits if dry_run else restored).history.counts(surface), "preview": preview, "fingerprint": shown}
         if not dry_run:
@@ -157,7 +158,7 @@ and writes nothing. Run with --dry-run first: it reads only, and its next is the
 its next is layout.py show.
 
 With --json, data holds scene (show-layout's, as the undo leaves it), edit (edit-layout's keys, of the edit that was undone, or null with none),
-changed (each part and join whose holes move, as edit-layout's), tell (one sentence for Claude, or null when nothing stands), written,
+changed (each part and join whose holes move, as edit-layout's), tell (one sentence for Claude, or null when nothing stands; it also says each problem that the plan after the step still holds, as edit-layout's), written,
 history (last: the words of the newest kept edit that can still be undone, or null; redo_last: the words of the edit a redo brings back, or null;
 undo and redo: how many edits each holds), preview (with --svg, after a write: the words and marks the viewer draws, as edit-layout's, or null) and
 fingerprint (the sha256 of what the layout is drawn from, as show-layout's: of the layout now on a dry run, of the layout the write kept after one;
