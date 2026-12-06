@@ -765,7 +765,7 @@ class EveryPathAbsoluteTest(ScratchStore):
         self.assertIsNone(self.refusal("requirements", {"project": "/p", "replies": "/r.json"}))
 
     def test_a_scenario_is_relative_to_the_project_and_passes_while_a_relative_micropython_is_refused_P1534(self):
-        given = {"project": "/p", "scenario": "sim/scenarios/a.scenario.yaml", "dry_run": True}
+        given = {"project": str(GOLDEN), "scenario": "sim/scenarios/a.scenario.yaml", "dry_run": True}  # P1661: a project holds requirements.json
         self.assertIsNone(self.refusal("run-scenario", given))
         self.assertIn("`micropython`", self.refusal("run-scenario", dict(given, micropython="mp.bin")).sentence)
 

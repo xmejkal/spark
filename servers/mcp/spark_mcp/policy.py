@@ -12,6 +12,7 @@ from typing import Optional
 
 from spark.core import codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
+from spark.core.operation import resolves_inside
 from spark.core.result import Finding
 
 #: The project argument of a call, by `dest`, in the order they are asked: the paths that an Operation takes for the project it acts on (it
@@ -43,6 +44,12 @@ DRY_ONLY_SAYS = "Only the dry run is served here (`dry_run` true): the free chec
 DRY_ONLY_SENTENCE = "%s: " + DRY_ONLY_SAYS[0].lower() + DRY_ONLY_SAYS[1:]
 DRY_ONLY_FIX = "call again with `dry_run` true, or the person runs the paid one in their own terminal: %s"
 
+#: A path outside the globs that an Operation declares (`Operation.inside_project`, P1661): the op, the dest and its glob.
+NOT_INSIDE_SENTENCE = "%s: `%s` is not inside the project, where this server keeps it (`%s`, relative to the project)"
+NOT_INSIDE_FIX = "call again with `%s` inside the project, matching `%s` relative to it"
+#: A project with no requirements.json, for an Operation that writes inside it: any folder (a home folder) is no project.
+NOT_A_PROJECT_SENTENCE = "%s: the project folder holds no requirements.json, so this server does not write in it"
+NOT_A_PROJECT_FIX = "call again with `project` as the folder that holds requirements.json"
 
 class McpRunPolicy(RunPolicy):
     """Strategy: the MCP server's rules over the base's. Every served Operation needs an absolute `project`. The Operations
@@ -100,8 +107,28 @@ class McpRunPolicy(RunPolicy):
         if operation.name in self.dry_only and given.get("dry_run") is not True:  # a missing key is a paid run too
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, DRY_ONLY_SENTENCE % operation.name,
                               DRY_ONLY_FIX % self.dry_only[operation.name])
+        refusal = self._outside_refusal(operation, given)
+        if refusal is not None:
+            return refusal
         refusal = operation.step_refusal(given)  # the Operation's own words for a call that is not the flow's step (build-board)
         return None if refusal is None else Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, *refusal)
+
+    @staticmethod
+    def _outside_refusal(operation, given):
+        """The could-not-run Finding of a call that would reach outside its project (P1661), or None: an Operation that declares
+        `inside_project` needs a project that holds requirements.json, and each declared path it gives must resolve inside the
+        project to its glob (`resolves_inside`)."""
+        if not operation.inside_project:
+            return None
+        project = Path(given["project"])  # absolute: `why_not` refused anything else first
+        if not (project / "requirements.json").is_file():
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_A_PROJECT_SENTENCE % operation.name, NOT_A_PROJECT_FIX)
+        for dest, pattern in operation.inside_project.items():
+            value = given.get(dest)
+            if isinstance(value, (str, Path)) and not resolves_inside(project, value, pattern):
+                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_INSIDE_SENTENCE % (operation.name, dest, pattern),
+                                  NOT_INSIDE_FIX % (dest, pattern))
+        return None
 
     def hidden(self, operation):
         return super().hidden(operation) | {SVG_KEY, SEEN_KEY} | set(operation.unset_in_step)
