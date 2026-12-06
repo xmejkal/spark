@@ -26,7 +26,6 @@ export const TAG_INK = INK;
 export const PAPER = "#FBFAF7";
 export const PAPER_EDGE = "#C9C3B6";
 const PILL_PAD = 3;
-const TAG_CHARACTER = 0.62; // Python's width of a letter, a share of the size (PreviewTags.CHARACTER)
 export const WHITE = "#FFFFFF";
 export const GHOST_OPACITY = "0.30";
 export const OUTLINE = { off: 4, width: "1.5", dash: "4 3" }; // 4 off the body; the dash is a part moved to fit
@@ -67,15 +66,15 @@ const pathOf = (way: Way): string => way.map(([x, y], i) => `${i === 0 ? "M" : "
 
 // A word by a mark, white-edged so it reads over the picture. Its place is Python's (tag_at, clear of the parts, labels, ways and other tags) and its size is Python's.
 // ink on a paper pill, which fades in once (the page's CSS, by the class).
-const tag = (text: string, at: [number, number], size: number): Mark => {
-  const [x, y, width, height] = [at[0] - PILL_PAD, at[1] - 0.75 * size - PILL_PAD / 2, TAG_CHARACTER * size * text.length + 2 * PILL_PAD, size + PILL_PAD];
+// The pill's size is Python's (`tag_box`, the size of the words); a tag with none (an older preview) is the word alone.
+const tag = (text: string, at: [number, number], size: number, box?: [number, number]): Mark => {
+  const word: Mark = { name: "text", text, attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "600", fill: TAG_INK, "text-anchor": "start" } };
+  if (!box) return { name: "g", attrs: { class: "tag" }, children: [word] };
+  const [x, y, width, height] = [at[0] - PILL_PAD, at[1] - 0.75 * size - PILL_PAD / 2, box[0] + 2 * PILL_PAD, box[1] + PILL_PAD];
   return {
     name: "g",
     attrs: { class: "tag" },
-    children: [
-      { name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: num(height / 2), fill: PAPER, stroke: PAPER_EDGE, "stroke-width": "0.6" } },
-      { name: "text", text, attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "600", fill: TAG_INK, "text-anchor": "start" } },
-    ],
+    children: [{ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: num(height / 2), fill: PAPER, stroke: PAPER_EDGE, "stroke-width": "0.6" } }, word],
   };
 };
 
@@ -129,7 +128,7 @@ function partMarks(part: PartMark, size: number, measured?: { after?: Box }): Ma
     const [x, y, width, height] = outline(after);
     out.push({ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: "5", class: "new-place now", fill: "none", stroke: INK, "stroke-width": OUTLINE.width, ...(part.rank === RANK_FITTED ? { "stroke-dasharray": OUTLINE.dash } : {}) } });
     out.push({ name: "path", attrs: { d: cornerTicks(outline(after)), class: "corners", fill: "none", stroke: INK, "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" } });
-    if (part.tag_at) out.push(tag(part.tag, part.tag_at, size));
+    if (part.tag_at) out.push(tag(part.tag, part.tag_at, size, part.tag_box));
   }
   return out;
 }
@@ -169,7 +168,7 @@ function joinMarks(join: JoinMark, size: number, pitch?: number, wire?: string):
         if (join.moved?.[at]) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: RING.r, class: "changed-end", fill: "none", stroke: color, "stroke-width": RING.width } });
       });
     }
-    if (join.tag_at) out.push(tag(join.tag, join.tag_at, size));
+    if (join.tag_at) out.push(tag(join.tag, join.tag_at, size, join.tag_box));
   }
   return out;
 }

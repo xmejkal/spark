@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8MYQ5oPJ4D+u/duun7G2laIwI1MBP0YcV6VFDYg/BEk='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CTY0x6VGYibl2GxZzl3wwFqXCCBPB2OlLfuODS5Hi0k='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -306,8 +306,8 @@ var okArrow = (v) => v === undefined || v === null || Array.isArray(v) && v.leng
 var okRank = (v) => v === undefined || Number.isInteger(v) && v >= 1 && v <= 5;
 var okWhy = (v) => v === undefined || v === null || isStr2(v);
 var okListed = (v) => okRank(v.rank) && (v.words === undefined || isStr2(v.words)) && okWhy(v.because);
-var okPartMark = (v) => isObj2(v) && okListed(v) && okArrow(v.arrow) && isStr2(v.id) && isStr2(v.tag) && okAt(v.tag_at) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr2(v.ghost));
-var okJoinMark = (v) => isObj2(v) && okListed(v) && (v.rides === undefined || typeof v.rides === "boolean") && (v.parts === undefined || Array.isArray(v.parts) && v.parts.every(isStr2)) && Number.isInteger(v.step) && isStr2(v.tag) && okAt(v.tag_at) && (v.kind === undefined || isStr2(v.kind)) && (v.color === undefined || v.color === null || isStr2(v.color)) && (v.moved === undefined || Array.isArray(v.moved) && v.moved.length === 2 && v.moved.every((m) => typeof m === "boolean")) && okWay(v.way_before) && okWay(v.way_after);
+var okPartMark = (v) => isObj2(v) && okListed(v) && okArrow(v.arrow) && isStr2(v.id) && isStr2(v.tag) && okAt(v.tag_at) && okAt(v.tag_box) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr2(v.ghost));
+var okJoinMark = (v) => isObj2(v) && okListed(v) && (v.rides === undefined || typeof v.rides === "boolean") && (v.parts === undefined || Array.isArray(v.parts) && v.parts.every(isStr2)) && Number.isInteger(v.step) && isStr2(v.tag) && okAt(v.tag_at) && okAt(v.tag_box) && (v.kind === undefined || isStr2(v.kind)) && (v.color === undefined || v.color === null || isStr2(v.color)) && (v.moved === undefined || Array.isArray(v.moved) && v.moved.length === 2 && v.moved.every((m) => typeof m === "boolean")) && okWay(v.way_before) && okWay(v.way_after);
 var okGroups = (v, parts, joins) => v === undefined || Array.isArray(v) && v.every((g) => isObj2(g) && isStr2(g.words) && Array.isArray(g.members) && g.members.every((m) => isObj2(m) && (isStr2(m.part) ? parts.some((p) => p.id === m.part) : joins.some((j) => j.step === m.step))));
 function previewOf(answer) {
   if (!isObj2(answer) || !EDIT_OPS.includes(answer.op) || !isObj2(answer.data))
@@ -1688,7 +1688,6 @@ var TAG_INK = INK;
 var PAPER = "#FBFAF7";
 var PAPER_EDGE = "#C9C3B6";
 var PILL_PAD = 3;
-var TAG_CHARACTER = 0.62;
 var WHITE = "#FFFFFF";
 var GHOST_OPACITY = "0.30";
 var OUTLINE = { off: 4, width: "1.5", dash: "4 3" };
@@ -1719,15 +1718,15 @@ var tagSize = (preview) => preview.tag_size ?? DEFAULT_TAG_SIZE;
 var num = (n) => String(Math.round(n * 10) / 10);
 var outline = (b) => [b[0] - OUTLINE.off, b[1] - OUTLINE.off, b[2] + 2 * OUTLINE.off, b[3] + 2 * OUTLINE.off];
 var pathOf = (way) => way.map(([x, y], i) => `${i === 0 ? "M" : "L"}${num(x)} ${num(y)}`).join(" ");
-var tag = (text, at, size) => {
-  const [x, y, width, height] = [at[0] - PILL_PAD, at[1] - 0.75 * size - PILL_PAD / 2, TAG_CHARACTER * size * text.length + 2 * PILL_PAD, size + PILL_PAD];
+var tag = (text, at, size, box) => {
+  const word = { name: "text", text, attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "600", fill: TAG_INK, "text-anchor": "start" } };
+  if (!box)
+    return { name: "g", attrs: { class: "tag" }, children: [word] };
+  const [x, y, width, height] = [at[0] - PILL_PAD, at[1] - 0.75 * size - PILL_PAD / 2, box[0] + 2 * PILL_PAD, box[1] + PILL_PAD];
   return {
     name: "g",
     attrs: { class: "tag" },
-    children: [
-      { name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: num(height / 2), fill: PAPER, stroke: PAPER_EDGE, "stroke-width": "0.6" } },
-      { name: "text", text, attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "600", fill: TAG_INK, "text-anchor": "start" } }
-    ]
+    children: [{ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: num(height / 2), fill: PAPER, stroke: PAPER_EDGE, "stroke-width": "0.6" } }, word]
   };
 };
 var line = (way, attrs) => ({
@@ -1771,7 +1770,7 @@ function partMarks(part, size, measured) {
     out.push({ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: "5", class: "new-place now", fill: "none", stroke: INK, "stroke-width": OUTLINE.width, ...part.rank === RANK_FITTED ? { "stroke-dasharray": OUTLINE.dash } : {} } });
     out.push({ name: "path", attrs: { d: cornerTicks(outline(after)), class: "corners", fill: "none", stroke: INK, "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" } });
     if (part.tag_at)
-      out.push(tag(part.tag, part.tag_at, size));
+      out.push(tag(part.tag, part.tag_at, size, part.tag_box));
   }
   return out;
 }
@@ -1811,7 +1810,7 @@ function joinMarks(join, size, pitch, wire) {
       });
     }
     if (join.tag_at)
-      out.push(tag(join.tag, join.tag_at, size));
+      out.push(tag(join.tag, join.tag_at, size, join.tag_box));
   }
   return out;
 }

@@ -49,6 +49,7 @@ export interface PartMark {
   id: string;
   tag: string;
   tag_at?: [number, number]; // where Python puts the tag (the start of its baseline), clear of the parts, the ways and the other tags (P1591)
+  tag_box?: [number, number]; // the size of the tag's words: Python's, the viewer pads it into the pill
   turned: boolean;
   before_box: Box | null;
   after_box: Box | null;
@@ -62,6 +63,7 @@ export interface JoinMark {
   step: number;
   tag: string;
   tag_at?: [number, number];
+  tag_box?: [number, number];
   kind?: string; // the join's own kind as the scene gives it (a jumper, a bridge, a bare-wire): a trail is drawn as a trail (P1642)
   color?: string | null; // the hex of the wire in the picture (P1697): Python's, so the App reads none back from the picture
   moved?: [boolean, boolean]; // whether the first and the last end of the new way moved: the App rings a moved end and compares no point
@@ -99,9 +101,9 @@ const okRank = (v: unknown): boolean => v === undefined || (Number.isInteger(v) 
 const okWhy = (v: unknown): boolean => v === undefined || v === null || isStr(v);
 const okListed = (v: Obj): boolean => okRank(v.rank) && (v.words === undefined || isStr(v.words)) && okWhy(v.because);
 const okPartMark = (v: unknown): boolean =>
-  isObj(v) && okListed(v) && okArrow(v.arrow) && isStr(v.id) && isStr(v.tag) && okAt(v.tag_at) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr(v.ghost));
+  isObj(v) && okListed(v) && okArrow(v.arrow) && isStr(v.id) && isStr(v.tag) && okAt(v.tag_at) && okAt(v.tag_box) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr(v.ghost));
 const okJoinMark = (v: unknown): boolean => isObj(v) && okListed(v) && (v.rides === undefined || typeof v.rides === "boolean") &&
-  (v.parts === undefined || (Array.isArray(v.parts) && v.parts.every(isStr))) && Number.isInteger(v.step) && isStr(v.tag) && okAt(v.tag_at) && (v.kind === undefined || isStr(v.kind)) && (v.color === undefined || v.color === null || isStr(v.color)) &&
+  (v.parts === undefined || (Array.isArray(v.parts) && v.parts.every(isStr))) && Number.isInteger(v.step) && isStr(v.tag) && okAt(v.tag_at) && okAt(v.tag_box) && (v.kind === undefined || isStr(v.kind)) && (v.color === undefined || v.color === null || isStr(v.color)) &&
   (v.moved === undefined || (Array.isArray(v.moved) && v.moved.length === 2 && v.moved.every((m) => typeof m === "boolean"))) && okWay(v.way_before) && okWay(v.way_after);
 
 // A group's members each name a part or a join the preview holds, so the list can trust them.

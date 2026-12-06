@@ -70,5 +70,11 @@
   "name": "P1705: the other changes are not dimmed (preview_marks.test, the dim test)",
   "find": ".change:not(.looked) { opacity: .25; }",
   "replace": ".change:not(.looked) { opacity: 1; }"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1705: the pill's width is a copy of the letter width again (preview_marks.test, the tag_box test)",
+  "find": "box[0] + 2 * PILL_PAD",
+  "replace": "0.62 * size * text.length + 2 * PILL_PAD"
  }
 ]

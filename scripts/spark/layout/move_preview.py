@@ -4,8 +4,8 @@
 `data.preview` of an edit-layout answer. Python writes every sentence and every number; the App draws marks from them and joins none.
 
     MovePreview(edit, written).of(before, after, changed, ways)
-        -> {words, written, pitch, tag_size, parts: [{id, tag, tag_at, turned, before_box, after_box, arrow, ghost, rank, words, because}],
-            joins: [{step, tag, tag_at, kind, color, moved, way_before, way_after, rank, words, because, rides, parts}], groups: [{words, members: [{part} | {step}]}]}
+        -> {words, written, pitch, tag_size, parts: [{id, tag, tag_at, tag_box, turned, before_box, after_box, arrow, ghost, rank, words, because}],
+            joins: [{step, tag, tag_at, tag_box, kind, color, moved, way_before, way_after, rank, words, because, rides, parts}], groups: [{words, members: [{part} | {step}]}]}
 
 `words` is the strip: a word of the layout words for a preview, a kept move or a put-back, then a sentence for the person (P1593) that Python writes
 from the edit and the tagged parts and joins: the move, the parts that move to fit and the joins that are rewired. edit-layout's `tell` is for Claude and is not in it. A box is `[x, y, w, h]`
@@ -17,7 +17,7 @@ and null for a part moved to fit (P1705: its ghost and outline show both places)
 the App draws its `before_box` as an outline alone. `rank`, `words`, `because`, a join's `rides` and `parts` and the preview's `groups` are the change list's (`ChangeList`).
 A join's `color` is the hex of its wire in the picture (`SurfaceKind.join_colors`, null where the surface has none) and `moved` says `[first end, last end]` of its new way: true for an end
 that is neither end of the old way (both when it has no old way, none when it has no new way), so the App rings a moved end and compares no point. A join's `kind` is the one the scene gives it (a jumper, a bridge, a bare-wire), so the App draws a trail as a trail and a jumper as a jumper (P1642),
-and the preview's `pitch` is the surface's own gap between two holes (`SurfaceKind.pitch`), in the picture's units, that the marks' widths are shares of. Each tag has its own place, `tag_at` `[x, y]` (the start of its baseline, in the picture's units), at the font size `tag_size`: the tag takes the first place that meets no part (its body, label or caption), no letter, number or sign of the board (P1668; when none is clear, the one that covers the least, a body before a mark),
+and the preview's `pitch` is the surface's own gap between two holes (`SurfaceKind.pitch`), in the picture's units, that the marks' widths are shares of. Each tag has its own place, `tag_at` `[x, y]` (the start of its baseline, in the picture's units), at the font size `tag_size`, and `tag_box` `[width, height]` (the size of its words, which the viewer pads into a pill): the tag takes the first place that meets no part (its body, label or caption), no letter, number or sign of the board (P1668; when none is clear, the one that covers the least, a body before a mark),
 no way and no tag placed before it and stays in the view (`LabelPlacer`); a join with no way has none, and so has a join whose tag the picture does not draw: a rider and a
 rewired or re-routed join (P1705: its color, halo and rings say it). Null when the picture of either side is missing (a run with no --svg, or a plan that stopped).
 """
@@ -149,6 +149,11 @@ class PreviewTags:
         """The width of a tag's words in px."""
         return cls.CHARACTER * cls.SIZE * len(words) + cls.ROOM
 
+    @classmethod
+    def box_of(cls, words):
+        """The `[width, height]` of a tag's words in px, which the viewer pads into the pill it draws behind them."""
+        return [round(cls.CHARACTER * cls.SIZE * len(words), 1), cls.SIZE]
+
     def place(self, parts, joins, after, ways, obstacles=()):
         """Give each of `parts` and each of `joins` that has a way its `tag_at`, among `obstacles` (Boxes), the points of `ways` ({step: points}) and the tags before it, inside the
         `view_box` of the scene `after` (anywhere when it has none)."""
@@ -159,9 +164,11 @@ class PreviewTags:
         for one in parts:
             if one["after_box"]:
                 one["tag_at"] = self._placed(placer, self._around(one["after_box"], one["tag"]))
+                one["tag_box"] = self.box_of(one["tag"])
         for one in joins:
             if one["way_after"]:
                 one["tag_at"] = self._placed(placer, self._along(one["way_after"], one["tag"]))
+                one["tag_box"] = self.box_of(one["tag"])
 
     @staticmethod
     def _placed(placer, tries):

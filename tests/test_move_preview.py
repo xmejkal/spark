@@ -586,6 +586,15 @@ class TheTagTest(unittest.TestCase):
             left, top, width, height = view
             self.assertTrue(left <= box.left and top <= box.top and box.right <= left + width and box.bottom <= top + height, (box, view))
 
+    def test_each_placed_tag_carries_the_size_of_its_words_and_an_unplaced_one_has_none(self):
+        _, envelope = run_cli(["edit", "--project", str(copied()), "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
+        preview = envelope["data"]["preview"]
+        for one in preview["parts"] + preview["joins"]:
+            self.assertEqual("tag_box" in one, "tag_at" in one)
+            if "tag_at" in one:
+                self.assertEqual(one["tag_box"], [round(PreviewTags.CHARACTER * preview["tag_size"] * len(one["tag"]), 1), preview["tag_size"]])
+        self.assertTrue(any("tag_box" in one for one in preview["parts"]))
+
     def test_the_golden_breadboard_move_has_no_tag_over_a_body_a_caption_or_another_tag(self):
         project = copied()
         _, envelope = run_cli(["edit", "--project", str(project), "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])  # P1513: the button to 16t.e leaves jumper 8 no way, so it is refused

@@ -194,6 +194,13 @@ describe("the marks' data", () => {
     expect([pill.name, pill.attrs.fill]).toEqual(["rect", "#FBFAF7"]);
     expect(Number(pill.attrs.x)).toBeLessThan(Number(text.attrs.x)); // the pill reaches round the word
   });
+  test("the pill's width is Python's tag_box plus the padding, and a tag with no tag_box is the word alone (P1705)", () => {
+    const part = { id: "A", tag: "moved", tag_at: [5, 6] as [number, number], turned: false, before_box: null, after_box: [10, 20, 30, 40] as Box, ghost: null };
+    const pill = (box?: [number, number]) => flat(marksOf({ words: "w", written: false, parts: [{ ...part, tag_box: box }], joins: [] })).filter((m) => m.name === "rect" && m.attrs.fill === "#FBFAF7");
+    expect(pill([50, 7.2])[0].attrs.width).toBe("56"); // 50 + 2 * 3
+    expect(pill([90, 7.2])[0].attrs.width).toBe("96"); // nothing in the viewer says how wide a letter is
+    expect(pill(undefined)).toEqual([]);
+  });
   test("every tag is Python's word, put by its mark, and the strip's words are not a mark", () => {
     const words = all.filter((m) => m.name === "text").map((m) => m.text);
     expect(words).toEqual(["moved", "moved to fit", "moved to fit", "rewired", "rewired", "rewired", "rewired"]);
@@ -220,6 +227,7 @@ describe("the marks' data", () => {
     expect(() => bad({ ...ok, parts: [{ ...part, tag_at: [1, 2] }] })()).not.toThrow();
     expect(bad({ ...ok, parts: [{ ...part, tag_at: [1] }] })).toThrow(SceneError);
     expect(bad({ ...ok, joins: [{ step: 1, tag: "t", tag_at: "here", way_before: null, way_after: null }] })).toThrow(SceneError);
+    expect(bad({ ...ok, parts: [{ ...part, tag_box: [1] }] })).toThrow(SceneError);
     expect(bad({ ...ok, tag_size: "big" })).toThrow(SceneError);
     expect(bad({ ...ok, tag_size: 0 })).toThrow(SceneError);
   });
