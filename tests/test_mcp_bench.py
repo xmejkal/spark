@@ -11,9 +11,11 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -286,6 +288,27 @@ class TheBoardOverMcpTest(ScratchStore):
         grant.write_text(golden_bench.deploy_grant_text())
         self.call("deploy", token=token)
         self.assertEqual(len(self.counter.board_writes()), 2, self.counter.commands)  # the erase, then the write the counter stopped
+
+    def test_a_sigterm_in_the_write_takes_the_interrupt_path_that_records_flash_not_finished(self):
+        """Decision 4: Desktop quitting sends the server SIGTERM. With the server's handler, it is the Ctrl-C of P1096."""
+        token = self.token()
+        grant = Path(self.store.name) / "grants" / "dc-da-0c-xx-xx-xx-deploy.json"
+        grant.parent.mkdir(parents=True, exist_ok=True)
+        grant.write_text(golden_bench.deploy_grant_text())
+        before = signal.getsignal(signal.SIGTERM)
+        self.addCleanup(signal.signal, signal.SIGTERM, before)
+        calls.quit_as_interrupt()
+
+        def quit_in_the_write(command, **options):
+            if "write-flash" in [str(part) for part in command]:
+                os.kill(os.getpid(), signal.SIGTERM)
+                time.sleep(2)  # the handler runs before this ends
+            return self.counter(command, **options)
+        with mock.patch.object(outside.subprocess, "run", quit_in_the_write), self.assertRaises(KeyboardInterrupt):
+            self.call("deploy", token=token)
+        logs = list((self.project / "sim" / "runs" / "board").glob("*.log"))
+        self.assertEqual(len(logs), 1)
+        self.assertIn("flash not finished", logs[0].read_text())
 
 
 if __name__ == "__main__":

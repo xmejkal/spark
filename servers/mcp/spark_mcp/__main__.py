@@ -52,6 +52,7 @@ def make_server():
 
 
 async def serve_stdio():
+    calls.quit_as_interrupt()  # uvicorn's own handler lets a call of --http finish
     server = make_server()
     async with stdio_server() as (read, write):
         await server.run(read, write, server.create_initialization_options())
