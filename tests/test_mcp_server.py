@@ -296,7 +296,7 @@ class SparkSideTest(ScratchStore):
 
     def test_an_undo_from_the_app_asks_for_the_picture_hides_seen_and_a_stale_seen_writes_nothing(self):
         """P1629: undo is in APP_FOR, so the policy sets svg (the fingerprint must match the shown board's) and seen is hidden from the schema."""
-        self.assertTrue(calls.policy().values_for("undo-layout-edit", {"project": "/p"})["svg"])
+        self.assertTrue(calls.policy().values_for(operation_catalogue.CATALOGUE["undo-layout-edit"], {"project": "/p"})["svg"])
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
         calls.result_of("edit-layout", {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
@@ -380,8 +380,8 @@ class SparkSideTest(ScratchStore):
         self.assertNotIn(calls.APP_SAYS["show-layout"], tools["edit-layout"]["description"])
 
     def test_the_picture_is_set_by_the_operation_s_name_on_the_preview_runner_only(self):
-        self.assertEqual(calls.policy(True).values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})
-        self.assertEqual(calls.policy().values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})  # P1504: the write is drawn too
+        self.assertEqual(calls.policy(True).values_for(operation_catalogue.CATALOGUE["edit-layout"], {"project": "/p"}), {"project": "/p", "svg": True})
+        self.assertEqual(calls.policy().values_for(operation_catalogue.CATALOGUE["edit-layout"], {"project": "/p"}), {"project": "/p", "svg": True})  # P1504: the write is drawn too
 
     def test_svg_is_hidden_by_the_operation_s_name_on_both_runners(self):
         for preview in (False, True):
@@ -632,8 +632,8 @@ class SparkSideTest(ScratchStore):
     def test_a_project_that_starts_with_a_tilde_runs_with_the_expanded_path(self):
         self._with_home(GOLDEN.parent)
         policy = calls.policy()
-        self.assertEqual(policy.values_for("edit-layout", {"project": "~/button-light-xiao"})["project"], str(GOLDEN))
-        self.assertEqual(policy.values_for("show-layout", {"project": 7})["project"], 7)
+        self.assertEqual(policy.values_for(operation_catalogue.CATALOGUE["edit-layout"], {"project": "~/button-light-xiao"})["project"], str(GOLDEN))
+        self.assertEqual(policy.values_for(operation_catalogue.CATALOGUE["show-layout"], {"project": 7})["project"], 7)
         texts, structured, is_error = calls.result_of("show-layout", {"project": "~/button-light-xiao"})
         self.assertFalse(is_error)
         self.assertEqual(structured["status"], "ok")
@@ -680,10 +680,20 @@ class SparkSideTest(ScratchStore):
 
     def test_the_policy_sets_svg_for_the_app_s_operations_only(self):
         policy = calls.policy()
-        self.assertEqual(policy.values_for("show-layout", {"project": "/p"}), {"project": "/p", "svg": True})
-        self.assertEqual(policy.values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})  # P1504
-        self.assertEqual(policy.values_for("make-picture", {"project": "/p", "svg": True}), {"project": "/p"})
-        self.assertEqual(policy.values_for("show-layout", None), None)
+        self.assertEqual(policy.values_for(operation_catalogue.CATALOGUE["show-layout"], {"project": "/p"}), {"project": "/p", "svg": True})
+        self.assertEqual(policy.values_for(operation_catalogue.CATALOGUE["edit-layout"], {"project": "/p"}), {"project": "/p", "svg": True})  # P1504
+        self.assertEqual(policy.values_for(operation_catalogue.CATALOGUE["make-picture"], {"project": "/p", "svg": True}), {"project": "/p"})
+        self.assertEqual(policy.values_for(operation_catalogue.CATALOGUE["show-layout"], None), None)
+        self.assertEqual(policy.values_for(None, {"project": "~/p", "svg": True}), {"project": "~/p", "svg": True})  # no tool: the runner refuses it
+
+    def test_a_next_step_carries_no_store_path_for_this_server_s_own_store_serves_it_P1534(self):
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "p"
+            shutil.copytree(GOLDEN, copy)
+            texts, structured, _ = calls.result_of("show-flow", {"project": str(copy)})
+        self.assertTrue(structured["next"])
+        self.assertEqual([step.get("env") for step in structured["next"]], [None] * len(structured["next"]))
+        self.assertNotIn(self.store.name, texts[0] + json.dumps(structured))
 
     def test_a_project_that_is_not_built_is_an_error_whose_finding_the_app_can_show(self):
         texts, structured, is_error = calls.result_of("show-layout", {"project": self.store.name})
@@ -761,14 +771,14 @@ class EveryPathAbsoluteTest(ScratchStore):
     def test_a_tilde_is_expanded_on_each_path_and_only_there(self):
         home = os.path.expanduser("~")
         values = calls.policy().values_for
-        self.assertEqual(values("build-board", {"requirements": "~/p/requirements.json", "keep": "~/p", "firmware": "~x"}),
+        self.assertEqual(values(operation_catalogue.CATALOGUE["build-board"], {"requirements": "~/p/requirements.json", "keep": "~/p", "firmware": "~x"}),
                          {"requirements": home + "/p/requirements.json", "keep": home + "/p", "firmware": "~x"})
-        self.assertEqual(values("requirements", {"project": "~/p", "replies": "~/r.json"}), {"project": home + "/p", "replies": home + "/r.json"})
+        self.assertEqual(values(operation_catalogue.CATALOGUE["requirements"], {"project": "~/p", "replies": "~/r.json"}), {"project": home + "/p", "replies": home + "/r.json"})
 
     def test_a_tilde_in_pick_s_item_0_is_expanded_and_the_other_items_stay(self):
         home = os.path.expanduser("~")
-        self.assertEqual(calls.policy().values_for("pick", {"project_and_picks": ["~/p", "led=~x"]}), {"project_and_picks": [home + "/p", "led=~x"]})
-        self.assertEqual(calls.policy().values_for("needs-set", {"project_and_items": ["~/p", [{"id": "~"}]]}),
+        self.assertEqual(calls.policy().values_for(operation_catalogue.CATALOGUE["pick"], {"project_and_picks": ["~/p", "led=~x"]}), {"project_and_picks": [home + "/p", "led=~x"]})
+        self.assertEqual(calls.policy().values_for(operation_catalogue.CATALOGUE["needs-set"], {"project_and_items": ["~/p", [{"id": "~"}]]}),
                          {"project_and_items": [home + "/p", [{"id": "~"}]]})
 
     def test_each_listed_operation_s_required_are_its_own_path_arguments(self):
@@ -907,6 +917,9 @@ class TheBuildOverMcpTest(ScratchStore):
         self.assertEqual(tool["inputSchema"]["required"], ["requirements", "keep"])
         self.assertEqual(sorted(tool["inputSchema"]["properties"]), ["firmware", "keep", "requirements"])
         self.assertNotIn("default", tool["inputSchema"]["properties"]["keep"])
+        said = tool["inputSchema"]["properties"]["requirements"]["description"]
+        self.assertNotIn("omit", said)
+        self.assertIn("requirements.json of the folder `keep` names", said)
 
     def test_a_call_with_no_requirements_is_refused_and_builds_no_reference_design_into_the_project(self):
         before = tree_of(self.project)

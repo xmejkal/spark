@@ -393,6 +393,24 @@ class ThePathsOfAnOperationTest(unittest.TestCase):
                 if argument.dest in self.NAMED or argument.dest.startswith("project_and"):
                     self.assertIn(argument.dest, held, "%s: %s" % (op, argument.dest))
 
+    #: The str arguments whose help says file or folder and that are no path, each with its reason (P1534). A payload token is a file the
+    #: frontend reads, and the walk leaves it out.
+    NOT_A_PATH = {("find-documents", "part_id"): "a part id", ("keep", "url"): "a URL", ("keep", "part_id"): "a part id",
+                  ("keep-picture", "url"): "a URL", ("offer", "key"): "a record's id", ("assign-pins", "board"): "a board id", ("register-project", "origin"): "a remote's text",
+                  ("check-design", "boards"): "a list of any length: a path_token marks one index, so its files wait for a card"}
+
+    def test_every_str_argument_whose_help_names_a_file_or_folder_is_a_path_or_is_listed_with_its_reason(self):
+        for op, operation in operation_catalogue.CATALOGUE.items():
+            held = {dest for dest, _ in operation.path_arguments()}
+            for argument in operation.arguments:
+                names = re.search(r"\b(files?|folders?|director(y|ies))\b", argument.help or "", re.I)
+                if argument.kind is str and names and argument.payload is None and argument.dest not in held:
+                    self.assertIn((op, argument.dest), self.NOT_A_PATH, "%s %s is no path_token, and no reason says why" % (op, argument.dest))
+        for dest in ("file", "datasheet", "circuit", "rules", "package", "requirements"):  # named in review: files that no help says
+            self.assertTrue(all(dest in {d for d, _ in operation.path_arguments()} for op, operation in operation_catalogue.CATALOGUE.items()
+                                if op in ("keep", "keep-picture", "features-set", "read", "check-design", "assign-pins")
+                                and any(a.dest == dest for a in operation.arguments)), dest)
+
     def test_pick_s_path_is_its_item_0_and_a_flash_image_is_no_path(self):
         pick = operation_catalogue.CATALOGUE["pick"]()
         self.assertEqual(pick.path_arguments(), [("project_and_picks", 0)])

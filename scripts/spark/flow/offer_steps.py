@@ -17,6 +17,12 @@ from spark.records import store
 REQUIREMENTS_FILE = "requirements.json"
 
 
+def kept_requirements(keep):
+    """The requirements file of the project that a build keeps into (`keep`), as a whole path: the flow's build step names it, and so
+    does a frontend that serves that step only (P1534)."""
+    return whole(keep) / REQUIREMENTS_FILE
+
+
 def whole(project):
     """The project as a whole path: a project whose name starts with `-` never reads as a flag."""
     return Path(project).absolute()
@@ -48,7 +54,7 @@ def requirements_step(project):
 
 def build_step(project):
     """The step of the offer to build the board from the project's requirements.json, kept in the project."""
-    return NextStep("build-board", [str(whole(project) / REQUIREMENTS_FILE), "--keep", str(whole(project))], flow_codes.BUILD_LABEL,
+    return NextStep("build-board", [str(kept_requirements(project)), "--keep", str(whole(project))], flow_codes.BUILD_LABEL,
                     (READS, RUNS, WRITES), False, None, store.read_given_env())
 
 

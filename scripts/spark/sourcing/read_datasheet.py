@@ -31,7 +31,7 @@ class ReadDatasheet(PartOperation):
     name = "read"
     data_keys = ('facts', 'pages_read')
     arguments = (Argument(("--read",), "datasheet", str, "read a datasheet page by page and stop where every --want fact is on a table row",
-                          metavar="PDF"),
+                          metavar="PDF", path_token=0),
                  Argument(("--want",), "wanted", str, WANT_HELP, nargs="+", metavar="FACT"),
                  Argument(("--label",), "labels", str, LABEL_HELP, metavar="FACT=WORD|WORD", repeats=True),
                  ANSWER_ARGUMENTS["project"], COMMON_ARGUMENTS[JSON_DEST])

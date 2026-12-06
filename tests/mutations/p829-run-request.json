@@ -77,8 +77,8 @@
  {
   "file": "scripts/spark/flow/offer_steps.py",
   "name": "the build from the page keeps nothing in the project (P829)",
-  "find": "[str(whole(project) / REQUIREMENTS_FILE), \"--keep\", str(whole(project))]",
-  "replace": "[str(whole(project) / REQUIREMENTS_FILE)]"
+  "find": "[str(kept_requirements(project)), \"--keep\", str(whole(project))]",
+  "replace": "[str(kept_requirements(project))]"
  },
  {
   "file": "scripts/spark/flow/offer_steps.py",

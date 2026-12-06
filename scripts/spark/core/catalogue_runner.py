@@ -63,7 +63,8 @@ class RunPolicy:
 class LocalServerRunPolicy(RunPolicy):
     """Strategy: the local server's rules (P1402, seam 5, rules 2 and 3). The project is fixed at the start. A path
     from the request (`Operation.path_arguments`, P1534) is refused. A run beyond reads and writes is refused. Reads
-    alone run free, and a write runs with `yes` true. `privacy_for` is the base's, and optional: a frontend hands one (P1430)."""
+    alone run free, and a write runs with `yes` true. A `str` that names a path and has no `path_token` passes this rule, and
+    the catalogue test walks the help for one. `privacy_for` is the base's, and optional: a frontend hands one (P1430)."""
 
     def __init__(self, project, make_consent=None, privacy_for=None):
         super().__init__({"project": project}, make_consent, privacy_for)

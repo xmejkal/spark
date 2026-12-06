@@ -98,6 +98,17 @@ class Operation:
     text_renderer = TextReport
     #: `privacy_for(project)` gives the Privacy of a run on `project` (P677), or None: the run passes everything through.
     privacy_for = None
+    #: The dests that the flow's own step of this Operation never gives (P1534): a frontend that serves only that step lists none of
+    #: them, and `step_refusal` refuses a call that gives one. Empty in the base.
+    unset_in_step = ()
+    #: The help of a dest in the flow's own step, where the Argument's help says another call (P1534): the frontend that serves only that
+    #: step lists this instead.
+    step_help = {}
+
+    def step_refusal(self, values):
+        """`(sentence, fix)` for a call whose `values` are not the flow's own step of this Operation (`offer_steps`), or None. The
+        frontend that serves only that step asks it. The base: None."""
+        return None
 
     def run(self, *, outside, **values):
         raise NotImplementedError
@@ -111,7 +122,8 @@ class Operation:
     def path_arguments(cls):
         """The paths this Operation takes, as `(dest, index)`: each `Path` kind (index None, the value itself) and each token that
         a `path_token` marks (its index in the value's tokens). The one reader of which argument is a path (P1534): a frontend's
-        policy, the schema and the `~` expansion read this, and none derives it again."""
+        policy, the schema and the `~` expansion read this, and none derives it again. A `str` that names a path and carries no
+        `path_token` is no path here, so a test walks the catalogue's help for one."""
         found = []
         for argument in cls.arguments:
             if argument.kind is Path:
