@@ -826,6 +826,68 @@ class TheToolsMatchTheCatalogueTest(ScratchStore):
             self.assertTrue(relative[2])
 
 
+class TheThreeWritesTest(ScratchStore):
+    """P1534: requirements, pick and needs-set write a project's own files. Claude Desktop asks before each (not read-only), and the App
+    never runs one (`["model"]`, not in APP_WRITES)."""
+
+    NEED = {"id": "soil", "does": "sense", "what": "soil-moisture"}
+
+    def setUp(self):
+        super().setUp()
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.project = Path(self.folder.name) / "p"
+        self.project.mkdir()
+
+    def test_each_is_listed_as_a_write_for_the_model_only_and_none_is_an_app_write(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        for op in ("requirements", "pick", "needs-set"):
+            with self.subTest(op=op):
+                self.assertEqual(tools[op]["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
+                self.assertEqual(tools[op]["_meta"], {"ui": {"visibility": ["model"]}})
+                self.assertNotIn(op, calls.APP_WRITES)
+                self.assertNotIn(op + calls.PREVIEW_SUFFIX, [tool["name"] for tool in tools.values()])
+
+    def test_needs_set_takes_its_items_as_an_object_and_a_dry_run_writes_nothing_where_a_run_writes_the_needs(self):
+        given = {"project_and_items": [str(self.project), [self.NEED]], "dry_run": True}
+        _, structured, is_error = calls.result_of("needs-set", given)
+        self.assertEqual((is_error, structured["status"], structured["data"]["written"]), (False, "ok", False))
+        self.assertEqual(tree_of(self.project), {})
+        _, structured, _ = calls.result_of("needs-set", dict(given, dry_run=False))
+        self.assertEqual((structured["status"], structured["data"]["written"]), ("ok", True))
+        self.assertIn(".spark/needs.json", tree_of(self.project))
+
+    def test_a_relative_project_is_refused_before_any_run_and_nothing_is_written(self):
+        here = os.getcwd()
+        os.chdir(str(self.project.parent))  # a folder of that name is here, so a write that ran would leave a file in it
+        self.addCleanup(os.chdir, here)
+        for op, given in (("needs-set", {"project_and_items": ["p", [self.NEED]]}), ("pick", {"project_and_picks": ["p", "soil=x"]}),
+                          ("requirements", {"project": "p"})):
+            with self.subTest(op=op):
+                _, structured, is_error = calls.result_of(op, given)
+                self.assertTrue(is_error)
+                self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+                self.assertEqual(tree_of(self.project), {})
+
+    def test_a_tilde_in_pick_s_item_0_runs_on_the_expanded_project(self):
+        home = os.environ.get("HOME")
+        os.environ["HOME"] = str(self.project.parent)
+        self.addCleanup(lambda: os.environ.pop("HOME", None) if home is None else os.environ.update(HOME=home))
+        calls.result_of("needs-set", {"project_and_items": ["~/p", [self.NEED]]})
+        self.assertIn(".spark/needs.json", tree_of(self.project))
+        _, structured, is_error = calls.result_of("pick", {"project_and_picks": ["~/p", "soil=nothing-of-that-name"], "dry_run": True})
+        self.assertFalse(is_error)  # a `~/p` left as it is would be refused as no absolute path
+        self.assertEqual(structured["unchecked"], [])
+        self.assertEqual(set(tree_of(self.project)) - {".spark/needs.json"}, set())  # a dry run writes nothing more
+
+    def test_a_dry_run_of_requirements_writes_nothing(self):
+        calls.result_of("needs-set", {"project_and_items": [str(self.project), [self.NEED]]})
+        before = tree_of(self.project)
+        _, structured, _ = calls.result_of("requirements", {"project": str(self.project), "dry_run": True})
+        self.assertNotEqual(structured["status"], "could-not-run")
+        self.assertEqual(tree_of(self.project), before)
+
+
 class HttpClient:
     """A Streamable HTTP client of one MCP server, standard library only. An answer is JSON or an SSE stream, whose `data:` lines
     hold the frame."""
