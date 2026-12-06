@@ -1325,6 +1325,37 @@ class SetupTest(unittest.TestCase):
                              ["spark/venvs/mcp/bin/python"])
 
 
+#: A run of the venv's Python: the server's SIGTERM handler, then a SIGTERM to itself, with a call running or not (argv[1]).
+QUIT_PROBE = """import os, signal, sys, time
+from spark_mcp import __main__ as server
+server.quit_as_interrupt()
+server.calling = sys.argv[1] == "calling"
+try:
+    os.kill(os.getpid(), signal.SIGTERM)
+    time.sleep(5)
+except KeyboardInterrupt:
+    print("interrupted")
+"""
+
+
+@unittest.skipUnless(VENV_PYTHON.is_file(), "the store's mcp venv is not there; check_commit.mcp_refusal stops the gate")
+class TheQuitTest(unittest.TestCase):
+    """P1661: `__main__.quit_as_interrupt` makes a SIGTERM the Ctrl-C of a running call, so a deploy cut in its flash takes the interrupt
+    path that tests/test_mcp_bench.py shows writes "flash not finished"; between calls the SIGTERM ends the server as it would."""
+
+    def quit_with(self, state):
+        return subprocess.run([str(VENV_PYTHON), "-c", QUIT_PROBE, state], capture_output=True, text=True, timeout=60,
+                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT))
+
+    def test_during_a_call_it_is_the_interrupt(self):
+        said = self.quit_with("calling")
+        self.assertEqual((said.returncode, said.stdout), (0, "interrupted\n"), said.stderr)
+
+    def test_between_calls_it_is_the_default_end(self):
+        said = self.quit_with("idle")
+        self.assertEqual((said.returncode, said.stdout), (-signal.SIGTERM, ""), said.stderr)
+
+
 class Client:
     """A JSON-RPC 2.0 client of one MCP server on stdio, standard library only: one JSON object per line."""
 
@@ -1370,14 +1401,11 @@ class RoundTripTest(ScratchStore):
         self.assertIn("result", first)
         self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-    def test_a_sigterm_is_the_ctrl_c_of_the_server(self):
-        """P1661: `serve_stdio` makes SIGTERM (Claude Desktop quitting) the Ctrl-C of a run, so a flash cut there takes the interrupt
-        path, which tests/test_mcp_bench.py shows writes "flash not finished". The server then ends by its KeyboardInterrupt: by SIGINT,
-        or with 1 when the interrupt lands inside a task and anyio's group wraps it (the hook's loaded run saw both). With no handler,
-        SIGTERM would end it by SIGTERM, with no KeyboardInterrupt."""
+    def test_a_sigterm_between_calls_ends_the_server_at_once(self):
+        """P1661 fix pass: between calls a SIGTERM (Claude Desktop quitting) takes its default end. An interrupt raised inside anyio's
+        loop can break its task bookkeeping and leave the server hung (a loaded run showed it), so only a call is interrupted."""
         self.client.process.send_signal(signal.SIGTERM)
-        self.assertIn(self.client.process.wait(timeout=10), (-signal.SIGINT, 1))
-        self.assertIn("KeyboardInterrupt", self.client.process.stderr.read())
+        self.assertEqual(self.client.process.wait(timeout=10), -signal.SIGTERM)
 
     def test_tools_list_holds_the_served_tools_in_order_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
