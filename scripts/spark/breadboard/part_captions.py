@@ -8,6 +8,7 @@ record (`PartCaption`, `Caption`), and its line of the note under the picture (`
 import collections
 
 from spark.breadboard.spacing import BodyBox
+from spark.layout.label_placer import LabelPlacer
 
 
 class Caption(collections.namedtuple("Caption", "words named x y size width")):
@@ -53,7 +54,7 @@ class PartCaption:
     def place(self, parts, bodies, taken):
         """{part id: Caption} of `parts`, in order, their BodyBoxes `bodies`; `taken` lists the BodyBoxes a caption keeps
         clear of, each placed caption's added."""
-        taken, captions = list(taken), {}
+        placer, captions = LabelPlacer(taken, self.CLEAR), {}
         for part, body in zip(parts, bodies):
             words, named = self.words(part)
             size, width = self.measure.caption(words)
@@ -62,9 +63,7 @@ class PartCaption:
             tries = [caption._replace(x=body.left + step * self.pitch, y=y + side * away * self.pitch)
                      for step in range(int((body.right - body.left) // self.pitch) + 1) for away in range(self.FARTHEST + 1)
                      for side, y in ((-1, caption.y), (1, below))]
-            captions[part.id] = next((one for one in tries if not any(one.box().meets(box, self.CLEAR) for box in taken)),
-                                     caption)
-            taken.append(captions[part.id].box())
+            captions[part.id] = placer.place(tries, caption)
         return captions
 
 
