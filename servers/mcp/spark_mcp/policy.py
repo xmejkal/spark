@@ -14,12 +14,9 @@ from typing import Optional
 from spark.core import codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.operation import resolves_inside
+from spark.core.renderers import script_of
 from spark.core.result import Finding
-<<<<<<< HEAD
-from spark.records import store
-=======
-from spark.records import board_records
->>>>>>> origin/main
+from spark.records import board_records, store
 
 #: The project argument of a call, by `dest`, in the order they are asked: the paths that an Operation takes for the project it acts on (it
 #: has one or two). There is no default project, and the server's working folder is never read. It repeats what
@@ -50,8 +47,8 @@ DRY_ONLY_SAYS = "Only the dry run is served here (`dry_run` true): the free chec
 DRY_ONLY_SENTENCE = "%s: " + DRY_ONLY_SAYS[0].lower() + DRY_ONLY_SAYS[1:]
 DRY_ONLY_FIX = "call again with `dry_run` true, or the person runs the paid one in their own terminal: %s"
 #: What this server says of an Operation that runs a project's own code on a folder that is not on the store's list (P1675).
-UNLISTED_SENTENCE = "%s: it runs the project's own code, and this server does that only for a project on the person's list (the folder `%s` is not on it)"
-UNLISTED_FIX = "the person runs it in their own terminal: %s (a folder joins the list with `init-project`, which the client asks about)"
+UNLISTED_SENTENCE = "%s: it runs the project's own code or puts the folder on the person's list, and this server does that only for a project already on the list (the folder `%s` is not on it)"
+UNLISTED_FIX = "the person lists the folder in their own terminal: %s, then calls again"
 
 #: A path outside the globs that an Operation declares (`Operation.inside_project`, P1661): the op, the dest and its glob.
 NOT_INSIDE_SENTENCE = "%s: `%s` is not inside the project, where this server keeps it (`%s`, relative to the project)"
@@ -105,6 +102,11 @@ class McpRunPolicy(RunPolicy):
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NO_PROJECT_SENTENCE % operation.name, self._fix_for(value))
         return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_ABSOLUTE_SENTENCE % (operation.name, dest), NOT_ABSOLUTE_FIX % dest)
 
+    def _unlisted_refusal(self, operation, folder):
+        """The could-not-run Finding of an Operation that runs a project's code or lists its folder (P1675), on a folder that is not on the list."""
+        line = shlex.join([str(Path(self.checkout or "") / "scripts" / script_of("init-project")), "--project", str(folder)])
+        return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, UNLISTED_SENTENCE % (operation.name, folder), UNLISTED_FIX % line)
+
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
         found = {(dest, index): value for dest, index, value in operation.paths_of(given)}
         for dest in self.required_of(operation):  # each token of a required path must hold a value
@@ -116,17 +118,13 @@ class McpRunPolicy(RunPolicy):
         if operation.name in self.dry_only and given.get("dry_run") is not True:  # a missing key is a paid run too
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, DRY_ONLY_SENTENCE % operation.name,
                               DRY_ONLY_FIX % self.dry_only[operation.name])
-<<<<<<< HEAD
-        if operation.runs_project_code:
-            folder = next(value for dest, _, value in operation.paths_of(given) if dest == REQUIRED_PATHS[0])
-            if store.find_listed_name(folder) is None:  # a folder that is not listed: its code never starts from here
-                line = shlex.join([str(Path(self.checkout or "") / "scripts" / (operation.name.replace("-", "_") + ".py")), "--project", str(folder)])
-                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, UNLISTED_SENTENCE % (operation.name, folder), UNLISTED_FIX % line)
-=======
+        if operation.runs_project_code or (operation.lists_project and given.get("dry_run") is not True):
+            folder = next(iter(found.values()), None)  # the first path is the project's
+            if folder is not None and store.find_listed_name(folder) is None:  # a folder that is not listed never starts its code or joins the list from here
+                return self._unlisted_refusal(operation, folder)
         refusal = self._inside_project_refusal(operation, given)
         if refusal is not None:
             return refusal
->>>>>>> origin/main
         refusal = operation.step_refusal(given)  # the Operation's own words for a call that is not the flow's step (build-board)
         return None if refusal is None else Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, *refusal)
 

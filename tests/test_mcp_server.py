@@ -943,8 +943,28 @@ class TheFirmwareOverMcpTest(ScratchStore):
         structured, is_error, started = self.checked({"project": str(self.project)})
         self.assertTrue(is_error)
         self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
-        self.assertIn("/scripts/check_firmware.py --project", structured["unchecked"][0]["fix"])
-        self.assertIn("init-project", structured["unchecked"][0]["fix"])
+        self.assertIn("/scripts/init_project.py --project", structured["unchecked"][0]["fix"])
+        self.assertEqual(started, [])
+
+    def test_pick_of_a_folder_not_on_the_list_is_refused_and_lists_nothing_so_check_firmware_stays_refused_P1675(self):
+        (self.project / "firmware").mkdir()
+        (self.project / "firmware" / "main.py").write_text("import util\n")
+        (self.project / "firmware" / "util.py").write_text("ANSWER = 42\n")
+        before = store.projects()
+        _, structured, is_error = calls.result_of("pick", {"project_and_picks": [str(self.project), "light=led-red-5mm"]})
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+        self.assertIn("/scripts/init_project.py --project", structured["unchecked"][0]["fix"])
+        self.assertEqual(store.projects(), before)
+        structured, is_error, started = self.checked({"project": str(self.project)})
+        self.assertTrue(is_error)
+        self.assertEqual(started, [])
+
+    def test_a_broken_projects_list_refuses_with_its_own_code_not_a_crash_P1675(self):
+        store.place("projects").write_text("{not json")
+        structured, is_error, started = self.checked({"project": str(self.project)})
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "record_file_broken")
         self.assertEqual(started, [])
 
     def test_check_firmware_of_a_listed_folder_starts_its_programs_P1675(self):

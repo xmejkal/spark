@@ -2,25 +2,49 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1675: the policy never asks for a listed project (test_mcp_server.TheFirmwareOverMcpTest)",
-  "find": "        if operation.runs_project_code:",
+  "find": "        if operation.runs_project_code or (operation.lists_project and given.get(\"dry_run\") is not True):",
   "replace": "        if False:"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1675: an Operation that lists the folder is no gate (test_mcp_server.TheFirmwareOverMcpTest)",
+  "find": "        if operation.runs_project_code or (operation.lists_project and given.get(\"dry_run\") is not True):",
+  "replace": "        if operation.runs_project_code:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1675: a folder that is not on the list runs too (test_mcp_server.TheFirmwareOverMcpTest)",
-  "find": "if store.find_listed_name(folder) is None:",
-  "replace": "if store.find_listed_name(folder) is not None and False:"
+  "find": "if folder is not None and store.find_listed_name(folder) is None:",
+  "replace": "if folder is not None and store.find_listed_name(folder) is not None and False:"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1675: a listed folder is refused too (test_mcp_server.TheFirmwareOverMcpTest)",
-  "find": "if store.find_listed_name(folder) is None:",
-  "replace": "if True:"
+  "find": "if folder is not None and store.find_listed_name(folder) is None:",
+  "replace": "if folder is not None:"
  },
  {
   "file": "scripts/spark/firmware/firmware_check.py",
   "name": "P1675: check-firmware does not declare that it runs the project's code (test_mcp_server.TheFirmwareOverMcpTest)",
   "find": "    runs_project_code = True\n",
   "replace": "    runs_project_code = False\n"
+ },
+ {
+  "file": "scripts/spark/design/pick_parts.py",
+  "name": "P1675: pick does not declare that it lists the folder (test_mcp_server.TheFirmwareOverMcpTest)",
+  "find": "    lists_project = True\n",
+  "replace": "    lists_project = False\n"
+ },
+ {
+  "file": "scripts/spark/core/catalogue_runner.py",
+  "name": "P1675: a crash of the policy keeps no code of its own (test_mcp_server.TheFirmwareOverMcpTest)",
+  "find": "code = crashed.code if isinstance(getattr(crashed, \"code\", None), codes.Code) else codes.CRASH",
+  "replace": "code = codes.CRASH"
+ },
+ {
+  "file": "scripts/spark/core/catalogue_runner.py",
+  "name": "P1675: a crash of the policy is not caught (test_mcp_server.TheFirmwareOverMcpTest)",
+  "find": "        except Exception as crashed:  # noqa: BLE001  a policy that crashes",
+  "replace": "        except ZeroDivisionError as crashed:  # noqa: BLE001  a policy that crashes"
  }
 ]
