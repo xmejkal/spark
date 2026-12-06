@@ -145,7 +145,7 @@ class MoveHold(Operation):
     name = "move-hold"
     details = MOVE_DETAILS
     data_keys = ("from_project", "to_project", "need", "pick", "released", "written", "projects")
-    arguments = (Argument(("--move-hold",), "move", str, MOVE_HELP, nargs=3, metavar=("FROM", "TO", "NEED=ID")),
+    arguments = (Argument(("--move-hold",), "move", str, MOVE_HELP, nargs=3, metavar=("FROM", "TO", "NEED=ID"), path_token=(0, 1)),
                  Argument(("--apply",), "apply", bool, APPLY_HELP),
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)

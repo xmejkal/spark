@@ -381,5 +381,36 @@ class TheRunnerRoundTripTest(unittest.TestCase):
         self.assertEqual([one["op"] for one in runner.describe()["operations"]], list(operation_catalogue.CATALOGUE))
         self.assertGreaterEqual(len(operation_catalogue.CATALOGUE), 54)
 
+class ThePathsOfAnOperationTest(unittest.TestCase):
+    """P1534: which argument is a path is the Operation's own fact, `path_arguments`, which every frontend's policy reads."""
+
+    NAMED = {"project", "requirements", "keep", "sim_dir", "replies", "move"}
+
+    def test_every_argument_that_names_a_project_or_a_file_of_one_is_a_path_across_the_catalogue(self):
+        for op, operation in operation_catalogue.CATALOGUE.items():
+            held = {dest for dest, _ in operation().path_arguments()}
+            for argument in operation.arguments:
+                if argument.dest in self.NAMED or argument.dest.startswith("project_and"):
+                    self.assertIn(argument.dest, held, "%s: %s" % (op, argument.dest))
+
+    def test_pick_s_path_is_its_item_0_and_a_flash_image_is_no_path(self):
+        pick = operation_catalogue.CATALOGUE["pick"]()
+        self.assertEqual(pick.path_arguments(), [("project_and_picks", 0)])
+        self.assertEqual(pick.paths_of({"project_and_picks": ["/p", "a=b"]}), [("project_and_picks", 0, "/p")])
+        self.assertNotIn("firmware", [dest for dest, _ in operation_catalogue.CATALOGUE["build-board"]().path_arguments()])
+
+    def test_a_path_token_may_name_several_items_and_a_short_list_gives_no_value(self):
+        move = operation_catalogue.CATALOGUE["move-hold"]()
+        self.assertEqual(move.path_arguments(), [("move", 0), ("move", 1)])
+        self.assertEqual(move.paths_of({"move": ["/a", "/b", "n=i"]}), [("move", 0, "/a"), ("move", 1, "/b")])
+        self.assertEqual(move.paths_of({"move": ["/a"]}), [("move", 0, "/a")])
+        self.assertEqual(move.paths_of({"move": 7}), [])
+
+    def test_a_str_that_is_a_path_and_a_path_kind_are_both_listed_with_their_values(self):
+        build = operation_catalogue.CATALOGUE["build-board"]()
+        given = {"requirements": "r.json", "keep": Path("/k"), "sim_dir": None, "firmware": "f.bin"}
+        self.assertEqual(build.paths_of(given), [("requirements", 0, "r.json"), ("keep", None, Path("/k"))])
+
+
 if __name__ == "__main__":
     unittest.main()

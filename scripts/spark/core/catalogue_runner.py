@@ -7,7 +7,6 @@ catalogue or the store: the frontend hands its slice, `operation_catalogue.outsi
 """
 
 from collections import namedtuple
-from pathlib import Path
 from typing import Optional
 
 from spark.core import codes, outcomes
@@ -62,21 +61,19 @@ class RunPolicy:
 
 
 class LocalServerRunPolicy(RunPolicy):
-    """Strategy: the local server's rules (P1402, seam 5, rules 2 and 3). The project is fixed at the start. A Path
-    value from the request is refused. A run beyond reads and writes is refused. Reads alone run free, and a write runs
-    with `yes` true. The registry is the real guard: a str argument that names a file (keep's `file`, requirements'
-    `project`) passes this rule, so the local server's slice holds no Operation that takes one. `privacy_for` is the
-    base's, and optional: a frontend hands one (P1430)."""
+    """Strategy: the local server's rules (P1402, seam 5, rules 2 and 3). The project is fixed at the start. A path
+    from the request (`Operation.path_arguments`, P1534) is refused. A run beyond reads and writes is refused. Reads
+    alone run free, and a write runs with `yes` true. `privacy_for` is the base's, and optional: a frontend hands one (P1430)."""
 
     def __init__(self, project, make_consent=None, privacy_for=None):
         super().__init__({"project": project}, make_consent, privacy_for)
 
     def hidden(self, operation):
-        """The preset keys and every Path, which `why_not` refuses (P1430)."""
-        return super().hidden(operation) | {argument.dest for argument in operation.arguments if argument.kind is Path}
+        """The preset keys and every path, which `why_not` refuses (P1430)."""
+        return super().hidden(operation) | {dest for dest, _ in operation.path_arguments()}
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
-        paths = sorted(argument.dest for argument in operation.arguments if argument.kind is Path and argument.dest in given)
+        paths = sorted({dest for dest, _, _ in operation.paths_of(given)})
         if paths:
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_PATH, PATH_GIVEN_MESSAGE % (operation.name, ", ".join(paths)))
         if not set(effects) <= {READS, WRITES}:

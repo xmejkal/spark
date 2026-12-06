@@ -26,7 +26,7 @@ class ListNeeds(AnswerOperation):
 
     name = "needs"
     data_keys = ('needs',)
-    arguments = (Argument(("--needs",), "project", str, "a project's needs: what each does, its condition, its mark, its picks", metavar="PROJECT"),
+    arguments = (Argument(("--needs",), "project", str, "a project's needs: what each does, its condition, its mark, its picks", metavar="PROJECT", path_token=0),
                  COMMON_ARGUMENTS[JSON_DEST])
 
     def build_answer(self, project):

@@ -20,9 +20,11 @@ from spark.core.result import output_schema
 #: be given more than once, each value kept in a list (`--label a=x --label b=y`; argparse's `append`, P726 PR 2), and
 #: `payload` the index of the token that names a JSON file the frontend reads for the Operation (0 for a one-value flag,
 #: 1 for `--function-set PART FILE`; None for none): the CLI reads the file, or stdin for `-`, and hands the Operation the
-#: parsed value (`cli.load_payloads`), an MCP frontend hands it the object (P726 PR 3).
-Argument = namedtuple("Argument", "flags dest kind help default group required choices nargs metavar repeats payload",
-                      defaults=(None, None, False, None, None, None, False, None))
+#: parsed value (`cli.load_payloads`), an MCP frontend hands it the object (P726 PR 3). A `Path` kind is a path with no
+#: field of its own. `path_token` marks a `str` kind that names a path (P1534): the index of the token that is one, as `payload`
+#: counts (0 for a one-value flag, 1 for `--needs-set PROJECT FILE`), or a tuple of indexes (`--move-hold FROM TO NEED=ID`).
+Argument = namedtuple("Argument", "flags dest kind help default group required choices nargs metavar repeats payload path_token",
+                      defaults=(None, None, False, None, None, None, False, None, None))
 
 #: What an Operation does outside spark: it reads the project's files, runs a program, touches the board, erases what is
 #: on it, writes to it, asks the person for a yes, fetches a URL. They are the words of a step's `effects` (`outcomes.step`); DELETES and
@@ -104,6 +106,32 @@ class Operation:
         """The effects of a run with these `values` (the keywords `run` takes): `effects`, unless a flag narrows them, as
         deploy's `--dry-run` does (P655). `run_operation` builds the outside from this, so every frontend declares the same."""
         return self.effects
+
+    @classmethod
+    def path_arguments(cls):
+        """The paths this Operation takes, as `(dest, index)`: each `Path` kind (index None, the value itself) and each token that
+        a `path_token` marks (its index in the value's tokens). The one reader of which argument is a path (P1534): a frontend's
+        policy, the schema and the `~` expansion read this, and none derives it again."""
+        found = []
+        for argument in cls.arguments:
+            if argument.kind is Path:
+                found.append((argument.dest, None))
+            elif argument.path_token is not None:
+                found += [(argument.dest, index) for index in ((argument.path_token,) if isinstance(argument.path_token, int) else argument.path_token)]
+        return found
+
+    @classmethod
+    def paths_of(cls, values):
+        """`(dest, index, value)` of each path that `values` gives, a str or a Path, in the order of `path_arguments`: a token a list
+        does not reach, and any value that is no path, is left out (the run's own check of `values` refuses a wrong type)."""
+        found = []
+        for dest, index in cls.path_arguments():
+            value = values.get(dest)
+            if index is not None and isinstance(value, (list, tuple)):
+                value = value[index] if index < len(value) else None
+            if isinstance(value, (str, Path)):
+                found.append((dest, index, value))
+        return found
 
     def written_project(self, values):
         """The project folder, a Path, that a run with these `values` writes to, or None (P1035). A frontend's follow-up

@@ -128,7 +128,7 @@ class BuildBoard(Operation):
     details = StageHelpTable.render(stages)
     arguments = (Argument(("requirements",), "requirements", str, "a requirements.json; omit for the reference design. "
                           "\"board_only\": true with no parts builds the board alone. A file that names no board takes the "
-                          "project's board: its requirements.json's, else boards/active.json's", nargs="?"),
+                          "project's board: its requirements.json's, else boards/active.json's", nargs="?", path_token=0),
                  COMMON_ARGUMENTS["json"]._replace(help="the verdict as one JSON object: check, status, stages, kept with --keep or --sim-dir, "
                                                    "and next last: the research steps (P945), then with --keep and an ok build the steps that "
                                                    "flow.py show names now (P1035); with no step from show, the text ends with show's NOW line (P1292)"),

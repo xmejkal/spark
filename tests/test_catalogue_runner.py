@@ -291,6 +291,15 @@ class TheLocalServerPolicyTest(unittest.TestCase):
                 self.assertEqual(item["fix"], SERVES_READS_AND_WRITES)
                 self.assertIn("runs", item["sentence"])
 
+    def test_a_str_that_a_path_token_marks_is_a_path_too_and_is_refused_as_a_path_kind_is_P1534(self):
+        class ReadsAFile(Toy):
+            arguments = Toy.arguments + (Argument(("--file",), "file", str, "a file of the project", path_token=0),)
+
+        item = TheRefusalsTest.refused(self, self.local({"toy": ReadsAFile}).run("toy", {"file": "notes.txt"}), NOT_SERVED, "toy")
+        self.assertEqual(item["fix"], NO_PATH)
+        self.assertIn("file", item["sentence"])
+        self.assertEqual(self.local({"toy": ReadsAFile}).describe()["operations"][0]["arguments"].keys() & {"project", "file"}, set())
+
     def test_a_project_in_the_request_is_not_served_with_the_path_fix(self):
         for project in ("elsewhere", "server-p"):
             with self.subTest(project=project):
