@@ -105,6 +105,7 @@ class CheckFirmware(Operation):
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder with firmware/ and tests/ (default: here)"),
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, RUNS, WRITES)
+    runs_project_code = True
     data_keys = ("project", "imports", "modules", "tests", "pin_map", "written")
 
     def __init__(self, import_timeout_s=IMPORT_TIMEOUT_S, tests_timeout_s=None, own_tests_reader=None):

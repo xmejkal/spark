@@ -7,12 +7,14 @@ listed schema, on every Operation, because a model never sets them; `preset` hol
 runner (`dry_run`); `listed_schema` lists each required path with no default."""
 
 import os
+import shlex
 from pathlib import Path
 from typing import Optional
 
 from spark.core import codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.result import Finding
+from spark.records import store
 
 #: The project argument of a call, by `dest`, in the order they are asked: the paths that an Operation takes for the project it acts on (it
 #: has one or two). There is no default project, and the server's working folder is never read. It repeats what
@@ -42,6 +44,9 @@ TILDE_WORDS = " (an absolute path, or one that starts with ~)"
 DRY_ONLY_SAYS = "Only the dry run is served here (`dry_run` true): the free checks, which spend no Wokwi minute; a paid run is the person's own decision."
 DRY_ONLY_SENTENCE = "%s: " + DRY_ONLY_SAYS[0].lower() + DRY_ONLY_SAYS[1:]
 DRY_ONLY_FIX = "call again with `dry_run` true, or the person runs the paid one in their own terminal: %s"
+#: What this server says of an Operation that runs a project's own code on a folder that is not on the store's list (P1675).
+UNLISTED_SENTENCE = "%s: it runs the project's own code, and this server does that only for a project on the person's list (the folder `%s` is not on it)"
+UNLISTED_FIX = "the person runs it in their own terminal: %s (a folder joins the list with `init-project`, which the client asks about)"
 
 
 class McpRunPolicy(RunPolicy):
@@ -100,6 +105,11 @@ class McpRunPolicy(RunPolicy):
         if operation.name in self.dry_only and given.get("dry_run") is not True:  # a missing key is a paid run too
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, DRY_ONLY_SENTENCE % operation.name,
                               DRY_ONLY_FIX % self.dry_only[operation.name])
+        if operation.runs_project_code:
+            folder = next(value for dest, _, value in operation.paths_of(given) if dest == REQUIRED_PATHS[0])
+            if store.find_listed_name(folder) is None:  # a folder that is not listed: its code never starts from here
+                line = shlex.join([str(Path(self.checkout or "") / "scripts" / (operation.name.replace("-", "_") + ".py")), "--project", str(folder)])
+                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, UNLISTED_SENTENCE % (operation.name, folder), UNLISTED_FIX % line)
         refusal = operation.step_refusal(given)  # the Operation's own words for a call that is not the flow's step (build-board)
         return None if refusal is None else Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, *refusal)
 

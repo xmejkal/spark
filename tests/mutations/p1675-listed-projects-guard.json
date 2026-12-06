@@ -1,0 +1,26 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1675: the policy never asks for a listed project (test_mcp_server.TheFirmwareOverMcpTest)",
+  "find": "        if operation.runs_project_code:",
+  "replace": "        if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1675: a folder that is not on the list runs too (test_mcp_server.TheFirmwareOverMcpTest)",
+  "find": "if store.find_listed_name(folder) is None:",
+  "replace": "if store.find_listed_name(folder) is not None and False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1675: a listed folder is refused too (test_mcp_server.TheFirmwareOverMcpTest)",
+  "find": "if store.find_listed_name(folder) is None:",
+  "replace": "if True:"
+ },
+ {
+  "file": "scripts/spark/firmware/firmware_check.py",
+  "name": "P1675: check-firmware does not declare that it runs the project's code (test_mcp_server.TheFirmwareOverMcpTest)",
+  "find": "    runs_project_code = True\n",
+  "replace": "    runs_project_code = False\n"
+ }
+]
