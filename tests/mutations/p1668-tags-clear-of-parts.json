@@ -1,0 +1,14 @@
+[
+ {
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
+  "name": "P1668: the breadboard's tags keep clear of the board's numbers and letters no more (test_move_preview.TheTagTest)",
+  "find": "+ list(made.marks.obstacles(()).marks) + list(made.marks.sign_boxes()))",
+  "replace": ")"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1668: the perfboard's tags keep clear of the board's marks no more (test_move_preview.TheTagTest)",
+  "find": "+ self.picture.mark_boxes(plan.read.board))",
+  "replace": ")"
+ }
+]

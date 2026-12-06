@@ -12,7 +12,7 @@ and a way a list of `[x, y]`, in the picture's units. A box is only the fallback
 (the ghost for the old place, the live part for the new one), which Python cannot, and takes the box where it cannot measure. `ghost` is the part's own group lifted from the picture
 before the edit, with its `data-part`, `data-pin` and `data-step` and its `<title>` taken out, so the App draws it as a mark and no pick or step touches it.
 A join's `kind` is the one the scene gives it (a jumper, a bridge, a bare-wire), so the App draws a trail as a trail and a jumper as a jumper (P1642),
-and the preview's `pitch` is the surface's own gap between two holes (`SurfaceKind.pitch`), in the picture's units, that the marks' widths are shares of. Each tag has its own place, `tag_at` `[x, y]` (the start of its baseline, in the picture's units), at the font size `tag_size`: the tag takes the first place that meets no part,
+and the preview's `pitch` is the surface's own gap between two holes (`SurfaceKind.pitch`), in the picture's units, that the marks' widths are shares of. Each tag has its own place, `tag_at` `[x, y]` (the start of its baseline, in the picture's units), at the font size `tag_size`: the tag takes the first place that meets no part (its body, label or caption), no letter, number or sign of the board (P1668),
 no way and no tag placed before it and stays in the view (`LabelPlacer`); a join with no way has none. Null when the picture of either side is missing (a run with no --svg, or a plan that stopped).
 """
 
