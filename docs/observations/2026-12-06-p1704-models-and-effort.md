@@ -182,3 +182,20 @@ architecture lens.
 - What an advisor call costs on this plan: the docs give no figure per call. Each call reads the whole transcript at the
   full input price, so a long session makes each call larger.
 - Cache-write cost: it is left out of the dollar figures.
+
+## Applied (the PO, 2026-12-06)
+
+The PO's words: "apply the settings. Definitely, at least for the general purpose or when it's just running some tools
+and commands and so on, that should really be the cheap one if it's possible. ... The planner should probably be Opus or,
+for the more complex things, even Fable but really let's cut the cost on the cheap things that we really don't need
+strong models for".
+
+- His settings: Opus 5.5 at `medium`, Fable 5.2 at `high`, the stale rows removed, and `CLAUDE_CODE_SUBAGENT_EFFORT=medium`.
+- A hook in his settings refuses a `general-purpose`, `Explore` or built-in `Plan` launch on Opus or Fable.
+- The agent files in `.claude/agents/` name their effort: `architect` Fable high, `plan-writer` Opus high, `refuter`,
+  `tech-lead`, `lens` and `builder` medium, `mutation-tester` Haiku low. A new project `Explore` agent runs on Haiku at
+  low.
+- The token budget table in scrum/README.md gains the effort column and the hook's rule.
+- Not applied: the advisor, because each call reads the whole transcript again at full input price. The same idea already
+  works without it: a strong model writes the plan (`plan-writer` on Opus, `architect` on Fable for the complex ones) and
+  a cheap model builds from it (`builder` on Sonnet). The two rule changes stay as they are.
