@@ -32,14 +32,16 @@ def build_project_outside_world(project, effects, reporter, values=None):
     `ToolFinder(project).find`, which finds a role or a tool as the project's tools list says (P725); `report` is the given
     Reporter's (P507); `clock` the computer's;
     `make_consent` asks in the terminal, on the Reporter's stream (P655), the question masked as the Reporter masks (P677); with
-    `terminal` false in `values` (a frontend whose person is not at this process's terminal, P1661) it never asks and gives the line.
+    `terminal` false or missing in `values` (a frontend whose person is not at this process's terminal, P1661) it never asks and gives the line.
     `replies` answers the look's Question (P865), for an Operation that takes `--replies`: from that file in `values`, the
     parsed arguments `run_cli` hands every builder, then live in the terminal, with no terminal under `--json`, as research's
     builder does. A replies file that cannot be read is `RepliesStore.load`'s SparkError: `run_operation` answers it as one Finding."""
     values = values or {}
     replies = reply_strategy_for(values["replies"], None if values.get(JSON_DEST) else Terminal(stdout=reporter.stream, mask=reporter.mask)) \
         if "replies" in values else None
-    stdin = None if values.get(TERMINAL_DEST, True) else io.StringIO()  # P1661: an input that is no tty, so the yes is not live and answers `no_terminal` with the line
+    # P1661: with no person at this terminal (`terminal` false or not given), stdin is a StringIO, which is no tty: the consent counts
+    # the yes as not live and answers `no_terminal` with the line, so a yes typed in the server's own window is never read.
+    stdin = None if values.get(TERMINAL_DEST, False) else io.StringIO()
     return build_tool_outside_world(project, effects, reporter, values,
                                     make_consent=lambda line: deploy_gate.TerminalConsentStrategy(line, stdin=stdin, stdout=reporter.stream,
                                                                                                   mask=reporter.mask),

@@ -532,6 +532,13 @@ class TheBoundBuilderTest(unittest.TestCase):
         bound_builder(lambda *given: asked.append(given[0]), {}, True)((READS,), FakeReporter())
         self.assertEqual(asked, [None])
 
+    def test_with_no_terminal_given_the_values_say_terminal_false(self):
+        """P1661 fix pass: the default is the safe side; only `run_cli`, whose person is at the terminal, binds true."""
+        from spark.core.cli import bound_builder
+        asked = []
+        bound_builder(lambda *given: asked.append(given[3]), {}, True)((READS,), FakeReporter())
+        self.assertEqual(asked, [{"json": True, "terminal": False}])
+
 
 class RunOperationTest(unittest.TestCase):
     def test_a_spark_error_is_one_finding_with_its_status(self):

@@ -210,20 +210,22 @@ class TheNoTerminalTest(ScratchHome):
     in it, even when stdin and the Reporter's stream are a tty (`--http` started in a window): the consent answers `no_terminal`
     with the line for the person's own terminal."""
 
-    def consent(self, terminal):
+    def consent(self, values):
         reporter = TerminalReporter(TtyStream())
         swapped(self, sys, "stdin", TtyStream("yes\n"))
-        world = bench.build_project_outside_world(self.home, (ASKS,), reporter, {"json": True, "terminal": terminal})
+        world = bench.build_project_outside_world(self.home, (ASKS,), reporter, values)
         return world.make_consent("deploy.py --token T")
 
-    def test_a_bound_terminal_false_refuses_with_the_line(self):
-        with self.assertRaises(deploy_gate.GateClosedError) as closed:
-            self.consent(False).require_ready()
-        self.assertEqual(closed.exception.reason, "no_terminal")
-        self.assertIn("deploy.py --token T", str(closed.exception))
+    def test_a_bound_terminal_false_or_none_bound_refuses_with_the_line(self):
+        """The fix pass: a builder that is handed no `terminal` takes the safe side, as if it were false."""
+        for values in ({"json": True, "terminal": False}, {"json": True}):
+            with self.subTest(values=values), self.assertRaises(deploy_gate.GateClosedError) as closed:
+                self.consent(values).require_ready()
+            self.assertEqual(closed.exception.reason, "no_terminal")
+            self.assertIn("deploy.py --token T", str(closed.exception))
 
     def test_a_terminal_still_asks_a_person_who_typed_json_in_it(self):
-        consent = self.consent(True)
+        consent = self.consent({"json": True, "terminal": True})
         consent.require_ready()  # the tty is live, so nothing is raised
         self.assertTrue(consent.opens_erase)
 

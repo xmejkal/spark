@@ -92,10 +92,11 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
     return masked
 
 
-def bound_builder(outside_builder, values, as_json, terminal=True):
+def bound_builder(outside_builder, values, as_json, terminal=False):
     """The two-argument builder `run_operation` takes, from a frontend's four-argument one: the run's project and its
     values with `json` and `terminal` bound (P737, P1402, P1661). `as_json` true keeps every live question but the yes out of the
-    world; `terminal` false keeps the yes out too, for a frontend whose person is not at this process's terminal (TERMINAL_DEST)."""
+    world; `terminal` false (the default, the safe side) keeps the yes out too, for a frontend whose person is not at this process's
+    terminal (TERMINAL_DEST); only `run_cli` binds it true."""
     return lambda effects, reporter: outside_builder(values.get("project"), effects, reporter,
                                                      dict(values, **{JSON_DEST: as_json, TERMINAL_DEST: terminal}))
 
@@ -450,7 +451,7 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
         print(line)
         return outcomes.EXIT_COULD_NOT_RUN
     view = view_for(operation, as_json, (sys.stdout, sys.stderr))
-    result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), outside, bound_builder(outside_builder, values, as_json),
+    result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), outside, bound_builder(outside_builder, values, as_json, terminal=True),
                                              DEFAULT_RUN._replace(reporter=view.reporter, follow_up=text.follow_up)), text.prog, view.reporter)
     said = view.render(result, tool)
     if said:
