@@ -108,11 +108,12 @@ def also_moved(edit, changed, join_noun):
     return " and ".join([", ".join(items[:-1]), items[-1]] if len(items) > 1 else items)
 
 
-def tell_of(edit, written, changed, join_noun):
+def tell_of(edit, written, changed, join_noun, remaining=()):
     """The sentence for Claude of a proposal that stands, ids only, each through `printable`, with what else moves with it
-    (`also_moved`) in a second one."""
+    (`also_moved`) in a second one, and one for each of the `remaining` findings that the plan after still holds (P1662)."""
     also = also_moved(edit, changed, join_noun)
-    return printable(tell_words(edit, written) + (" " + (words.ALSO_MOVED if written else words.ALSO_MOVES) % also if also else ""))
+    still = "".join(" " + words.STILL_HOLDS % (one.sentence, one.fix) for one in remaining)
+    return printable(tell_words(edit, written) + (" " + (words.ALSO_MOVED if written else words.ALSO_MOVES) % also if also else "") + still)
 
 
 def tell_words(edit, written):
@@ -148,11 +149,11 @@ def refused_result(refused):
 CHANGED_HEADLINE = "nothing is kept: the layout changed since the preview you hold"
 
 
-def refusal_if_stale(seen, fingerprint, headline=CHANGED_HEADLINE, fix=None, sentence=None):
+def refusal_if_stale(seen, fingerprint, headline=CHANGED_HEADLINE, fix=None, sentence=None, previewed=None):
     """The one guard of a write that carries `--seen` (edit-layout; P1629's undo and redo reuse it with their own `headline`, `sentence` and `fix`; the code is always scene_changed):
-    None when `seen` is not given or is the `fingerprint` of the inputs now, else a problems answer with no data. A `fingerprint` of None (a
-    file cannot be read) cannot prove the inputs the same, so it refuses too."""
-    if seen is None or seen == fingerprint:
+    None when `seen` is not given or is the `fingerprint` of the inputs now or the `previewed` one (the dry run's of this very step, P1662), else a problems
+    answer with no data. A `fingerprint` of None (a file cannot be read) cannot prove the inputs the same, so it refuses too."""
+    if seen is None or seen in (fingerprint, previewed):
         return None
     return OperationResult(None, [Finding.of(PROBLEMS, None, words.SCENE_CHANGED, sentence or words.SCENE_CHANGED.meaning, fix or words.SCENE_CHANGED.fix)], headline=Headline(headline, Headline.of_status(PROBLEMS), blocker=words.SCENE_CHANGED))
 
@@ -267,7 +268,7 @@ kept edit; --turn 0 turns it to 0). A join move needs --join, the one or two end
 the scene's join names (board D3 and TactileButton A), and --holes, its two holes, one in each group the join joins (on a breadboard a join is a jumper, and a group is a row): the rest is
 routed round them. --clear --part or --clear --join puts one back in spark's place, and --clear alone every part and join of the
 surface. On a perfboard a join is a solder trail: --join names its two ends and --through PAD the one pad it runs through (no --holes), and the rest is routed round it.
-One point takes one edit: a second on the same point is join_not_in_plan. A move that leaves a jumper no way around the parts is refused with join_no_way: pick another hole. Run with --dry-run first: it reads only, and its next is
+One point takes one edit: a second on the same point is join_not_in_plan. A move that adds a jumper with no way around the parts is refused with join_no_way: pick another hole. A move over a jumper that was already undrawn stands, and its tell and the strip say that the plan still holds the problem; its dry run has no fingerprint then (data.fingerprint is the held board's fingerprint hashed with the edit's values, and null over a finding of the plan after). Run with --dry-run first: it reads only, and its next is
 the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record, with a history row that layout.py undo puts back; the next
 build draws the sheet from it (a perfboard has no sheet: show-layout is all that draws it). After a write, its next is layout.py show
 (the picture is current now) and then, on a breadboard, that build.
@@ -314,6 +315,7 @@ layout.py show."""
         self._refuse_a_bad_mix(edit)
         if edit["through"]:
             edit["holes"] = [edit["through"]]  # the record keeps the pad as the join edit's one hole (P1552)
+        asked = dict(edit)  # the values of the run as given: a dry run's fingerprint hashes them, and the write's --seen is checked the same way (P1662)
         subject = join_subject(edit["join"]) if edit["join"] else edit["part"]
         try:
             edits = read_edits(project)
@@ -326,7 +328,8 @@ layout.py show."""
                 raise SparkError("a join of %s takes --%s, not --%s", edit["surface"], kind.join_edit_argument, given, code=wrong, status=PROBLEMS, fix=wrong.fix)
             read = kind.read(project, ref)
             fingerprint = SceneFingerprint.of(project, kind, ref, view, chosen)  # after the read: a record changed since is not in what was planned
-            stale = refusal_if_stale(values.get("seen"), fingerprint)
+            previewed = SceneFingerprint.previewed(fingerprint, asked)
+            stale = refusal_if_stale(values.get("seen"), fingerprint, previewed=previewed)
             if stale:
                 return stale
             before = plan_and_scene(kind, project, read, edits, view)
@@ -342,10 +345,16 @@ layout.py show."""
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
         kept = proposal.with_history(edits.history.kept(edit["surface"], EditHistory.label_of(edit), edits.state_of(edit["surface"]),
                                                         proposal.state_of(edit["surface"])))  # P1485: a write pushes this row, the redo side dropped
-        shown = SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0]))  # the one rule of show-layout's (P1579)
+        remaining = kind.findings(after[0])  # a clear asks too: the plan after may hold a finding it did not make (P1662)
+        # one rule for every answer: no fingerprint over a finding of the scene it draws. A refusal draws the plan before; a dry run that stands, the plan after, and its
+        # fingerprint is the preview's (the board held and this edit's values), which is never the held board's, so show-layout --seen cannot hide that board's finding.
+        shown = SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0])) if refusal else SceneFingerprint.unless_finding(previewed, remaining)
+        late = refusal is None and refusal_if_stale(values.get("seen"), fingerprint, previewed=shown)  # a preview's fingerprint is taken only over a plan with no finding
+        if late:
+            return late
         # a write answers with the fingerprint of the board it kept (asked after the save), which show-layout gives the same
         now = lambda: SceneFingerprint.after_write(project, kind, ref, (view, chosen), (kept.text(), kind.findings(after[0])))  # noqa: E731
-        return self._answer(project, edit, (kept, before, after, (chosen, kind, view.svg, edits.history), (shown, now)), refusal, dry_run)
+        return self._answer(project, edit, (kept, before, after, (chosen, kind, view.svg, edits.history), (shown, now)), refusal, dry_run, remaining)
 
     @staticmethod
     def _refuse_a_bad_mix(edit):
@@ -383,7 +392,7 @@ layout.py show."""
                 return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % named, fix)
         return refusal
 
-    def _answer(self, project, edit, planned, refusal, dry_run):
+    def _answer(self, project, edit, planned, refusal, dry_run, remaining=()):
         """The answer of a run. `planned` is the proposal, the two plans, (the settings, the kind, `svg`, whether the picture was asked for, and `held`, the history the file holds now, P1485) and (the fingerprint to show, and a function for the kept board's): only then are the ways of the joins compared, because each
         plan's scene is made once for the picture and the ways share it, while a way on its own costs 4 s more on walk-c6 (P1573)."""
         proposal, before, after, (chosen, kind, svg, held), (fingerprint, kept_fingerprint) = planned
@@ -398,7 +407,7 @@ layout.py show."""
                                                                       blocker=refusal.code))
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if svg else ({}, {})
         changed = changed_between(before[1], after[1], ways)
-        tell = tell_of(edit, not dry_run, changed, kind.join_noun)
+        tell = tell_of(edit, not dry_run, changed, kind.join_noun, remaining)
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run, "ways_compared": svg,
                 "preview": MovePreview(edit, not dry_run, kind.join_noun).of(before[1], after[1], changed, ways, SurfaceFacts(kind.pitch(after[0]), kind.obstacles(after[0]) if svg else ())),  # None with no picture
                 "history": history, "fingerprint": fingerprint if dry_run else kept_fingerprint()}  # a write changed what the fingerprint hashes: the kept board's

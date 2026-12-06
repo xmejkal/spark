@@ -884,11 +884,13 @@ class TheSeenGuardTest(unittest.TestCase):
         self.show = ["show", "--project", str(self.project), "--svg"]
         self.preview = ["edit", "--project", str(self.project), "--svg"] + MOVE
 
-    def test_a_dry_run_with_svg_carries_the_fingerprint_that_show_layout_gives(self):
-        _, shown = run_cli(self.show)
+    def test_a_dry_run_with_svg_carries_the_fingerprint_of_the_preview_which_is_not_the_one_show_layout_gives(self):
+        _, shown = run_cli(self.show)  # P1662: the preview hashes the edit's values too, so show-layout --seen never takes it for the held board's
         _, envelope = run_cli(self.preview + ["--dry-run"])
         self.assertRegex(shown["data"]["fingerprint"], r"^[0-9a-f]{64}$")
-        self.assertEqual(envelope["data"]["fingerprint"], shown["data"]["fingerprint"])
+        self.assertRegex(envelope["data"]["fingerprint"], r"^[0-9a-f]{64}$")
+        self.assertNotEqual(envelope["data"]["fingerprint"], shown["data"]["fingerprint"])
+        self.assertEqual(run_cli(self.preview + ["--seen", shown["data"]["fingerprint"]])[1]["data"]["written"], True)  # the held board's still guards a write
 
     def test_a_write_with_the_current_seen_keeps_the_edit_and_carries_the_fingerprint_of_the_kept_board(self):
         seen = run_cli(self.preview + ["--dry-run"])[1]["data"]["fingerprint"]

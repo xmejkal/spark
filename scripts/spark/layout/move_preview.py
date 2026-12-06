@@ -223,7 +223,7 @@ class MovePreview:
         follow = followers(self.edit, changed)
         for tag in (words.PREVIEW_REWIRED, words.PREVIEW_NOT_DRAWN, words.PREVIEW_REROUTED):
             # a jumper not drawn is counted wherever it is, the joins on the moved part too (P1598); a rewired one only if it follows
-            count = sum(1 for one, row in zip(joins, changed["joins"]) if one["tag"] == tag and (tag != words.PREVIEW_REWIRED or row in follow))
+            count = sum(1 for at, one in enumerate(joins) if one["tag"] == tag and (tag != words.PREVIEW_REWIRED or changed["joins"][at] in follow))
             if count and tag == words.PREVIEW_NOT_DRAWN and joined:  # after another count the noun is said once: "2 jumpers are rewired, and 1 is not drawn"
                 joined.append(words.PREVIEW_COUNT_ONLY[now][count > 1] % (count, tag))
             elif count:
@@ -261,6 +261,9 @@ class MovePreview:
             own = own or rewired == words.PREVIEW_REWIRED and row not in follow  # the edited part's own joins are the edit's, as the strip counts (P1657)
             out.append({"step": row["step"], "tag": self._tag(own, words.PREVIEW_MOVED, rewired), "kind": kinds.get(row["step"]),
                         "way_before": way_of(ways[0].get(old["step"])) if old else None, "way_after": way_of(ways[1].get(row["step"]))})
+        # a jumper the picture does not draw is marked and counted wherever it is, also one that no edit moved (P1662)
+        out += [{"step": step, "tag": words.PREVIEW_NOT_DRAWN, "kind": kinds.get(step), "way_before": None, "way_after": None}
+                for step, way in ways[1].items() if not way and step not in {row["step"] for row in rows}]
         return out
 
     def _tag(self, own, mine, other):

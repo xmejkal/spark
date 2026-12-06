@@ -18,7 +18,7 @@ Part of [the scripts](scripts.md). When `breadboard.py` does not write a drawing
 | `no_pin_position`, `planner_fault` | the Wokwi type; the hole, the part or the end | `no_pin_position`: first make sure that the record's `simulation.wokwi.pins` names pins that Wokwi has, then report it. `planner_fault`: a fault in spark's planner. Report it. Do not retry |
 | `no_wokwi_part` | none | none. It is by design, and `expected` is `true`. Do not retry. The `why` names each drawn part that Wokwi has no part for, the board or a module: `Wokwi has no part for the board and e-paper` |
 
-`join_no_way`: show-layout reports it as a problem and `edit-layout` refuses a move that makes one. The sentence says the step, the jumper's two ends and, when a part lies across the way between them, that part. The fix is in the finding: with a part named, move it away from the jumper's row or put a pin in another row; with none named, put a pin of the jumper in another row.
+`join_no_way`: show-layout reports it as a problem and `edit-layout` refuses a move that adds one. A jumper that was already undrawn is no reason to refuse another edit: the edit stands and its `tell` says "The plan still holds a problem: ..." (P1662), and a preview that leaves one carries no fingerprint, so Keep waits for a fixing edit. The sentence says the step, the jumper's two ends and, when a part lies across the way between them, that part. The fix is in the finding: with a part named, move it away from the jumper's row or put a pin in another row; with none named, put a pin of the jumper in another row.
 
 ## The board's look and the space between parts
 

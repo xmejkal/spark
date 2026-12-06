@@ -307,11 +307,12 @@ class TheSeenGuardTest(unittest.TestCase):
         code, envelope = step("undo", self.project, "--svg", "--seen", seen)
         self.assertEqual((code, envelope["problems"][0]["code"], shas(self.project)), (1, "scene_changed", before))
 
-    def test_no_seen_steps_as_before_and_a_dry_run_answers_the_fingerprint_of_the_view_with_no_preview(self):
+    def test_no_seen_steps_as_before_and_a_dry_run_answers_the_fingerprint_of_the_preview_with_no_preview(self):
+        from spark.layout.scene_fingerprint import SceneFingerprint
         seen = self.seen()
-        code, dry = step("undo", self.project, "--svg", "--dry-run")
-        self.assertEqual((code, dry["data"]["fingerprint"], dry["data"]["preview"]), (0, seen, None))
-        self.assertEqual(step("undo", self.project)[0], 0)
+        code, dry = step("undo", self.project, "--svg", "--dry-run")  # P1662: the view's, hashed with the step, so show-layout --seen cannot take it for the held board's
+        self.assertEqual((code, dry["data"]["fingerprint"], dry["data"]["preview"]), (0, SceneFingerprint.previewed(seen, "undo-layout-edit"), None))
+        self.assertEqual(step("undo", self.project, "--svg", "--seen", dry["data"]["fingerprint"])[0], 0)  # and the write takes it
 
     def test_the_nothing_and_the_refused_answers_carry_no_fingerprint_and_no_preview(self):
         step("undo", self.project)

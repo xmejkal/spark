@@ -56,7 +56,7 @@
  {
   "file": "scripts/spark/layout/move_preview.py",
   "name": "P1647: the strip counts every rewired join, not the followers (test_move_preview the strip counts what the tell counts)",
-  "find": "(tag != words.PREVIEW_REWIRED or row in follow)",
+  "find": "(tag != words.PREVIEW_REWIRED or changed[\"joins\"][at] in follow)",
   "replace": "True"
  },
  {

@@ -1,0 +1,38 @@
+[
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1662: the tell drops the still-holds sentence (test_edit_layout, the undrawn-jumper tests)",
+  "find": "still = \"\".join(\" \" + words.STILL_HOLDS % (one.sentence, one.fix) for one in remaining)",
+  "replace": "still = \"\""
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1662: the strip counts only the changed joins as not drawn (test_edit_layout, the undrawn-jumper strip test)",
+  "find": "for step, way in ways[1].items() if not way and step not in {row[\"step\"] for row in rows}]",
+  "replace": "for step, way in ways[1].items() if False]"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1662: a standing dry run gates on the plan before again (test_edit_layout, the fixing-edit test)",
+  "find": "else SceneFingerprint.unless_finding(previewed, remaining)",
+  "replace": "else SceneFingerprint.unless_finding(previewed, kind.findings(before[0]))"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1662: the preview fingerprint is the held board's, so show-layout --seen hides its finding (test_edit_layout, the show-layout --seen test)",
+  "find": "previewed = SceneFingerprint.previewed(fingerprint, asked)",
+  "replace": "previewed = fingerprint"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1662: a preview fingerprint written by hand keeps a plan that still holds a finding (test_edit_layout, the rebuilt-by-hand test)",
+  "find": "fingerprint, previewed=shown)",
+  "replace": "fingerprint, previewed=previewed)"
+ },
+ {
+  "file": "scripts/spark/layout/undo_redo.py",
+  "name": "P1662: an undo dry run gates on the plan before again (test_undo_layout_edit, the finding test)",
+  "find": "SceneFingerprint.previewed(fingerprint, self.name), kind.findings(after[0])) if dry_run",
+  "replace": "SceneFingerprint.previewed(fingerprint, self.name), kind.findings(before[0])) if dry_run"
+ }
+]
