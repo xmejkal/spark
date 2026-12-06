@@ -120,6 +120,12 @@ class Operation:
     #: The dests that the flow's own step of this Operation never gives (P1534): a frontend that serves only that step lists none of
     #: them, and `step_refusal` refuses a call that gives one. Empty in the base.
     unset_in_step = ()
+    #: True when a run starts the project's own code (its tests, its imports) as the person (P1675): a frontend that serves it
+    #: to a caller other than the person (the MCP server) runs it only for a project on the store's list.
+    runs_project_code = False
+    #: True when a run puts the project's folder on the store's list as a side effect (P1675), unless it is a dry run: a frontend
+    #: that serves it to a caller other than the person refuses it on a folder that is not listed.
+    lists_project = False
     #: The help of a dest in the flow's own step, where the Argument's help says another call (P1534): the frontend that serves only that
     #: step lists this instead.
     step_help = {}

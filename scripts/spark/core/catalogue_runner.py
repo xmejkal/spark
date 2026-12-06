@@ -10,7 +10,7 @@ from collections import namedtuple
 from typing import Optional
 
 from spark.core import codes, outcomes
-from spark.core.cli import DEFAULT_RUN, _crash_result, bound_builder, checked_values, run_operation
+from spark.core.cli import CRASH_MESSAGE, DEFAULT_RUN, _crash_result, bound_builder, checked_values, run_operation
 from spark.core.describe_operations import DescribeOperations
 from spark.core.operation import ASKS, READS, WRITES, Operation
 from spark.core.privacy import MaskingReporter
@@ -155,7 +155,11 @@ class CatalogueRunner:
             checked = checked_values(operation, dict(values, **self.policy.preset))
         except outcomes.BadArgumentError as bad:
             return operation, None, Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, str(bad))
-        refusal = self.policy.why_not(operation, values, operation.effects_of(checked), yes)
+        try:
+            refusal = self.policy.why_not(operation, values, operation.effects_of(checked), yes)
+        except Exception as crashed:  # noqa: BLE001  a policy that crashes refuses with the error's own code (a broken store says so), never a raw crash
+            code = crashed.code if isinstance(getattr(crashed, "code", None), codes.Code) else codes.CRASH
+            refusal = Finding.of(outcomes.COULD_NOT_RUN, None, code, str(crashed) if code is not codes.CRASH else CRASH_MESSAGE % type(crashed).__name__)
         return operation, checked, refusal
 
     def _builder(self, operation, checked):

@@ -40,6 +40,7 @@ from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes, outside  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
+from spark.records import store  # noqa: E402
 from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
 from spark_mcp import policy  # noqa: E402
@@ -934,7 +935,57 @@ class TheFirmwareOverMcpTest(ScratchStore):
         structured, _ = self.refused({"project": str(self.project), "scenario": str(self.project / self.SCENARIO), "dry_run": True})
         self.assertEqual(structured["unchecked"][0]["code"], "no_sim_project")
 
+    def checked(self, given):
+        """(structured, is_error) of a check-firmware call, with each program the core would start counted (plain assignment) instead of run."""
+        started, original = [], outside.subprocess.run
+        outside.subprocess.run = lambda command, **options: started.append(command) or subprocess.CompletedProcess(command, 0, "", "")
+        try:
+            _, structured, is_error = calls.result_of("check-firmware", given)
+        finally:
+            outside.subprocess.run = original
+        return structured, is_error, started
+
+    def test_check_firmware_of_a_folder_not_on_the_list_is_refused_before_any_program_starts_P1675(self):
+        (self.project / "firmware").mkdir()
+        (self.project / "firmware" / "main.py").write_text("import util\n")
+        structured, is_error, started = self.checked({"project": str(self.project)})
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+        self.assertIn("/scripts/init_project.py --project", structured["unchecked"][0]["fix"])
+        self.assertEqual(started, [])
+
+    def test_pick_of_a_folder_not_on_the_list_is_refused_and_lists_nothing_so_check_firmware_stays_refused_P1675(self):
+        (self.project / "firmware").mkdir()
+        (self.project / "firmware" / "main.py").write_text("import util\n")
+        (self.project / "firmware" / "util.py").write_text("ANSWER = 42\n")
+        before = store.projects()
+        _, structured, is_error = calls.result_of("pick", {"project_and_picks": [str(self.project), "light=led-red-5mm"]})
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+        self.assertIn("/scripts/init_project.py --project", structured["unchecked"][0]["fix"])
+        self.assertEqual(store.projects(), before)
+        structured, is_error, started = self.checked({"project": str(self.project)})
+        self.assertTrue(is_error)
+        self.assertEqual(started, [])
+
+    def test_a_broken_projects_list_refuses_with_its_own_code_not_a_crash_P1675(self):
+        store.place("projects").write_text("{not json")
+        structured, is_error, started = self.checked({"project": str(self.project)})
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "record_file_broken")
+        self.assertEqual(started, [])
+
+    def test_check_firmware_of_a_listed_folder_starts_its_programs_P1675(self):
+        (self.project / "firmware").mkdir()
+        (self.project / "firmware" / "main.py").write_text("import util\n")
+        (self.project / "firmware" / "util.py").write_text("ANSWER = 42\n")
+        store.add_project(self.project)
+        structured, _, started = self.checked({"project": str(self.project)})
+        self.assertNotEqual(structured["unchecked"][0]["code"] if structured.get("unchecked") else None, "bad_argument")
+        self.assertTrue(started, structured)
+
     def test_check_firmware_answers_what_the_operation_does_on_a_copy_of_a_project(self):
+        store.add_project(self.project)  # P1675: a listed project
         (self.project / "firmware").mkdir()
         (self.project / "firmware" / "main.py").write_text("import util\n")
         (self.project / "firmware" / "util.py").write_text("ANSWER = 42\n")

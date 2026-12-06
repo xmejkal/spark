@@ -144,6 +144,7 @@ class MoveHold(Operation):
     """
 
     name = "move-hold"
+    lists_project = True
     details = MOVE_DETAILS
     data_keys = ("from_project", "to_project", "need", "pick", "released", "written", "projects")
     arguments = (Argument(("--move-hold",), "move", str, MOVE_HELP, nargs=3, metavar=("FROM", "TO", "NEED=ID"), path_token=(0, 1)),
