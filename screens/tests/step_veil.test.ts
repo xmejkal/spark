@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sceneOf } from "../src/scene";
 import { asNode } from "../src/preview_marks";
+import { padsIn } from "../src/faces";
 import { drawVeil, HOLE_RADIUS, VEIL, VEIL_OPACITY, veilMarks } from "../src/step_veil";
 import { veilAt } from "../src/player";
 import { unsafeIn } from "../src/viewer";
@@ -53,7 +54,7 @@ const world = () => {
   for (const c of [el("rect", { width: "1" }), plate, board, led, pads, wire]) svg.appendChild(c);
   const order = [...svg.children];
   svg.appendChild(marks);
-  const mounted: any = { svg, order, whole: "-12.4 -25.8 672 268.8", parts: new Map([["led", [led]]]), joins: new Map([[5, [wire]]]) };
+  const mounted: any = { svg, order, faces: new Map(), faceOrder: new Map(), whole: "-12.4 -25.8 672 268.8", parts: new Map([["led", [led]]]), joins: new Map([[5, [wire]]]) };
   return { svg, mounted, order, ids: () => svg.children.map((c) => c.attrs.id ?? c.attrs.class ?? c.name) };
 };
 const jump = { holes: ["14t.a"], parts: [] as string[] };
@@ -82,4 +83,63 @@ test("Next replaces the old veil and rings and adds no second", () => {
   drawVeil(w.mounted, scene.holes, jump, 5, "");
   expect(w.ids().filter((id) => id.startsWith("step-"))).toEqual(["step-veil", "step-rings"]);
   expect(w.ids().slice(-3)).toEqual(["wire", "step-rings", "preview-marks"]);
+});
+
+// A perfboard: two face groups in the svg, each holding its body, its holes and its part and trail groups; the back face draws each pad where it
+// is mirrored, and names it by `data-hole`. The scene's `at` is the front face's point only.
+const faced = () => {
+  const svg = el("svg");
+  svg.ownerDocument = { createElementNS: (_: string, name: string) => el(name) };
+  const group = (face: string, box: string, kids: El[]) => {
+    const g = el("g", { "data-face": face, "data-box": box });
+    g.dataset = { face, box };
+    for (const k of [el("rect", { id: face + "-body" }), ...kids]) g.appendChild(k);
+    svg.appendChild(g);
+    return g;
+  };
+  const pad = (hole: string, cx: string) => Object.assign(el("circle", { "data-hole": hole, cx, cy: "7" }), { dataset: { hole } });
+  const frontPart = el("g", { id: "front-led" }), frontTrail = el("g", { id: "front-trail" }), backTrail = el("g", { id: "back-trail" });
+  const front = group("front", "-14 -24 100 90", [frontTrail, frontPart]);
+  const back = group("back", "100 -24 100 90", [pad("a1", "190"), backTrail]);
+  const select = (root: El, out: El[] = []): El[] => {
+    for (const c of root.children) {
+      if (c.name === "circle" && "data-hole" in c.attrs) out.push(c);
+      select(c, out);
+    }
+    return out;
+  };
+  for (const g of [front, back]) (g as any).querySelectorAll = () => select(g);
+  const marks = el("g", { class: "preview-marks" });
+  svg.appendChild(marks);
+  const faces = new Map([["front", { el: front, box: "-14 -24 100 90" }], ["back", { el: back, box: "100 -24 100 90" }]]);
+  const mounted: any = {
+    svg, order: [front, back], faces, whole: "-14 -24 214 90", faceOrder: new Map([[front, [...front.children]], [back, [...back.children]]]),
+    parts: new Map([["led", [frontPart]]]), joins: new Map([[7, [frontTrail, backTrail]]]),
+  };
+  return { svg, front, back, mounted, ids: (g: El) => g.children.map((c) => c.attrs.id ?? c.attrs.class ?? c.name) };
+};
+const atBoth = [{ name: "a1", group: "a1", at: [5, 7] as [number, number], taken_by: null }];
+
+test("padsIn reads each back-face circle's hole name and its own point", () => {
+  const w = faced();
+  expect(padsIn(w.back as any)).toEqual([{ name: "a1", at: [190, 7] }]);
+});
+test("a perfboard's step veils each face by its own box, raises the trail inside its own face and rings the pad where the back face draws it", () => {
+  const w = faced();
+  drawVeil(w.mounted, atBoth, { holes: ["a1"], parts: [] }, 7, "");
+  expect(w.ids(w.front)).toEqual(["front-body", "front-led", "step-veil", "front-trail", "step-rings"]);
+  expect(w.ids(w.back)).toEqual(["back-body", "circle", "step-veil", "back-trail", "step-rings"]);
+  const rect = (g: El) => g.children.find((c) => c.attrs.class === "step-veil")!.children[0].attrs;
+  expect([rect(w.front).x, rect(w.back).x, rect(w.back).width]).toEqual(["-14", "100", "100"]);
+  const ring = (g: El) => g.children.find((c) => c.attrs.class === "step-rings")!.children[0].attrs;
+  expect([[ring(w.front).cx, ring(w.front).cy], [ring(w.back).cx, ring(w.back).cy]]).toEqual([["5", "7"], ["190", "7"]]);
+  expect(w.svg.children.map((c) => c.attrs.class ?? c.attrs["data-face"])).toEqual(["front", "back", "preview-marks"]);
+});
+test("on a perfboard Next then Back leaves each face's own order as the mount made it, and a second step adds no second veil", () => {
+  const w = faced();
+  drawVeil(w.mounted, atBoth, { holes: ["a1"], parts: [] }, 7, "");
+  drawVeil(w.mounted, atBoth, { holes: ["a1"], parts: ["led"] }, 3, "");
+  expect(w.ids(w.front)).toEqual(["front-body", "front-trail", "step-veil", "front-led", "step-rings"]);
+  drawVeil(w.mounted, atBoth, null, 1, "");
+  expect([w.ids(w.front), w.ids(w.back)]).toEqual([["front-body", "front-trail", "front-led"], ["back-body", "circle", "back-trail"]]);
 });

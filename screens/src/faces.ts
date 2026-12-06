@@ -1,6 +1,7 @@
 // The faces of a perfboard's picture: which face the viewer shows. Python writes each face's own box on its group
 // (`g[data-face][data-box="left top width height"]`); the viewer sets the picture's viewBox to one box, or puts the whole one back.
 // It computes no geometry and reads no step. No DOM is needed: a group is anything with a dataset and attributes.
+import type { Pad } from "./drag";
 
 export interface FaceGroup {
   dataset: { face?: string; box?: string };
@@ -68,4 +69,13 @@ export function wireFaces(control: { hidden: boolean | string }, buttons: FaceBu
   };
   for (const b of buttons) b.onclick = () => choose(b.dataset.face ?? "");
   choose(view.faces.size >= 2 && view.faces.has(start) ? start : "");
+}
+
+// The pads a face names itself: each `circle[data-hole]` of a face group, by the hole it draws and the point it stands at. Python writes them on the
+// back face, which is mirrored, so the App never works a mirrored point out (P1636's drag and P1631's rings both read it here).
+export function padsIn(root: ParentNode): Pad[] {
+  return [...root.querySelectorAll<SVGCircleElement>("circle[data-hole]")].map((c) => ({
+    name: c.dataset.hole as string,
+    at: [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))],
+  }));
 }

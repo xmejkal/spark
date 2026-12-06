@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5ufkn9J8TGEy9MvMkmowEkxy8/6bhmTxJyHgD4TBg+g='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-c1b6rFjaHiStRqekXlkKTanzUWJSNcK0WAkfeJvuZAk='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -921,6 +921,12 @@ function wireFaces(control, buttons, view, start = "", changed) {
     b.onclick = () => choose(b.dataset.face ?? "");
   choose(view.faces.size >= 2 && view.faces.has(start) ? start : "");
 }
+function padsIn(root) {
+  return [...root.querySelectorAll("circle[data-hole]")].map((c) => ({
+    name: c.dataset.hole,
+    at: [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))]
+  }));
+}
 
 // src/breadboard_mover.ts
 class BreadboardMover {
@@ -1532,7 +1538,8 @@ function mount(root, scene, unsafeWords = "The picture holds a script and is not
     joins.set(n, [...joins.get(n) ?? [], g]);
   }
   const faces = collectFaces(svg.querySelectorAll("g[data-face]"));
-  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children) };
+  const faceOrder = new Map([...svg.querySelectorAll("g[data-face]")].map((g) => [g, Array.from(g.children)]));
+  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children), faceOrder };
 }
 function show(mounted, scene, n) {
   const parts = new Set(partsAt(scene, n));
@@ -1782,10 +1789,8 @@ function dragMarks(m) {
 }
 function perfboardKit(w) {
   const { svg } = w;
-  const pads = [...svg.querySelectorAll('g[data-face="back"] circle[data-hole]')].map((c) => ({
-    name: c.dataset.hole,
-    at: [Number(c.getAttribute("cx")), Number(c.getAttribute("cy"))]
-  }));
+  const back = svg.querySelector('g[data-face="back"]');
+  const pads = back ? padsIn(back) : [];
   if (pads.length === 0)
     return null;
   const subjects = new Map;
@@ -2333,29 +2338,46 @@ function veilMarks(spotlight, holes, viewBox) {
   const rect = { name: "rect", attrs: { x, y, width, height, rx: "4.3", fill: VEIL, "fill-opacity": VEIL_OPACITY } };
   return { veil: { name: "g", attrs: { class: "step-veil" }, children: [rect] }, rings: { name: "g", attrs: { class: "step-rings" }, children: rings } };
 }
+var STALE = ["step-veil", "step-rings"];
+function placesOf(mounted) {
+  if (mounted.faces.size === 0)
+    return [{ root: mounted.svg, box: mounted.whole.split(" "), order: mounted.order }];
+  return [...mounted.faces.values()].map((face) => {
+    const root = face.el;
+    return { root, box: face.box.split(" "), order: mounted.faceOrder.get(root) ?? [] };
+  });
+}
+function holesIn(root, holes) {
+  const pads = padsIn(root);
+  if (pads.length === 0)
+    return holes;
+  const at = new Map(pads.map((pad) => [pad.name, pad.at]));
+  return holes.flatMap((hole) => at.has(hole.name) ? [{ ...hole, at: at.get(hole.name) }] : []);
+}
 function drawVeil(mounted, holes, spotlight, step, unsafeWords) {
   const svg = mounted.svg;
-  const kids = Array.from(svg.children);
-  for (const old of kids)
-    if (["step-veil", "step-rings"].includes(old.getAttribute("class") ?? ""))
-      old.remove();
-  const marks = kids.find((c) => c.getAttribute("class") === "preview-marks") ?? null;
-  const top = [];
-  if (spotlight) {
-    const { veil, rings } = veilMarks(spotlight, holes ?? [], mounted.whole.split(" "));
-    const made = [veil, rings].map((mark) => {
-      if (unsafeIn(asNode(mark)))
-        throw new SceneError(unsafeWords);
-      const group = build(svg.ownerDocument, mark, unsafeWords);
-      group.setAttribute("aria-hidden", "true");
-      group.style.pointerEvents = "none";
-      return group;
-    });
-    const raised = [...spotlight.parts.flatMap((id) => mounted.parts.get(id) ?? []), ...mounted.joins.get(step) ?? []].filter((g) => g.parentNode === svg);
-    top.push(made[0], ...raised, made[1]);
+  const marks = Array.from(svg.children).find((c) => c.getAttribute("class") === "preview-marks") ?? null;
+  const raised = spotlight ? [...spotlight.parts.flatMap((id) => mounted.parts.get(id) ?? []), ...mounted.joins.get(step) ?? []] : [];
+  for (const place of placesOf(mounted)) {
+    for (const old of Array.from(place.root.children))
+      if (STALE.includes(old.getAttribute("class") ?? ""))
+        old.remove();
+    const top = [];
+    if (spotlight) {
+      const { veil, rings } = veilMarks(spotlight, mounted.faces.size > 0 ? holesIn(place.root, holes ?? []) : holes ?? [], place.box);
+      const made = [veil, rings].map((mark) => {
+        if (unsafeIn(asNode(mark)))
+          throw new SceneError(unsafeWords);
+        const group = build(svg.ownerDocument, mark, unsafeWords);
+        group.setAttribute("aria-hidden", "true");
+        group.style.pointerEvents = "none";
+        return group;
+      });
+      top.push(made[0], ...raised.filter((g) => g.parentNode === place.root), made[1]);
+    }
+    for (const child of [...place.order, ...top])
+      place.root.insertBefore(child, place.root === svg ? marks : null);
   }
-  for (const child of [...mounted.order, ...top])
-    svg.insertBefore(child, marks);
 }
 
 // src/words_box.ts

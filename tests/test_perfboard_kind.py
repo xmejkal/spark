@@ -167,6 +167,14 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(steps[5]["words"], "Solder a trail on the back face from pad c12 (TactileButton B) to pad o10 (board GND), "
                                             "turning at pad o12. Lay a tinned wire under it.")
 
+    def test_each_step_after_the_first_says_what_it_is_about_for_the_veil(self):
+        """P1631: the perfboard's steps carry `spotlight` as the breadboard's do: a part's step its pads and the part, a trail's step its pads."""
+        steps = {step["number"]: step for step in self.data["steps"]}
+        self.assertNotIn("spotlight", steps[1])
+        self.assertEqual(steps[3]["spotlight"], {"holes": ["a12", "c12", "a15", "c15"], "parts": ["TactileButton"]})
+        self.assertEqual(steps[6]["spotlight"]["parts"], [])
+        self.assertEqual(steps[6]["spotlight"]["holes"][0], "c12")
+
     def test_a_trail_lists_the_tight_pads_it_makes_and_its_step_names_each(self):
         joins = {join["step"]: join for join in self.data["joins"]}
         self.assertEqual([joins[step]["tight"] for step in (6, 7, 9)], [[], [], []])
