@@ -108,7 +108,7 @@ class SurfaceKind:
         return None
 
     def obstacles(self, plan):
-        """The Boxes, in the picture's units, that a preview's tags keep clear of: the true bodies of the plan's parts and their labels or captions (P1591); none here, a kind
+        """The Boxes, in the picture's units, that a preview's tags keep clear of: the true bodies of the plan's parts, their labels or captions and the board's own letters, numbers and signs (P1591, P1668); none here, a kind
         that draws a preview gives them, so tags, labels and captions share one source."""
         return []
 

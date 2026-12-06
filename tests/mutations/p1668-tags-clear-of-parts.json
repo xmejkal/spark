@@ -1,0 +1,32 @@
+[
+ {
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
+  "name": "P1668: the breadboard's tags keep clear of the board's numbers and letters no more (test_move_preview.TheTagTest)",
+  "find": "+ [LightBox(*box) for box in list(made.marks.obstacles(()).marks) + list(made.marks.sign_boxes())])",
+  "replace": ")"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1668: the perfboard's tags keep clear of the board's marks no more (test_move_preview.TheTagTest, the back face's move to a1)",
+  "find": "+ [LightBox(*box) for box in self.picture.mark_boxes(plan.read.board)])",
+  "replace": ")"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1668: the perfboard's mark boxes cover the front face only (test_move_preview.TheTagTest, the back face's move to a1)",
+  "find": "for face in self.faces(surface) for text, x, y, _ in self.mark_texts(surface, face)]",
+  "replace": "for face in self.faces(surface)[:1] for text, x, y, _ in self.mark_texts(surface, face)]"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1668: a tag with no clear place takes the first try again, over bodies (test_move_preview.TheTagTest, the LED to 20b.f on the XIAO project and to 10b.f)",
+  "find": "found = placer.place_ranked(tries)",
+  "replace": "found = placer.place(tries, tries[0])"
+ },
+ {
+  "file": "scripts/spark/layout/label_placer.py",
+  "name": "P1668: a body weighs no more than a mark when no try is clear (test_label_placer)",
+  "find": "return sum(1 if isinstance(other, LightBox) else LightBox.HEAVY for other in self.taken if box.meets(other, self.clear))",
+  "replace": "return sum(1 for other in self.taken if box.meets(other, self.clear))"
+ }
+]

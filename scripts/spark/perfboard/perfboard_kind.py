@@ -22,6 +22,7 @@ from spark.layout.json_scene import JsonScene
 from spark.layout.layout_codes import UNKNOWN_SURFACE, LayoutError
 from spark.layout.layout_edits import EditKeepingJoinRouter, read_layout_edits, refused_findings
 from spark.layout.joins import JUMPER
+from spark.layout.label_placer import LightBox
 from spark.layout.surface_kind import Setting, SurfaceKind
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.kept_trails import PerfboardJoinEditRules
@@ -144,10 +145,12 @@ class PerfboardSurfaceKind(SurfaceKind):
         return self.labels.place(plan.read.board, [(part, plan.geometry.part(part.type)) for part in plan.layout.parts], plan.layout.joins)
 
     def obstacles(self, plan):
-        """The true bodies of the parts and the pills of their labels, as Boxes in the picture's units: what a preview's tag keeps clear of."""
+        """The true bodies of the parts, the pills of their labels and the board's letters, numbers and signs of both faces, as Boxes in the picture's units: what a preview's tag
+        keeps clear of (P1668)."""
         if not plan.layout:
             return []
-        return [BodyBox.of(part, plan.geometry.part(part.type)) for part in plan.layout.parts] + [label.pill for label in self._labels(plan).values()]
+        return ([BodyBox.of(part, plan.geometry.part(part.type)) for part in plan.layout.parts] + [label.pill for label in self._labels(plan).values()]
+                + [LightBox(*box) for box in self.picture.mark_boxes(plan.read.board)])
 
     def join_ways(self, plan):
         """{step: the points of that join's holes} on the back face, where a trail is soldered and dragged (P1636) and the picture draws it
