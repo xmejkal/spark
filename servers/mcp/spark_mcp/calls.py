@@ -5,6 +5,7 @@ the answer masked there; this module maps names, maps the envelope to what MCP s
 Everything printed goes to stderr: stdout carries protocol frames only.
 """
 
+import functools
 import shlex
 import sys
 from pathlib import Path
@@ -17,7 +18,7 @@ from spark.core.events import TerminalReporter
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import DRY_ONLY_SAYS, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy
+from spark_mcp.policy import DRY_ONLY_SAYS, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy
 from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
@@ -65,6 +66,9 @@ APP_SAYS = {
     "undo-layout-edit": "The spark viewer already shows the layout after the undo to the person, with what moved marked.",
     "redo-layout-edit": "The spark viewer already shows the layout after the redo to the person, with what moved marked.",
 }
+#: The Operations that `python -m spark_mcp --web` serves (P1687): the App's own, by APP_FOR and APP_WRITES, so the page runs what the
+#: App runs in Claude Desktop. Slice 2 (P1686) replaces this derivation with ALLOW, once every served tool has its screen.
+WEB_SERVED = tuple(op for op in ALLOW if op in APP_FOR or op in APP_WRITES)
 APP_MIME = "text/html;profile=mcp-app"
 #: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
 #: which its Copy button needs (P1483). It asks for no camera, no microphone, no location.
@@ -93,43 +97,50 @@ def tool_name(op, preview=False):
     return op + PREVIEW_SUFFIX if preview else op
 
 
-def policy(preview=False):
-    """The McpRunPolicy of this server: the paths' mask, and `svg` set on the Operations whose tool APP_FOR draws (looked up by the
-    tool's name, kept by the Operation's) and on every PREVIEWED one, and the checkout for the fix of a relative path. A preview
-    policy also presets `dry_run`."""
-    ops = PREVIEWED if preview else tuple(op for op in ALLOW if op in APP_FOR)
-    return McpRunPolicy(_privacy_of, ops, CHECKOUT, PREVIEW_PRESET if preview else None, DRY_ONLY)
+def web_policy(project):
+    """The policy factory of a `--web` start on `project` (P1687): a WebRunPolicy that serves WEB_SERVED. `make_policy` below takes it."""
+    return functools.partial(WebRunPolicy, project, WEB_SERVED)
 
 
-def runner(preview=False):
-    """The CatalogueRunner of this server: its slice of the catalogue (with `preview`, the PREVIEWED Operations, run as a dry run),
-    the area's outside builder, stderr for events and the paths' mask on every run."""
-    registry = {op: operation_catalogue.CATALOGUE[op] for op in (PREVIEWED if preview else ALLOW)}
-    return CatalogueRunner(registry, operation_catalogue.outside_builder_for, TerminalReporter(sys.stderr),
-                           policy(preview), TOOL)
+def policy(preview=False, make_policy=McpRunPolicy):
+    """The RunPolicy of this server, made by the host's `make_policy` (McpRunPolicy, or a `--web` start's `web_policy`, P1687): the
+    paths' mask, and `svg` set on the Operations whose tool APP_FOR draws (looked up by the tool's name, kept by the Operation's) and on
+    every PREVIEWED one, and the checkout for the fix of a relative path. A preview policy also presets `dry_run`."""
+    app_ops = PREVIEWED if preview else tuple(op for op in ALLOW if op in APP_FOR)
+    return make_policy(_privacy_of, app_ops, CHECKOUT, PREVIEW_PRESET if preview else None, DRY_ONLY)
 
 
-def listed():
+def runner(preview=False, make_policy=McpRunPolicy):
+    """The CatalogueRunner of this server: its slice of the catalogue (with `preview`, the PREVIEWED Operations, run as a dry run) that
+    the policy serves, the area's outside builder, stderr for events and the paths' mask on every run."""
+    rules = policy(preview, make_policy)
+    registry = {op: operation_catalogue.CATALOGUE[op] for op in (PREVIEWED if preview else ALLOW) if rules.serves(op)}
+    return CatalogueRunner(registry, operation_catalogue.outside_builder_for, TerminalReporter(sys.stderr), rules, TOOL)
+
+
+def listed(make_policy=McpRunPolicy):
     """The tools of the allow-list: the rows of `runner().describe()`, which say what `--describe` says, and the hints
     and `_meta` that MCP adds. Each PREVIEWED Operation's preview tool follows its own, with the hints of the Operation's own
     `effects_of` for a dry run."""
-    served, previews = runner(), runner(True)
+    served, previews = runner(False, make_policy), runner(True, make_policy)
     previewed = {row["op"]: row for row in previews.describe()["operations"]}
     tools = []
     for row in served.describe()["operations"]:
         op = row["op"]
         dry = op in DRY_ONLY
         tools.append(_tool(served.registry[op], row, op, served.registry[op]().effects_of(DRY_RUN_PRESET) if dry else served.registry[op].effects,
-                           " " + DRY_ONLY_SAYS if dry else ""))
+                           " " + DRY_ONLY_SAYS if dry else "", served.policy))
         if op in previewed:
-            tools.append(_tool(previews.registry[op], previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET), " " + PREVIEW_SAYS % op))
+            tools.append(_tool(previews.registry[op], previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET),
+                               " " + PREVIEW_SAYS % op, previews.policy))
     return tools
 
 
-def _tool(operation, row, name, effects, says):
-    """One tool of `listed`: `name` runs `operation`, the row's, `says` follows the summary, and the App's sentence (by `name`) follows that."""
+def _tool(operation, row, name, effects, says, rules):
+    """One tool of `listed`: `name` runs `operation`, the row's, `says` follows the summary, and the App's sentence (by `name`) follows
+    that. `rules` is the runner's policy, whose `hidden` leaves its arguments out of `required` too."""
     schema = {"type": "object", "properties": McpRunPolicy.listed_schema(operation, row["arguments"]), "additionalProperties": False,
-              "required": McpRunPolicy.listed_required(operation, policy(name in PREVIEW_TOOLS).hidden(operation))}
+              "required": McpRunPolicy.listed_required(operation, rules.hidden(operation))}
     if name in DRY_ONLY:  # `dry_run` is required, and only true is served
         schema["properties"]["dry_run"] = {k: v for k, v in schema["properties"]["dry_run"].items() if k != "default"} | {"const": True}
         schema["required"].append("dry_run")
@@ -211,21 +222,22 @@ def _without_store(envelope):
     return dict(envelope, next=steps)
 
 
-def _served(name):
+def _served(name, make_policy):
     """(the runner, the Operation's name) of the tool `name`: the preview runner and the Operation of a PREVIEWED one's preview tool,
-    else the main runner and `name` as it is, which it refuses when it is no tool of ALLOW."""
+    else the main runner and `name` as it is, which it refuses when it is no tool of ALLOW or one its policy does not serve."""
     for op in PREVIEWED:
         if name == tool_name(op, True):
-            return runner(True), op
-    return runner(), name
+            return runner(True, make_policy), op
+    return runner(False, make_policy), name
 
 
-def result_of(name, given):
+def result_of(name, given, make_policy=McpRunPolicy):
     """(the texts for Claude, the envelope for `structured_content`, is_error) of one call. For an Operation that an App draws the
     texts are the envelope without `data.svg` and the envelope is whole, for the App. For any other the text and the envelope are
     one, capped (`_capped`): no picture over SVG_TEXT_MAX_BYTES leaves the server. Before the text the App's sentence (APP_SAYS) when the envelope carries the picture; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
-    is true on could-not-run. A call with no absolute project is refused with a fix by the policy, before any run."""
-    served, op = _served(name)
+    is true on could-not-run. A call with no absolute project is refused with a fix by the policy, before any run. `make_policy` is the
+    host's (P1687): a `--web` start passes its `web_policy`."""
+    served, op = _served(name, make_policy)
     answer = served.run(op, served.policy.values_for(served.registry.get(op), {} if given is None else given))
     for line in answer.diagnostics:
         print(line, file=sys.stderr)

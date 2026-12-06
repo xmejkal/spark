@@ -4,11 +4,22 @@ stand against a tunnel: the secret path, new on each start, and the bearer token
 is a DNS-rebinding guard, not a tunnel guard."""
 
 import secrets
+import shlex
+from pathlib import Path
+
+from spark.records import store
+
+from spark_mcp import CHECKOUT
+from spark_mcp.policy import NOT_A_PROJECT_SENTENCE, is_project
 
 #: The SDK's own loopback list (mcp/server/lowlevel/server.py), which `allowed_hosts` extends.
 LOOPBACK_PATTERNS = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
 #: The SDK's loopback origins. A tunnel host adds none: claude.ai sends no Origin (the spike P1449).
 LOOPBACK_ORIGINS = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
+#: A `--web` start with no `--project` (P1687).
+NO_WEB_PROJECT = "--web needs --project: the folder of a built project, the one that holds requirements.json"
+#: A `--web` start on a folder that is not on the store's list of projects (decision 15): the line that lists it.
+NOT_LISTED = "--web: the --project folder is not on the store's list of projects; list it with: %s"
 
 
 class HttpTransportSettings:
@@ -37,9 +48,46 @@ class HttpTransportSettings:
     def allowed_origins(self):
         return list(LOOPBACK_ORIGINS)
 
+    def _netloc(self):
+        """`host:port`, with an IPv6 host in brackets."""
+        return "%s:%d" % ("[%s]" % self.host if ":" in self.host else self.host, self.port)
+
     def local_url(self):
-        host = "[%s]" % self.host if ":" in self.host else self.host
-        return "http://%s:%d%s" % (host, self.port, self.path)
+        return "http://%s%s" % (self._netloc(), self.path)
 
     def connector_url(self, host):
         return "https://%s%s" % (host, self.path)
+
+    def web_hosts(self):
+        """The Host values that a `--web` start lets in (P1687): the loopback names on its own port only."""
+        return ["%s:%d" % (name, self.port) for name in ("127.0.0.1", "localhost", "[::1]")]
+
+    def web_origins(self):
+        """The Origins that a `--web` start lets in: its own page's, so a page on another loopback port is another site."""
+        return ["http://" + host for host in self.web_hosts()]
+
+    def web_url(self, token):
+        """The address a `--web` start opens: the token in the fragment, which a browser sends to no server, log or Referer."""
+        return "http://%s/#%s" % (self._netloc(), token)
+
+
+class WebProject:
+    """The one project of a `--web` start (P1687): `folder`, resolved once (None with no `--project`), and `refusal()`, the one sentence
+    that stops the start, or None. The project holds requirements.json (`is_project`, the policy's own check) and is on the store's list
+    of projects (decision 15), else the refusal names the `init_project.py` line that lists it."""
+
+    def __init__(self, given):
+        self.folder = None if given is None else Path(given).expanduser().resolve()
+
+    def refusal(self):
+        if self.folder is None:
+            return NO_WEB_PROJECT
+        if not is_project(self.folder):
+            return NOT_A_PROJECT_SENTENCE % "--web"
+        try:
+            listed = store.find_listed_name(self.folder)
+        except store.StoreError as broken:
+            return "--web: %s" % broken
+        if listed is None:
+            return NOT_LISTED % shlex.join([str(CHECKOUT / "scripts" / "init_project.py"), "--project", str(self.folder)])
+        return None

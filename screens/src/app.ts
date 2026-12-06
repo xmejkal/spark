@@ -7,7 +7,7 @@
 import { HostContextSink } from "./context_sink";
 import { AppDrawer, connectApp } from "./app_draw";
 import type { HistoryLine } from "./app_draw";
-import { McpAppBridge } from "./mcp_app_bridge";
+import { chooseBridge } from "./host_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { SceneRevalidator } from "./revalidator";
 import { open, refuse } from "./screen";
@@ -21,7 +21,8 @@ function historyLine(doc: Document): HistoryLine | null {
   return line && words && undo && redo && undoWhy && redoWhy ? { line, words, undo, redo, undoWhy, redoWhy } : null;
 }
 
-const bridge = new McpAppBridge(window);
+// The host (P1687): Claude Desktop's frame, or a browser's page of `python -m spark_mcp --web`. Only a host with Claude has `sendMessage`, so Tell Claude shows only there.
+const bridge = chooseBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 let sized = false;
 const sink = new HostContextSink(bridge);
@@ -33,7 +34,7 @@ const runner = new McpHostRunner(bridge, APP_RUNS); // reads the bridge's capabi
 const revalidator = new SceneRevalidator(runner, (envelope) => drawer.draw({ structuredContent: envelope }, true), (words) => drawer.refusal(words));
 const drawer = new AppDrawer({
   doc: document,
-  host: { sink, send: (text) => bridge.sendMessage(text), runner },
+  host: { sink, send: bridge.sendMessage?.bind(bridge), runner },
   revalidator,
   open,
   refuse,

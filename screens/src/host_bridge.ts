@@ -1,0 +1,21 @@
+// The seam under the App (P1687): one HostBridge per host, the union of what the screens ask of a host (ToolBridge for the runner,
+// AppBridge for the drawer, ContextBridge for the pick's context), with connect and reportSize. McpAppBridge is Claude Desktop's
+// (postMessage), WebBridge a browser's (`python -m spark_mcp --web`, fetch). A port to another host is one more bridge here.
+import type { AppBridge } from "./app_draw";
+import type { ContextBridge } from "./context_sink";
+import { McpAppBridge, type SizedDocument, type Win } from "./mcp_app_bridge";
+import type { ToolBridge } from "./operation_runner";
+import { WebBridge, type WebWin } from "./web_bridge";
+
+export interface HostBridge extends ToolBridge, AppBridge, ContextBridge {
+  connect(): Promise<unknown>;
+  reportSize(doc: SizedDocument, width: () => number): void;
+  // Tell Claude (ui/message): only a host with Claude has it (McpAppBridge); a page with none hides the button.
+  sendMessage?(text: string): Promise<boolean>;
+  onError: (error: Error) => void;
+}
+
+// The one place that knows the hosts: a top-level window is a browser's page, a frame is an MCP App's.
+export function chooseBridge(win: Win & WebWin): HostBridge {
+  return (win.parent as unknown) === win ? new WebBridge(win) : new McpAppBridge(win);
+}

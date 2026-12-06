@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qwxRvb15lGXOSBoInBq4IZh1/tfKCKBCBHx4S0OD/bg='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-MEX/l0aPnHAxYcpUCWz7rObuXma+5tvylz35Nq6CJ04='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -779,6 +779,79 @@ class McpAppBridge {
     else
       this.send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "method not found" } });
   }
+}
+
+// src/web_bridge.ts
+var TOKEN_KEY = "spark-token";
+var ACCEPT = "application/json, text/event-stream";
+
+class WebBridge {
+  win;
+  token = null;
+  nextId = 1;
+  handler = () => {};
+  inputHandler = () => {};
+  onError = () => {};
+  constructor(win) {
+    this.win = win;
+  }
+  onToolResult(handler) {
+    this.handler = handler;
+  }
+  onToolInput(handler) {
+    this.inputHandler = handler;
+  }
+  async connect() {
+    const fromAddress = this.win.location.hash.replace(/^#/, "");
+    if (fromAddress !== "") {
+      this.win.sessionStorage.setItem(TOKEN_KEY, fromAddress);
+      this.win.history.replaceState(null, "", this.win.location.pathname + this.win.location.search);
+    }
+    this.token = this.win.sessionStorage.getItem(TOKEN_KEY);
+    if (!this.token)
+      throw new Error("no token: open the address that python -m spark_mcp --web printed");
+    const surface = new URLSearchParams(this.win.location.search).get("surface");
+    const args = surface ? { project: "", surface } : { project: "" };
+    this.inputHandler(args);
+    const call = await this.callTool("show-layout", args);
+    if (!call.answered)
+      throw new Error(call.refusal);
+    this.handler(call.result);
+    return {};
+  }
+  hostCan(name) {
+    return name === "serverTools" && this.token !== null;
+  }
+  async callTool(name, args) {
+    if (this.token === null)
+      return { answered: false, refusal: "not connected" };
+    try {
+      const answer = await this.win.fetch("/mcp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: ACCEPT, Authorization: "Bearer " + this.token },
+        body: JSON.stringify({ jsonrpc: "2.0", id: this.nextId++, method: "tools/call", params: { name, arguments: args } })
+      });
+      if (!answer.ok)
+        throw new Error("tools/call " + name + ": HTTP " + answer.status);
+      const frame = await answer.json();
+      if (!frame || frame.error || !frame.result)
+        throw new Error("tools/call " + name + ": " + (frame?.error?.message ?? "no result"));
+      return { answered: true, result: frame.result };
+    } catch (e) {
+      const error = e instanceof Error ? e : new Error(String(e));
+      this.onError(error);
+      return { answered: false, refusal: error.message };
+    }
+  }
+  updateContext(_text) {
+    return Promise.resolve(false);
+  }
+  reportSize() {}
+}
+
+// src/host_bridge.ts
+function chooseBridge(win) {
+  return win.parent === win ? new WebBridge(win) : new McpAppBridge(win);
 }
 
 // src/operation_runner.ts
@@ -2659,7 +2732,7 @@ function historyLine(doc) {
   const [line, words, undo, redo, undoWhy, redoWhy] = [get("history"), get("history-words"), get("undo"), get("redo"), get("undo-why"), get("redo-why")];
   return line && words && undo && redo && undoWhy && redoWhy ? { line, words, undo, redo, undoWhy, redoWhy } : null;
 }
-var bridge = new McpAppBridge(window);
+var bridge = chooseBridge(window);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 var sized = false;
 var sink = new HostContextSink(bridge);
@@ -2668,7 +2741,7 @@ var runner = new McpHostRunner(bridge, APP_RUNS);
 var revalidator = new SceneRevalidator(runner, (envelope) => drawer.draw({ structuredContent: envelope }, true), (words) => drawer.refusal(words));
 var drawer = new AppDrawer({
   doc: document,
-  host: { sink, send: (text) => bridge.sendMessage(text), runner },
+  host: { sink, send: bridge.sendMessage?.bind(bridge), runner },
   revalidator,
   open,
   refuse,

@@ -33,7 +33,7 @@ The scripts in `scripts/` are the CLIs. A thin one only parses arguments and pri
 each area moves onto the core ([#94](https://github.com/xmejkal/spark/issues/94)). The code is in areas, here in
 the journey's order. `scripts/spark/core` holds the contract that every area and frontend shares. An Operation is
 one job that a frontend runs through the core. The CLI is the frontend of every Operation, and the MCP server
-(`servers/mcp`, [P1302](https://github.com/xmejkal/spark/issues/1872)) is the second, for one screen. `scripts/spark/records`
+(`servers/mcp`, [P1302](https://github.com/xmejkal/spark/issues/1872)) is the second, for one screen, which `python -m spark_mcp --web` also serves to a browser ([P1687](https://github.com/xmejkal/spark/issues/2409)). `scripts/spark/records`
 holds the JSON records and the person's store. `scripts/spark/idea` holds a project's needs.
 `scripts/spark/sourcing` holds what the person owns and what spark knows of each part. `scripts/spark/design` holds
 the design and the pin of each signal. `scripts/spark/build` holds the run from a requirements file to a board that
