@@ -1,6 +1,6 @@
 # servers/mcp: spark's MCP server and its App (P1302)
 
-A thin second frontend over the core. It serves its tools over stdio (Claude Desktop, Claude Code), with `--http` over Streamable HTTP (claude.ai through a tunnel, P1451), and with `--web` to a browser on one project ([below](#the-board-in-a-browser-p1687), P1687). It serves twenty-two tools, `show-layout`, `edit-layout`, `edit-layout-preview`, `add-surface`, `make-picture`, `undo-layout-edit`, `redo-layout-edit`, `show-flow`, `needs`, `match`, `offer`, `tally`, `requirements`, `pick`, `needs-set`, `build-board`, `check-firmware`, `run-scenario`, `init-project`, `flash-image`, `look` and `deploy` (P1534: a chat reaches a project's needs, its build and its firmware checks; `run-scenario` only as its dry run; P1661: a project's setup, its flash image and the board, whose erase needs the person's own yes), and one resource, `ui://spark/viewer.html`.
+A thin second frontend over the core. It serves its tools over stdio (Claude Desktop, Claude Code), with `--http` over Streamable HTTP (claude.ai through a tunnel, P1451), and with `--web` to a browser on one project ([below](#the-board-in-a-browser-p1687), P1687). It serves twenty-five tools, `show-layout`, `edit-layout`, `edit-layout-preview`, `add-surface`, `make-picture`, `undo-layout-edit`, `redo-layout-edit`, `show-flow`, `needs`, `match`, `offer`, `tally`, `requirements`, `requirements-preview`, `pick`, `pick-preview`, `needs-set`, `needs-set-preview`, `build-board`, `check-firmware`, `run-scenario`, `init-project`, `flash-image`, `look` and `deploy` (P1534: a chat reaches a project's needs, its build and its firmware checks; `run-scenario` only as its dry run; P1661: a project's setup, its flash image and the board, whose erase needs the person's own yes; P1688: the dry runs of `requirements`, `pick` and `needs-set` as reads), and one resource, `ui://spark/viewer.html`.
 Claude Desktop shows the resource as an App: the surface's picture (the breadboard sheet, or a perfboard's two faces, side by side or one alone), with Back and Next from step 1 (a move opens on its last step, P1504) and a light veil on a breadboard's steps after the first that leaves open the holes and parts the step puts in (P1549), and a pick of a part (a click or Tab, P1483: a ring, a readout of the part under the pointer or the picked one, Tell Claude and Copy). `edit-layout-preview` (the move shown before it is kept, P1491) shows the same App, which draws the plan as the move would leave it (P1575 #2238); `edit-layout` (a kept move, P1504) shows it too, opened on the finished board with the move marked, and `add-surface` and `make-picture` have no App. On a preview that is not kept, when the host can run a server tool, the App also shows one toggle, "Show the kept board" (P1592 #2265): a press runs `show-layout` with the `project` of the tool input and the move's own `surface` and shows the kept board with no marks, a press back shows the moved board again with no run, and each press tells Claude one line (the shell's `data-told-kept` or `data-told-move`, kept with the pick's line). The CLI has both views: `layout.py show --svg` (kept) and `layout.py edit --dry-run --svg` (moved). They are off until you add its entry to Claude Desktop's config. A wider server edits `ALLOW` in `spark_mcp/calls.py` (and `APP_FOR` for an Operation an App draws). The rules of every call (an absolute `project`, whose leading `~` the server expands, and `svg` set for an App's operation) are `McpRunPolicy` in `spark_mcp/policy.py`.
 
 ```mermaid
@@ -56,7 +56,7 @@ server another store than the default. The venv stays in the default store whate
 | `SPARK_HOME` of the server | spark's default store | the entry's `env` |
 | the project | none: each call names its project argument (`project`; `requirements` and `keep` of `build-board`; the first item of `project_and_picks` of `pick` and of `project_and_items` of `needs-set`). Every path of a call (`Operation.path_arguments`: `project`, `keep`, `requirements`, `replies`, `answers`, `circuit`, `files`, `output`, `micropython`; a board's `port` is a device name, no path) is an absolute path or one that starts with `~` (the form that spark's answers show); a call with none, or a relative one (`.` too), is refused, and the server's working folder is never read. When the checkout this server runs from holds a folder of the relative name that holds `requirements.json`, the refusal of `project` names its path. A flash image (`firmware`) is relative to the simulation project, and a `scenario` of `run-scenario` is relative to the project (it must resolve inside it), as the CLI says: neither is a path of this rule. `micropython` is a path. An Operation that writes inside its project declares where (`Operation.inside_project`, P1661): `scenario` anywhere in the project, `files` anywhere in it and `output` only as a `sim/*.bin` of it, each resolved with its links followed (`resolves_inside` in the core), and such a call's project must hold `requirements.json` | each call |
 | the served tools, `show-layout`, `edit-layout`, `edit-layout-preview`, `add-surface`, `make-picture`, `undo-layout-edit`, `redo-layout-edit`, `show-flow`, `needs`, `match`, `offer`, `tally`, `requirements`, `pick`, `needs-set`, `build-board`, `check-firmware`, `run-scenario`, `init-project`, `flash-image`, `look` and `deploy` | `ALLOW` in `calls.py` | code |
-| the Operations whose dry run is a tool of its own, `<op>-preview` (today `edit-layout`) | `PREVIEWED` in `calls.py` | code |
+| the Operations whose dry run is a tool of its own, `<op>-preview` (today `edit-layout`, `needs-set`, `pick` and `requirements`) | `PREVIEWED` in `calls.py` | code |
 | the transport | stdio; Streamable HTTP with `--http`; a browser's page with `--web` | the command |
 | the project of `--web` | none: `--web` refuses to start without `--project`, on a folder with no `requirements.json`, or on one that is not on the store's list of projects (its refusal names the `init_project.py --project` line that lists it) | the command (`--project`) |
 | the token of `--web` | a new one on each start (`secrets.token_urlsafe(32)`), in the address's fragment; never the Keychain's or `SPARK_MCP_TOKEN` | code |
@@ -87,9 +87,20 @@ Whether claude.ai shows the viewer, and whether it asks before `edit-layout`, is
 
 ## The board in a browser (P1687)
 
-`python -m spark_mcp --web --project <a built project>` serves the viewer and editor to Chrome: the steps, the pick, the drag, Keep,
-Undo and Redo, as the App in Claude Desktop has them. It is the same server, the same bundle (`screens/app/viewer.html`) and the same
-calls; the page speaks MCP `tools/call` with one `fetch` per call (`screens/src/web_bridge.ts`).
+`python -m spark_mcp --web --project <a built project>` serves spark's journey to Chrome (P1688): the page opens on `show-flow`, where
+the project stands, and every served tool but `deploy` has a screen there. With `?surface=` it opens the board's viewer and editor
+instead: the steps, the pick, the drag, Keep, Undo and Redo, as the App in Claude Desktop has them. It is the same server, the same
+bundle (`screens/app/viewer.html`) and the same calls; the page speaks MCP `tools/list` and `tools/call` with one `fetch` per call
+(`screens/src/web_bridge.ts`).
+
+```mermaid
+flowchart LR
+    page["the page (ToolScreen)"] -- "tools/list" --> S["spark_mcp --web"]
+    page -- "a read: tools/call" --> S
+    page -- "a previewed write: <op>-preview, then Keep: <op>" --> S
+    page -- "any other write: the yes card, then Yes: <op>" --> S
+    S -- "WebRunPolicy fills the project" --> core["CatalogueRunner"]
+```
 
 ```
 SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --web --project <a built project>
@@ -99,13 +110,21 @@ The start line prints `http://127.0.0.1:3917/#<token>` and opens it in the defau
 `webbrowser` reads it). Add `?surface=perfboard` before the `#` for a project's perfboard. Ctrl-C stops the server, and the token
 dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1.
 
-- **One project per start.** The page sends `project: ""`, and the server fills in its own (`WebRunPolicy` in `policy.py`): the page
-  holds no path, and the tool list names no `project`. A call that names any other folder (after `Path.resolve`) is refused, and so
-  is any other path of a call that lies outside the project. `McpRunPolicy`'s own rules run first, so every guard of the
+- **One project per start.** The page names no project, and the server fills in its own (`WebRunPolicy` in `policy.py`): the page
+  holds no path, and the tool list names no project place. A single place gets its value when it is empty or missing (`project` and
+  `keep` the project, `build-board`'s `requirements` its `requirements.json`); a list's first item gets the project before the page's
+  items (`project_and_picks` of `pick`, `project_and_items` of `needs-set`, which stay required and list the rest). A place that is
+  not exactly that value after `Path.resolve`, a subfolder too, is refused, and so is any other path of a call that lies outside the
+  project. `McpRunPolicy`'s own rules run first, so every guard of the
   base holds in the browser too (decision 15). The folder must be on the store's list of projects, or the start refuses with the
   `init_project.py --project` line that lists it.
-- **Only the App's tools:** `show-layout`, `edit-layout`, `edit-layout-preview`, `undo-layout-edit` and `redo-layout-edit` (`WEB_SERVED`
-  in `calls.py`: `APP_FOR` and `APP_WRITES`). Any other tool answers `not_served`. A later slice widens the list one tool at a time.
+- **Every tool but `deploy`** (`WEB_SERVED` in `calls.py`: `ALLOW` without `WEB_LEAVES`). `deploy` answers `not_served` until its own
+  screen (P1692, slice 6): its yes stays in the person's terminal.
+- **One generic screen per tool** (`screens/src/tool_screen.ts`), drawn from the tool list alone: the form from its `inputSchema` (each
+  label the argument's own help), the answer's status, findings, `data` and `next` steps (a step the server lists is a button that opens
+  its screen; any other is its line to copy). A read (`readOnlyHint`) runs. A write whose `<op>-preview` is listed runs the preview,
+  and Keep runs the write with the same values. Any other write shows a yes card, the tool's own description and the values, and runs
+  on Yes. A tool an App draws (`show-layout`) draws the board under the journey.
 - **A token per start, in the fragment.** A fragment reaches no server, log or Referer. The page keeps the token in `sessionStorage`
   (a reload keeps it, a closed tab loses it) and clears the address with `history.replaceState`. Every POST to `/mcp` needs
   `Authorization: Bearer <token>`, else a bare 401. Only `GET /` passes with none: the bundle holds no data, no path and no token.
@@ -121,8 +140,10 @@ Two known limits, both on this Mac and for its own user only, and both end when 
 - With `BROWSER` set, the browser's command gets the address as an argument, so `ps` shows the token to the same user while
   that command runs.
 
-The person's press on Keep, Undo or Redo is the yes for a write from the page (the PO's rule of 2026-12-03 for the App, and spark-main's
-decision 1 on P1686 for `--web`). A call runs at a time, as on `--http`. Not checked by a test: the page in a real Chrome (the PR's
+The person's press on Keep, Undo or Redo, Keep on a shown preview or Yes on the yes card is the yes for a write from the page (the
+PO's rule of 2026-12-03 for the App, and spark-main's decision 1 on P1686 for `--web`). Keep on the previews of `needs-set`, `pick` and
+`requirements` checks no fingerprint: a record that changes between the preview and Keep is still written (accepted for P1688,
+decision 3). One call blocks the server, so a build holds the page until it answers. A call runs at a time, as on `--http`. Not checked by a test: the page in a real Chrome (the PR's
 look), and that the App in Claude Desktop still draws after the bundle's new `connect-src 'self'` and `chooseBridge` (a person's look).
 
 ## What a call sends
