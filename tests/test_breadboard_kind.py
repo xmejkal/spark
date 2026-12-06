@@ -22,8 +22,8 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import drawing, drawing_match, planned_layout, wiring_steps  # noqa: E402
-from spark.breadboard.breadboard_kind import BreadboardSurfaceKind, no_way_sentence  # noqa: E402
+from spark.breadboard import drawing, drawing_match, planned_layout, wire_routing, wiring_steps  # noqa: E402
+from spark.breadboard.breadboard_kind import BreadboardSurfaceKind, NoWayJumpers, no_way_sentence  # noqa: E402
 from spark.breadboard.breadboard_codes import JOIN_NO_WAY  # noqa: E402
 from spark.breadboard.breadboard_json_scene import BreadboardJsonScene  # noqa: E402
 from spark.core import outcomes  # noqa: E402
@@ -262,6 +262,16 @@ class TheJoinWithNoWayTest(unittest.TestCase):
         self.assertTrue(any("LedRed5mm" in one.sentence for one in found), [one.sentence for one in found])
         self.assertTrue(all(" to " in one.subject and "step" in one.sentence for one in found))
         self.assertEqual(len(found), len({one.subject for one in found}))
+
+    def test_a_jumper_drawn_dashed_for_its_bends_is_no_problem_and_one_with_no_way_over_no_body_names_no_part(self):
+        from types import SimpleNamespace as Fake
+        hole = Fake(x=0, y=0)
+        def jumper(step, fallback):
+            return Fake(jumper=Fake(step=step, ends=("a", "b"), holes=(hole,)), path=Fake(fallback=fallback))
+        scene = Fake(layout=Fake(geometry=Fake(surface=Fake(pitch=9.6))), parts=[], jumpers=[jumper(1, wire_routing.BENDS), jumper(2, wire_routing.NO_WAY)])
+        found = NoWayJumpers(scene).findings()
+        self.assertEqual([(one.code, one.subject) for one in found], [(JOIN_NO_WAY, "a to b")])
+        self.assertEqual(found[0].sentence, no_way_sentence(2, []))
 
     def test_a_wire_with_no_way_and_no_part_over_its_holes_says_so_without_naming_a_part(self):
         said = no_way_sentence(4, [])
