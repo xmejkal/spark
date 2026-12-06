@@ -5,6 +5,7 @@ the answer masked there; this module maps names, maps the envelope to what MCP s
 Everything printed goes to stderr: stdout carries protocol frames only.
 """
 
+import shlex
 import sys
 from pathlib import Path
 
@@ -15,16 +16,21 @@ from spark.core.events import TerminalReporter
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy
+from spark_mcp.policy import DRY_ONLY_SAYS, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy
 from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
 #: gets APP_FOR and APP_SAYS.
 ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit",
-         "show-flow", "needs", "match", "offer", "tally", "requirements", "pick", "needs-set", "build-board")
+         "show-flow", "needs", "match", "offer", "tally", "requirements", "pick", "needs-set", "build-board", "check-firmware", "run-scenario")
 #: The Operations whose dry run the server lists as a second tool, `<op>-preview` (P1491): a read, so its hints say so and the
 #: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A second one is added here.
 PREVIEWED = ("edit-layout",)
+#: The Operations served only as their dry run (P1534), each with the line a person runs for the paid one (the script's whole path): the
+#: policy refuses any call whose `dry_run` is not true, and the tool lists the hints of the dry run, and `dry_run` as required and `const` true.
+DRY_ONLY = {"run-scenario": shlex.join([str(CHECKOUT / "scripts" / "run_scenario.py"), "SCENARIO", "--project", "PROJECT"])}
+#: The values of the dry run of a DRY_ONLY Operation, which its tool's hints are read from.
+DRY_RUN_PRESET = {"dry_run": True}
 #: The writes that the viewer App runs with no ask (P1577 #2240): the person's press on Keep on a shown preview is the yes, so their
 #: `_meta.ui.visibility` is ["model", "app"]. Every other write stays ["model"]. `APP_RUNS` in screens/src/app.ts is the App's own list
 #: of what it may run, and a test keeps the two in step. The History line (P1629) runs undo-layout-edit and redo-layout-edit.
@@ -88,7 +94,7 @@ def policy(preview=False):
     tool's name, kept by the Operation's) and on every PREVIEWED one, and the checkout for the fix of a relative path. A preview
     policy also presets `dry_run`."""
     ops = PREVIEWED if preview else tuple(op for op in ALLOW if op in APP_FOR)
-    return McpRunPolicy(_privacy_of, ops, CHECKOUT, PREVIEW_PRESET if preview else None)
+    return McpRunPolicy(_privacy_of, ops, CHECKOUT, PREVIEW_PRESET if preview else None, DRY_ONLY)
 
 
 def runner(preview=False):
@@ -108,7 +114,9 @@ def listed():
     tools = []
     for row in served.describe()["operations"]:
         op = row["op"]
-        tools.append(_tool(served.registry[op], row, op, served.registry[op].effects, ""))
+        dry = op in DRY_ONLY
+        tools.append(_tool(served.registry[op], row, op, served.registry[op]().effects_of(DRY_RUN_PRESET) if dry else served.registry[op].effects,
+                           " " + DRY_ONLY_SAYS if dry else ""))
         if op in previewed:
             tools.append(_tool(previews.registry[op], previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET), " " + PREVIEW_SAYS % op))
     return tools
@@ -117,7 +125,10 @@ def listed():
 def _tool(operation, row, name, effects, says):
     """One tool of `listed`: `name` runs `operation`, the row's, `says` follows the summary, and the App's sentence (by `name`) follows that."""
     schema = {"type": "object", "properties": McpRunPolicy.listed_schema(operation, row["arguments"]), "additionalProperties": False,
-              "required": McpRunPolicy.required_of(operation)}
+              "required": McpRunPolicy.listed_required(operation, policy(name in PREVIEW_TOOLS).hidden(operation))}
+    if name in DRY_ONLY:  # `dry_run` is required, and only true is served
+        schema["properties"]["dry_run"] = {k: v for k, v in schema["properties"]["dry_run"].items() if k != "default"} | {"const": True}
+        schema["required"].append("dry_run")
     tool = {"name": name, "description": row["summary"] + says + (" " + APP_SAYS[name] if name in APP_SAYS else ""),
             "inputSchema": schema, "annotations": hints_of(effects)}
     ui = {}

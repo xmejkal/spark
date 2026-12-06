@@ -231,6 +231,14 @@ class TheIsolatedChildTest(unittest.TestCase):
         self.assertEqual(command, [sys.executable, "-I", "-B", "child.py", "a", "1"])
         self.assertEqual((options["cwd"], options["timeout"], options["stdin"]), ("/somewhere", 3, subprocess.DEVNULL))
 
+    def test_the_child_gets_no_token_secret_or_key_of_this_process_P1534(self):
+        seen = []
+        environ = {"WOKWI_CLI_TOKEN": "t", "MY_API_KEY": "k", "SOME_Secret": "s", "DB_PASSWORD": "p", "GH_PASSWD": "w", "AWS_CREDENTIALS": "c",
+                   "MY_PRIVATE_KEY": "p", "PATH": "/bin"}
+        IsolatedPython(lambda command, **options: seen.append(options["env"]) or subprocess.CompletedProcess(command, 0, "", ""),
+                       environ).call("c.py", [], Path("."), 1)
+        self.assertEqual(seen[0], {"PATH": "/bin"})
+
     def test_a_child_past_its_time_is_timed_out_with_no_output(self):
         def too_slow(command, **options):
             raise subprocess.TimeoutExpired(command, options["timeout"])

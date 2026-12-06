@@ -38,6 +38,10 @@ NAMED_FIX = ("call again with `project` %s, the folder of that name in the check
 HERE_WORDS = " (default: here)"
 #: What only this server adds to `project`'s description: it expands `~`, which the CLI's help does not say.
 TILDE_WORDS = " (an absolute path, or one that starts with ~)"
+#: What this server says once of an Operation it serves only as its dry run: a paid run is the person's own decision (money).
+DRY_ONLY_SAYS = "Only the dry run is served here (`dry_run` true): the free checks, which spend no Wokwi minute; a paid run is the person's own decision."
+DRY_ONLY_SENTENCE = "%s: " + DRY_ONLY_SAYS[0].lower() + DRY_ONLY_SAYS[1:]
+DRY_ONLY_FIX = "call again with `dry_run` true, or the person runs the paid one in their own terminal: %s"
 
 
 class McpRunPolicy(RunPolicy):
@@ -45,8 +49,9 @@ class McpRunPolicy(RunPolicy):
     in `app_ops` (by `operation.name`) get `svg` true from the server (`values_for`), and `hidden` keeps `svg` out of every
     listed schema. `preset` is the base's: a preview runner's `dry_run`, which `hidden` also leaves out."""
 
-    def __init__(self, privacy_for=None, app_ops=(), checkout=None, preset=None):
+    def __init__(self, privacy_for=None, app_ops=(), checkout=None, preset=None, dry_only=None):
         super().__init__(preset=preset, privacy_for=privacy_for)
+        self.dry_only = {} if dry_only is None else dry_only  # Operation name -> the line a person runs for its paid run
         self.app_ops = tuple(app_ops)
         self.checkout = None if checkout is None else Path(checkout)
 
@@ -70,6 +75,14 @@ class McpRunPolicy(RunPolicy):
         taken = {dest for dest, _ in operation.path_arguments()}
         return [dest for dest in REQUIRED_PATHS if dest in taken]
 
+    @classmethod
+    def listed_required(cls, operation, hidden=()):
+        """The `required` of a listed schema (P1534): `required_of`, then each Argument that the Operation marks `required` and is not
+        in `hidden`, in the Operation's order: the one source of what a call must give."""
+        held = cls.required_of(operation)
+        return held + [argument.dest for argument in operation.arguments
+                       if argument.required and argument.dest not in held and argument.dest not in hidden]
+
     def _refusal(self, operation, dest, value):
         """The could-not-run Finding of a path `dest` that is missing or not absolute: the project's own words for `project`."""
         if dest == REQUIRED_PATHS[0]:
@@ -84,6 +97,9 @@ class McpRunPolicy(RunPolicy):
         for (dest, _), value in found.items():
             if not os.path.isabs(value):
                 return self._refusal(operation, dest, value)
+        if operation.name in self.dry_only and given.get("dry_run") is not True:  # a missing key is a paid run too
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, DRY_ONLY_SENTENCE % operation.name,
+                              DRY_ONLY_FIX % self.dry_only[operation.name])
         refusal = operation.step_refusal(given)  # the Operation's own words for a call that is not the flow's step (build-board)
         return None if refusal is None else Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, *refusal)
 
@@ -111,11 +127,12 @@ class McpRunPolicy(RunPolicy):
         """The listed `properties` of a row's `arguments`: each project argument of `operation` that the call must give (`required_of`),
         with no default and no `(default: here)`, and the Operation's own `step_help` for it when it has one."""
         listed = dict(arguments)
-        for key in McpRunPolicy.required_of(operation):
-            if key in listed:
-                schema = {name: value for name, value in listed[key].items() if name != "default"}
-                schema["description"] = operation.step_help.get(key, schema.get("description"))
-                if isinstance(schema.get("description"), str):
-                    schema["description"] = schema["description"].replace(HERE_WORDS, "") + TILDE_WORDS
-                listed[key] = schema
+        required = McpRunPolicy.required_of(operation)
+        for key in listed:  # a required path loses its default and takes the tilde words; any argument takes the step's help when it has one
+            schema = {name: value for name, value in listed[key].items() if name != "default" or key not in required}
+            if key in operation.step_help:
+                schema["description"] = operation.step_help[key]
+            if key in required and isinstance(schema.get("description"), str):
+                schema["description"] = schema["description"].replace(HERE_WORDS, "") + TILDE_WORDS
+            listed[key] = schema
         return listed

@@ -2370,7 +2370,7 @@ class TheNextOnlyStepTest(FlowTest):
         self.assertEqual(said["next"], [self.scenario_step(project, "sim/scenarios/%s.scenario.yaml" % name) for name in "ab"])
         parsed = [values_of(RunScenario(), step["argv"])[0] for step in said["next"]]
         self.assertEqual([(values["scenario"], values["project"]) for values in parsed],
-                         [(Path("sim/scenarios/%s.scenario.yaml" % name), project.absolute()) for name in "ab"])
+                         [("sim/scenarios/%s.scenario.yaml" % name, project.absolute()) for name in "ab"])
         self.assertTrue(now_line(project).endswith(" [next: run-scenario, needs you]"), now_line(project))
 
     def test_with_no_scenario_the_step_names_the_placeholder_and_claude_writes_it_first(self):

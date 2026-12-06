@@ -29,6 +29,10 @@ LOG_LINE, FREE_CHECKS = "log: %s", "free_checks"
 #: The why of an ok dry run's next step: the paid run itself.
 PAID_RUN_WHY = "the free checks passed: the paid run spends Wokwi CI minutes, so the person runs it in their own terminal"
 
+#: The refusal of a frontend that serves a scenario of its own project only (`RunScenario.step_refusal`, P1534).
+SCENARIO_SENTENCE = "run-scenario: `scenario` %s is not a file inside the project"
+SCENARIO_FIX = "call again with `scenario` relative to the project, such as sim/scenarios/<name>.scenario.yaml"
+
 #: What `--help` says after the arguments (P481): the contract of a run, moved from run_scenario.py's docstring.
 DETAILS = """The ready contract: the firmware prints `ready` once its setup is done, and nothing else containing that word before.
 This adds a wait for the first serial text containing `ready` before the scenario's first step, because a step sent
@@ -93,7 +97,7 @@ class RunScenario(Operation):
     name = "run-scenario"
     summary = "Run one scenario in Wokwi. A run spends Wokwi CI minutes."
     details = DETAILS
-    arguments = (Argument(("scenario",), "scenario", Path, "the scenario file, relative to the project: sim/scenarios/<name>.scenario.yaml",
+    arguments = (Argument(("scenario",), "scenario", str, "the scenario file, relative to the project: sim/scenarios/<name>.scenario.yaml",
                           required=True),
                  COMMON_ARGUMENTS["project"]._replace(help="the project folder with sim/ and firmware/ (default: here)"),
                  Argument(("--timeout-ms",), "timeout_ms", int, "simulated time the run may take", DEFAULT_TIMEOUT_MS),
@@ -103,6 +107,23 @@ class RunScenario(Operation):
     effects = (READS, RUNS, WRITES)
     data_keys = ("project", "scenario", "log", "ran")
     text_renderer = RunReport
+
+    def step_refusal(self, values):
+        """`(sentence, fix)` for a call whose scenario does not resolve inside the project, or None (P1534)."""
+        scenario, project = values.get("scenario"), values.get("project")
+        if isinstance(scenario, str) and project and not self.is_inside(project, scenario):
+            return SCENARIO_SENTENCE % scenario, SCENARIO_FIX
+        return None
+
+    @staticmethod
+    def is_inside(project, scenario):
+        """Whether `scenario`, a path relative to `project` or an absolute one, resolves to a place inside `project` (a leading `~` never
+        does; a value that cannot resolve, as one with a NUL, is not inside)."""
+        try:
+            root = Path(project).resolve()
+            return not scenario.startswith("~") and (root / scenario).resolve().is_relative_to(root)
+        except (ValueError, OSError):
+            return False
 
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects
