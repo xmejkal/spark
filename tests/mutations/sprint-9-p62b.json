@@ -26,7 +26,7 @@
  {
   "file": "scripts/spark/sourcing/find_kept.py",
   "name": "finding nothing says nothing",
-  "find": "found or [\"nothing kept matches %s — fetch it, or --keep a file you have%s\" % (\n            \" \".join(words), \"\" if project else \", or name the project with --project\")])",
+  "find": "found or [flat_line(\n            \"nothing kept matches %s — fetch it, or --keep a file you have%s\", \" \".join(words), \"\" if project else \", or name the project with --project\")])",
   "replace": "found or [])"
  },
  {

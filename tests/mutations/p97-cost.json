@@ -64,7 +64,7 @@
  {"file": "scripts/spark/sourcing/run_cost.py", "name": "a transcript that names no readable time is a cost of nothing", "find": "            if not any(_moment(entry) for entry in read[session][0]):", "replace": "            if False:"},
  {"file": "scripts/spark/sourcing/run_cost.py", "name": "a step in no session is looked for as session None",
   "find": "        if not session:", "replace": "        if False:"},
- {"file": "scripts/spark/design/tally_cost.py", "name": "a folder not on the list is tallied", "find": "        if name is None:\n            return Answer(unchecked=[_cannot(\"%s is not on your list of projects", "replace": "        if False:\n            return Answer(unchecked=[_cannot(\"%s is not on your list of projects"},
+ {"file": "scripts/spark/design/tally_cost.py", "name": "a folder not on the list is tallied", "find": "        if name is None:\n            return Answer(unchecked=[_cannot(flat_line(\"%s is not on your list of projects", "replace": "        if False:\n            return Answer(unchecked=[_cannot(flat_line(\"%s is not on your list of projects"},
  {"file": "scripts/spark/sourcing/run_cost.py", "name": "a token count that is no number is added",
   "find": "    return value if isinstance(value, int) else 0", "replace": "    return value if value is not None else 0"},
  {"file": "scripts/spark/sourcing/run_cost.py", "name": "a usage that is no object is read", "find": "        usage = message.get(\"usage\") if isinstance(message.get(\"usage\"), dict) else {}", "replace": "        usage = message.get(\"usage\") or {}"},
