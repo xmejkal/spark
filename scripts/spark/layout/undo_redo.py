@@ -88,8 +88,8 @@ class HistoryStepService:
             kind = kind_for_module.kind_with(self.kind_for(ref.kind), chosen, surface)
             read = kind.read(project, ref)
             fingerprint = SceneFingerprint.of(project, kind, ref, view, chosen)  # after the read, as edit-layout: a file changed since is not in what was planned
-            stale = refusal_if_stale(values.get("seen"), fingerprint, self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0], SceneFingerprint.previewed(fingerprint, self.name))
-            if stale:
+            previewed = SceneFingerprint.previewed(fingerprint, self.name)  # a dry run's: of the board held and this step (P1662)
+            if stale := refusal_if_stale(values.get("seen"), (fingerprint, previewed), self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0]):
                 return stale  # before the history is looked at: a stale view is told it is stale, not that there is nothing
             moved = getattr(edits.history, self.direction)(surface, edits.state_of(surface))
             if moved is None:
@@ -103,25 +103,30 @@ class HistoryStepService:
         refusal = restored_not_standing(kind, edits, restored, surface, (before, after))
         if refusal is not None:
             return self._refused(refusal, edit, before[1], edits.history.counts(surface))
-        late = refusal_if_stale(values.get("seen"), fingerprint, self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0],
-                                SceneFingerprint.unless_finding(SceneFingerprint.previewed(fingerprint, self.name), kind.findings(after[0])))  # a preview's is taken only over a plan with no finding
-        if late:
+        previewed = SceneFingerprint.unless_finding(previewed, kind.findings(after[0]))  # a preview's is taken only over a plan with no finding
+        if late := refusal_if_stale(values.get("seen"), (fingerprint, previewed), self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0]):
             return late
         if not dry_run:
             save(project, restored)
-        tell = printable(self.tells[not dry_run] % (surface, EditHistory.words_of(row["label"])))
-        ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if view.svg else ({}, {})
-        changed = changed_between(before[1], after[1], ways)
-        preview = None if dry_run else HistoryStepPreview(edit, self.strip, self.sentence_of(row["label"]), kind.join_noun).of(before[1], after[1], changed, ways, SurfaceFacts(kind.pitch(after[0]), kind.obstacles(after[0]) if view.svg else ()))
-        shown = (SceneFingerprint.unless_finding(SceneFingerprint.previewed(fingerprint, self.name), kind.findings(after[0])) if dry_run  # a write: the kept board's, by the text just saved
+        tell, (changed, preview) = printable(self.tells[not dry_run] % (surface, EditHistory.words_of(row["label"]))), self._marks(kind, (before, after), (edit, row), (view, dry_run))
+        shown = (previewed if dry_run  # a write: the kept board's, by the text just saved
                  else SceneFingerprint.after_write(project, kind, ref, (view, chosen), (restored.text(), kind.findings(after[0]))))
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run,
                 "history": (edits if dry_run else restored).history.counts(surface), "preview": preview, "fingerprint": shown}
         if not dry_run:
             return written_result(project, kind, surface, chosen, (data, tell, self.headlines["written"], words.UNDO_SHOW_WHY))
-        step = NextStep(type(self).name, ["--project", str(whole(project)), "--surface", surface] + kind_for_module.setting_flags(chosen),
-                        self.why, (READS, WRITES), False)
-        return OperationResult(data, [], next=[step], lines=[tell], headline=Headline(self.headlines["stands"], Headline.of_status(OK)))
+        argv = ["--project", str(whole(project)), "--surface", surface] + kind_for_module.setting_flags(chosen)
+        return OperationResult(data, [], next=[NextStep(type(self).name, argv, self.why, (READS, WRITES), False)], lines=[tell],
+                               headline=Headline(self.headlines["stands"], Headline.of_status(OK)))
+
+    def _marks(self, kind, plans, step, shown):
+        """(`changed`, the preview) of the step: the rows that differ between the two plans, and the strip and marks of a written one (None on a dry run)."""
+        (before, after), (edit, row), (view, dry_run) = plans, step, shown
+        ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if view.svg else ({}, {})
+        changed = changed_between(before[1], after[1], ways)
+        facts = SurfaceFacts(kind.pitch(after[0]), kind.obstacles(after[0]) if view.svg else ())
+        preview = None if dry_run else HistoryStepPreview(edit, self.strip, self.sentence_of(row["label"]), kind.join_noun).of(before[1], after[1], changed, ways, facts)
+        return changed, preview
 
     def _refused(self, refusal, edit, scene, history):
         """The answer when the place check refuses the restored layout: its finding, the scene before, nothing written and no fingerprint."""

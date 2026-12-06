@@ -149,11 +149,11 @@ def refused_result(refused):
 CHANGED_HEADLINE = "nothing is kept: the layout changed since the preview you hold"
 
 
-def refusal_if_stale(seen, fingerprint, headline=CHANGED_HEADLINE, fix=None, sentence=None, previewed=None):
+def refusal_if_stale(seen, fingerprint, headline=CHANGED_HEADLINE, fix=None, sentence=None):
     """The one guard of a write that carries `--seen` (edit-layout; P1629's undo and redo reuse it with their own `headline`, `sentence` and `fix`; the code is always scene_changed):
-    None when `seen` is not given or is the `fingerprint` of the inputs now or the `previewed` one (the dry run's of this very step, P1662), else a problems
+    None when `seen` is not given or is the `fingerprint` of the inputs now or, when `fingerprint` is a tuple, one of them (the held board's and the dry run's of this very step, P1662), else a problems
     answer with no data. A `fingerprint` of None (a file cannot be read) cannot prove the inputs the same, so it refuses too."""
-    if seen is None or seen in (fingerprint, previewed):
+    if seen is None or seen in (fingerprint if isinstance(fingerprint, tuple) else (fingerprint,)):
         return None
     return OperationResult(None, [Finding.of(PROBLEMS, None, words.SCENE_CHANGED, sentence or words.SCENE_CHANGED.meaning, fix or words.SCENE_CHANGED.fix)], headline=Headline(headline, Headline.of_status(PROBLEMS), blocker=words.SCENE_CHANGED))
 
@@ -329,8 +329,7 @@ layout.py show."""
             read = kind.read(project, ref)
             fingerprint = SceneFingerprint.of(project, kind, ref, view, chosen)  # after the read: a record changed since is not in what was planned
             previewed = SceneFingerprint.previewed(fingerprint, asked)
-            stale = refusal_if_stale(values.get("seen"), fingerprint, previewed=previewed)
-            if stale:
+            if stale := refusal_if_stale(values.get("seen"), (fingerprint, previewed)):
                 return stale
             before = plan_and_scene(kind, project, read, edits, view)
             if edit["turn"] is None:
@@ -339,22 +338,35 @@ layout.py show."""
             after = plan_and_scene(kind, project, read, proposal, view)
         except SparkError as refused:
             return refused_result(refused)
-        joins = {one.subject for one in edits.joins_of(edit["surface"])}
-        refusal = None if clear else named_refusal(why_not_standing(kind, subject, before, after, joins), edit)
-        if refusal is not None and refusal.code == HOLE_UNKNOWN and not edit["join"]:
-            refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
+        refusal = None if clear else self._refusal(kind, (project, read, edits), (edit, subject), (before, after))
         kept = proposal.with_history(edits.history.kept(edit["surface"], EditHistory.label_of(edit), edits.state_of(edit["surface"]),
                                                         proposal.state_of(edit["surface"])))  # P1485: a write pushes this row, the redo side dropped
-        remaining = kind.findings(after[0])  # a clear asks too: the plan after may hold a finding it did not make (P1662)
-        # one rule for every answer: no fingerprint over a finding of the scene it draws. A refusal draws the plan before; a dry run that stands, the plan after, and its
-        # fingerprint is the preview's (the board held and this edit's values), which is never the held board's, so show-layout --seen cannot hide that board's finding.
-        shown = SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0])) if refusal else SceneFingerprint.unless_finding(previewed, remaining)
-        late = refusal is None and refusal_if_stale(values.get("seen"), fingerprint, previewed=shown)  # a preview's fingerprint is taken only over a plan with no finding
+        shown, remaining, late = self._preview_fingerprint(kind, (before, after), refusal, (fingerprint, previewed), values.get("seen"))
         if late:
             return late
         # a write answers with the fingerprint of the board it kept (asked after the save), which show-layout gives the same
         now = lambda: SceneFingerprint.after_write(project, kind, ref, (view, chosen), (kept.text(), kind.findings(after[0])))  # noqa: E731
-        return self._answer(project, edit, (kept, before, after, (chosen, kind, view.svg, edits.history), (shown, now)), refusal, dry_run, remaining)
+        return self._answer(project, edit, (kept, before, after, (chosen, kind, view.svg, edits.history), (shown, now, remaining)), refusal, dry_run)
+
+    def _refusal(self, kind, planned, edited, plans):
+        """The Finding that says why the edit does not stand, or None: `why_not_standing`, and for an unknown hole a hole that the plan keeps (`_with_hole_that_stands`)."""
+        (project, read, edits), (edit, subject), (before, after) = planned, edited, plans
+        joins = {one.subject for one in edits.joins_of(edit["surface"])}
+        refusal = named_refusal(why_not_standing(kind, subject, before, after, joins), edit)
+        if refusal is not None and refusal.code == HOLE_UNKNOWN and not edit["join"]:
+            refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
+        return refusal
+
+    @staticmethod
+    def _preview_fingerprint(kind, plans, refusal, fingerprints, seen):
+        """(the fingerprint a dry run shows, the findings that the plan after still holds, the stale refusal or None). One rule for every answer: no fingerprint over a
+        finding of the scene it draws. A refusal draws the plan before; a dry run that stands, the plan after (a clear asks too: it may hold a finding it did not make, P1662),
+        and its fingerprint is the preview's (the board held and this edit's values), never the held board's, so show-layout --seen cannot hide that board's finding.
+        A write's `--seen` is the preview's only over a plan with no finding."""
+        (before, after), (fingerprint, previewed) = plans, fingerprints
+        remaining = kind.findings(after[0])
+        shown = SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0])) if refusal else SceneFingerprint.unless_finding(previewed, remaining)
+        return shown, remaining, refusal is None and refusal_if_stale(seen, (fingerprint, shown))
 
     @staticmethod
     def _refuse_a_bad_mix(edit):
@@ -392,10 +404,10 @@ layout.py show."""
                 return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % named, fix)
         return refusal
 
-    def _answer(self, project, edit, planned, refusal, dry_run, remaining=()):
+    def _answer(self, project, edit, planned, refusal, dry_run):
         """The answer of a run. `planned` is the proposal, the two plans, (the settings, the kind, `svg`, whether the picture was asked for, and `held`, the history the file holds now, P1485) and (the fingerprint to show, and a function for the kept board's): only then are the ways of the joins compared, because each
         plan's scene is made once for the picture and the ways share it, while a way on its own costs 4 s more on walk-c6 (P1573)."""
-        proposal, before, after, (chosen, kind, svg, held), (fingerprint, kept_fingerprint) = planned
+        proposal, before, after, (chosen, kind, svg, held), (fingerprint, kept_fingerprint, remaining) = planned
         stands = refusal is None
         if stands and not dry_run:
             save(project, proposal)

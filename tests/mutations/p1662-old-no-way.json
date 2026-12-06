@@ -26,13 +26,13 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1662: a preview fingerprint written by hand keeps a plan that still holds a finding (test_edit_layout, the rebuilt-by-hand test)",
-  "find": "fingerprint, previewed=shown)",
-  "replace": "fingerprint, previewed=previewed)"
+  "find": "(fingerprint, shown))",
+  "replace": "(fingerprint, previewed))"
  },
  {
   "file": "scripts/spark/layout/undo_redo.py",
   "name": "P1662: an undo dry run gates on the plan before again (test_undo_layout_edit, the finding test)",
-  "find": "SceneFingerprint.previewed(fingerprint, self.name), kind.findings(after[0])) if dry_run",
-  "replace": "SceneFingerprint.previewed(fingerprint, self.name), kind.findings(before[0])) if dry_run"
+  "find": "previewed = SceneFingerprint.unless_finding(previewed, kind.findings(after[0]))",
+  "replace": "previewed = SceneFingerprint.unless_finding(previewed, kind.findings(before[0]))"
  }
 ]
