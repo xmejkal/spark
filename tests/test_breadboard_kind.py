@@ -23,7 +23,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import drawing, drawing_match, planned_layout, wiring_steps  # noqa: E402
-from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
+from spark.breadboard.breadboard_kind import BreadboardSurfaceKind, NoWayJumpers  # noqa: E402
+from spark.breadboard.spacing import BodyBox  # noqa: E402
+from spark.breadboard.breadboard_codes import JOIN_NO_WAY, join_no_way_words  # noqa: E402
 from spark.breadboard.breadboard_json_scene import BreadboardJsonScene  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
@@ -236,6 +238,65 @@ class TheFindingsTest(unittest.TestCase):
             shown(self.project)
         self.assertIn(raised.exception.code, ("requirements_unusable", "built_from_other_requirements"))
         self.assertTrue(raised.exception.fix)
+
+
+class TheJoinWithNoWayTest(unittest.TestCase):
+    """P1513: a jumper that finds no way around the parts is a problem of its own, with the parts in its way named."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.kind = BreadboardSurfaceKind()
+        cls.project = copied("button-light-xiao")
+        with in_store():
+            read = cls.kind.read(cls.project, BREADBOARD_REF)
+            cls.fresh = cls.kind.plan(cls.project, read)
+            edits = LayoutEdits({}).with_part("breadboard", "breadboard", PartEdit("LedRed5mm", "A", "12b.j", 0))
+            cls.walled = cls.kind.plan(cls.project, read, edits)
+            cls.epaper_project = copied("epaper")
+            read = cls.kind.read(cls.epaper_project, BREADBOARD_REF)
+            edits = LayoutEdits({}).with_part("breadboard", "breadboard", PartEdit("Epaper2in9BwrMhEtLive", "D/C", "20b.j", 0))
+            cls.epaper = cls.kind.plan(cls.epaper_project, read, edits)
+
+    def no_way(self, plan):
+        return [one for one in self.kind.findings(plan) if one.code == JOIN_NO_WAY]
+
+    def test_a_fresh_plan_has_no_jumper_with_no_way(self):
+        self.assertEqual(self.no_way(self.fresh), [])
+
+    def test_the_led_in_12b_j_leaves_a_jumper_with_no_way_and_the_problem_names_the_step_its_ends_and_the_led(self):
+        found = self.no_way(self.walled)
+        self.assertTrue(found)
+        self.assertEqual([one.severity for one in found], [outcomes.PROBLEMS] * len(found))
+        self.assertTrue(any("LedRed5mm" in one.sentence for one in found), [one.sentence for one in found])
+        self.assertTrue(all(one.sentence.startswith("the jumper of step %s (%s)" % (one.sentence.split()[4], one.subject)) for one in found))
+        self.assertEqual(len(found), len({one.subject for one in found}))
+
+    def test_the_epaper_that_lies_across_the_way_to_the_rail_is_named_though_no_end_is_next_to_it(self):
+        found = [one for one in self.no_way(self.epaper) if "step 10 " in one.sentence]
+        self.assertEqual(len(found), 1)
+        self.assertIn("Epaper2in9BwrMhEtLive", found[0].sentence)
+        self.assertIn("Epaper2in9BwrMhEtLive", found[0].fix)
+
+    def test_the_words_with_a_part_name_it_and_the_words_with_none_say_a_fix_of_their_own_in_plain_words(self):
+        said, fix = join_no_way_words(4, "board D3 to R1 A", ["LedRed5mm", "R1"])
+        self.assertEqual(said, "the jumper of step 4 (board D3 to R1 A) finds no way around the parts and is not drawn, because of LedRed5mm and R1")
+        self.assertIn("LedRed5mm and R1", fix)
+        none_said, none_fix = join_no_way_words(4, "board D3 to R1 A", [])
+        self.assertNotIn("because", none_said)
+        self.assertNotEqual(fix, none_fix)
+        for text in (fix, none_fix):
+            self.assertNotRegex(text, r"wall|body|bodies")
+
+    def test_a_jumper_drawn_dashed_for_its_bends_is_no_problem_and_one_with_no_way_names_the_part_across_its_way(self):
+        from types import SimpleNamespace as Fake
+        def jumper(step, fallback, x):
+            return Fake(jumper=Fake(step=step, ends=("a", "b"), holes=(Fake(x=x, y=0), Fake(x=x + 40, y=0))), path=Fake(fallback=fallback))
+        across, away = BodyBox(10, -3, 20, 3), BodyBox(100, -3, 110, 3)
+        scene = Fake(layout=Fake(geometry=Fake(surface=Fake(pitch=9.6))), jumpers=[jumper(1, "bends", 0), jumper(2, "no_way", 0)],
+                     parts=[Fake(part=Fake(id="Across"), body=across), Fake(part=Fake(id="Away"), body=away)])
+        found = NoWayJumpers(scene).findings()
+        self.assertEqual([(one.code, one.subject) for one in found], [(JOIN_NO_WAY, "a to b")])
+        self.assertEqual(found[0].sentence, join_no_way_words(2, "a to b", ["Across"])[0])
 
 
 class TheRefusedEditsTest(unittest.TestCase):

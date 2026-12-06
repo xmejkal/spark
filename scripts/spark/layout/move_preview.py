@@ -250,7 +250,7 @@ class MovePreview:
         """One entry per changed join: its tag and its way on each side (the step of the join in each scene)."""
         earlier = {join["step"]: join_keys(before).get(key) for key, join in join_keys(after).items()}
         kinds = {join["step"]: join.get("kind") for join in after["joins"] or ()}
-        out = []
+        out, follow = [], followers(self.edit, {"joins": rows})
         for row in rows:
             old = earlier.get(row["step"])
             own = bool(self.edit["join"]) and set(self.edit["join"]) <= set(row["ends"])
@@ -258,6 +258,7 @@ class MovePreview:
             rewired = words.PREVIEW_REWIRED if row["moved"] == "holes" else words.PREVIEW_REROUTED
             if rewired == words.PREVIEW_REWIRED and not ways[1].get(row["step"], True):  # a key with no points; a surface with no ways of its own has no key
                 rewired = words.PREVIEW_NOT_DRAWN
+            own = own or rewired == words.PREVIEW_REWIRED and row not in follow  # the edited part's own joins are the edit's, as the strip counts (P1657)
             out.append({"step": row["step"], "tag": self._tag(own, words.PREVIEW_MOVED, rewired), "kind": kinds.get(row["step"]),
                         "way_before": way_of(ways[0].get(old["step"])) if old else None, "way_after": way_of(ways[1].get(row["step"]))})
         return out

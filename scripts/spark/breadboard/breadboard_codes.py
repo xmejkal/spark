@@ -82,4 +82,22 @@ CODES[RESISTOR_NOT_EDITABLE] = RESISTOR_NOT_EDITABLE.meaning
 JUMPER_HOLES = Code("jumper_holes", "a jumper edit holds one hole, or more than two: a jumper has two holes",
                     "give two holes, one in each of %(groups)s")
 CODES[JUMPER_HOLES] = JUMPER_HOLES.meaning
+#: A jumper whose path the router finds none for (P1513, `wire_routing.NO_WAY`): the sheet does not draw it, so the plan says so
+#: as a problem, and an edit that makes one is refused (P1617). The code's fix is the one for a jumper with no part named.
+JOIN_NO_WAY = Code("join_no_way", "a jumper finds no way around the parts and is not drawn",
+                   "put one of the jumper's pins in another row, so that its row has a free hole to start from")
+CODES[JOIN_NO_WAY] = JOIN_NO_WAY.meaning
+#: The sentence of one such jumper, what follows it when a part lies across its way, and the fix then (a tuple: no code).
+NO_WAY_TEMPLATES = ("the jumper of step %(step)d (%(ends)s) finds no way around the parts and is not drawn", ", because of %(parts)s",
+                    "move %(parts)s away from the jumper's row, or put one of the jumper's pins in another row")
+
+
+def join_no_way_words(step, ends, parts):
+    """(the sentence, the fix) of the jumper of `step` that joins `ends` (`join_subject`) and finds no way, with the ids of the `parts`
+    that lie across its way named when there are any."""
+    facts = {"step": step, "ends": ends, "parts": ", ".join(parts[:-1]) + " and " * (len(parts) > 1) + "".join(parts[-1:])}
+    sentence, because, fix = NO_WAY_TEMPLATES
+    if not parts:
+        return sentence % facts, JOIN_NO_WAY.fix
+    return (sentence + because) % facts, fix % facts
 # --- end MVP ---
