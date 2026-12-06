@@ -126,6 +126,13 @@ class BreadboardSurfaceKind(SurfaceKind):
         (made once per plan, P1573); {} when the plan stopped."""
         return self.json_scene.ways(plan.layout)
 
+    def join_colors(self, plan):
+        """{step: the hex of the jumper's wire} as the picture draws it (the scene `join_ways` shares); {} when the plan stopped."""
+        if not plan.layout:
+            return {}
+        hexes = self.json_scene.picture.palette.colors["wires"]
+        return {one.jumper.step: hexes[one.color] for one in self.json_scene.made(plan.layout).jumpers}
+
     def obstacles(self, plan):
         """The bodies of the plan's parts, their captions, the pill of each wire and the board's own letters, numbers and rail signs, as the picture places them (the scene
         `join_ways` shares); none when the plan stopped (P1668)."""

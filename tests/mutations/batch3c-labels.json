@@ -68,7 +68,7 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1591: edit-layout gives the preview no obstacles (test_move_preview.TheTagTest)",
-  "find": "SurfaceFacts(kind.pitch(after[0]), kind.obstacles(after[0]) if svg else ()))",
+  "find": "SurfaceFacts(kind.pitch(after[0]), kind.obstacles(after[0]) if svg else (), kind.join_colors(after[0]) if svg else {}))",
   "replace": "SurfaceFacts(kind.pitch(after[0])))"
  },
  {
