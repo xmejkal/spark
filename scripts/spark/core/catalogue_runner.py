@@ -51,7 +51,9 @@ class RunPolicy:
         self.make_consent, self.privacy_for = make_consent, privacy_for
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
-        """A could-not-run Finding with a NOT_SERVED or a NEEDS_YES code, or None when the run goes on. The base: None."""
+        """A could-not-run Finding with a NOT_SERVED or a NEEDS_YES code, or None when the run goes on. The base: None. `given` is the
+        call's values before the policy's `preset` is merged (`_checked` merges it for the run only), so a policy that reads a preset
+        key (a preview's `dry_run`) merges the preset itself."""
         return None
 
     def hidden(self, operation):

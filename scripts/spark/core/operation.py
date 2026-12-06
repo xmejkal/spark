@@ -70,6 +70,11 @@ JSON_TYPE_OF_KIND = {Path: "string", str: "string", bool: "boolean", int: "integ
 PAYLOAD_SCHEMA = {"type": ["object", "array"]}
 
 
+def takes_many(argument):
+    """Whether `argument` takes a list of values (its schema is an array): an `nargs` that takes several, or a flag that `repeats`."""
+    return argument.nargs not in (None, "?") or argument.repeats
+
+
 def _argument_schema(argument):
     """One Argument as a JSON Schema property: its type (an array of it when `nargs` takes several values or the flag
     `repeats`; `"?"` takes one or none), its help, its `enum` when it has choices, and its default when it has one (a
@@ -78,8 +83,7 @@ def _argument_schema(argument):
     kind = {"type": JSON_TYPE_OF_KIND[argument.kind]}
     if argument.payload is not None and argument.nargs is None:
         kind = dict(PAYLOAD_SCHEMA)
-    many = argument.nargs not in (None, "?") or argument.repeats
-    said = dict({"type": "array", "items": kind} if many else kind, description=argument.help)
+    said = dict({"type": "array", "items": kind} if takes_many(argument) else kind, description=argument.help)
     if argument.payload is not None and isinstance(argument.nargs, int):  # the payload token among the others (JSON Schema 2020-12)
         said = dict(said, prefixItems=[dict(PAYLOAD_SCHEMA) if i == argument.payload else dict(kind) for i in range(argument.nargs)])
     said.update({"enum": list(argument.choices)} if argument.choices else {})
