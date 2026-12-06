@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { previewOf, type Box, type Preview } from "../src/envelope";
 import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine } from "../src/player";
-import { asNode, DEFAULT_TAG_SIZE, INK, marksOf, NEW, wiresOf, type Mark } from "../src/preview_marks";
+import { asNode, DEFAULT_TAG_SIZE, INK, marksOf, wiresOf, type Mark } from "../src/preview_marks";
 import { showPreview } from "../src/screen";
 import { sceneOf, SceneError } from "../src/scene";
 import { unsafeIn } from "../src/viewer";
@@ -79,7 +79,7 @@ describe("the marks' data", () => {
     expect([fresh[0].attrs.x, fresh[0].attrs.y, fresh[0].attrs.width, fresh[0].attrs.height, fresh[0].attrs.rx]).toEqual([
       String(box[0] - 4), String(box[1] - 4), String(box[2] + 8), String(box[3] + 8), "5"]);
     expect([fresh[0].attrs.fill, fresh[0].attrs.stroke, fresh[0].attrs["stroke-width"], fresh[0].attrs["stroke-dasharray"]]).toEqual(["none", INK, "1.5", undefined]);
-    expect(all.some((m) => JSON.stringify(m.attrs).includes(NEW) && m.attrs.class !== "casing")).toBe(false); // no teal on the board
+    expect(all.some((m) => /#0F766E/i.test(JSON.stringify(m.attrs)))).toBe(false); // no teal on the board, a trail's casing too (C1)
   });
   test("four corner ticks of 5 on the outline, and the new place is drawn after the ghost and the arrow", () => {
     const ticks = all.filter((m) => m.attrs.class === "corners");
@@ -194,9 +194,9 @@ describe("the marks' data", () => {
     expect([pill.name, pill.attrs.fill]).toEqual(["rect", "#FBFAF7"]);
     expect(Number(pill.attrs.x)).toBeLessThan(Number(text.attrs.x)); // the pill reaches round the word
   });
-  test("the pill's width is Python's tag_box plus the padding, and a tag with no tag_box is the word alone (P1705)", () => {
+  test("the pill's width is Python's tag_extent plus the padding, and a tag with no tag_extent is the word alone (P1705)", () => {
     const part = { id: "A", tag: "moved", tag_at: [5, 6] as [number, number], turned: false, before_box: null, after_box: [10, 20, 30, 40] as Box, ghost: null };
-    const pill = (box?: [number, number]) => flat(marksOf({ words: "w", written: false, parts: [{ ...part, tag_box: box }], joins: [] })).filter((m) => m.name === "rect" && m.attrs.fill === "#FBFAF7");
+    const pill = (box?: [number, number]) => flat(marksOf({ words: "w", written: false, parts: [{ ...part, tag_extent: box }], joins: [] })).filter((m) => m.name === "rect" && m.attrs.fill === "#FBFAF7");
     expect(pill([50, 7.2])[0].attrs.width).toBe("56"); // 50 + 2 * 3
     expect(pill([90, 7.2])[0].attrs.width).toBe("96"); // nothing in the viewer says how wide a letter is
     expect(pill(undefined)).toEqual([]);
@@ -227,7 +227,7 @@ describe("the marks' data", () => {
     expect(() => bad({ ...ok, parts: [{ ...part, tag_at: [1, 2] }] })()).not.toThrow();
     expect(bad({ ...ok, parts: [{ ...part, tag_at: [1] }] })).toThrow(SceneError);
     expect(bad({ ...ok, joins: [{ step: 1, tag: "t", tag_at: "here", way_before: null, way_after: null }] })).toThrow(SceneError);
-    expect(bad({ ...ok, parts: [{ ...part, tag_box: [1] }] })).toThrow(SceneError);
+    expect(bad({ ...ok, parts: [{ ...part, tag_extent: [1] }] })).toThrow(SceneError);
     expect(bad({ ...ok, tag_size: "big" })).toThrow(SceneError);
     expect(bad({ ...ok, tag_size: 0 })).toThrow(SceneError);
   });
@@ -365,12 +365,12 @@ describe("a trail on a perfboard's back face (P1642): a teal new way and a grey 
     for (const j of through.joins) expect([["bridge", "bare-wire"].includes(j.kind!), j.way_before!.length > 1, j.way_after!.length > 1]).toEqual([true, true, true]);
     expect(through.pitch).toBe(9.6);
   });
-  test("a trail's new way is a teal casing 0.98 pitch wide with the solder drawn over it, no amber, and its old way is grey, dashed and at half", () => {
+  test("a trail's new way is an ink casing 0.98 pitch wide with the solder drawn over it, no amber, and its old way is grey, dashed and at half", () => {
     const fresh = trail.filter((m) => m.attrs.class === "new-way");
     const gone = trail.filter((m) => m.attrs.class === "old-way");
     expect([fresh.length, gone.length]).toEqual([through.joins.length, through.joins.length]);
     const casings = trail.filter((m) => m.attrs.class === "casing");
-    expect([casings.length, casings[0].attrs.stroke, casings[0].attrs["stroke-width"]]).toEqual([through.joins.length, NEW, "9.41"]); // ViewerPerfboardGrab: about 9.4 at 9.6
+    expect([casings.length, casings[0].attrs.stroke, casings[0].attrs["stroke-width"]]).toEqual([through.joins.length, INK, "9.41"]); // ViewerPerfboardGrab: about 9.4 at 9.6
     expect([fresh[0].attrs.stroke, fresh[0].attrs["stroke-width"]]).toEqual(["#C7CDD3", "5.04"]); // the solder body, 0.525 pitch, over its 0.625 edge
     expect(trail.filter((m) => m.attrs.class === "edge")[0].attrs["stroke-width"]).toBe("6");
     expect(trail.indexOf(casings[0])).toBeLessThan(trail.indexOf(trail.filter((m) => m.attrs.class === "edge")[0]));
@@ -411,8 +411,8 @@ describe("each change's marks are one group, by Python's groups (P1705)", () => 
   const members = led.groups!.flatMap((g) => g.members);
   const wrappers = marksOf(led).filter((m) => m.name === "g" && (m.attrs.class ?? "").startsWith("change "));
 
-  test("the wrappers carry change-<i>, <i> the place among Python's members, in Python's order (Moved, Fitted, Wires)", () => {
-    expect(led.groups!.map((g) => g.words.split(" ")[0])).toEqual(["Moved", "Fitted", "Wires"]);
+  test("the wrappers carry change-<i>, <i> the place among Python's members, in Python's order (Moved, Moved to fit, Jumpers)", () => {
+    expect(led.groups!.map((g) => g.words)).toEqual(["Moved 2", "Moved to fit 3", "Jumpers 4"]); // Python's words, the surface's own noun
     expect(wrappers.map((m) => m.attrs.class).sort()).toEqual(members.map((_, i) => `change change-${i}`).sort());
     const part = (id: string) => wrappers.find((m) => m.attrs.class === `change change-${members.findIndex((x) => "part" in x && x.part === id)}`)!;
     expect(flat([part("LedRed5mm")]).some((m) => m.attrs.class === "new-place now")).toBe(true); // the first member is the part moved

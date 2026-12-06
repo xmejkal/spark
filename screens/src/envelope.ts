@@ -49,13 +49,14 @@ export interface PartMark {
   id: string;
   tag: string;
   tag_at?: [number, number]; // where Python puts the tag (the start of its baseline), clear of the parts, the ways and the other tags (P1591)
-  tag_box?: [number, number]; // the size of the tag's words: Python's, the viewer pads it into the pill
+  tag_extent?: [number, number]; // the size of the tag's words: Python's, the viewer pads it into the pill
   turned: boolean;
   before_box: Box | null;
   after_box: Box | null;
   arrow?: [[number, number], [number, number]] | null; // from the old box's bottom middle to the new box's top middle, null under 8 units (P1697): Python's, the App only draws it
   ghost: string | null;
   rank?: number; // the change list's (P1705), all Python's: 1 the edit's own, 2 a rider, 3 rewired or re-routed, 4 moved to fit, 5 not drawn
+  subject?: string; // the change list's label: a part's id or a join's ends
   words?: string; // what changed, holes before and after
   because?: string | null; // why a change that follows another moves
 }
@@ -63,16 +64,16 @@ export interface JoinMark {
   step: number;
   tag: string;
   tag_at?: [number, number];
-  tag_box?: [number, number];
+  tag_extent?: [number, number];
   kind?: string; // the join's own kind as the scene gives it (a jumper, a bridge, a bare-wire): a trail is drawn as a trail (P1642)
   color?: string | null; // the hex of the wire in the picture (P1697): Python's, so the App reads none back from the picture
   moved?: [boolean, boolean]; // whether the first and the last end of the new way moved: the App rings a moved end and compares no point
   way_before: Way | null;
   way_after: Way | null;
   rank?: number;
+  subject?: string;
   words?: string;
   because?: string | null;
-  rides?: boolean; // the join rides on the moved part: no tag is drawn
   parts?: string[]; // the part ids at its two ends
 }
 // One group of the change list (P1705): Python's words ("Moved 1") and its members in order, each a part by id or a join by step.
@@ -99,11 +100,11 @@ const okPair = (v: unknown): boolean => Array.isArray(v) && v.length === 2 && v.
 const okArrow = (v: unknown): boolean => v === undefined || v === null || (Array.isArray(v) && v.length === 2 && v.every(okPair));
 const okRank = (v: unknown): boolean => v === undefined || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5);
 const okWhy = (v: unknown): boolean => v === undefined || v === null || isStr(v);
-const okListed = (v: Obj): boolean => okRank(v.rank) && (v.words === undefined || isStr(v.words)) && okWhy(v.because);
+const okListed = (v: Obj): boolean => okRank(v.rank) && (v.subject === undefined || isStr(v.subject)) && (v.words === undefined || isStr(v.words)) && okWhy(v.because);
 const okPartMark = (v: unknown): boolean =>
-  isObj(v) && okListed(v) && okArrow(v.arrow) && isStr(v.id) && isStr(v.tag) && okAt(v.tag_at) && okAt(v.tag_box) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr(v.ghost));
-const okJoinMark = (v: unknown): boolean => isObj(v) && okListed(v) && (v.rides === undefined || typeof v.rides === "boolean") &&
-  (v.parts === undefined || (Array.isArray(v.parts) && v.parts.every(isStr))) && Number.isInteger(v.step) && isStr(v.tag) && okAt(v.tag_at) && okAt(v.tag_box) && (v.kind === undefined || isStr(v.kind)) && (v.color === undefined || v.color === null || isStr(v.color)) &&
+  isObj(v) && okListed(v) && okArrow(v.arrow) && isStr(v.id) && isStr(v.tag) && okAt(v.tag_at) && okAt(v.tag_extent) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr(v.ghost));
+const okJoinMark = (v: unknown): boolean => isObj(v) && okListed(v) &&
+  (v.parts === undefined || (Array.isArray(v.parts) && v.parts.every(isStr))) && Number.isInteger(v.step) && isStr(v.tag) && okAt(v.tag_at) && okAt(v.tag_extent) && (v.kind === undefined || isStr(v.kind)) && (v.color === undefined || v.color === null || isStr(v.color)) &&
   (v.moved === undefined || (Array.isArray(v.moved) && v.moved.length === 2 && v.moved.every((m) => typeof m === "boolean"))) && okWay(v.way_before) && okWay(v.way_after);
 
 // A group's members each name a part or a join the preview holds, so the list can trust them.

@@ -92,7 +92,7 @@ export interface Mover<G> {
   start(g: G): string; // the hole a keyboard drag starts on
   values(g: G, hole: string): Record<string, unknown>; // the call's own values for a drop on `hole`
   after(g: G, envelope: Record<string, unknown>): Pt[] | null; // the path the answer's picture gives it, for the faint line
-  halo(g: G): Pt[]; // the line the teal halo runs along
+  halo(g: G): Pt[]; // the line the halo runs along
   step?(g: G, from: Pad, dx: number, dy: number, n: number): Pad; // the keyboard's step, when not HoleSnap.step
   holding?(g: G, template: string, hole: string): string; // the shell's words for a keyboard carry over `hole`, its names filled in
   home(g: G): Pt; // where a refused drop springs back to

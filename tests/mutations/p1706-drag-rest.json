@@ -26,7 +26,7 @@
  {
   "file": "screens/src/drag_view.ts",
   "name": "P1706: the held part is not left out of the rest marks (drag_marks.test, the rest marks test)",
-  "find": "parts: preview.parts.filter((p) => p.rank !== 1)",
+  "find": "parts: preview.parts.filter((p) => p.rank !== RANK_OWN)",
   "replace": "parts: preview.parts"
  },
  {

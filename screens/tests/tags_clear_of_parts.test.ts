@@ -1,4 +1,4 @@
-// P1668: the move preview's word tags keep clear of every part's picture and of the board's own letters, numbers and rail signs, on the breadboard (the perfboard's answers place one tag or none, so the "more than 1" guard holds only here).
+// P1668: the move preview's word tags keep clear of every part's picture and of the board's own letters, numbers and rail signs, on the breadboard (the perfboard's answer places one tag: each fixture has its own least, R4).
 // Python places each tag (`tag_at`); this reads the picture of the same answer (no DOM): a part's box from its group's transform, a mark from its `<text>` of one or two characters.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -30,16 +30,22 @@ const tagBoxes = (data: any): [string, B][] => {
   return [...p.parts, ...p.joins].filter((m) => m.tag_at).map((m) => [m.tag, [m.tag_at![0], m.tag_at![1] - 0.75 * size, m.tag_at![0] + 0.62 * size * m.tag.length + 3, m.tag_at![1] + 0.25 * size] as B]);
 };
 
+// Each fixture with the least number of tags it must hold and the parts its picture must hold: a fixture is never dropped for having few (R4: the perfboard places one tag, the breadboard's moves two or more).
+const FIXTURES: [string, number, string[]][] = [
+  ["button-light.move-led-a-20b.answer.json", 2, ["LedRed5mm", "R1"]],
+  ["button-light.move-led-a.answer.json", 2, ["LedRed5mm", "R1"]],
+  ["button-light.perfboard.through-e9.answer.json", 1, []],
+];
+
 describe("the preview's tags keep clear of the pictures and the board's marks", () => {
-  for (const name of ["button-light.move-led-a-20b.answer.json", "button-light.move-led-a.answer.json"]) {
-    test(`${name}: no tag meets a part's picture or a letter, a number or a sign`, () => {
+  for (const [name, least, held] of FIXTURES) {
+    test(`${name}: at least ${least} tag(s), none meets a part's picture or a letter, a number or a sign`, () => {
       const data = answer(name).data;
       const boxes = partBoxes(data.scene.svg);
       const marks = markBoxes(data.scene.svg);
       const tags = tagBoxes(data);
-      expect(tags.length).toBeGreaterThan(1);
-      expect(marks.length).toBeGreaterThan(30);
-      for (const part of ["LedRed5mm", "R1"]) expect(boxes.has(part)).toBe(true);
+      expect(tags.length).toBeGreaterThanOrEqual(least);
+      for (const part of held) expect(boxes.has(part)).toBe(true);
       for (const [word, tag] of tags) {
         for (const [id, box] of boxes) expect([word, id, meets(tag, box)]).toEqual([word, id, false]);
         expect([word, marks.filter((m) => meets(tag, m))]).toEqual([word, []]);

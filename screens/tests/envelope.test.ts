@@ -57,16 +57,15 @@ describe("the preview's change list fields", () => {
     expect(of({})).not.toThrow();
     expect(previewOf({ op: "edit-layout", data: { preview: { words: "w", written: false, parts: [part], joins: [join] } } })!.groups).toBeUndefined();
   });
-  test("a full one fits: rank, words, because (null too), rides, parts and groups of members it holds", () => {
+  test("a full one fits: rank, words, because (null too), subject, parts and groups of members it holds", () => {
     const listed = { rank: 1, words: "A: pin 1 from h1 to h3.", because: null };
-    expect(of({ groups: [{ words: "Moved 2", members: [{ part: "A" }, { step: 5 }] }] }, [{ ...part, ...listed }], [{ ...join, ...listed, because: "because A moves", rides: true, parts: ["A"] }])).not.toThrow();
+    expect(of({ groups: [{ words: "Moved 2", members: [{ part: "A" }, { step: 5 }] }] }, [{ ...part, ...listed }], [{ ...join, ...listed, because: "because A moves", subject: "A K to p", parts: ["A"] }])).not.toThrow();
   });
-  test("a bad rank, a bad because, a bad rides, bad parts and a group naming nothing the preview holds are a SceneError", () => {
-    for (const bad of [{ rank: 0 }, { rank: 6 }, { rank: 1.5 }, { rank: "1" }, { words: 3 }, { because: 3 }]) {
+  test("a bad rank, a bad because, a bad subject, bad parts and a group naming nothing the preview holds are a SceneError", () => {
+    for (const bad of [{ rank: 0 }, { rank: 6 }, { rank: 1.5 }, { rank: "1" }, { words: 3 }, { because: 3 }, { subject: 3 }]) {
       expect(of({}, [{ ...part, ...bad }])).toThrow(SceneError);
       expect(of({}, [part], [{ ...join, ...bad }])).toThrow(SceneError);
     }
-    expect(of({}, [part], [{ ...join, rides: "yes" }])).toThrow(SceneError);
     expect(of({}, [part], [{ ...join, parts: [1] }])).toThrow(SceneError);
     expect(of({ groups: [{ words: "Moved 1", members: [{ part: "Z" }] }] })).toThrow(SceneError);
     expect(of({ groups: [{ words: "Wires 1", members: [{ step: 99 }] }] })).toThrow(SceneError);

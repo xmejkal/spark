@@ -19,8 +19,7 @@ export interface Mark {
 }
 
 // The PO's look (the artboard ViewerBreadboardP1705): the new place in ink, the old place at 30%, a changed jumper in its own color (`INK` when
-// Python names none) over one halo stroke of that color, 8.8 wide at 25%, and its old way dashed 3 3 in that color at 35%. Teal stays only for a trail's casing.
-export const NEW = "#0F766E";
+// Python names none) over one halo stroke of that color, 8.8 wide at 25%, and its old way dashed 3 3 in that color at 35%. No teal on the board: a trail's casing is ink too.
 export const INK = "#2B2B2B";
 export const TAG_INK = INK;
 export const PAPER = "#FBFAF7";
@@ -29,7 +28,8 @@ const PILL_PAD = 3;
 export const WHITE = "#FFFFFF";
 export const GHOST_OPACITY = "0.30";
 export const OUTLINE = { off: 4, width: "1.5", dash: "4 3" }; // 4 off the body; the dash is a part moved to fit
-export const RANK_FITTED = 4; // Python's rank of a part spark moves to fit
+export const RANK_OWN = 1; // Python's rank of the part or join the person moved (move_preview.OWN: a contract test pins both)
+export const RANK_FITTED = 4; // Python's rank of a part spark moves to fit (move_preview.FITTED)
 export const HALO = { width: "8.8", opacity: "0.25" };
 export const WIRE_CASING_WIDTH = 4;
 export const WIRE_WIDTH = 2.2;
@@ -38,7 +38,7 @@ export const OLD_WAY = { width: "1.1", opacity: "0.35", dash: "3 3" };
 export const RING = { r: "6.5", width: "1.4" };
 export const ARROW = { casing: "3.4", line: "1.2", head: 6, spread: 0.5, gap: 4 }; // the shaft stops `gap` before the tip; the head's two sides are `head` long, `spread` radians off the line
 export const TICK = 5;
-// A trail of a perfboard's back face (P1642, the PO's ViewerPerfboardGrab): the new way has a teal casing 0.98 pitch wide, so about 0.18 pitch shows on each
+// A trail of a perfboard's back face (P1642, the PO's ViewerPerfboardGrab): the new way has an ink casing 0.98 pitch wide, so about 0.18 pitch shows on each
 // side of the solder. The marks lie over the picture, so the solder is drawn again over the casing: its edge 0.625 pitch and its body 0.525 pitch, the
 // colours of the back face's own solder (svg_perfboard.py). The old way is grey, dashed and at half.
 export const TRAIL_CASING_PITCHES = 0.98;
@@ -66,7 +66,7 @@ const pathOf = (way: Way): string => way.map(([x, y], i) => `${i === 0 ? "M" : "
 
 // A word by a mark, white-edged so it reads over the picture. Its place is Python's (tag_at, clear of the parts, labels, ways and other tags) and its size is Python's.
 // ink on a paper pill, which fades in once (the page's CSS, by the class).
-// The pill's size is Python's (`tag_box`, the size of the words); a tag with none (an older preview) is the word alone.
+// The pill's size is Python's (`tag_extent`, the size of the words); a tag with none (an older preview) is the word alone.
 const tag = (text: string, at: [number, number], size: number, box?: [number, number]): Mark => {
   const word: Mark = { name: "text", text, attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "600", fill: TAG_INK, "text-anchor": "start" } };
   if (!box) return { name: "g", attrs: { class: "tag" }, children: [word] };
@@ -128,7 +128,7 @@ function partMarks(part: PartMark, size: number, measured?: { after?: Box }): Ma
     const [x, y, width, height] = outline(after);
     out.push({ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: "5", class: "new-place now", fill: "none", stroke: INK, "stroke-width": OUTLINE.width, ...(part.rank === RANK_FITTED ? { "stroke-dasharray": OUTLINE.dash } : {}) } });
     out.push({ name: "path", attrs: { d: cornerTicks(outline(after)), class: "corners", fill: "none", stroke: INK, "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" } });
-    if (part.tag_at) out.push(tag(part.tag, part.tag_at, size, part.tag_box));
+    if (part.tag_at) out.push(tag(part.tag, part.tag_at, size, part.tag_extent));
   }
   return out;
 }
@@ -146,7 +146,7 @@ function joinMarks(join: JoinMark, size: number, pitch?: number, wire?: string):
   }
   if (join.way_after && join.way_after.length > 1) {
     if (trail) {
-      out.push(line(join.way_after, { class: "casing", stroke: NEW, "stroke-width": wide(TRAIL_CASING_PITCHES) }));
+      out.push(line(join.way_after, { class: "casing", stroke: INK, "stroke-width": wide(TRAIL_CASING_PITCHES) }));
       out.push(line(join.way_after, { class: "edge", stroke: TRAIL_EDGE, "stroke-width": wide(TRAIL_EDGE_PITCHES) }));
       out.push(line(join.way_after, { class: "new-way", stroke: TRAIL_BODY, "stroke-width": wide(TRAIL_BODY_PITCHES) }));
       const bridge = join.kind === "bridge";
@@ -168,7 +168,7 @@ function joinMarks(join: JoinMark, size: number, pitch?: number, wire?: string):
         if (join.moved?.[at]) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: RING.r, class: "changed-end", fill: "none", stroke: color, "stroke-width": RING.width } });
       });
     }
-    if (join.tag_at) out.push(tag(join.tag, join.tag_at, size, join.tag_box));
+    if (join.tag_at) out.push(tag(join.tag, join.tag_at, size, join.tag_extent));
   }
   return out;
 }
@@ -262,15 +262,21 @@ export function wiresOf(svg: SVGSVGElement, preview: Preview, serialize: (el: El
   return out;
 }
 
+// The marks built once into one group, and the built elements checked (a ghost's or a wire's markup too), as the picture is: a mark outside spark's
+// vocabulary refuses the whole group with `unsafeWords`. The one build of `drawMarks` and of the drag's overlay.
+export function safeGroup(doc: Document, marks: Mark[], unsafeWords: string): SVGGElement {
+  const group = doc.createElementNS(SVG_NAMESPACE, "g") as SVGGElement;
+  for (const mark of marks) group.appendChild(build(doc, mark, unsafeWords));
+  if (unsafeIn(group as unknown as Node_)) throw new SceneError(unsafeWords);
+  return group;
+}
+
 // Draw a preview's marks in one group over `svg` and return the group (it goes with the picture: a new picture mounts a new svg). The boxes
 // are the parts' own drawings, measured (`parts` are the mounted picture's groups by part id), and Python's holes boxes where one cannot be.
 // The group takes no pointer. A mark outside spark's SVG vocabulary refuses the whole group.
 export function drawMarks(svg: SVGSVGElement, preview: Preview, unsafeWords: string, parts: Map<string, SVGElement[]> = new Map()): SVGGElement {
-  const doc = svg.ownerDocument;
-  const group = doc.createElementNS(SVG_NAMESPACE, "g") as SVGGElement;
+  const group = safeGroup(svg.ownerDocument, marksOf(preview, measure(preview, svg, parts), wiresOf(svg, preview)), unsafeWords);
   group.setAttribute("class", "preview-marks");
-  for (const mark of marksOf(preview, measure(preview, svg, parts), wiresOf(svg, preview))) group.appendChild(build(doc, mark, unsafeWords));
-  if (unsafeIn(group as unknown as Node_)) throw new SceneError(unsafeWords);
   group.style.pointerEvents = "none"; // not an attribute of the vocabulary, so the style (set after the check, which refuses a `style`) carries it
   svg.appendChild(group);
   return group;

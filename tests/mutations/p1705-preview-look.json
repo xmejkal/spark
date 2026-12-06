@@ -8,8 +8,8 @@
  {
   "file": "screens/src/preview_marks.ts",
   "name": "P1705: a join with no tag_at is drawn a tag (preview_marks.test, the tag_at test)",
-  "find": "if (join.tag_at) out.push(tag(join.tag, join.tag_at, size, join.tag_box));",
-  "replace": "out.push(tag(join.tag, join.tag_at!, size, join.tag_box));"
+  "find": "if (join.tag_at) out.push(tag(join.tag, join.tag_at, size, join.tag_extent));",
+  "replace": "out.push(tag(join.tag, join.tag_at!, size, join.tag_extent));"
  },
  {
   "file": "screens/src/preview_marks.ts",
@@ -50,13 +50,13 @@
  {
   "file": "screens/src/change_list.ts",
   "name": "P1705: going back to all tells Claude nothing (change_list.test, the line to Claude test)",
-  "find": "if (host.sink && (row || was !== null))",
-  "replace": "if (host.sink && row)"
+  "find": "if (host.sink && !preview.written && (row || was !== null))",
+  "replace": "if (host.sink && !preview.written && row)"
  },
  {
   "file": "screens/src/screen.ts",
   "name": "P1705: Esc does not go back to all (change_list.test, the Escape test)",
-  "find": "if (e.key === \"Escape\") looking?.clear();",
+  "find": "if (escapeLooks(e)) looking?.clear();",
   "replace": ""
  },
  {
@@ -73,7 +73,7 @@
  },
  {
   "file": "screens/src/preview_marks.ts",
-  "name": "P1705: the pill's width is a copy of the letter width again (preview_marks.test, the tag_box test)",
+  "name": "P1705: the pill's width is a copy of the letter width again (preview_marks.test, the tag_extent test)",
   "find": "box[0] + 2 * PILL_PAD",
   "replace": "0.62 * size * text.length + 2 * PILL_PAD"
  }
