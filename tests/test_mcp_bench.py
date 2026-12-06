@@ -128,6 +128,15 @@ class TheProjectToolsOverMcpTest(ScratchHome):
                 self.assertFalse((home / ".zshrc").exists())
                 self.assertFalse((home / "sim").exists())
 
+    def test_a_flash_image_onto_a_symbolic_link_loop_is_refused(self):
+        project = golden_bench.build_project(self.folder)
+        (project / "sim" / "x.bin").symlink_to(project / "sim" / "x.bin")
+        _, structured, is_error = calls.result_of("flash-image", {"project": str(project), "files": str(project / "firmware"),
+                                                                  "output": str(project / "sim" / "x.bin"), "micropython": str(project / "micropython.bin")})
+        self.assertTrue(is_error)
+        self.assertEqual(refusal_of(structured)[0], "bad_argument")
+        self.assertIn("not inside the project", refusal_of(structured)[1])
+
     def test_flash_image_writes_the_image_inside_the_project(self):
         project = golden_bench.build_project(self.folder)
         output = project / "sim" / "mcp-image.bin"
@@ -162,6 +171,14 @@ class TheInsideRuleTest(ScratchHome):
                                           ("..", "**", False), ("~/a", "**", False), ("a\x00b", "**", False)):
                 with self.subTest(path=path, pattern=pattern):
                     self.assertIs(resolves_inside(root, path, pattern), inside)
+
+    def test_a_symbolic_link_loop_is_not_inside_and_raises_nothing(self):
+        """The fix pass: resolving a loop raises RuntimeError (Python before 3.13) or OSError; either answers "not inside", so it never
+        leaves `result_of` as a crash."""
+        root = Path(self.store.name).resolve() / "p"
+        (root / "sim").mkdir(parents=True)
+        (root / "sim" / "x.bin").symlink_to(root / "sim" / "x.bin")
+        self.assertIs(resolves_inside(root, "sim/x.bin", "sim/*.bin"), False)
 
     def test_the_two_operations_declare_their_globs(self):
         self.assertEqual(operation_catalogue.CATALOGUE["flash-image"].inside_project, {"files": "**", "output": "sim/*.bin"})

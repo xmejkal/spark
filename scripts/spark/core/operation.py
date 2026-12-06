@@ -52,13 +52,13 @@ COMMON_ARGUMENTS = {
 def resolves_inside(root, path, pattern="**"):
     """Whether `path`, relative to `root` or absolute, resolves (symbolic links followed) to a place inside `root` that matches
     `pattern`, a glob relative to `root` whose parts each match one part (`sim/*.bin`), or `**` for anywhere inside, `root` too
-    (P1661). A leading `~` never does, and a value that cannot resolve (a NUL in it) is not inside."""
+    (P1661). A leading `~` never does, and a value that cannot resolve (a NUL in it, a link loop) is not inside."""
     try:
         base = Path(root).resolve()
         if str(path).startswith("~"):
             return False
         parts = (base / path).resolve().relative_to(base).parts
-    except (ValueError, OSError):
+    except (ValueError, OSError, RuntimeError):  # RuntimeError: a symbolic link loop, before Python 3.13
         return False
     wanted = Path(pattern).parts  # shortcut: `**` only as the whole pattern; a pattern with `**` inside it waits for its first Operation
     return wanted == ("**",) or (len(parts) == len(wanted) and all(fnmatchcase(part, glob) for part, glob in zip(parts, wanted)))
