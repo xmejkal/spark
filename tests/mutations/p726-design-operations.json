@@ -16,7 +16,7 @@
   {"file": "scripts/spark/design/show_offer.py", "name": "P726: an unknown offer has no code",
    "find": "            return Answer(problems=[_problem(key, OFFER_UNKNOWN_SENTENCE % key, code=design_codes.OFFER_UNKNOWN)])", "replace": "            return Answer(problems=[_problem(key, OFFER_UNKNOWN_SENTENCE % key)])"},
   {"file": "scripts/spark/design/match_needs.py", "name": "P726: a project with no needs has no code",
-   "find": "            return Answer(unchecked=[_cannot(NO_NEEDS_SENTENCE % project, code=design_codes.NO_NEEDS_YET)])", "replace": "            return Answer(unchecked=[_cannot(NO_NEEDS_SENTENCE % project)])"},
+   "find": "            return Answer(unchecked=[_cannot(flat_line(NO_NEEDS_SENTENCE, project), code=design_codes.NO_NEEDS_YET)])", "replace": "            return Answer(unchecked=[_cannot(flat_line(NO_NEEDS_SENTENCE, project))])"},
   {"file": "scripts/spark/records/record_kind.py", "name": "P726: a refusal with no fix prints — None",
    "find": "            diagnostics += [REFUSED_PREFIX + item[\"sentence\"] + (\" — \" + item[\"fix\"] if item.get(\"fix\") else \"\")", "replace": "            diagnostics += [REFUSED_PREFIX + item[\"sentence\"] + \" — \" + str(item.get(\"fix\"))"},
   {"file": "scripts/spark/records/record_kind.py", "name": "P726: an answer with no lines keeps its items in the lines too",

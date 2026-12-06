@@ -7,6 +7,7 @@ says how to build with it. It writes nothing.
 
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from spark.core.text_guards import flat_line
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer, _cannot
 from spark.sourcing import datasheets, matching
@@ -62,7 +63,7 @@ class FindOffers(AnswerOperation):
         lines += [_need_line(row) + "  [catalog: researched before; `--promote %s --project .` builds with it]" % row["id"] for row in known]
         lines += [NEED_MORE % more] if more else []
         if not lines:
-            lines = [NEED_NOTHING % (" ".join(words), " ".join(words), ", ".join(vendor_order(project)),
-                                     ", ".join(sellers(project)) or "none named in the brief")]
+            lines = [flat_line(NEED_NOTHING, " ".join(words), " ".join(words), ", ".join(vendor_order(project)),
+                               ", ".join(sellers(project)) or "none named in the brief")]
         return Answer(data, lines)
 # --- end MVP ---

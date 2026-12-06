@@ -22,7 +22,7 @@ from pathlib import Path
 from spark.core.errors import SparkError
 from spark.core.outcomes import PROBLEMS
 from spark.core.result import Finding
-from spark.core.text_guards import printable
+from spark.core.text_guards import flat_line, printable
 from spark.layout.footprint import TURNS
 from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, JOIN_NOT_IN_PLAN, LAST_WORDS, REDO_LAST_WORDS, join_subject, HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN,
                                        LAYOUT_RECORD_NEWER, LAYOUT_RECORD_UNREADABLE, PART_NOT_IN_PLAN, PIN_UNKNOWN, label_words)
@@ -564,7 +564,7 @@ def refused_findings(edits, refused):
         why = refused.get(edit.subject)
         if why is not None:
             fix = why.code.fix % why.facts
-            found[edit.subject] = Finding.of(PROBLEMS, edit.subject, why.code, EDIT_NOT_KEPT_MESSAGE % fix, fix)
+            found[edit.subject] = Finding.of(PROBLEMS, edit.subject, why.code, flat_line(EDIT_NOT_KEPT_MESSAGE, fix), fix)
     return found
 
 

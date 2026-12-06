@@ -10,6 +10,7 @@ text is the SVG alone, so `> part.svg` writes the file. It writes nothing.
 from spark.breadboard import drawing, drawing_catalog, part_pictures, picture_makers
 from spark.core import codes
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Argument
+from spark.core.text_guards import flat_line
 from spark.records.answer_operation import ANSWER_ARGUMENTS, BAD_ARGUMENT_FIX
 from spark.records.record_kind import Answer, _cannot, _problem
 from spark.sourcing import part_families, sourcing_codes
@@ -93,7 +94,7 @@ class MakePicture(PartOperation):
             lines = ["%s: %s" % (one["id"], ", ".join("%s (%s)" % pair for pair in (one["parameters"] or {}).items()) or "no parameter")
                      for one in listing]
             return Answer(self._data(declines=[], families=listing), lines, [_problem(
-                family, "no family %s in data/part-families.json" % family, fix=sourcing_codes.NO_SUCH_FAMILY.fix,
+                flat_line("%s", family), flat_line("no family %s in data/part-families.json", family), fix=sourcing_codes.NO_SUCH_FAMILY.fix,
                 code=sourcing_codes.NO_SUCH_FAMILY)])
         request = picture_makers.request_of(None, None, picture_makers.FamilyChoice(family, parameters))
         return self._answer(request, picture_makers.FamilyPictureMaker.NAME, self._drawn_of_family(family, parameters))

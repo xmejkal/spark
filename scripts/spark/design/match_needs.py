@@ -7,7 +7,7 @@ ranks with the shelf (P991). It writes nothing.
 """
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
-from spark.core.text_guards import printable
+from spark.core.text_guards import flat_line, printable
 from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer, _cannot
@@ -50,7 +50,7 @@ class MatchNeeds(AnswerOperation):
             return Answer(unchecked=[_cannot(str(wrong), code=wrong.code)])
         matched, problems = needs.match(project, chosen)
         if not matched and not problems:
-            return Answer(unchecked=[_cannot(NO_NEEDS_SENTENCE % project, code=design_codes.NO_NEEDS_YET)])
+            return Answer(unchecked=[_cannot(flat_line(NO_NEEDS_SENTENCE, project), code=design_codes.NO_NEEDS_YET)])
         for need in matched:
             kept = [c for rank, c in enumerate(need["candidates"]) if matching.shown(rank, c["what_matches"], c["score"])]
             need["more"], need["candidates"] = len(need["candidates"]) - len(kept), kept

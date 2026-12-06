@@ -14,6 +14,7 @@ from spark.core.cli import run_operation
 from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
 from spark.core.result import Finding, Headline, NextStep, OperationResult
+from spark.core.text_guards import flat_line
 from spark.design import needs
 from spark.design.need_requirements import REQUIREMENTS
 from spark.design.pick_parts import NO_PASSED_OVER, PickParts
@@ -180,7 +181,7 @@ class MoveHold(Operation):
         """
         names = store.plan_listed_name(source), store.plan_listed_name(target)
         if source == target or names[0] == names[1]:
-            sentence = SAME_FOLDER_SENTENCE % (source.name, target.name) if source == target else SAME_NAME_SENTENCE % (source, target, names[0])
+            sentence = flat_line(SAME_FOLDER_SENTENCE, source.name, target.name) if source == target else flat_line(SAME_NAME_SENTENCE, source, target, names[0])
             return MovePlan(MoveSide(names[0], source, [], [], []), MoveSide(names[1], target, [], [], []), need,
                             findings=[Finding.of(outcomes.PROBLEMS, pick_id, idea_codes.MOVE_SAME_PROJECT, sentence)])
         held = self.needs.PickPlan(source)
@@ -208,7 +209,7 @@ class MoveHold(Operation):
         (changes, problems, already), wanted = planned, held.resolve(pick_id)
         if release.after == held.current:
             return [Finding.of(outcomes.PROBLEMS, pick_id, idea_codes.MOVE_NOT_PICKED,
-                               NOT_PICKED_SENTENCE % (sides[0].name, pick_id, sides[0].name, pick_id))]
+                               flat_line(NOT_PICKED_SENTENCE, sides[0].name, pick_id, sides[0].name, pick_id))]
         if problems:
             return [Finding(outcomes.PROBLEMS, item["subject"], item.get("code"), item["sentence"], item.get("fix")) for item in problems]
         stock = {key for key in held.entries if needs.as_record({"entry": key}, held.known, held.entries) == wanted}
@@ -216,10 +217,10 @@ class MoveHold(Operation):
         takes = taken(changes, sides[1].name, stock)
         if already and let_go > 0:
             return [Finding.of(outcomes.PROBLEMS, pick_id, idea_codes.MOVE_ALREADY_PICKED,
-                               ALREADY_PICKED_SENTENCE % (sides[1].name, pick_id, already, sides[0].name))]
+                               flat_line(ALREADY_PICKED_SENTENCE, sides[1].name, pick_id, already, sides[0].name))]
         if let_go > takes:
             return [Finding.of(outcomes.PROBLEMS, pick_id, idea_codes.MOVE_PART_OF_COUNT,
-                               PART_OF_COUNT_SENTENCE % (sides[0].name, let_go, pick_id, sides[1].name, takes))]
+                               flat_line(PART_OF_COUNT_SENTENCE, sides[0].name, let_go, pick_id, sides[1].name, takes))]
         return []
 
     def _written(self, plan, given, outside):
@@ -237,7 +238,7 @@ class MoveHold(Operation):
         result = run_operation(self.picker, values, outside=outside, build_outside=lambda effects, reporter: outside)
         if result.status() != outcomes.OK:
             stopped = Finding.of(outcomes.COULD_NOT_RUN, None, idea_codes.MOVE_UNWRITTEN,
-                                 STOPPED_SENTENCE % (plan.target.name, plan.source.name, given.partition("=")[2]))
+                                 flat_line(STOPPED_SENTENCE, plan.target.name, plan.source.name, given.partition("=")[2]))
             return OperationResult(self._data(plan, False), list(result.findings) + [stopped], lines=list(result.lines),
                                    headline=Headline(STOPPED_HEADLINE, Headline.of_status(outcomes.COULD_NOT_RUN)))
         self.needs.write(plan.source.folder, plan.release.after)

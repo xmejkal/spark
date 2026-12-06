@@ -204,7 +204,7 @@ for intended line breaks, each line flattened (a constant with one is split, as 
 as data" is a data table such as `BUILD_STAGES`. What V1 does not see, so a reviewer looks for it: a class under another
 name (`import ToolError as SP`), a message built before the raise, and the sources of a split at line breaks, safe only when
 each is a `ValueMessageError` or `flat_line`: a row pins each, and [P1337](https://github.com/xmejkal/spark/issues/1917)
-counts them. A first sentence and another error's own lines are written by hand in `image_evidence.cannot_check`,
+counts them. `tests/test_values_one_line.py` ([P1673](https://github.com/xmejkal/spark/issues/2386)) is the catalogue-wide check: it plants `\n`, `\r` and `\r\n` in one argument at a time of every Operation that only reads, the other arguments at their defaults, and finds no line of the text report that a value made. A first sentence and another error's own lines are written by hand in `image_evidence.cannot_check`,
 `deploy_service.py`, `deploy_gate.py` and `scenario_run.py`; one `of_error(error, head, *values)` waits on [P1336](https://github.com/xmejkal/spark/issues/1916).
 
 ### One responsibility, one name
