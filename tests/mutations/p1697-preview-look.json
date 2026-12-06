@@ -22,5 +22,6 @@
  {"file": "screens/src/preview_marks.ts", "name": "P1697: the new place has the part's own box (preview_marks.test.ts)", "find": "[b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2]", "replace": "[b[0], b[1], b[2], b[3]]"},
  {"file": "screens/src/preview_marks.ts", "name": "P1697: the corner ticks are 3 long (preview_marks.test.ts)", "find": "TICK = 5", "replace": "TICK = 3"},
  {"file": "screens/shells/viewer.css", "name": "P1697: the hints move whatever the person asked for (preview_marks.test.ts)", "find": "@media (prefers-reduced-motion: no-preference) {", "replace": "@media all {"},
- {"file": "screens/shells/viewer.css", "name": "P1697: the halo breathes in 1 s (preview_marks.test.ts)", "find": "animation: breathe  6s", "replace": "animation: breathe  1s"}
+ {"file": "screens/shells/viewer.css", "name": "P1697: the halo breathes in 1 s (preview_marks.test.ts)", "find": "animation: breathe  6s", "replace": "animation: breathe  1s"},
+ {"file": "screens/src/preview_marks.ts", "name": "P1697: the wire is drawn again without the picture's group, so its pill is covered (preview_marks.test.ts)", "find": "if (wire !== undefined) {", "replace": "if (false) {"}
 ]

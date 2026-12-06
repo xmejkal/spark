@@ -119,7 +119,7 @@ function partMarks(part: PartMark, size: number, measured?: { after?: Box }): Ma
 }
 
 // A trail has its own look, drawn at the pitch the preview names; a jumper (or a join that names no kind) is drawn in its wire's own color.
-function joinMarks(join: JoinMark, size: number, pitch?: number): Mark[] {
+function joinMarks(join: JoinMark, size: number, pitch?: number, wire?: string): Mark[] {
   const trail = join.kind !== undefined && join.kind !== "jumper" && pitch !== undefined;
   const wide = (share: number): string => String(Math.round(share * (pitch ?? 0) * 100) / 100);
   const color = join.color ?? INK;
@@ -141,10 +141,14 @@ function joinMarks(join: JoinMark, size: number, pitch?: number): Mark[] {
       for (const [x, y] of join.way_after) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: wide(BEAD_PITCHES), fill: BEAD_FILL } });
     } else {
       for (const halo of HALO) out.push(line(join.way_after, { class: "halo", stroke: color, "stroke-width": halo.width, "stroke-opacity": halo.opacity }));
-      out.push(line(join.way_after, { class: "casing", stroke: WHITE, "stroke-width": String(WIRE_CASING_WIDTH) }));
-      out.push(line(join.way_after, { class: "new-way", stroke: color, "stroke-width": String(WIRE_WIDTH) }));
       const ends = [join.way_after[0], join.way_after[join.way_after.length - 1]];
-      for (const [x, y] of ends) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: END_DOT.r, fill: color, stroke: WHITE, "stroke-width": END_DOT.ring } });
+      if (wire !== undefined) {
+        out.push({ name: "g", attrs: { class: "wire-again" }, markup: wire }); // the picture's own wire group, its pill too, drawn again over the halo
+      } else {
+        out.push(line(join.way_after, { class: "casing", stroke: WHITE, "stroke-width": String(WIRE_CASING_WIDTH) }));
+        out.push(line(join.way_after, { class: "new-way", stroke: color, "stroke-width": String(WIRE_WIDTH) }));
+        for (const [x, y] of ends) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: END_DOT.r, fill: color, stroke: WHITE, "stroke-width": END_DOT.ring } });
+      }
       ends.forEach(([x, y], at) => {
         if (join.moved?.[at]) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: RING_RADIUS, class: "changed-end", fill: "none", stroke: NEW, "stroke-width": "1" } });
       });
@@ -155,8 +159,9 @@ function joinMarks(join: JoinMark, size: number, pitch?: number): Mark[] {
 }
 
 // Every mark of a preview, bottom to top: the parts' old places and new places with their words, then the jumpers.
-export function marksOf(preview: Preview, measured: Measured = new Map()): Mark[] {
-  return [...preview.parts.flatMap((part) => partMarks(part, tagSize(preview), measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, tagSize(preview), preview.pitch))];
+// `wires` is the markup of the picture's own wire group by step (the DOM half's), which a jumper is drawn again with; a jumper with none is drawn from its color.
+export function marksOf(preview: Preview, measured: Measured = new Map(), wires: Map<number, string> = new Map()): Mark[] {
+  return [...preview.parts.flatMap((part) => partMarks(part, tagSize(preview), measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, tagSize(preview), preview.pitch, wires.get(join.step)))];
 }
 
 // A mark as the plain node `unsafeIn` reads (a ghost's markup is the DOM half's to parse).
@@ -216,6 +221,16 @@ function measure(preview: Preview, svg: SVGSVGElement, parts: Map<string, SVGEle
   return out;
 }
 
+// The picture's own wire group of each changed join (`g.wire` with its `data-step`), as markup with no `data-step`, so no step reaches the copy.
+function wiresOf(svg: SVGSVGElement, preview: Preview): Map<number, string> {
+  const out = new Map<number, string>();
+  for (const join of preview.joins) {
+    const own = svg.querySelector(`g.wire[data-step="${join.step}"]`);
+    if (own) out.set(join.step, new XMLSerializer().serializeToString(own).replace(/ data-step="[^"]*"/g, ""));
+  }
+  return out;
+}
+
 // Draw a preview's marks in one group over `svg` and return the group (it goes with the picture: a new picture mounts a new svg). The boxes
 // are the parts' own drawings, measured (`parts` are the mounted picture's groups by part id), and Python's holes boxes where one cannot be.
 // The group takes no pointer. A mark outside spark's SVG vocabulary refuses the whole group.
@@ -223,7 +238,7 @@ export function drawMarks(svg: SVGSVGElement, preview: Preview, unsafeWords: str
   const doc = svg.ownerDocument;
   const group = doc.createElementNS(SVG_NAMESPACE, "g") as SVGGElement;
   group.setAttribute("class", "preview-marks");
-  for (const mark of marksOf(preview, measure(preview, svg, parts))) group.appendChild(build(doc, mark, unsafeWords));
+  for (const mark of marksOf(preview, measure(preview, svg, parts), wiresOf(svg, preview))) group.appendChild(build(doc, mark, unsafeWords));
   if (unsafeIn(group as unknown as Node_)) throw new SceneError(unsafeWords);
   group.style.pointerEvents = "none"; // not an attribute of the vocabulary, so the style (set after the check, which refuses a `style`) carries it
   svg.appendChild(group);

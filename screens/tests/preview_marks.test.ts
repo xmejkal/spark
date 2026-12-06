@@ -131,6 +131,15 @@ describe("the marks' data", () => {
     const dots = all.filter((m) => m.name === "circle" && m.attrs.class === undefined);
     expect([dots.length, dots[0].attrs.r, dots[0].attrs.fill, dots[0].attrs.stroke, dots[0].attrs["stroke-width"]]).toEqual([8, "3", first.color, "#FFFFFF", "0.8"]);
   });
+  test("a jumper whose own wire group the picture holds is drawn again with that group, its pill too, over the halos and instead of a casing and a body of marks", () => {
+    const wires = new Map([[preview.joins[0].step, '<g class="wire"><path d="M0 0"/></g>']]);
+    const out = flat(marksOf(preview, new Map(), wires));
+    const again = out.filter((m) => m.attrs.class === "wire-again");
+    expect([again.length, again[0].markup, out.filter((m) => m.attrs.class === "casing").length]).toEqual([1, '<g class="wire"><path d="M0 0"/></g>', 3]);
+    expect(out.indexOf(again[0])).toBeGreaterThan(out.findIndex((m) => m.attrs.class === "halo" && m.attrs["stroke-width"] === "6"));
+    expect(preview.joins[0].moved).toEqual([false, true]);
+    expect(out.filter((m) => m.attrs.class === "changed-end").length).toBe(6); // the rings stay
+  });
   test("a ring of 5 stands only on an end Python says moved, and a jumper with no old way has a ring on both ends", () => {
     const rings = (joins: Preview["joins"]) => flat(marksOf({ words: "w", written: false, tag_size: 7.2, parts: [], joins })).filter((m) => m.attrs.class === "changed-end");
     const way = { step: 1, tag: "rewired", color: "#d0202a", way_before: [[0, 0], [0, 10]] as [number, number][], way_after: [[0, 0], [20, 10]] as [number, number][] };

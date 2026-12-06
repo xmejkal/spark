@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EcPDp3tCDYN4lzxaxLbIWHTniNLhs+VxSLucsGoldAo='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sztxkLIZXl9L6gJL2XybS7lqDD0BvCfNE6smTe+gytQ='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -1738,7 +1738,7 @@ function partMarks(part, size, measured) {
   }
   return out;
 }
-function joinMarks(join, size, pitch) {
+function joinMarks(join, size, pitch, wire) {
   const trail = join.kind !== undefined && join.kind !== "jumper" && pitch !== undefined;
   const wide = (share) => String(Math.round(share * (pitch ?? 0) * 100) / 100);
   const color = join.color ?? INK;
@@ -1760,11 +1760,15 @@ function joinMarks(join, size, pitch) {
     } else {
       for (const halo of HALO)
         out.push(line(join.way_after, { class: "halo", stroke: color, "stroke-width": halo.width, "stroke-opacity": halo.opacity }));
-      out.push(line(join.way_after, { class: "casing", stroke: WHITE, "stroke-width": String(WIRE_CASING_WIDTH) }));
-      out.push(line(join.way_after, { class: "new-way", stroke: color, "stroke-width": String(WIRE_WIDTH) }));
       const ends = [join.way_after[0], join.way_after[join.way_after.length - 1]];
-      for (const [x, y] of ends)
-        out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: END_DOT.r, fill: color, stroke: WHITE, "stroke-width": END_DOT.ring } });
+      if (wire !== undefined) {
+        out.push({ name: "g", attrs: { class: "wire-again" }, markup: wire });
+      } else {
+        out.push(line(join.way_after, { class: "casing", stroke: WHITE, "stroke-width": String(WIRE_CASING_WIDTH) }));
+        out.push(line(join.way_after, { class: "new-way", stroke: color, "stroke-width": String(WIRE_WIDTH) }));
+        for (const [x, y] of ends)
+          out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: END_DOT.r, fill: color, stroke: WHITE, "stroke-width": END_DOT.ring } });
+      }
       ends.forEach(([x, y], at) => {
         if (join.moved?.[at])
           out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: RING_RADIUS, class: "changed-end", fill: "none", stroke: NEW, "stroke-width": "1" } });
@@ -1775,8 +1779,8 @@ function joinMarks(join, size, pitch) {
   }
   return out;
 }
-function marksOf(preview, measured = new Map) {
-  return [...preview.parts.flatMap((part) => partMarks(part, tagSize(preview), measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, tagSize(preview), preview.pitch))];
+function marksOf(preview, measured = new Map, wires = new Map) {
+  return [...preview.parts.flatMap((part) => partMarks(part, tagSize(preview), measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, tagSize(preview), preview.pitch, wires.get(join.step)))];
 }
 function asNode(mark) {
   return {
@@ -1831,11 +1835,20 @@ function measure(preview, svg, parts) {
   }
   return out;
 }
+function wiresOf(svg, preview) {
+  const out = new Map;
+  for (const join of preview.joins) {
+    const own = svg.querySelector(`g.wire[data-step="${join.step}"]`);
+    if (own)
+      out.set(join.step, new XMLSerializer().serializeToString(own).replace(/ data-step="[^"]*"/g, ""));
+  }
+  return out;
+}
 function drawMarks(svg, preview, unsafeWords, parts = new Map) {
   const doc = svg.ownerDocument;
   const group = doc.createElementNS(SVG_NAMESPACE, "g");
   group.setAttribute("class", "preview-marks");
-  for (const mark of marksOf(preview, measure(preview, svg, parts)))
+  for (const mark of marksOf(preview, measure(preview, svg, parts), wiresOf(svg, preview)))
     group.appendChild(build(doc, mark, unsafeWords));
   if (unsafeIn(group))
     throw new SceneError(unsafeWords);
