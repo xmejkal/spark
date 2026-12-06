@@ -872,6 +872,7 @@ class TheFirmwareOverMcpTest(ScratchStore):
         self.assertTrue(scenario["annotations"]["readOnlyHint"])
         self.assertCountEqual(scenario["inputSchema"]["required"], ["project", "scenario", "dry_run"])
         self.assertIs(scenario["inputSchema"]["properties"]["dry_run"]["const"], True)
+        self.assertNotIn("default", scenario["inputSchema"]["properties"]["dry_run"])  # a client that fills defaults would send false
         self.assertNotIn("resourceUri", scenario.get("_meta", {}).get("ui", {}))
         self.assertIn("Only the dry run", scenario["description"])
         self.assertNotIn("Wokwi", scenario["inputSchema"]["properties"]["dry_run"]["description"])

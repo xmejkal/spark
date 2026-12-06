@@ -127,7 +127,7 @@ def _tool(operation, row, name, effects, says):
     schema = {"type": "object", "properties": McpRunPolicy.listed_schema(operation, row["arguments"]), "additionalProperties": False,
               "required": McpRunPolicy.listed_required(operation, policy(name in PREVIEW_TOOLS).hidden(operation))}
     if name in DRY_ONLY:  # `dry_run` is required, and only true is served
-        schema["properties"]["dry_run"] = dict(schema["properties"]["dry_run"], const=True)
+        schema["properties"]["dry_run"] = {k: v for k, v in schema["properties"]["dry_run"].items() if k != "default"} | {"const": True}
         schema["required"].append("dry_run")
     tool = {"name": name, "description": row["summary"] + says + (" " + APP_SAYS[name] if name in APP_SAYS else ""),
             "inputSchema": schema, "annotations": hints_of(effects)}
