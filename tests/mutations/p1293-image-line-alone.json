@@ -1,0 +1,26 @@
+[
+ {
+  "file": "scripts/spark/core/renderers.py",
+  "name": "P1293: a finding's later lines are flattened again, so its line breaks show as ? (test_text_report.TheLayoutTest.test_a_sentence_keeps_its_own_line_breaks_and_each_later_line_stays_clean)",
+  "find": "first, *later = guard_lines(found.sentence).split(\"\\n\")",
+  "replace": "first, *later = printable(found.sentence), []"
+ },
+ {
+  "file": "scripts/spark/bench/board_envelope.py",
+  "name": "P1293: the headline is not cut at the first line break (test_deploy_service.test_the_first_sentence_cuts_drops_and_falls_back)",
+  "find": "printable((text or \"\").split(\"\\n\", 1)[0])",
+  "replace": "printable(text or \"\")"
+ },
+ {
+  "file": "scripts/spark/bench/board_look.py",
+  "name": "P1293: the look's no-token line is flattened again (test_look.test_no_simulation_with_firmware_changed_after_the_image_gives_no_token_and_the_build_command)",
+  "find": "guard_lines(\"no token: %s\" % report.no_token_reason().sentence).split(\"\\n\")",
+  "replace": "[\"no token: %s\" % report.no_token_reason().sentence]"
+ },
+ {
+  "file": "scripts/spark/firmware/project_image.py",
+  "name": "P1293: the build line is back in the middle of the sentence (test_project_image, test_image_evidence)",
+  "find": "BUILD_IMAGE_HINT = \"build it with this line:\\n  %s\"",
+  "replace": "BUILD_IMAGE_HINT = \"build it with %s\""
+ }
+]

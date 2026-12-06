@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/firmware/project_image.py",
   "name": "no-image-hint-dropped",
-  "find": "self.path, NO_SIMULATION_HINT % (build + \", then \"), reason",
-  "replace": "self.path, \"run a scenario\", reason"
+  "find": "+ NO_SIMULATION_HINT % (BUILD_IMAGE_HINT + \"\\nthen \"),\n                              self.path, image_builder.build_command(project, self.path), reason",
+  "replace": "+ NO_SIMULATION_HINT % \"\",\n                              self.path, reason"
  },
  {
   "file": "scripts/spark/firmware/project_image.py",
@@ -14,8 +14,8 @@
  {
   "file": "scripts/spark/bench/image_evidence.py",
   "name": "own-build-hint-dropped",
-  "find": "\"; or \" + own if own else \"\")",
-  "replace": "\"\")"
+  "find": "(\"\\nOr, %s\" if own else \"\")",
+  "replace": "\"\""
  },
  {
   "file": "scripts/spark/firmware/image_builder.py",

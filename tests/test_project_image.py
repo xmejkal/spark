@@ -73,7 +73,7 @@ class TheImageTest(unittest.TestCase):
         with self.assertRaises(DeployError) as said:
             ProjectImage(project)
         self.assertTrue(str(said.exception).endswith(
-            ", or, with no simulation, the board is the test: build it with %s, then run look.py --no-simulation"
+            ", or, with no simulation, the board is the test: build it with this line:\n  %s\nthen run look.py --no-simulation"
             % store.format_rerun_line(ROOT / "scripts" / "flash_image.py", ["--project", project.resolve(), "--files",
                                       project.resolve() / "firmware", "-o", (project / "sim" / "flash-with-firmware.bin").resolve()])),
             str(said.exception))

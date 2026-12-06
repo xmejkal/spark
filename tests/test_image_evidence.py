@@ -522,7 +522,7 @@ class NoSimulationEvidenceTest(unittest.TestCase):
     def test_a_file_changed_after_the_image_refuses_and_names_the_build_command(self):
         (self.firmware / "main.py").write_text("print('ready')\nprint(2)\n")
         self.assertEqual(self.why(), "flash-with-firmware.bin does not match a build of firmware/ as it is now (firmware/, the board's MicroPython "
-                         "or how spark builds images changed since): build it with %s"
+                         "or how spark builds images changed since): build it with this line:\n  %s"
                          % store.format_rerun_line(ROOT / "scripts" / "flash_image.py", ["--project", self.project.resolve(), "--files",
                                                    self.project.resolve() / "firmware", "-o", self.image.path.resolve()]))
 
@@ -723,7 +723,7 @@ class TheOwnBuildHintTest(unittest.TestCase):
         # the merge keeps the other fields of the default entry, so the new one holds only the file, the url and the checksum
         entry = {"kind": "download", "file": "<file>", "url": "<url>", "sha256": "<sha256>"}
         project = self.project.resolve()
-        self.assertIn("; or to use another MicroPython build, name it in this project's tools list: %s, then %s, then %s" % (
+        self.assertIn("\nOr, to use another MicroPython build, name it in this project's tools list: %s, then %s, then %s" % (
             store.format_rerun_line(ROOT / "scripts" / "tools.py", ["--project", project, "--new", "%s=%s" % (self.NAME, json.dumps(entry))]),
             store.format_rerun_line(ROOT / "scripts" / "tools.py", ["--project", project, "--install", self.NAME]),
             store.format_rerun_line(ROOT / "scripts" / "flash_image.py", ["--project", project, "--files", project / "firmware", "-o",

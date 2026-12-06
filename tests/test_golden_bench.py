@@ -169,7 +169,7 @@ class ThePrintedDeployLineTest(unittest.TestCase):
 
     def test_the_build_line_of_the_no_image_sentence_runs_in_a_new_shell_and_the_look_gives_a_token(self):
         # P463: the sentence names the whole-path command, led by the store, so it works from any folder
-        line = self.no_token_reason().split("build it with ", 1)[1].split(", then run look.py --no-simulation", 1)[0]
+        line = self.no_token_reason().split("build it with this line:\n  ", 1)[1].split("\nthen run look.py --no-simulation", 1)[0]
         self.assertTrue(line.startswith(self.prefix()), line)
         self.assertTokenAfter(line)
 

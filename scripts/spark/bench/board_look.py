@@ -38,7 +38,7 @@ from spark.firmware import project_image
 from spark.firmware import sim_project
 from spark.records import tool_finder
 from spark.core.events import INDENT
-from spark.core.text_guards import ValueMessageError, flat_line, printable
+from spark.core.text_guards import ValueMessageError, flat_line, guard_lines, printable
 
 #: mpremote devs lists these for Bluetooth and the debug console, and they are no board.
 NOT_A_BOARD = "0000:0000"
@@ -490,7 +490,7 @@ def report_lines(report, token=True, indent=INDENT):
         out.append("all fields match the board record %s." % name)
     if token:
         mine = report.token()
-        out.append(TOKEN_LINE % mine if mine else "no token: %s" % report.no_token_reason().sentence)
+        out += [TOKEN_LINE % mine] if mine else guard_lines("no token: %s" % report.no_token_reason().sentence).split("\n")  # P1293: its own line breaks stay
     return [indent + printable(line) for line in out]  # P423: one line each, so a newline in a port or a name shows as `?`
 
 

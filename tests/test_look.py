@@ -326,7 +326,9 @@ class WhatThePersonSeesTest(LookScriptCase):
         (self.project / "firmware" / "main.py").write_text("print('ready')\nprint(3)\n")
         code, said, _ = self.go("--no-simulation")
         self.assertEqual(code, 2)
-        self.assertRegex(self.no_token(said), r"^    - no token: .*flash_image\.py --project .* --files .*/firmware'? -o ")
+        item = self.no_token(said)
+        self.assertTrue(item.endswith("build it with this line:"), item)  # P1293: the line alone on the next line, no sentence after it
+        self.assertRegex(said[said.index(item) + 1], r"^        .*flash_image\.py --project .* --files .*/firmware'? -o .*\.bin'?$")
 
     def test_littlefs_turned_off_in_the_project_is_named_by_the_look(self):
         # P457: the image check asks the finder with the project, so the sentence names the file that turned it off

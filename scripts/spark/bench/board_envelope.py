@@ -367,7 +367,7 @@ def deploy_data(reached):
 def first_sentence(text):
     """The first sentence of `text` for a headline (P478): through `printable`, cut at its first `. `, with a leading
     `not flashed: ` and its last dots dropped, or '' when nothing is left."""
-    first = printable(text or "").split(". ", 1)[0].strip()
+    first = printable((text or "").split("\n", 1)[0]).split(". ", 1)[0].strip()  # P1293: a line break ends the headline
     first = first[len(NOT_FLASHED_START):] if first.lower().startswith(NOT_FLASHED_START) else first
     return first.rstrip(".").strip()
 

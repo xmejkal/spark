@@ -168,6 +168,13 @@ class TheLayoutTest(unittest.TestCase):
                 for shown in ("Stop: ?[31mred.", "red ?[31mword", "fix: fix ?[2J", "note ?[1m"):
                     self.assertIn(shown, said)
 
+    def test_a_sentence_keeps_its_own_line_breaks_and_each_later_line_stays_clean(self):
+        # P1293: the build line stands alone under its sentence
+        line = Finding(outcomes.PROBLEMS, "flash", "flash_differs", "build it with this line:\n  run.py --x \x1b[2J\nthen look", None)
+        said = TextReport.render(a_result(findings=[line], steps=()), PLAIN, "look").split("\n")
+        at = said.index("    - build it with this line:")
+        self.assertEqual(said[at + 1:at + 3], ["        run.py --x ?[2J", "      then look"])
+
 
 class ThePaintersTest(unittest.TestCase):
 

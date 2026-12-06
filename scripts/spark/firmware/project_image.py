@@ -17,8 +17,8 @@ from spark.firmware import firmware_codes, image_builder, scenario_steps, sim_pr
 #: The flag that deploys an image from firmware/ with no simulation.
 NO_SIMULATION_FLAG = "--no-simulation"
 #: P463: the way to an image when no simulation is run. %s of the first is the build command; %s of the second leads with
-#: "build it with <that>, then " when the image is not built yet, else with nothing.
-BUILD_IMAGE_HINT = "build it with %s"
+#: "build it with this line:", the line alone on its own line, then "then " when the image is not built yet, else with nothing (P1293).
+BUILD_IMAGE_HINT = "build it with this line:\n  %s"
 NO_SIMULATION_HINT = "or, with no simulation, the board is the test: %srun look.py " + NO_SIMULATION_FLAG
 
 
@@ -59,9 +59,9 @@ class ProjectImage:
             raise DeployError("no sim/wokwi.toml in %s: build with /spark:build --keep . first", project.absolute(),
                               reason=firmware_codes.NO_SIM_TOML)
         if not self.path.is_file():
-            build = BUILD_IMAGE_HINT % image_builder.build_command(project, self.path)
-            raise DeployError("no %s yet: run a scenario first (run_scenario.py), which writes the image and tests it, %s",
-                              self.path, NO_SIMULATION_HINT % (build + ", then "), reason=firmware_codes.NO_IMAGE)
+            raise DeployError("no %s yet: run a scenario first (run_scenario.py), which writes the image and tests it, "
+                              + NO_SIMULATION_HINT % (BUILD_IMAGE_HINT + "\nthen "),
+                              self.path, image_builder.build_command(project, self.path), reason=firmware_codes.NO_IMAGE)
         self.project = project
         #: run_scenario.py writes every log here, in whichever sub-folder of sim/ the image is
         self.runs = project / "sim" / "runs"

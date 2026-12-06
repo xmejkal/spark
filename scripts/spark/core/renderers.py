@@ -17,7 +17,7 @@ from pathlib import Path
 from spark.core import outcomes, shell_line
 from spark.core.privacy import forms_of
 from spark.core.result import MARK_OK, MARK_STOP, MARK_UNCHECKED, MARK_WARNING, step_dicts
-from spark.core.text_guards import printable
+from spark.core.text_guards import guard_lines, printable
 from spark.core.text_style import PLAIN
 
 
@@ -286,7 +286,8 @@ class TextReport:
         for severity, heading in SECTIONS:
             items = []
             for found in sorted([each for each in findings if each.severity == severity], key=lambda each: each.code != headline.blocker):
-                items.append([("    - " + printable(found.sentence), "fact")])
+                first, *later = guard_lines(found.sentence).split("\n")  # P1293: a sentence's own line breaks stay
+                items += [[("    - " + first, "fact")]] + [[("      " + line, "fact")] for line in later]
                 items += [[("      fix: " + printable(found.fix), "quiet")]] if found.fix and found.fix not in headline.verdict_fixes else []
             block += TextReport.section(heading, items)
         return block
