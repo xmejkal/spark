@@ -138,9 +138,10 @@ export const mouseReach = (pxPerUnit: number): number => MOUSE_REACH_PX / (pxPer
 export const lift = (own: string | null, dx: number, dy: number): string => `translate(${dx} ${dy})${own ? ` ${own}` : ""}`;
 
 // A faint copy of an element at its place, put in front of it: not a part, a pin or a step to anything that looks for one (the picker, the veil).
-// A part's caption gets none (P1652): the held caption shows once, and a copy over it reads as one smeared line.
+// A part's caption gets none (P1652): the held caption shows once, and a copy over it reads as one smeared line. Nor does its label or leader (P1665):
+// they stand outside the part's group and are lifted with it by the same translate, upright, so the old place shows no pill.
 export function oldPlace(el: Element): Element | null {
-  if (el.getAttribute("class") === "caption") return null;
+  if (["caption", "label", "leader"].includes(el.getAttribute("class") ?? "")) return null;
   const copy = el.cloneNode(true) as SVGElement;
   for (const name of ["data-part", "data-pin", "data-step", "role", "tabindex", "aria-label", "aria-checked", "id"]) copy.removeAttribute(name);
   copy.setAttribute("aria-hidden", "true");
