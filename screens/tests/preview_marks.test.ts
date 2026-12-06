@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { previewOf, type Preview } from "../src/envelope";
+import { previewOf, type Box, type Preview } from "../src/envelope";
 import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine } from "../src/player";
-import { asNode, CASING_WIDTH, JUMPER, JUMPER_WIDTH, marksOf, NEW, OLD, OLD_WAY_WIDTH, type Mark } from "../src/preview_marks";
+import { asNode, CASING_WIDTH, DEFAULT_TAG_SIZE, JUMPER, JUMPER_WIDTH, marksOf, NEW, OLD, OLD_WAY_WIDTH, type Mark } from "../src/preview_marks";
 import { showPreview } from "../src/screen";
 import { sceneOf, SceneError } from "../src/scene";
 import { unsafeIn } from "../src/viewer";
@@ -35,7 +35,7 @@ describe("previewOf: a typed, validated read of data.preview", () => {
   test("a malformed box, way, tag or words is a SceneError, never guessed", () => {
     const bad = (preview: unknown) => () => previewOf({ op: "edit-layout", data: { preview } });
     const part = { id: "A", tag: "moved", turned: false, before_box: null, after_box: [1, 2, 3, 4], ghost: null };
-    const ok = { words: "w", written: false, parts: [part], joins: [] };
+    const ok = { words: "w", written: false, tag_size: 9, parts: [part], joins: [] };
     expect(() => bad(ok)()).not.toThrow();
     expect(bad({ ...ok, parts: [{ ...part, after_box: [1, 2, 3] }] })).toThrow(SceneError);
     expect(bad({ ...ok, parts: [{ ...part, tag: 5 }] })).toThrow(SceneError);
@@ -101,12 +101,37 @@ describe("the marks' data", () => {
     expect([old[0].children![0].attrs.x, old[0].children![0].attrs.height]).toEqual(["10", "40"]);
     expect([fresh[0].attrs.x, fresh[0].attrs.y]).toEqual(["100", "200"]);
     expect(fresh[1].attrs.x).toBe(String(preview.parts[1].after_box![0])); // not measured: Python's box
-    expect(all2.find((m) => m.text === "moved")!.attrs.y).toBe("197"); // the tag follows the measured box
+    const tag = all2.find((m) => m.text === "moved")!;
+    expect([tag.attrs.x, tag.attrs.y]).toEqual(preview.parts[0].tag_at!.map(String)); // the tag is where Python put it, whatever the measured box
   });
   test("every tag is Python's word, put by its mark, and the strip's words are not a mark", () => {
     const words = all.filter((m) => m.name === "text").map((m) => m.text);
     expect(words).toEqual(["moved", "moved to fit", "moved to fit", "rewired", "rewired", "rewired", "rewired"]);
     expect(words).not.toContain(preview.words);
+  });
+  test("a tag stands at Python's tag_at in Python's tag_size, and a mark with no tag_at has no tag (P1591)", () => {
+    const part = { id: "A", tag: "moved", turned: false, before_box: null, after_box: [10, 20, 30, 40] as Box, ghost: null };
+    const join = { step: 1, tag: "rewired", way_before: null, way_after: [[0, 0], [10, 0]] as [number, number][] };
+    const tags = (p: Preview) => flat(marksOf(p)).filter((m) => m.name === "text");
+    const at = tags({ words: "w", written: false, tag_size: 11, parts: [{ ...part, tag_at: [5, 6] }], joins: [{ ...join, tag_at: [7, 8] }] });
+    expect(at.map((m) => [m.attrs.x, m.attrs.y, m.attrs["font-size"]])).toEqual([["5", "6", "11"], ["7", "8", "11"]]);
+    expect(tags({ words: "w", written: false, tag_size: 11, parts: [part], joins: [join] })).toEqual([]); // the App places nothing
+  });
+  test("a preview written before tag_size has none, and its tags are drawn at the default size, not refused (P1591)", () => {
+    const old = { op: "edit-layout", data: { preview: { words: "w", written: false, parts: [{ id: "A", tag: "moved", tag_at: [5, 6], turned: false, before_box: null, after_box: [10, 20, 30, 40], ghost: null }], joins: [] } } };
+    const read = previewOf(old) as Preview;
+    expect(read.tag_size).toBeUndefined();
+    expect(flat(marksOf(read)).filter((m) => m.name === "text").map((m) => m.attrs["font-size"])).toEqual([String(DEFAULT_TAG_SIZE)]);
+  });
+  test("a tag_at that is no pair and a bad tag_size are a SceneError (P1591)", () => {
+    const bad = (preview: unknown) => () => previewOf({ op: "edit-layout", data: { preview } });
+    const part = { id: "A", tag: "moved", turned: false, before_box: null, after_box: null, ghost: null };
+    const ok = { words: "w", written: false, tag_size: 9, parts: [part], joins: [] };
+    expect(() => bad({ ...ok, parts: [{ ...part, tag_at: [1, 2] }] })()).not.toThrow();
+    expect(bad({ ...ok, parts: [{ ...part, tag_at: [1] }] })).toThrow(SceneError);
+    expect(bad({ ...ok, joins: [{ step: 1, tag: "t", tag_at: "here", way_before: null, way_after: null }] })).toThrow(SceneError);
+    expect(bad({ ...ok, tag_size: "big" })).toThrow(SceneError);
+    expect(bad({ ...ok, tag_size: 0 })).toThrow(SceneError);
   });
   test("every element and attribute of every mark is in spark's own SVG vocabulary", () => {
     for (const mark of marks) expect(unsafeIn(asNode(mark))).toBe(false);
@@ -123,6 +148,7 @@ describe("the marks' data", () => {
     const none: Preview = {
       words: "w",
       written: false,
+      tag_size: 9,
       parts: [{ id: "A", tag: "moved", turned: false, before_box: null, after_box: null, ghost: null }],
       joins: [{ step: 1, tag: "rewired", way_before: null, way_after: null }],
     };
@@ -237,11 +263,11 @@ describe("a trail on a perfboard's back face (P1642): a teal new way and a grey 
   });
   test("a jumper join keeps the amber look and a join with no kind is drawn as before", () => {
     const way = { step: 1, tag: "moved", way_before: [[0, 0], [9.6, 0]] as [number, number][], way_after: [[0, 0], [9.6, 9.6]] as [number, number][] };
-    const kinds = (kind?: string) => flat(marksOf({ words: "w", written: false, pitch: 9.6, parts: [], joins: [{ ...way, kind }] })).filter((m) => m.attrs.class === "new-way").map((m) => m.attrs.stroke);
+    const kinds = (kind?: string) => flat(marksOf({ words: "w", written: false, tag_size: 9, pitch: 9.6, parts: [], joins: [{ ...way, kind }] })).filter((m) => m.attrs.class === "new-way").map((m) => m.attrs.stroke);
     expect([kinds("jumper"), kinds(undefined), kinds("bridge")]).toEqual([[JUMPER], [JUMPER], ["#C7CDD3"]]);
   });
   test("a kind that is no text is a SceneError, never guessed", () => {
-    const bad = () => previewOf({ op: "edit-layout", data: { preview: { words: "w", written: false, parts: [], joins: [{ step: 1, tag: "t", kind: 5, way_before: null, way_after: null }] } } });
+    const bad = () => previewOf({ op: "edit-layout", data: { preview: { words: "w", written: false, tag_size: 9, parts: [], joins: [{ step: 1, tag: "t", kind: 5, way_before: null, way_after: null }] } } });
     expect(bad).toThrow(SceneError);
   });
 });

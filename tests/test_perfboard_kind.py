@@ -42,6 +42,7 @@ from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.layout.layout_codes import HOLE_TAKEN, NO_TRAIL_THROUGH, LayoutError  # noqa: E402
 from spark.layout.placement import NotHereResult  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
+from spark.perfboard.part_labels import PartLabels  # noqa: E402
 from spark.perfboard.perfboard_planner import BODY_GAP_PX  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardPlan, PerfboardSurfaceKind  # noqa: E402
 from test_show_layout import schema_errors  # noqa: E402
@@ -225,12 +226,45 @@ class TheShowTest(unittest.TestCase):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--svg", "--json"])
         data = json.loads(out)["data"]
         self.assertEqual(code, 0)
-        self.assertEqual(data["view_box"], [-14, -24, 811.906, 321.465])
+        self.assertEqual(data["view_box"], [-14, -24, 811.906, 361.785])
         self.assertTrue(data["svg"].startswith("<svg"))
         self.assertEqual(data["svg"].count('class="part"'), 4)
         self.assertEqual(data["svg"].count("data-pin="), 80)
         self.assertEqual(data["svg"].count("data-step="), 11)  # the 5 trails on each face, and the one part-link (P1540)
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
+
+    def test_each_part_has_a_pill_that_covers_no_pin_no_ring_of_a_trail_and_no_other_label_and_a_part_with_no_free_place_has_a_leader(self):
+        # P1537: the label's words are the part's caption words (the record's name, else the id), on the canvas's dark pill; the button's and the LED's long names find no free pads near them
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--holes", "all", "--svg", "--json"])
+        data = json.loads(out)["data"]
+        at = {hole["name"]: hole["at"] for hole in data["holes"]}
+        pads = {tuple(at[pin["hole"]]) for part in data["parts"] for pin in part["pins"]} | {tuple(at[name]) for join in data["joins"] for name in join["holes"]}
+        labels = {part["id"]: part["label"] for part in data["parts"]}
+        self.assertEqual(sorted(labels), ["LedRed5mm", "R1", "TactileButton", "board"])
+        self.assertEqual([labels[name]["words"] for name in ("LedRed5mm", "R1")], ["Kingbright L-7113ID 5 mm red LED", "R1"])
+        reach = PartLabels.PIN_REACH  # the pill keeps at least a pin's reach from every pad, a trail's ring's more
+        for name, label in labels.items():
+            x, y, width, height = label["box"]
+            with self.subTest(part=name):
+                self.assertFalse([pad for pad in pads if x - reach <= pad[0] <= x + width + reach and y - reach <= pad[1] <= y + height + reach])
+                for other, one in labels.items():
+                    ox, oy, ow, oh = one["box"]
+                    self.assertTrue(other == name or x >= ox + ow or ox >= x + width or y >= oy + oh or oy >= y + height)
+        self.assertEqual({name: label["leader"] is not None for name, label in labels.items()},
+                         {"board": False, "TactileButton": True, "LedRed5mm": True, "R1": False})
+        self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
+
+    def test_a_label_is_drawn_as_a_pill_and_its_words_by_the_part_so_the_viewer_shows_it_with_its_part(self):
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--svg", "--json"])
+        root = ElementTree.fromstring(json.loads(out)["data"]["svg"])
+        svg = "{http://www.w3.org/2000/svg}"
+        label = [one for one in root.iter() if one.get("class") == "label"]
+        self.assertEqual(sorted(one.tag.replace(svg, "") for one in label), ["rect"] * 4 + ["text"] * 4)
+        self.assertEqual({(one.get("fill") if one.tag == svg + "rect" else None) for one in label} - {None}, {"#15181D"})
+        self.assertEqual(sorted(one.get("data-part") for one in label if one.tag == svg + "rect"), ["LedRed5mm", "R1", "TactileButton", "board"])
+        self.assertEqual({one.get("data-part") for one in root.iter() if one.get("class") == "leader"}, {"LedRed5mm", "TactileButton"})
+        self.assertFalse([one for one in root.iter() if one.tag == svg + "g" and one.get("class") in ("label", "leader")])  # no group: the picker takes g[data-part]
+        self.assertFalse([one for one in label if one.get("data-step")])
 
     def test_the_breadboard_scene_of_the_same_project_lists_the_perfboard(self):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--json"])

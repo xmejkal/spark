@@ -1,24 +1,11 @@
 """
 Each drawn part's words on the breadboard picture outside its body (P953, #1359): its caption, the human name from its
-record (`PartCaption`, `Caption`), and its line of the note under the picture (`PartNotes`). The scene maker
+record (`PartCaption`, placing a `Label`), and its line of the note under the picture (`PartNotes`). The scene maker
 (`breadboard_scene`) places the captions after the wires and their pills and writes each part's line of the note, and
 `svg_diagram` draws them; nothing here draws.
 """
 
-import collections
-
-from spark.breadboard.spacing import BodyBox
-
-
-class Caption(collections.namedtuple("Caption", "words named x y size width")):
-    """Value: one part's caption (P953): its words, `named` when they are the record's name (else an id, drawn muted),
-    the start of its baseline (x, y), its font size and its width in px, as the view's label measure gives them (P969)."""
-
-    #: The reach of the letters above and below the baseline, each times the size.
-    ASCENT, DESCENT = 0.75, 0.25
-
-    def box(self):
-        return BodyBox(self.x, self.y - self.ASCENT * self.size, self.x + self.width, self.y + self.DESCENT * self.size)
+from spark.layout.label_placer import Label, LabelPlacer
 
 
 class PartCaption:
@@ -51,20 +38,18 @@ class PartCaption:
         return (name, True) if name else (record.get("id") or part.id, False)
 
     def place(self, parts, bodies, taken):
-        """{part id: Caption} of `parts`, in order, their BodyBoxes `bodies`; `taken` lists the BodyBoxes a caption keeps
+        """{part id: Label} of `parts`, in order, their BodyBoxes `bodies`; `taken` lists the BodyBoxes a caption keeps
         clear of, each placed caption's added."""
-        taken, captions = list(taken), {}
+        placer, captions = LabelPlacer(taken, self.CLEAR), {}
         for part, body in zip(parts, bodies):
             words, named = self.words(part)
             size, width = self.measure.caption(words)
-            caption = Caption(words, named, body.left, body.top - self.GAP - Caption.DESCENT * size, size, width)
-            below = body.bottom + self.GAP + Caption.ASCENT * size
+            caption = Label(words, body.left, body.top - self.GAP - Label.DESCENT * size, size, width, named)
+            below = body.bottom + self.GAP + Label.ASCENT * size
             tries = [caption._replace(x=body.left + step * self.pitch, y=y + side * away * self.pitch)
                      for step in range(int((body.right - body.left) // self.pitch) + 1) for away in range(self.FARTHEST + 1)
                      for side, y in ((-1, caption.y), (1, below))]
-            captions[part.id] = next((one for one in tries if not any(one.box().meets(box, self.CLEAR) for box in taken)),
-                                     caption)
-            taken.append(captions[part.id].box())
+            captions[part.id] = placer.place(tries, caption)
         return captions
 
 

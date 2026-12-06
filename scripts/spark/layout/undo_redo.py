@@ -23,7 +23,7 @@ from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.edit_layout import SEEN_ARGUMENT, changed_between, refusal_if_stale, refused_result, save, why_not_standing, written_result
 from spark.layout.layout_edits import EditHistory
-from spark.layout.move_preview import HistoryStepPreview
+from spark.layout.move_preview import HistoryStepPreview, SurfaceFacts
 from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.layout.show_layout import View, plan_and_scene, read_edits
 from spark.records.paths_privacy import paths_privacy
@@ -108,7 +108,7 @@ class HistoryStepService:
         tell = printable(self.tells[not dry_run] % (surface, EditHistory.words_of(row["label"])))
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if view.svg else ({}, {})
         changed = changed_between(before[1], after[1], ways)
-        preview = None if dry_run else HistoryStepPreview(edit, self.strip, self.sentence_of(row["label"]), kind.join_noun).of(before[1], after[1], changed, ways, kind.pitch(after[0]))
+        preview = None if dry_run else HistoryStepPreview(edit, self.strip, self.sentence_of(row["label"]), kind.join_noun).of(before[1], after[1], changed, ways, SurfaceFacts(kind.pitch(after[0]), kind.obstacles(after[0]) if view.svg else ()))
         shown = (SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0])) if dry_run  # a write: the kept board's, by the text just saved
                  else SceneFingerprint.after_write(project, kind, ref, (view, chosen), (restored.text(), kind.findings(after[0]))))
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run,

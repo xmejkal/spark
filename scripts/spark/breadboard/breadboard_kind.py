@@ -125,6 +125,13 @@ class BreadboardSurfaceKind(SurfaceKind):
         (made once per plan, P1573); {} when the plan stopped."""
         return self.json_scene.ways(plan.layout)
 
+    def obstacles(self, plan):
+        """The bodies of the plan's parts, their captions and the pill of each wire, as the picture places them (the scene `join_ways` shares); none when the plan stopped."""
+        if not plan.layout:
+            return []
+        made = self.json_scene.made(plan.layout)
+        return [part.body for part in made.parts] + [part.caption.box() for part in made.parts] + [one.pill.box() for one in made.jumpers]
+
     def pitch(self, plan):
         """The breadboard's own gap between two holes, None when the plan stopped."""
         return plan.layout.geometry.surface.pitch if plan.layout else None

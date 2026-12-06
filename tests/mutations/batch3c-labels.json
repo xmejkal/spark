@@ -1,0 +1,104 @@
+[
+ {
+  "file": "scripts/spark/layout/label_placer.py",
+  "name": "P1537: a label takes the first try with no clear check (test_label_placer, test_part_labels)",
+  "find": "return not any(box.meets(other, self.clear) for other in self.taken) and (",
+  "replace": "return True and ("
+ },
+ {
+  "file": "scripts/spark/layout/label_placer.py",
+  "name": "P1537: a placed label is not taken for the next (test_label_placer, test_move_preview.TheTagTest)",
+  "find": "self.taken.append(found.box())",
+  "replace": "pass"
+ },
+ {
+  "file": "scripts/spark/layout/label_placer.py",
+  "name": "P1537: the bounds are ignored, so a try may lie off the board or the view (test_label_placer)",
+  "find": "not (within and self.bounds) or (",
+  "replace": "True or ("
+ },
+ {
+  "file": "scripts/spark/perfboard/part_labels.py",
+  "name": "P1537: a label with no free place has no leader (test_part_labels)",
+  "find": "if found.pill.top > board.body.height else found",
+  "replace": "if False else found"
+ },
+ {
+  "file": "scripts/spark/perfboard/part_labels.py",
+  "name": "P1537: a label may stand 9 pitches from its part, not 3 (test_part_labels)",
+  "find": "SIZE_PITCHES, HEIGHT_PITCHES, ROOM_PITCHES, NEAR_PITCHES, GAP, CLEAR = 1.3, 1.8, 0.5, 3, 2.4, 1.0",
+  "replace": "SIZE_PITCHES, HEIGHT_PITCHES, ROOM_PITCHES, NEAR_PITCHES, GAP, CLEAR = 1.3, 1.8, 0.5, 9, 2.4, 1.0"
+ },
+ {
+  "file": "scripts/spark/perfboard/part_labels.py",
+  "name": "P1537: the ring of a trail's pad is no more than a pin's reach (test_part_labels)",
+  "find": "PIN_REACH, RING_REACH = 2.5, 5.5",
+  "replace": "PIN_REACH, RING_REACH = 2.5, 2.5"
+ },
+ {
+  "file": "scripts/spark/perfboard/part_labels.py",
+  "name": "P1537: a label is placed over the pins (test_part_labels)",
+  "find": "for part, _ in parts for hole in part.holes.values()]",
+  "replace": "for part, _ in parts for hole in []]"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1537: a label's pill carries no data-part, so the viewer cannot show it with its part (test_perfboard_kind.TheShowTest)",
+  "find": "fill=self.PILL_FILL, **{\"class\": \"label\", DATA_PART: part_id})",
+  "replace": "fill=self.PILL_FILL, **{\"class\": \"label\"})"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1591: a tag stands at the first place it tries and is placed by nothing (test_move_preview.TheTagTest)",
+  "find": "found = placer.place(tries, tries[0])",
+  "replace": "found = tries[0]"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1591: a tag ignores the obstacles it is given (test_move_preview.TheTagTest)",
+  "find": "taken = list(obstacles) + [box for way",
+  "replace": "taken = [box for way"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1591: the preview does not say its tag size (test_move_preview.TheTagTest, test_mcp_server)",
+  "find": "\"tag_size\": PreviewTags.SIZE, ",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1591: edit-layout gives the preview no obstacles (test_move_preview.TheTagTest)",
+  "find": "SurfaceFacts(kind.pitch(after[0]), kind.obstacles(after[0]) if svg else ()))",
+  "replace": "SurfaceFacts(kind.pitch(after[0])))"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1591: a perfboard's obstacles leave out the labels (test_move_preview.TheTagTest)",
+  "find": " + [label.pill for label in self._labels(plan).values()]",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
+  "name": "P1591: a breadboard's obstacles leave out the captions (test_move_preview.TheTagTest)",
+  "find": " + [part.caption.box() for part in made.parts]",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1591: the App draws a tag at no place of Python's (preview_marks.test.ts)",
+  "find": "x: num(at[0])",
+  "replace": "x: num(0)"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1591: the App draws a tag in its default size, not Python's tag_size (preview_marks.test.ts)",
+  "find": "preview.tag_size ?? DEFAULT_TAG_SIZE",
+  "replace": "DEFAULT_TAG_SIZE"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
+  "name": "P1591: a breadboard's obstacles leave out the wire pills (test_move_preview.TheTagTest)",
+  "find": " + [one.pill.box() for one in made.jumpers]",
+  "replace": ""
+ }
+]

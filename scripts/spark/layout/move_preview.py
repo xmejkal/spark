@@ -4,7 +4,7 @@
 `data.preview` of an edit-layout answer. Python writes every sentence and every number; the App draws marks from them and joins none.
 
     MovePreview(edit, written).of(before, after, changed, ways)
-        -> {words, written, pitch, parts: [{id, tag, turned, before_box, after_box, ghost}], joins: [{step, tag, kind, way_before, way_after}]}
+        -> {words, written, pitch, tag_size, parts: [{id, tag, tag_at, turned, before_box, after_box, ghost}], joins: [{step, tag, tag_at, kind, way_before, way_after}]}
 
 `words` is the strip: a word of the layout words for a preview, a kept move or a put-back, then a sentence for the person (P1593) that Python writes
 from the edit and the tagged parts and joins: the move, the parts that move to fit and the joins that are rewired. edit-layout's `tell` is for Claude and is not in it. A box is `[x, y, w, h]`
@@ -12,7 +12,8 @@ and a way a list of `[x, y]`, in the picture's units. A box is only the fallback
 (the ghost for the old place, the live part for the new one), which Python cannot, and takes the box where it cannot measure. `ghost` is the part's own group lifted from the picture
 before the edit, with its `data-part`, `data-pin` and `data-step` and its `<title>` taken out, so the App draws it as a mark and no pick or step touches it.
 A join's `kind` is the one the scene gives it (a jumper, a bridge, a bare-wire), so the App draws a trail as a trail and a jumper as a jumper (P1642),
-and the preview's `pitch` is the surface's own gap between two holes (`SurfaceKind.pitch`), in the picture's units, that the marks' widths are shares of. Null when the picture of either side is missing (a run with no --svg, or a plan that stopped).
+and the preview's `pitch` is the surface's own gap between two holes (`SurfaceKind.pitch`), in the picture's units, that the marks' widths are shares of. Each tag has its own place, `tag_at` `[x, y]` (the start of its baseline, in the picture's units), at the font size `tag_size`: the tag takes the first place that meets no part,
+no way and no tag placed before it and stays in the view (`LabelPlacer`); a join with no way has none. Null when the picture of either side is missing (a run with no --svg, or a plan that stopped).
 """
 
 import collections
@@ -20,6 +21,7 @@ import re
 from xml.sax.saxutils import escape
 
 from spark.layout import layout_codes as words
+from spark.layout.label_placer import Box, Label, LabelPlacer, polyline_boxes
 
 #: The attributes a ghost loses (they name a part, a pin or a step of the picture, which a mark is not) and the title of a part.
 LOST_ATTRIBUTES = re.compile(r' data-(?:part|pin|step)="[^"]*"')
@@ -90,6 +92,69 @@ def way_of(points):
     return [list(point) for point in points] if points else None
 
 
+#: Value: what a preview takes from the surface kind besides the two scenes: its `pitch` (`SurfaceKind.pitch`, or None) and its `obstacles` (`SurfaceKind.obstacles`).
+SurfaceFacts = collections.namedtuple("SurfaceFacts", "pitch obstacles", defaults=(None, ()))
+
+
+class PreviewTags:
+    """Service (P1591, the tags half): the place of each word tag of a preview (`place`). A part's tag tries above its box's left edge, then below, right and left, out a step
+    at a time; a join's tag tries up and right of the middle of its way, then the corners of the other points of the way, out a step at a time. Each takes the first place that
+    is in the view and meets no obstacle (the true bodies and the labels of the surface's parts, `SurfaceKind.obstacles`), no way and no tag placed before it
+    (`LabelPlacer`, the layout's one), the parts' tags first."""
+
+    #: The size of a tag's letters in px, how wide a character of them is (bold, times the size) with the room its halo takes, the space a tag keeps from anything else,
+    #: how many steps a tag may move out from its mark, and its distance from the mark in px, above a part and beside a way.
+    SIZE, CHARACTER, ROOM, CLEAR, FARTHEST, ABOVE, BESIDE = 9, 0.62, 3, 1.5, 6, 3, 4
+
+    def __init__(self, pitch):
+        """`pitch` is the surface's own gap between two holes, or None: a step is then a tag's size."""
+        self.pitch = pitch
+        self.step = pitch or self.SIZE
+
+    @classmethod
+    def width(cls, words):
+        """The width of a tag's words in px."""
+        return cls.CHARACTER * cls.SIZE * len(words) + cls.ROOM
+
+    def place(self, parts, joins, after, ways, obstacles=()):
+        """Give each of `parts` and each of `joins` that has a way its `tag_at`, among `obstacles` (Boxes), the points of `ways` ({step: points}) and the tags before it, inside the
+        `view_box` of the scene `after` (anywhere when it has none)."""
+        reach = (self.pitch or 2 * self.BESIDE) / 2
+        taken = list(obstacles) + [box for way in ways.values() for box in polyline_boxes(way, reach, self.step)]
+        view = after.get("view_box")
+        placer = LabelPlacer(taken, self.CLEAR, Box(view[0], view[1], view[0] + view[2], view[1] + view[3]) if view else None)
+        for one in parts:
+            if one["after_box"]:
+                one["tag_at"] = self._placed(placer, self._around(one["after_box"], one["tag"]))
+        for one in joins:
+            if one["way_after"]:
+                one["tag_at"] = self._placed(placer, self._along(one["way_after"], one["tag"]))
+
+    @staticmethod
+    def _placed(placer, tries):
+        """The `[x, y]` of the first of `tries` that is clear and in the view, else the first try; that tag is taken."""
+        found = placer.place(tries, tries[0])
+        return [round(found.x, 1), round(found.y, 1)]
+
+    def _label(self, words, x, y):
+        return Label(words, x, y, self.SIZE, self.width(words))
+
+    def _around(self, box, words):
+        x, y, width, height = box
+        ascent, text = Label.ASCENT * self.SIZE, self.width(words)
+        return [self._label(words, px, py) for away in range(self.FARTHEST + 1) for px, py in (
+            (x, y - self.ABOVE - away * self.step), (x, y + height + ascent + self.ABOVE + away * self.step),
+            (x + width + self.ABOVE + away * self.step, y + ascent), (x - text - self.ABOVE - away * self.step, y + ascent))]
+
+    def _along(self, way, words):
+        middle = way[max(len(way) // 2 - 1, 0):len(way) // 2 + 1]
+        centre = ((middle[0][0] + middle[-1][0]) / 2, (middle[0][1] + middle[-1][1]) / 2)
+        anchors = [centre] + sorted(map(tuple, way), key=lambda at: abs(at[0] - centre[0]) + abs(at[1] - centre[1]))
+        text, ascent = self.width(words), Label.ASCENT * self.SIZE
+        return [self._label(words, ax + (away if right else -away - text), ay + (-away if above else away + ascent))
+                for away in (self.BESIDE + k * self.step for k in range(self.FARTHEST + 1)) for ax, ay in anchors for right, above in ((1, 1), (1, 0), (0, 1), (0, 0))]
+
+
 class MovePreview:
     """Service: the `data.preview` of one edit. `edit` is edit-layout's dict, `written` says whether the edit is kept and `join_noun` is what the
     surface kind calls a join (`SurfaceKind.join_noun`: a breadboard's jumper, a perfboard's trail)."""
@@ -97,16 +162,18 @@ class MovePreview:
     def __init__(self, edit, written, join_noun="jumper"):
         self.edit, self.written, self.join_noun = edit, written, join_noun
 
-    def of(self, before, after, changed, ways, pitch=None):
+    def of(self, before, after, changed, ways, facts=SurfaceFacts()):
         """The preview, or None when `before` or `after` has no picture. `ways` is the two sides' {step: points} and `pitch` the surface's
-        own gap between two holes (`SurfaceKind.pitch`): the key is left out when it is not given."""
+        own gap between two holes (`SurfaceKind.pitch`) and its `obstacles`, the Boxes that a tag keeps clear of (`SurfaceKind.obstacles`): both in `facts`, a SurfaceFacts; the pitch's key is
+        left out when it is not given."""
         if not before.get("svg") or not after.get("svg"):
             return None
         parts = [self._part(row, before, after) for row in changed["parts"]]
         joins = self._joins(changed["joins"], before, after, ways)
         nothing = not (parts or joins)  # a kept edit that moved nothing says so (P1597)
-        return {"words": "%s %s" % (self._strip(nothing), self._sentence(parts, joins, changed)), "written": self.written, **({"pitch": pitch} if pitch else {}),
-                "parts": parts, "joins": joins}
+        PreviewTags(facts.pitch).place(parts, joins, after, ways[1], facts.obstacles)
+        return {"words": "%s %s" % (self._strip(nothing), self._sentence(parts, joins, changed)), "written": self.written, **({"pitch": facts.pitch} if facts.pitch else {}),
+                "tag_size": PreviewTags.SIZE, "parts": parts, "joins": joins}
 
     def _strip(self, nothing):
         """The strip's own word: a preview's, a kept move's, a kept put-back's, or that a kept edit moved nothing."""

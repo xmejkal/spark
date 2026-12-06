@@ -755,7 +755,7 @@ class TheLayoutAreaTest(unittest.TestCase):
     imports the top (design.md's import direction)."""
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
     #: The library, which imports spark.core and the layout only, and no module of the top; `layout_edits` came in L3.
-    LIBRARY = ["connected", "footprint", "grid_search", "hole_runs", "joins", "json_scene", "layout_codes", "layout_edits", "move_preview", "placement", "surface", "surface_kind"]
+    LIBRARY = ["connected", "footprint", "grid_search", "hole_runs", "joins", "json_scene", "label_placer", "layout_codes", "layout_edits", "move_preview", "placement", "surface", "surface_kind"]
     #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction);
     #: `edit_layout` came in L3.
     TOP = ["add_surface", "edit_layout", "kind_for", "layout_operations", "scene_fingerprint", "show_layout", "undo_redo"]
@@ -827,7 +827,7 @@ class ThePerfboardAreaTest(unittest.TestCase):
     `svg_part` (`SvgPartPicture`, `GradientDefinitions`, the SVG helpers), `pixels` and `wiring_steps` (`NumberedStep`, `role_of`); P1520 (#2159) moves some of
     them to the layout's library. Only `layout.kind_for` imports it, and the breadboard never does."""
     PERFBOARD = ROOT / "scripts" / "spark" / "perfboard"
-    MODULES = ["join_weights", "kept_trails", "pad_lattice_rules", "part_links", "perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps",
+    MODULES = ["join_weights", "kept_trails", "pad_lattice_rules", "part_labels", "part_links", "perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps",
                "perfboard_surface", "point_pads", "svg_perfboard", "tight_pads", "trail_router", "trail_search"]
 
     def modules_importing_perfboard(self):

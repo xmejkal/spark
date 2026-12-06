@@ -16,7 +16,7 @@ test("a refusal hides the faces control, so no control stands over the old pictu
 });
 
 // P1595: a refusal over an open preview never leaves the unkept picture without its label.
-const preview = { words: "Preview: nothing is kept yet.", written: false, parts: [], joins: [] } as unknown as Preview;
+const preview = { words: "Preview: nothing is kept yet.", written: false, tag_size: 9, parts: [], joins: [] } as unknown as Preview;
 const shown = (written: boolean, n: number) => {
   const words = { style: { height: "" }, textContent: "", classList: { add: () => {} } };
   const strip = { hidden: true };
