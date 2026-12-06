@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-njNrsfajxp+KipyqHJho5BtJBAsdAsRf+/L8Q41pi7Y='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5ufkn9J8TGEy9MvMkmowEkxy8/6bhmTxJyHgD4TBg+g='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -107,9 +107,9 @@ nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
 <div id="history" hidden>
   <span id="history-words" data-nothing="Nothing to undo. No layout edit is kept yet."></span>
   <button id="undo" type="button" aria-describedby="undo-why" data-busy="Undoing…" data-keeping="Undoing…" data-failed="Could not undo it: the chat did not pass the call to spark. Check the layout before you go on." data-told-refused="Undo refused (scene_changed): the layout changed since the view. Nothing undone." data-told-failed="Undo failed: the host refused the App's call. It is not known that anything was undone.">Undo</button>
-  <span id="undo-why" hidden data-none="Nothing to undo." data-proof="Undo is not available here: spark reports a problem with this board, so it cannot tell whether the layout changed."></span>
+  <span id="undo-why" hidden data-none="Nothing to undo." data-proof="Undo is not available here: spark reports a problem with this board, so it cannot tell whether the layout changed." data-listing="Undo is not available in this view: it lists every hole of the board, and a step is planned on the board itself."></span>
   <button id="redo" type="button" aria-describedby="redo-why" data-busy="Redoing…" data-keeping="Redoing…" data-failed="Could not redo it: the chat did not pass the call to spark. Check the layout before you go on." data-told-refused="Redo refused (scene_changed): the layout changed since the view. Nothing redone." data-told-failed="Redo failed: the host refused the App's call. It is not known that anything was redone.">Redo</button>
-  <span id="redo-why" hidden data-none="Nothing to redo." data-proof="Redo is not available here: spark reports a problem with this board, so it cannot tell whether the layout changed."></span>
+  <span id="redo-why" hidden data-none="Nothing to redo." data-proof="Redo is not available here: spark reports a problem with this board, so it cannot tell whether the layout changed." data-listing="Redo is not available in this view: it lists every hole of the board, and a step is planned on the board itself."></span>
 </div>
 <script>
 // src/context_sink.ts
@@ -168,7 +168,7 @@ function list(key, v, ok, nullable) {
 }
 var okHole = (x) => isObj(x) && isStr(x.name) && isStr(x.group) && Array.isArray(x.at) && x.at.length === 2 && x.at.every((n) => typeof n === "number") && (x.taken_by === null || isObj(x.taken_by));
 var okPin = (x) => isObj(x) && isStr(x.pin) && isStr(x.hole) && (x.step === null || isInt(x.step));
-var okPart = (x) => isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) && (x.words === undefined || isStr(x.words));
+var okPart = (x) => isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) && (x.words === undefined || isStr(x.words)) && (x.moves_with === undefined || isStr(x.moves_with));
 var okJoin = (x) => isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
 var okEdit = (x) => isObj(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) && (x.kept === null || typeof x.kept === "boolean");
 var okJoinEdit = (x) => isObj(x) && Array.isArray(x.ends) && (x.ends.length === 1 || x.ends.length === 2) && x.ends.every(isStr) && Array.isArray(x.holes) && x.holes.every(isStr) && (x.kept === null || typeof x.kept === "boolean");
@@ -241,7 +241,7 @@ function findingWords(envelope) {
       continue;
     for (const item of found) {
       if (isObj2(item) && typeof item.sentence === "string") {
-        lines.push(typeof item.fix === "string" ? `${item.sentence} ${item.fix}` : item.sentence);
+        lines.push(typeof item.fix === "string" ? `${item.sentence}${/[.!?]$/.test(item.sentence) ? "" : "."} ${item.fix.charAt(0).toUpperCase()}${item.fix.slice(1)}` : item.sentence);
       }
     }
   }
@@ -318,8 +318,8 @@ function historyWords(history) {
   const words = [history.last, history.redo_last].filter((w) => w !== null);
   return words.length === 0 ? null : words.join(" · ");
 }
-function blocked(count, fingerprint) {
-  return count === 0 ? "none" : fingerprint === null ? "proof" : null;
+function blocked(count, fingerprint, listing = false) {
+  return count === 0 ? "none" : listing ? "listing" : fingerprint === null ? "proof" : null;
 }
 function stepValues(project, surface, settings, fingerprint) {
   return typeof project === "string" && fingerprint !== null ? { project, surface, ...settings, seen: fingerprint } : null;
@@ -440,13 +440,9 @@ class AppDrawer {
     const values = keepValues(preview, fingerprintOf(this.held.envelope));
     if (values === null)
       return;
-    await this.press(keep, "edit-layout", values, NOT_KEPT, (outcome, words, stripWas) => {
-      const strip = this.d.doc.getElementById?.("strip");
+    await this.press(keep, "edit-layout", values, NOT_KEPT, (outcome) => {
       if (outcome.kind === "refused")
         keep.hidden = true;
-      if (strip)
-        strip.textContent = stripWas;
-      this.d.refuse(this.d.doc, words);
     }, false);
   }
   async historyStep(which) {
@@ -469,7 +465,7 @@ class AppDrawer {
       if (ran.ok && ran.structured.status === "ok")
         this.draw({ structuredContent: ran.structured }, true);
       else
-        this.d.refuse(this.d.doc, (ran.ok ? findingWords(ran.structured) : ran.finding) ?? words);
+        return (ran.ok ? findingWords(ran.structured) : ran.finding) ?? words;
     }, true);
   }
   async press(button, op, values, none, notWritten, focusFailure) {
@@ -480,7 +476,6 @@ class AppDrawer {
     this.keeping = true;
     const label = button.textContent;
     const strip = this.d.doc.getElementById?.("strip");
-    const stripWas = strip?.textContent ?? "";
     button.textContent = button.dataset.busy ?? label;
     button.setAttribute?.("aria-busy", "true");
     button.setAttribute?.("aria-disabled", "true");
@@ -499,15 +494,20 @@ class AppDrawer {
           this.d.host.sink?.tell(told);
       } else if (epoch === this.epoch) {
         const words = outcome.words ?? (outcome.kind === "refused" ? none : button.dataset.failed ?? none);
-        await notWritten(outcome, words, stripWas);
-        this.say(strip, outcome.kind, words, outcome.kind !== "failed");
+        const said = await notWritten(outcome, words);
+        this.say(strip, outcome.kind, said ?? words, outcome.kind !== "failed");
         const line = outcome.kind === "refused" && outcome.code === "scene_changed" ? button.dataset.toldRefused : outcome.words ?? (outcome.kind === "failed" ? button.dataset.toldFailed : null);
         if (line)
           this.d.host.sink?.tell(line);
       }
     } catch (e) {
-      if (epoch === this.epoch)
-        this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
+      if (epoch === this.epoch) {
+        const words = e instanceof Error ? e.message : String(e);
+        if (strip)
+          this.say(strip, "failed", words, false);
+        else
+          this.d.refuse(this.d.doc, words);
+      }
     } finally {
       this.keeping = false;
       button.textContent = label;
@@ -563,6 +563,7 @@ class AppDrawer {
     const envelope = result.structuredContent;
     const kept = this.d.kept;
     const stripNow = this.d.doc.getElementById?.("strip");
+    const said = revalidated && stripNow && ["refused", "failed"].includes(stripNow.dataset.state ?? "") ? { words: stripNow.textContent ?? "", state: stripNow.dataset.state, focus: stripNow.ownerDocument?.activeElement === stripNow } : null;
     if (stripNow)
       stripNow.dataset.state = "";
     if (kept) {
@@ -602,13 +603,16 @@ class AppDrawer {
         const history = historyOf(envelope);
         const dry = isObject(envelope) && isObject(envelope.data) && envelope.data.written === false;
         if (history !== null && !dry && !!this.d.host.runner?.available() && preview?.written !== false) {
-          const fingerprint = this.args.holes === "all" ? null : fingerprintOf(envelope);
-          this.step = { surface: scene.surface.id, fingerprint, words: historyWords(history), blocked: { undo: blocked(history.undo, fingerprint), redo: blocked(history.redo, fingerprint) } };
+          const listing = this.args.holes === "all";
+          const fingerprint = listing ? null : fingerprintOf(envelope);
+          this.step = { surface: scene.surface.id, fingerprint, words: historyWords(history), blocked: { undo: blocked(history.undo, fingerprint, listing), redo: blocked(history.redo, fingerprint, listing) } };
         }
       }
     } catch (e) {
       this.d.refuse(this.d.doc, e instanceof Error ? e.message : String(e));
     }
+    if (said)
+      this.say(stripNow, said.state, said.words, said.focus);
     this.paintHistory();
     this.d.afterDraw();
   }
@@ -803,6 +807,7 @@ class McpHostRunner {
 }
 
 // src/revalidator.ts
+var ASKED = ["project", "surface", "holes", ...KIND_SETTINGS];
 var REVALIDATE_MS = 30000;
 var isObj5 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -821,7 +826,7 @@ class SceneRevalidator {
     this.refuse = refuse;
   }
   use(args) {
-    this.args = args;
+    this.args = Object.fromEntries(Object.entries(args).filter(([key]) => ASKED.includes(key)));
   }
   track(fingerprint) {
     this.on = true;
@@ -923,7 +928,7 @@ class BreadboardMover {
   grabs;
   constructor(scene, snap) {
     this.snap = snap;
-    const pins = (scene.parts ?? []).flatMap((p) => p.pins.map((q) => ({ kind: "pin", part: p.id, pin: q.pin, hole: q.hole, words: p.words ?? p.id })));
+    const pins = (scene.parts ?? []).filter((p) => p.moves_with === undefined).flatMap((p) => p.pins.map((q) => ({ kind: "pin", part: p.id, pin: q.pin, hole: q.hole, words: p.words ?? p.id })));
     const ends = (scene.joins ?? []).flatMap((j) => j.holes.length === 2 ? j.holes.map((hole, i) => ({ kind: "end", step: j.step, ends: j.ends, hole, other: j.holes[1 - i], words: j.ends.join(" to ") })) : []);
     this.grabs = [...pins, ...ends].filter((g) => snap.get(g.hole) !== null);
   }
@@ -2224,6 +2229,15 @@ function wirePicker(mounted, scene, hooks) {
     mounted.svg.setAttribute("aria-label", hooks.label ?? "Pick a part");
   }
   const words = new Map((scene.parts ?? []).map((p) => [p.id, p.words]));
+  const movesWith = new Set((scene.parts ?? []).filter((p) => p.moves_with !== undefined).map((p) => p.id));
+  const hoverId = (target) => {
+    const id = idOf(target);
+    if (id !== null)
+      return id;
+    const el = target?.closest?.(RADIO);
+    const part = el?.dataset.part;
+    return part !== undefined && movesWith.has(part) && radios.has(part) ? part : null;
+  };
   const refresh = () => {
     const n = hooks.step();
     if (pick.reconcile(n))
@@ -2281,7 +2295,7 @@ function wirePicker(mounted, scene, hooks) {
     }
   });
   mounted.svg.addEventListener("pointerover", (e) => {
-    const id = idOf(e.target);
+    const id = hoverId(e.target);
     for (const [other, group] of radios)
       for (const { ring } of group)
         if (other !== pick.picked)
@@ -2423,6 +2437,7 @@ var restHint = (sheet) => {
   return [shell.grab, shell.enter].filter((x) => x !== "").join(" ");
 };
 var atRest = (pick, hint, enter, onLast) => !onLast ? pick : pick === "" ? hint : enter === "" ? pick : `${pick}${/[.!?]$/.test(pick) ? "" : "."} ${enter}`;
+var enterFor = (scene, picked, enter) => (scene.parts ?? []).some((p) => p.id === picked && p.moves_with !== undefined) ? "" : enter;
 function open(scene, doc, host = {}, preview = null, stay = null, keep = false) {
   const words = byId(doc, "words");
   const oldStrip = doc.getElementById("strip");
@@ -2459,7 +2474,7 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
   let line = "";
   let enterHint = "";
   let rest = "";
-  const shownLine = () => atRest(line, rest, enterHint, n === last);
+  const shownLine = () => atRest(line, rest, enterFor(scene, picker.pick.picked, enterHint), n === last);
   const picked = wireTellCopy(byId(doc, "pickbar"), byId(doc, "tell"), byId(doc, "copy"), byId(doc, "told"), {
     line: () => line,
     send: host.send,
@@ -2561,6 +2576,16 @@ function refuse(doc, text) {
   if (strip && !doc.getElementById("step")?.textContent?.startsWith(UNKEPT_LABEL))
     strip.hidden = true;
   byId(doc, "faces").hidden = true;
+  for (const id of ["back", "next"]) {
+    const button = doc.getElementById(id);
+    if (button)
+      button.disabled = true;
+    if (button && doc.activeElement === button) {
+      words.tabIndex = -1;
+      words.focus?.();
+    }
+  }
+  doc.onkeydown = null;
   const bar = doc.getElementById("pickbar");
   if (bar)
     bar.hidden = true;

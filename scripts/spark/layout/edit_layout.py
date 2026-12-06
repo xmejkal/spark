@@ -205,6 +205,19 @@ def proposal_of(edits, kind, edit):
     return edits.without(surface, part, join)
 
 
+def named_edit(edit):
+    """The edit as a refusal names it: the History line's words of its label, after \"the edit\" unless they start with \"the\"."""
+    said = EditHistory.words_of(EditHistory.label_of(edit))
+    return said if said.startswith(words.DEFINITE) else words.EDIT_NAMED % said  # a join's words start with "the join"
+
+
+def named_refusal(refusal, edit):
+    """`refusal` (a Finding or None) with the refused edit named in its sentence where why_not_standing said \"this edit\"."""
+    if refusal is not None and refusal.sentence == words.EDIT_REFUSED % words.THIS_EDIT:
+        return refusal._replace(sentence=words.EDIT_REFUSED % named_edit(edit))
+    return refusal
+
+
 def why_not_standing(kind, part, before, after, joins=()):
     """The Finding that says why a move does not stand, else None: the plan refused the edit, or stopped, or the plan
     with it adds a difference or a move not kept that the plan without it lacks, each compared by code and subject.
@@ -213,13 +226,13 @@ def why_not_standing(kind, part, before, after, joins=()):
     after_refused = kind.refused_edits(after[0])
     if part in after_refused:
         refused = after_refused[part]
-        return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % refused.fix, refused.fix)
+        return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % words.THIS_EDIT, refused.fix)
     if after[1]["parts"] is None:
         stop = kind.findings(after[0])[0]
         if before[1]["parts"] is None:
             return stop
         fix = words.NO_ROOM_FIX % part  # the plan stood without this move, so this move left no room
-        return Finding.of(PROBLEMS, stop.subject, stop.code, words.EDIT_REFUSED % fix, fix)
+        return Finding.of(PROBLEMS, stop.subject, stop.code, words.EDIT_REFUSED % words.THIS_EDIT, fix)
     found = {(one.code, one.subject): one for one in kind.findings(after[0])}
     before_problems = {(one.code, one.subject) for one in kind.findings(before[0])}
     after_problems = set(found)
@@ -323,7 +336,7 @@ layout.py show."""
         except SparkError as refused:
             return refused_result(refused)
         joins = {one.subject for one in edits.joins_of(edit["surface"])}
-        refusal = None if clear else why_not_standing(kind, subject, before, after, joins)
+        refusal = None if clear else named_refusal(why_not_standing(kind, subject, before, after, joins), edit)
         if refusal is not None and refusal.code == HOLE_UNKNOWN and not edit["join"]:
             refusal = self._with_hole_that_stands(kind, (project, read, edits), edit, before, refusal)
         kept = proposal.with_history(edits.history.kept(edit["surface"], EditHistory.label_of(edit), edits.state_of(edit["surface"]),
@@ -359,13 +372,14 @@ layout.py show."""
         (`holes_that_may_stand`, none for a kind with no search), each planned as the edit's, the first that stands. The refusal
         as it is when none stands."""
         project, read, edits = planned
+        named = named_edit(edit)
         for name in kind.holes_that_may_stand(read, before[0], edit["hole"]):
             moved = dict(edit, hole=name)
             proposal = proposal_of(edits, kind, moved)
             after = plan_and_scene(kind, project, read, proposal, View(edit["surface"]))
             if why_not_standing(kind, edit["part"], before, after) is None:
                 fix = words.HOLE_THAT_STANDS % (refusal.fix, name, edit["pin"])
-                return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % fix, fix)
+                return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % named, fix)
         return refusal
 
     def _answer(self, project, edit, planned, refusal, dry_run):

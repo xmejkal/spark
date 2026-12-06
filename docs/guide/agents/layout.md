@@ -24,7 +24,7 @@ until that build.
 | `surface` | `{id, kind, record}`. `id` is the surface's name in the project, `kind` the sort of board; on a breadboard both are `breadboard`, and `record` is `null`. |
 | `surfaces` | The project's other surface ids: `breadboard` and each entry of the layout record, but this one. `[]` on a project that has only its breadboard. |
 | `holes` | `[{name, group, at, taken_by}]`. By default only the holes a pin or a join takes; with `--holes all`, every hole. `at` is `[x, y]`, the hole's centre in the picture's px, with or without `view_box`. `taken_by` is `{"part": ID}`, `{"join": STEP}` or `null`, and see below. |
-| `parts` | `[{id, step, turn, words, picture?, pins: [{pin, hole, step}]}]`. `step` is the part's first step; `turn` its turn in degrees. `words` (P1483) is what a person reads and Claude is told when the part is picked. Each pin has its own `step`. `picture` comes with `--svg`. See below. |
+| `parts` | `[{id, step, turn, words, moves_with?, picture?, pins: [{pin, hole, step}]}]`. `step` is the part's first step; `turn` its turn in degrees. `words` (P1483) is what a person reads and Claude is told when the part is picked. Each pin has its own `step`. `picture` comes with `--svg`. See below. |
 | `joins` | `[{kind, holes, ends, step}]`, and on a perfboard `tight`: `[{hole, beside_hole}]`, the pairs of tight pads this trail makes, below (`[]` for a jumper). `kind` is the sort of join (`jumper` today). `ends` holds one or two names, of an end or a rail. `step` is the join's key. |
 | `steps` | `[{number, words, spotlight?}]`, every step from 1, as the sheet numbers them. A breadboard's step after the first holds `spotlight` ([P1549](https://github.com/xmejkal/spark/issues/2206)) `{holes, parts}`: what it puts in, for the App only (the MCP text to Claude drops it). |
 | `view_box` | `[left, top, width, height]` of the picture, in the same px as `at`, with `--svg` only. It holds the note lines under the board, so it is taller than the holes. |
@@ -33,6 +33,8 @@ until that build.
 | `join_edits` | `[{ends, holes, kept}]`, the record's join edits of the surface in its order (L4). `kept` is `true` or `false` (a perfboard's is a trail held through one pad, P1552), `null` when the plan stopped, as no router ran. `[]` with no record. The plan's `joins` hold the held join at its holes. |
 | `fingerprint` | The sha256 (64 hex digits) of what the scene is drawn from (P1579), below. Only on an answer with no finding, and not when a file cannot be read. |
 | `history` | `{last, redo_last, undo, redo}` of the shown surface (P1579, P1485, P1629): `last` is the words of the edit that `layout.py undo` would undo, `redo_last` of the edit that `layout.py redo` would bring back (`null` with none), `undo` and `redo` count each side. |
+
+`moves_with` ([P1646](https://github.com/xmejkal/spark/issues/2343)) is on a part that only moves with another, a breadboard resistor: the id of the part whose row its leg is in. `edit-layout` refuses every edit of such a part (`resistor_not_editable`), so the App offers no grab on it. Its `words` end with spark's sentence "R1 moves with LedRed5mm. Drag LedRed5mm to move both." (`layout_codes.MOVES_WITH_WORDS`), which the hover, the pick line and Claude read; the pick line has no Enter hint.
 
 `fingerprint` (P1579) hashes the layout record, the files that the surface's kind reads (a breadboard's and a perfboard's: `requirements.json`, `dist/board/circuit.json`, `dist/board/built-from.json`, `breadboard.json`, `wiring-record.json`, and every layer of part and board records that the design loader reads: the project's `parts/` and `boards/`, the store's shelf and spark's own `parts/` and `boards/`) and the view (`--surface`, `--holes`, `--svg` and a setting not at its default). A frontend that holds the scene sends the fingerprint back as `--seen`.
 
@@ -135,7 +137,7 @@ move, no join move and no clear (a join of three ends too), and the three record
 off its rows is refused with the fix "put the join ... back in spark's place first (--clear for that join), then move ...". Edits are claimed before spark's own parts, so a move loses a hole only to an
 older edit.
 
-A refusal of `edit-layout` says "this edit is refused and the layout record is unchanged:" and the fix, since an earlier
+A refusal of `edit-layout` says "the edit ... is refused and the layout record is unchanged" (the edit named by the words of the History line, "this edit" where none is at hand) and holds the fix in `fix` only, since an earlier
 edit of the part stays kept. For `hole_unknown` the fix names the holes the surface takes (`Surface.hole_words`): on a breadboard the rows (`a` to `e` on the top half `t`, `f` to `j` on the
 bottom half `b`), on a perfboard its pads ("the pads are a1 to z36: rows a to z from the top, columns 1 to 36"; a rail hole takes no pin, so no rail is named), and on a breadboard it ends with a hole that is free and that the plan keeps for the pin (the nearest in column to the
 hole named, at most six tried; each try is a whole plan of the layout, so a refused `hole_unknown` plans up to seven times, `MOST_TRIES` in `breadboard_kind.py`; a perfboard names none, `SurfaceKind.holes_that_may_stand`): `... 18b.e is none; the rows are a to e on the top half t and f to j on the bottom half b;

@@ -6,7 +6,11 @@
 // the host can run a tool. A scene with a finding carries no fingerprint, so it asks with no `seen` and takes only a scene that carries one
 // (the finding is fixed). Claude is not told of a redraw here (the ContextSink of P1578 does that).
 import { findingWords, isCurrent } from "./envelope";
+import { KIND_SETTINGS } from "./app_draw";
 import type { OperationRunner } from "./operation_runner";
+
+// What show-layout takes of the call that opened the App: the call may be an edit-layout-preview (part, pin, hole), whose arguments show-layout refuses.
+const ASKED = ["project", "surface", "holes", ...KIND_SETTINGS];
 
 // A fixed 30 s, with no setting until a need shows.
 export const REVALIDATE_MS = 30000;
@@ -31,7 +35,7 @@ export class SceneRevalidator implements Tracker {
 
   // The arguments of the call that opened the App (the host's tool-input).
   use(args: Obj): void {
-    this.args = args;
+    this.args = Object.fromEntries(Object.entries(args).filter(([key]) => ASKED.includes(key)));
   }
 
   // A show-layout scene is on screen, drawn with this fingerprint (null: the scene had a finding, so it carries none).

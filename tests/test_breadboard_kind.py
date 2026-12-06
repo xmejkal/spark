@@ -160,6 +160,15 @@ class TheSceneTest(unittest.TestCase):
                 self.assertEqual(set(pins[part["id"]].values()), {part["step"]}, part["id"])
         self.assertEqual({part["id"]: part["step"] for part in self.taken["parts"]}["R1"], 4)
 
+    def test_a_resistor_names_the_part_whose_row_its_leg_is_in_and_no_other_part_names_one(self):
+        """P1646: edit-layout refuses every resistor (resistor_not_editable), so the scene says which part R1 only moves with."""
+        for name, part in (("button-light", "LedRed5mm"), ("button-light-xiao", "LedRed5mm"), ("wake-button", "WakeButton")):
+            scene = shown(copied(name))[0]
+            self.assertEqual({one["id"]: one["moves_with"] for one in scene["parts"] if "moves_with" in one}, {"R1": part}, name)
+            r1 = next(one for one in scene["parts"] if one["id"] == "R1")  # the core says why there is no grab, in the words a pick and a hover read
+            self.assertTrue(r1["words"].endswith(" · R1 moves with %s. Drag %s to move both." % (part, part)), r1["words"])
+            self.assertEqual([one["id"] for one in scene["parts"] if " moves with " in one["words"]], ["R1"])
+
     def test_wake_button_s_resistor_carries_pin_1_at_step_6_and_pin_2_at_step_4(self):
         scene, _, _ = shown(copied("wake-button"))
         r1 = next(part for part in scene["parts"] if part["id"] == "R1")

@@ -30,7 +30,7 @@ from spark.core.cli import values_of  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
-from spark.layout.edit_layout import EditLayout, changed_between, tell_of, turn_now, why_not_standing  # noqa: E402
+from spark.layout.edit_layout import EditLayout, changed_between, named_edit, tell_of, turn_now, why_not_standing  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 from test_breadboard_keep import FULL, build, edit, move, new_project  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
@@ -240,6 +240,35 @@ class ARefusalTest(unittest.TestCase):
             with self.subTest(wanted=wanted):
                 code, envelope = run_cli(["edit", "--project", str(project), "--dry-run"] + argv)
                 self.assertEqual((code, envelope["problems"][0]["code"]), (1, wanted))
+
+
+class TheRefusalNamesItsEditTest(unittest.TestCase):
+    """P1623: a refusal names the edit it refused, and its sentence ends before its fix, which `fix` holds once."""
+
+    def test_a_resistor_move_is_refused_by_name_and_the_fix_is_not_in_the_sentence(self):
+        code, envelope = run_cli(["edit", "--project", str(copied()), "--part", "R1", "--pin", "1", "--hole", "44b.g", "--dry-run"])
+        problem = envelope["problems"][0]
+        self.assertEqual(code, 1)
+        self.assertEqual(problem["sentence"], "the edit R1, pin 1, in hole 44b.g, turned 180 is refused and the layout record is unchanged")
+        self.assertIn("move the part R1 joins", problem["fix"])
+        self.assertNotIn(problem["fix"], problem["sentence"])
+
+    def test_the_hole_that_stands_refusal_names_its_edit_too(self):
+        code, envelope = run_cli(["edit", "--project", str(copied()), "--part", "LedRed5mm", "--pin", "A", "--hole", "39b.k", "--dry-run"])
+        problem = envelope["problems"][0]
+        self.assertTrue(problem["sentence"].startswith("the edit LedRed5mm, pin A, in hole 39b.k"), problem["sentence"])
+        self.assertTrue(problem["fix"].endswith("is free and the plan keeps it for pin A"), problem["fix"])
+        self.assertTrue(problem["sentence"].endswith("is refused and the layout record is unchanged"), problem["sentence"])
+
+
+class TheEditNameTest(unittest.TestCase):
+    """P1623 review: the words of a join already start with "the", so no second "the edit" goes before them."""
+
+    def test_a_join_edit_is_named_by_its_own_words_and_a_part_edit_after_the_edit(self):
+        join = {"join": ["TactileButton A", "board D3"], "through": "a20", "holes": ["a20"], "clear": False}
+        self.assertFalse(named_edit(join).startswith("the edit the"), named_edit(join))
+        self.assertTrue(named_edit(join).startswith("the join "), named_edit(join))
+        self.assertTrue(named_edit({"part": "R1", "pin": "1", "hole": "44b.g", "turn": 0, "clear": False}).startswith("the edit R1"))
 
 
 class TheUnknownHoleWordsTest(unittest.TestCase):
