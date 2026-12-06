@@ -1,6 +1,7 @@
 ✗ run-scenario: problems. s.scenario.yaml: failed
 
 log: <project-dir>/sim/runs/s.log
+Wokwi minutes: wokwi-cli does not report them, so spark cannot say how many this run used
 
   Problems
     - the firmware never printed 'ready': print it once setup is done (the ready contract, commands/build.md)
