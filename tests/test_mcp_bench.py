@@ -8,7 +8,6 @@ reason, and a positive control (a planted grant) shows that the counter sees the
 """
 
 import io
-import json
 import os
 import shutil
 import signal
@@ -18,19 +17,25 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
 from test_mcp_server import GOLDEN, ScratchStore, calls, tree_of  # noqa: E402  (the server's paths and the scratch store)
 
 import golden_bench  # noqa: E402
 from spark import bench, operation_catalogue  # noqa: E402
-from spark.bench import board_codes, deploy_gate  # noqa: E402
+from spark.bench import deploy_gate  # noqa: E402
 from spark.core import outside  # noqa: E402
 from spark.core.events import TerminalReporter  # noqa: E402
 from spark.core.operation import ASKS, resolves_inside  # noqa: E402
 
 WRITE_HINTS = {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False}
+
+
+def swapped(case, owner, name, value):
+    """Set `owner.name` to `value` until `case` ends (rule T2: a plain swap, as test_mcp_server's `refused` does, no mock.patch)."""
+    case.addCleanup(setattr, owner, name, getattr(owner, name))
+    setattr(owner, name, value)
 
 
 def refusal_of(structured):
@@ -162,14 +167,14 @@ class TheNoTerminalTest(unittest.TestCase):
 
     def consent(self, terminal):
         reporter = TerminalReporter(TtyStream())
-        with mock.patch.object(sys, "stdin", TtyStream("yes\n")):
-            outside = bench.build_project_outside_world(Path("."), (ASKS,), reporter, {"json": True, "terminal": terminal})
-            return outside.make_consent("deploy.py --token T")
+        swapped(self, sys, "stdin", TtyStream("yes\n"))
+        world = bench.build_project_outside_world(Path("."), (ASKS,), reporter, {"json": True, "terminal": terminal})
+        return world.make_consent("deploy.py --token T")
 
     def test_a_bound_terminal_false_refuses_with_the_line(self):
         with self.assertRaises(deploy_gate.GateClosedError) as closed:
             self.consent(False).require_ready()
-        self.assertEqual(closed.exception.reason, board_codes.NO_TERMINAL)
+        self.assertEqual(closed.exception.reason, "no_terminal")
         self.assertIn("deploy.py --token T", str(closed.exception))
 
     def test_a_terminal_still_asks_a_person_who_typed_json_in_it(self):
@@ -216,9 +221,7 @@ class TheBoardOverMcpTest(ScratchStore):
         super().setUp()
         self.project = golden_bench.build_project(Path(self.store.name) / "work")
         self.counter = Counter()
-        swap = mock.patch.object(outside.subprocess, "run", self.counter)
-        swap.start()
-        self.addCleanup(swap.stop)
+        swapped(self, outside.subprocess, "run", self.counter)
 
     def call(self, op, **given):
         _, structured, _ = calls.result_of(op, dict({"project": str(self.project)}, **given))
@@ -253,7 +256,7 @@ class TheBoardOverMcpTest(ScratchStore):
     def test_a_deploy_with_a_valid_token_answers_no_terminal_and_touches_nothing(self):
         token = self.token()
         deployed = self.call("deploy", token=token)
-        self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", board_codes.NO_TERMINAL))
+        self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", "no_terminal"))
         self.assertIn("--token", deployed["unchecked"][0]["sentence"])
         self.assertEqual(self.counter.board_writes(), [])
 
@@ -261,15 +264,16 @@ class TheBoardOverMcpTest(ScratchStore):
         """`--http` started in a terminal: stdin and stderr are a tty, and stdin holds a yes. The run never reads it."""
         token = self.token()
         typed = TtyStream("yes\n")
-        with mock.patch.object(sys, "stdin", typed), mock.patch.object(sys, "stderr", TtyStream()):
-            deployed = self.call("deploy", token=token)
-        self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", board_codes.NO_TERMINAL))
+        swapped(self, sys, "stdin", typed)
+        swapped(self, sys, "stderr", TtyStream())
+        deployed = self.call("deploy", token=token)
+        self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", "no_terminal"))
         self.assertEqual(typed.read(), "yes\n")
         self.assertEqual(self.counter.board_writes(), [])
 
     def test_a_stale_or_missing_token_touches_nothing(self):
         self.token()
-        for given, code in (({}, board_codes.TOKEN_MISSING), ({"token": "aa-bb"}, board_codes.TOKEN_STALE)):
+        for given, code in (({}, "token_missing"), ({"token": "aa-bb"}, "token_stale")):
             with self.subTest(code=code):
                 deployed = self.call("deploy", **given)
                 self.assertEqual(self.code_of(deployed), code)
@@ -304,7 +308,8 @@ class TheBoardOverMcpTest(ScratchStore):
                 os.kill(os.getpid(), signal.SIGTERM)
                 time.sleep(2)  # the handler runs before this ends
             return self.counter(command, **options)
-        with mock.patch.object(outside.subprocess, "run", quit_in_the_write), self.assertRaises(KeyboardInterrupt):
+        swapped(self, outside.subprocess, "run", quit_in_the_write)
+        with self.assertRaises(KeyboardInterrupt):
             self.call("deploy", token=token)
         logs = list((self.project / "sim" / "runs" / "board").glob("*.log"))
         self.assertEqual(len(logs), 1)
