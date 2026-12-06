@@ -80,7 +80,7 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1623: a join's refusal says \"the edit the join\" (test_edit_layout.TheEditNameTest)",
-  "find": "return said if said.startswith(\"the \") else",
+  "find": "return said if said.startswith(words.ARTICLE) else",
   "replace": "return"
  },
  {

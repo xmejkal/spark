@@ -169,6 +169,7 @@ HOLE_THAT_STANDS = "%s; %s is free and the plan keeps it for pin %s"
 MOVES_WITH_WORDS = "%s moves with %s. Drag %s to move both."
 EDIT_REFUSED = "%s is refused and the layout record is unchanged"
 EDIT_NAMED = "the edit %s"
+ARTICLE = "the "  # words that start with it (a join's) are named as they are
 THIS_EDIT = "this edit"
 ADDS_NOT_KEPT_FIX = "pick another place for %s: this one moves a part or join the person keeps"
 #: The fix of a part move that would leave a kept join edit of one of its pins not kept (R-4): put the join back first.
