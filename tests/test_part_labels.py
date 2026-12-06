@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from spark.breadboard.drawing import PlacedPart  # noqa: E402
 from spark.breadboard.label_measure import PxLabelMeasure  # noqa: E402
+from spark.layout.label_placer import Box
 from spark.perfboard.part_labels import PartLabels  # noqa: E402
 
 PITCH = 9.6
@@ -62,11 +63,20 @@ class ThePlaceTest(unittest.TestCase):
             box = label.caption.box()
             self.assertTrue(label.leader or (box.left >= 0 and box.top >= 0 and box.right <= 200 and box.bottom <= 100))
 
-    def test_a_label_is_not_over_a_pin_or_a_trail(self):
+    def test_a_label_is_not_over_a_trail(self):
+        label = LABELS.place(board(), [part("A", 50, 20)], [trail((40, 36), (80, 36))])["A"]
+        self.assertGreater(label.caption.box().top, 38)  # the nearest try below that clears the trail
+
+    def test_a_label_is_not_over_a_pin_that_no_body_covers(self):
         placed, size = part("A", 50, 20)
-        placed = placed._replace(holes={"1": SimpleNamespace(x=55, y=36)})
-        label = LABELS.place(board(), [(placed, size)], [trail((40, 38), (80, 38))])["A"]
-        self.assertTrue(label.caption.box().top > 40 or label.caption.box().bottom < 20 or label.caption.x != 50)
+        label = LABELS.place(board(), [(placed._replace(holes={"1": SimpleNamespace(x=55, y=36)}), size)], [])["A"]
+        self.assertFalse(label.caption.box().meets(Box(52.5, 33.5, 57.5, 38.5), 0))
+
+    def test_a_label_stands_within_3_pitches_of_its_part_or_in_the_lane(self):
+        wall = trail(*[(x, y) for y in range(0, 71, 4) for x in range(20, 101, 4)])  # all the room round the part out to 3 pitches and a little more
+        label = LABELS.place(board(400, 300), [part("A", 50, 20)], [wall])["A"]
+        self.assertGreater(label.caption.y, 300)  # not a try 4 pitches or more out: the lane, with its leader
+        self.assertIsNotNone(label.leader)
 
 
 if __name__ == "__main__":

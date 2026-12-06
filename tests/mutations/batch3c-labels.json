@@ -1,0 +1,62 @@
+[
+ {
+  "file": "scripts/spark/layout/label_placer.py",
+  "name": "P1537: a label takes the first try with no clear check (test_label_placer, test_part_labels)",
+  "find": "next((one for one in tries if not any(one.box().meets(box, self.clear) for box in self.taken)), fallback)",
+  "replace": "next((one for one in tries), fallback)"
+ },
+ {
+  "file": "scripts/spark/layout/label_placer.py",
+  "name": "P1537: a placed label is not taken for the next (test_label_placer, test_move_preview.TheTagTest)",
+  "find": "self.taken.append(found.box())",
+  "replace": "pass"
+ },
+ {
+  "file": "scripts/spark/perfboard/part_labels.py",
+  "name": "P1537: a label with no free place has no leader (test_part_labels)",
+  "find": "if found.y > board.body.height else None)",
+  "replace": "if False else None)"
+ },
+ {
+  "file": "scripts/spark/perfboard/part_labels.py",
+  "name": "P1537: a label may stand 9 pitches from its part, not 3 (test_part_labels)",
+  "find": "NEAR_PITCHES, GAP, CLEAR = 3, 2.4, 1.0",
+  "replace": "NEAR_PITCHES, GAP, CLEAR = 9, 2.4, 1.0"
+ },
+ {
+  "file": "scripts/spark/perfboard/part_labels.py",
+  "name": "P1537: a label is placed over the trails and jumpers (test_part_labels)",
+  "find": " + self._ways(joins, board.pitch), self.CLEAR)",
+  "replace": ", self.CLEAR)"
+ },
+ {
+  "file": "scripts/spark/perfboard/part_labels.py",
+  "name": "P1537: a label is placed over the pins (test_part_labels)",
+  "find": "bodies + self._pins(parts) +",
+  "replace": "bodies +"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1591: a tag stands at the corner of its box, the first try, and is placed by nothing (test_move_preview.TheTagTest)",
+  "find": "found = placer.place(inside or tries, tries[0])",
+  "replace": "found = tries[0]"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1591: the preview does not say its tag size (test_move_preview.TheTagTest, test_mcp_server)",
+  "find": "\"tag_size\": PreviewTags.SIZE, ",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1591: the App draws a tag at its own place, not Python's tag_at (preview_marks.test.ts)",
+  "find": "x: num((at ?? own)[0])",
+  "replace": "x: num(own[0])"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1591: the App draws a tag in a size of its own, not Python's tag_size (preview_marks.test.ts)",
+  "find": "\"font-size\": String(size),",
+  "replace": "\"font-size\": \"9\","
+ }
+]
