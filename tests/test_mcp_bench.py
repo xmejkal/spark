@@ -283,6 +283,12 @@ class TheBoardOverMcpTest(ScratchHome):
         self.assertEqual(looked["status"], "ok", looked)
         return looked["data"]["token"]
 
+    def plant_grant(self):
+        """A deploy grant for the canned board in the scratch store: the person's earlier yes, given in their own terminal."""
+        grant = Path(self.store.name) / "grants" / "dc-da-0c-xx-xx-xx-deploy.json"
+        grant.parent.mkdir(parents=True, exist_ok=True)
+        grant.write_text(golden_bench.deploy_grant_text())
+
     def test_both_are_listed_for_the_model_with_no_app(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
         self.assertEqual(tools["deploy"]["annotations"], WRITE_HINTS)
@@ -346,18 +352,14 @@ class TheBoardOverMcpTest(ScratchHome):
 
     def test_the_positive_control_a_planted_deploy_grant_reaches_the_erase_and_the_write(self):
         token = self.token()
-        grant = Path(self.store.name) / "grants" / "dc-da-0c-xx-xx-xx-deploy.json"
-        grant.parent.mkdir(parents=True, exist_ok=True)
-        grant.write_text(golden_bench.deploy_grant_text())
+        self.plant_grant()
         self.call("deploy", token=token)
         self.assertEqual(len(self.counter.board_writes()), 2, self.counter.commands)  # the erase, then the write the counter stopped
 
     def test_a_sigterm_in_the_write_takes_the_interrupt_path_that_records_flash_not_finished(self):
         """Decision 4: Desktop quitting sends the server SIGTERM. With the server's handler, it is the Ctrl-C of P1096."""
         token = self.token()
-        grant = Path(self.store.name) / "grants" / "dc-da-0c-xx-xx-xx-deploy.json"
-        grant.parent.mkdir(parents=True, exist_ok=True)
-        grant.write_text(golden_bench.deploy_grant_text())
+        self.plant_grant()
         before = signal.getsignal(signal.SIGTERM)
         self.addCleanup(signal.signal, signal.SIGTERM, before)
         signal.signal(signal.SIGTERM, signal.default_int_handler)  # as `__main__.quit_as_interrupt` does (the SDK's module; test_mcp_server's round trip pins it)
