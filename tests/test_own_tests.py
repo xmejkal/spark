@@ -239,6 +239,15 @@ class TheIsolatedChildTest(unittest.TestCase):
                        environ).call("c.py", [], Path("."), 1)
         self.assertEqual(seen[0], {"PATH": "/bin"})
 
+    def test_the_child_gets_only_the_names_it_needs_P1678(self):
+        seen = []
+        allowed = {"PATH": "/bin", "HOME": "/h", "SPARK_HOME": "/s", "LANG": "C", "LC_ALL": "C", "LC_CTYPE": "C", "TMPDIR": "/t", "TZ": "UTC"}
+        environ = dict(allowed, SSH_AUTH_SOCK="/a", AWS_SECRET_ACCESS_KEY="k", DATABASE_URL="u", GITHUB_TOKEN="t", FOO="f",
+                       GIT_AUTH="g", PASSPHRASE="p", LANGUAGE_X="x", MYPATH="m", SPARK_HOME_X="y")
+        IsolatedPython(lambda command, **options: seen.append(options["env"]) or subprocess.CompletedProcess(command, 0, "", ""),
+                       environ).call("c.py", [], Path("."), 1)
+        self.assertEqual(seen[0], allowed)
+
     def test_a_child_past_its_time_is_timed_out_with_no_output(self):
         def too_slow(command, **options):
             raise subprocess.TimeoutExpired(command, options["timeout"])
