@@ -32,7 +32,7 @@
  {
   "file": "scripts/spark/layout/undo_redo.py",
   "name": "P1662: an undo dry run gates on the plan before again (test_undo_layout_edit, the finding test)",
-  "find": "previewed = SceneFingerprint.unless_finding(previewed, remaining)",
-  "replace": "previewed = SceneFingerprint.unless_finding(previewed, kind.findings(before[0]))"
+  "find": "previewed = SceneFingerprint.unless_finding(previewed, remaining := kind.findings(after[0]))",
+  "replace": "previewed = SceneFingerprint.unless_finding(previewed, remaining := kind.findings(before[0]))"
  }
 ]

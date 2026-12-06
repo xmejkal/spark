@@ -103,8 +103,7 @@ class HistoryStepService:
         refusal = restored_not_standing(kind, edits, restored, surface, (before, after))
         if refusal is not None:
             return self._refused(refusal, edit, before[1], edits.history.counts(surface))
-        remaining = kind.findings(after[0])
-        previewed = SceneFingerprint.unless_finding(previewed, remaining)  # a preview's is taken only over a plan with no finding
+        previewed = SceneFingerprint.unless_finding(previewed, remaining := kind.findings(after[0]))  # a preview's is taken only over a plan with no finding
         if late := refusal_if_stale(values.get("seen"), (fingerprint, previewed), self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0]):
             return late
         if not dry_run:

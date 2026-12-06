@@ -8,7 +8,7 @@
  {
   "file": "scripts/spark/layout/undo_redo.py",
   "name": "P1680: undo and redo name the findings of the plan before, not after (test_undo_layout_edit, the plain-tell test)",
-  "find": "        remaining = kind.findings(after[0])\n",
-  "replace": "        remaining = kind.findings(before[0])\n"
+  "find": "remaining := kind.findings(after[0])",
+  "replace": "remaining := kind.findings(before[0])"
  }
 ]
