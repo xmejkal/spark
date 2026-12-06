@@ -112,5 +112,11 @@
   "name": "P1688: with no surface the bridge still opens a board (screens/tests/web_bridge.test.ts, no surface)",
   "find": "    if (!surface) return { board: false };\n",
   "replace": ""
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1688: a drawn answer's scene is dumped in the journey too (screens/tests/tool_screen.test.ts, a tool that an App draws)",
+  "find": "const answer = drawn ? { ...view, data: [] } : view;",
+  "replace": "const answer = view;"
  }
 ]

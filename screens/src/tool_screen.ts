@@ -128,8 +128,10 @@ export class ToolScreen {
     const ran = await this.d.runner.run(name, this.values);
     if (epoch !== this.epoch) return;
     if (!ran.ok) return this.set({ stage: "answer", answer: null, refusal: ran.finding ?? this.d.refused });
-    if (this.tool(name)?._meta?.ui?.resourceUri) this.d.draw({ structuredContent: ran.structured });
-    const answer = viewOf(ran.structured, menuOf(this.d.tools));
+    const drawn = !!this.tool(name)?._meta?.ui?.resourceUri;
+    if (drawn) this.d.draw({ structuredContent: ran.structured });
+    const view = viewOf(ran.structured, menuOf(this.d.tools));
+    const answer = drawn ? { ...view, data: [] } : view; // the board shows a drawn answer's data, its scene
     this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null }); // Keep only on a preview that stands
   }
 }

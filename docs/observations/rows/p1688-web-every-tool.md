@@ -14,6 +14,7 @@ Card: [P1688 #2410](https://github.com/xmejkal/spark/issues/2410), slice 2 of th
 | 7 | `project_and_picks` and `project_and_items` must stay required | plan check 8 | acted | only single places are hidden; `test_a_list_s_token_0_is_not_listed_and_the_list_stays_required` |
 | 8 | with no `?surface` the bridge ran `show-layout` at connect | build | acted | `WebBridge.connect` answers `board: false` and calls nothing; five `web_bridge.test.ts` tests now give a surface, and the no-surface test asserts no call; one row |
 | 9 | old rows anchored on lines this PR changed | build | acted | P726 and P804 (`takes_many`), P1491 (`PREVIEWED`) and P1687 (the policy's lines, two of `WebBridge`) re-anchored, each planted by hand and caught; P1687's `WEB_SERVED = ALLOW` row retired, as the plan says, for P1688's own |
+| 13 | the journey dumped show-layout's whole scene (its svg text) above the drawn board | Chrome look | acted | a tool an App draws leaves its `data` to the board; the `tool_screen.test.ts` draw test; one row, caught |
 | 10 | Keep on the three new previews checks no fingerprint | plan decision 3 | raised | accepted for this slice; to be filed as its own card (the builder files no card) |
 | 11 | one call blocks the server, so a build holds the page | plan risk | raised | slice 4 (P1686); written in the server's README |
 | 12 | the page in a real Chrome, and the App in Claude Desktop after the bundle's change | plan, not checked | raised | the PR's headless Chrome look, and the PO's look in Claude Desktop |

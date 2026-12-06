@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ot9LgKA2gnyoZm15LIHbD4imGdg0orU8mdZqajn6j0U='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8b7sfSd4qjANaibYpGrLJzaxhk3gN/pe5Xvgbz5Ivt0='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -2916,9 +2916,11 @@ class ToolScreen {
       return;
     if (!ran.ok)
       return this.set({ stage: "answer", answer: null, refusal: ran.finding ?? this.d.refused });
-    if (this.tool(name)?._meta?.ui?.resourceUri)
+    const drawn = !!this.tool(name)?._meta?.ui?.resourceUri;
+    if (drawn)
       this.d.draw({ structuredContent: ran.structured });
-    const answer = viewOf(ran.structured, menuOf(this.d.tools));
+    const view = viewOf(ran.structured, menuOf(this.d.tools));
+    const answer = drawn ? { ...view, data: [] } : view;
     this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null });
   }
 }

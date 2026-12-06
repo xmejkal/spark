@@ -75,10 +75,11 @@ test("a write with no preview shows its yes card first, runs only on Yes, and Ca
 });
 
 test("a tool that an App draws hands its answer to the board too; a refusal shows the finding or the shell's words", async () => {
-  const s = screenOf({ "show-layout": ok("show-layout"), "show-flow": { ok: false, refused: false, finding: "No project." } });
+  const s = screenOf({ "show-layout": ok("show-layout", { data: { svg: "<svg/>" } }), "show-flow": { ok: false, refused: false, finding: "No project." } });
   s.screen.open("show-layout");
   await s.screen.submit({});
   expect(s.drawn.length).toBe(1);
+  expect(s.last().answer?.data).toEqual([]); // the board shows its scene, not the journey
   s.screen.open("show-flow");
   await Promise.resolve();
   await Promise.resolve();
