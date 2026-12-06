@@ -3,7 +3,7 @@
 // the shell, which draws it as any preview. The App decides nothing: it snaps to the nearest pad, calls, and shows Python's words. A `Mover`
 // is the Strategy of one kind of board (what is grabbed, which holes it owns, which call a drop makes); the session, the snap and the dry
 // runs are the same for every board.
-import { findingWords, previewOf, tellOf } from "./envelope";
+import { findingWords, type Preview, previewOf, tellOf } from "./envelope";
 import type { Pad, Pt } from "./faces";
 import type { OperationRunner, RunResult } from "./operation_runner";
 
@@ -105,6 +105,7 @@ export interface Clock {
 export const realClock: Clock = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as ReturnType<typeof setTimeout>) };
 
 export const OPERATION = "edit-layout-preview";
+export const REST_MS = 250; // the pointer rests this long on a hole before spark is asked (P1706, the PO)
 
 // The dry runs of a drag: after a pause on a pad, one run at a time and at most one waiting, the latest pad (the others are dropped); an answer is
 // kept by its key, so a drop on the pad the hover checked asks nothing again; `cancel` drops the waiting run and the answer of a run still out.
@@ -117,7 +118,7 @@ export class DryRuns {
   private epoch = 0; // an answer is told only while its ask is the latest
   private token = 0; // the run out now; a cancel makes it old
 
-  constructor(private runner: OperationRunner, private clock: Clock = realClock, private pause = 150) {}
+  constructor(private runner: OperationRunner, private clock: Clock = realClock, private pause = REST_MS) {}
 
   cached(key: string): RunResult | null {
     return this.cache.get(key) ?? null;
@@ -141,14 +142,15 @@ export class DryRuns {
     return run;
   }
 
-  // Ask after the pause; `done` hears the answer unless `cancel` or a later `ask` came first.
-  ask(key: string, values: Record<string, unknown>, done: (r: RunResult) => void): void {
+  // Ask after the pause; `started` is called when the pause ends (the rest, whether or not a run is out), `done` hears the answer unless `cancel` or a later `ask` came first.
+  ask(key: string, values: Record<string, unknown>, done: (r: RunResult) => void, started?: () => void): void {
     this.drop();
     const hit = this.cache.get(key);
     if (hit) return done(hit);
     this.waiting = { key, values, done };
     this.timer = this.clock.set(() => {
       this.timer = null;
+      started?.();
       this.pump();
     }, this.pause);
   }
@@ -227,6 +229,8 @@ export class DragSession<G> {
   words = ""; // the readout: spark's words, or the shell's
   pointer: Pt | null = null;
   faint: Pt[] | null = null; // the path spark's answer gives the grab over `pad`
+  rest: Preview | null = null; // spark's preview for the hole the pointer rests on: the view draws its marks (P1706)
+  asking = false; // the pointer has rested and the answer is not in: the view shows the waiting dot
   sprung = false; // the last drag ended with the thing springing back
   private byKeys = false;
   private turn = 0;
@@ -246,6 +250,8 @@ export class DragSession<G> {
     this.verdict = null;
     this.pointer = null;
     this.faint = null;
+    this.rest = null;
+    this.asking = false;
     this.words = "";
   }
 
@@ -333,8 +339,11 @@ export class DragSession<G> {
       this.verdict = "checking";
       const { holding } = this.d.labels;
       this.words = this.byKeys && holding && this.d.mover.holding ? this.d.mover.holding(this.grab as G, holding, pad.name) : this.d.labels.checking.replace("{pad}", pad.name);
-      this.d.runs.ask(key, values, (r) => {
-        if (turn === this.turn && this.state === "held" && this.pad?.name === pad.name) this.answered(r);
+      const current = (): boolean => turn === this.turn && this.state === "held" && this.pad?.name === pad.name;
+      this.d.runs.ask(key, values, (r) => current() && this.answered(r), () => {
+        if (!current()) return;
+        this.asking = true;
+        this.d.render();
       });
     }
     this.d.render();
@@ -343,17 +352,23 @@ export class DragSession<G> {
   private clearOver(): void {
     this.verdict = null;
     this.faint = null;
+    this.rest = null;
+    this.asking = false;
     this.words = "";
   }
 
   // What a run's answer says: an ok run of an ok envelope is allowed, with the preview's words and its faint path; any other is refused.
   private answered(r: RunResult): void {
     const grab = this.grab as G;
+    this.asking = false;
+    this.rest = null;
     if (r.ok && r.structured.status === "ok") {
       this.verdict = "ok";
       let words = "";
       try {
-        words = previewOf(r.structured)?.words ?? "";
+        const preview = previewOf(r.structured);
+        words = preview?.words ?? "";
+        this.rest = preview;
       } catch {
         /* a preview that does not fit has no words here: the drop draws or refuses it */
       }

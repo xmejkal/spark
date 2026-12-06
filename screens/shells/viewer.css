@@ -90,6 +90,8 @@ nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
 @keyframes drawline { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
 @keyframes fadein   { from { opacity: 0 } to { opacity: 1 } }
 @keyframes ring     { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.15) } }
+@keyframes restin   { from { opacity: 0 } to { opacity: .7 } }
+@keyframes waiting  { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
 .preview-marks .changed-end { transform-box: fill-box; transform-origin: center; }
 .preview-marks .change { transition: opacity 200ms ease; }
 .preview-marks[data-looking] .change:not(.looked) { opacity: .25; }
@@ -99,5 +101,7 @@ nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
   .preview-marks .draw        { animation: drawline 600ms ease-out both; }
   .preview-marks .head        { animation: fadein   600ms ease-out both; }
   .preview-marks .tag         { animation: fadein   300ms ease-out both; }
+  .drag-marks .rest           { animation: restin   150ms ease-out both; }
+  .drag-marks .wait-dot       { animation: waiting  1.2s  ease-in-out infinite; }
 }
 @media (prefers-reduced-motion: reduce) { .preview-marks .change { transition: none; } }

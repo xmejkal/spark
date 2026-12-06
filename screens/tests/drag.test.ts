@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Clock, DragSession, DryRuns, HoleSnap, OPERATION, trailLine } from "../src/drag";
+import { type Clock, DragSession, DryRuns, HoleSnap, OPERATION, REST_MS, trailLine } from "../src/drag";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { TrailMover } from "../src/trail_mover";
 import { pads, scene, subjects } from "./perfboard_fixture";
@@ -517,5 +517,97 @@ describe("P1637: what Claude is told after a perfboard drop", () => {
       await settle();
     }
     expect(told).toEqual(["Keep the join through pad e9.", "No trail runs there. Pick another pad."]);
+  });
+});
+
+describe("the rest preview (P1706)", () => {
+  const withWords = (words: string): RunResult => ok(words);
+  test("the pointer rests REST_MS (250 ms) before a run is asked: the pause is the default and nothing runs before it", () => {
+    const delays: number[] = [];
+    const clock: Clock = { set: (fn, ms) => (delays.push(ms), fn, 0), clear: () => {} };
+    new DryRuns(new ScriptedRunner(), clock).ask("k", {}, () => {});
+    expect(REST_MS).toBe(250);
+    expect(delays).toEqual([250]);
+    const { session, runner } = setup(() => null);
+    pick(session);
+    over(session, "e9");
+    expect(runner.calls).toHaveLength(0); // before the rest timer fires
+  });
+  test("started is called when the rest timer fires, never before it", () => {
+    const clock = new FakeClock();
+    const log: string[] = [];
+    new DryRuns(new ScriptedRunner(() => null), clock, 250).ask("k", {}, () => {}, () => log.push("started"));
+    expect(log).toEqual([]);
+    clock.tick();
+    expect(log).toEqual(["started"]);
+  });
+  test("the waiting dot: asking is true when the rest timer fires, false when the answer comes, and false again on leaving the hole", async () => {
+    const { session, runner, clock } = setup(() => null);
+    pick(session);
+    over(session, "e9");
+    expect(session.asking).toBe(false); // a mere hover
+    clock.tick();
+    expect(session.asking).toBe(true);
+    runner.held[0].settle(withWords("e9 words"));
+    await settle();
+    expect(session.asking).toBe(false);
+    over(session, "e8");
+    clock.tick();
+    expect(session.asking).toBe(true);
+    over(session, "e7");
+    expect(session.asking).toBe(false);
+  });
+  test("the answer's preview is the rest, and leaving the hole, a refusal or the end clears it", async () => {
+    const { session, clock } = setup((pad) => (pad === "e6" ? refusedRun("No.") : ok(`words ${pad}`)));
+    pick(session);
+    over(session, "e9");
+    clock.tick();
+    await settle();
+    expect(session.rest?.words).toBe("words e9");
+    over(session, "e8");
+    expect(session.rest).toBeNull(); // clearOver
+    clock.tick();
+    await settle();
+    expect(session.rest?.words).toBe("words e8");
+    over(session, "e6");
+    clock.tick();
+    await settle();
+    expect([session.verdict, session.rest]).toEqual(["refused", null]);
+    over(session, "e9");
+    clock.tick();
+    await settle();
+    session.cancel();
+    expect(session.rest).toBeNull();
+  });
+  test("two rests in a row: the answer of the first, arriving after the pointer moved on, shows nothing, and the second shows its own", async () => {
+    const { session, runner, clock } = setup(() => null);
+    pick(session);
+    over(session, "e9");
+    clock.tick(); // e9 out
+    over(session, "e8");
+    clock.tick(); // e8 waits
+    runner.held[0].settle(withWords("e9 words"));
+    await settle();
+    expect([session.rest, session.words, session.asking]).toEqual([null, "Through e8, checking", true]);
+    runner.held[1].settle(withWords("e8 words"));
+    await settle();
+    expect(session.rest?.words).toBe("e8 words");
+  });
+  test("the session's own guard: an answer told late for a hole the pointer left, or after a cancel, is dropped", () => {
+    let told: ((r: RunResult) => void) | null = null;
+    let began: (() => void) | null = null;
+    const runs = { ask: (_k: string, _v: unknown, done: (r: RunResult) => void, started?: () => void) => ((told = done), (began = started ?? null)), supersede: () => {}, cancel: () => {}, cached: () => null } as unknown as DryRuns;
+    const session = new DragSession({ mover, snap, runs, base: () => ({}), labels: LABELS, radius: 12, preview: () => {}, render: () => {} });
+    pick(session);
+    over(session, "e9");
+    const [oldTold, oldBegan] = [told!, began!];
+    over(session, "e8");
+    oldBegan();
+    oldTold(withWords("stale"));
+    expect([session.rest, session.asking, session.verdict]).toEqual([null, false, "checking"]);
+    const [lateTold] = [told!];
+    session.cancel();
+    lateTold(withWords("after cancel"));
+    expect(session.rest).toBeNull();
   });
 });

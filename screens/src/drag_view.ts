@@ -6,11 +6,12 @@ import { BreadboardMover, type Grab } from "./breadboard_mover";
 import { DragSession, DryRuns, HoleSnap, type Mover, type Pad, type Pt, trailLine, type Verdict } from "./drag";
 import { padsIn } from "./faces";
 import type { OperationRunner } from "./operation_runner";
-import { build, type Mark, strippedCopy } from "./preview_marks";
+import type { Box, Preview } from "./envelope";
+import { asNode, boxOfElement, build, INK as PREVIEW_INK, type Mark, marksOf, OUTLINE, strippedCopy, wiresOf } from "./preview_marks";
 import type { Hole, Scene } from "./scene";
 import { type Trail, TrailMover } from "./trail_mover";
 import { SVG_NAMESPACE } from "./svg_vocabulary";
-import type { Mounted } from "./viewer";
+import { type Mounted, unsafeIn } from "./viewer";
 
 export const TEAL = "#0F766E";
 export const INK = "#15181D";
@@ -37,7 +38,16 @@ export interface MarksIn {
   band: { from: Pt[]; to: Pt } | null; // a held trail's two ends and the pointer
   ring: { at: Pt; verdict: Verdict | null } | null;
   faint: Pt[] | null;
+  rest?: Mark[] | null; // spark's marks for the hole the pointer rests on, at 70% (P1706)
+  dot?: Pt | null; // the waiting dot: the pointer has rested and the answer is not in
+  refused?: Box | null; // the held part's box over a refused hole: a dashed ink outline
 }
+
+export const REST_OPACITY = "0.7";
+export const DOT_R = "4";
+
+// The rest preview leaves out what the drag already shows: the lifted part and its old place, the change of rank 1 (the part or the join the person moves).
+export const withoutOwn = (preview: Preview): Preview => ({ ...preview, parts: preview.parts.filter((p) => p.rank !== 1), joins: preview.joins.filter((j) => j.rank !== 1) });
 
 const line = (a: Pt, b: Pt, stroke: string, extra: Record<string, string> = {}): Mark => ({
   name: "line",
@@ -51,6 +61,7 @@ const path = (points: Pt[], attrs: Record<string, string>): Mark => ({
 // The marks of one state, in the spark SVG vocabulary: the ring is #15181D while a run is out, teal when the pad is allowed, red and crossed when refused.
 export function dragMarks(m: MarksIn): Mark[] {
   const marks: Mark[] = [];
+  if (m.rest && m.rest.length > 0) marks.push({ name: "g", attrs: { class: "rest", opacity: REST_OPACITY }, children: m.rest });
   if (m.halo) marks.push(path(m.halo, { stroke: TEAL, "stroke-width": String(HALO_WIDTH), "stroke-opacity": "0.45" }));
   if (m.faint) marks.push(path(m.faint, { stroke: TEAL, "stroke-width": "3", "stroke-opacity": "0.55" }));
   if (m.band) for (const from of m.band.from) marks.push(line(from, m.band.to, TEAL, { "stroke-dasharray": "4 3" }));
@@ -64,6 +75,11 @@ export function dragMarks(m: MarksIn): Mark[] {
       marks.push(line([at[0] - d, at[1] - d], [at[0] + d, at[1] + d], RING_RED), line([at[0] - d, at[1] + d], [at[0] + d, at[1] - d], RING_RED));
     }
   }
+  if (m.refused) {
+    const [x, y, w, h] = m.refused.map((v, i) => (i < 2 ? v - OUTLINE.off : v + 2 * OUTLINE.off));
+    marks.push({ name: "rect", attrs: { x: String(x), y: String(y), width: String(w), height: String(h), rx: "5", class: "refused-box", fill: "none", stroke: PREVIEW_INK, "stroke-width": OUTLINE.width, "stroke-dasharray": OUTLINE.dash } });
+  }
+  if (m.dot) marks.push({ name: "circle", attrs: { cx: String(m.dot[0]), cy: String(m.dot[1]), r: DOT_R, class: "wait-dot", fill: PREVIEW_INK } });
   return marks;
 }
 
@@ -101,6 +117,7 @@ interface Kit<G> {
   pickUp?(): G | null; // the part the picker holds, as a grab: the keyboard path starts from it
   tab: boolean; // the board is one tab stop while the drag is on (a breadboard's parts are the picker's)
   captureOnDown: boolean; // the pointer is captured at the press (a perfboard's trail), not at the first move (a breadboard's part: a click must reach the picker)
+  box?(grab: G): Box | null; // the held thing's box as drawn now (after `ghost` lifted it), for a refused hole's outline
   reach: boolean; // a drop takes the nearest hole within the mouse's reach, where half a pitch is less than that in px
 }
 
@@ -197,6 +214,11 @@ function breadboardKit(w: DragWire): Kit<Grab> | null {
       const id = w.picked();
       return id === null ? null : mover.ofPart(id);
     },
+    box(g) {
+      if (g.kind === "end") return null;
+      const live = (w.mounted.parts.get(g.part) ?? []).find((el) => el.classList.contains("part"));
+      return live ? boxOfElement(w.svg, live as unknown as SVGGraphicsElement) : null;
+    },
     tab: false,
     captureOnDown: false,
     reach: true,
@@ -254,14 +276,37 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
   };
   const reachOf = (e: PointerEvent): number => (e.pointerType === "touch" ? TOUCH_REACH_PX : MOUSE_REACH_PX) / (svg.getScreenCTM()?.a || 1);
 
+  // The rest preview's marks, made once for each answer; none when a mark is outside spark's vocabulary or its markup does not parse.
+  let made: { from: Preview; marks: Mark[] | null } | null = null;
+  function restMarks(): Mark[] | null {
+    const from = session.rest;
+    if (!from) return null;
+    if (made?.from !== from) {
+      const shown = withoutOwn(from);
+      const marks = marksOf(shown, new Map(), wiresOf(svg, shown));
+      let fits = !marks.some((m) => unsafeIn(asNode(m)));
+      try {
+        if (fits) marks.forEach((m) => build(svg.ownerDocument, m, "")); // a ghost's markup that does not parse
+      } catch {
+        fits = false;
+      }
+      made = { from, marks: fits ? marks : null };
+    }
+    return made.marks;
+  }
+
   function render(band: Pt | null, ring: boolean): void {
     const grab = session.grab;
+    const rest = session.state === "held" || session.state === "dropping" ? restMarks() : null;
     const marks = dragMarks({
       pitch: snap.pitch,
       halo: session.state === "picked" && grab ? mover.halo(grab) : session.state === "idle" && hover ? mover.halo(hover) : null,
       band: grab && band ? { from: mover.anchors(grab), to: band } : null,
-      ring: ring && session.pad ? { at: session.pad.at, verdict: session.verdict } : null,
-      faint: session.state === "held" || session.state === "dropping" ? session.faint : null,
+      ring: ring && session.pad && session.verdict !== "checking" ? { at: session.pad.at, verdict: session.verdict } : null,
+      faint: (session.state === "held" || session.state === "dropping") && !rest ? session.faint : null, // the rest marks say where the wires go: no teal path beside them
+      rest,
+      dot: session.asking ? session.pointer ?? session.pad?.at ?? null : null,
+      refused: session.verdict === "refused" && grab ? kit.box?.(grab) ?? null : null,
     });
     overlay.replaceChildren(...marks.map((m) => build(svg.ownerDocument, m, "")));
   }

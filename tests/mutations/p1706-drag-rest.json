@@ -1,0 +1,44 @@
+[
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1706: the rest is 150 ms again (drag.test, the rest test)",
+  "find": "export const REST_MS = 250;",
+  "replace": "export const REST_MS = 150;"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1706: an answer for a hole the pointer left is drawn (drag.test, the session's own guard test)",
+  "find": "this.state === \"held\" && this.pad?.name === pad.name",
+  "replace": "this.state === \"held\""
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1706: the rest is not cleared when the pointer leaves the hole (drag.test, the answer's preview test)",
+  "find": "this.verdict = null;\n    this.faint = null;\n    this.rest = null;",
+  "replace": "this.verdict = null;\n    this.faint = null;"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1706: started is never called (drag.test, the started test)",
+  "find": "      started?.();\n",
+  "replace": "\n"
+ },
+ {
+  "file": "screens/src/drag_view.ts",
+  "name": "P1706: the held part is not left out of the rest marks (drag_marks.test, the rest marks test)",
+  "find": "parts: preview.parts.filter((p) => p.rank !== 1)",
+  "replace": "parts: preview.parts"
+ },
+ {
+  "file": "screens/src/drag_view.ts",
+  "name": "P1706: a refused hole has no outline (drag_marks.test, the outline test)",
+  "find": "if (m.refused) {",
+  "replace": "if (false as boolean && m.refused) {"
+ },
+ {
+  "file": "screens/src/drag_view.ts",
+  "name": "P1706: no waiting dot (drag_marks.test, the dot test)",
+  "find": "if (m.dot) marks.push",
+  "replace": "if (false as boolean && m.dot) marks.push"
+ }
+]

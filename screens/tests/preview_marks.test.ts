@@ -272,11 +272,16 @@ describe("the slow hints are the page's CSS, under no-preference, and the marks 
   test("every animation is inside the media query, so reduced motion leaves each mark at its own steady value", () => {
     expect(css).toContain("@media (prefers-reduced-motion: no-preference) {");
     expect(css.slice(0, css.indexOf("@media (prefers-reduced-motion: no-preference)")).match(/animation:/g)).toBeNull(); // none before the query
-    expect(motion.match(/animation:/g)!.length).toBe(5);
+    expect(motion.match(/animation:/g)!.length).toBe(7); // P1706 added the rest's fade and the waiting dot's pulse
   });
   test("each class a mark carries has its beat: the halo breathes 6 s and the ring 4.5 s, the arrow draws once in 600 ms, a tag fades in once in 300 ms, and nothing else moves", () => {
     const beat = (cls: string) => motion.match(new RegExp(`\\.preview-marks \\.${cls}\\s*\\{ animation: \\w+\\s+([\\d.]+m?s)`))?.[1];
     expect(["halo", "changed-end", "draw", "head", "tag", "before", "now", "corners"].map(beat)).toEqual(["6s", "4.5s", "600ms", "600ms", "300ms", undefined, undefined, undefined]);
+  });
+  test("P1706: the rest marks fade in over 150 ms to 70%, the waiting dot pulses over 1.2 s", () => {
+    expect(motion).toMatch(/\.drag-marks \.rest\s*\{ animation: restin\s+150ms/);
+    expect(motion).toMatch(/\.drag-marks \.wait-dot\s*\{ animation: waiting\s+1\.2s/);
+    expect(css).toMatch(/@keyframes restin\s*\{ from \{ opacity: 0 \} to \{ opacity: \.7 \} \}/);
   });
   test("the dim: the other changes at 25% in 200 ms while one is looked at, none of it under reduced motion", () => {
     expect(css).toMatch(/\.preview-marks\[data-looking\] \.change:not\(\.looked\) \{ opacity: \.25; \}/);

@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { dragMarks, INK, lift, mouseReach, oldPlace, RING_RED, TEAL } from "../src/drag_view";
-import { asNode } from "../src/preview_marks";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { previewOf } from "../src/envelope";
+import { dragMarks, INK, lift, mouseReach, oldPlace, REST_OPACITY, RING_RED, TEAL, withoutOwn } from "../src/drag_view";
+import { asNode, INK as PREVIEW_INK, marksOf, type Mark } from "../src/preview_marks";
 import { unsafeIn } from "../src/viewer";
 
 const base = { pitch: 9.6, halo: null, band: null, ring: null, faint: null };
@@ -61,4 +64,38 @@ test("a held part's label and leader leave no copy at the old place", () => {
     const el = { getAttribute: (name: string) => (name === "class" ? cls : null) } as unknown as Element;
     expect(oldPlace(el)).toBeNull();
   }
+});
+
+describe("the rest preview's marks (P1706)", () => {
+  const preview = previewOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light.move-led-a.answer.json"), "utf8")))!; // LedRed5mm rank 1, R1 rank 4, joins 5 and 8 of ranks 3 and 2
+  const flat = (marks: Mark[]): Mark[] => marks.flatMap((m) => [m, ...flat(m.children ?? [])]);
+  test("the held part (rank 1) and its tag are left out, the fitted part and the joins stay", () => {
+    const shown = withoutOwn(preview);
+    expect(shown.parts.map((p) => p.id)).toEqual(["R1"]);
+    expect(shown.joins.map((j) => j.step)).toEqual([5, 8]);
+    expect(flat(marksOf(shown)).filter((m) => m.name === "text").map((m) => m.text)).not.toContain("moved");
+  });
+  test("a rank 1 join (a jumper's end moved) is left out too, by rank and not by kind", () => {
+    const mine = { ...preview, parts: [], joins: [{ ...preview.joins[0], rank: 1 }, { ...preview.joins[1], rank: 3 }] };
+    expect(withoutOwn(mine).joins.map((j) => j.rank)).toEqual([3]);
+  });
+  test("the rest marks are one group at 70%, under the halo, and teal faint is the view's to leave out", () => {
+    const rest = marksOf(withoutOwn(preview));
+    const [group] = dragMarks({ ...base, rest, halo: [[0, 0], [9, 9]] });
+    expect([group.attrs.class, group.attrs.opacity, group.children]).toEqual(["rest", REST_OPACITY, rest]);
+    expect(REST_OPACITY).toBe("0.7");
+    expect(dragMarks({ ...base, rest: [] })).toEqual([]);
+  });
+  test("the waiting dot is a small ink circle at the pointer", () => {
+    const [dot] = dragMarks({ ...base, dot: [12, 34] });
+    expect([dot.attrs.class, dot.attrs.cx, dot.attrs.cy, dot.attrs.r, dot.attrs.fill]).toEqual(["wait-dot", "12", "34", "4", PREVIEW_INK]);
+  });
+  test("a refused hole is a dashed ink outline round the held part's box, 4 off it", () => {
+    const [box] = dragMarks({ ...base, refused: [10, 20, 30, 40] });
+    expect([box.attrs.class, box.attrs.x, box.attrs.y, box.attrs.width, box.attrs.height, box.attrs.stroke, box.attrs["stroke-dasharray"]]).toEqual(["refused-box", "6", "16", "38", "48", PREVIEW_INK, "4 3"]);
+  });
+  test("every one is in spark's SVG vocabulary", () => {
+    const all = dragMarks({ ...base, rest: marksOf(withoutOwn(preview)), dot: [1, 1], refused: [0, 0, 5, 5] });
+    for (const m of all) expect(unsafeIn(asNode(m))).toBe(false);
+  });
 });
