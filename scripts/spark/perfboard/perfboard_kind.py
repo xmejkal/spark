@@ -22,6 +22,7 @@ from spark.layout.json_scene import JsonScene
 from spark.layout.layout_codes import UNKNOWN_SURFACE, LayoutError
 from spark.layout.layout_edits import EditKeepingJoinRouter, read_layout_edits, refused_findings
 from spark.layout.joins import JUMPER
+from spark.layout.label_placer import LightBox
 from spark.layout.surface_kind import Setting, SurfaceKind
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.kept_trails import PerfboardJoinEditRules
@@ -149,7 +150,7 @@ class PerfboardSurfaceKind(SurfaceKind):
         if not plan.layout:
             return []
         return ([BodyBox.of(part, plan.geometry.part(part.type)) for part in plan.layout.parts] + [label.pill for label in self._labels(plan).values()]
-                + self.picture.mark_boxes(plan.read.board))
+                + [LightBox(*box) for box in self.picture.mark_boxes(plan.read.board)])
 
     def join_ways(self, plan):
         """{step: the points of that join's holes} on the back face, where a trail is soldered and dragged (P1636) and the picture draws it

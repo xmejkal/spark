@@ -15,7 +15,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from spark.breadboard.spacing import BodyBox  # noqa: E402
-from spark.layout.label_placer import Box, Label, LabelPlacer, polyline_boxes  # noqa: E402
+from spark.layout.label_placer import Box, Label, LabelPlacer, LightBox, polyline_boxes  # noqa: E402
 
 
 class Try:
@@ -63,6 +63,14 @@ class TheLabelPlacerTest(unittest.TestCase):
         label = Label("ab", 10, 20, 8, 30)
         self.assertEqual((label.box(), label.named), (Box(10, 14, 40, 22), True))
         self.assertFalse(Label("ab", 10, 20, 8, 30, False).named)
+
+    def test_with_no_clear_try_the_ranked_place_covers_a_light_box_before_a_heavy_one_and_one_before_two(self):
+        """P1668: a body weighs more than a mark; the earlier try wins a tie; a try out of the bounds is last."""
+        placer = LabelPlacer([Box(0, 0, 10, 10), LightBox(20, 0, 30, 10), LightBox(30, 0, 40, 10)], 0, Box(0, 0, 100, 10))
+        self.assertEqual(placer.place_ranked([Try(0), Try(20), Try(25)]).left, 20)  # the body, one mark, two marks: the one mark's
+        self.assertEqual(placer.place_ranked([Try(0), Try(40)]).left, 40)  # a clear try beats the body at 0
+        self.assertEqual(LabelPlacer([Box(0, 0, 10, 10)], 0, Box(0, 0, 100, 10)).place_ranked([Try(95), Try(0)]).left, 0)  # 95 is out of the bounds
+        self.assertEqual(LabelPlacer([], 0).place_ranked([Try(7), Try(3)]).left, 7)  # a clear first try
 
     def test_the_breadboard_s_body_box_is_this_box(self):
         self.assertIsInstance(BodyBox(0, 0, 1, 1), Box)

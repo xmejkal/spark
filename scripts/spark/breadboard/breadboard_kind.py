@@ -18,6 +18,7 @@ from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
 from spark.layout.layout_codes import join_subject
+from spark.layout.label_placer import LightBox
 from spark.layout.surface_kind import Rebuild, Setting, SurfaceKind
 
 # --- MVP ---
@@ -132,7 +133,7 @@ class BreadboardSurfaceKind(SurfaceKind):
             return []
         made = self.json_scene.made(plan.layout)
         return ([part.body for part in made.parts] + [part.caption.box() for part in made.parts] + [one.pill.box() for one in made.jumpers]
-                + list(made.marks.obstacles(()).marks) + list(made.marks.sign_boxes()))
+                + [LightBox(*box) for box in list(made.marks.obstacles(()).marks) + list(made.marks.sign_boxes())])
 
     def pitch(self, plan):
         """The breadboard's own gap between two holes, None when the plan stopped."""
