@@ -1,0 +1,68 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1688: --web serves the App's tools only (test_mcp_server.WebRunPolicyTest.test_every_tool_but_deploy_is_listed_and_no_schema_names_a_project_place)",
+  "find": "WEB_SERVED = tuple(op for op in ALLOW if op not in WEB_LEAVES)",
+  "replace": "WEB_SERVED = tuple(op for op in ALLOW if op in APP_FOR or op in APP_WRITES)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1688 decision 2: --web serves deploy (test_mcp_server.WebRunPolicyTest.test_deploy_is_refused_as_not_served)",
+  "find": "WEB_LEAVES = (\"deploy\",)",
+  "replace": "WEB_LEAVES = ()"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1688: a preview policy sets svg on every PREVIEWED Operation (test_mcp_server.TheThreeWritesTest.test_each_new_preview_runs_on_stdio_with_no_svg_and_writes_nothing_P1688)",
+  "find": "app_ops = tuple(op for op in PREVIEWED if tool_name(op, True) in APP_FOR) if preview",
+  "replace": "app_ops = PREVIEWED if preview"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1688: the listed schema ignores the host's policy (test_mcp_server.WebRunPolicyTest.test_a_list_s_token_0_is_not_listed_and_the_list_stays_required)",
+  "find": "\"properties\": rules.listed_schema(operation, row[\"arguments\"])",
+  "replace": "\"properties\": McpRunPolicy.listed_schema(operation, row[\"arguments\"])"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1688: the project is not put before a list's items (test_mcp_server.WebRunPolicyTest.test_the_server_fills_every_project_place)",
+  "find": "given[dest] = [str(self.project)] + list(items or [])",
+  "replace": "given[dest] = list(items or [])"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1688: requirements gets the bare folder (test_mcp_server.WebRunPolicyTest.test_the_server_fills_every_project_place)",
+  "find": "return str(kept_requirements(self.project)) if dest == \"requirements\" else str(self.project)",
+  "replace": "return str(self.project)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1688 decision 5: a subfolder passes as a project place (test_mcp_server.WebRunPolicyTest.test_a_subfolder_in_any_project_place_is_refused)",
+  "find": "if dest in places and path != Path(self._place_value(dest)).resolve():",
+  "replace": "if dest in places and not path.is_relative_to(self.project):"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1688: why_not reads the call without the preset, so pick-preview is refused as a listing (test_mcp_server.TheThreeWritesTest.test_each_new_preview_runs_on_stdio_with_no_svg_and_writes_nothing_P1688)",
+  "find": "        given = dict(given, **self.preset)  # the run merges",
+  "replace": "        given = dict(given)  # the run merges"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1688: a list place keeps its token 0's metavar (test_mcp_server.WebRunPolicyTest.test_a_list_s_token_0_is_not_listed_and_the_list_stays_required)",
+  "find": "schema[key] = list(schema[key][1:])",
+  "replace": "schema[key] = list(schema[key])"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1688: a list place keeps its nargs (test_mcp_server.WebRunPolicyTest.test_a_list_s_token_0_is_not_listed_and_the_list_stays_required)",
+  "find": "                    schema[\"nargs\"] -= 1",
+  "replace": "                    schema[\"nargs\"] -= 0"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1688: a list place is taken for a single one (test_mcp_server.WebRunPolicyTest.test_the_server_fills_every_project_place)",
+  "find": "return any(takes_many(argument) for argument in operation.arguments if argument.dest == dest)",
+  "replace": "return False"
+ }
+]

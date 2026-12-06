@@ -13,9 +13,10 @@ from typing import Optional
 
 from spark.core import codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
-from spark.core.operation import resolves_inside
+from spark.core.operation import resolves_inside, takes_many
 from spark.core.renderers import script_of
 from spark.core.result import Finding
+from spark.flow.offer_steps import kept_requirements
 from spark.records import board_records, store
 
 #: The project argument of a call, by `dest`, in the order they are asked: the paths that an Operation takes for the project it acts on (it
@@ -56,9 +57,9 @@ NOT_INSIDE_FIX = "call again with `%s` inside the project, matching `%s` relativ
 #: A project with no requirements.json, for an Operation that writes inside it: any folder (a home folder) is no project.
 NOT_A_PROJECT_SENTENCE = "%s: the project folder holds no requirements.json, so this server does not write in it"
 NOT_A_PROJECT_FIX = "call again with `project` as the folder that holds requirements.json"
-#: A `--web` call that names a folder other than the start's project (P1687): the op.
-OTHER_PROJECT_SENTENCE = "%s: this page serves the one project its server was started with, and the call names another folder"
-OTHER_PROJECT_FIX = "call again with `project` empty: the server fills in its own project"
+#: A `--web` call whose project place (P1688: the project, `keep`, a list's token 0, `requirements`) is not the start's project: the op and the dest.
+OTHER_PROJECT_SENTENCE = "%s: this page serves the one project its server was started with, and `%s` names another folder"
+OTHER_PROJECT_FIX = "call again without `%s`: the server fills in its own project"
 #: A `--web` call with a path, other than the project, that lies outside the project: the op and the dest.
 OUTSIDE_PROJECT_SENTENCE = "%s: `%s` lies outside the project that this page serves"
 OUTSIDE_PROJECT_FIX = "call again with `%s` inside the project"
@@ -120,6 +121,7 @@ class McpRunPolicy(RunPolicy):
         return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, UNLISTED_SENTENCE % (operation.name, folder), UNLISTED_FIX % line)
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
+        given = dict(given, **self.preset)  # the run merges the preset after this check: a preview's `dry_run` is the call's (P1688, pick-preview)
         found = {(dest, index): value for dest, index, value in operation.paths_of(given)}
         for dest in self.required_of(operation):  # each token of a required path must hold a value
             if any(taken == dest and (dest, index) not in found for taken, index in operation.path_arguments()):
@@ -197,10 +199,12 @@ class McpRunPolicy(RunPolicy):
 
 
 class WebRunPolicy(McpRunPolicy):
-    """Strategy (P1687): the rules of `python -m spark_mcp --web` over McpRunPolicy's. One project per start, so a page holds no path:
-    `values_for` puts the start's project in an empty or missing `project`, `why_not` refuses any other folder (after `Path.resolve`)
-    and any other path of the call outside the project, and `hidden` keeps `project` out of the listed schema. `served` holds the
-    Operations of this start, which `serves` reads. The other arguments are McpRunPolicy's."""
+    """Strategy (P1687, P1688): the rules of `python -m spark_mcp --web` over McpRunPolicy's. One project per start, so a page holds no
+    path. Each project place of an Operation (`required_of`) is filled by the server: a list's token 0 gets the project before the page's
+    items (`pick`, `needs-set`), and a single place its value when it is empty or missing (`project` and `keep` the project, `requirements`
+    its requirements.json, the flow's build step's own fact). `why_not` refuses a place that is not exactly that value (after
+    `Path.resolve`, so a subfolder too) and any other path outside the project. `hidden` and `listed_schema` keep the places out of the
+    listed schema. `served` holds the Operations of this start, which `serves` reads. The other arguments are McpRunPolicy's."""
 
     def __init__(self, project, served, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -209,23 +213,58 @@ class WebRunPolicy(McpRunPolicy):
     def serves(self, op):
         return op in self.served
 
+    @staticmethod
+    def _is_list(operation, dest):
+        """Whether the project place `dest` is a list whose token 0 is the project (its schema is an array), not the whole value."""
+        return any(takes_many(argument) for argument in operation.arguments if argument.dest == dest)
+
+    def _place_value(self, dest):
+        """What the server puts in the single project place `dest`: the requirements file for `requirements`, else the project."""
+        return str(kept_requirements(self.project)) if dest == "requirements" else str(self.project)
+
     def hidden(self, operation):
-        return super().hidden(operation) | {REQUIRED_PATHS[0]}
+        return super().hidden(operation) | {dest for dest in self.required_of(operation) if not self._is_list(operation, dest)}
+
+    def listed_schema(self, operation, arguments):
+        """McpRunPolicy's, with a list place's token 0 left out (its first `prefixItems` and `metavar`, one fewer of an integer `nargs`),
+        and no words that ask for an absolute path: the page sends the items only."""
+        listed = super().listed_schema(operation, arguments)
+        for dest in self.required_of(operation):
+            if dest in listed and self._is_list(operation, dest):
+                schema = dict(listed[dest])
+                for key in ("prefixItems", "metavar"):
+                    if isinstance(schema.get(key), (list, tuple)):
+                        schema[key] = list(schema[key][1:])
+                if isinstance(schema.get("nargs"), int):
+                    schema["nargs"] -= 1
+                if isinstance(schema.get("description"), str):
+                    schema["description"] = schema["description"].replace(TILDE_WORDS, "")
+                listed[dest] = schema
+        return listed
 
     def values_for(self, operation, given):
-        if isinstance(given, dict) and operation is not None and REQUIRED_PATHS[0] in self.required_of(operation) and given.get(REQUIRED_PATHS[0]) in (None, ""):
-            given = dict(given, **{REQUIRED_PATHS[0]: str(self.project)})
+        if isinstance(given, dict) and operation is not None:
+            given = dict(given)
+            for dest in self.required_of(operation):
+                items = given.get(dest)
+                if self._is_list(operation, dest):
+                    if items is None or isinstance(items, list):  # anything else goes on, and the run's own check refuses its type
+                        given[dest] = [str(self.project)] + list(items or [])
+                elif items in (None, ""):
+                    given[dest] = self._place_value(dest)
         return super().values_for(operation, given)
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
         refusal = super().why_not(operation, given, effects, yes)  # first (decision 15), so every guard of the base holds in a browser
         if refusal is not None:
             return refusal
+        places = self.required_of(operation)
         for dest, _, value in operation.paths_of(given):
             path = Path(value).resolve()  # absolute: the base refused anything else
-            if dest == REQUIRED_PATHS[0] and path != self.project:
-                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OTHER_PROJECT_SENTENCE % operation.name, OTHER_PROJECT_FIX)
-            if not path.is_relative_to(self.project):
+            if dest != REQUIRED_PATHS[0] and not path.is_relative_to(self.project):
                 return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OUTSIDE_PROJECT_SENTENCE % (operation.name, dest),
                                   OUTSIDE_PROJECT_FIX % dest)
+            if dest in places and path != Path(self._place_value(dest)).resolve():  # decision 5: exactly, never a subfolder
+                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OTHER_PROJECT_SENTENCE % (operation.name, dest),
+                                  OTHER_PROJECT_FIX % dest)
         return None
