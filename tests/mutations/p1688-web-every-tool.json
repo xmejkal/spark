@@ -64,5 +64,53 @@
   "name": "P1688: a list place is taken for a single one (test_mcp_server.WebRunPolicyTest.test_the_server_fills_every_project_place)",
   "find": "return any(takes_many(argument) for argument in operation.arguments if argument.dest == dest)",
   "replace": "return False"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1688: readOnlyHint is ignored, so a read asks yes (screens/tests/tool_screen.test.ts, the press of each tool)",
+  "find": "?.annotations?.readOnlyHint === true) return \"read\";",
+  "replace": "?.annotations?.readOnlyHint === null) return \"read\";"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1688: a previewed write runs straight, with no preview (screens/tests/tool_screen.test.ts, Keep runs the write with the same values)",
+  "find": "    if (state.press === \"preview\") return this.run(state.tool.name + PREVIEW_SUFFIX, \"preview\");",
+  "replace": "    if (state.press === \"preview\") return this.run(state.tool.name, \"preview\");"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1688: the yes card is skipped (screens/tests/tool_screen.test.ts, a write with no preview shows its yes card first)",
+  "find": "    if (state.press === \"yes\") return this.set({ stage: \"yes\",",
+  "replace": "    if (state.press === \"nothing\") return this.set({ stage: \"yes\","
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1688: Keep shows on a preview that does not stand (screens/tests/tool_screen.test.ts, no Keep)",
+  "find": "after === \"preview\" && answer.status !== \"ok\" ? \"answer\" : after",
+  "replace": "after"
+ },
+ {
+  "file": "screens/src/operation_form.ts",
+  "name": "P1688: a const is shown as a field (screens/tests/operation_form.test.ts, a const is sent and never shown)",
+  "find": "    .filter(([, prop]) => !(\"const\" in prop))\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/operation_form.ts",
+  "name": "P1688: the one item of a prefixItems list is not wrapped (screens/tests/operation_form.test.ts, needs-set's form)",
+  "find": "values[field.name] = field.wrap ? [parsed] : parsed;",
+  "replace": "values[field.name] = parsed;"
+ },
+ {
+  "file": "screens/src/envelope_view.ts",
+  "name": "P1688: every step is a button, listed or not (screens/tests/envelope_view.test.ts, a step whose op the server lists)",
+  "find": "button: listed.includes(op) };",
+  "replace": "button: true };"
+ },
+ {
+  "file": "screens/src/web_bridge.ts",
+  "name": "P1688: with no surface the bridge still opens a board (screens/tests/web_bridge.test.ts, no surface)",
+  "find": "    if (!surface) return { board: false };\n",
+  "replace": ""
  }
 ]

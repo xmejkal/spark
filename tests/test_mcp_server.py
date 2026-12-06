@@ -349,6 +349,11 @@ class SparkSideTest(ScratchStore):
         self.assertIsNotNone(held)
         self.assertEqual(sorted(re.findall(r'"([^"]+)"', held.group(1))), sorted(["edit-layout-preview", "show-layout", *calls.APP_WRITES]))
 
+    def test_the_journey_s_preview_suffix_is_the_server_s(self):
+        """P1688: screens/src/tool_screen.ts finds a write's preview by PREVIEW_SUFFIX, the one constant it repeats."""
+        source = (ROOT / "screens" / "src" / "tool_screen.ts").read_text()
+        self.assertEqual(re.findall(r'PREVIEW_SUFFIX = "([^"]*)"', source), [calls.PREVIEW_SUFFIX])
+
     def test_a_write_with_a_seen_that_is_not_the_fingerprint_now_keeps_nothing(self):
         project = Path(tempfile.mkdtemp()) / "button-light-xiao"
         shutil.copytree(GOLDEN, project)

@@ -110,14 +110,14 @@
  {
   "file": "screens/src/web_bridge.ts",
   "name": "P1687: the page sends no empty project (screens/tests/web_bridge.test.ts, connect opens show-layout)",
-  "find": "surface ? { project: \"\", surface } : { project: \"\" }",
-  "replace": "surface ? { surface } : {}"
+  "find": "const args: Record<string, unknown> = { project: \"\", surface };",
+  "replace": "const args: Record<string, unknown> = { surface };"
  },
  {
   "file": "screens/src/web_bridge.ts",
   "name": "P1687: an HTTP refusal is an answer (screens/tests/web_bridge.test.ts, refusals)",
-  "find": "      if (!answer.ok) throw new Error(",
-  "replace": "      if (false) throw new Error("
+  "find": "    if (!answer.ok) throw new Error(label",
+  "replace": "    if (false) throw new Error(label"
  },
  {
   "file": "screens/src/host_bridge.ts",

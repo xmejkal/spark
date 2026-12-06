@@ -1,0 +1,245 @@
+// One generic screen for every tool the server lists (P1688): its form (OperationForm), its answer (EnvelopeView) and, for a write
+// with no preview, its yes card (YesCard). The server's tool list decides each press, and this file holds no list per tool: a read
+// (`readOnlyHint`) runs; a write whose `<name>-preview` is listed runs its preview, and Keep runs the write with the same values; any
+// other write shows the yes card first. A tool that an App draws (`_meta.ui.resourceUri`) hands its answer to the board as well. A
+// next step whose `op` is listed opens that tool's screen. `ToolScreen` holds the state, with no DOM; `paintScreen` draws it.
+import { viewOf, type EnvelopeView } from "./envelope_view";
+import type { ToolResult } from "./mcp_app_bridge";
+import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
+import type { OperationRunner } from "./operation_runner";
+import { yesCardOf, type YesCard } from "./yes_card";
+
+// The suffix of a preview tool's name: `PREVIEW_SUFFIX` of servers/mcp/spark_mcp/calls.py, which a test keeps in step.
+export const PREVIEW_SUFFIX = "-preview";
+// Where the journey starts: where the project stands.
+export const HOME_TOOL = "show-flow";
+
+export interface ListedTool {
+  name: string;
+  description?: string;
+  inputSchema?: InputSchema;
+  annotations?: { readOnlyHint?: boolean };
+  _meta?: { ui?: { resourceUri?: string } };
+}
+
+export type Press = "read" | "preview" | "yes";
+
+export function pressOf(name: string, tools: readonly ListedTool[]): Press {
+  if (tools.find((tool) => tool.name === name)?.annotations?.readOnlyHint === true) return "read";
+  return tools.some((tool) => tool.name === name + PREVIEW_SUFFIX) ? "preview" : "yes";
+}
+
+// The tools a person picks from: every listed one but a preview, which its write's screen runs.
+export const menuOf = (tools: readonly ListedTool[]): string[] =>
+  tools.map((tool) => tool.name).filter((name) => !(name.endsWith(PREVIEW_SUFFIX) && tools.some((tool) => tool.name + PREVIEW_SUFFIX === name)));
+
+// form: waiting for the person; busy: a run is out; answer: a run answered (or was refused); preview: a preview answered and Keep may
+// run the write; yes: the yes card waits.
+export type Stage = "form" | "busy" | "answer" | "preview" | "yes";
+export interface ScreenState {
+  tool: ListedTool;
+  press: Press;
+  fields: Field[];
+  stage: Stage;
+  answer: EnvelopeView | null;
+  refusal: string | null;
+  card: YesCard | null;
+}
+
+export interface ToolScreenDeps {
+  runner: OperationRunner;
+  tools: readonly ListedTool[];
+  render: (state: ScreenState) => void;
+  draw: (result: ToolResult) => void; // the board's drawer, for a tool an App draws
+  refused: string; // the shell's words for a call the host did not pass on
+}
+
+export class ToolScreen {
+  state: ScreenState | null = null;
+  private values: Record<string, unknown> = {};
+  private epoch = 0; // each open rises it: an answer of an older screen is dropped
+
+  constructor(private d: ToolScreenDeps) {}
+
+  private tool(name: string): ListedTool | undefined {
+    return this.d.tools.find((tool) => tool.name === name);
+  }
+
+  // The form's schema: the preview's for a previewed write (it holds no `dry_run`), else the tool's own.
+  private schema(): InputSchema {
+    const state = this.state!;
+    const form = state.press === "preview" ? this.tool(state.tool.name + PREVIEW_SUFFIX) : state.tool;
+    return form?.inputSchema ?? {};
+  }
+
+  private set(change: Partial<ScreenState>): void {
+    this.state = { ...this.state!, ...change };
+    this.d.render(this.state);
+  }
+
+  // A tool's screen. One with nothing to fill in goes on at once: a read runs, a preview is shown, a yes card waits.
+  open(name: string): void {
+    this.epoch++;
+    this.values = {};
+    const tool = this.tool(name);
+    if (!tool) {
+      this.state = { tool: { name }, press: "yes", fields: [], stage: "answer", answer: null, refusal: this.d.refused, card: null };
+      this.d.render(this.state);
+      return;
+    }
+    const press = pressOf(name, this.d.tools);
+    this.state = { tool, press, fields: [], stage: "form", answer: null, refusal: null, card: null };
+    const fields = fieldsOf(this.schema());
+    this.set({ fields });
+    if (fields.length === 0) void this.submit({});
+  }
+
+  // The form's press: what the tool list says of this tool.
+  async submit(raw: Record<string, string | boolean>): Promise<void> {
+    const state = this.state;
+    if (!state || state.stage === "busy") return;
+    try {
+      this.values = valuesOf(this.schema(), raw);
+    } catch (e) {
+      if (!(e instanceof FormError)) throw e;
+      return this.set({ stage: "form", refusal: e.message, answer: null });
+    }
+    if (state.press === "yes") return this.set({ stage: "yes", card: yesCardOf(state.tool, this.values), answer: null, refusal: null });
+    if (state.press === "preview") return this.run(state.tool.name + PREVIEW_SUFFIX, "preview");
+    return this.run(state.tool.name, "answer");
+  }
+
+  // Keep on a shown preview, and Yes on the yes card: the write with the values the person saw.
+  async keep(): Promise<void> {
+    if (this.state?.stage === "preview") await this.run(this.state.tool.name, "answer");
+  }
+
+  async yes(): Promise<void> {
+    if (this.state?.stage === "yes") await this.run(this.state.tool.name, "answer");
+  }
+
+  cancel(): void {
+    if (this.state?.stage === "yes") this.set({ stage: "form", card: null });
+  }
+
+  private async run(name: string, after: Stage): Promise<void> {
+    const epoch = this.epoch;
+    this.set({ stage: "busy", card: null });
+    const ran = await this.d.runner.run(name, this.values);
+    if (epoch !== this.epoch) return;
+    if (!ran.ok) return this.set({ stage: "answer", answer: null, refusal: ran.finding ?? this.d.refused });
+    if (this.tool(name)?._meta?.ui?.resourceUri) this.d.draw({ structuredContent: ran.structured });
+    const answer = viewOf(ran.structured, menuOf(this.d.tools));
+    this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null }); // Keep only on a preview that stands
+  }
+}
+
+// The DOM half, checked in Chrome: the journey's root holds the shell's words as `data-*` (data-run, data-preview, data-continue,
+// data-keep, data-yes, data-cancel, data-copy, data-busy, data-tools). Every text goes in by `textContent`, never as markup.
+export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
+  const words = root.dataset;
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] => {
+    const made = doc.createElement(tag);
+    if (text !== undefined) made.textContent = text;
+    if (cls) made.className = cls;
+    return made;
+  };
+  root.replaceChildren();
+  const pick = el("select");
+  pick.id = "tool";
+  pick.setAttribute("aria-label", words.tools ?? "Tool");
+  for (const name of menuOf(tools)) {
+    const option = el("option", name);
+    option.value = name;
+    option.selected = name === state.tool.name;
+    pick.append(option);
+  }
+  pick.addEventListener("change", () => screen.open(pick.value));
+  const bar = el("div", undefined, "toolbar");
+  bar.append(el("label", words.tools ?? "Tool"), pick);
+  root.append(bar, el("h2", state.tool.name), el("p", state.tool.description ?? "", "description"));
+
+  const form = el("form");
+  for (const field of state.fields) {
+    const id = "field-" + field.name;
+    const label = el("label", field.label + (field.required ? " *" : ""));
+    label.htmlFor = id;
+    let input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+    if (field.kind === "select") {
+      input = el("select");
+      for (const option of field.required ? field.options : ["", ...field.options]) {
+        const made = el("option", option);
+        made.value = option;
+        input.append(made);
+      }
+    } else if (field.kind === "lines" || field.kind === "json") {
+      input = el("textarea");
+      input.rows = field.kind === "json" ? 6 : 3;
+    } else {
+      input = el("input");
+      input.type = field.kind === "checkbox" ? "checkbox" : field.kind === "number" ? "number" : "text";
+    }
+    input.id = id;
+    input.name = field.name;
+    const row = el("div", undefined, "field " + field.kind);
+    row.append(label, input);
+    form.append(row);
+  }
+  const go = el("button", state.press === "read" ? words.run ?? "Run" : state.press === "preview" ? words.preview ?? "Preview" : words.continue ?? "Continue");
+  go.type = "submit";
+  form.append(go);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const raw: Record<string, string | boolean> = {};
+    for (const field of state.fields) {
+      const input = form.elements.namedItem(field.name) as HTMLInputElement | null;
+      if (input) raw[field.name] = field.kind === "checkbox" ? input.checked : input.value;
+    }
+    void screen.submit(raw);
+  });
+  if (state.fields.length > 0 || state.stage === "form") root.append(form);
+
+  if (state.stage === "busy") root.append(el("p", words.busy ?? "Running…", "status"));
+  if (state.refusal !== null) root.append(el("p", state.refusal, "refusal"));
+  if (state.card !== null) {
+    const card = el("div", undefined, "yes-card");
+    card.setAttribute("role", "group");
+    card.append(el("p", state.card.description));
+    if (state.card.values) card.append(el("pre", state.card.values));
+    const yes = el("button", words.yes ?? "Yes");
+    yes.addEventListener("click", () => void screen.yes());
+    const cancel = el("button", words.cancel ?? "Cancel");
+    cancel.addEventListener("click", () => screen.cancel());
+    card.append(yes, cancel);
+    root.append(card);
+  }
+  const answer = state.answer;
+  if (answer !== null) {
+    root.append(el("p", answer.status, "status " + answer.status));
+    if (answer.findings) root.append(el("p", answer.findings, "findings"));
+    if (state.stage === "preview") {
+      const keep = el("button", words.keep ?? "Keep");
+      keep.className = "keep";
+      keep.addEventListener("click", () => void screen.keep());
+      root.append(keep);
+    }
+    const steps = el("ul", undefined, "steps");
+    for (const step of answer.steps) {
+      const item = el("li");
+      if (step.button) {
+        const open = el("button", step.why);
+        open.addEventListener("click", () => screen.open(step.op));
+        item.append(open);
+      } else {
+        const copy = el("button", words.copy ?? "Copy");
+        copy.addEventListener("click", () => void navigator.clipboard?.writeText(step.line));
+        item.append(el("span", step.why), el("code", step.line), copy);
+      }
+      steps.append(item);
+    }
+    if (answer.steps.length > 0) root.append(steps);
+    const data = el("dl", undefined, "data");
+    for (const row of answer.data) data.append(el("dt", row.key), el("dd", row.text));
+    if (answer.data.length > 0) root.append(data);
+  }
+}
