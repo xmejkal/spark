@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -39,7 +40,7 @@ from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes, outside  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
-from spark.core.operation import DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
+from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
 from spark_mcp import policy  # noqa: E402
 from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
@@ -703,7 +704,7 @@ class SparkSideTest(ScratchStore):
         self.assertNotIn(self.store.name, texts[0])
 
     def test_an_operation_off_the_list_is_could_not_run_and_an_error(self):
-        for name in ("look", "deploy", 7):  # P1534: build-board is served now
+        for name in ("issue-grant", "live", 7):  # P1534: build-board is served now; P1661: look and deploy too, and no call makes a grant
             with self.subTest(name=name):
                 _, structured, is_error = calls.result_of(name, {"project": str(GOLDEN)})
                 self.assertTrue(is_error)
@@ -765,7 +766,7 @@ class EveryPathAbsoluteTest(ScratchStore):
         self.assertIsNone(self.refusal("requirements", {"project": "/p", "replies": "/r.json"}))
 
     def test_a_scenario_is_relative_to_the_project_and_passes_while_a_relative_micropython_is_refused_P1534(self):
-        given = {"project": "/p", "scenario": "sim/scenarios/a.scenario.yaml", "dry_run": True}
+        given = {"project": str(GOLDEN), "scenario": "sim/scenarios/a.scenario.yaml", "dry_run": True}  # P1661: a project holds requirements.json
         self.assertIsNone(self.refusal("run-scenario", given))
         self.assertIn("`micropython`", self.refusal("run-scenario", dict(given, micropython="mp.bin")).sentence)
 
@@ -813,9 +814,15 @@ class TheToolsMatchTheCatalogueTest(ScratchStore):
                 visibility = ["model", "app"] if tool["name"] in calls.APP_WRITES else visibility_of(effects)
                 self.assertEqual(tool.get("_meta", {}).get("ui", {}).get("visibility"), visibility)
 
-    def test_no_operation_of_the_allow_list_goes_beyond_reads_writes_and_runs(self):
+    def test_only_look_and_deploy_go_beyond_reads_writes_and_runs_and_a_delete_is_asked_by_the_area_P1661(self):
+        beyond = [op for op in calls.ALLOW if not set(operation_catalogue.CATALOGUE[op].effects) <= {READS, WRITES, RUNS}]
+        self.assertEqual(beyond, ["look", "deploy"])
         for op in calls.ALLOW:
-            self.assertLessEqual(set(operation_catalogue.CATALOGUE[op].effects), {READS, WRITES, RUNS}, op)
+            effects = set(operation_catalogue.CATALOGUE[op].effects)
+            with self.subTest(op=op):
+                self.assertNotIn(FETCHES, effects)
+                if DELETES in effects:  # the area's own gate asks for the yes (deploy_gate), never this server
+                    self.assertIn(ASKS, effects)
 
     def test_the_five_reads_are_listed_read_only_with_the_project_required_and_no_app(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
@@ -1318,6 +1325,75 @@ class SetupTest(unittest.TestCase):
                              ["spark/venvs/mcp/bin/python"])
 
 
+#: A run of the venv's Python: the server's SIGTERM handler, then a SIGTERM to itself, with a call running or not (argv[1]).
+QUIT_PROBE = """import os, signal, sys, time
+from spark_mcp import __main__ as server
+server.quit_as_interrupt()
+server.calling = sys.argv[1] == "calling"
+try:
+    os.kill(os.getpid(), signal.SIGTERM)
+    time.sleep(5)
+except KeyboardInterrupt:
+    print("interrupted")
+"""
+
+
+@unittest.skipUnless(VENV_PYTHON.is_file(), "the store's mcp venv is not there; check_commit.mcp_refusal stops the gate")
+class TheQuitTest(unittest.TestCase):
+    """P1661: `__main__.quit_as_interrupt` makes a SIGTERM the Ctrl-C of a running call, so a deploy cut in its flash takes the interrupt
+    path that tests/test_mcp_bench.py shows writes "flash not finished"; between calls the SIGTERM ends the server as it would."""
+
+    def quit_with(self, state):
+        return subprocess.run([str(VENV_PYTHON), "-c", QUIT_PROBE, state], capture_output=True, text=True, timeout=60,
+                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT))
+
+    def test_during_a_call_it_is_the_interrupt(self):
+        said = self.quit_with("calling")
+        self.assertEqual((said.returncode, said.stdout), (0, "interrupted\n"), said.stderr)
+
+    def test_between_calls_it_is_the_default_end(self):
+        said = self.quit_with("idle")
+        self.assertEqual((said.returncode, said.stdout), (-signal.SIGTERM, ""), said.stderr)
+
+
+#: A run of the venv's Python: `call_tool` with a stubbed `result_of` (plain assignment, rule T2) that says whether `calling` is set
+#: while it runs; argv[1] is `returns` or `raises`.
+CALLING_PROBE = """import asyncio, sys
+from types import SimpleNamespace
+from spark_mcp import __main__ as server
+seen = []
+def stub(name, arguments):
+    seen.append(server.calling)
+    if sys.argv[1] == "raises":
+        raise RuntimeError("boom")
+    return ["x"], {}, False
+server.calls.result_of = stub
+try:
+    asyncio.run(server.call_tool(None, SimpleNamespace(name="n", arguments={})))
+except RuntimeError:
+    pass
+print(seen, server.calling)
+"""
+
+
+@unittest.skipUnless(VENV_PYTHON.is_file(), "the store's mcp venv is not there; check_commit.mcp_refusal stops the gate")
+class TheCallingFlagTest(unittest.TestCase):
+    """P1661 fix pass: `call_tool` sets `calling` for the length of the call (so `on_quit` interrupts only then) and clears it after a
+    normal return and after an exception. It runs in the venv, which holds the SDK that `__main__` imports."""
+
+    def calling_during(self, how):
+        said = subprocess.run([str(VENV_PYTHON), "-c", CALLING_PROBE, how], capture_output=True, text=True, timeout=60,
+                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT))
+        self.assertEqual(said.returncode, 0, said.stderr)
+        return said.stdout
+
+    def test_the_flag_is_true_during_the_call_and_false_after_a_return(self):
+        self.assertEqual(self.calling_during("returns"), "[True] False\n")
+
+    def test_the_flag_is_false_after_an_exception(self):
+        self.assertEqual(self.calling_during("raises"), "[True] False\n")
+
+
 class Client:
     """A JSON-RPC 2.0 client of one MCP server on stdio, standard library only: one JSON object per line."""
 
@@ -1362,6 +1438,12 @@ class RoundTripTest(ScratchStore):
                                                    "clientInfo": {"name": "test", "version": "0"}})
         self.assertIn("result", first)
         self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def test_a_sigterm_between_calls_ends_the_server_at_once(self):
+        """P1661 fix pass: between calls a SIGTERM (Claude Desktop quitting) takes its default end. An interrupt raised inside anyio's
+        loop can break its task bookkeeping and leave the server hung (a loaded run showed it), so only a call is interrupted."""
+        self.client.process.send_signal(signal.SIGTERM)
+        self.assertEqual(self.client.process.wait(timeout=10), -signal.SIGTERM)
 
     def test_tools_list_holds_the_served_tools_in_order_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]

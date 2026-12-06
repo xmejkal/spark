@@ -4,6 +4,7 @@ The Operation (P442, W3-3): one job, with one public method, `run`. A CLI, an ag
 """
 
 from collections import namedtuple
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 from spark.core.renderers import JsonEnvelope, TextReport
@@ -33,6 +34,9 @@ Argument = namedtuple("Argument", "flags dest kind help default group required c
 READS, RUNS, BOARD, DELETES, WRITES, ASKS, FETCHES = "reads", "runs", "board", "deletes", "writes", "asks", "fetches"
 #: The flag that asks for the envelope. `run_cli` reads it, and the Operation never sees it.
 JSON_FLAG, JSON_DEST = "--json", "json"
+#: The value a frontend binds beside JSON_DEST (P1661): whether a person sits at this process's terminal. The CLI binds it true
+#: (`deploy.py --json` typed in a terminal still asks there), `CatalogueRunner` false, so an area's world never asks in a server's window.
+TERMINAL_DEST = "terminal"
 #: The arguments every Operation on a project takes, by `dest`, with the words of the first Operation, look.py. An
 #: Operation that says one differently `_replace`s its `help`.
 COMMON_ARGUMENTS = {
@@ -43,6 +47,21 @@ COMMON_ARGUMENTS = {
     "replies": Argument(("--replies",), "replies", Path, "the replies file a run that left questions open wrote (%s): its filled values "
                         "answer them (P737)" % REPLIES_FILE),
 }
+
+
+def resolves_inside(root, path, pattern="**"):
+    """Whether `path`, relative to `root` or absolute, resolves (symbolic links followed) to a place inside `root` that matches
+    `pattern`, a glob relative to `root` whose parts each match one part (`sim/*.bin`), or `**` for anywhere inside, `root` too
+    (P1661). A leading `~` never does, and a value that cannot resolve (a NUL in it, a link loop) is not inside."""
+    try:
+        base = Path(root).resolve()
+        if str(path).startswith("~"):
+            return False
+        parts = (base / path).resolve().relative_to(base).parts
+    except (ValueError, OSError, RuntimeError):  # RuntimeError: a symbolic link loop, before Python 3.13
+        return False
+    wanted = Path(pattern).parts  # shortcut: `**` only as the whole pattern; a pattern with `**` inside it waits for its first Operation
+    return wanted == ("**",) or (len(parts) == len(wanted) and all(fnmatchcase(part, glob) for part, glob in zip(parts, wanted)))
 
 
 #: The JSON Schema `type` of each Argument kind (P605). A kind enters with its first Operation.
@@ -104,6 +123,10 @@ class Operation:
     #: The help of a dest in the flow's own step, where the Argument's help says another call (P1534): the frontend that serves only that
     #: step lists this instead.
     step_help = {}
+    #: The paths that a frontend serving a project's own files keeps inside it (P1661): each `dest` and the glob, relative to the
+    #: project, that its value must resolve to (`resolves_inside`). The frontend also asks for the project's requirements.json, so
+    #: any folder is not a project. Empty in the base; the CLI asks nothing of it (the person's own terminal is their own place).
+    inside_project = {}
 
     def step_refusal(self, values):
         """`(sentence, fix)` for a call whose `values` are not the flow's own step of this Operation (`offer_steps`), or None. The

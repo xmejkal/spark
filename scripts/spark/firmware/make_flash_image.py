@@ -52,6 +52,9 @@ class MakeFlashImage(Operation):
     effects = (READS, WRITES)
     data_keys = ("image", "files", "micropython_at", "filesystem_at")
     privacy_for = staticmethod(image_privacy_for)
+    #: A frontend that serves one project writes the image only as a `sim/*.bin` of it, from files inside it (P1661): else an image
+    #: could overwrite any file the server can write.
+    inside_project = {"files": "**", "output": "sim/*.bin"}
 
     def run(self, *, outside, **given):
         root = board_records.project_here(given["project"])

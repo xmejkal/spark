@@ -1,0 +1,381 @@
+"""
+P1661: init-project, flash-image, look and deploy over spark's MCP server. No MCP call writes a file outside the globs that an
+Operation declares (`Operation.inside_project`), and no MCP call erases or writes a board without the person's yes typed in their
+own terminal, now or earlier as a deploy grant. The board tests swap `subprocess.run` for a counter: each negative case asserts its
+reason, and a positive control (a planted grant) shows that the counter sees the erase.
+
+    python3 -m unittest tests.test_mcp_bench
+"""
+
+import io
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from test_mcp_server import GOLDEN, ROOT, ScratchStore, calls, tree_of  # noqa: E402  (the server's paths and the scratch store)
+
+import golden_bench  # noqa: E402
+from spark import bench, operation_catalogue  # noqa: E402
+from spark.bench import deploy_gate  # noqa: E402
+from spark.core import outside  # noqa: E402
+from spark.core.events import TerminalReporter  # noqa: E402
+from spark.core.operation import ASKS, resolves_inside  # noqa: E402
+
+WRITE_HINTS = {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False}
+
+
+def swapped(case, owner, name, value):
+    """Set `owner.name` to `value` until `case` ends (rule T2: a plain swap, as test_mcp_server's `refused` does, no mock.patch)."""
+    case.addCleanup(setattr, owner, name, getattr(owner, name))
+    setattr(owner, name, value)
+
+
+class ScratchHome(ScratchStore):
+    """A scratch store and a scratch HOME (P1661 fix pass): `~` and `Path.home()` name `self.home`, an empty folder in the scratch store,
+    so no test value, regression or mutation can reach the person's own home (a mutation sweep once wrote `~/i.bin` there)."""
+
+    def setUp(self):
+        super().setUp()
+        self.home = Path(self.store.name) / "home"
+        self.home.mkdir()
+        self.addCleanup(os.environ.__setitem__, "HOME", os.environ["HOME"])
+        os.environ["HOME"] = str(self.home)
+        self.assertEqual(Path.home(), self.home)
+
+
+def refusal_of(structured):
+    """The code and the sentence of a refused call's one Finding."""
+    found = structured["unchecked"][0]
+    return found["code"], found["sentence"]
+
+
+class TheProjectToolsOverMcpTest(ScratchHome):
+    """init-project and flash-image are served whole, behind the client's ask, and flash-image writes only inside its project's
+    globs (`files` anywhere in it, `output` a `sim/*.bin`), of a project that holds requirements.json."""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = Path(self.store.name) / "work"
+        self.folder.mkdir()
+        self.tools = {tool["name"]: tool for tool in calls.listed()}
+
+    def test_both_are_listed_as_writes_for_the_model_with_their_required_paths(self):
+        for op, required in (("init-project", ["project"]), ("flash-image", ["project", "files", "output"])):
+            with self.subTest(op=op):
+                self.assertEqual(self.tools[op]["annotations"], WRITE_HINTS)
+                self.assertEqual(self.tools[op]["_meta"], {"ui": {"visibility": ["model"]}})
+                self.assertEqual(self.tools[op]["inputSchema"]["required"], required)
+                self.assertNotIn(op, calls.APP_WRITES)
+
+    def test_a_relative_path_is_refused_and_nothing_is_written(self):
+        project = self.folder / "p"
+        shutil.copytree(GOLDEN, project)
+        before = tree_of(self.folder)
+        for op, given in (("init-project", {"answers": "a.json"}), ("init-project", {"circuit": "c.json"}),
+                          ("flash-image", {"files": "firmware", "output": str(project / "sim" / "i.bin")}),
+                          ("flash-image", {"files": str(project / "firmware"), "output": "sim/i.bin"})):
+            with self.subTest(op=op, given=given):
+                _, structured, is_error = calls.result_of(op, dict({"project": str(project)}, **given))
+                self.assertTrue(is_error)
+                code, sentence = refusal_of(structured)
+                self.assertEqual(code, "bad_argument")
+                self.assertIn("not an absolute path", sentence)
+                self.assertEqual(tree_of(self.folder), before)
+
+    def test_a_flash_image_outside_the_project_s_globs_is_refused_before_any_write(self):
+        project = golden_bench.build_project(self.folder)
+        before = tree_of(self.folder)
+        for dest, value in (("output", str(self.folder / "i.bin")), ("output", str(project / "sim" / ".." / ".." / "i.bin")),
+                            ("output", "~/i.bin"), ("output", str(project / "i.bin")), ("output", str(project / "sim" / "i.txt")),
+                            ("output", str(project / "sim" / "deeper" / "i.bin")), ("output", str(project / ".zshrc")),
+                            ("files", str(self.folder)), ("files", str(project / ".." )), ("files", str(self.home))):
+            with self.subTest(dest=dest, value=value):
+                given = {"project": str(project), "files": str(project / "firmware"), "output": str(project / "sim" / "i.bin"),
+                         "micropython": str(project / "micropython.bin")}
+                _, structured, is_error = calls.result_of("flash-image", dict(given, **{dest: value}))
+                self.assertTrue(is_error)
+                code, sentence = refusal_of(structured)
+                self.assertEqual(code, "bad_argument")
+                self.assertIn("`%s`" % dest, sentence)
+                self.assertIn("not inside the project", sentence)
+                self.assertEqual(tree_of(self.folder), before)
+                self.assertEqual(list(self.home.iterdir()), [])  # `~/i.bin` names the scratch home, and nothing lands there
+
+    def test_the_refuter_s_zshrc_write_is_refused(self):
+        """The refuter's reproduction (plan check 1): a folder with no requirements.json as the project, its `.zshrc` as the output."""
+        home = self.folder / "home"
+        (home / "f").mkdir(parents=True)
+        (home / "f" / "main.py").write_text("print('ready')\n")
+        interpreter = self.folder / "fake.bin"
+        interpreter.write_bytes(b"\xe9\x01\x02\x03" + bytes(60))
+        for output in (home / ".zshrc", home / "sim" / "a.bin"):
+            with self.subTest(output=output.name):
+                _, structured, is_error = calls.result_of("flash-image", {"project": str(home), "files": str(home / "f"),
+                                                                          "output": str(output), "micropython": str(interpreter)})
+                self.assertTrue(is_error)
+                code, sentence = refusal_of(structured)
+                self.assertEqual(code, "bad_argument")
+                self.assertIn("requirements.json", sentence)
+                self.assertFalse((home / ".zshrc").exists())
+                self.assertFalse((home / "sim").exists())
+
+    def test_a_flash_image_onto_a_symbolic_link_loop_is_refused(self):
+        project = golden_bench.build_project(self.folder)
+        (project / "sim" / "x.bin").symlink_to(project / "sim" / "x.bin")
+        _, structured, is_error = calls.result_of("flash-image", {"project": str(project), "files": str(project / "firmware"),
+                                                                  "output": str(project / "sim" / "x.bin"), "micropython": str(project / "micropython.bin")})
+        self.assertTrue(is_error)
+        self.assertEqual(refusal_of(structured)[0], "bad_argument")
+        self.assertIn("not inside the project", refusal_of(structured)[1])
+
+    def test_flash_image_writes_the_image_inside_the_project(self):
+        project = golden_bench.build_project(self.folder)
+        output = project / "sim" / "mcp-image.bin"
+        _, structured, is_error = calls.result_of("flash-image", {"project": str(project), "files": str(project / "firmware"),
+                                                                  "output": str(output), "micropython": str(project / "micropython.bin")})
+        self.assertFalse(is_error, structured.get("unchecked"))
+        self.assertEqual(structured["status"], "ok")
+        self.assertTrue(output.is_file())
+
+    def test_a_dry_run_of_init_project_on_a_copy_of_a_project_writes_nothing(self):
+        project = self.folder / "p"
+        shutil.copytree(GOLDEN, project)
+        before = tree_of(Path(self.store.name))  # the project and the store (its projects list) both
+        _, structured, _ = calls.result_of("init-project", {"project": str(project), "dry_run": True})
+        self.assertNotEqual(structured["status"], "could-not-run", structured.get("unchecked"))
+        self.assertTrue(structured["data"]["dry_run"])
+        self.assertEqual(tree_of(Path(self.store.name)), before)
+
+
+class TheInsideRuleTest(ScratchHome):
+    """`resolves_inside(root, path, pattern)`: the core's one test of a path against a glob relative to a root."""
+
+    def test_the_globs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve() / "p"
+            (root / "sim").mkdir(parents=True)
+            (root / "sim" / "out").symlink_to(Path(folder).resolve())
+            for path, pattern, inside in (("sim/a.bin", "sim/*.bin", True), (str(root / "sim" / "a.bin"), "sim/*.bin", True),
+                                          ("sim/a.txt", "sim/*.bin", False), ("a.bin", "sim/*.bin", False),
+                                          ("sim/x/a.bin", "sim/*.bin", False), ("sim/a.bin/b", "sim/*.bin", False), ("sim/out/a.bin", "sim/*.bin", False),
+                                          ("sim/out/a.bin", "**", False), ("firmware/x/y.py", "**", True), (".", "**", True),
+                                          ("..", "**", False), ("~/a", "**", False), ("a\x00b", "**", False)):
+                with self.subTest(path=path, pattern=pattern):
+                    self.assertIs(resolves_inside(root, path, pattern), inside)
+
+    def test_a_symbolic_link_loop_is_not_inside_and_raises_nothing(self):
+        """The fix pass: resolving a loop raises RuntimeError (Python before 3.13) or OSError; either answers "not inside", so it never
+        leaves `result_of` as a crash."""
+        root = Path(self.store.name).resolve() / "p"
+        (root / "sim").mkdir(parents=True)
+        (root / "sim" / "x.bin").symlink_to(root / "sim" / "x.bin")
+        self.assertIs(resolves_inside(root, "sim/x.bin", "sim/*.bin"), False)
+
+    def test_the_two_operations_declare_their_globs(self):
+        self.assertEqual(operation_catalogue.CATALOGUE["flash-image"].inside_project, {"files": "**", "output": "sim/*.bin"})
+        self.assertEqual(operation_catalogue.CATALOGUE["run-scenario"].inside_project, {"scenario": "**"})
+
+
+class TheServersVenvTest(unittest.TestCase):
+    """The MCP venv holds what the bench tools import (fix pass): servers/mcp/requirements.txt pins littlefs-python, esptool and mpremote at
+    data/tools.json's versions, so flash-image, look and deploy never answer `tool_missing` over MCP."""
+
+    def test_the_venv_s_requirements_pin_the_bench_tools_at_their_tools_json_versions(self):
+        tools = json.loads((ROOT / "data" / "tools.json").read_text())
+        pinned = dict(line.split("==") for line in (ROOT / "servers" / "mcp" / "requirements.txt").read_text().split() if "==" in line)
+        for name in ("esptool", "mpremote"):
+            with self.subTest(name=name):
+                self.assertEqual(pinned.get(name), tools[name]["version"])
+        self.assertIn("littlefs-python", pinned)
+
+
+class TtyStream(io.StringIO):
+    """A stream that says it is a terminal, holding `text` to read."""
+
+    def isatty(self):
+        return True
+
+
+class TheNoTerminalTest(ScratchHome):
+    """Decision 1: a frontend with no person at this process's terminal binds `terminal` false, and the bench's world then never asks
+    in it, even when stdin and the Reporter's stream are a tty (`--http` started in a window): the consent answers `no_terminal`
+    with the line for the person's own terminal."""
+
+    def consent(self, values):
+        reporter = TerminalReporter(TtyStream())
+        swapped(self, sys, "stdin", TtyStream("yes\n"))
+        world = bench.build_project_outside_world(self.home, (ASKS,), reporter, values)
+        return world.make_consent("deploy.py --token T")
+
+    def test_a_bound_terminal_false_or_none_bound_refuses_with_the_line(self):
+        """The fix pass: a builder that is handed no `terminal` takes the safe side, as if it were false."""
+        for values in ({"json": True, "terminal": False}, {"json": True}):
+            with self.subTest(values=values), self.assertRaises(deploy_gate.GateClosedError) as closed:
+                self.consent(values).require_ready()
+            self.assertEqual(closed.exception.reason, "no_terminal")
+            self.assertIn("deploy.py --token T", str(closed.exception))
+
+    def test_a_terminal_still_asks_a_person_who_typed_json_in_it(self):
+        consent = self.consent({"json": True, "terminal": True})
+        consent.require_ready()  # the tty is live, so nothing is raised
+        self.assertTrue(consent.opens_erase)
+
+
+class Counter:
+    """`subprocess.run` swapped: each command is recorded, `mpremote devs` and `esptool flash-id` are answered from golden_bench's canned
+    files, and a write to the board raises once it is recorded, so no real clock waits after it."""
+
+    def __init__(self, devs="mpremote-devs-one.txt", flash_id="s3-flash-id-16mb.txt"):
+        self.commands, self.devs, self.flash_id = [], devs, flash_id
+
+    def __call__(self, command, **options):
+        self.commands.append([str(part) for part in command])
+        said = " ".join(self.commands[-1])
+        if self.touches_flash(self.commands[-1]) and "erase" not in said:
+            raise RuntimeError("the counter stops at the board's write")
+        text = ""
+        if " devs" in said:
+            text = (golden_bench.CANNED / self.devs).read_text()
+        elif "flash-id" in said or "flash_id" in said:
+            text = (golden_bench.CANNED / self.flash_id).read_text()
+        binary = not (options.get("text") or options.get("universal_newlines") or options.get("encoding"))
+        out = text.encode() if binary else text
+        return subprocess.CompletedProcess(command, 0, stdout=out, stderr=b"" if binary else "")
+
+    @staticmethod
+    def touches_flash(command):
+        """Whether `command` erases or writes the board's flash (`erase-flash`, `erase_flash`, `write-flash`, `write_flash`)."""
+        return any(word.replace("_", "-") in ("erase-flash", "write-flash", "erase-region") for word in command)
+
+    def board_writes(self):
+        return [command for command in self.commands if self.touches_flash(command)]
+
+
+class TheBoardOverMcpTest(ScratchHome):
+    """look and deploy are served whole. No MCP call erases or writes the board without the person's yes: typed in their own terminal
+    (the answer names the line) or given earlier there as a deploy grant. The relayed yes never opens the erase."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = golden_bench.build_project(Path(self.store.name) / "work")
+        self.counter = Counter()
+        swapped(self, outside.subprocess, "run", self.counter)
+
+    def call(self, op, **given):
+        _, structured, _ = calls.result_of(op, dict({"project": str(self.project)}, **given))
+        return structured
+
+    def code_of(self, structured):
+        return (structured["unchecked"] + structured["problems"])[0]["code"] if structured["unchecked"] + structured["problems"] else None
+
+    def token(self):
+        golden_bench.plant_known_board(self.store.name, self.project, self.counter.devs)
+        looked = self.call("look")
+        self.assertEqual(looked["status"], "ok", looked)
+        return looked["data"]["token"]
+
+    def plant_grant(self):
+        """A deploy grant for the canned board in the scratch store: the person's earlier yes, given in their own terminal."""
+        grant = Path(self.store.name) / "grants" / "dc-da-0c-xx-xx-xx-deploy.json"
+        grant.parent.mkdir(parents=True, exist_ok=True)
+        grant.write_text(golden_bench.deploy_grant_text())
+
+    def test_both_are_listed_for_the_model_with_no_app(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        self.assertEqual(tools["deploy"]["annotations"], WRITE_HINTS)
+        self.assertEqual(tools["look"]["annotations"], {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
+        for op in ("look", "deploy"):
+            with self.subTest(op=op):
+                self.assertEqual(tools[op]["_meta"], {"ui": {"visibility": ["model"]}})
+                self.assertEqual(tools[op]["inputSchema"]["required"], ["project"])
+                self.assertNotIn(op, calls.APP_WRITES)
+
+    def test_with_no_kept_board_neither_reads_nor_touches_it(self):
+        looked = self.call("look")
+        self.assertEqual((looked["status"], self.code_of(looked)), ("could-not-run", "needs_reply"))
+        deployed = self.call("deploy", token="aa-bb")
+        self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", "no_known_board"))
+        self.assertEqual([command for command in self.counter.commands if "esptool" in " ".join(command)], [])
+
+    def test_a_deploy_with_a_valid_token_answers_no_terminal_and_touches_nothing(self):
+        token = self.token()
+        deployed = self.call("deploy", token=token)
+        self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", "no_terminal"))
+        self.assertIn("--token", deployed["unchecked"][0]["sentence"])
+        self.assertEqual(self.counter.board_writes(), [])
+
+    def test_the_line_the_person_runs_in_their_terminal_is_whole(self):
+        """The fix pass: over MCP the bench's pasted places (`run_in_terminal`, the no_terminal sentence) keep the store and the project
+        raw, as the CLI's do, so the person can paste the line; `<store>` or `<project>` in it would not run."""
+        deployed = self.call("deploy", token=self.token())
+        line = deployed["data"]["run_in_terminal"]
+        for text in (line, deployed["unchecked"][0]["sentence"]):
+            with self.subTest(text=text):
+                self.assertIn(str(self.project.resolve()), text)  # the run's resolved forms (/private/var on macOS)
+                self.assertIn("SPARK_HOME=%s" % Path(self.store.name).resolve(), text)
+                self.assertNotIn("<project>", text)
+                self.assertNotIn("<store>", text)
+
+    def test_a_yes_typed_in_the_server_s_own_terminal_is_never_asked_for(self):
+        """`--http` started in a terminal: stdin and stderr are a tty, and stdin holds a yes. The run never reads it."""
+        token = self.token()
+        typed = TtyStream("yes\n")
+        swapped(self, sys, "stdin", typed)
+        swapped(self, sys, "stderr", TtyStream())
+        deployed = self.call("deploy", token=token)
+        self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", "no_terminal"))
+        self.assertEqual(typed.read(), "yes\n")
+        self.assertEqual(self.counter.board_writes(), [])
+
+    def test_a_stale_or_missing_token_touches_nothing(self):
+        self.token()
+        for given, code in (({}, "token_missing"), ({"token": "aa-bb"}, "token_stale")):
+            with self.subTest(code=code):
+                deployed = self.call("deploy", **given)
+                self.assertEqual(self.code_of(deployed), code)
+        self.assertEqual(self.counter.board_writes(), [])
+
+    def test_a_dry_run_starts_no_program(self):
+        golden_bench.plant_known_board(self.store.name, self.project, self.counter.devs)
+        deployed = self.call("deploy", dry_run=True)
+        self.assertEqual(deployed["status"], "ok", deployed)
+        self.assertEqual(self.counter.commands, [])
+
+    def test_the_positive_control_a_planted_deploy_grant_reaches_the_erase_and_the_write(self):
+        token = self.token()
+        self.plant_grant()
+        self.call("deploy", token=token)
+        self.assertEqual(len(self.counter.board_writes()), 2, self.counter.commands)  # the erase, then the write the counter stopped
+
+    def test_a_sigterm_in_the_write_takes_the_interrupt_path_that_records_flash_not_finished(self):
+        """Decision 4: Desktop quitting sends the server SIGTERM. With the server's handler, it is the Ctrl-C of P1096."""
+        token = self.token()
+        self.plant_grant()
+        before = signal.getsignal(signal.SIGTERM)
+        self.addCleanup(signal.signal, signal.SIGTERM, before)
+        signal.signal(signal.SIGTERM, signal.default_int_handler)  # the handler `__main__.on_quit` raises during a call (the SDK's module, so test_mcp_server's TheQuitTest pins it); the test installs default_int_handler itself, which raises the same KeyboardInterrupt
+
+        def quit_in_the_write(command, **options):
+            if "write-flash" in [str(part) for part in command]:
+                os.kill(os.getpid(), signal.SIGTERM)
+                time.sleep(2)  # the handler runs before this ends
+            return self.counter(command, **options)
+        swapped(self, outside.subprocess, "run", quit_in_the_write)
+        with self.assertRaises(KeyboardInterrupt):
+            self.call("deploy", token=token)
+        logs = list((self.project / "sim" / "runs" / "board").glob("*.log"))
+        self.assertEqual(len(logs), 1)
+        self.assertIn("flash not finished", logs[0].read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -3,6 +3,7 @@ no logic. Stdout carries protocol frames only: every diagnostic goes to stderr."
 
 import argparse
 import os
+import signal
 import sys
 
 import anyio
@@ -28,8 +29,17 @@ async def list_tools(ctx, params):
     return types.ListToolsResult(tools=[types.Tool.model_validate(tool) for tool in calls.listed()])
 
 
+#: Whether a tool call runs in the main thread now (`call_tool`): a SIGTERM interrupts only then (`on_quit`).
+calling = False
+
+
 async def call_tool(ctx, params):
-    texts, envelope, is_error = calls.result_of(params.name, params.arguments)
+    global calling
+    try:
+        calling = True
+        texts, envelope, is_error = calls.result_of(params.name, params.arguments)
+    finally:
+        calling = False
     return types.CallToolResult(content=[types.TextContent(text=text) for text in texts], structured_content=envelope, is_error=is_error)
 
 
@@ -51,7 +61,23 @@ def make_server():
     return Server("spark", on_list_tools=list_tools, on_call_tool=call_tool, on_list_resources=list_resources, on_read_resource=read_resource)
 
 
+def on_quit(signum, frame):
+    """A SIGTERM (Claude Desktop quitting) during a call is the Ctrl-C of the run (P1661): the call runs in the main thread, so a deploy
+    cut in its flash takes the interrupt path that writes "flash not finished" in the board log and the store (P1096). Between calls it
+    is the default end, because an interrupt raised inside anyio's loop can break its task bookkeeping and leave the server hung."""
+    if calling:
+        raise KeyboardInterrupt
+    signal.signal(signum, signal.SIG_DFL)
+    os.kill(os.getpid(), signum)
+
+
+def quit_as_interrupt():
+    """Make SIGTERM `on_quit`."""
+    signal.signal(signal.SIGTERM, on_quit)
+
+
 async def serve_stdio():
+    quit_as_interrupt()  # uvicorn's own handler lets a call of --http finish
     server = make_server()
     async with stdio_server() as (read, write):
         await server.run(read, write, server.create_initialization_options())

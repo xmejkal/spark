@@ -150,7 +150,7 @@ it is the stop's fix, and the line before it is the stop's sentence.
 no question. Its answer fix also asks you to show the person the code that runs. So with another board on USB that has no grant, `live.py` says `refused_no_grant`, and `grant.py` then stops with
 `other_board`: two steps, and no board restarts.
 
-`grant.py` needs the person's own terminal, as always, and says `no_terminal` first when it has none. So its board question and
+`grant.py` needs the person's own terminal, as always, and says `no_terminal` first when it has none (spark's MCP server does not serve it, and its `deploy` answers the same `no_terminal` with the line for the person's terminal, P1661). So its board question and
 its stops show only in that terminal, never to you. It asks the question there, or reads the yes from the person's `--replies`
 file, and the grant still asks its own yes. A live grant on a board whose USB serial cannot be its MAC (no serial, a bridge's
 serial, a serial that a firmware set) is refused with `serial_not_mac` from the list alone, before any question or read. A
