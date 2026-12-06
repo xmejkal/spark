@@ -26,8 +26,10 @@ class IsolatedPython:
     environment variable whose name says a secret (SECRET_NAME).
     """
 
-    def __init__(self, run):
+    def __init__(self, run, environ=None):
+        """`environ`: the environment the child starts from, less the secrets; the process's own (`os.environ`) when None."""
         self._run = run
+        self._environ = os.environ if environ is None else environ
 
     def call(self, script, args, cwd, timeout_s):
         """The ChildRun of SCRIPT with ARGS inside the folder CWD, cut off after TIMEOUT_S seconds."""
@@ -35,7 +37,7 @@ class IsolatedPython:
         try:
             done = self._run(command, cwd=str(cwd), capture_output=True, text=True, errors="replace",
                              stdin=subprocess.DEVNULL, timeout=timeout_s,
-                             env={name: value for name, value in os.environ.items() if not SECRET_NAME.search(name)})
+                             env={name: value for name, value in self._environ.items() if not SECRET_NAME.search(name)})
         except subprocess.TimeoutExpired:
             return ChildRun(True, None, "", "")
         return ChildRun(False, done.returncode, done.stdout, done.stderr)

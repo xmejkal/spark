@@ -8,13 +8,11 @@ Each test builds a small project in the suite's temp folder and runs the real ch
 """
 
 import ast
-import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -235,9 +233,11 @@ class TheIsolatedChildTest(unittest.TestCase):
 
     def test_the_child_gets_no_token_secret_or_key_of_this_process_P1534(self):
         seen = []
-        with mock.patch.dict(os.environ, {"WOKWI_CLI_TOKEN": "t", "MY_API_KEY": "k", "SOME_Secret": "s", "DB_PASSWORD": "p", "PATH": "/bin"}):
-            IsolatedPython(lambda command, **options: seen.append(options["env"]) or subprocess.CompletedProcess(command, 0, "", "")).call("c.py", [], Path("."), 1)
-        self.assertEqual({name for name in seen[0] if name in ("WOKWI_CLI_TOKEN", "MY_API_KEY", "SOME_Secret", "DB_PASSWORD", "PATH")}, {"PATH"})
+        environ = {"WOKWI_CLI_TOKEN": "t", "MY_API_KEY": "k", "SOME_Secret": "s", "DB_PASSWORD": "p", "GH_PASSWD": "w", "AWS_CREDENTIALS": "c",
+                   "MY_PRIVATE_KEY": "p", "PATH": "/bin"}
+        IsolatedPython(lambda command, **options: seen.append(options["env"]) or subprocess.CompletedProcess(command, 0, "", ""),
+                       environ).call("c.py", [], Path("."), 1)
+        self.assertEqual(seen[0], {"PATH": "/bin"})
 
     def test_a_child_past_its_time_is_timed_out_with_no_output(self):
         def too_slow(command, **options):
