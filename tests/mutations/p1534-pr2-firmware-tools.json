@@ -1,0 +1,11 @@
+[
+  {"file": "scripts/spark/firmware/firmware_scenario.py", "name": "P1534 PR 2: the scenario is a Path again (test_operation_catalogue the scenario is no path; test_mcp_server EveryPathAbsoluteTest)", "find": "(\"scenario\",), \"scenario\", str,", "replace": "(\"scenario\",), \"scenario\", Path,"},
+  {"file": "servers/mcp/spark_mcp/policy.py", "name": "P1534 PR 2: the step's required Arguments are not listed (test_mcp_server TheFirmwareOverMcpTest: scenario required)", "find": "return held + [dest for dest in operation.required_in_step if dest not in held]", "replace": "return held"},
+  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P1534 PR 2: run-scenario leaves ALLOW (test_mcp_server TheFirmwareOverMcpTest listing)", "find": "\"check-firmware\", \"run-scenario\")", "replace": "\"check-firmware\")"},
+  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P1534 PR 2: run-scenario is listed with its paid run's hints (test_mcp_server TheFirmwareOverMcpTest)", "find": "dry = op in DRY_ONLY", "replace": "dry = False"},
+  {"file": "scripts/spark/firmware/firmware_scenario.py", "name": "P1534 PR 2: a call with no dry_run is not refused, a paid run could start (test_mcp_server TheFirmwareOverMcpTest: no program starts)", "find": "if not values.get(\"dry_run\"):", "replace": "if False:"},
+  {"file": "scripts/spark/firmware/firmware_scenario.py", "name": "P1534 PR 2: a scenario outside the project is not refused (test_mcp_server TheFirmwareOverMcpTest)", "find": "if isinstance(scenario, str) and project and not self.inside(project, scenario):", "replace": "if False:"},
+  {"file": "scripts/spark/firmware/firmware_scenario.py", "name": "P1534 PR 2: a scenario that starts with ~ is allowed (test_mcp_server TheFirmwareOverMcpTest)", "find": "return not scenario.startswith(\"~\") and (root", "replace": "return (root"},
+  {"file": "servers/mcp/spark_mcp/policy.py", "name": "P1534 PR 2: the step's help of dry_run is not listed (test_mcp_server TheFirmwareOverMcpTest)", "find": "listed[key] = dict(listed[key], description=said)", "replace": "listed[key] = listed[key]"},
+  {"file": "scripts/spark/firmware/isolated_python.py", "name": "P1534 PR 2: a child inherits the secrets (test_own_tests TheIsolatedChildTest)", "find": "if not SECRET_NAME.search(name)", "replace": "if True"}
+]
