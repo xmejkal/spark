@@ -17,6 +17,8 @@ from spark.sourcing import part_facts
 BOARD, PART, RESISTOR = "board", "part", "resistor"
 #: The board, as an End's component names it. (The circuit calls the same board `built_circuit.BOARD_COMPONENT`, "Mcu".)
 THE_BOARD = "board"
+#: A resistor's end in words, filled with its number (P1538): the end of a step and of the End's name.
+RESISTOR_END = "end %s"
 #: What each kind of passive a part asks for does, said the way a person reads it.
 PURPOSE = {"pullup": "pull-up on", "pulldown": "pull-down on", "series": "in series with", "divider": "divider on"}
 
@@ -185,8 +187,8 @@ class CircuitEnds:
         if component["name"] in self.resistors:
             tag, value, purpose = self.resistors[component["name"]]
             number = re.sub(r"\D", "", port.get("name") or "") or port.get("name")
-            name = "%s end %s" % (tag, number)
-            return End(RESISTOR, tag, name, "%s (%s %s), end %s" % (tag, value, purpose, number), number, purpose, value,
+            name = "%s %s" % (tag, RESISTOR_END % number)
+            return End(RESISTOR, tag, name, "%s (%s %s), %s" % (tag, value, purpose, RESISTOR_END % number), number, purpose, value,
                        label=name)
         record = self.records.get(component["name"]) or {}
         leg = record.get("legs", {}).get(port.get("name"))

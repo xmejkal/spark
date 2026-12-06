@@ -21,5 +21,5 @@
  {"file": "scripts/spark/sourcing/list_unverified.py", "name": "the list names no next step", "find": "] if owners else []", "replace": "] if False else []"},
  {"file": "scripts/spark/records/provenance.py", "name": "a facts that is falsy and no object is read as none", "find": "    facts = {} if record.get(\"facts\") is None else record[\"facts\"]", "replace": "    facts = record.get(\"facts\") or {}"},
  {"file": "scripts/spark/records/provenance.py", "name": "a verified word with no value is a second sentence", "find": "    if fact.get(\"verified\") is True and fact.get(\"value\") is None:", "replace": "    if fact.get(\"verified\") and fact.get(\"value\") is None:"},
- {"file": "scripts/spark/sourcing/list_unverified.py", "name": "the next step names a part whose row cannot go back", "find": "owners = [q[\"part\"] for q in questions if q[\"write\"]]", "replace": "owners = [q[\"part\"] for q in questions]"}
+ {"file": "scripts/spark/sourcing/list_unverified.py", "name": "the next step names a part whose row cannot go back", "find": "owners = [q[\"part\"] for q in questions if q[\"write\"] and q[\"write\"] not in BY_HAND]", "replace": "owners = [q[\"part\"] for q in questions]"}
 ]

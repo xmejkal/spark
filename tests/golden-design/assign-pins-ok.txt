@@ -35,3 +35,5 @@ DFRobot FireBeetle 2 ESP32-S3 — 2 signal(s) placed
       a pin order read wrong reverses a supply or swaps a signal
     led-red-5mm.pin_order
       a pin order read wrong reverses a supply or swaps a signal
+    led-red-5mm.marks
+      a flat read wrong puts the LED in backwards
