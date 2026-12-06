@@ -310,7 +310,7 @@ describe("what Claude is told (P1483)", () => {
   });
 });
 
-// P1665: a part's label stands outside its group (text.label, rect.label with data-part), so it stays upright; a click or a key on it picks the part.
+// P1665: a part's label stands outside its group (text.label, rect.label with data-part), so it stays upright; a click on it picks the part (a label takes no focus, so no key reaches it).
 describe("a part's label (P1665)", () => {
   const label = (id: string, focused: { on: FakeEl | null }) => {
     const el = new FakeEl({ part: id }, focused);
@@ -324,13 +324,6 @@ describe("a part's label (P1665)", () => {
     expect(t.els.get("LedRed5mm")!.ringState).toBe("picked");
     expect(t.focused.on).toBe(t.els.get("LedRed5mm"));
     expect(t.told).toEqual([words("LedRed5mm")]);
-  });
-  test("Space and Enter on a label pick its part", () => {
-    for (const k of [" ", "Enter"]) {
-      const t = setup();
-      const e = t.key(label("R1", t.focused), k);
-      expect([t.picker.pick.picked, e.prevented, t.told]).toEqual(["R1", true, [words("R1")]]);
-    }
   });
   test("a label is no radio and no tab stop: the part's body is the one", () => {
     const t = setup();
