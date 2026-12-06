@@ -2349,6 +2349,15 @@ class ReadingADatasheetStopsWhenItHasWhatItNeedsTest(unittest.TestCase):
         self.assertIn("1.9", found["forward_voltage_v"]["hits"][0][3])
         self.assertEqual(found["max_continuous_current_ma"]["status"], "FOUND")
 
+    def test_a_quote_with_a_no_break_space_is_read_back_unchanged(self):
+        # P1673: only the fact's name is flattened, never the page's own text (a no-break space is no line break)
+        from unittest import mock
+        page = "  Parameter  Symbol  Typ.  Max.  Unit\n  Forward Voltage  VF  3.3\u00a0V  3.6  V  IF=10mA\n"
+        with mock.patch.object(datasheets.tool_finder, "find", return_value=mock.Mock(command=["x"])), \
+                mock.patch.object(datasheets, "datasheet_pages", side_effect=lambda path, command: iter([(1, page)])):
+            answer = datasheets.read_datasheet("any.pdf", ["forward_voltage_v"])
+        self.assertTrue(any("3.3\u00a0V" in line for line in answer.lines), answer.lines)
+
     def test_a_prose_bullet_is_never_taken_for_the_table(self):
         # The S3 overview's "7 uA" bullet was taken before the table — the P63 misreading in miniature.
         found = datasheets.scan_datasheet(iter([(1, self.PAGE_1)]), ["forward_voltage_v"])

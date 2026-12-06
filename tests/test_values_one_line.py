@@ -55,31 +55,35 @@ def fake_lines(text):
 class TheCatalogueTest(unittest.TestCase):
     """A `\\n`, a `\\r` and a `\\r\\n` planted in each value of every Operation that only reads makes no line of the text report."""
 
-    def test_a_line_break_in_a_value_makes_no_line_in_any_reading_operation_s_text_report(self):
+    def test_a_line_break_in_one_value_makes_no_line_in_any_reading_operation_s_text_report(self):
         reads = [op for op, entry in operation_catalogue.CATALOGUE.items() if set(entry.effects) == {READS}]
         for op in reads:
-            for brk in BREAKS:
-                operation = operation_catalogue.CATALOGUE[op]()
-                with tempfile.TemporaryDirectory() as folder:
-                    values = self._with_break(operation, folder, brk)
-                    out, err = io.StringIO(), io.StringIO()
-                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                        try:
-                            run_cli(HelpText(op), operation, _argv_of(operation, values), outside_builder=operation_catalogue.outside_builder_for(op))
-                        except SystemExit:
-                            pass
-                with self.subTest(op=op, brk=repr(brk)):
-                    self.assertEqual(fake_lines(out.getvalue() + err.getvalue()), [])
+            for target in [argument.dest for argument in operation_catalogue.CATALOGUE[op]().arguments if argument.dest != JSON_DEST]:
+                for brk in BREAKS:
+                    operation = operation_catalogue.CATALOGUE[op]()
+                    with tempfile.TemporaryDirectory() as folder:
+                        values = self._with_break(operation, folder, "", brk, target)
+                        out, err = io.StringIO(), io.StringIO()
+                        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                            try:
+                                run_cli(HelpText(op), operation, _argv_of(operation, values), outside_builder=operation_catalogue.outside_builder_for(op))
+                            except SystemExit:
+                                pass
+                    with self.subTest(op=op, argument=target, brk=repr(brk)):
+                        self.assertEqual(fake_lines(out.getvalue() + err.getvalue()), [])
         self.assertGreaterEqual(len(reads), 19)
 
     @staticmethod
-    def _with_break(operation, folder, brk):
-        """The values of every argument of `operation` as `planted_value` makes them, each `%s` of a text filled with `brk`."""
-        def filled(value):
+    def _with_break(operation, folder, plain, brk, target):
+        """The values of every argument of `operation` as `planted_value` makes them, each `%s` of a text filled with `plain`
+        (no break), except those of the argument `target`, which get `brk`, and the arguments that are not required, which keep their default: one planted value at a time, so no earlier refusal hides a leak."""
+        def filled(value, fill):
             if isinstance(value, list):
-                return [filled(item) for item in value]
-            return Path(str(value).replace("%s", brk)) if isinstance(value, Path) else value.replace("%s", brk) if isinstance(value, str) else value
-        return {argument.dest: filled(planted_value(argument, folder)) for argument in operation.arguments if argument.dest != JSON_DEST}
+                return [filled(item, fill) for item in value]
+            return Path(str(value).replace("%s", fill)) if isinstance(value, Path) else value.replace("%s", fill) if isinstance(value, str) else value
+        return {argument.dest: filled(planted_value(argument, folder), brk) if argument.dest == target
+                else filled(planted_value(argument, folder), plain) if argument.required else argument.default
+                for argument in operation.arguments if argument.dest != JSON_DEST}
 
 
 class TheSentencesTest(unittest.TestCase):

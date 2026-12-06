@@ -214,7 +214,7 @@ def read_datasheet(path, wanted, labels=None, project=None):
         if entry["status"] == NOT_FOUND:
             lines.append(flat_line("%-28s NOT FOUND — tried: %s", fact, ", ".join(entry["tried"])))
         for number, line, section, text in entry["hits"][:3]:
-            lines.append(flat_line("%-28s %-10s p%d:%d  [%s]  %s", fact, entry["status"], number, line, section or "no heading", text[:220]))
+            lines.append(flat_line("%-28s", fact) + " %-10s p%d:%d  [%s]  %s" % (entry["status"], number, line, section or "no heading", text[:220]))
     missing = [fact for fact, entry in found.items() if entry["status"] != FOUND]
     lines.append("read %d of the document's pages, %s" % (len(read), "stopping where the last fact was found" if not missing
                  else "%d fact(s) not on a table row: read those pages as images" % len(missing)))
