@@ -1,0 +1,8 @@
+[
+ {
+  "file": "scripts/spark/perfboard/trail_router.py",
+  "name": "P1703: the router forgets the points an order shares with the one before, so a route takes more states (test_perfboard_trails.ThePassLineTest)",
+  "find": "        self.reuse = True  # an order starts after the points it shares with the one before; a test sets it False",
+  "replace": "        self.reuse = False  # an order starts after the points it shares with the one before; a test sets it False"
+ }
+]
