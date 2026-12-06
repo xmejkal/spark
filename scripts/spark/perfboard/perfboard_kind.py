@@ -32,7 +32,7 @@ from spark.perfboard.part_links import PartLinks, link_data
 from spark.perfboard.perfboard_planner import KeptEditsPlacementFor, PerfboardPlanner, lattice_router
 from spark.perfboard.perfboard_steps import PerfboardSteps, name_numbers, resistor_values
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker
-from spark.perfboard.svg_perfboard import SvgPerfboardDiagram, colour_assumption
+from spark.perfboard.svg_perfboard import COLORS, SvgPerfboardDiagram, colour_assumption
 from spark.perfboard.tight_pads import TightPads
 from spark.sourcing import part_records
 from spark.sourcing.part_records import marks_of, marks_unverified
@@ -157,6 +157,10 @@ class PerfboardSurfaceKind(SurfaceKind):
         mirrored (P1642); {} when the plan stopped. A trail's way is its holes, so `changed_between` finds a change of the holes first."""
         back = self.picture.faces(plan.read.board)[1]
         return {join.step: [[back.x(hole.x), round_px(hole.y)] for hole in join.holes] for join in plan.layout.joins} if plan.layout else {}
+
+    def join_colors(self, plan):
+        """{step: the hex of the jumper} of each jumper join of the plan, as the front face draws it (`svg_perfboard.COLORS`); a trail has none, the App draws it by its kind (P1697)."""
+        return {join.step: COLORS["jumper"] for join in plan.layout.joins if join.kind == JUMPER} if plan.layout else {}
 
     def pitch(self, plan):
         """The perfboard's own gap between two holes."""

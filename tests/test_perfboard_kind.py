@@ -45,6 +45,7 @@ from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.perfboard.part_labels import PartLabels  # noqa: E402
 from spark.perfboard.perfboard_planner import BODY_GAP_PX  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardPlan, PerfboardSurfaceKind  # noqa: E402
+from spark.perfboard.svg_perfboard import COLORS  # noqa: E402
 from test_show_layout import schema_errors  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
@@ -359,6 +360,13 @@ class TheCrowdedBoardTest(unittest.TestCase):
         self.assertEqual(len(jumper.findall("{http://www.w3.org/2000/svg}path")), 1)
         self.assertEqual(len(jumper.findall("{http://www.w3.org/2000/svg}line")), 2)
         self.assertEqual([one for one in back.iter("{http://www.w3.org/2000/svg}g") if one.get("class") == "part"], [])
+
+    def test_only_a_jumper_join_has_a_color_and_it_is_the_front_face_s_own_jumper_color(self):
+        """P1697: one source, `svg_perfboard.COLORS`; a trail has none, the App draws it by its kind; a plan that stopped has none."""
+        joins = [SimpleNamespace(step=step, kind=kind) for step, kind in ((1, "bare-wire"), (2, "bridge"), (3, "jumper"))]
+        kind = PerfboardSurfaceKind()
+        self.assertEqual(kind.join_colors(SimpleNamespace(layout=SimpleNamespace(joins=joins))), {3: COLORS["jumper"]})
+        self.assertEqual(kind.join_colors(SimpleNamespace(layout=None)), {})
 
     def test_a_connection_with_no_way_is_a_jumper_and_the_check_passes(self):
         self.assertEqual((self.code, self.envelope["status"], self.envelope["problems"]), (0, "ok", []))
