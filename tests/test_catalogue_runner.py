@@ -410,6 +410,29 @@ class ThePolicyPrivacyTest(unittest.TestCase):
                 self.assertIn("x ***", envelope["unchecked"][0]["sentence"])
                 self.assertEqual([part for part in ("/opt/someone", TOKEN) if part in said], [])
 
+    def test_the_mask_is_made_for_the_project_the_operation_writes_to_P1534(self):
+        class Keeps(Operation):
+            name = "keeps"
+            arguments = (Argument(("--keep",), "keep", Path, "the folder"), COMMON_ARGUMENTS["json"])
+            effects = (READS,)
+
+            def written_project(self, values):
+                return Path(values["keep"])
+
+            def run(self, keep, *, outside):
+                return OperationResult({})
+
+        class KeepsNothing(Keeps):
+            def written_project(self, values):
+                return None
+
+        for operation, seen in ((Keeps, [Path("/the/kept")]), (KeepsNothing, [None])):
+            with self.subTest(operation=operation.__name__):
+                masked = []
+                policy = RunPolicy(privacy_for=lambda project: masked.append(project))
+                runner({"keeps": operation}, the_toy_s_builder([]), policy).run("keeps", {"keep": "/the/kept"})
+                self.assertEqual(masked, seen)
+
     def test_a_policy_with_no_privacy_for_answers_as_today(self):
         asked, reporter = [], FakeReporter()
         envelope = self.answer("leaky", RunPolicy(), reporter, asked)

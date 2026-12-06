@@ -104,13 +104,13 @@ class CatalogueRunner:
 
     def run(self, op, values, yes=False):
         """The EnvelopeResult of `op` with `values`: a refusal of `_checked`, or the run of `_run`. When the policy hands a
-        `privacy_for`, its Privacy of the run's project (the preset's for a refusal with no checked values) masks a refusal
+        `privacy_for`, its Privacy of the run's project (the folder the Operation writes to, else its `project`, P1534; the preset's for a refusal with no checked values) masks a refusal
         and the op's name too, since they can quote the request (P1430 review). A `privacy_for` that raises fails closed,
         as the core run's: the crash's result, and nothing runs."""
         operation, checked, refusal = self._checked(op, {} if values is None else values, yes)
         name = operation.name if operation else printable(str(op))
-        project = self.policy.preset.get("project") if checked is None else checked.get("project")
         try:
+            project = self.policy.preset.get("project") if checked is None else operation.written_project(checked) or checked.get("project")
             privacy = None if self.policy.privacy_for is None else self.policy.privacy_for(project)
         except Exception as crashed:  # noqa: BLE001  fail closed: nothing runs, and no refusal quotes what nothing masks
             result = _crash_result(operation or Operation(), crashed)

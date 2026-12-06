@@ -15,7 +15,7 @@ from spark.core.events import TerminalReporter
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import REQUIRED, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy
+from spark_mcp.policy import REQUIRED_PATHS, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy
 from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
@@ -113,7 +113,7 @@ def listed():
 
 def _tool(row, name, effects, says):
     """One tool of `listed`: `name` runs the row's Operation, `says` follows the summary, and the App's sentence (by `name`) follows that."""
-    schema = {"type": "object", "properties": McpRunPolicy.listed_schema(row["arguments"]), "additionalProperties": False, "required": list(REQUIRED)}
+    schema = {"type": "object", "properties": McpRunPolicy.listed_schema(row["arguments"]), "additionalProperties": False, "required": [dest for dest in REQUIRED_PATHS if dest in row["arguments"]]}
     tool = {"name": name, "description": row["summary"] + says + (" " + APP_SAYS[name] if name in APP_SAYS else ""),
             "inputSchema": schema, "annotations": hints_of(effects)}
     ui = {}

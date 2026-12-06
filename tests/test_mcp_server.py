@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by its stem, as tools/mutate.py imports it
 
 import calls  # noqa: E402
+from spark import operation_catalogue  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
@@ -713,6 +714,64 @@ class SparkSideTest(ScratchStore):
                               capture_output=True, text=True, timeout=120, env=dict(os.environ))
         self.assertEqual((said.returncode, said.stdout), (0, ""), said.stderr[-500:])
 
+
+class EveryPathAbsoluteTest(ScratchStore):
+    """P1534: the policy asks an absolute path of each path that an Operation takes (`Operation.path_arguments`), not of `project` alone,
+    and expands `~` on each. The Operations here are the catalogue's, so the rule holds before each one is served."""
+
+    OPS = operation_catalogue.CATALOGUE
+
+    def refusal(self, op, given):
+        """The Finding of the policy's `why_not` for `op` with `given`, or None."""
+        return calls.policy().why_not(self.OPS[op](), given, self.OPS[op].effects, False)
+
+    def test_a_relative_path_of_any_argument_is_refused_naming_the_argument(self):
+        for op, given, dest in (("build-board", {"requirements": "/p/requirements.json", "keep": "p"}, "keep"),
+                                ("build-board", {"requirements": "requirements.json", "keep": "/p"}, "requirements"),
+                                ("requirements", {"project": "/p", "replies": "r.json"}, "replies"),
+                                ("pick", {"project_and_picks": ["p", "led=x"]}, "project_and_picks"),
+                                ("needs-set", {"project_and_items": ["p", []]}, "project_and_items")):
+            with self.subTest(op=op, dest=dest):
+                finding = self.refusal(op, given)
+                self.assertEqual(finding.code, "bad_argument")
+                self.assertIn("`%s`" % dest, finding.sentence)
+
+    def test_a_relative_project_keeps_its_own_sentence_and_the_fix_naming_the_checkout_s_folder(self):
+        finding = self.refusal("requirements", {"project": "tests/data/breadboard/button-light-xiao"})
+        self.assertEqual(finding.sentence, NO_PROJECT_SENTENCE % "requirements")
+        self.assertIn("`project`", finding.fix)
+
+    def test_the_arguments_that_hold_the_project_are_required_and_the_others_are_not(self):
+        self.assertEqual(self.refusal("requirements", {}).sentence, NO_PROJECT_SENTENCE % "requirements")
+        for op, given, held in (("pick", {}, "project_and_picks"), ("needs-set", {}, "project_and_items"),
+                                ("build-board", {}, "requirements"), ("build-board", {"requirements": "/p/requirements.json"}, "keep")):
+            with self.subTest(op=op, held=held):
+                self.assertIn("`%s`" % held, self.refusal(op, given).sentence)
+        self.assertIsNone(self.refusal("requirements", {"project": "/p"}))
+        self.assertIsNone(self.refusal("requirements", {"project": "/p", "replies": "/r.json"}))
+
+    def test_a_flash_image_is_relative_to_the_sim_dir_and_passes(self):
+        given = {"requirements": "/p/requirements.json", "keep": "/p", "firmware": "firmware/main.bin"}
+        self.assertIsNone(self.refusal("build-board", given))
+
+    def test_a_tilde_is_expanded_on_each_path_and_only_there(self):
+        home = os.path.expanduser("~")
+        values = calls.policy().values_for
+        self.assertEqual(values("build-board", {"requirements": "~/p/requirements.json", "keep": "~/p", "firmware": "~x"}),
+                         {"requirements": home + "/p/requirements.json", "keep": home + "/p", "firmware": "~x"})
+        self.assertEqual(values("requirements", {"project": "~/p", "replies": "~/r.json"}), {"project": home + "/p", "replies": home + "/r.json"})
+
+    def test_a_tilde_in_pick_s_item_0_is_expanded_and_the_other_items_stay(self):
+        home = os.path.expanduser("~")
+        self.assertEqual(calls.policy().values_for("pick", {"project_and_picks": ["~/p", "led=~x"]}), {"project_and_picks": [home + "/p", "led=~x"]})
+        self.assertEqual(calls.policy().values_for("needs-set", {"project_and_items": ["~/p", [{"id": "~"}]]}),
+                         {"project_and_items": [home + "/p", [{"id": "~"}]]})
+
+    def test_each_listed_operation_s_required_are_its_own_path_arguments(self):
+        for op, required in (("pick", ["project_and_picks"]), ("needs-set", ["project_and_items"]), ("requirements", ["project"]),
+                             ("build-board", ["requirements", "keep"]), ("show-layout", ["project"])):
+            with self.subTest(op=op):
+                self.assertEqual(policy.McpRunPolicy.required_of(self.OPS[op]), required)
 
 class HttpClient:
     """A Streamable HTTP client of one MCP server, standard library only. An answer is JSON or an SSE stream, whose `data:` lines
