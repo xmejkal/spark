@@ -70,8 +70,8 @@ APP_SAYS = {
 #: The Operations that `python -m spark_mcp --web` serves (P1688): ALLOW, because every served tool has a generic screen there, and a
 #: press in the page is the person's yes for `--web` only (P1686 decision 1); APP_WRITES still holds the App in Claude. Not deploy: its
 #: own screen comes with slice 6 (P1692), and until then its yes stays in the terminal.
-WEB_LEAVES = ("deploy",)
-WEB_SERVED = tuple(op for op in ALLOW if op not in WEB_LEAVES)
+WEB_EXCLUDED = ("deploy",)
+WEB_SERVED = tuple(op for op in ALLOW if op not in WEB_EXCLUDED)
 APP_MIME = "text/html;profile=mcp-app"
 #: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
 #: which its Copy button needs (P1483). It asks for no camera, no microphone, no location.

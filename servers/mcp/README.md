@@ -118,7 +118,7 @@ dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1
   project. `McpRunPolicy`'s own rules run first, so every guard of the
   base holds in the browser too (decision 15). The folder must be on the store's list of projects, or the start refuses with the
   `init_project.py --project` line that lists it.
-- **Every tool but `deploy`** (`WEB_SERVED` in `calls.py`: `ALLOW` without `WEB_LEAVES`). `deploy` answers `not_served` until its own
+- **Every tool but `deploy`** (`WEB_SERVED` in `calls.py`: `ALLOW` without `WEB_EXCLUDED`). `deploy` answers `not_served` until its own
   screen (P1692, slice 6): its yes stays in the person's terminal.
 - **One generic screen per tool** (`screens/src/tool_screen.ts`), drawn from the tool list alone: the form from its `inputSchema` (each
   label the argument's own help), the answer's status, findings, `data` and `next` steps (a step the server lists is a button that opens
@@ -140,7 +140,8 @@ Two known limits, both on this Mac and for its own user only, and both end when 
 - With `BROWSER` set, the browser's command gets the address as an argument, so `ps` shows the token to the same user while
   that command runs.
 
-The person's press on Keep, Undo or Redo, Keep on a shown preview or Yes on the yes card is the yes for a write from the page (the
+The page asks for Keep or a yes card; the server does not demand either: whoever holds the start's token can call a write directly
+(P1686 decision 1), as Claude can over stdio. The person's press on Keep, Undo or Redo, Keep on a shown preview or Yes on the yes card is the yes for a write from the page (the
 PO's rule of 2026-12-03 for the App, and spark-main's decision 1 on P1686 for `--web`). Keep on the previews of `needs-set`, `pick` and
 `requirements` checks no fingerprint: a record that changes between the preview and Keep is still written (accepted for P1688,
 decision 3). One call blocks the server, so a build holds the page until it answers. A call runs at a time, as on `--http`. Not checked by a test: the page in a real Chrome (the PR's

@@ -218,6 +218,7 @@ class WebRunPolicy(McpRunPolicy):
         """Whether the project place `dest` is a list whose token 0 is the project (its schema is an array), not the whole value."""
         return any(takes_many(argument) for argument in operation.arguments if argument.dest == dest)
 
+    # shortcut: `requirements` is special-cased here, outside REQUIRED_PATHS; P1671 #2383 replaces both with the Operation's own fact
     def _place_value(self, dest):
         """What the server puts in the single project place `dest`: the requirements file for `requirements`, else the project."""
         return str(kept_requirements(self.project)) if dest == "requirements" else str(self.project)
