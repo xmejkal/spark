@@ -1,0 +1,80 @@
+[
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1631: the perfboard's scene asks for no spotlight (test_perfboard_kind.TheShowTest)",
+  "find": "round_px(hole.y)], spotlight=True)",
+  "replace": "round_px(hole.y)])"
+ },
+ {
+  "file": "screens/src/step_veil.ts",
+  "name": "P1631: a perfboard's veil is one for the whole svg, not one for each face (step_veil.test.ts)",
+  "find": "if (mounted.faces.size === 0) return [{",
+  "replace": "if (true) return [{"
+ },
+ {
+  "file": "screens/src/step_veil.ts",
+  "name": "P1631: the rings of the back face stand at the front face's points (step_veil.test.ts)",
+  "find": "  if (pads.length === 0) return holes;",
+  "replace": "  if (true) return holes;"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1642: a perfboard trail has no way of its own, so the preview marks nothing (test_perfboard_kind.TheTrailPreviewTest)",
+  "find": "return {join.step: [[back.x(hole.x), round_px(hole.y)] for hole in join.holes] for join in plan.layout.joins} if plan.layout else {}",
+  "replace": "return {}"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1642: the way is the front face's points, not the back face's (test_perfboard_kind.TheTrailPreviewTest)",
+  "find": "[[back.x(hole.x), round_px(hole.y)]",
+  "replace": "[[round_px(hole.x), round_px(hole.y)]"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1642: the preview's join drops its kind (test_perfboard_kind.TheTrailPreviewTest)",
+  "find": "\"kind\": kinds.get(row[\"step\"]), ",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1642: a trail is drawn as a jumper (preview_marks.test.ts)",
+  "find": "const trail = join.kind !== undefined && join.kind !== \"jumper\" && join.pitch !== undefined;",
+  "replace": "const trail = false;"
+ },
+ {
+  "file": "scripts/spark/perfboard/part_links.py",
+  "name": "P1540: a jumper counts as a trail that uses the link (test_part_links)",
+  "find": "self.trails = [join for join in joins if join.kind != JUMPER]",
+  "replace": "self.trails = list(joins)"
+ },
+ {
+  "file": "scripts/spark/perfboard/part_links.py",
+  "name": "P1540: one trail with both pads uses the link (test_part_links)",
+  "find": " or len({id(trail) for trail in first}) < 2",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/perfboard/part_links.py",
+  "name": "P1540: the link shows with the earlier trail, not the later (test_part_links)",
+  "find": "last = max(range(",
+  "replace": "last = min(range("
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_steps.py",
+  "name": "P1540: the trail's step drops the sentence of the link (test_perfboard_kind.TheShowTest)",
+  "find": "for link in self.links if link.step == join.step)",
+  "replace": "for link in self.links if False)"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1540: the link is shown at the earlier trail's step (test_perfboard_kind.TheLinkPictureTest)",
+  "find": "DATA_STEP: str(link.step)",
+  "replace": "DATA_STEP: str(link.via.step)"
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "P1540: the link is drawn in a solid line, not dots (test_perfboard_kind.TheLinkPictureTest)",
+  "find": "\"stroke-dasharray\": \"0 %s\" % round_px(self.LINK_GAP_PITCHES * pitch)",
+  "replace": "\"stroke-dasharray\": \"none\""
+ }
+]
