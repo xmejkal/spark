@@ -71,10 +71,12 @@ class McpRunPolicy(RunPolicy):
         return [dest for dest in REQUIRED_PATHS if dest in taken]
 
     @classmethod
-    def listed_required(cls, operation):
-        """The `required` of a listed schema: `required_of`, then the Operation's `required_in_step` (P1534)."""
+    def listed_required(cls, operation, hidden=()):
+        """The `required` of a listed schema (P1534): `required_of`, then each Argument that the Operation marks `required` and is not
+        in `hidden`, in the Operation's order: the one source of what a call must give."""
         held = cls.required_of(operation)
-        return held + [dest for dest in operation.required_in_step if dest not in held]
+        return held + [argument.dest for argument in operation.arguments
+                       if argument.required and argument.dest not in held and argument.dest not in hidden]
 
     def _refusal(self, operation, dest, value):
         """The could-not-run Finding of a path `dest` that is missing or not absolute: the project's own words for `project`."""

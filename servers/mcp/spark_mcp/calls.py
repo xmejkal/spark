@@ -123,7 +123,7 @@ def listed():
 def _tool(operation, row, name, effects, says):
     """One tool of `listed`: `name` runs `operation`, the row's, `says` follows the summary, and the App's sentence (by `name`) follows that."""
     schema = {"type": "object", "properties": McpRunPolicy.listed_schema(operation, row["arguments"]), "additionalProperties": False,
-              "required": McpRunPolicy.listed_required(operation)}
+              "required": McpRunPolicy.listed_required(operation, policy(name in PREVIEW_TOOLS).hidden(operation))}
     tool = {"name": name, "description": row["summary"] + says + (" " + APP_SAYS[name] if name in APP_SAYS else ""),
             "inputSchema": schema, "annotations": hints_of(effects)}
     ui = {}

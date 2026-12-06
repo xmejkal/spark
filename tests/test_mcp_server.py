@@ -233,7 +233,7 @@ class SparkSideTest(ScratchStore):
         tool = calls.listed()[3]
         self.assertEqual((tool["name"], tool["description"]), ("add-surface", summary_of(AddSurface)))
         self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "record", "surface", "dry_run"]))
-        self.assertEqual(tool["inputSchema"]["required"], ["project"])
+        self.assertEqual(tool["inputSchema"]["required"], ["project", "record"])
         _, structured, _ = calls.result_of("add-surface", {"project": str(GOLDEN)})
         self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
         self.assertTrue(tool["annotations"]["destructiveHint"])
@@ -877,8 +877,9 @@ class TheFirmwareOverMcpTest(ScratchStore):
         self.assertIn("scripts/run_scenario.py", said)
         self.assertIn("only the dry run", scenario["description"])
 
-    def test_add_surface_s_listed_required_is_unchanged(self):
-        self.assertEqual(self.tools["add-surface"]["inputSchema"]["required"], ["project"])
+    def test_the_listed_required_is_the_required_paths_and_each_argument_marked_required_P1534(self):
+        self.assertEqual(self.tools["add-surface"]["inputSchema"]["required"], ["project", "record"])
+        self.assertEqual(self.tools["check-firmware"]["inputSchema"]["required"], ["project"])
 
     def test_a_call_with_no_dry_run_is_refused_naming_the_cli_line_and_no_program_starts(self):
         for given in ({}, {"dry_run": False}, {"dry_run": None}):

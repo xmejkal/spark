@@ -104,9 +104,6 @@ class Operation:
     #: The help of a dest in the flow's own step, where the Argument's help says another call (P1534): the frontend that serves only that
     #: step lists this instead.
     step_help = {}
-    #: The dests, beyond the project paths, that a frontend serving only the flow's step lists as required (P1534): an Argument that
-    #: the CLI may leave out but the step always gives. Empty in the base.
-    required_in_step = ()
 
     def step_refusal(self, values):
         """`(sentence, fix)` for a call whose `values` are not the flow's own step of this Operation (`offer_steps`), or None. The

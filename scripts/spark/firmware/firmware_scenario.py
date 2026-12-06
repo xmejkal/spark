@@ -110,8 +110,6 @@ class RunScenario(Operation):
     effects = (READS, RUNS, WRITES)
     data_keys = ("project", "scenario", "log", "ran")
     text_renderer = RunReport
-    #: What a frontend that serves only the dry run lists (P1534): `scenario` is required, and `dry_run` says what is served.
-    required_in_step = ("scenario",)
     step_help = {"dry_run": "give true: only a dry run is served here (the free checks, no Wokwi minute); a paid run is the person's own decision "
                             "and they run it in their own terminal: python3 scripts/run_scenario.py SCENARIO --project PROJECT"}
 
