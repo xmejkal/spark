@@ -27,6 +27,10 @@ export const TINT = "0.15";
 export const JUMPER_WIDTH = 4;
 export const CASING_WIDTH = 7;
 export const OLD_WAY_WIDTH = 1.5; // the old way is a trace of where the jumper was, as thin as the old part's dashed box
+// A trail of a perfboard's back face (P1642, the PO's Q3): the new way a thin teal line of 0.15 pitch, the old way grey, dashed and at half.
+export const TRAIL_WIDTH_PITCHES = 0.15;
+export const TRAIL_OLD = "#8E969E";
+export const TRAIL_OLD_OPACITY = "0.5";
 
 const num = (n: number): string => String(Math.round(n * 10) / 10);
 const boxAttrs = (b: Box): Record<string, string> => ({ x: num(b[0]), y: num(b[1]), width: num(b[2]), height: num(b[3]), rx: "2" });
@@ -71,14 +75,19 @@ function middle(way: Way): [number, number] {
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 }
 
+// A trail has its own look, drawn at the pitch the preview names; a jumper (or a join that names no kind) keeps the amber one.
 function joinMarks(join: JoinMark): Mark[] {
+  const trail = join.kind !== undefined && join.kind !== "jumper" && join.pitch !== undefined;
   const out: Mark[] = [];
+  const width = trail ? String(Math.round(TRAIL_WIDTH_PITCHES * join.pitch! * 100) / 100) : "";
   if (join.way_before && join.way_before.length > 1) {
-    out.push(line(join.way_before, { class: "old-way", stroke: OLD, "stroke-width": String(OLD_WAY_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
+    out.push(line(join.way_before, trail
+      ? { class: "old-way", stroke: TRAIL_OLD, "stroke-width": width, "stroke-dasharray": "4 3", opacity: TRAIL_OLD_OPACITY }
+      : { class: "old-way", stroke: OLD, "stroke-width": String(OLD_WAY_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
   }
   if (join.way_after && join.way_after.length > 1) {
-    out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
-    out.push(line(join.way_after, { class: "new-way", stroke: JUMPER, "stroke-width": String(JUMPER_WIDTH) }));
+    if (!trail) out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
+    out.push(line(join.way_after, { class: "new-way", stroke: trail ? NEW : JUMPER, "stroke-width": trail ? width : String(JUMPER_WIDTH) }));
     const [x, y] = middle(join.way_after);
     out.push(tag(join.tag, x + 4, y - 4));
   }

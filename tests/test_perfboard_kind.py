@@ -12,6 +12,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -324,7 +325,8 @@ class TheCrowdedBoardTest(unittest.TestCase):
                          {"kind": "jumper", "holes": ["a25", "j18"], "ends": ["TactileButton A", "board D3"], "step": 10})
         self.assertEqual(self.envelope["data"]["steps"][-1],
                          {"number": 10, "words": "Solder an insulated wire on the back face from the joint at pad a25 "
-                                                 "(TactileButton A) to the joint at pad j18 (board D3)."})
+                                                 "(TactileButton A) to the joint at pad j18 (board D3).",
+                          "spotlight": {"holes": ["a25", "j18"], "parts": []}})  # P1631: the perfboard's steps carry the spotlight
         self.assertEqual(len(self.envelope["data"]["parts"]), 4)
 
 
@@ -747,6 +749,39 @@ class TheJoinEditOnAPerfboardTest(unittest.TestCase):
         self.assertEqual(found.code, "part_does_not_fit")
         self.assertIn("R1", found.fix)
         self.assertNotIn("board D3", found.fix)
+
+
+class TheTrailPreviewTest(unittest.TestCase):
+    """P1642: a trail dragged through a pad shows its old and new way in the preview, in the back face's points, with its own kind."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = project_with_a_perfboard()
+        argv = ["edit", "--project", str(cls.project), "--surface", "perfboard", "--join", "TactileButton A", "board D3", "--through", "e9", "--dry-run", "--svg", "--json"]
+        cls.data = json.loads(run_cli(argv)[1])["data"]
+        cls.back = cls.data["scene"]["svg"][cls.data["scene"]["svg"].index('data-face="back"'):]
+
+    def pad(self, name):
+        """[cx, cy] of the back face's circle for `name`, as the picture draws it."""
+        found = re.search(r'<circle cx="([^"]+)" cy="([^"]+)" r="[\d.]+" data-hole="%s"' % name, self.back)
+        return [float(found.group(1)), float(found.group(2))]
+
+    def test_each_changed_trail_has_its_old_and_new_way_and_its_kind(self):
+        joins = self.data["preview"]["joins"]
+        self.assertTrue(joins)
+        for join in joins:
+            self.assertGreater(len(join["way_before"]), 1)
+            self.assertGreater(len(join["way_after"]), 1)
+            self.assertIn(join["kind"], ("bridge", "bare-wire"))
+
+    def test_the_way_is_the_back_face_s_points_through_the_pad(self):
+        moved = next(join for join in self.data["preview"]["joins"] if join["tag"] == "moved")
+        self.assertIn(self.pad("e9"), moved["way_after"])
+        self.assertEqual(moved["way_after"][0], self.pad("a12"))  # the trail starts at the button's pad, mirrored on the back face
+        self.assertGreater(min(point[0] for point in moved["way_after"]), 100)  # right of the front face
+
+    def test_the_preview_says_the_pitch_the_marks_are_drawn_by(self):
+        self.assertEqual({join["pitch"] for join in self.data["preview"]["joins"]}, {9.6})
 
 
 if __name__ == "__main__":

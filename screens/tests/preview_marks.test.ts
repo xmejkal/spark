@@ -198,3 +198,31 @@ describe("what a step shows of a preview (Back)", () => {
     expect(stepLine(9, 9, true)).toBe("Preview · step 9 of 9");
   });
 });
+
+describe("a trail on a perfboard's back face (P1642): a teal new way and a grey dashed old way, by the join's own kind", () => {
+  const through = previewOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light.perfboard.through-e9.answer.json"), "utf8"))) as Preview;
+  const trail = flat(marksOf(through));
+
+  test("the dry run's joins are trails with a way before, a way after and the pitch", () => {
+    expect(through.joins.length).toBeGreaterThan(0);
+    for (const j of through.joins) expect([["bridge", "bare-wire"].includes(j.kind!), j.way_before!.length > 1, j.way_after!.length > 1, j.pitch]).toEqual([true, true, true, 9.6]);
+  });
+  test("a trail's new way is a teal 0.15 pitch line with no amber and no casing, and its old way is grey, dashed and at half", () => {
+    const fresh = trail.filter((m) => m.attrs.class === "new-way");
+    const gone = trail.filter((m) => m.attrs.class === "old-way");
+    expect([fresh.length, gone.length]).toEqual([through.joins.length, through.joins.length]);
+    expect([fresh[0].attrs.stroke, fresh[0].attrs["stroke-width"]]).toEqual([NEW, String(Math.round(0.15 * 9.6 * 100) / 100)]);
+    expect([gone[0].attrs.stroke, gone[0].attrs["stroke-dasharray"], gone[0].attrs.opacity]).toEqual(["#8E969E", "4 3", "0.5"]);
+    expect(trail.filter((m) => m.attrs.class === "casing").length).toBe(0);
+    expect(trail.some((m) => m.attrs.stroke === JUMPER)).toBe(false);
+  });
+  test("a jumper join keeps the amber look and a join with no kind is drawn as before", () => {
+    const way = { step: 1, tag: "moved", way_before: [[0, 0], [9.6, 0]] as [number, number][], way_after: [[0, 0], [9.6, 9.6]] as [number, number][], pitch: 9.6 };
+    const kinds = (kind?: string) => flat(marksOf({ words: "w", written: false, parts: [], joins: [{ ...way, kind }] })).filter((m) => m.attrs.class === "new-way").map((m) => m.attrs.stroke);
+    expect([kinds("jumper"), kinds(undefined), kinds("bridge")]).toEqual([[JUMPER], [JUMPER], [NEW]]);
+  });
+  test("a kind that is no text is a SceneError, never guessed", () => {
+    const bad = () => previewOf({ op: "edit-layout", data: { preview: { words: "w", written: false, parts: [], joins: [{ step: 1, tag: "t", kind: 5, way_before: null, way_after: null }] } } });
+    expect(bad).toThrow(SceneError);
+  });
+});

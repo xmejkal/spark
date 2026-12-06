@@ -56,6 +56,8 @@ export interface PartMark {
 export interface JoinMark {
   step: number;
   tag: string;
+  kind?: string; // the join's own kind as the scene gives it (a jumper, a bridge, a bare-wire): a trail is drawn as a trail (P1642)
+  pitch?: number; // the gap between two holes, in the picture's units: the width of a trail's mark is a share of it
   way_before: Way | null;
   way_after: Way | null;
 }
@@ -72,7 +74,7 @@ const okBox = (v: unknown): boolean => v === null || (Array.isArray(v) && v.leng
 const okWay = (v: unknown): boolean => v === null || (Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === 2 && p.every(isNum)));
 const okPartMark = (v: unknown): boolean =>
   isObj(v) && isStr(v.id) && isStr(v.tag) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr(v.ghost));
-const okJoinMark = (v: unknown): boolean => isObj(v) && Number.isInteger(v.step) && isStr(v.tag) && okWay(v.way_before) && okWay(v.way_after);
+const okJoinMark = (v: unknown): boolean => isObj(v) && Number.isInteger(v.step) && isStr(v.tag) && (v.kind === undefined || isStr(v.kind)) && (v.pitch === undefined || isNum(v.pitch)) && okWay(v.way_before) && okWay(v.way_after);
 
 // The preview of an edit-layout answer, or null when it has none (a show-layout answer, a refused move, a run with no picture). A preview
 // that does not fit is a SceneError, never guessed.

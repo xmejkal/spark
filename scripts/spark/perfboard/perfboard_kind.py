@@ -125,6 +125,12 @@ class PerfboardSurfaceKind(SurfaceKind):
             data["view_box"], data["svg"] = list(self.picture.view_box(read.board)), self.picture.text(read.board, parts, plan.layout.joins if plan.layout else ())
         return data
 
+    def join_ways(self, plan):
+        """{step: the points of that join's holes} on the back face, where a trail is soldered and dragged (P1636) and the picture draws it
+        mirrored (P1642); {} when the plan stopped. A trail's way is its holes, so `changed_between` finds a change of the holes first."""
+        back = self.picture.faces(plan.read.board)[1]
+        return {join.step: [[back.x(hole.x), round_px(hole.y)] for hole in join.holes] for join in plan.layout.joins} if plan.layout else {}
+
     def findings(self, plan):
         """A plan that stopped: a problem when a part has no place (the board has no room), else could-not-run. Else one problem
         for each end the trails and jumpers join differently from the points, each with its own code. A connection with no way is a

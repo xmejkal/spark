@@ -92,8 +92,9 @@ class SurfaceKind:
         return []
 
     def join_ways(self, plan):
-        """{step: the points of that join's path} of the plan, {} here: a kind whose join `holes` already say its way (a
-        perfboard's trail is its holes) has no route apart from them. `edit-layout` lists a join whose way differs."""
+        """{step: the points of that join's path} of the plan, {} here: a kind whose joins the picture does not draw by their own way. The
+        breadboard gives its jumpers' routes, and the perfboard its trails' holes on the back face (P1642), so the preview can mark each
+        trail's old and new way. `edit-layout` lists a join whose way differs."""
         return {}
 
     def rebuild_notes(self):

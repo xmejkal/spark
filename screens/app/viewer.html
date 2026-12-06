@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-c1b6rFjaHiStRqekXlkKTanzUWJSNcK0WAkfeJvuZAk='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PUOpDR2l7mG0wIpU2ZG4p5TppzJXO0rNB9YvjZkHpSc='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -263,7 +263,7 @@ var isStr2 = (v) => typeof v === "string";
 var okBox = (v) => v === null || Array.isArray(v) && v.length === 4 && v.every(isNum);
 var okWay = (v) => v === null || Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === 2 && p.every(isNum));
 var okPartMark = (v) => isObj2(v) && isStr2(v.id) && isStr2(v.tag) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr2(v.ghost));
-var okJoinMark = (v) => isObj2(v) && Number.isInteger(v.step) && isStr2(v.tag) && okWay(v.way_before) && okWay(v.way_after);
+var okJoinMark = (v) => isObj2(v) && Number.isInteger(v.step) && isStr2(v.tag) && (v.kind === undefined || isStr2(v.kind)) && (v.pitch === undefined || isNum(v.pitch)) && okWay(v.way_before) && okWay(v.way_after);
 function previewOf(answer) {
   if (!isObj2(answer) || !EDIT_OPS.includes(answer.op) || !isObj2(answer.data))
     return null;
@@ -1564,6 +1564,9 @@ var TINT = "0.15";
 var JUMPER_WIDTH = 4;
 var CASING_WIDTH = 7;
 var OLD_WAY_WIDTH = 1.5;
+var TRAIL_WIDTH_PITCHES = 0.15;
+var TRAIL_OLD = "#8E969E";
+var TRAIL_OLD_OPACITY = "0.5";
 var num = (n) => String(Math.round(n * 10) / 10);
 var boxAttrs = (b) => ({ x: num(b[0]), y: num(b[1]), width: num(b[2]), height: num(b[3]), rx: "2" });
 var pathOf = (way) => way.map(([x, y], i) => `${i === 0 ? "M" : "L"}${num(x)} ${num(y)}`).join(" ");
@@ -1598,13 +1601,16 @@ function middle(way) {
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 }
 function joinMarks(join) {
+  const trail = join.kind !== undefined && join.kind !== "jumper" && join.pitch !== undefined;
   const out = [];
+  const width = trail ? String(Math.round(TRAIL_WIDTH_PITCHES * join.pitch * 100) / 100) : "";
   if (join.way_before && join.way_before.length > 1) {
-    out.push(line(join.way_before, { class: "old-way", stroke: OLD, "stroke-width": String(OLD_WAY_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
+    out.push(line(join.way_before, trail ? { class: "old-way", stroke: TRAIL_OLD, "stroke-width": width, "stroke-dasharray": "4 3", opacity: TRAIL_OLD_OPACITY } : { class: "old-way", stroke: OLD, "stroke-width": String(OLD_WAY_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
   }
   if (join.way_after && join.way_after.length > 1) {
-    out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
-    out.push(line(join.way_after, { class: "new-way", stroke: JUMPER, "stroke-width": String(JUMPER_WIDTH) }));
+    if (!trail)
+      out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
+    out.push(line(join.way_after, { class: "new-way", stroke: trail ? NEW : JUMPER, "stroke-width": trail ? width : String(JUMPER_WIDTH) }));
     const [x, y] = middle(join.way_after);
     out.push(tag(join.tag, x + 4, y - 4));
   }
