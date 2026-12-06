@@ -1,5 +1,7 @@
-// The marks of a move on the finished board (P1504, the PO's A and "on the finished board"): the old place faint and boxed, the new place
-// tinted, a changed jumper in amber on a white casing, a word by each. The data half (`marksOf`) is pure: it turns Python's `preview` into
+// The marks of a move on the finished board (P1504, the PO's A and "on the finished board"; the look of P1697, round 2, in three tiers): the new place
+// of the part in a thin teal outline with corner ticks and an arrow from the old place, a changed jumper in its own color on a soft halo with a ring
+// on each end that moved, the old place and the old way faint, a small word by each. Their slow motion is the viewer page's CSS (shells/viewer.css),
+// by the marks' classes: the marks carry no style and no animation. The data half (`marksOf`) is pure: it turns Python's `preview` into
 // plain marks, each with spark's own SVG vocabulary (svg_vocabulary.ts) and no sentence of its own; the tags are Python's. The DOM half
 // (`drawMarks`) builds them in one group over the picture and refuses the whole group when anything in it is outside the vocabulary.
 import type { Box, JoinMark, PartMark, Preview, Way } from "./envelope";
@@ -16,17 +18,22 @@ export interface Mark {
   children?: Mark[];
 }
 
-// The PO's look (the artboard ViewerBreadboardP1504): the old place #5B6270 at 35% and dashed, the new place teal #0F766E at 15%, a changed
-// jumper #B45309 4 wide on a white casing (4.6 to 1 on white).
-export const OLD = "#5B6270";
+// The PO's look (the artboard ViewerBreadboardP1697D): the new place teal #0F766E, the old place at 30%, a changed jumper in its own color (`INK` when
+// Python names none) over two halo strokes of that color, 9 wide at 12% and 6 wide at 20%, and its old way dashed in that color, 1.1 wide at 55%.
 export const NEW = "#0F766E";
-export const JUMPER = "#B45309";
 export const INK = "#15181D";
-export const GHOST_OPACITY = "0.35";
-export const TINT = "0.15";
-export const JUMPER_WIDTH = 4;
-export const CASING_WIDTH = 7;
-export const OLD_WAY_WIDTH = 1.5; // the old way is a trace of where the jumper was, as thin as the old part's dashed box
+export const TAG_INK = "#3D434D";
+export const WHITE = "#FFFFFF";
+export const GHOST_OPACITY = "0.30";
+export const NEW_FILL_OPACITY = "0.06";
+export const HALO = [{ width: "9", opacity: "0.12" }, { width: "6", opacity: "0.20" }];
+export const WIRE_CASING_WIDTH = 4;
+export const WIRE_WIDTH = 2.2;
+export const END_DOT = { r: "3", ring: "0.8" };
+export const OLD_WAY = { width: "1.1", opacity: "0.55" };
+export const RING_RADIUS = "5";
+export const ARROW = { casing: "3.4", line: "1.2", head: 6, spread: 0.5, gap: 4 }; // the shaft stops `gap` before the tip; the head's two sides are `head` long, `spread` radians off the line
+export const TICK = 5;
 // A trail of a perfboard's back face (P1642, the PO's ViewerPerfboardGrab): the new way has a teal casing 0.98 pitch wide, so about 0.18 pitch shows on each
 // side of the solder. The marks lie over the picture, so the solder is drawn again over the casing: its edge 0.625 pitch and its body 0.525 pitch, the
 // colours of the back face's own solder (svg_perfboard.py). The old way is grey, dashed and at half.
@@ -46,17 +53,18 @@ export const BEAD_FILL = "url(#solder)"; // the radial gradient of the picture's
 export const TRAIL_OLD_OPACITY = "0.5";
 
 // The size of a tag's letters when an older preview names none: what Python writes today.
-export const DEFAULT_TAG_SIZE = 9;
+export const DEFAULT_TAG_SIZE = 7.2;
 const tagSize = (preview: Preview): number => preview.tag_size ?? DEFAULT_TAG_SIZE;
 const num = (n: number): string => String(Math.round(n * 10) / 10);
-const boxAttrs = (b: Box): Record<string, string> => ({ x: num(b[0]), y: num(b[1]), width: num(b[2]), height: num(b[3]), rx: "2" });
+// The new place's outline is one unit larger than the part's box on each side.
+const outline = (b: Box): Box => [b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2];
 const pathOf = (way: Way): string => way.map(([x, y], i) => `${i === 0 ? "M" : "L"}${num(x)} ${num(y)}`).join(" ");
 
 // A word by a mark, white-edged so it reads over the picture. Its place is Python's (tag_at, clear of the parts, labels, ways and other tags) and its size is Python's.
 const tag = (text: string, at: [number, number], size: number): Mark => ({
   name: "text",
   text,
-  attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "700", fill: INK, stroke: "#FFFFFF", "stroke-width": "3", "paint-order": "stroke", "text-anchor": "start" },
+  attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "600", fill: TAG_INK, stroke: WHITE, "stroke-width": "2.4", "paint-order": "stroke", "text-anchor": "start" },
 });
 
 const line = (way: Way, attrs: Record<string, string>): Mark => ({
@@ -64,35 +72,62 @@ const line = (way: Way, attrs: Record<string, string>): Mark => ({
   attrs: { d: pathOf(way), fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", ...attrs },
 });
 
-// The boxes of the part's own drawing, measured by the DOM half: the old place from the ghost, the new place from the live part. A box that
-// is not measured is Python's, round the part's holes, which is the fallback.
-export type Measured = Map<string, { before?: Box; after?: Box }>;
+// The box of the part's own drawing, measured by the DOM half: the new place from the live part. A box that is not measured is Python's, round the
+// part's holes, which is the fallback.
+export type Measured = Map<string, { after?: Box }>;
 
-function partMarks(part: PartMark, size: number, measured?: { before?: Box; after?: Box }): Mark[] {
+// The arrow of a move (P1697): a white casing under a teal line that draw in, and a head; the shaft stops before the tip so the head is not on it.
+function arrowMarks(from: [number, number], tip: [number, number]): Mark[] {
+  const angle = Math.atan2(tip[1] - from[1], tip[0] - from[0]);
+  const back = (length: number, turn: number): [number, number] => [tip[0] - length * Math.cos(angle + turn), tip[1] - length * Math.sin(angle + turn)];
+  const end = back(ARROW.gap, 0);
+  const shaft = (stroke: string, width: string): Mark => ({
+    name: "line",
+    attrs: { x1: num(from[0]), y1: num(from[1]), x2: num(end[0]), y2: num(end[1]), stroke, "stroke-width": width, "stroke-linecap": "round", pathLength: "1", "stroke-dasharray": "1", class: "draw" },
+  });
+  const points = [tip, back(ARROW.head, -ARROW.spread), back(ARROW.head, ARROW.spread)].map(([x, y]) => `${num(x)},${num(y)}`).join(" ");
+  return [{
+    name: "g",
+    attrs: { class: "move-arrow" },
+    children: [
+      shaft(WHITE, ARROW.casing),
+      shaft(NEW, ARROW.line),
+      { name: "polygon", attrs: { points, class: "head", fill: WHITE, stroke: WHITE, "stroke-width": "2", "stroke-linejoin": "round" } },
+      { name: "polygon", attrs: { points, class: "head", fill: NEW } },
+    ],
+  }];
+}
+
+// The four corner ticks of the new place, each TICK long, on its outline.
+const cornerTicks = (b: Box): string =>
+  [[b[0], b[1], 1, 1], [b[0] + b[2], b[1], -1, 1], [b[0], b[1] + b[3], 1, -1], [b[0] + b[2], b[1] + b[3], -1, -1]]
+    .map(([x, y, sx, sy]) => `M${num(x + TICK * sx)} ${num(y)} L${num(x)} ${num(y)} L${num(x)} ${num(y + TICK * sy)}`).join(" ");
+
+function partMarks(part: PartMark, size: number, measured?: { after?: Box }): Mark[] {
   const out: Mark[] = [];
-  const before = measured?.before ?? part.before_box;
   const after = measured?.after ?? part.after_box;
-  if (before) {
-    const old: Mark[] = [{ name: "rect", attrs: { ...boxAttrs(before), fill: "none", stroke: OLD, "stroke-width": "1.5", "stroke-dasharray": "4 3" } }];
-    if (part.ghost) old.push({ name: "g", attrs: { class: "ghost", opacity: GHOST_OPACITY }, markup: part.ghost });
-    out.push({ name: "g", attrs: { class: "old-place" }, children: old });
-  }
+  // the ghost sits in an animated group of its own, so the pulse multiplies its 30% and does not replace it
+  if (part.before_box && part.ghost) out.push({ name: "g", attrs: { class: "before" }, children: [{ name: "g", attrs: { class: "ghost", opacity: GHOST_OPACITY }, markup: part.ghost }] });
+  if (part.arrow) out.push(...arrowMarks(part.arrow[0], part.arrow[1]));
   if (after) {
-    out.push({ name: "rect", attrs: { ...boxAttrs(after), class: "new-place", fill: NEW, "fill-opacity": TINT, stroke: NEW, "stroke-width": "1.5" } });
+    const [x, y, width, height] = outline(after);
+    out.push({ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: "5", class: "new-place now", fill: NEW, "fill-opacity": NEW_FILL_OPACITY, stroke: NEW, "stroke-width": "1" } });
+    out.push({ name: "path", attrs: { d: cornerTicks(outline(after)), class: "corners", fill: "none", stroke: NEW, "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" } });
     if (part.tag_at) out.push(tag(part.tag, part.tag_at, size));
   }
   return out;
 }
 
-// A trail has its own look, drawn at the pitch the preview names; a jumper (or a join that names no kind) keeps the amber one.
-function joinMarks(join: JoinMark, size: number, pitch?: number): Mark[] {
+// A trail has its own look, drawn at the pitch the preview names; a jumper (or a join that names no kind) is drawn in its wire's own color.
+function joinMarks(join: JoinMark, size: number, pitch?: number, wire?: string): Mark[] {
   const trail = join.kind !== undefined && join.kind !== "jumper" && pitch !== undefined;
   const wide = (share: number): string => String(Math.round(share * (pitch ?? 0) * 100) / 100);
+  const color = join.color ?? INK;
   const out: Mark[] = [];
   if (join.way_before && join.way_before.length > 1) {
     out.push(line(join.way_before, trail
       ? { class: "old-way", stroke: TRAIL_OLD, "stroke-width": wide(TRAIL_OLD_PITCHES), "stroke-linecap": "butt", "stroke-dasharray": "4 3", opacity: TRAIL_OLD_OPACITY }
-      : { class: "old-way", stroke: OLD, "stroke-width": String(OLD_WAY_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
+      : { class: "old-way before", stroke: color, "stroke-width": OLD_WAY.width, "stroke-dasharray": "4 3", "stroke-opacity": OLD_WAY.opacity }));
   }
   if (join.way_after && join.way_after.length > 1) {
     if (trail) {
@@ -105,8 +140,18 @@ function joinMarks(join: JoinMark, size: number, pitch?: number): Mark[] {
       out.push(line(join.way_after.map(([x, y]) => [x + dx, y + dy] as [number, number]), { class: "light", stroke: SOLDER_LIGHT, "stroke-width": wide(light.pitches), opacity: light.opacity }));
       for (const [x, y] of join.way_after) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: wide(BEAD_PITCHES), fill: BEAD_FILL } });
     } else {
-      out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
-      out.push(line(join.way_after, { class: "new-way", stroke: JUMPER, "stroke-width": String(JUMPER_WIDTH) }));
+      for (const halo of HALO) out.push(line(join.way_after, { class: "halo", stroke: color, "stroke-width": halo.width, "stroke-opacity": halo.opacity }));
+      const ends = [join.way_after[0], join.way_after[join.way_after.length - 1]];
+      if (wire !== undefined) {
+        out.push({ name: "g", attrs: { class: "wire-again" }, markup: wire }); // the picture's own wire group, its pill too, drawn again over the halo
+      } else {
+        out.push(line(join.way_after, { class: "casing", stroke: WHITE, "stroke-width": String(WIRE_CASING_WIDTH) }));
+        out.push(line(join.way_after, { class: "new-way", stroke: color, "stroke-width": String(WIRE_WIDTH) }));
+        for (const [x, y] of ends) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: END_DOT.r, fill: color, stroke: WHITE, "stroke-width": END_DOT.ring } });
+      }
+      ends.forEach(([x, y], at) => {
+        if (join.moved?.[at]) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: RING_RADIUS, class: "changed-end", fill: "none", stroke: NEW, "stroke-width": "1" } });
+      });
     }
     if (join.tag_at) out.push(tag(join.tag, join.tag_at, size));
   }
@@ -114,8 +159,9 @@ function joinMarks(join: JoinMark, size: number, pitch?: number): Mark[] {
 }
 
 // Every mark of a preview, bottom to top: the parts' old places and new places with their words, then the jumpers.
-export function marksOf(preview: Preview, measured: Measured = new Map()): Mark[] {
-  return [...preview.parts.flatMap((part) => partMarks(part, tagSize(preview), measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, tagSize(preview), preview.pitch))];
+// `wires` is the markup of the picture's own wire group by step (the DOM half's), which a jumper is drawn again with; a jumper with none is drawn from its color.
+export function marksOf(preview: Preview, measured: Measured = new Map(), wires: Map<number, string> = new Map()): Mark[] {
+  return [...preview.parts.flatMap((part) => partMarks(part, tagSize(preview), measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, tagSize(preview), preview.pitch, wires.get(join.step)))];
 }
 
 // A mark as the plain node `unsafeIn` reads (a ghost's markup is the DOM half's to parse).
@@ -163,27 +209,33 @@ export function boxOfElement(svg: SVGSVGElement, el: SVGGraphicsElement): Box | 
   }
 }
 
-// The measured boxes of each changed part: the old place from its ghost (the ghost's markup is checked against the vocabulary before it is
-// put in the page to be measured), the new place from the live part's own group (`parts`, the mounted picture's groups by part id).
-function measure(svg: SVGSVGElement, preview: Preview, parts: Map<string, SVGElement[]>, unsafeWords: string): Measured {
-  const doc = svg.ownerDocument;
+// The measured box of each changed part's new place: the live part's own group (`parts`, the mounted picture's groups by part id). The old place
+// is drawn as the part's own ghost, with no box of its own, and its arrow is Python's (P1697).
+function measure(preview: Preview, svg: SVGSVGElement, parts: Map<string, SVGElement[]>): Measured {
   const out: Measured = new Map();
   for (const part of preview.parts) {
-    const found: { before?: Box; after?: Box } = {};
     const live = (parts.get(part.id) ?? []).find((g) => g.classList.contains("part"));
     const after = live ? boxOfElement(svg, live as unknown as SVGGraphicsElement) : null;
-    if (after) found.after = after;
-    if (part.ghost) {
-      const parsed = new DOMParser().parseFromString(`<svg xmlns="${SVG_NAMESPACE}">${part.ghost}</svg>`, "image/svg+xml");
-      if (parsed.getElementsByTagName("parsererror").length > 0 || unsafeIn(parsed.documentElement as unknown as Node_)) throw new SceneError(unsafeWords);
-      const probe = doc.createElementNS(SVG_NAMESPACE, "g") as SVGGElement;
-      for (const child of Array.from(parsed.documentElement.children)) probe.appendChild(doc.importNode(child, true));
-      svg.appendChild(probe);
-      const before = boxOfElement(svg, probe);
-      probe.remove();
-      if (before) found.before = before;
-    }
-    out.set(part.id, found);
+    out.set(part.id, after ? { after } : {});
+  }
+  return out;
+}
+
+// A copy of an element of the picture that is no part, pin, step or picked thing to anything that looks for one (the picker, the veil), and no stop for the keys.
+// The one clone-and-strip of a held part's faint old place (`oldPlace`) and of a changed wire drawn again (`wiresOf`).
+export function strippedCopy(el: Element): SVGElement {
+  const copy = el.cloneNode(true) as SVGElement;
+  for (const name of ["data-part", "data-pin", "data-step", "role", "tabindex", "aria-label", "aria-checked", "id"]) copy.removeAttribute(name);
+  return copy;
+}
+
+// The picture's own wire group of each changed join (`g.wire` with its `data-step`, its pill too) as markup of a stripped copy, so no step reaches it; a join the
+// picture holds no group of has none, and its marks draw it from its color.
+export function wiresOf(svg: SVGSVGElement, preview: Preview, serialize: (el: Element) => string = (el) => new XMLSerializer().serializeToString(el)): Map<number, string> {
+  const out = new Map<number, string>();
+  for (const join of preview.joins) {
+    const own = svg.querySelector(`g.wire[data-step="${join.step}"]`);
+    if (own) out.set(join.step, serialize(strippedCopy(own)));
   }
   return out;
 }
@@ -195,7 +247,7 @@ export function drawMarks(svg: SVGSVGElement, preview: Preview, unsafeWords: str
   const doc = svg.ownerDocument;
   const group = doc.createElementNS(SVG_NAMESPACE, "g") as SVGGElement;
   group.setAttribute("class", "preview-marks");
-  for (const mark of marksOf(preview, measure(svg, preview, parts, unsafeWords))) group.appendChild(build(doc, mark, unsafeWords));
+  for (const mark of marksOf(preview, measure(preview, svg, parts), wiresOf(svg, preview))) group.appendChild(build(doc, mark, unsafeWords));
   if (unsafeIn(group as unknown as Node_)) throw new SceneError(unsafeWords);
   group.style.pointerEvents = "none"; // not an attribute of the vocabulary, so the style (set after the check, which refuses a `style`) carries it
   svg.appendChild(group);

@@ -97,6 +97,11 @@ class SurfaceKind:
         trail's old and new way. `edit-layout` lists a join whose way differs."""
         return {}
 
+    def join_colors(self, plan):
+        """{step: the hex of that join's wire in the picture} of the plan, {} here: a kind whose joins are not wires of their own color. The breadboard gives its
+        jumpers' colors, so a preview draws a changed jumper in its own (P1697)."""
+        return {}
+
     def rebuild_notes(self):
         """A `Rebuild`, empty here: a written edit of this kind is all that `show-layout` draws. A kind whose next build still
         has to draw the edit (the breadboard's sheet) gives the notes that say so, and `edit-layout` then offers that build."""

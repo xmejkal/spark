@@ -124,7 +124,7 @@ class HistoryStepService:
         (before, after), (edit, row), (view, dry_run) = plans, step, shown
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if view.svg else ({}, {})
         changed = changed_between(before[1], after[1], ways)
-        facts = SurfaceFacts(kind.pitch(after[0]), kind.obstacles(after[0]) if view.svg else ())
+        facts = SurfaceFacts(kind.pitch(after[0]), kind.obstacles(after[0]) if view.svg else (), kind.join_colors(after[0]) if view.svg else {})
         preview = None if dry_run else HistoryStepPreview(edit, self.strip, self.sentence_of(row["label"]), kind.join_noun).of(before[1], after[1], changed, ways, facts)
         return changed, preview
 

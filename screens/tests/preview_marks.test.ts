@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { previewOf, type Box, type Preview } from "../src/envelope";
 import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine } from "../src/player";
-import { asNode, CASING_WIDTH, DEFAULT_TAG_SIZE, JUMPER, JUMPER_WIDTH, marksOf, NEW, OLD, OLD_WAY_WIDTH, type Mark } from "../src/preview_marks";
+import { asNode, DEFAULT_TAG_SIZE, marksOf, NEW, wiresOf, type Mark, strippedCopy } from "../src/preview_marks";
 import { showPreview } from "../src/screen";
 import { sceneOf, SceneError } from "../src/scene";
 import { unsafeIn } from "../src/viewer";
@@ -34,11 +34,16 @@ describe("previewOf: a typed, validated read of data.preview", () => {
   });
   test("a malformed box, way, tag or words is a SceneError, never guessed", () => {
     const bad = (preview: unknown) => () => previewOf({ op: "edit-layout", data: { preview } });
-    const part = { id: "A", tag: "moved", turned: false, before_box: null, after_box: [1, 2, 3, 4], ghost: null };
+    const part = { id: "A", tag: "moved", turned: false, before_box: null, after_box: [1, 2, 3, 4], arrow: null, ghost: null };
     const ok = { words: "w", written: false, tag_size: 9, parts: [part], joins: [] };
     expect(() => bad(ok)()).not.toThrow();
     expect(bad({ ...ok, parts: [{ ...part, after_box: [1, 2, 3] }] })).toThrow(SceneError);
     expect(bad({ ...ok, parts: [{ ...part, tag: 5 }] })).toThrow(SceneError);
+    expect(bad({ ...ok, parts: [{ ...part, arrow: [[1, 2], [3]] }] })).toThrow(SceneError);
+    expect(bad({ ...ok, parts: [{ ...part, arrow: [[1, 2], [3, 4]] }] })).not.toThrow();
+    expect(bad({ ...ok, joins: [{ step: 1, tag: "t", color: 5, way_before: null, way_after: null }] })).toThrow(SceneError);
+    expect(bad({ ...ok, joins: [{ step: 1, tag: "t", moved: [true], way_before: null, way_after: null }] })).toThrow(SceneError);
+    expect(bad({ ...ok, joins: [{ step: 1, tag: "t", color: "#aabbcc", moved: [true, false], way_before: null, way_after: null }] })).not.toThrow();
     expect(bad({ ...ok, joins: [{ step: 1, tag: "t", way_before: null, way_after: [[1, 2], [3]] }] })).toThrow(SceneError);
     expect(bad({ ...ok, words: 7 })).toThrow(SceneError);
     expect(bad({ ...ok, written: "no" })).toThrow(SceneError);
@@ -63,46 +68,135 @@ describe("the marks' data", () => {
   const marks = marksOf(preview);
   const all = flat(marks);
 
-  test("each part has a dashed grey box of its old place with its ghost at 35%, and a teal 15% box of its new place", () => {
-    const old = all.filter((m) => m.attrs.class === "old-place");
-    const fresh = all.filter((m) => m.attrs.class === "new-place");
+  test("each part has its own ghost at 30% in a group that pulses, no dashed box, and a thin teal outline one unit larger with a faint tint (P1697)", () => {
+    const old = all.filter((m) => m.attrs.class === "before" && m.name === "g");
+    const fresh = all.filter((m) => m.attrs.class === "new-place now");
     expect([old.length, fresh.length]).toEqual([3, 3]);
-    const box = old[0].children![0];
-    expect([box.attrs.stroke, box.attrs["stroke-dasharray"], box.attrs.fill]).toEqual([OLD, "4 3", "none"]);
-    const ghost = old[0].children![1];
-    expect([ghost.attrs.opacity, ghost.attrs.class]).toEqual(["0.35", "ghost"]);
-    expect(ghost.markup).toBe(preview.parts[0].ghost!);
-    expect([fresh[0].attrs.fill, fresh[0].attrs["fill-opacity"]]).toEqual([NEW, "0.15"]);
+    const ghost = old[0].children![0];
+    expect([ghost.attrs.opacity, ghost.attrs.class, ghost.markup]).toEqual(["0.30", "ghost", preview.parts[0].ghost!]);
+    expect(all.some((m) => m.attrs["stroke-dasharray"] === "4 3" && m.name === "rect")).toBe(false);
+    const box = preview.parts[0].after_box!;
+    expect([fresh[0].attrs.x, fresh[0].attrs.y, fresh[0].attrs.width, fresh[0].attrs.height, fresh[0].attrs.rx]).toEqual([
+      String(box[0] - 1), String(box[1] - 1), String(box[2] + 2), String(box[3] + 2), "5"]);
+    expect([fresh[0].attrs.fill, fresh[0].attrs["fill-opacity"], fresh[0].attrs.stroke, fresh[0].attrs["stroke-width"]]).toEqual([NEW, "0.06", NEW, "1"]);
   });
-  test("the old box is round the old holes and the new box round the new ones, never swapped", () => {
-    const [old, fresh] = [all.find((m) => m.attrs.class === "old-place")!.children![0], all.find((m) => m.attrs.class === "new-place")!];
-    expect([Number(old.attrs.x), Number(fresh.attrs.x)]).toEqual([preview.parts[0].before_box![0], preview.parts[0].after_box![0]]);
-    expect(Number(old.attrs.x)).toBeLessThan(Number(fresh.attrs.x));
+  test("four corner ticks of 5 on the outline, and the new place is drawn after the ghost and the arrow", () => {
+    const ticks = all.filter((m) => m.attrs.class === "corners");
+    expect(ticks.length).toBe(3);
+    const box = preview.parts[0].after_box!;
+    const [x, y] = [box[0] - 1, box[1] - 1];
+    expect(ticks[0].attrs.d.startsWith(`M${x + 5} ${y} L${x} ${y} L${x} ${y + 5} `)).toBe(true);
+    expect(ticks[0].attrs.d.match(/M/g)!.length).toBe(4);
+    expect([ticks[0].attrs.fill, ticks[0].attrs.stroke, ticks[0].attrs["stroke-width"]]).toEqual(["none", NEW, "1.6"]);
+    const at = (cls: string) => marks.findIndex((m) => flat([m]).some((n) => n.attrs.class === cls));
+    expect([at("before"), at("move-arrow"), at("new-place now"), at("corners")]).toEqual([0, 1, 2, 3]);
   });
-  test("each changed jumper is a 4 wide amber path on a 7 wide white casing drawn under it, with its old way dashed and faint", () => {
+  test("the arrow is Python's two ends: a white casing 3.4 under a teal line 1.2, both drawn in by pathLength, and a two-polygon head, the shaft 4 short of the tip", () => {
+    const arrow = all.filter((m) => m.attrs.class === "move-arrow");
+    expect(arrow.length).toBe(3);
+    const [start, tip] = preview.parts[0].arrow!;
+    const [casing, line, white, teal] = arrow[0].children!;
+    expect([casing.attrs.stroke, casing.attrs["stroke-width"], line.attrs.stroke, line.attrs["stroke-width"]]).toEqual(["#FFFFFF", "3.4", NEW, "1.2"]);
+    for (const m of [casing, line]) expect([m.attrs.pathLength, m.attrs["stroke-dasharray"], m.attrs.class, m.attrs["stroke-linecap"], m.attrs.x1, m.attrs.y1]).toEqual(["1", "1", "draw", "round", String(start[0]), String(start[1])]);
+    const gap = Math.hypot(Number(line.attrs.x2) - tip[0], Number(line.attrs.y2) - tip[1]);
+    expect(Math.abs(gap - 4)).toBeLessThan(0.2);
+    expect([white.name, white.attrs.class, white.attrs.fill, white.attrs.stroke, white.attrs["stroke-width"]]).toEqual(["polygon", "head", "#FFFFFF", "#FFFFFF", "2"]);
+    expect([teal.attrs.class, teal.attrs.fill, teal.attrs.stroke, teal.attrs.points]).toEqual(["head", NEW, undefined, white.attrs.points]);
+    expect(white.attrs.points.startsWith(`${tip[0]},${tip[1]} `)).toBe(true);
+  });
+  test("a part with no arrow from Python (a move under 8 units, a box missing) is drawn with none, the tint and outline staying", () => {
+    const part = { id: "A", tag: "moved", turned: false, before_box: [0, 0, 10, 10] as Box, after_box: [3, 0, 10, 10] as Box, arrow: null, ghost: "<g/>" };
+    const out = flat(marksOf({ words: "w", written: false, tag_size: 7.2, parts: [part], joins: [] }));
+    expect(out.some((m) => m.attrs.class === "move-arrow")).toBe(false);
+    expect(out.some((m) => m.attrs.class === "new-place now")).toBe(true);
+    expect(flat(marksOf({ words: "w", written: false, tag_size: 7.2, parts: [{ ...part, arrow: undefined }], joins: [] })).some((m) => m.attrs.class === "move-arrow")).toBe(false);
+  });
+  test("each changed jumper has its own color over two halo strokes (9 at 12%, 6 at 20%) then a white casing 4 and a body 2.2, its old way dashed 1.1 at 55% in that color", () => {
+    const halos = all.filter((m) => m.attrs.class === "halo");
     const casings = all.filter((m) => m.attrs.class === "casing");
     const ways = all.filter((m) => m.attrs.class === "new-way");
-    expect([casings.length, ways.length]).toEqual([4, 4]);
-    expect([casings[0].attrs["stroke-width"], casings[0].attrs.stroke]).toEqual([String(CASING_WIDTH), "#FFFFFF"]);
-    expect([ways[0].attrs["stroke-width"], ways[0].attrs.stroke]).toEqual([String(JUMPER_WIDTH), JUMPER]);
+    expect([halos.length, casings.length, ways.length]).toEqual([8, 4, 4]);
+    const first = preview.joins[0];
+    expect(first.color).toMatch(/^#[0-9a-f]{6}$/);
+    expect(halos.slice(0, 2).map((m) => [m.attrs.stroke, m.attrs["stroke-width"], m.attrs["stroke-opacity"], m.attrs["stroke-linecap"], m.attrs.d])).toEqual([
+      [first.color, "9", "0.12", "round", ways[0].attrs.d], [first.color, "6", "0.20", "round", ways[0].attrs.d]]);
+    expect([casings[0].attrs["stroke-width"], casings[0].attrs.stroke, ways[0].attrs["stroke-width"], ways[0].attrs.stroke]).toEqual(["4", "#FFFFFF", "2.2", first.color]);
+    expect(all.indexOf(halos[1])).toBeLessThan(all.indexOf(casings[0]));
     expect(all.indexOf(casings[0])).toBeLessThan(all.indexOf(ways[0]));
-    const gone = all.filter((m) => m.attrs.class === "old-way");
-    expect([gone.length, gone[0].attrs["stroke-dasharray"], gone[0].attrs.opacity]).toEqual([4, "4 3", "0.35"]);
-    expect(gone[0].attrs["stroke-width"]).toBe(String(OLD_WAY_WIDTH));
-    expect(OLD_WAY_WIDTH).toBe(1.5);
+    expect(all.some((m) => m.attrs.stroke === "#B45309")).toBe(false); // no amber
+    const gone = all.filter((m) => m.attrs.class === "old-way before");
+    expect(gone.length).toBe(4);
+    expect([gone[0].attrs.stroke, gone[0].attrs["stroke-dasharray"], gone[0].attrs["stroke-opacity"], gone[0].attrs["stroke-width"], gone[0].attrs.opacity]).toEqual([first.color, "4 3", "0.55", "1.1", undefined]);
     expect(ways[0].attrs.d.startsWith("M")).toBe(true);
+    const dots = all.filter((m) => m.name === "circle" && m.attrs.class === undefined);
+    expect([dots.length, dots[0].attrs.r, dots[0].attrs.fill, dots[0].attrs.stroke, dots[0].attrs["stroke-width"]]).toEqual([8, "3", first.color, "#FFFFFF", "0.8"]);
   });
-  test("a measured box of the part's own drawing wins over Python's holes box, for each side, and Python's box stays the fallback", () => {
+  test("a jumper whose own wire group the picture holds is drawn again with that group, its pill too, over the halos and instead of a casing and a body of marks", () => {
+    const wires = new Map([[preview.joins[0].step, '<g class="wire"><path d="M0 0"/></g>']]);
+    const out = flat(marksOf(preview, new Map(), wires));
+    const again = out.filter((m) => m.attrs.class === "wire-again");
+    expect([again.length, again[0].markup, out.filter((m) => m.attrs.class === "casing").length]).toEqual([1, '<g class="wire"><path d="M0 0"/></g>', 3]);
+    expect(out.indexOf(again[0])).toBeGreaterThan(out.findIndex((m) => m.attrs.class === "halo" && m.attrs["stroke-width"] === "6"));
+    expect(preview.joins[0].moved).toEqual([false, true]);
+    expect(out.filter((m) => m.attrs.class === "changed-end").length).toBe(6); // the rings stay
+  });
+  // A fake picture: a wire group with its step, a pill, and the attributes a clone must lose.
+  const fakeWire = (kept: string[]) => {
+    const attrs = new Map<string, string>([["class", "wire"], ["data-step", "5"], ["id", "w5"], ["role", "img"]]);
+    const own = {
+      cloneNode: () => ({ attrs: new Map(attrs), children: ["pill"], removeAttribute(n: string) { this.attrs.delete(n); } }),
+    };
+    return { querySelector: (sel: string) => (kept.some((step) => sel === `g.wire[data-step="${step}"]`) ? own : null) } as unknown as SVGSVGElement;
+  };
+  const show = (el: unknown): string => { const c = el as { attrs: Map<string, string>; children: string[] }; return `${[...c.attrs.keys()].join(",")}|${c.children.join(",")}`; };
+  test("strippedCopy takes every marker attribute off its copy and leaves the original as it was (P1697 lens)", () => {
+    const names = ["data-part", "data-pin", "data-step", "role", "tabindex", "aria-label", "aria-checked", "id"];
+    const original = new Map<string, string>([["class", "part"], ...names.map((n) => [n, "x"] as [string, string])]);
+    const el = { cloneNode: () => ({ attrs: new Map(original), removeAttribute(n: string) { this.attrs.delete(n); } }) } as unknown as Element;
+    const copy = strippedCopy(el) as unknown as { attrs: Map<string, string> };
+    expect([...copy.attrs.keys()]).toEqual(["class"]);
+    expect(original.size).toBe(names.length + 1);
+  });
+  test("the copied wire group keeps its pill and carries no data-step, and a wire the picture holds no group of is drawn from its color", () => {
+    const found = wiresOf(fakeWire(["5"]), preview, show);
+    expect([...found.keys()]).toEqual([5]); // only the join of step 5; the others have no group in this picture
+    expect(found.get(5)).toBe("class|pill"); // the pill stays; data-step, id and role went with the strip
+    const none = wiresOf(fakeWire([]), preview, show);
+    expect(none.size).toBe(0);
+    const drawn = flat(marksOf(preview, new Map(), none));
+    expect(drawn.some((m) => m.attrs.class === "wire-again")).toBe(false);
+    const body = drawn.find((m) => m.attrs.class === "new-way")!;
+    expect([body.attrs.stroke, body.attrs["stroke-width"]]).toEqual([preview.joins[0].color, "2.2"]);
+  });
+  test("a ring of 5 stands only on an end Python says moved, and a jumper with no old way has a ring on both ends", () => {
+    const rings = (joins: Preview["joins"]) => flat(marksOf({ words: "w", written: false, tag_size: 7.2, parts: [], joins })).filter((m) => m.attrs.class === "changed-end");
+    const way = { step: 1, tag: "rewired", color: "#d0202a", way_before: [[0, 0], [0, 10]] as [number, number][], way_after: [[0, 0], [20, 10]] as [number, number][] };
+    const one = rings([{ ...way, moved: [false, true] }]);
+    expect(one.map((m) => [m.attrs.cx, m.attrs.cy])).toEqual([["20", "10"]]);
+    expect([one[0].attrs.r, one[0].attrs.fill, one[0].attrs.stroke, one[0].attrs["stroke-width"]]).toEqual(["5", "none", NEW, "1"]);
+    expect(rings([{ ...way, moved: [false, false] }])).toEqual([]);
+    expect(rings([{ ...way, moved: [true, true], way_before: null }]).length).toBe(2);
+    expect(rings([way])).toEqual([]); // an older preview names none
+    expect(preview.joins.map((j) => j.moved)).toEqual([[false, true], [false, true], [true, true], [true, true]]);
+    expect(all.filter((m) => m.attrs.class === "changed-end").length).toBe(6);
+  });
+  test("a jumper that names no color is drawn in ink, never amber", () => {
+    const j = { step: 1, tag: "rewired", way_before: null, way_after: [[0, 0], [9, 9]] as [number, number][] };
+    expect(flat(marksOf({ words: "w", written: false, parts: [], joins: [j] })).find((m) => m.attrs.class === "new-way")!.attrs.stroke).toBe("#15181D");
+  });
+  test("a measured box of the part's own drawing wins over Python's holes box for the new place, and Python's box stays the fallback", () => {
     const first = preview.parts[0].id;
-    const measured = new Map([[first, { before: [10, 20, 30, 40] as [number, number, number, number], after: [100, 200, 30, 40] as [number, number, number, number] }]]);
+    const measured = new Map([[first, { after: [100, 200, 30, 40] as [number, number, number, number] }]]);
     const all2 = flat(marksOf(preview, measured));
-    const old = all2.filter((m) => m.attrs.class === "old-place");
-    const fresh = all2.filter((m) => m.attrs.class === "new-place");
-    expect([old[0].children![0].attrs.x, old[0].children![0].attrs.height]).toEqual(["10", "40"]);
-    expect([fresh[0].attrs.x, fresh[0].attrs.y]).toEqual(["100", "200"]);
-    expect(fresh[1].attrs.x).toBe(String(preview.parts[1].after_box![0])); // not measured: Python's box
+    const fresh = all2.filter((m) => m.attrs.class === "new-place now");
+    expect([fresh[0].attrs.x, fresh[0].attrs.y, fresh[0].attrs.width]).toEqual(["99", "199", "32"]);
+    expect(fresh[1].attrs.x).toBe(String(preview.parts[1].after_box![0] - 1)); // not measured: Python's box
     const tag = all2.find((m) => m.text === "moved")!;
     expect([tag.attrs.x, tag.attrs.y]).toEqual(preview.parts[0].tag_at!.map(String)); // the tag is where Python put it, whatever the measured box
+  });
+  test("a tag is smaller and quieter: 7.2 at weight 600 in #3D434D with a 2.4 white edge", () => {
+    const tag = all.find((m) => m.name === "text")!;
+    expect([tag.attrs["font-size"], tag.attrs["font-weight"], tag.attrs.fill, tag.attrs.stroke, tag.attrs["stroke-width"], tag.attrs["paint-order"]]).toEqual(["7.2", "600", "#3D434D", "#FFFFFF", "2.4", "stroke"]);
   });
   test("every tag is Python's word, put by its mark, and the strip's words are not a mark", () => {
     const words = all.filter((m) => m.name === "text").map((m) => m.text);
@@ -166,6 +260,29 @@ describe("the strip of Python's words in each shell", () => {
       expect(html).not.toMatch(/nothing is kept/);
     });
   }
+});
+
+describe("the slow hints are the page's CSS, under no-preference, and the marks carry only classes (P1697)", () => {
+  const css = readFileSync(join(import.meta.dir, "..", "shells", "viewer.css"), "utf8");
+  const motion = css.slice(css.indexOf("@media (prefers-reduced-motion: no-preference)"));
+  test("every animation is inside the media query, so reduced motion leaves each mark at its own steady value", () => {
+    expect(css).toContain("@media (prefers-reduced-motion: no-preference) {");
+    expect(css.slice(0, css.indexOf("@media (prefers-reduced-motion: no-preference)")).match(/animation:/g)).toBeNull(); // none before the query
+    expect(motion.match(/animation:/g)!.length).toBe(7);
+  });
+  test("each class a mark carries has its beat: halo 6 s, before 7 s, now and corners and changed-end 4.5 s, draw and head 7 s", () => {
+    const beat = (cls: string) => motion.match(new RegExp(`\\.preview-marks \\.${cls}\\s*\\{ animation: \\w+\\s+([\\d.]+)s`))?.[1];
+    expect(["halo", "before", "now", "corners", "changed-end", "draw", "head"].map(beat)).toEqual(["6", "7", "4.5", "4.5", "4.5", "7", "7"]);
+  });
+  test("the classes the CSS animates are the classes the marks carry", () => {
+    const classes = new Set(flat(marksOf(preview)).flatMap((m) => (m.attrs.class ?? "").split(" ")));
+    for (const cls of ["halo", "before", "now", "corners", "changed-end", "draw", "head"]) expect(classes.has(cls)).toBe(true);
+  });
+  test("no mark carries a style or an animation, and pathLength is in the vocabulary", () => {
+    const names = new Set(flat(marksOf(preview)).flatMap((m) => [m.name, ...Object.keys(m.attrs)]));
+    expect(["style", "animate", "animatetransform"].some((n) => names.has(n))).toBe(false);
+    expect(unsafeIn(asNode({ name: "line", attrs: { pathLength: "1" } }))).toBe(false);
+  });
 });
 
 describe("what a step shows of a preview (Back)", () => {
@@ -244,7 +361,7 @@ describe("a trail on a perfboard's back face (P1642): a teal new way and a grey 
     expect(trail.filter((m) => m.attrs.class === "edge")[0].attrs["stroke-width"]).toBe("6");
     expect(trail.indexOf(casings[0])).toBeLessThan(trail.indexOf(trail.filter((m) => m.attrs.class === "edge")[0]));
     expect([gone[0].attrs.stroke, gone[0].attrs["stroke-dasharray"], gone[0].attrs.opacity]).toEqual(["#8E969E", "4 3", "0.5"]);
-    expect(trail.some((m) => m.attrs.stroke === JUMPER)).toBe(false);
+    expect(trail.some((m) => m.attrs.stroke === "#B45309" || m.attrs.class === "halo")).toBe(false);
   });
   test("the redrawn trail has its light centre line and a bead of 0.33 pitch at each point, as the sheet's solder has", () => {
     const wire = through.joins.find((j) => j.kind === "bare-wire")!;
@@ -261,10 +378,12 @@ describe("a trail on a perfboard's back face (P1642): a teal new way and a grey 
     const gone = trail.filter((m) => m.attrs.class === "old-way")[0];
     expect([gone.attrs["stroke-width"], gone.attrs["stroke-linecap"]]).toEqual(["1.92", "butt"]);
   });
-  test("a jumper join keeps the amber look and a join with no kind is drawn as before", () => {
+  test("a jumper join and a join with no kind are drawn in the wire's color (ink when it names none), and a bridge is a trail", () => {
     const way = { step: 1, tag: "moved", way_before: [[0, 0], [9.6, 0]] as [number, number][], way_after: [[0, 0], [9.6, 9.6]] as [number, number][] };
     const kinds = (kind?: string) => flat(marksOf({ words: "w", written: false, tag_size: 9, pitch: 9.6, parts: [], joins: [{ ...way, kind }] })).filter((m) => m.attrs.class === "new-way").map((m) => m.attrs.stroke);
-    expect([kinds("jumper"), kinds(undefined), kinds("bridge")]).toEqual([[JUMPER], [JUMPER], ["#C7CDD3"]]);
+    expect([kinds("jumper"), kinds(undefined), kinds("bridge")]).toEqual([["#15181D"], ["#15181D"], ["#C7CDD3"]]); // no color: ink
+    const colored = (kind?: string) => flat(marksOf({ words: "w", written: false, tag_size: 9, pitch: 9.6, parts: [], joins: [{ ...way, kind, color: "#d0202a" }] })).filter((m) => m.attrs.class === "new-way").map((m) => m.attrs.stroke);
+    expect([colored("jumper"), colored(undefined), colored("bridge")]).toEqual([["#d0202a"], ["#d0202a"], ["#C7CDD3"]]); // a named color wins for a jumper; a trail keeps its solder
   });
   test("a kind that is no text is a SceneError, never guessed", () => {
     const bad = () => previewOf({ op: "edit-layout", data: { preview: { words: "w", written: false, tag_size: 9, parts: [], joins: [{ step: 1, tag: "t", kind: 5, way_before: null, way_after: null }] } } });

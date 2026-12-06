@@ -18,7 +18,7 @@ export const ELEMENTS: readonly string[] = [
 export const ATTRIBUTES: readonly string[] = [
   "aria-label", "class", "cx", "cy", "d", "data-board", "data-box", "data-ends", "data-face", "data-hole", "data-pad", "data-part", "data-pin", "data-step",
   "dominant-baseline", "fill", "fill-opacity", "font-family", "font-size", "font-weight", "height", "id", "offset", "opacity",
-  "paint-order", "points", "preserveaspectratio", "r", "role", "rx", "ry", "stop-color", "stop-opacity", "stroke", "stroke-dasharray",
+  "paint-order", "pathlength", "points", "preserveaspectratio", "r", "role", "rx", "ry", "stop-color", "stop-opacity", "stroke", "stroke-dasharray",
   "stroke-linecap", "stroke-linejoin", "stroke-opacity", "stroke-width", "text-anchor", "transform", "viewbox", "width", "x", "x1",
   "x2", "y", "y1", "y2",
 ];

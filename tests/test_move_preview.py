@@ -4,6 +4,7 @@ small scenes; the story tests run `layout.py edit` on the golden fixtures, a dry
 """
 
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -22,7 +23,7 @@ from spark.layout.label_placer import Box, Label, polyline_boxes  # noqa: E402
 from spark.layout.edit_layout import EditLayout, also_moved  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardSurfaceKind  # noqa: E402
-from spark.layout.move_preview import MovePreview, PreviewTags, SurfaceFacts, box_of, followers, lifted, pitch_of  # noqa: E402
+from spark.layout.move_preview import MovePreview, PreviewTags, SurfaceFacts, arrow_of, box_of, followers, lifted, pitch_of  # noqa: E402
 from test_edit_layout import MOVE, copied, run_cli  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
 
@@ -79,6 +80,15 @@ class TheBoxTest(unittest.TestCase):
         self.assertEqual(preview["pitch"], 9.6)
         self.assertEqual({(join["kind"], "pitch" in join) for join in preview["joins"]}, {("jumper", False)})
 
+    def test_a_breadboard_jumper_carries_the_hex_of_its_wire_and_a_part_its_arrow(self):
+        """P1697: the color is the picture's own, so the App draws the wire again in it and reads nothing back."""
+        project = copied("button-light-xiao")
+        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
+        preview = envelope["data"]["preview"]
+        self.assertTrue(preview["joins"] and all(re.fullmatch(r"#[0-9a-fA-F]{6}", join["color"]) and join["color"].lower() in envelope["data"]["scene"]["svg"].lower()
+                                                 for join in preview["joins"]), preview["joins"])
+        self.assertTrue(all(len(one["moved"]) == 2 for one in preview["joins"]) and any(one["arrow"] for one in preview["parts"]))
+
     def test_a_one_row_part_on_the_golden_scene_has_a_box_as_tall_as_a_hole_row(self):
         project = copied("button-light-xiao")
         _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
@@ -101,6 +111,34 @@ class ThePreviewTest(unittest.TestCase):
     def test_a_part_gets_the_box_round_its_old_holes_in_before_and_its_new_holes_in_after_never_swapped(self):
         one = self.preview()["parts"][0]
         self.assertEqual((one["id"], one["before_box"], one["after_box"]), ("A", [10 - 5, 10 - 5, 10, 10], [30 - 5, 10 - 5, 10, 10]))
+
+    def test_a_part_gets_the_arrow_from_the_centre_of_its_old_box_to_the_centre_of_its_new_one(self):
+        """P1697: the viewer draws the arrow's two ends and joins nothing."""
+        self.assertEqual([one["arrow"] for one in self.preview()["parts"]], [[[10, 10], [30, 10]], [[50, 50], [60, 50]]])
+
+    def test_the_arrow_points_the_way_the_part_moved_up_down_left_and_right(self):
+        """P1697: a move down points down, so the head is never behind the shaft; a one-row move is as long as the move."""
+        origin = [50, 50]
+        for name, to, direction in (("up", [50, 30], (0, -1)), ("down", [50, 70], (0, 1)), ("left", [30, 50], (-1, 0)), ("right", [70, 50], (1, 0))):
+            with self.subTest(name):
+                before = scene({"o": origin, "p": [0, 0]}, svg="<svg/>")
+                after = scene({"t": to, "p": [0, 0]}, svg="<svg/>")
+                changed = {"parts": [{"id": "A", "before": ["o"], "after": ["t"]}], "joins": []}
+                start, tip = MovePreview(EDIT, False).of(before, after, changed, ({}, {}))["parts"][0]["arrow"]
+                self.assertEqual((start, [tip[0] - start[0], tip[1] - start[1]]), (origin, [20 * direction[0], 20 * direction[1]]))
+
+    def test_a_move_of_exactly_eight_units_gets_an_arrow_and_a_hair_less_gets_none(self):
+        """MIN_ARROW is the least distance between the centres that draws an arrow: at it there is one, under it none."""
+        def arrow(far):
+            return arrow_of([0, 0, 10, 10], [far, 0, 10, 10])
+        self.assertEqual((arrow(8), arrow(7.9)), ([[5, 5], [13, 5]], None))
+
+    def test_a_move_shorter_than_eight_units_or_a_part_with_a_box_missing_has_no_arrow(self):
+        near = {"parts": [{"id": "A", "before": ["h1"], "after": ["h1b"]}, {"id": "B", "before": ["g1"], "after": None}], "joins": []}
+        before = scene({"h1": [10, 10], "g1": [50, 50]}, svg="<svg/>")
+        after = scene({"h1b": [10, 10], "g2": [60, 50]}, svg="<svg/>")
+        parts = MovePreview(EDIT, False).of(before, after, near, ({}, {}))["parts"]
+        self.assertEqual([one["arrow"] for one in parts], [None, None])  # A moved 0 units, B has no new box
 
     def test_the_part_that_turned_says_so_and_the_other_does_not(self):
         parts = self.preview()["parts"]
@@ -338,6 +376,20 @@ class TheJoinTest(unittest.TestCase):
         one, two = self.preview({"join": ["x"], "holes": ["a", "z"]})["joins"]
         self.assertEqual((one["step"], one["way_before"], one["way_after"]), (5, [[0, 0], [1, 1]], [[0, 0], [9, 9]]))
         self.assertEqual((two["way_before"], two["way_after"]), ([[2, 2], [3, 3]], [[2, 2], [4, 4]]))
+
+    def test_a_join_says_which_of_its_ends_moved_and_its_own_color_from_the_surface(self):
+        """P1697: an end is moved when it is neither end of the old way (so a flipped way moves none); a join with no old way moved both; a join the surface gives no color has none."""
+        facts = SurfaceFacts(None, (), {5: "#d32f2f"})
+        one, two = MovePreview({**EDIT, "part": None, "join": ["x"], "holes": ["a", "z"]}, False).of(self.BEFORE, self.AFTER, self.CHANGED, self.WAYS, facts)["joins"]
+        self.assertEqual((one["moved"], one["color"], two["moved"], two["color"]), ([False, True], "#d32f2f", [False, True], None))
+        flipped = ({4: ((9, 9), (0, 0))}, {5: ((0, 0), (9, 9))})
+        new = ({}, {5: ((0, 0), (9, 9))})
+        moves = [MovePreview({**EDIT, "part": None, "join": ["x"], "holes": ["a", "z"]}, False).of(self.BEFORE, self.AFTER, self.CHANGED, ways)["joins"][0]["moved"] for ways in (flipped, new)]
+        self.assertEqual(moves, [[False, False], [True, True]])
+
+    def test_a_join_that_is_not_drawn_moves_no_end(self):
+        out = MovePreview(EDIT, False).of(self.BEFORE, self.AFTER, self.CHANGED, ({}, {5: (), 6: ()}))
+        self.assertEqual([one["moved"] for one in out["joins"]], [[False, False], [False, False]])
 
     def test_a_clear_of_one_part_puts_its_own_joins_back_like_the_part_and_the_others_follow(self):
         changed = {"parts": [], "joins": [{"step": 5, "ends": ["A K", "x"], "before": ["a", "b"], "after": ["a", "z"], "moved": "holes"},

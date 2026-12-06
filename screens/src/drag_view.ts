@@ -6,7 +6,7 @@ import { BreadboardMover, type Grab } from "./breadboard_mover";
 import { DragSession, DryRuns, HoleSnap, type Mover, type Pad, type Pt, trailLine, type Verdict } from "./drag";
 import { padsIn } from "./faces";
 import type { OperationRunner } from "./operation_runner";
-import { build, type Mark } from "./preview_marks";
+import { build, type Mark, strippedCopy } from "./preview_marks";
 import type { Hole, Scene } from "./scene";
 import { type Trail, TrailMover } from "./trail_mover";
 import { SVG_NAMESPACE } from "./svg_vocabulary";
@@ -142,8 +142,7 @@ export const lift = (own: string | null, dx: number, dy: number): string => `tra
 // they stand outside the part's group and are lifted with it by the same translate, upright, so the old place shows no pill.
 export function oldPlace(el: Element): Element | null {
   if (["caption", "label", "leader"].includes(el.getAttribute("class") ?? "")) return null;
-  const copy = el.cloneNode(true) as SVGElement;
-  for (const name of ["data-part", "data-pin", "data-step", "role", "tabindex", "aria-label", "aria-checked", "id"]) copy.removeAttribute(name);
+  const copy = strippedCopy(el);
   copy.setAttribute("aria-hidden", "true");
   copy.style.opacity = "0.4";
   copy.style.pointerEvents = "none";

@@ -4,19 +4,22 @@
 `data.preview` of an edit-layout answer. Python writes every sentence and every number; the App draws marks from them and joins none.
 
     MovePreview(edit, written).of(before, after, changed, ways)
-        -> {words, written, pitch, tag_size, parts: [{id, tag, tag_at, turned, before_box, after_box, ghost}], joins: [{step, tag, tag_at, kind, way_before, way_after}]}
+        -> {words, written, pitch, tag_size, parts: [{id, tag, tag_at, turned, before_box, after_box, arrow, ghost}], joins: [{step, tag, tag_at, kind, color, moved, way_before, way_after}]}
 
 `words` is the strip: a word of the layout words for a preview, a kept move or a put-back, then a sentence for the person (P1593) that Python writes
 from the edit and the tagged parts and joins: the move, the parts that move to fit and the joins that are rewired. edit-layout's `tell` is for Claude and is not in it. A box is `[x, y, w, h]`
 and a way a list of `[x, y]`, in the picture's units. A box is only the fallback of the part's drawing: the App measures the part's own group
 (the ghost for the old place, the live part for the new one), which Python cannot, and takes the box where it cannot measure. `ghost` is the part's own group lifted from the picture
 before the edit, with its `data-part`, `data-pin` and `data-step` and its `<title>` taken out, so the App draws it as a mark and no pick or step touches it.
-A join's `kind` is the one the scene gives it (a jumper, a bridge, a bare-wire), so the App draws a trail as a trail and a jumper as a jumper (P1642),
+`arrow` is `[[x, y], [x, y]]`, from the centre of the old box to the centre of the new one (P1697), null when either box is missing or the centres are less than `MIN_ARROW` apart.
+A join's `color` is the hex of its wire in the picture (`SurfaceKind.join_colors`, null where the surface has none) and `moved` says `[first end, last end]` of its new way: true for an end
+that is neither end of the old way (both when it has no old way, none when it has no new way), so the App rings a moved end and compares no point. A join's `kind` is the one the scene gives it (a jumper, a bridge, a bare-wire), so the App draws a trail as a trail and a jumper as a jumper (P1642),
 and the preview's `pitch` is the surface's own gap between two holes (`SurfaceKind.pitch`), in the picture's units, that the marks' widths are shares of. Each tag has its own place, `tag_at` `[x, y]` (the start of its baseline, in the picture's units), at the font size `tag_size`: the tag takes the first place that meets no part (its body, label or caption), no letter, number or sign of the board (P1668; when none is clear, the one that covers the least, a body before a mark),
 no way and no tag placed before it and stays in the view (`LabelPlacer`); a join with no way has none. Null when the picture of either side is missing (a run with no --svg, or a plan that stopped).
 """
 
 import collections
+import math
 import re
 from xml.sax.saxutils import escape
 
@@ -93,7 +96,28 @@ def way_of(points):
 
 
 #: Value: what a preview takes from the surface kind besides the two scenes: its `pitch` (`SurfaceKind.pitch`, or None) and its `obstacles` (`SurfaceKind.obstacles`).
-SurfaceFacts = collections.namedtuple("SurfaceFacts", "pitch obstacles", defaults=(None, ()))
+#: and its `colors`, {step: the hex of that join's wire in the picture} (`SurfaceKind.join_colors`).
+SurfaceFacts = collections.namedtuple("SurfaceFacts", "pitch obstacles colors", defaults=(None, (), {}))
+
+#: A move shorter than this, in the picture's units, gets no arrow (P1697).
+MIN_ARROW = 8
+
+
+def arrow_of(before, after):
+    """`[[x, y], [x, y]]` from the centre of the box `before` to the centre of the box `after`, None when either is missing or the centres are less than MIN_ARROW apart.
+    The tip is the holes box's centre, so it can stand a few units off the outline that the App measures round the drawn part."""
+    if not before or not after:
+        return None
+    start, tip = ([round(box[0] + box[2] / 2, 1), round(box[1] + box[3] / 2, 1)] for box in (before, after))
+    return [start, tip] if math.dist(start, tip) >= MIN_ARROW else None
+
+
+def moved_ends(before, after):
+    """`[first, last]`: whether each end of the way `after` is neither end of the way `before`; both when `before` is None, none when `after` is."""
+    if not after:
+        return [False, False]
+    old = [before[0], before[-1]] if before else []
+    return [after[0] not in old, after[-1] not in old]
 
 
 class PreviewTags:
@@ -104,7 +128,7 @@ class PreviewTags:
 
     #: The size of a tag's letters in px, how wide a character of them is (bold, times the size) with the room its halo takes, the space a tag keeps from anything else,
     #: how many steps a tag may move out from its mark, and its distance from the mark in px, above a part and beside a way.
-    SIZE, CHARACTER, ROOM, CLEAR, FARTHEST, ABOVE, BESIDE = 9, 0.62, 3, 1.5, 6, 3, 4
+    SIZE, CHARACTER, ROOM, CLEAR, FARTHEST, ABOVE, BESIDE = 7.2, 0.62, 3, 1.5, 6, 3, 4
 
     def __init__(self, pitch):
         """`pitch` is the surface's own gap between two holes, or None: a step is then a tag's size."""
@@ -174,7 +198,7 @@ class MovePreview:
         if not before.get("svg") or not after.get("svg"):
             return None
         parts = [self._part(row, before, after) for row in changed["parts"]]
-        joins = self._joins(changed["joins"], before, after, ways)
+        joins = self._joins(changed["joins"], before, after, ways, facts.colors)
         nothing = not (parts or joins)  # a kept edit that moved nothing says so (P1597)
         PreviewTags(facts.pitch).place(parts, joins, after, ways[1], facts.obstacles)
         return {"words": "%s %s" % (self._strip(nothing), self._sentence(parts, joins, changed)), "written": self.written, **({"pitch": facts.pitch} if facts.pitch else {}),
@@ -247,14 +271,16 @@ class MovePreview:
         turns = {one["id"]: one["turn"] for one in (before["parts"] or ())}, {one["id"]: one["turn"] for one in (after["parts"] or ())}
         own = self.edit["part"] == row["id"] or self.edit["clear"] and self.edit["part"] is None and self.edit["join"] is None
         ghost = lifted(before["svg"], row["id"]) if row["before"] else None
+        boxes = box_of(before, row["before"]), box_of(after, row["after"])
         return {"id": row["id"], "tag": self._tag(own, words.PREVIEW_MOVED, words.PREVIEW_REPLANNED),
                 "turned": row["id"] in turns[0] and turns[0][row["id"]] != turns[1].get(row["id"]),
-                "before_box": box_of(before, row["before"]), "after_box": box_of(after, row["after"]), "ghost": ghost}
+                "before_box": boxes[0], "after_box": boxes[1], "arrow": arrow_of(*boxes), "ghost": ghost}
 
-    def _joins(self, rows, before, after, ways):
+    def _joins(self, rows, before, after, ways, colors=None):
         """One entry per changed join: its tag and its way on each side (the step of the join in each scene)."""
         earlier = {join["step"]: join_keys(before).get(key) for key, join in join_keys(after).items()}
         kinds = {join["step"]: join.get("kind") for join in after["joins"] or ()}
+        colors = colors or {}
         out, follow = [], followers(self.edit, {"joins": rows})
         for row in rows:
             old = earlier.get(row["step"])
@@ -264,10 +290,11 @@ class MovePreview:
             if rewired == words.PREVIEW_REWIRED and not ways[1].get(row["step"], True):  # a key with no points; a surface with no ways of its own has no key
                 rewired = words.PREVIEW_NOT_DRAWN
             own = own or rewired == words.PREVIEW_REWIRED and row not in follow  # the edited part's own joins are the edit's, as the strip counts (P1657)
-            out.append({"step": row["step"], "tag": self._tag(own, words.PREVIEW_MOVED, rewired), "kind": kinds.get(row["step"]),
-                        "way_before": way_of(ways[0].get(old["step"])) if old else None, "way_after": way_of(ways[1].get(row["step"]))})
+            way_before, way_after = (way_of(ways[0].get(old["step"])) if old else None), way_of(ways[1].get(row["step"]))
+            out.append({"step": row["step"], "tag": self._tag(own, words.PREVIEW_MOVED, rewired), "kind": kinds.get(row["step"]), "color": colors.get(row["step"]),
+                        "moved": moved_ends(way_before, way_after), "way_before": way_before, "way_after": way_after})
         # a jumper the picture does not draw is marked and counted wherever it is, also one that no edit moved (P1662)
-        out += [{"step": step, "tag": words.PREVIEW_NOT_DRAWN, "kind": kinds.get(step), "way_before": None, "way_after": None}
+        out += [{"step": step, "tag": words.PREVIEW_NOT_DRAWN, "kind": kinds.get(step), "color": colors.get(step), "moved": [False, False], "way_before": None, "way_after": None}
                 for step, way in ways[1].items() if not way and step not in {row["step"] for row in rows}]
         return out
 

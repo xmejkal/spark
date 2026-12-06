@@ -57,6 +57,11 @@ class SvgVocabularyTest(unittest.TestCase):
         self.assertIn("g", listed("ELEMENTS"))
         self.assertIn("data-part", listed("ATTRIBUTES"))
 
+    def test_the_move_preview_s_arrow_draws_in_by_its_path_length(self):
+        """P1697: the arrow's two lines have `pathLength="1"`, so a dash of 1 draws them in; the list holds its lowercase name, and no style or animate element."""
+        self.assertIn("pathlength", listed("ATTRIBUTES"))
+        self.assertTrue({"style", "animate"}.isdisjoint(listed("ELEMENTS")))
+
     def test_every_element_and_attribute_that_spark_draws_is_in_the_viewer_s_lists(self):
         elements, attributes = listed("ELEMENTS"), listed("ATTRIBUTES") | {"href", "xlink:href", "xmlns"}
         seen = pictures()
