@@ -108,14 +108,14 @@ class McpRunPolicy(RunPolicy):
         if operation.name in self.dry_only and given.get("dry_run") is not True:  # a missing key is a paid run too
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, DRY_ONLY_SENTENCE % operation.name,
                               DRY_ONLY_FIX % self.dry_only[operation.name])
-        refusal = self._outside_refusal(operation, given)
+        refusal = self._inside_project_refusal(operation, given)
         if refusal is not None:
             return refusal
         refusal = operation.step_refusal(given)  # the Operation's own words for a call that is not the flow's step (build-board)
         return None if refusal is None else Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, *refusal)
 
     @staticmethod
-    def _outside_refusal(operation, given):
+    def _inside_project_refusal(operation, given):
         """The could-not-run Finding of a call that would reach outside its project (P1661), or None: an Operation that declares
         `inside_project` needs a project that holds requirements.json, and each declared path it gives must resolve inside the
         project to its glob (`resolves_inside`)."""
