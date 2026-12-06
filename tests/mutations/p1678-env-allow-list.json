@@ -2,5 +2,5 @@
   {"file": "scripts/spark/firmware/isolated_python.py", "name": "P1678: a child inherits the whole environment (test_own_tests TheIsolatedChildTest)", "find": "if ALLOWED_NAME.fullmatch(name)", "replace": "if True"},
   {"file": "scripts/spark/firmware/isolated_python.py", "name": "P1678: a name that only contains an allowed one passes (MYPATH, SPARK_HOME_X) (test_own_tests TheIsolatedChildTest)", "find": "if ALLOWED_NAME.fullmatch(name)", "replace": "if ALLOWED_NAME.search(name)"},
   {"file": "scripts/spark/firmware/isolated_python.py", "name": "P1678: the child loses PATH (test_own_tests TheIsolatedChildTest)", "find": "    r\"PATH\"  # finds", "replace": "    r\"NOPATH\"  # finds"},
-  {"file": "scripts/spark/firmware/isolated_python.py", "name": "P1678: the child loses the LC_ family (test_own_tests TheIsolatedChildTest)", "find": "|LANG|LC_[A-Z_]+\"", "replace": "|LANG\""}
+  {"file": "scripts/spark/firmware/isolated_python.py", "name": "P1678: a LC_ name that is no locale (LC_API_TOKEN) passes (test_own_tests TheIsolatedChildTest)", "find": "|LC_(?:ALL|CTYPE|COLLATE|MESSAGES|MONETARY|NUMERIC|TIME)\"", "replace": "|LC_[A-Z_]+\""}
 ]

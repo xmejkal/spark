@@ -15,12 +15,11 @@ from collections import namedtuple
 ChildRun = namedtuple("ChildRun", "timed_out returncode stdout stderr")
 #: The names of the environment variables a child gets, and no others (P1678, after P1534's block list let SSH_AUTH_SOCK,
 #: `*_AUTH`, PASSPHRASE and DATABASE_URL through): a project's own code runs in the child and is a stranger's. Each name
-#: is a whole name (`fullmatch`, case kept), and `LC_*` is the one family.
+#: is a whole name (`fullmatch`, case kept), and the `LC_` names are the seven locale ones.
 ALLOWED_NAME = re.compile(
     r"PATH"  # finds the programs the project's tests start
-    r"|HOME"  # where a test's `~` and the user site of Python lead
-    r"|SPARK_HOME"  # the store the child's spark code reads
-    r"|LANG|LC_[A-Z_]+"  # the text encoding and locale of what the child prints
+    r"|HOME"  # the home folder that tools and a test's `~` look up
+    r"|LANG|LC_(?:ALL|CTYPE|COLLATE|MESSAGES|MONETARY|NUMERIC|TIME)"  # the text encoding and locale of what the child prints
     r"|TMPDIR"  # where `tempfile` makes a test's folders
     r"|TZ"  # the zone a test's times are read in
 )
