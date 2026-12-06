@@ -1651,7 +1651,6 @@ class WebRunPolicyTest(ScratchStore):
         """Decision 5: every project token and `keep` equal the project after resolve, and `requirements` its requirements.json."""
         rules = calls.policy(make_policy=self.web)
         sub = str(self.project / "firmware")
-        kept = str(self.project / "requirements.json")
         for op, given in (("show-flow", {"project": sub}),
                           ("build-board", {"keep": sub, "requirements": str(Path(sub) / "requirements.json")}),
                           ("build-board", {"keep": str(self.project), "requirements": str(self.project / "firmware" / "requirements.json")}),
