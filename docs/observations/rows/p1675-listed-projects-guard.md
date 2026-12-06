@@ -11,4 +11,4 @@ Card: [P1675 #2388](https://github.com/xmejkal/spark/issues/2388). This file hol
 | 5 | the policy derives the script name again | lens 2 | acted | `renderers.script_of` |
 | 6 | a bare `next()` raises StopIteration with no project path | lens 3 | acted | the folder is the first found path, and the check is skipped when there is none (the required-path refusal comes first) |
 | 7 | the new block sits inline in `why_not` | lens 4 | acted | `McpRunPolicy._unlisted_refusal` beside `_refusal` |
-| 8 | `init-project` over MCP lists any folder too | this fix pass | raised | to spark-main: the card's decision keeps it behind the client's ask, so it is not refused here |
+| 8 | `init-project` over MCP lists any folder too | this fix pass | raised | dropped because: spark-main, 2026-12-06, keeps the P1675 decision. `init-project` lists a folder only behind the client's ask, which is the person's own yes in Claude Desktop |
