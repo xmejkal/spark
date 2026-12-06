@@ -34,8 +34,8 @@ def named_areas(text):
 
 
 def row_model(table_row):
-    """The first model word in a table row's last cell, in lower case, or None when the cell names no model."""
-    found = MODEL_WORD.search(table_row.strip().strip("|").split("|")[-1].lower())
+    """The first model word in a table row's model cell (the third: job, who, model, effort), in lower case, or None."""
+    found = MODEL_WORD.search(table_row.strip().strip("|").split("|")[2].lower())
     return found.group(1) if found else None
 
 
