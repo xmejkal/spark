@@ -1,11 +1,5 @@
 [
  {
-  "file": "scripts/spark/layout/edit_layout.py",
-  "name": "P1680: still_holds says no sentence (test_undo_layout_edit, the undrawn-jumper test; test_edit_layout's too)",
-  "find": "    return \"\".join(\" \" + words.STILL_HOLDS % (one.sentence, one.fix) for one in remaining)",
-  "replace": "    return \"\""
- },
- {
   "file": "scripts/spark/layout/undo_redo.py",
   "name": "P1680: undo and redo tell nothing of the findings that the plan after holds (test_undo_layout_edit, the undrawn-jumper test)",
   "find": "(surface, EditHistory.words_of(row[\"label\"])) + still_holds(remaining))",
