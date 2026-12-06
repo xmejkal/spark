@@ -6,16 +6,18 @@ change in the last section is the PO's decision.
 
 ## The short version
 
-Opus does about 70% of the agents' spend, and most of that work is shell work: tests, git and reading files. The four
-largest savings are these:
+Opus does about 70% of the agents' spend, and Bash is the main tool of every agent. Tests and git are about a quarter
+of the Bash calls, and the scan did not sort the rest. The main sessions cost about as much as all agents together. The
+four largest savings among the agents are these:
 
-1. Stop builder work in `general-purpose` on Opus. It is the largest single spend (359 launches) and bypasses the
+1. Stop builder work in `general-purpose` on Opus. It is the largest agent spend (359 launches) and bypasses the
    `builder` file.
 2. Set effort per agent. No agent file sets `effort` today, so every Opus agent runs at the session's `high`. The
    official default for these models is `medium`.
-3. Run the refuter at `medium`, and on Sonnet for a change with no new code path. It is 34% of all launches.
-4. Try the advisor (a stronger model that a cheaper model consults at hard moments) on a Sonnet lane session. This is
-   the "cheap by default, strong when hard" setting.
+3. Run the refuter at `medium`. It is 34% of all launches. A Sonnet refuter for a change with no new code path is a
+   rule change (see "Rule changes").
+4. Try the advisor (a stronger model that a cheaper model consults at hard moments) on one Sonnet lane story. This is
+   the "cheap by default, strong when hard" setting. It is a rule change too.
 
 ## Where the numbers come from
 
@@ -41,6 +43,7 @@ record the effort of each launch, so the effort today is what the settings give,
 | Model | Input | Cache write 5 min / 1 h | Cache read | Output | Official use |
 |---|---|---|---|---|---|
 | Fable 5.2 | 8 | 10 / 16 | 0.20 | 40 | demanding reasoning, when Opus at a higher effort falls short |
+| Fable 5.1 (older) | 10 | | 0.25 | 50 | replaced by Fable 5.2 |
 | Opus 5.5 | 4 | 5 / 8 | 0.20 | 20 | "start here for most workloads", long agentic coding |
 | Sonnet 5.5 | 2 | 2.50 / 4 | 0.10 | 10 | best speed for its intelligence |
 | Haiku 5.5 (prompt up to 100k) | 0.10 | 0.125 / 0.20 | 0.01 | 0.50 | high-volume extraction, routing, simple subagents |
@@ -62,18 +65,22 @@ The effort of an agent, first match wins:
 
 1. `CLAUDE_CODE_EFFORT_LEVEL`.
 2. The `effort` that the launch passes, or the `effort` in the agent file.
-3. `CLAUDE_CODE_SUBAGENT_EFFORT`.
-4. The session's effort.
+3. The effort of the agent that launches it.
+4. `CLAUDE_CODE_SUBAGENT_EFFORT`.
+5. The session's effort, but only when the agent runs on the session's model. An agent on another model gets that
+   model's own default.
 
 The levels are `low`, `medium`, `high`, `xhigh` and `max`. The default for Fable 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5 is
-`medium`. A per-model level lives in `modelSettings`. The top-level `effortLevel` applies only to a model with no saved
-level.
+`medium`. A per-model level lives in `modelSettings`. In the user settings, the top-level `effortLevel` is ignored for
+Opus 5.5, Sonnet 5.5, Haiku 5.5 and Fable 5.2.
 
 The advisor: the `advisorModel` setting, the `/advisor` command, or `claude --advisor opus` for one session. The main
 model calls it "before committing to an approach, when stuck on a recurring error, or before declaring a task complete".
-It gets the whole conversation and answers with guidance. Its tokens are billed at its own model's rates. It must rank at
-or above the main model, for example Sonnet 5.5 with Opus or Fable. Subagents inherit it. It is experimental, and no
-setting caps the number of calls.
+It gets the whole conversation and answers with guidance. Each call "processes the full transcript anew, with no
+reuse", so it is billed at the advisor model's full input price ($4 per million tokens for Opus), not at the cache-read
+price. It must rank at or above the main model, for example Sonnet 5.5 with Opus or Fable. Subagents inherit it with the
+same pairing check, so Opus agents in that session call the Opus advisor too. It is experimental, and no setting caps
+the number of calls.
 
 The alias `opusplan` runs Opus in plan mode and Sonnet for the rest.
 
@@ -104,19 +111,20 @@ every later turn.
 
 ## Every agent: today and the recommendation
 
-"Most of the time" comes from the tool counts of the scan. Bash is the main tool of every agent.
+"Most of the time" comes from the tool counts of the scan. Bash is the main tool of every agent. The scan sorted only tests and git. About 68% of the Bash
+calls are other shell work that it did not sort.
 
 | Agent | Its job | What it does most of the time | Launches | Today: model, effort | Why today | Recommended: model, effort | Why |
 |---|---|---|---|---|---|---|---|
 | main session (coordinator) | orders the work, launches agents, merges | Bash 20k (git, gh, board), 3k agent launches | 151 | Opus 5.5, high | the PO, 2026-11-19 | Opus 5.5, medium | coordination is routing, not deep reasoning. Keep Opus for judgment; drop the effort. Clear often, because the cache read is the cost |
 | `general-purpose` (built-in) | any task | build work: Bash 37k, 6.5k test runs, 4.9k git | 1,064 (359 on Opus) | the launch's model: Sonnet 626, Opus 359, Fable 72 | no file, so each launch chose | not used for build or review; Sonnet, low, for one-off reads | the Opus launches cost about $1,500 doing what `builder` does on Sonnet. Use `builder` |
-| `refuter` | try to prove a PR or plan wrong | runs commands to reproduce: Bash 26k (3k test runs, 3.6k git), Read 1k | 978 | Opus 5.5 (file), 150 on Fable; high | every PR, sized to the change | code PR: Opus 5.5, medium. Docs, data or a moved file: Sonnet 5.5, medium. Fable, high: design or epic only | a docs refuter needs no Opus. 150 Fable launches broke the budget rule. It runs one named test, never a suite: the hook runs the suites |
-| `builder` | build a story in a worktree | edits and test runs: Bash 16.6k (4.4k test runs) | 178 | Sonnet (file); Opus for new logic (36); session effort | the budget: Opus for new logic | Sonnet 5.5, medium; new logic: Sonnet 5.5, high, with the Opus advisor (trial) | the advisor gives Opus at the hard moments at Sonnet's price for the rest |
-| `lens` | one reviewer, one question set | reads the diff, some Bash | 252 (120 on Opus) | Sonnet (file); Opus for the architecture lens and design councils | the budget | PR lens: Sonnet 5.5, medium. Architecture lens and design council: Opus 5.5, medium | reading a diff needs little thinking; 55 test runs in a read-only job were waste |
-| `plan-writer` | write one story's plan | reads code, writes a plan; 55k output tokens per plan | 111 | Opus 5.5, high | the budget | Opus 5.5, medium, and a shorter plan | output is the cost: a plan of half the length halves it |
+| `refuter` | try to prove a PR or plan wrong | runs commands to reproduce: Bash 26k (3k test runs, 3.6k git), Read 1k | 978 | Opus 5.5 (file), 150 on Fable; high | every PR, sized to the change | Opus 5.5, medium. Fable, high: a bigger refactoring, a design or an epic, as the rule says. Rule change to weigh: Sonnet 5.5 for docs, data or a moved file | effort is the safe saving. 150 launches ran on Fable. How many fit the rule is not known, and some came before the rule of 11-18. It runs one named test, never a suite: the hook runs the suites |
+| `builder` | build a story in a worktree | edits and test runs: Bash 16.6k (4.4k test runs) | 178 | Sonnet (file), Sonnet's default effort. Opus for new logic (36), at the session's high | the budget: Opus for new logic | Sonnet 5.5, medium. New logic: Opus 5.5, medium. Trial to weigh: Sonnet 5.5, high, with the Opus advisor | the advisor trial is a rule change. Each advisor call costs Opus input on the whole transcript |
+| `lens` | one reviewer, one question set | reads the diff, some Bash | 252 (120 on Opus) | Sonnet (file); Opus for the architecture lens and design councils | the budget | PR lens: Sonnet 5.5, medium. Architecture lens and design council: Opus 5.5, medium | reading a diff needs little thinking. Lenses ran 131 test commands in a read-only job |
+| `plan-writer` | write one story's plan | reads code, writes a plan; 55k output tokens per plan | 111 | Opus 5.5, high | the budget | Opus 5.5, medium, and a shorter plan | output (about $122, thinking included) and cache read (about $140) both grow with a longer run |
 | `architect` | design, epic plan, synthesis | reads and writes text | 80 | Fable 5.2 (file), high | the PO, 2026-11-12 and 11-19 | Fable 5.2, high | rare and the hardest job. Keep it |
 | `tech-lead` | council seat, MVP bar | reads cards and code | 42 | Opus 5.5, high | the budget | Opus 5.5, medium | a judgment from read text |
-| `mutation-tester` | run a mutation sweep | runs `tools/mutate.py` and reports | 10 | Sonnet, session effort | the budget | Haiku 5.5, low | the script does the work |
+| `mutation-tester` | run a mutation sweep | runs `tools/mutate.py` and reports | 10 | Sonnet, Sonnet's default effort | the budget | Haiku 5.5, low | the script does the work |
 | `Plan` (built-in) | a plan | Bash 1.6k | 50 | the launch's model: Opus 25, Fable 17 | no file | not used: `plan-writer` and `architect` do this | one job, one agent |
 | `Explore` (built-in) | find code | Bash, Grep | 40 | the launch's model, mostly Sonnet | no file | Haiku 5.5, low: a project agent named `Explore` with `model: haiku` (the docs' own advice) | finding is not judging |
 | `web-fetch`, `claude-code-guide` (built-in) | read a page | WebFetch | 11 | Haiku | built in | keep | already cheapest |
@@ -137,21 +145,32 @@ every later turn.
    files' model and rules. A hook on the Agent tool can refuse a `general-purpose` launch on Opus or Fable. That hook is a
    settings change, so it is the PO's decision.
 4. Effort lives in the agent files. Then a launch needs no effort, and the budget table gains one column.
-5. The advisor replaces the model raise for the hard parts. A Sonnet lane session with an Opus advisor gets Opus where it
-   decides and Sonnet for the shell work.
+5. The advisor could replace the model raise for the hard parts. A Sonnet lane session with an Opus advisor gets Opus
+   where it decides and Sonnet for the shell work. Only a trial shows whether the advisor's full-input calls cost less
+   than an Opus session.
 
 ## Proposed settings (the PO's decision)
 
 A trial first, one change at a time, measured with `/usage` for a week:
 
-1. In `~/.claude/settings.json`, `modelSettings`: Opus 5.5 `medium` (was `high`), Sonnet 5.5 `medium`, Fable 5.2 `high`.
-   Remove the stale Fable 5.1 and Opus 5 rows.
-2. Add `CLAUDE_CODE_SUBAGENT_EFFORT=medium` to the `env` block, as the default for any agent with no `effort`.
-3. Add `effort:` to each spark agent file, as in the table: `architect` high, `mutation-tester` low, the others medium.
-4. Start a lane session as `claude --model sonnet --advisor opus` for one story, and compare its spend and its review
-   findings with an Opus-built story.
-5. Add an effort column to the token budget table in scrum/README.md and one rule: no build or review in
+1. In `~/.claude/settings.json`, `modelSettings`: Opus 5.5 `medium` (was `high`). Keep Fable 5.2 `high`. Remove the
+   stale Fable 5.1 and Opus 5 rows. Sonnet 5.5 needs no row, because `medium` is its default.
+2. Add `effort:` to each agent file in `.claude/agents/`, as in the table: `architect` high, `mutation-tester` low, the
+   others medium. The files in `agents/` ship to spark's users, so a change there is a product change on its own card.
+3. Add `CLAUDE_CODE_SUBAGENT_EFFORT=medium` to the `env` block, as the default for a built-in agent with no `effort`.
+4. Add an effort column to the token budget table in scrum/README.md and one rule: no build or review in
    `general-purpose`.
+
+## Rule changes (the PO's decision)
+
+These two ideas break standing rules. They are listed apart so that the PO can weigh them.
+
+1. A Sonnet refuter for a change with no new code path. Today CLAUDE.local.md says "one refuter on Opus" for such a
+   change, and the token budget names Opus for the refuter. The risk: a weaker refuter can miss a wrong claim in the docs.
+2. A Sonnet lane session with an Opus advisor, building new logic. Today CLAUDE.local.md says "Opus for the session", and
+   the token budget names Opus for a builder of new logic. The risks: each advisor call costs Opus input on the whole
+   transcript, and the Opus agents launched from that session call the advisor too. Try it on one story and compare its
+   spend and its review findings with an Opus-built story.
 
 Not changed: the PO's rules for Fable (the architect and his named jobs), and Opus for the plan of a story and the
 architecture lens.
@@ -160,6 +179,6 @@ architecture lens.
 
 - The effort of each past launch: the transcripts do not record it.
 - How much `medium` saves on each job: only a trial with `/usage` can show it.
-- What an advisor call costs on this plan: the docs give no figure per call. The advisor gets the whole conversation,
-  so a long session makes each call larger.
+- What an advisor call costs on this plan: the docs give no figure per call. Each call reads the whole transcript at the
+  full input price, so a long session makes each call larger.
 - Cache-write cost: it is left out of the dollar figures.
