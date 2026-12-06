@@ -31,20 +31,24 @@ from spark_mcp.token_store import KeychainToken, TokenStore
 RESOURCE_NOT_FOUND = -32002
 
 
-async def list_tools(ctx, params, **host):
-    """`host` is a `--web` start's `make_policy` (P1687), or empty: stdio's and --http's."""
-    return types.ListToolsResult(tools=[types.Tool.model_validate(tool) for tool in calls.listed(**host)])
+async def list_tools(ctx, params, make_policy=calls.McpRunPolicy):
+    """`make_policy` is the host's: McpRunPolicy for stdio and --http, a `--web` start's `calls.web_policy` (P1687)."""
+    return types.ListToolsResult(tools=[types.Tool.model_validate(tool) for tool in calls.listed(make_policy)])
 
 
 #: Whether a tool call runs in the main thread now (`call_tool`): a SIGTERM interrupts only then (`on_quit`).
 calling = False
 
 
-async def call_tool(ctx, params, **host):
+async def call_tool(ctx, params, make_policy=calls.McpRunPolicy):
+    """One call under the host's `make_policy`. Stdio's and --http's call `result_of` with its own default, as before P1687."""
     global calling
     try:
         calling = True
-        texts, envelope, is_error = calls.result_of(params.name, params.arguments, **host)
+        if make_policy is calls.McpRunPolicy:
+            texts, envelope, is_error = calls.result_of(params.name, params.arguments)
+        else:
+            texts, envelope, is_error = calls.result_of(params.name, params.arguments, make_policy)
     finally:
         calling = False
     return types.CallToolResult(content=[types.TextContent(text=text) for text in texts], structured_content=envelope, is_error=is_error)
@@ -64,9 +68,10 @@ async def read_resource(ctx, params):
     return types.ReadResourceResult(contents=[types.TextResourceContents(uri=uri, mime_type=calls.APP_MIME, text=html, meta=calls.APP_META)])
 
 
-def make_server(**host):
+def make_server(make_policy=calls.McpRunPolicy):
     """The one server of every job; a `--web` start passes its `make_policy` (P1687)."""
-    return Server("spark", on_list_tools=functools.partial(list_tools, **host), on_call_tool=functools.partial(call_tool, **host),
+    return Server("spark", on_list_tools=functools.partial(list_tools, make_policy=make_policy),
+                  on_call_tool=functools.partial(call_tool, make_policy=make_policy),
                   on_list_resources=list_resources, on_read_resource=read_resource)
 
 
