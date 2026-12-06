@@ -5,6 +5,7 @@ many you own, and what the project's steps cost (C-2, C-16). It writes nothing.
 """
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from spark.core.text_guards import flat_line
 from spark.records import store
 from spark.records.answer_operation import AnswerOperation
 from spark.records.record_kind import Answer, _cannot
@@ -29,7 +30,7 @@ class TallyCost(AnswerOperation):
     def build_answer(self, project):
         name = store.find_listed_name(project)
         if name is None:
-            return Answer(unchecked=[_cannot("%s is not on your list of projects, so no step of it was marked" % project,
+            return Answer(unchecked=[_cannot(flat_line("%s is not on your list of projects, so no step of it was marked", project),
                                              design_codes.PROJECT_NOT_LISTED.fix, code=design_codes.PROJECT_NOT_LISTED)])
         history, entries, listed = store.events(), drawer.entries(), needs.read(project)
         picks = [(need["id"], pick) for need in listed for pick in need.get("pick") or []]

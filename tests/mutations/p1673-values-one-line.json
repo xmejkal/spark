@@ -1,0 +1,44 @@
+[
+ {
+  "file": "scripts/spark/design/tally_cost.py",
+  "name": "P1673: the tally's not-listed sentence takes the project raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_a_value_makes_no_line_in_any_reading_operation_s_text_report)",
+  "find": "flat_line(\"%s is not on your list of projects, so no step of it was marked\", project)",
+  "replace": "\"%s is not on your list of projects, so no step of it was marked\" % project"
+ },
+ {
+  "file": "scripts/spark/sourcing/find_kept.py",
+  "name": "P1673: the kept's nothing-matches sentence takes the words raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_a_value_makes_no_line_in_any_reading_operation_s_text_report)",
+  "find": "flat_line(\n            \"nothing kept matches %s — fetch it, or --keep a file you have%s\", \" \".join(words), \"\" if project else \", or name the project with --project\")",
+  "replace": "\"nothing kept matches %s — fetch it, or --keep a file you have%s\" % (\n            \" \".join(words), \"\" if project else \", or name the project with --project\")"
+ },
+ {
+  "file": "scripts/spark/sourcing/datasheets.py",
+  "name": "P1673: a fact's name is the problem's subject raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_a_value_makes_no_line_in_any_reading_operation_s_text_report)",
+  "find": "_problem(flat_line(\"%s\", fact), \"not on a table row",
+  "replace": "_problem(fact, \"not on a table row"
+ },
+ {
+  "file": "scripts/spark/sourcing/datasheets.py",
+  "name": "P1673: the not-found line takes the fact raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_a_value_makes_no_line_in_any_reading_operation_s_text_report)",
+  "find": "flat_line(\"%-28s NOT FOUND — tried: %s\", fact, \", \".join(entry[\"tried\"]))",
+  "replace": "\"%-28s NOT FOUND — tried: %s\" % (fact, \", \".join(entry[\"tried\"]))"
+ },
+ {
+  "file": "scripts/spark/idea/move_hold.py",
+  "name": "P1673: the not-picked sentence takes the pick raw (test_needs.TheMoveHoldTest.test_a_line_break_in_a_pick_or_a_folder_name_stays_on_one_line_in_each_refusal_sentence)",
+  "find": "flat_line(NOT_PICKED_SENTENCE, sides[0].name, pick_id, sides[0].name, pick_id)",
+  "replace": "NOT_PICKED_SENTENCE % (sides[0].name, pick_id, sides[0].name, pick_id)"
+ },
+ {
+  "file": "scripts/spark/idea/move_hold.py",
+  "name": "P1673: the same-folder sentence takes the folder names raw (test_needs.TheMoveHoldTest.test_a_line_break_in_a_pick_or_a_folder_name_stays_on_one_line_in_each_refusal_sentence)",
+  "find": "flat_line(SAME_FOLDER_SENTENCE, source.name, target.name)",
+  "replace": "SAME_FOLDER_SENTENCE % (source.name, target.name)"
+ },
+ {
+  "file": "scripts/spark/layout/layout_edits.py",
+  "name": "P1673: the not-kept sentence takes the fix's hole raw (test_layout_edits.test_a_hole_with_a_line_break_in_a_kept_edit_stays_on_one_line_in_the_sentence)",
+  "find": "flat_line(EDIT_NOT_KEPT_MESSAGE, fix)",
+  "replace": "EDIT_NOT_KEPT_MESSAGE % fix"
+ }
+]
