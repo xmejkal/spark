@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FqXYiGvbBYlGcGe48/XFs5JDeHLrIUYLYTk0ntc3w+Q='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wE8zzrtYQZ+2p517VFxfsWtjjzlYeWYv8Is9lb42Bg0='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -1789,7 +1789,7 @@ function partMarks(part, size, measured) {
     out.push({ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: "5", class: "new-place now", fill: "none", stroke: INK, "stroke-width": OUTLINE.width, ...part.rank === RANK_FITTED ? { "stroke-dasharray": OUTLINE.dash } : {} } });
     out.push({ name: "path", attrs: { d: cornerTicks(outline(after)), class: "corners", fill: "none", stroke: INK, "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" } });
     if (part.tag_at)
-      out.push(tag(part.tag, part.tag_at, size, part.tag_extent));
+      out.push(tag(part.subject ?? part.tag, part.tag_at, size, part.tag_extent));
   }
   return out;
 }
@@ -1829,7 +1829,7 @@ function joinMarks(join, size, pitch, wire) {
       });
     }
     if (join.tag_at)
-      out.push(tag(join.tag, join.tag_at, size, join.tag_extent));
+      out.push(tag(join.subject ?? join.tag, join.tag_at, size, join.tag_extent));
   }
   return out;
 }

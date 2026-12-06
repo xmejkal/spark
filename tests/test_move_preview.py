@@ -83,7 +83,7 @@ class TheBoxTest(unittest.TestCase):
     def test_a_breadboard_jumper_carries_the_hex_of_its_wire_and_a_part_its_arrow(self):
         """P1697: the color is the picture's own, so the App draws the wire again in it and reads nothing back."""
         project = copied("button-light-xiao")
-        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
+        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "30b.f"])
         preview = envelope["data"]["preview"]
         self.assertTrue(preview["joins"] and all(re.fullmatch(r"#[0-9a-fA-F]{6}", join["color"]) and join["color"].lower() in envelope["data"]["scene"]["svg"].lower()
                                                  for join in preview["joins"]), preview["joins"])
@@ -599,7 +599,7 @@ class TheTagTest(unittest.TestCase):
     @staticmethod
     def boxes(preview):
         """The Box of each tag of `preview`, with its size and its words' width as PreviewTags measures them."""
-        return [Label(one["tag"], one["tag_at"][0], one["tag_at"][1], preview["tag_size"], PreviewTags.width(one["tag"])).box()
+        return [Label(one["subject"], one["tag_at"][0], one["tag_at"][1], preview["tag_size"], PreviewTags.width(one["subject"])).box()
                 for one in preview["parts"] + preview["joins"] if "tag_at" in one]
 
     def check(self, preview, view, obstacles):
@@ -617,8 +617,17 @@ class TheTagTest(unittest.TestCase):
         for one in preview["parts"] + preview["joins"]:
             self.assertEqual("tag_extent" in one, "tag_at" in one)
             if "tag_at" in one:
-                self.assertEqual(one["tag_extent"], [round(PreviewTags.CHARACTER * preview["tag_size"] * len(one["tag"]), 1), preview["tag_size"]])
+                self.assertEqual(one["tag_extent"], [round(PreviewTags.CHARACTER * preview["tag_size"] * len(one["subject"]), 1), preview["tag_size"]])
         self.assertTrue(any("tag_extent" in one for one in preview["parts"]))
+
+    def test_the_word_on_the_board_is_the_subject_and_the_tag_stays_the_kind(self):
+        """C6: the tag pill reads the same short name as the list button; `tag` stays the kind that the strip counts, and the pill's size follows the subject."""
+        _, envelope = run_cli(["edit", "--project", str(copied()), "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
+        preview = envelope["data"]["preview"]
+        placed = [one for one in preview["parts"] + preview["joins"] if "tag_at" in one]
+        self.assertTrue(placed and all(one["subject"] != one["tag"] for one in placed))
+        self.assertEqual([one["tag_extent"][0] for one in placed], [PreviewTags.extent_of(one["subject"])[0] for one in placed])
+        self.assertEqual({one["tag"] for one in preview["parts"]}, {words.PREVIEW_MOVED, words.PREVIEW_REPLANNED})
 
     def test_a_join_s_tag_is_tried_first_beside_the_end_that_moved(self):
         """C5: the same way, tagged beside its first end or beside its last, by which end moved."""
@@ -629,7 +638,7 @@ class TheTagTest(unittest.TestCase):
 
     @staticmethod
     def place(moved, way):
-        joins = [{"tag": "moved", "way_after": way, "moved": moved}]
+        joins = [{"tag": "moved", "subject": "moved", "way_after": way, "moved": moved}]
         PreviewTags(10).place([], joins, {}, {})
         return [joins[0]["tag_at"]]
 
@@ -656,7 +665,7 @@ class TheTagTest(unittest.TestCase):
 
     def overlaps(self, preview, obstacles):
         """[(words, obstacle)] of each tag of `preview` over an obstacle."""
-        return [(one["tag"], other) for one, box in zip([one for one in preview["parts"] + preview["joins"] if "tag_at" in one], self.boxes(preview))
+        return [(one["subject"], other) for one, box in zip([one for one in preview["parts"] + preview["joins"] if "tag_at" in one], self.boxes(preview))
                 for other in obstacles if box.meets(other, 0)]
 
     def breadboard_move(self, fixture, hole):

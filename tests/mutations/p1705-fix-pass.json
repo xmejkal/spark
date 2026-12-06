@@ -106,5 +106,17 @@
   "name": "L7: the looked sentence is not live (change_list.test, the aria test)",
   "find": "\"aria-live\": \"polite\"",
   "replace": "\"aria-live\": \"off\""
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "C6: the tag draws the kind, not the subject (preview_marks.test, the subject word test)",
+  "find": "out.push(tag(part.subject ?? part.tag,",
+  "replace": "out.push(tag(part.tag,"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "C6: the tag is placed and measured by the kind word (test_move_preview, the subject word test)",
+  "find": "one[\"tag_extent\"] = self.extent_of(one[\"subject\"])\n\n    @staticmethod",
+  "replace": "one[\"tag_extent\"] = self.extent_of(one[\"tag\"])\n\n    @staticmethod"
  }
 ]

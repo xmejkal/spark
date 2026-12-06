@@ -27,7 +27,7 @@ const markBoxes = (svg: string): B[] =>
 const tagBoxes = (data: any): [string, B][] => {
   const p = previewOf({ op: "edit-layout", data })!;
   const size = p.tag_size!;
-  return [...p.parts, ...p.joins].filter((m) => m.tag_at).map((m) => [m.tag, [m.tag_at![0], m.tag_at![1] - 0.75 * size, m.tag_at![0] + 0.62 * size * m.tag.length + 3, m.tag_at![1] + 0.25 * size] as B]);
+  return [...p.parts, ...p.joins].filter((m) => m.tag_at).map((m) => [m.subject!, [m.tag_at![0], m.tag_at![1] - 0.75 * size, m.tag_at![0] + 0.62 * size * m.subject!.length + 3, m.tag_at![1] + 0.25 * size] as B]);
 };
 
 // Each fixture with the least number of tags it must hold and the parts its picture must hold: a fixture is never dropped for having few (R4: the perfboard places one tag, the breadboard's moves two or more).

@@ -201,6 +201,11 @@ describe("the marks' data", () => {
     expect(pill([90, 7.2])[0].attrs.width).toBe("96"); // nothing in the viewer says how wide a letter is
     expect(pill(undefined)).toEqual([]);
   });
+  test("C6: the word drawn is Python's subject (the list button's name), the tag when an older preview has none", () => {
+    const part = { id: "A", tag: "moved", subject: "A", tag_at: [5, 6] as [number, number], turned: false, before_box: null, after_box: [10, 20, 30, 40] as Box, ghost: null };
+    const words = (p: typeof part) => flat(marksOf({ words: "w", written: false, parts: [p], joins: [] })).filter((m) => m.name === "text").map((m) => m.text);
+    expect([words(part), words({ ...part, subject: undefined as unknown as string })]).toEqual([["A"], ["moved"]]);
+  });
   test("every tag is Python's word, put by its mark, and the strip's words are not a mark", () => {
     const words = all.filter((m) => m.name === "text").map((m) => m.text);
     expect(words).toEqual(["moved", "moved to fit", "moved to fit", "rewired", "rewired", "rewired", "rewired"]);

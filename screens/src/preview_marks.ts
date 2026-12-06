@@ -128,7 +128,7 @@ function partMarks(part: PartMark, size: number, measured?: { after?: Box }): Ma
     const [x, y, width, height] = outline(after);
     out.push({ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: "5", class: "new-place now", fill: "none", stroke: INK, "stroke-width": OUTLINE.width, ...(part.rank === RANK_FITTED ? { "stroke-dasharray": OUTLINE.dash } : {}) } });
     out.push({ name: "path", attrs: { d: cornerTicks(outline(after)), class: "corners", fill: "none", stroke: INK, "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" } });
-    if (part.tag_at) out.push(tag(part.tag, part.tag_at, size, part.tag_extent));
+    if (part.tag_at) out.push(tag(part.subject ?? part.tag, part.tag_at, size, part.tag_extent));
   }
   return out;
 }
@@ -168,7 +168,7 @@ function joinMarks(join: JoinMark, size: number, pitch?: number, wire?: string):
         if (join.moved?.[at]) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: RING.r, class: "changed-end", fill: "none", stroke: color, "stroke-width": RING.width } });
       });
     }
-    if (join.tag_at) out.push(tag(join.tag, join.tag_at, size, join.tag_extent));
+    if (join.tag_at) out.push(tag(join.subject ?? join.tag, join.tag_at, size, join.tag_extent));
   }
   return out;
 }
