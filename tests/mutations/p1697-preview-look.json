@@ -1,5 +1,5 @@
 [
- {"file": "scripts/spark/layout/move_preview.py", "name": "P1697: the arrow runs from the new place to the old (test_move_preview.ThePreviewTest)", "find": "return [start, tip] if math.dist(*centres) >= MIN_ARROW else None", "replace": "return [tip, start] if math.dist(*centres) >= MIN_ARROW else None"},
+ {"file": "scripts/spark/layout/move_preview.py", "name": "P1697: the arrow runs from the new place to the old (test_move_preview.ThePreviewTest)", "find": "return [start, tip] if math.dist(start, tip) >= MIN_ARROW else None", "replace": "return [tip, start] if math.dist(start, tip) >= MIN_ARROW else None"},
  {"file": "scripts/spark/layout/move_preview.py", "name": "P1697: a move of any length gets an arrow (test_move_preview.ThePreviewTest)", "find": "MIN_ARROW = 8", "replace": "MIN_ARROW = 0"},
  {"file": "scripts/spark/layout/move_preview.py", "name": "P1697: every end of a way has moved (test_move_preview.TheJoinTest)", "find": "return [after[0] not in old, after[-1] not in old]", "replace": "return [True, True]"},
  {"file": "scripts/spark/layout/move_preview.py", "name": "P1697: a jumper with no old way moves no end (test_move_preview.TheJoinTest)", "find": "old = [before[0], before[-1]] if before else []", "replace": "old = [before[0], before[-1]] if before else [after[0], after[-1]]"},

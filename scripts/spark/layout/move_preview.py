@@ -11,7 +11,7 @@ from the edit and the tagged parts and joins: the move, the parts that move to f
 and a way a list of `[x, y]`, in the picture's units. A box is only the fallback of the part's drawing: the App measures the part's own group
 (the ghost for the old place, the live part for the new one), which Python cannot, and takes the box where it cannot measure. `ghost` is the part's own group lifted from the picture
 before the edit, with its `data-part`, `data-pin` and `data-step` and its `<title>` taken out, so the App draws it as a mark and no pick or step touches it.
-`arrow` is `[[x, y], [x, y]]`, from the bottom middle of the old box to the top middle of the new one (P1697), null when either box is missing or the two boxes' centres are less than `MIN_ARROW` apart.
+`arrow` is `[[x, y], [x, y]]`, from the centre of the old box to the centre of the new one (P1697), null when either box is missing or the centres are less than `MIN_ARROW` apart.
 A join's `color` is the hex of its wire in the picture (`SurfaceKind.join_colors`, null where the surface has none) and `moved` says `[first end, last end]` of its new way: true for an end
 that is neither end of the old way (both when it has no old way, none when it has no new way), so the App rings a moved end and compares no point. A join's `kind` is the one the scene gives it (a jumper, a bridge, a bare-wire), so the App draws a trail as a trail and a jumper as a jumper (P1642),
 and the preview's `pitch` is the surface's own gap between two holes (`SurfaceKind.pitch`), in the picture's units, that the marks' widths are shares of. Each tag has its own place, `tag_at` `[x, y]` (the start of its baseline, in the picture's units), at the font size `tag_size`: the tag takes the first place that meets no part (its body, label or caption), no letter, number or sign of the board (P1668; when none is clear, the one that covers the least, a body before a mark),
@@ -104,12 +104,11 @@ MIN_ARROW = 8
 
 
 def arrow_of(before, after):
-    """`[[x, y], [x, y]]` from the bottom middle of the box `before` to the top middle of the box `after`, None when either is missing or their centres are less than MIN_ARROW apart."""
+    """`[[x, y], [x, y]]` from the centre of the box `before` to the centre of the box `after`, None when either is missing or the centres are less than MIN_ARROW apart."""
     if not before or not after:
         return None
-    centres = [(box[0] + box[2] / 2, box[1] + box[3] / 2) for box in (before, after)]
-    start, tip = [round(before[0] + before[2] / 2, 1), round(before[1] + before[3], 1)], [round(after[0] + after[2] / 2, 1), round(after[1], 1)]
-    return [start, tip] if math.dist(*centres) >= MIN_ARROW else None
+    start, tip = ([round(box[0] + box[2] / 2, 1), round(box[1] + box[3] / 2, 1)] for box in (before, after))
+    return [start, tip] if math.dist(start, tip) >= MIN_ARROW else None
 
 
 def moved_ends(before, after):
