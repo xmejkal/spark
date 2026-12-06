@@ -106,6 +106,26 @@ class TheLedsPinAIsNeverWalledInTest(unittest.TestCase):
         self.assertEqual(undrawn, [])
 
 
+class AWireWithNoWayRefusesTheMoveTest(unittest.TestCase):
+    """P1617 (#2296): the LED's pin A in a hole that walls its row in (12b.f, 12b.g and 12b.j to 30b.j) either draws every wire or is refused with
+    `join_no_way` and writes nothing. All 21 holes, on one copy: a refused edit leaves the record as it was."""
+
+    HOLES = ("12b.f", "12b.g") + tuple("%db.j" % column for column in range(12, 31))
+
+    def test_each_hole_draws_every_wire_or_is_refused_for_a_wire_with_no_way(self):
+        project = copied("button-light-xiao")
+        refused = []
+        for hole in self.HOLES:
+            code, answer = run_cli(["edit", "--project", str(project), "--part", "LedRed5mm", "--pin", "A", "--hole", hole])
+            if code == 0:
+                self.assertNotIn(NOT_DRAWN, shown(project)["svg"], hole)
+            else:
+                self.assertEqual((code, [one["code"] for one in answer["problems"]]), (1, ["join_no_way"]), hole)
+                refused.append(hole)
+        self.assertIn("12b.j", refused)  # the card's own hole is one that walls in
+        self.assertNotIn(NOT_DRAWN, shown(project)["svg"])
+
+
 class AResistorsLegsGoInTogetherTest(unittest.TestCase):
     """P1503 (#2137): "A resistor's legs go in together, so both ends belong in step 4." (the PO)"""
 

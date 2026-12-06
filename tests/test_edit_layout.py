@@ -213,7 +213,7 @@ class ARefusalTest(unittest.TestCase):
         for pin, wanted in (("K", None), ("C", None), ("Q", "pin_unknown")):
             with self.subTest(pin=pin):
                 code, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--part", "LedRed5mm", "--pin", pin,
-                                          "--hole", "50t.e"])
+                                          "--hole", "20b.f"])  # P1513: a hole where the LED's K keeps every wire a way (50t.e leaves wire 8 none)
                 self.assertEqual([problem["code"] for problem in envelope["problems"]], [wanted] if wanted else [])
                 if wanted:
                     self.assertEqual(envelope["problems"][0]["fix"], "pick one of the part's pins: A, K")
@@ -223,7 +223,7 @@ class ARefusalTest(unittest.TestCase):
         for pin in ("D/C", "DC"):
             with self.subTest(pin=pin):
                 code, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--part", "Epaper2in9BwrMhEtLive", "--pin", pin,
-                                          "--hole", "20b.j"])
+                                          "--hole", "22b.j"])  # P1513: 20b.j leaves the e-paper's GND wire no way
                 self.assertEqual((code, envelope["problems"]), (0, []))
                 scene = envelope["data"]["scene"]
                 self.assertEqual([one["pin"] for part in scene["parts"] if part["id"] == "Epaper2in9BwrMhEtLive" for one in part["pins"]][5:8],
@@ -695,7 +695,7 @@ class TheTurnNowTest(unittest.TestCase):
     PIN_A = ["--part", "TactileButton", "--pin", "A", "--hole", "20t.e"]
 
     def test_a_move_with_no_turn_keeps_the_turn_the_button_has(self):
-        code, envelope = run_cli(["edit", "--project", str(copied()), "--dry-run"] + self.PIN_A)
+        code, envelope = run_cli(["edit", "--project", str(copied()), "--dry-run"] + self.PIN_A[:-1] + ["29t.e"])  # P1513: 20t.e leaves wire 8 no way
         self.assertEqual((code, envelope["status"], envelope["data"]["edit"]["turn"]), (0, "ok", 90))
         self.assertEqual(envelope["next"][0]["argv"][-2:], ["--turn", "90"])
 

@@ -23,7 +23,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import drawing, drawing_match, planned_layout, wiring_steps  # noqa: E402
-from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
+from spark.breadboard.breadboard_kind import BreadboardSurfaceKind, no_way_sentence  # noqa: E402
+from spark.breadboard.breadboard_codes import JOIN_NO_WAY  # noqa: E402
 from spark.breadboard.breadboard_json_scene import BreadboardJsonScene  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
@@ -236,6 +237,37 @@ class TheFindingsTest(unittest.TestCase):
             shown(self.project)
         self.assertIn(raised.exception.code, ("requirements_unusable", "built_from_other_requirements"))
         self.assertTrue(raised.exception.fix)
+
+
+class TheJoinWithNoWayTest(unittest.TestCase):
+    """P1513: a jumper that finds no way around the parts is a problem of its own, with the parts over its row's free holes named."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.project = copied("button-light-xiao")
+        cls.kind = BreadboardSurfaceKind()
+        with in_store():
+            read = cls.kind.read(cls.project, BREADBOARD_REF)
+            cls.fresh = cls.kind.plan(cls.project, read)
+            edits = LayoutEdits({}).with_part("breadboard", "breadboard", PartEdit("LedRed5mm", "A", "12b.j", 0))
+            cls.walled = cls.kind.plan(cls.project, read, edits)
+
+    def test_a_fresh_plan_has_no_join_with_no_way(self):
+        self.assertEqual([found for found in self.kind.findings(self.fresh) if found.code == JOIN_NO_WAY], [])
+
+    def test_the_led_in_12b_j_leaves_a_wire_with_no_way_and_the_problem_names_the_step_and_the_part_over_its_row(self):
+        found = [one for one in self.kind.findings(self.walled) if one.code == JOIN_NO_WAY]
+        self.assertEqual([one.severity for one in found], [outcomes.PROBLEMS] * len(found))
+        self.assertTrue(found)
+        self.assertTrue(any("LedRed5mm" in one.sentence for one in found), [one.sentence for one in found])
+        self.assertTrue(all(" to " in one.subject and "step" in one.sentence for one in found))
+        self.assertEqual(len(found), len({one.subject for one in found}))
+
+    def test_a_wire_with_no_way_and_no_part_over_its_holes_says_so_without_naming_a_part(self):
+        said = no_way_sentence(4, [])
+        self.assertIn("step 4", said)
+        self.assertNotIn("over", said)
+        self.assertIn("LedRed5mm", no_way_sentence(4, ["LedRed5mm"]))
 
 
 class TheRefusedEditsTest(unittest.TestCase):

@@ -82,4 +82,9 @@ CODES[RESISTOR_NOT_EDITABLE] = RESISTOR_NOT_EDITABLE.meaning
 JUMPER_HOLES = Code("jumper_holes", "a jumper edit holds one hole, or more than two: a jumper has two holes",
                     "give two holes, one in each of %(groups)s")
 CODES[JUMPER_HOLES] = JUMPER_HOLES.meaning
+#: A jumper whose path the router finds none for (P1513, `wire_routing.NO_WAY`): the sheet does not draw it, so the plan says so
+#: as a problem, and an edit that makes one is refused (P1617).
+JOIN_NO_WAY = Code("join_no_way", "a jumper finds no way around the parts and is not drawn", "give the jumper's row a free hole that "
+                   "no part's body walls in: move the part that lies over the row, or a pin to another row")
+CODES[JOIN_NO_WAY] = JOIN_NO_WAY.meaning
 # --- end MVP ---
