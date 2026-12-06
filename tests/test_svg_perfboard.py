@@ -166,7 +166,7 @@ class TheBackFaceTest(unittest.TestCase):
     def test_the_view_box_holds_both_faces_and_the_label_row(self):
         left, top, width, height = self.diagram.view_box(self.surface)
         margin = self.diagram.MARGIN_PX
-        self.assertEqual((left, top), (-margin, -(margin + self.diagram.LABEL_ROW_PX)))
+        self.assertEqual((left, top), (-margin, -(margin + self.diagram.TITLE_ROW_PX)))
         self.assertGreaterEqual(left + width, self.left + self.width + margin - 0.001)
         self.assertGreaterEqual(top + height, self.surface.body.height + margin)
 
@@ -198,10 +198,10 @@ class TheFaceBoxTest(unittest.TestCase):
         for name in ("front", "back"):
             self.assertEqual(len(self.box(name)), 4)
 
-    def test_the_front_box_is_the_margin_the_label_row_and_the_body(self):
-        margin, row = self.diagram.MARGIN_PX, self.diagram.LABEL_ROW_PX
+    def test_the_front_box_is_the_margin_the_title_row_and_the_body(self):
+        margin, row = self.diagram.MARGIN_PX, self.diagram.TITLE_ROW_PX
         width, height = self.surface.body
-        self.assertEqual(self.box("front"), [-margin, -(margin + row), round_px(width + 2 * margin), round_px(height + margin + margin + row + PartLabels.LANE_PX)])  # P1537: the lane under the board, 9 px
+        self.assertEqual(self.box("front"), [-margin, -(margin + row), round_px(width + 2 * margin), round_px(height + margin + margin + row + PartLabels.lane_height(self.surface.pitch))])  # P1537: the lane under the board for the labels with no free pad
 
     def test_the_back_box_starts_where_the_front_box_ends_with_the_same_size(self):
         (left, top, width, height), back = self.box("front"), self.box("back")

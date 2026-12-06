@@ -2,7 +2,7 @@
 The perfboard as a picture (P1500, P1359 S2, P1385 S4): `SvgPerfboardDiagram`, the Renderer of a `PerfboardSurface` as two faces
 side by side, each a `g[data-face]` (`BoardFace` places an x on its face): the front face, and the back face turned over like a page, mirrored
 left to right. Each face has its body, one circle for each of its holes (the pads a1 to z36 and the rail holes), the row letters a to z, every
-fifth column number above and below, and a + and a - at each rail's ends, under a label. It draws at the surface's px, 9.6 px per 2.54 mm, as
+fifth column number above and below, and a + and a - at each rail's ends, under a title. It draws at the surface's px, 9.6 px per 2.54 mm, as
 the breadboard does. The front face has the parts on its pads when it is given any, each a `g.part[data-part]` (`SvgPartPicture`, the
 breadboard's; its gradients stand in the root's one `<defs>`, `GradientDefinitions`, P1450 L2), and each pin has a dot with `data-part` and `data-pin`, which the viewer shows from its step. A solder trail is on the back face and is
 drawn dashed and grey through the front face, under the parts, as a `g.trail[data-step]` of one polyline over its pads (P1501), which the viewer takes for
@@ -33,8 +33,8 @@ from spark.perfboard.part_labels import PartLabels
 from spark.perfboard.perfboard_surface import PX_PER_MM
 
 # --- MVP ---
-#: Value: the picture's colours: the `label` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
-COLORS = {"page": "#f4f1ea", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "solder": "#c9c9c9", "tip": "#e6e9ec",
+#: Value: the picture's colours: the `letters` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
+COLORS = {"page": "#f4f1ea", "copper": "#d6b25e", "mark": "#e8e4d4", "letters": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "solder": "#c9c9c9", "tip": "#e6e9ec",
           "part_link": "#f2c94c", "solder_edge": "#8e969e", "solder_body": "#c7cdd3", "solder_highlight": "#f4f6f8", "joint_rim": "#2a3036", "title": "#20262b"}
 #: Value: the outline of a part on a black board: its `color`, its `width_mm` and its `opacity` (the canvas's, PbMvp).
 Outline = collections.namedtuple("Outline", "color width_mm opacity")
@@ -73,15 +73,13 @@ DATA_FACE = "data-face"
 DATA_HOLE = "data-hole"
 #: The attribute that holds a face's own box, `left top width height` in px, on its group (P1524); the viewer sets the picture's `viewBox` to it to show that face alone.
 DATA_BOX = "data-box"
-#: The attribute that names the part a label or its leader belongs to (P1537); never `data-part`, which a viewer picks, shows by its step and drags.
-DATA_LABEL = "data-label"
 FRONT, BACK = "front", "back"
-#: The words above each face.
-LABELS = {FRONT: words.FRONT_FACE, BACK: words.BACK_FACE}
+#: The title above each face.
+FACE_TITLES = {FRONT: words.FRONT_FACE, BACK: words.BACK_FACE}
 #: The colour of each kind of join, by its key in COLORS: a trail is solder, a jumper has its own blue.
 COLOR_KEY_OF_KIND = {"trail": "solder", "jumper": "jumper"}
-#: The size of the labels of the faces: the breadboard palette's caption size, the one of a part's label.
-LABEL_PX = BoardPalette.load().sizes["caption"]
+#: The size of the titles of the faces: the breadboard palette's caption size.
+TITLE_PX = BoardPalette.load().sizes["caption"]
 
 
 @dataclass(frozen=True)
@@ -99,7 +97,7 @@ class BoardFace:
 
 class SvgPerfboardDiagram:
     """Renderer: a PerfboardSurface and its parts as the two faces of the board side by side (`text`), on a canvas that holds each
-    body with MARGIN_PX round it, the letters and the numbers, and a row for the labels (`view_box`)."""
+    body with MARGIN_PX round it, the letters and the numbers, a row for the titles and a lane for the labels of the parts that have no free pad (`view_box`)."""
 
     MARGIN_PX = 14
     HOLE_PX, RING_PX, CORNER_PX, PIN_PX = 2.4, 1.8, 7.5, 2.5
@@ -115,13 +113,13 @@ class SvgPerfboardDiagram:
     WIRE_PITCHES, WIRE_OPACITY = 0.12, 0.9
     #: A link inside a part on the back face (P1540), in pitches: the width of its round dots, and the distance from one dot to the next.
     LINK_WIDTH_PITCHES, LINK_GAP_PITCHES = 0.25, 0.4
-    #: A part's label (P1537): the width of its leader and of the halo round its letters, in px.
-    LEADER_PX, LABEL_HALO_PX = 0.6, 2
+    #: A part's label (P1537, the canvas's dark pill): the width of its leader in px, the pill's fill and the colour of its words, and the corner of the pill, in shares of its height.
+    LEADER_PX, PILL_FILL, PILL_INK, PILL_CORNER = 0.6, "#15181D", "#FFFFFF", 0.35
     FONT_PX, FONT = 6, "Helvetica,Arial,sans-serif"
     #: The outline of a body and of a pin's dot, and the opacity of a trail or a jumper seen on the back face, in px.
     BODY_EDGE_PX, PIN_EDGE_PX, SOLID_OPACITY = 1, 0.6, 1
-    #: The gap between a label and the margin above the body, in px.
-    LABEL_GAP_PX = 3
+    #: The gap between a face's title and the margin above the body, in px.
+    TITLE_GAP_PX = 3
     #: Where the marks stand, in shares of the margin: the row letters (from the body), the column numbers above the first row and below the last.
     LETTERS_SHARE, NUMBERS_ABOVE_SHARE, NUMBERS_BELOW_SHARE = 0.5, 0.25, 0.5
     #: How far a letter's baseline lies below its middle, in shares of the font size.
@@ -129,8 +127,8 @@ class SvgPerfboardDiagram:
     #: A jumper of the back face: its width in pitches (the canvas's 0.3), the length of its silver tip (the bared end, as wide as the wire), and the share of its length that its
     #: arc bulges at the peak, tried from the first and smaller when the bulge would leave the face.
     JUMPER_WIDTH_PITCHES, TIP_LENGTH_PITCHES, ARC_SHARES = 0.3, 0.4, (0.2, 0.1, 0.05, 0.025, 0)
-    #: The row above the faces that holds their labels, in px.
-    LABEL_ROW_PX = 10
+    #: The row above the faces that holds their titles, in px.
+    TITLE_ROW_PX = 10
     #: The column numbers drawn: 1 and every fifth.
     NUMBERS_EVERY = 5
 
@@ -139,11 +137,11 @@ class SvgPerfboardDiagram:
         return LOOKS[look_name(surface.board_colour)[0]]
 
     def face_box(self, surface, face):
-        """(left, top, width, height) of one face's box, in px (P1524): its body with MARGIN_PX round it and the row of the labels above, the part of the canvas
+        """(left, top, width, height) of one face's box, in px (P1524): its body with MARGIN_PX round it and the row of the titles above, the part of the canvas
         that a viewer shows to show this face alone. The front's starts at -MARGIN_PX, and the back's where the front's ends."""
         width, height = surface.body
-        top = self.MARGIN_PX + self.LABEL_ROW_PX
-        return (round_px(face.left - self.MARGIN_PX), -top, round_px(width + 2 * self.MARGIN_PX), round_px(height + self.MARGIN_PX + top + PartLabels.LANE_PX))
+        top = self.MARGIN_PX + self.TITLE_ROW_PX
+        return (round_px(face.left - self.MARGIN_PX), -top, round_px(width + 2 * self.MARGIN_PX), round_px(height + self.MARGIN_PX + top + PartLabels.lane_height(surface.pitch)))
 
     def view_box(self, surface):
         """(left, top, width, height) of the canvas, in px: the front face's box with twice its width, so the two faces lie side by side."""
@@ -191,23 +189,24 @@ class SvgPerfboardDiagram:
         return ElementTree.tostring(root, encoding="unicode")
 
     def _labels(self, group, labels):
-        """Each part's label on the front face (P1537): its words as a `text.label[data-label]` in the caption's weight and colours, with a halo of the page's colour so that
-        it reads over the board, and a hairline `line.leader` to its part when it stands in the lane."""
+        """Each part's label on the front face (P1537): a dark pill (`rect.label`) with its words in white (`text.label`), and a hairline `line.leader` to its part when it stands in the
+        lane. Each carries `data-part` and no `g` does, so the viewer shows it with its part, at the part's step, and the picker (which takes `g[data-part]`) never picks it."""
         for part_id, label in labels.items():
-            caption = label.caption
+            pill, text = label.pill, label.label
             if label.leader:
                 (x1, y1), (x2, y2) = label.leader
-                svg_element(group, "line", x1=x1, y1=y1, x2=x2, y2=y2, stroke=COLORS["label"], **{"class": "leader", "stroke-width": self.LEADER_PX, DATA_LABEL: part_id})
-            svg_element(group, "text", caption.words, x=caption.x, y=caption.y, fill=COLORS["title" if caption.named else "label"], stroke=COLORS["page"],
-                        **{"class": "label", DATA_LABEL: part_id, "font-size": caption.size, "font-weight": PartCaption.WEIGHT, "stroke-width": self.LABEL_HALO_PX,
-                           "paint-order": "stroke"})
+                svg_element(group, "line", x1=x1, y1=y1, x2=x2, y2=y2, stroke=COLORS["letters"], **{"class": "leader", "stroke-width": self.LEADER_PX, DATA_PART: part_id})
+            svg_element(group, "rect", x=pill.left, y=pill.top, width=pill.right - pill.left, height=pill.bottom - pill.top, rx=self.PILL_CORNER * (pill.bottom - pill.top),
+                        fill=self.PILL_FILL, **{"class": "label", DATA_PART: part_id})
+            svg_element(group, "text", text.words, x=text.x, y=text.y, fill=self.PILL_INK if label.named else COLORS["mark"],
+                        **{"class": "label", DATA_PART: part_id, "font-size": text.size, "font-weight": PartCaption.WEIGHT})
 
     def _face(self, root, surface, face, look):
-        """The group of one face, with its box, its name for a screen reader, its label, its body, its holes and its marks, each at `face.x`, in `look`. The caller adds the rest."""
+        """The group of one face, with its box, its name for a screen reader, its title, its body, its holes and its marks, each at `face.x`, in `look`. The caller adds the rest."""
         group = svg_element(root, "g", **{DATA_FACE: face.name, DATA_BOX: " ".join(str(number) for number in self.face_box(surface, face)),
-                                          "role": "group", "aria-label": LABELS[face.name]})
-        svg_element(group, "text", LABELS[face.name], x=face.x(face.width / 2), y=-(self.MARGIN_PX + self.LABEL_GAP_PX), fill=COLORS["label"],
-                    **{"font-size": LABEL_PX, "text-anchor": "middle"})
+                                          "role": "group", "aria-label": FACE_TITLES[face.name]})
+        svg_element(group, "text", FACE_TITLES[face.name], x=face.x(face.width / 2), y=-(self.MARGIN_PX + self.TITLE_GAP_PX), fill=COLORS["letters"],
+                    **{"font-size": TITLE_PX, "text-anchor": "middle"})
         svg_element(group, "rect", x=face.left, y=0, width=face.width, height=surface.body.height, rx=self.CORNER_PX,
                  fill=look.board, stroke=look.edge, **{"stroke-width": self.BODY_EDGE_PX, "data-board": "body"})
         holes = svg_element(group, "g", fill=look.hole, stroke=COLORS["copper"], **{"stroke-width": self.RING_PX})
@@ -301,7 +300,7 @@ class SvgPerfboardDiagram:
 
     def _inside(self, start, control, end, face, surface):
         """Whether the curve from `start` to `end` bent to `control` stays on the body, its stroke too (half the wire's width in from the
-        body's edge), so it never reaches the margin, the numbers or the label: each axis's ends and its one turning point."""
+        body's edge), so it never reaches the margin, the numbers or the title: each axis's ends and its one turning point."""
         half = self.JUMPER_WIDTH_PITCHES * surface.pitch / 2
         low = (face.left + half, half)
         high = (face.left + face.width - half, surface.body.height - half)
@@ -321,7 +320,7 @@ class SvgPerfboardDiagram:
 
     def _marks(self, group, surface, face):
         """The row letters at the left (the right on the back face), the column numbers above the first row and below the last, and each rail's sign at both ends (the rail's first and last hole)."""
-        marks = svg_element(group, "g", fill=COLORS["label"], **{"font-size": self.FONT_PX, "text-anchor": "middle"})
+        marks = svg_element(group, "g", fill=COLORS["letters"], **{"font-size": self.FONT_PX, "text-anchor": "middle"})
         pads = [hole for hole in surface.holes if hole.column]
         for hole in (hole for hole in pads if hole.column == 1):
             svg_element(marks, "text", hole.group[0], x=face.x(-self.MARGIN_PX * self.LETTERS_SHARE), y=hole.y + self.FONT_PX * self.BASELINE_SHARE)

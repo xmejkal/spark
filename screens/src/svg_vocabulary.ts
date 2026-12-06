@@ -16,7 +16,7 @@ export const ELEMENTS: readonly string[] = [
 
 // By lowercase name. `href` and `xlink:href` have their own rule (see isSafeHref): only an embedded picture or a link inside the picture.
 export const ATTRIBUTES: readonly string[] = [
-  "aria-label", "class", "cx", "cy", "d", "data-board", "data-box", "data-ends", "data-face", "data-hole", "data-label", "data-pad", "data-part", "data-pin", "data-step",
+  "aria-label", "class", "cx", "cy", "d", "data-board", "data-box", "data-ends", "data-face", "data-hole", "data-pad", "data-part", "data-pin", "data-step",
   "dominant-baseline", "fill", "fill-opacity", "font-family", "font-size", "font-weight", "height", "id", "offset", "opacity",
   "paint-order", "points", "preserveaspectratio", "r", "role", "rx", "ry", "stop-color", "stop-opacity", "stroke", "stroke-dasharray",
   "stroke-linecap", "stroke-linejoin", "stroke-opacity", "stroke-width", "text-anchor", "transform", "viewbox", "width", "x", "x1",

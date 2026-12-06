@@ -10,9 +10,9 @@ import collections
 from pathlib import Path
 
 from spark.breadboard import drawing, drawing_match, part_pictures, planned_layout
-from spark.breadboard.board_marks import BoardPalette
 from spark.breadboard.label_measure import PxLabelMeasure
 from spark.breadboard.part_captions import PartCaption
+from spark.breadboard.spacing import BodyBox
 from spark.breadboard.pixels import round_px
 from spark.core.codes import BAD_ARGUMENT
 from spark.core.errors import SparkError
@@ -62,7 +62,7 @@ class PerfboardSurfaceKind(SurfaceKind):
         self.maker, self.spacing = maker or PerfboardSurfaceMaker(), spacing
         self.planner = planner or PerfboardPlanner()
         self.picture = picture or SvgPerfboardDiagram()
-        self.labels = PartLabels(PxLabelMeasure(BoardPalette.load().sizes["caption"]))
+        self.labels = PartLabels(PxLabelMeasure)
         self.json_scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)], spotlight=True)
 
     @classmethod
@@ -131,11 +131,23 @@ class PerfboardSurfaceKind(SurfaceKind):
             for part, _, picture in parts:
                 next(one for one in data["parts"] if one["id"] == part.id)["picture"] = part_pictures.picture_key(picture)
             joins = plan.layout.joins if plan.layout else ()
-            labels = self.labels.place(read.board, [(part, geometry_px) for part, geometry_px, _ in parts], joins)
+            labels = self._labels(plan)
             for part_id, label in labels.items():  # P1537: the label's words and place are the scene's, so the App draws no sentence of its own
                 next(one for one in data["parts"] if one["id"] == part_id)["label"] = label_data(label)
             data["view_box"], data["svg"] = list(self.picture.view_box(read.board)), self.picture.text(read.board, parts, joins, links, labels)
         return data
+
+    def _labels(self, plan):
+        """{part id: PartLabel} of the plan's parts, on the front face among its trails and jumpers; {} when the plan stopped."""
+        if not plan.layout:
+            return {}
+        return self.labels.place(plan.read.board, [(part, plan.geometry.part(part.type)) for part in plan.layout.parts], plan.layout.joins)
+
+    def obstacles(self, plan):
+        """The true bodies of the parts and the pills of their labels, as Boxes in the picture's units: what a preview's tag keeps clear of."""
+        if not plan.layout:
+            return []
+        return [BodyBox.of(part, plan.geometry.part(part.type)) for part in plan.layout.parts] + [label.pill for label in self._labels(plan).values()]
 
     def join_ways(self, plan):
         """{step: the points of that join's holes} on the back face, where a trail is soldered and dragged (P1636) and the picture draws it

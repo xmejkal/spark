@@ -107,6 +107,11 @@ class SurfaceKind:
         names it once and the App takes no pitch from the holes."""
         return None
 
+    def obstacles(self, plan):
+        """The Boxes, in the picture's units, that a preview's tags keep clear of: the true bodies of the plan's parts and their labels or captions (P1591); none here, a kind
+        that draws a preview gives them, so tags, labels and captions share one source."""
+        return []
+
     def assumptions(self, plan):
         """None: nothing the answer rests on unchecked."""
         return None

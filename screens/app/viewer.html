@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-l+XVKkU5IRHRs1IldZccN19h3euLtKd7EtC7q0bToq0='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YtrTKXTiNuYrbSam26V52XhbP8UEOCkRU25uLIAy5IA='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -277,7 +277,7 @@ function previewOf(answer) {
     throw new SceneError("The preview does not say whether the move is kept.");
   if (found.pitch !== undefined && !(isNum(found.pitch) && found.pitch > 0))
     throw new SceneError("The preview's pitch is not a number above 0.");
-  if (!(isNum(found.tag_size) && found.tag_size > 0))
+  if (found.tag_size !== undefined && !(isNum(found.tag_size) && found.tag_size > 0))
     throw new SceneError("The preview's tag size is not a number above 0.");
   if (!Array.isArray(found.parts) || !found.parts.every(okPartMark))
     throw new SceneError("The preview's parts do not fit.");
@@ -1396,7 +1396,6 @@ var ATTRIBUTES = [
   "data-ends",
   "data-face",
   "data-hole",
-  "data-label",
   "data-pad",
   "data-part",
   "data-pin",
@@ -1585,13 +1584,15 @@ var WIRE_LIGHT = { pitches: 0.12, opacity: "0.9" };
 var BEAD_PITCHES = 0.33;
 var BEAD_FILL = "url(#solder)";
 var TRAIL_OLD_OPACITY = "0.5";
+var DEFAULT_TAG_SIZE = 9;
+var tagSize = (preview) => preview.tag_size ?? DEFAULT_TAG_SIZE;
 var num = (n) => String(Math.round(n * 10) / 10);
 var boxAttrs = (b) => ({ x: num(b[0]), y: num(b[1]), width: num(b[2]), height: num(b[3]), rx: "2" });
 var pathOf = (way) => way.map(([x, y], i) => `${i === 0 ? "M" : "L"}${num(x)} ${num(y)}`).join(" ");
-var tag = (text, at, own, size) => ({
+var tag = (text, at, size) => ({
   name: "text",
   text,
-  attrs: { x: num((at ?? own)[0]), y: num((at ?? own)[1]), "font-size": String(size), "font-weight": "700", fill: INK, stroke: "#FFFFFF", "stroke-width": "3", "paint-order": "stroke", "text-anchor": "start" }
+  attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "700", fill: INK, stroke: "#FFFFFF", "stroke-width": "3", "paint-order": "stroke", "text-anchor": "start" }
 });
 var line = (way, attrs) => ({
   name: "path",
@@ -1609,14 +1610,10 @@ function partMarks(part, size, measured) {
   }
   if (after) {
     out.push({ name: "rect", attrs: { ...boxAttrs(after), class: "new-place", fill: NEW, "fill-opacity": TINT, stroke: NEW, "stroke-width": "1.5" } });
-    out.push(tag(part.tag, part.tag_at, [after[0], after[1] - 3], size));
+    if (part.tag_at)
+      out.push(tag(part.tag, part.tag_at, size));
   }
   return out;
-}
-function middle(way) {
-  const i = Math.floor(way.length / 2);
-  const [a, b] = way.length === 1 ? [way[0], way[0]] : [way[i - 1], way[i]];
-  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 }
 function joinMarks(join, size, pitch) {
   const trail = join.kind !== undefined && join.kind !== "jumper" && pitch !== undefined;
@@ -1640,13 +1637,13 @@ function joinMarks(join, size, pitch) {
       out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
       out.push(line(join.way_after, { class: "new-way", stroke: JUMPER, "stroke-width": String(JUMPER_WIDTH) }));
     }
-    const [x, y] = middle(join.way_after);
-    out.push(tag(join.tag, join.tag_at, [x + 4, y - 4], size));
+    if (join.tag_at)
+      out.push(tag(join.tag, join.tag_at, size));
   }
   return out;
 }
 function marksOf(preview, measured = new Map) {
-  return [...preview.parts.flatMap((part) => partMarks(part, preview.tag_size, measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, preview.tag_size, preview.pitch))];
+  return [...preview.parts.flatMap((part) => partMarks(part, tagSize(preview), measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, tagSize(preview), preview.pitch))];
 }
 function asNode(mark) {
   return {

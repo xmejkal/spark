@@ -14,16 +14,18 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard.part_captions import Caption  # noqa: E402
+from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
+from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from spark.layout import layout_codes as words  # noqa: E402
-from spark.layout.label_placer import Box  # noqa: E402
+from spark.layout.label_placer import Box, Label, polyline_boxes  # noqa: E402
 from spark.layout.edit_layout import EditLayout, also_moved  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardSurfaceKind  # noqa: E402
-from spark.layout.move_preview import MovePreview, PreviewTags, box_of, followers, lifted, pitch_of  # noqa: E402
+from spark.layout.move_preview import MovePreview, PreviewTags, SurfaceFacts, box_of, followers, lifted, pitch_of  # noqa: E402
 from test_edit_layout import MOVE, copied, run_cli  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
 
+BREADBOARD_REF = SurfaceRef("breadboard", "breadboard", None)
 PART_SVG = ('<svg><g transform="translate(1 2)" class="part" data-part="A"><title>A</title><g data-pin="K" data-step="3"><circle r="1"/></g>'
             '<g/></g><g class="pad-labels" data-part="A"><text>x</text></g><g class="part" data-part="B"><rect/></g></svg>')
 
@@ -417,34 +419,49 @@ class TheStoryTest(unittest.TestCase):
 
 
 class TheTagTest(unittest.TestCase):
-    """P1591 (the tags half): each word tag of the preview has a place of its own, `tag_at`, that meets no part box and no other tag, and lies in the view;
-    the font size is Python's, once, as `tag_size`."""
+    """P1591 (the tags half): each word tag of the preview has a place of its own, `tag_at`, that meets no obstacle (the true bodies and the labels or captions of the
+    surface's parts, `SurfaceKind.obstacles`) and no other tag, and lies in the view; the font size is Python's, once, as `tag_size`."""
 
     @staticmethod
     def boxes(preview):
-        """The BodyBox of each tag of `preview`, with its size and its words' width as MovePreview measures them."""
-        size = preview["tag_size"]
-        return [Caption(one["tag"], True, one["tag_at"][0], one["tag_at"][1], size, PreviewTags.width(one["tag"])).box()
+        """The Box of each tag of `preview`, with its size and its words' width as PreviewTags measures them."""
+        return [Label(one["tag"], one["tag_at"][0], one["tag_at"][1], preview["tag_size"], PreviewTags.width(one["tag"])).box()
                 for one in preview["parts"] + preview["joins"] if "tag_at" in one]
 
-    def check(self, preview, scene_after):
+    def check(self, preview, view, obstacles):
         boxes = self.boxes(preview)
         self.assertEqual(len(boxes), len(preview["parts"]) + len([one for one in preview["joins"] if one["way_after"]]))
         for index, box in enumerate(boxes):
-            for other in boxes[:index]:
+            for other in boxes[:index] + list(obstacles):
                 self.assertFalse(box.meets(other, 0), (box, other))
-            for part in scene_after["parts"]:
-                x, y, width, height = box_of(scene_after, [pin["hole"] for pin in part["pins"]])
-                self.assertFalse(box.meets(Box(x, y, x + width, y + height), 0), (part["id"], box))
-            left, top, width, height = scene_after["view_box"]
-            self.assertTrue(left <= box.left and top <= box.top and box.right <= left + width and box.bottom <= top + height, (box, scene_after["view_box"]))
+            left, top, width, height = view
+            self.assertTrue(left <= box.left and top <= box.top and box.right <= left + width and box.bottom <= top + height, (box, view))
 
-    def test_the_golden_move_has_no_two_tags_that_meet_and_none_over_a_part(self):
+    def test_the_golden_breadboard_move_has_no_tag_over_a_body_a_caption_or_another_tag(self):
         project = copied()
-        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg"] + MOVE)
+        _, envelope = run_cli(["edit", "--project", str(project), "--svg", "--part", "TactileButton", "--pin", "1.l", "--hole", "16t.e"])
         preview = envelope["data"]["preview"]
         self.assertEqual(preview["tag_size"], PreviewTags.SIZE)
-        self.check(preview, envelope["data"]["scene"])
+        kind = BreadboardSurfaceKind()
+        plan = kind.plan(project, kind.read(project, BREADBOARD_REF))
+        obstacles = kind.obstacles(plan)
+        self.assertEqual(len(obstacles), 2 * len(plan.layout.parts))  # a body and a caption for each part
+        self.check(preview, envelope["data"]["scene"]["view_box"], obstacles)
+
+    def test_the_perfboard_led_move_has_no_tag_over_a_part_label(self):
+        project = project_with_a_perfboard()
+        _, envelope = run_cli(["edit", "--project", str(project), "--surface", "perfboard", "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "h20"])
+        after = envelope["data"]["scene"]
+        obstacles = [Box(x, y, x + width, y + height) for x, y, width, height in (one["label"]["box"] for one in after["parts"])]
+        obstacles += [Box(x, y, x + width, y + height) for x, y, width, height in (box_of(after, [pin["hole"] for pin in one["pins"]]) for one in after["parts"])]
+        self.assertEqual(len(obstacles), 2 * len(after["parts"]))
+        self.check(envelope["data"]["preview"], after["view_box"], obstacles)
+
+    def test_the_kind_s_obstacles_hold_the_bodies_and_the_labels(self):
+        project = project_with_a_perfboard()
+        kind = PerfboardSurfaceKind()
+        plan = kind.plan(project, kind.read(project, SurfaceRef("perfboard", "perfboard", "dfrobot-fit0193")))
+        self.assertEqual(len(kind.obstacles(plan)), 2 * len(plan.layout.parts))
 
     def test_a_tag_that_would_cover_another_goes_somewhere_else(self):
         before = scene({"h1": [10, 10], "g1": [50, 10]}, [part("A", "h1"), part("B", "g1")])
@@ -452,7 +469,17 @@ class TheTagTest(unittest.TestCase):
         changed = {"parts": [{"id": "A", "before": ["h1"], "after": ["h2"]}, {"id": "B", "before": ["g1"], "after": ["g2"]}], "joins": []}
         out = MovePreview(EDIT, False).of(dict(before, svg="<svg/>"), after, changed, ({}, {}))
         self.assertNotEqual(out["parts"][0]["tag_at"], out["parts"][1]["tag_at"])
-        self.check(out, after)
+        self.check(out, after["view_box"], [])
+
+    def test_a_tag_keeps_clear_of_the_obstacles_it_is_given_and_a_join_s_tag_of_its_own_way(self):
+        before = dict(scene({"h1": [10, 10]}, [part("A", "h1")]), svg="<svg/>")
+        after = dict(scene({"h2": [100, 50]}, [part("A", "h2")], joins=[{"step": 5, "ends": ["x", "y"], "holes": ["h2"]}], svg="<svg/>"), view_box=[0, 0, 300, 200])
+        changed = {"parts": [{"id": "A", "before": ["h1"], "after": ["h2"]}], "joins": [{"step": 5, "ends": ["x", "y"], "before": ["a"], "after": ["h2"], "moved": "holes"}]}
+        wall = Box(90, 30, 140, 70)  # on the part's own box, and on the first place of its tag
+        way = [[100, 50], [200, 50]]
+        out = MovePreview(EDIT, False).of(before, after, changed, ({}, {5: way}), SurfaceFacts(10, [wall]))
+        self.check(out, after["view_box"], [wall] + polyline_boxes(way, 5, 5))
+        self.assertTrue(out["joins"][0]["tag_at"][1] != 46 or out["joins"][0]["tag_at"][0] != 104)  # not where the App had it: that is on its own way
 
 
 if __name__ == "__main__":

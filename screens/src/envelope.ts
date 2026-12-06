@@ -66,7 +66,7 @@ export interface Preview {
   words: string;
   written: boolean; // the move is kept (a write), not only shown (a dry run)
   pitch?: number; // the surface's own gap between two holes, in the picture's units: the width of a trail's mark is a share of it
-  tag_size: number; // the font size of every tag, in the picture's units: Python's, written once
+  tag_size?: number; // the font size of every tag, in the picture's units: Python's, written once; a preview written before it has none (the App then uses its default)
   parts: PartMark[];
   joins: JoinMark[];
 }
@@ -89,7 +89,7 @@ export function previewOf(answer: unknown): Preview | null {
   if (!isObj(found) || !isStr(found.words)) throw new SceneError("The preview's words are not text.");
   if (typeof found.written !== "boolean") throw new SceneError("The preview does not say whether the move is kept.");
   if (found.pitch !== undefined && !(isNum(found.pitch) && found.pitch > 0)) throw new SceneError("The preview's pitch is not a number above 0.");
-  if (!(isNum(found.tag_size) && found.tag_size > 0)) throw new SceneError("The preview's tag size is not a number above 0.");
+  if (found.tag_size !== undefined && !(isNum(found.tag_size) && found.tag_size > 0)) throw new SceneError("The preview's tag size is not a number above 0.");
   if (!Array.isArray(found.parts) || !found.parts.every(okPartMark)) throw new SceneError("The preview's parts do not fit.");
   if (!Array.isArray(found.joins) || !found.joins.every(okJoinMark)) throw new SceneError("The preview's joins do not fit.");
   return found as unknown as Preview;

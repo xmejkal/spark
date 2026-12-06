@@ -21,7 +21,7 @@ import re
 from xml.sax.saxutils import escape
 
 from spark.layout import layout_codes as words
-from spark.layout.label_placer import Box, Label, LabelPlacer
+from spark.layout.label_placer import Box, Label, LabelPlacer, polyline_boxes
 
 #: The attributes a ghost loses (they name a part, a pin or a step of the picture, which a mark is not) and the title of a part.
 LOST_ATTRIBUTES = re.compile(r' data-(?:part|pin|step)="[^"]*"')
@@ -92,14 +92,19 @@ def way_of(points):
     return [list(point) for point in points] if points else None
 
 
-class PreviewTags:
-    """Service (P1591, the tags half): the place of each word tag of a preview (`place`). A part's tag tries above its box's left edge, where the App had it, then below, right
-    and left, out a step at a time; a join's tag tries up and right of the middle of its way, then the corners of its other points, out a step at a time. Each takes the first
-    place that is in the view and meets no part, no way and no tag placed before it (`LabelPlacer`, the layout's one), the parts' tags first."""
+#: Value: what a preview takes from the surface kind besides the two scenes: its `pitch` (`SurfaceKind.pitch`, or None) and its `obstacles` (`SurfaceKind.obstacles`).
+SurfaceFacts = collections.namedtuple("SurfaceFacts", "pitch obstacles", defaults=(None, ()))
 
-    #: The size of a tag's letters in px, how wide a character of them is (bold, times the size) with the room its halo takes, the space a tag keeps from anything else, the room
-    #: round a part's holes box that its own drawing takes, how many steps a tag may move out from its mark, and its distance from the mark in px, above a part and beside a way.
-    SIZE, CHARACTER, ROOM, CLEAR, PART_PAD, FARTHEST, ABOVE, BESIDE = 9, 0.62, 3, 1.5, 4, 6, 3, 4
+
+class PreviewTags:
+    """Service (P1591, the tags half): the place of each word tag of a preview (`place`). A part's tag tries above its box's left edge, then below, right and left, out a step
+    at a time; a join's tag tries up and right of the middle of its way, then the corners of the other points of the way, out a step at a time. Each takes the first place that
+    is in the view and meets no obstacle (the true bodies and the labels of the surface's parts, `SurfaceKind.obstacles`), no way and no tag placed before it
+    (`LabelPlacer`, the layout's one), the parts' tags first."""
+
+    #: The size of a tag's letters in px, how wide a character of them is (bold, times the size) with the room its halo takes, the space a tag keeps from anything else,
+    #: how many steps a tag may move out from its mark, and its distance from the mark in px, above a part and beside a way.
+    SIZE, CHARACTER, ROOM, CLEAR, FARTHEST, ABOVE, BESIDE = 9, 0.62, 3, 1.5, 6, 3, 4
 
     def __init__(self, pitch):
         """`pitch` is the surface's own gap between two holes, or None: a step is then a tag's size."""
@@ -111,34 +116,28 @@ class PreviewTags:
         """The width of a tag's words in px."""
         return cls.CHARACTER * cls.SIZE * len(words) + cls.ROOM
 
-    def place(self, parts, joins, after, ways):
-        """Give each of `parts` and each of `joins` that has a way its `tag_at`, among the boxes of the parts of the scene `after`, the points of `ways` ({step: points}) and the
-        tags before it, inside the `view_box` of `after` (anywhere when it has none)."""
+    def place(self, parts, joins, after, ways, obstacles=()):
+        """Give each of `parts` and each of `joins` that has a way its `tag_at`, among `obstacles` (Boxes), the points of `ways` ({step: points}) and the tags before it, inside the
+        `view_box` of the scene `after` (anywhere when it has none)."""
         reach = (self.pitch or 2 * self.BESIDE) / 2
-        taken = [self._grown(box_of(after, [pin["hole"] for pin in part["pins"]])) for part in after["parts"] or ()] + [self._grown(one["after_box"]) for one in parts]
-        taken += [Box(x - reach, y - reach, x + reach, y + reach) for way in ways.values() for x, y in self._sampled(way)]
-        placer, view = LabelPlacer([box for box in taken if box], self.CLEAR), after.get("view_box")
+        taken = list(obstacles) + [box for way in ways.values() for box in polyline_boxes(way, reach, self.step)]
+        view = after.get("view_box")
+        placer = LabelPlacer(taken, self.CLEAR, Box(view[0], view[1], view[0] + view[2], view[1] + view[3]) if view else None)
         for one in parts:
             if one["after_box"]:
-                one["tag_at"] = self._placed(placer, self._around(one["after_box"], one["tag"]), view)
+                one["tag_at"] = self._placed(placer, self._around(one["after_box"], one["tag"]))
         for one in joins:
             if one["way_after"]:
-                one["tag_at"] = self._placed(placer, self._along(one["way_after"], one["tag"]), view)
+                one["tag_at"] = self._placed(placer, self._along(one["way_after"], one["tag"]))
 
-    def _grown(self, box):
-        """`[x, y, w, h]` as a Box, wider on every side by what a part's own drawing takes (PART_PAD); None for None."""
-        return Box(box[0] - self.PART_PAD, box[1] - self.PART_PAD, box[0] + box[2] + self.PART_PAD, box[1] + box[3] + self.PART_PAD) if box else None
-
-    def _sampled(self, way):
-        """The points of `way` and one every step between them, as (x, y)."""
-        points = []
-        for (x1, y1), (x2, y2) in zip(way, way[1:]) if len(way) > 1 else [(way[0], way[0])] if way else ():
-            count = max(1, int(max(abs(x2 - x1), abs(y2 - y1)) // self.step))
-            points += [(x1 + (x2 - x1) * k / count, y1 + (y2 - y1) * k / count) for k in range(count + 1)]
-        return points
+    @staticmethod
+    def _placed(placer, tries):
+        """The `[x, y]` of the first of `tries` that is clear and in the view, else the first try; that tag is taken."""
+        found = placer.place(tries, tries[0])
+        return [round(found.x, 1), round(found.y, 1)]
 
     def _label(self, words, x, y):
-        return Label(words, True, x, y, self.SIZE, self.width(words))
+        return Label(words, x, y, self.SIZE, self.width(words))
 
     def _around(self, box, words):
         x, y, width, height = box
@@ -150,21 +149,10 @@ class PreviewTags:
     def _along(self, way, words):
         middle = way[max(len(way) // 2 - 1, 0):len(way) // 2 + 1]
         centre = ((middle[0][0] + middle[-1][0]) / 2, (middle[0][1] + middle[-1][1]) / 2)
-        anchors = [centre] + sorted(self._sampled(way), key=lambda at: abs(at[0] - centre[0]) + abs(at[1] - centre[1]))
+        anchors = [centre] + sorted(map(tuple, way), key=lambda at: abs(at[0] - centre[0]) + abs(at[1] - centre[1]))
         text, ascent = self.width(words), Label.ASCENT * self.SIZE
         return [self._label(words, ax + (away if right else -away - text), ay + (-away if above else away + ascent))
                 for away in (self.BESIDE + k * self.step for k in range(self.FARTHEST + 1)) for ax, ay in anchors for right, above in ((1, 1), (1, 0), (0, 1), (0, 0))]
-
-    @staticmethod
-    def _in(box, view):
-        left, top, width, height = view
-        return box.left >= left and box.top >= top and box.right <= left + width and box.bottom <= top + height
-
-    def _placed(self, placer, tries, view):
-        """The `[x, y]` of the first of `tries` that is clear and in `view`, else the first try; that tag is taken."""
-        inside = [one for one in tries if view is None or self._in(one.box(), view)]
-        found = placer.place(inside or tries, tries[0])
-        return [round(found.x, 1), round(found.y, 1)]
 
 
 class MovePreview:
@@ -174,16 +162,17 @@ class MovePreview:
     def __init__(self, edit, written, join_noun="jumper"):
         self.edit, self.written, self.join_noun = edit, written, join_noun
 
-    def of(self, before, after, changed, ways, pitch=None):
+    def of(self, before, after, changed, ways, facts=SurfaceFacts()):
         """The preview, or None when `before` or `after` has no picture. `ways` is the two sides' {step: points} and `pitch` the surface's
-        own gap between two holes (`SurfaceKind.pitch`): the key is left out when it is not given."""
+        own gap between two holes (`SurfaceKind.pitch`) and its `obstacles`, the Boxes that a tag keeps clear of (`SurfaceKind.obstacles`): both in `facts`, a SurfaceFacts; the pitch's key is
+        left out when it is not given."""
         if not before.get("svg") or not after.get("svg"):
             return None
         parts = [self._part(row, before, after) for row in changed["parts"]]
         joins = self._joins(changed["joins"], before, after, ways)
         nothing = not (parts or joins)  # a kept edit that moved nothing says so (P1597)
-        PreviewTags(pitch).place(parts, joins, after, ways[1])
-        return {"words": "%s %s" % (self._strip(nothing), self._sentence(parts, joins, changed)), "written": self.written, **({"pitch": pitch} if pitch else {}),
+        PreviewTags(facts.pitch).place(parts, joins, after, ways[1], facts.obstacles)
+        return {"words": "%s %s" % (self._strip(nothing), self._sentence(parts, joins, changed)), "written": self.written, **({"pitch": facts.pitch} if facts.pitch else {}),
                 "tag_size": PreviewTags.SIZE, "parts": parts, "joins": joins}
 
     def _strip(self, nothing):

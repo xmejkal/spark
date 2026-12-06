@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { previewOf, type Box, type Preview } from "../src/envelope";
 import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine } from "../src/player";
-import { asNode, CASING_WIDTH, JUMPER, JUMPER_WIDTH, marksOf, NEW, OLD, OLD_WAY_WIDTH, type Mark } from "../src/preview_marks";
+import { asNode, CASING_WIDTH, DEFAULT_TAG_SIZE, JUMPER, JUMPER_WIDTH, marksOf, NEW, OLD, OLD_WAY_WIDTH, type Mark } from "../src/preview_marks";
 import { showPreview } from "../src/screen";
 import { sceneOf, SceneError } from "../src/scene";
 import { unsafeIn } from "../src/viewer";
@@ -101,30 +101,36 @@ describe("the marks' data", () => {
     expect([old[0].children![0].attrs.x, old[0].children![0].attrs.height]).toEqual(["10", "40"]);
     expect([fresh[0].attrs.x, fresh[0].attrs.y]).toEqual(["100", "200"]);
     expect(fresh[1].attrs.x).toBe(String(preview.parts[1].after_box![0])); // not measured: Python's box
-    expect(all2.find((m) => m.text === "moved")!.attrs.y).toBe("197"); // the tag follows the measured box
+    const tag = all2.find((m) => m.text === "moved")!;
+    expect([tag.attrs.x, tag.attrs.y]).toEqual(preview.parts[0].tag_at!.map(String)); // the tag is where Python put it, whatever the measured box
   });
   test("every tag is Python's word, put by its mark, and the strip's words are not a mark", () => {
     const words = all.filter((m) => m.name === "text").map((m) => m.text);
     expect(words).toEqual(["moved", "moved to fit", "moved to fit", "rewired", "rewired", "rewired", "rewired"]);
     expect(words).not.toContain(preview.words);
   });
-  test("a tag stands at Python's tag_at in Python's tag_size, and with no tag_at at its mark's own place (P1591)", () => {
+  test("a tag stands at Python's tag_at in Python's tag_size, and a mark with no tag_at has no tag (P1591)", () => {
     const part = { id: "A", tag: "moved", turned: false, before_box: null, after_box: [10, 20, 30, 40] as Box, ghost: null };
     const join = { step: 1, tag: "rewired", way_before: null, way_after: [[0, 0], [10, 0]] as [number, number][] };
     const tags = (p: Preview) => flat(marksOf(p)).filter((m) => m.name === "text");
     const at = tags({ words: "w", written: false, tag_size: 11, parts: [{ ...part, tag_at: [5, 6] }], joins: [{ ...join, tag_at: [7, 8] }] });
     expect(at.map((m) => [m.attrs.x, m.attrs.y, m.attrs["font-size"]])).toEqual([["5", "6", "11"], ["7", "8", "11"]]);
-    const own = tags({ words: "w", written: false, tag_size: 11, parts: [part], joins: [join] });
-    expect(own.map((m) => [m.attrs.x, m.attrs.y])).toEqual([["10", "17"], ["9", "-4"]]);
+    expect(tags({ words: "w", written: false, tag_size: 11, parts: [part], joins: [join] })).toEqual([]); // the App places nothing
   });
-  test("a tag_at that is no pair, and a missing or bad tag_size, are a SceneError (P1591)", () => {
+  test("a preview written before tag_size has none, and its tags are drawn at the default size, not refused (P1591)", () => {
+    const old = { op: "edit-layout", data: { preview: { words: "w", written: false, parts: [{ id: "A", tag: "moved", tag_at: [5, 6], turned: false, before_box: null, after_box: [10, 20, 30, 40], ghost: null }], joins: [] } } };
+    const read = previewOf(old) as Preview;
+    expect(read.tag_size).toBeUndefined();
+    expect(flat(marksOf(read)).filter((m) => m.name === "text").map((m) => m.attrs["font-size"])).toEqual([String(DEFAULT_TAG_SIZE)]);
+  });
+  test("a tag_at that is no pair and a bad tag_size are a SceneError (P1591)", () => {
     const bad = (preview: unknown) => () => previewOf({ op: "edit-layout", data: { preview } });
     const part = { id: "A", tag: "moved", turned: false, before_box: null, after_box: null, ghost: null };
     const ok = { words: "w", written: false, tag_size: 9, parts: [part], joins: [] };
     expect(() => bad({ ...ok, parts: [{ ...part, tag_at: [1, 2] }] })()).not.toThrow();
     expect(bad({ ...ok, parts: [{ ...part, tag_at: [1] }] })).toThrow(SceneError);
     expect(bad({ ...ok, joins: [{ step: 1, tag: "t", tag_at: "here", way_before: null, way_after: null }] })).toThrow(SceneError);
-    expect(bad({ ...ok, tag_size: undefined })).toThrow(SceneError);
+    expect(bad({ ...ok, tag_size: "big" })).toThrow(SceneError);
     expect(bad({ ...ok, tag_size: 0 })).toThrow(SceneError);
   });
   test("every element and attribute of every mark is in spark's own SVG vocabulary", () => {
@@ -142,6 +148,7 @@ describe("the marks' data", () => {
     const none: Preview = {
       words: "w",
       written: false,
+      tag_size: 9,
       parts: [{ id: "A", tag: "moved", turned: false, before_box: null, after_box: null, ghost: null }],
       joins: [{ step: 1, tag: "rewired", way_before: null, way_after: null }],
     };
