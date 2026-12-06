@@ -23,9 +23,10 @@ mkdirSync(out, { recursive: true });
 // The second layer under the viewer's SVG allow-list (P1575): a CSP in the page itself. The host's own default (MCP Apps 2026-01-26) is
 // default-src 'none', script-src 'self' 'unsafe-inline' and frame-src 'none'; a meta adds to it (the strictest of both holds), and its
 // script-src admits this one inline script by its hash, so no inline handler and no javascript: URL runs, whatever a picture holds.
+// connect-src 'self' lets the page of `python -m spark_mcp --web` (P1687) fetch its own /mcp; in Claude Desktop the host's CSP still holds.
 const script = "\n" + code + "\n";
 const hash = createHash("sha256").update(script).digest("base64");
-const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
+const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
 writeFileSync(
   join(out, "viewer.html"),
   shell
