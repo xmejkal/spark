@@ -951,7 +951,8 @@
     "project",
     "scenario",
     "log",
-    "ran"
+    "ran",
+    "wokwi_minutes"
    ],
    "network": false
   },

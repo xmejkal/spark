@@ -5,6 +5,7 @@ refuses any program."""
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -35,6 +36,8 @@ from spark.records import tool_finder  # noqa: E402
 HARMLESS = [sys.executable, "-c", "raise SystemExit(97)"]
 SIMULATOR = tool_finder.Tool("wokwi-cli", "simulator", {"account_env": "WOKWI_CLI_TOKEN",
                                                        "needs_account": "a Wokwi token in WOKWI_CLI_TOKEN"}, HARMLESS)
+#: What wokwi-cli 0.28.0 printed in a real run (P1323): no line in it says how many Wokwi minutes the run used.
+REAL_RUN = (Path(__file__).resolve().parent / "fixtures-wokwi" / "wokwi-cli-0.28.0-run.txt").read_text()
 READY_MATCHED = '[s] Expected text matched: "ready"\n'
 
 
@@ -175,6 +178,25 @@ class ThePaidRunTest(RunScenarioCase):
         said = json.loads(out)
         self.assertEqual((code, said["unchecked"][0]["code"], said["data"]["ran"], said["data"]["log"], run.ran),
                          (2, "no_token", False, None, []))
+
+    def test_a_run_says_that_wokwi_cli_does_not_report_its_minutes_and_never_a_number(self):
+        for argv, ok in ((["--json"], True), (["--json"], False)):
+            run = fake_run(0, "ready\n", REAL_RUN) if ok else fake_run(42, "booting\n", "")
+            said = json.loads(self.cli(*argv, run=run, token="t")[1])
+            self.assertIn("wokwi_minutes", said["data"])
+            self.assertIsNone(said["data"]["wokwi_minutes"])
+        self.assertNotIn("minute", REAL_RUN.lower())  # the fixture pins the claim
+        version = re.search(r"Wokwi CLI v(\S+)", REAL_RUN).group(1)
+        text = self.cli(run=fake_run(0, "ready\n", REAL_RUN), token="t")[1]
+        self.assertIn("Wokwi minutes: wokwi-cli %s does not report them" % version, text)
+        text = self.cli(run=fake_run(0, "ready\n", READY_MATCHED), token="t")[1]
+        self.assertIn("Wokwi minutes: this wokwi-cli does not report them", text)
+
+    def test_a_refused_run_and_a_dry_run_carry_the_key_with_no_minutes_line(self):
+        for more in (["--dry-run"], []):
+            code, out, _ = self.cli(*more, "--json")
+            self.assertIsNone(json.loads(out)["data"]["wokwi_minutes"])
+            self.assertNotIn("Wokwi minutes", self.cli(*more)[1])
 
     def test_never_ready_is_a_problem_with_its_code_and_the_log(self):
         code, out, _ = self.cli("--json", run=fake_run(42, "booting\n", ""), token="t")
