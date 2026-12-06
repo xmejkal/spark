@@ -42,7 +42,7 @@ The App's one bundle also runs in a browser, served by `python -m spark_mcp --we
   tool but show-layout, to revalidate (below); it tells Claude a pick (the sink) and Tell Claude's message.
 - `src/host_bridge.ts` (P1687): `HostBridge`, the seam under the App: the union of `ToolBridge`, `AppBridge` and `ContextBridge`, with
   `connect` and `reportSize`. `chooseBridge(window)` is the one place that knows the hosts: a frame gets `McpAppBridge` (Claude
-  Desktop), a top-level window `WebBridge`. `app.ts` passes Tell Claude's `send` only for `McpAppBridge`, so the button hides in a browser.
+  Desktop), a top-level window `WebBridge`. `sendMessage` (Tell Claude) is optional: only `McpAppBridge` has it, so the button hides in a browser.
 - `src/web_bridge.ts` (P1687): `WebBridge`, the page of `python -m spark_mcp --web`. At `connect` it keeps the address fragment's token
   in `sessionStorage` (a reload reads it there), clears the fragment with `history.replaceState`, and runs `show-layout` with
   `project: ""` (the server fills in its one project) and the query's `surface`, handing the arguments and the result to the same two

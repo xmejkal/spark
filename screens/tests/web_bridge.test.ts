@@ -131,3 +131,9 @@ test("chooseBridge gives a top-level window the WebBridge and a frame the McpApp
   const frame = { ...fakeWindow().win, parent: { postMessage: () => {} } };
   expect(chooseBridge(frame)).toBeInstanceOf(McpAppBridge);
 });
+
+test("only Claude Desktop's bridge has Tell Claude's sendMessage, so the browser's page hides the button", () => {
+  expect(chooseBridge(fakeWindow().win).sendMessage).toBeUndefined();
+  const frame = { ...fakeWindow().win, parent: { postMessage: () => {} } };
+  expect(typeof chooseBridge(frame).sendMessage).toBe("function");
+});

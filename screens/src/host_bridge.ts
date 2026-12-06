@@ -10,6 +10,8 @@ import { WebBridge, type WebWin } from "./web_bridge";
 export interface HostBridge extends ToolBridge, AppBridge, ContextBridge {
   connect(): Promise<unknown>;
   reportSize(doc: SizedDocument, width: () => number): void;
+  // Tell Claude (ui/message): only a host with Claude has it (McpAppBridge); a page with none hides the button.
+  sendMessage?(text: string): Promise<boolean>;
   onError: (error: Error) => void;
 }
 

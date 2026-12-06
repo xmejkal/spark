@@ -142,5 +142,11 @@
   "name": "P1687 decision 15: --web starts on an unlisted project (test_mcp_server.WebProjectTest)",
   "find": "        if listed is None:\n",
   "replace": "        if False:\n"
+ },
+ {
+  "file": "screens/src/web_bridge.ts",
+  "name": "P1687 fix pass: the browser's bridge offers Tell Claude (screens/tests/web_bridge.test.ts, only Claude Desktop's bridge has sendMessage)",
+  "find": "  // A page in its own tab sizes itself.\n",
+  "replace": "  sendMessage(_text: string): Promise<boolean> {\n    return Promise.resolve(false);\n  }\n\n  // A page in its own tab sizes itself.\n"
  }
 ]
