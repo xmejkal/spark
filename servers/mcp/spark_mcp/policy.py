@@ -58,6 +58,12 @@ OTHER_PROJECT_FIX = "call again with `project` empty: the server fills in its ow
 OUTSIDE_PROJECT_SENTENCE = "%s: `%s` lies outside the project that this page serves"
 OUTSIDE_PROJECT_FIX = "call again with `%s` inside the project"
 
+def is_project(folder):
+    """Whether `folder` is a project: it holds requirements.json. The one check of a call that writes inside its project and of a
+    `--web` start (P1687)."""
+    return (Path(folder) / board_records.REQUIREMENTS_NAME).is_file()
+
+
 class McpRunPolicy(RunPolicy):
     """Strategy: the MCP server's rules over the base's. Every served Operation needs an absolute `project`. The Operations
     in `app_ops` (by `operation.name`) get `svg` true from the server (`values_for`), and `hidden` keeps `svg` out of every
@@ -128,7 +134,7 @@ class McpRunPolicy(RunPolicy):
         if not operation.inside_project:
             return None
         project = Path(given["project"])  # absolute: `why_not` refused anything else first
-        if not (project / board_records.REQUIREMENTS_NAME).is_file():
+        if not is_project(project):
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_A_PROJECT_SENTENCE % operation.name, NOT_A_PROJECT_FIX)
         for dest, pattern in operation.inside_project.items():
             value = given.get(dest)

@@ -1612,6 +1612,22 @@ class WebRunPolicyTest(ScratchStore):
         self.assertEqual((structured["data"]["written"], structured["data"]["history"]["redo"]), (True, 1))
 
 
+class WebProjectTest(ScratchStore):
+    """P1687 fix pass: the one project of a `--web` start, with no SDK: resolved once, a project, and on the store's list (decision 15)."""
+
+    def test_no_folder_a_folder_with_no_requirements_and_an_unlisted_project_are_refused_and_a_listed_one_starts(self):
+        from spark_mcp.http_settings import WebProject
+        project = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, project)
+        self.assertIn("--web needs --project", WebProject(None).refusal())
+        self.assertIn("requirements.json", WebProject(self.store.name).refusal())
+        refusal = WebProject(str(project / "boards" / "..")).refusal()
+        self.assertIn("init_project.py --project " + str(project.resolve()), refusal)
+        (Path(self.store.name) / "projects.json").write_text(json.dumps({"p": str(project.resolve())}))
+        listed = WebProject(str(project / "boards" / ".."))
+        self.assertEqual((listed.refusal(), listed.folder), (None, project.resolve()))
+
+
 class WebClient:
     """The page's side of `--web`, standard library only: one POST per call to /mcp, as WebBridge sends it (no session, no initialize,
     no MCP-Protocol-Version header), with the bearer token and the page's own Origin. A token of "-" sends no Authorization."""
