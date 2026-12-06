@@ -421,10 +421,19 @@ class TheUndrawnJumperIsSaidTest(unittest.TestCase):
                     self.assertEqual([one["tag"] for one in answer["data"]["preview"]["joins"]].count("not drawn"), 1, verb)
             self.assertIn("join_no_way", [one["code"] for one in run_cli(["show", "--project", str(self.project), "--svg"])[1]["problems"]])
 
-    def test_an_undo_to_a_plan_with_no_problem_keeps_the_plain_tell(self):
-        project = copied()
-        edit(project, *MOVE_A)
-        self.assertNotIn("still holds", step("undo", project)[1]["data"]["tell"])
+    def test_a_step_to_a_plan_with_no_problem_keeps_the_plain_tell_though_the_plan_before_has_one(self):
+        from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
+        from spark.core.result import Finding
+
+        class BeforeOnly(BreadboardSurfaceKind):
+            after = None  # the first plan asked is the plan after (why_not_standing asks it); any other plan is the plan before
+
+            def findings(self, plan):
+                self.after = self.after or plan
+                return [] if plan is self.after else [Finding.of("problems", None, "x", "x", "x")]
+
+        answer = UndoLayoutEdit(kind_for=lambda name: BeforeOnly()).run(outside=None, project=self.project, surface="breadboard", svg=True, dry_run=True)
+        self.assertNotIn("still holds", answer.data["tell"])
 
 
 if __name__ == "__main__":
