@@ -5,12 +5,12 @@ import { findingWords, isCurrent, isRefusedMove } from "../src/envelope";
 
 test("a could-not-run envelope gives its sentence and its fix", () => {
   const envelope = { status: "could-not-run", problems: [], unchecked: [{ sentence: "nothing is built", fix: "build again" }] };
-  expect(findingWords(envelope)).toBe("nothing is built. build again");
+  expect(findingWords(envelope)).toBe("nothing is built. Build again");
 });
 
 test("every finding shows, in the envelope's own order: nothing ranks a problem over an unchecked", () => {
   const envelope = { unchecked: [{ sentence: "an unchecked", fix: "x" }], problems: [{ sentence: "a problem" }, { sentence: "another", fix: "y" }] };
-  expect(findingWords(envelope)).toBe("an unchecked. x\na problem\nanother. y");
+  expect(findingWords(envelope)).toBe("an unchecked. X\na problem\nanother. Y");
 });
 
 test("no finding, or no envelope, gives null", () => {
@@ -41,7 +41,7 @@ test("a current answer is show-layout, ok, with no data (P1579); a scene, a prob
 test("a real refusal's sentence and fix are two sentences, the fix once", () => {
   const answer = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light.move-r1.answer.json"), "utf8"));
   const problem = answer.problems[0];
-  expect(findingWords(answer)).toBe(`${problem.sentence}. ${problem.fix}`);
-  expect(findingWords(answer)!.split(problem.fix)).toHaveLength(2);
-  expect(findingWords({ problems: [{ sentence: "Ends with a stop.", fix: "do this" }] })).toBe("Ends with a stop. do this");
+  expect(findingWords(answer)).toBe(`${problem.sentence}. ${problem.fix[0].toUpperCase()}${problem.fix.slice(1)}`);
+  expect(findingWords(answer)!.split(problem.fix.slice(1))).toHaveLength(2); // the fix once, its first letter capital
+  expect(findingWords({ problems: [{ sentence: "Ends with a stop.", fix: "do this" }] })).toBe("Ends with a stop. Do this");
 });

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-q/jELCJqzAwFbzaf4FFVDEkgjoK1Kf64MzdZTbqgsNk='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5ufkn9J8TGEy9MvMkmowEkxy8/6bhmTxJyHgD4TBg+g='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -241,7 +241,7 @@ function findingWords(envelope) {
       continue;
     for (const item of found) {
       if (isObj2(item) && typeof item.sentence === "string") {
-        lines.push(typeof item.fix === "string" ? `${item.sentence}${/[.!?]$/.test(item.sentence) ? "" : "."} ${item.fix}` : item.sentence);
+        lines.push(typeof item.fix === "string" ? `${item.sentence}${/[.!?]$/.test(item.sentence) ? "" : "."} ${item.fix.charAt(0).toUpperCase()}${item.fix.slice(1)}` : item.sentence);
       }
     }
   }
@@ -2229,6 +2229,15 @@ function wirePicker(mounted, scene, hooks) {
     mounted.svg.setAttribute("aria-label", hooks.label ?? "Pick a part");
   }
   const words = new Map((scene.parts ?? []).map((p) => [p.id, p.words]));
+  const movesWith = new Set((scene.parts ?? []).filter((p) => p.moves_with !== undefined).map((p) => p.id));
+  const hoverId = (target) => {
+    const id = idOf(target);
+    if (id !== null)
+      return id;
+    const el = target?.closest?.(RADIO);
+    const part = el?.dataset.part;
+    return part !== undefined && movesWith.has(part) && radios.has(part) ? part : null;
+  };
   const refresh = () => {
     const n = hooks.step();
     if (pick.reconcile(n))
@@ -2286,7 +2295,7 @@ function wirePicker(mounted, scene, hooks) {
     }
   });
   mounted.svg.addEventListener("pointerover", (e) => {
-    const id = idOf(e.target);
+    const id = hoverId(e.target);
     for (const [other, group] of radios)
       for (const { ring } of group)
         if (other !== pick.picked)

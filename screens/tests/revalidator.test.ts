@@ -140,7 +140,7 @@ test("a run that was out when what is on screen changed draws nothing (the race)
   expect(again.drawn).toEqual([]);
 });
 
-const REFUSED: RunResult = { ok: false, refused: false, finding: "nothing is built. build again" };
+const REFUSED: RunResult = { ok: false, refused: false, finding: "nothing is built. Build again" };
 
 test("an Operation that could not run is shown as a refusal, and the asking goes on with no seen until a fixed record gives a scene", async () => {
   const answers: RunResult[] = [REFUSED, REFUSED, NEW_SCENE];
@@ -165,7 +165,7 @@ test("an Operation that could not run is shown as a refusal, and the asking goes
 test("a could-not-run envelope that is no error result, and one with no words, are refusals too", async () => {
   const bare = held({ ok: true, structured: { op: "show-layout", status: "could-not-run", data: null, unchecked: [{ sentence: "no build", fix: "build" }] }, text: "" });
   await bare.revalidator.revalidate();
-  expect(bare.refused).toEqual(["no build. build"]);
+  expect(bare.refused).toEqual(["no build. Build"]);
   const empty = held({ ok: false, refused: false, finding: null });
   await empty.revalidator.revalidate();
   expect(empty.refused.length).toBe(1);

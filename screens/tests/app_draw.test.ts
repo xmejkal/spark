@@ -44,7 +44,7 @@ test("an edit-layout answer, a move's preview, is drawn and never tracked", () =
 test("an error result is a refusal with the envelope's words and is not tracked", () => {
   const { d, log, refusals } = drawer();
   d.draw({ isError: true, structuredContent: { unchecked: [{ sentence: "nothing is built", fix: "build" }] } });
-  expect([refusals, log.some((entry) => entry[0] === "track")]).toEqual([["nothing is built. build"], false]);
+  expect([refusals, log.some((entry) => entry[0] === "track")]).toEqual([["nothing is built. Build"], false]);
 });
 
 test("a revalidated redraw stays on the step the person is at, and a first draw or a new result does not", () => {
@@ -88,7 +88,7 @@ test("connectApp hands the host's tool-input to the revalidator and its tool-res
 test("a refused move (an edit-layout answer that is not ok) shows the envelope's words and is not tracked", () => {
   const { d, log, refusals } = drawer();
   d.draw({ structuredContent: { op: "edit-layout", status: "problems", problems: [{ sentence: "the hole is taken", fix: "pick another" }] } });
-  expect(refusals).toEqual(["the hole is taken. pick another"]);
+  expect(refusals).toEqual(["the hole is taken. Pick another"]);
   expect(log.some((entry) => entry[0] === "open" || entry[0] === "track")).toBe(false);
   expect(log.at(-1)).toEqual(["after"]);
 });

@@ -113,6 +113,16 @@ export function wirePicker(mounted: PickerMount, scene: Scene, hooks: PickerHook
   }
   const words = new Map((scene.parts ?? []).map((p) => [p.id, p.words as string]));
 
+  // A pin dot is no part to pick, but the dot of a part that only moves with another (R1) has no grab either: its hover reads that part's words (P1646).
+  const movesWith = new Set((scene.parts ?? []).filter((p) => p.moves_with !== undefined).map((p) => p.id));
+  const hoverId = (target: unknown): string | null => {
+    const id = idOf(target);
+    if (id !== null) return id;
+    const el = (target as RadioEl | null)?.closest?.(RADIO) as RadioEl | null | undefined;
+    const part = el?.dataset.part;
+    return part !== undefined && movesWith.has(part) && radios.has(part) ? part : null;
+  };
+
   const refresh = (): void => {
     const n = hooks.step();
     if (pick.reconcile(n)) hooks.changed(null);
@@ -163,7 +173,7 @@ export function wirePicker(mounted: PickerMount, scene: Scene, hooks: PickerHook
     }
   });
   mounted.svg.addEventListener("pointerover", (e) => {
-    const id = idOf(e.target);
+    const id = hoverId(e.target);
     for (const [other, group] of radios) for (const { ring } of group) if (other !== pick.picked) ring.set(other === id ? "hover" : null);
     if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
     const shown = id !== null && id !== pick.picked && pick.order(hooks.step()).includes(id);

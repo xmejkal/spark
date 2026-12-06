@@ -106,5 +106,17 @@
   "name": "P1646: R1's words do not say why it has no grab (test_breadboard_kind.TheSceneTest)",
   "find": "if with_part else words",
   "replace": "if False else words"
+ },
+ {
+  "file": "screens/src/envelope.ts",
+  "name": "P1656: the fix starts in lower case after the full stop (envelope.test.ts)",
+  "find": "${item.fix.charAt(0).toUpperCase()}${item.fix.slice(1)}",
+  "replace": "${item.fix}"
+ },
+ {
+  "file": "screens/src/picker.ts",
+  "name": "P1646: a hover on R1's pin dot shows no words (picker.test.ts)",
+  "find": "return part !== undefined && movesWith.has(part) && radios.has(part) ? part : null;",
+  "replace": "return null;"
  }
 ]

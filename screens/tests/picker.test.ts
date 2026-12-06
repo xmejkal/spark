@@ -94,6 +94,17 @@ describe("a drag that holds a part", () => {
   });
 });
 
+describe("a pin dot of a part that only moves with another (P1646)", () => {
+  test("a mouse over R1's pin dot shows R1's words, which say why it has no grab; over another part's pin dot it shows none", () => {
+    const t = setup();
+    t.hover(t.pins[0]);
+    expect(t.hovers).toEqual([words("R1")]);
+    const other = new FakeEl({ part: "LedRed5mm", pin: "A" }, t.focused);
+    t.hover(other);
+    expect(t.hovers).toEqual([words("R1"), null]);
+  });
+});
+
 describe("the parts become one radiogroup", () => {
   test("the picture is a radiogroup named Pick a part, and each part body a radio with its words as its name", () => {
     const t = setup();

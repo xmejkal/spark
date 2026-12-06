@@ -164,13 +164,13 @@ describe("a drag on a breadboard", () => {
     clock.tick();
     await settle();
     expect(session.verdict).toBe("refused");
-    expect(session.words).toContain("move the part R1 joins");
+    expect(session.words).toContain("Move the part R1 joins");
     session.up(...at("44b.g"));
     await settle();
     expect(session.sprung).toBe(true);
     expect(shown).toEqual([]);
     expect(told).toHaveLength(1);
-    expect(told[0]).toContain("move the part R1 joins");
+    expect(told[0]).toContain("Move the part R1 joins");
   });
   test("a jumper's end over another row is asked of spark, which decides the row, and its refusal shows in red", async () => {
     const { session, runner, clock } = setup();
