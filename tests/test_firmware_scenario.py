@@ -5,6 +5,7 @@ refuses any program."""
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -184,8 +185,12 @@ class ThePaidRunTest(RunScenarioCase):
             said = json.loads(self.cli(*argv, run=run, token="t")[1])
             self.assertIn("wokwi_minutes", said["data"])
             self.assertIsNone(said["data"]["wokwi_minutes"])
+        self.assertNotIn("minute", REAL_RUN.lower())  # the fixture pins the claim
+        version = re.search(r"Wokwi CLI v(\S+)", REAL_RUN).group(1)
         text = self.cli(run=fake_run(0, "ready\n", REAL_RUN), token="t")[1]
-        self.assertIn("Wokwi minutes: wokwi-cli does not report them", text)
+        self.assertIn("Wokwi minutes: wokwi-cli %s does not report them" % version, text)
+        text = self.cli(run=fake_run(0, "ready\n", READY_MATCHED), token="t")[1]
+        self.assertIn("Wokwi minutes: this wokwi-cli does not report them", text)
 
     def test_a_refused_run_and_a_dry_run_carry_the_key_with_no_minutes_line(self):
         for more in (["--dry-run"], []):

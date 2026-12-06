@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/firmware/firmware_scenario.py",
   "name": "P1078: a not-checked line leaves the JSON (test_firmware_scenario.ThePaidRunTest.test_a_not_checked_line_leaves_a_pass_ok_and_reaches_the_text)",
-  "find": "        name, lines = run.scenario.name, [LOG_LINE % data[\"log\"]] if data[\"log\"] else []\n        lines.append(MINUTES_LINE)\n        assumptions = run.not_checked() or None\n",
-  "replace": "        name, lines = run.scenario.name, [LOG_LINE % data[\"log\"]] if data[\"log\"] else []\n        lines.append(MINUTES_LINE)\n        assumptions = None\n"
+  "find": "        name, lines = run.scenario.name, [LOG_LINE % data[\"log\"]] if data[\"log\"] else []\n        lines.append(RunScenario.minutes_line(data[\"log\"]))\n        assumptions = run.not_checked() or None\n",
+  "replace": "        name, lines = run.scenario.name, [LOG_LINE % data[\"log\"]] if data[\"log\"] else []\n        lines.append(RunScenario.minutes_line(data[\"log\"]))\n        assumptions = None\n"
  },
  {
   "file": "scripts/spark/firmware/firmware_scenario.py",
