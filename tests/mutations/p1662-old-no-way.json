@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1662: the tell drops the still-holds sentence (test_edit_layout, the undrawn-jumper tests)",
-  "find": "still = \"\".join(\" \" + words.STILL_HOLDS % (one.sentence, one.fix) for one in remaining)",
-  "replace": "still = \"\""
+  "find": "    return \"\".join(\" \" + words.STILL_HOLDS % (one.sentence, one.fix) for one in remaining)",
+  "replace": "    return \"\""
  },
  {
   "file": "scripts/spark/layout/move_preview.py",
@@ -32,7 +32,7 @@
  {
   "file": "scripts/spark/layout/undo_redo.py",
   "name": "P1662: an undo dry run gates on the plan before again (test_undo_layout_edit, the finding test)",
-  "find": "previewed = SceneFingerprint.unless_finding(previewed, kind.findings(after[0]))",
-  "replace": "previewed = SceneFingerprint.unless_finding(previewed, kind.findings(before[0]))"
+  "find": "previewed = SceneFingerprint.unless_finding(previewed, remaining := kind.findings(after[0]))",
+  "replace": "previewed = SceneFingerprint.unless_finding(previewed, remaining := kind.findings(before[0]))"
  }
 ]
