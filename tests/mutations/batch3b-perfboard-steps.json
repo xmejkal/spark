@@ -91,8 +91,8 @@
  },
  {
   "file": "screens/src/preview_marks.ts",
-  "name": "P1642: a trail's casing is white, not teal (preview_marks.test.ts)",
-  "find": "{ class: \"casing\", stroke: NEW, \"stroke-width\": wide(TRAIL_CASING_PITCHES) }",
+  "name": "P1642: a trail's casing is ink, not white (preview_marks.test.ts)",
+  "find": "{ class: \"casing\", stroke: INK, \"stroke-width\": wide(TRAIL_CASING_PITCHES) }",
   "replace": "{ class: \"casing\", stroke: \"#FFFFFF\", \"stroke-width\": wide(TRAIL_CASING_PITCHES) }"
  },
  {

@@ -8,8 +8,8 @@
  {
   "file": "screens/src/preview_marks.ts",
   "name": "P1705: a join with no tag_at is drawn a tag (preview_marks.test, the tag_at test)",
-  "find": "if (join.tag_at) out.push(tag(join.tag, join.tag_at, size, join.tag_extent));",
-  "replace": "out.push(tag(join.tag, join.tag_at!, size, join.tag_extent));"
+  "find": "if (join.tag_at) out.push(tag(join.subject ?? join.tag, join.tag_at, size, join.tag_extent));",
+  "replace": "out.push(tag(join.subject ?? join.tag, join.tag_at!, size, join.tag_extent));"
  },
  {
   "file": "screens/src/preview_marks.ts",

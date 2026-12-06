@@ -62,7 +62,7 @@
  {
   "file": "scripts/spark/layout/move_preview.py",
   "name": "P1705: a part's tag has no tag_extent (test_move_preview, the tag_extent test)",
-  "find": "one[\"tag_at\"] = self._placed(placer, self._around(one[\"after_box\"], one[\"tag\"]))\n                one[\"tag_extent\"] = self.extent_of(one[\"tag\"])",
-  "replace": "one[\"tag_at\"] = self._placed(placer, self._around(one[\"after_box\"], one[\"tag\"]))"
+  "find": "one[\"tag_at\"] = self._placed(placer, self._around(one[\"after_box\"], one[\"subject\"]))\n                one[\"tag_extent\"] = self.extent_of(one[\"subject\"])",
+  "replace": "one[\"tag_at\"] = self._placed(placer, self._around(one[\"after_box\"], one[\"subject\"]))"
  }
 ]
