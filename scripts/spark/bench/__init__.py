@@ -37,10 +37,9 @@ def build_project_outside_world(project, effects, reporter, values=None):
     parsed arguments `run_cli` hands every builder, then live in the terminal, with no terminal under `--json`, as research's
     builder does. A replies file that cannot be read is `RepliesStore.load`'s SparkError: `run_operation` answers it as one Finding."""
     values = values or {}
-    here = values.get(TERMINAL_DEST, True)
-    replies = reply_strategy_for(values["replies"], None if values.get(JSON_DEST) or not here else Terminal(stdout=reporter.stream, mask=reporter.mask)) \
+    replies = reply_strategy_for(values["replies"], None if values.get(JSON_DEST) else Terminal(stdout=reporter.stream, mask=reporter.mask)) \
         if "replies" in values else None
-    stdin = None if here else io.StringIO()  # P1661: an input that is no tty, so the yes is not live and answers `no_terminal` with the line
+    stdin = None if values.get(TERMINAL_DEST, True) else io.StringIO()  # P1661: an input that is no tty, so the yes is not live and answers `no_terminal` with the line
     return build_tool_outside_world(project, effects, reporter, values,
                                     make_consent=lambda line: deploy_gate.TerminalConsentStrategy(line, stdin=stdin, stdout=reporter.stream,
                                                                                                   mask=reporter.mask),

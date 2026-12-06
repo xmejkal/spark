@@ -68,8 +68,8 @@
  {
   "file": "scripts/spark/core/cli.py",
   "name": "the builder's values lose the json flag",
-  "find": "reporter, dict(values, **{JSON_DEST: as_json}))\n",
-  "replace": "reporter, values)\n"
+  "find": "dict(values, **{JSON_DEST: as_json, TERMINAL_DEST: terminal}))\n",
+  "replace": "dict(values, **{TERMINAL_DEST: terminal}))\n"
  },
  {
   "file": "scripts/spark/core/replies.py",
