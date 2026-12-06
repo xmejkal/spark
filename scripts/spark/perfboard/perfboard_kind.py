@@ -119,7 +119,7 @@ class PerfboardSurfaceKind(SurfaceKind):
         contacts = drawing_match.contacts_of(plan.layout.parts, plan.geometry) if plan.layout else ()
         links = PartLinks(contacts, plan.layout.joins).found() if plan.layout else ()
         steps = PerfboardSteps(read.board, plan.layout, contacts, resistor_values(read.build.steps.points), links)
-        data = self.json_scene.render(surface, plan.layout, steps, steps.put_in(), all_holes, links)
+        data = self.json_scene.render(surface, plan.layout, steps, steps.put_in(), all_holes)
         if svg:
             parts = [(part, plan.geometry.part(part.type), planned_layout.PART_PICTURES.picture(part)) for part in plan.layout.parts] if plan.layout else []
             for part, _, picture in parts:
