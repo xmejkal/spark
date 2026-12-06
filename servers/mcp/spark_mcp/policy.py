@@ -14,6 +14,7 @@ from spark.core import codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.operation import resolves_inside
 from spark.core.result import Finding
+from spark.records import board_records
 
 #: The project argument of a call, by `dest`, in the order they are asked: the paths that an Operation takes for the project it acts on (it
 #: has one or two). There is no default project, and the server's working folder is never read. It repeats what
@@ -72,7 +73,7 @@ class McpRunPolicy(RunPolicy):
         (a fact checked here; the checkout holds no requirements.json itself, so an empty value gets none), else the general fix."""
         if self.checkout is not None and isinstance(value, str):
             named = self.checkout / value
-            if (named / "requirements.json").is_file():
+            if (named / board_records.REQUIREMENTS_NAME).is_file():
                 return NAMED_FIX % named
         return NO_PROJECT_FIX
 
@@ -121,7 +122,7 @@ class McpRunPolicy(RunPolicy):
         if not operation.inside_project:
             return None
         project = Path(given["project"])  # absolute: `why_not` refused anything else first
-        if not (project / "requirements.json").is_file():
+        if not (project / board_records.REQUIREMENTS_NAME).is_file():
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_A_PROJECT_SENTENCE % operation.name, NOT_A_PROJECT_FIX)
         for dest, pattern in operation.inside_project.items():
             value = given.get(dest)
