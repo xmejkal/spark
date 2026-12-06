@@ -56,8 +56,10 @@ The App's one bundle also runs in a browser, served by `python -m spark_mcp --we
     select, a boolean a checkbox, an integer a number, a list of strings one per line, an object or `prefixItems` JSON text); a `const`
     is no field. `valuesOf` sends every `const` and each field that holds something; only text that is no JSON is refused (`FormError`).
   - `src/envelope_view.ts`: no DOM. `viewOf(envelope, listed)`: the status, `findingWords`, `data` by its keys, and each `next` step, a
-    button when its `op` is listed, else its `why` and its line to copy.
-  - `src/yes_card.ts`: `yesCardOf(tool, values)`, the tool's own description and the values a Yes sends.
+    button when its `op` is listed and needs no person's own act, else its `why` and the server's `line` to copy (none built here). Each
+    data row keeps its raw `value`; the mask's `<project>` shows as the project's name.
+  - `src/yes_card.ts`: `yesCardOf(tool, values)`: the Operation's effect words and the project's name (the tool's `_meta` `spark/effects`
+    and `spark/project`) and the values a Yes sends; the shell's `data-yes-says` and `data-effect-*` say them.
   - `src/tool_screen.ts`: `pressOf` (a read runs, a write with a listed `<op>-preview` previews and Keep runs the write with the same
     values, any other write shows the yes card), `menuOf` (the tools to pick, no preview), `ToolScreen` (the state, no DOM; a tool an App
     draws also hands its answer to `AppDrawer`) and `paintScreen` (the DOM, checked in Chrome). `PREVIEW_SUFFIX` repeats Python's, and a

@@ -74,8 +74,8 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1688: a previewed write runs straight, with no preview (screens/tests/tool_screen.test.ts, Keep runs the write with the same values)",
-  "find": "    if (state.press === \"preview\") return this.run(state.tool.name + PREVIEW_SUFFIX, \"preview\");",
-  "replace": "    if (state.press === \"preview\") return this.run(state.tool.name, \"preview\");"
+  "find": "return this.run(state.tool.name + PREVIEW_SUFFIX, \"preview\", \"previewed\");",
+  "replace": "return this.run(state.tool.name, \"preview\", \"previewed\");"
  },
  {
   "file": "screens/src/tool_screen.ts",
@@ -104,7 +104,7 @@
  {
   "file": "screens/src/envelope_view.ts",
   "name": "P1688: every step is a button, listed or not (screens/tests/envelope_view.test.ts, a step whose op the server lists)",
-  "find": "button: listed.includes(op) };",
+  "find": "button: listed.includes(op) && !byPerson };",
   "replace": "button: true };"
  },
  {
@@ -118,5 +118,77 @@
   "name": "P1688: a drawn answer's scene is dumped in the journey too (screens/tests/tool_screen.test.ts, a tool that an App draws)",
   "find": "const answer = drawn ? { ...view, data: [] } : view;",
   "replace": "const answer = view;"
+ },
+ {
+  "file": "screens/src/envelope_view.ts",
+  "name": "P1688 fix pass: a step that needs the person is a button (screens/tests/envelope_view.test.ts, the server's line to copy)",
+  "find": "button: listed.includes(op) && !byPerson };",
+  "replace": "button: listed.includes(op) };"
+ },
+ {
+  "file": "screens/src/envelope_view.ts",
+  "name": "P1688 fix pass: the page builds a step's line itself (screens/tests/envelope_view.test.ts, the server's line to copy)",
+  "find": "line: typeof step.line === \"string\" ? step.line : null,",
+  "replace": "line: [op, ...(Array.isArray(step.argv) ? step.argv : [])].join(\" \"),"
+ },
+ {
+  "file": "screens/src/envelope_view.ts",
+  "name": "P1688 fix pass: a data row loses its raw value (screens/tests/envelope_view.test.ts, each data key keeps its raw value)",
+  "find": "map(([key, value]) => ({ key, value, text:",
+  "replace": "map(([key, value]) => ({ key, value: undefined, text:"
+ },
+ {
+  "file": "screens/src/envelope_view.ts",
+  "name": "P1688 fix pass: the mask's placeholder shows as it is (screens/tests/envelope_view.test.ts, the project placeholder)",
+  "find": "text.split(PROJECT_PLACEHOLDER).join(project)",
+  "replace": "text"
+ },
+ {
+  "file": "screens/src/operation_form.ts",
+  "name": "P1688 fix pass: a payload item says its CLI metavar FILE (screens/tests/operation_form.test.ts, a list place says what its line holds)",
+  "find": "return kind === \"lines\" || (kind === \"json\" && first !== undefined && typesOf(first).join() === \"string\") ? names[0] ?? null : null;",
+  "replace": "return names[0] ?? null;"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1688 fix pass: Keep's answer is not said to be a write (screens/tests/tool_screen.test.ts, after Keep the answer's own status)",
+  "find": "await this.run(this.state.tool.name, \"answer\", \"written\");\n  }\n\n  async yes",
+  "replace": "await this.run(this.state.tool.name, \"answer\", \"ran\");\n  }\n\n  async yes"
+ },
+ {
+  "file": "screens/src/yes_card.ts",
+  "name": "P1688 fix pass: the yes card has no effects (screens/tests/tool_screen.test.ts, the yes card says the Operation's own effects)",
+  "find": "const effects = Array.isArray(meta[EFFECTS_META]) ? (meta[EFFECTS_META] as unknown[]).map(String) : [];",
+  "replace": "const effects: string[] = [];"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1688 fix pass: a new tool keeps the last board (screens/tests/tool_screen.test.ts, a new tool's screen clears the last tool's board)",
+  "find": "    this.d.clear?.();\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1688 fix pass: the board's parts stay in the accessibility tree on the journey (screens/tests/tool_screen.test.ts, inert and hidden from assistive tech)",
+  "find": "    if (view === \"journey\") part.setAttribute(\"aria-hidden\", \"true\");\n",
+  "replace": ""
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1688 fix pass: a web tool lists no effects (test_mcp_server.WebRunPolicyTest.test_each_web_tool_says_its_effects_and_the_project_s_name)",
+  "find": "        return {EFFECTS_META: list(effects), PROJECT_META: self.project.name}",
+  "replace": "        return {PROJECT_META: self.project.name}"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1688 fix pass: a masked argv becomes a line to paste (test_mcp_server.WebRunPolicyTest.test_a_next_step_carries_the_line_a_person_pastes_or_none)",
+  "find": "if privacy is None or any(mark in word for word in words for mark in (PROJECT_PLACEHOLDER, STORE_PLACEHOLDER)):",
+  "replace": "if privacy is None:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1688 fix pass: the answer goes with no step lines (test_mcp_server.WebRoundTripTest.test_show_flow_answers_the_start_s_project_with_no_values)",
+  "find": "    envelope = served.policy.with_step_lines(_without_store(answer.envelope))",
+  "replace": "    envelope = _without_store(answer.envelope)"
  }
 ]

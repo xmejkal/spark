@@ -11,7 +11,7 @@ import { chooseBridge } from "./host_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { SceneRevalidator } from "./revalidator";
 import { open, refuse } from "./screen";
-import { HOME_TOOL, paintScreen, ToolScreen } from "./tool_screen";
+import { HOME_TOOL, paintScreen, setView, ToolScreen } from "./tool_screen";
 
 // The envelope's findings, in its own order, are what an error shows (AppDrawer, app_draw.ts). The sentences there and below are fallbacks
 // only, for a frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
@@ -68,8 +68,9 @@ async function openJourney(said: unknown): Promise<void> {
     runner: new McpHostRunner(bridge, tools.map((tool) => tool.name)),
     tools,
     render: (state) => paintScreen(document, root, state, screen, tools),
+    clear: () => setView(document.body as unknown as Parameters<typeof setView>[0], "journey"),
     draw: (result) => {
-      document.body.dataset.view = "board";
+      setView(document.body as unknown as Parameters<typeof setView>[0], "board");
       const args = { project: "" }; // the server fills in its one project
       revalidator.use(args);
       drawer.use(args);
@@ -77,7 +78,6 @@ async function openJourney(said: unknown): Promise<void> {
     },
     refused: root.dataset.refused ?? "",
   });
-  document.body.dataset.view = "journey";
   root.hidden = false;
   screen.open(HOME_TOOL);
 }

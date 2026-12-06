@@ -122,7 +122,9 @@ dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1
   screen (P1692, slice 6): its yes stays in the person's terminal.
 - **One generic screen per tool** (`screens/src/tool_screen.ts`), drawn from the tool list alone: the form from its `inputSchema` (each
   label the argument's own help), the answer's status, findings, `data` and `next` steps (a step the server lists is a button that opens
-  its screen; any other is its line to copy). A read (`readOnlyHint`) runs. A write whose `<op>-preview` is listed runs the preview,
+  its screen, unless it needs the person's own act; any other is the line the server sends, `renderers.copy_line`'s, to copy). Each
+  tool of `--web` also carries `_meta` `spark/effects` (the core's effect words) and `spark/project` (the project's name), which the
+  yes card says. A read (`readOnlyHint`) runs. A write whose `<op>-preview` is listed runs the preview,
   and Keep runs the write with the same values. Any other write shows a yes card, the tool's own description and the values, and runs
   on Yes. A tool an App draws (`show-layout`) draws the board under the journey.
 - **A token per start, in the fragment.** A fragment reaches no server, log or Referer. The page keeps the token in `sessionStorage`

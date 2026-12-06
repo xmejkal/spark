@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FakeOperationRunner, type RunResult } from "../src/operation_runner";
-import { HOME_TOOL, menuOf, pressOf, ToolScreen, type ListedTool, type ScreenState } from "../src/tool_screen";
+import { HOME_TOOL, menuOf, outcomeLine, pressOf, setView, ToolScreen, yesWords, type ListedTool, type ScreenState } from "../src/tool_screen";
 import { yesCardOf } from "../src/yes_card";
 
 // The real tool list of `python -m spark_mcp --web` (tests/test_screens_contract.py keeps it current).
@@ -96,4 +96,54 @@ test("a bad JSON text refuses in the form and runs nothing", async () => {
   await s.screen.submit({ project_and_items: "[{" });
   expect([s.last().stage, s.runner.calls.length]).toEqual(["form", 0]);
   expect(s.last().refusal).toContain("project_and_items");
+});
+
+test("after Keep the answer's own status heads the screen, in the shell's words of a write (P1688 fix pass, item 10)", async () => {
+  const s = screenOf({ "needs-set-preview": ok("needs-set"), "needs-set": ok("needs-set") });
+  s.screen.open("needs-set");
+  await s.screen.submit({ project_and_items: "[]" });
+  expect(s.last().outcome).toBe("previewed");
+  await s.screen.keep();
+  expect(s.last().outcome).toBe("written");
+  const words = { outcomeWritten: "Done. spark answers: {status}" };
+  expect(outcomeLine(words, s.last())).toBe("Done. spark answers: ok");
+});
+
+test("the yes card says the Operation's own effects and the project's name, not the description again (item 11)", async () => {
+  const s = screenOf({});
+  s.screen.open("build-board");
+  await s.screen.submit({});
+  const card = s.last().card!;
+  expect([card.effects, card.project]).toEqual([["reads", "runs", "writes"], "button-light"]);
+  expect(yesWords({ yesSays: "On {project}: it {effects}.", effectWrites: "writes files" }, card)).toBe("On button-light: it reads, runs, writes files.");
+});
+
+test("a new tool's screen clears the last tool's board (item 12)", () => {
+  let cleared = 0;
+  const screen = new ToolScreen({ runner: new FakeOperationRunner(), tools, render: () => {}, draw: () => {}, clear: () => cleared++, refused: "" });
+  screen.open("build-board");
+  screen.open("check-firmware");
+  expect(cleared).toBe(2);
+});
+
+test("a data value with the mask's project placeholder shows the project's name (item 13)", async () => {
+  const s = screenOf({ "needs": ok("needs", { data: { project: "<project>" } }) });
+  s.screen.open("needs");
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(s.last().answer?.data[0].text).toBe("button-light");
+});
+
+test("on the journey alone the board's parts are inert and hidden from assistive tech, and back on the board view (item 14)", () => {
+  const part = (id: string, tagName = "DIV") => {
+    const attributes = new Map<string, string>();
+    return { id, tagName, inert: false, attributes, setAttribute: (n: string, v: string) => void attributes.set(n, v), removeAttribute: (n: string) => void attributes.delete(n) };
+  };
+  const [journey, moves, history, script] = [part("journey"), part("moves"), part("history"), part("", "SCRIPT")];
+  const body = { dataset: {} as Record<string, string | undefined>, children: [journey, moves, history, script] };
+  setView(body, "journey");
+  expect([body.dataset.view, moves.inert, moves.attributes.get("aria-hidden"), history.inert]).toEqual(["journey", true, "true", true]);
+  expect([journey.inert, journey.attributes.size, script.attributes.size]).toEqual([false, 0, 0]);
+  setView(body, "board");
+  expect([moves.inert, moves.attributes.has("aria-hidden")]).toEqual([false, false]);
 });

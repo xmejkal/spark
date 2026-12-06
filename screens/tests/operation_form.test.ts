@@ -23,6 +23,12 @@ test("pick's form is one NEED=ID per line, and its passed-over list is JSON text
   });
 });
 
+test("a list place says what its line holds by its schema alone: pick's NEED=ID, needs-set's JSON and never its CLI FILE", () => {
+  expect(fieldsOf(schemaOf("pick-preview"))[0].item).toBe("NEED=ID");
+  expect(fieldsOf(schemaOf("needs-set-preview"))[0].item).toBeNull();
+  expect(fieldsOf(schemaOf("show-flow")).length).toBe(0);
+});
+
 test("text that is no JSON is refused, naming its field", () => {
   expect(() => valuesOf(schemaOf("needs-set-preview"), { project_and_items: "[{" })).toThrow(FormError);
   expect(() => valuesOf(schemaOf("needs-set-preview"), { project_and_items: "[{" })).toThrow("project_and_items");

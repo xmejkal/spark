@@ -8,8 +8,9 @@ const envelope = {
   problems: [{ subject: "light", sentence: "`does` is one of sense, input", fix: "use one of them" }],
   unchecked: [],
   next: [
-    { op: "build-board", argv: ["p/requirements.json", "--keep", "p"], why: "Build the board", effects: ["writes"], needs_yes: false },
-    { op: "deploy", argv: ["--project", "p"], why: "Deploy it in your terminal", effects: ["board"], needs_yes: true },
+    { op: "build-board", argv: ["p/requirements.json", "--keep", "p"], why: "Build the board", effects: ["writes"], needs_yes: false, line: null },
+    { op: "deploy", argv: ["--project", "p"], why: "Deploy it in your terminal", effects: ["board"], needs_yes: true, line: '"$HOME"/spark/scripts/deploy.py --project "$HOME"/p' },
+    { op: "pick", argv: ["--pick", "p", "light=x"], why: "Pick it", effects: ["writes"], needs_yes: false, needs_person: true },
   ],
 };
 
@@ -18,14 +19,23 @@ test("the view holds the status, the findings in Python's words and each data ke
   expect([view.op, view.status]).toEqual(["show-flow", "problems"]);
   expect(view.findings).toBe("`does` is one of sense, input. Use one of them");
   expect(view.data.map((row) => row.key)).toEqual(["stands_at", "name", "guide"]);
+  expect(view.data[2].value).toEqual({ now: { phase: "build" } });
   expect(view.data[0].text).toBe("build");
   expect(JSON.parse(view.data[2].text)).toEqual({ now: { phase: "build" } });
 });
 
-test("a step whose op the server lists is a button; any other is its why and its line to copy", () => {
-  const [build, deploy] = viewOf(envelope, ["build-board"]).steps;
-  expect([build.button, build.op, build.why]).toEqual([true, "build-board", "Build the board"]);
-  expect([deploy.button, deploy.why, deploy.line]).toEqual([false, "Deploy it in your terminal", "deploy --project p"]);
+test("a step whose op the server lists is a button; any other is its why and the server's line to copy, never one built here", () => {
+  const [build, deploy, pick] = viewOf(envelope, ["build-board", "deploy", "pick"]).steps;
+  expect([build.button, build.op, build.why, build.line]).toEqual([true, "build-board", "Build the board", null]);
+  // listed, but a yes or a person's own choice: its line, no button (P1688 fix pass, item 2)
+  expect([deploy.button, deploy.why, deploy.line]).toEqual([false, "Deploy it in your terminal", '"$HOME"/spark/scripts/deploy.py --project "$HOME"/p']);
+  expect([pick.button, pick.line]).toEqual([false, null]);
+});
+
+test("each data key keeps its raw value beside its text, and the mask's project placeholder shows as the project's name", () => {
+  const view = viewOf({ op: "check-firmware", status: "ok", data: { project: "<project>", imports: { total: 3 } }, problems: [{ sentence: "<project>/firmware is empty" }] }, [], "walk");
+  expect(view.data).toEqual([{ key: "project", text: "walk", value: "<project>" }, { key: "imports", text: '{\n  "total": 3\n}', value: { total: 3 } }]);
+  expect(view.findings).toBe("walk/firmware is empty");
 });
 
 test("an answer with no data, no findings and no steps is an empty view, never a throw", () => {

@@ -40,6 +40,8 @@ from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes, outside  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
+from spark.core.renderers import script_of  # noqa: E402
+from spark.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
 from spark.records import store  # noqa: E402
 from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
@@ -353,6 +355,10 @@ class SparkSideTest(ScratchStore):
         """P1688: screens/src/tool_screen.ts finds a write's preview by PREVIEW_SUFFIX, the one constant it repeats."""
         source = (ROOT / "screens" / "src" / "tool_screen.ts").read_text()
         self.assertEqual(re.findall(r'PREVIEW_SUFFIX = "([^"]*)"', source), [calls.PREVIEW_SUFFIX])
+        view = (ROOT / "screens" / "src" / "envelope_view.ts").read_text()  # P1688 fix pass: the mask's word and the two `_meta` keys
+        self.assertEqual(re.findall(r'PROJECT_PLACEHOLDER = "([^"]*)"', view), [PROJECT_PLACEHOLDER])
+        card = (ROOT / "screens" / "src" / "yes_card.ts").read_text()
+        self.assertEqual(re.findall(r'(?:EFFECTS|PROJECT)_META = "([^"]*)"', card), [policy.EFFECTS_META, policy.PROJECT_META])
 
     def test_a_write_with_a_seen_that_is_not_the_fingerprint_now_keeps_nothing(self):
         project = Path(tempfile.mkdtemp()) / "button-light-xiao"
@@ -1647,6 +1653,31 @@ class WebRunPolicyTest(ScratchStore):
         self.assertEqual((build["keep"], build["requirements"]), (project, str(Path(project) / "requirements.json")))
         self.assertEqual(rules.values_for(operation_catalogue.CATALOGUE["show-flow"], {})["project"], project)
 
+    def test_each_web_tool_says_its_effects_and_the_project_s_name(self):
+        """P1688 fix pass, items 11 and 13: the yes card names what a write does and where, from the core's effect facts."""
+        tools = {tool["name"]: tool for tool in calls.listed(self.web)}
+        self.assertEqual(tools["build-board"]["_meta"][policy.EFFECTS_META], ["reads", "runs", "writes"])
+        self.assertEqual(tools["needs-set-preview"]["_meta"][policy.EFFECTS_META], ["reads"])
+        self.assertEqual({tool["_meta"][policy.PROJECT_META] for tool in tools.values()}, {"p"})
+        self.assertNotIn(policy.EFFECTS_META, json.dumps(calls.listed()))  # stdio lists no such key
+
+    def test_a_next_step_carries_the_line_a_person_pastes_or_none(self):
+        """P1688 fix pass, item 2: `renderers.copy_line`'s text, so the page builds no line of its own."""
+        home = Path(self.store.name) / "home"
+        scripts = home / "scripts"
+        scripts.mkdir(parents=True)
+        (scripts / script_of("build-board")).write_text("")
+        project = home / "p"
+        shutil.copytree(GOLDEN, project)
+        rules = calls.policy(make_policy=calls.web_policy(str(project)))
+        step = {"op": "build-board", "argv": [str(project / "requirements.json"), "--keep", str(project)], "why": "Build the board",
+                "effects": ["reads", "runs", "writes"], "needs_yes": False, "env": None}
+        masked = dict(step, argv=["<project>/requirements.json", "--keep", "<project>"])
+        envelope = rules.with_step_lines({"next": [step, masked, dict(step, env={"X": "1"})]}, home, scripts)
+        lines = [one["line"] for one in envelope["next"]]
+        self.assertEqual(lines[1:], [None, None])  # a masked argv or an env is no line to paste
+        self.assertEqual(lines[0], '"$HOME"/scripts/%s "$HOME"/p/requirements.json --keep "$HOME"/p' % script_of("build-board"))
+
     def test_a_subfolder_in_any_project_place_is_refused(self):
         """Decision 5: every project token and `keep` equal the project after resolve, and `requirements` its requirements.json."""
         rules = calls.policy(make_policy=self.web)
@@ -1856,6 +1887,7 @@ class WebRoundTripTest(unittest.TestCase):
 
     def test_show_flow_answers_the_start_s_project_with_no_values(self):
         shown = self.client().call("show-flow", {})
+        self.assertTrue(all("line" in step for step in shown["structuredContent"]["next"]))  # P1688 fix pass: the page's copy line
         self.assertEqual((shown["isError"], shown["structuredContent"]["op"], shown["structuredContent"]["data"]["name"]), (False, "show-flow", "p"))
 
     def test_needs_set_s_preview_writes_nothing_and_keep_with_the_same_values_writes(self):

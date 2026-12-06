@@ -10,11 +10,14 @@ export type Prop = {
   default?: unknown;
   items?: Prop;
   prefixItems?: Prop[];
+  metavar?: string | string[];
 };
 export type InputSchema = { properties?: Record<string, Prop>; required?: string[] };
 
 // select: an enum; checkbox: a boolean; number: an integer; lines: a list of strings, one per line; json: an object, a list of
-// several kinds or `prefixItems` (`wrap`: the one item of a list, so the text is the item and the list is built here).
+// several kinds or `prefixItems` (`wrap`: the one item of a list, so the text is the item and the list is built here). `item` names what a
+// list's line holds, by its schema alone, the same rule for every list: a string item's `metavar` (pick's NEED=ID); a payload item
+// (an object or a list, needs-set's) is JSON, never its CLI metavar FILE, and gets null (the screen says JSON).
 export type FieldKind = "text" | "number" | "checkbox" | "select" | "lines" | "json";
 export interface Field {
   name: string;
@@ -23,12 +26,19 @@ export interface Field {
   options: string[];
   required: boolean;
   wrap: boolean;
+  item: string | null;
 }
 
 // A value the form cannot send: text that is no JSON. Its words name the field.
 export class FormError extends Error {}
 
 const typesOf = (prop: Prop): string[] => (Array.isArray(prop.type) ? prop.type : prop.type === undefined ? [] : [prop.type]);
+
+function itemOf(prop: Prop, kind: FieldKind): string | null {
+  const names = Array.isArray(prop.metavar) ? prop.metavar : prop.metavar === undefined ? [] : [prop.metavar];
+  const first = prop.prefixItems?.[0] ?? prop.items;
+  return kind === "lines" || (kind === "json" && first !== undefined && typesOf(first).join() === "string") ? names[0] ?? null : null;
+}
 
 function kindOf(prop: Prop): { kind: FieldKind; wrap: boolean } {
   const types = typesOf(prop);
@@ -45,7 +55,10 @@ export function fieldsOf(schema: InputSchema): Field[] {
   const required = schema.required ?? [];
   return Object.entries(schema.properties ?? {})
     .filter(([, prop]) => !("const" in prop))
-    .map(([name, prop]) => ({ name, label: prop.description ?? name, options: prop.enum ?? [], required: required.includes(name), ...kindOf(prop) }));
+    .map(([name, prop]) => {
+      const { kind, wrap } = kindOf(prop);
+      return { name, label: prop.description ?? name, options: prop.enum ?? [], required: required.includes(name), kind, wrap, item: itemOf(prop, kind) };
+    });
 }
 
 // What the person put in each field (a checkbox's boolean, any other's text), as the call's values: every `const`, then each field

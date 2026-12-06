@@ -18,3 +18,17 @@ Card: [P1688 #2410](https://github.com/xmejkal/spark/issues/2410), slice 2 of th
 | 11 | one call blocks the server, so a build holds the page | plan risk | raised | slice 4 (P1686); written in the server's README |
 | 12 | the page in a real Chrome, and the App in Claude Desktop after the bundle's change | plan, not checked | raised | the PR's headless Chrome look, and the PO's look in Claude Desktop |
 | 13 | the journey dumped show-layout's whole scene (its svg text) above the drawn board | Chrome look | acted | a tool an App draws leaves its `data` to the board; the `tool_screen.test.ts` draw test; one row, caught |
+| 14 | `cli.py` repeats the array test that `takes_many` holds | architecture lens 1 | acted | `_argv_of` calls `takes_many(argument)`; `test_core`, `test_values_one_line` |
+| 15 | the page built a step's copy line itself, and offered a button for a step that needs the person | architecture lens 2 | acted | `WebRunPolicy.with_step_lines` adds `renderers.copy_line`'s text as each step's `line` (None for a masked argv, an env, a script outside home); the page shows it, and a step with `needs_person` or `needs_yes` gets no button; a Python and a bun test; four rows |
+| 16 | `viewOf` kept only the text of each data key | architecture lens 3 | acted | each row holds `value` beside `text`; one row |
+| 17 | `RunPolicy.why_not`'s docstring did not say `given` comes before the preset | architecture lens 4 | acted | the docstring says so in the core's `catalogue_runner.py` |
+| 18 | `_place_value` special-cases `requirements` with no note | architecture lens 5 | acted | a `shortcut:` comment naming P1671 #2383 |
+| 19 | `WEB_LEAVES` is no industry word | architecture lens 6 | acted | `WEB_EXCLUDED`, in code, README and rows |
+| 20 | the README did not say that the server demands no Keep or yes card | refuter 7 | acted | one line under the server's `--web` section: the token holder can call a write directly (P1686 decision 1) |
+| 21 | the tool's description showed twice and clipped at 1280 wide | Chrome look 8 | acted | a field whose help is the description shows no label of its own; the journey wraps (`overflow-wrap`, inputs at 100%) |
+| 22 | needs-set's box said FILE while pick's took plain lines | Chrome look 9 | acted | one rule by schema: a string item says its metavar (NEED=ID, one per line), a payload item says JSON, never FILE; a bun test; one row |
+| 23 | after Keep the button vanished with no kept line | Chrome look 10 | acted | `outcomeLine`: the shell's words of the press with the answer's own status, at the top, in the button's strength; a bun test; one row |
+| 24 | the yes card repeated the description and did not say what it writes or where | Chrome look 11 | acted | the server lists each `--web` tool's effect words (`spark/effects`, the core's) and the project's name (`spark/project`); the card says them in the shell's words; Python and bun tests; two rows |
+| 25 | switching the tool kept the last board under the next tool | Chrome look 12 | acted | `ToolScreen.open` calls `clear`, which sets the journey view; a bun test; one row |
+| 26 | check-firmware showed the literal `<project>` | Chrome look 13 | acted | `viewOf` shows the mask's placeholder as the project's name; `PROJECT_PLACEHOLDER` pinned to Python's; bun tests; one row |
+| 27 | the board's hidden parts stayed in the accessibility tree on a tool's page | Chrome look 14 | acted | `setView`: on the journey alone the board's parts are `inert` and `aria-hidden`; a bun test; one row |

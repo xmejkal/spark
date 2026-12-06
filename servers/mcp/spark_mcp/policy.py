@@ -14,8 +14,9 @@ from typing import Optional
 from spark.core import codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.operation import resolves_inside, takes_many
-from spark.core.renderers import script_of
-from spark.core.result import Finding
+from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER
+from spark.core.renderers import SCRIPTS, copy_line, script_of
+from spark.core.result import Finding, NextStep
 from spark.flow.offer_steps import kept_requirements
 from spark.records import board_records, store
 
@@ -57,6 +58,9 @@ NOT_INSIDE_FIX = "call again with `%s` inside the project, matching `%s` relativ
 #: A project with no requirements.json, for an Operation that writes inside it: any folder (a home folder) is no project.
 NOT_A_PROJECT_SENTENCE = "%s: the project folder holds no requirements.json, so this server does not write in it"
 NOT_A_PROJECT_FIX = "call again with `project` as the folder that holds requirements.json"
+#: The `_meta` keys of a tool that `--web` lists (P1688 fix pass): the Operation's effect words (the core's, as `--describe` says them) and
+#: the project's name, which the page's yes card shows. `spark/` is this server's own prefix of `_meta` keys.
+EFFECTS_META, PROJECT_META = "spark/effects", "spark/project"
 #: A `--web` call whose project place (P1688: the project, `keep`, a list's token 0, `requirements`) is not the start's project: the op and the dest.
 OTHER_PROJECT_SENTENCE = "%s: this page serves the one project its server was started with, and `%s` names another folder"
 OTHER_PROJECT_FIX = "call again without `%s`: the server fills in its own project"
@@ -166,6 +170,14 @@ class McpRunPolicy(RunPolicy):
         """Whether this policy's host serves Operation `op` of ALLOW: stdio and --http serve all of it."""
         return True
 
+    def tool_meta(self, effects):
+        """The `_meta` keys this host adds to a listed tool with these effects: none for stdio and --http."""
+        return {}
+
+    def with_step_lines(self, envelope):
+        """The answer as this host sends it: as it is for stdio and --http, where Claude reads each step's argv."""
+        return envelope
+
     def values_for(self, operation, given):
         """`given` with the server's own values for `operation`, the served Operation (None when the name is no tool: the runner
         refuses it): `svg` true on an App's Operation, whatever the call said, and no `svg` on any other, and each path of the
@@ -212,6 +224,32 @@ class WebRunPolicy(McpRunPolicy):
 
     def serves(self, op):
         return op in self.served
+
+    def tool_meta(self, effects):
+        return {EFFECTS_META: list(effects), PROJECT_META: self.project.name}
+
+    def with_step_lines(self, envelope, home=None, scripts=SCRIPTS):
+        """`envelope` with each next step's `line`: `renderers.copy_line`'s text, the one line a person pastes (the script's path, the
+        quoting, the home folder as "$HOME", the mask), or None where there is none. The page shows it and builds none."""
+        if not isinstance(envelope.get("next"), list):
+            return envelope
+        home = Path.home() if home is None else Path(home)
+        privacy = None if self.privacy_for is None else self.privacy_for(str(self.project))
+        return dict(envelope, next=[dict(step, line=self._line_of(step, home, scripts, privacy)) if isinstance(step, dict) else step
+                                    for step in envelope["next"]])
+
+    @staticmethod
+    def _line_of(step, home, scripts, privacy):
+        """The copy line of one step's dict, or None: a masked argv (a placeholder) is no line to paste, and the mask's `~` is expanded."""
+        words = [str(word) for word in step.get("argv") or []]
+        if privacy is None or any(mark in word for word in words for mark in (PROJECT_PLACEHOLDER, STORE_PLACEHOLDER)):
+            return None
+        words = [os.path.expanduser(word) for word in words]
+        try:
+            return copy_line(NextStep(step.get("op"), words, step.get("why"), tuple(step.get("effects") or ()), bool(step.get("needs_yes")),
+                                      step.get("needs_person"), step.get("env")), home, privacy, scripts)
+        except (KeyError, TypeError, ValueError):  # an op with no script of its own has no line
+            return None
 
     @staticmethod
     def _is_list(operation, dest):

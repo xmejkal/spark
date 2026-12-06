@@ -150,14 +150,16 @@ def _tool(operation, row, name, effects, says, rules):
         schema["required"].append("dry_run")
     tool = {"name": name, "description": row["summary"] + says + (" " + APP_SAYS[name] if name in APP_SAYS else ""),
             "inputSchema": schema, "annotations": hints_of(effects)}
-    ui = {}
+    meta, ui = rules.tool_meta(effects), {}
     if name in APP_FOR:
         ui["resourceUri"] = APP_FOR[name]
     visibility = ["model", "app"] if name in APP_WRITES else visibility_of(effects)
     if visibility:
         ui["visibility"] = visibility
     if ui:
-        tool["_meta"] = {"ui": ui}
+        meta["ui"] = ui
+    if meta:
+        tool["_meta"] = meta
     return tool
 
 
@@ -245,7 +247,7 @@ def result_of(name, given, make_policy=McpRunPolicy):
     answer = served.run(op, served.policy.values_for(served.registry.get(op), {} if given is None else given))
     for line in answer.diagnostics:
         print(line, file=sys.stderr)
-    envelope = _without_store(answer.envelope)
+    envelope = served.policy.with_step_lines(_without_store(answer.envelope))
     held = _scene_of(envelope["data"]) if isinstance(envelope.get("data"), dict) else None
     drawn = (name in APP_FOR and held is not None and isinstance(held.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)

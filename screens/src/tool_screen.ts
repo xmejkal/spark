@@ -7,7 +7,7 @@ import { viewOf, type EnvelopeView } from "./envelope_view";
 import type { ToolResult } from "./mcp_app_bridge";
 import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
 import type { OperationRunner } from "./operation_runner";
-import { yesCardOf, type YesCard } from "./yes_card";
+import { PROJECT_META, yesCardOf, type YesCard } from "./yes_card";
 
 // The suffix of a preview tool's name: `PREVIEW_SUFFIX` of servers/mcp/spark_mcp/calls.py, which a test keeps in step.
 export const PREVIEW_SUFFIX = "-preview";
@@ -19,7 +19,7 @@ export interface ListedTool {
   description?: string;
   inputSchema?: InputSchema;
   annotations?: { readOnlyHint?: boolean };
-  _meta?: { ui?: { resourceUri?: string } };
+  _meta?: { ui?: { resourceUri?: string }; [key: string]: unknown };
 }
 
 export type Press = "read" | "preview" | "yes";
@@ -34,8 +34,9 @@ export const menuOf = (tools: readonly ListedTool[]): string[] =>
   tools.map((tool) => tool.name).filter((name) => !(name.endsWith(PREVIEW_SUFFIX) && tools.some((tool) => tool.name + PREVIEW_SUFFIX === name)));
 
 // form: waiting for the person; busy: a run is out; answer: a run answered (or was refused); preview: a preview answered and Keep may
-// run the write; yes: the yes card waits.
+// run the write; yes: the yes card waits. `outcome` says which press the answer is of: a preview, a read, or a write that Keep or Yes ran.
 export type Stage = "form" | "busy" | "answer" | "preview" | "yes";
+export type Outcome = "previewed" | "ran" | "written";
 export interface ScreenState {
   tool: ListedTool;
   press: Press;
@@ -44,6 +45,7 @@ export interface ScreenState {
   answer: EnvelopeView | null;
   refusal: string | null;
   card: YesCard | null;
+  outcome: Outcome | null;
 }
 
 export interface ToolScreenDeps {
@@ -51,6 +53,7 @@ export interface ToolScreenDeps {
   tools: readonly ListedTool[];
   render: (state: ScreenState) => void;
   draw: (result: ToolResult) => void; // the board's drawer, for a tool an App draws
+  clear?: () => void; // a new tool's screen: the last tool's board goes
   refused: string; // the shell's words for a call the host did not pass on
 }
 
@@ -81,15 +84,17 @@ export class ToolScreen {
   open(name: string): void {
     this.epoch++;
     this.values = {};
+    this.d.clear?.();
     const tool = this.tool(name);
     if (!tool) {
-      this.state = { tool: { name }, press: "yes", fields: [], stage: "answer", answer: null, refusal: this.d.refused, card: null };
+      this.state = { tool: { name }, press: "yes", fields: [], stage: "answer", answer: null, refusal: this.d.refused, card: null, outcome: null };
       this.d.render(this.state);
       return;
     }
     const press = pressOf(name, this.d.tools);
-    this.state = { tool, press, fields: [], stage: "form", answer: null, refusal: null, card: null };
-    const fields = fieldsOf(this.schema());
+    this.state = { tool, press, fields: [], stage: "form", answer: null, refusal: null, card: null, outcome: null };
+    // an argument whose help is the tool's own description (needs-set's) shows it once, in the heading
+    const fields = fieldsOf(this.schema()).map((field) => (field.label === tool.description ? { ...field, label: "" } : field));
     this.set({ fields });
     if (fields.length === 0) void this.submit({});
   }
@@ -104,40 +109,60 @@ export class ToolScreen {
       if (!(e instanceof FormError)) throw e;
       return this.set({ stage: "form", refusal: e.message, answer: null });
     }
-    if (state.press === "yes") return this.set({ stage: "yes", card: yesCardOf(state.tool, this.values), answer: null, refusal: null });
-    if (state.press === "preview") return this.run(state.tool.name + PREVIEW_SUFFIX, "preview");
-    return this.run(state.tool.name, "answer");
+    if (state.press === "yes") return this.set({ stage: "yes", card: yesCardOf(state.tool, this.values), answer: null, refusal: null, outcome: null });
+    if (state.press === "preview") return this.run(state.tool.name + PREVIEW_SUFFIX, "preview", "previewed");
+    return this.run(state.tool.name, "answer", "ran");
   }
 
   // Keep on a shown preview, and Yes on the yes card: the write with the values the person saw.
   async keep(): Promise<void> {
-    if (this.state?.stage === "preview") await this.run(this.state.tool.name, "answer");
+    if (this.state?.stage === "preview") await this.run(this.state.tool.name, "answer", "written");
   }
 
   async yes(): Promise<void> {
-    if (this.state?.stage === "yes") await this.run(this.state.tool.name, "answer");
+    if (this.state?.stage === "yes") await this.run(this.state.tool.name, "answer", "written");
   }
 
   cancel(): void {
     if (this.state?.stage === "yes") this.set({ stage: "form", card: null });
   }
 
-  private async run(name: string, after: Stage): Promise<void> {
+  private async run(name: string, after: Stage, outcome: Outcome): Promise<void> {
     const epoch = this.epoch;
     this.set({ stage: "busy", card: null });
     const ran = await this.d.runner.run(name, this.values);
     if (epoch !== this.epoch) return;
-    if (!ran.ok) return this.set({ stage: "answer", answer: null, refusal: ran.finding ?? this.d.refused });
+    if (!ran.ok) return this.set({ stage: "answer", answer: null, refusal: ran.finding ?? this.d.refused, outcome: null });
     const drawn = !!this.tool(name)?._meta?.ui?.resourceUri;
     if (drawn) this.d.draw({ structuredContent: ran.structured });
-    const view = viewOf(ran.structured, menuOf(this.d.tools));
+    const project = this.state?.tool._meta?.[PROJECT_META];
+    const view = viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null);
     const answer = drawn ? { ...view, data: [] } : view; // the board shows a drawn answer's data, its scene
-    this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null }); // Keep only on a preview that stands
+    this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null, outcome }); // Keep only on a preview that stands
   }
 }
 
+// The shell's word of a key with a part in it: `data-effect-writes` is `wordOf(words, "effect", "writes")`.
+export const wordOf = (words: Record<string, string | undefined>, key: string, part: string): string | undefined =>
+  words[key + part.charAt(0).toUpperCase() + part.slice(1).replace(/-(.)/g, (_, c: string) => c.toUpperCase())];
+
+// The line at the top of an answer (P1688 fix pass): the shell's words of the press it answers (`data-outcome-written`, ...) with the
+// answer's own status in `{status}`; null for no answer.
+export function outcomeLine(words: Record<string, string | undefined>, state: ScreenState): string | null {
+  if (state.answer === null || state.outcome === null) return null;
+  return (wordOf(words, "outcome", state.outcome) ?? "{status}").replace("{status}", state.answer.status);
+}
+
+// What the yes card says a Yes does: the shell's `data-yes-says` with the project and the Operation's own effects, each in the shell's
+// words (`data-effect-writes`, ...), or the effect's own word where the shell has none.
+export function yesWords(words: Record<string, string | undefined>, card: YesCard): string {
+  const effects = card.effects.map((effect) => wordOf(words, "effect", effect) ?? effect).join(", ");
+  return (words.yesSays ?? "{effects}: {project}").replace("{project}", card.project).replace("{effects}", effects);
+}
+
 // The DOM half, checked in Chrome: the journey's root holds the shell's words as `data-*` (data-run, data-preview, data-continue,
-// data-keep, data-yes, data-cancel, data-copy, data-busy, data-tools). Every text goes in by `textContent`, never as markup.
+// data-keep, data-yes, data-cancel, data-copy, data-busy, data-tools, data-lines, data-json, data-yes-says, data-effect-*,
+// data-outcome-*, data-no-line). Every text goes in by `textContent`, never as markup.
 export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
   const words = root.dataset;
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] => {
@@ -160,11 +185,18 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
   const bar = el("div", undefined, "toolbar");
   bar.append(el("label", words.tools ?? "Tool"), pick);
   root.append(bar, el("h2", state.tool.name), el("p", state.tool.description ?? "", "description"));
+  const outcome = outcomeLine(words, state);
+  if (outcome !== null) {
+    const line = el("p", outcome, "outcome " + (state.answer?.status ?? ""));
+    line.setAttribute("role", "status");
+    root.append(line);
+  }
 
   const form = el("form");
   for (const field of state.fields) {
     const id = "field-" + field.name;
-    const label = el("label", field.label + (field.required ? " *" : ""));
+    const hint = field.kind === "lines" ? [field.item, words.lines].filter(Boolean).join(", ") : field.kind === "json" ? field.item ?? words.json ?? "" : "";
+    const label = el("label", [field.label, hint].filter(Boolean).join(" — ") + (field.required ? " *" : ""));
     label.htmlFor = id;
     let input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     if (field.kind === "select") {
@@ -206,7 +238,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
   if (state.card !== null) {
     const card = el("div", undefined, "yes-card");
     card.setAttribute("role", "group");
-    card.append(el("p", state.card.description));
+    card.append(el("p", yesWords(words, state.card)));
     if (state.card.values) card.append(el("pre", state.card.values));
     const yes = el("button", words.yes ?? "Yes");
     yes.addEventListener("click", () => void screen.yes());
@@ -217,7 +249,6 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
   }
   const answer = state.answer;
   if (answer !== null) {
-    root.append(el("p", answer.status, "status " + answer.status));
     if (answer.findings) root.append(el("p", answer.findings, "findings"));
     if (state.stage === "preview") {
       const keep = el("button", words.keep ?? "Keep");
@@ -232,16 +263,36 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
         const open = el("button", step.why);
         open.addEventListener("click", () => screen.open(step.op));
         item.append(open);
-      } else {
+      } else if (step.line !== null) {
+        const line = step.line;
         const copy = el("button", words.copy ?? "Copy");
-        copy.addEventListener("click", () => void navigator.clipboard?.writeText(step.line));
-        item.append(el("span", step.why), el("code", step.line), copy);
-      }
+        copy.addEventListener("click", () => void navigator.clipboard?.writeText(line));
+        item.append(el("span", step.why), el("code", line), copy);
+      } else item.append(el("span", step.why), el("span", words.noLine ?? "", "no-line"));
       steps.append(item);
     }
     if (answer.steps.length > 0) root.append(steps);
     const data = el("dl", undefined, "data");
     for (const row of answer.data) data.append(el("dt", row.key), el("dd", row.text));
     if (answer.data.length > 0) root.append(data);
+  }
+}
+
+// Which view the page shows (P1688 fix pass): the journey alone, or the journey over a drawn board. On the journey alone, the board's
+// parts (Keep this move, Undo, the step words) are `inert` and hidden from assistive tech, not only from the eye.
+export interface ViewPart {
+  id: string;
+  tagName: string;
+  inert?: boolean;
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+}
+export function setView(body: { dataset: Record<string, string | undefined>; children: ArrayLike<ViewPart> }, view: "journey" | "board"): void {
+  body.dataset.view = view;
+  for (const part of Array.from(body.children)) {
+    if (part.id === "journey" || part.tagName === "SCRIPT") continue;
+    part.inert = view === "journey";
+    if (view === "journey") part.setAttribute("aria-hidden", "true");
+    else part.removeAttribute("aria-hidden");
   }
 }

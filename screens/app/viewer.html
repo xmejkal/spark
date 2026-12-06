@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8b7sfSd4qjANaibYpGrLJzaxhk3gN/pe5Xvgbz5Ivt0='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-A/VFYCJyj9laBw98XJlx4hvZh1KeTFXmfdfal/6kdi8='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -75,7 +75,10 @@ nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
 /* The journey (P1688): every served tool's screen in a browser. Until a board is drawn, the board's parts stay hidden. */
 body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey[hidden] { display: none; }
-#journey { margin: 0 0 16px; }
+#journey { margin: 0 0 16px; min-width: 0; overflow-wrap: anywhere; }
+#journey input[type="text"], #journey input[type="number"], #journey textarea, #journey select:not(#tool) { width: 100%; box-sizing: border-box; }
+#journey .outcome { font: 600 15px system-ui, sans-serif; color: #0F766E; padding: 8px 12px; border: 1px solid #0F766E; border-radius: 8px; }
+#journey .outcome.problems, #journey .outcome.could-not-run { color: #B00020; border-color: #B00020; }
 #journey .toolbar { display: flex; gap: 8px; align-items: center; }
 #journey h2 { font-size: 17px; margin: 12px 0 4px; }
 #journey .description { color: #5B6270; margin: 0 0 10px; }
@@ -84,7 +87,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey button { min-height: 36px; padding: 0 12px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
 #journey button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
 #journey .keep, #journey .yes-card button:first-of-type { border-color: #0F766E; color: #0F766E; }
-#journey .refusal, #journey .status.could-not-run, #journey .status.problems { color: #B00020; }
+#journey .refusal { color: #B00020; }
 #journey .yes-card { padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }
 #journey .steps li { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
 #journey .data dd { margin: 0 0 8px; white-space: pre-wrap; font: 12px ui-monospace, monospace; max-height: 16em; overflow: auto; }
@@ -92,7 +95,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 </style>
 </head>
 <body>
-<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran."></section>
+<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}"></section>
 <header id="top">
   <div id="heading">
     <h1 id="title" hidden></h1>
@@ -2757,23 +2760,30 @@ function refuse(doc, text) {
 }
 
 // src/envelope_view.ts
+var PROJECT_PLACEHOLDER = "<project>";
 var isObj6 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var textOf = (value) => typeof value === "string" ? value : JSON.stringify(value, null, 2);
-function viewOf(envelope, listed) {
+function viewOf(envelope, listed, project = null) {
+  const named = (text) => project === null ? text : text.split(PROJECT_PLACEHOLDER).join(project);
   const e = isObj6(envelope) ? envelope : {};
-  const data = isObj6(e.data) ? Object.entries(e.data).map(([key, value]) => ({ key, text: textOf(value) })) : [];
+  const data = isObj6(e.data) ? Object.entries(e.data).map(([key, value]) => ({ key, value, text: named(typeof value === "string" ? value : JSON.stringify(value, null, 2)) })) : [];
   const steps = (Array.isArray(e.next) ? e.next : []).filter(isObj6).map((step) => {
     const op = typeof step.op === "string" ? step.op : "";
-    const argv = Array.isArray(step.argv) ? step.argv.map(String) : [];
-    return { op, why: typeof step.why === "string" ? step.why : op, line: [op, ...argv].join(" "), button: listed.includes(op) };
+    const byPerson = step.needs_person === true || step.needs_yes === true;
+    return { op, why: typeof step.why === "string" ? step.why : op, line: typeof step.line === "string" ? step.line : null, button: listed.includes(op) && !byPerson };
   });
-  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findingWords(e), data, steps };
+  const findings = findingWords(e);
+  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), data, steps };
 }
 
 // src/operation_form.ts
 class FormError extends Error {
 }
 var typesOf = (prop) => Array.isArray(prop.type) ? prop.type : prop.type === undefined ? [] : [prop.type];
+function itemOf(prop, kind) {
+  const names = Array.isArray(prop.metavar) ? prop.metavar : prop.metavar === undefined ? [] : [prop.metavar];
+  const first = prop.prefixItems?.[0] ?? prop.items;
+  return kind === "lines" || kind === "json" && first !== undefined && typesOf(first).join() === "string" ? names[0] ?? null : null;
+}
 function kindOf(prop) {
   const types = typesOf(prop);
   if (prop.enum)
@@ -2792,7 +2802,10 @@ function kindOf(prop) {
 }
 function fieldsOf(schema) {
   const required = schema.required ?? [];
-  return Object.entries(schema.properties ?? {}).filter(([, prop]) => !("const" in prop)).map(([name, prop]) => ({ name, label: prop.description ?? name, options: prop.enum ?? [], required: required.includes(name), ...kindOf(prop) }));
+  return Object.entries(schema.properties ?? {}).filter(([, prop]) => !("const" in prop)).map(([name, prop]) => {
+    const { kind, wrap } = kindOf(prop);
+    return { name, label: prop.description ?? name, options: prop.enum ?? [], required: required.includes(name), kind, wrap, item: itemOf(prop, kind) };
+  });
 }
 function valuesOf(schema, raw) {
   const values = {};
@@ -2829,8 +2842,13 @@ function valuesOf(schema, raw) {
 }
 
 // src/yes_card.ts
+var EFFECTS_META = "spark/effects";
+var PROJECT_META = "spark/project";
 function yesCardOf(tool, values) {
-  return { tool: tool.name, description: tool.description ?? "", values: Object.keys(values).length === 0 ? "" : JSON.stringify(values, null, 2) };
+  const meta = tool._meta ?? {};
+  const effects = Array.isArray(meta[EFFECTS_META]) ? meta[EFFECTS_META].map(String) : [];
+  const project = typeof meta[PROJECT_META] === "string" ? meta[PROJECT_META] : "";
+  return { tool: tool.name, effects, project, values: Object.keys(values).length === 0 ? "" : JSON.stringify(values, null, 2) };
 }
 
 // src/tool_screen.ts
@@ -2866,15 +2884,16 @@ class ToolScreen {
   open(name) {
     this.epoch++;
     this.values = {};
+    this.d.clear?.();
     const tool = this.tool(name);
     if (!tool) {
-      this.state = { tool: { name }, press: "yes", fields: [], stage: "answer", answer: null, refusal: this.d.refused, card: null };
+      this.state = { tool: { name }, press: "yes", fields: [], stage: "answer", answer: null, refusal: this.d.refused, card: null, outcome: null };
       this.d.render(this.state);
       return;
     }
     const press = pressOf(name, this.d.tools);
-    this.state = { tool, press, fields: [], stage: "form", answer: null, refusal: null, card: null };
-    const fields = fieldsOf(this.schema());
+    this.state = { tool, press, fields: [], stage: "form", answer: null, refusal: null, card: null, outcome: null };
+    const fields = fieldsOf(this.schema()).map((field) => field.label === tool.description ? { ...field, label: "" } : field);
     this.set({ fields });
     if (fields.length === 0)
       this.submit({});
@@ -2891,38 +2910,49 @@ class ToolScreen {
       return this.set({ stage: "form", refusal: e.message, answer: null });
     }
     if (state.press === "yes")
-      return this.set({ stage: "yes", card: yesCardOf(state.tool, this.values), answer: null, refusal: null });
+      return this.set({ stage: "yes", card: yesCardOf(state.tool, this.values), answer: null, refusal: null, outcome: null });
     if (state.press === "preview")
-      return this.run(state.tool.name + PREVIEW_SUFFIX, "preview");
-    return this.run(state.tool.name, "answer");
+      return this.run(state.tool.name + PREVIEW_SUFFIX, "preview", "previewed");
+    return this.run(state.tool.name, "answer", "ran");
   }
   async keep() {
     if (this.state?.stage === "preview")
-      await this.run(this.state.tool.name, "answer");
+      await this.run(this.state.tool.name, "answer", "written");
   }
   async yes() {
     if (this.state?.stage === "yes")
-      await this.run(this.state.tool.name, "answer");
+      await this.run(this.state.tool.name, "answer", "written");
   }
   cancel() {
     if (this.state?.stage === "yes")
       this.set({ stage: "form", card: null });
   }
-  async run(name, after) {
+  async run(name, after, outcome) {
     const epoch = this.epoch;
     this.set({ stage: "busy", card: null });
     const ran = await this.d.runner.run(name, this.values);
     if (epoch !== this.epoch)
       return;
     if (!ran.ok)
-      return this.set({ stage: "answer", answer: null, refusal: ran.finding ?? this.d.refused });
+      return this.set({ stage: "answer", answer: null, refusal: ran.finding ?? this.d.refused, outcome: null });
     const drawn = !!this.tool(name)?._meta?.ui?.resourceUri;
     if (drawn)
       this.d.draw({ structuredContent: ran.structured });
-    const view = viewOf(ran.structured, menuOf(this.d.tools));
+    const project = this.state?.tool._meta?.[PROJECT_META];
+    const view = viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null);
     const answer = drawn ? { ...view, data: [] } : view;
-    this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null });
+    this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null, outcome });
   }
+}
+var wordOf = (words, key, part) => words[key + part.charAt(0).toUpperCase() + part.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())];
+function outcomeLine(words, state) {
+  if (state.answer === null || state.outcome === null)
+    return null;
+  return (wordOf(words, "outcome", state.outcome) ?? "{status}").replace("{status}", state.answer.status);
+}
+function yesWords(words, card) {
+  const effects = card.effects.map((effect) => wordOf(words, "effect", effect) ?? effect).join(", ");
+  return (words.yesSays ?? "{effects}: {project}").replace("{project}", card.project).replace("{effects}", effects);
 }
 function paintScreen(doc, root, state, screen, tools) {
   const words = root.dataset;
@@ -2948,10 +2978,17 @@ function paintScreen(doc, root, state, screen, tools) {
   const bar = el("div", undefined, "toolbar");
   bar.append(el("label", words.tools ?? "Tool"), pick);
   root.append(bar, el("h2", state.tool.name), el("p", state.tool.description ?? "", "description"));
+  const outcome = outcomeLine(words, state);
+  if (outcome !== null) {
+    const line = el("p", outcome, "outcome " + (state.answer?.status ?? ""));
+    line.setAttribute("role", "status");
+    root.append(line);
+  }
   const form = el("form");
   for (const field of state.fields) {
     const id = "field-" + field.name;
-    const label = el("label", field.label + (field.required ? " *" : ""));
+    const hint = field.kind === "lines" ? [field.item, words.lines].filter(Boolean).join(", ") : field.kind === "json" ? field.item ?? words.json ?? "" : "";
+    const label = el("label", [field.label, hint].filter(Boolean).join(" — ") + (field.required ? " *" : ""));
     label.htmlFor = id;
     let input;
     if (field.kind === "select") {
@@ -2996,7 +3033,7 @@ function paintScreen(doc, root, state, screen, tools) {
   if (state.card !== null) {
     const card = el("div", undefined, "yes-card");
     card.setAttribute("role", "group");
-    card.append(el("p", state.card.description));
+    card.append(el("p", yesWords(words, state.card)));
     if (state.card.values)
       card.append(el("pre", state.card.values));
     const yes = el("button", words.yes ?? "Yes");
@@ -3008,7 +3045,6 @@ function paintScreen(doc, root, state, screen, tools) {
   }
   const answer = state.answer;
   if (answer !== null) {
-    root.append(el("p", answer.status, "status " + answer.status));
     if (answer.findings)
       root.append(el("p", answer.findings, "findings"));
     if (state.stage === "preview") {
@@ -3024,11 +3060,13 @@ function paintScreen(doc, root, state, screen, tools) {
         const open = el("button", step.why);
         open.addEventListener("click", () => screen.open(step.op));
         item.append(open);
-      } else {
+      } else if (step.line !== null) {
+        const line = step.line;
         const copy = el("button", words.copy ?? "Copy");
-        copy.addEventListener("click", () => void navigator.clipboard?.writeText(step.line));
-        item.append(el("span", step.why), el("code", step.line), copy);
-      }
+        copy.addEventListener("click", () => void navigator.clipboard?.writeText(line));
+        item.append(el("span", step.why), el("code", line), copy);
+      } else
+        item.append(el("span", step.why), el("span", words.noLine ?? "", "no-line"));
       steps.append(item);
     }
     if (answer.steps.length > 0)
@@ -3038,6 +3076,18 @@ function paintScreen(doc, root, state, screen, tools) {
       data.append(el("dt", row.key), el("dd", row.text));
     if (answer.data.length > 0)
       root.append(data);
+  }
+}
+function setView(body, view) {
+  body.dataset.view = view;
+  for (const part of Array.from(body.children)) {
+    if (part.id === "journey" || part.tagName === "SCRIPT")
+      continue;
+    part.inert = view === "journey";
+    if (view === "journey")
+      part.setAttribute("aria-hidden", "true");
+    else
+      part.removeAttribute("aria-hidden");
   }
 }
 
@@ -3087,8 +3137,9 @@ async function openJourney(said) {
     runner: new McpHostRunner(bridge, tools.map((tool) => tool.name)),
     tools,
     render: (state) => paintScreen(document, root, state, screen, tools),
+    clear: () => setView(document.body, "journey"),
     draw: (result) => {
-      document.body.dataset.view = "board";
+      setView(document.body, "board");
       const args = { project: "" };
       revalidator.use(args);
       drawer.use(args);
@@ -3096,7 +3147,6 @@ async function openJourney(said) {
     },
     refused: root.dataset.refused ?? ""
   });
-  document.body.dataset.view = "journey";
   root.hidden = false;
   screen.open(HOME_TOOL);
 }

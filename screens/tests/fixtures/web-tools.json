@@ -51,6 +51,10 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "resourceUri": "ui://spark/viewer.html"
     }
@@ -156,6 +160,11 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "resourceUri": "ui://spark/viewer.html",
      "visibility": [
@@ -260,6 +269,10 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "resourceUri": "ui://spark/viewer.html"
     }
@@ -298,6 +311,11 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "visibility": [
       "model"
@@ -349,6 +367,12 @@
     "readOnlyHint": true,
     "destructiveHint": false,
     "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   },
   {
@@ -398,6 +422,11 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "resourceUri": "ui://spark/viewer.html",
      "visibility": [
@@ -454,6 +483,11 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "resourceUri": "ui://spark/viewer.html",
      "visibility": [
@@ -476,6 +510,12 @@
     "readOnlyHint": true,
     "destructiveHint": false,
     "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   },
   {
@@ -491,6 +531,12 @@
     "readOnlyHint": true,
     "destructiveHint": false,
     "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   },
   {
@@ -518,6 +564,12 @@
     "readOnlyHint": true,
     "destructiveHint": false,
     "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   },
   {
@@ -539,6 +591,12 @@
     "readOnlyHint": true,
     "destructiveHint": false,
     "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   },
   {
@@ -554,6 +612,12 @@
     "readOnlyHint": true,
     "destructiveHint": false,
     "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   },
   {
@@ -581,6 +645,11 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "visibility": [
       "model"
@@ -606,6 +675,12 @@
     "readOnlyHint": true,
     "destructiveHint": false,
     "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   },
   {
@@ -651,6 +726,11 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "visibility": [
       "model"
@@ -694,6 +774,12 @@
     "readOnlyHint": true,
     "destructiveHint": false,
     "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   },
   {
@@ -738,6 +824,11 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "visibility": [
       "model"
@@ -780,6 +871,12 @@
     "readOnlyHint": true,
     "destructiveHint": false,
     "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   },
   {
@@ -803,6 +900,12 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads",
+     "runs",
+     "writes"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "visibility": [
       "model"
@@ -825,6 +928,12 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads",
+     "runs",
+     "writes"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "visibility": [
       "model"
@@ -867,6 +976,12 @@
     "readOnlyHint": true,
     "destructiveHint": false,
     "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   },
   {
@@ -917,6 +1032,12 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads",
+     "runs",
+     "writes"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "visibility": [
       "model"
@@ -959,6 +1080,11 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "visibility": [
       "model"
@@ -1000,6 +1126,13 @@
     "openWorldHint": false
    },
    "_meta": {
+    "spark/effects": [
+     "reads",
+     "runs",
+     "board",
+     "asks"
+    ],
+    "spark/project": "button-light",
     "ui": {
      "visibility": [
       "model"
