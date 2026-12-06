@@ -114,6 +114,20 @@ class AuthMiddlewareTest(unittest.TestCase):
             self.assertEqual(sent[1]["body"], b"")
         self.assertEqual(self.reached, [])
 
+    def test_an_open_path_passes_a_get_with_no_token_and_only_that_exact_path_and_method(self):
+        """P1687: `--web` serves its bundle at `/` with no credential; /mcp, a longer path and a POST to `/` still need the token."""
+        self.middleware = AuthMiddleware(self.middleware.app, self.middleware.authenticator, open_paths=("/",))
+        sent = []
+
+        async def send(message):
+            sent.append(message)
+
+        for path, method in (("/", "GET"), ("/mcp", "GET"), ("//", "GET"), ("/", "POST")):
+            asyncio.run(self.middleware({"type": "http", "headers": [], "path": path, "method": method}, None, send))
+        self.assertEqual(self.reached, ["http"])
+        self.assertEqual([message["status"] for message in sent if "status" in message], [401, 401, 401])
+        self.assertEqual(self.run_scope("websocket", path="/"), [{"type": "websocket.close", "code": 1008}])
+
     def test_a_websocket_without_the_token_is_closed_and_a_lifespan_passes(self):
         self.assertEqual(self.run_scope("websocket"), [{"type": "websocket.close", "code": 1008}])
         self.assertEqual(self.reached, [])

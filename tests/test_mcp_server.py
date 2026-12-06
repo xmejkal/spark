@@ -106,6 +106,14 @@ class HttpTransportSettingsTest(unittest.TestCase):
         self.assertEqual(HttpTransportSettings(host="::1", port=4000, secret="abc").local_url(), "http://[::1]:4000/abc/mcp")
         self.assertEqual(HttpTransportSettings(host="localhost", port=4000, secret="abc").local_url(), "http://localhost:4000/abc/mcp")
 
+    def test_a_web_start_lets_in_its_own_port_only_and_its_url_carries_the_token_in_the_fragment(self):
+        """P1687: the page's Host and Origin are the start's own port; another loopback port is another site."""
+        settings = HttpTransportSettings(port=4000)
+        self.assertEqual(settings.page_hosts(), ["127.0.0.1:4000", "localhost:4000", "[::1]:4000"])
+        self.assertEqual(settings.page_origins(), ["http://127.0.0.1:4000", "http://localhost:4000", "http://[::1]:4000"])
+        self.assertEqual(settings.page_url("t" * 43), "http://127.0.0.1:4000/#" + "t" * 43)
+        self.assertEqual(HttpTransportSettings(host="::1", port=4000).page_url("t"), "http://[::1]:4000/#t")
+
     def test_the_urls(self):
         settings = HttpTransportSettings(port=4000, secret="abc")
         self.assertEqual(settings.local_url(), "http://127.0.0.1:4000/abc/mcp")

@@ -39,10 +39,14 @@ class BearerToken:
 
 
 class AuthMiddleware:
-    """Outermost: a request without the right credential gets a bare 401 before any Host or path answer. A lifespan passes."""
+    """Outermost: a request without the right credential gets a bare 401 before any Host or path answer. A lifespan passes, and so
+    does a GET of one of `open_paths`, exactly (P1687: `--web` serves its bundle at `/`, which holds no data, no path and no token)."""
 
-    def __init__(self, app, authenticator):
-        self.app, self.authenticator = app, authenticator
+    def __init__(self, app, authenticator, open_paths=()):
+        self.app, self.authenticator, self.open_paths = app, authenticator, tuple(open_paths)
+
+    def _open(self, scope):
+        return scope["type"] == "http" and scope.get("method") == "GET" and scope["path"] in self.open_paths
 
     @staticmethod
     def _the_one(headers):
@@ -51,7 +55,7 @@ class AuthMiddleware:
         return found[0] if len(found) == 1 else None
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] not in ("http", "websocket") or self.authenticator.allows(self._the_one(scope["headers"])):
+        if scope["type"] not in ("http", "websocket") or self._open(scope) or self.authenticator.allows(self._the_one(scope["headers"])):
             return await self.app(scope, receive, send)
         if scope["type"] == "websocket":
             return await send({"type": "websocket.close", "code": 1008})
