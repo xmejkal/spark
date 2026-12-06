@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "9f11c63a72cff20591c9671b180d7380f2448a6491071b443afb7bde76ee3d3c",
+  "bundle": "977af298098092ac101e36e5ee9289161fe2b2185447e56deaf2d98c69aff1fc",
   "sources": {
     "src/app.ts": "4e0816d0cbc34fe97e07c7c33841a69acd61aeff2f3e558a65a321d46347e1eb",
     "src/app_draw.ts": "0fbb6e008d529373528a70595bc0776989f0173bd31247598bbbdef3df1a48e4",
@@ -18,7 +18,7 @@
     "src/pick.ts": "b815fdc30faa904ce8dc184c1c2d6e2f3cfa05c444f96687c383f5bf5b677767",
     "src/picker.ts": "c1ba66f6a752b56edfa30f33416084000c82acf979d8f08c65e97cb1607d13a6",
     "src/player.ts": "9c094f7deb037a8e9d07c7770ca8a5a6325344ee3bea7cccc89d689c771e676b",
-    "src/preview_marks.ts": "4ddc2c1cea9899ddf39829fd9c4f19ee105fdb3e25d3ca25a62d451ebd97710e",
+    "src/preview_marks.ts": "f8b3d2eff0f66d3910c54ff0801d52f1b11dbbce8e39254ce5b14ebf84bdd893",
     "src/revalidator.ts": "c1b5ccf4b1d97b9ba0caff98dfe19b4f66aa8fe524e49665c61a59dd1087e7e6",
     "src/scene.ts": "9f0478870b76717f82e2529492530cd63c1544cac4176a175253c665024cb5c5",
     "src/screen.ts": "fdbfcf6092bea5508af420362c12ba4dd34db7d020dde0e72360a6d45cb7e8d8",

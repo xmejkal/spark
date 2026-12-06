@@ -42,7 +42,7 @@ export const SOLDER_LIGHT = "#F4F6F8";
 export const BRIDGE_LIGHT = { pitches: 0.15, opacity: "0.55", offset: [-0.06, -0.09] };
 export const WIRE_LIGHT = { pitches: 0.12, opacity: "0.9" };
 export const BEAD_PITCHES = 0.33;
-export const BEAD_FILL = ["url", "(#solder)"].join(""); // the radial gradient of the picture's own <defs>; the bundle test refuses the literal address form
+export const BEAD_FILL = "url(#solder)"; // the radial gradient of the picture's own <defs>: a fragment of the same document
 export const TRAIL_OLD_OPACITY = "0.5";
 
 const num = (n: number): string => String(Math.round(n * 10) / 10);

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qOHcw41e6BAA335ZzeFhDWeQppmW+pc0Q8/jvl2v9Cs='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YU9CqxZcuukl7kl3lqgVWFuiNi6hyfP7M4KQcBcFkEc='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -1579,7 +1579,7 @@ var SOLDER_LIGHT = "#F4F6F8";
 var BRIDGE_LIGHT = { pitches: 0.15, opacity: "0.55", offset: [-0.06, -0.09] };
 var WIRE_LIGHT = { pitches: 0.12, opacity: "0.9" };
 var BEAD_PITCHES = 0.33;
-var BEAD_FILL = ["url", "(#solder)"].join("");
+var BEAD_FILL = "url(#solder)";
 var TRAIL_OLD_OPACITY = "0.5";
 var num = (n) => String(Math.round(n * 10) / 10);
 var boxAttrs = (b) => ({ x: num(b[0]), y: num(b[1]), width: num(b[2]), height: num(b[3]), rx: "2" });

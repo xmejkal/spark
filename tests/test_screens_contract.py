@@ -40,6 +40,8 @@ PROJECTS = ("button-light-xiao", "button-light", "button-light.perfboard")
 REWRITE = "python3 tests/test_screens_contract.py --write"
 APP = SCREENS / "app"
 REBUILD = "bun screens/build_app.ts"
+#: What the bundle may not hold: a source, a link, an import, or a url() that is not a fragment of the same document (`url(#id)`).
+OUTSIDE_ADDRESS = re.compile(r"\bsrc\s*=|\bhref\s*=|@import|url\((?!#)")
 
 
 def schema_text():
@@ -213,9 +215,16 @@ class TheAppBundleIsCurrentTest(unittest.TestCase):
             for name in ("viewer.html", "viewer.sources.json"):
                 self.assertEqual((Path(out) / name).read_bytes(), (APP / name).read_bytes(), "rebuild with: %s" % REBUILD)
 
+    def test_the_guard_refuses_every_outside_url_and_lets_a_fragment_of_the_same_document_pass(self):
+        """`url(#solder)` is a fragment inside the same document (a gradient of the picture's own <defs>), not an address."""
+        self.assertEqual(OUTSIDE_ADDRESS.findall("fill: url(#solder)"), [])
+        for outside in ("url(http://x)", "url(//x/y)", "url('x.png')", "url(x.png)", "url( #solder)"):
+            with self.subTest(outside):
+                self.assertTrue(OUTSIDE_ADDRESS.findall(outside), outside)
+
     def test_the_bundle_has_no_outside_address(self):
         html = (APP / "viewer.html").read_text()
-        self.assertEqual(re.findall(r"\bsrc\s*=|\bhref\s*=|@import|url\(", html), [])
+        self.assertEqual(OUTSIDE_ADDRESS.findall(html), [])
         self.assertEqual(re.findall(r"https?://", html), [])
         self.assertIn("<script>", html)
         self.assertNotIn("<!--APP_SCRIPT-->", html)
