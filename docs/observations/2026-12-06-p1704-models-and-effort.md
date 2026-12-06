@@ -145,7 +145,7 @@ calls are other shell work that it did not sort.
    files' model and rules. A hook on the Agent tool can refuse a `general-purpose` launch on Opus or Fable. That hook is a
    settings change, so it is the PO's decision.
 4. Effort lives in the agent files. Then a launch needs no effort, and the budget table gains one column.
-5. The advisor could replace the model raise for the hard parts. A Sonnet lane session with an Opus advisor gets Opus
+5. The advisor can replace the model raise for the hard parts. A Sonnet lane session with an Opus advisor gets Opus
    where it decides and Sonnet for the shell work. Only a trial shows whether the advisor's full-input calls cost less
    than an Opus session.
 
