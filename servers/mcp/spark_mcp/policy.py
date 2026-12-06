@@ -51,6 +51,12 @@ NOT_INSIDE_FIX = "call again with `%s` inside the project, matching `%s` relativ
 #: A project with no requirements.json, for an Operation that writes inside it: any folder (a home folder) is no project.
 NOT_A_PROJECT_SENTENCE = "%s: the project folder holds no requirements.json, so this server does not write in it"
 NOT_A_PROJECT_FIX = "call again with `project` as the folder that holds requirements.json"
+#: A `--web` call that names a folder other than the start's project (P1687): the op.
+OTHER_PROJECT_SENTENCE = "%s: this page serves the one project its server was started with, and the call names another folder"
+OTHER_PROJECT_FIX = "call again with `project` empty: the server fills in its own project"
+#: A `--web` call with a path, other than the project, that lies outside the project: the op and the dest.
+OUTSIDE_PROJECT_SENTENCE = "%s: `%s` lies outside the project that this page serves"
+OUTSIDE_PROJECT_FIX = "call again with `%s` inside the project"
 
 class McpRunPolicy(RunPolicy):
     """Strategy: the MCP server's rules over the base's. Every served Operation needs an absolute `project`. The Operations
@@ -87,7 +93,7 @@ class McpRunPolicy(RunPolicy):
     def listed_required(cls, operation, hidden=()):
         """The `required` of a listed schema (P1534): `required_of`, then each Argument that the Operation marks `required` and is not
         in `hidden`, in the Operation's order: the one source of what a call must give."""
-        held = cls.required_of(operation)
+        held = [dest for dest in cls.required_of(operation) if dest not in hidden]  # `--web` hides the project it sets itself (P1687)
         return held + [argument.dest for argument in operation.arguments
                        if argument.required and argument.dest not in held and argument.dest not in hidden]
 
@@ -134,6 +140,10 @@ class McpRunPolicy(RunPolicy):
     def hidden(self, operation):
         return super().hidden(operation) | {SVG_KEY, SEEN_KEY} | set(operation.unset_in_step)
 
+    def serves(self, op):
+        """Whether this policy's host serves Operation `op` of ALLOW: stdio and --http serve all of it."""
+        return True
+
     def values_for(self, operation, given):
         """`given` with the server's own values for `operation`, the served Operation (None when the name is no tool: the runner
         refuses it): `svg` true on an App's Operation, whatever the call said, and no `svg` on any other, and each path of the
@@ -164,3 +174,37 @@ class McpRunPolicy(RunPolicy):
                 schema["description"] = schema["description"].replace(HERE_WORDS, "") + TILDE_WORDS
             listed[key] = schema
         return listed
+
+
+class WebRunPolicy(McpRunPolicy):
+    """Strategy (P1687): the rules of `python -m spark_mcp --web` over McpRunPolicy's. One project per start, so a page holds no path:
+    `values_for` puts the start's project in an empty or missing `project`, `why_not` refuses any other folder (after `Path.resolve`)
+    and any other path of the call outside the project, and `hidden` keeps `project` out of the listed schema. `serves` holds the
+    Operations of this start. The other arguments are McpRunPolicy's."""
+
+    def __init__(self, project, ops, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.project, self.ops = Path(project).resolve(), tuple(ops)
+
+    def serves(self, op):
+        return op in self.ops
+
+    def hidden(self, operation):
+        return super().hidden(operation) | {REQUIRED_PATHS[0]}
+
+    def values_for(self, operation, given):
+        if isinstance(given, dict) and operation is not None and REQUIRED_PATHS[0] in self.required_of(operation) and given.get(REQUIRED_PATHS[0]) in (None, ""):
+            given = dict(given, project=str(self.project))
+        return super().values_for(operation, given)
+
+    def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
+        for dest, _, value in operation.paths_of(given):  # before the base's rules, so no rule reads another folder
+            if not os.path.isabs(value):
+                continue  # the base refuses it with its own words
+            path = Path(value).resolve()
+            if dest == REQUIRED_PATHS[0] and path != self.project:
+                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OTHER_PROJECT_SENTENCE % operation.name, OTHER_PROJECT_FIX)
+            if not path.is_relative_to(self.project):
+                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OUTSIDE_PROJECT_SENTENCE % (operation.name, dest),
+                                  OUTSIDE_PROJECT_FIX % dest)
+        return super().why_not(operation, given, effects, yes)

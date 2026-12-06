@@ -1524,5 +1524,198 @@ class RoundTripTest(ScratchStore):
         self.assertTrue(self.client.frames and all(frame.get("jsonrpc") == "2.0" for frame in self.client.frames))
 
 
+#: The tools that `--web` serves in slice 1 (P1687): the App's own, APP_FOR and APP_WRITES, in ALLOW's order.
+WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "undo-layout-edit", "redo-layout-edit"]
+
+
+class WebRunPolicyTest(ScratchStore):
+    """P1687: the rules of `python -m spark_mcp --web` over the MCP server's, with no SDK. One project per start, filled in where the
+    page sends `project: ""`; any other folder and any path outside the project are refused; only the App's tools are served and listed."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, self.project)
+        self.web = calls.web_policy(str(self.project))
+
+    def test_only_the_app_s_tools_are_listed_and_no_schema_names_the_project(self):
+        tools = calls.listed(self.web)
+        self.assertEqual([tool["name"] for tool in tools], WEB_TOOLS)
+        for tool in tools:
+            with self.subTest(tool=tool["name"]):
+                self.assertNotIn("project", tool["inputSchema"]["properties"])
+                self.assertNotIn("project", tool["inputSchema"]["required"])
+        self.assertIn("project", calls.listed()[0]["inputSchema"]["required"])  # stdio still asks Claude for it
+
+    def test_an_empty_or_missing_project_is_the_start_s_project(self):
+        for given in ({"project": ""}, {}):
+            with self.subTest(given=given):
+                texts, structured, is_error = calls.result_of("show-layout", given, self.web)
+                self.assertFalse(is_error, texts)
+                self.assertIn("<svg", structured["data"]["svg"])
+
+    def test_another_folder_is_refused_and_so_is_the_project_s_parent(self):
+        other = Path(self.store.name) / "other"
+        shutil.copytree(GOLDEN, other)
+        for folder in (str(other), str(self.project.parent), str(self.project / ".." / "other")):
+            with self.subTest(folder=folder):
+                _, structured, is_error = calls.result_of("show-layout", {"project": folder}, self.web)
+                self.assertTrue(is_error)
+                self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+                self.assertIn("another folder", structured["unchecked"][0]["sentence"])
+
+    def test_the_project_s_own_path_in_another_spelling_runs(self):
+        _, _, is_error = calls.result_of("show-layout", {"project": str(self.project / "boards" / "..")}, self.web)
+        self.assertFalse(is_error)
+
+    def test_a_tool_outside_the_app_s_list_is_refused_as_not_served(self):
+        for name in ("needs", "build-board", "make-picture", "show-flow"):
+            with self.subTest(name=name):
+                _, structured, is_error = calls.result_of(name, {"project": ""}, self.web)
+                self.assertTrue(is_error)
+                self.assertEqual(structured["unchecked"][0]["code"], "not_served")
+
+    def test_any_path_outside_the_project_is_refused(self):
+        build = operation_catalogue.CATALOGUE["build-board"]()
+        rules = calls.policy(make_policy=self.web)
+        inside = rules.why_not(build, {"project": str(self.project), "keep": str(self.project / "boards" / "kept")}, build.effects, False)
+        self.assertTrue(inside is None or "outside the project" not in inside.sentence)
+        outside_path = str(Path(self.store.name) / "elsewhere")
+        refusal = rules.why_not(build, {"project": str(self.project), "keep": outside_path}, build.effects, False)
+        self.assertIsNotNone(refusal)
+        self.assertIn("`keep` lies outside the project", refusal.sentence)
+
+    def test_keep_and_undo_through_the_web_policy_write_and_step_back(self):
+        move = {"project": "", "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
+        _, structured, is_error = calls.result_of("edit-layout", move, self.web)
+        self.assertEqual((is_error, structured["data"]["written"]), (False, True))
+        _, structured, _ = calls.result_of("undo-layout-edit", {"project": ""}, self.web)
+        self.assertEqual((structured["data"]["written"], structured["data"]["history"]["redo"]), (True, 1))
+
+
+class WebClient:
+    """The page's side of `--web`, standard library only: one POST per call to /mcp, as WebBridge sends it (no session, no initialize,
+    no MCP-Protocol-Version header), with the bearer token and the page's own Origin. A token of "-" sends no Authorization."""
+
+    def __init__(self, base, token):
+        self.base, self.token = base, token
+
+    def post(self, message, token=None, origin=None, extra=None):
+        """(status, the JSON answer or None) of one POST to /mcp."""
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", "Origin": origin or self.base}
+        if (token or self.token) != "-":
+            headers["Authorization"] = "Bearer " + (token or self.token)
+        headers.update(extra or {})
+        request = urllib.request.Request(self.base + "/mcp", data=json.dumps(message).encode(), headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=60) as answer:
+                body = answer.read().decode()
+                return answer.status, json.loads(body) if body else None
+        except urllib.error.HTTPError as refused:
+            return refused.code, None
+
+    def call(self, name, arguments):
+        status, frame = self.post({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}})
+        if status != 200:
+            raise AssertionError("tools/call %s answered %s" % (name, status))
+        return frame["result"]
+
+
+@unittest.skipUnless(VENV_PYTHON.is_file(), "the store's mcp venv is not there; check_commit.mcp_refusal stops the gate")
+class WebRoundTripTest(unittest.TestCase):
+    """P1687: `python -m spark_mcp --web --project P` in one process for the class: the bundle at `/`, the App's tools at /mcp behind
+    the token of this start, the start's own Origin only. BROWSER=true makes the start's browser open run `true`, so no browser opens."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.store = tempfile.TemporaryDirectory()
+        cls.project = Path(cls.store.name) / "p"
+        shutil.copytree(GOLDEN, cls.project)
+        cls.port = free_port()
+        cls.variable_token = secrets.token_urlsafe(32)  # a Keychain or variable token is never the page's
+        env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), BROWSER="true", SPARK_MCP_TOKEN=cls.variable_token)
+        cls.log = Path(cls.store.name) / "server.stderr"
+        with open(cls.log, "w") as stderr:
+            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--web", "--project", str(cls.project), "--port", str(cls.port),
+                                            "--log-level", "info"], stdout=stderr, stderr=stderr, text=True, env=env, cwd=str(ROOT))
+        HttpRoundTripTest.wait_until_up.__func__(cls)
+        match = re.search(r"(http://127\.0\.0\.1:\d+)/#(\S+)", cls.log.read_text())
+        if not match:
+            cls.tearDownClass()
+            raise AssertionError("no start line: %s" % cls.log.read_text())
+        cls.base, cls.token = match.group(1), match.group(2)
+
+    @classmethod
+    def tearDownClass(cls):
+        HttpRoundTripTest.tearDownClass.__func__(cls)
+
+    def client(self):
+        return WebClient(self.base, self.token)
+
+    def test_the_page_is_the_bundle_with_no_token_and_no_path(self):
+        with urllib.request.urlopen(self.base + "/", timeout=30) as answer:
+            page = answer.read().decode()
+            self.assertEqual((answer.status, answer.headers.get_content_type()), (200, "text/html"))
+        self.assertEqual(page, calls.APP_HTML.read_text(encoding="utf-8"))
+        self.assertNotIn(self.token, page)
+        self.assertNotIn(str(self.project), page)
+        self.assertIn("connect-src 'self'", page)
+
+    def test_the_token_is_a_new_one_of_this_start_and_never_the_variable_s(self):
+        self.assertGreaterEqual(len(self.token), 32)
+        self.assertNotEqual(self.token, self.variable_token)
+        status, _ = self.client().post({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, token=self.variable_token)
+        self.assertEqual(status, 401)
+
+    def test_no_token_or_a_wrong_one_gets_401(self):
+        for token in ("-", secrets.token_urlsafe(32)):
+            with self.subTest(token=token):
+                self.assertEqual(self.client().post({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, token=token)[0], 401)
+
+    def test_an_origin_on_another_port_gets_403_and_the_page_s_own_origin_passes(self):
+        listing = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+        self.assertEqual(self.client().post(listing, origin="http://127.0.0.1:%d" % free_port())[0], 403)
+        self.assertEqual(self.client().post(listing, origin="http://evil.example")[0], 403)
+        self.assertEqual(self.client().post(listing)[0], 200)
+
+    def test_one_post_with_no_version_header_lists_the_app_s_tools_and_the_apps_header_is_refused(self):
+        status, frame = self.client().post({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        self.assertEqual(status, 200)
+        self.assertEqual([tool["name"] for tool in frame["result"]["tools"]], WEB_TOOLS)
+        refused, _ = self.client().post({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, extra={"MCP-Protocol-Version": "2026-01-26"})
+        self.assertEqual(refused, 400)  # the MCP Apps version is no transport version: WebBridge sends none (screens/tests/web_bridge.test.ts)
+
+    def test_keep_and_undo_run_on_the_start_s_project_and_another_folder_is_refused(self):
+        client = self.client()
+        shown = client.call("show-layout", {"project": ""})
+        self.assertFalse(shown["isError"])
+        self.assertIn("<svg", shown["structuredContent"]["data"]["svg"])
+        kept = client.call("edit-layout", {"project": "", "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        self.assertEqual((kept["isError"], kept["structuredContent"]["data"]["written"]), (False, True))
+        undone = client.call("undo-layout-edit", {"project": ""})
+        self.assertEqual((undone["structuredContent"]["data"]["written"], undone["structuredContent"]["data"]["history"]["redo"]), (True, 1))
+        self.assertTrue(client.call("show-layout", {"project": str(GOLDEN)})["isError"])
+        self.assertEqual(client.call("needs", {"project": ""})["structuredContent"]["unchecked"][0]["code"], "not_served")
+
+    def test_the_log_holds_no_token_after_the_start_line(self):
+        self.client().call("show-layout", {"project": ""})
+        self.assertNotIn(self.token, "\n".join(self.log.read_text().splitlines()[1:]))
+
+    def run_web(self, *flags):
+        env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), BROWSER="true")
+        return subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--web", *flags], capture_output=True, text=True, timeout=20, env=env,
+                              cwd=str(ROOT), stdin=subprocess.DEVNULL)  # a server that starts anyway never exits: the timeout fails the test
+
+    def test_web_refuses_allow_host_a_missing_project_and_a_folder_with_no_requirements(self):
+        port = str(free_port())
+        for flags, words in ((("--project", str(self.project), "--port", port, "--allow-host", "a.example"), "--allow-host"),
+                             (("--port", port), "--project"),
+                             (("--project", self.store.name, "--port", port), "requirements.json")):
+            with self.subTest(flags=flags):
+                said = self.run_web(*flags)
+                self.assertEqual(said.returncode, 2, said.stderr)
+                self.assertIn(words, said.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
