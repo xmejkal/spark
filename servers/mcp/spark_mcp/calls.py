@@ -23,7 +23,7 @@ from spark_mcp.tools import hints_of, visibility_of
 #: gets APP_FOR and APP_SAYS.
 ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit",
          "show-flow", "needs", "match", "offer", "tally", "requirements", "pick", "needs-set", "build-board", "check-firmware", "run-scenario",
-         "init-project", "flash-image")
+         "init-project", "flash-image", "look", "deploy")
 #: The Operations whose dry run the server lists as a second tool, `<op>-preview` (P1491): a read, so its hints say so and the
 #: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A second one is added here.
 PREVIEWED = ("edit-layout",)

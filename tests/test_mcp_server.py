@@ -39,7 +39,7 @@ from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes, outside  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
-from spark.core.operation import DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
+from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
 from spark_mcp import policy  # noqa: E402
 from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
@@ -703,7 +703,7 @@ class SparkSideTest(ScratchStore):
         self.assertNotIn(self.store.name, texts[0])
 
     def test_an_operation_off_the_list_is_could_not_run_and_an_error(self):
-        for name in ("look", "deploy", 7):  # P1534: build-board is served now
+        for name in ("issue-grant", "live", 7):  # P1534: build-board is served now; P1661: look and deploy too, and no call makes a grant
             with self.subTest(name=name):
                 _, structured, is_error = calls.result_of(name, {"project": str(GOLDEN)})
                 self.assertTrue(is_error)
@@ -813,9 +813,15 @@ class TheToolsMatchTheCatalogueTest(ScratchStore):
                 visibility = ["model", "app"] if tool["name"] in calls.APP_WRITES else visibility_of(effects)
                 self.assertEqual(tool.get("_meta", {}).get("ui", {}).get("visibility"), visibility)
 
-    def test_no_operation_of_the_allow_list_goes_beyond_reads_writes_and_runs(self):
+    def test_only_look_and_deploy_go_beyond_reads_writes_and_runs_and_a_delete_is_asked_by_the_area_P1661(self):
+        beyond = [op for op in calls.ALLOW if not set(operation_catalogue.CATALOGUE[op].effects) <= {READS, WRITES, RUNS}]
+        self.assertEqual(beyond, ["look", "deploy"])
         for op in calls.ALLOW:
-            self.assertLessEqual(set(operation_catalogue.CATALOGUE[op].effects), {READS, WRITES, RUNS}, op)
+            effects = set(operation_catalogue.CATALOGUE[op].effects)
+            with self.subTest(op=op):
+                self.assertNotIn(FETCHES, effects)
+                if DELETES in effects:  # the area's own gate asks for the yes (deploy_gate), never this server
+                    self.assertIn(ASKS, effects)
 
     def test_the_five_reads_are_listed_read_only_with_the_project_required_and_no_app(self):
         tools = {tool["name"]: tool for tool in calls.listed()}

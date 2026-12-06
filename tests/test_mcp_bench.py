@@ -11,6 +11,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -23,6 +24,7 @@ from test_mcp_server import GOLDEN, ScratchStore, calls, tree_of  # noqa: E402  
 import golden_bench  # noqa: E402
 from spark import bench, operation_catalogue  # noqa: E402
 from spark.bench import board_codes, deploy_gate  # noqa: E402
+from spark.core import outside  # noqa: E402
 from spark.core.events import TerminalReporter  # noqa: E402
 from spark.core.operation import ASKS, resolves_inside  # noqa: E402
 
@@ -172,6 +174,118 @@ class TheNoTerminalTest(unittest.TestCase):
         consent = self.consent(True)
         consent.require_ready()  # the tty is live, so nothing is raised
         self.assertTrue(consent.opens_erase)
+
+
+class Counter:
+    """`subprocess.run` swapped: each command is recorded, `mpremote devs` and `esptool flash-id` are answered from golden_bench's canned
+    files, and a write to the board raises once it is recorded, so no real clock waits after it."""
+
+    def __init__(self, devs="mpremote-devs-one.txt", flash_id="s3-flash-id-16mb.txt"):
+        self.commands, self.devs, self.flash_id = [], devs, flash_id
+
+    def __call__(self, command, **options):
+        self.commands.append([str(part) for part in command])
+        said = " ".join(self.commands[-1])
+        if self.touches_flash(self.commands[-1]) and "erase" not in said:
+            raise RuntimeError("the counter stops at the board's write")
+        text = ""
+        if " devs" in said:
+            text = (golden_bench.CANNED / self.devs).read_text()
+        elif "flash-id" in said or "flash_id" in said:
+            text = (golden_bench.CANNED / self.flash_id).read_text()
+        binary = not (options.get("text") or options.get("universal_newlines") or options.get("encoding"))
+        out = text.encode() if binary else text
+        return subprocess.CompletedProcess(command, 0, stdout=out, stderr=b"" if binary else "")
+
+    @staticmethod
+    def touches_flash(command):
+        """Whether `command` erases or writes the board's flash (`erase-flash`, `erase_flash`, `write-flash`, `write_flash`)."""
+        return any(word.replace("_", "-") in ("erase-flash", "write-flash", "erase-region") for word in command)
+
+    def board_writes(self):
+        return [command for command in self.commands if self.touches_flash(command)]
+
+
+class TheBoardOverMcpTest(ScratchStore):
+    """look and deploy are served whole. No MCP call erases or writes the board without the person's yes: typed in their own terminal
+    (the answer names the line) or given earlier there as a deploy grant. The relayed yes never opens the erase."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = golden_bench.build_project(Path(self.store.name) / "work")
+        self.counter = Counter()
+        swap = mock.patch.object(outside.subprocess, "run", self.counter)
+        swap.start()
+        self.addCleanup(swap.stop)
+
+    def call(self, op, **given):
+        _, structured, _ = calls.result_of(op, dict({"project": str(self.project)}, **given))
+        return structured
+
+    def code_of(self, structured):
+        return (structured["unchecked"] + structured["problems"])[0]["code"] if structured["unchecked"] + structured["problems"] else None
+
+    def token(self):
+        golden_bench.plant_known_board(self.store.name, self.project, self.counter.devs)
+        looked = self.call("look")
+        self.assertEqual(looked["status"], "ok", looked)
+        return looked["data"]["token"]
+
+    def test_both_are_listed_for_the_model_with_no_app(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        self.assertEqual(tools["deploy"]["annotations"], WRITE_HINTS)
+        self.assertEqual(tools["look"]["annotations"], {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
+        for op in ("look", "deploy"):
+            with self.subTest(op=op):
+                self.assertEqual(tools[op]["_meta"], {"ui": {"visibility": ["model"]}})
+                self.assertEqual(tools[op]["inputSchema"]["required"], ["project"])
+                self.assertNotIn(op, calls.APP_WRITES)
+
+    def test_with_no_kept_board_neither_reads_nor_touches_it(self):
+        looked = self.call("look")
+        self.assertEqual((looked["status"], self.code_of(looked)), ("could-not-run", "needs_reply"))
+        deployed = self.call("deploy", token="aa-bb")
+        self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", "no_known_board"))
+        self.assertEqual([command for command in self.counter.commands if "esptool" in " ".join(command)], [])
+
+    def test_a_deploy_with_a_valid_token_answers_no_terminal_and_touches_nothing(self):
+        token = self.token()
+        deployed = self.call("deploy", token=token)
+        self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", board_codes.NO_TERMINAL))
+        self.assertIn("--token", deployed["unchecked"][0]["sentence"])
+        self.assertEqual(self.counter.board_writes(), [])
+
+    def test_a_yes_typed_in_the_server_s_own_terminal_is_never_asked_for(self):
+        """`--http` started in a terminal: stdin and stderr are a tty, and stdin holds a yes. The run never reads it."""
+        token = self.token()
+        typed = TtyStream("yes\n")
+        with mock.patch.object(sys, "stdin", typed), mock.patch.object(sys, "stderr", TtyStream()):
+            deployed = self.call("deploy", token=token)
+        self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", board_codes.NO_TERMINAL))
+        self.assertEqual(typed.read(), "yes\n")
+        self.assertEqual(self.counter.board_writes(), [])
+
+    def test_a_stale_or_missing_token_touches_nothing(self):
+        self.token()
+        for given, code in (({}, board_codes.TOKEN_MISSING), ({"token": "aa-bb"}, board_codes.TOKEN_STALE)):
+            with self.subTest(code=code):
+                deployed = self.call("deploy", **given)
+                self.assertEqual(self.code_of(deployed), code)
+        self.assertEqual(self.counter.board_writes(), [])
+
+    def test_a_dry_run_starts_no_program(self):
+        golden_bench.plant_known_board(self.store.name, self.project, self.counter.devs)
+        deployed = self.call("deploy", dry_run=True)
+        self.assertEqual(deployed["status"], "ok", deployed)
+        self.assertEqual(self.counter.commands, [])
+
+    def test_the_positive_control_a_planted_deploy_grant_reaches_the_erase_and_the_write(self):
+        token = self.token()
+        grant = Path(self.store.name) / "grants" / "dc-da-0c-xx-xx-xx-deploy.json"
+        grant.parent.mkdir(parents=True, exist_ok=True)
+        grant.write_text(golden_bench.deploy_grant_text())
+        self.call("deploy", token=token)
+        self.assertEqual(len(self.counter.board_writes()), 2, self.counter.commands)  # the erase, then the write the counter stopped
 
 
 if __name__ == "__main__":
