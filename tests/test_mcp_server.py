@@ -39,7 +39,7 @@ from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
-from spark.core.operation import DELETES, FETCHES, READS, WRITES  # noqa: E402
+from spark.core.operation import DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
 from spark_mcp import policy  # noqa: E402
 from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
@@ -111,6 +111,11 @@ class HttpTransportSettingsTest(unittest.TestCase):
         self.assertEqual(settings.connector_url("x.example"), "https://x.example/abc/mcp")
 
 
+def served_names():
+    """The names of the tools, in ALLOW's order, each previewed Operation's preview tool after its own (P1534)."""
+    return [name for op in calls.ALLOW for name in ([op, calls.tool_name(op, True)] if op in calls.PREVIEWED else [op])]
+
+
 def tree_of(folder):
     """Each file of `folder` with its bytes, by relative path: equal before and after a call that writes nothing."""
     return {str(found.relative_to(folder)): found.read_bytes() for found in sorted(folder.rglob("*")) if found.is_file()}
@@ -119,7 +124,7 @@ def tree_of(folder):
 class SparkSideTest(ScratchStore):
     def test_the_list_is_exactly_the_allow_list_with_the_catalogue_s_own_words(self):
         tools = calls.listed()
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit"])
+        self.assertEqual([tool["name"] for tool in tools], served_names())
         self.assertEqual(tools[0]["description"], summary_of(ShowLayout) + " " + calls.APP_SAYS["show-layout"])
         self.assertTrue(tools[0]["description"].endswith("and plays its steps."))
         self.assertEqual(tools[0]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
@@ -773,6 +778,54 @@ class EveryPathAbsoluteTest(ScratchStore):
             with self.subTest(op=op):
                 self.assertEqual(policy.McpRunPolicy.required_of(self.OPS[op]), required)
 
+class TheToolsMatchTheCatalogueTest(ScratchStore):
+    """P1534: each tool is its Operation's catalogue row, with the hints and the visibility of its effects, so a name that joins ALLOW
+    needs no per-tool code, and no Operation that asks the person (`asks`, P1494) or goes to the board joins unseen."""
+
+    def test_the_names_are_allow_and_the_previews_and_each_tool_is_its_operation_s_row(self):
+        tools = calls.listed()
+        self.assertEqual([tool["name"] for tool in tools], served_names())
+        self.assertEqual(sorted(tool["name"] for tool in tools if tool["name"] in calls.PREVIEW_TOOLS), sorted(calls.PREVIEW_TOOLS))
+        for tool in tools:
+            with self.subTest(tool=tool["name"]):
+                preview = tool["name"] in calls.PREVIEW_TOOLS
+                operation = operation_catalogue.CATALOGUE[tool["name"].removesuffix(calls.PREVIEW_SUFFIX) if preview else tool["name"]]
+                effects = operation().effects_of(calls.PREVIEW_PRESET) if preview else operation.effects
+                self.assertEqual(tool["annotations"], hints_of(effects))
+                self.assertTrue(tool["description"].startswith(summary_of(operation)))
+                hidden = calls.policy(preview).hidden(operation)
+                self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(argument.dest for argument in operation.arguments
+                                                                                     if argument.dest != "json" and argument.dest not in hidden))
+                visibility = ["model", "app"] if tool["name"] in calls.APP_WRITES else visibility_of(effects)
+                self.assertEqual(tool.get("_meta", {}).get("ui", {}).get("visibility"), visibility)
+
+    def test_no_operation_of_the_allow_list_goes_beyond_reads_writes_and_runs(self):
+        for op in calls.ALLOW:
+            self.assertLessEqual(set(operation_catalogue.CATALOGUE[op].effects), {READS, WRITES, RUNS}, op)
+
+    def test_the_five_reads_are_listed_read_only_with_the_project_required_and_no_app(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        for op in ("show-flow", "needs", "match", "offer", "tally"):
+            with self.subTest(op=op):
+                self.assertEqual(tools[op]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
+                self.assertEqual(tools[op]["inputSchema"]["required"], ["project"])
+                self.assertNotIn("_meta", tools[op])
+                self.assertNotIn("default", tools[op]["inputSchema"]["properties"]["project"])
+
+    def test_show_flow_over_mcp_on_a_copy_of_a_project_answers_what_the_cli_does(self):
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "p"
+            shutil.copytree(GOLDEN, copy)
+            before = tree_of(copy)
+            texts, structured, is_error = calls.result_of("show-flow", {"project": str(copy)})
+            self.assertFalse(is_error)
+            self.assertEqual((structured["status"], structured["op"]), ("ok", "show-flow"))
+            self.assertEqual(len(texts), 1)
+            self.assertEqual(tree_of(copy), before)
+            relative = calls.result_of("show-flow", {"project": "p"})
+            self.assertTrue(relative[2])
+
+
 class HttpClient:
     """A Streamable HTTP client of one MCP server, standard library only. An answer is JSON or an SSE stream, whose `data:` lines
     hold the frame."""
@@ -1088,7 +1141,7 @@ class RoundTripTest(ScratchStore):
 
     def test_tools_list_holds_the_served_tools_in_order_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit"])
+        self.assertEqual([tool["name"] for tool in tools], served_names())
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
         self.assertEqual(tools[1]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board
