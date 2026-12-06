@@ -23,7 +23,7 @@ from spark.layout.label_placer import Box, Label, polyline_boxes  # noqa: E402
 from spark.layout.edit_layout import EditLayout, also_moved  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardSurfaceKind  # noqa: E402
-from spark.layout.move_preview import MovePreview, PreviewTags, SurfaceFacts, arrow_of, box_of, followers, lifted, pitch_of  # noqa: E402
+from spark.layout.move_preview import HistoryStepPreview, MovePreview, PreviewTags, SurfaceFacts, arrow_of, box_of, followers, lifted, pitch_of  # noqa: E402
 from test_edit_layout import MOVE, copied, run_cli  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
 
@@ -403,6 +403,97 @@ class TheJoinTest(unittest.TestCase):
         self.assertEqual([one["tag"] for one in own], [words.PREVIEW_MOVED, words.PREVIEW_REROUTED])
         other = self.preview({"part": "A"})["joins"]
         self.assertEqual([one["tag"] for one in other], [words.PREVIEW_REWIRED, words.PREVIEW_REROUTED])
+
+
+class TheChangeListTest(unittest.TestCase):
+    """P1705: each change of a preview has its rank, its words and why it moves, and the preview its groups, all Python's: the viewer counts nothing.
+    A moves (the edit), B moves to fit, C stays; join 1 rides on A, join 2 has an end on B, join 3 follows A, join 4 stays."""
+    HOLES = {name: [10 * at, 10] for at, name in enumerate(("h1", "h3", "g1", "g2", "c1", "a", "a2", "b", "c", "c2", "d", "e", "e2", "f", "m", "n"), 1)}
+    BEFORE = scene(HOLES, [part("A", "h1"), part("B", "g1"), part("C", "c1")], joins=[
+        {"step": 1, "ends": ["A K", "p"], "holes": ["a", "b"]}, {"step": 2, "ends": ["B P", "q"], "holes": ["c", "d"]},
+        {"step": 3, "ends": ["x", "y"], "holes": ["e", "f"]}, {"step": 4, "ends": ["s", "t"], "holes": ["m", "n"]}], svg=PART_SVG)
+    AFTER = scene(HOLES, [part("A", "h3"), part("B", "g2"), part("C", "c1")], joins=[
+        {"step": 1, "ends": ["A K", "p"], "holes": ["a2", "b"]}, {"step": 2, "ends": ["B P", "q"], "holes": ["c2", "d"]},
+        {"step": 3, "ends": ["x", "y"], "holes": ["e2", "f"]}, {"step": 4, "ends": ["s", "t"], "holes": ["m", "n"]}], svg="<svg/>")
+    CHANGED = {"parts": [{"id": "A", "before": ["h1"], "after": ["h3"]}, {"id": "B", "before": ["g1"], "after": ["g2"]}],
+               "joins": [{"step": n, "ends": ends, "before": was, "after": now, "moved": "holes"} for n, ends, was, now in (
+                   (1, ["A K", "p"], ["a", "b"], ["a2", "b"]), (2, ["B P", "q"], ["c", "d"], ["c2", "d"]), (3, ["x", "y"], ["e", "f"], ["e2", "f"]))]}
+    WAYS = ({n: ((n, 0), (n, 5)) for n in (1, 2, 3, 4)}, {n: ((n, 1), (n, 6)) for n in (1, 2, 3, 4)})
+
+    def preview(self, edit=EDIT, written=False, changed=None, ways=None, before=None, after=None):
+        return MovePreview(edit, written).of(before or self.BEFORE, after or self.AFTER, changed or self.CHANGED, ways or self.WAYS)
+
+    def test_the_edit_s_part_is_rank_1_its_rider_2_a_rewired_join_3_and_a_part_moved_to_fit_4(self):
+        out = self.preview()
+        self.assertEqual(([one["rank"] for one in out["parts"]], [one["rank"] for one in out["joins"]]), ([1, 4], [2, 3, 3]))
+
+    def test_the_words_of_a_change_hold_its_holes_before_and_after(self):
+        out = self.preview()
+        self.assertEqual(out["parts"][0]["words"], "A: was h1, now h3.")
+        self.assertEqual(out["joins"][1]["words"], "B P to q: was c and d, now c2 and d.")
+
+    def test_a_rider_names_the_edit_s_part_and_a_join_on_a_part_moved_to_fit_names_that_part(self):
+        out = self.preview()
+        self.assertEqual([one["because"] for one in out["joins"]], ["because A moves", "because B moves to fit", "because A moves"])
+        self.assertEqual([one["because"] for one in out["parts"]], [None, "because A moves"])
+        kept = self.preview(written=True)
+        self.assertEqual(kept["joins"][1]["because"], "because B moved to fit")
+
+    def test_a_rider_rides_keeps_its_moved_tag_and_has_no_tag_at(self):
+        rider = self.preview()["joins"][0]
+        self.assertEqual((rider["rides"], rider["tag"], "tag_at" in rider), (True, words.PREVIEW_MOVED, False))
+
+    def test_a_rewired_join_has_no_tag_at_and_does_not_ride_and_a_part_s_tag_is_placed(self):
+        out = self.preview()
+        self.assertEqual([("tag_at" in one, one["rides"]) for one in out["joins"][1:]], [(False, False), (False, False)])
+        self.assertTrue(all("tag_at" in one for one in out["parts"]))
+
+    def test_a_join_names_the_parts_at_its_ends_that_the_scene_holds(self):
+        self.assertEqual([one["parts"] for one in self.preview()["joins"]], [["A"], ["B"], []])
+
+    def test_a_part_moved_to_fit_has_no_arrow_and_the_edit_s_part_has_one(self):
+        self.assertEqual([one["arrow"] is None for one in self.preview()["parts"]], [False, True])
+
+    def test_a_part_wider_than_12_pitches_has_no_ghost_and_one_as_wide_keeps_it(self):
+        holes = {"w%d" % at: [10 * at, 0] for at in range(21)}
+        svg = '<svg><g class="part" data-part="A"><rect/></g><g class="part" data-part="B"><rect/></g></svg>'
+        before = scene(holes, [part("A", "w0", "w11"), part("B", "w0", "w12")], svg=svg)  # A's box is 120 wide (12 pitches of 10), B's 130
+        after = scene(holes, [part("A", "w20"), part("B", "w20")], svg="<svg/>")
+        changed = {"parts": [{"id": "A", "before": ["w0", "w11"], "after": ["w20"]}, {"id": "B", "before": ["w0", "w12"], "after": ["w20"]}], "joins": []}
+        out = MovePreview(EDIT, False).of(before, after, changed, ({}, {}), SurfaceFacts(10))
+        self.assertEqual([one["ghost"] is None for one in out["parts"]], [False, True])
+
+    def test_the_strip_of_a_preview_ends_with_everything_else_stays_and_a_write_s_and_an_undo_s_do_not(self):
+        self.assertTrue(self.preview()["words"].endswith(" " + words.PREVIEW_REST_STAYS), self.preview()["words"])
+        self.assertNotIn(words.PREVIEW_REST_STAYS, self.preview(written=True)["words"])
+        undone = HistoryStepPreview(EDIT, "Undone.", "A is back.").of(self.BEFORE, self.AFTER, self.CHANGED, self.WAYS)
+        self.assertEqual(undone["words"], "Undone. A is back.")
+        self.assertEqual([one["rank"] for one in undone["joins"]], [2, 3, 3])  # the undo's marks have their ranks too
+
+    def test_the_groups_are_moved_fitted_and_wires_in_rank_order_and_an_empty_one_is_left_out(self):
+        self.assertEqual(self.preview()["groups"], [
+            {"words": "Moved 2", "members": [{"part": "A"}, {"step": 1}]}, {"words": "Fitted 1", "members": [{"part": "B"}]},
+            {"words": "Wires 2", "members": [{"step": 2}, {"step": 3}]}])
+        unfit = dict(self.CHANGED, parts=self.CHANGED["parts"][:1])
+        self.assertEqual([one["words"] for one in self.preview(changed=unfit)["groups"]], ["Moved 2", "Wires 2"])
+
+    def test_a_join_edit_has_no_rider(self):
+        out = self.preview(dict(EDIT, part=None, pin=None, hole=None, join=["x", "y"], holes=["e2", "f"]))
+        self.assertEqual(([one["rank"] for one in out["joins"]], [one["rides"] for one in out["joins"]]), ([3, 3, 1], [False, False, False]))
+        self.assertEqual(out["joins"][0]["because"], "because x to y moves")
+
+    def test_a_clear_of_everything_is_all_rank_1_and_nothing_stays(self):
+        everything = scene(self.HOLES, [part("A", "h3"), part("B", "g2")], joins=self.AFTER["joins"][:3], svg="<svg/>")
+        out = self.preview(dict(EDIT, clear=True, part=None), after=everything)
+        self.assertEqual({one["rank"] for one in out["parts"] + out["joins"]}, {1})
+        self.assertEqual(out["words"], words.PREVIEW_STRIP + " Every move goes back to where spark placed it.")
+
+    def test_a_join_not_drawn_with_no_changed_row_takes_its_ends_and_holes_from_the_scenes(self):
+        """P1662: join 4 did not move and the picture draws it nowhere."""
+        ways = (self.WAYS[0], dict(self.WAYS[1], **{4: ()}))
+        undrawn = self.preview(ways=ways)["joins"][-1]
+        self.assertEqual((undrawn["step"], undrawn["rank"], undrawn["because"], undrawn["parts"]), (4, 5, None, []))
+        self.assertEqual(undrawn["words"], "s to t: was m and n, now m and n.")
 
 
 class TheStoryTest(unittest.TestCase):
