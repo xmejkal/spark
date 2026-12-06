@@ -12,4 +12,4 @@ Card: [P1662 #2371](https://github.com/xmejkal/spark/issues/2371). This file hol
 | 6 | a clear always asks findings(after) | plan check 6 | acted | `remaining = kind.findings(after[0])` for every edit; `test_a_fixing_edit_and_a_clear_stand_...` |
 | 7 | Keep never writes a plan that still holds `join_no_way`, and a stale fingerprint is refused | the task | acted | a late guard after the plan (`refusal_if_stale(..., previewed=shown)`); `test_keep_never_writes_...rebuilt_by_hand`, `test_a_stale_preview_fingerprint_is_still_refused` |
 | 8 | a dry run whose remaining problem is only in the text (`problems: []` with the tell) wants a `notes` entry for agents | plan check | raised | a card, filed by spark-main (not filed by the builder) |
-| 9 | undo or redo that lands on an undrawn jumper is not checked | plan, Risks | raised | a card for a case that shows it |
+| 9 | undo or redo that lands on an undrawn jumper is not checked | plan, Risks | raised | card [P1680 #2396](https://github.com/xmejkal/spark/issues/2396): undo and redo from the CLI write `join_no_way` silently |

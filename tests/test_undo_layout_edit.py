@@ -333,6 +333,20 @@ class TheSeenGuardTest(unittest.TestCase):
         answer = run()
         self.assertEqual((answer.data["written"], answer.data["fingerprint"]), (True, None))
 
+    def test_a_dry_run_gives_a_fingerprint_when_the_plan_before_has_a_finding_and_the_plan_after_has_none(self):
+        from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
+        from spark.core.result import Finding
+
+        class BeforeOnly(BreadboardSurfaceKind):
+            after = None  # the first plan asked is the plan after (why_not_standing asks it); any other plan is the plan before
+
+            def findings(self, plan):
+                self.after = self.after or plan
+                return [] if plan is self.after else [Finding.of("problems", None, "x", "x", "x")]
+
+        answer = UndoLayoutEdit(kind_for=lambda name: BeforeOnly()).run(outside=None, project=self.project, surface="breadboard", svg=True, dry_run=True)
+        self.assertIsNotNone(answer.data["fingerprint"])
+
     def test_the_record_text_stands_for_the_file_in_the_fingerprint(self):
         from spark.layout.layout_edits import read_layout_edits
         from spark.layout.scene_fingerprint import SceneFingerprint

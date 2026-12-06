@@ -1012,7 +1012,7 @@ class TheUndrawnJumperIsSaidTest(unittest.TestCase):
         from spark.layout.show_layout import View
         ref = kinds.surface_of(read_edits(self.project), "breadboard")
         raw = SceneFingerprint.of(self.project, kinds.kind_for(ref.kind), ref, View("breadboard", svg=True), {})
-        asked = {"surface": "breadboard", "part": "TactileButton", "pin": "A", "hole": "20t.e", "turn": None, "clear": None, "join": None, "holes": None, "through": None}
+        asked = {"surface": "breadboard", "part": "TactileButton", "pin": "A", "hole": "20t.e", "turn": None, "clear": False, "join": None, "holes": None, "through": None}
         before = shas(self.project)
         code, envelope = run_cli(self.argv + self.still + ["--seen", SceneFingerprint.previewed(raw, asked)])
         self.assertEqual((code, envelope["problems"][0]["code"], shas(self.project)), (1, "scene_changed", before))
