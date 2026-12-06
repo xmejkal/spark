@@ -457,10 +457,10 @@ class NoSimulationEvidence(ImageEvidence):
             return str(cannot_check(image.path.name, cannot))
         if held != built:
             build, entry = image_builder.build_entry(self.project)
-            own = image_builder.own_build_hint_for(self.project, build, entry and entry[0], image.path)
+            own = image_builder.own_build_hint_for(self.project, build, entry and entry[0])
             return text_guards.flat_line("%s does not match a build of firmware/ as it is now (firmware/, the board's MicroPython or "
-                                         "how spark builds images changed since): %s%s", image.path.name,
-                                         BUILD_IMAGE_HINT % image_builder.build_command(self.project, image.path), "; or " + own if own else "")
+                                         "how spark builds images changed since): " + BUILD_IMAGE_HINT + ("\nOr, %s" if own else ""), image.path.name,
+                                         image_builder.build_command(self.project, image.path), *([own] if own else []))
         return None
     # --- end MVP ---
 

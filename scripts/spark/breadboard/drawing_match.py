@@ -15,6 +15,7 @@ names (board 5V on a button-and-LED board) is checked too: a point joined to it 
 import collections
 
 from spark.breadboard import drawing
+from spark.core.text_guards import flat_line
 from spark.layout.connected import ConnectedGroups
 from spark.layout.layout_codes import JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED
 
@@ -61,5 +62,5 @@ class DrawnNets:
         unnamed = [("%s %s" % (part.id, pin), hole.group) for part in self._placed.values()
                    for pin, hole in part.holes.items()
                    if not named & {(part.id, one) for one in self._contact.get((part.id, pin), {pin})}]
-        return [DrawingDiffersResult(found.subject, found.code, MESSAGES[found.code] % (found.subject, found.other))
+        return [DrawingDiffersResult(found.subject, found.code, flat_line(MESSAGES[found.code], found.subject, found.other))
                 for found in self._groups.differences(ends, unnamed)]

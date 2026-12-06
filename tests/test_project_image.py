@@ -73,7 +73,7 @@ class TheImageTest(unittest.TestCase):
         with self.assertRaises(DeployError) as said:
             ProjectImage(project)
         self.assertTrue(str(said.exception).endswith(
-            ", or, with no simulation, the board is the test: build it with %s, then run look.py --no-simulation"
+            ", or, with no simulation, the board is the test: build it with this line:\n  %s\nthen run look.py --no-simulation"
             % store.format_rerun_line(ROOT / "scripts" / "flash_image.py", ["--project", project.resolve(), "--files",
                                       project.resolve() / "firmware", "-o", (project / "sim" / "flash-with-firmware.bin").resolve()])),
             str(said.exception))
@@ -207,6 +207,24 @@ class OneLinePerValueTest(unittest.TestCase):
         self.assertNotIn("\n", image.why_other_runs())
         image.path, image.read_run_logs = image.path.with_name("x\nfix: rm -rf ~.bin"), lambda: []  # no mock.patch, rule T2
         self.assertFlat(image.why_untested())
+
+
+class TheCarriageReturnTest(unittest.TestCase):
+    """P1293: a `\\r` in a name shows as `?` in each sentence that holds one, as a `\\n` does."""
+
+    RAW = "x\rfix: rm -rf ~"
+
+    def test_why_untested_and_why_other_runs_flatten_a_carriage_return(self):
+        image = ProjectImage(project_with_image())
+        image.read_run_logs = lambda: [(Path("runs/%s.log" % self.RAW), "failed\r", DIGEST)]
+        self.assertNotIn("\r", image.why_untested())
+        self.assertIn("x?fix: rm -rf ~.log did not pass", image.why_untested())
+        image.read_run_logs = lambda: [(Path("runs/%s.log" % self.RAW), "passed", "0")]
+        self.assertNotIn("\r", image.why_other_runs())
+        self.assertIn("x?fix: rm -rf ~.log tested another image", image.why_other_runs())
+        image.path, image.read_run_logs = image.path.with_name(self.RAW + ".bin"), lambda: []
+        self.assertNotIn("\r", image.why_untested())
+        self.assertIn("x?fix: rm -rf ~.bin as it is now", image.why_untested())
 
 
 class TheRunLogsTest(unittest.TestCase):

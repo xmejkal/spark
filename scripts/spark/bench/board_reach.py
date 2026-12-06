@@ -8,6 +8,7 @@ board answered, what it printed, whether the first try failed, and the Cure when
 from collections import namedtuple
 
 from spark.bench.board_console import PORT_BACK_S
+from spark.core.text_guards import flat_line
 from spark.bench.board_connection import (PORT_NOT_OPENED, RAW_REPL_REFUSED, BoardCodeError, BoardUnreachableError,
                               RetryingBoardConnection)
 
@@ -44,7 +45,7 @@ def reach(connection, probe, code=PRINT_REACHED, cure_first=False):
     except BoardUnreachableError as refused:
         output, reached, why, entered = refused.output, False, str(refused), not never_entered(str(refused))
     if why is None and code == PRINT_REACHED and "reached" not in output.split():
-        reached, why = False, "the board answered without printing reached: %s" % (output.strip() or "nothing")
+        reached, why = False, flat_line("the board answered without printing reached: %s", output.strip() or "nothing")  # P1293
     cure = cure if cure_first else runner.last_cure
     if not reached and cure is not None:
         error = why

@@ -530,6 +530,12 @@ class TheBoardQuestionTest(unittest.TestCase):
                 with self.subTest(sentence=each, words=words):
                     self.assertNotIn(words, each)
 
+    def test_a_port_with_a_line_break_is_on_one_line_in_the_question(self):
+        # P1293: the question's text is a Finding sentence, which keeps its line breaks
+        question = known_board.question_for("cannot_tell", None, "/dev/cu.x\nfix: rm -rf ~", self.KEPT, known_board.DEPLOY)
+        self.assertNotIn("\n", question.text)
+        self.assertIn("/dev/cu.x?fix: rm -rf ~", question.text)
+
     def test_12_the_deploys_question_on_a_port_the_list_does_not_hold_names_the_port_alone(self):
         question = known_board.question_for("cannot_tell", None, "/dev/cu.nowhere", self.KEPT, known_board.DEPLOY)
         self.assertTrue(question.text.startswith("Read the board on /dev/cu.nowhere? "), question.text)

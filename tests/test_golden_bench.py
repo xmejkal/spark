@@ -169,7 +169,7 @@ class ThePrintedDeployLineTest(unittest.TestCase):
 
     def test_the_build_line_of_the_no_image_sentence_runs_in_a_new_shell_and_the_look_gives_a_token(self):
         # P463: the sentence names the whole-path command, led by the store, so it works from any folder
-        line = self.no_token_reason().split("build it with ", 1)[1].split(", then run look.py --no-simulation", 1)[0]
+        line = self.no_token_reason().split("build it with this line:\n  ", 1)[1].split("\nthen run look.py --no-simulation", 1)[0]
         self.assertTrue(line.startswith(self.prefix()), line)
         self.assertTokenAfter(line)
 
@@ -179,9 +179,11 @@ class ThePrintedDeployLineTest(unittest.TestCase):
         own.write_bytes(fake_interpreter(size=0xA000))
         self.assertEqual(self.child("flash_image.py", "--project", str(self.project), "--micropython", str(own), "--files",
                                     "firmware", "-o", "sim/flash-with-firmware.bin").returncode, 0)
-        hint = self.no_token_reason().split("name it in this project's tools list: ", 1)[1]
-        new, install, build = (line.replace("<file>", own.name).replace("<url>", own.as_uri())
-                               .replace("<sha256>", hashlib.sha256(own.read_bytes()).hexdigest()) for line in hint.split(", then "))
+        reason = self.no_token_reason()
+        hint = reason.split("name it in this project's tools list: ", 1)[1]
+        build = reason.split("build it with this line:\n  ", 1)[1].split("\nOr, ", 1)[0]  # P1293: the build line stands once, alone
+        new, install, _again = (line.replace("<file>", own.name).replace("<url>", own.as_uri())
+                                .replace("<sha256>", hashlib.sha256(own.read_bytes()).hexdigest()) for line in hint.split(", then "))
         for line in (new, install):
             self.assertTrue(line.startswith(self.prefix()), line)
             self.assertEqual(self.run_in_a_new_shell(line)[0], 0, line)

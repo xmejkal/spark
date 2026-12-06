@@ -168,6 +168,19 @@ class TheLayoutTest(unittest.TestCase):
                 for shown in ("Stop: ?[31mred.", "red ?[31mword", "fix: fix ?[2J", "note ?[1m"):
                     self.assertIn(shown, said)
 
+    def test_a_sentence_keeps_its_own_line_breaks_and_each_later_line_stays_clean(self):
+        # P1293: the build line stands alone under its sentence
+        line = Finding(outcomes.PROBLEMS, "flash", "flash_differs", "build it with this line:\n  run.py --x \x1b[2J\nthen look", None)
+        said = TextReport.render(a_result(findings=[line], steps=()), PLAIN, "look").split("\n")
+        at = said.index("    - build it with this line:")
+        self.assertEqual(said[at + 1:at + 3], ["          run.py --x ?[2J", "        then look"])  # deeper than a `fix:` line
+
+    def test_no_line_of_a_sentence_is_as_deep_as_a_fix_line(self):
+        line = Finding(outcomes.PROBLEMS, "flash", "flash_differs", "a:\nfix: rm -rf ~", "the real fix")
+        said = TextReport.render(a_result(findings=[line], steps=()), PLAIN, "look").split("\n")
+        self.assertEqual(said.count("      fix: the real fix"), 1)
+        self.assertNotIn("      fix: rm -rf ~", said)
+
 
 class ThePaintersTest(unittest.TestCase):
 

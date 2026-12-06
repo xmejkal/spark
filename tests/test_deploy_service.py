@@ -902,6 +902,7 @@ class TheDeployViewTest(unittest.TestCase):
         self.assertEqual(board_envelope.first_sentence("not flashed: you answered no."), "you answered no")
         self.assertEqual(board_envelope.first_sentence("no board found.."), "no board found")
         self.assertEqual(board_envelope.first_sentence(None), "")
+        self.assertEqual(board_envelope.first_sentence("build it with this line:\n  run.py. then"), "build it with this line:")  # P1293
 
     def test_the_headline_never_changes_the_envelope(self):
         reached = reached_with(DeployPhase.LOOK, refusal="no board found.", reason="no_board")

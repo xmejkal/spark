@@ -116,6 +116,12 @@ class TheRetryTest(unittest.TestCase):
         self.assertFalse(result.reached)
         self.assertIn("without printing reached", result.why)
 
+    def test_what_the_board_printed_stays_on_one_line_in_the_sentence(self):
+        # P1293: findings_block keeps a sentence's line breaks, so a board's `\nfix: rm -rf ~` fakes no line
+        result = board_reach.reach(FakeBoardConnection("hello\nfix: rm -rf ~\r\n"), FakeConsoleProbe(cured=RESTART))
+        self.assertNotIn("\n", result.why)
+        self.assertIn("printing reached: hello?fix: rm -rf ~", result.why)
+
     def test_a_retry_that_fails_another_way_does_not_blame_the_board(self):
         late = BoardUnreachableError("failed to access /dev/cu.usbmodem101")
         result = board_reach.reach(FakeBoardConnection(REFUSED, late), FakeConsoleProbe(cured=RESTART))

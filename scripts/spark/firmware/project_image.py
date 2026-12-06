@@ -16,10 +16,9 @@ from spark.firmware import firmware_codes, image_builder, scenario_steps, sim_pr
 
 #: The flag that deploys an image from firmware/ with no simulation.
 NO_SIMULATION_FLAG = "--no-simulation"
-#: P463: the way to an image when no simulation is run. %s of the first is the build command; %s of the second leads with
-#: "build it with <that>, then " when the image is not built yet, else with nothing.
-BUILD_IMAGE_HINT = "build it with %s"
-NO_SIMULATION_HINT = "or, with no simulation, the board is the test: %srun look.py " + NO_SIMULATION_FLAG
+#: P463: the way to an image when no simulation is run. %s of the first is the build command, alone on its own line (P1293).
+BUILD_IMAGE_HINT = "build it with this line:\n  %s"
+NO_SIMULATION_HINT = "or, with no simulation, the board is the test: run look.py " + NO_SIMULATION_FLAG
 
 
 # --- MVP ---
@@ -59,9 +58,9 @@ class ProjectImage:
             raise DeployError("no sim/wokwi.toml in %s: build with /spark:build --keep . first", project.absolute(),
                               reason=firmware_codes.NO_SIM_TOML)
         if not self.path.is_file():
-            build = BUILD_IMAGE_HINT % image_builder.build_command(project, self.path)
-            raise DeployError("no %s yet: run a scenario first (run_scenario.py), which writes the image and tests it, %s",
-                              self.path, NO_SIMULATION_HINT % (build + ", then "), reason=firmware_codes.NO_IMAGE)
+            raise DeployError("no %s yet: run a scenario first (run_scenario.py), which writes the image and tests it, or, with no "
+                              "simulation, the board is the test: build it with this line:\n  %s\nthen run look.py --no-simulation",
+                              self.path, image_builder.build_command(project, self.path), reason=firmware_codes.NO_IMAGE)
         self.project = project
         #: run_scenario.py writes every log here, in whichever sub-folder of sim/ the image is
         self.runs = project / "sim" / "runs"
@@ -101,7 +100,7 @@ class ProjectImage:
         if not named:
             older = ", and a log from an older spark names no image" if any(sha256 is None for _, _, sha256 in logs) else ""
             return flat_line("no run in sim/runs/ tested %s as it is now%s: %s with run_scenario.py, %s", self.path.name, older,
-                             "run its scenario again" if logs else "run a scenario", NO_SIMULATION_HINT % "")
+                             "run its scenario again" if logs else "run a scenario", NO_SIMULATION_HINT)
         return None
 
     def failed_runs(self, logs=None):
