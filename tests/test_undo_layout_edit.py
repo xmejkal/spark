@@ -275,6 +275,12 @@ class TheSeenGuardTest(unittest.TestCase):
         self.assertEqual(redone["data"]["fingerprint"], self.seen())
         self.assertNotEqual(redone["data"]["fingerprint"], seen)
 
+    def test_a_written_undo_draws_its_jumpers_in_their_wire_colors_as_edit_layout_does(self):
+        """P1697: the history step's preview carries each join's `color` (`SurfaceKind.join_colors`), or the App draws ink."""
+        code, undone = step("undo", self.project, "--svg", "--seen", self.seen())
+        joins = undone["data"]["preview"]["joins"]
+        self.assertTrue(joins and all(join["color"] for join in joins), joins)
+
     def test_a_write_by_edit_layout_answers_the_fingerprint_that_an_undo_may_take_straight_away(self):
         code, kept = edit(self.project, *MOVE_B, "--svg")
         code, undone = step("undo", self.project, "--svg", "--seen", kept["data"]["fingerprint"])
