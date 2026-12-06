@@ -52,7 +52,7 @@ class AssignPins(Operation):
 
     name = "assign-pins"
     summary = "Work out which pin each signal should go on, and say why."
-    arguments = (Argument(("requirements",), "requirements", str, "the requirements file (a board and a list of parts)"),
+    arguments = (Argument(("requirements",), "requirements", str, "the requirements file (a board and a list of parts)", required=True),
                  Argument(("--board",), "board", str, "board id (default: the requirements file's board, else boards.py --id's)"),
                  Argument(("--project",), "project", Path, "the project to resolve the board from"),
                  COMMON_ARGUMENTS[JSON_DEST],

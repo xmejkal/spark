@@ -4296,7 +4296,7 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
         self.assertEqual(rows["fetch"]["effects"], ["network", "writes"])
         from spark.design import design_operations
         from spark.sourcing import sourcing_operations
-        self.assertEqual(set(parts.OPERATIONS), (set(design_operations.OPERATIONS) | set(sourcing_operations.OPERATIONS) | {"needs-drop", "move-hold", "describe"}) - {"list-boards"})
+        self.assertEqual(set(parts.OPERATIONS), (set(design_operations.OPERATIONS) | set(sourcing_operations.OPERATIONS) | {"needs-drop", "move-hold", "describe"}) - {"list-boards", "assign-pins"})
         self.assertEqual(rows["fact-set"]["arguments"]["part_and_facts"]["prefixItems"][1], {"type": ["object", "array"]})
 
     def test_each_part_operation_s_help_lists_its_own_arguments_alone(self):
@@ -4370,7 +4370,7 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
         from spark.core.operation import READS, WRITES
         from spark.design import design_operations
         from spark.sourcing import sourcing_operations
-        writers = [op for op, cls in {**design_operations.OPERATIONS, **sourcing_operations.OPERATIONS}.items() if WRITES in cls.effects]
+        writers = [op for op, cls in {**design_operations.OPERATIONS, **sourcing_operations.OPERATIONS}.items() if WRITES in cls.effects and op != "assign-pins"]  # P1436: it writes with --emit-pins, which is no dry run
         self.assertEqual(sorted(writers), ["drawer-import", "drawer-set", "fact-set", "features-set", "fetch", "find-documents", "function-set", "index-passages", "keep", "keep-picture", "needs-set", "pick", "promote",
                                            "requirements", "skeleton", "step"])
         for op in writers:
