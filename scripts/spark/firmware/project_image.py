@@ -59,8 +59,8 @@ class ProjectImage:
             raise DeployError("no sim/wokwi.toml in %s: build with /spark:build --keep . first", project.absolute(),
                               reason=firmware_codes.NO_SIM_TOML)
         if not self.path.is_file():
-            raise DeployError("no %s yet: run a scenario first (run_scenario.py), which writes the image and tests it, "
-                              + NO_SIMULATION_HINT % (BUILD_IMAGE_HINT + "\nthen "),
+            raise DeployError("no %s yet: run a scenario first (run_scenario.py), which writes the image and tests it, or, with no "
+                              "simulation, the board is the test: build it with this line:\n  %s\nthen run look.py --no-simulation",
                               self.path, image_builder.build_command(project, self.path), reason=firmware_codes.NO_IMAGE)
         self.project = project
         #: run_scenario.py writes every log here, in whichever sub-folder of sim/ the image is

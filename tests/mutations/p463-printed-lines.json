@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/firmware/project_image.py",
   "name": "no-image-hint-dropped",
-  "find": "+ NO_SIMULATION_HINT % (BUILD_IMAGE_HINT + \"\\nthen \"),\n                              self.path, image_builder.build_command(project, self.path), reason",
-  "replace": "+ NO_SIMULATION_HINT % \"\",\n                              self.path, reason"
+  "find": "\"simulation, the board is the test: build it with this line:\\n  %s\\nthen run look.py --no-simulation\",\n                              self.path, image_builder.build_command(project, self.path), reason",
+  "replace": "\"simulation, the board is the test: run look.py --no-simulation\",\n                              self.path, reason"
  },
  {
   "file": "scripts/spark/firmware/project_image.py",
