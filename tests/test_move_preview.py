@@ -365,7 +365,7 @@ class TheJoinTest(unittest.TestCase):
         facts = SurfaceFacts(None, (), {5: "#d32f2f"})
         one, two = MovePreview({**EDIT, "part": None, "join": ["x"], "holes": ["a", "z"]}, False).of(self.BEFORE, self.AFTER, self.CHANGED, self.WAYS, facts)["joins"]
         self.assertEqual((one["moved"], one["color"], two["moved"], two["color"]), ([False, True], "#d32f2f", [False, True], None))
-        flipped = ({5: ((9, 9), (0, 0))}, {5: ((0, 0), (9, 9))})
+        flipped = ({4: ((9, 9), (0, 0))}, {5: ((0, 0), (9, 9))})
         new = ({}, {5: ((0, 0), (9, 9))})
         moves = [MovePreview({**EDIT, "part": None, "join": ["x"], "holes": ["a", "z"]}, False).of(self.BEFORE, self.AFTER, self.CHANGED, ways)["joins"][0]["moved"] for ways in (flipped, new)]
         self.assertEqual(moves, [[False, False], [True, True]])
