@@ -113,8 +113,8 @@ class ThePreviewTest(unittest.TestCase):
         self.assertEqual((one["id"], one["before_box"], one["after_box"]), ("A", [10 - 5, 10 - 5, 10, 10], [30 - 5, 10 - 5, 10, 10]))
 
     def test_a_part_gets_the_arrow_from_the_centre_of_its_old_box_to_the_centre_of_its_new_one(self):
-        """P1697: the viewer draws the arrow's two ends and joins nothing."""
-        self.assertEqual([one["arrow"] for one in self.preview()["parts"]], [[[10, 10], [30, 10]], [[50, 50], [60, 50]]])
+        """P1697: the viewer draws the arrow's two ends and joins nothing; P1705: a part moved to fit has no arrow."""
+        self.assertEqual([one["arrow"] for one in self.preview()["parts"]], [[[10, 10], [30, 10]], None])  # P1705: B moves to fit, so it has none
 
     def test_the_arrow_points_the_way_the_part_moved_up_down_left_and_right(self):
         """P1697: a move down points down, so the head is never behind the shaft; a one-row move is as long as the move."""
@@ -193,15 +193,15 @@ class TheStripSentenceTest(unittest.TestCase):
         return MovePreview(dict(EDIT, **(edit or {})), written, noun).of(before, after, changed, ({}, {}))["words"]
 
     def test_a_move_says_which_pin_goes_where_and_that_it_turns_with_the_unit(self):
-        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(0, 90)), self.DRY + "A, pin K, moves to 16t.e, turned 90\u00b0.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(0, 90)), self.DRY + "A, pin K, moves to 16t.e, turned 90\u00b0. Everything else stays.")
 
     def test_a_move_with_no_pin_says_the_part_alone(self):
-        self.assertEqual(self.words_of({"hole": "16t.e", "pin": None}), self.DRY + "A moves to 16t.e.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "pin": None}), self.DRY + "A moves to 16t.e. Everything else stays.")
 
     def test_a_turn_the_part_keeps_is_not_a_turn_and_a_turn_to_0_is(self):
-        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(90, 90)), self.DRY + "A, pin K, moves to 16t.e.")
-        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(0, 90)), self.DRY + "A, pin K, moves to 16t.e, turned 90\u00b0.")
-        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 0}, turns=(90, 0)), self.DRY + "A, pin K, moves to 16t.e, turned 0\u00b0.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(90, 90)), self.DRY + "A, pin K, moves to 16t.e. Everything else stays.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(0, 90)), self.DRY + "A, pin K, moves to 16t.e, turned 90\u00b0. Everything else stays.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 0}, turns=(90, 0)), self.DRY + "A, pin K, moves to 16t.e, turned 0\u00b0. Everything else stays.")
 
     def test_a_part_that_does_not_move_stays_where_it_is(self):
         self.assertEqual(self.words_of(parts=()), self.DRY + "A stays where it is.")
@@ -234,16 +234,16 @@ class TheStripSentenceTest(unittest.TestCase):
         self.assertEqual(self.in_place("h1"), self.DRY + "A, pin K, moves to h3, turned 180\u00b0.")  # the pin's hole changed: a move
 
     def test_the_parts_moved_to_fit_are_named_one_or_many(self):
-        self.assertEqual(self.words_of(parts=("A", "B")), self.DRY + "A, pin K, moves to h2. B moves to fit.")
+        self.assertEqual(self.words_of(parts=("A", "B")), self.DRY + "A, pin K, moves to h2. B moves to fit. Everything else stays.")
         self.assertEqual(self.words_of(parts=("A", "B", "C")), self.DRY + "A, pin K, moves to h2. B and C move to fit.")
 
     def test_the_joins_rewired_are_counted_one_or_many_and_a_way_alone_is_re_routed(self):
-        self.assertEqual(self.words_of(joins=("holes",)), self.DRY + "A, pin K, moves to h2. 1 jumper is rewired.")
+        self.assertEqual(self.words_of(joins=("holes",)), self.DRY + "A, pin K, moves to h2. 1 jumper is rewired. Everything else stays.")
         self.assertEqual(self.words_of(joins=("holes", "holes", "way")),
-                         self.DRY + "A, pin K, moves to h2. 2 jumpers are rewired, and 1 jumper is re-routed.")
+                         self.DRY + "A, pin K, moves to h2. 2 jumpers are rewired, and 1 jumper is re-routed. Everything else stays.")
 
     def test_a_perfboard_s_join_is_a_trail_by_its_kind_and_not_by_a_name(self):
-        self.assertEqual(self.words_of(joins=("holes", "holes"), noun="trail"), self.DRY + "A, pin K, moves to h2. 2 trails are rewired.")
+        self.assertEqual(self.words_of(joins=("holes", "holes"), noun="trail"), self.DRY + "A, pin K, moves to h2. 2 trails are rewired. Everything else stays.")
         self.assertEqual(SurfaceKind.join_noun, "jumper")
         self.assertEqual(PerfboardSurfaceKind.join_noun, "trail")
 
@@ -253,23 +253,23 @@ class TheStripSentenceTest(unittest.TestCase):
 
     def test_a_join_move_names_both_ends_from_the_record_and_its_holes(self):
         edit = {"part": None, "pin": None, "hole": None, "join": ["x1", "y"], "holes": ["a", "b"]}
-        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to holes a and b.")
+        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to holes a and b. Everything else stays.")
 
     def test_a_join_moved_to_one_hole_says_hole_and_a_trail_through_one_pad_says_through_pad(self):
         edit = {"part": None, "pin": None, "hole": None, "join": ["x1", "y"], "holes": ["e9"]}
-        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to hole e9.")
-        self.assertEqual(self.words_of({**edit, "through": "e9"}, parts=(), joins=("holes",), noun="trail"), self.DRY + "The trail x1 to y moves through pad e9.")
+        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to hole e9. Everything else stays.")
+        self.assertEqual(self.words_of({**edit, "through": "e9"}, parts=(), joins=("holes",), noun="trail"), self.DRY + "The trail x1 to y moves through pad e9. Everything else stays.")
 
     def test_a_join_given_with_one_end_is_named_by_both_ends_the_record_gives(self):
         edit = {"part": None, "pin": None, "hole": None, "join": ["x1"], "holes": ["a", "b"]}
-        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to holes a and b.")
+        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to holes a and b. Everything else stays.")
 
     def test_a_clear_says_what_goes_back_and_a_clear_of_everything_says_so(self):
-        self.assertEqual(self.words_of({"clear": True}, parts=("A",)), self.DRY + "A goes back to where spark placed it.")
+        self.assertEqual(self.words_of({"clear": True}, parts=("A",)), self.DRY + "A goes back to where spark placed it. Everything else stays.")
         self.assertEqual(self.words_of({"clear": True, "part": None, "join": ["x1", "y"]}, parts=(), joins=("holes",)),
-                         self.DRY + "The jumper x1 to y goes back to where spark placed it.")
+                         self.DRY + "The jumper x1 to y goes back to where spark placed it. Everything else stays.")
         self.assertEqual(self.words_of({"clear": True, "part": None}, parts=("A", "B"), joins=("holes",)),
-                         self.DRY + "Every move goes back to where spark placed it.")
+                         self.DRY + "Every move goes back to where spark placed it. Everything else stays.")
 
     def test_a_clear_of_one_part_counts_the_joins_that_follow_and_says_the_parts_also_move_to_fit(self):
         """The two clears differ on purpose: everything put back leaves no join to follow, one part put back leaves the rest to."""
@@ -480,7 +480,7 @@ class TheChangeListTest(unittest.TestCase):
     def test_a_join_edit_has_no_rider(self):
         out = self.preview(dict(EDIT, part=None, pin=None, hole=None, join=["x", "y"], holes=["e2", "f"]))
         self.assertEqual(([one["rank"] for one in out["joins"]], [one["rides"] for one in out["joins"]]), ([3, 3, 1], [False, False, False]))
-        self.assertEqual(out["joins"][0]["because"], "because x to y moves")
+        self.assertEqual((out["parts"][0]["because"], out["joins"][0]["because"]), ("because x to y moves", "because A moves to fit"))  # A and B move to fit
 
     def test_a_clear_of_everything_is_all_rank_1_and_nothing_stays(self):
         everything = scene(self.HOLES, [part("A", "h3"), part("B", "g2")], joins=self.AFTER["joins"][:3], svg="<svg/>")
@@ -490,7 +490,7 @@ class TheChangeListTest(unittest.TestCase):
 
     def test_a_join_not_drawn_with_no_changed_row_takes_its_ends_and_holes_from_the_scenes(self):
         """P1662: join 4 did not move and the picture draws it nowhere."""
-        ways = (self.WAYS[0], dict(self.WAYS[1], **{4: ()}))
+        ways = (self.WAYS[0], {**self.WAYS[1], 4: ()})
         undrawn = self.preview(ways=ways)["joins"][-1]
         self.assertEqual((undrawn["step"], undrawn["rank"], undrawn["because"], undrawn["parts"]), (4, 5, None, []))
         self.assertEqual(undrawn["words"], "s to t: was m and n, now m and n.")
@@ -510,7 +510,7 @@ class TheStoryTest(unittest.TestCase):
                          [("TactileButton", "moved"), ("LedRed5mm", "moved to fit"), ("R1", "moved to fit")])
         self.assertEqual([(one["step"], one["tag"]) for one in self.preview["joins"]], [(5, "rewired"), (6, "moved"), (8, "rewired"), (9, "moved")])  # P1657: the button's own joins (6, 9) are moved, not rewired
         self.assertEqual(self.preview["words"], "Preview: nothing is kept yet. TactileButton, pin 1.l, moves to 50t.e. "  # the button already stood at 90, so the move turns nothing
-                         "LedRed5mm and R1 move to fit, and 2 jumpers are rewired.")  # P1647: the tell's 2, not the 4 that the button's own joins make
+                         "LedRed5mm and R1 move to fit, and 2 jumpers are rewired. Everything else stays.")  # P1705: the board and jumper 7 stay  # P1647: the tell's 2, not the 4 that the button's own joins make
         self.assertNotIn(self.envelope["data"]["tell"], self.preview["words"])
         self.assertEqual(self.preview["written"], False)
 
@@ -579,7 +579,7 @@ class TheTagTest(unittest.TestCase):
 
     def check(self, preview, view, obstacles):
         boxes = self.boxes(preview)
-        self.assertEqual(len(boxes), len(preview["parts"]) + len([one for one in preview["joins"] if one["way_after"]]))
+        self.assertEqual(len(boxes), len(preview["parts"]) + len([one for one in preview["joins"] if one["way_after"] and one["rank"] in (1, 5)]))  # P1705: a rider and a rewired join have no tag
         for index, box in enumerate(boxes):
             for other in boxes[:index] + list(obstacles):
                 self.assertFalse(box.meets(other, 0), (box, other))
@@ -682,7 +682,8 @@ class TheTagTest(unittest.TestCase):
         changed = {"parts": [{"id": "A", "before": ["h1"], "after": ["h2"]}], "joins": [{"step": 5, "ends": ["x", "y"], "before": ["a"], "after": ["h2"], "moved": "holes"}]}
         wall = Box(90, 30, 140, 70)  # on the part's own box, and on the first place of its tag
         way = [[100, 50], [200, 50]]
-        out = MovePreview(EDIT, False).of(before, after, changed, ({}, {5: way}), SurfaceFacts(10, [wall]))
+        edit = dict(EDIT, part=None, pin=None, hole=None, join=["x", "y"], holes=["h2"])  # P1705: the edited join's tag is drawn, a rewired one's is not
+        out = MovePreview(edit, False).of(before, after, changed, ({}, {5: way}), SurfaceFacts(10, [wall]))
         self.check(out, after["view_box"], [wall] + polyline_boxes(way, 5, 5))
         self.assertTrue(out["joins"][0]["tag_at"][1] != 46 or out["joins"][0]["tag_at"][0] != 104)  # not where the App had it: that is on its own way
 
