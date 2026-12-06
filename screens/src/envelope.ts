@@ -53,7 +53,7 @@ export interface PartMark {
   turned: boolean;
   before_box: Box | null;
   after_box: Box | null;
-  arrow?: [[number, number], [number, number]] | null; // from the old box's bottom middle to the new box's top middle, null under 8 units (P1697): Python's, the App only draws it
+  arrow?: [[number, number], [number, number]] | null; // from the old holes box's centre to the new one's, null under 8 units (P1697): Python's, the App only draws it
   ghost: string | null;
   rank?: number; // the change list's (P1705), all Python's: 1 the edit's own, 2 a rider, 3 rewired or re-routed, 4 moved to fit, 5 not drawn
   subject?: string; // the change list's label: a part's id or a join's ends

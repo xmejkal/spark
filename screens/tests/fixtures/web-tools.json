@@ -1,0 +1,1144 @@
+{
+ "tools": [
+  {
+   "name": "show-layout",
+   "description": "show the layout the next build draws as data: each part's holes and step, each join and each step (P1237) The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "surface": {
+      "type": "string",
+      "description": "the surface id (default: breadboard, the one a project has; a perfboard added by layout.py add has its own)",
+      "default": "breadboard",
+      "metavar": "ID"
+     },
+     "holes": {
+      "type": "string",
+      "description": "taken: only the holes a pin or a join takes (the default), or all: every hole, and the holes under a body are marked too",
+      "enum": [
+       "taken",
+       "all"
+      ],
+      "default": "taken"
+     },
+     "track_routing": {
+      "type": "string",
+      "description": "How a wire runs on the drawn board: one-pass never passes over a rail's hole, rail-crossing lets a wire to a rail pass straight over the other rail's hole in its column, with fewer bends, and bus-together is rail-crossing and also draws the signal wires between the same two parts side by side, with power and ground out of their way. The sheet follows the default, so this flag changes show-layout's picture for one run. Members: one-pass, rail-crossing, bus-together. breadboard's default is rail-crossing.",
+      "enum": [
+       "one-pass",
+       "rail-crossing",
+       "bus-together"
+      ],
+      "metavar": "MEMBER"
+     },
+     "trail_spacing": {
+      "type": "string",
+      "description": "How far the solder trails keep from another net's trail and pins: close lets them lie beside, one-free-pad keeps a free pad between where it can, strict never lets one lie beside and may leave an insulated wire. Members: close, one-free-pad, strict. perfboard's default is one-free-pad.",
+      "enum": [
+       "close",
+       "one-free-pad",
+       "strict"
+      ],
+      "metavar": "MEMBER"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "resourceUri": "ui://spark/viewer.html"
+    }
+   }
+  },
+  {
+   "name": "edit-layout",
+   "description": "move or turn one part, or move one join to two other holes (a perfboard's solder trail through one pad), on the project's breadboard or a perfboard, or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237) The spark viewer already shows this move to the person on the finished board, drawn from the plan's own picture, with what moved marked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "surface": {
+      "type": "string",
+      "description": "the surface id (default: breadboard, the one a project has)",
+      "default": "breadboard",
+      "metavar": "ID"
+     },
+     "part": {
+      "type": "string",
+      "description": "the part's id, as show-layout names it (TactileButton)",
+      "metavar": "ID"
+     },
+     "pin": {
+      "type": "string",
+      "description": "the part's pin that goes in --hole, as its record names it (K, A)",
+      "metavar": "PIN"
+     },
+     "hole": {
+      "type": "string",
+      "description": "the hole the pin goes in (50t.e on a breadboard, k20 on a perfboard)",
+      "metavar": "HOLE"
+     },
+     "turn": {
+      "type": "integer",
+      "description": "the part's turn in degrees: 0, 90, 180 or 270 (default: the turn it has now)",
+      "enum": [
+       0,
+       90,
+       180,
+       270
+      ]
+     },
+     "join": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "the join's ends, one or two names as the scene's join has them (board D3 TactileButton A)",
+      "metavar": "END",
+      "nargs": "+"
+     },
+     "holes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "the two holes that --join is held in, one in each group it joins (20b.j 32t.c)",
+      "metavar": "HOLE",
+      "nargs": "+"
+     },
+     "through": {
+      "type": "string",
+      "description": "a perfboard's join is a solder trail: the one pad --join runs through (k12), instead of --holes",
+      "metavar": "PAD"
+     },
+     "clear": {
+      "type": "boolean",
+      "description": "put --part or --join, or every part and join, back in spark's place",
+      "default": false
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "check the edit and write nothing; its next is the write",
+      "default": false
+     },
+     "track_routing": {
+      "type": "string",
+      "description": "How a wire runs on the drawn board: one-pass never passes over a rail's hole, rail-crossing lets a wire to a rail pass straight over the other rail's hole in its column, with fewer bends, and bus-together is rail-crossing and also draws the signal wires between the same two parts side by side, with power and ground out of their way. The sheet follows the default, so this flag changes show-layout's picture for one run. Members: one-pass, rail-crossing, bus-together. breadboard's default is rail-crossing.",
+      "enum": [
+       "one-pass",
+       "rail-crossing",
+       "bus-together"
+      ],
+      "metavar": "MEMBER"
+     },
+     "trail_spacing": {
+      "type": "string",
+      "description": "How far the solder trails keep from another net's trail and pins: close lets them lie beside, one-free-pad keeps a free pad between where it can, strict never lets one lie beside and may leave an insulated wire. Members: close, one-free-pad, strict. perfboard's default is one-free-pad.",
+      "enum": [
+       "close",
+       "one-free-pad",
+       "strict"
+      ],
+      "metavar": "MEMBER"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "resourceUri": "ui://spark/viewer.html",
+     "visibility": [
+      "model",
+      "app"
+     ]
+    }
+   }
+  },
+  {
+   "name": "edit-layout-preview",
+   "description": "move or turn one part, or move one join to two other holes (a perfboard's solder trail through one pad), on the project's breadboard or a perfboard, or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237) Reads only: the same run as `edit-layout` with `dry_run` true; nothing is written. The spark viewer already shows this move to the person, drawn from the plan's own picture as it would stand.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "surface": {
+      "type": "string",
+      "description": "the surface id (default: breadboard, the one a project has)",
+      "default": "breadboard",
+      "metavar": "ID"
+     },
+     "part": {
+      "type": "string",
+      "description": "the part's id, as show-layout names it (TactileButton)",
+      "metavar": "ID"
+     },
+     "pin": {
+      "type": "string",
+      "description": "the part's pin that goes in --hole, as its record names it (K, A)",
+      "metavar": "PIN"
+     },
+     "hole": {
+      "type": "string",
+      "description": "the hole the pin goes in (50t.e on a breadboard, k20 on a perfboard)",
+      "metavar": "HOLE"
+     },
+     "turn": {
+      "type": "integer",
+      "description": "the part's turn in degrees: 0, 90, 180 or 270 (default: the turn it has now)",
+      "enum": [
+       0,
+       90,
+       180,
+       270
+      ]
+     },
+     "join": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "the join's ends, one or two names as the scene's join has them (board D3 TactileButton A)",
+      "metavar": "END",
+      "nargs": "+"
+     },
+     "holes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "the two holes that --join is held in, one in each group it joins (20b.j 32t.c)",
+      "metavar": "HOLE",
+      "nargs": "+"
+     },
+     "through": {
+      "type": "string",
+      "description": "a perfboard's join is a solder trail: the one pad --join runs through (k12), instead of --holes",
+      "metavar": "PAD"
+     },
+     "clear": {
+      "type": "boolean",
+      "description": "put --part or --join, or every part and join, back in spark's place",
+      "default": false
+     },
+     "track_routing": {
+      "type": "string",
+      "description": "How a wire runs on the drawn board: one-pass never passes over a rail's hole, rail-crossing lets a wire to a rail pass straight over the other rail's hole in its column, with fewer bends, and bus-together is rail-crossing and also draws the signal wires between the same two parts side by side, with power and ground out of their way. The sheet follows the default, so this flag changes show-layout's picture for one run. Members: one-pass, rail-crossing, bus-together. breadboard's default is rail-crossing.",
+      "enum": [
+       "one-pass",
+       "rail-crossing",
+       "bus-together"
+      ],
+      "metavar": "MEMBER"
+     },
+     "trail_spacing": {
+      "type": "string",
+      "description": "How far the solder trails keep from another net's trail and pins: close lets them lie beside, one-free-pad keeps a free pad between where it can, strict never lets one lie beside and may leave an insulated wire. Members: close, one-free-pad, strict. perfboard's default is one-free-pad.",
+      "enum": [
+       "close",
+       "one-free-pad",
+       "strict"
+      ],
+      "metavar": "MEMBER"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "resourceUri": "ui://spark/viewer.html"
+    }
+   }
+  },
+  {
+   "name": "add-surface",
+   "description": "add a board of holes to the project's layout record as a surface, from the id of its part record: run with --dry-run first, its next is the exact write (P1500)",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "record": {
+      "type": "string",
+      "description": "the id of the board's part record (dfrobot-fit0193)",
+      "metavar": "ID"
+     },
+     "surface": {
+      "type": "string",
+      "description": "the new surface's id (default: the kind's name, perfboard)",
+      "metavar": "ID"
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "check the surface and write nothing; its next is the write",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "record"
+    ]
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
+   }
+  },
+  {
+   "name": "make-picture",
+   "description": "one part's picture from spark's picture makers, an SVG in mm. It reads the record (PART) or the family (--family). It holds the pins to the holes as the build does. It writes nothing",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "part_id": {
+      "type": "string",
+      "description": "one part's picture from spark's picture makers, an SVG in mm. It reads the record (PART) or the family (--family). It holds the pins to the holes as the build does. It writes nothing",
+      "metavar": "PART",
+      "nargs": "?"
+     },
+     "family": {
+      "type": "string",
+      "description": "with --make-picture: draw a part of this family of data/part-families.json, with no record (the family maker alone)",
+      "metavar": "ID"
+     },
+     "parameters": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "with --family: one parameter of the family as KEY=VALUE, for example ohms=330 or lens_color=red (the answer for an unknown family lists them)",
+      "metavar": "KEY=VALUE"
+     },
+     "maker": {
+      "type": "string",
+      "description": "with --make-picture: ask this one maker alone (default: the build's makers, in its order)",
+      "enum": [
+       "family",
+       "features",
+       "frame",
+       "stored"
+      ],
+      "metavar": "NAME"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
+   "name": "undo-layout-edit",
+   "description": "undo the newest kept layout edit of a surface: put the part or join back where it was before, through the one place check; run with --dry-run first, its next is the exact write (P1485) The spark viewer already shows the layout after the undo to the person, with what moved marked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "surface": {
+      "type": "string",
+      "description": "the surface id (default: breadboard, the one a project has)",
+      "default": "breadboard",
+      "metavar": "ID"
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "check the step and write nothing; its next is the write",
+      "default": false
+     },
+     "track_routing": {
+      "type": "string",
+      "description": "How a wire runs on the drawn board: one-pass never passes over a rail's hole, rail-crossing lets a wire to a rail pass straight over the other rail's hole in its column, with fewer bends, and bus-together is rail-crossing and also draws the signal wires between the same two parts side by side, with power and ground out of their way. The sheet follows the default, so this flag changes show-layout's picture for one run. Members: one-pass, rail-crossing, bus-together. breadboard's default is rail-crossing.",
+      "enum": [
+       "one-pass",
+       "rail-crossing",
+       "bus-together"
+      ],
+      "metavar": "MEMBER"
+     },
+     "trail_spacing": {
+      "type": "string",
+      "description": "How far the solder trails keep from another net's trail and pins: close lets them lie beside, one-free-pad keeps a free pad between where it can, strict never lets one lie beside and may leave an insulated wire. Members: close, one-free-pad, strict. perfboard's default is one-free-pad.",
+      "enum": [
+       "close",
+       "one-free-pad",
+       "strict"
+      ],
+      "metavar": "MEMBER"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "resourceUri": "ui://spark/viewer.html",
+     "visibility": [
+      "model",
+      "app"
+     ]
+    }
+   }
+  },
+  {
+   "name": "redo-layout-edit",
+   "description": "redo the newest undone layout edit of a surface: put the part or join where the undone edit had it, through the one place check; run with --dry-run first, its next is the exact write (P1485) The spark viewer already shows the layout after the redo to the person, with what moved marked.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "surface": {
+      "type": "string",
+      "description": "the surface id (default: breadboard, the one a project has)",
+      "default": "breadboard",
+      "metavar": "ID"
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "check the step and write nothing; its next is the write",
+      "default": false
+     },
+     "track_routing": {
+      "type": "string",
+      "description": "How a wire runs on the drawn board: one-pass never passes over a rail's hole, rail-crossing lets a wire to a rail pass straight over the other rail's hole in its column, with fewer bends, and bus-together is rail-crossing and also draws the signal wires between the same two parts side by side, with power and ground out of their way. The sheet follows the default, so this flag changes show-layout's picture for one run. Members: one-pass, rail-crossing, bus-together. breadboard's default is rail-crossing.",
+      "enum": [
+       "one-pass",
+       "rail-crossing",
+       "bus-together"
+      ],
+      "metavar": "MEMBER"
+     },
+     "trail_spacing": {
+      "type": "string",
+      "description": "How far the solder trails keep from another net's trail and pins: close lets them lie beside, one-free-pad keeps a free pad between where it can, strict never lets one lie beside and may leave an insulated wire. Members: close, one-free-pad, strict. perfboard's default is one-free-pad.",
+      "enum": [
+       "close",
+       "one-free-pad",
+       "strict"
+      ],
+      "metavar": "MEMBER"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "resourceUri": "ui://spark/viewer.html",
+     "visibility": [
+      "model",
+      "app"
+     ]
+    }
+   }
+  },
+  {
+   "name": "show-flow",
+   "description": "Say where a project stands, phase by phase from the idea to the deploy, and what each phase offers next (P825).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
+   "name": "needs",
+   "description": "a project's needs: what each does, its condition, its mark, its picks",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
+   "name": "match",
+   "description": "each of a project's needs with the store's candidates: owned first, what each owes, each with its score and why; --matcher picks the matcher that ranks them; a board that serves a need through its own LED, button or display has `limits`, the sentences for what a passed run does not test of it, and so has a part whose record skips the simulation or names a stand-in",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "matcher": {
+      "type": "string",
+      "description": "with --match or --need: the matcher that ranks the offers (--match: same-words, word-overlap, default word-overlap; --need: word-overlap, name-contains, default word-overlap); a name that does not fit is refused with the names that do",
+      "metavar": "NAME"
+     },
+     "start": {
+      "type": "integer",
+      "description": "with a listing: start at item N (truncated.next says where)",
+      "default": 0,
+      "metavar": "N"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
+   "name": "offer",
+   "description": "what one offer says of itself, for the chooser to read: a record's id or a drawer entry's key — about, description, tags, what it does, its names, power and size, each fact without its sources (the record's file holds them). --project reads the project's own records",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "type": "string",
+      "description": "what one offer says of itself, for the chooser to read: a record's id or a drawer entry's key — about, description, tags, what it does, its names, power and size, each fact without its sources (the record's file holds them). --project reads the project's own records",
+      "metavar": "KEY"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
+   "name": "tally",
+   "description": "the cost line: the picks, how many came from the store (known to spark before the project: its library, your store, your projects) and how many you own, and what the project's steps cost",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
+   "name": "requirements",
+   "description": "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone (data.unexplained), and removes them on the person's yes in --replies",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "dry_run": {
+      "type": "boolean",
+      "description": "with an operation that has an effect: say what it would do, and do nothing",
+      "default": false
+     },
+     "replies": {
+      "type": "string",
+      "description": "a file of your own with the person's yes to the removal of the entries data.unexplained names, {\"replies\": {\"<remove_key>\": true}}. One yes removes those entries once: the run sets it back to null. A person at a terminal can delete the lines by hand"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
+   }
+  },
+  {
+   "name": "requirements-preview",
+   "description": "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone (data.unexplained), and removes them on the person's yes in --replies Reads only: the same run as `requirements` with `dry_run` true; nothing is written.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "replies": {
+      "type": "string",
+      "description": "a file of your own with the person's yes to the removal of the entries data.unexplained names, {\"replies\": {\"<remove_key>\": true}}. One yes removes those entries once: the run sets it back to null. A person at a terminal can delete the lines by hand"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
+   "name": "pick",
+   "description": "set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, and the other choice; a part whose record skips the simulation or names a stand-in says so",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project_and_picks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, and the other choice; a part whose record skips the simulation or names a stand-in says so",
+      "metavar": [
+       "NEED=ID"
+      ],
+      "nargs": "+"
+     },
+     "passed_over": {
+      "type": [
+       "object",
+       "array"
+      ],
+      "description": "with --pick: the parts passed over and why, a JSON list in FILE (- for stdin) of {need, id, why, by}",
+      "default": [],
+      "metavar": "FILE"
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "with an operation that has an effect: say what it would do, and do nothing",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "project_and_picks"
+    ]
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
+   }
+  },
+  {
+   "name": "pick-preview",
+   "description": "set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, and the other choice; a part whose record skips the simulation or names a stand-in says so Reads only: the same run as `pick` with `dry_run` true; nothing is written.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project_and_picks": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, and the other choice; a part whose record skips the simulation or names a stand-in says so",
+      "metavar": [
+       "NEED=ID"
+      ],
+      "nargs": "+"
+     },
+     "passed_over": {
+      "type": [
+       "object",
+       "array"
+      ],
+      "description": "with --pick: the parts passed over and why, a JSON list in FILE (- for stdin) of {need, id, why, by}",
+      "default": [],
+      "metavar": "FILE"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "project_and_picks"
+    ]
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
+   "name": "needs-set",
+   "description": "set a project's needs from a JSON list in FILE (- for stdin): every write sets, never adds. A write that defines a need, or [], also notes the goal and the must lines",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project_and_items": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "set a project's needs from a JSON list in FILE (- for stdin): every write sets, never adds. A write that defines a need, or [], also notes the goal and the must lines",
+      "prefixItems": [
+       {
+        "type": [
+         "object",
+         "array"
+        ]
+       }
+      ],
+      "metavar": [
+       "FILE"
+      ],
+      "nargs": 1
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "with an operation that has an effect: say what it would do, and do nothing",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "project_and_items"
+    ]
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
+   }
+  },
+  {
+   "name": "needs-set-preview",
+   "description": "set a project's needs from a JSON list in FILE (- for stdin): every write sets, never adds. A write that defines a need, or [], also notes the goal and the must lines Reads only: the same run as `needs-set` with `dry_run` true; nothing is written.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project_and_items": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "set a project's needs from a JSON list in FILE (- for stdin): every write sets, never adds. A write that defines a need, or [], also notes the goal and the must lines",
+      "prefixItems": [
+       {
+        "type": [
+         "object",
+         "array"
+        ]
+       }
+      ],
+      "metavar": [
+       "FILE"
+      ],
+      "nargs": 1
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "project_and_items"
+    ]
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
+   "name": "build-board",
+   "description": "The one thing that has to work: a module list in, a board that builds out.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "firmware": {
+      "type": "string",
+      "description": "the flash image wokwi.toml names, relative to the sim dir (flash_image.py writes one); without it, the image a kept wokwi.toml names is kept",
+      "metavar": "IMAGE"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "runs",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
+   }
+  },
+  {
+   "name": "check-firmware",
+   "description": "Check the firmware for free: its imports, the project's own tests and the pin names against firmware/pins.py, with no sim/ and no board.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "runs",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
+   }
+  },
+  {
+   "name": "run-scenario",
+   "description": "Run one scenario in Wokwi. A run spends Wokwi CI minutes. Only the dry run is served here (`dry_run` true): the free checks, which spend no Wokwi minute; a paid run is the person's own decision.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "scenario": {
+      "type": "string",
+      "description": "the scenario file, relative to the project: sim/scenarios/<name>.scenario.yaml"
+     },
+     "timeout_ms": {
+      "type": "integer",
+      "description": "simulated time the run may take",
+      "default": 60000
+     },
+     "micropython": {
+      "type": "string",
+      "description": "the interpreter .bin; omitted, the one /spark:setup downloads"
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "make the free checks only: no token, no run, nothing written",
+      "const": true
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "scenario",
+     "dry_run"
+    ]
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
+   "name": "init-project",
+   "description": "Create the files every check and reviewer needs, with nothing guessed.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "board": {
+      "type": "string",
+      "description": "board id to write in boards/active.json, the selection. When requirements.json names a board, that board wins (D35), and init says so. Omit it to see what is available"
+     },
+     "circuit": {
+      "type": "string",
+      "description": "a built netlist to name the rails from"
+     },
+     "force": {
+      "type": "boolean",
+      "description": "work on files that exist too: merge what is derived into rules.json (answers stay), rewrite project.json only if it has no answers, set boards/active.json when --board names one; package.json is never rewritten",
+      "default": false
+     },
+     "answers": {
+      "type": "string",
+      "description": "a JSON object with the brief's answers in the person's words — name, goal, must, prefer, sellers, decided — merged into project.json: what it states wins (a list replaces the list, so give the whole list; an empty list is a statement), what it leaves out or states as null is kept; when project.json already says it, exit 0. When git holds project.json with no other change, on a branch, the write is one commit, and git revert --no-edit <sha> takes it back (newest first)",
+      "metavar": "FILE"
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "say what init is going to write, and write nothing",
+      "default": false
+     },
+     "ask_name": {
+      "type": "boolean",
+      "description": "ask for the project's name when the brief and --answers hold none: needs_reply, exit 2, and the question is in .spark/research-replies.json. A plain run asks nothing; init never guesses a name, and a dry run asks nothing",
+      "default": false
+     },
+     "replies": {
+      "type": "string",
+      "description": "the replies file that the --ask-name run wrote (.spark/research-replies.json): its filled `project.name` is written as the brief's name. Giving it asks for the name too"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "runs",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
+   }
+  },
+  {
+   "name": "flash-image",
+   "description": "Make the flash image of MicroPython and the project's files. It touches no board.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "micropython": {
+      "type": "string",
+      "description": "the interpreter .bin from micropython.org for the board's chip; omitted, the tools list's download for the build the project's board names. It starts where that build's entry says (flash_offset, 0x1000 on the original ESP32), else at 0x0. A board whose record names no build stops a given file too, since its start is not known. look.py --no-simulation rebuilds the image with the build in the tools list, not with this file, so to use your own build, name it there"
+     },
+     "files": {
+      "type": "string",
+      "description": "the directory whose files go into the image, as they are"
+     },
+     "config": {
+      "type": "string",
+      "description": "JSON written as /config.json into the image"
+     },
+     "output": {
+      "type": "string",
+      "description": "the image file to write. Its folder is made."
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "files",
+     "output"
+    ]
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
+   }
+  },
+  {
+   "name": "look",
+   "description": "Read the board on USB without changing it, compare it with the project's board record, and print a token (P219).",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "port": {
+      "type": "string",
+      "description": "the board's serial port, e.g. /dev/cu.usbmodem1101. Needed with two or more boards on USB (one board on two nodes named by its serial counts once)"
+     },
+     "replies": {
+      "type": "string",
+      "description": "a file of your own with the person's yes to the look's open question, {\"replies\": {\"<key>\": true}}. One yes answers one look: the look sets it back to null before it reads"
+     },
+     "ignore_older_runs": {
+      "type": "boolean",
+      "description": "give a token even when a log in sim/runs/ tested another image (default: no token)",
+      "default": false
+     },
+     "no_simulation": {
+      "type": "boolean",
+      "description": "give a token for an image that no simulation tested, when firmware/ has a main.py, compiles and is what the image holds (default: a passed run must name the image)",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "runs",
+     "board",
+     "asks"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
+   }
+  }
+ ]
+}

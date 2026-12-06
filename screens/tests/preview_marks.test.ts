@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { previewOf, type Box, type Preview } from "../src/envelope";
 import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine } from "../src/player";
-import { asNode, DEFAULT_TAG_SIZE, INK, marksOf, wiresOf, type Mark } from "../src/preview_marks";
+import { asNode, DEFAULT_TAG_SIZE, INK, marksOf, strippedCopy, wiresOf, type Mark } from "../src/preview_marks";
 import { showPreview } from "../src/screen";
 import { sceneOf, SceneError } from "../src/scene";
 import { unsafeIn } from "../src/viewer";
@@ -150,6 +150,14 @@ describe("the marks' data", () => {
     return { querySelector: (sel: string) => (kept.some((step) => sel === `g.wire[data-step="${step}"]`) ? own : null) } as unknown as SVGSVGElement;
   };
   const show = (el: unknown): string => { const c = el as { attrs: Map<string, string>; children: string[] }; return `${[...c.attrs.keys()].join(",")}|${c.children.join(",")}`; };
+  test("strippedCopy takes every marker attribute off its copy and leaves the original as it was (P1697 lens)", () => {
+    const names = ["data-part", "data-pin", "data-step", "role", "tabindex", "aria-label", "aria-checked", "id"];
+    const original = new Map<string, string>([["class", "part"], ...names.map((n) => [n, "x"] as [string, string])]);
+    const el = { cloneNode: () => ({ attrs: new Map(original), removeAttribute(n: string) { this.attrs.delete(n); } }) } as unknown as Element;
+    const copy = strippedCopy(el) as unknown as { attrs: Map<string, string> };
+    expect([...copy.attrs.keys()]).toEqual(["class"]);
+    expect(original.size).toBe(names.length + 1);
+  });
   test("the copied wire group keeps its pill and carries no data-step, and a wire the picture holds no group of is drawn from its color", () => {
     const found = wiresOf(fakeWire(["5"]), preview, show);
     expect([...found.keys()]).toEqual([5]); // only the join of step 5; the others have no group in this picture
