@@ -429,7 +429,7 @@ class TheChangeListTest(unittest.TestCase):
 
     def test_the_words_of_a_change_hold_its_holes_before_and_after(self):
         out = self.preview()
-        self.assertEqual(out["parts"][0]["words"], "A: was h1, now h3.")
+        self.assertEqual(out["parts"][0]["words"], "A: pin 1 from h1 to h3.")
         self.assertEqual(out["joins"][1]["words"], "B P to q: was c and d, now c2 and d.")
 
     def test_a_rider_names_the_edit_s_part_and_a_join_on_a_part_moved_to_fit_names_that_part(self):

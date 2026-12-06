@@ -211,7 +211,7 @@ class ChangeList:
         subject = self._subject(changed)
         for row, one in zip(changed["parts"], parts):
             one["rank"] = FITTED if one["tag"] == words.PREVIEW_REPLANNED else OWN
-            one["words"] = self._words(one["id"], row["before"], row["after"])
+            one["words"] = self._part_words(one["id"], row["before"], row["after"])
             one["because"] = words.PREVIEW_BECAUSE_MOVED[self.now] % subject if one["rank"] == FITTED else None
         fitted = [one["id"] for one in parts if one["rank"] == FITTED]
         for one in joins:
@@ -243,6 +243,12 @@ class ChangeList:
         if self.edit["part"] or not self.edit["join"]:
             return self.edit["part"]
         return words.join_subject(next((row["ends"] for row in changed["joins"] if set(self.edit["join"]) <= set(row["ends"])), self.edit["join"]))
+
+    @staticmethod
+    def _part_words(subject, was, now):
+        """A part names its first pin's hole before and after, never all its holes."""
+        now = (now or ["?"])[0]
+        return words.PREVIEW_CHANGE_PART % (subject, was[0], now) if was else words.PREVIEW_CHANGE_NEW % (subject, now)
 
     @staticmethod
     def _words(subject, was, now):

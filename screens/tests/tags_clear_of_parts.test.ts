@@ -1,4 +1,4 @@
-// P1668: the move preview's word tags keep clear of every part's picture and of the board's own letters, numbers and rail signs, on the breadboard and the perfboard.
+// P1668: the move preview's word tags keep clear of every part's picture and of the board's own letters, numbers and rail signs, on the breadboard (the perfboard's answers place one tag or none, so the "more than 1" guard holds only here).
 // Python places each tag (`tag_at`); this reads the picture of the same answer (no DOM): a part's box from its group's transform, a mark from its `<text>` of one or two characters.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -31,7 +31,7 @@ const tagBoxes = (data: any): [string, B][] => {
 };
 
 describe("the preview's tags keep clear of the pictures and the board's marks", () => {
-  for (const name of ["button-light.move-led-a-20b.answer.json", "button-light.perfboard.through-e9.answer.json"]) {
+  for (const name of ["button-light.move-led-a-20b.answer.json", "button-light.move-led-a.answer.json"]) {
     test(`${name}: no tag meets a part's picture or a letter, a number or a sign`, () => {
       const data = answer(name).data;
       const boxes = partBoxes(data.scene.svg);
