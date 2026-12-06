@@ -10,6 +10,8 @@ import collections
 from pathlib import Path
 
 from spark.breadboard import drawing, drawing_match, part_pictures, planned_layout
+from spark.breadboard.board_marks import BoardPalette
+from spark.breadboard.label_measure import PxLabelMeasure
 from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.pixels import round_px
 from spark.core.codes import BAD_ARGUMENT
@@ -24,6 +26,7 @@ from spark.layout.surface_kind import Setting, SurfaceKind
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.kept_trails import PerfboardJoinEditRules
 from spark.perfboard.join_weights import DEFAULT_TRAIL_SPACING, TRAIL_SPACINGS
+from spark.perfboard.part_labels import PartLabels, label_data
 from spark.perfboard.part_links import PartLinks, link_data
 from spark.perfboard.perfboard_planner import KeptEditsPlacementFor, PerfboardPlanner, lattice_router
 from spark.perfboard.perfboard_steps import PerfboardSteps, name_numbers, resistor_values
@@ -59,6 +62,7 @@ class PerfboardSurfaceKind(SurfaceKind):
         self.maker, self.spacing = maker or PerfboardSurfaceMaker(), spacing
         self.planner = planner or PerfboardPlanner()
         self.picture = picture or SvgPerfboardDiagram()
+        self.labels = PartLabels(PxLabelMeasure(BoardPalette.load().sizes["caption"]))
         self.json_scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)], spotlight=True)
 
     @classmethod
@@ -126,7 +130,11 @@ class PerfboardSurfaceKind(SurfaceKind):
             parts = [(part, plan.geometry.part(part.type), planned_layout.PART_PICTURES.picture(part)) for part in plan.layout.parts] if plan.layout else []
             for part, _, picture in parts:
                 next(one for one in data["parts"] if one["id"] == part.id)["picture"] = part_pictures.picture_key(picture)
-            data["view_box"], data["svg"] = list(self.picture.view_box(read.board)), self.picture.text(read.board, parts, plan.layout.joins if plan.layout else (), links)
+            joins = plan.layout.joins if plan.layout else ()
+            labels = self.labels.place(read.board, [(part, geometry_px) for part, geometry_px, _ in parts], joins)
+            for part_id, label in labels.items():  # P1537: the label's words and place are the scene's, so the App draws no sentence of its own
+                next(one for one in data["parts"] if one["id"] == part_id)["label"] = label_data(label)
+            data["view_box"], data["svg"] = list(self.picture.view_box(read.board)), self.picture.text(read.board, parts, joins, links, labels)
         return data
 
     def join_ways(self, plan):

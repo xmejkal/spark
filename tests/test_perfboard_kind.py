@@ -225,12 +225,32 @@ class TheShowTest(unittest.TestCase):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--svg", "--json"])
         data = json.loads(out)["data"]
         self.assertEqual(code, 0)
-        self.assertEqual(data["view_box"], [-14, -24, 811.906, 321.465])
+        self.assertEqual(data["view_box"], [-14, -24, 811.906, 330.465])
         self.assertTrue(data["svg"].startswith("<svg"))
         self.assertEqual(data["svg"].count('class="part"'), 4)
         self.assertEqual(data["svg"].count("data-pin="), 80)
         self.assertEqual(data["svg"].count("data-step="), 11)  # the 5 trails on each face, and the one part-link (P1540)
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
+
+    def test_each_part_has_a_label_that_covers_no_pin_no_trail_pad_and_no_other_label_and_each_stands_by_its_part(self):
+        # P1537: the label's words are the part's caption words (the record's name, else the id); button-light's four parts all have free pads near them, so none has a leader
+        code, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--holes", "all", "--svg", "--json"])
+        data = json.loads(out)["data"]
+        at = {hole["name"]: hole["at"] for hole in data["holes"]}
+        pads = {tuple(at[pin["hole"]]) for part in data["parts"] for pin in part["pins"]} | {tuple(at[name]) for join in data["joins"] for name in join["holes"]}
+        labels = {part["id"]: part["label"] for part in data["parts"]}
+        self.assertEqual(sorted(labels), ["LedRed5mm", "R1", "TactileButton", "board"])
+        self.assertEqual([labels[name]["words"] for name in ("LedRed5mm", "R1")], ["Kingbright L-7113ID 5 mm red LED", "R1"])
+        for name, label in labels.items():
+            x, y, width, height = label["box"]
+            with self.subTest(part=name):
+                self.assertFalse([pad for pad in pads if x <= pad[0] <= x + width and y <= pad[1] <= y + height])
+                for other, one in labels.items():
+                    ox, oy, ow, oh = one["box"]
+                    self.assertTrue(other == name or x >= ox + ow or ox >= x + width or y >= oy + oh or oy >= y + height)
+        self.assertEqual([label["leader"] for label in labels.values()], [None] * 4)
+        self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
+        self.assertEqual(data["svg"].count('class="label"'), 4)
 
     def test_the_breadboard_scene_of_the_same_project_lists_the_perfboard(self):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--json"])

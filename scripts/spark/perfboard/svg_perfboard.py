@@ -22,18 +22,20 @@ from dataclasses import dataclass
 from spark.breadboard import wiring_steps
 from spark.breadboard.board_marks import BoardPalette
 from spark.breadboard.drawing_catalog import MODULE_TYPE
+from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.part_pictures import DATA_ENDS, DATA_PART, DATA_PIN, DATA_STEP, SVG_NAMESPACE
 from spark.breadboard.pixels import round_px
 from spark.breadboard.svg_part import GradientDefinitions, SvgPartPicture, svg_element, svg_tag
 from spark.layout.joins import BRIDGE, JUMPER
 from spark.layout.layout_codes import join_subject
 from spark.perfboard import perfboard_codes as words
+from spark.perfboard.part_labels import PartLabels
 from spark.perfboard.perfboard_surface import PX_PER_MM
 
 # --- MVP ---
 #: Value: the picture's colours: the `label` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
 COLORS = {"page": "#f4f1ea", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "solder": "#c9c9c9", "tip": "#e6e9ec",
-          "part_link": "#f2c94c", "solder_edge": "#8e969e", "solder_body": "#c7cdd3", "solder_highlight": "#f4f6f8", "joint_rim": "#2a3036"}
+          "part_link": "#f2c94c", "solder_edge": "#8e969e", "solder_body": "#c7cdd3", "solder_highlight": "#f4f6f8", "joint_rim": "#2a3036", "title": "#20262b"}
 #: Value: the outline of a part on a black board: its `color`, its `width_mm` and its `opacity` (the canvas's, PbMvp).
 Outline = collections.namedtuple("Outline", "color width_mm opacity")
 #: Value: spark's palette for one colour of mask (P1522): the body's `board` fill and `edge` stroke, the holes' fill `hole`, and the `outline` of the parts (None for none).
@@ -71,6 +73,8 @@ DATA_FACE = "data-face"
 DATA_HOLE = "data-hole"
 #: The attribute that holds a face's own box, `left top width height` in px, on its group (P1524); the viewer sets the picture's `viewBox` to it to show that face alone.
 DATA_BOX = "data-box"
+#: The attribute that names the part a label or its leader belongs to (P1537); never `data-part`, which a viewer picks, shows by its step and drags.
+DATA_LABEL = "data-label"
 FRONT, BACK = "front", "back"
 #: The words above each face.
 LABELS = {FRONT: words.FRONT_FACE, BACK: words.BACK_FACE}
@@ -111,6 +115,8 @@ class SvgPerfboardDiagram:
     WIRE_PITCHES, WIRE_OPACITY = 0.12, 0.9
     #: A link inside a part on the back face (P1540), in pitches: the width of its round dots, and the distance from one dot to the next.
     LINK_WIDTH_PITCHES, LINK_GAP_PITCHES = 0.25, 0.4
+    #: A part's label (P1537): the width of its leader and of the halo round its letters, in px.
+    LEADER_PX, LABEL_HALO_PX = 0.6, 2
     FONT_PX, FONT = 6, "Helvetica,Arial,sans-serif"
     #: The outline of a body and of a pin's dot, and the opacity of a trail or a jumper seen on the back face, in px.
     BODY_EDGE_PX, PIN_EDGE_PX, SOLID_OPACITY = 1, 0.6, 1
@@ -137,7 +143,7 @@ class SvgPerfboardDiagram:
         that a viewer shows to show this face alone. The front's starts at -MARGIN_PX, and the back's where the front's ends."""
         width, height = surface.body
         top = self.MARGIN_PX + self.LABEL_ROW_PX
-        return (round_px(face.left - self.MARGIN_PX), -top, round_px(width + 2 * self.MARGIN_PX), round_px(height + self.MARGIN_PX + top))
+        return (round_px(face.left - self.MARGIN_PX), -top, round_px(width + 2 * self.MARGIN_PX), round_px(height + self.MARGIN_PX + top + PartLabels.LANE_PX))
 
     def view_box(self, surface):
         """(left, top, width, height) of the canvas, in px: the front face's box with twice its width, so the two faces lie side by side."""
@@ -149,14 +155,15 @@ class SvgPerfboardDiagram:
         width = surface.body.width
         return BoardFace(FRONT, 0, width), BoardFace(BACK, width + 2 * self.MARGIN_PX, width)
 
-    def text(self, surface, parts=(), joins=(), links=()):
+    def text(self, surface, parts=(), joins=(), links=(), labels=None):
         """The SVG of `surface` with `joins` (anything with `kind`, `holes` and `step`, such as `trail_router.Trail` and
         `JumperWire`), and `parts`, each (PlacedPart, its part_px, its Picture), as two faces side by side (P1385), each a `g[data-face]`.
         The front face draws each join as a dashed polyline over its pads, a trail grey and a jumper (kind `jumper`) in its own colour,
         then each part through `SvgPartPicture` over the board and the joins, then a dot on each of its pins, keyed by `data-part` and
         `data-pin`. The back face has the same body, holes and marks mirrored, each trail as a silver solder trail (`_solder_trail`), each of `links` (anything with `holes` and `step`,
         `part_links.PartLink`) as a line of round dots between its pads (`_link`), a domed joint on each pin, then each
-        jumper whole (`_arc`), and no part picture. The same bytes for the same input."""
+        jumper whole (`_arc`), and no part picture. `labels` ({part id: `part_labels.PartLabel`}) are drawn on the front face over the parts (`_labels`).
+        The same bytes for the same input."""
         ElementTree.register_namespace("", SVG_NAMESPACE)
         left, top, width, height = self.view_box(surface)
         root = ElementTree.Element(svg_tag("svg"), {"width": str(width), "height": str(height), "font-family": self.FONT,
@@ -171,6 +178,7 @@ class SvgPerfboardDiagram:
             drawn = SvgPartPicture(COLORS["page"]).draw(group, part, part_px, picture, gradients)
             if look.outline and self._is_outlined(part, picture):
                 self._outline(drawn, part, part_px, look.outline)
+        self._labels(group, labels or {})
         self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": self.PIN_EDGE_PX})  # last, so no picture covers a pin
         group = self._face(root, surface, back, look)
         paint = gradients.paint(SOLDER_GRADIENT, "solder") if parts or joins else None  # a bare board has no solder, so no `<defs>`
@@ -181,6 +189,18 @@ class SvgPerfboardDiagram:
                    **{"stroke-width": self.JOINT_RIM_PITCHES * surface.pitch, "stroke-opacity": self.JOINT_RIM_OPACITY})
         self._joins(group, surface, [one for one in joins if one.kind == JUMPER], back, paint)
         return ElementTree.tostring(root, encoding="unicode")
+
+    def _labels(self, group, labels):
+        """Each part's label on the front face (P1537): its words as a `text.label[data-label]` in the caption's weight and colours, with a halo of the page's colour so that
+        it reads over the board, and a hairline `line.leader` to its part when it stands in the lane."""
+        for part_id, label in labels.items():
+            caption = label.caption
+            if label.leader:
+                (x1, y1), (x2, y2) = label.leader
+                svg_element(group, "line", x1=x1, y1=y1, x2=x2, y2=y2, stroke=COLORS["label"], **{"class": "leader", "stroke-width": self.LEADER_PX, DATA_LABEL: part_id})
+            svg_element(group, "text", caption.words, x=caption.x, y=caption.y, fill=COLORS["title" if caption.named else "label"], stroke=COLORS["page"],
+                        **{"class": "label", DATA_LABEL: part_id, "font-size": caption.size, "font-weight": PartCaption.WEIGHT, "stroke-width": self.LABEL_HALO_PX,
+                           "paint-order": "stroke"})
 
     def _face(self, root, surface, face, look):
         """The group of one face, with its box, its name for a screen reader, its label, its body, its holes and its marks, each at `face.x`, in `look`. The caller adds the rest."""
