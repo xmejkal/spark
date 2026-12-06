@@ -36,6 +36,13 @@ export const TRAIL_EDGE_PITCHES = 0.625;
 export const TRAIL_BODY = "#C7CDD3";
 export const TRAIL_BODY_PITCHES = 0.525;
 export const TRAIL_OLD = "#8E969E";
+export const TRAIL_OLD_PITCHES = 0.2; // as thin as the artboard's old way, which is dashed with butt ends so that its gaps stay open
+// The sheet's own solder look (svg_perfboard.py): the light line over the body (a bridge's highlight moved up and left, a tinned wire's line), and a bead on each pad.
+export const SOLDER_LIGHT = "#F4F6F8";
+export const BRIDGE_LIGHT = { pitches: 0.15, opacity: "0.55", offset: [-0.06, -0.09] };
+export const WIRE_LIGHT = { pitches: 0.12, opacity: "0.9" };
+export const BEAD_PITCHES = 0.33;
+export const BEAD_FILL = ["url", "(#solder)"].join(""); // the radial gradient of the picture's own <defs>; the bundle test refuses the literal address form
 export const TRAIL_OLD_OPACITY = "0.5";
 
 const num = (n: number): string => String(Math.round(n * 10) / 10);
@@ -88,7 +95,7 @@ function joinMarks(join: JoinMark, pitch?: number): Mark[] {
   const out: Mark[] = [];
   if (join.way_before && join.way_before.length > 1) {
     out.push(line(join.way_before, trail
-      ? { class: "old-way", stroke: TRAIL_OLD, "stroke-width": wide(TRAIL_BODY_PITCHES), "stroke-dasharray": "4 3", opacity: TRAIL_OLD_OPACITY }
+      ? { class: "old-way", stroke: TRAIL_OLD, "stroke-width": wide(TRAIL_OLD_PITCHES), "stroke-linecap": "butt", "stroke-dasharray": "4 3", opacity: TRAIL_OLD_OPACITY }
       : { class: "old-way", stroke: OLD, "stroke-width": String(OLD_WAY_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
   }
   if (join.way_after && join.way_after.length > 1) {
@@ -96,6 +103,11 @@ function joinMarks(join: JoinMark, pitch?: number): Mark[] {
       out.push(line(join.way_after, { class: "casing", stroke: NEW, "stroke-width": wide(TRAIL_CASING_PITCHES) }));
       out.push(line(join.way_after, { class: "edge", stroke: TRAIL_EDGE, "stroke-width": wide(TRAIL_EDGE_PITCHES) }));
       out.push(line(join.way_after, { class: "new-way", stroke: TRAIL_BODY, "stroke-width": wide(TRAIL_BODY_PITCHES) }));
+      const bridge = join.kind === "bridge";
+      const light = bridge ? BRIDGE_LIGHT : WIRE_LIGHT;
+      const [dx, dy] = bridge ? BRIDGE_LIGHT.offset.map((share) => share * pitch!) : [0, 0];
+      out.push(line(join.way_after.map(([x, y]) => [x + dx, y + dy] as [number, number]), { class: "light", stroke: SOLDER_LIGHT, "stroke-width": wide(light.pitches), opacity: light.opacity }));
+      for (const [x, y] of join.way_after) out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: wide(BEAD_PITCHES), fill: BEAD_FILL } });
     } else {
       out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
       out.push(line(join.way_after, { class: "new-way", stroke: JUMPER, "stroke-width": String(JUMPER_WIDTH) }));

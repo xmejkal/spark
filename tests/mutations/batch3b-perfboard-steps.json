@@ -100,5 +100,17 @@
   "name": "P1540: a link's ends name the raw pin, not the one the record names (test_part_links)",
   "find": "part.name_of(label)) for _ in ordered",
   "replace": "part.name_of(pins[-1])) for _ in ordered"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1642: the redrawn trail has no beads (preview_marks.test.ts)",
+  "find": "for (const [x, y] of join.way_after) out.push({ name: \"circle\"",
+  "replace": "for (const [x, y] of []) out.push({ name: \"circle\""
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1642: the old way has round ends again, so its gaps close (preview_marks.test.ts)",
+  "find": "\"stroke-linecap\": \"butt\", ",
+  "replace": ""
  }
 ]

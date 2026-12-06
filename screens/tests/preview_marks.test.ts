@@ -220,6 +220,21 @@ describe("a trail on a perfboard's back face (P1642): a teal new way and a grey 
     expect([gone[0].attrs.stroke, gone[0].attrs["stroke-dasharray"], gone[0].attrs.opacity]).toEqual(["#8E969E", "4 3", "0.5"]);
     expect(trail.some((m) => m.attrs.stroke === JUMPER)).toBe(false);
   });
+  test("the redrawn trail has its light centre line and a bead of 0.33 pitch at each point, as the sheet's solder has", () => {
+    const wire = through.joins.find((j) => j.kind === "bare-wire")!;
+    const marks = flat(marksOf({ ...through, joins: [wire] }));
+    const light = marks.find((m) => m.attrs.class === "light")!;
+    expect([light.attrs.stroke, light.attrs["stroke-width"], light.attrs.opacity]).toEqual(["#F4F6F8", "1.15", "0.9"]); // the tinned wire's line: 0.12 pitch at 0.9
+    const beads = marks.filter((m) => m.name === "circle");
+    expect(beads.length).toBe(wire.way_after!.length);
+    expect([beads[0].attrs.r, beads[0].attrs.fill]).toEqual(["3.17", "url(#solder)"]);
+    expect([beads[0].attrs.cx, beads[0].attrs.cy]).toEqual([String(Math.round(wire.way_after![0][0] * 10) / 10), String(Math.round(wire.way_after![0][1] * 10) / 10)]);
+    expect(marks.indexOf(light)).toBeGreaterThan(marks.findIndex((m) => m.attrs.class === "new-way"));
+  });
+  test("the old way is a dashed line 0.2 pitch wide with butt ends, so its gaps stay open", () => {
+    const gone = trail.filter((m) => m.attrs.class === "old-way")[0];
+    expect([gone.attrs["stroke-width"], gone.attrs["stroke-linecap"]]).toEqual(["1.92", "butt"]);
+  });
   test("a jumper join keeps the amber look and a join with no kind is drawn as before", () => {
     const way = { step: 1, tag: "moved", way_before: [[0, 0], [9.6, 0]] as [number, number][], way_after: [[0, 0], [9.6, 9.6]] as [number, number][] };
     const kinds = (kind?: string) => flat(marksOf({ words: "w", written: false, pitch: 9.6, parts: [], joins: [{ ...way, kind }] })).filter((m) => m.attrs.class === "new-way").map((m) => m.attrs.stroke);
