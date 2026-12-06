@@ -180,10 +180,11 @@ class TheRunTest(unittest.TestCase):
         self.assertEqual([(event.kind, event.text) for event in reporter.events], [(BEGIN, None), (LINE, "said now")])
 
     def test_the_builder_gets_the_project_the_masked_reporter_and_json_true(self):
+        """P1661: and `terminal` false, so no area's world asks in this process's terminal: the frontend's person is not at it."""
         asked, reporter = [], FakeReporter()
         runner({"masked": Masked}, the_toy_s_builder(asked), reporter=reporter).run("masked", {"project": str(SOMEONE)})
         project, effects, handed, values = asked[0]
-        self.assertEqual((len(asked), project, effects, values), (1, SOMEONE, (READS,), {"project": SOMEONE, "json": True}))
+        self.assertEqual((len(asked), project, effects, values), (1, SOMEONE, (READS,), {"project": SOMEONE, "json": True, "terminal": False}))
         self.assertEqual((type(handed), handed.inner), (MaskingReporter, reporter))
 
     def test_a_crash_s_traceback_is_in_the_diagnostics_guarded_and_never_in_the_envelope(self):

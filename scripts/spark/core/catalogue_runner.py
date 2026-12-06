@@ -159,9 +159,9 @@ class CatalogueRunner:
         return operation, checked, refusal
 
     def _builder(self, operation, checked):
-        """The two-argument builder of the run: the area's, bound with `json` true, and the policy's `make_consent` put
-        into the world when the run's effects hold `asks`."""
-        bound = bound_builder(self.outside_for(operation.name), checked, True)
+        """The two-argument builder of the run: the area's, bound with `json` true and `terminal` false (P1661: the frontend's person
+        is not at this process's terminal), and the policy's `make_consent` put into the world when the run's effects hold `asks`."""
+        bound = bound_builder(self.outside_for(operation.name), checked, True, terminal=False)
         consent = self.policy.make_consent
         if consent is None:
             return bound

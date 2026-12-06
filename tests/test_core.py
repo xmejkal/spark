@@ -515,14 +515,15 @@ class RunCliTest(unittest.TestCase):
 class TheBoundBuilderTest(unittest.TestCase):
     """P1402: `bound_builder` gives the two-argument builder `run_operation` takes from a frontend's four-argument one."""
 
-    def test_it_hands_the_project_the_effects_the_reporter_and_the_values_with_json_as_given(self):
+    def test_it_hands_the_project_the_effects_the_reporter_and_the_values_with_json_and_terminal_as_given(self):
         from spark.core.cli import bound_builder
         asked, reporter, values = [], FakeReporter(), {"project": Path("here"), "what": "ok"}
-        for as_json in (True, False):
-            built = bound_builder(lambda *given: asked.append(given) or "world", values, as_json)((READS,), reporter)
+        for as_json, terminal in ((True, True), (False, True), (True, False)):
+            built = bound_builder(lambda *given: asked.append(given) or "world", values, as_json, terminal)((READS,), reporter)
             self.assertEqual(built, "world")
-        self.assertEqual(asked, [(Path("here"), (READS,), reporter, {"project": Path("here"), "what": "ok", "json": True}),
-                                 (Path("here"), (READS,), reporter, {"project": Path("here"), "what": "ok", "json": False})])
+        self.assertEqual(asked, [(Path("here"), (READS,), reporter, {"project": Path("here"), "what": "ok", "json": True, "terminal": True}),
+                                 (Path("here"), (READS,), reporter, {"project": Path("here"), "what": "ok", "json": False, "terminal": True}),
+                                 (Path("here"), (READS,), reporter, {"project": Path("here"), "what": "ok", "json": True, "terminal": False})])
         self.assertEqual(values, {"project": Path("here"), "what": "ok"})
 
     def test_values_with_no_project_hand_none(self):
@@ -530,6 +531,13 @@ class TheBoundBuilderTest(unittest.TestCase):
         asked = []
         bound_builder(lambda *given: asked.append(given[0]), {}, True)((READS,), FakeReporter())
         self.assertEqual(asked, [None])
+
+    def test_with_no_terminal_given_the_values_say_terminal_false(self):
+        """P1661 fix pass: the default is the safe side; only `run_cli`, whose person is at the terminal, binds true."""
+        from spark.core.cli import bound_builder
+        asked = []
+        bound_builder(lambda *given: asked.append(given[3]), {}, True)((READS,), FakeReporter())
+        self.assertEqual(asked, [{"json": True, "terminal": False}])
 
 
 class RunOperationTest(unittest.TestCase):

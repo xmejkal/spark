@@ -13,8 +13,13 @@ from typing import Optional
 
 from spark.core import codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
+from spark.core.operation import resolves_inside
 from spark.core.result import Finding
+<<<<<<< HEAD
 from spark.records import store
+=======
+from spark.records import board_records
+>>>>>>> origin/main
 
 #: The project argument of a call, by `dest`, in the order they are asked: the paths that an Operation takes for the project it acts on (it
 #: has one or two). There is no default project, and the server's working folder is never read. It repeats what
@@ -48,6 +53,12 @@ DRY_ONLY_FIX = "call again with `dry_run` true, or the person runs the paid one 
 UNLISTED_SENTENCE = "%s: it runs the project's own code, and this server does that only for a project on the person's list (the folder `%s` is not on it)"
 UNLISTED_FIX = "the person runs it in their own terminal: %s (a folder joins the list with `init-project`, which the client asks about)"
 
+#: A path outside the globs that an Operation declares (`Operation.inside_project`, P1661): the op, the dest and its glob.
+NOT_INSIDE_SENTENCE = "%s: `%s` is not inside the project, where this server keeps it (`%s`, relative to the project)"
+NOT_INSIDE_FIX = "call again with `%s` inside the project, matching `%s` relative to it"
+#: A project with no requirements.json, for an Operation that writes inside it: any folder (a home folder) is no project.
+NOT_A_PROJECT_SENTENCE = "%s: the project folder holds no requirements.json, so this server does not write in it"
+NOT_A_PROJECT_FIX = "call again with `project` as the folder that holds requirements.json"
 
 class McpRunPolicy(RunPolicy):
     """Strategy: the MCP server's rules over the base's. Every served Operation needs an absolute `project`. The Operations
@@ -70,7 +81,7 @@ class McpRunPolicy(RunPolicy):
         (a fact checked here; the checkout holds no requirements.json itself, so an empty value gets none), else the general fix."""
         if self.checkout is not None and isinstance(value, str):
             named = self.checkout / value
-            if (named / "requirements.json").is_file():
+            if (named / board_records.REQUIREMENTS_NAME).is_file():
                 return NAMED_FIX % named
         return NO_PROJECT_FIX
 
@@ -105,13 +116,36 @@ class McpRunPolicy(RunPolicy):
         if operation.name in self.dry_only and given.get("dry_run") is not True:  # a missing key is a paid run too
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, DRY_ONLY_SENTENCE % operation.name,
                               DRY_ONLY_FIX % self.dry_only[operation.name])
+<<<<<<< HEAD
         if operation.runs_project_code:
             folder = next(value for dest, _, value in operation.paths_of(given) if dest == REQUIRED_PATHS[0])
             if store.find_listed_name(folder) is None:  # a folder that is not listed: its code never starts from here
                 line = shlex.join([str(Path(self.checkout or "") / "scripts" / (operation.name.replace("-", "_") + ".py")), "--project", str(folder)])
                 return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, UNLISTED_SENTENCE % (operation.name, folder), UNLISTED_FIX % line)
+=======
+        refusal = self._inside_project_refusal(operation, given)
+        if refusal is not None:
+            return refusal
+>>>>>>> origin/main
         refusal = operation.step_refusal(given)  # the Operation's own words for a call that is not the flow's step (build-board)
         return None if refusal is None else Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, *refusal)
+
+    @staticmethod
+    def _inside_project_refusal(operation, given):
+        """The could-not-run Finding of a call that would reach outside its project (P1661), or None: an Operation that declares
+        `inside_project` needs a project that holds requirements.json, and each declared path it gives must resolve inside the
+        project to its glob (`resolves_inside`)."""
+        if not operation.inside_project:
+            return None
+        project = Path(given["project"])  # absolute: `why_not` refused anything else first
+        if not (project / board_records.REQUIREMENTS_NAME).is_file():
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_A_PROJECT_SENTENCE % operation.name, NOT_A_PROJECT_FIX)
+        for dest, pattern in operation.inside_project.items():
+            value = given.get(dest)
+            if isinstance(value, (str, Path)) and not resolves_inside(project, value, pattern):
+                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_INSIDE_SENTENCE % (operation.name, dest, pattern),
+                                  NOT_INSIDE_FIX % (dest, pattern))
+        return None
 
     def hidden(self, operation):
         return super().hidden(operation) | {SVG_KEY, SEEN_KEY} | set(operation.unset_in_step)

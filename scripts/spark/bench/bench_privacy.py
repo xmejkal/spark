@@ -41,9 +41,13 @@ class AccountSecrets:
         return [os.environ[name] for name in names if isinstance(name, str) and len(os.environ.get(name, "")) >= MIN_SECRET]
 
 
+#: The bench's places that a person pastes, kept raw: the codes whose sentence holds a line to run, and the data keys of such lines.
+#: The MCP server's mask keeps them too (P1661), so its `run_in_terminal` is the CLI's.
+PASTED = Pasted(board_codes.PASTED_CODES, board_envelope.PASTED_KEYS)
+
+
 def privacy_for(project):
     """The Privacy of a bench run on `project` (P677): its paths, the store's and the home folder's masked, the account
-    tokens too, and the lines a person pastes as they are."""
-    return Privacy.of(project, store.home(), Path.home(), AccountSecrets.read(project),
-                      Pasted(board_codes.PASTED_CODES, board_envelope.PASTED_KEYS))
+    tokens too, and the lines a person pastes (PASTED) as they are."""
+    return Privacy.of(project, store.home(), Path.home(), AccountSecrets.read(project), PASTED)
 # --- end MVP ---
