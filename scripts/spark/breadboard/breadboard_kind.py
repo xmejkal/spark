@@ -125,6 +125,10 @@ class BreadboardSurfaceKind(SurfaceKind):
         (made once per plan, P1573); {} when the plan stopped."""
         return self.json_scene.ways(plan.layout)
 
+    def pitch(self, plan):
+        """The breadboard's own gap between two holes, None when the plan stopped."""
+        return plan.layout.geometry.surface.pitch if plan.layout else None
+
     def findings(self, plan):
         """A plan that stopped: a problem when the board has no room, else could-not-run. Else one problem per end the
         layout joins differently from the points, with its Code."""

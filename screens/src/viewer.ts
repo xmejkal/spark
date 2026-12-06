@@ -11,6 +11,7 @@ export interface Mounted {
   faces: Map<string, Face>; // a perfboard's face groups by name, each with its own box; empty when the scene has none
   whole: string; // the SVG's own viewBox as mount set it: both faces
   order: Element[]; // the svg's children as mount left them (P1549): the veil puts them back before it raises a group
+  faceOrder: Map<Element, Element[]>; // the same for each face group's children (P1631): a perfboard's groups are raised inside their face
 }
 
 // What unsafeIn reads of an element: tests pass plain objects.
@@ -45,6 +46,11 @@ export function unsafeIn(node: Node_): boolean {
   return Array.from(node.children).some(unsafeIn);
 }
 
+// Each face group's children as mount left them (P1631), by the group: the veil puts them back before it raises a group inside a face.
+export function faceOrderOf(svg: ParentNode): Map<Element, Element[]> {
+  return new Map([...svg.querySelectorAll<SVGGElement>("g[data-face]")].map((g) => [g, Array.from(g.children)]));
+}
+
 // Parse the scene's SVG (never innerHTML), put it in root at the root's full width, and return its groups:
 // each part's by its partId (data-part), each join's by data-step. A picture that unsafeIn refuses is not drawn, and the old one goes.
 export function mount(root: HTMLElement, scene: Scene, unsafeWords = "The picture holds a script and is not drawn."): Mounted {
@@ -73,7 +79,7 @@ export function mount(root: HTMLElement, scene: Scene, unsafeWords = "The pictur
     joins.set(n, [...(joins.get(n) ?? []), g]);
   }
   const faces = collectFaces(svg.querySelectorAll<SVGGElement>("g[data-face]"));
-  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children) };
+  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children), faceOrder: faceOrderOf(svg) };
 }
 
 // The record of a part by its partId or of a join by its step, as Python wrote it; null when the scene has none. A part's name is

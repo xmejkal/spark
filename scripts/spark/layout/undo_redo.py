@@ -108,7 +108,7 @@ class HistoryStepService:
         tell = printable(self.tells[not dry_run] % (surface, EditHistory.words_of(row["label"])))
         ways = (kind.join_ways(before[0]), kind.join_ways(after[0])) if view.svg else ({}, {})
         changed = changed_between(before[1], after[1], ways)
-        preview = None if dry_run else HistoryStepPreview(edit, self.strip, self.sentence_of(row["label"]), kind.join_noun).of(before[1], after[1], changed, ways)
+        preview = None if dry_run else HistoryStepPreview(edit, self.strip, self.sentence_of(row["label"]), kind.join_noun).of(before[1], after[1], changed, ways, kind.pitch(after[0]))
         shown = (SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0])) if dry_run  # a write: the kept board's, by the text just saved
                  else SceneFingerprint.after_write(project, kind, ref, (view, chosen), (restored.text(), kind.findings(after[0]))))
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run,

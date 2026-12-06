@@ -4,14 +4,15 @@
 `data.preview` of an edit-layout answer. Python writes every sentence and every number; the App draws marks from them and joins none.
 
     MovePreview(edit, written).of(before, after, changed, ways)
-        -> {words, written, parts: [{id, tag, turned, before_box, after_box, ghost}], joins: [{step, tag, way_before, way_after}]}
+        -> {words, written, pitch, parts: [{id, tag, turned, before_box, after_box, ghost}], joins: [{step, tag, kind, way_before, way_after}]}
 
 `words` is the strip: a word of the layout words for a preview, a kept move or a put-back, then a sentence for the person (P1593) that Python writes
 from the edit and the tagged parts and joins: the move, the parts that move to fit and the joins that are rewired. edit-layout's `tell` is for Claude and is not in it. A box is `[x, y, w, h]`
 and a way a list of `[x, y]`, in the picture's units. A box is only the fallback of the part's drawing: the App measures the part's own group
 (the ghost for the old place, the live part for the new one), which Python cannot, and takes the box where it cannot measure. `ghost` is the part's own group lifted from the picture
 before the edit, with its `data-part`, `data-pin` and `data-step` and its `<title>` taken out, so the App draws it as a mark and no pick or step touches it.
-Null when the picture of either side is missing (a run with no --svg, or a plan that stopped).
+A join's `kind` is the one the scene gives it (a jumper, a bridge, a bare-wire), so the App draws a trail as a trail and a jumper as a jumper (P1642),
+and the preview's `pitch` is the surface's own gap between two holes (`SurfaceKind.pitch`), in the picture's units, that the marks' widths are shares of. Null when the picture of either side is missing (a run with no --svg, or a plan that stopped).
 """
 
 import collections
@@ -96,14 +97,16 @@ class MovePreview:
     def __init__(self, edit, written, join_noun="jumper"):
         self.edit, self.written, self.join_noun = edit, written, join_noun
 
-    def of(self, before, after, changed, ways):
-        """The preview, or None when `before` or `after` has no picture. `ways` is the two sides' {step: points}."""
+    def of(self, before, after, changed, ways, pitch=None):
+        """The preview, or None when `before` or `after` has no picture. `ways` is the two sides' {step: points} and `pitch` the surface's
+        own gap between two holes (`SurfaceKind.pitch`): the key is left out when it is not given."""
         if not before.get("svg") or not after.get("svg"):
             return None
         parts = [self._part(row, before, after) for row in changed["parts"]]
         joins = self._joins(changed["joins"], before, after, ways)
         nothing = not (parts or joins)  # a kept edit that moved nothing says so (P1597)
-        return {"words": "%s %s" % (self._strip(nothing), self._sentence(parts, joins, changed)), "written": self.written, "parts": parts, "joins": joins}
+        return {"words": "%s %s" % (self._strip(nothing), self._sentence(parts, joins, changed)), "written": self.written, **({"pitch": pitch} if pitch else {}),
+                "parts": parts, "joins": joins}
 
     def _strip(self, nothing):
         """The strip's own word: a preview's, a kept move's, a kept put-back's, or that a kept edit moved nothing."""
@@ -179,6 +182,7 @@ class MovePreview:
     def _joins(self, rows, before, after, ways):
         """One entry per changed join: its tag and its way on each side (the step of the join in each scene)."""
         earlier = {join["step"]: join_keys(before).get(key) for key, join in join_keys(after).items()}
+        kinds = {join["step"]: join.get("kind") for join in after["joins"] or ()}
         out, follow = [], followers(self.edit, {"joins": rows})
         for row in rows:
             old = earlier.get(row["step"])
@@ -188,7 +192,7 @@ class MovePreview:
             if rewired == words.PREVIEW_REWIRED and not ways[1].get(row["step"], True):  # a key with no points; a surface with no ways of its own has no key
                 rewired = words.PREVIEW_NOT_DRAWN
             own = own or rewired == words.PREVIEW_REWIRED and row not in follow  # the edited part's own joins are the edit's, as the strip counts (P1657)
-            out.append({"step": row["step"], "tag": self._tag(own, words.PREVIEW_MOVED, rewired),
+            out.append({"step": row["step"], "tag": self._tag(own, words.PREVIEW_MOVED, rewired), "kind": kinds.get(row["step"]),
                         "way_before": way_of(ways[0].get(old["step"])) if old else None, "way_after": way_of(ways[1].get(row["step"]))})
         return out
 

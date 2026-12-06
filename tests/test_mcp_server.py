@@ -428,7 +428,7 @@ class SparkSideTest(ScratchStore):
         given = self._move()
         for name, more in (("edit-layout-preview", {}), ("edit-layout", {"dry_run": True})):
             texts, structured, _ = calls.result_of(name, dict(given, **more))
-            self.assertEqual(sorted(structured["data"]["preview"]), ["joins", "parts", "words", "written"])
+            self.assertEqual(sorted(structured["data"]["preview"]), ["joins", "parts", "pitch", "words", "written"])
             self.assertIn("ghost", structured["data"]["preview"]["parts"][0])
             self.assertNotIn("preview", json.loads(texts[-1])["data"])
             self.assertNotIn("ghost", texts[-1])

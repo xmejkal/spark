@@ -56,12 +56,14 @@ export interface PartMark {
 export interface JoinMark {
   step: number;
   tag: string;
+  kind?: string; // the join's own kind as the scene gives it (a jumper, a bridge, a bare-wire): a trail is drawn as a trail (P1642)
   way_before: Way | null;
   way_after: Way | null;
 }
 export interface Preview {
   words: string;
   written: boolean; // the move is kept (a write), not only shown (a dry run)
+  pitch?: number; // the surface's own gap between two holes, in the picture's units: the width of a trail's mark is a share of it
   parts: PartMark[];
   joins: JoinMark[];
 }
@@ -72,7 +74,7 @@ const okBox = (v: unknown): boolean => v === null || (Array.isArray(v) && v.leng
 const okWay = (v: unknown): boolean => v === null || (Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === 2 && p.every(isNum)));
 const okPartMark = (v: unknown): boolean =>
   isObj(v) && isStr(v.id) && isStr(v.tag) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr(v.ghost));
-const okJoinMark = (v: unknown): boolean => isObj(v) && Number.isInteger(v.step) && isStr(v.tag) && okWay(v.way_before) && okWay(v.way_after);
+const okJoinMark = (v: unknown): boolean => isObj(v) && Number.isInteger(v.step) && isStr(v.tag) && (v.kind === undefined || isStr(v.kind)) && okWay(v.way_before) && okWay(v.way_after);
 
 // The preview of an edit-layout answer, or null when it has none (a show-layout answer, a refused move, a run with no picture). A preview
 // that does not fit is a SceneError, never guessed.
@@ -82,6 +84,7 @@ export function previewOf(answer: unknown): Preview | null {
   if (found === null || found === undefined) return null;
   if (!isObj(found) || !isStr(found.words)) throw new SceneError("The preview's words are not text.");
   if (typeof found.written !== "boolean") throw new SceneError("The preview does not say whether the move is kept.");
+  if (found.pitch !== undefined && !(isNum(found.pitch) && found.pitch > 0)) throw new SceneError("The preview's pitch is not a number above 0.");
   if (!Array.isArray(found.parts) || !found.parts.every(okPartMark)) throw new SceneError("The preview's parts do not fit.");
   if (!Array.isArray(found.joins) || !found.joins.every(okJoinMark)) throw new SceneError("The preview's joins do not fit.");
   return found as unknown as Preview;

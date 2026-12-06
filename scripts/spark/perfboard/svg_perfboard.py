@@ -10,7 +10,7 @@ a join and shows at its step. A jumper (P1502, the PO's choice B) is drawn the s
 `g.jumper[data-step]` of one line from joint to joint, after the trails. The back face draws each join itself, with the same step: a trail as a silver solder
 trail with a bead on each pad (P1530: an edge, a body, a highlight or the tinned wire's line, and the beads), a domed joint on each pin (the two painted by one radial
 gradient in the root's `<defs>`), then each jumper whole, a blue arc with a silver tip on each joint, so nothing covers it. Nothing else carries a
-`data-step`, and no face group does. Each face group carries its own box as `data-box` and its name as `aria-label` (P1524), the front first and the back last, so a
+`data-step` but a link inside a part (P1540), drawn on the back face only as a `g.part-link[data-step]` at the step of the later trail that reaches it, and no face group does. Each face group carries its own box as `data-box` and its name as `aria-label` (P1524), the front first and the back last, so a
 viewer shows one face by setting the picture's `viewBox` to that box.
 """
 
@@ -33,7 +33,7 @@ from spark.perfboard.perfboard_surface import PX_PER_MM
 # --- MVP ---
 #: Value: the picture's colours: the `label` of the letters and numbers on the page, the `mark` of a rail's sign on the board.
 COLORS = {"page": "#f4f1ea", "copper": "#d6b25e", "mark": "#e8e4d4", "label": "#5b5a4c", "pin": "#f2c94c", "pin_edge": "#20262b", "solder": "#c9c9c9", "tip": "#e6e9ec",
-          "solder_edge": "#8e969e", "solder_body": "#c7cdd3", "solder_highlight": "#f4f6f8", "joint_rim": "#2a3036"}
+          "part_link": "#f2c94c", "solder_edge": "#8e969e", "solder_body": "#c7cdd3", "solder_highlight": "#f4f6f8", "joint_rim": "#2a3036"}
 #: Value: the outline of a part on a black board: its `color`, its `width_mm` and its `opacity` (the canvas's, PbMvp).
 Outline = collections.namedtuple("Outline", "color width_mm opacity")
 #: Value: spark's palette for one colour of mask (P1522): the body's `board` fill and `edge` stroke, the holes' fill `hole`, and the `outline` of the parts (None for none).
@@ -109,6 +109,8 @@ class SvgPerfboardDiagram:
     EDGE_PITCHES, BODY_PITCHES = 0.625, 0.525
     HIGHLIGHT_PITCHES, HIGHLIGHT_OPACITY, HIGHLIGHT_OFFSET_PITCHES = 0.15, 0.55, (-0.06, -0.09)
     WIRE_PITCHES, WIRE_OPACITY = 0.12, 0.9
+    #: A link inside a part on the back face (P1540), in pitches: the width of its round dots, and the distance from one dot to the next.
+    LINK_WIDTH_PITCHES, LINK_GAP_PITCHES = 0.25, 0.4
     FONT_PX, FONT = 6, "Helvetica,Arial,sans-serif"
     #: The outline of a body and of a pin's dot, and the opacity of a trail or a jumper seen on the back face, in px.
     BODY_EDGE_PX, PIN_EDGE_PX, SOLID_OPACITY = 1, 0.6, 1
@@ -147,12 +149,13 @@ class SvgPerfboardDiagram:
         width = surface.body.width
         return BoardFace(FRONT, 0, width), BoardFace(BACK, width + 2 * self.MARGIN_PX, width)
 
-    def text(self, surface, parts=(), joins=()):
+    def text(self, surface, parts=(), joins=(), links=()):
         """The SVG of `surface` with `joins` (anything with `kind`, `holes` and `step`, such as `trail_router.Trail` and
         `JumperWire`), and `parts`, each (PlacedPart, its part_px, its Picture), as two faces side by side (P1385), each a `g[data-face]`.
         The front face draws each join as a dashed polyline over its pads, a trail grey and a jumper (kind `jumper`) in its own colour,
         then each part through `SvgPartPicture` over the board and the joins, then a dot on each of its pins, keyed by `data-part` and
-        `data-pin`. The back face has the same body, holes and marks mirrored, each trail as a silver solder trail (`_solder_trail`), a domed joint on each pin, then each
+        `data-pin`. The back face has the same body, holes and marks mirrored, each trail as a silver solder trail (`_solder_trail`), each of `links` (anything with `holes` and `step`,
+        `part_links.PartLink`) as a line of round dots between its pads (`_link`), a domed joint on each pin, then each
         jumper whole (`_arc`), and no part picture. The same bytes for the same input."""
         ElementTree.register_namespace("", SVG_NAMESPACE)
         left, top, width, height = self.view_box(surface)
@@ -171,7 +174,9 @@ class SvgPerfboardDiagram:
         self._pins(group, parts, front, r=self.PIN_PX, fill=COLORS["pin"], stroke=COLORS["pin_edge"], **{"stroke-width": self.PIN_EDGE_PX})  # last, so no picture covers a pin
         group = self._face(root, surface, back, look)
         paint = gradients.paint(SOLDER_GRADIENT, "solder") if parts or joins else None  # a bare board has no solder, so no `<defs>`
-        self._joins(group, surface, [one for one in joins if one.kind != JUMPER], back, paint)  # the trails, then the joints over them, then the jumpers over both
+        self._joins(group, surface, [one for one in joins if one.kind != JUMPER], back, paint)  # the trails, then the links and the joints over them, then the jumpers over all
+        for link in links:
+            self._link(group, surface, link, back)
         self._pins(group, parts, back, r=self.JOINT_PITCHES * surface.pitch, fill=paint, stroke=COLORS["joint_rim"],
                    **{"stroke-width": self.JOINT_RIM_PITCHES * surface.pitch, "stroke-opacity": self.JOINT_RIM_OPACITY})
         self._joins(group, surface, [one for one in joins if one.kind == JUMPER], back, paint)
@@ -224,6 +229,15 @@ class SvgPerfboardDiagram:
                 continue
             svg_element(group_of, "polyline", points=" ".join("%s,%s" % (face.x(hole.x), round_px(hole.y)) for hole in join.holes),
                         fill="none", stroke=COLORS[COLOR_KEY_OF_KIND[name]], **{"stroke-width": self.TRAIL_WIDTH_PITCHES * surface.pitch, "stroke-linejoin": "round"}, **dashes)
+
+    def _link(self, group, surface, link, face):
+        """A link inside a part (P1540) on the back face: one line of round dots through its pads, a `g.part-link[data-step]` that the viewer shows with its step:
+        a dash of no length with round ends, so each dot is as wide as the line."""
+        pitch = surface.pitch
+        svg_element(svg_element(group, "g", **{"class": "part-link", DATA_STEP: str(link.step)}), "polyline",
+                    points=" ".join("%s,%s" % (face.x(hole.x), round_px(hole.y)) for hole in link.holes), fill="none", stroke=COLORS["part_link"],
+                    **{"stroke-width": round_px(self.LINK_WIDTH_PITCHES * pitch), "stroke-linecap": "round", "stroke-linejoin": "round",
+                       "stroke-dasharray": "0 %s" % round_px(self.LINK_GAP_PITCHES * pitch)})
 
     def _solder_trail(self, group, surface, join, face, paint):
         """A trail of the back face as solder (P1530): a darker edge, the body, then one light line by the trail's kind (a highlight, moved up and left on

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sceneOf } from "../src/scene";
 import { firstStep, joinsAt, lastStep, partsAt, stepFrom, wordsAt } from "../src/player";
-import { nameAt } from "../src/viewer";
+import { faceOrderOf, nameAt } from "../src/viewer";
 
 const scene = sceneOf(
   JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")),
@@ -60,8 +60,19 @@ describe("a perfboard with its parts and its solder trails", () => {
     expect(board.svg).toContain('data-pin="1"');
     expect(board.svg!.match(/class="trail"/g)).toHaveLength(10);
     expect(board.svg!.match(/data-face="(front|back)"/g)).toHaveLength(2);
-    for (const step of [6, 7, 8, 9, 10]) expect(board.svg!.match(new RegExp(`data-step="${step}"`, "g"))).toHaveLength(2);
+    for (const step of [6, 7, 8, 9, 10]) expect(board.svg!.match(new RegExp(`data-step="${step}"`, "g"))).toHaveLength(step === 7 ? 3 : 2); // step 7's second group is the button's part link (P1540)
+    expect(board.svg!.match(/class="part-link" data-step="7"/g)).toHaveLength(1);
     expect(board.joins!.every((j) => j.kind === "bare-wire")).toBe(true);
+  });
+});
+
+describe("each face's children as mount left them (P1631)", () => {
+  test("every face group holds its own children in their order", () => {
+    const front = { children: [{ name: "body" }, { name: "trail" }, { name: "part" }] };
+    const back = { children: [{ name: "body" }, { name: "joint" }] };
+    const svg = { querySelectorAll: () => [front, back] } as unknown as ParentNode;
+    const order = [...faceOrderOf(svg).values()];
+    expect(order.map((kids) => kids.map((c) => (c as unknown as { name: string }).name))).toEqual([["body", "trail", "part"], ["body", "joint"]]);
   });
 });
 

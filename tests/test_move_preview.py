@@ -66,6 +66,14 @@ class TheBoxTest(unittest.TestCase):
         rails = scene({"a": [0, 0], "b": [9.6, 1.6], "c": [19.2, 0], "d": [28.8, 1.6], "e": [38.4, 0]})
         self.assertEqual(pitch_of(rails), 9.6)
 
+    def test_the_preview_names_the_surface_s_own_pitch_once_and_its_joins_name_their_kind(self):
+        """P1642: the breadboard's pitch is its 9.6, from the surface and not from the holes' gaps; a join says `jumper` and holds no pitch of its own."""
+        project = copied("button-light-xiao")
+        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
+        preview = envelope["data"]["preview"]
+        self.assertEqual(preview["pitch"], 9.6)
+        self.assertEqual({(join["kind"], "pitch" in join) for join in preview["joins"]}, {("jumper", False)})
+
     def test_a_one_row_part_on_the_golden_scene_has_a_box_as_tall_as_a_hole_row(self):
         project = copied("button-light-xiao")
         _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])

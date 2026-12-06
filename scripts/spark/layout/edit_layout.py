@@ -399,7 +399,7 @@ layout.py show."""
         changed = changed_between(before[1], after[1], ways)
         tell = tell_of(edit, not dry_run, changed, kind.join_noun)
         data = {"scene": after[1], "edit": edit, "changed": changed, "tell": tell, "written": not dry_run, "ways_compared": svg,
-                "preview": MovePreview(edit, not dry_run, kind.join_noun).of(before[1], after[1], changed, ways),  # None with no picture
+                "preview": MovePreview(edit, not dry_run, kind.join_noun).of(before[1], after[1], changed, ways, kind.pitch(after[0])),  # None with no picture
                 "history": history, "fingerprint": fingerprint if dry_run else kept_fingerprint()}  # a write changed what the fingerprint hashes: the kept board's
         if dry_run:
             step = NextStep(self.name, argv_of(project, edit, chosen), words.KEEP_WHY, (READS, WRITES), False)

@@ -43,6 +43,11 @@ def name_pads(holes):
     return pad_words(pieces, len(holes)) if pieces else ""
 
 
+def net_name(join):
+    """The name of the net of a trail (P1563): its board pin, else the end it meets."""
+    return join.net or join.ends[-1]
+
+
 def resistor_values(points):
     """{resistor tag: its value ("330Ω", or "")} of the ends of `points` (P1538)."""
     return {end.component: end.value for point in points for end in point.ends if end.kind == RESISTOR}
@@ -106,8 +111,9 @@ class PerfboardSteps:
     parts in the layout's order, and `put_in()` gives {(part id, None): the number of the step that puts the part in}, which
     `JsonScene` gives each pin."""
 
-    def __init__(self, surface, layout, contacts=(), resistors=None):
+    def __init__(self, surface, layout, contacts=(), resistors=None, links=()):
         self.place = PartPlaceWords(contacts, resistors or {})
+        self.links = links
         self.surface = surface
         self.parts = layout.parts if layout else ()
         self.trails = layout.joins if layout else ()  # the joins: trails and jumpers
@@ -133,11 +139,13 @@ class PerfboardSteps:
                                    words.TRAIL_TURNS % pad_words(turns, len(turns)) if turns else "")
         text += words.BARE_WIRE_STEP if join.kind == BARE_WIRE else ""
         text += words.UNDER_PART_STEP % listed(join.under) if join.under else ""
+        text += "".join(words.LINK_STEP % (link.part, pad_words([hole.name for hole in link.holes], len(link.holes)), net_name(link.via), link.via.step, link.part)
+                        for link in self.links if link.step == join.step)
         return text + "".join(words.TIGHT_PAD_STEP % (hole.name, self._net_of(beside), beside.name) for hole, beside in join.tight)
 
     def _net_of(self, hole):
         """The name of the net of the trail through `hole` (P1563): its board pin, else the end it meets."""
-        return next(join.net or join.ends[-1] for join in self.trails if hole in join.holes[1:-1])
+        return next(net_name(join) for join in self.trails if hole in join.holes[1:-1])
 
     def put_in(self):
         return {(part.id, None): number for number, part in enumerate(self.parts, 2)}
