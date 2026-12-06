@@ -127,7 +127,9 @@ def arrow_of(before, after):
     start, tip = leave(before), 1 - leave(after)
     if start >= tip or math.hypot(dx, dy) * (tip - start) < MIN_ARROW:
         return None
-    at = lambda share: [round(centres[0][0] + dx * share, 1), round(centres[0][1] + dy * share, 1)]
+
+    def at(share):
+        return [round(centres[0][0] + dx * share, 1), round(centres[0][1] + dy * share, 1)]
     return [at(start), at(tip)]
 
 

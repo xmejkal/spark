@@ -132,7 +132,8 @@ class ThePreviewTest(unittest.TestCase):
 
     def test_an_arrow_of_exactly_eight_units_between_the_edges_is_drawn_and_a_hair_less_is_not(self):
         """MIN_ARROW is the least length of the arrow between the two edges: at it there is one, under it none."""
-        arrow = lambda gap: arrow_of([0, 0, 10, 10], [10 + gap, 0, 10, 10])
+        def arrow(gap):
+            return arrow_of([0, 0, 10, 10], [10 + gap, 0, 10, 10])
         self.assertEqual((arrow(8), arrow(7.9)), ([[10, 5], [18, 5]], None))
 
     def test_a_move_shorter_than_eight_units_or_a_part_with_a_box_missing_has_no_arrow(self):
@@ -488,7 +489,8 @@ class TheChangeListTest(unittest.TestCase):
         self.assertEqual(([one["subject"] for one in out["parts"]], [one["subject"] for one in out["joins"]]), (["A", "B"], ["A K to p", "B P to q", "x to y"]))
 
     def test_an_edit_s_part_words_name_the_pin_the_person_moved_and_a_fitted_part_its_first_pin(self):
-        two = lambda name, holes, turn=0: {"id": name, "turn": turn, "pins": [{"pin": "A", "hole": holes[0]}, {"pin": "K", "hole": holes[1]}]}
+        def two(name, holes, turn=0):
+            return {"id": name, "turn": turn, "pins": [{"pin": "A", "hole": holes[0]}, {"pin": "K", "hole": holes[1]}]}
         before = scene(self.HOLES, [two("A", ("h1", "g1")), two("B", ("c1", "a"))], svg=PART_SVG)
         after = scene(self.HOLES, [two("A", ("h3", "g1")), two("B", ("c2", "b"))], svg="<svg/>")
         changed = {"parts": [{"id": "A", "before": ["h1", "g1"], "after": ["h3", "g1"]}, {"id": "B", "before": ["c1", "a"], "after": ["c2", "b"]}], "joins": []}
@@ -632,7 +634,8 @@ class TheTagTest(unittest.TestCase):
     def test_a_join_s_tag_is_tried_first_beside_the_end_that_moved(self):
         """C5: the same way, tagged beside its first end or beside its last, by which end moved."""
         way = [[0, 100], [200, 100]]
-        at = lambda moved: next(iter(self.place(moved, way)))
+        def at(moved):
+            return next(iter(self.place(moved, way)))
         first, last = at([True, False]), at([False, True])
         self.assertTrue(first[0] < 50 and last[0] > 150, (first, last))
 
