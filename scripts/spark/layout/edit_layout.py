@@ -266,7 +266,7 @@ kept edit; --turn 0 turns it to 0). A join move needs --join, the one or two end
 the scene's join names (board D3 and TactileButton A), and --holes, its two holes, one in each group the join joins (on a breadboard a join is a jumper, and a group is a row): the rest is
 routed round them. --clear --part or --clear --join puts one back in spark's place, and --clear alone every part and join of the
 surface. On a perfboard a join is a solder trail: --join names its two ends and --through PAD the one pad it runs through (no --holes), and the rest is routed round it.
-One point takes one edit: a second on the same point is join_not_in_plan. A move that leaves a jumper no way around the parts is refused with join_no_way (P1513). Run with --dry-run first: it reads only, and its next is
+One point takes one edit: a second on the same point is join_not_in_plan. A move that leaves a jumper no way around the parts is refused with join_no_way: pick another hole. Run with --dry-run first: it reads only, and its next is
 the exact write, the same line with no --dry-run. The write is .spark/layout-edits.json, the layout record, with a history row that layout.py undo puts back; the next
 build draws the sheet from it (a perfboard has no sheet: show-layout is all that draws it). After a write, its next is layout.py show
 (the picture is current now) and then, on a breadboard, that build.

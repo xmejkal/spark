@@ -392,7 +392,7 @@ class TheStoryTest(unittest.TestCase):
 
     def test_a_move_that_leaves_a_jumper_not_drawn_is_refused_and_has_no_preview(self):
         """P1513 and P1617 (the old tests of P1598 and P1647 pinned the same two moves as a preview that says "1 is not drawn"): the LED to 18b.f turned
-        180 leaves wire 8 no way, and so does the button to 16t.e, so each is refused with `join_no_way` and drawn nowhere."""
+        180 leaves jumper 8 no way, and so does the button to 16t.e, so each is refused with `join_no_way` and drawn nowhere."""
         for argv in (["--part", "LedRed5mm", "--pin", "A", "--hole", "18b.f", "--turn", "180"], ["--part", "TactileButton", "--pin", "1.l", "--hole", "16t.e"]):
             code, envelope = run_cli(["edit", "--project", str(copied()), "--dry-run", "--svg"] + argv)
             self.assertEqual((code, [one["code"] for one in envelope["problems"]], envelope["data"]["preview"]), (1, ["join_no_way"], None), argv)

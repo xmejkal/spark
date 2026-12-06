@@ -106,13 +106,13 @@ class TheLedsPinAIsNeverWalledInTest(unittest.TestCase):
         self.assertEqual(undrawn, [])
 
 
-class AWireWithNoWayRefusesTheMoveTest(unittest.TestCase):
-    """P1617 (#2296): the LED's pin A in a hole that walls its row in (12b.f, 12b.g and 12b.j to 30b.j) either draws every wire or is refused with
+class AJumperWithNoWayRefusesTheMoveTest(unittest.TestCase):
+    """P1617 (#2296): the LED's pin A in a hole that walls its row in (12b.f, 12b.g and 12b.j to 30b.j) either draws every jumper or is refused with
     `join_no_way` and writes nothing. All 21 holes, on one copy: a refused edit leaves the record as it was."""
 
     HOLES = ("12b.f", "12b.g") + tuple("%db.j" % column for column in range(12, 31))
 
-    def test_each_hole_draws_every_wire_or_is_refused_for_a_wire_with_no_way(self):
+    def test_each_hole_draws_every_jumper_or_is_refused_for_a_jumper_with_no_way(self):
         project = copied("button-light-xiao")
         refused = []
         for hole in self.HOLES:
