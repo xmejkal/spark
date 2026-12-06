@@ -82,6 +82,11 @@ export function svgRing(g: RadioEl): Ring {
 }
 
 const RADIO = "g[data-part]";
+const LABEL = ".label[data-part]"; // a part's label (P1537) stands outside its group so it stays upright: it picks the part (P1665) and is no radio
+const ofPart = (target: unknown): RadioEl | null | undefined => {
+  const near = target as RadioEl | null;
+  return (near?.closest?.(RADIO) ?? near?.closest?.(LABEL)) as RadioEl | null | undefined;
+};
 const KEYS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
 // Whether a key came from inside the radiogroup: the walk's own arrow keys (Back, Next) leave those alone.
@@ -118,7 +123,7 @@ export function wirePicker(mounted: PickerMount, scene: Scene, hooks: PickerHook
   const hoverId = (target: unknown): string | null => {
     const id = idOf(target);
     if (id !== null) return id;
-    const el = (target as RadioEl | null)?.closest?.(RADIO) as RadioEl | null | undefined;
+    const el = ofPart(target);
     const part = el?.dataset.part;
     return part !== undefined && movesWith.has(part) && radios.has(part) ? part : null;
   };
@@ -145,7 +150,7 @@ export function wirePicker(mounted: PickerMount, scene: Scene, hooks: PickerHook
     hooks.changed(pick.words());
   };
   const idOf = (target: unknown): string | null => {
-    const el = (target as RadioEl | null)?.closest?.(RADIO) as RadioEl | null | undefined;
+    const el = ofPart(target);
     const id = el?.dataset.part;
     return el && id !== undefined && el.dataset.pin === undefined && radios.has(id) ? id : null;
   };

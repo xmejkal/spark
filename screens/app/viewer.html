@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YtrTKXTiNuYrbSam26V52XhbP8UEOCkRU25uLIAy5IA='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qwxRvb15lGXOSBoInBq4IZh1/tfKCKBCBHx4S0OD/bg='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -1851,7 +1851,7 @@ function perfboardKit(w) {
 var mouseReach = (pxPerUnit) => MOUSE_REACH_PX / (pxPerUnit || 1);
 var lift = (own, dx, dy) => `translate(${dx} ${dy})${own ? ` ${own}` : ""}`;
 function oldPlace(el) {
-  if (el.getAttribute("class") === "caption")
+  if (["caption", "label", "leader"].includes(el.getAttribute("class") ?? ""))
     return null;
   const copy = el.cloneNode(true);
   for (const name of ["data-part", "data-pin", "data-step", "role", "tabindex", "aria-label", "aria-checked", "id"])
@@ -2247,6 +2247,11 @@ function svgRing(g) {
   };
 }
 var RADIO = "g[data-part]";
+var LABEL = ".label[data-part]";
+var ofPart = (target) => {
+  const near = target;
+  return near?.closest?.(RADIO) ?? near?.closest?.(LABEL);
+};
 var KEYS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 var inRadiogroup = (target) => typeof target?.closest === "function" && target.closest('[role="radiogroup"]') !== null;
 function wirePicker(mounted, scene, hooks) {
@@ -2271,7 +2276,7 @@ function wirePicker(mounted, scene, hooks) {
     const id = idOf(target);
     if (id !== null)
       return id;
-    const el = target?.closest?.(RADIO);
+    const el = ofPart(target);
     const part = el?.dataset.part;
     return part !== undefined && movesWith.has(part) && radios.has(part) ? part : null;
   };
@@ -2299,7 +2304,7 @@ function wirePicker(mounted, scene, hooks) {
     hooks.changed(pick.words());
   };
   const idOf = (target) => {
-    const el = target?.closest?.(RADIO);
+    const el = ofPart(target);
     const id = el?.dataset.part;
     return el && id !== undefined && el.dataset.pin === undefined && radios.has(id) ? id : null;
   };

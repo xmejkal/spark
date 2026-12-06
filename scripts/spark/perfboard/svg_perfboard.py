@@ -191,7 +191,7 @@ class SvgPerfboardDiagram:
 
     def _labels(self, group, labels):
         """Each part's label on the front face (P1537): a dark pill (`rect.label`) with its words in white (`text.label`), and a hairline `line.leader` to its part when it stands in the
-        lane. Each carries `data-part` and no `g` does, so the viewer shows it with its part, at the part's step, and the picker (which takes `g[data-part]`) never picks it."""
+        lane. Each carries `data-part` and no `g` does, so the viewer shows it with its part, at the part's step, and a click on it picks its part (P1665)."""
         for part_id, label in labels.items():
             pill, text = label.pill, label.label
             if label.leader:
