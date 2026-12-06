@@ -804,7 +804,7 @@ class TheToolsMatchTheCatalogueTest(ScratchStore):
             with self.subTest(tool=tool["name"]):
                 preview = tool["name"] in calls.PREVIEW_TOOLS
                 operation = operation_catalogue.CATALOGUE[tool["name"].removesuffix(calls.PREVIEW_SUFFIX) if preview else tool["name"]]
-                effects = operation().effects_of(calls.PREVIEW_PRESET) if preview or tool["name"] in calls.DRY_ONLY else operation.effects
+                effects = operation().effects_of(calls.PREVIEW_PRESET if preview else calls.DRY_RUN_PRESET) if preview or tool["name"] in calls.DRY_ONLY else operation.effects
                 self.assertEqual(tool["annotations"], hints_of(effects))
                 self.assertTrue(tool["description"].startswith(summary_of(operation)))
                 hidden = calls.policy(preview).hidden(operation)
@@ -873,7 +873,7 @@ class TheFirmwareOverMcpTest(ScratchStore):
         self.assertCountEqual(scenario["inputSchema"]["required"], ["project", "scenario", "dry_run"])
         self.assertIs(scenario["inputSchema"]["properties"]["dry_run"]["const"], True)
         self.assertNotIn("resourceUri", scenario.get("_meta", {}).get("ui", {}))
-        self.assertIn("only the dry run", scenario["description"])
+        self.assertIn("Only the dry run", scenario["description"])
         self.assertNotIn("Wokwi", scenario["inputSchema"]["properties"]["dry_run"]["description"])
 
     def test_the_listed_required_is_the_required_paths_and_each_argument_marked_required_P1534(self):
@@ -886,7 +886,8 @@ class TheFirmwareOverMcpTest(ScratchStore):
                 structured, is_error = self.refused(dict({"project": str(self.project), "scenario": self.SCENARIO}, **given))
                 self.assertTrue(is_error)
                 self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
-                self.assertIn(str(ROOT / "scripts" / "run_scenario.py"), structured["unchecked"][0]["fix"])
+                self.assertIn("/scripts/run_scenario.py SCENARIO --project PROJECT", structured["unchecked"][0]["fix"])  # whole path, masked as any
+                self.assertNotIn("python3", structured["unchecked"][0]["fix"])
                 self.assertEqual(structured["unchecked"][0]["sentence"].count("Wokwi"), 1)
         self.assertEqual(tree_of(self.project), tree_of(GOLDEN))
 
