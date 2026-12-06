@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fieldsOf, FormError, valuesOf } from "../src/operation_form";
 
 // The real tool list of `python -m spark_mcp --web` (tests/test_screens_contract.py keeps it current).
-const tools: any[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8"));
+const tools: any[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 const schemaOf = (name: string) => tools.find((tool) => tool.name === name).inputSchema;
 
 test("needs-set's form is its items as JSON text, labelled by the Operation's own help, with no project and no dry run", () => {

@@ -6,7 +6,7 @@ import { HOME_TOOL, menuOf, pressOf, ToolScreen, type ListedTool, type ScreenSta
 import { yesCardOf } from "../src/yes_card";
 
 // The real tool list of `python -m spark_mcp --web` (tests/test_screens_contract.py keeps it current).
-const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8"));
+const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 const ok = (op: string, more: Record<string, unknown> = {}): RunResult => ({ ok: true, structured: { op, status: "ok", data: {}, next: [], ...more }, text: "" });
 
 function screenOf(answers: Record<string, RunResult>) {

@@ -115,7 +115,8 @@ def web_tools_text():
     """`calls.listed` under the `--web` policy of a golden project: no path is in it, since every project place is the server's."""
     sys.path.insert(0, str(ROOT / "servers" / "mcp"))
     from spark_mcp import calls
-    return json.dumps(calls.listed(calls.web_policy(str(ROOT / "tests" / "data" / "breadboard" / "button-light"))), indent=1, ensure_ascii=False) + "\n"
+    listed = calls.listed(calls.web_policy(str(ROOT / "tests" / "data" / "breadboard" / "button-light")))
+    return json.dumps({"tools": listed}, indent=1, ensure_ascii=False) + "\n"  # an object, as tools/list's result and every fixture here
 
 
 def expected_files():
