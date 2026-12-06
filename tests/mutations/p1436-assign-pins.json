@@ -1,0 +1,10 @@
+[
+ {"file": "scripts/spark/design/pin_assignment.py", "name": "P1436: a run without --emit-pins declares it writes (test_assign_pins.TheAssignPinsOperationTest.test_the_catalogue_holds_it_with_its_effects_and_its_data)",
+  "find": "return self.effects if values.get(\"emit_pins\") else (READS,)", "replace": "return self.effects"},
+ {"file": "scripts/spark/design/pin_assignment.py", "name": "P1436: a refusal under --json prints nothing, not the envelope (test_assign_pins.TheAssignPinsOperationTest.test_a_refusal_under_json_is_the_envelope_with_its_code)",
+  "find": "if result.data is not None else JsonEnvelope.render(result, tool, op)", "replace": "if result.data is not None else \"\""},
+ {"file": "scripts/spark/design/pin_assignment.py", "name": "P1436: a design that cannot be loaded is a problem, not could-not-run (test_assign_pins.TheAssignPinsOperationTest.test_a_design_that_cannot_be_loaded_is_could_not_run_under_json_too)",
+  "find": "return refused(COULD_NOT_RUN, broken, NOT_LOADED)", "replace": "return refused(PROBLEMS, broken, NOT_LOADED)"},
+ {"file": "scripts/spark/design/pin_assignment.py", "name": "P1436: an impossible pin map is could-not-run, not a problem (test_assign_pins.TheAssignPinsOperationTest.test_a_refusal_under_json_is_the_envelope_with_its_code)",
+  "find": "return refused(PROBLEMS, impossible, NOT_PLACED)", "replace": "return refused(COULD_NOT_RUN, impossible, NOT_PLACED)"}
+]

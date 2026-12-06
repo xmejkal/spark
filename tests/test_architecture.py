@@ -486,7 +486,7 @@ class TheDesignAreaTest(unittest.TestCase):
     #: The modules of the area so far, by the names of its page (`areas/design.md`).
     MODULES = ["audit_records", "board_components", "board_emitter", "board_sections", "built_circuit", "circuit_ends", "copper", "design_codes", "design_operations", "entry_origin", "fab",
                "find_offers", "footprint_emitter", "list_boards", "list_needs", "loader", "match_needs", "need_requirements",
-               "needs", "needs_basis", "netlist", "pad_order", "pick_parts", "pin_assigner", "power_rails", "restricted_pins", "set_needs", "show_offer", "tally_cost",
+               "needs", "needs_basis", "netlist", "pad_order", "pick_parts", "pin_assigner", "pin_assignment", "power_rails", "restricted_pins", "set_needs", "show_offer", "tally_cost",
                "write_requirements"]
     #: Each CLI's own top-level functions: `main` and what only it uses to print. A library function back in a CLI, under
     #: any name, fails the check.
@@ -525,7 +525,7 @@ class TheDesignAreaTest(unittest.TestCase):
         code = ("from spark.core.operation import Operation; from spark.design import design_operations as d; "
                 "print(sorted(d.OPERATIONS)); print([op for op, cls in d.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['audit', 'list-boards', 'match', 'need', 'needs', 'needs-set', 'offer', 'pick', 'requirements', 'tally']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['assign-pins', 'audit', 'list-boards', 'match', 'need', 'needs', 'needs-set', 'offer', 'pick', 'requirements', 'tally']", "[]"], run.stderr)
 # --- end MVP ---
 
 
@@ -702,7 +702,7 @@ class TheSourcingAreaTest(unittest.TestCase):
     def test_the_first_argument_of_every_parts_operation_is_its_flag(self):
         # P726 PR 2: parts.py routes by that flag, and a PartError's subject is its value (`PartOperation.answer_refusal`)
         code = ("from spark.design import design_operations as d; from spark.sourcing import sourcing_operations as s; "
-                "print([op for op, cls in {**d.OPERATIONS, **s.OPERATIONS}.items() if cls.arguments[0].flags != ('--' + op,) and op != 'list-boards'])")
+                "print([op for op, cls in {**d.OPERATIONS, **s.OPERATIONS}.items() if cls.arguments[0].flags != ('--' + op,) and op not in ('list-boards', 'assign-pins')])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.strip(), "[]", run.stderr)
 # --- end MVP ---

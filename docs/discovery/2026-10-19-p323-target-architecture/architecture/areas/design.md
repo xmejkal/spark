@@ -36,6 +36,7 @@ down into records and sourcing would be a parameter with one value.
 | `design/loader.py` | `load` and the `Design` Value, moved from `design.py` in P702 (the name avoids `design/design.py`) |
 | `design/set_needs.py`, `design/pick_parts.py` | `SetNeeds` (`needs-set`) and `PickParts` (`pick`, with `what_a_pick_wrote`): the two payload writes of the goal (P726 PR 3); `goal_handlers` is gone |
 | `design/find_offers.py` | `FindOffers` (`need`): what you own and what spark knows for a need, the words against every record and drawer entry (P743, P726) |
+| `design/pin_assignment.py` | `AssignPins` (`assign-pins`, P1436): the pin map as an Operation; `assign_pins.py` is one `run_cli` call over it |
 | `design/list_needs.py` | `ListNeeds` (`needs`): a project's needs, one line each (P726) |
 | `design/match_needs.py` | `MatchNeeds` (`match`): each need with the store's candidates, paged from `--from` (P726) |
 | `design/show_offer.py` | `ShowOffer` (`offer`): what one offer says of itself (P211, P726) |
