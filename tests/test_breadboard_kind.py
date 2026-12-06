@@ -22,7 +22,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import drawing, drawing_match, planned_layout, wire_routing, wiring_steps  # noqa: E402
+from spark.breadboard import drawing, drawing_match, planned_layout, wiring_steps  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind, NoWayJumpers, no_way_sentence  # noqa: E402
 from spark.breadboard.breadboard_codes import JOIN_NO_WAY  # noqa: E402
 from spark.breadboard.breadboard_json_scene import BreadboardJsonScene  # noqa: E402
@@ -268,7 +268,7 @@ class TheJoinWithNoWayTest(unittest.TestCase):
         hole = Fake(x=0, y=0)
         def jumper(step, fallback):
             return Fake(jumper=Fake(step=step, ends=("a", "b"), holes=(hole,)), path=Fake(fallback=fallback))
-        scene = Fake(layout=Fake(geometry=Fake(surface=Fake(pitch=9.6))), parts=[], jumpers=[jumper(1, wire_routing.BENDS), jumper(2, wire_routing.NO_WAY)])
+        scene = Fake(layout=Fake(geometry=Fake(surface=Fake(pitch=9.6))), parts=[], jumpers=[jumper(1, "bends"), jumper(2, "no_way")])
         found = NoWayJumpers(scene).findings()
         self.assertEqual([(one.code, one.subject) for one in found], [(JOIN_NO_WAY, "a to b")])
         self.assertEqual(found[0].sentence, no_way_sentence(2, []))

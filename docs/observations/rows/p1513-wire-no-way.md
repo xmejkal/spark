@@ -10,5 +10,5 @@ Cards: [P1513 #2152](https://github.com/xmejkal/spark/issues/2152), [P1617 #2296
 | 4 | three existing edit tests moved a part to a hole that leaves a wire no way (P1482 x2, P1515) | build | acted | the same assertions now use a hole that keeps every wire (20b.f, 22b.j, 29t.e); named in the PR |
 | 5 | two story tests of P1598 and P1647 pinned a preview that says "1 is not drawn" for the LED to 18b.f and the button to 16t.e; both moves are now refused | build | raised | rewritten to assert the refusal (`join_no_way`, no preview); the not-drawn tag stays pinned by the unit tests with fake ways; destination: spark-main decides whether those moves should refuse (choice A, severity) |
 | 6 | the plan said no golden has a wire with no way; true of goldens, not of dry-run edits | plan | acted | see row 4 and 5 |
-| 7 | "P1513 withholds Keep on a fresh plan with a NO_WAY wire" | plan | dropped because | not tested here; the docs do not claim it |
+| 7 | "P1513 withholds Keep on a fresh plan with a NO_WAY wire" | plan | rejected | dropped because it is not tested here; the docs do not claim it |
 | 8 | every NO_WAY of the 21 holes is a wall of bodies | plan check | acted | the test accepts any `join_no_way`; the sentence names no part when no body lies over the row's points |
