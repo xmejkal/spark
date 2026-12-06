@@ -11,7 +11,7 @@ import { blocked, historyOf, historyWords, stepValues } from "./history_line";
 import type { Blocked } from "./history_line";
 import type { Preview } from "./envelope";
 import type { ToolResult } from "./mcp_app_bridge";
-import { KIND_SETTINGS, type Tracker } from "./revalidator";
+import type { Tracker } from "./revalidator";
 import { sceneOf } from "./scene";
 import type { Hole, Scene } from "./scene";
 import type { Host, open as openScene, refuse as refuseScene } from "./screen";
@@ -57,6 +57,7 @@ export const sheetHold = (height: number, kept: boolean): string => (kept ? `${h
 export const keptShown = (envelope: unknown, available: boolean): boolean => available && previewOf(envelope)?.written === false;
 
 // The kind settings a view is drawn with (the fingerprint hashes them): a press and a drag send the tool input's, so they plan what the picture shows.
+export const KIND_SETTINGS = ["track_routing", "trail_spacing"];
 const NO_FINDING = "The call failed and gave no finding.";
 const NOT_KEPT = "Nothing was kept and the answer gave no finding.";
 const NOT_STEPPED = "Nothing was changed and the answer gave no finding.";

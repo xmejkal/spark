@@ -6,10 +6,9 @@
 // the host can run a tool. A scene with a finding carries no fingerprint, so it asks with no `seen` and takes only a scene that carries one
 // (the finding is fixed). Claude is not told of a redraw here (the ContextSink of P1578 does that).
 import { findingWords, isCurrent } from "./envelope";
+import { KIND_SETTINGS } from "./app_draw";
 import type { OperationRunner } from "./operation_runner";
 
-// The settings of a kind of board that a call may carry (P1632): the one list of the App's asks (the History line's press reads it too).
-export const KIND_SETTINGS = ["track_routing", "trail_spacing"];
 // What show-layout takes of the call that opened the App: the call may be an edit-layout-preview (part, pin, hole), whose arguments show-layout refuses.
 const ASKED = ["project", "surface", "holes", ...KIND_SETTINGS];
 
