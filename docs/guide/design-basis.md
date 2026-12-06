@@ -235,7 +235,7 @@ How to read this page:
   - Effects: writes. Data keys: project, imports, modules, tests, pin_map, written.
   - Summary: Check the firmware for free: its imports, the project's own tests and the pin names against firmware/pins.py, with no sim/ and no board.
 - `op:run-scenario`
-  - Effects: writes. Data keys: project, scenario, log, ran.
+  - Effects: writes. Data keys: project, scenario, log, ran, wokwi_minutes.
   - Summary: Run one scenario in Wokwi. A run spends Wokwi CI minutes.
 - `op:flash-image`
   - Effects: writes. Data keys: image, files, micropython_at, filesystem_at.
