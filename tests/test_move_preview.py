@@ -112,26 +112,28 @@ class ThePreviewTest(unittest.TestCase):
         one = self.preview()["parts"][0]
         self.assertEqual((one["id"], one["before_box"], one["after_box"]), ("A", [10 - 5, 10 - 5, 10, 10], [30 - 5, 10 - 5, 10, 10]))
 
-    def test_a_part_gets_the_arrow_from_the_centre_of_its_old_box_to_the_centre_of_its_new_one(self):
-        """P1697: the viewer draws the arrow's two ends and joins nothing; P1705: a part moved to fit has no arrow."""
-        self.assertEqual([one["arrow"] for one in self.preview()["parts"]], [[[10, 10], [30, 10]], None])  # P1705: B moves to fit, so it has none
+    def test_a_part_gets_the_arrow_along_the_centre_line_from_the_edge_of_its_old_box_to_the_edge_of_its_new_one(self):
+        """P1697: the viewer draws the arrow's two ends and joins nothing; P1705: a part moved to fit has no arrow; C7: it starts and ends at the boxes' edges."""
+        self.assertEqual([one["arrow"] for one in self.preview()["parts"]], [[[15, 10], [25, 10]], None])  # boxes [5,5,10,10] and [25,5,10,10]; B moves to fit, so it has none
 
-    def test_the_arrow_points_the_way_the_part_moved_up_down_left_and_right(self):
-        """P1697: a move down points down, so the head is never behind the shaft; a one-row move is as long as the move."""
-        origin = [50, 50]
-        for name, to, direction in (("up", [50, 30], (0, -1)), ("down", [50, 70], (0, 1)), ("left", [30, 50], (-1, 0)), ("right", [70, 50], (1, 0))):
+    def test_the_arrow_points_the_way_the_part_moved_up_down_left_and_right_and_starts_and_ends_at_the_boxes_edges(self):
+        """C7: boxes 10 wide, 40 apart centre to centre: the arrow is the 30 between their edges, in the direction of the move."""
+        box = [45, 45, 10, 10]
+        for name, to, direction in (("up", [45, 5, 10, 10], (0, -1)), ("down", [45, 85, 10, 10], (0, 1)), ("left", [5, 45, 10, 10], (-1, 0)), ("right", [85, 45, 10, 10], (1, 0))):
             with self.subTest(name):
-                before = scene({"o": origin, "p": [0, 0]}, svg="<svg/>")
-                after = scene({"t": to, "p": [0, 0]}, svg="<svg/>")
-                changed = {"parts": [{"id": "A", "before": ["o"], "after": ["t"]}], "joins": []}
-                start, tip = MovePreview(EDIT, False).of(before, after, changed, ({}, {}))["parts"][0]["arrow"]
-                self.assertEqual((start, [tip[0] - start[0], tip[1] - start[1]]), (origin, [20 * direction[0], 20 * direction[1]]))
+                start, tip = arrow_of(box, to)
+                self.assertEqual(([tip[0] - start[0], tip[1] - start[1]], start), ([30 * direction[0], 30 * direction[1]], [50 + 5 * direction[0], 50 + 5 * direction[1]]))
 
-    def test_a_move_of_exactly_eight_units_gets_an_arrow_and_a_hair_less_gets_none(self):
-        """MIN_ARROW is the least distance between the centres that draws an arrow: at it there is one, under it none."""
-        def arrow(far):
-            return arrow_of([0, 0, 10, 10], [far, 0, 10, 10])
-        self.assertEqual((arrow(8), arrow(7.9)), ([[5, 5], [13, 5]], None))
+    def test_the_arrow_crosses_no_box_on_a_slant_and_has_none_when_the_boxes_overlap(self):
+        start, tip = arrow_of([0, 0, 10, 10], [60, 30, 10, 10])  # centres (5,5) and (65,35): the line leaves the first box through its right edge and enters the second through its left
+        self.assertEqual((start, tip), ([10, 7.5], [60, 32.5]))
+        self.assertIsNone(arrow_of([0, 0, 10, 10], [8, 3, 10, 10]))  # overlap
+        self.assertIsNone(arrow_of([0, 0, 10, 10], [10, 0, 10, 10]))  # touching: nothing to point across
+
+    def test_an_arrow_of_exactly_eight_units_between_the_edges_is_drawn_and_a_hair_less_is_not(self):
+        """MIN_ARROW is the least length of the arrow between the two edges: at it there is one, under it none."""
+        arrow = lambda gap: arrow_of([0, 0, 10, 10], [10 + gap, 0, 10, 10])
+        self.assertEqual((arrow(8), arrow(7.9)), ([[10, 5], [18, 5]], None))
 
     def test_a_move_shorter_than_eight_units_or_a_part_with_a_box_missing_has_no_arrow(self):
         near = {"parts": [{"id": "A", "before": ["h1"], "after": ["h1b"]}, {"id": "B", "before": ["g1"], "after": None}], "joins": []}
@@ -429,7 +431,7 @@ class TheChangeListTest(unittest.TestCase):
 
     def test_the_words_of_a_change_hold_its_holes_before_and_after(self):
         out = self.preview()
-        self.assertEqual(out["parts"][0]["words"], "A: pin 1 from h1 to h3.")
+        self.assertEqual(out["parts"][0]["words"], "A: pin P from h1 to h3.")
         self.assertEqual(out["joins"][1]["words"], "B P to q: was c and d, now c2 and d.")
 
     def test_a_rider_names_the_edit_s_part_and_a_join_on_a_part_moved_to_fit_names_that_part(self):
@@ -441,18 +443,20 @@ class TheChangeListTest(unittest.TestCase):
 
     def test_a_rider_rides_keeps_its_moved_tag_and_has_no_tag_at(self):
         rider = self.preview()["joins"][0]
-        self.assertEqual((rider["rides"], rider["tag"], "tag_at" in rider), (True, words.PREVIEW_MOVED, False))
+        self.assertEqual((rider["rank"], rider["tag"], "tag_at" in rider, "rides" in rider), (2, words.PREVIEW_MOVED, False, False))
 
     def test_a_rewired_join_has_no_tag_at_and_does_not_ride_and_a_part_s_tag_is_placed(self):
         out = self.preview()
-        self.assertEqual([("tag_at" in one, one["rides"]) for one in out["joins"][1:]], [(False, False), (False, False)])
+        self.assertEqual([("tag_at" in one, one["rank"]) for one in out["joins"][1:]], [(False, 3), (False, 3)])
         self.assertTrue(all("tag_at" in one for one in out["parts"]))
 
     def test_a_join_names_the_parts_at_its_ends_that_the_scene_holds(self):
         self.assertEqual([one["parts"] for one in self.preview()["joins"]], [["A"], ["B"], []])
 
     def test_a_part_moved_to_fit_has_no_arrow_and_the_edit_s_part_has_one(self):
-        self.assertEqual([one["arrow"] is None for one in self.preview()["parts"]], [False, True])
+        far = scene(self.HOLES, [part("A", "m"), part("B", "g2"), part("C", "c1")], joins=self.AFTER["joins"], svg="<svg/>")  # A moves 14 holes: its two boxes are apart
+        changed = dict(self.CHANGED, parts=[dict(self.CHANGED["parts"][0], after=["m"]), self.CHANGED["parts"][1]])
+        self.assertEqual([one["arrow"] is None for one in self.preview(after=far, changed=changed)["parts"]], [False, True])
 
     def test_a_part_wider_than_12_pitches_has_no_ghost_and_one_as_wide_keeps_it(self):
         holes = {"w%d" % at: [10 * at, 0] for at in range(21)}
@@ -472,14 +476,35 @@ class TheChangeListTest(unittest.TestCase):
 
     def test_the_groups_are_moved_fitted_and_wires_in_rank_order_and_an_empty_one_is_left_out(self):
         self.assertEqual(self.preview()["groups"], [
-            {"words": "Moved 2", "members": [{"part": "A"}, {"step": 1}]}, {"words": "Fitted 1", "members": [{"part": "B"}]},
-            {"words": "Wires 2", "members": [{"step": 2}, {"step": 3}]}])
+            {"words": "Moved 2", "members": [{"part": "A"}, {"step": 1}]}, {"words": "Moved to fit 1", "members": [{"part": "B"}]},
+            {"words": "Jumpers 2", "members": [{"step": 2}, {"step": 3}]}])
         unfit = dict(self.CHANGED, parts=self.CHANGED["parts"][:1])
-        self.assertEqual([one["words"] for one in self.preview(changed=unfit)["groups"]], ["Moved 2", "Wires 2"])
+        self.assertEqual([one["words"] for one in self.preview(changed=unfit)["groups"]], ["Moved 2", "Jumpers 2"])
+        trails = MovePreview(EDIT, False, "trail").of(self.BEFORE, self.AFTER, self.CHANGED, self.WAYS)
+        self.assertEqual(trails["groups"][2]["words"], "Trails 2")  # the surface kind's own noun, in the plural
+
+    def test_each_change_has_its_subject_for_the_list_label(self):
+        out = self.preview()
+        self.assertEqual(([one["subject"] for one in out["parts"]], [one["subject"] for one in out["joins"]]), (["A", "B"], ["A K to p", "B P to q", "x to y"]))
+
+    def test_an_edit_s_part_words_name_the_pin_the_person_moved_and_a_fitted_part_its_first_pin(self):
+        two = lambda name, holes, turn=0: {"id": name, "turn": turn, "pins": [{"pin": "A", "hole": holes[0]}, {"pin": "K", "hole": holes[1]}]}
+        before = scene(self.HOLES, [two("A", ("h1", "g1")), two("B", ("c1", "a"))], svg=PART_SVG)
+        after = scene(self.HOLES, [two("A", ("h3", "g1")), two("B", ("c2", "b"))], svg="<svg/>")
+        changed = {"parts": [{"id": "A", "before": ["h1", "g1"], "after": ["h3", "g1"]}, {"id": "B", "before": ["c1", "a"], "after": ["c2", "b"]}], "joins": []}
+        out = MovePreview(dict(EDIT, pin="K"), False).of(before, after, changed, ({}, {}))
+        self.assertEqual([one["words"] for one in out["parts"]], ["A: pin K from g1 to g1.", "B: pin A from c1 to c2."])
+
+    def test_the_undo_of_a_clear_of_everything_ranks_every_change_own_and_has_no_because(self):
+        """R3: no part for a join to ride on, so no rider and no `because None moves`."""
+        everything = dict(EDIT, clear=True, part=None, pin=None, hole=None)
+        undone = HistoryStepPreview(everything, "Undone.", "All is back.").of(self.BEFORE, self.AFTER, self.CHANGED, self.WAYS)
+        self.assertEqual({one["rank"] for one in undone["parts"] + undone["joins"]}, {1})
+        self.assertEqual({one["because"] for one in undone["parts"] + undone["joins"]}, {None})
 
     def test_a_join_edit_has_no_rider(self):
         out = self.preview(dict(EDIT, part=None, pin=None, hole=None, join=["x", "y"], holes=["e2", "f"]))
-        self.assertEqual(([one["rank"] for one in out["joins"]], [one["rides"] for one in out["joins"]]), ([3, 3, 1], [False, False, False]))
+        self.assertEqual([one["rank"] for one in out["joins"]], [3, 3, 1])
         self.assertEqual((out["parts"][0]["because"], out["joins"][0]["because"]), ("because x to y moves", "because A moves to fit"))  # A and B move to fit
 
     def test_a_clear_of_everything_is_all_rank_1_and_nothing_stays(self):
@@ -590,10 +615,23 @@ class TheTagTest(unittest.TestCase):
         _, envelope = run_cli(["edit", "--project", str(copied()), "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
         preview = envelope["data"]["preview"]
         for one in preview["parts"] + preview["joins"]:
-            self.assertEqual("tag_box" in one, "tag_at" in one)
+            self.assertEqual("tag_extent" in one, "tag_at" in one)
             if "tag_at" in one:
-                self.assertEqual(one["tag_box"], [round(PreviewTags.CHARACTER * preview["tag_size"] * len(one["tag"]), 1), preview["tag_size"]])
-        self.assertTrue(any("tag_box" in one for one in preview["parts"]))
+                self.assertEqual(one["tag_extent"], [round(PreviewTags.CHARACTER * preview["tag_size"] * len(one["tag"]), 1), preview["tag_size"]])
+        self.assertTrue(any("tag_extent" in one for one in preview["parts"]))
+
+    def test_a_join_s_tag_is_tried_first_beside_the_end_that_moved(self):
+        """C5: the same way, tagged beside its first end or beside its last, by which end moved."""
+        way = [[0, 100], [200, 100]]
+        at = lambda moved: next(iter(self.place(moved, way)))
+        first, last = at([True, False]), at([False, True])
+        self.assertTrue(first[0] < 50 and last[0] > 150, (first, last))
+
+    @staticmethod
+    def place(moved, way):
+        joins = [{"tag": "moved", "way_after": way, "moved": moved}]
+        PreviewTags(10).place([], joins, {}, {})
+        return [joins[0]["tag_at"]]
 
     def test_the_golden_breadboard_move_has_no_tag_over_a_body_a_caption_or_another_tag(self):
         project = copied()

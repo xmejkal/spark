@@ -141,8 +141,8 @@ class ASvgTest(unittest.TestCase):
         _, drawn = run_cli(["edit", "--project", str(copied()), "--dry-run", "--svg"] + MOVE)
         preview = drawn["data"]["preview"]
         self.assertTrue(all({"rank", "words", "because"} <= set(one) for one in preview["parts"] + preview["joins"]))
-        self.assertTrue(all({"rides", "parts"} <= set(one) for one in preview["joins"]))
-        self.assertEqual([one["words"] for one in preview["groups"]], ["Moved 3", "Fitted 2", "Wires 2"])
+        self.assertTrue(all({"subject", "parts"} <= set(one) for one in preview["joins"]) and all("rides" not in one for one in preview["joins"]))
+        self.assertEqual([one["words"] for one in preview["groups"]], ["Moved 3", "Moved to fit 2", "Jumpers 2"])
         self.assertTrue(preview["words"].endswith(" Everything else stays."), preview["words"])
 
     def test_a_refused_edit_with_svg_draws_the_plan_as_it_stands(self):

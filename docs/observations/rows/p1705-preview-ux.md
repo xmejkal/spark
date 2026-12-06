@@ -13,3 +13,24 @@ spark-main's `p1705-p1706-preview-ux.md`, with its decisions after the plan chec
 | 6 | the existing tests that the plan's changes move | build | acted | named changes only, none weaker: the fitted part's arrow is None (choice A); the dry-run strips of `TheStripSentenceTest` and `TheStoryTest` end with " Everything else stays." where the scene keeps a part or join; `TheTagTest.check` counts the drawn tags (parts, and joins of rank 1 or 5 with a way); the join tag test keeps its point with a join edit, since a rewired join has no tag now |
 | 7 | not checked | build | raised | the bun tests and the App against the new keys run in S1.2. Destination: S1.2 |
 | 8 | `tags_clear_of_parts.test.ts` wants more than 1 placed tag on the perfboard through-e9 answer | `test_screens_contract` after `--write` | raised | it has 1 now: the edited trail's; the rewired trail 10 has no `tag_at` by the plan. A test the plan does not name, so it is left red and unchanged. Destination: spark-main, for S1.2 (465 of 466 bun tests pass) |
+
+## The fix pass (the refuter, the lens and the Chrome look, spark-main's decisions of 2026-12-06)
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 9 | R1: the rest marks copy the picture's wires, which stand where the old ones did | refuter | acted | `restMarksOf` passes no wires: a rider's rest mark draws Python's new way (`drag_marks.test`) |
+| 10 | R2: the overlay is built twice and the built elements are not checked | refuter | acted | `safeGroup` builds once and runs `unsafeIn` on the built group, markup included; `drawMarks` uses it too. The test uses a plain-object document: bun has no `DOMParser`, so a bad ghost's markup is tested through a bad mark; the ghost that does not parse is the same throw, untested here and checked in Chrome |
+| 11 | R3: the undo of a clear of everything says "because None moves" | refuter | acted | a join ranks `rider` only when the edit has a part; `because` is null with no subject (`test_move_preview`) |
+| 12 | R4: `tags_clear_of_parts.test.ts` dropped the perfboard answer | refuter | acted | a least for each fixture (led-a-20b 2, led-a 2, perfboard 1), none dropped |
+| 13 | R5: `change_list.ts` cuts a sentence at the colon | refuter | acted | Python writes `subject` for each change |
+| 14 | L1: docs for `tag_extent`, the "Looking at" line | lens | acted | `docs/guide/agents/layout.md`, `servers/mcp/README.md:138`, `screens/README.md` |
+| 15 | L3: `tag_box` and the TS `ChangeList` control | lens | acted | `tag_extent` everywhere, `ChangeFocus` for the control |
+| 16 | L4: `rides` repeats rank 2, group words written by the viewer's era | lens | acted | `rides` dropped; groups "Moved", "Moved to fit", and the surface's noun in the plural ("Jumpers", "Trails"); the viewer's `RANK_OWN` is pinned to Python's `OWN` by `TheRanksAreOnePlaceTest` |
+| 17 | L5: a part's words name pin 1 | lens | acted | the pin the person moved; a fitted part its first pin |
+| 18 | L6, L7, L8: the Claude line, the aria, the clear of the look | lens | acted | "Looking at (preview, not kept): <words> <because>", sent for a preview that is not kept; `aria-live`, `role=group`, the dot `aria-hidden`; the look clears on a click that began and ended on the sheet or its svg; the hint shows once; `escapeLooks` pinned |
+| 19 | C1: no teal on the board | Chrome look | acted in part | the drag's halo, band, ring and faint path, and a trail's casing in the preview, are ink; the red crossed ring is gone. Not done: "the trail's own color from svg_perfboard COLORS". A scene's join holds no color and a trail's solder gray is almost invisible as a halo. Destination: spark-main's call (a scene `color` or ink for a trail) |
+| 20 | C5: a join's tag first beside the end that moved | Chrome look | acted | `PreviewTags._along` tries the moved ends first |
+| 21 | C6: the tag and the list use the same words for a join | Chrome look | raised | not done: "Python's one sentence for both" and the breadboard's hole names are not precise enough to build. Destination: spark-main to say what the tag of a join reads (its `subject`? its `words`?) |
+| 22 | C7: the arrow runs from edge to edge of the two boxes | Chrome look | acted | `arrow_of` clips the centre line at each box and gives none when the boxes overlap or touch; the four directions, a slant and the overlap are tested |
+| 23 | C4 tag stacking, C3 the refusal as a place, C8 tag width estimate, C9 a first-rest delay | Chrome look | raised | dropped here by spark-main's order: C4 P1683 #2404 and P1684 #2405, C3 a later card, C8 and C9 not reproduced |
+| 24 | the tests this pass changed | build | acted | `preview_marks.test` animations 5 to 7 (S2), the trail casing and the group words; `test_move_preview`: the arrow, "pin 1" and the groups, the fixture of "the edit's part has an arrow" moves its part far; `drag_marks.test`: the ring and the refused cross; none weaker |

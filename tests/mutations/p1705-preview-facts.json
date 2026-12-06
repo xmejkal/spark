@@ -1,18 +1,68 @@
 [
- {"file": "scripts/spark/layout/move_preview.py", "name": "P1705: a rider is ranked as a rewired join (test_move_preview.TheChangeListTest)", "find": "return RIDER if tag == words.PREVIEW_MOVED and not self.edit[\"join\"] else OWN", "replace": "return REWIRED if tag == words.PREVIEW_MOVED and not self.edit[\"join\"] else OWN"},
- {"file": "scripts/spark/layout/move_preview.py", "name": "P1705: no join rides (test_move_preview.TheChangeListTest)", "find": "one[\"rides\"] = one[\"rank\"] == RIDER", "replace": "one[\"rides\"] = False"},
- {"file": "scripts/spark/layout/move_preview.py", "name": "P1705: every join gets a tag, a rewired one too (test_move_preview.TheChangeListTest)", "find": "[one for one in joins if one[\"rank\"] in (OWN, UNDRAWN)]", "replace": "joins"},
- {"file": "scripts/spark/layout/move_preview.py", "name": "P1705: a part moved to fit keeps its arrow (test_move_preview.TheChangeListTest)", "find": "\"arrow\": arrow_of(*boxes) if own else None,", "replace": "\"arrow\": arrow_of(*boxes),"},
- {"file": "scripts/spark/layout/move_preview.py", "name": "P1705: the ghost limit is 120 pitches, not 12 (test_move_preview.TheChangeListTest)", "find": "GHOST_PITCHES = 12", "replace": "GHOST_PITCHES = 120"},
- {"file": "scripts/spark/layout/move_preview.py", "name": "P1705: a write says everything else stays too (test_move_preview.TheChangeListTest)", "find": "if not self.written and (parts or joins) and stays else \"\"", "replace": "if (parts or joins) and stays else \"\""},
- {"file": "scripts/spark/layout/move_preview.py", "name": "P1705: everything else stays when nothing stays (test_move_preview.TheChangeListTest)", "find": "if not self.written and (parts or joins) and stays else \"\"", "replace": "if not self.written and (parts or joins) else \"\""},
- {"file": "scripts/spark/layout/move_preview.py", "name": "P1705: a join on a part moved to fit names the edit's part (test_move_preview.TheChangeListTest)", "find": "words.PREVIEW_BECAUSE_FIT[self.now] % fit if fit and one[\"rank\"] == REWIRED", "replace": "words.PREVIEW_BECAUSE_MOVED[self.now] % subject if fit and one[\"rank\"] == REWIRED"},
- {"file": "scripts/spark/layout/move_preview.py", "name": "P1705: an empty group is kept (test_move_preview.TheChangeListTest)", "find": "for group, members in enumerate(grouped) if members]", "replace": "for group, members in enumerate(grouped)]"},
- {"file": "scripts/spark/layout/layout_codes.py", "name": "P1705: a part's words name another pin than its first (test_move_preview.TheChangeListTest)", "find": "\"%s: pin 1 from %s to %s.\"", "replace": "\"%s: pin 2 from %s to %s.\""},
  {
   "file": "scripts/spark/layout/move_preview.py",
-  "name": "P1705: a part's tag has no tag_box (test_move_preview, the tag_box test)",
-  "find": "one[\"tag_at\"] = self._placed(placer, self._around(one[\"after_box\"], one[\"tag\"]))\n                one[\"tag_box\"] = self.box_of(one[\"tag\"])",
+  "name": "P1705: a rider is ranked as a rewired join (test_move_preview.TheChangeListTest)",
+  "find": "return RIDER if tag == words.PREVIEW_MOVED and self.edit[\"part\"] else OWN",
+  "replace": "return REWIRED if tag == words.PREVIEW_MOVED and self.edit[\"part\"] else OWN"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1705: a rider is ranked own (test_move_preview.TheChangeListTest)",
+  "find": "RIDER if tag == words.PREVIEW_MOVED and self.edit[\"part\"] else OWN",
+  "replace": "OWN"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1705: every join gets a tag, a rewired one too (test_move_preview.TheChangeListTest)",
+  "find": "[one for one in joins if one[\"rank\"] in (OWN, UNDRAWN)]",
+  "replace": "joins"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1705: a part moved to fit keeps its arrow (test_move_preview.TheChangeListTest)",
+  "find": "\"arrow\": arrow_of(*boxes) if own else None,",
+  "replace": "\"arrow\": arrow_of(*boxes),"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1705: the ghost limit is 120 pitches, not 12 (test_move_preview.TheChangeListTest)",
+  "find": "GHOST_PITCHES = 12",
+  "replace": "GHOST_PITCHES = 120"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1705: a write says everything else stays too (test_move_preview.TheChangeListTest)",
+  "find": "if not self.written and (parts or joins) and stays else \"\"",
+  "replace": "if (parts or joins) and stays else \"\""
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1705: everything else stays when nothing stays (test_move_preview.TheChangeListTest)",
+  "find": "if not self.written and (parts or joins) and stays else \"\"",
+  "replace": "if not self.written and (parts or joins) else \"\""
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1705: a join on a part moved to fit names the edit's part (test_move_preview.TheChangeListTest)",
+  "find": "words.PREVIEW_BECAUSE_FIT[self.now] % fit if fit and one[\"rank\"] == REWIRED",
+  "replace": "words.PREVIEW_BECAUSE_MOVED[self.now] % subject if fit and one[\"rank\"] == REWIRED"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1705: an empty group is kept (test_move_preview.TheChangeListTest)",
+  "find": "for group, members in enumerate(grouped) if members]",
+  "replace": "for group, members in enumerate(grouped)]"
+ },
+ {
+  "file": "scripts/spark/layout/layout_codes.py",
+  "name": "P1705: a part's words name another pin than the one asked (test_move_preview.TheChangeListTest)",
+  "find": "\"%s: pin %s from %s to %s.\"",
+  "replace": "\"%s: pin 2 %s from %s to %s.\""
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "P1705: a part's tag has no tag_extent (test_move_preview, the tag_extent test)",
+  "find": "one[\"tag_at\"] = self._placed(placer, self._around(one[\"after_box\"], one[\"tag\"]))\n                one[\"tag_extent\"] = self.extent_of(one[\"tag\"])",
   "replace": "one[\"tag_at\"] = self._placed(placer, self._around(one[\"after_box\"], one[\"tag\"]))"
  }
 ]
