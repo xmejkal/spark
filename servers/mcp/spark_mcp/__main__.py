@@ -35,8 +35,8 @@ calling = False
 
 async def call_tool(ctx, params):
     global calling
-    calling = True
     try:
+        calling = True
         texts, envelope, is_error = calls.result_of(params.name, params.arguments)
     finally:
         calling = False

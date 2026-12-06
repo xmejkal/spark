@@ -1356,6 +1356,44 @@ class TheQuitTest(unittest.TestCase):
         self.assertEqual((said.returncode, said.stdout), (-signal.SIGTERM, ""), said.stderr)
 
 
+#: A run of the venv's Python: `call_tool` with a stubbed `result_of` (plain assignment, rule T2) that says whether `calling` is set
+#: while it runs; argv[1] is `returns` or `raises`.
+CALLING_PROBE = """import asyncio, sys
+from types import SimpleNamespace
+from spark_mcp import __main__ as server
+seen = []
+def stub(name, arguments):
+    seen.append(server.calling)
+    if sys.argv[1] == "raises":
+        raise RuntimeError("boom")
+    return ["x"], {}, False
+server.calls.result_of = stub
+try:
+    asyncio.run(server.call_tool(None, SimpleNamespace(name="n", arguments={})))
+except RuntimeError:
+    pass
+print(seen, server.calling)
+"""
+
+
+@unittest.skipUnless(VENV_PYTHON.is_file(), "the store's mcp venv is not there; check_commit.mcp_refusal stops the gate")
+class TheCallingFlagTest(unittest.TestCase):
+    """P1661 fix pass: `call_tool` sets `calling` for the length of the call (so `on_quit` interrupts only then) and clears it after a
+    normal return and after an exception. It runs in the venv, which holds the SDK that `__main__` imports."""
+
+    def calling_during(self, how):
+        said = subprocess.run([str(VENV_PYTHON), "-c", CALLING_PROBE, how], capture_output=True, text=True, timeout=60,
+                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT))
+        self.assertEqual(said.returncode, 0, said.stderr)
+        return said.stdout
+
+    def test_the_flag_is_true_during_the_call_and_false_after_a_return(self):
+        self.assertEqual(self.calling_during("returns"), "[True] False\n")
+
+    def test_the_flag_is_false_after_an_exception(self):
+        self.assertEqual(self.calling_during("raises"), "[True] False\n")
+
+
 class Client:
     """A JSON-RPC 2.0 client of one MCP server on stdio, standard library only: one JSON object per line."""
 

@@ -362,7 +362,7 @@ class TheBoardOverMcpTest(ScratchHome):
         self.plant_grant()
         before = signal.getsignal(signal.SIGTERM)
         self.addCleanup(signal.signal, signal.SIGTERM, before)
-        signal.signal(signal.SIGTERM, signal.default_int_handler)  # as `__main__.quit_as_interrupt` does (the SDK's module; test_mcp_server's round trip pins it)
+        signal.signal(signal.SIGTERM, signal.default_int_handler)  # the handler `__main__.on_quit` raises during a call (the SDK's module, so test_mcp_server's TheQuitTest pins it); the test installs default_int_handler itself, which raises the same KeyboardInterrupt
 
         def quit_in_the_write(command, **options):
             if "write-flash" in [str(part) for part in command]:
