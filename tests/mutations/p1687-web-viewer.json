@@ -26,7 +26,7 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1687: the web policy serves every Operation (test_mcp_server.WebRunPolicyTest.test_a_tool_outside_the_app_s_list_is_refused_as_not_served)",
-  "find": "        return op in self.ops",
+  "find": "        return op in self.served",
   "replace": "        return True"
  },
  {
@@ -50,8 +50,8 @@
  {
   "file": "servers/mcp/spark_mcp/calls.py",
   "name": "P1687: --web serves every write of ALLOW (test_mcp_server.WebRunPolicyTest.test_a_tool_outside_the_app_s_list_is_refused_as_not_served)",
-  "find": "WEB_OPS = tuple(op for op in ALLOW if op in APP_FOR or op in APP_WRITES)",
-  "replace": "WEB_OPS = ALLOW"
+  "find": "WEB_SERVED = tuple(op for op in ALLOW if op in APP_FOR or op in APP_WRITES)",
+  "replace": "WEB_SERVED = ALLOW"
  },
  {
   "file": "servers/mcp/spark_mcp/calls.py",
@@ -80,8 +80,8 @@
  {
   "file": "servers/mcp/spark_mcp/http_settings.py",
   "name": "P1687: the token goes in the query, which a server logs (test_mcp_server.HttpTransportSettingsTest.test_a_web_start_lets_in_its_own_port_only_and_its_url_carries_the_token_in_the_fragment)",
-  "find": "return \"http://%s:%d/#%s\" % (host, self.port, token)",
-  "replace": "return \"http://%s:%d/?token=%s\" % (host, self.port, token)"
+  "find": "return \"http://%s/#%s\" % (self._netloc(), token)",
+  "replace": "return \"http://%s/?token=%s\" % (self._netloc(), token)"
  },
  {
   "file": "servers/mcp/spark_mcp/__main__.py",

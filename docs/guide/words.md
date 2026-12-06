@@ -188,7 +188,7 @@ Words for a pick in the App ([P1483](https://github.com/xmejkal/spark/issues/211
 | `unsafeIn` | the viewer's check of a scene picture: only spark's own SVG vocabulary (`svg_vocabulary.ts`) is drawn; any other element, attribute, namespace or link refuses it, with the shell's `data-unsafe` words | a Python check | `viewer.ts` |
 | `hostCan` | the bridge's yes or no for a capability the host announced at `ui/initialize` (`serverTools` for the runner) | a tool's `visibility`, which is the server's word on who may call it | `mcp_app_bridge.ts` |
 | `HostBridge` | the seam under the App (P1687): what the screens ask of one host. `McpAppBridge` is Claude Desktop's (postMessage), `WebBridge` a browser's (one `fetch` per call to `python -m spark_mcp --web`); `chooseBridge(window)` picks one | `OperationRunner`, which sits above it and runs an Operation by name | `host_bridge.ts`, `web_bridge.ts` |
-| `WebRunPolicy` | the MCP server's rules for `--web` (P1687) over `McpRunPolicy`'s: one project per start, filled in where a call's `project` is empty, any other folder or path outside it refused, only `WEB_OPS` served | `LocalServerRunPolicy` of the core, which no frontend uses | `spark_mcp.policy` |
+| `WebRunPolicy` | the MCP server's rules for `--web` (P1687) over `McpRunPolicy`'s: one project per start, filled in where a call's `project` is empty, any other folder or path outside it refused, only `WEB_SERVED` served | `LocalServerRunPolicy` of the core, which no frontend uses | `spark_mcp.policy` |
 
 Words for a scene that a frontend holds ([P1579](https://github.com/xmejkal/spark/issues/2242)), in `spark.layout`.
 

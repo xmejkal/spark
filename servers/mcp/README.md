@@ -104,7 +104,7 @@ dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1
   is any other path of a call that lies outside the project. `McpRunPolicy`'s own rules run first, so every guard of the
   base holds in the browser too (decision 15). The folder must be on the store's list of projects, or the start refuses with the
   `init_project.py --project` line that lists it.
-- **Only the App's tools:** `show-layout`, `edit-layout`, `edit-layout-preview`, `undo-layout-edit` and `redo-layout-edit` (`WEB_OPS`
+- **Only the App's tools:** `show-layout`, `edit-layout`, `edit-layout-preview`, `undo-layout-edit` and `redo-layout-edit` (`WEB_SERVED`
   in `calls.py`: `APP_FOR` and `APP_WRITES`). Any other tool answers `not_served`. A later slice widens the list one tool at a time.
 - **A token per start, in the fragment.** A fragment reaches no server, log or Referer. The page keeps the token in `sessionStorage`
   (a reload keeps it, a closed tab loses it) and clears the address with `history.replaceState`. Every POST to `/mcp` needs

@@ -48,25 +48,27 @@ class HttpTransportSettings:
     def allowed_origins(self):
         return list(LOOPBACK_ORIGINS)
 
+    def _netloc(self):
+        """`host:port`, with an IPv6 host in brackets."""
+        return "%s:%d" % ("[%s]" % self.host if ":" in self.host else self.host, self.port)
+
     def local_url(self):
-        host = "[%s]" % self.host if ":" in self.host else self.host
-        return "http://%s:%d%s" % (host, self.port, self.path)
+        return "http://%s%s" % (self._netloc(), self.path)
 
     def connector_url(self, host):
         return "https://%s%s" % (host, self.path)
 
-    def page_hosts(self):
+    def web_hosts(self):
         """The Host values that a `--web` start lets in (P1687): the loopback names on its own port only."""
         return ["%s:%d" % (name, self.port) for name in ("127.0.0.1", "localhost", "[::1]")]
 
-    def page_origins(self):
+    def web_origins(self):
         """The Origins that a `--web` start lets in: its own page's, so a page on another loopback port is another site."""
-        return ["http://" + host for host in self.page_hosts()]
+        return ["http://" + host for host in self.web_hosts()]
 
-    def page_url(self, token):
+    def web_url(self, token):
         """The address a `--web` start opens: the token in the fragment, which a browser sends to no server, log or Referer."""
-        host = "[%s]" % self.host if ":" in self.host else self.host
-        return "http://%s:%d/#%s" % (host, self.port, token)
+        return "http://%s/#%s" % (self._netloc(), token)
 
 
 class WebProject:

@@ -67,8 +67,8 @@ APP_SAYS = {
     "redo-layout-edit": "The spark viewer already shows the layout after the redo to the person, with what moved marked.",
 }
 #: The Operations that `python -m spark_mcp --web` serves (P1687): the App's own, by APP_FOR and APP_WRITES, so the page runs what the
-#: App runs in Claude Desktop. A later slice widens it one Operation at a time.
-WEB_OPS = tuple(op for op in ALLOW if op in APP_FOR or op in APP_WRITES)
+#: App runs in Claude Desktop. Slice 2 (P1686) replaces this derivation with ALLOW, once every served tool has its screen.
+WEB_SERVED = tuple(op for op in ALLOW if op in APP_FOR or op in APP_WRITES)
 APP_MIME = "text/html;profile=mcp-app"
 #: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
 #: which its Copy button needs (P1483). It asks for no camera, no microphone, no location.
@@ -98,16 +98,16 @@ def tool_name(op, preview=False):
 
 
 def web_policy(project):
-    """The policy factory of a `--web` start on `project` (P1687): a WebRunPolicy that serves WEB_OPS. `make_policy` below takes it."""
-    return functools.partial(WebRunPolicy, project, WEB_OPS)
+    """The policy factory of a `--web` start on `project` (P1687): a WebRunPolicy that serves WEB_SERVED. `make_policy` below takes it."""
+    return functools.partial(WebRunPolicy, project, WEB_SERVED)
 
 
 def policy(preview=False, make_policy=McpRunPolicy):
     """The RunPolicy of this server, made by the host's `make_policy` (McpRunPolicy, or a `--web` start's `web_policy`, P1687): the
     paths' mask, and `svg` set on the Operations whose tool APP_FOR draws (looked up by the tool's name, kept by the Operation's) and on
     every PREVIEWED one, and the checkout for the fix of a relative path. A preview policy also presets `dry_run`."""
-    ops = PREVIEWED if preview else tuple(op for op in ALLOW if op in APP_FOR)
-    return make_policy(_privacy_of, ops, CHECKOUT, PREVIEW_PRESET if preview else None, DRY_ONLY)
+    app_ops = PREVIEWED if preview else tuple(op for op in ALLOW if op in APP_FOR)
+    return make_policy(_privacy_of, app_ops, CHECKOUT, PREVIEW_PRESET if preview else None, DRY_ONLY)
 
 
 def runner(preview=False, make_policy=McpRunPolicy):

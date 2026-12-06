@@ -92,12 +92,17 @@ async def serve_stdio():
         await server.run(read, write, server.create_initialization_options())
 
 
+def http_app(server, settings, hosts, origins, **transport):
+    """The SDK's Streamable HTTP app of `server` on `settings.host`, with the Host and Origin checks on `hosts` and `origins`: the one
+    builder of --http and --web, which differ by their path, their lists and `transport` (P1687)."""
+    security = TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins)
+    return server.streamable_http_app(transport_security=security, host=settings.host, **transport)
+
+
 def serve_http(settings, read_token, log_level="warning"):
     """Serve the same server over Streamable HTTP on the loopback address, at the secret path and behind the bearer token (P1581).
     The access log stays off, because it prints the path. The Authenticator is the seam: OAuth will replace `BearerToken` here."""
-    security = TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=settings.allowed_hosts(),
-                                         allowed_origins=settings.allowed_origins())
-    app = make_server().streamable_http_app(streamable_http_path=settings.path, transport_security=security, host=settings.host)
+    app = http_app(make_server(), settings, settings.allowed_hosts(), settings.allowed_origins(), streamable_http_path=settings.path)
     print("spark MCP, Streamable HTTP. Local URL: %s (token: set)" % settings.local_url(), file=sys.stderr)
     for host in settings.extra_hosts:
         print("Connector URL for claude.ai: %s" % settings.connector_url(host), file=sys.stderr)
@@ -115,17 +120,14 @@ def serve_web(settings, project, log_level="warning"):
     App's tools for `project` alone (`calls.web_policy`), behind a token made for this start, which goes in the address's fragment.
     Host and Origin are the start's own port. The port is bound before the browser opens, so the page's first request waits for it."""
     token = secrets.token_urlsafe(32)
-    security = TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=settings.page_hosts(),
-                                         allowed_origins=settings.page_origins())
-    app = make_server(make_policy=calls.web_policy(project)).streamable_http_app(
-        streamable_http_path="/mcp", json_response=True, stateless_http=True, custom_starlette_routes=[Route("/", page, methods=["GET"])],
-        transport_security=security, host=settings.host)
+    app = http_app(make_server(make_policy=calls.web_policy(project)), settings, settings.web_hosts(), settings.web_origins(),
+                   streamable_http_path="/mcp", json_response=True, stateless_http=True, custom_starlette_routes=[Route("/", page, methods=["GET"])])
     family = socket.AF_INET6 if ":" in settings.host else socket.AF_INET
     try:
         bound = socket.create_server((settings.host, settings.port), family=family)
     except OSError as taken:
         parser().error("--web cannot listen on port %d: %s" % (settings.port, taken.strerror))
-    url = settings.page_url(token)
+    url = settings.web_url(token)
     print("spark in a browser: %s (the token in it is this start's; Ctrl-C stops the server)" % url, file=sys.stderr)
     sys.stderr.flush()
     webbrowser.open(url)

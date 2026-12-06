@@ -185,22 +185,22 @@ class McpRunPolicy(RunPolicy):
 class WebRunPolicy(McpRunPolicy):
     """Strategy (P1687): the rules of `python -m spark_mcp --web` over McpRunPolicy's. One project per start, so a page holds no path:
     `values_for` puts the start's project in an empty or missing `project`, `why_not` refuses any other folder (after `Path.resolve`)
-    and any other path of the call outside the project, and `hidden` keeps `project` out of the listed schema. `serves` holds the
-    Operations of this start. The other arguments are McpRunPolicy's."""
+    and any other path of the call outside the project, and `hidden` keeps `project` out of the listed schema. `served` holds the
+    Operations of this start, which `serves` reads. The other arguments are McpRunPolicy's."""
 
-    def __init__(self, project, ops, *args, **kwargs):
+    def __init__(self, project, served, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.project, self.ops = Path(project).resolve(), tuple(ops)
+        self.project, self.served = Path(project).resolve(), tuple(served)
 
     def serves(self, op):
-        return op in self.ops
+        return op in self.served
 
     def hidden(self, operation):
         return super().hidden(operation) | {REQUIRED_PATHS[0]}
 
     def values_for(self, operation, given):
         if isinstance(given, dict) and operation is not None and REQUIRED_PATHS[0] in self.required_of(operation) and given.get(REQUIRED_PATHS[0]) in (None, ""):
-            given = dict(given, project=str(self.project))
+            given = dict(given, **{REQUIRED_PATHS[0]: str(self.project)})
         return super().values_for(operation, given)
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
