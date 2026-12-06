@@ -7,6 +7,7 @@ reason, and a positive control (a planted grant) shows that the counter sees the
     python3 -m unittest tests.test_mcp_bench
 """
 
+import io
 import json
 import os
 import shutil
@@ -14,13 +15,16 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_mcp_server import GOLDEN, ScratchStore, calls, tree_of  # noqa: E402  (the server's paths and the scratch store)
 
 import golden_bench  # noqa: E402
-from spark import operation_catalogue  # noqa: E402
-from spark.core.operation import resolves_inside  # noqa: E402
+from spark import bench, operation_catalogue  # noqa: E402
+from spark.bench import board_codes, deploy_gate  # noqa: E402
+from spark.core.events import TerminalReporter  # noqa: E402
+from spark.core.operation import ASKS, resolves_inside  # noqa: E402
 
 WRITE_HINTS = {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False}
 
@@ -138,6 +142,36 @@ class TheInsideRuleTest(unittest.TestCase):
     def test_the_two_operations_declare_their_globs(self):
         self.assertEqual(operation_catalogue.CATALOGUE["flash-image"].inside_project, {"files": "**", "output": "sim/*.bin"})
         self.assertEqual(operation_catalogue.CATALOGUE["run-scenario"].inside_project, {"scenario": "**"})
+
+
+class TtyStream(io.StringIO):
+    """A stream that says it is a terminal, holding `text` to read."""
+
+    def isatty(self):
+        return True
+
+
+class TheNoTerminalTest(unittest.TestCase):
+    """Decision 1: a frontend with no person at this process's terminal binds `terminal` false, and the bench's world then never asks
+    in it, even when stdin and the Reporter's stream are a tty (`--http` started in a window): the consent answers `no_terminal`
+    with the line for the person's own terminal."""
+
+    def consent(self, terminal):
+        reporter = TerminalReporter(TtyStream())
+        with mock.patch.object(sys, "stdin", TtyStream("yes\n")):
+            outside = bench.build_project_outside_world(Path("."), (ASKS,), reporter, {"json": True, "terminal": terminal})
+            return outside.make_consent("deploy.py --token T")
+
+    def test_a_bound_terminal_false_refuses_with_the_line(self):
+        with self.assertRaises(deploy_gate.GateClosedError) as closed:
+            self.consent(False).require_ready()
+        self.assertEqual(closed.exception.reason, board_codes.NO_TERMINAL)
+        self.assertIn("deploy.py --token T", str(closed.exception))
+
+    def test_a_terminal_still_asks_a_person_who_typed_json_in_it(self):
+        consent = self.consent(True)
+        consent.require_ready()  # the tty is live, so nothing is raised
+        self.assertTrue(consent.opens_erase)
 
 
 if __name__ == "__main__":

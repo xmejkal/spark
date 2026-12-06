@@ -34,6 +34,9 @@ Argument = namedtuple("Argument", "flags dest kind help default group required c
 READS, RUNS, BOARD, DELETES, WRITES, ASKS, FETCHES = "reads", "runs", "board", "deletes", "writes", "asks", "fetches"
 #: The flag that asks for the envelope. `run_cli` reads it, and the Operation never sees it.
 JSON_FLAG, JSON_DEST = "--json", "json"
+#: The value a frontend binds beside JSON_DEST (P1661): whether a person sits at this process's terminal. The CLI binds it true
+#: (`deploy.py --json` typed in a terminal still asks there), `CatalogueRunner` false, so an area's world never asks in a server's window.
+TERMINAL_DEST = "terminal"
 #: The arguments every Operation on a project takes, by `dest`, with the words of the first Operation, look.py. An
 #: Operation that says one differently `_replace`s its `help`.
 COMMON_ARGUMENTS = {

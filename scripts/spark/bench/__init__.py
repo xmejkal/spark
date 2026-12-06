@@ -5,6 +5,8 @@ the bench's show (P919), and `register-project` and `record-deploy`, which let a
 deploys (P920), and `disallow-direct-flashing`, grant.py's third mode (P1029). `OPERATIONS` maps each printed `op` to its class, for the frontends.
 """
 
+import io
+
 from spark.bench import deploy_gate
 from spark.records.tool_finder import build_tool_outside_world
 from spark.bench.deploy_image import DeployImage
@@ -17,7 +19,7 @@ from spark.bench.record_deploy import RecordDeploy
 from spark.bench.register_project import RegisterProject
 from spark.bench.run_live_code import RunLiveCode
 from spark.bench.show_bench import ShowBench
-from spark.core.operation import JSON_DEST
+from spark.core.operation import JSON_DEST, TERMINAL_DEST
 from spark.core.replies import Terminal, reply_strategy_for
 
 # --- MVP ---
@@ -29,14 +31,18 @@ def build_project_outside_world(project, effects, reporter, values=None):
     """Core's OutsideWorld for an Operation on `project`, `tool_finder.build_tool_outside_world`'s (P1078): `find_tool` is
     `ToolFinder(project).find`, which finds a role or a tool as the project's tools list says (P725); `report` is the given
     Reporter's (P507); `clock` the computer's;
-    `make_consent` asks in the terminal, on the Reporter's stream (P655), the question masked as the Reporter masks (P677).
+    `make_consent` asks in the terminal, on the Reporter's stream (P655), the question masked as the Reporter masks (P677); with
+    `terminal` false in `values` (a frontend whose person is not at this process's terminal, P1661) it never asks and gives the line.
     `replies` answers the look's Question (P865), for an Operation that takes `--replies`: from that file in `values`, the
     parsed arguments `run_cli` hands every builder, then live in the terminal, with no terminal under `--json`, as research's
     builder does. A replies file that cannot be read is `RepliesStore.load`'s SparkError: `run_operation` answers it as one Finding."""
     values = values or {}
-    replies = reply_strategy_for(values["replies"], None if values.get(JSON_DEST) else Terminal(stdout=reporter.stream, mask=reporter.mask)) \
+    here = values.get(TERMINAL_DEST, True)
+    replies = reply_strategy_for(values["replies"], None if values.get(JSON_DEST) or not here else Terminal(stdout=reporter.stream, mask=reporter.mask)) \
         if "replies" in values else None
+    stdin = None if here else io.StringIO()  # P1661: an input that is no tty, so the yes is not live and answers `no_terminal` with the line
     return build_tool_outside_world(project, effects, reporter, values,
-                                    make_consent=lambda line: deploy_gate.TerminalConsentStrategy(line, stdout=reporter.stream, mask=reporter.mask),
+                                    make_consent=lambda line: deploy_gate.TerminalConsentStrategy(line, stdin=stdin, stdout=reporter.stream,
+                                                                                                  mask=reporter.mask),
                                     replies=replies)
 # --- end MVP ---
