@@ -291,6 +291,15 @@ class TheLocalServerPolicyTest(unittest.TestCase):
                 self.assertEqual(item["fix"], SERVES_READS_AND_WRITES)
                 self.assertIn("runs", item["sentence"])
 
+    def test_a_str_that_a_path_token_marks_is_a_path_too_and_is_refused_as_a_path_kind_is_P1534(self):
+        class ReadsAFile(Toy):
+            arguments = Toy.arguments + (Argument(("--file",), "file", str, "a file of the project", path_token=0),)
+
+        item = TheRefusalsTest.refused(self, self.local({"toy": ReadsAFile}).run("toy", {"file": "notes.txt"}), NOT_SERVED, "toy")
+        self.assertEqual(item["fix"], NO_PATH)
+        self.assertIn("file", item["sentence"])
+        self.assertEqual(self.local({"toy": ReadsAFile}).describe()["operations"][0]["arguments"].keys() & {"project", "file"}, set())
+
     def test_a_project_in_the_request_is_not_served_with_the_path_fix(self):
         for project in ("elsewhere", "server-p"):
             with self.subTest(project=project):
@@ -400,6 +409,29 @@ class ThePolicyPrivacyTest(unittest.TestCase):
                 self.assertEqual((envelope["status"], len(envelope["unchecked"]), Leaky.ran), (outcomes.COULD_NOT_RUN, 1, []))
                 self.assertIn("x ***", envelope["unchecked"][0]["sentence"])
                 self.assertEqual([part for part in ("/opt/someone", TOKEN) if part in said], [])
+
+    def test_the_mask_is_made_for_the_project_the_operation_writes_to_P1534(self):
+        class Keeps(Operation):
+            name = "keeps"
+            arguments = (Argument(("--keep",), "keep", Path, "the folder"), COMMON_ARGUMENTS["json"])
+            effects = (READS,)
+
+            def written_project(self, values):
+                return Path(values["keep"])
+
+            def run(self, keep, *, outside):
+                return OperationResult({})
+
+        class KeepsNothing(Keeps):
+            def written_project(self, values):
+                return None
+
+        for operation, seen in ((Keeps, [Path("/the/kept")]), (KeepsNothing, [None])):
+            with self.subTest(operation=operation.__name__):
+                masked = []
+                policy = RunPolicy(privacy_for=lambda project: masked.append(project))
+                runner({"keeps": operation}, the_toy_s_builder([]), policy).run("keeps", {"keep": "/the/kept"})
+                self.assertEqual(masked, seen)
 
     def test_a_policy_with_no_privacy_for_answers_as_today(self):
         asked, reporter = [], FakeReporter()

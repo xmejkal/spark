@@ -26,7 +26,7 @@ class MarkStep(PartOperation):
     data_keys = ('step', 'written')
     arguments = (Argument(("--step",), "project_and_step", str,
                           "a spine step of a project starts now, in this Claude Code session — the cost line counts its transcript from here",
-                          nargs=2, metavar=("PROJECT", "STEP")),
+                          nargs=2, metavar=("PROJECT", "STEP"), path_token=0),
                  ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
 

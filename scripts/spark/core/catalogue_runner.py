@@ -7,7 +7,6 @@ catalogue or the store: the frontend hands its slice, `operation_catalogue.outsi
 """
 
 from collections import namedtuple
-from pathlib import Path
 from typing import Optional
 
 from spark.core import codes, outcomes
@@ -62,21 +61,20 @@ class RunPolicy:
 
 
 class LocalServerRunPolicy(RunPolicy):
-    """Strategy: the local server's rules (P1402, seam 5, rules 2 and 3). The project is fixed at the start. A Path
-    value from the request is refused. A run beyond reads and writes is refused. Reads alone run free, and a write runs
-    with `yes` true. The registry is the real guard: a str argument that names a file (keep's `file`, requirements'
-    `project`) passes this rule, so the local server's slice holds no Operation that takes one. `privacy_for` is the
-    base's, and optional: a frontend hands one (P1430)."""
+    """Strategy: the local server's rules (P1402, seam 5, rules 2 and 3). The project is fixed at the start. A path
+    from the request (`Operation.path_arguments`, P1534) is refused. A run beyond reads and writes is refused. Reads
+    alone run free, and a write runs with `yes` true. A `str` that names a path and has no `path_token` passes this rule, and
+    the catalogue test walks the help for one. `privacy_for` is the base's, and optional: a frontend hands one (P1430)."""
 
     def __init__(self, project, make_consent=None, privacy_for=None):
         super().__init__({"project": project}, make_consent, privacy_for)
 
     def hidden(self, operation):
-        """The preset keys and every Path, which `why_not` refuses (P1430)."""
-        return super().hidden(operation) | {argument.dest for argument in operation.arguments if argument.kind is Path}
+        """The preset keys and every path, which `why_not` refuses (P1430)."""
+        return super().hidden(operation) | {dest for dest, _ in operation.path_arguments()}
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
-        paths = sorted(argument.dest for argument in operation.arguments if argument.kind is Path and argument.dest in given)
+        paths = sorted({dest for dest, _, _ in operation.paths_of(given)})
         if paths:
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_PATH, PATH_GIVEN_MESSAGE % (operation.name, ", ".join(paths)))
         if not set(effects) <= {READS, WRITES}:
@@ -107,13 +105,13 @@ class CatalogueRunner:
 
     def run(self, op, values, yes=False):
         """The EnvelopeResult of `op` with `values`: a refusal of `_checked`, or the run of `_run`. When the policy hands a
-        `privacy_for`, its Privacy of the run's project (the preset's for a refusal with no checked values) masks a refusal
+        `privacy_for`, its Privacy of the run's project (the folder the Operation writes to, else its `project`, P1534; the preset's for a refusal with no checked values) masks a refusal
         and the op's name too, since they can quote the request (P1430 review). A `privacy_for` that raises fails closed,
         as the core run's: the crash's result, and nothing runs."""
         operation, checked, refusal = self._checked(op, {} if values is None else values, yes)
         name = operation.name if operation else printable(str(op))
-        project = self.policy.preset.get("project") if checked is None else checked.get("project")
         try:
+            project = self.policy.preset.get("project") if checked is None else operation.written_project(checked) or checked.get("project")
             privacy = None if self.policy.privacy_for is None else self.policy.privacy_for(project)
         except Exception as crashed:  # noqa: BLE001  fail closed: nothing runs, and no refusal quotes what nothing masks
             result = _crash_result(operation or Operation(), crashed)

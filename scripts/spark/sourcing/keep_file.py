@@ -47,7 +47,7 @@ class KeepFile(PartOperation):
     name = "keep"
     data_keys = ('document', 'location_removed', 'written', 'record', 'key')
     arguments = (Argument(("--keep",), "file", str, "put a file you already have into your store; answers its documents entry, "
-                          "and with --part lists it in that record", metavar="FILE"),
+                          "and with --part lists it in that record", metavar="FILE", path_token=0),
                  Argument(("--url",), "url", str, URL_HELP),
                  Argument(("--part",), "part_id", str, PART_HELP, metavar="PART"),
                  ANSWER_ARGUMENTS["project"], ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])

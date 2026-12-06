@@ -33,12 +33,13 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by its stem, as tools/mutate.py imports it
 
 import calls  # noqa: E402
+from spark import operation_catalogue  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
-from spark.core.operation import DELETES, FETCHES, READS, WRITES  # noqa: E402
+from spark.core.operation import DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
 from spark_mcp import policy  # noqa: E402
 from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
@@ -110,6 +111,11 @@ class HttpTransportSettingsTest(unittest.TestCase):
         self.assertEqual(settings.connector_url("x.example"), "https://x.example/abc/mcp")
 
 
+def served_names():
+    """The names of the tools, in ALLOW's order, each previewed Operation's preview tool after its own (P1534)."""
+    return [name for op in calls.ALLOW for name in ([op, calls.tool_name(op, True)] if op in calls.PREVIEWED else [op])]
+
+
 def tree_of(folder):
     """Each file of `folder` with its bytes, by relative path: equal before and after a call that writes nothing."""
     return {str(found.relative_to(folder)): found.read_bytes() for found in sorted(folder.rglob("*")) if found.is_file()}
@@ -118,7 +124,7 @@ def tree_of(folder):
 class SparkSideTest(ScratchStore):
     def test_the_list_is_exactly_the_allow_list_with_the_catalogue_s_own_words(self):
         tools = calls.listed()
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit"])
+        self.assertEqual([tool["name"] for tool in tools], served_names())
         self.assertEqual(tools[0]["description"], summary_of(ShowLayout) + " " + calls.APP_SAYS["show-layout"])
         self.assertTrue(tools[0]["description"].endswith("and plays its steps."))
         self.assertEqual(tools[0]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
@@ -290,7 +296,7 @@ class SparkSideTest(ScratchStore):
 
     def test_an_undo_from_the_app_asks_for_the_picture_hides_seen_and_a_stale_seen_writes_nothing(self):
         """P1629: undo is in APP_FOR, so the policy sets svg (the fingerprint must match the shown board's) and seen is hidden from the schema."""
-        self.assertTrue(calls.policy().values_for("undo-layout-edit", {"project": "/p"})["svg"])
+        self.assertTrue(calls.policy().values_for(operation_catalogue.CATALOGUE["undo-layout-edit"], {"project": "/p"})["svg"])
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
         calls.result_of("edit-layout", {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
@@ -374,8 +380,8 @@ class SparkSideTest(ScratchStore):
         self.assertNotIn(calls.APP_SAYS["show-layout"], tools["edit-layout"]["description"])
 
     def test_the_picture_is_set_by_the_operation_s_name_on_the_preview_runner_only(self):
-        self.assertEqual(calls.policy(True).values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})
-        self.assertEqual(calls.policy().values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})  # P1504: the write is drawn too
+        self.assertEqual(calls.policy(True).values_for(operation_catalogue.CATALOGUE["edit-layout"], {"project": "/p"}), {"project": "/p", "svg": True})
+        self.assertEqual(calls.policy().values_for(operation_catalogue.CATALOGUE["edit-layout"], {"project": "/p"}), {"project": "/p", "svg": True})  # P1504: the write is drawn too
 
     def test_svg_is_hidden_by_the_operation_s_name_on_both_runners(self):
         for preview in (False, True):
@@ -536,8 +542,7 @@ class SparkSideTest(ScratchStore):
         self.assertFalse(is_error)
         self.assertTrue(structured["data"]["tell"].startswith("I kept"))
         self.assertEqual([step["op"] for step in structured["next"]], ["show-layout", "build-board"])
-        self.assertIn(structured["next"][0]["op"], calls.ALLOW)  # P1508: the first next is served here, the build is not
-        self.assertNotIn("build-board", calls.ALLOW)
+        self.assertTrue(all(step["op"] in calls.ALLOW for step in structured["next"]))  # P1508, P1534: every next is served here, the build too
         record = json.loads((Path(given["project"]) / ".spark" / "layout-edits.json").read_text(encoding="utf-8"))
         self.assertEqual(record["surfaces"]["breadboard"]["parts"][0], {"part": "LedRed5mm", "pin": "A", "hole": "19b.f", "turn": 0})
         _, shown, _ = calls.result_of("show-layout", {"project": given["project"]})
@@ -627,8 +632,8 @@ class SparkSideTest(ScratchStore):
     def test_a_project_that_starts_with_a_tilde_runs_with_the_expanded_path(self):
         self._with_home(GOLDEN.parent)
         policy = calls.policy()
-        self.assertEqual(policy.values_for("edit-layout", {"project": "~/button-light-xiao"})["project"], str(GOLDEN))
-        self.assertEqual(policy.values_for("show-layout", {"project": 7})["project"], 7)
+        self.assertEqual(policy.values_for(operation_catalogue.CATALOGUE["edit-layout"], {"project": "~/button-light-xiao"})["project"], str(GOLDEN))
+        self.assertEqual(policy.values_for(operation_catalogue.CATALOGUE["show-layout"], {"project": 7})["project"], 7)
         texts, structured, is_error = calls.result_of("show-layout", {"project": "~/button-light-xiao"})
         self.assertFalse(is_error)
         self.assertEqual(structured["status"], "ok")
@@ -675,10 +680,20 @@ class SparkSideTest(ScratchStore):
 
     def test_the_policy_sets_svg_for_the_app_s_operations_only(self):
         policy = calls.policy()
-        self.assertEqual(policy.values_for("show-layout", {"project": "/p"}), {"project": "/p", "svg": True})
-        self.assertEqual(policy.values_for("edit-layout", {"project": "/p"}), {"project": "/p", "svg": True})  # P1504
-        self.assertEqual(policy.values_for("make-picture", {"project": "/p", "svg": True}), {"project": "/p"})
-        self.assertEqual(policy.values_for("show-layout", None), None)
+        self.assertEqual(policy.values_for(operation_catalogue.CATALOGUE["show-layout"], {"project": "/p"}), {"project": "/p", "svg": True})
+        self.assertEqual(policy.values_for(operation_catalogue.CATALOGUE["edit-layout"], {"project": "/p"}), {"project": "/p", "svg": True})  # P1504
+        self.assertEqual(policy.values_for(operation_catalogue.CATALOGUE["make-picture"], {"project": "/p", "svg": True}), {"project": "/p"})
+        self.assertEqual(policy.values_for(operation_catalogue.CATALOGUE["show-layout"], None), None)
+        self.assertEqual(policy.values_for(None, {"project": "~/p", "svg": True}), {"project": "~/p", "svg": True})  # no tool: the runner refuses it
+
+    def test_a_next_step_carries_no_store_path_for_this_server_s_own_store_serves_it_P1534(self):
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "p"
+            shutil.copytree(GOLDEN, copy)
+            texts, structured, _ = calls.result_of("show-flow", {"project": str(copy)})
+        self.assertTrue(structured["next"])
+        self.assertEqual([step.get("env") for step in structured["next"]], [None] * len(structured["next"]))
+        self.assertNotIn(self.store.name, texts[0] + json.dumps(structured))
 
     def test_a_project_that_is_not_built_is_an_error_whose_finding_the_app_can_show(self):
         texts, structured, is_error = calls.result_of("show-layout", {"project": self.store.name})
@@ -688,7 +703,7 @@ class SparkSideTest(ScratchStore):
         self.assertNotIn(self.store.name, texts[0])
 
     def test_an_operation_off_the_list_is_could_not_run_and_an_error(self):
-        for name in ("build-board", "deploy", 7):
+        for name in ("look", "deploy", 7):  # P1534: build-board is served now
             with self.subTest(name=name):
                 _, structured, is_error = calls.result_of(name, {"project": str(GOLDEN)})
                 self.assertTrue(is_error)
@@ -713,6 +728,234 @@ class SparkSideTest(ScratchStore):
                               capture_output=True, text=True, timeout=120, env=dict(os.environ))
         self.assertEqual((said.returncode, said.stdout), (0, ""), said.stderr[-500:])
 
+
+class EveryPathAbsoluteTest(ScratchStore):
+    """P1534: the policy asks an absolute path of each path that an Operation takes (`Operation.path_arguments`), not of `project` alone,
+    and expands `~` on each. The Operations here are the catalogue's, so the rule holds before each one is served."""
+
+    OPS = operation_catalogue.CATALOGUE
+
+    def refusal(self, op, given):
+        """The Finding of the policy's `why_not` for `op` with `given`, or None."""
+        return calls.policy().why_not(self.OPS[op](), given, self.OPS[op].effects, False)
+
+    def test_a_relative_path_of_any_argument_is_refused_naming_the_argument(self):
+        for op, given, dest in (("build-board", {"requirements": "/p/requirements.json", "keep": "p"}, "keep"),
+                                ("build-board", {"requirements": "requirements.json", "keep": "/p"}, "requirements"),
+                                ("requirements", {"project": "/p", "replies": "r.json"}, "replies"),
+                                ("pick", {"project_and_picks": ["p", "led=x"]}, "project_and_picks"),
+                                ("needs-set", {"project_and_items": ["p", []]}, "project_and_items")):
+            with self.subTest(op=op, dest=dest):
+                finding = self.refusal(op, given)
+                self.assertEqual(finding.code, "bad_argument")
+                self.assertIn("`%s`" % dest, finding.sentence)
+
+    def test_a_relative_project_keeps_its_own_sentence_and_the_fix_naming_the_checkout_s_folder(self):
+        finding = self.refusal("requirements", {"project": "tests/data/breadboard/button-light-xiao"})
+        self.assertEqual(finding.sentence, NO_PROJECT_SENTENCE % "requirements")
+        self.assertIn("`project`", finding.fix)
+
+    def test_the_arguments_that_hold_the_project_are_required_and_the_others_are_not(self):
+        self.assertEqual(self.refusal("requirements", {}).sentence, NO_PROJECT_SENTENCE % "requirements")
+        for op, given, held in (("pick", {}, "project_and_picks"), ("needs-set", {}, "project_and_items"),
+                                ("build-board", {}, "requirements"), ("build-board", {"requirements": "/p/requirements.json"}, "keep")):
+            with self.subTest(op=op, held=held):
+                self.assertIn("`%s`" % held, self.refusal(op, given).sentence)
+        self.assertIsNone(self.refusal("requirements", {"project": "/p"}))
+        self.assertIsNone(self.refusal("requirements", {"project": "/p", "replies": "/r.json"}))
+
+    def test_a_flash_image_is_relative_to_the_sim_dir_and_passes(self):
+        given = {"requirements": "/p/requirements.json", "keep": "/p", "firmware": "firmware/main.bin"}
+        self.assertIsNone(self.refusal("build-board", given))
+
+    def test_a_tilde_is_expanded_on_each_path_and_only_there(self):
+        home = os.path.expanduser("~")
+        values = calls.policy().values_for
+        self.assertEqual(values(operation_catalogue.CATALOGUE["build-board"], {"requirements": "~/p/requirements.json", "keep": "~/p", "firmware": "~x"}),
+                         {"requirements": home + "/p/requirements.json", "keep": home + "/p", "firmware": "~x"})
+        self.assertEqual(values(operation_catalogue.CATALOGUE["requirements"], {"project": "~/p", "replies": "~/r.json"}), {"project": home + "/p", "replies": home + "/r.json"})
+
+    def test_a_tilde_in_pick_s_item_0_is_expanded_and_the_other_items_stay(self):
+        home = os.path.expanduser("~")
+        self.assertEqual(calls.policy().values_for(operation_catalogue.CATALOGUE["pick"], {"project_and_picks": ["~/p", "led=~x"]}), {"project_and_picks": [home + "/p", "led=~x"]})
+        self.assertEqual(calls.policy().values_for(operation_catalogue.CATALOGUE["needs-set"], {"project_and_items": ["~/p", [{"id": "~"}]]}),
+                         {"project_and_items": [home + "/p", [{"id": "~"}]]})
+
+    def test_each_listed_operation_s_required_are_its_own_path_arguments(self):
+        for op, required in (("pick", ["project_and_picks"]), ("needs-set", ["project_and_items"]), ("requirements", ["project"]),
+                             ("build-board", ["requirements", "keep"]), ("show-layout", ["project"])):
+            with self.subTest(op=op):
+                self.assertEqual(policy.McpRunPolicy.required_of(self.OPS[op]), required)
+
+class TheToolsMatchTheCatalogueTest(ScratchStore):
+    """P1534: each tool is its Operation's catalogue row, with the hints and the visibility of its effects, so a name that joins ALLOW
+    needs no per-tool code, and no Operation that asks the person (`asks`, P1494) or goes to the board joins unseen."""
+
+    def test_the_names_are_allow_and_the_previews_and_each_tool_is_its_operation_s_row(self):
+        tools = calls.listed()
+        self.assertEqual([tool["name"] for tool in tools], served_names())
+        self.assertEqual(sorted(tool["name"] for tool in tools if tool["name"] in calls.PREVIEW_TOOLS), sorted(calls.PREVIEW_TOOLS))
+        for tool in tools:
+            with self.subTest(tool=tool["name"]):
+                preview = tool["name"] in calls.PREVIEW_TOOLS
+                operation = operation_catalogue.CATALOGUE[tool["name"].removesuffix(calls.PREVIEW_SUFFIX) if preview else tool["name"]]
+                effects = operation().effects_of(calls.PREVIEW_PRESET) if preview else operation.effects
+                self.assertEqual(tool["annotations"], hints_of(effects))
+                self.assertTrue(tool["description"].startswith(summary_of(operation)))
+                hidden = calls.policy(preview).hidden(operation)
+                self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(argument.dest for argument in operation.arguments
+                                                                                     if argument.dest != "json" and argument.dest not in hidden))
+                visibility = ["model", "app"] if tool["name"] in calls.APP_WRITES else visibility_of(effects)
+                self.assertEqual(tool.get("_meta", {}).get("ui", {}).get("visibility"), visibility)
+
+    def test_no_operation_of_the_allow_list_goes_beyond_reads_writes_and_runs(self):
+        for op in calls.ALLOW:
+            self.assertLessEqual(set(operation_catalogue.CATALOGUE[op].effects), {READS, WRITES, RUNS}, op)
+
+    def test_the_five_reads_are_listed_read_only_with_the_project_required_and_no_app(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        for op in ("show-flow", "needs", "match", "offer", "tally"):
+            with self.subTest(op=op):
+                self.assertEqual(tools[op]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
+                self.assertEqual(tools[op]["inputSchema"]["required"], ["project"])
+                self.assertNotIn("_meta", tools[op])
+                self.assertNotIn("default", tools[op]["inputSchema"]["properties"]["project"])
+
+    def test_show_flow_over_mcp_on_a_copy_of_a_project_answers_what_the_cli_does(self):
+        with tempfile.TemporaryDirectory() as folder:
+            copy = Path(folder) / "p"
+            shutil.copytree(GOLDEN, copy)
+            before = tree_of(copy)
+            texts, structured, is_error = calls.result_of("show-flow", {"project": str(copy)})
+            self.assertFalse(is_error)
+            self.assertEqual((structured["status"], structured["op"]), ("ok", "show-flow"))
+            self.assertEqual(len(texts), 1)
+            self.assertEqual(tree_of(copy), before)
+            relative = calls.result_of("show-flow", {"project": "p"})
+            self.assertTrue(relative[2])
+
+
+class TheThreeWritesTest(ScratchStore):
+    """P1534: requirements, pick and needs-set write a project's own files. Claude Desktop asks before each (not read-only), and the App
+    never runs one (`["model"]`, not in APP_WRITES)."""
+
+    NEED = {"id": "soil", "does": "sense", "what": "soil-moisture"}
+
+    def setUp(self):
+        super().setUp()
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.project = Path(self.folder.name) / "p"
+        self.project.mkdir()
+
+    def test_each_is_listed_as_a_write_for_the_model_only_and_none_is_an_app_write(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        for op in ("requirements", "pick", "needs-set"):
+            with self.subTest(op=op):
+                self.assertEqual(tools[op]["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
+                self.assertEqual(tools[op]["_meta"], {"ui": {"visibility": ["model"]}})
+                self.assertNotIn(op, calls.APP_WRITES)
+                self.assertNotIn(op + calls.PREVIEW_SUFFIX, [tool["name"] for tool in tools.values()])
+
+    def test_needs_set_takes_its_items_as_an_object_and_a_dry_run_writes_nothing_where_a_run_writes_the_needs(self):
+        given = {"project_and_items": [str(self.project), [self.NEED]], "dry_run": True}
+        _, structured, is_error = calls.result_of("needs-set", given)
+        self.assertEqual((is_error, structured["status"], structured["data"]["written"]), (False, "ok", False))
+        self.assertEqual(tree_of(self.project), {})
+        _, structured, _ = calls.result_of("needs-set", dict(given, dry_run=False))
+        self.assertEqual((structured["status"], structured["data"]["written"]), ("ok", True))
+        self.assertIn(".spark/needs.json", tree_of(self.project))
+
+    def test_a_relative_project_is_refused_before_any_run_and_nothing_is_written(self):
+        here = os.getcwd()
+        os.chdir(str(self.project.parent))  # a folder of that name is here, so a write that ran would leave a file in it
+        self.addCleanup(os.chdir, here)
+        for op, given in (("needs-set", {"project_and_items": ["p", [self.NEED]]}), ("pick", {"project_and_picks": ["p", "soil=x"]}),
+                          ("requirements", {"project": "p"})):
+            with self.subTest(op=op):
+                _, structured, is_error = calls.result_of(op, given)
+                self.assertTrue(is_error)
+                self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+                self.assertEqual(tree_of(self.project), {})
+
+    def test_a_tilde_in_pick_s_item_0_runs_on_the_expanded_project(self):
+        home = os.environ.get("HOME")
+        os.environ["HOME"] = str(self.project.parent)
+        self.addCleanup(lambda: os.environ.pop("HOME", None) if home is None else os.environ.update(HOME=home))
+        calls.result_of("needs-set", {"project_and_items": ["~/p", [self.NEED]]})
+        self.assertIn(".spark/needs.json", tree_of(self.project))
+        _, structured, is_error = calls.result_of("pick", {"project_and_picks": ["~/p", "soil=nothing-of-that-name"], "dry_run": True})
+        self.assertFalse(is_error)  # a `~/p` left as it is would be refused as no absolute path
+        self.assertEqual(structured["unchecked"], [])
+        self.assertEqual(set(tree_of(self.project)) - {".spark/needs.json"}, set())  # a dry run writes nothing more
+
+    def test_a_dry_run_of_requirements_writes_nothing(self):
+        calls.result_of("needs-set", {"project_and_items": [str(self.project), [self.NEED]]})
+        before = tree_of(self.project)
+        _, structured, _ = calls.result_of("requirements", {"project": str(self.project), "dry_run": True})
+        self.assertNotEqual(structured["status"], "could-not-run")
+        self.assertEqual(tree_of(self.project), before)
+
+
+class TheBuildOverMcpTest(ScratchStore):
+    """P1534: build-board writes a project's board and its sheet. A call gives `requirements` and `keep` in the flow's own form
+    (`offer_steps`: `keep` the project, `requirements` its requirements.json), and `sim_dir` is never given."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, self.project)  # the golden folder is never written
+        self.requirements = str(self.project / "requirements.json")
+
+    def build(self, **more):
+        return calls.result_of("build-board", dict({"requirements": self.requirements, "keep": str(self.project)}, **more))
+
+    def test_it_is_listed_as_a_write_for_the_model_with_requirements_and_keep_required_and_no_sim_dir(self):
+        tool = {tool["name"]: tool for tool in calls.listed()}["build-board"]
+        self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
+        self.assertEqual(tool["_meta"], {"ui": {"visibility": ["model"]}})
+        self.assertEqual(tool["inputSchema"]["required"], ["requirements", "keep"])
+        self.assertEqual(sorted(tool["inputSchema"]["properties"]), ["firmware", "keep", "requirements"])
+        self.assertNotIn("default", tool["inputSchema"]["properties"]["keep"])
+        said = tool["inputSchema"]["properties"]["requirements"]["description"]
+        self.assertNotIn("omit", said)
+        self.assertIn("requirements.json of the folder `keep` names", said)
+
+    def test_a_call_with_no_requirements_is_refused_and_builds_no_reference_design_into_the_project(self):
+        before = tree_of(self.project)
+        _, structured, is_error = calls.result_of("build-board", {"keep": str(self.project)})
+        self.assertTrue(is_error)
+        self.assertIn("`requirements`", structured["unchecked"][0]["sentence"])
+        self.assertEqual(tree_of(self.project), before)
+
+    def test_a_requirements_file_that_is_not_the_keep_folder_s_and_a_sim_dir_are_refused_and_nothing_is_written(self):
+        before = tree_of(self.project)
+        other = Path(self.store.name) / "q.json"
+        for given in ({"requirements": str(other)}, {"requirements": str(self.project / "boards" / "x.json")}, {"sim_dir": str(self.project / "elsewhere")}):
+            with self.subTest(given=given):
+                _, structured, is_error = self.build(**given)
+                self.assertTrue(is_error)
+                self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+                self.assertIn("`requirements`" if "requirements" in given else "`sim_dir`", structured["unchecked"][0]["sentence"])
+        self.assertEqual(tree_of(self.project), before)
+
+    def test_the_flow_s_form_with_a_tilde_runs(self):
+        home = os.environ.get("HOME")
+        os.environ["HOME"] = self.store.name
+        self.addCleanup(lambda: os.environ.pop("HOME", None) if home is None else os.environ.update(HOME=home))
+        _, structured, is_error = calls.result_of("build-board", {"requirements": "~/p/requirements.json", "keep": "~/p"})
+        self.assertEqual((is_error, structured["status"]), (False, "ok"))
+
+    def test_a_kept_move_changes_the_sheet_the_next_build_writes_P1534(self):
+        """End to end, with the real engine: it fails where the engine is missing, and accepts no could-not-run as a pass."""
+        moved = Path(self.store.name) / "moved"
+        shutil.copytree(GOLDEN, moved)
+        edit = calls.result_of("edit-layout", {"project": str(moved), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})[1]
+        self.assertEqual((edit["status"], edit["data"]["written"]), ("ok", True))
+        for project in (self.project, moved):
+            _, built, is_error = calls.result_of("build-board", {"requirements": str(project / "requirements.json"), "keep": str(project)})
+            self.assertEqual((is_error, built["status"]), (False, "ok"), built.get("unchecked"))
+        self.assertNotEqual((self.project / "breadboard.md").read_text(encoding="utf-8"), (moved / "breadboard.md").read_text(encoding="utf-8"))
 
 class HttpClient:
     """A Streamable HTTP client of one MCP server, standard library only. An answer is JSON or an SSE stream, whose `data:` lines
@@ -1029,7 +1272,7 @@ class RoundTripTest(ScratchStore):
 
     def test_tools_list_holds_the_served_tools_in_order_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit"])
+        self.assertEqual([tool["name"] for tool in tools], served_names())
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
         self.assertEqual(tools[1]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board

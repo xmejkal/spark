@@ -109,11 +109,11 @@ class CheckDesign(Operation):
     arguments = (Argument(("--project",), "project", str,
                           "the folder the requirements file and the kept build (--keep) are in; every input is "
                           "discovered by convention and each resolved path is printed. The rules, parts and boards "
-                          "come from the project the build reads: the nearest one up from the folder"),
+                          "come from the project the build reads: the nearest one up from the folder", path_token=0),
                  Argument(("--boards",), "boards", str, "board definitions to verify against their vendor headers. Without it: the board that each requirements.json of the folder names, else the project's board. When none names a board with a definition: every board of the project, the shelf and spark's library", [], nargs="*"),
-                 Argument(("--circuit",), "circuit", str, "the built netlist"),
-                 Argument(("--rules",), "rules", str, "the project's rules file"),
-                 Argument(("--package",), "package", str, "the exported fab package"),
+                 Argument(("--circuit",), "circuit", str, "the built netlist", path_token=0),
+                 Argument(("--rules",), "rules", str, "the project's rules file", path_token=0),
+                 Argument(("--package",), "package", str, "the exported fab package", path_token=0),
                  COMMON_ARGUMENTS["json"]._replace(help="for a caller that is not a person: one JSON document with the status, "
                                                    "`unmeasured` (how many ? lines the answer rests on) and each check's result"))
     effects = (READS, WRITES)

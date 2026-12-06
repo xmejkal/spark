@@ -60,7 +60,7 @@ class WriteRequirements(AnswerOperation):
                           "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline "
                           "or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; "
                           "board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone "
-                          "(data.unexplained), and removes them on the person's yes in --replies", metavar="PROJECT"),
+                          "(data.unexplained), and removes them on the person's yes in --replies", metavar="PROJECT", path_token=0),
                  ANSWER_ARGUMENTS["dry_run"],
                  COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP),
                  COMMON_ARGUMENTS[JSON_DEST])

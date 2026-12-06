@@ -30,7 +30,7 @@ class SetFeatures(PartOperation):
                           "holes, labels), measured in the pixels of the maker's top view that the record keeps, into its "
                           "record in mm: scaled by the outline, turned so the USB end is at the bottom (never mirrored), "
                           "checked against the record's pads and mounting holes; verified false, each with its source",
-                          metavar="FILE"),
+                          metavar="FILE", path_token=0),
                  Argument(("--part",), "part_id", str, "with --features-set: the board record the features are of (--project "
                           "picks the project's record; never spark's library)", required=True, metavar="BOARD"),
                  ANSWER_ARGUMENTS["project"], ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])

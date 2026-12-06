@@ -4,6 +4,7 @@ The build as an Operation on the core (P804): a requirements file in, a board th
 printed, so no golden changed. `render`, the verdict's text, moved here from check_spine.py.
 """
 
+import os
 import shutil
 from pathlib import Path
 
@@ -23,8 +24,14 @@ from spark.core.result import NextStep, OperationResult
 from spark.core.text_guards import guard_lines
 from spark.design import loader
 from spark.records import store
+from spark.flow.offer_steps import kept_requirements
 from spark.flow.write_flow_page import write_kept_page
 
+#: What a frontend that serves only the flow's build step says of a call that is not that step (P1534): the Operation, then the
+#: file the step names.
+SIM_DIR_SENTENCE = "build-board: `sim_dir` is not part of the flow's build step; the simulation project goes to `sim` in the folder `keep` names"
+STEP_SENTENCE = "build-board: the flow's build step has `requirements` the file requirements.json of the folder `keep` names"
+STEP_FIX = "call again with `requirements` %s and `keep` %s"
 #: What the closing line adds when a full build's simulation stage is skipped: every part's record skips the simulation (P778).
 EVERY_PART_SKIPPED_LINE = "; every part is skipped from the simulation, so the diagram holds none of the project's parts"
 
@@ -128,7 +135,7 @@ class BuildBoard(Operation):
     details = StageHelpTable.render(stages)
     arguments = (Argument(("requirements",), "requirements", str, "a requirements.json; omit for the reference design. "
                           "\"board_only\": true with no parts builds the board alone. A file that names no board takes the "
-                          "project's board: its requirements.json's, else boards/active.json's", nargs="?"),
+                          "project's board: its requirements.json's, else boards/active.json's", nargs="?", path_token=0),
                  COMMON_ARGUMENTS["json"]._replace(help="the verdict as one JSON object: check, status, stages, kept with --keep or --sim-dir, "
                                                    "and next last: the research steps (P945), then with --keep and an ok build the steps that "
                                                    "flow.py show names now (P1035); with no step from show, the text ends with show's NOW line (P1292)"),
@@ -154,9 +161,24 @@ class BuildBoard(Operation):
                           "writes one); without it, the image a kept wokwi.toml names is kept", metavar="IMAGE"))
     effects = (READS, RUNS, WRITES)
     json_renderer = FlatJsonLine
+    unset_in_step = ("sim_dir",)
+    step_help = {"requirements": "the requirements.json of the folder `keep` names, as the flow's build step gives it (the reference design is "
+                                 "not built into a project); \"board_only\": true with no parts builds the board alone",
+                 "keep": "the project folder: write the built board into it (board.tsx, its footprint, dist/, breadboard.md, breadboard.json, "
+                         "breadboard.svg, page.html, firmware/pins.py and .spark/build.json); a part you moved with edit-layout stays where you put it"}
 
     def __init__(self, service=None):
         self.service = service or RequirementsBuildService()
+
+    def step_refusal(self, values):
+        """The flow's build step is `requirements` the file of `keep` and no `sim_dir` (`offer_steps.build_step`, P1534); a call that is
+        not it gets `(sentence, fix)`. A call with no `keep` or no `requirements` is another frontend's to refuse."""
+        keep, requirements = values.get("keep"), values.get("requirements")
+        if values.get("sim_dir") is not None:
+            return SIM_DIR_SENTENCE, STEP_FIX % (requirements, keep)
+        if keep and requirements and os.path.normpath(str(requirements)) != os.path.normpath(str(kept_requirements(keep))):
+            return STEP_SENTENCE, STEP_FIX % (kept_requirements(keep), keep)
+        return None
 
     def written_project(self, values):
         return Path(values["keep"]) if values.get("keep") else None

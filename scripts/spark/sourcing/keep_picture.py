@@ -27,7 +27,7 @@ class KeepPicture(PartOperation):
     name = "keep-picture"
     data_keys = ("record", "key", "view", "picture", "document", "written")
     arguments = (Argument(("--keep-picture",), "file", str, "keep a picture of a part (an SVG in its frame, see --picture-frame) "
-                          "and name it in the part's record as its picture for a view", metavar="FILE"),
+                          "and name it in the part's record as its picture for a view", metavar="FILE", path_token=0),
                  Argument(("--part",), "part_id", str, "with --keep-picture: the part record the picture is of (--project picks "
                           "the project's record; never spark's library)", required=True, metavar="PART"),
                  Argument(("--made-by",), "made_by", str, "with --keep-picture: who or what made it, one word: photo, drawing, "

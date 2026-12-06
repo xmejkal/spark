@@ -15,12 +15,13 @@ from spark.core.events import TerminalReporter
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import REQUIRED, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy
+from spark_mcp.policy import SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy
 from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
 #: gets APP_FOR and APP_SAYS.
-ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit")
+ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit",
+         "show-flow", "needs", "match", "offer", "tally", "requirements", "pick", "needs-set", "build-board")
 #: The Operations whose dry run the server lists as a second tool, `<op>-preview` (P1491): a read, so its hints say so and the
 #: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A second one is added here.
 PREVIEWED = ("edit-layout",)
@@ -65,6 +66,8 @@ APP_HTML = CHECKOUT / "screens" / "app" / "viewer.html"
 #: The envelope's `tool` names the frontend that ran the Operation, as the CLI's names its script: `spark-mcp`. The MCP
 #: server's own name, `spark` (`__main__.make_server`, and the key of Claude Desktop's entry), names the product.
 TOOL = "spark-mcp"
+#: The environment variable that names the store: a next step of an answer keeps it, and this server leaves it out (`_without_store`).
+STORE_ENV = "SPARK_HOME"
 #: The data key of an edit's marks (edit-layout's `preview`, P1504): the App draws it, and Claude's text leaves it out.
 PREVIEW_KEY = "preview"
 
@@ -105,15 +108,16 @@ def listed():
     tools = []
     for row in served.describe()["operations"]:
         op = row["op"]
-        tools.append(_tool(row, op, served.registry[op].effects, ""))
+        tools.append(_tool(served.registry[op], row, op, served.registry[op].effects, ""))
         if op in previewed:
-            tools.append(_tool(previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET), " " + PREVIEW_SAYS % op))
+            tools.append(_tool(previews.registry[op], previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET), " " + PREVIEW_SAYS % op))
     return tools
 
 
-def _tool(row, name, effects, says):
-    """One tool of `listed`: `name` runs the row's Operation, `says` follows the summary, and the App's sentence (by `name`) follows that."""
-    schema = {"type": "object", "properties": McpRunPolicy.listed_schema(row["arguments"]), "additionalProperties": False, "required": list(REQUIRED)}
+def _tool(operation, row, name, effects, says):
+    """One tool of `listed`: `name` runs `operation`, the row's, `says` follows the summary, and the App's sentence (by `name`) follows that."""
+    schema = {"type": "object", "properties": McpRunPolicy.listed_schema(operation, row["arguments"]), "additionalProperties": False,
+              "required": McpRunPolicy.required_of(operation)}
     tool = {"name": name, "description": row["summary"] + says + (" " + APP_SAYS[name] if name in APP_SAYS else ""),
             "inputSchema": schema, "annotations": hints_of(effects)}
     ui = {}
@@ -180,6 +184,18 @@ def _capped(envelope, data, operation, arguments):
     return dict(capped, status=outcomes.PROBLEMS, problems=list(envelope.get("problems") or []) + [problem])
 
 
+def _without_store(envelope):
+    """The envelope with no SPARK_HOME in a next step's env (`STORE_ENV`): this server's own store serves each step it names, and the
+    store's path is the person's, which the mask leaves raw in a step so a caller can paste it (P1534)."""
+    if not isinstance(envelope.get("next"), list):
+        return envelope
+    steps = []
+    for step in envelope["next"]:
+        env = {name: value for name, value in (step.get("env") or {}).items() if name != STORE_ENV}
+        steps.append(dict(step, env=env or None) if "env" in step else step)
+    return dict(envelope, next=steps)
+
+
 def _served(name):
     """(the runner, the Operation's name) of the tool `name`: the preview runner and the Operation of a PREVIEWED one's preview tool,
     else the main runner and `name` as it is, which it refuses when it is no tool of ALLOW."""
@@ -195,10 +211,10 @@ def result_of(name, given):
     one, capped (`_capped`): no picture over SVG_TEXT_MAX_BYTES leaves the server. Before the text the App's sentence (APP_SAYS) when the envelope carries the picture; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
     is true on could-not-run. A call with no absolute project is refused with a fix by the policy, before any run."""
     served, op = _served(name)
-    answer = served.run(op, served.policy.values_for(op, {} if given is None else given))
+    answer = served.run(op, served.policy.values_for(served.registry.get(op), {} if given is None else given))
     for line in answer.diagnostics:
         print(line, file=sys.stderr)
-    envelope = answer.envelope
+    envelope = _without_store(answer.envelope)
     held = _scene_of(envelope["data"]) if isinstance(envelope.get("data"), dict) else None
     drawn = (name in APP_FOR and held is not None and isinstance(held.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)

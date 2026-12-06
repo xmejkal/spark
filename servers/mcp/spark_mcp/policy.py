@@ -1,9 +1,10 @@
 """The MCP server's RunPolicy, with no SDK (P1302 review): what the server asks of every call and sets itself. It is the
-one place of both rules, through the core's seams: `values_for` expands a leading `~` of `project` (P1465), the form that
-the paths' mask writes; `why_not` refuses a call with no absolute `project` before any run, so the core masks the refusal,
-and its fix names the checkout's folder of that name when there is one; `hidden` leaves the server's own `svg` and the App's `seen` (P1579) out of the
+one place of both rules, through the core's seams: `values_for` expands a leading `~` of each path (P1465, P1534), the form that
+the paths' mask writes; `why_not` refuses a call with no absolute path before any run, so the core masks the refusal: every path
+an Operation takes (`Operation.path_arguments`) must be absolute, and the arguments that hold the project are required;
+the fix of a `project` names the checkout's folder of that name when there is one; `hidden` leaves the server's own `svg` and the App's `seen` (P1579) out of the
 listed schema, on every Operation, because a model never sets them; `preset` holds the values the server sets on a preview
-runner (`dry_run`); `listed_schema` lists `project` with no default."""
+runner (`dry_run`); `listed_schema` lists each required path with no default."""
 
 import os
 from pathlib import Path
@@ -13,8 +14,10 @@ from spark.core import codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.result import Finding
 
-#: The argument a call must give: there is no default project, and the server's working folder is never read.
-REQUIRED = ("project",)
+#: The project argument of a call, by `dest`, in the order they are asked: the paths that an Operation takes for the project it acts on (it
+#: has one or two). There is no default project, and the server's working folder is never read. It repeats what
+#: `Operation.written_project` knows, because the schema needs it without values (P1534).
+REQUIRED_PATHS = ("project", "project_and_picks", "project_and_items", "requirements", "keep")
 #: The argument the server sets itself on the Operations that an App draws: the picture, which only the App reads. It is
 #: also the data key of an answer's picture (make-picture's), which stays in Claude's text up to SVG_TEXT_MAX_BYTES.
 SVG_KEY = "svg"
@@ -23,6 +26,9 @@ SVG_TEXT_MAX_BYTES = 65536
 #: The argument only the App sends (P1579): the fingerprint of the scene it holds, so a model never fills it.
 SEEN_KEY = "seen"
 NO_PROJECT_SENTENCE = "%s: the call names no project, or one that is not an absolute path, and this server never reads its own working folder"
+#: The sentence of a path, other than the project, that is missing or is not absolute: the op and the argument.
+NOT_ABSOLUTE_SENTENCE = "%s: `%s` is missing or is not an absolute path, and this server never reads its own working folder"
+NOT_ABSOLUTE_FIX = "call again with `%s` as an absolute path (a path that starts with `~` works)"
 NO_PROJECT_FIX = ("call again with `project`: the absolute path of the project folder, the one that holds requirements.json "
                   "(a relative path or `.` is refused; a path that starts with `~` works)")
 #: The fix when the checkout holds a folder of the relative name: the absolute path it names, as a checked fact.
@@ -58,39 +64,57 @@ class McpRunPolicy(RunPolicy):
                 return NAMED_FIX % named
         return NO_PROJECT_FIX
 
+    @staticmethod
+    def required_of(operation):
+        """The dests of `REQUIRED_PATHS` that `operation` takes as a path, in their order: the schema and `why_not` read this."""
+        taken = {dest for dest, _ in operation.path_arguments()}
+        return [dest for dest in REQUIRED_PATHS if dest in taken]
+
+    def _refusal(self, operation, dest, value):
+        """The could-not-run Finding of a path `dest` that is missing or not absolute: the project's own words for `project`."""
+        if dest == REQUIRED_PATHS[0]:
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NO_PROJECT_SENTENCE % operation.name, self._fix_for(value))
+        return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_ABSOLUTE_SENTENCE % (operation.name, dest), NOT_ABSOLUTE_FIX % dest)
+
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
-        for key in REQUIRED:
-            value = given.get(key)
-            if not isinstance(value, str) or not os.path.isabs(value):
-                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NO_PROJECT_SENTENCE % operation.name, self._fix_for(value))
-        return None
+        found = {(dest, index): value for dest, index, value in operation.paths_of(given)}
+        for dest in self.required_of(operation):  # each token of a required path must hold a value
+            if any(taken == dest and (dest, index) not in found for taken, index in operation.path_arguments()):
+                return self._refusal(operation, dest, given.get(dest))
+        for (dest, _), value in found.items():
+            if not os.path.isabs(value):
+                return self._refusal(operation, dest, value)
+        refusal = operation.step_refusal(given)  # the Operation's own words for a call that is not the flow's step (build-board)
+        return None if refusal is None else Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, *refusal)
 
     def hidden(self, operation):
-        return super().hidden(operation) | {SVG_KEY, SEEN_KEY}
+        return super().hidden(operation) | {SVG_KEY, SEEN_KEY} | set(operation.unset_in_step)
 
-    def values_for(self, name, given):
-        """`given` with the server's own values for the Operation `name`: `svg` true on an App's Operation, whatever the call
-        said, and no `svg` on any other, and `project` with its leading `~` expanded on every Operation. Anything but a JSON object goes on as it is, for
-        the runner to refuse."""
-        if not isinstance(given, dict):
+    def values_for(self, operation, given):
+        """`given` with the server's own values for `operation`, the served Operation (None when the name is no tool: the runner
+        refuses it): `svg` true on an App's Operation, whatever the call said, and no `svg` on any other, and each path of the
+        Operation with its leading `~` expanded (a list's other items stay). Anything but a JSON object goes on as it is."""
+        if not isinstance(given, dict) or operation is None:
             return given
         values = dict(given)
-        for key in REQUIRED:
-            if key in values:
-                values[key] = self.expanded(values[key])
-        if name in self.app_ops:
+        for dest, index, value in operation.paths_of(values):
+            tokens = values[dest]
+            values[dest] = [self.expanded(item) if i == index else item for i, item in enumerate(tokens)] if isinstance(tokens, list) else self.expanded(value)
+        if operation.name in self.app_ops:
             values[SVG_KEY] = True
         else:
             values.pop(SVG_KEY, None)  # the picture is the server's to ask for, never a call's
         return values
 
     @staticmethod
-    def listed_schema(arguments):
-        """The listed `properties` of a row's `arguments`: each required one with no default and no `(default: here)`."""
+    def listed_schema(operation, arguments):
+        """The listed `properties` of a row's `arguments`: each project argument of `operation` that the call must give (`required_of`),
+        with no default and no `(default: here)`, and the Operation's own `step_help` for it when it has one."""
         listed = dict(arguments)
-        for key in REQUIRED:
+        for key in McpRunPolicy.required_of(operation):
             if key in listed:
                 schema = {name: value for name, value in listed[key].items() if name != "default"}
+                schema["description"] = operation.step_help.get(key, schema.get("description"))
                 if isinstance(schema.get("description"), str):
                     schema["description"] = schema["description"].replace(HERE_WORDS, "") + TILDE_WORDS
                 listed[key] = schema
