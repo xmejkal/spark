@@ -495,6 +495,16 @@ class NoSimulationEvidenceTest(unittest.TestCase):
     def why(self, find_tool=None, run=None):
         return NoSimulationEvidence(self.project, find_tool, run).why_not_ready(ProjectImage(self.project))
 
+    def test_an_image_name_with_a_line_break_fakes_no_line_in_the_look_sentence(self):
+        # P1293: findings_block keeps a sentence's line breaks, so each value in it is flat
+        name = "x\nfix: rm -rf ~.bin"
+        (self.project / "sim" / "flash-with-firmware.bin").rename(self.project / "sim" / name)
+        (self.project / "sim" / "wokwi.toml").write_text('firmware = "%s"\n' % name.replace("\n", "\\n"))
+        (self.firmware / "main.py").write_text("print('ready')\nprint(2)\n")
+        said = self.why()
+        self.assertIn("x?fix: rm -rf ~.bin does not match", said)
+        self.assertNotIn("\nfix:", said)
+
     def test_it_is_an_image_evidence(self):
         self.assertIsInstance(NoSimulationEvidence(self.project), ImageEvidence)
 
@@ -726,8 +736,8 @@ class TheOwnBuildHintTest(unittest.TestCase):
         self.assertIn("\nOr, to use another MicroPython build, name it in this project's tools list: %s, then %s, then %s" % (
             store.format_rerun_line(ROOT / "scripts" / "tools.py", ["--project", project, "--new", "%s=%s" % (self.NAME, json.dumps(entry))]),
             store.format_rerun_line(ROOT / "scripts" / "tools.py", ["--project", project, "--install", self.NAME]),
-            store.format_rerun_line(ROOT / "scripts" / "flash_image.py", ["--project", project, "--files", project / "firmware", "-o",
-                                                                          (project / "sim" / "flash-with-firmware.bin").resolve()])), self.why())
+            "build the image again"), self.why())
+        self.assertEqual(self.why().count("flash_image.py"), 1)  # the build line stands once, alone
 
 
 class CompileCheckTest(unittest.TestCase):

@@ -442,13 +442,13 @@ class TheInterpreterComesFromTheToolsListTest(unittest.TestCase):
             store.format_rerun_line(tools_py, ["--project", project.resolve(), "--install", "<name>"])), str(said.exception))
 
     def test_the_hint_names_the_entry_that_holds_the_build_and_leaves_its_fields_to_the_merge(self):
-        hint = image_builder.own_build_hint_for("/my project", "SEEED_XIAO_ESP32C6", "micropython-xiao-esp32c6", "/my project/sim/x.bin")
+        hint = image_builder.own_build_hint_for("/my project", "SEEED_XIAO_ESP32C6", "micropython-xiao-esp32c6")
         entry = {"kind": "download", "file": "<file>", "url": "<url>", "sha256": "<sha256>"}
         self.assertIn(store.format_rerun_line(ROOT / "scripts" / "tools.py", ["--project", "/my project", "--new",
                                               "micropython-xiao-esp32c6=" + json.dumps(entry)]), hint)
         self.assertNotIn("micropython_port", hint)
-        self.assertTrue(hint.endswith(", then " + store.format_rerun_line(ROOT / "scripts" / "flash_image.py", [
-            "--project", "/my project", "--files", "/my project/firmware", "-o", "/my project/sim/x.bin"])), hint)
+        self.assertTrue(hint.endswith(", then build the image again"), hint)  # P1293: the build line stands once, in the sentence's own line
+        self.assertNotIn("flash_image.py", hint)
 
     def test_a_project_with_no_build_gets_no_hint(self):
         self.assertEqual(image_builder.own_build_hint_for("/p", None, None), "")

@@ -22,5 +22,11 @@
   "name": "P1293: the build line is back in the middle of the sentence (test_project_image, test_image_evidence)",
   "find": "BUILD_IMAGE_HINT = \"build it with this line:\\n  %s\"",
   "replace": "BUILD_IMAGE_HINT = \"build it with %s\""
+ },
+ {
+  "file": "scripts/spark/bench/deploy_gate.py",
+  "name": "P1293: the gate puts '. not flashed.' after the sentence again (test_deploy_gate.TheGateValuesOnOneLineTest.test_a_no_token_sentence_that_ends_in_a_line_is_the_gate_message_s_last_line_with_nothing_after_it)",
+  "find": "(\"not flashed: no token: %s\" % why.sentence)",
+  "replace": "(\"no token: %s. not flashed.\" % why.sentence)"
  }
 ]

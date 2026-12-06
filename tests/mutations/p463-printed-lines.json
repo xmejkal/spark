@@ -56,8 +56,8 @@
  {
   "file": "scripts/spark/firmware/image_builder.py",
   "name": "build-again-dropped",
-  "find": "build_command(project, image) if image else BUILD_AGAIN",
-  "replace": "BUILD_AGAIN"
+  "find": "store.format_rerun_line(tools_py, where + [\"--install\", name]),\n                             BUILD_AGAIN)",
+  "replace": "store.format_rerun_line(tools_py, where + [\"--install\", name]),\n                             \"\")"
  },
  {
   "file": "scripts/spark/firmware/image_builder.py",

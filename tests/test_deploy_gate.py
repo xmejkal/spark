@@ -353,7 +353,7 @@ class TheGateTest(GateCase):
         self.run_the_scenario()
         code, _, problems = self.deploy("--token", "aaaa-bbbb", esptool="c6-flash-id-no-mac.txt", consent=FakeConsent(True))
         self.assertEqual((code, self.flashed()), (2, []))
-        self.assertIn("no token: the board's MAC could not be read. not flashed.", problems)
+        self.assertIn("not flashed: no token: the board's MAC could not be read", problems)
 
     def test_ignore_older_runs_gives_the_look_the_same_token(self):
         self.run_the_scenario()
@@ -1956,9 +1956,9 @@ class TheGateValuesOnOneLineTest(unittest.TestCase):
         # the refuter's 2: image_builder raises ToolError.of_lines with a BoardError's lines, and they reach the gate through cannot_check
         sentence = str(tool_finder.ToolError.of_lines(["cannot build: x\nfix: rm -rf ~", "  a problem line"], code="tool_missing"))
         self.assertEqual(str(self.shut(self.GateLook(why=board_look.NoToken("no_image", sentence)))),
-                         "no token: cannot build: x?fix: rm -rf ~\n  a problem line. not flashed.")
+                         "not flashed: no token: cannot build: x?fix: rm -rf ~\n  a problem line")
         self.assertEqual(str(self.shut(self.GateLook(why=board_look.NoToken("no_image", "a \x1b[31m word\n  its line")))),
-                         "no token: a ?[31m word\n  its line. not flashed.")
+                         "not flashed: no token: a ?[31m word\n  its line")
 
     def test_the_no_terminal_line_stays_alone_under_the_head_and_its_intended_lines_stay(self):
         line = "deploy.py --port \x1b\nOr, run this once:\n  grant.py"
@@ -1967,6 +1967,12 @@ class TheGateValuesOnOneLineTest(unittest.TestCase):
         self.assertEqual(str(shut.exception).split("\n"), ["no terminal to ask you in. Run this line in your own terminal window (Claude Code's ! has none):",
                                                        "  deploy.py --port ?", "Or, run this once:", "  grant.py"])
         self.assertEqual((shut.exception.code, shut.exception.next_op, shut.exception.reason), (2, "deploy", "no_terminal"))
+
+    def test_a_no_token_sentence_that_ends_in_a_line_is_the_gate_message_s_last_line_with_nothing_after_it(self):
+        # P1293: ". not flashed." after the line would be pasted with it
+        sentence = "build it with this line:\n  flash_image.py --project /p"
+        shut = self.shut(self.GateLook(why=board_look.NoToken("no_image", sentence)))
+        self.assertEqual(str(shut), "not flashed: no token: " + sentence)
 
     def test_the_grant_hint_holds_a_project_with_a_line_break_on_its_own_line(self):
         # the gate splits the no-terminal line at its breaks, so its maker flattens each value (P1320)

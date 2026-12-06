@@ -255,10 +255,10 @@ def build_command(project, image):
     return store.format_rerun_line(FLASH_IMAGE_SCRIPT, ["--project", project, "--files", project / "firmware", "-o", Path(image).resolve()])
 
 
-def own_build_hint_for(project, build, name, image=None):
+def own_build_hint_for(project, build, name):
     """
     How to name another MicroPython build for the board whose build is `build`, as a sentence; "" with no build. The
-    lines are tools.py's, as a person runs them, then `image`'s build command (else the words to build again).
+    lines are tools.py's, as a person runs them, then the words to build again: the build line stands once, alone (P1293).
     `name` is the tools list's entry that holds the build: the new entry takes the same name, and the merge keeps its
     other fields. With no such entry (None), the new one is `<name>` and carries the build and the contract.
     """
@@ -270,7 +270,7 @@ def own_build_hint_for(project, build, name, image=None):
     tools_py, where, name = TOOLS_SCRIPT, ["--project", Path(project).resolve()], name or "<name>"
     return OWN_BUILD_HINT % (store.format_rerun_line(tools_py, where + ["--new", "%s=%s" % (name, json.dumps(entry))]),
                              store.format_rerun_line(tools_py, where + ["--install", name]),
-                             build_command(project, image) if image else BUILD_AGAIN)
+                             BUILD_AGAIN)
 
 
 def interpreter_for(given, project=None, find_tool=None):

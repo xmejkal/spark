@@ -179,7 +179,7 @@ def require_open_gate(report, token, consent, image, caveats):
     if not mine:
         why = report.no_token_reason()
         # P1320: the sentence's values are flat at their source, so a line break in it is one it intends (a BoardError's lines)
-        raise GateClosedError.of_lines(("no token: %s. not flashed." % why.sentence).split("\n"), reason=why.code)
+        raise GateClosedError.of_lines(("not flashed: no token: %s" % why.sentence).split("\n"), reason=why.code)
     theirs = (token.split("-", 1) + [""])[:2]
     changed = [what for what, given, read in zip(("the board", "the image"), theirs, mine.split("-")) if given != read]
     if changed:
