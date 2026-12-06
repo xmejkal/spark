@@ -542,8 +542,7 @@ class SparkSideTest(ScratchStore):
         self.assertFalse(is_error)
         self.assertTrue(structured["data"]["tell"].startswith("I kept"))
         self.assertEqual([step["op"] for step in structured["next"]], ["show-layout", "build-board"])
-        self.assertIn(structured["next"][0]["op"], calls.ALLOW)  # P1508: the first next is served here, the build is not
-        self.assertNotIn("build-board", calls.ALLOW)
+        self.assertTrue(all(step["op"] in calls.ALLOW for step in structured["next"]))  # P1508, P1534: every next is served here, the build too
         record = json.loads((Path(given["project"]) / ".spark" / "layout-edits.json").read_text(encoding="utf-8"))
         self.assertEqual(record["surfaces"]["breadboard"]["parts"][0], {"part": "LedRed5mm", "pin": "A", "hole": "19b.f", "turn": 0})
         _, shown, _ = calls.result_of("show-layout", {"project": given["project"]})
@@ -694,7 +693,7 @@ class SparkSideTest(ScratchStore):
         self.assertNotIn(self.store.name, texts[0])
 
     def test_an_operation_off_the_list_is_could_not_run_and_an_error(self):
-        for name in ("build-board", "deploy", 7):
+        for name in ("look", "deploy", 7):  # P1534: build-board is served now
             with self.subTest(name=name):
                 _, structured, is_error = calls.result_of(name, {"project": str(GOLDEN)})
                 self.assertTrue(is_error)
@@ -887,6 +886,63 @@ class TheThreeWritesTest(ScratchStore):
         self.assertNotEqual(structured["status"], "could-not-run")
         self.assertEqual(tree_of(self.project), before)
 
+
+class TheBuildOverMcpTest(ScratchStore):
+    """P1534: build-board writes a project's board and its sheet. A call gives `requirements` and `keep` in the flow's own form
+    (`offer_steps`: `keep` the project, `requirements` its requirements.json), and `sim_dir` is never given."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, self.project)  # the golden folder is never written
+        self.requirements = str(self.project / "requirements.json")
+
+    def build(self, **more):
+        return calls.result_of("build-board", dict({"requirements": self.requirements, "keep": str(self.project)}, **more))
+
+    def test_it_is_listed_as_a_write_for_the_model_with_requirements_and_keep_required_and_no_sim_dir(self):
+        tool = {tool["name"]: tool for tool in calls.listed()}["build-board"]
+        self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
+        self.assertEqual(tool["_meta"], {"ui": {"visibility": ["model"]}})
+        self.assertEqual(tool["inputSchema"]["required"], ["requirements", "keep"])
+        self.assertEqual(sorted(tool["inputSchema"]["properties"]), ["firmware", "keep", "requirements"])
+        self.assertNotIn("default", tool["inputSchema"]["properties"]["keep"])
+
+    def test_a_call_with_no_requirements_is_refused_and_builds_no_reference_design_into_the_project(self):
+        before = tree_of(self.project)
+        _, structured, is_error = calls.result_of("build-board", {"keep": str(self.project)})
+        self.assertTrue(is_error)
+        self.assertIn("`requirements`", structured["unchecked"][0]["sentence"])
+        self.assertEqual(tree_of(self.project), before)
+
+    def test_a_requirements_file_that_is_not_the_keep_folder_s_and_a_sim_dir_are_refused_and_nothing_is_written(self):
+        before = tree_of(self.project)
+        other = Path(self.store.name) / "q.json"
+        for given in ({"requirements": str(other)}, {"requirements": str(self.project / "boards" / "x.json")}, {"sim_dir": str(self.project / "elsewhere")}):
+            with self.subTest(given=given):
+                _, structured, is_error = self.build(**given)
+                self.assertTrue(is_error)
+                self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+                self.assertIn("`requirements`" if "requirements" in given else "`sim_dir`", structured["unchecked"][0]["sentence"])
+        self.assertEqual(tree_of(self.project), before)
+
+    def test_the_flow_s_form_with_a_tilde_runs(self):
+        home = os.environ.get("HOME")
+        os.environ["HOME"] = self.store.name
+        self.addCleanup(lambda: os.environ.pop("HOME", None) if home is None else os.environ.update(HOME=home))
+        _, structured, is_error = calls.result_of("build-board", {"requirements": "~/p/requirements.json", "keep": "~/p"})
+        self.assertEqual((is_error, structured["status"]), (False, "ok"))
+
+    def test_a_kept_move_changes_the_sheet_the_next_build_writes_P1534(self):
+        """End to end, with the real engine: it fails where the engine is missing, and accepts no could-not-run as a pass."""
+        moved = Path(self.store.name) / "moved"
+        shutil.copytree(GOLDEN, moved)
+        edit = calls.result_of("edit-layout", {"project": str(moved), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})[1]
+        self.assertEqual((edit["status"], edit["data"]["written"]), ("ok", True))
+        for project in (self.project, moved):
+            _, built, is_error = calls.result_of("build-board", {"requirements": str(project / "requirements.json"), "keep": str(project)})
+            self.assertEqual((is_error, built["status"]), (False, "ok"), built.get("unchecked"))
+        self.assertNotEqual((self.project / "breadboard.md").read_text(encoding="utf-8"), (moved / "breadboard.md").read_text(encoding="utf-8"))
 
 class HttpClient:
     """A Streamable HTTP client of one MCP server, standard library only. An answer is JSON or an SSE stream, whose `data:` lines
