@@ -10,10 +10,14 @@ from pathlib import Path
 from spark.breadboard import drawing
 from spark.breadboard import planned_layout
 from spark.breadboard.breadboard_json_scene import BREADBOARD, BreadboardJsonScene
+from spark.breadboard import wire_routing
+from spark.breadboard.breadboard_codes import JOIN_NO_WAY, join_no_way_words
+from spark.breadboard.spacing import BodyBox
 from spark.core.codes import BAD_ARGUMENT
 from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
+from spark.layout.layout_codes import join_subject
 from spark.layout.surface_kind import Rebuild, Setting, SurfaceKind
 
 # --- MVP ---
@@ -42,6 +46,28 @@ REBUILD_HEADLINE = ", the next build draws the sheet"
 #: A terminal hole's name (12t.e), and the most holes that the breadboard gives, nearest the named one first, to name a hole
 #: that stands in the fix of a hole the sheet does not hold (P1507).
 TERMINAL_HOLE, MOST_TRIES = re.compile(r"(\d+)[a-z]+\.[a-z]$"), 6
+
+
+class NoWayJumpers:
+    """Service: one Finding per jumper of a scene whose path is NO_WAY (P1513), naming the parts whose bodies lie across its way: the
+    box that its two ends span, with half a pitch to spare (`spacing.BodyBox.meets`). One part across is enough here, where `LegsClear.walled`
+    needs a body over both legs; none is named when the router gave up with no part across."""
+
+    def __init__(self, scene):
+        self.scene = scene
+
+    def findings(self):
+        margin = self.scene.layout.geometry.surface.pitch / 2
+        found = []
+        for one in self.scene.jumpers:
+            if one.path.fallback != wire_routing.NO_WAY:
+                continue
+            xs, ys = [hole.x for hole in one.jumper.holes], [hole.y for hole in one.jumper.holes]
+            way = BodyBox(min(xs), min(ys), max(xs), max(ys))
+            ends = join_subject(one.jumper.ends)
+            said, fix = join_no_way_words(one.jumper.step, ends, [part.part.id for part in self.scene.parts if part.body.meets(way, margin)])
+            found.append(Finding.of(PROBLEMS, ends, JOIN_NO_WAY, said, fix))
+        return found
 
 
 class BreadboardSurfaceKind(SurfaceKind):
@@ -113,7 +139,8 @@ class BreadboardSurfaceKind(SurfaceKind):
             if stopped.code == drawing.NO_DRAWING_FACT and stopped.record:
                 fix = drawing.NO_DRAWING_FACT.fix % stopped.record
             return [Finding.of(severity, stopped.subject, stopped.code, str(stopped), fix)]
-        return [Finding.of(PROBLEMS, differs.subject, differs.code, differs.why) for differs in plan.differs]
+        return ([Finding.of(PROBLEMS, differs.subject, differs.code, differs.why) for differs in plan.differs]
+                + NoWayJumpers(self.json_scene.made(plan.layout)).findings())
 
     def refused_edits(self, plan):
         """{part: Finding} of each layout edit the plan did not keep (`kept_edits.edit_findings`)."""
