@@ -137,7 +137,7 @@ class TheInsideRuleTest(unittest.TestCase):
             (root / "sim" / "out").symlink_to(Path(folder).resolve())
             for path, pattern, inside in (("sim/a.bin", "sim/*.bin", True), (str(root / "sim" / "a.bin"), "sim/*.bin", True),
                                           ("sim/a.txt", "sim/*.bin", False), ("a.bin", "sim/*.bin", False),
-                                          ("sim/x/a.bin", "sim/*.bin", False), ("sim/out/a.bin", "sim/*.bin", False),
+                                          ("sim/x/a.bin", "sim/*.bin", False), ("sim/a.bin/b", "sim/*.bin", False), ("sim/out/a.bin", "sim/*.bin", False),
                                           ("sim/out/a.bin", "**", False), ("firmware/x/y.py", "**", True), (".", "**", True),
                                           ("..", "**", False), ("~/a", "**", False), ("a\x00b", "**", False)):
                 with self.subTest(path=path, pattern=pattern):
