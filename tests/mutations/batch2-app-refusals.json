@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1623: a refusal over a move names no edit (test_edit_layout.TheRefusalNamesItsEditTest)",
-  "find": "refusal = None if clear else named_refusal(why_not_standing(kind, subject, before, after, joins), edit)",
-  "replace": "refusal = None if clear else why_not_standing(kind, subject, before, after, joins)"
+  "find": "refusal = named_refusal(why_not_standing(kind, subject, before, after, joins), edit)",
+  "replace": "refusal = why_not_standing(kind, subject, before, after, joins)"
  },
  {
   "file": "scripts/spark/layout/edit_layout.py",

@@ -102,6 +102,8 @@ KEEP_THROUGH_TELL, KEPT_THROUGH_TELL = "Keep the join %s through pad %s on %s.",
 BACK_JOIN_TELL, BACK_JOIN_DONE_TELL = "Put the join %s back in spark's place on %s.", "I put the join %s back in spark's place on %s."
 #: The second sentence of a tell (P1496), when the edit moves more than its own part or join: a dry run's and a write's.
 ALSO_MOVES, ALSO_MOVED = "It also moves %s.", "It also moved %s."
+#: A problem that the plan after an edit still holds (P1662): its sentence, then its fix after a semicolon, so a fix never starts a sentence in lower case.
+STILL_HOLDS = "The plan still holds a problem: %s; %s."
 #: What an edit is called in the history (P1485): the words of a kept edit's label, ids and holes only, each through `printable`; the
 #: history block's `last`, and the sentence each of undo-layout-edit and redo-layout-edit tells, a dry run's and a write's.
 LABEL_PART, LABEL_JOIN = "%s, pin %s, in hole %s, %s", "the join %s %s %s"

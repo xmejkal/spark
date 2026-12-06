@@ -2,14 +2,14 @@
  {
   "file": "scripts/spark/layout/undo_redo.py",
   "name": "P1629: a stale seen undoes anyway (test_undo_layout_edit, the stale-seen test)",
-  "find": "            if stale:\n                return stale  # before the history",
-  "replace": "            if False:\n                return stale  # before the history"
+  "find": "            if stale := refusal_if_stale(values.get(\"seen\"), (fingerprint, previewed), self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0]):\n                return stale  # before the history",
+  "replace": "            if False:\n                return None  # before the history"
  },
  {
   "file": "scripts/spark/layout/undo_redo.py",
   "name": "P1629: the guard comes after the history step, so a stale view on an empty history says nothing to undo (test_undo_layout_edit, the stale-on-empty test)",
-  "find": "            if stale:\n                return stale  # before the history is looked at: a stale view is told it is stale, not that there is nothing\n            moved = getattr(edits.history, self.direction)(surface, edits.state_of(surface))\n            if moved is None:\n                return self._nothing(edits, surface)",
-  "replace": "            moved = getattr(edits.history, self.direction)(surface, edits.state_of(surface))\n            if moved is None:\n                return self._nothing(edits, surface)\n            if stale:\n                return stale"
+  "find": "            if stale := refusal_if_stale(values.get(\"seen\"), (fingerprint, previewed), self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0]):\n                return stale  # before the history is looked at: a stale view is told it is stale, not that there is nothing\n            moved = getattr(edits.history, self.direction)(surface, edits.state_of(surface))\n            if moved is None:\n                return self._nothing(edits, surface)",
+  "replace": "            moved = getattr(edits.history, self.direction)(surface, edits.state_of(surface))\n            if moved is None:\n                return self._nothing(edits, surface)\n            if stale := refusal_if_stale(values.get(\"seen\"), (fingerprint, previewed), self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0]):\n                return stale"
  },
  {
   "file": "scripts/spark/layout/layout_edits.py",

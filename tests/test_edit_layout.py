@@ -884,11 +884,13 @@ class TheSeenGuardTest(unittest.TestCase):
         self.show = ["show", "--project", str(self.project), "--svg"]
         self.preview = ["edit", "--project", str(self.project), "--svg"] + MOVE
 
-    def test_a_dry_run_with_svg_carries_the_fingerprint_that_show_layout_gives(self):
-        _, shown = run_cli(self.show)
+    def test_a_dry_run_with_svg_carries_the_fingerprint_of_the_preview_which_is_not_the_one_show_layout_gives(self):
+        _, shown = run_cli(self.show)  # P1662: the preview hashes the edit's values too, so show-layout --seen never takes it for the held board's
         _, envelope = run_cli(self.preview + ["--dry-run"])
         self.assertRegex(shown["data"]["fingerprint"], r"^[0-9a-f]{64}$")
-        self.assertEqual(envelope["data"]["fingerprint"], shown["data"]["fingerprint"])
+        self.assertRegex(envelope["data"]["fingerprint"], r"^[0-9a-f]{64}$")
+        self.assertNotEqual(envelope["data"]["fingerprint"], shown["data"]["fingerprint"])
+        self.assertEqual(run_cli(self.preview + ["--seen", shown["data"]["fingerprint"]])[1]["data"]["written"], True)  # the held board's still guards a write
 
     def test_a_write_with_the_current_seen_keeps_the_edit_and_carries_the_fingerprint_of_the_kept_board(self):
         seen = run_cli(self.preview + ["--dry-run"])[1]["data"]["fingerprint"]
@@ -945,6 +947,83 @@ class TheSeenGuardTest(unittest.TestCase):
     def test_a_fingerprint_is_shown_only_over_no_finding_and_none_stays_none(self):
         from spark.layout.scene_fingerprint import SceneFingerprint
         self.assertEqual([SceneFingerprint.unless_finding("f", []), SceneFingerprint.unless_finding("f", [object()]), SceneFingerprint.unless_finding(None, [])], ["f", None, None])
+
+
+class TheUndrawnJumperIsSaidTest(unittest.TestCase):
+    """P1662: an edit over a jumper that the record left undrawn (the LED's A in 12b.j: join_no_way) stands and says so; a fixing edit and a clear carry
+    a fingerprint, one that show-layout --seen cannot take for the broken board's; a write is kept with it only over a plan with no finding."""
+
+    def setUp(self):
+        from spark.layout.edit_layout import save
+        from spark.layout.layout_edits import LayoutEdits, PartEdit
+        self.project = copied("button-light-xiao")
+        save(self.project, LayoutEdits({}).with_part("breadboard", "breadboard", PartEdit("LedRed5mm", "A", "12b.j", 0)))
+        self.argv = ["edit", "--project", str(self.project), "--svg"]
+        self.still = ["--part", "TactileButton", "--pin", "A", "--hole", "20t.e"]
+        self.fix = ["--part", "LedRed5mm", "--pin", "A", "--hole", "12b.i"]
+
+    def dry(self, *argv):
+        return run_cli(self.argv + list(argv) + ["--dry-run"])[1]
+
+    def test_a_move_that_leaves_the_old_jumper_undrawn_stands_and_the_tell_and_the_strip_say_so_and_it_carries_no_fingerprint(self):
+        envelope = self.dry(*self.still)
+        self.assertEqual((envelope["status"], envelope["problems"]), ("ok", []))
+        self.assertIn("The plan still holds a problem: the jumper of step 8", envelope["data"]["tell"])
+        self.assertIn("LedRed5mm K to GND rail", envelope["data"]["tell"])
+        self.assertIn("not drawn", envelope["data"]["tell"])
+        self.assertIn("1 jumper is rewired, and 1 is not drawn", envelope["data"]["preview"]["words"])
+        self.assertEqual([one["tag"] for one in envelope["data"]["preview"]["joins"]].count("not drawn"), 1)
+        self.assertIsNone(envelope["data"]["fingerprint"])
+
+    def test_the_write_of_that_move_is_kept_and_its_tell_says_the_problem_and_no_fingerprint_is_given(self):
+        code, envelope = run_cli(self.argv + self.still)
+        self.assertEqual((code, envelope["data"]["written"]), (0, True))
+        self.assertIn("The plan still holds a problem: the jumper of step 8", envelope["data"]["tell"])
+        self.assertIsNone(envelope["data"]["fingerprint"])
+
+    def test_a_fixing_edit_and_a_clear_stand_with_a_clean_tell_and_a_fingerprint(self):
+        for argv in (self.fix, ["--clear"], ["--clear", "--part", "LedRed5mm"]):
+            envelope = self.dry(*argv)
+            self.assertEqual(envelope["status"], "ok", argv)
+            self.assertNotIn("still holds", envelope["data"]["tell"], argv)
+            self.assertRegex(envelope["data"]["fingerprint"], r"^[0-9a-f]{64}$", argv)
+
+    def test_after_the_fixing_write_show_layout_has_no_problem(self):
+        seen = self.dry(*self.fix)["data"]["fingerprint"]
+        code, envelope = run_cli(self.argv + self.fix + ["--seen", seen])
+        self.assertEqual((code, envelope["data"]["written"]), (0, True))
+        self.assertEqual(run_cli(["show", "--project", str(self.project), "--svg"])[1]["problems"], [])
+
+    def test_the_fixing_preview_fingerprint_is_not_the_broken_boards_so_show_layout_seen_does_not_say_current(self):
+        seen = self.dry(*self.fix)["data"]["fingerprint"]
+        shown = run_cli(["show", "--project", str(self.project), "--svg", "--seen", seen])[1]
+        self.assertIn("join_no_way", [one["code"] for one in shown["problems"]])
+
+    def test_the_fingerprint_hashes_the_edits_values_so_another_edit_cannot_use_it(self):
+        seen = self.dry(*self.fix)["data"]["fingerprint"]
+        before = shas(self.project)
+        code, envelope = run_cli(self.argv + self.still + ["--seen", seen])
+        self.assertEqual((code, envelope["problems"][0]["code"], shas(self.project)), (1, "scene_changed", before))
+
+    def test_keep_never_writes_a_plan_that_still_holds_join_no_way_even_with_a_seen_rebuilt_by_hand(self):
+        from spark.layout import kind_for as kinds
+        from spark.layout.edit_layout import read_edits
+        from spark.layout.scene_fingerprint import SceneFingerprint
+        from spark.layout.show_layout import View
+        ref = kinds.surface_of(read_edits(self.project), "breadboard")
+        raw = SceneFingerprint.of(self.project, kinds.kind_for(ref.kind), ref, View("breadboard", svg=True), {})
+        asked = {"surface": "breadboard", "part": "TactileButton", "pin": "A", "hole": "20t.e", "turn": None, "clear": False, "join": None, "holes": None, "through": None}
+        before = shas(self.project)
+        code, envelope = run_cli(self.argv + self.still + ["--seen", SceneFingerprint.previewed(raw, asked)])
+        self.assertEqual((code, envelope["problems"][0]["code"], shas(self.project)), (1, "scene_changed", before))
+
+    def test_a_stale_preview_fingerprint_is_still_refused(self):
+        seen = self.dry(*self.fix)["data"]["fingerprint"]
+        needs = self.project / "requirements.json"
+        needs.write_text(needs.read_text() + "\n")
+        before = shas(self.project)
+        code, envelope = run_cli(self.argv + self.fix + ["--seen", seen])
+        self.assertEqual((code, envelope["problems"][0]["code"], shas(self.project)), (1, "scene_changed", before))
 
 
 if __name__ == "__main__":

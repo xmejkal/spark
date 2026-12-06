@@ -6,6 +6,7 @@ picture and the settings of the run. The kind's files include every layer of par
 
     SceneFingerprint.of(project, kind, surface, view, chosen)  ->  a 64-digit hex string, or None when a file cannot be read
     SceneFingerprint.unless_finding(fingerprint, findings)     ->  the fingerprint of an answer with no finding, else None (P1577)
+    SceneFingerprint.previewed(fingerprint, intent)            ->  the fingerprint of a dry run: of the board held and the step it proposes (P1662)
     SceneFingerprint.after_write(project, kind, surface, (view, chosen), (text, findings))  ->  the same for the board a write just kept (P1629)
 """
 
@@ -48,8 +49,15 @@ class SceneFingerprint:
     @staticmethod
     def unless_finding(fingerprint, findings):
         """`fingerprint` for an answer with no finding, else None: only a scene with no finding is one a frontend can hold and ask about again
-        (the one rule of show-layout and edit-layout). None stays None."""
+        (the one rule of every answer with a fingerprint, P1662): the findings are those of the scene the answer draws, so a standing dry run is asked of the plan
+        after its step, a refusal and show-layout of the plan they draw, and a write (`after_write`) of the board it kept. None stays None."""
         return fingerprint if fingerprint and not findings else None
+
+    @staticmethod
+    def previewed(fingerprint, intent):
+        """The fingerprint of a dry run's preview: `fingerprint` of the board held hashed with `intent` (the step's own values, a JSON value). It is not the
+        board's own, so show-layout --seen cannot take it for the held board's (which may hold a finding), and another step cannot use it. None stays None."""
+        return hashlib.sha256(json.dumps([fingerprint, intent], sort_keys=True).encode()).hexdigest() if fingerprint else None
 
     @staticmethod
     def after_write(project, kind, surface, run, saved):
