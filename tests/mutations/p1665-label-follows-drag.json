@@ -1,0 +1,4 @@
+[
+  {"file": "screens/src/drag_view.ts", "name": "P1665: a held part's label and leader leave a copy at the old place (drag_marks.test, the label test)", "find": "[\"caption\", \"label\", \"leader\"].includes", "replace": "[\"caption\"].includes"},
+  {"file": "screens/src/picker.ts", "name": "P1665: a click or key on a label picks nothing (picker.test, a part's label)", "find": "?? near?.closest?.(LABEL)", "replace": ""}
+]
