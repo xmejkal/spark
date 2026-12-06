@@ -32,13 +32,13 @@
  {
   "file": "scripts/spark/layout/move_preview.py",
   "name": "P1642: the preview's join drops its kind (test_perfboard_kind.TheTrailPreviewTest)",
-  "find": "\"kind\": kinds.get(row[\"step\"]), ",
+  "find": "\"kind\": kinds.get(row[\"step\"]),",
   "replace": ""
  },
  {
   "file": "screens/src/preview_marks.ts",
   "name": "P1642: a trail is drawn as a jumper (preview_marks.test.ts)",
-  "find": "const trail = join.kind !== undefined && join.kind !== \"jumper\" && join.pitch !== undefined;",
+  "find": "const trail = join.kind !== undefined && join.kind !== \"jumper\" && pitch !== undefined;",
   "replace": "const trail = false;"
  },
  {
@@ -76,5 +76,29 @@
   "name": "P1540: the link is drawn in a solid line, not dots (test_perfboard_kind.TheLinkPictureTest)",
   "find": "\"stroke-dasharray\": \"0 %s\" % round_px(self.LINK_GAP_PITCHES * pitch)",
   "replace": "\"stroke-dasharray\": \"none\""
+ },
+ {
+  "file": "screens/src/viewer.ts",
+  "name": "P1631: no face's children are kept as mount left them (viewer.test.ts)",
+  "find": "return new Map([...svg.querySelectorAll<SVGGElement>(\"g[data-face]\")].map((g) => [g, Array.from(g.children)]));",
+  "replace": "return new Map();"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P1642: the perfboard names no pitch (test_perfboard_kind.TheTrailPreviewTest)",
+  "find": "return plan.read.board.pitch",
+  "replace": "return None"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1642: a trail's casing is white, not teal (preview_marks.test.ts)",
+  "find": "{ class: \"casing\", stroke: NEW, \"stroke-width\": wide(TRAIL_CASING_PITCHES) }",
+  "replace": "{ class: \"casing\", stroke: \"#FFFFFF\", \"stroke-width\": wide(TRAIL_CASING_PITCHES) }"
+ },
+ {
+  "file": "scripts/spark/perfboard/part_links.py",
+  "name": "P1540: a link's ends name the raw pin, not the one the record names (test_part_links)",
+  "find": "part.name_of(label)) for _ in ordered",
+  "replace": "part.name_of(pins[-1])) for _ in ordered"
  }
 ]

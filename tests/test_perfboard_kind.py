@@ -179,7 +179,7 @@ class TheShowTest(unittest.TestCase):
     def test_a_link_inside_a_part_that_two_trails_reach_is_listed_on_the_part_and_said_by_the_later_trail_s_step(self):
         """P1540: the button joins c12 and c15 inside it, step 6's trail ends on c12 and step 7's on c15; its other pair has one trail only."""
         parts = {part["id"]: part for part in self.data["parts"]}
-        self.assertEqual(parts["TactileButton"]["links"], [{"holes": ["c15", "c12"], "ends": ["TactileButton 2.r", "TactileButton B"], "step": 7, "source": "joined_pins"}])
+        self.assertEqual(parts["TactileButton"]["links"], [{"holes": ["c15", "c12"], "ends": ["TactileButton B", "TactileButton B"], "step": 7, "source": "joined_pins"}])
         self.assertEqual([part["id"] for part in parts.values() if "links" in part], ["TactileButton"])
         steps = {step["number"]: step["words"] for step in self.data["steps"]}
         self.assertIn(" TactileButton joins pads c15 and c12 inside it, so this trail reaches GND through step 6's trail. Keep TactileButton in place.", steps[7])
@@ -818,7 +818,8 @@ class TheTrailPreviewTest(unittest.TestCase):
         self.assertGreater(min(point[0] for point in moved["way_after"]), 100)  # right of the front face
 
     def test_the_preview_says_the_pitch_the_marks_are_drawn_by(self):
-        self.assertEqual({join["pitch"] for join in self.data["preview"]["joins"]}, {9.6})
+        self.assertEqual(self.data["preview"]["pitch"], 9.6)
+        self.assertTrue(all("pitch" not in join for join in self.data["preview"]["joins"]))
 
 
 if __name__ == "__main__":

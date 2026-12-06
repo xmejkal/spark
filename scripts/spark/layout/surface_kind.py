@@ -97,6 +97,11 @@ class SurfaceKind:
         trail's old and new way. `edit-layout` lists a join whose way differs."""
         return {}
 
+    def pitch(self, plan):
+        """The surface's own gap between two holes, in the picture's units (P1642), None here: a kind that draws a preview gives it, so the preview
+        names it once and the App takes no pitch from the holes."""
+        return None
+
     def rebuild_notes(self):
         """A `Rebuild`, empty here: a written edit of this kind is all that `show-layout` draws. A kind whose next build still
         has to draw the edit (the breadboard's sheet) gives the notes that say so, and `edit-layout` then offers that build."""

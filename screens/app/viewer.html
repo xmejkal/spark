@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PUOpDR2l7mG0wIpU2ZG4p5TppzJXO0rNB9YvjZkHpSc='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3O7IIF8dmfrXpr8l/KBWCieyY6bQWw43j411z7oeIYg='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -263,7 +263,7 @@ var isStr2 = (v) => typeof v === "string";
 var okBox = (v) => v === null || Array.isArray(v) && v.length === 4 && v.every(isNum);
 var okWay = (v) => v === null || Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === 2 && p.every(isNum));
 var okPartMark = (v) => isObj2(v) && isStr2(v.id) && isStr2(v.tag) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr2(v.ghost));
-var okJoinMark = (v) => isObj2(v) && Number.isInteger(v.step) && isStr2(v.tag) && (v.kind === undefined || isStr2(v.kind)) && (v.pitch === undefined || isNum(v.pitch)) && okWay(v.way_before) && okWay(v.way_after);
+var okJoinMark = (v) => isObj2(v) && Number.isInteger(v.step) && isStr2(v.tag) && (v.kind === undefined || isStr2(v.kind)) && okWay(v.way_before) && okWay(v.way_after);
 function previewOf(answer) {
   if (!isObj2(answer) || !EDIT_OPS.includes(answer.op) || !isObj2(answer.data))
     return null;
@@ -274,6 +274,8 @@ function previewOf(answer) {
     throw new SceneError("The preview's words are not text.");
   if (typeof found.written !== "boolean")
     throw new SceneError("The preview does not say whether the move is kept.");
+  if (found.pitch !== undefined && !(isNum(found.pitch) && found.pitch > 0))
+    throw new SceneError("The preview's pitch is not a number above 0.");
   if (!Array.isArray(found.parts) || !found.parts.every(okPartMark))
     throw new SceneError("The preview's parts do not fit.");
   if (!Array.isArray(found.joins) || !found.joins.every(okJoinMark))
@@ -1509,6 +1511,9 @@ function unsafeIn(node) {
   }
   return Array.from(node.children).some(unsafeIn);
 }
+function faceOrderOf(svg) {
+  return new Map([...svg.querySelectorAll("g[data-face]")].map((g) => [g, Array.from(g.children)]));
+}
 function mount(root, scene, unsafeWords = "The picture holds a script and is not drawn.") {
   if (scene.svg === null)
     throw new SceneError("The scene has no svg: show-layout gives it with --svg.");
@@ -1538,8 +1543,7 @@ function mount(root, scene, unsafeWords = "The picture holds a script and is not
     joins.set(n, [...joins.get(n) ?? [], g]);
   }
   const faces = collectFaces(svg.querySelectorAll("g[data-face]"));
-  const faceOrder = new Map([...svg.querySelectorAll("g[data-face]")].map((g) => [g, Array.from(g.children)]));
-  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children), faceOrder };
+  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children), faceOrder: faceOrderOf(svg) };
 }
 function show(mounted, scene, n) {
   const parts = new Set(partsAt(scene, n));
@@ -1564,7 +1568,11 @@ var TINT = "0.15";
 var JUMPER_WIDTH = 4;
 var CASING_WIDTH = 7;
 var OLD_WAY_WIDTH = 1.5;
-var TRAIL_WIDTH_PITCHES = 0.15;
+var TRAIL_CASING_PITCHES = 0.98;
+var TRAIL_EDGE = "#8E969E";
+var TRAIL_EDGE_PITCHES = 0.625;
+var TRAIL_BODY = "#C7CDD3";
+var TRAIL_BODY_PITCHES = 0.525;
 var TRAIL_OLD = "#8E969E";
 var TRAIL_OLD_OPACITY = "0.5";
 var num = (n) => String(Math.round(n * 10) / 10);
@@ -1600,24 +1608,29 @@ function middle(way) {
   const [a, b] = way.length === 1 ? [way[0], way[0]] : [way[i - 1], way[i]];
   return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 }
-function joinMarks(join) {
-  const trail = join.kind !== undefined && join.kind !== "jumper" && join.pitch !== undefined;
+function joinMarks(join, pitch) {
+  const trail = join.kind !== undefined && join.kind !== "jumper" && pitch !== undefined;
+  const wide = (share) => String(Math.round(share * (pitch ?? 0) * 100) / 100);
   const out = [];
-  const width = trail ? String(Math.round(TRAIL_WIDTH_PITCHES * join.pitch * 100) / 100) : "";
   if (join.way_before && join.way_before.length > 1) {
-    out.push(line(join.way_before, trail ? { class: "old-way", stroke: TRAIL_OLD, "stroke-width": width, "stroke-dasharray": "4 3", opacity: TRAIL_OLD_OPACITY } : { class: "old-way", stroke: OLD, "stroke-width": String(OLD_WAY_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
+    out.push(line(join.way_before, trail ? { class: "old-way", stroke: TRAIL_OLD, "stroke-width": wide(TRAIL_BODY_PITCHES), "stroke-dasharray": "4 3", opacity: TRAIL_OLD_OPACITY } : { class: "old-way", stroke: OLD, "stroke-width": String(OLD_WAY_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
   }
   if (join.way_after && join.way_after.length > 1) {
-    if (!trail)
+    if (trail) {
+      out.push(line(join.way_after, { class: "casing", stroke: NEW, "stroke-width": wide(TRAIL_CASING_PITCHES) }));
+      out.push(line(join.way_after, { class: "edge", stroke: TRAIL_EDGE, "stroke-width": wide(TRAIL_EDGE_PITCHES) }));
+      out.push(line(join.way_after, { class: "new-way", stroke: TRAIL_BODY, "stroke-width": wide(TRAIL_BODY_PITCHES) }));
+    } else {
       out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
-    out.push(line(join.way_after, { class: "new-way", stroke: trail ? NEW : JUMPER, "stroke-width": trail ? width : String(JUMPER_WIDTH) }));
+      out.push(line(join.way_after, { class: "new-way", stroke: JUMPER, "stroke-width": String(JUMPER_WIDTH) }));
+    }
     const [x, y] = middle(join.way_after);
     out.push(tag(join.tag, x + 4, y - 4));
   }
   return out;
 }
 function marksOf(preview, measured = new Map) {
-  return [...preview.parts.flatMap((part) => partMarks(part, measured.get(part.id))), ...preview.joins.flatMap(joinMarks)];
+  return [...preview.parts.flatMap((part) => partMarks(part, measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, preview.pitch))];
 }
 function asNode(mark) {
   return {

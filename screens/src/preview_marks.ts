@@ -27,8 +27,14 @@ export const TINT = "0.15";
 export const JUMPER_WIDTH = 4;
 export const CASING_WIDTH = 7;
 export const OLD_WAY_WIDTH = 1.5; // the old way is a trace of where the jumper was, as thin as the old part's dashed box
-// A trail of a perfboard's back face (P1642, the PO's Q3): the new way a thin teal line of 0.15 pitch, the old way grey, dashed and at half.
-export const TRAIL_WIDTH_PITCHES = 0.15;
+// A trail of a perfboard's back face (P1642, the PO's ViewerPerfboardGrab): the new way has a teal casing 0.98 pitch wide, so about 0.18 pitch shows on each
+// side of the solder. The marks lie over the picture, so the solder is drawn again over the casing: its edge 0.625 pitch and its body 0.525 pitch, the
+// colours of the back face's own solder (svg_perfboard.py). The old way is grey, dashed and at half.
+export const TRAIL_CASING_PITCHES = 0.98;
+export const TRAIL_EDGE = "#8E969E";
+export const TRAIL_EDGE_PITCHES = 0.625;
+export const TRAIL_BODY = "#C7CDD3";
+export const TRAIL_BODY_PITCHES = 0.525;
 export const TRAIL_OLD = "#8E969E";
 export const TRAIL_OLD_OPACITY = "0.5";
 
@@ -76,18 +82,24 @@ function middle(way: Way): [number, number] {
 }
 
 // A trail has its own look, drawn at the pitch the preview names; a jumper (or a join that names no kind) keeps the amber one.
-function joinMarks(join: JoinMark): Mark[] {
-  const trail = join.kind !== undefined && join.kind !== "jumper" && join.pitch !== undefined;
+function joinMarks(join: JoinMark, pitch?: number): Mark[] {
+  const trail = join.kind !== undefined && join.kind !== "jumper" && pitch !== undefined;
+  const wide = (share: number): string => String(Math.round(share * (pitch ?? 0) * 100) / 100);
   const out: Mark[] = [];
-  const width = trail ? String(Math.round(TRAIL_WIDTH_PITCHES * join.pitch! * 100) / 100) : "";
   if (join.way_before && join.way_before.length > 1) {
     out.push(line(join.way_before, trail
-      ? { class: "old-way", stroke: TRAIL_OLD, "stroke-width": width, "stroke-dasharray": "4 3", opacity: TRAIL_OLD_OPACITY }
+      ? { class: "old-way", stroke: TRAIL_OLD, "stroke-width": wide(TRAIL_BODY_PITCHES), "stroke-dasharray": "4 3", opacity: TRAIL_OLD_OPACITY }
       : { class: "old-way", stroke: OLD, "stroke-width": String(OLD_WAY_WIDTH), "stroke-dasharray": "4 3", opacity: GHOST_OPACITY }));
   }
   if (join.way_after && join.way_after.length > 1) {
-    if (!trail) out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
-    out.push(line(join.way_after, { class: "new-way", stroke: trail ? NEW : JUMPER, "stroke-width": trail ? width : String(JUMPER_WIDTH) }));
+    if (trail) {
+      out.push(line(join.way_after, { class: "casing", stroke: NEW, "stroke-width": wide(TRAIL_CASING_PITCHES) }));
+      out.push(line(join.way_after, { class: "edge", stroke: TRAIL_EDGE, "stroke-width": wide(TRAIL_EDGE_PITCHES) }));
+      out.push(line(join.way_after, { class: "new-way", stroke: TRAIL_BODY, "stroke-width": wide(TRAIL_BODY_PITCHES) }));
+    } else {
+      out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
+      out.push(line(join.way_after, { class: "new-way", stroke: JUMPER, "stroke-width": String(JUMPER_WIDTH) }));
+    }
     const [x, y] = middle(join.way_after);
     out.push(tag(join.tag, x + 4, y - 4));
   }
@@ -96,7 +108,7 @@ function joinMarks(join: JoinMark): Mark[] {
 
 // Every mark of a preview, bottom to top: the parts' old places and new places with their words, then the jumpers.
 export function marksOf(preview: Preview, measured: Measured = new Map()): Mark[] {
-  return [...preview.parts.flatMap((part) => partMarks(part, measured.get(part.id))), ...preview.joins.flatMap(joinMarks)];
+  return [...preview.parts.flatMap((part) => partMarks(part, measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, preview.pitch))];
 }
 
 // A mark as the plain node `unsafeIn` reads (a ghost's markup is the DOM half's to parse).

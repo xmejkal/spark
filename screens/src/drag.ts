@@ -4,14 +4,10 @@
 // is the Strategy of one kind of board (what is grabbed, which holes it owns, which call a drop makes); the session, the snap and the dry
 // runs are the same for every board.
 import { findingWords, previewOf, tellOf } from "./envelope";
+import type { Pad, Pt } from "./faces";
 import type { OperationRunner, RunResult } from "./operation_runner";
 
-export type Pt = [number, number];
-export interface Pad {
-  name: string;
-  at: Pt;
-  group?: string; // the row a breadboard hole joins, as the scene writes it
-}
+export type { Pad, Pt };
 
 // The pads of a board face, by the nearest to a point. The pitch is read from the pads (the shortest gap between two), never held here.
 export class HoleSnap {

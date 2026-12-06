@@ -1,7 +1,13 @@
 // The faces of a perfboard's picture: which face the viewer shows. Python writes each face's own box on its group
 // (`g[data-face][data-box="left top width height"]`); the viewer sets the picture's viewBox to one box, or puts the whole one back.
 // It computes no geometry and reads no step. No DOM is needed: a group is anything with a dataset and attributes.
-import type { Pad } from "./drag";
+
+export type Pt = [number, number];
+export interface Pad {
+  name: string;
+  at: Pt;
+  group?: string; // the row a breadboard hole joins, as the scene writes it
+}
 
 export interface FaceGroup {
   dataset: { face?: string; box?: string };

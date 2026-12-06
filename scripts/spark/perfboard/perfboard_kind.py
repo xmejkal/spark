@@ -24,7 +24,7 @@ from spark.layout.surface_kind import Setting, SurfaceKind
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.kept_trails import PerfboardJoinEditRules
 from spark.perfboard.join_weights import DEFAULT_TRAIL_SPACING, TRAIL_SPACINGS
-from spark.perfboard.part_links import PartLinks
+from spark.perfboard.part_links import PartLinks, link_data
 from spark.perfboard.perfboard_planner import KeptEditsPlacementFor, PerfboardPlanner, lattice_router
 from spark.perfboard.perfboard_steps import PerfboardSteps, name_numbers, resistor_values
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker
@@ -120,6 +120,8 @@ class PerfboardSurfaceKind(SurfaceKind):
         links = PartLinks(contacts, plan.layout.joins).found() if plan.layout else ()
         steps = PerfboardSteps(read.board, plan.layout, contacts, resistor_values(read.build.steps.points), links)
         data = self.json_scene.render(surface, plan.layout, steps, steps.put_in(), all_holes)
+        for link in links:  # P1540: the part that a trail's link runs through says it; the layout area knows no link
+            next(one for one in data["parts"] if one["id"] == link.part).setdefault("links", []).append(link_data(link))
         if svg:
             parts = [(part, plan.geometry.part(part.type), planned_layout.PART_PICTURES.picture(part)) for part in plan.layout.parts] if plan.layout else []
             for part, _, picture in parts:
@@ -132,6 +134,10 @@ class PerfboardSurfaceKind(SurfaceKind):
         mirrored (P1642); {} when the plan stopped. A trail's way is its holes, so `changed_between` finds a change of the holes first."""
         back = self.picture.faces(plan.read.board)[1]
         return {join.step: [[back.x(hole.x), round_px(hole.y)] for hole in join.holes] for join in plan.layout.joins} if plan.layout else {}
+
+    def pitch(self, plan):
+        """The perfboard's own gap between two holes."""
+        return plan.read.board.pitch
 
     def findings(self, plan):
         """A plan that stopped: a problem when a part has no place (the board has no room), else could-not-run. Else one problem

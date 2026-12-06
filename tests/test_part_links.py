@@ -22,7 +22,7 @@ from spark.perfboard.part_links import PartLinks  # noqa: E402
 def button():
     """A button whose pins 1.l and 1.r are joined inside it, on pads c12 and c15, and whose 2.l and 2.r are joined on a12 and a15."""
     pins = {"1.l": "c12", "1.r": "c15", "2.l": "a12", "2.r": "a15"}
-    return SimpleNamespace(id="B", holes=pins, name_of=lambda pin: pin)
+    return SimpleNamespace(id="B", holes=pins, name_of=lambda pin: {"1.l": "B", "2.l": "A"}.get(pin, pin), names=(("1.l", "B"), ("2.l", "A")))
 
 
 def trail(step, *holes, kind="bare-wire"):
@@ -40,7 +40,7 @@ class ThePartLinksTest(unittest.TestCase):
         early, late = trail(6, "c12", "o10"), trail(7, "d18", "c15")
         link, = self.found(early, late)
         self.assertEqual((link.part, link.holes, link.ends, link.step, link.via, link.source),
-                         ("B", ("c15", "c12"), ("B 1.r", "B 1.l"), 7, early, "joined_pins"))
+                         ("B", ("c15", "c12"), ("B B", "B B"), 7, early, "joined_pins"))
 
     def test_the_order_of_the_joins_does_not_say_which_trail_is_later(self):
         early, late = trail(6, "c12", "o10"), trail(7, "d18", "c15")
@@ -60,7 +60,7 @@ class ThePartLinksTest(unittest.TestCase):
         self.assertEqual([(link.holes, link.step) for link in links], [(("c15", "c12"), 7), (("a15", "a12"), 9)])
 
     def test_a_pin_the_part_has_no_pad_for_is_left_out(self):
-        part = SimpleNamespace(id="B", holes={"1.l": "c12"}, name_of=lambda pin: pin)
+        part = SimpleNamespace(id="B", holes={"1.l": "c12"}, name_of=lambda pin: {"1.l": "B", "2.l": "A"}.get(pin, pin), names=(("1.l", "B"), ("2.l", "A")))
         self.assertEqual(PartLinks([(part, ["1.l", "1.r"])], [trail(6, "c12", "o10")]).found(), [])
 
 
