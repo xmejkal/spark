@@ -436,7 +436,8 @@ CODE_AT = {"Refusal": 1, "ImpossibleError": 1, "RefusedInputError": 2, "NotBuilt
 FIRMWARE_FORWARDED = {("firmware_check.py", "CheckFirmware.import_findings", "entry['code']"),
                       ("firmware_check.py", "CheckFirmware.import_findings", "problem.code"),
                       ("firmware_check.py", "CheckFirmware.import_findings", "gap.code")}
-FORWARDED_CODES = {("check.py", "VendorPinsCheck.call", "result['reason'].code"),  # vendor_pins_check.check_board's Refusal
+FORWARDED_CODES = {("catalogue_runner.py", "CatalogueRunner._checked", "code"),  # P1675: a policy error's own Code (a broken projects.json), else crash
+                   ("check.py", "VendorPinsCheck.call", "result['reason'].code"),  # vendor_pins_check.check_board's Refusal
                    ("rules_check.py", "could_not_run", "code"),  # the helper's parameter: each call of it is scanned
                    ("board_emitter.py", "read_inputs", "no_footprint.code"),  # why_no_footprint's or why_wrong_kind's Refusal
                    ("board_emitter.py", "board_file", "code"),  # PART_GAPS: a test pins each code
