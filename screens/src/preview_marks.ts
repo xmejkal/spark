@@ -45,15 +45,18 @@ export const BEAD_PITCHES = 0.33;
 export const BEAD_FILL = "url(#solder)"; // the radial gradient of the picture's own <defs>: a fragment of the same document
 export const TRAIL_OLD_OPACITY = "0.5";
 
+// The size of a tag's letters when an older preview names none: what Python writes today.
+export const DEFAULT_TAG_SIZE = 9;
+const tagSize = (preview: Preview): number => preview.tag_size ?? DEFAULT_TAG_SIZE;
 const num = (n: number): string => String(Math.round(n * 10) / 10);
 const boxAttrs = (b: Box): Record<string, string> => ({ x: num(b[0]), y: num(b[1]), width: num(b[2]), height: num(b[3]), rx: "2" });
 const pathOf = (way: Way): string => way.map(([x, y], i) => `${i === 0 ? "M" : "L"}${num(x)} ${num(y)}`).join(" ");
 
-// A word by a mark, white-edged so it reads over the picture.
-const tag = (text: string, x: number, y: number): Mark => ({
+// A word by a mark, white-edged so it reads over the picture. Its place is Python's (tag_at, clear of the parts, labels, ways and other tags) and its size is Python's.
+const tag = (text: string, at: [number, number], size: number): Mark => ({
   name: "text",
   text,
-  attrs: { x: num(x), y: num(y), "font-size": "9", "font-weight": "700", fill: INK, stroke: "#FFFFFF", "stroke-width": "3", "paint-order": "stroke", "text-anchor": "start" },
+  attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "700", fill: INK, stroke: "#FFFFFF", "stroke-width": "3", "paint-order": "stroke", "text-anchor": "start" },
 });
 
 const line = (way: Way, attrs: Record<string, string>): Mark => ({
@@ -65,7 +68,7 @@ const line = (way: Way, attrs: Record<string, string>): Mark => ({
 // is not measured is Python's, round the part's holes, which is the fallback.
 export type Measured = Map<string, { before?: Box; after?: Box }>;
 
-function partMarks(part: PartMark, measured?: { before?: Box; after?: Box }): Mark[] {
+function partMarks(part: PartMark, size: number, measured?: { before?: Box; after?: Box }): Mark[] {
   const out: Mark[] = [];
   const before = measured?.before ?? part.before_box;
   const after = measured?.after ?? part.after_box;
@@ -76,20 +79,13 @@ function partMarks(part: PartMark, measured?: { before?: Box; after?: Box }): Ma
   }
   if (after) {
     out.push({ name: "rect", attrs: { ...boxAttrs(after), class: "new-place", fill: NEW, "fill-opacity": TINT, stroke: NEW, "stroke-width": "1.5" } });
-    out.push(tag(part.tag, after[0], after[1] - 3));
+    if (part.tag_at) out.push(tag(part.tag, part.tag_at, size));
   }
   return out;
 }
 
-// The point halfway along the middle of a way: where a jumper's tag stands.
-function middle(way: Way): [number, number] {
-  const i = Math.floor(way.length / 2);
-  const [a, b] = way.length === 1 ? [way[0], way[0]] : [way[i - 1], way[i]];
-  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-}
-
 // A trail has its own look, drawn at the pitch the preview names; a jumper (or a join that names no kind) keeps the amber one.
-function joinMarks(join: JoinMark, pitch?: number): Mark[] {
+function joinMarks(join: JoinMark, size: number, pitch?: number): Mark[] {
   const trail = join.kind !== undefined && join.kind !== "jumper" && pitch !== undefined;
   const wide = (share: number): string => String(Math.round(share * (pitch ?? 0) * 100) / 100);
   const out: Mark[] = [];
@@ -112,15 +108,14 @@ function joinMarks(join: JoinMark, pitch?: number): Mark[] {
       out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
       out.push(line(join.way_after, { class: "new-way", stroke: JUMPER, "stroke-width": String(JUMPER_WIDTH) }));
     }
-    const [x, y] = middle(join.way_after);
-    out.push(tag(join.tag, x + 4, y - 4));
+    if (join.tag_at) out.push(tag(join.tag, join.tag_at, size));
   }
   return out;
 }
 
 // Every mark of a preview, bottom to top: the parts' old places and new places with their words, then the jumpers.
 export function marksOf(preview: Preview, measured: Measured = new Map()): Mark[] {
-  return [...preview.parts.flatMap((part) => partMarks(part, measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, preview.pitch))];
+  return [...preview.parts.flatMap((part) => partMarks(part, tagSize(preview), measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, tagSize(preview), preview.pitch))];
 }
 
 // A mark as the plain node `unsafeIn` reads (a ghost's markup is the DOM half's to parse).

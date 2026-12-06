@@ -11,6 +11,7 @@ from spark.design.list_boards import ListBoards
 from spark.design.list_needs import ListNeeds
 from spark.design.match_needs import MatchNeeds
 from spark.design.pick_parts import PickParts
+from spark.design.pin_assignment import AssignPins
 from spark.design.set_needs import SetNeeds
 from spark.design.show_offer import ShowOffer
 from spark.design.tally_cost import TallyCost
@@ -18,5 +19,5 @@ from spark.design.write_requirements import WriteRequirements
 
 # --- MVP ---
 OPERATIONS = {operation.name: operation for operation in (ListBoards, AuditRecords, FindOffers, ListNeeds, MatchNeeds, ShowOffer,
-                                                          WriteRequirements, TallyCost, SetNeeds, PickParts)}
+                                                          WriteRequirements, TallyCost, SetNeeds, PickParts, AssignPins)}
 # --- end MVP ---

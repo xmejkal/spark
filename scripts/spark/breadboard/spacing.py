@@ -7,6 +7,8 @@ Nothing here imports `drawing`.
 
 import collections
 
+from spark.layout.label_placer import Box
+
 
 def rotate(pins, center, degrees):
     """{pin: (x, y)} turned clockwise about the center, as Wokwi turns a part. Not rounded: round once, at the end."""
@@ -29,7 +31,7 @@ def covered_px(part_px, degrees, corner, holes, mine):
             and abs(hole.x - (left + cx)) < half_w and abs(hole.y - (top + cy)) < half_h]
 
 
-class BodyBox(collections.namedtuple("BodyBox", "left top right bottom")):
+class BodyBox(Box):
     """Value: a part's body as it is turned and placed, its edges in px: its four corners turned about its center."""
 
     @classmethod
@@ -55,11 +57,6 @@ class BodyBox(collections.namedtuple("BodyBox", "left top right bottom")):
             turned_pins = rotate(part_px["pins"], part_px["center"], place.turn)
         x, y = turned_pins[place.pin]
         return cls.at(part_px, place.turn, place.hole.x - x, place.hole.y - y)
-
-    def meets(self, other, by):
-        """True when this box and `other` overlap or come closer than `by` px."""
-        return (self.left - by < other.right and other.left - by < self.right and self.top - by < other.bottom
-                and other.top - by < self.bottom)
 
     def columns(self, surface):
         """The columns of `surface` whose x lies inside the box, edges included, in order."""

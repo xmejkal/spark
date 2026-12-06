@@ -26,7 +26,7 @@
  {
   "file": "scripts/spark/perfboard/svg_perfboard.py",
   "name": "P1524: a face group has no name for a screen reader (test_svg_perfboard.TheFaceBoxTest.test_each_face_group_is_a_group_named_by_its_visible_label)",
-  "find": "\"role\": \"group\", \"aria-label\": LABELS[face.name]})",
+  "find": "\"role\": \"group\", \"aria-label\": FACE_TITLES[face.name]})",
   "replace": "\"role\": \"group\"})"
  }
 ]

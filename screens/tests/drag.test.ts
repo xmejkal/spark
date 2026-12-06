@@ -12,7 +12,7 @@ const trail8 = mover.all()[2]; // TactileButton A to board D3: a12 a11 b11 c11 d
 const ok = (words: string, joins: unknown[] = []): RunResult => ({
   ok: true,
   text: "",
-  structured: { op: "edit-layout", status: "ok", data: { preview: { words, written: false, parts: [], joins: [] }, scene: { joins } } },
+  structured: { op: "edit-layout", status: "ok", data: { preview: { words, written: false, tag_size: 9, parts: [], joins: [] }, scene: { joins } } },
 });
 const refusedRun = (sentence: string): RunResult => ({
   ok: true,
@@ -506,7 +506,7 @@ describe("P1637: what Claude is told after a perfboard drop", () => {
   test("spark's tell after a drop that stands, a refusal's words after a refused one", async () => {
     const told: string[] = [];
     const answers: Record<string, RunResult> = {
-      e9: { ok: true, text: "", structured: { op: "edit-layout", status: "ok", data: { tell: "Keep the join through pad e9.", preview: { words: "w", written: false, parts: [], joins: [] }, scene: { joins: [] } } } },
+      e9: { ok: true, text: "", structured: { op: "edit-layout", status: "ok", data: { tell: "Keep the join through pad e9.", preview: { words: "w", written: false, tag_size: 9, parts: [], joins: [] }, scene: { joins: [] } } } },
       a20: refusedRun("No trail runs there."),
     };
     for (const pad of ["e9", "a20"]) {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YU9CqxZcuukl7kl3lqgVWFuiNi6hyfP7M4KQcBcFkEc='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YtrTKXTiNuYrbSam26V52XhbP8UEOCkRU25uLIAy5IA='; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -262,8 +262,9 @@ var isNum = (v) => typeof v === "number" && Number.isFinite(v);
 var isStr2 = (v) => typeof v === "string";
 var okBox = (v) => v === null || Array.isArray(v) && v.length === 4 && v.every(isNum);
 var okWay = (v) => v === null || Array.isArray(v) && v.every((p) => Array.isArray(p) && p.length === 2 && p.every(isNum));
-var okPartMark = (v) => isObj2(v) && isStr2(v.id) && isStr2(v.tag) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr2(v.ghost));
-var okJoinMark = (v) => isObj2(v) && Number.isInteger(v.step) && isStr2(v.tag) && (v.kind === undefined || isStr2(v.kind)) && okWay(v.way_before) && okWay(v.way_after);
+var okAt = (v) => v === undefined || Array.isArray(v) && v.length === 2 && v.every(isNum);
+var okPartMark = (v) => isObj2(v) && isStr2(v.id) && isStr2(v.tag) && okAt(v.tag_at) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr2(v.ghost));
+var okJoinMark = (v) => isObj2(v) && Number.isInteger(v.step) && isStr2(v.tag) && okAt(v.tag_at) && (v.kind === undefined || isStr2(v.kind)) && okWay(v.way_before) && okWay(v.way_after);
 function previewOf(answer) {
   if (!isObj2(answer) || !EDIT_OPS.includes(answer.op) || !isObj2(answer.data))
     return null;
@@ -276,6 +277,8 @@ function previewOf(answer) {
     throw new SceneError("The preview does not say whether the move is kept.");
   if (found.pitch !== undefined && !(isNum(found.pitch) && found.pitch > 0))
     throw new SceneError("The preview's pitch is not a number above 0.");
+  if (found.tag_size !== undefined && !(isNum(found.tag_size) && found.tag_size > 0))
+    throw new SceneError("The preview's tag size is not a number above 0.");
   if (!Array.isArray(found.parts) || !found.parts.every(okPartMark))
     throw new SceneError("The preview's parts do not fit.");
   if (!Array.isArray(found.joins) || !found.joins.every(okJoinMark))
@@ -1581,19 +1584,21 @@ var WIRE_LIGHT = { pitches: 0.12, opacity: "0.9" };
 var BEAD_PITCHES = 0.33;
 var BEAD_FILL = "url(#solder)";
 var TRAIL_OLD_OPACITY = "0.5";
+var DEFAULT_TAG_SIZE = 9;
+var tagSize = (preview) => preview.tag_size ?? DEFAULT_TAG_SIZE;
 var num = (n) => String(Math.round(n * 10) / 10);
 var boxAttrs = (b) => ({ x: num(b[0]), y: num(b[1]), width: num(b[2]), height: num(b[3]), rx: "2" });
 var pathOf = (way) => way.map(([x, y], i) => `${i === 0 ? "M" : "L"}${num(x)} ${num(y)}`).join(" ");
-var tag = (text, x, y) => ({
+var tag = (text, at, size) => ({
   name: "text",
   text,
-  attrs: { x: num(x), y: num(y), "font-size": "9", "font-weight": "700", fill: INK, stroke: "#FFFFFF", "stroke-width": "3", "paint-order": "stroke", "text-anchor": "start" }
+  attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "700", fill: INK, stroke: "#FFFFFF", "stroke-width": "3", "paint-order": "stroke", "text-anchor": "start" }
 });
 var line = (way, attrs) => ({
   name: "path",
   attrs: { d: pathOf(way), fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", ...attrs }
 });
-function partMarks(part, measured) {
+function partMarks(part, size, measured) {
   const out = [];
   const before = measured?.before ?? part.before_box;
   const after = measured?.after ?? part.after_box;
@@ -1605,16 +1610,12 @@ function partMarks(part, measured) {
   }
   if (after) {
     out.push({ name: "rect", attrs: { ...boxAttrs(after), class: "new-place", fill: NEW, "fill-opacity": TINT, stroke: NEW, "stroke-width": "1.5" } });
-    out.push(tag(part.tag, after[0], after[1] - 3));
+    if (part.tag_at)
+      out.push(tag(part.tag, part.tag_at, size));
   }
   return out;
 }
-function middle(way) {
-  const i = Math.floor(way.length / 2);
-  const [a, b] = way.length === 1 ? [way[0], way[0]] : [way[i - 1], way[i]];
-  return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-}
-function joinMarks(join, pitch) {
+function joinMarks(join, size, pitch) {
   const trail = join.kind !== undefined && join.kind !== "jumper" && pitch !== undefined;
   const wide = (share) => String(Math.round(share * (pitch ?? 0) * 100) / 100);
   const out = [];
@@ -1636,13 +1637,13 @@ function joinMarks(join, pitch) {
       out.push(line(join.way_after, { class: "casing", stroke: "#FFFFFF", "stroke-width": String(CASING_WIDTH) }));
       out.push(line(join.way_after, { class: "new-way", stroke: JUMPER, "stroke-width": String(JUMPER_WIDTH) }));
     }
-    const [x, y] = middle(join.way_after);
-    out.push(tag(join.tag, x + 4, y - 4));
+    if (join.tag_at)
+      out.push(tag(join.tag, join.tag_at, size));
   }
   return out;
 }
 function marksOf(preview, measured = new Map) {
-  return [...preview.parts.flatMap((part) => partMarks(part, measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, preview.pitch))];
+  return [...preview.parts.flatMap((part) => partMarks(part, tagSize(preview), measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, tagSize(preview), preview.pitch))];
 }
 function asNode(mark) {
   return {

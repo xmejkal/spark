@@ -133,7 +133,7 @@ Each script's top-level keys, as `tests/test_json_contracts.py` pins them (the t
 | `check_physics.py` | `design`, `findings`, `status`, `tool` |
 | `check_footprints.py` | `findings`, `status`, `tool`; a refusal: `message`, `status`, `tool`, `code` (P688) |
 | `compare_design.py` | `checked`, `design`, `problems`, `status`, `tool`. A missing circuit or rules file gives only `tool`, `status`, `reason` and `fix`. A rules file that cannot be read or is refused, or a circuit that is not JSON, gives `reason` and no `fix` |
-| `assign_pins.py` | `assignments`, `board`, `free`, `tool`, `unverified`. **No `status`:** read its exit code |
+| `assign_pins.py` | `assignments`, `board`, `free`, `tool`, `unverified` (op `assign-pins`, P1436). **No `status`:** read its exit code. A refusal (1: no pin can take a signal; 2: the design cannot be loaded) prints the envelope instead, with the Finding's `code` |
 | `check_vendor_pins.py` | **a bare list**, one entry per board file ([its keys](#check_vendor_pinspy)) |
 | `emit_footprint.py` | `check`, `message`, `status` |
 | `check_firmware.py` | the envelope, as `parts.py`'s, with `data.imports`, `data.modules` and `data.tests` ([more](#check_firmwarepy)) |

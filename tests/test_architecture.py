@@ -486,7 +486,7 @@ class TheDesignAreaTest(unittest.TestCase):
     #: The modules of the area so far, by the names of its page (`areas/design.md`).
     MODULES = ["audit_records", "board_components", "board_emitter", "board_sections", "built_circuit", "circuit_ends", "copper", "design_codes", "design_operations", "entry_origin", "fab",
                "find_offers", "footprint_emitter", "list_boards", "list_needs", "loader", "match_needs", "need_requirements",
-               "needs", "needs_basis", "netlist", "pad_order", "pick_parts", "pin_assigner", "power_rails", "restricted_pins", "set_needs", "show_offer", "tally_cost",
+               "needs", "needs_basis", "netlist", "pad_order", "pick_parts", "pin_assigner", "pin_assignment", "power_rails", "restricted_pins", "set_needs", "show_offer", "tally_cost",
                "write_requirements"]
     #: Each CLI's own top-level functions: `main` and what only it uses to print. A library function back in a CLI, under
     #: any name, fails the check.
@@ -525,7 +525,7 @@ class TheDesignAreaTest(unittest.TestCase):
         code = ("from spark.core.operation import Operation; from spark.design import design_operations as d; "
                 "print(sorted(d.OPERATIONS)); print([op for op, cls in d.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['audit', 'list-boards', 'match', 'need', 'needs', 'needs-set', 'offer', 'pick', 'requirements', 'tally']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['assign-pins', 'audit', 'list-boards', 'match', 'need', 'needs', 'needs-set', 'offer', 'pick', 'requirements', 'tally']", "[]"], run.stderr)
 # --- end MVP ---
 
 
@@ -702,7 +702,7 @@ class TheSourcingAreaTest(unittest.TestCase):
     def test_the_first_argument_of_every_parts_operation_is_its_flag(self):
         # P726 PR 2: parts.py routes by that flag, and a PartError's subject is its value (`PartOperation.answer_refusal`)
         code = ("from spark.design import design_operations as d; from spark.sourcing import sourcing_operations as s; "
-                "print([op for op, cls in {**d.OPERATIONS, **s.OPERATIONS}.items() if cls.arguments[0].flags != ('--' + op,) and op != 'list-boards'])")
+                "print([op for op, cls in {**d.OPERATIONS, **s.OPERATIONS}.items() if cls.arguments[0].flags != ('--' + op,) and op not in ('list-boards', 'assign-pins')])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.strip(), "[]", run.stderr)
 # --- end MVP ---
@@ -755,7 +755,7 @@ class TheLayoutAreaTest(unittest.TestCase):
     imports the top (design.md's import direction)."""
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
     #: The library, which imports spark.core and the layout only, and no module of the top; `layout_edits` came in L3.
-    LIBRARY = ["connected", "footprint", "grid_search", "hole_runs", "joins", "json_scene", "layout_codes", "layout_edits", "move_preview", "placement", "surface", "surface_kind"]
+    LIBRARY = ["connected", "footprint", "grid_search", "hole_runs", "joins", "json_scene", "label_placer", "layout_codes", "layout_edits", "move_preview", "placement", "surface", "surface_kind"]
     #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction);
     #: `edit_layout` came in L3.
     TOP = ["add_surface", "edit_layout", "kind_for", "layout_operations", "scene_fingerprint", "show_layout", "undo_redo"]
@@ -827,7 +827,7 @@ class ThePerfboardAreaTest(unittest.TestCase):
     `svg_part` (`SvgPartPicture`, `GradientDefinitions`, the SVG helpers), `pixels` and `wiring_steps` (`NumberedStep`, `role_of`); P1520 (#2159) moves some of
     them to the layout's library. Only `layout.kind_for` imports it, and the breadboard never does."""
     PERFBOARD = ROOT / "scripts" / "spark" / "perfboard"
-    MODULES = ["join_weights", "kept_trails", "pad_lattice_rules", "part_links", "perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps",
+    MODULES = ["join_weights", "kept_trails", "pad_lattice_rules", "part_labels", "part_links", "perfboard_codes", "perfboard_kind", "perfboard_planner", "perfboard_steps",
                "perfboard_surface", "point_pads", "svg_perfboard", "tight_pads", "trail_router", "trail_search"]
 
     def modules_importing_perfboard(self):

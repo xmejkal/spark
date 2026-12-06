@@ -126,7 +126,7 @@ class SceneGrid(collections.namedtuple("SceneGrid", "x0 y0 step low high extent"
 #: Value: a board's USB end, as a view marks it: its BodyBox in the board's own frame, which a view that turns the
 #: part draws.
 UsbEnd = collections.namedtuple("UsbEnd", "box")
-#: Value: one part in the scene: its PlacedPart, its BodyBox, its Caption, its Picture (`part_pictures`), its line of
+#: Value: one part in the scene: its PlacedPart, its BodyBox, its caption (a Label), its Picture (`part_pictures`), its line of
 #: the note ("" when it has none), {pin: PAD_USED or PAD_FREE} of its holes, its PadLabels (none unless it is drawn
 #: from its record) and its UsbEnd (None unless it is a board drawn from its record).
 ScenePart = collections.namedtuple("ScenePart", "part body caption picture note pads labels usb_end")
