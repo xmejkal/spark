@@ -208,12 +208,12 @@ class ChangeList:
         scene = {join["step"]: join for join in after["joins"] or ()}
         earlier = {join["step"]: join_keys(before).get(key) for key, join in join_keys(after).items()}
         ids = [one["id"] for one in after["parts"] or ()]
-        fitted = [one["id"] for one in parts if one["tag"] == words.PREVIEW_REPLANNED]
         subject = self._subject(changed)
         for row, one in zip(changed["parts"], parts):
             one["rank"] = FITTED if one["tag"] == words.PREVIEW_REPLANNED else OWN
             one["words"] = self._words(one["id"], row["before"], row["after"])
             one["because"] = words.PREVIEW_BECAUSE_MOVED[self.now] % subject if one["rank"] == FITTED else None
+        fitted = [one["id"] for one in parts if one["rank"] == FITTED]
         for one in joins:
             row = rows.get(one["step"])  # a join not drawn that no edit moved has no row (P1662): its ends and holes are the scenes' (spark-main's decision 2)
             ends = row["ends"] if row else scene[one["step"]]["ends"]
