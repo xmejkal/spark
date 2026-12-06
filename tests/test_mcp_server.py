@@ -1372,10 +1372,12 @@ class RoundTripTest(ScratchStore):
 
     def test_a_sigterm_is_the_ctrl_c_of_the_server(self):
         """P1661: `serve_stdio` makes SIGTERM (Claude Desktop quitting) the Ctrl-C of a run, so a flash cut there takes the interrupt
-        path, which tests/test_mcp_bench.py shows writes "flash not finished". A KeyboardInterrupt that nothing catches ends Python
-        by SIGINT; with no handler, SIGTERM would end it by SIGTERM."""
+        path, which tests/test_mcp_bench.py shows writes "flash not finished". The server then ends by its KeyboardInterrupt: by SIGINT,
+        or with 1 when the interrupt lands inside a task and anyio's group wraps it (the hook's loaded run saw both). With no handler,
+        SIGTERM would end it by SIGTERM, with no KeyboardInterrupt."""
         self.client.process.send_signal(signal.SIGTERM)
-        self.assertEqual(self.client.process.wait(timeout=10), -signal.SIGINT)
+        self.assertIn(self.client.process.wait(timeout=10), (-signal.SIGINT, 1))
+        self.assertIn("KeyboardInterrupt", self.client.process.stderr.read())
 
     def test_tools_list_holds_the_served_tools_in_order_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
