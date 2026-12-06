@@ -49,6 +49,9 @@ BARE_WIRE_STEP = " Lay a tinned wire under it."
 #: What a trail adds to its step for each tight pad (P1523, the PO's words of 2026-12-03): the pad, the end the other trail
 #: meets (its name) and the other trail's pad beside it.
 TIGHT_PAD_STEP = " Pad %s sits next to the %s trail at %s: solder it small and check for a bridge."
+#: What a trail adds to its step when it reaches a link that its part makes inside itself (P1540): the part, its two pads, the net of the earlier
+#: trail that the link carries this one to and that trail's step, and the part again.
+LINK_STEP = " %s joins %s inside it, so this trail reaches %s through step %d's trail. Keep %s in place."
 #: What a trail under a part adds to its step (P1523): the part's id and the pad of the trail under it.
 UNDER_PART_STEP = " It runs under %s."
 #: The plan's note of the tight pads (code `tight_pads`): how many, and the steps that name them.

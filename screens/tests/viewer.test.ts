@@ -60,7 +60,8 @@ describe("a perfboard with its parts and its solder trails", () => {
     expect(board.svg).toContain('data-pin="1"');
     expect(board.svg!.match(/class="trail"/g)).toHaveLength(10);
     expect(board.svg!.match(/data-face="(front|back)"/g)).toHaveLength(2);
-    for (const step of [6, 7, 8, 9, 10]) expect(board.svg!.match(new RegExp(`data-step="${step}"`, "g"))).toHaveLength(2);
+    for (const step of [6, 7, 8, 9, 10]) expect(board.svg!.match(new RegExp(`data-step="${step}"`, "g"))).toHaveLength(step === 7 ? 3 : 2); // step 7's second group is the button's part link (P1540)
+    expect(board.svg!.match(/class="part-link" data-step="7"/g)).toHaveLength(1);
     expect(board.joins!.every((j) => j.kind === "bare-wire")).toBe(true);
   });
 });

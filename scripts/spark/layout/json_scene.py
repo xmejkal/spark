@@ -40,7 +40,7 @@ def part_words(part_id, record, pins):
 
 class JsonScene:
     """
-    Renderer: one planned layout as the scene of schema 1. `render(surface, layout, steps, put_in, all_holes)` gives the
+    Renderer: one planned layout as the scene of schema 1. `render(surface, layout, steps, put_in, all_holes, links)` gives the
     dict: with a layout of None (the plan stopped), `holes`, `parts` and `joins` are None. With `spotlight` on the Renderer (P1549; the breadboard's and the perfboard's, P1631) each step after the first says what it is about. Only the holes a pin or a
     join takes unless `all_holes`, which lists every hole and marks each hole under a body {"part": ID, "body": true}
     (P1237 L2). `point(hole)` gives a hole's [x, y]; `put_in` is {(part id, pin): the number of the step that puts it in},
@@ -51,11 +51,11 @@ class JsonScene:
         self.point = point
         self.spotlight = spotlight
 
-    def render(self, surface, layout, steps, put_in, all_holes=False):
+    def render(self, surface, layout, steps, put_in, all_holes=False, links=()):
         data = {"schema": surface_kind.SCHEMA, "surface": surface, "surfaces": [], "holes": None, "parts": None,
                 "joins": None, "steps": [{"number": step.number, "words": step.words} for step in steps.numbered()]}
         if layout:
-            data.update(self._layout(layout, put_in, all_holes))
+            data.update(self._layout(layout, put_in, all_holes, links))
             if self.spotlight:
                 self._spotlight(data)
         return data
@@ -81,7 +81,7 @@ class JsonScene:
             data["tight"] = [{"hole": hole.name, "beside_hole": beside.name} for hole, beside in join.tight]
         return data
 
-    def _layout(self, layout, put_in, all_holes):
+    def _layout(self, layout, put_in, all_holes, links=()):
         """The holes, parts and joins of one layout: a part's pins first claim their holes, then with `all_holes` the
         holes under each body, then each join's."""
         taken = {}
@@ -107,6 +107,9 @@ class JsonScene:
                           "words": WORDS_SEPARATOR.join([words, MOVES_WITH_WORDS % (part.id, with_part, with_part)]) if with_part else words})
             if with_part:
                 parts[-1]["moves_with"] = with_part
+            held = [{"holes": [hole.name for hole in link.holes], "ends": list(link.ends), "step": link.step, "source": link.source} for link in links if link.part == part.id]
+            if held:  # P1540: only a part with a link that a trail uses carries the key, as `tight` and `moves_with` do
+                parts[-1]["links"] = held
         joins = [self._join(join) for join in layout.joins]
         return {"holes": holes, "parts": parts, "joins": joins}
 # --- end MVP ---

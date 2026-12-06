@@ -176,6 +176,15 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(steps[6]["spotlight"]["parts"], [])
         self.assertEqual(steps[6]["spotlight"]["holes"][0], "c12")
 
+    def test_a_link_inside_a_part_that_two_trails_reach_is_listed_on_the_part_and_said_by_the_later_trail_s_step(self):
+        """P1540: the button joins c12 and c15 inside it, step 6's trail ends on c12 and step 7's on c15; its other pair has one trail only."""
+        parts = {part["id"]: part for part in self.data["parts"]}
+        self.assertEqual(parts["TactileButton"]["links"], [{"holes": ["c15", "c12"], "ends": ["TactileButton 2.r", "TactileButton B"], "step": 7, "source": "joined_pins"}])
+        self.assertEqual([part["id"] for part in parts.values() if "links" in part], ["TactileButton"])
+        steps = {step["number"]: step["words"] for step in self.data["steps"]}
+        self.assertIn(" TactileButton joins pads c15 and c12 inside it, so this trail reaches GND through step 6's trail. Keep TactileButton in place.", steps[7])
+        self.assertNotIn("inside it", " ".join(words for number, words in steps.items() if number != 7))
+
     def test_a_trail_lists_the_tight_pads_it_makes_and_its_step_names_each(self):
         joins = {join["step"]: join for join in self.data["joins"]}
         self.assertEqual([joins[step]["tight"] for step in (6, 7, 9)], [[], [], []])
@@ -220,7 +229,7 @@ class TheShowTest(unittest.TestCase):
         self.assertTrue(data["svg"].startswith("<svg"))
         self.assertEqual(data["svg"].count('class="part"'), 4)
         self.assertEqual(data["svg"].count("data-pin="), 80)
-        self.assertEqual(data["svg"].count("data-step="), 10)
+        self.assertEqual(data["svg"].count("data-step="), 11)  # the 5 trails on each face, and the one part-link (P1540)
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
 
     def test_the_breadboard_scene_of_the_same_project_lists_the_perfboard(self):
@@ -749,6 +758,34 @@ class TheJoinEditOnAPerfboardTest(unittest.TestCase):
         self.assertEqual(found.code, "part_does_not_fit")
         self.assertIn("R1", found.fix)
         self.assertNotIn("board D3", found.fix)
+
+
+class TheLinkPictureTest(unittest.TestCase):
+    """P1540: the back face draws each link as one dotted line between its pads, shown at its step; the front face draws none."""
+
+    @classmethod
+    def setUpClass(cls):
+        project = project_with_a_perfboard()
+        cls.svg = json.loads(run_cli(["show", "--project", str(project), "--surface", "perfboard", "--svg", "--json"])[1])["data"]["svg"]
+        cls.front, cls.back = cls.svg.split('data-face="back"')
+
+    def test_the_back_face_holds_one_link_at_step_7_and_the_front_face_none(self):
+        self.assertEqual(re.findall(r'<g class="part-link" data-step="(\d+)"', self.back), ["7"])
+        self.assertNotIn("part-link", self.front)
+
+    def test_it_is_a_line_of_round_dots_in_the_pin_colour_a_quarter_pitch_wide(self):
+        found = re.search(r'<g class="part-link"[^>]*>(<polyline[^>]*>)', self.back)
+        self.assertIsNotNone(found)
+        line = found.group(1)
+        self.assertIn('stroke="#f2c94c"', line)
+        self.assertIn('stroke-linecap="round"', line)
+        self.assertIn('stroke-width="2.4"', line)  # 0.25 pitch of 9.6
+        self.assertRegex(line, r'stroke-dasharray="0 3\.84"')  # a dot each 0.4 pitch
+
+    def test_it_runs_between_the_two_pads_as_the_back_face_draws_them(self):
+        pad = lambda name: re.search(r'<circle cx="([^"]+)" cy="([^"]+)" r="[\d.]+" data-hole="%s"' % name, self.back).groups()  # noqa: E731
+        points = re.search(r'<g class="part-link"[^>]*><polyline points="([^"]+)"', self.back).group(1).split()
+        self.assertEqual(points, ["%s,%s" % pad("c15"), "%s,%s" % pad("c12")])
 
 
 class TheTrailPreviewTest(unittest.TestCase):

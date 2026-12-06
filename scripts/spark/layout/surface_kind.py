@@ -119,9 +119,11 @@ _HOLE = {"type": "object", "required": ["name", "group", "at", "taken_by"], "pro
 _PICTURE = {"type": "object", "required": ["made_by", "likeness", "credit", "missing"], "properties": {
     "made_by": {"type": ["string", "null"]}, "likeness": {"type": ["string", "null"]}, "credit": {"type": ["string", "null"]},
     "missing": {"type": "array", "items": _STRING}}}
+_LINK = {"type": "object", "required": ["holes", "ends", "step", "source"], "properties": {
+    "holes": {"type": "array", "items": _STRING, "minItems": 2}, "ends": {"type": "array", "items": _STRING, "minItems": 2}, "step": {"type": "integer"}, "source": _STRING}}
 _PART = {"type": "object", "required": ["id", "step", "turn", "pins"], "properties": {
     "id": _STRING, "step": {"type": ["integer", "null"]}, "turn": {"type": "integer"},
-    "words": _STRING, "moves_with": _STRING, "picture": _PICTURE, "pins": {"type": "array", "items": {"type": "object", "required": ["pin", "hole", "step"],
+    "words": _STRING, "moves_with": _STRING, "picture": _PICTURE, "links": {"type": "array", "items": _LINK}, "pins": {"type": "array", "items": {"type": "object", "required": ["pin", "hole", "step"],
                                         "properties": {"pin": _STRING, "hole": _STRING,
                                                        "step": {"type": ["integer", "null"]}}}}}}
 _JOIN = {"type": "object", "required": ["kind", "holes", "ends", "step"], "properties": {
@@ -141,7 +143,7 @@ _JOIN_EDIT = {"type": "object", "required": ["ends", "holes", "kept"], "properti
 
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
 #: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`, `fingerprint` only on an answer with no findings. `edits` came
-#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a part's optional `moves_with` with P1646, `fingerprint` and `history` with P1579, so the schema stays 1.
+#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a part's optional `moves_with` with P1646, a part's optional `links` with P1540, `fingerprint` and `history` with P1579, so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
     "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps", "edits", "join_edits"],
