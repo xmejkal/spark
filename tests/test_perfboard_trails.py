@@ -70,15 +70,12 @@ def show_json(name):
 
 
 class ThePassLineTest(unittest.TestCase):
-    #: P1703: the states each route may take, today's count and 10%. The count is the same on every machine, so a busy one
-    #: does not fail the gate, as the clock's "under 1 s" did. Without the order memory (`OrderMemory`) they are 50 143 and 49 009.
-    STATES = {"button-light": 39400, "button-light-xiao": 48800}
-
     def check(self, name):
         routed = Routed(name)
         self.assertEqual(len(routed.trails), routed.connections)
         self.assertEqual(routed.differences, [])
-        self.assertLess(routed.router.expanded, self.STATES[name])
+        # P1703: the speed is held in states, not seconds, by test_perfboard_numbers (the states taken stay under a tenth
+        # over what the build saw): a clock bound failed pushes on a busy machine.
         owner = {}
         for trail in routed.trails:
             for hole in trail.holes[1:-1]:
