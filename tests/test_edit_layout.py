@@ -768,6 +768,22 @@ class TheStandRuleTest(unittest.TestCase):
         self.assertEqual((found.code, found.subject, found.fix), ("hole-taken", "LedRed5mm",
                          "pick another place for TactileButton: this one moves a part or join the person keeps"))
 
+    def test_the_plan_before_is_asked_for_its_problems_only_when_the_plan_after_has_one(self):
+        """P1513: a breadboard routes a plan to find a jumper with no way, so a move that adds no problem costs one plan, not two."""
+        asked = []
+
+        class Counting(StubKind):
+            def findings(self, plan):
+                asked.append(plan)
+                return super().findings(plan)
+
+        why_not_standing(Counting(), "TactileButton", self.BEFORE, self.AFTER)
+        self.assertEqual(asked, ["after"])
+        differs = Finding.of("problems", "R1 end 1", "not_joined", "an end is joined elsewhere", "wire from the steps")
+        asked.clear()
+        why_not_standing(Counting([differs]), "TactileButton", self.BEFORE, self.AFTER)
+        self.assertEqual(asked, ["after", "before"])
+
     def test_a_note_that_is_no_move_not_kept_does_not_refuse_a_move(self):
         # P1527 S1: a perfboard's tight_pads note is read as a move not kept no more
         note = {"subject": "perfboard", "code": "tight_pads", "sentence": "4 tight pads, in steps 8 and 10"}

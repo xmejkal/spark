@@ -234,8 +234,9 @@ def why_not_standing(kind, part, before, after, joins=()):
         fix = words.NO_ROOM_FIX % part  # the plan stood without this move, so this move left no room
         return Finding.of(PROBLEMS, stop.subject, stop.code, words.EDIT_REFUSED % words.THIS_EDIT, fix)
     found = {(one.code, one.subject): one for one in kind.findings(after[0])}
-    before_problems = {(one.code, one.subject) for one in kind.findings(before[0])}
     after_problems = set(found)
+    # the plan before is asked only when the plan after has a problem: a kind may route a plan to find one (a breadboard's join_no_way)
+    before_problems = {(one.code, one.subject) for one in kind.findings(before[0])} if after_problems else set()
     added = after_problems - before_problems
     if added:
         return found[sorted(added)[0]]
