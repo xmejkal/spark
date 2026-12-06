@@ -115,6 +115,12 @@ dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1
   version (2026-01-26) is no transport version, and the server answers it 400.
 - **No Claude.** Tell Claude hides in a browser, and the pick and a drop's words go nowhere; Copy works.
 
+Two known limits, both on this Mac and for its own user only, and both end when the server stops:
+
+- The first address, with the token in its fragment, can stay in the browser's history until `replaceState` clears it.
+- With `BROWSER` set, the browser's command gets the address as an argument, so `ps` shows the token to the same user while
+  that command runs.
+
 The person's press on Keep, Undo or Redo is the yes for a write from the page (the PO's rule of 2026-12-03 for the App, and spark-main's
 decision 1 on P1686 for `--web`). A call runs at a time, as on `--http`. Not checked by a test: the page in a real Chrome (the PR's
 look), and that the App in Claude Desktop still draws after the bundle's new `connect-src 'self'` and `chooseBridge` (a person's look).
