@@ -6,7 +6,7 @@ import { asNode } from "../src/preview_marks";
 import { padsIn } from "../src/faces";
 import { drawVeil, HOLE_RADIUS, VEIL, VEIL_OPACITY, veilMarks } from "../src/step_veil";
 import { veilAt } from "../src/player";
-import { unsafeIn } from "../src/viewer";
+import { unsafeIn } from "../src/safe_svg";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light.scene.json"), "utf8")));
 const lit = (n: number) => veilAt(scene, n, false, 9)!;

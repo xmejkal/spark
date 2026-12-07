@@ -6,7 +6,7 @@ import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine } from
 import { asNode, DEFAULT_TAG_SIZE, INK, marksOf, strippedCopy, wiresOf, type Mark } from "../src/preview_marks";
 import { showPreview } from "../src/screen";
 import { sceneOf, SceneError } from "../src/scene";
-import { unsafeIn } from "../src/viewer";
+import { unsafeIn } from "../src/safe_svg";
 
 const answer = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "edit-layout-move-preview.answer.json"), "utf8"));
 const preview = previewOf(answer) as Preview;

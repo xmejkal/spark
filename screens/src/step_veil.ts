@@ -5,7 +5,8 @@
 import { asNode, build, type Mark } from "./preview_marks";
 import { padsIn } from "./faces";
 import { type Hole, SceneError, type Spotlight } from "./scene";
-import { type Mounted, unsafeIn } from "./viewer";
+import type { Mounted } from "./viewer";
+import { unsafeIn } from "./safe_svg";
 
 // The artboard's look (ViewerBreadboardP1549): #0b0c0e at 0.25 over the picture, a ring of 5 px round each open hole (the PO's "Holes only").
 export const VEIL = "#0B0C0E";
