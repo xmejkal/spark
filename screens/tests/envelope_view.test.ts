@@ -39,6 +39,19 @@ test("each data key keeps its raw value beside its text, and the mask's project 
 });
 
 test("an answer with no data, no findings and no steps is an empty view, never a throw", () => {
-  expect(viewOf({ op: "needs", status: "ok", data: null }, [])).toEqual({ op: "needs", status: "ok", findings: null, data: [], steps: [] });
-  expect(viewOf(null, [])).toEqual({ op: "", status: "", findings: null, data: [], steps: [] });
+  expect(viewOf({ op: "needs", status: "ok", data: null }, [])).toEqual({ op: "needs", status: "ok", findings: null, notes: [], truncated: null, data: [], steps: [] });
+  expect(viewOf(null, [])).toEqual({ op: "", status: "", findings: null, notes: [], truncated: null, data: [], steps: [] });
+});
+
+test("P1689: each note is `subject: sentence` or the sentence alone, and the project placeholder shows as the project's name", () => {
+  const view = viewOf({ op: "pick", status: "ok", notes: [{ subject: "stick", sentence: "kept in <project>" }, { subject: null, sentence: "no needs yet" }] }, [], "walk");
+  expect(view.notes).toEqual(["stick: kept in walk", "no needs yet"]);
+  expect(viewOf({ op: "x", status: "ok" }, []).notes).toEqual([]);
+});
+
+test("P1689: `truncated` is read from two numbers; anything else is null", () => {
+  expect(viewOf({ op: "match", status: "ok", truncated: { shown: 1, total: 5 } }, []).truncated).toEqual({ shown: 1, total: 5 });
+  expect(viewOf({ op: "match", status: "ok", truncated: { shown: "1", total: 5 } }, []).truncated).toBeNull();
+  expect(viewOf({ op: "match", status: "ok", truncated: null }, []).truncated).toBeNull();
+  expect(viewOf({ op: "match", status: "ok" }, []).truncated).toBeNull();
 });

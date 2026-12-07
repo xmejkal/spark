@@ -250,6 +250,11 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
   const answer = state.answer;
   if (answer !== null) {
     if (answer.findings) root.append(el("p", answer.findings, "findings"));
+    if (answer.notes.length > 0) {
+      const notes = el("ul", undefined, "notes");
+      for (const note of answer.notes) notes.append(el("li", note));
+      root.append(notes);
+    }
     if (state.stage === "preview") {
       const keep = el("button", words.keep ?? "Keep");
       keep.className = "keep";
