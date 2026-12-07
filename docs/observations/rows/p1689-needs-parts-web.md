@@ -21,3 +21,19 @@ Card: [P1689 #2411](https://github.com/xmejkal/spark/issues/2411). This file hol
 | 15 | `viewOf`'s empty-view test lists the keys of the whole view | `envelope_view.test.ts` | acted | its two expected objects gained `notes: []` and `truncated: null`, the new keys of the same view, nothing else changed |
 | 16 | the plan's Chrome check (five rows, the stick's cards, a preview, Not now, the keyboard, Keep on a scratch copy, button-light) | plan step 5 | raised | not done in this build: no browser was driven; goes to the PR's Chrome look before merge |
 | 17 | the plan's out-of-scope list (picks before and after, offer fold, three undrawn states, a next step from no needs, paging in Python, words for no candidates; two missing part pictures; show-flow could-not-run on p934-epaper; the App port) | plan | raised | Destination: cards P1710 #2440, P1711 #2441, P1712 #2442; the App port belongs to the port slices of P1686 #2408 |
+| 17 | B1: after the tool select leaves `needs` and returns, the five rows stay disabled | Chrome look 1 | acted | the load's last `redraw` ran inside its `try`, before the flag ended, so the final paint was disabled and a load with no pictures never painted again. The flag now ends in `finally`, the load redraws after it, and a load ends only its own flag (`loads` number), current or not. Tests: the last redraw has `busy` false, and an older load that ends late leaves a newer one's flag; mutation rows 16 and 17 |
+| 18 | B2: a failed make-picture put its finding in the slot, the After slot and the card button's name | Chrome look 2 | acted | `slotText` gives the shell's `data-needs-no-picture` label for a refused picture; the finding stays in state and is never painted; row 19 |
+| 19 | B3: a `needs` answer that is not ok shows a blank page or old rows | refuter 1 | acted | `showsRows(state)`: no stored rows on a refusal or a status that is not ok; `paint` draws the answer's own findings and notes then; row 18 |
+| 20 | F1: the need row copied list_needs.py's line format | review | acted | id, does, what and condition are separate spans with no punctuation of the page's own (DOM, Chrome only) |
+| 21 | F2: the load was silent for about 3 s and the tally space jumped | review | acted | `data-needs-busy` shows while the latest load is out, and `.tally-box` keeps its height (DOM, Chrome only) |
+| 22 | F3: the pick preview came with no scroll or focus | review | acted | the first paint of the preview card scrolls it into view and focuses it (DOM, Chrome only) |
+| 23 | F4: a card with no picture needs its frame at a visible strength | review | acted | the shell's no-picture label in a dashed #8A8F99 frame (the label is tested through `slotText`) |
+| 24 | F5: pills as the canvas | review | acted | dark, red, green and outline pills with the canvas's colours; the need row's pick is the dark pill with Python's candidate label (`pickLabel`, row 20) |
+| 25 | F6: `Node_` to `SvgNode` | review | acted | renamed in `safe_svg.ts`, `preview_marks.ts`, `unsafe_in.test.ts` and the find of the p1705 row |
+| 26 | F7: `data-needs-before` shows "Now" | review | acted | one key and one word, `data-needs-now`; `shell.test.ts`'s list of read keys names it, and also the two new labels |
+| 27 | F8: no test for a refused first `needs` call | review | acted | a test: Python's findings show and only `needs` is called |
+| 28 | F9: `picture()` and `choose()` wrote after the screen was gone | review | acted | both check the load's `isCurrent`; rows 21 and 22 |
+| 29 | "Aside" should read differently | review | rejected | Python's `aside` means a need set aside, not one with no pick |
+| 30 | "Keep this pick" should be "Keep" | review | rejected | the canvas names it "Keep this pick" |
+| 31 | the order of cards inside a need is loose | review | rejected | it is Python's (match's); a note goes to card P1710 #2440 |
+| 32 | the keyboard order puts cards after the rows | review | rejected | fine for now |

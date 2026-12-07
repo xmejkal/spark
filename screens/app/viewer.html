@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-tWOboyIVEOOjnI+HxkToPzfuOx5hEe8J4G+Mkxx4TQg='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OEHpwqMzCDFfbKEkO8PbfuCLOKoydggBZnKQhbLne3Q='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -144,10 +144,17 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .card { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; opacity: 0.78; }
 #journey .card.chosen { opacity: 1; }
 #journey .choose { display: flex; flex-direction: column; gap: 4px; min-height: 44px; width: 100%; height: auto; padding: 6px; }
-#journey .picture { min-height: 56px; border: 1px solid #E4E1D8; border-radius: 6px; background: #FFFFFF; padding: 4px; font-size: 12px; color: #5B6270; }
+#journey .picture { min-height: 56px; border: 1px solid #E4E1D8; border-radius: 6px; background: #FFFFFF; padding: 4px; font-size: 13px; color: #5B6270; }
 #journey .picture svg { max-height: 120px; width: 100%; }
-#journey .picture.dashed { border-style: dashed; }
-#journey .pill { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 8px; border: 1px solid #C9C3B6; border-radius: 999px; font: 600 12px system-ui, sans-serif; color: #15181D; }
+#journey .picture.dashed { border: 1px dashed #8A8F99; color: #3D434D; text-align: center; }
+#journey .pill { display: inline-block; margin: 2px 4px 2px 0; padding: 3px 10px; border: 1px solid transparent; border-radius: 999px; font: 600 12px system-ui, sans-serif; white-space: nowrap; }
+#journey .pill.dark { background: #15181D; color: #FFFFFF; }
+#journey .pill.red { background: #FEE4E2; color: #B42318; }
+#journey .pill.grn { background: #DCF3E6; color: #18794E; }
+#journey .pill.out { border-color: #C9C5B8; color: #3D434D; }
+#journey .need span + span { margin-left: 8px; }
+#journey .need .need-id { font-weight: 700; }
+#journey .tally-box { min-height: 3.4em; }
 #journey .why, #journey .limit { margin: 0; font-size: 13px; }
 #journey .limit { color: #5B6270; }
 #journey .meter { display: flex; gap: 4px; margin: 0 0 8px; }
@@ -158,7 +165,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 </style>
 </head>
 <body>
-<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}" data-needs-in-shelf="On your shelf" data-needs-in-project="In this project" data-needs-in-library="In the library" data-needs-held-by="Held by {x}" data-needs-free="{free} of {owned} free" data-needs-picked-for="Picked for {x}" data-needs-aside="Aside" data-needs-pick-this="Pick this" data-needs-keep="Keep this pick" data-needs-not-now="Not now" data-needs-no-candidates="Nothing the store knows fits this need." data-needs-before="Now" data-needs-after="After" data-needs-used-in="Used in {x}" data-needs-unsafe="Not drawn: the picture holds something spark does not draw."></section>
+<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}" data-needs-in-shelf="On your shelf" data-needs-in-project="In this project" data-needs-in-library="In the library" data-needs-held-by="Held by {x}" data-needs-free="{free} of {owned} free" data-needs-picked-for="Picked for {x}" data-needs-aside="Aside" data-needs-pick-this="Pick this" data-needs-keep="Keep this pick" data-needs-not-now="Not now" data-needs-no-candidates="Nothing the store knows fits this need." data-needs-now="Now" data-needs-busy="Loading the candidates and the cost line…" data-needs-no-picture="No picture for this part yet." data-needs-after="After" data-needs-used-in="Used in {x}" data-needs-unsafe="Not drawn: the picture holds something spark does not draw."></section>
 <header id="top">
   <div id="heading">
     <h1 id="title" hidden></h1>
@@ -3417,6 +3424,12 @@ function setView(body, view) {
 var isObj7 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var keyOf = (c) => c.id ?? c.entry ?? "";
 var pickedOf = (need) => need.pick?.length ? Object.values(need.pick[0])[0] ?? null : null;
+var showsRows = (state) => state.refusal === null && (state.answer === null || state.answer.status === "ok");
+var slotText = (found, label) => found?.kind === "words" ? label("needsNoPicture") : found?.kind === "drawn" ? label("needsUnsafe") : "";
+var pickLabel = (need, candidates) => {
+  const key = pickedOf(need);
+  return key === null ? null : (candidates ?? []).find((c) => keyOf(c) === key)?.label ?? key;
+};
 var freePill = (c) => typeof c.free === "number" && typeof c.owned === "number" ? { free: c.free, owned: c.owned } : null;
 
 class NeedsView {
@@ -3431,15 +3444,18 @@ class NeedsView {
   chosen = null;
   pictures = new Map;
   pickFlow = null;
-  pending = 0;
+  loads = 0;
+  loading = false;
   runner = null;
   redraw = () => {};
+  isCurrent = () => true;
+  cardShown = false;
   refocus = null;
   constructor(screenFor) {
     this.screenFor = screenFor;
   }
   get busy() {
-    return this.pending > 0 || this.pickFlow?.state?.stage === "busy";
+    return this.loading || this.pickFlow?.state?.stage === "busy";
   }
   async load(answer, runner, isCurrent, redraw) {
     this.runner = runner;
@@ -3451,32 +3467,37 @@ class NeedsView {
     this.candidates = new Map;
     this.matchFindings = new Map;
     this.tally = null;
-    redraw();
+    this.isCurrent = isCurrent;
+    const mine = ++this.loads;
+    this.loading = false;
     if (this.needs.length === 0)
-      return;
-    this.pending++;
+      return redraw();
+    this.loading = true;
+    redraw();
     try {
-      if (!await this.loadMatches(runner, isCurrent, redraw))
-        return;
-      const ran = await runner.run("tally", {});
-      if (!isCurrent())
-        return;
-      if (ran.ok) {
-        const view = viewOf(ran.structured, []);
-        const value = (key) => view.data.find((row) => row.key === key)?.value;
-        const [line, needs, picked] = [value("line"), value("needs"), value("needs_picked")];
-        if (typeof line === "string" && typeof needs === "number" && typeof picked === "number")
-          this.tally = { line, needs, needsPicked: picked };
-      }
-      redraw();
+      await this.loadAll(runner, isCurrent, redraw);
     } finally {
-      this.pending--;
+      if (mine === this.loads)
+        this.loading = false;
     }
+    redraw();
     for (const need of this.needs) {
       const part = pickedOf(need);
       if (part !== null && isCurrent())
         await this.picture(part);
     }
+  }
+  async loadAll(runner, isCurrent, redraw) {
+    if (!await this.loadMatches(runner, isCurrent, redraw))
+      return;
+    const ran = await runner.run("tally", {});
+    if (!isCurrent() || !ran.ok)
+      return;
+    const view = viewOf(ran.structured, []);
+    const value = (key) => view.data.find((row) => row.key === key)?.value;
+    const [line, needs, picked] = [value("line"), value("needs"), value("needs_picked")];
+    if (typeof line === "string" && typeof needs === "number" && typeof picked === "number")
+      this.tally = { line, needs, needsPicked: picked };
   }
   async loadMatches(runner, isCurrent, redraw) {
     let start = 0;
@@ -3525,6 +3546,8 @@ class NeedsView {
     this.redraw();
   }
   async choose(key) {
+    if (!this.isCurrent())
+      return;
     this.chosen = key;
     this.redraw();
     await this.picture(key);
@@ -3550,11 +3573,13 @@ class NeedsView {
     this.pickFlow?.open("pick");
   }
   async picture(key) {
-    if (this.pictures.has(key) || this.runner === null)
+    if (this.pictures.has(key) || this.runner === null || !this.isCurrent())
       return;
     this.pictures.set(key, { kind: "loading" });
     this.redraw();
     const ran = await this.runner.run("make-picture", { part_id: key });
+    if (!this.isCurrent())
+      return void this.pictures.delete(key);
     const view = ran.ok ? viewOf(ran.structured, []) : null;
     const data = view?.data;
     const svg = data?.find((row) => row.key === "svg")?.value;
@@ -3597,54 +3622,71 @@ class NeedsView {
         box.append(svg);
       } else {
         box.classList.add("dashed");
-        box.textContent = found?.kind === "words" ? found.words : found?.kind === "drawn" ? label("needsUnsafe") : "";
+        box.textContent = slotText(found, label);
         if (found?.kind === "loading")
           box.setAttribute("aria-busy", "true");
       }
       return box;
     };
-    const pill = (text) => el("span", text, "pill");
+    const pill = (text, tone = "out") => el("span", text, "pill " + tone);
     root.replaceChildren();
     root.append(toolbarOf(doc, words, state, screen, tools), el("h2", state.tool.name));
     if (state.refusal !== null)
       root.append(el("p", state.refusal, "refusal"));
-    if (this.notes.length > 0) {
+    const rows = showsRows(state);
+    const [notes, findings] = rows ? [this.notes, this.findings] : [state.answer?.notes ?? [], state.answer?.findings ? [state.answer.findings] : []];
+    if (notes.length > 0) {
       const list = el("ul", undefined, "notes");
-      for (const note of this.notes)
+      for (const note of notes)
         list.append(el("li", note));
       root.append(list);
     }
-    for (const found of this.findings)
+    for (const found of findings)
       root.append(el("p", found, "findings"));
-    if (state.stage === "busy" && this.needs.length === 0)
-      root.append(el("p", words.busy ?? "", "status"));
-    if (this.tally !== null) {
-      const meter = el("div", undefined, "meter");
-      meter.setAttribute("role", "img");
-      meter.setAttribute("aria-label", this.tally.line);
-      for (let i = 0;i < this.tally.needs; i++)
-        meter.append(el("span", undefined, i < this.tally.needsPicked ? "bar on" : "bar"));
-      root.append(el("p", this.tally.line, "tally"), meter);
+    if (rows) {
+      if (state.stage === "busy" && this.needs.length === 0)
+        root.append(el("p", words.busy ?? "", "status"));
+      if (this.loading) {
+        const wait = el("p", label("needsBusy"), "status");
+        wait.setAttribute("role", "status");
+        root.append(wait);
+      }
+      if (this.needs.length > 0) {
+        const box = el("div", undefined, "tally-box");
+        if (this.tally !== null) {
+          const meter = el("div", undefined, "meter");
+          meter.setAttribute("role", "img");
+          meter.setAttribute("aria-label", this.tally.line);
+          for (let i = 0;i < this.tally.needs; i++)
+            meter.append(el("span", undefined, i < this.tally.needsPicked ? "bar on" : "bar"));
+          box.append(el("p", this.tally.line, "tally"), meter);
+        }
+        root.append(box);
+      }
     }
     const list = el("ul", undefined, "needs");
     for (const need of this.needs) {
       const item = el("li");
-      const row = button(`${need.id}  ${need.does ?? ""} / ${need.what ?? ""}${need.condition ? `  (${need.condition})` : ""}`, "need:" + need.id, () => this.select(need.id), "need");
+      const row = button("", "need:" + need.id, () => this.select(need.id), "need");
+      for (const [field, text] of [["id", need.id], ["does", need.does], ["what", need.what], ["condition", need.condition]]) {
+        if (text)
+          row.append(el("span", text, "need-" + field));
+      }
       row.setAttribute("aria-pressed", String(this.selected === need.id));
       item.append(row);
       if (need.aside)
         item.append(pill(label("needsAside")));
       const part = pickedOf(need);
       if (part !== null)
-        item.append(el("span", part, "picked"), slot(part));
+        item.append(pill(pickLabel(need, this.candidates.get(need.id)) ?? part, "dark"), slot(part));
       const why = this.matchFindings.get(need.id);
       if (why)
         item.append(el("p", why, "findings"));
       list.append(item);
     }
-    if (this.needs.length > 0)
+    if (rows && this.needs.length > 0)
       root.append(list);
-    const shown = this.selected === null ? null : this.candidates.get(this.selected);
+    const shown = !rows || this.selected === null ? null : this.candidates.get(this.selected);
     if (shown !== undefined && shown !== null) {
       if (shown.length === 0)
         root.append(el("p", label("needsNoCandidates"), "no-candidates"));
@@ -3657,14 +3699,14 @@ class NeedsView {
         pick.append(slot(this.pictures.has(key) ? key : null), el("span", c.label ?? key, "label"));
         const pills = el("div", undefined, "pills");
         if (c.in)
-          pills.append(pill(words["needsIn" + c.in.charAt(0).toUpperCase() + c.in.slice(1)] ?? c.in));
+          pills.append(pill(words["needsIn" + c.in.charAt(0).toUpperCase() + c.in.slice(1)] ?? c.in, c.in === "shelf" ? "dark" : "out"));
         const free = freePill(c);
         if (free !== null)
-          pills.append(pill(label("needsFree", free)));
+          pills.append(pill(label("needsFree", free), "out"));
         if (c.held_by?.length)
-          pills.append(pill(label("needsHeldBy", { x: c.held_by.join(", ") })));
+          pills.append(pill(label("needsHeldBy", { x: c.held_by.join(", ") }), "red"));
         if (c.picked_for?.length)
-          pills.append(pill(label("needsPickedFor", { x: c.picked_for.join(", ") })));
+          pills.append(pill(label("needsPickedFor", { x: c.picked_for.join(", ") }), "grn"));
         card.append(pick, pills);
         for (const why of c.why ?? [])
           card.append(el("p", why, "why"));
@@ -3677,13 +3719,14 @@ class NeedsView {
       root.append(cards);
     }
     const flow = this.pickFlow?.state ?? null;
-    if (flow !== null && flow.answer !== null && flow.stage !== "form") {
+    const showCard = flow !== null && flow.answer !== null && flow.stage !== "form";
+    if (showCard) {
       const card = el("div", undefined, "yes-card");
       card.setAttribute("role", "group");
       const need = this.needs.find((n) => n.id === this.selected);
       const before = need ? pickedOf(need) : null;
       const sides = el("div", undefined, "sides");
-      sides.append(el("span", label("needsBefore")), slot(before), el("span", label("needsAfter")), slot(this.chosen));
+      sides.append(el("span", label("needsNow")), slot(before), el("span", label("needsAfter")), slot(this.chosen));
       card.append(sides);
       if (flow.answer.findings)
         card.append(el("p", flow.answer.findings, "findings"));
@@ -3707,6 +3750,13 @@ class NeedsView {
     }
     if (kept !== null)
       root.querySelector(`[data-focus="${CSS.escape(kept)}"]`)?.focus();
+    const fresh = root.querySelector(".yes-card");
+    if (showCard && !this.cardShown && fresh) {
+      fresh.tabIndex = -1;
+      fresh.scrollIntoView?.({ block: "nearest" });
+      fresh.focus();
+    }
+    this.cardShown = showCard;
   }
 }
 

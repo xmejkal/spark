@@ -136,10 +136,17 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .card { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; opacity: 0.78; }
 #journey .card.chosen { opacity: 1; }
 #journey .choose { display: flex; flex-direction: column; gap: 4px; min-height: 44px; width: 100%; height: auto; padding: 6px; }
-#journey .picture { min-height: 56px; border: 1px solid #E4E1D8; border-radius: 6px; background: #FFFFFF; padding: 4px; font-size: 12px; color: #5B6270; }
+#journey .picture { min-height: 56px; border: 1px solid #E4E1D8; border-radius: 6px; background: #FFFFFF; padding: 4px; font-size: 13px; color: #5B6270; }
 #journey .picture svg { max-height: 120px; width: 100%; }
-#journey .picture.dashed { border-style: dashed; }
-#journey .pill { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 8px; border: 1px solid #C9C3B6; border-radius: 999px; font: 600 12px system-ui, sans-serif; color: #15181D; }
+#journey .picture.dashed { border: 1px dashed #8A8F99; color: #3D434D; text-align: center; }
+#journey .pill { display: inline-block; margin: 2px 4px 2px 0; padding: 3px 10px; border: 1px solid transparent; border-radius: 999px; font: 600 12px system-ui, sans-serif; white-space: nowrap; }
+#journey .pill.dark { background: #15181D; color: #FFFFFF; }
+#journey .pill.red { background: #FEE4E2; color: #B42318; }
+#journey .pill.grn { background: #DCF3E6; color: #18794E; }
+#journey .pill.out { border-color: #C9C5B8; color: #3D434D; }
+#journey .need span + span { margin-left: 8px; }
+#journey .need .need-id { font-weight: 700; }
+#journey .tally-box { min-height: 3.4em; }
 #journey .why, #journey .limit { margin: 0; font-size: 13px; }
 #journey .limit { color: #5B6270; }
 #journey .meter { display: flex; gap: 4px; margin: 0 0 8px; }

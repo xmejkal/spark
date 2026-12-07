@@ -47,6 +47,17 @@ export type Picture = { kind: "loading" } | { kind: "drawn"; svg: string; viewBo
 export const keyOf = (c: Candidate): string => c.id ?? c.entry ?? "";
 // The part a need picks: the value of the first key of its first pick, null for none.
 export const pickedOf = (need: Need): string | null => (need.pick?.length ? Object.values(need.pick[0])[0] ?? null : null);
+// Whether the stored rows are drawn (B3): not when the screen's answer is a refusal or a status that is not ok (its own findings are drawn then).
+export const showsRows = (state: ScreenState): boolean => state.refusal === null && (state.answer === null || state.answer.status === "ok");
+// The words in a picture's dashed slot: the shell's "no picture" label for a refused picture, never Python's finding (it is a long id list);
+// the shell's unsafe label for a picture that spark does not draw; nothing while it loads.
+export const slotText = (found: Picture | undefined, label: (key: string) => string): string =>
+  found?.kind === "words" ? label("needsNoPicture") : found?.kind === "drawn" ? label("needsUnsafe") : "";
+// The words of a need's pick: the label Python gives its candidate, else the part's key.
+export const pickLabel = (need: Need, candidates: Candidate[] | undefined): string | null => {
+  const key = pickedOf(need);
+  return key === null ? null : (candidates ?? []).find((c) => keyOf(c) === key)?.label ?? key;
+};
 // The "{free} of {owned} free" pill is Python's two numbers; with "many" or "unknown" there is none.
 export const freePill = (c: Candidate): { free: number; owned: number } | null =>
   typeof c.free === "number" && typeof c.owned === "number" ? { free: c.free, owned: c.owned } : null;
@@ -62,9 +73,12 @@ export class NeedsView implements ToolView {
   chosen: string | null = null; // a candidate's key
   pictures = new Map<string, Picture>(); // by part key; asked once
   pickFlow: ToolScreen | null = null;
-  private pending = 0;
+  private loads = 0; // the number of the latest load
+  private loading = false; // that latest load is still out
   private runner: OperationRunner | null = null;
   private redraw: () => void = () => {};
+  private isCurrent: () => boolean = () => true; // the load's own: a picture of an older screen writes nothing
+  private cardShown = false; // the pick preview was on the last paint
   private refocus: string | null = null; // the control to focus on the next paint: after Not now, the card's Pick this
 
   // `screenFor` is the journey's own factory of a ToolScreen (app.ts): pickFlow is made by it.
@@ -72,7 +86,7 @@ export class NeedsView implements ToolView {
 
   // True while a call of this view or of pickFlow runs: every button is disabled.
   get busy(): boolean {
-    return this.pending > 0 || this.pickFlow?.state?.stage === "busy";
+    return this.loading || this.pickFlow?.state?.stage === "busy";
   }
 
   async load(answer: EnvelopeView, runner: OperationRunner, isCurrent: () => boolean, redraw: () => void): Promise<void> {
@@ -85,27 +99,32 @@ export class NeedsView implements ToolView {
     this.candidates = new Map();
     this.matchFindings = new Map();
     this.tally = null;
+    this.isCurrent = isCurrent;
+    const mine = ++this.loads;
+    this.loading = false;
+    if (this.needs.length === 0) return redraw();
+    this.loading = true;
     redraw();
-    if (this.needs.length === 0) return;
-    this.pending++;
     try {
-      if (!(await this.loadMatches(runner, isCurrent, redraw))) return;
-      const ran = await runner.run("tally", {});
-      if (!isCurrent()) return;
-      if (ran.ok) {
-        const view = viewOf(ran.structured, []);
-        const value = (key: string) => view.data.find((row) => row.key === key)?.value;
-        const [line, needs, picked] = [value("line"), value("needs"), value("needs_picked")];
-        if (typeof line === "string" && typeof needs === "number" && typeof picked === "number") this.tally = { line, needs, needsPicked: picked };
-      }
-      redraw();
+      await this.loadAll(runner, isCurrent, redraw);
     } finally {
-      this.pending--;
+      if (mine === this.loads) this.loading = false; // a load ends its own flag, current or not, and never a newer load's
     }
+    redraw();
     for (const need of this.needs) {
       const part = pickedOf(need);
       if (part !== null && isCurrent()) await this.picture(part);
     }
+  }
+
+  private async loadAll(runner: OperationRunner, isCurrent: () => boolean, redraw: () => void): Promise<void> {
+    if (!(await this.loadMatches(runner, isCurrent, redraw))) return;
+    const ran = await runner.run("tally", {});
+    if (!isCurrent() || !ran.ok) return;
+    const view = viewOf(ran.structured, []);
+    const value = (key: string) => view.data.find((row) => row.key === key)?.value;
+    const [line, needs, picked] = [value("line"), value("needs"), value("needs_picked")];
+    if (typeof line === "string" && typeof needs === "number" && typeof picked === "number") this.tally = { line, needs, needsPicked: picked };
   }
 
   // match, page by page from 0: the next start is Python's `shown` further, and the paging stops at its `total`, at no `truncated` (one page)
@@ -151,6 +170,7 @@ export class NeedsView implements ToolView {
 
   // The candidate the person points at: its picture is asked for, once per part.
   async choose(key: string): Promise<void> {
+    if (!this.isCurrent()) return;
     this.chosen = key;
     this.redraw();
     await this.picture(key);
@@ -183,10 +203,11 @@ export class NeedsView implements ToolView {
 
   // The picture of one part, asked for once (a second call, a chosen card again, asks nothing).
   async picture(key: string): Promise<void> {
-    if (this.pictures.has(key) || this.runner === null) return;
+    if (this.pictures.has(key) || this.runner === null || !this.isCurrent()) return;
     this.pictures.set(key, { kind: "loading" });
     this.redraw();
     const ran = await this.runner.run("make-picture", { part_id: key });
+    if (!this.isCurrent()) return void this.pictures.delete(key); // asked again on the screen that is current
     const view = ran.ok ? viewOf(ran.structured, []) : null;
     const data = view?.data;
     const svg = data?.find((row) => row.key === "svg")?.value;
@@ -235,47 +256,65 @@ export class NeedsView implements ToolView {
         box.append(svg);
       } else {
         box.classList.add("dashed");
-        box.textContent = found?.kind === "words" ? found.words : found?.kind === "drawn" ? label("needsUnsafe") : "";
+        // a refused picture shows the shell's "no picture" label: Python's finding is never put in a slot or a name
+        box.textContent = slotText(found, label);
         if (found?.kind === "loading") box.setAttribute("aria-busy", "true");
       }
       return box;
     };
-    const pill = (text: string) => el("span", text, "pill");
+    const pill = (text: string, tone = "out") => el("span", text, "pill " + tone);
 
     root.replaceChildren();
     root.append(toolbarOf(doc, words, state, screen, tools), el("h2", state.tool.name));
     if (state.refusal !== null) root.append(el("p", state.refusal, "refusal"));
-    if (this.notes.length > 0) {
+    const rows = showsRows(state);
+    // a refused or not-ok answer is drawn from its own notes and findings, never from the rows of an older load
+    const [notes, findings] = rows ? [this.notes, this.findings] : [state.answer?.notes ?? [], state.answer?.findings ? [state.answer.findings] : []];
+    if (notes.length > 0) {
       const list = el("ul", undefined, "notes");
-      for (const note of this.notes) list.append(el("li", note));
+      for (const note of notes) list.append(el("li", note));
       root.append(list);
     }
-    for (const found of this.findings) root.append(el("p", found, "findings"));
-    if (state.stage === "busy" && this.needs.length === 0) root.append(el("p", words.busy ?? "", "status"));
-    if (this.tally !== null) {
-      const meter = el("div", undefined, "meter");
-      meter.setAttribute("role", "img");
-      meter.setAttribute("aria-label", this.tally.line);
-      for (let i = 0; i < this.tally.needs; i++) meter.append(el("span", undefined, i < this.tally.needsPicked ? "bar on" : "bar"));
-      root.append(el("p", this.tally.line, "tally"), meter);
+    for (const found of findings) root.append(el("p", found, "findings"));
+    if (rows) {
+      if (state.stage === "busy" && this.needs.length === 0) root.append(el("p", words.busy ?? "", "status"));
+      if (this.loading) {
+        const wait = el("p", label("needsBusy"), "status");
+        wait.setAttribute("role", "status");
+        root.append(wait);
+      }
+      if (this.needs.length > 0) {
+        const box = el("div", undefined, "tally-box"); // its space is kept while the tally loads, so nothing jumps
+        if (this.tally !== null) {
+          const meter = el("div", undefined, "meter");
+          meter.setAttribute("role", "img");
+          meter.setAttribute("aria-label", this.tally.line);
+          for (let i = 0; i < this.tally.needs; i++) meter.append(el("span", undefined, i < this.tally.needsPicked ? "bar on" : "bar"));
+          box.append(el("p", this.tally.line, "tally"), meter);
+        }
+        root.append(box);
+      }
     }
 
     const list = el("ul", undefined, "needs");
     for (const need of this.needs) {
       const item = el("li");
-      const row = button(`${need.id}  ${need.does ?? ""} / ${need.what ?? ""}${need.condition ? `  (${need.condition})` : ""}`, "need:" + need.id, () => this.select(need.id), "need");
+      const row = button("", "need:" + need.id, () => this.select(need.id), "need");
+      for (const [field, text] of [["id", need.id], ["does", need.does], ["what", need.what], ["condition", need.condition]] as const) {
+        if (text) row.append(el("span", text, "need-" + field)); // Python's own fields, each in its own element, with no punctuation between
+      }
       row.setAttribute("aria-pressed", String(this.selected === need.id));
       item.append(row);
       if (need.aside) item.append(pill(label("needsAside")));
       const part = pickedOf(need);
-      if (part !== null) item.append(el("span", part, "picked"), slot(part));
+      if (part !== null) item.append(pill(pickLabel(need, this.candidates.get(need.id)) ?? part, "dark"), slot(part));
       const why = this.matchFindings.get(need.id);
       if (why) item.append(el("p", why, "findings"));
       list.append(item);
     }
-    if (this.needs.length > 0) root.append(list);
+    if (rows && this.needs.length > 0) root.append(list);
 
-    const shown = this.selected === null ? null : this.candidates.get(this.selected);
+    const shown = !rows || this.selected === null ? null : this.candidates.get(this.selected);
     if (shown !== undefined && shown !== null) {
       if (shown.length === 0) root.append(el("p", label("needsNoCandidates"), "no-candidates"));
       const cards = el("div", undefined, "cards");
@@ -286,11 +325,11 @@ export class NeedsView implements ToolView {
         pick.setAttribute("aria-pressed", String(this.chosen === key));
         pick.append(slot(this.pictures.has(key) ? key : null), el("span", c.label ?? key, "label"));
         const pills = el("div", undefined, "pills");
-        if (c.in) pills.append(pill(words["needsIn" + c.in.charAt(0).toUpperCase() + c.in.slice(1)] ?? c.in));
+        if (c.in) pills.append(pill(words["needsIn" + c.in.charAt(0).toUpperCase() + c.in.slice(1)] ?? c.in, c.in === "shelf" ? "dark" : "out"));
         const free = freePill(c);
-        if (free !== null) pills.append(pill(label("needsFree", free)));
-        if (c.held_by?.length) pills.append(pill(label("needsHeldBy", { x: c.held_by.join(", ") })));
-        if (c.picked_for?.length) pills.append(pill(label("needsPickedFor", { x: c.picked_for.join(", ") })));
+        if (free !== null) pills.append(pill(label("needsFree", free), "out"));
+        if (c.held_by?.length) pills.append(pill(label("needsHeldBy", { x: c.held_by.join(", ") }), "red"));
+        if (c.picked_for?.length) pills.append(pill(label("needsPickedFor", { x: c.picked_for.join(", ") }), "grn"));
         card.append(pick, pills);
         for (const why of c.why ?? []) card.append(el("p", why, "why"));
         for (const limit of c.limits ?? []) card.append(el("p", limit, "limit"));
@@ -301,13 +340,14 @@ export class NeedsView implements ToolView {
     }
 
     const flow = this.pickFlow?.state ?? null;
-    if (flow !== null && flow.answer !== null && flow.stage !== "form") {
+    const showCard = flow !== null && flow.answer !== null && flow.stage !== "form";
+    if (showCard) {
       const card = el("div", undefined, "yes-card");
       card.setAttribute("role", "group");
       const need = this.needs.find((n) => n.id === this.selected);
       const before = need ? pickedOf(need) : null;
       const sides = el("div", undefined, "sides");
-      sides.append(el("span", label("needsBefore")), slot(before), el("span", label("needsAfter")), slot(this.chosen));
+      sides.append(el("span", label("needsNow")), slot(before), el("span", label("needsAfter")), slot(this.chosen));
       card.append(sides);
       if (flow.answer.findings) card.append(el("p", flow.answer.findings, "findings"));
       const notes = el("ul", undefined, "notes");
@@ -326,5 +366,13 @@ export class NeedsView implements ToolView {
       root.append(card);
     }
     if (kept !== null) root.querySelector<HTMLElement>(`[data-focus="${CSS.escape(kept)}"]`)?.focus();
+    // F3: when the pick preview first shows, scroll it into view and move the focus to it
+    const fresh = root.querySelector<HTMLElement>(".yes-card");
+    if (showCard && !this.cardShown && fresh) {
+      fresh.tabIndex = -1;
+      fresh.scrollIntoView?.({ block: "nearest" });
+      fresh.focus();
+    }
+    this.cardShown = showCard;
   }
 }

@@ -62,8 +62,8 @@
  {
   "file": "screens/src/needs_view.ts",
   "name": "P1689: the picture cache is removed (needs_view.test, the chosen twice test)",
-  "find": "if (this.pictures.has(key) || this.runner === null) return;",
-  "replace": "if (this.runner === null) return;"
+  "find": "if (this.pictures.has(key) || this.runner === null || !this.isCurrent()) return;",
+  "replace": "if (this.runner === null || !this.isCurrent()) return;"
  },
  {
   "file": "screens/src/needs_view.ts",
@@ -88,5 +88,47 @@
   "name": "P1689: unsafeIn accepts any element (unsafe_in.test)",
   "find": "if (node.namespaceURI !== SVG_NAMESPACE || !ELEMENTS.includes(node.localName)) return true;",
   "replace": "if (node.namespaceURI !== SVG_NAMESPACE) return true;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 B1: an older load ends the flag of a newer one (needs_view.test, the stale load test)",
+  "find": "if (mine === this.loads) this.loading = false;",
+  "replace": "this.loading = false;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 B1: no redraw after the flag ends, so the page stays disabled (needs_view.test, the last redraw test)",
+  "find": "    }\n    redraw();\n    for (const need",
+  "replace": "    }\n    for (const need"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 B3: the stored rows are drawn for an answer that is not ok (needs_view.test, the showsRows test)",
+  "find": "state.answer === null || state.answer.status === \"ok\"",
+  "replace": "true"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 B2: a refused picture's finding goes into the slot (needs_view.test, the slot test)",
+  "find": "found?.kind === \"words\" ? label(\"needsNoPicture\")",
+  "replace": "found?.kind === \"words\" ? found.words"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 F5: a need's pick shows its key, not the label (needs_view.test, the pick label test)",
+  "find": "?.label ?? key;",
+  "replace": "?.id ?? key;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 F9: choose on a stale screen still runs (needs_view.test, the stale choose test)",
+  "find": "    if (!this.isCurrent()) return;\n    this.chosen = key;",
+  "replace": "    this.chosen = key;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 F9: a stale picture writes the cache (needs_view.test, the stale picture test)",
+  "find": "    if (!this.isCurrent()) return void this.pictures.delete(key);",
+  "replace": ""
  }
 ]

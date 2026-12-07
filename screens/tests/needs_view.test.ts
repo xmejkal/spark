@@ -266,3 +266,94 @@ test("Not now drops a late preview answer", async () => {
   expect(p.view.pickFlow?.state?.stage).toBe("form");
   expect(p.view.pickFlow?.state?.answer).toBeNull();
 });
+
+// P1689 fix pass
+import { pickLabel, showsRows, slotText } from "../src/needs_view";
+import type { ScreenState } from "../src/tool_screen";
+
+test("B1: the load's flag is off at its last redraw, and a load that is dropped as stale still ends its own flag", async () => {
+  const p = page();
+  const busyAt: boolean[] = [];
+  const bare = { ...real.needs, data: { needs: real.needs.data.needs.map(({ pick, ...need }: Record<string, unknown>) => need) } }; // no picked part: no picture redraw after the load
+  await p.view.load(viewOf(bare, []), p.runner, () => true, () => busyAt.push(p.view.busy));
+  expect(busyAt[busyAt.length - 1]).toBe(false);
+  expect(busyAt).toContain(true);
+  const q = page();
+  let current = true;
+  const loading = q.view.load(viewOf(real.needs, []), q.runner, () => current, () => {});
+  current = false;
+  await loading;
+  expect(q.view.busy).toBe(false);
+});
+
+test("B1: a stale load that ends late does not clear the flag of a newer load", async () => {
+  let releaseMatch: (r: RunResult) => void = () => {};
+  const tallies: Array<(r: RunResult) => void> = [];
+  let matches = 0;
+  const p = page((op, v, n) =>
+    op === "match" && ++matches === 1 ? (new Promise<RunResult>((r) => (releaseMatch = r)) as unknown as RunResult)
+    : op === "tally" ? (new Promise<RunResult>((r) => tallies.push(r)) as unknown as RunResult)
+    : realScript(op, v, n));
+  const answer = viewOf(real.needs, []);
+  const old = p.view.load(answer, p.runner, () => true, () => {}); // out on its first match page
+  const newer = p.view.load(answer, p.runner, () => true, () => {});
+  await settle();
+  releaseMatch(done(real.match0));
+  await settle();
+  expect(tallies.length).toBe(2);
+  tallies[1](done(real.tally)); // the old load's tally is answered first, and the old load ends
+  await settle();
+  expect(p.view.busy).toBe(true); // the newer load is still out
+  tallies[0](done(real.tally)); // the newer's, asked first
+  await settle();
+  expect(p.view.busy).toBe(false);
+  await Promise.all([old, newer]);
+});
+
+test("B3: the stored rows are drawn only when the screen holds no refusal and its answer is ok", () => {
+  const at = (answer: { status: string } | null, refusal: string | null) => ({ answer, refusal }) as unknown as ScreenState;
+  expect(showsRows(at(null, null))).toBe(true);
+  expect(showsRows(at({ status: "ok" }, null))).toBe(true);
+  expect(showsRows(at({ status: "problems" }, null))).toBe(false);
+  expect(showsRows(at({ status: "ok" }, "Not passed on."))).toBe(false);
+});
+
+test("B2, F4: a refused picture shows the shell's no-picture label and never Python's finding", () => {
+  const label = (key: string) => ({ needsNoPicture: "No picture", needsUnsafe: "Not drawn" })[key] ?? "";
+  expect(slotText({ kind: "words", words: "no maker gave a picture: a, b, c, d" }, label)).toBe("No picture");
+  expect(slotText({ kind: "loading" }, label)).toBe("");
+  expect(slotText({ kind: "drawn", svg: "<svg/>", viewBox: null }, label)).toBe("Not drawn");
+});
+
+test("F5: a need's pick shows the label Python gives its candidate, else the key", () => {
+  const need = { id: "board", pick: [{ board: "firebeetle2-esp32c6" }] };
+  expect(pickLabel(need, [{ id: "firebeetle2-esp32c6", entry: null, label: "DFRobot FireBeetle 2 ESP32-C6" }])).toBe("DFRobot FireBeetle 2 ESP32-C6");
+  expect(pickLabel(need, [])).toBe("firebeetle2-esp32c6");
+  expect(pickLabel({ id: "stick" }, undefined)).toBeNull();
+});
+
+test("F8: a first `needs` call that is refused shows Python's findings and makes no match call", async () => {
+  const p = page((op) => done({ op: "needs", status: "problems", problems: [{ sentence: "the project has no needs file", fix: "write it" }] }));
+  p.screen.open("needs");
+  await settle();
+  expect(p.screen.state?.answer?.findings).toBe("the project has no needs file. Write it");
+  expect(p.runner.calls.map((c) => c.op)).toEqual(["needs"]);
+});
+
+test("F9: a stale choose makes no call, and a picture that comes back stale writes no cache entry", async () => {
+  let current = true;
+  let release: (r: RunResult) => void = () => {};
+  const p = page((op, v, n) => (op === "make-picture" && v.part_id === "slow" ? (new Promise<RunResult>((r) => (release = r)) as unknown as RunResult) : realScript(op, v, n)));
+  await p.view.load(viewOf(real.needs, []), p.runner, () => current, () => {});
+  const asked = p.view.picture("slow");
+  await settle();
+  expect(p.view.pictures.get("slow")?.kind).toBe("loading");
+  current = false;
+  release(done(real["picture-epaper"]));
+  await asked;
+  expect(p.view.pictures.has("slow")).toBe(false);
+  const calls = p.runner.of("make-picture").length;
+  await p.view.choose("another");
+  expect(p.runner.of("make-picture").length).toBe(calls);
+  expect(p.view.chosen).toBeNull();
+});
