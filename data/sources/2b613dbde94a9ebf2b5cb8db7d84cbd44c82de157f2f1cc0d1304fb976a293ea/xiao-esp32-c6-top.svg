@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17.8 21" width="17.8mm" height="21mm">
+<title>Seeed Studio XIAO ESP32-C6, top view in mm, USB-C at the top: 21 x 17.8 mm outline from the Seeed wiki specification table (getting started page, last updated 2024-08-05); header pads 2.54 mm pitch, rows 15.24 mm apart, first pad 2.88 mm from the edge, from spark's board record (Seeed DIP footprint); the parts' places measured on Seeed's XIAO_ESP32-C6_front_pinout.png (files.seeedstudio.com, last-modified 2026-05-26) and checked against the PO's photo of his board</title>
+<defs><linearGradient id="xusb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9ea4ab"/><stop offset="0.5" stop-color="#e3e6e9"/><stop offset="1" stop-color="#9ea4ab"/></linearGradient></defs>
+<rect x="0" y="0" width="17.8" height="21" rx="1.0" fill="#17191c" stroke="#08090a" stroke-width="0.12"/>
+<rect x="0" y="2.06" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M0 2.38 A0.5 0.5 0 0 1 0 3.38 Z" fill="#8a6a26"/>
+<circle cx="1.28" cy="2.88" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="0.96" y="2.56" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="15.45" y="2.06" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M17.8 2.38 A0.5 0.5 0 0 0 17.8 3.38 Z" fill="#8a6a26"/>
+<circle cx="16.52" cy="2.88" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="16.20" y="2.56" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="0" y="4.60" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M0 4.92 A0.5 0.5 0 0 1 0 5.92 Z" fill="#8a6a26"/>
+<circle cx="1.28" cy="5.42" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="0.96" y="5.10" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="15.45" y="4.60" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M17.8 4.92 A0.5 0.5 0 0 0 17.8 5.92 Z" fill="#8a6a26"/>
+<circle cx="16.52" cy="5.42" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="16.20" y="5.10" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="0" y="7.14" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M0 7.46 A0.5 0.5 0 0 1 0 8.46 Z" fill="#8a6a26"/>
+<circle cx="1.28" cy="7.96" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="0.96" y="7.64" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="15.45" y="7.14" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M17.8 7.46 A0.5 0.5 0 0 0 17.8 8.46 Z" fill="#8a6a26"/>
+<circle cx="16.52" cy="7.96" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="16.20" y="7.64" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="0" y="9.68" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M0 10.00 A0.5 0.5 0 0 1 0 11.00 Z" fill="#8a6a26"/>
+<circle cx="1.28" cy="10.50" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="0.96" y="10.18" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="15.45" y="9.68" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M17.8 10.00 A0.5 0.5 0 0 0 17.8 11.00 Z" fill="#8a6a26"/>
+<circle cx="16.52" cy="10.50" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="16.20" y="10.18" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="0" y="12.22" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M0 12.54 A0.5 0.5 0 0 1 0 13.54 Z" fill="#8a6a26"/>
+<circle cx="1.28" cy="13.04" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="0.96" y="12.72" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="15.45" y="12.22" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M17.8 12.54 A0.5 0.5 0 0 0 17.8 13.54 Z" fill="#8a6a26"/>
+<circle cx="16.52" cy="13.04" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="16.20" y="12.72" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="0" y="14.76" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M0 15.08 A0.5 0.5 0 0 1 0 16.08 Z" fill="#8a6a26"/>
+<circle cx="1.28" cy="15.58" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="0.96" y="15.26" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="15.45" y="14.76" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M17.8 15.08 A0.5 0.5 0 0 0 17.8 16.08 Z" fill="#8a6a26"/>
+<circle cx="16.52" cy="15.58" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="16.20" y="15.26" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="0" y="17.30" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M0 17.62 A0.5 0.5 0 0 1 0 18.62 Z" fill="#8a6a26"/>
+<circle cx="1.28" cy="18.12" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="0.96" y="17.80" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="15.45" y="17.30" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
+<path d="M17.8 17.62 A0.5 0.5 0 0 0 17.8 18.62 Z" fill="#8a6a26"/>
+<circle cx="16.52" cy="18.12" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1"/>
+<rect x="16.20" y="17.80" width="0.64" height="0.64" fill="#dfe2e5"/>
+<rect x="1.35" y="0.45" width="1.75" height="1.35" rx="0.15" fill="#e8e7e2" stroke="#9a9993" stroke-width="0.08"/>
+<rect x="1.35" y="0.38" width="0.35" height="0.24" fill="#b8b6ae"/>
+<rect x="1.35" y="1.38" width="0.35" height="0.24" fill="#b8b6ae"/>
+<rect x="2.75" y="0.38" width="0.35" height="0.24" fill="#b8b6ae"/>
+<rect x="2.75" y="1.38" width="0.35" height="0.24" fill="#b8b6ae"/>
+<circle cx="2.225" cy="1.12" r="0.38" fill="#d6cfbf" stroke="#a49d8e" stroke-width="0.06"/>
+<rect x="14.7" y="0.45" width="1.75" height="1.35" rx="0.15" fill="#e8e7e2" stroke="#9a9993" stroke-width="0.08"/>
+<rect x="14.70" y="0.38" width="0.35" height="0.24" fill="#b8b6ae"/>
+<rect x="14.70" y="1.38" width="0.35" height="0.24" fill="#b8b6ae"/>
+<rect x="16.10" y="0.38" width="0.35" height="0.24" fill="#b8b6ae"/>
+<rect x="16.10" y="1.38" width="0.35" height="0.24" fill="#b8b6ae"/>
+<circle cx="15.575" cy="1.12" r="0.38" fill="#d6cfbf" stroke="#a49d8e" stroke-width="0.06"/>
+<g font-family="sans-serif" font-weight="600" fill="#eeeeea" font-size="0.95" text-anchor="middle"><text x="2.79" y="3.0">R</text><text x="14.55" y="3.0">B</text></g>
+<circle cx="3.66" cy="2.1" r="0.2" fill="#eeeeea"/>
+<path d="M2.35 3.85 L2.80 3.45 L3.25 3.85 L3.25 5.05 L2.35 5.05 Z" fill="none" stroke="#eeeeea" stroke-width="0.1"/>
+<rect x="2.55" y="4.05" width="0.5" height="0.85" fill="#f3f1ea"/>
+<rect x="2.55" y="4.05" width="0.5" height="0.18" fill="#b9bcc0"/><rect x="2.55" y="4.72" width="0.5" height="0.18" fill="#b9bcc0"/>
+<path d="M14.1 3.85 L14.55 3.45 L15.00 3.85 L15.00 5.05 L14.1 5.05 Z" fill="none" stroke="#eeeeea" stroke-width="0.1"/>
+<rect x="14.30" y="4.05" width="0.5" height="0.85" fill="#f3f1ea"/>
+<rect x="14.30" y="4.05" width="0.5" height="0.18" fill="#b9bcc0"/><rect x="14.30" y="4.72" width="0.5" height="0.18" fill="#b9bcc0"/>
+<rect x="3.9" y="0.15" width="0.7" height="1.5" rx="0.2" fill="#c9a24b"/><rect x="13.24" y="0.15" width="0.7" height="1.5" rx="0.2" fill="#c9a24b"/>
+<rect x="3.9" y="4.2" width="0.7" height="1.5" rx="0.2" fill="#c9a24b"/><rect x="13.24" y="4.2" width="0.7" height="1.5" rx="0.2" fill="#c9a24b"/>
+<g fill="#a9aeb4"><rect x="5.30" y="5.6" width="0.3" height="0.9"/><rect x="5.88" y="5.6" width="0.3" height="0.9"/><rect x="6.46" y="5.6" width="0.3" height="0.9"/><rect x="7.04" y="5.6" width="0.3" height="0.9"/><rect x="7.62" y="5.6" width="0.3" height="0.9"/><rect x="8.20" y="5.6" width="0.3" height="0.9"/><rect x="8.78" y="5.6" width="0.3" height="0.9"/><rect x="9.36" y="5.6" width="0.3" height="0.9"/><rect x="9.94" y="5.6" width="0.3" height="0.9"/><rect x="10.52" y="5.6" width="0.3" height="0.9"/><rect x="11.10" y="5.6" width="0.3" height="0.9"/><rect x="11.68" y="5.6" width="0.3" height="0.9"/></g>
+<rect x="4.43" y="-1.8" width="8.94" height="7.5" rx="0.9" fill="url(#xusb)" stroke="#7e858c" stroke-width="0.12"/>
+<path d="M5.0 4.3 h1.5 v-0.6 h4.8 v0.6 h1.5 v1.3 h-7.8 Z" fill="#3a3d42"/>
+<rect x="6.35" y="2.95" width="1.05" height="0.45" rx="0.2" fill="#6d737a"/><rect x="10.4" y="2.95" width="1.05" height="0.45" rx="0.2" fill="#6d737a"/>
+<line x1="4.6" y1="-1.35" x2="13.2" y2="-1.35" stroke="#f4f6f8" stroke-width="0.12" opacity="0.8"/>
+<rect x="2.46" y="6.6" width="12.6" height="10.8" rx="0.35" fill="#a9adb2" stroke="#6f747a" stroke-width="0.1"/>
+<rect x="2.72" y="6.86" width="12.08" height="10.28" rx="0.4" fill="#f5f5f2"/>
+<g font-family="sans-serif" fill="#1d1f22">
+<text x="3.3" y="8.95" font-size="1.55" font-weight="700" fill="#23414e">seeed studio</text>
+<text x="3.3" y="10.35" font-size="0.74">Model:XIAO-ESP32-C6</text>
+<text x="3.3" y="11.3" font-size="0.74">FCC ID:Z4T-XIAOESP32C6</text>
+<text x="6.0" y="13.1" font-size="0.66">R 202-JCE066</text>
+<text x="4.2" y="16.0" font-size="1.6" font-weight="700">FC</text><text x="10.3" y="16.0" font-size="1.6">CE</text>
+</g>
+<circle cx="4.75" cy="12.85" r="0.6" fill="none" stroke="#1d1f22" stroke-width="0.12"/>
+<rect x="2.97" y="18.4" width="2.3" height="2.3" rx="0.15" fill="#e6dcc4" stroke="#a89d82" stroke-width="0.08"/>
+<circle cx="4.12" cy="19.55" r="0.95" fill="#d4ab52" stroke="#9c7a2a" stroke-width="0.12"/>
+<circle cx="4.12" cy="19.55" r="0.55" fill="#b88d36"/><circle cx="4.12" cy="19.55" r="0.25" fill="#f2dc9a"/>
+<g fill="#c9c4b5"><rect x="6.55" y="18.35" width="0.35" height="0.55"/><rect x="6.95" y="19.2" width="0.35" height="0.55"/><rect x="6.55" y="19.9" width="0.35" height="0.55"/></g>
+<rect x="8.43" y="18.9" width="6.6" height="1.8" rx="0.2" fill="#bdb8b1" stroke="#8e8982" stroke-width="0.08"/>
+<rect x="8.43" y="18.9" width="0.85" height="1.8" fill="#d9dadb"/><rect x="14.18" y="18.9" width="0.85" height="1.8" fill="#d9dadb"/>
+<rect x="10.25" y="19.55" width="0.5" height="0.5" fill="#55524e"/>
+</svg>
