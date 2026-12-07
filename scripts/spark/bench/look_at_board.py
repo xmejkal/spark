@@ -136,7 +136,9 @@ class LookAtBoard(Operation):
     """
 
     name = "look"
-    summary = "Read the board on USB without changing it, compare it with the project's board record, and print a token (P219)."
+    # P1692: the board restarts in a look, so the summary says it by the one sentence the look's own answer carries (RESTART_NOTICE)
+    summary = ("Read the board on USB, compare it with the project's board record, and print a token (P219). "
+               + board_look.RESTART_NOTICE[0].upper() + board_look.RESTART_NOTICE[1:])
     details = DETAILS
     arguments = (COMMON_ARGUMENTS["project"], COMMON_ARGUMENTS["port"], COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP),
                  Argument((IGNORE_OLDER_RUNS_FLAG,), "ignore_older_runs", bool,

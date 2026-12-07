@@ -38,7 +38,7 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by it
 import calls  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
-from spark.bench import deploy_image  # noqa: E402
+from spark.bench import board_look, deploy_image  # noqa: E402
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes, outside  # noqa: E402
@@ -1751,6 +1751,12 @@ class WebRunPolicyTest(ScratchStore):
                     self.assertNotIn(place, tool["inputSchema"]["properties"])
                     self.assertNotIn(place, tool["inputSchema"]["required"])
         self.assertIn("project", calls.listed()[0]["inputSchema"]["required"])  # stdio still asks Claude for it
+
+    def test_the_look_s_description_says_that_the_board_restarts_P1692(self):
+        """The page shows the tool's description on the Look button: it is built from `RESTART_NOTICE`, the sentence the look's answer carries."""
+        tools = {tool["name"]: tool for tool in calls.listed(self.web)}
+        self.assertIn(board_look.RESTART_NOTICE[1:], tools["look"]["description"])
+        self.assertNotIn("without changing it", tools["look"]["description"])
 
     def test_a_list_s_token_0_is_not_listed_and_the_list_stays_required(self):
         tools = {tool["name"]: tool["inputSchema"] for tool in calls.listed(self.web)}

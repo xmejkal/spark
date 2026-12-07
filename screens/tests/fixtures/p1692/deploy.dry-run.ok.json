@@ -1,0 +1,72 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "deploy",
+ "status": "ok",
+ "data": {
+  "stage": "plan",
+  "stages": [
+   {
+    "name": "plan",
+    "status": "ok",
+    "detail": "spark checks the image and finds its tools first, so a wrong image stops before the board is touched"
+   }
+  ],
+  "simulation": null,
+  "dry_run": true,
+  "token": null,
+  "commands": [
+   [
+    "python3",
+    "-m",
+    "esptool",
+    "--chip",
+    "esp32s3",
+    "erase-flash"
+   ],
+   [
+    "python3",
+    "-m",
+    "esptool",
+    "--chip",
+    "esp32s3",
+    "--after",
+    "watchdog-reset",
+    "write-flash",
+    "0x0",
+    "<project>/sim/flash-with-firmware.bin"
+   ]
+  ],
+  "look": null,
+  "yes": null,
+  "ready": null,
+  "facts_line": null,
+  "image_sha256": null,
+  "board_log": null,
+  "repl_command": null,
+  "store_record": null,
+  "store_record_error": null,
+  "board_state": null,
+  "person_action": null,
+  "run_in_terminal": null
+ },
+ "problems": [],
+ "unchecked": [],
+ "next": [
+  {
+   "op": "look",
+   "argv": [
+    "--project",
+    "<project>"
+   ],
+   "why": "deploy.py --dry-run did not look at the board",
+   "effects": [],
+   "needs_yes": false,
+   "env": null,
+   "line": "\"$HOME\"/Development/spark/scripts/look.py --project \"$HOME\"/projects/pixel-pad"
+  }
+ ],
+ "truncated": null,
+ "notes": [],
+ "assumptions": []
+}

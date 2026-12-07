@@ -22,7 +22,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/look.py --json
 
 <!-- spark:operation look -->
 
-Read the board on USB without changing it, compare it with the project's board record, and print a token (P219).
+Read the board on USB, compare it with the project's board record, and print a token (P219). The board restarts while it is read: a running program stops and starts again. Nothing is erased or written.
 
 | flag | value | what it does |
 |---|---|---|

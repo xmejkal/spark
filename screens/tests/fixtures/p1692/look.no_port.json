@@ -1,0 +1,19 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "look",
+ "status": "could-not-run",
+ "data": null,
+ "problems": [],
+ "unchecked": [
+  {
+   "code": "no_port",
+   "sentence": "no board found. Plug it straight into the computer with a data cable, not a hub that gives power only. If the plug is USB-C, turn it around, or use a USB-A to USB-C cable.",
+   "fix": ""
+  }
+ ],
+ "next": [],
+ "truncated": null,
+ "notes": [],
+ "assumptions": []
+}
