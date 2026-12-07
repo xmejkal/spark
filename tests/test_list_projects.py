@@ -111,6 +111,9 @@ class NamedValuesTest(ScratchProjects):
         self.assertEqual(list_projects.named_values(PickParts, {"project_and_picks": ["button-light", "led=x"]}),
                          {"project_and_picks": [str(self.folder), "led=x"]})
 
+    def test_a_list_in_a_single_place_stays_as_given(self):  # the P1751 review: it became ["/", ...]
+        self.assertEqual(list_projects.named_values(ShowFlow, {"project": ["button-light", "zz"]}), {})
+
     def test_build_board_gets_its_requirements_file_and_its_folder(self):
         got = list_projects.named_values(BuildBoard, {"requirements": "button-light", "keep": "button-light"})
         self.assertEqual(got, {"requirements": str(self.folder / "requirements.json"), "keep": str(self.folder)})

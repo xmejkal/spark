@@ -45,8 +45,10 @@ def named_values(operation, values):
         token = value[0] if isinstance(value, list) and value else value
         if isinstance(token, str) and token in known and not token.startswith(("/", "~")):
             filled = operation.fills_in(str(known[token])).get(dest)
-            if filled is not None:
-                replaced[dest] = [str(filled[0])] + value[1:] if isinstance(value, list) else str(filled)
+            if isinstance(filled, list) and isinstance(value, list):
+                replaced[dest] = [str(filled[0])] + value[1:]
+            elif filled is not None and not isinstance(filled, list) and not isinstance(value, list):
+                replaced[dest] = str(filled)  # a list in a single place, or one name in a list place, stays as given: the runner refuses it
     return replaced
 
 
