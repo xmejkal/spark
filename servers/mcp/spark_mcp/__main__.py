@@ -23,6 +23,7 @@ from starlette.routing import Route
 from spark_mcp import calls
 from spark_mcp.authenticator import AuthMiddleware, BearerToken
 from spark_mcp.http_settings import HttpTransportSettings, WebProject
+from spark_mcp.online import TUNNELS, OnlineService, OnlineState, OnlineStopper
 from spark_mcp.token_commands import TokenMaker, ignored_variable_line, start_refusal
 from spark_mcp.token_store import KeychainToken, TokenStore
 
@@ -106,15 +107,19 @@ def http_app(server, settings, hosts, origins, **transport):
     return server.streamable_http_app(transport_security=security, host=settings.host, **transport)
 
 
-def serve_http(settings, read_token, log_level="warning"):
+def serve_http(settings, read_token, log_level="warning", announce=True, graceful_seconds=None):
     """Serve the same server over Streamable HTTP on the loopback address, at the secret path and behind the bearer token (P1581).
-    The access log stays off, because it prints the path. The Authenticator is the seam: OAuth will replace `BearerToken` here."""
+    The access log stays off, because it prints the path. The Authenticator is the seam: OAuth will replace `BearerToken` here.
+    `--online` (P1752) passes `announce=False`, because it shows the connector URL itself and only to a terminal, and `graceful_seconds`, the
+    time a stop waits for open connections (uvicorn's timeout_graceful_shutdown), because an open event stream would hold it for good."""
     app = http_app(make_server(), settings, settings.allowed_hosts(), settings.allowed_origins(), streamable_http_path=settings.path)
-    print("spark MCP, Streamable HTTP. Local URL: %s (token: set)" % settings.local_url(), file=sys.stderr)
-    for host in settings.extra_hosts:
-        print("Connector URL for claude.ai: %s" % settings.connector_url(host), file=sys.stderr)
-    sys.stderr.flush()
-    uvicorn.run(AuthMiddleware(app, BearerToken(read_token)), host=settings.host, port=settings.port, access_log=False, log_level=log_level)
+    if announce:
+        print("spark MCP, Streamable HTTP. Local URL: %s (token: set)" % settings.local_url(), file=sys.stderr)
+        for host in settings.extra_hosts:
+            print("Connector URL for claude.ai: %s" % settings.connector_url(host), file=sys.stderr)
+        sys.stderr.flush()
+    uvicorn.run(AuthMiddleware(app, BearerToken(read_token)), host=settings.host, port=settings.port, access_log=False, log_level=log_level,
+                timeout_graceful_shutdown=graceful_seconds)
 
 
 def page(request):
@@ -142,6 +147,12 @@ def serve_web(settings, project, log_level="warning"):
     uvicorn.Server(config).run(sockets=[bound])
 
 
+def positive_int(text):
+    if not text.isdigit() or int(text) < 1:
+        raise argparse.ArgumentTypeError("%r is not a whole number of 1 or more" % text)
+    return int(text)
+
+
 def parser():
     built = argparse.ArgumentParser(prog="python -m spark_mcp", description="spark's MCP server. With no flag it serves stdio, the entry of "
                                      "Claude Desktop and Claude Code.")
@@ -151,10 +162,16 @@ def parser():
     one_job.add_argument("--web", action="store_true", help="serve spark's journey to a browser on 127.0.0.1, for the one project of "
                         "--project: every served tool but deploy, from where the project stands (show-flow) to the board and the firmware check; "
                         "opens http://127.0.0.1:PORT/#TOKEN, with a token made for this start (no Keychain token)")
+    one_job.add_argument("--online", action="store_true", help="start a tunnel to the port (localhost.run, free, a new host on each start) and "
+                        "serve --http behind it, in one process: needs a token (--make-token), puts the connector URL on the clipboard and in a "
+                        "0600 file in the store, and shows it on stderr only in a terminal; stops at the time limit, on Ctrl-C, or with --online-stop")
+    one_job.add_argument("--online-stop", action="store_true", help="stop the --online run that is on: its tunnel first, then its local server")
     one_job.add_argument("--make-token", action="store_true", help="make a new bearer token, keep it in the macOS Keychain, show it once and "
                         "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the Keychain)")
     one_job.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start, and a running --http server refuses within about 5 seconds")
     built.add_argument("--project", help="with --web: the folder of a built project (it holds requirements.json); the page runs on it alone")
+    built.add_argument("--minutes", type=positive_int, help="with --online: how long it stays online (default: 60)")
+    built.add_argument("--tunnel", choices=sorted(TUNNELS), help="with --online: the tunnel's provider (default: localhost.run)")
     built.add_argument("--host", default="127.0.0.1", help="the address to bind (default: 127.0.0.1; only 127.0.0.1, localhost and ::1 are served)")
     built.add_argument("--port", type=int, default=3917, help="the port (default: 3917)")
     built.add_argument("--allow-host", action="append", default=[], dest="allowed_hosts", metavar="HOST",
@@ -171,7 +188,11 @@ def main(argv=None):
         sys.exit(job.make(sys.stderr) if arguments.make_token else job.revoke(sys.stderr))
     if arguments.project is not None and not arguments.web:
         parser().error("--project is for --web only")
-    if not (arguments.http or arguments.web):
+    if arguments.online_stop:
+        sys.exit(OnlineStopper(OnlineState()).stop(sys.stderr))
+    if (arguments.minutes is not None or arguments.tunnel is not None) and not arguments.online:
+        parser().error("--minutes and --tunnel are for --online only")
+    if not (arguments.http or arguments.web or arguments.online):
         anyio.run(serve_stdio)
         return
     settings = HttpTransportSettings(host=arguments.host, port=arguments.port, allowed_hosts=arguments.allowed_hosts)
@@ -185,8 +206,14 @@ def main(argv=None):
             parser().error(project.refusal())
         serve_web(settings, str(project.folder), arguments.log_level)
         return
+    if arguments.online and arguments.allowed_hosts:
+        parser().error("--online reads its tunnel's host, so --allow-host is for --http only")
     if ignored_variable_line(os.environ):
         print(ignored_variable_line(os.environ), file=sys.stderr)
+    if arguments.online:
+        stopper = OnlineStopper(OnlineState())
+        tunnel = TUNNELS[arguments.tunnel or "localhost.run"]()
+        sys.exit(OnlineService(tunnel, tokens, serve_http, OnlineState(), stopper).run(settings, arguments.minutes or 60, sys.stderr))
     if start_refusal(tokens):
         parser().error(start_refusal(tokens))
     serve_http(settings, tokens.read, arguments.log_level)
