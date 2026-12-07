@@ -393,5 +393,18 @@ class ServiceTest(unittest.TestCase):
         self.assertNotIn(TOKEN, json.dumps(self.copied))
 
 
+class CommandPageTest(unittest.TestCase):
+    """commands/online.md: the page of /spark:online lists only its two lines and says where the URL is."""
+
+    def test_the_page_lists_only_serve_sh_online_and_online_stop_and_names_the_clipboard(self):
+        text = (ROOT / "commands" / "online.md").read_text(encoding="utf-8")
+        tools = [line for line in text.splitlines() if line.startswith("allowed-tools:")][0]
+        self.assertEqual(tools.count("Bash("), 2)
+        self.assertIn("servers/mcp/serve.sh --online*", tools)
+        self.assertIn("servers/mcp/serve.sh --online-stop", tools)
+        self.assertIn("on the person's clipboard", text)
+        self.assertIn("Never read `mcp-online.json`", text)
+
+
 if __name__ == "__main__":
     unittest.main()
