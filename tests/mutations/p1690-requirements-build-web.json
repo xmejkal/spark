@@ -36,7 +36,7 @@
   "replace": "throw new Error(\"not caught\");"
  },
  {
-  "file": "screens/src/build_view.ts",
+  "file": "screens/src/view_parts.ts",
   "name": "P1690 7: every chip is done whatever its status (build_view.test, a skipped chip is no done chip)",
   "find": "(status === \"ok\" ? \"done\" : status === \"skipped\" ? \"skipped\" : \"failed\");",
   "replace": "\"done\";"
