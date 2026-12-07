@@ -1,0 +1,122 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/__main__.py",
+  "name": "P1690 1: the web branch calls web_result_of on the loop, not in a worker thread (test_mcp_server, a read answers while a write runs)",
+  "find": "await anyio.to_thread.run_sync(calls.web_result_of, params.name, params.arguments, make_policy)",
+  "replace": "calls.web_result_of(params.name, params.arguments, make_policy)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1690 2: take() always succeeds (test_mcp_server, a second write is refused write_running)",
+  "find": "if not self._lock.acquire(blocking=False):",
+  "replace": "if not self._lock.acquire(blocking=False) and False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1690 3: the slot is taken for any call, a read too (test_mcp_server, a preview and a dry run take no slot)",
+  "find": "not hints_of(effects)[\"readOnlyHint\"] and",
+  "replace": "True and"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1690 4: the check reads the class's static effects, not the call's (test_mcp_server, a dry run takes no slot)",
+  "find": "not hints_of(effects)[\"readOnlyHint\"]",
+  "replace": "not hints_of(operation.effects)[\"readOnlyHint\"]"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1690 5: web_result_of does not give the slot back (test_mcp_server, the slot is given back after a crash)",
+  "find": "        make_policy.slot.release()",
+  "replace": "        pass"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1690 6: a runner that throws is not caught (tool_screen.test, a throw ends busy)",
+  "find": "ran = { ok: false, refused: true, finding: null }; // a runner that throws is a call that was not passed on: busy always ends",
+  "replace": "throw new Error(\"not caught\");"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1690 7: every chip is done whatever its status (build_view.test, a skipped chip is no done chip)",
+  "find": "(status === \"ok\" ? \"done\" : status === \"skipped\" ? \"skipped\" : \"failed\");",
+  "replace": "\"done\";"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1690 8: the tick does not look for a span gone from the page (build_view.test, the timer stops once its span is gone)",
+  "find": "!span.isConnected || ",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1690 9: the stopped label is never shown (build_view.test, a call not passed on shows it)",
+  "find": "const stopped = (this.wasBusy || back) && ",
+  "replace": "const stopped = false && "
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1690 10: The board shows on any status (build_view.test, The board shows only on ok)",
+  "find": "answer?.status === \"ok\" && tools.some(",
+  "replace": "tools.some("
+ },
+ {
+  "file": "screens/src/requirements_view.ts",
+  "name": "P1690 11: Build the board shows before the Keep (requirements_view.test, only after an ok written Keep)",
+  "find": "if (state.outcome === \"written\" && tools.some(",
+  "replace": "if (tools.some("
+ },
+ {
+  "file": "screens/src/requirements_view.ts",
+  "name": "P1690 12: the busy flag is cleared only on success (requirements_view.test, it clears after a throw)",
+  "find": "    } finally {\n      if (mine === this.loads) this.loading = false; // a load ends its own flag, and never a newer load's\n    }\n    redraw();",
+  "replace": "    } catch (error) {\n      throw error;\n    }\n    if (mine === this.loads) this.loading = false;\n    redraw();"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1690 13: a build still out is not working when the person comes back (build_view.test, away and back mid-build)",
+  "find": "state.stage === \"busy\" || this.running;",
+  "replace": "state.stage === \"busy\";"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1690 14: the last answer is not drawn on coming back (build_view.test, away and back after the build)",
+  "find": "const back = !busy && ",
+  "replace": "const back = false && "
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1690 15: Build again stays active after write_running (build_view.test, the waiting button)",
+  "find": "refusal !== null && code === \"write_running\"",
+  "replace": "false"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1690 16: the strip's reserved height is drawn above a yes card (build_view.test, no gap)",
+  "find": "if (busy || chips.children.length > 0) root.append(strip);",
+  "replace": "root.append(strip);"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1690 17: the other data rows are drawn nowhere (build_view.test, strip before data)",
+  "find": "if (!busy && rest.length > 0) {",
+  "replace": "if (false) {"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1690 18: a view is not told the end of its call (tool_screen.test, a view hears its call end)",
+  "find": "    told(answer, null, null);\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/requirements_view.ts",
+  "name": "P1690 19: the kept line takes no focus (requirements_view.test, the kept line)",
+  "find": "      written.focus({ preventScroll: true }); // a redraw",
+  "replace": "      // a redraw"
+ },
+ {
+  "file": "screens/src/operation_runner.ts",
+  "name": "P1690 20: the refusal's code is dropped (operation_runner.test, a refusal's own code)",
+  "find": "...(code === null ? {} : { code })",
+  "replace": "...{}"
+ }
+]

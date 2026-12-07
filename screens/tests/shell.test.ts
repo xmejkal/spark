@@ -147,11 +147,30 @@ for (const name of ["app.html", "page.html"]) {
 // P1689: each label the needs page reads is on the journey's root in app.html (the page's own words, never TypeScript's).
 test("app.html holds every data-needs label that NeedsView.paint reads", () => {
   const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
-  const source = readFileSync(join(import.meta.dir, "..", "src", "needs_view.ts"), "utf8");
+  const source = ["needs_view.ts", "part_pictures.ts"].map((name) => readFileSync(join(import.meta.dir, "..", "src", name), "utf8")).join("\n"); // P1690: the picture words moved to part_pictures.ts
   const read = new Set([...source.matchAll(/(?:label\(|words\.|words\[)"(needs[A-Za-z]+)"/g)].map((m) => m[1]));
   const dataName = (key: string) => "data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
   for (const key of ["needsPickThis", "needsKeep", "needsNotNow", "needsNoCandidates", "needsFree", "needsHeldBy", "needsPickedFor", "needsAside", "needsUnsafe", "needsNow", "needsAfter", "needsBusy", "needsNoPicture", "needsUsedIn"]) expect(read.has(key)).toBe(true);
   read.delete("needsIn"); // the "in" word is built from Python's `in`: shelf, project, library (below)
   for (const key of read) expect(html).toContain(dataName(key) + '="');
   for (const where of ["Shelf", "Project", "Library"]) expect(html).toContain(dataName("needsIn" + where) + '="');
+});
+
+// P1690: each label the build page reads is on the journey's root in app.html.
+test("app.html holds every data-build label that BuildView.paint reads", () => {
+  const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
+  const source = readFileSync(join(import.meta.dir, "..", "src", "build_view.ts"), "utf8");
+  const read = new Set([...source.matchAll(/words\.(build[A-Za-z]+)/g)].map((m) => m[1]));
+  expect([...read].sort()).toEqual(["buildAgain", "buildBoard", "buildRun", "buildStopped", "buildWaiting", "buildWorking"]);
+  for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
+  expect(html).toMatch(/data-build-stopped="[^"]*Start spark again/);
+});
+
+// P1690: each label the requirements page reads is on the journey's root in app.html.
+test("app.html holds every data-requirements label that RequirementsView.paint reads", () => {
+  const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
+  const source = readFileSync(join(import.meta.dir, "..", "src", "requirements_view.ts"), "utf8");
+  const read = new Set([...source.matchAll(/label\("(requirements[A-Za-z]+)"\)/g)].map((m) => m[1]));
+  expect([...read].sort()).toEqual(["requirementsBoard", "requirementsBuild", "requirementsKeep", "requirementsParts", "requirementsShelved", "requirementsUnplaced", "requirementsUnserved", "requirementsWritten"]);
+  for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
 });

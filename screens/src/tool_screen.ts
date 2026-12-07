@@ -6,7 +6,7 @@
 import { viewOf, type EnvelopeView } from "./envelope_view";
 import type { ToolResult } from "./mcp_app_bridge";
 import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
-import type { OperationRunner } from "./operation_runner";
+import type { OperationRunner, RunResult } from "./operation_runner";
 import { PROJECT_META, yesCardOf, type YesCard } from "./yes_card";
 
 // The suffix of a preview tool's name: `PREVIEW_SUFFIX` of servers/mcp/spark_mcp/calls.py, which a test keeps in step.
@@ -53,6 +53,10 @@ export interface ScreenState {
 // and `redraw` paints the screen again. A view never starts a load from `paint`.
 export interface ToolView {
   paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void;
+  // A call of this view's tool began, and ended (P1690): told even when the screen has moved on, so a view can keep its running call and its
+  // last answer across a switch to another tool and back. `code` is a refusal's own word (`write_running`).
+  began?(): void;
+  ended?(answer: EnvelopeView | null, refusal: string | null, code: string | null): void;
   load?(answer: EnvelopeView, runner: OperationRunner, isCurrent: () => boolean, redraw: () => void): Promise<void>;
 }
 
@@ -142,15 +146,32 @@ export class ToolScreen {
 
   private async run(name: string, after: Stage, outcome: Outcome): Promise<void> {
     const epoch = this.epoch;
+    const home = this.state!.tool; // the tool whose screen ran: its view hears the end even when the screen has moved on
+    this.viewFor(home.name).began?.();
     this.set({ stage: "busy", card: null });
-    const ran = await this.d.runner.run(name, this.values);
-    if (epoch !== this.epoch) return;
-    if (!ran.ok) return this.set({ stage: "answer", answer: null, refusal: ran.finding ?? this.d.refused, outcome: null });
+    let ran: RunResult;
+    try {
+      ran = await this.d.runner.run(name, this.values);
+    } catch {
+      ran = { ok: false, refused: true, finding: null }; // a runner that throws is a call that was not passed on: busy always ends
+    }
+    const stale = epoch !== this.epoch;
+    const told = (answer: EnvelopeView | null, refusal: string | null, code: string | null) => {
+      this.viewFor(home.name).ended?.(answer, refusal, code);
+      if (stale && this.state?.tool.name === home.name) this.d.render(this.state); // the person came back to this tool: its view draws the answer
+    };
+    if (!ran.ok) {
+      const refusal = ran.finding ?? this.d.refused;
+      told(null, refusal, ran.code ?? null);
+      return stale ? undefined : this.set({ stage: "answer", answer: null, refusal, outcome: null });
+    }
     const drawn = !!this.tool(name)?._meta?.ui?.resourceUri;
-    if (drawn) this.d.draw({ structuredContent: ran.structured });
-    const project = this.state?.tool._meta?.[PROJECT_META];
+    const project = home._meta?.[PROJECT_META];
     const view = viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null);
     const answer = drawn ? { ...view, data: [] } : view; // the board shows a drawn answer's data, its scene
+    told(answer, null, null);
+    if (stale) return;
+    if (drawn) this.d.draw({ structuredContent: ran.structured });
     this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null, outcome }); // Keep only on a preview that stands
     if (answer.status === "ok") {
       const redraw = () => {

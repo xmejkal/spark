@@ -201,3 +201,29 @@ test("P1689: after another tool opens, the load's isCurrent is false and its red
   load.redraw();
   expect(v.states.length).toBe(after);
 });
+
+test("a runner that throws ends busy like a refusal, on the generic view too (P1690)", async () => {
+  const runner = { available: () => true, onChanged: () => {}, run: async () => { throw new Error("boom"); } };
+  const states: ScreenState[] = [];
+  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: () => {}, refused: "Not passed on." });
+  screen.open(HOME_TOOL);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(states.map((state) => state.stage)).toContain("busy");
+  expect([states[states.length - 1].stage, states[states.length - 1].refusal]).toEqual(["answer", "Not passed on."]);
+});
+
+test("a view hears its tool's call begin and end, also when the screen has moved on (P1690)", async () => {
+  const told: string[] = [];
+  const releases: Array<(r: RunResult) => void> = [];
+  const runner = { available: () => true, onChanged: () => {}, run: () => new Promise<RunResult>((r) => releases.push(r)) };
+  const view: ToolView = { paint: () => {}, began: () => told.push("began"), ended: (answer) => told.push("ended " + answer?.status) };
+  const screen = new ToolScreen({ runner, tools, render: () => {}, views: { "show-flow": view }, draw: () => {}, refused: "x" });
+  screen.open(HOME_TOOL);
+  await Promise.resolve();
+  screen.open("needs"); // moves on: the answer is stale for the screen
+  releases[0](ok("show-flow"));
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  expect(told).toEqual(["began", "ended ok"]);
+  expect(screen.state?.tool.name).toBe("needs");
+});

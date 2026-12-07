@@ -1,0 +1,68 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "requirements",
+ "status": "ok",
+ "data": {
+  "path": "requirements.json",
+  "requirements": {
+   "board": "firebeetle2-esp32c6",
+   "parts": [
+    "epaper-2in9-bwr-mh-et-live"
+   ],
+   "unserved": [
+    {
+     "need": "stick",
+     "why": "no pick",
+     "picks": []
+    },
+    {
+     "need": "buttons",
+     "why": "no pick",
+     "picks": []
+    },
+    {
+     "need": "export",
+     "why": "no pick",
+     "picks": []
+    }
+   ]
+  },
+  "shelved": [],
+  "unplaced": [],
+  "kept": [],
+  "board_was": "firebeetle2-esp32c6",
+  "placeholder_outline": [],
+  "no_simulation_stance": [],
+  "unserved": [
+   {
+    "need": "stick",
+    "why": "no pick",
+    "picks": []
+   },
+   {
+    "need": "buttons",
+    "why": "no pick",
+    "picks": []
+   },
+   {
+    "need": "export",
+    "why": "no pick",
+    "picks": []
+   }
+  ],
+  "no_supply": [],
+  "no_driver": [],
+  "no_receiver": [],
+  "written": false,
+  "unexplained": [],
+  "remove_key": null,
+  "previous": null
+ },
+ "problems": [],
+ "unchecked": [],
+ "next": [],
+ "truncated": null,
+ "notes": [],
+ "assumptions": []
+}

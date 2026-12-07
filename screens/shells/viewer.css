@@ -154,3 +154,30 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .meter .bar.on { background: #0F766E; }
 #journey .sides { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; }
 #journey button:disabled { opacity: 0.6; cursor: progress; }
+/* The build page (P1690): the strip keeps one height in the working and the answer states, so nothing jumps. The bar stands still unless motion is welcome. */
+#journey .build-strip { min-height: 4.2em; margin: 8px 0; }
+#journey .stages { list-style: none; padding: 0; margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 6px; }
+#journey .chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 10px; border: 1px solid #C9C5B8; border-radius: 999px; font: 600 12px system-ui, sans-serif; color: #3D434D; }
+#journey .chip .detail { font-weight: 400; }
+#journey .chip.done { background: #DCF3E6; border-color: #18794E; color: #18794E; }
+#journey .chip.skipped { background: #FEF3C7; border: 1px dashed #B45309; color: #7C4A03; }
+#journey .chip.failed { background: #FEE4E2; border: 1px solid #B42318; color: #B42318; }
+#journey .chip.working { border-color: #0F766E; color: #0F766E; }
+#journey .bar { height: 3px; background: #E4E1D8; border-radius: 2px; overflow: hidden; position: relative; }
+#journey .bar::after { content: ""; position: absolute; left: 0; top: 0; width: 30%; height: 100%; background: #0F766E; }
+@media (prefers-reduced-motion: no-preference) { #journey .bar::after { animation: build-slide 1.4s ease-in-out infinite alternate; } }
+@keyframes build-slide { from { left: 0; } to { left: 70%; } }
+#journey .build-run { background: #18794E; color: #FFFFFF; }
+#journey .build-board { background: #18794E; color: #FFFFFF; }
+#journey .build-again:disabled { background: #8A8F99; color: #FFFFFF; }
+#journey .build-run:disabled { background: #8A8F99; }
+#journey .kept { list-style: none; padding: 0; margin: 10px 0; }
+#journey .kept-row { display: grid; grid-template-columns: 8em 14em 1fr; gap: 8px; padding: 3px 0; font-size: 13px; }
+#journey .kept-row.not-written { color: #B42318; }
+#journey .kept-row.changed { color: #7C4A03; }
+/* The requirements page (P1690): the preview's rows. A picture's slot keeps its size, so nothing jumps when it fills. */
+#journey .requirements-preview { margin: 10px 0; }
+#journey .requirements-preview:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+#journey .requirements-preview ul { list-style: none; padding: 0; margin: 4px 0 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+#journey .requirements-preview li .id { font-weight: 700; margin-right: 8px; }
+#journey .requirements-preview li.unserved .why { color: #5B6270; }

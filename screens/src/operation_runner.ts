@@ -1,7 +1,7 @@
 // What the App runs of spark (P1575): one Operation by name, through whatever frontend holds the core. The App writes no logic and
 // no sentence of its own: a run's answer is the envelope Python wrote, and a finding's words are envelope.ts's. One seam, so the
 // MCP host's runner (McpHostRunner) and a later one over a local server (the web app, P1391) are swappable, and a test passes a Fake.
-import { findingWords } from "./envelope";
+import { findingCode, findingWords } from "./envelope";
 import type { ToolCall } from "./mcp_app_bridge";
 
 // ok: the Operation ran and answered; `structured` is its whole envelope (a refused move is an ok run whose status is `problems`).
@@ -10,7 +10,7 @@ import type { ToolCall } from "./mcp_app_bridge";
 // and `finding` is the envelope's own words for it, or null when it holds none.
 export type RunResult =
   | { ok: true; structured: Record<string, unknown>; text: string }
-  | { ok: false; refused: boolean; finding: string | null };
+  | { ok: false; refused: boolean; finding: string | null; code?: string | null };
 
 export interface OperationRunner {
   // Whether a run can work now. The one check a button reads; a refused run does not turn it off.
@@ -42,7 +42,10 @@ export class McpHostRunner implements OperationRunner {
     const call = await this.bridge.callTool(op, values);
     if (!call.answered) return { ok: false, refused: true, finding: null };
     const { isError, structuredContent, content } = call.result;
-    if (isError) return { ok: false, refused: false, finding: findingWords(structuredContent) };
+    if (isError) {
+      const code = findingCode(structuredContent);
+      return { ok: false, refused: false, finding: findingWords(structuredContent), ...(code === null ? {} : { code }) };
+    }
     const text = (content ?? []).map((part) => part.text ?? "").join("\n");
     return { ok: true, structured: structuredContent ?? {}, text };
   }

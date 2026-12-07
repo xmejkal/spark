@@ -5,7 +5,6 @@ the answer masked there; this module maps names, maps the envelope to what MCP s
 Everything printed goes to stderr: stdout carries protocol frames only.
 """
 
-import functools
 import shlex
 import sys
 from pathlib import Path
@@ -18,7 +17,7 @@ from spark.core.events import TerminalReporter
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import DRY_ONLY_SAYS, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy
+from spark_mcp.policy import DRY_ONLY_SAYS, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy, WriteSlot
 from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
@@ -100,13 +99,19 @@ def tool_name(op, preview=False):
     return op + PREVIEW_SUFFIX if preview else op
 
 
-def web_policy(project):
-    """The policy factory of a `--web` start on `project` (P1687): a WebRunPolicy that serves WEB_SERVED. `make_policy` below takes it."""
-    return functools.partial(WebRunPolicy, project, WEB_SERVED)
+class WebPolicy:
+    """The `make_policy` of a `--web` start on `project` (P1687, P1690): a WebRunPolicy that serves WEB_SERVED, with the start's one
+    WriteSlot, which every runner of the start shares. `slot` is here, beside the factory, for `web_result_of` to give back."""
+
+    def __init__(self, project):
+        self.project, self.slot = project, WriteSlot()
+
+    def __call__(self, *args, **kwargs):
+        return WebRunPolicy(self.project, WEB_SERVED, *args, slot=self.slot, **kwargs)
 
 
 def policy(preview=False, make_policy=McpRunPolicy):
-    """The RunPolicy of this server, made by the host's `make_policy` (McpRunPolicy, or a `--web` start's `web_policy`, P1687): the
+    """The RunPolicy of this server, made by the host's `make_policy` (McpRunPolicy, or a `--web` start's `WebPolicy`, P1687): the
     paths' mask, and `svg` set on the Operations whose tool APP_FOR draws (looked up by the tool's name, kept by the Operation's): of a
     preview policy, the PREVIEWED ones whose preview tool it draws (`needs-set` takes no `svg`). The checkout is for the fix of a relative
     path. A preview policy also presets `dry_run`."""
@@ -242,7 +247,7 @@ def result_of(name, given, make_policy=McpRunPolicy):
     texts are the envelope without `data.svg` and the envelope is whole, for the App. For any other the text and the envelope are
     one, capped (`_capped`): no picture over SVG_TEXT_MAX_BYTES leaves the server. Before the text the App's sentence (APP_SAYS) when the envelope carries the picture; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
     is true on could-not-run. A call with no absolute project is refused with a fix by the policy, before any run. `make_policy` is the
-    host's (P1687): a `--web` start passes its `web_policy`."""
+    host's (P1687): a `--web` start passes its `WebPolicy`."""
     served, op = _served(name, make_policy)
     answer = served.run(op, served.policy.values_for(served.registry.get(op), {} if given is None else given))
     for line in answer.diagnostics:
@@ -266,3 +271,12 @@ def app_html(uri, bundle=APP_HTML):
     if not bundle.is_file():
         raise FileNotFoundError("the App's bundle is missing: build it with `bun screens/build_app.ts`")
     return bundle.read_text(encoding="utf-8")
+
+
+def web_result_of(name, given, make_policy):
+    """`result_of` for a `--web` start, which `__main__.call_tool` runs in a worker thread (P1690): the slot that this call took (the policy's
+    `why_not`) is given back at its end, a crash too."""
+    try:
+        return result_of(name, given, make_policy)
+    finally:
+        make_policy.slot.release()

@@ -159,7 +159,7 @@ class CodesTest(unittest.TestCase):
 
     def test_the_core_codes_are_its_own_crash_bad_argument_undeclared_effect_and_the_reply_codes(self):
         self.assertEqual(sorted(codes.CODES), ["bad_argument", "bad_reply", "crash", "input_unreadable", "needs_reply", "needs_yes",
-                                               "not_served", "undeclared_effect", "unknown_reply"])
+                                               "not_served", "undeclared_effect", "unknown_reply", "write_running"])
 
     def test_a_frontend_s_refusals_are_codes_with_their_fix_and_the_variants_share_their_parent_s_word(self):
         # P1402: a run that a frontend does not serve, and values that are no JSON object or that no Argument takes. Each

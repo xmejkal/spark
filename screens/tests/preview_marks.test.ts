@@ -285,7 +285,7 @@ describe("the slow hints are the page's CSS, under no-preference, and the marks 
   test("every animation is inside the media query, so reduced motion leaves each mark at its own steady value", () => {
     expect(css).toContain("@media (prefers-reduced-motion: no-preference) {");
     expect(css.slice(0, css.indexOf("@media (prefers-reduced-motion: no-preference)")).match(/animation:/g)).toBeNull(); // none before the query
-    expect(motion.match(/animation:/g)!.length).toBe(7); // P1706 added the rest's fade and the waiting dot's pulse
+    expect(motion.match(/animation:/g)!.length).toBe(8); // P1706 added the rest's fade and the waiting dot's pulse, P1690 the build bar's slide
   });
   test("each class a mark carries has its beat: the halo breathes 6 s and the ring 4.5 s, the arrow draws once in 600 ms, a tag fades in once in 300 ms, and nothing else moves", () => {
     const beat = (cls: string) => motion.match(new RegExp(`\\.preview-marks \\.${cls}\\s*\\{ animation: \\w+\\s+([\\d.]+m?s)`))?.[1];

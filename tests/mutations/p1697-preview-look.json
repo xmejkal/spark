@@ -21,7 +21,7 @@
  {"file": "screens/src/preview_marks.ts", "name": "P1697: a tag is bold again (preview_marks.test.ts)", "find": "\"font-weight\": \"600\"", "replace": "\"font-weight\": \"700\""},
  {"file": "screens/src/preview_marks.ts", "name": "P1705: the new place's outline stands 4 off the part's box (preview_marks.test.ts)", "find": "[b[0] - OUTLINE.off, b[1] - OUTLINE.off, b[2] + 2 * OUTLINE.off, b[3] + 2 * OUTLINE.off]", "replace": "[b[0], b[1], b[2], b[3]]"},
  {"file": "screens/src/preview_marks.ts", "name": "P1697: the corner ticks are 3 long (preview_marks.test.ts)", "find": "TICK = 5", "replace": "TICK = 3"},
- {"file": "screens/shells/viewer.css", "name": "P1697: the hints move whatever the person asked for (preview_marks.test.ts)", "find": "@media (prefers-reduced-motion: no-preference) {", "replace": "@media all {"},
+ {"file": "screens/shells/viewer.css", "name": "P1697: the hints move whatever the person asked for (preview_marks.test.ts)", "find": "@media (prefers-reduced-motion: no-preference) {\n  .preview-marks .halo", "replace": "@media all {\n  .preview-marks .halo"},
  {"file": "screens/shells/viewer.css", "name": "P1697: the halo breathes in 1 s (preview_marks.test.ts)", "find": "animation: breathe  6s", "replace": "animation: breathe  1s"},
  {"file": "screens/src/preview_marks.ts", "name": "P1697: the wire is drawn again without the picture's group, so its pill is covered (preview_marks.test.ts)", "find": "if (wire !== undefined) {", "replace": "if (false) {"},
  {"file": "scripts/spark/layout/undo_redo.py", "name": "P1697: a written undo or redo gives the preview no colors (test_undo_layout_edit.TheSeenGuardTest)", "find": "kind.join_colors(after[0]) if view.svg else {})", "replace": "{})"},

@@ -7,11 +7,13 @@ import { findingWords } from "./envelope";
 import { viewOf } from "./envelope_view";
 import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
-import { parseSvg } from "./safe_svg";
+import { PartPictures, slotText, type Picture } from "./part_pictures";
 import { toolbarOf, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
+
+export { slotText, type Picture };
 
 export interface Need {
   id: string;
@@ -40,19 +42,12 @@ export interface Tally {
   needs: number;
   needsPicked: number;
 }
-// A part's picture: asked for (dashed slot), drawn (make-picture's svg and view box) or refused (Python's words).
-export type Picture = { kind: "loading" } | { kind: "drawn"; svg: string; viewBox: number[] | null } | { kind: "words"; words: string };
-
 // The key a candidate is asked for and picked by: its record's id, or a drawer entry's key.
 export const keyOf = (c: Candidate): string => c.id ?? c.entry ?? "";
 // The part a need picks: the value of the first key of its first pick, null for none.
 export const pickedOf = (need: Need): string | null => (need.pick?.length ? Object.values(need.pick[0])[0] ?? null : null);
 // Whether the stored rows are drawn (B3): not when the screen's answer is a refusal or a status that is not ok (its own findings are drawn then).
 export const showsRows = (state: ScreenState): boolean => state.refusal === null && (state.answer === null || state.answer.status === "ok");
-// The words in a picture's dashed slot: the shell's "no picture" label for a refused picture, never Python's finding (it is a long id list);
-// the shell's unsafe label for a picture that spark does not draw; nothing while it loads.
-export const slotText = (found: Picture | undefined, label: (key: string) => string): string =>
-  found?.kind === "words" ? label("needsNoPicture") : found?.kind === "drawn" ? label("needsUnsafe") : "";
 // The words of a need's pick: the label Python gives its candidate, else the part's key.
 export const pickLabel = (need: Need, candidates: Candidate[] | undefined): string | null => {
   const key = pickedOf(need);
@@ -71,7 +66,7 @@ export class NeedsView implements ToolView {
   findings: string[] = [];
   selected: string | null = null; // a need's id; both stay when the page loads again
   chosen: string | null = null; // a candidate's key
-  pictures = new Map<string, Picture>(); // by part key; asked once
+  private parts = new PartPictures();
   pickFlow: ToolScreen | null = null;
   private loads = 0; // the number of the latest load
   private loading = false; // that latest load is still out
@@ -85,6 +80,10 @@ export class NeedsView implements ToolView {
   constructor(private screenFor: (render: () => void) => ToolScreen) {}
 
   // True while a call of this view or of pickFlow runs: every button is disabled.
+  get pictures(): Map<string, Picture> {
+    return this.parts.pictures;
+  }
+
   get busy(): boolean {
     return this.loading || this.pickFlow?.state?.stage === "busy";
   }
@@ -202,23 +201,8 @@ export class NeedsView implements ToolView {
   }
 
   // The picture of one part, asked for once (a second call, a chosen card again, asks nothing).
-  async picture(key: string): Promise<void> {
-    if (this.pictures.has(key) || this.runner === null || !this.isCurrent()) return;
-    this.pictures.set(key, { kind: "loading" });
-    this.redraw();
-    const ran = await this.runner.run("make-picture", { part_id: key });
-    if (!this.isCurrent()) return void this.pictures.delete(key); // asked again on the screen that is current
-    const view = ran.ok ? viewOf(ran.structured, []) : null;
-    const data = view?.data;
-    const svg = data?.find((row) => row.key === "svg")?.value;
-    const box = data?.find((row) => row.key === "view_box")?.value;
-    this.pictures.set(
-      key,
-      view !== null && view.status === "ok" && typeof svg === "string"
-        ? { kind: "drawn", svg, viewBox: Array.isArray(box) && box.every((n) => typeof n === "number") ? (box as number[]) : null }
-        : { kind: "words", words: (ran.ok ? view?.findings : ran.finding) ?? "" },
-    );
-    this.redraw();
+  picture(key: string): Promise<void> {
+    return this.parts.ask(key, this.runner, () => this.isCurrent(), () => this.redraw());
   }
 
   // The DOM half, checked in Chrome and by shell.test.ts for its labels: the shell's `data-needs-*` words are on the journey's root. Every
@@ -244,24 +228,7 @@ export class NeedsView implements ToolView {
       made.addEventListener("click", onClick);
       return made;
     };
-    const slot = (key: string | null): HTMLElement => {
-      const box = el("div", undefined, "picture");
-      const found = key === null ? undefined : this.pictures.get(key);
-      const parsed = found?.kind === "drawn" ? parseSvg(found.svg) : null;
-      if (found?.kind === "drawn" && parsed !== null && typeof parsed !== "string") {
-        const svg = doc.importNode(parsed, true) as unknown as SVGSVGElement;
-        if (!svg.hasAttribute("viewBox") && found.viewBox) svg.setAttribute("viewBox", found.viewBox.join(" "));
-        svg.setAttribute("width", "100%");
-        svg.removeAttribute("height");
-        box.append(svg);
-      } else {
-        box.classList.add("dashed");
-        // a refused picture shows the shell's "no picture" label: Python's finding is never put in a slot or a name
-        box.textContent = slotText(found, label);
-        if (found?.kind === "loading") box.setAttribute("aria-busy", "true");
-      }
-      return box;
-    };
+    const slot = (key: string | null): HTMLElement => this.parts.slot(doc, key, label);
     const pill = (text: string, tone = "out") => el("span", text, "pill " + tone);
 
     root.replaceChildren();

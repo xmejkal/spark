@@ -1,0 +1,297 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { BuildView, stageClass, type Timers } from "../src/build_view";
+import type { OperationRunner, RunResult } from "../src/operation_runner";
+import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+
+const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
+
+// A fake element with what paintScreen and BuildView use; `isConnected` follows the parent links up to an attached root.
+class El {
+  children: El[] = [];
+  parent: El | null = null;
+  attached = false;
+  attrs = new Map<string, string>();
+  dataset: Record<string, string | undefined> = {};
+  listeners: Record<string, Array<() => void>> = {};
+  className = "";
+  textContent = "";
+  disabled = false;
+  constructor(public name: string) {}
+  get isConnected(): boolean {
+    return this.attached || (this.parent?.isConnected ?? false);
+  }
+  setAttribute(k: string, v: string) { this.attrs.set(k, v); }
+  append(...c: Array<El | string>) { for (const x of c) { if (typeof x === "string") this.textContent += x; else { x.parent = this; this.children.push(x); } } }
+  replaceChildren(...c: El[]) { this.children.forEach((x) => (x.parent = null)); this.children = []; this.append(...c); }
+  addEventListener(n: string, f: () => void) { (this.listeners[n] ??= []).push(f); }
+  click() { this.listeners.click?.forEach((f) => f()); }
+  all(): El[] { return [this, ...this.children.flatMap((c) => c.all())]; }
+  has(cls: string) { return this.className.split(" ").includes(cls); }
+  find(cls: string): El[] { return this.all().filter((e) => e.has(cls)); }
+}
+const doc = { createElement: (n: string) => new El(n) } as unknown as Document;
+
+// Timers a test drives: `tick()` runs the interval once, `at` is the clock.
+class FakeTimers implements Timers {
+  fn: (() => void) | null = null;
+  at = 0;
+  started = 0;
+  every(fn: () => void) { this.fn = fn; this.started++; return 1; }
+  stop() { this.fn = null; }
+  now() { return this.at; }
+  tick() { this.fn?.(); }
+}
+
+const WORDS = { refused: "Not passed on.", buildStopped: "Stopped.", buildWorking: "Building {seconds} s", buildRun: "Build", buildAgain: "Again", buildBoard: "Board", cancel: "Cancel", yesSays: "{effects}: {project}" };
+const ok = (data: Record<string, unknown>, more: Record<string, unknown> = {}): RunResult => ({ ok: true, structured: { op: "build-board", status: "ok", data, next: [], ...more }, text: "" });
+
+class Gate implements OperationRunner {
+  calls: string[] = [];
+  waiting: Array<(r: RunResult) => void> = [];
+  constructor(private answer: (op: string) => RunResult | Promise<RunResult> | "wait") {}
+  available = () => true;
+  onChanged = () => {};
+  async run(op: string): Promise<RunResult> {
+    this.calls.push(op);
+    const said = this.answer(op);
+    return said === "wait" ? new Promise<RunResult>((r) => this.waiting.push(r)) : said;
+  }
+}
+
+function page(answer: ConstructorParameters<typeof Gate>[0]) {
+  const runner = new Gate(answer);
+  const timers = new FakeTimers();
+  const view = new BuildView(timers);
+  const root = new El("section");
+  root.attached = true;
+  root.dataset = { ...WORDS };
+  const views: Record<string, ToolView> = { "build-board": view };
+  const screen: ToolScreen = new ToolScreen({ runner, tools, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools), views, draw: () => {}, refused: WORDS.refused });
+  return { runner, timers, view, root, screen };
+}
+const settle = async (n = 20) => { for (let i = 0; i < n; i++) await Promise.resolve(); };
+const ready = async (p: ReturnType<typeof page>) => { p.screen.open("build-board"); await p.screen.submit({}); };
+
+const STAGES = [
+  { name: "requirements", status: "ok", detail: "the file holds a board" },
+  { name: "simulation", status: "skipped", detail: "no wokwi token", code: "no_token" },
+  { name: "build", status: "could-not-run", detail: "tsci stopped", code: "stage_crashed" },
+];
+const KEPT = [
+  { file: "/p/dist/board.json", did: "wrote", why: "the board" },
+  { file: "/p/breadboard.svg", did: "not written", why: "no drawing", code: "not_drawn_yet" },
+  { file: "/p/sheet.md", did: "changed", why: "R1 moved", code: "part_moved" },
+];
+const answer = (status = "ok", stages: unknown[] = STAGES, kept: unknown[] = KEPT) => ok({ stages, kept }, { status });
+
+test("every chip comes from the answer, in its order, and the page adds none", async () => {
+  const p = page(() => answer());
+  await ready(p);
+  await p.screen.yes();
+  expect(p.root.find("chip").map((c) => c.children[0].textContent)).toEqual(["requirements", "simulation", "build"]);
+  expect(p.root.find("chip")[0].children[1].textContent).toBe("the file holds a board");
+});
+
+test("a skipped chip is no done chip, and a could-not-run chip is failed with its status and code", async () => {
+  const p = page(() => answer());
+  await ready(p);
+  await p.screen.yes();
+  const [done, skipped, failed] = p.root.find("chip");
+  expect([done.has("done"), skipped.has("done"), skipped.has("skipped"), failed.has("failed"), failed.has("done")]).toEqual([true, false, true, true, false]);
+  expect(failed.children.map((c) => c.textContent)).toEqual(["build", "tsci stopped", "could-not-run", "stage_crashed"]);
+  expect(failed.dataset.stageStatus).toBe("could-not-run");
+  expect([stageClass("ok"), stageClass("skipped"), stageClass("problems")]).toEqual(["done", "skipped", "failed"]);
+});
+
+test("a status that is not ok paints Python's findings and notes", async () => {
+  const p = page(() => ok({ stages: STAGES }, { status: "problems", problems: [{ sentence: "part_unusable: x" }], notes: [{ sentence: "a note" }] }));
+  await ready(p);
+  await p.screen.yes();
+  expect(p.root.find("findings")[0].textContent).toBe("part_unusable: x");
+  expect(p.root.find("notes")[0].children[0].textContent).toBe("a note");
+});
+
+test("the working state shows the label with the seconds, and the same state has no Build to press", async () => {
+  const p = page(() => "wait");
+  await ready(p);
+  void p.screen.yes();
+  await settle();
+  expect(p.root.find("working")[0].textContent).toBe("Building  s"); // the label's two pieces around the seconds span
+  expect(p.root.find("working")[0].children[0].textContent).toBe("0");
+  p.timers.at = 41500;
+  p.timers.tick();
+  expect(p.root.find("working")[0].children[0].textContent).toBe("41");
+  const [run] = p.root.find("build-run");
+  expect(run.disabled).toBe(true);
+  expect(p.root.find("bar").length).toBe(1);
+});
+
+test("the timer stops after the answer, after an open of another tool, and on a tick once its span is gone", async () => {
+  const p = page(() => "wait");
+  await ready(p);
+  const built = p.screen.yes();
+  await settle();
+  expect(p.timers.fn).not.toBeNull();
+  p.runner.waiting[0](answer());
+  await built;
+  expect(p.timers.fn).toBeNull();
+
+  const q = page(() => "wait");
+  await ready(q);
+  void q.screen.yes();
+  await settle();
+  q.screen.open("show-flow"); // the screen is no longer busy and no longer this tool's: the next tick clears the interval
+  q.timers.tick();
+  expect(q.timers.fn).toBeNull();
+
+  const r = page(() => "wait");
+  await ready(r);
+  void r.screen.yes();
+  await settle();
+  r.root.attached = false; // the span is gone from the page: the tick stops, though the screen is busy
+  r.root.replaceChildren();
+  r.timers.tick();
+  expect(r.timers.fn).toBeNull();
+});
+
+test("a call the host did not pass on, after the working state, shows the stopped label and ends the timer", async () => {
+  const p = page(() => ({ ok: false, refused: true, finding: null }));
+  await ready(p);
+  await p.screen.yes();
+  expect(p.root.find("refusal")[0].textContent).toBe("Stopped.");
+  expect(p.timers.fn).toBeNull();
+});
+
+test("a runner that throws ends busy with the stopped label too", async () => {
+  const p = page(() => { throw new Error("boom"); });
+  await ready(p);
+  await p.screen.yes();
+  expect(p.screen.state?.stage).toBe("answer");
+  expect(p.root.find("refusal")[0].textContent).toBe("Stopped.");
+  expect(p.timers.fn).toBeNull();
+});
+
+test("a refusal with Python's words (write_running) keeps them, not the stopped label", async () => {
+  const p = page(() => ({ ok: false, refused: false, finding: "build-board: another run is still running" }));
+  await ready(p);
+  await p.screen.yes();
+  expect(p.root.find("refusal")[0].textContent).toBe("build-board: another run is still running");
+});
+
+test("each kept entry is a row by its did and its file name, a not-written one in its own style, a changed one by its code", async () => {
+  const p = page(() => answer());
+  await ready(p);
+  await p.screen.yes();
+  const rows = p.root.find("kept-row");
+  expect(rows.map((r) => r.children.map((c) => c.textContent))).toEqual([["wrote", "board.json", "the board"], ["not written", "breadboard.svg", "no drawing"], ["changed", "sheet.md", "R1 moved"]]);
+  expect([rows[1].has("not-written"), rows[1].has("code-not_drawn_yet"), rows[2].has("code-part_moved")]).toEqual([true, true, true]);
+});
+
+test("the Build button is ready on the form and the yes stage, disabled when busy, and Build again after an answer", async () => {
+  const p = page(() => "wait");
+  p.screen.open("build-board");
+  expect(p.root.find("build-run").length).toBe(1);
+  await p.screen.submit({});
+  expect(p.screen.state?.stage).toBe("yes");
+  expect(p.root.find("yes-says").length).toBe(1);
+  expect(p.root.find("build-run")[0].disabled).toBe(false);
+  const built = p.screen.yes();
+  await settle();
+  expect(p.root.find("build-run")[0].disabled).toBe(true);
+  p.runner.waiting[0](answer());
+  await built;
+  expect(p.root.find("build-run").length).toBe(0);
+  expect(p.root.find("build-again").length).toBe(1);
+});
+
+test("Build again ends on the yes stage with no field asked for", async () => {
+  const p = page(() => answer());
+  await ready(p);
+  await p.screen.yes();
+  p.root.find("build-again")[0].click();
+  await settle();
+  expect(p.screen.state?.stage).toBe("yes");
+  expect(p.runner.calls).toEqual(["build-board"]);
+});
+
+test("The board shows only on an ok answer with show-layout listed, and it opens and runs show-layout", async () => {
+  const bad = page(() => answer("problems"));
+  await ready(bad);
+  await bad.screen.yes();
+  expect(bad.root.find("build-board").length).toBe(0);
+
+  const good = page((op) => (op === "show-layout" ? ok({}, {}) : answer()));
+  await ready(good);
+  await good.screen.yes();
+  good.root.find("build-board")[0].click();
+  await settle();
+  expect(good.screen.state?.tool.name).toBe("show-layout");
+  expect(good.runner.calls).toEqual(["build-board", "show-layout"]);
+});
+
+test("away and back mid-build: the working chip and its seconds are there, and the answer lands in the view", async () => {
+  const p = page((op) => (op === "build-board" ? "wait" : ok({})));
+  await ready(p);
+  void p.screen.yes();
+  await settle();
+  p.timers.at = 5000;
+  p.screen.open("show-flow");
+  await settle();
+  p.screen.open("build-board"); // a fresh screen, the build still out
+  await settle();
+  expect(p.root.find("working").length).toBe(1);
+  p.timers.at = 9000;
+  p.timers.tick();
+  expect(p.root.find("working")[0].children[0].textContent).toBe("9");
+  expect(p.root.find("build-run")[0].disabled).toBe(true);
+  p.runner.waiting[0](answer()); // the answer lands for the screen that has moved on: the view still gets it
+  await settle();
+  expect(p.root.find("chip").map((c) => c.children[0].textContent)).toEqual(["requirements", "simulation", "build"]);
+  expect(p.root.find("kept-row").length).toBe(3);
+  expect(p.timers.fn).toBeNull();
+});
+
+test("away and back after the build: the stages and the kept rows are drawn again, with Build again", async () => {
+  const p = page((op) => (op === "build-board" ? answer() : ok({})));
+  await ready(p);
+  await p.screen.yes();
+  p.screen.open("show-flow");
+  await settle();
+  p.screen.open("build-board");
+  await settle();
+  expect(p.root.find("chip").length).toBe(3);
+  expect(p.root.find("kept-row").length).toBe(3);
+  expect(p.root.find("build-again").length).toBe(1);
+  p.root.find("build-again")[0].click(); // and a second build starts from the yes card, not from the old answer
+  await settle();
+  expect([p.screen.state?.stage, p.root.find("yes-says").length, p.root.find("chip").length]).toEqual(["yes", 1, 0]);
+});
+
+test("after a write_running refusal Build again is disabled and says it waits", async () => {
+  const p = page(() => ({ ok: false, refused: false, finding: "build-board: another run is still running", code: "write_running" }));
+  p.root.dataset.buildWaiting = "Wait for the other build.";
+  await ready(p);
+  await p.screen.yes();
+  const [again] = p.root.find("build-again");
+  expect([again.disabled, again.textContent]).toEqual([true, "Wait for the other build."]);
+  expect(p.root.find("refusal")[0].textContent).toBe("build-board: another run is still running");
+});
+
+test("the stage strip comes before the data rows, which hold neither stages nor kept; and no gap above a yes card", async () => {
+  const p = page(() => ok({ check: "spine", stages: STAGES, kept: KEPT }, { status: "ok" }));
+  p.screen.open("build-board");
+  await p.screen.submit({});
+  expect(p.root.find("build-strip").length).toBe(0); // the yes card has no reserved strip above it
+  await p.screen.yes();
+  const names = p.root.children.map((c) => c.className);
+  expect(names.indexOf("build-strip")).toBeGreaterThan(-1);
+  expect(names.indexOf("build-strip")).toBeLessThan(names.indexOf("data"));
+  expect(p.root.find("data")[0].children.map((c) => c.textContent)).toEqual(["check", "spine"]);
+  expect(names.indexOf("build-board")).toBeLessThan(names.indexOf("build-again")); // the board leads
+});
+
+test("nothing is set by innerHTML", () => {
+  expect(readFileSync(join(import.meta.dir, "..", "src", "build_view.ts"), "utf8")).not.toContain("innerHTML");
+});

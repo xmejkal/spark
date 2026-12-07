@@ -60,10 +60,10 @@
   "replace": "        if (ran.finding !== null) this.findings.push(ran.finding);\n        this.candidates = new Map();\n        redraw();\n        return false; // the candidates"
  },
  {
-  "file": "screens/src/needs_view.ts",
+  "file": "screens/src/part_pictures.ts",
   "name": "P1689: the picture cache is removed (needs_view.test, the chosen twice test)",
-  "find": "if (this.pictures.has(key) || this.runner === null || !this.isCurrent()) return;",
-  "replace": "if (this.runner === null || !this.isCurrent()) return;"
+  "find": "if (this.pictures.has(key) || runner === null || !isCurrent()) return;",
+  "replace": "if (runner === null || !isCurrent()) return;"
  },
  {
   "file": "screens/src/needs_view.ts",
@@ -108,7 +108,7 @@
   "replace": "true"
  },
  {
-  "file": "screens/src/needs_view.ts",
+  "file": "screens/src/part_pictures.ts",
   "name": "P1689 B2: a refused picture's finding goes into the slot (needs_view.test, the slot test)",
   "find": "found?.kind === \"words\" ? label(\"needsNoPicture\")",
   "replace": "found?.kind === \"words\" ? found.words"
@@ -126,9 +126,9 @@
   "replace": "    this.chosen = key;"
  },
  {
-  "file": "screens/src/needs_view.ts",
+  "file": "screens/src/part_pictures.ts",
   "name": "P1689 F9: a stale picture writes the cache (needs_view.test, the stale picture test)",
-  "find": "    if (!this.isCurrent()) return void this.pictures.delete(key);",
+  "find": "    if (!isCurrent()) return void this.pictures.delete(key);",
   "replace": ""
  }
 ]
