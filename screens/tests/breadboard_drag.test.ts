@@ -71,6 +71,14 @@ describe("HoleSnap on a breadboard", () => {
 });
 
 describe("BreadboardMover", () => {
+  test("P1746: a jumper's end is allowed the holes Python lists for it, and a pin none, until a card gives it its own", () => {
+    const join = scene.joins!.find((j) => j.step === 6)!;
+    expect(join.allowed_holes!.length).toBe(2);
+    expect(mover.allowed(end("20b.j"))).toEqual(join.allowed_holes![0]);
+    expect(mover.allowed(end("32t.a"))).toEqual(join.allowed_holes![1]);
+    expect(mover.allowed(end("32t.a"))).toContain("32t.b");
+    expect(mover.allowed(pin("LedRed5mm", "A"))).toEqual([]);
+  });
   test("a part is grabbed by a pin, a jumper by an end, a pin before an end, and empty board by nothing", () => {
     const [x, y] = at("32t.e"); // TactileButton A
     expect(mover.grabAt(x + 1, y, 5)).toMatchObject({ kind: "pin", part: "TactileButton", pin: "A" });

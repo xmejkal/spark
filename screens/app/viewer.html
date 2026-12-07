@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1jYcJjFAa5yrBZnrOlpz7s3I8tD8ZJDZFMFdvJ7njas='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5lxS41tF1dl/LCS26n+iAkdd2hqUhe1AJ4EwtfO4Trw='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -1231,7 +1231,7 @@ class BreadboardMover {
   constructor(scene, snap) {
     this.snap = snap;
     const pins = (scene.parts ?? []).filter((p) => p.moves_with === undefined).flatMap((p) => p.pins.map((q) => ({ kind: "pin", part: p.id, pin: q.pin, hole: q.hole, words: p.words ?? p.id })));
-    const ends = (scene.joins ?? []).flatMap((j) => j.holes.length === 2 ? j.holes.map((hole, i) => ({ kind: "end", step: j.step, ends: j.ends, hole, other: j.holes[1 - i], words: j.ends.join(" to ") })) : []);
+    const ends = (scene.joins ?? []).flatMap((j) => j.holes.length === 2 ? j.holes.map((hole, i) => ({ kind: "end", step: j.step, ends: j.ends, hole, other: j.holes[1 - i], words: j.ends.join(" to "), allowed: j.allowed_holes?.[i] ?? [] })) : []);
     this.allGrabs = [...pins, ...ends];
   }
   get grabs() {
@@ -1263,6 +1263,7 @@ class BreadboardMover {
   home = (g) => this.at(g);
   halo = (g) => [this.at(g), this.at(g)];
   own = (g) => [g.hole];
+  allowed = (g) => g.kind === "end" ? g.allowed : [];
   start = (g) => g.hole;
   values = (g, hole) => g.kind === "pin" ? { part: g.part, pin: g.pin, hole } : { join: g.ends, holes: [hole, g.other] };
   after = () => null;
@@ -2072,6 +2073,7 @@ var TOUCH_REACH_PX = 22;
 var SPRING_MS = 150;
 var REST_OPACITY = "0.7";
 var DOT_R = "4";
+var ALLOWED_R = 0.15;
 var withoutOwn = (preview) => ({ ...preview, parts: preview.parts.filter((p) => p.rank !== RANK_OWN), joins: preview.joins.filter((j) => j.rank !== RANK_OWN) });
 var restMarksOf = (preview) => marksOf(withoutOwn(preview));
 var line2 = (a, b, stroke, extra = {}) => ({
@@ -2084,6 +2086,8 @@ var path = (points, attrs) => ({
 });
 function dragMarks(m) {
   const marks = [];
+  for (const at of m.allowed ?? [])
+    marks.push({ name: "circle", attrs: { cx: String(at[0]), cy: String(at[1]), r: String(m.pitch * ALLOWED_R), class: "allowed", fill: INK, "fill-opacity": "0.55" } });
   if (m.rest && m.rest.length > 0)
     marks.push({ name: "g", attrs: { class: "rest", opacity: REST_OPACITY }, children: m.rest });
   if (m.halo)
@@ -2284,7 +2288,8 @@ function wire(w, kit) {
       faint: carried && !rest ? session.faint : null,
       rest,
       dot: session.asking ? session.pointer ?? session.pad?.at ?? null : null,
-      refused: session.verdict === "refused" && grab ? kit.box?.(grab) ?? null : null
+      refused: session.verdict === "refused" && grab ? kit.box?.(grab) ?? null : null,
+      allowed: carried && grab && mover.allowed ? mover.allowed(grab).map((name) => snap.get(name)?.at).filter((p) => !!p) : null
     }), "").children);
     try {
       overlay.replaceChildren(...drawn(carried ? restMarks() : null));

@@ -38,10 +38,12 @@ export interface MarksIn {
   rest?: Mark[] | null; // spark's marks for the hole the pointer rests on, at 70% (P1706)
   dot?: Pt | null; // the waiting dot: the pointer has rested and the answer is not in
   refused?: Box | null; // the held part's box over a refused hole: a dashed ink outline
+  allowed?: Pt[] | null; // the holes the held end may take, Python's list (P1746): one small ink dot each
 }
 
 export const REST_OPACITY = "0.7";
 export const DOT_R = "4";
+export const ALLOWED_R = 0.15; // of a pitch: a dot 0.3 pitch across
 
 // The rest preview leaves out what the drag already shows: the lifted part and its old place, the change of rank 1 (the part or the join the person moves).
 export const withoutOwn = (preview: Preview): Preview => ({ ...preview, parts: preview.parts.filter((p) => p.rank !== RANK_OWN), joins: preview.joins.filter((j) => j.rank !== RANK_OWN) });
@@ -61,6 +63,7 @@ const path = (points: Pt[], attrs: Record<string, string>): Mark => ({
 // The marks of one state, in the spark SVG vocabulary, all in ink (no teal on the board): the ring on an allowed pad, the dot while a run is out, a dashed outline when refused.
 export function dragMarks(m: MarksIn): Mark[] {
   const marks: Mark[] = [];
+  for (const at of m.allowed ?? []) marks.push({ name: "circle", attrs: { cx: String(at[0]), cy: String(at[1]), r: String(m.pitch * ALLOWED_R), class: "allowed", fill: INK, "fill-opacity": "0.55" } });
   if (m.rest && m.rest.length > 0) marks.push({ name: "g", attrs: { class: "rest", opacity: REST_OPACITY }, children: m.rest });
   if (m.halo) marks.push(path(m.halo, { stroke: INK, "stroke-width": String(HALO_WIDTH), "stroke-opacity": "0.45" }));
   if (m.faint) marks.push(path(m.faint, { stroke: INK, "stroke-width": "3", "stroke-opacity": "0.55" }));
@@ -304,6 +307,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
         rest,
         dot: session.asking ? session.pointer ?? session.pad?.at ?? null : null,
         refused: session.verdict === "refused" && grab ? kit.box?.(grab) ?? null : null,
+        allowed: carried && grab && mover.allowed ? mover.allowed(grab).map((name) => snap.get(name)?.at).filter((p): p is Pt => !!p) : null, // a hole the snap does not know yet is skipped
       }), "").children);
     try {
       overlay.replaceChildren(...drawn(carried ? restMarks() : null)); // one build, its elements checked: a mark outside the vocabulary or a ghost that does not parse draws none of the rest

@@ -1,12 +1,12 @@
 // The Mover of a breadboard (P1637): what a person grabs is a part by one of its pins, or a jumper by one of its ends, and a drop is the one hole
 // that pin or end goes to. The grab points are the scene's own (a part's pins, a join's holes) placed by the hole snap; no geometry is made here.
-// A jumper's end may be dropped on any hole: spark decides the row (a move out of it is refused), and the keyboard steps to the next hole within 45 degrees of the arrow.
+// A jumper's end may be dropped on any hole: spark decides the row (a move out of it is refused), the scene lists the holes it may take (`allowed`), and the keyboard steps to the next hole within 45 degrees of the arrow.
 import { type HoleSnap, type Mover, type Pad, type Pt } from "./drag";
 import { type Scene } from "./scene";
 
 export type Grab =
   | { kind: "pin"; part: string; pin: string; hole: string; words: string }
-  | { kind: "end"; step: number; ends: string[]; hole: string; other: string; words: string };
+  | { kind: "end"; step: number; ends: string[]; hole: string; other: string; words: string; allowed: string[] };
 
 export class BreadboardMover implements Mover<Grab> {
   private allGrabs: Grab[];
@@ -17,7 +17,7 @@ export class BreadboardMover implements Mover<Grab> {
     );
     const ends: Grab[] = (scene.joins ?? []).flatMap((j) =>
       j.holes.length === 2
-        ? j.holes.map((hole, i): Grab => ({ kind: "end", step: j.step, ends: j.ends, hole, other: j.holes[1 - i], words: j.ends.join(" to ") }))
+        ? j.holes.map((hole, i): Grab => ({ kind: "end", step: j.step, ends: j.ends, hole, other: j.holes[1 - i], words: j.ends.join(" to "), allowed: j.allowed_holes?.[i] ?? [] }))
         : [],
     );
     this.allGrabs = [...pins, ...ends];
@@ -61,6 +61,7 @@ export class BreadboardMover implements Mover<Grab> {
   home = (g: Grab): Pt => this.at(g);
   halo = (g: Grab): Pt[] => [this.at(g), this.at(g)];
   own = (g: Grab): string[] => [g.hole];
+  allowed = (g: Grab): string[] => (g.kind === "end" ? g.allowed : []); // a pin's legal holes come from its whole footprint: no lit holes for it yet
   start = (g: Grab): string => g.hole;
   values = (g: Grab, hole: string): Record<string, unknown> =>
     g.kind === "pin" ? { part: g.part, pin: g.pin, hole } : { join: g.ends, holes: [hole, g.other] };

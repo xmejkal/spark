@@ -96,6 +96,7 @@ export interface Mover<G> {
   step?(g: G, from: Pad, dx: number, dy: number, n: number): Pad; // the keyboard's step, when not HoleSnap.step
   holding?(g: G, template: string, hole: string): string; // the shell's words for a keyboard carry over `hole`, its names filled in
   home(g: G): Pt; // where a refused drop springs back to
+  allowed?(g: G): string[]; // the holes it may be dropped on: Python's list (a scene fact), never computed here (P1746)
 }
 
 export interface Clock {
