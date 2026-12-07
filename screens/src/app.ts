@@ -19,7 +19,8 @@ import { DeployView } from "./deploy_view";
 import { LookView } from "./look_view";
 import { NeedsView } from "./needs_view";
 import { RequirementsView } from "./requirements_view";
-import { HOME_TOOL, setView, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
+import { FlowView } from "./flow_view";
+import { HOME_TOOL, isDeveloper, MAKER_MODE, setView, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
 
 // The envelope's findings, in its own order, are what an error shows (AppDrawer, app_draw.ts). The sentences there and below are fallbacks
 // only, for a frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
@@ -73,6 +74,8 @@ async function openJourney(said: unknown): Promise<void> {
   if (!root || !bridge.listTools || (said as { board?: boolean } | null)?.board !== false) return;
   const tools = await bridge.listTools();
   const views: Record<string, ToolView> = {};
+  const developer = isDeveloper(window.location.search); // the mode is chosen once (P1732): the maker's bar, fallback and home, or the developer's menu and generic form
+  root.dataset.mode = developer ? "developer" : "maker";
   // The one factory of a ToolScreen (P1689): the journey's screen and any screen a view runs beside it (the needs page's `pickFlow`) are made alike.
   const screenFor = (render: (state: ScreenState) => void): ToolScreen =>
     new ToolScreen({
@@ -80,6 +83,7 @@ async function openJourney(said: unknown): Promise<void> {
       tools,
       render,
       views,
+      mode: developer ? undefined : MAKER_MODE,
       clear: () => setView(document.body as unknown as Parameters<typeof setView>[0], "journey"),
       draw: (result) => {
         setView(document.body as unknown as Parameters<typeof setView>[0], "board");
@@ -90,6 +94,7 @@ async function openJourney(said: unknown): Promise<void> {
       },
       refused: root.dataset.refused ?? "",
     });
+  if (!developer) views[HOME_TOOL] = new FlowView();
   views.needs = new NeedsView(screenFor);
   views["build-board"] = new BuildView();
   views.requirements = new RequirementsView();

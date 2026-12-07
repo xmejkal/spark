@@ -35,8 +35,6 @@ const WORDS = {
   months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   request_kinds: { pick: "a pick", requirements: "the parts list", build: "the build" },
   request_other: "a step this page no longer offers",
-  now_button: { "Ask Claude in the chat to build the board. It takes seconds and costs nothing.":
-                "Build the board. It takes seconds and costs nothing. Use the button." },
   ok: { pick: "Saved as the pick. Nothing is built yet. Reload to see the new state.",
         build: "The board builds. It is not wired, not flashed and not simulated yet. Reload to see the new state." },
   ran: "Spark says: %s. Reload to see the new state.",
@@ -106,7 +104,8 @@ function fakeWindow(db, owner = true, nowKey = "build", guide = true, ask = null
   const intro = body.appendChild(new FakeElement("p", { class: "intro" }));
   const section = guide ? new FakeElement("section", { id: "guide" }) : null;
   intro.textContent = "Where this project stands. This page only shows it. To change anything, tell Claude in the chat.";
-  const now = body.appendChild(new FakeElement("p", { "data-key": nowKey, "data-makes-stale": "" }));
+  const now = body.appendChild(new FakeElement("p", Object.assign({ "data-key": nowKey, "data-makes-stale": "" },
+    nowKey === "build" ? { "data-button-says": "Build the board. It takes seconds and costs nothing. Use the button." } : {}))); // the page's own attribute (P1732)
   now.appendChild(new FakeElement("#text")).textContent = nowKey === "build" ? " " + BUILD_NOW : " Tell Claude a pick for each.";
   const offer = body.appendChild(new FakeElement("li", { "data-key": "build", "data-makes-stale": "" }));
   const run = line === null ? null : body.appendChild(new FakeElement("div", { class: "run" }));

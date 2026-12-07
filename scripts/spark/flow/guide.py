@@ -16,7 +16,7 @@ from spark.firmware.firmware_scenario import scenario_names
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, wired_board
 from spark.flow.no_model import stops_only_for_no_model
-from spark.flow.phase_readers import REQUIREMENTS_FILE, counted, is_built, read_requirements, set_aside
+from spark.flow.phase_readers import MARKS, REQUIREMENTS_FILE, counted, is_built, read_requirements, set_aside
 from spark.core.errors import CodedMessageError
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 
@@ -296,6 +296,47 @@ def note_words(station):
     return flow_codes.STATION_NOTES_BY_PHASE.get((note, station["phase"])) or flow_codes.STATION_NOTES[note]
 
 
+#: Value: what a page shows of a phase: its mark and its status word.
+ShownPhase = namedtuple("ShownPhase", "mark word")
+TICK = MARKS[OK][1]
+
+
+def word_of(status):
+    """The words a person reads for `status`: the flow's own word, `ok` for ok, "not checked by spark" for None, and the
+    code itself for one the flow does not know."""
+    if status is None:
+        return flow_codes.NOT_CHECKED_WORD
+    return (MARKS[status][0] or flow_codes.OK_WORD) if status in MARKS else str(status)
+
+
+def shown_phase(phase):
+    """The ShownPhase of one Phase dict. The guard: a phase whose status is not ok never shows the tick, it shows the
+    could-not-run mark. It can only remove a tick."""
+    mark = phase["mark"]
+    if mark == TICK and phase["status"] != OK:
+        mark = MARKS[COULD_NOT_RUN][1]
+    return ShownPhase(mark, word_of(phase["status"]))
+
+
+def unbuilt_steps():
+    """The steps spark has not built (`flow_codes.UNBUILT_STEPS`), each `{key, name, said}`, which a screen draws greyed after the stations."""
+    return [{"key": key, "name": name, "said": flow_codes.NOT_BUILT} for key, name, _moment in flow_codes.UNBUILT_STEPS]
+
+
+def with_words(stations, by_name):
+    """The `stations` with the words a screen draws (A5 of P1732), so no screen computes them: `name` (the phase's plain name,
+    `flow_codes.PHASE_NAMES`), `shown_mark` (`shown_phase`, so the tick guard holds; "" for a phase the page holds not), `word` (its
+    status word), `note_says` (`note_words`, None for none) and `said` (its place and word, for a screen reader). Pure."""
+    said = []
+    for station in stations:
+        phase = by_name.get(station["phase"])
+        shown = shown_phase({"mark": phase.mark, "status": phase.status}) if phase else None
+        spoken = [station["place"]] + ([shown.word] if shown else [])  # what a screen reader hears after the name
+        said.append(dict(station, name=flow_codes.PHASE_NAMES.get(station["phase"], station["phase"]), shown_mark=shown.mark if shown else "",
+                         word=shown.word if shown else word_of(None), note_says=note_words(station), said=flow_codes.STATION_SAID % ", ".join(spoken)))
+    return said
+
+
 def named(station):
     """The name DONE and LATER show for a station: its phase, with its note's words in parentheses (NOTED_PHASE)."""
     words = note_words(station)
@@ -386,8 +427,9 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     # beside the firmware, the wiring is part of now
     breadboard_place = flow_codes.NOW_PLACE if two_jobs else flow_codes.DONE_PLACE if is_sheet_current(project, by_name) else None
     stations = with_start_not_seen(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), deploy_reading.is_start_not_seen(deploy))
+    stations = with_words(stations, by_name)
     no_sim, firmware = flow_codes.BUILD in no_model, by_name.get(flow_codes.FIRMWARE)  # one no-model rule for both keys
-    return {"now": said, "stations": stations, "done": names_at(stations, flow_codes.DONE_PLACE),
+    return {"now": said, "stations": stations, "unbuilt": unbuilt_steps(), "done": names_at(stations, flow_codes.DONE_PLACE),
             "later": names_at(stations, flow_codes.LATER_PLACE), "set_aside": [need["id"] for need in set_aside(listed)],
             "no_simulation": flow_codes.NO_SIMULATION_NOW if no_sim else None,
             "simulation": checks_reading.simulation_of(project, firmware is not None and firmware.status != flow_codes.NOT_STARTED, no_sim, check),

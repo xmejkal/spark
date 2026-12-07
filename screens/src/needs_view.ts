@@ -8,7 +8,7 @@ import { viewOf } from "./envelope_view";
 import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures, slotText, type Picture } from "./part_pictures";
-import { toolbarOf, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
+import { type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -232,7 +232,8 @@ export class NeedsView implements ToolView {
     const pill = (text: string, tone = "out") => el("span", text, "pill " + tone);
 
     root.replaceChildren();
-    root.append(toolbarOf(doc, words, state, screen, tools), el("h2", state.tool.name));
+    root.append(screen.toolbar(doc, words, state, tools));
+    if (screen.mode.opName) root.append(el("h2", state.tool.name));
     if (state.refusal !== null) root.append(el("p", state.refusal, "refusal"));
     const rows = showsRows(state);
     // a refused or not-ok answer is drawn from its own notes and findings, never from the rows of an older load

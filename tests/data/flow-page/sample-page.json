@@ -164,33 +164,59 @@
    "needs": [
     "light"
    ],
-   "steps": null
+   "steps": null,
+   "heading": "NOW (parts), by you"
   },
   "stations": [
    {
     "phase": "idea",
     "place": "done",
-    "note": null
+    "note": null,
+    "name": "Idea",
+    "shown_mark": "·",
+    "word": "not checked by spark",
+    "note_says": null,
+    "said": ": done, not checked by spark"
    },
    {
     "phase": "needs",
     "place": "done",
-    "note": null
+    "note": null,
+    "name": "Needs",
+    "shown_mark": "✓",
+    "word": "ok",
+    "note_says": null,
+    "said": ": done, ok"
    },
    {
     "phase": "parts",
     "place": "now",
-    "note": null
+    "note": null,
+    "name": "Parts",
+    "shown_mark": "◐",
+    "word": "partly done",
+    "note_says": null,
+    "said": ": now, partly done"
    },
    {
     "phase": "requirements",
     "place": "later",
-    "note": null
+    "note": null,
+    "name": "Parts list",
+    "shown_mark": "↻",
+    "word": "out of date",
+    "note_says": null,
+    "said": ": later, out of date"
    },
    {
     "phase": "build",
     "place": "later",
-    "note": "may-change"
+    "note": "may-change",
+    "name": "Board files",
+    "shown_mark": "✓",
+    "word": "ok",
+    "note_says": "done, may change",
+    "said": ": later, ok"
    }
   ],
   "done": [
@@ -202,6 +228,23 @@
    "build (done, may change)"
   ],
   "set_aside": [],
-  "no_simulation": null
+  "no_simulation": null,
+  "unbuilt": [
+   {
+    "key": "perfboard",
+    "name": "Perfboard",
+    "said": "not built"
+   },
+   {
+    "key": "pcb",
+    "name": "PCB",
+    "said": "not built"
+   },
+   {
+    "key": "case",
+    "name": "Case",
+    "said": "not built"
+   }
+  ]
  }
 }

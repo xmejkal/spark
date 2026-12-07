@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/flow/page_script.js",
   "name": "P993 review: a NOW sentence the words do not name is replaced too (test_flow_script.PageScriptTest)",
-  "find": "own(this.words.now_button, said.textContent.trim())",
-  "replace": "Object.values(this.words.now_button)[0]"
+  "find": "item.getAttribute(\"data-button-says\")",
+  "replace": "\"Build the board.\""
  },
  {
   "file": "scripts/spark/design/needs.py",
@@ -48,9 +48,9 @@
   "replace": "            said = pick"
  },
  {
-  "file": "scripts/spark/flow/flow_page.py",
-  "name": "P993: the words block names no NOW sentence to put the step in place of (test_flow_page)",
-  "find": "\"now_button\": flow_codes.NOW_BUTTON,",
-  "replace": "\"now_button\": {},"
+  "file": "scripts/spark/flow/page_sections.py",
+  "name": "P993: the NOW line carries no sentence for the script to put the step in place of (test_flow_page)",
+  "find": "hooks += ' data-button-says=\"%s\"' % _text(now[\"button_says\"]) if now.get(\"button_says\") else \"\"",
+  "replace": "hooks += \"\""
  }
 ]

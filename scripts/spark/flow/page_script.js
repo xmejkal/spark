@@ -333,9 +333,9 @@ class PageView {
             }
             const made = this.button(offer.label, () => this.confirm(item, offer.label, offer.says, () => this.requests.send(key)));
             // P993: the guide's line of what to do now (a <p>; an offer is an <li>) asks Claude in the chat; with its button
-            // here, its sentence becomes the step and "Use the button." (`now_button`). A sentence it does not name stays.
+            // here, its sentence becomes the step and "Use the button.", which the page carries as `data-button-says` (the guide's `now.button_says`). A line with none stays.
             const said = item.tagName === "P" ? item.lastChild : null;
-            const step = said ? own(this.words.now_button, said.textContent.trim()) : undefined;
+            const step = said ? item.getAttribute("data-button-says") : null;
             if (step)
                 said.textContent = " " + step;
             if (item.tagName === "LI")

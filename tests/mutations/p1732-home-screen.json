@@ -1,0 +1,116 @@
+[
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1732: a station keeps the tick for a status that is not ok (test_flow.TheStationWordsTest)",
+  "find": "    if mark == TICK and phase[\"status\"] != OK:\n        mark = MARKS[COULD_NOT_RUN][1]\n    return ShownPhase",
+  "replace": "    if False:\n        mark = MARKS[COULD_NOT_RUN][1]\n    return ShownPhase"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1732: a station names its phase word, not its plain name (test_flow.TheStationWordsTest)",
+  "find": "name=flow_codes.PHASE_NAMES.get(station[\"phase\"], station[\"phase\"]),",
+  "replace": "name=station[\"phase\"],"
+ },
+ {
+  "file": "scripts/spark/flow/show_flow.py",
+  "name": "P1732: the now's button sentence is always null (test_flow.TheStationWordsTest)",
+  "find": "button_says=flow_codes.NOW_BUTTON.get(now[\"says\"])",
+  "replace": "button_says=None"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1732: the maker's bar draws the Tool menu (flow_view.test.ts)",
+  "find": "this.mode.toolbar(doc, words, state, this, tools)",
+  "replace": "toolbarOf(doc, words, state, this, tools)"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1732: a step with no view of its own is a button in the maker mode (flow_view.test.ts)",
+  "find": "screen.mode.viewlessSteps === \"card\" && step.button && !screen.hasOwnView(step.op)",
+  "replace": "false"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1732: a press that names a tool does not go on at once (flow_view.test.ts)",
+  "find": "(go && !fields.some((field) => field.required))",
+  "replace": "false"
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "P1732: the home draws a button for an op with no view of its own (flow_view.test.ts)",
+  "find": "step.button && screen.hasOwnView(step.op);",
+  "replace": "step.button;"
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "P1732: the home's NOW draws says where button_says stands (flow_view.test.ts)",
+  "find": "button && text(now.button_says) !== \"\" ? text(now.button_says) : text(now.says)",
+  "replace": "text(now.says)"
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "P1732: the home's press opens the tool and does not send it (flow_view.test.ts)",
+  "find": "screen.open(step.op, true)",
+  "replace": "screen.open(step.op)"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1732: missing facts are drawn as a raw row, not in words (build_view.test.ts)",
+  "find": "const BY_VIEW = [\"stages\", \"kept\", \"missing_facts\", \"unserved\", \"left_off\"];",
+  "replace": "const BY_VIEW = [\"stages\", \"kept\"];"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1732: the maker mode draws the raw rows (build_view.test.ts)",
+  "find": "if (!busy && screen.mode.rawRows && rest.length > 0)",
+  "replace": "if (!busy && rest.length > 0)"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1732: the maker's fallback keeps the raw data rows (flow_view.test.ts)",
+  "find": "answer: state.answer && { ...state.answer, data: [] } }, screen, tools),\n};",
+  "replace": "answer: state.answer }, screen, tools),\n};"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1732: a station's screen-reader words are empty (test_flow.TheStationWordsTest)",
+  "find": "said=flow_codes.STATION_SAID % \", \".join(spoken)",
+  "replace": "said=\"\""
+ },
+ {
+  "file": "scripts/spark/flow/show_flow.py",
+  "name": "P1732: the now has no heading (test_flow.TheGuideTest)",
+  "find": "heading=flow_codes.NOW_BY % (now[\"phase\"], flow_codes.NOW_BY_JOIN.join(now[\"by\"]))",
+  "replace": "heading=\"\""
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "P1732: the now station has no aria-current (flow_view.test.ts)",
+  "find": "if (station.place === \"now\") li.setAttribute(\"aria-current\", \"step\");",
+  "replace": "if (false) li.setAttribute(\"aria-current\", \"step\");"
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "P1732: the unbuilt steps are not drawn (flow_view.test.ts)",
+  "find": "Array.isArray(guide.unbuilt) ? guide.unbuilt.filter(isObj) : []",
+  "replace": "[]"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "P1732: the build sends no sentence for the needs left off the board (test_check_spine.TheVerdictSaysWhatIsNotOnTheBoardTest)",
+  "find": "\"left_off\": left_off(requirements)}",
+  "replace": "\"left_off\": []}"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1732: the build page draws no sentence for the needs left off the board (build_view.test.ts)",
+  "find": "for (const sentence of leftOff) list.append(el(\"li\", text(sentence)));",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1732: the maker mode shows a missing fact's subject key (build_view.test.ts)",
+  "find": "screen.mode.rawRows ? text(item.subject) : \"\"",
+  "replace": "text(item.subject)"
+ }
+]

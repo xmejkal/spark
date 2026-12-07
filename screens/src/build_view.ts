@@ -6,7 +6,7 @@
 import type { EnvelopeView } from "./envelope_view";
 import { HeldCall } from "./held_call";
 import { paintScreen, yesWords, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { rowsOf, stageChips, text } from "./view_parts";
+import { rowsOf, stageChips, text, valueOf } from "./view_parts";
 
 // The page's clock: one interval, which a test replaces.
 export interface Timers {
@@ -15,6 +15,9 @@ export interface Timers {
   now(): number;
 }
 const REAL: Timers = { every: (fn, ms) => setInterval(fn, ms), stop: (handle) => clearInterval(handle as number), now: () => Date.now() };
+
+// The data rows this view draws itself (the others are raw rows that only the developer mode keeps).
+const BY_VIEW = ["stages", "kept", "missing_facts", "unserved", "left_off"];
 
 export class BuildView implements ToolView {
   private timer: unknown = null;
@@ -59,7 +62,7 @@ export class BuildView implements ToolView {
     const { busy, back, answer, refusal, code } = this.held.shown(state, words, "buildStopped");
     this.screen = screen;
     if (!busy) this.stop();
-    const rest = answer === null ? [] : answer.data.filter((row) => row.key !== "stages" && row.key !== "kept");
+    const rest = answer === null ? [] : answer.data.filter((row) => !BY_VIEW.includes(row.key));
     // the generic part: no form, no yes card, no working line and no raw data (this view draws them; the other data rows go last)
     paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
 
@@ -103,12 +106,28 @@ export class BuildView implements ToolView {
       root.append(wait);
     } else {
       if (answer?.status === "ok" && tools.some((tool) => tool.name === "show-layout"))
-        root.append(button(words.buildBoard ?? "The board", "buildBoard", () => void open(screen, "show-layout"), "build-board"));
+        root.append(button(words.buildBoard ?? "The board", "buildBoard", () => screen.open("show-layout", true), "build-board"));
       // another build is running (write_running): Build again would repeat the refusal, so it waits
       const waiting = refusal !== null && code === "write_running";
-      const again = button(waiting ? words.buildWaiting ?? "Wait" : words.buildAgain ?? "Build again", "buildAgain", () => void rebuild(screen), "build-again");
+      const again = button(waiting ? words.buildWaiting ?? "Wait" : words.buildAgain ?? "Build again", "buildAgain", () => rebuild(screen), "build-again");
       again.disabled = waiting;
       root.append(again);
+    }
+
+    // P1732 A3: what the board record lacks (its subject key is for the developer mode) and the needs left off the board, in Python's words, in both modes
+    const missing = rowsOf(answer, "missing_facts");
+    if (!busy && missing.length > 0) {
+      const list = el("ul", undefined, "missing-facts");
+      list.setAttribute("aria-label", words.buildMissing ?? "");
+      for (const item of missing) list.append(el("li", [screen.mode.rawRows ? text(item.subject) : "", text(item.sentence), text(item.fix)].filter(Boolean).join(" ")));
+      root.append(list);
+    }
+    const leftOff = valueOf(answer, "left_off"); // the CLI's own sentence for each need, with its picks
+    if (!busy && Array.isArray(leftOff) && leftOff.length > 0) {
+      const list = el("ul", undefined, "unserved-rows");
+      list.setAttribute("aria-label", words.buildUnserved ?? "");
+      for (const sentence of leftOff) list.append(el("li", text(sentence)));
+      root.append(list);
     }
 
     const kept = rowsOf(answer, "kept");
@@ -123,7 +142,7 @@ export class BuildView implements ToolView {
       }
       root.append(list);
     }
-    if (!busy && rest.length > 0) {
+    if (!busy && screen.mode.rawRows && rest.length > 0) { // the maker sees no raw row: the outcome line says the status
       const data = el("dl", undefined, "data");
       for (const row of rest) data.append(el("dt", row.key), el("dd", row.text));
       root.append(data);
@@ -131,9 +150,4 @@ export class BuildView implements ToolView {
   }
 }
 
-// Open a tool's screen and run it with no values: the first press of a tool that lists only optional fields stops at its form.
-async function open(screen: ToolScreen, name: string): Promise<void> {
-  screen.open(name);
-  await screen.submit({});
-}
-const rebuild = (screen: ToolScreen): Promise<void> => open(screen, "build-board");
+const rebuild = (screen: ToolScreen): void => screen.open("build-board", true);

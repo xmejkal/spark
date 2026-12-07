@@ -102,7 +102,7 @@ def project_of(requirements):
 def said_of(stages, code, requirements, kept):
     """
     The dict `check_spine.py --json` prints: check, status and stages, with the needs the requirements file leaves off the
-    board (`unserved`, `left_off`) and the facts the board record lacks (`missing_facts`, P464) when there are any, and
+    board (`unserved`, and `left_off`, the CLI's sentence for each, with its picks, P1732) and the facts the board record lacks (`missing_facts`, P464) when there are any, and
     with --keep or --sim-dir what was kept (`kept`, P124), each entry without its `line`,
     which the person reads on stderr. A stage that has a code has its `code` too, after its detail; an ok stage has none
     (P936, the PO 2026-11-20: "Every stage with a code"). The next steps, the research steps (P945) and with --keep after
@@ -111,7 +111,7 @@ def said_of(stages, code, requirements, kept):
     """
     said = {"check": "spine", "status": STATUS_FOR[code],
             "stages": [{"name": s.name, "status": s.status, "detail": s.detail, **({"code": s.code} if s.code else {})} for s in stages],
-            **({"unserved": requirements["unserved"]} if left_off(requirements) else {}),
+            **({"unserved": requirements["unserved"], "left_off": left_off(requirements)} if left_off(requirements) else {}),
             **({"missing_facts": held} if (held := [item for entry in kept or [] for item in entry.get("missing_facts", [])]) else {})}
     if kept is not None:
         said["kept"] = [{key: value for key, value in entry.items() if key != "line"} for entry in kept]

@@ -13,35 +13,14 @@ from collections import namedtuple
 from spark.breadboard import before_power, part_pictures, picture_check
 from spark.breadboard.svg_diagram import PAD_MARKS
 from spark.flow import flow_codes, next_words
-from spark.flow.guide import note_words
+from spark.flow.guide import TICK, ShownPhase, shown_phase, word_of
 from spark.flow.flow_codes import picked_sentence
 from spark.flow.phase_readers import MARKS, pick_need
 from spark.flow.pick_notes import part_words
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
+from spark.core.outcomes import PROBLEMS
 from spark.core.zone_time import day_and_time
 
 # --- MVP ---
-#: Value: what the page shows of a phase: its mark and its status word.
-ShownPhase = namedtuple("ShownPhase", "mark word")
-
-TICK = MARKS[OK][1]
-
-
-def word_of(status):
-    """The words a person reads for `status`: the flow's own word, `ok` for ok, "not checked by spark" for None, and the
-    code itself for one the flow does not know."""
-    if status is None:
-        return flow_codes.NOT_CHECKED_WORD
-    return (MARKS[status][0] or flow_codes.OK_WORD) if status in MARKS else str(status)
-
-
-def shown_phase(phase):
-    """The ShownPhase of one Phase dict. The guard: a phase whose status is not ok never shows the tick, it shows the
-    could-not-run mark. It can only remove a tick."""
-    mark = phase["mark"]
-    if mark == TICK and phase["status"] != OK:
-        mark = MARKS[COULD_NOT_RUN][1]
-    return ShownPhase(mark, word_of(phase["status"]))
 
 
 def _text(value):
@@ -273,8 +252,8 @@ class StationsHtmlLine:
     """
     Renderer: the station line (P1119) as one `<ol class="stations">` above the guide: one `<li>` per station the guide
     gives (`guide.stations`), in its order, with its mark (`shown_phase`, so the tick guard holds) and its plain name
-    (`flow_codes.PHASE_NAMES`, else the phase word), with its note's words under it (`guide.note_words`, the PO's "Visible
-    note" of 2026-11-25; none for a note left out of every list), then spark's unbuilt steps (`flow_codes.UNBUILT_STEPS`) greyed, with no
+    (`name`), with its note's words under it (`note_says`, the PO's "Visible
+    note" of 2026-11-25; none for a note left out of every list), then spark's unbuilt steps (`guide.unbuilt`) greyed, with no
     status mark. Each now station is `aria-current`, which the style rings. Under the line, a caption names the now
     stations for a phone, where the names are clipped. It draws the places as given and decides nothing. No line with no
     guide, or a guide with no stations (an older page value).
@@ -287,31 +266,24 @@ class StationsHtmlLine:
         stations = (page.guide or {}).get("stations")
         if not stations:
             return ""
-        by_name = {phase["phase"]: phase for phase in page.phases}
-        items = [self._station(station, by_name.get(station["phase"])) for station in stations]
+        items = [self._station(station) for station in stations]
         items += ['<li class="unbuilt" data-unbuilt="%s"><span class="mark"></span><span class="name">%s</span>'
-                  '<span class="clip"> %s</span></li>' % (_text(key), _text(name), _text(flow_codes.NOT_BUILT))
-                  for key, name, _moment in flow_codes.UNBUILT_STEPS]
-        now = [self._name(station) for station in stations if station["place"] == flow_codes.NOW_PLACE]
+                  '<span class="clip"> %s</span></li>' % (_text(built["key"]), _text(built["name"]), _text(built["said"]))
+                  for built in page.guide.get("unbuilt", [])]
+        now = [station["name"] for station in stations if station["place"] == flow_codes.NOW_PLACE]
         caption = ['<p class="stations-now" aria-hidden="true">%s</p>' % _text(", ".join(now))] if now else []
         return "\n".join(['<ol class="stations" aria-label="%s">' % _text(flow_codes.STATIONS_LABEL)] + items + ["</ol>"] + caption)
 
-    def _station(self, station, phase):
-        """One station's `<li>`: its phase and place for the style and an agent, `aria-current` when it is now, its mark (an
-        empty one when the page holds no such phase), its name, its place and status word clipped for a screen reader (the
-        mark is hidden from it) and its note's words, if any."""
-        current = ' aria-current="step"' if station["place"] == flow_codes.NOW_PLACE else ""
-        mark = '<span class="mark" aria-hidden="true">%s</span>' % _text(shown_phase(phase).mark) if phase else '<span class="mark"></span>'
-        said = [station["place"]] + ([shown_phase(phase).word] if phase else [])
-        clip = '<span class="clip">%s</span>' % _text(flow_codes.STATION_SAID % ", ".join(said))
-        words = note_words(station)
-        note = '<span class="note">%s</span>' % _text(words) if words else ""
-        return '<li data-phase="%s" data-place="%s"%s>%s<span class="name">%s</span>%s%s</li>' % (
-            _text(station["phase"]), _text(station["place"]), current, mark, _text(self._name(station)), clip, note)
-
     @staticmethod
-    def _name(station):
-        return flow_codes.PHASE_NAMES.get(station["phase"], station["phase"])
+    def _station(station):
+        """One station's `<li>`: its phase and place for the style and an agent, `aria-current` when it is now, its mark, its
+        name, its words for a screen reader and its note's words, if any. Every word is the guide's own (`guide.with_words`), the
+        one computation that the web page reads too (P1732)."""
+        current = ' aria-current="step"' if station["place"] == flow_codes.NOW_PLACE else ""
+        mark = '<span class="mark" aria-hidden="true">%s</span>' % _text(station["shown_mark"]) if station["shown_mark"] else '<span class="mark"></span>'
+        note = '<span class="note">%s</span>' % _text(station["note_says"]) if station["note_says"] else ""
+        return '<li data-phase="%s" data-place="%s"%s>%s<span class="name">%s</span><span class="clip">%s</span>%s</li>' % (
+            _text(station["phase"]), _text(station["place"]), current, mark, _text(station["name"]), _text(station["said"]), note)
 
 
 class GuideHtmlSection:
@@ -354,12 +326,13 @@ class GuideHtmlSection:
             said = page.guide.get("no_open_phase")
             lines = (['<p>%s</p>' % _text(said)] if said else []) + self._tested(page)
             return "\n".join(['<div class="now">'] + lines + ["</div>"]) if lines else ""
-        lines = ["<p><strong>%s</strong></p>" % _text(flow_codes.NOW_BY % (now["phase"], flow_codes.NOW_BY_JOIN.join(now["by"])))]
+        lines = ["<p><strong>%s</strong></p>" % _text(now["heading"])]
         if page.deployed:
             lines.append('<p class="board"><strong>%s</strong> %s</p>' % (_text(flow_codes.ON_BOARD_LABEL), _text(page.deployed)))
         lines += self._tested(page)
         offer = sendable_now(page)
         hooks = ' data-key="%s"%s' % (_text(offer["key"]), _makes_stale(offer)) if offer else ""
+        hooks += ' data-button-says="%s"' % _text(now["button_says"]) if now.get("button_says") else ""  # the sentence the owner's script puts in place of this one (P1732)
         lines.append('<p class="next"%s><strong>%s</strong> %s%s</p>' % (
             hooks, _text(flow_codes.NEXT_ACT_LABEL), _text(next_words.next_words(now)), self._step_link(page)))
         lines += [_note_line(offer)] if offer and offer.get("notes") else []

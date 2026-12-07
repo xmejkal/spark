@@ -3349,6 +3349,7 @@ class TheVerdictSaysWhatIsNotOnTheBoardTest(unittest.TestCase):
     def test_with_json_the_needs_left_off_are_part_of_the_answer(self):
         code, said = self.answer({"board": "firebeetle2-esp32s3", "parts": ["tactile-button"], "unserved": self.UNSERVED}, "--json")
         self.assertEqual((code, json.loads(said)["unserved"]), (0, self.UNSERVED))
+        self.assertEqual(json.loads(said)["left_off"], ["soil (no pick)", "smell (a gap)", "battery (no record: lipo, spare-lipo)"])  # P1732: the CLI's words
 
     def test_a_need_with_an_override_and_a_carriage_return_shows_as_question_marks_and_the_json_keeps_it(self):
         # P423: the verdict's text goes through guard_lines (its own newlines stay); --json carries the raw text

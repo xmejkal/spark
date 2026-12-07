@@ -128,8 +128,7 @@ export class RequirementsView implements ToolView {
       build.type = "button";
       build.dataset.requirementsBuild = "";
       build.addEventListener("click", () => {
-        screen.open("build-board");
-        void screen.submit({});
+        screen.open("build-board", true);
       });
       root.append(build);
     }

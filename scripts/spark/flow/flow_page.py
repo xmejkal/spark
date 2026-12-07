@@ -87,7 +87,7 @@ def page_words(phases):
     marks = {status: MARKS[status][1] for status in (OK, PROBLEMS, COULD_NOT_RUN)}
     return {"offers": offers, "keep": keep, "send": flow_codes.SEND, "cancel": flow_codes.CANCEL, "copy": flow_codes.COPY, "copied": flow_codes.COPIED_SAYS, "not_copied": flow_codes.NOT_COPIED_SAYS,
             "withdraw": flow_codes.WITHDRAW, "command": flow_codes.PAGE_COMMAND, "waiting": flow_codes.WAITING_SAYS,
-            "now_button": flow_codes.NOW_BUTTON, "copied_line": flow_codes.COPIED_LINE_SAYS,
+            "copied_line": flow_codes.COPIED_LINE_SAYS,
             "withdrawn": flow_codes.WITHDRAWN_SAYS, "waiting_for": flow_codes.WAITING_FOR, "last_request": flow_codes.LAST_REQUEST_SAYS,
             "not_sent": flow_codes.NOT_SENT_SAYS, "not_withdrawn": flow_codes.NOT_WITHDRAWN_SAYS,
             "intro": flow_codes.PUBLISHED_INTRO, "months": list(MONTHS),
@@ -110,24 +110,8 @@ def page_words(phases):
 #: stands on the ground over its segment, and each now station's mark has a 2px ink ring. Only ink and muted: no teal. On a
 #: phone the names and notes are clipped (a screen reader still reads them), the marks are 14px and the caption, of no height
 #: elsewhere, names the now stations on one line.
-STATIONS_STYLE = (".stations{display:flex;list-style:none;padding:0;margin:var(--space-l) 0 var(--space-s)}"
-                  ".stations>li{flex:1 1 0;min-width:0;position:relative;text-align:center;overflow-wrap:normal}"
-                  ".stations>li::before{content:\"\";position:absolute;top:13px;left:-50%;width:100%;border-top:2px solid var(--ink)}"
-                  ".stations>li:first-child::before{content:none}"
-                  ".stations>[data-place=\"later\"]::before{border-top:2px dashed var(--muted)}"
-                  ".stations>.unbuilt::before{border-top:2px dotted var(--muted)}"
-                  ".stations>li:not(.unbuilt)+.unbuilt{border-left:1px solid var(--muted)}"
-                  ".stations .mark{position:relative;display:inline-block;box-sizing:border-box;width:28px;height:28px;"
-                  "line-height:24px;border:2px solid transparent;border-radius:50%;background:var(--bg)}"
-                  ".stations [aria-current] .mark{border-color:var(--ink)}"
-                  ".stations .unbuilt .mark{border:2px dotted var(--muted)}"
-                  ".stations .name{display:block}.stations .note{display:block;font-size:13px;line-height:1.3;color:var(--muted)}"
-                  ".unbuilt{color:var(--muted)}"
-                  ".clip{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}"
-                  ".stations-now{max-height:0;overflow:hidden;white-space:nowrap;margin:0}"
-                  "@media (max-width: 600px){.stations .name,.stations .note{position:absolute;width:1px;height:1px;overflow:hidden;"
-                  "clip:rect(0 0 0 0);white-space:nowrap}.stations .mark{width:14px;height:14px;line-height:10px;font-size:10px}"
-                  ".stations>li::before{top:6px}.stations-now{max-height:none;margin:0 0 var(--space-s)}}")
+#: It is the file `stations.css`, one rule a line, joined with no space: the screens' viewer reads the same file (P1732), so the two draw one line.
+STATIONS_STYLE = "".join(line.strip() for line in (Path(__file__).parent / "stations.css").read_text(encoding="utf-8").splitlines())
 
 
 class FlowHtmlPage:
