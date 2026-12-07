@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import drawing  # noqa: E402
 from spark.breadboard import part_shape  # noqa: E402
+from spark.breadboard.picture_makers import PIN_TOLERANCE_MM  # noqa: E402
 from spark.records import provenance  # noqa: E402
 
 GEOMETRY = json.loads((ROOT / "data" / "wokwi-geometry.json").read_text())
@@ -143,13 +144,13 @@ class TheTwoFramesAgreeTest(unittest.TestCase):
                 turn = part_shape.frame_turn(board)
                 self.assertIn(turn, (0, 180))
                 sign = -1 if turn == 180 else 1
-                wokwi = {name: [v / (96 / 25.4) for v in measured["pins"][name]] for name in names}
+                wokwi = {name: [v / part_shape.PX_PER_MM for v in measured["pins"][name]] for name in names}
                 frame_mean = [sum(frame[n][i] for n in names) / len(names) for i in (0, 1)]
                 wokwi_mean = [sum(wokwi[n][i] for n in names) / len(names) for i in (0, 1)]
                 for name in names:
                     x = sign * (frame[name][0] - frame_mean[0]) + wokwi_mean[0]
                     y = sign * (frame[name][1] - frame_mean[1]) + wokwi_mean[1]
-                    self.assertLess(((x - wokwi[name][0]) ** 2 + (y - wokwi[name][1]) ** 2) ** 0.5, 1.0, name)
+                    self.assertLess(((x - wokwi[name][0]) ** 2 + (y - wokwi[name][1]) ** 2) ** 0.5, PIN_TOLERANCE_MM, name)
                 checked.append(board["id"])
         self.assertIn("xiao-esp32-c6", checked)
 

@@ -226,6 +226,9 @@ class KeepABoardsPictureTest(unittest.TestCase):
         said, code = self.keep(empty)
         self.assertEqual((said["status"], code, said["problems"][0]["code"]), ("problems", 1, "library_record"))
         self.assertEqual((ROOT / "boards" / "xiao-esp32-c6.json").read_bytes(), library)
+        self.drawing = FIXTURE  # a picture that fits no frame: the library refusal comes before the picture is read
+        said, code = self.keep(empty)
+        self.assertEqual((said["status"], code, said["problems"][0]["code"]), ("problems", 1, "library_record"))
 
     def test_an_unknown_id_is_still_no_such_part(self):
         said, code = run(["--keep-picture", str(self.drawing), "--part", "nobody", "--made-by", "drawing", "--likeness", "near",

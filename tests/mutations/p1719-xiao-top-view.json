@@ -26,7 +26,7 @@
  {
   "file": "scripts/spark/breadboard/svg_part.py",
   "name": "the drawn picture is placed without the frame's turn",
-  "find": "PictureTransform.by_pins(picture.pins, part, part_px.get(\"frame_turn\", 0))",
+  "find": "PictureTransform.by_pins(picture.pins, part, part_shape.frame_turn(part.record))",
   "replace": "PictureTransform.by_pins(picture.pins, part)"
  },
  {
@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/sourcing/keep_picture.py",
   "name": "--keep-picture does not look for a board",
-  "find": "if not isinstance(record, dict):  # P1719: a board's record is kept a picture for as a part's is",
-  "replace": "if False:  # P1719: a board's record is kept a picture for as a part's is"
+  "find": "record_home.find_record(part_id, project)  # P1719",
+  "replace": "record_home.find_record(part_id, project, (\"part\",))  # P1719"
  },
  {
   "file": "scripts/spark/sourcing/keep_picture.py",

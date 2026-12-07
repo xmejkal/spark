@@ -56,6 +56,18 @@ def record_path(part_id, project, kind="part"):
     return path, named if named and named in (shelved_from(shelf / path.name), orphan_home(shelf / path.name, kind)) else None
 
 
+def find_record(part_id, project, kinds=("part", "board")):
+    """(home, record) of the first of `kinds` that has a readable record called `part_id`, where home is `record_path`'s
+    (path, project) and record its parsed object, else ((None, None), None). An id that is both a part and a board
+    resolves to the part, which comes first in the default `kinds`."""
+    for kind in kinds:
+        home = record_path(part_id, project, kind)
+        record = _parse(home[0]) if home[0] is not None else None
+        if isinstance(record, dict):
+            return home, record
+    return (None, None), None
+
+
 def orphan_home(copy_path, kind="part", listing=None):
     """
     The listed project an orphan shelf copy belongs to (P1006), or None. A copy is an orphan when it names no project (no

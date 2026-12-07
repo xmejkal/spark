@@ -12,7 +12,7 @@ from spark.breadboard.picture_check import PictureCheck
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records import records_codes, store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
-from spark.records.record_kind import LIKENESS, PICTURE_VIEWS, Answer, _cannot, _parse, _problem, picture_problems
+from spark.records.record_kind import LIKENESS, PICTURE_VIEWS, Answer, _cannot, _problem, picture_problems
 from spark.sourcing import datasheets, record_home, sourcing_codes
 from spark.sourcing.keep_file import document_listing
 from spark.sourcing.part_operation import PartOperation
@@ -48,12 +48,8 @@ class KeepPicture(PartOperation):
         path = Path(file)
         if not path.is_file():
             return Answer(unchecked=[_cannot("--keep-picture: no file at %s" % path, code=records_codes.FILE_REFUSED)])
-        home = record_home.record_path(part_id, project)
-        record = _parse(home[0]) if home[0] is not None else None
-        if not isinstance(record, dict):  # P1719: a board's record is kept a picture for as a part's is
-            home = record_home.record_path(part_id, project, "board")
-            record = _parse(home[0]) if home[0] is not None else None
-        if not isinstance(record, dict):
+        home, record = record_home.find_record(part_id, project)  # P1719: a board's record is kept a picture for as a part's is
+        if record is None:
             return Answer(problems=[_problem(part_id, "no record of a part called %r — `parts.py --need` finds what exists" % part_id,
                                              code=sourcing_codes.NO_SUCH_PART)])
         if record_home.in_library(home[0]):  # before the picture is read: spark's library is changed in spark's repository

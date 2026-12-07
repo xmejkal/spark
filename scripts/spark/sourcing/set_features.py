@@ -12,7 +12,7 @@ from spark.breadboard.feature_check import FeatureCheck
 from spark.breadboard.feature_measure import FileFeatureMeasurer, MeasuredFeatures
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS
-from spark.records.record_kind import Answer, _parse, _problem, feature_problems
+from spark.records.record_kind import Answer, _problem, feature_problems
 from spark.sourcing import record_home, sourcing_codes
 from spark.sourcing.keep_picture import _frame
 from spark.sourcing.part_operation import PartOperation
@@ -40,14 +40,13 @@ class SetFeatures(PartOperation):
         return (READS,) if values["dry_run"] else self.effects
 
     def build_answer(self, file, part_id, project, dry_run):
-        home, source = record_home.record_path(part_id, project, "board")
-        record = _parse(home) if home is not None else None
-        if not isinstance(record, dict):
+        home, record = record_home.find_record(part_id, project, ("board",))
+        if record is None:
             part, _ = record_home.record_path(part_id, project, "part")
             why = ("%s is a part's record: measured features are a board's in this version" % part_id if part is not None
                    else "no record of a board called %r — `boards.py --list` finds what exists" % part_id)
             return Answer(problems=[_problem(part_id, why, code=sourcing_codes.NO_SUCH_PART)])
-        if record_home.in_library(home):
+        if record_home.in_library(home[0]):
             return Answer(problems=[record_home.library_problem(part_id)])
         shape, why = _frame(record)
         if shape is None:
@@ -61,7 +60,7 @@ class SetFeatures(PartOperation):
             return Answer(problems=[_problem(problem.feature or part_id, problem.sentence, code=problem.code) for problem in refused])
         features = [check.fitted(feature) for feature in measured.features]
         physical = dict(record["physical"], features=features, **({"colour": measured.colour} if measured.colour else {}))
-        answer = record_home.write_fields(part_id, (home, source), {"physical": physical}, dry_run,
+        answer = record_home.write_fields(part_id, home, {"physical": physical}, dry_run,
                                           lambda held, after, path: feature_problems(after))
         if answer.problems:
             return Answer(problems=answer.problems)
