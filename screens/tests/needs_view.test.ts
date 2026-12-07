@@ -150,3 +150,45 @@ test("a load that is no longer current makes no further call", async () => {
   expect(p.runner.of("tally").length).toBe(0);
   void first;
 });
+
+// P1689 step 4c: choose, pictures, the free pill.
+import { freePill, keyOf } from "../src/needs_view";
+
+test("a card chosen twice asks for its picture once", async () => {
+  const p = page();
+  p.screen.open("needs");
+  await settle();
+  await p.view.choose("joystick-module-mh");
+  await p.view.choose("joystick-module-mh");
+  expect(p.runner.of("make-picture").filter((c) => c.values.part_id === "joystick-module-mh").length).toBe(1);
+  expect(p.view.chosen).toBe("joystick-module-mh");
+});
+
+test("a refused picture keeps Python's words, and a drawn one keeps its svg and view box", async () => {
+  const refusal = { op: "make-picture", status: "problems", problems: [{ subject: "joystick-module-mh", sentence: "no maker gave a picture: the record has no frame" }] };
+  const p = page((op, values, n) => (op === "make-picture" && values.part_id === "joystick-module-mh" ? done(refusal) : realScript(op, values, n)));
+  p.screen.open("needs");
+  await settle();
+  await p.view.choose("joystick-module-mh");
+  expect(p.view.pictures.get("joystick-module-mh")).toEqual({ kind: "words", words: "no maker gave a picture: the record has no frame" });
+  const drawn = p.view.pictures.get("firebeetle2-esp32c6");
+  expect(drawn?.kind).toBe("drawn");
+  expect(drawn && drawn.kind === "drawn" ? drawn.viewBox : null).toEqual([0, 0, 25.4, 60]);
+});
+
+test("a candidate with a null id asks make-picture with its entry", async () => {
+  const c = { id: null, entry: "drawer-key" };
+  expect(keyOf(c)).toBe("drawer-key");
+  const p = page((op, values, n) => (op === "tally" || op === "match" ? done(op === "match" ? matchOf([{ need: "a", candidates: [c] }], { truncated: null }) : { op: "tally", status: "ok", data: {} }) : op === "needs" ? done(needsOf([{ id: "a" }])) : realScript(op, values, n)));
+  p.screen.open("needs");
+  await settle();
+  await p.view.choose(keyOf(p.view.candidates.get("a")![0]));
+  expect(p.runner.of("make-picture").map((x) => x.values)).toEqual([{ part_id: "drawer-key" }]);
+});
+
+test("the free pill is left out for \"many\" and \"unknown\" and shown for two numbers", () => {
+  expect(freePill({ id: "t", entry: null, owned: "many", free: "many" })).toBeNull();
+  expect(freePill({ id: "m", entry: null, owned: "unknown", free: "unknown" })).toBeNull();
+  expect(freePill({ id: "j", entry: null, owned: 2, free: 1 })).toEqual({ free: 1, owned: 2 });
+  expect(freePill({ id: "z", entry: null, owned: 1, free: 0 })).toEqual({ free: 0, owned: 1 });
+});

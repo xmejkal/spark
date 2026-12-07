@@ -141,6 +141,19 @@ export class NeedsView {
     return false;
   }
 
+  select(need: string): void {
+    this.selected = need;
+    this.chosen = null;
+    this.redraw();
+  }
+
+  // The candidate the person points at: its picture is asked for, once per part.
+  async choose(key: string): Promise<void> {
+    this.chosen = key;
+    this.redraw();
+    await this.picture(key);
+  }
+
   // The picture of one part, asked for once (a second call, a chosen card again, asks nothing).
   async picture(key: string): Promise<void> {
     if (this.pictures.has(key) || this.runner === null) return;
