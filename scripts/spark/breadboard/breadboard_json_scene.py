@@ -10,6 +10,7 @@ from spark.breadboard import drawing
 from spark.breadboard import part_pictures
 from spark.breadboard import planned_layout
 from spark.breadboard import svg_diagram
+from spark.breadboard.kept_edits import BreadboardJoinEditRules
 from spark.breadboard.pixels import round_px
 from spark.layout.json_scene import JsonScene, SceneLayout
 
@@ -59,10 +60,22 @@ class BreadboardJsonScene:
             return {}
         return {one.jumper.step: tuple(map(tuple, one.path.points)) for one in self.made(layout).jumpers}
 
+    @staticmethod
+    def _allowed(joins, layout):
+        """P1746: each join gets `allowed_holes`, [the holes of end one, of end two] that `BreadboardJoinEditRules.allowed_holes` gives, with a hole free
+        when no pin, no body and no jumper takes it: asked of the layout itself, never of the `taken_by` the scene prints, which lists fewer holes without `all_holes`."""
+        taken = {hole.name for part in layout.parts for hole in (*part.holes.values(), *part.covered)}
+        taken |= {hole.name for jumper in layout.jumpers for hole in (jumper.one, jumper.other)}
+        for join, jumper in zip(joins, layout.jumpers):
+            join["allowed_holes"] = [BreadboardJoinEditRules.allowed_holes(end, layout.geometry.surface.holes, lambda hole: hole.name not in taken)
+                                     for end in (jumper.one, jumper.other)]
+
     def render(self, layout, steps, all_holes=False, svg=False):
         surface = {"id": BREADBOARD, "kind": BREADBOARD, "record": None, "title": BREADBOARD.capitalize()}  # a breadboard has no record: its kind names it (P1545)
         shape = SceneLayout(layout.geometry.surface, layout.parts, layout.jumpers) if layout else None
         data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
+        if layout:
+            self._allowed(data["joins"], layout)
         if svg:
             scene = self.made(layout) if layout else None
             pictures = {one.part.id: one.picture for one in scene.parts} if scene else {}

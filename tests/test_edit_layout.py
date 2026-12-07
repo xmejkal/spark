@@ -418,6 +418,17 @@ class TheJoinEditTest(unittest.TestCase):
         code, envelope = run_cli(["edit", "--project", str(project), "--join", *STEP_6, "--holes", "20b.j", "31t.c", "--dry-run"])
         self.assertNotIn("sentence_on_page", envelope["problems"][0])
 
+    def test_every_allowed_hole_the_scene_lists_passes_the_hold_rule_and_a_hole_of_another_row_is_off_group(self):
+        # P1746: the lit holes are a subset of the legal ones (the agreement of the fact and the rule), never the reverse
+        project = copied()
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", *STEP_6, "--holes", "20b.j", "32t.a", "--dry-run"])
+        join = next(one for one in envelope["data"]["scene"]["joins"] if one["step"] == 6)
+        for hole in join["allowed_holes"][1]:
+            code, envelope = run_cli(["edit", "--project", str(project), "--join", *STEP_6, "--holes", "20b.j", hole, "--dry-run"])
+            self.assertEqual((hole, code, envelope["problems"]), (hole, 0, []))
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", *STEP_6, "--holes", "20b.j", "31t.a", "--dry-run"])
+        self.assertEqual(envelope["problems"][0]["code"], "join_off_group")
+
     def test_a_join_that_is_not_in_the_plan_and_a_hole_the_board_lacks_are_refused_by_their_codes(self):
         project = copied()
         code, envelope = run_cli(["edit", "--project", str(project), "--join", "board D9", "Fan", "--holes", "20b.j", "32t.c"])

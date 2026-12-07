@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.breadboard import drawing  # noqa: E402
 from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard import kept_moves  # noqa: E402
+from spark.breadboard.breadboard_json_scene import BreadboardJsonScene  # noqa: E402
 from spark.breadboard.kept_edits import BreadboardJoinEditRules, BreadboardPartEditRules, edit_findings, name_edits_not_kept  # noqa: E402
 from spark.layout.layout_edits import EditKeepingJoinRouter, EditKeepingPartPlacement, JoinEdit, PartEdit  # noqa: E402
 
@@ -185,6 +186,21 @@ class TheJoinRulesTest(unittest.TestCase):
         found = [by_name["33t.c"], by_name["20b.j"]]
         ledger = drawing.BreadboardHoleLedger(surface, {hole.name: "x" for hole in surface.holes if hole.group == "32t"})
         self.assertEqual(rules._page_facts(["20b", "32t"], found, join, ledger), {"row": 32, "where": "hole a"})
+
+    def test_the_scene_lists_each_join_s_allowed_holes_and_none_a_pin_a_body_or_another_jumper_takes(self):
+        # P1746: asked of the layout, not of `taken_by`, so the same without --holes all (14t.b to 14t.e lie under the board)
+        for all_holes in (False, True):
+            joins = BreadboardJsonScene().render(self.fresh, self.read.steps, all_holes)["joins"]
+            by_step = {join["step"]: join for join in joins}
+            self.assertEqual(by_step[5]["holes"], ["14t.a", "45b.f"])
+            self.assertEqual(by_step[5]["allowed_holes"][0], ["14t.a"])
+            self.assertEqual(by_step[6]["allowed_holes"][1], ["32t.a", "32t.b", "32t.c", "32t.d"])
+            taken = {hole["name"] for hole in BreadboardJsonScene().render(self.fresh, self.read.steps, True)["holes"]
+                     if hole["taken_by"] and "part" in hole["taken_by"]}  # a pin or under a body
+            for join in joins:
+                for end, hole in zip(join["allowed_holes"], join["holes"]):
+                    others = {name for one in joins if one is not join for name in one["holes"]}
+                    self.assertEqual((hole in end, set(end) & taken, set(end) & others), (True, set(), set()))
 
     def test_a_hole_under_the_body_or_a_pin_is_hole_taken_and_names_who_holds_it(self):
         _, router = self.plan(JoinEdit(STEP_6, ("20b.h", "32t.c")))
