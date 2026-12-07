@@ -1,0 +1,98 @@
+[
+ {
+  "file": "scripts/spark/firmware/make_flash_image.py",
+  "name": "P1691: flash-image's fill always gives the default image name (test_fills_in.TheFlashImageFillsTest.test_a_wokwi_toml_that_names_game_bin_gives_sim_game_bin)",
+  "find": "fills[\"output\"] = image_in(toml) if toml.is_file() else project / \"sim\" / DEFAULT_IMAGE",
+  "replace": "fills[\"output\"] = project / \"sim\" / DEFAULT_IMAGE"
+ },
+ {
+  "file": "scripts/spark/firmware/make_flash_image.py",
+  "name": "P1691: a firmware line that cannot be read still gives the default output (test_fills_in.TheFlashImageFillsTest.test_a_firmware_line_that_cannot_be_read_gives_no_output)",
+  "find": "        except (ValueError, OSError):  # FirmwareLineError is a ValueError\n            pass",
+  "replace": "        except (ValueError, OSError):  # FirmwareLineError is a ValueError\n            fills[\"output\"] = project / \"sim\" / DEFAULT_IMAGE"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "P1691: build-board's requirements place is the bare project (test_fills_in.ThePlacesTest.test_a_list_place_gets_the_project_as_token_0_and_a_single_place_the_project)",
+  "find": "return {\"requirements\": kept_requirements(project), \"keep\": project}",
+  "replace": "return {\"requirements\": project, \"keep\": project}"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1691: required_of takes every path argument (test_mcp_server.EveryPathAbsoluteTest.test_each_listed_operation_s_required_are_its_own_path_arguments)",
+  "find": "        return list(operation.places)\n",
+  "replace": "        return [dest for dest, _ in operation.path_arguments()]\n"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1691: the web policy skips the fills of a missing path (test_mcp_server.TheFirmwareOnTheWebTest.test_a_call_with_nothing_writes_the_default_image_and_nothing_else)",
+  "find": "                elif items in (None, \"\"):\n                    given[dest] = str(fill)",
+  "replace": "                elif False:\n                    given[dest] = str(fill)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1691: a subfolder passes as a place (test_mcp_server.WebRunPolicyTest.test_a_subfolder_in_any_project_place_is_refused)",
+  "find": "if dest in places and path != Path(self._place_of(operation, dest)).resolve():  # decision 5: exactly, never a subfolder",
+  "replace": "if dest in places and not path.is_relative_to(Path(self._place_of(operation, dest)).resolve()):  # decision 5: exactly, never a subfolder"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1691: the tool's meta drops spark/fills (test_mcp_server.TheFirmwareOnTheWebTest.test_flash_image_lists_no_files_or_output_and_its_meta_says_the_fills)",
+  "find": "return dict(meta, **{FILLS_META: extra}) if extra else meta",
+  "replace": "return meta"
+ },
+ {
+  "file": "scripts/spark/firmware/firmware_scenario.py",
+  "name": "P1691: run-scenario offers no choices (test_fills_in.TheScenarioChoicesTest.test_the_scenarios_come_back_sorted_and_none_is_an_empty_list)",
+  "find": "        return {\"scenario\": scenario_names(project)}",
+  "replace": "        return {}"
+ },
+ {
+  "file": "scripts/spark/firmware/firmware_check.py",
+  "name": "P1691: each block's status is the whole answer's (test_check_firmware.TheBlockStatusesTest.test_a_failed_import_flags_only_the_imports)",
+  "find": "\"statuses\": {block: OperationResult(None, found).status() for block, found in groups.items()}}",
+  "replace": "\"statuses\": {block: OperationResult(None, findings).status() for block, found in groups.items()}}"
+ },
+ {
+  "file": "screens/src/held_call.ts",
+  "name": "P1691: a call that ended stays running (screens/tests/held_call.test.ts, a call that ended while another tool showed)",
+  "find": "    this.running = false;\n    this.landed = { answer, refusal, code };",
+  "replace": "    this.landed = { answer, refusal, code };"
+ },
+ {
+  "file": "screens/src/held_call.ts",
+  "name": "P1691: HeldCall does not remember a working paint (screens/tests/held_call.test.ts, the stopped word)",
+  "find": "    this.wasBusy = busy;\n",
+  "replace": "    this.wasBusy = false;\n"
+ },
+ {
+  "file": "screens/src/check_view.ts",
+  "name": "P1691: CheckView flags a block from the answer's status, not data.statuses (screens/tests/check_view.test.ts, a block is flagged from data.statuses)",
+  "find": "text(statuses[key]) !== \"\" && statuses[key] !== \"ok\"",
+  "replace": "answer.status !== \"ok\""
+ },
+ {
+  "file": "screens/src/scenario_view.ts",
+  "name": "P1691: ScenarioView enables the button with no scenario (screens/tests/scenario_view.test.ts, no scenarios)",
+  "find": "run.disabled = options.length === 0 || busy;",
+  "replace": "run.disabled = busy;"
+ },
+ {
+  "file": "screens/src/scenario_view.ts",
+  "name": "P1691: Copy writes the why (screens/tests/scenario_view.test.ts, Copy writes the line)",
+  "find": "        const line = step.line;\n",
+  "replace": "        const line = step.why;\n"
+ },
+ {
+  "file": "screens/src/image_view.ts",
+  "name": "P1691: ImageView draws the bar on a refusal (screens/tests/image_view.test.ts, a refusal draws no bar)",
+  "find": "    if (made) {\n      const at",
+  "replace": "    if (true) {\n      const at"
+ },
+ {
+  "file": "screens/src/image_view.ts",
+  "name": "P1691: ImageView keeps the button enabled on write_running (screens/tests/image_view.test.ts, write_running disables the button)",
+  "find": "      again.disabled = waiting;",
+  "replace": "      again.disabled = false;"
+ }
+]

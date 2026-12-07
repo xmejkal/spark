@@ -114,8 +114,12 @@ The start line prints `http://127.0.0.1:3917/#<token>` and opens it in the defau
 dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1.
 
 - **One project per start.** The page names no project, and the server fills in its own (`WebRunPolicy` in `policy.py`): the page
-  holds no path, and the tool list names no project place. A single place gets its value when it is empty or missing (`project` and
-  `keep` the project, `build-board`'s `requirements` its `requirements.json`); a list's first item gets the project before the page's
+  holds no path, and the tool list names no project place. Each Operation says its places (`places`, static) and what it fills in
+  them (`fills_in(project)`, P1691): a single place gets its value when it is empty or missing (`project` and
+  `keep` the project, `build-board`'s `requirements` its `requirements.json`), and `flash-image` also gets `files` (the project's `firmware/`) and
+  `output` (the image that `sim/wokwi.toml` names, else `sim/flash-with-firmware.bin`), named in the tool's `_meta` `spark/fills` for the page's yes card; a bad
+  firmware line gives no `output`, so it stays required and the run refuses in its own words. `choices_in(project)` lists the project's scenarios as the
+  `enum` of `run-scenario`'s `scenario`. The paid scenario run stays a line to copy; a list's first item gets the project before the page's
   items (`project_and_picks` of `pick`, `project_and_items` of `needs-set`, which stay required and list the rest). A place that is
   not exactly that value after `Path.resolve`, a subfolder too, is refused, and so is any other path of a call that lies outside the
   project. `McpRunPolicy`'s own rules run first, so every guard of the
@@ -184,7 +188,7 @@ Known: `call_tool` runs the build synchronously inside an async handler (`__main
 
 ## The project, the image and the board (P1661)
 
-`init-project` and `flash-image` are served whole, listed as writes for the model only (`readOnlyHint` false, `destructiveHint` true, `_meta.ui.visibility` `["model"]`), so the client asks before each and the viewer never runs one. `init-project` sets a folder up as `/spark:init` does; the folder must exist, a chat cannot make one, and its brief stays null where the answers would need a file (`answers`, the name's reply). A dry run writes nothing but still asks, because the hints are those of the class. It adds the folder to the store's projects list, so any absolute folder can become a known project (P1675). `flash-image` writes the image only as a `sim/*.bin` inside a project that holds `requirements.json`, from `files` inside that project: a call that names any other place (an absolute path elsewhere, `..`, `~`, a link out, the project's own `.zshrc`) is refused before anything is written. `micropython` and `replies` are read, from any absolute path.
+`init-project` and `flash-image` are served whole, listed as writes for the model only (`readOnlyHint` false, `destructiveHint` true, `_meta.ui.visibility` `["model"]`), so the client asks before each and, in Claude, the viewer App never runs one (on `--web` the page runs `flash-image` from its yes card, P1691). `init-project` sets a folder up as `/spark:init` does; the folder must exist, a chat cannot make one, and its brief stays null where the answers would need a file (`answers`, the name's reply). A dry run writes nothing but still asks, because the hints are those of the class. It adds the folder to the store's projects list, so any absolute folder can become a known project (P1675). `flash-image` writes the image only as a `sim/*.bin` inside a project that holds `requirements.json`, from `files` inside that project: a call that names any other place (an absolute path elsewhere, `..`, `~`, a link out, the project's own `.zshrc`) is refused before anything is written. `micropython` and `replies` are read, from any absolute path.
 
 `look` and `deploy` are served whole, also for the model only. The look reads the board (it restarts the chip, and erases nothing); the deploy erases ALL of the board's flash and writes the image. The yes that opens the erase is the area's own gate (`deploy_gate.require_open_gate`), never this server, and over MCP it has only two forms:
 
