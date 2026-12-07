@@ -78,6 +78,7 @@ export interface ToolScreenDeps {
 export class ToolScreen {
   state: ScreenState | null = null;
   private values: Record<string, unknown> = {};
+  private given: Record<string, unknown> = {}; // the values a step's button opened this screen with (P1738): laid under what the form sends
   private epoch = 0; // each open rises it: an answer of an older screen is dropped
 
   constructor(private d: ToolScreenDeps) {}
@@ -116,9 +117,10 @@ export class ToolScreen {
 
   // A tool's screen. One with nothing to fill in goes on at once: a read runs, a preview is shown, a yes card waits. `go` (P1732: a press
   // that names the tool, such as the home's button) goes on at once also when every field is optional, with the fields empty.
-  open(name: string, go = false): void {
+  open(name: string, go = false, given: Record<string, unknown> = {}): void {
     this.epoch++;
     this.values = {};
+    this.given = given;
     this.d.clear?.();
     const tool = this.tool(name);
     if (!tool) {
@@ -139,7 +141,7 @@ export class ToolScreen {
     const state = this.state;
     if (!state || state.stage === "busy") return;
     try {
-      this.values = valuesOf(this.schema(), raw);
+      this.values = { ...this.given, ...valuesOf(this.schema(), raw) };
     } catch (e) {
       if (!(e instanceof FormError)) throw e;
       return this.set({ stage: "form", refusal: e.message, answer: null });
@@ -232,6 +234,7 @@ export interface Mode {
   opName: boolean;
   rawRows: boolean;
   viewlessSteps: "button" | "card";
+  portOnly: boolean; // a tool's form draws only the port (P1738): the step's values hold the rest
 }
 
 export type ToolBar = (doc: Document, words: Record<string, string | undefined>, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]) => HTMLElement;
@@ -385,7 +388,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
       if (screen.mode.viewlessSteps === "card" && step.button && !screen.hasOwnView(step.op)) item.append(lineCard(elFor(doc), words, step)); // A4 of P1732: a step with no view of its own is a line card
       else if (step.button) {
         const open = el("button", step.label);
-        open.addEventListener("click", () => screen.open(step.op));
+        open.addEventListener("click", () => screen.open(step.op, false, step.values));
         item.append(open);
       } else if (step.line !== null) {
         const line = step.line;
@@ -403,7 +406,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
 }
 
 export const GENERIC: ToolView = { paint: paintScreen };
-export const DEVELOPER: Mode = { toolbar: toolbarOf, fallback: GENERIC, opName: true, rawRows: true, viewlessSteps: "button" };
+export const DEVELOPER: Mode = { toolbar: toolbarOf, fallback: GENERIC, opName: true, rawRows: true, viewlessSteps: "button", portOnly: false };
 
 // The maker's fallback (P1732): the generic screen with no form and no raw data, so the bar, the outcome, the findings, the notes and the steps stand in words.
 const MAKER_VIEW: ToolView = {
@@ -411,7 +414,7 @@ const MAKER_VIEW: ToolView = {
     paintScreen(doc, root, { ...state, fields: [], stage: state.stage === "form" ? "answer" : state.stage, answer: state.answer && { ...state.answer, data: [] } }, screen, tools),
 };
 
-export const MAKER_MODE: Mode = { toolbar: homeBar, fallback: MAKER_VIEW, opName: false, rawRows: false, viewlessSteps: "card" };
+export const MAKER_MODE: Mode = { toolbar: homeBar, fallback: MAKER_VIEW, opName: false, rawRows: false, viewlessSteps: "card", portOnly: true };
 
 // Which view the page shows (P1688 fix pass): the journey alone, or the journey over a drawn board. On the journey alone, the board's
 // parts (Keep this move, Undo, the step words) are `inert` and hidden from assistive tech, not only from the eye.

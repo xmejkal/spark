@@ -17,7 +17,7 @@ from spark.core.events import TerminalReporter
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import DRY_ONLY_SAYS, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy, WriteSlot
+from spark_mcp.policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy, WriteSlot
 from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
@@ -32,9 +32,6 @@ PREVIEWED = ("edit-layout", "needs-set", "pick", "requirements")
 #: The Operations served only as their dry run (P1534), each with the cost of its real run and the line a person runs for it (the script's whole path): the
 #: policy refuses any call whose `dry_run` is not true, and the tool lists the hints of the dry run, and `dry_run` as required and `const` true.
 DRY_ONLY = {"run-scenario": DryOnly("spends Wokwi minutes", shlex.join([str(CHECKOUT / "scripts" / "run_scenario.py"), "SCENARIO", "--project", "PROJECT"]))}
-#: The values of the dry run of a dry-only Operation, which its tool's hints are read from: `no_simulation` false, deploy's default (its dry run
-#: then only reads).
-DRY_RUN_PRESET = {"dry_run": True, "no_simulation": False}
 #: The writes that the viewer App runs with no ask (P1577 #2240): the person's press on Keep on a shown preview is the yes, so their
 #: `_meta.ui.visibility` is ["model", "app"]. Every other write stays ["model"]. `APP_RUNS` in screens/src/app.ts is the App's own list
 #: of what it may run, and a test keeps the two in step. The History line (P1629) runs undo-layout-edit and redo-layout-edit.
@@ -70,7 +67,9 @@ APP_SAYS = {
 #: The dry-only map of `python -m spark_mcp --web` (P1692): the stdio one, and `deploy` too, whose dry run the page serves alone. Its real
 #: run erases and writes the board, and that yes is the person's, in their own terminal. A press in the page is the person's yes for `--web`
 #: only (P1686 decision 1); APP_WRITES still holds the App in Claude.
-WEB_DRY_ONLY = dict(DRY_ONLY, deploy=DryOnly("erases ALL of the board's flash and writes the image", shlex.join([str(CHECKOUT / "scripts" / "deploy.py"), "--project", "PROJECT"]), ("no_simulation",)))
+#: Its dry run is its widest one (`preset`: `no_simulation` true, P1738): the listing keeps `no_simulation`, and its hints say that it reads and runs the compile check
+#: of firmware/, so the page asks first. `replies` is the agent's and stays out.
+WEB_DRY_ONLY = dict(DRY_ONLY, deploy=DryOnly("erases ALL of the board's flash and writes the image", shlex.join([str(CHECKOUT / "scripts" / "deploy.py"), "--project", "PROJECT"]), ("replies",), dict(DRY_RUN_PRESET, no_simulation=True)))
 APP_MIME = "text/html;profile=mcp-app"
 #: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
 #: which its Copy button needs (P1483). It asks for no camera, no microphone, no location.
@@ -107,7 +106,7 @@ class WebPolicy:
         self.project, self.slot = project, WriteSlot()
 
     def __call__(self, *args, **kwargs):
-        return WebRunPolicy(self.project, *args, slot=self.slot, **dict(kwargs, dry_only=WEB_DRY_ONLY))
+        return WebRunPolicy(self.project, *args, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=WEB_DRY_ONLY))
 
 
 def policy(preview=False, make_policy=McpRunPolicy):
@@ -137,7 +136,7 @@ def listed(make_policy=McpRunPolicy):
     for row in served.describe()["operations"]:
         op = row["op"]
         dry = op in served.policy.dry_only
-        tools.append(_tool(served.registry[op], row, op, served.registry[op]().effects_of(DRY_RUN_PRESET) if dry else served.registry[op].effects,
+        tools.append(_tool(served.registry[op], row, op, served.registry[op]().effects_of(served.policy.dry_only[op].preset) if dry else served.registry[op].effects,
                            " " + DRY_ONLY_SAYS % served.policy.dry_only[op].cost if dry else "", served.policy))
         if op in previewed:
             tools.append(_tool(previews.registry[op], previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET),

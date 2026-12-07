@@ -27,8 +27,8 @@ export class DeployView implements ToolView {
 
     const note = el("p", words.deployDryRun ?? "", "deploy-dry-run");
     note.dataset.deployDryRun = "";
-    // `dry_run` is the page's own: the form lists no field for it, and the press sends it true whatever the schema says
-    const form = formOf(doc, words, state.fields.filter((field) => field.name !== "dry_run"), words.deployRun ?? "Dry run, for free",
+    // `dry_run` is the page's own: the form lists no field for it, and the press sends it true whatever the schema says. The maker's form draws the port alone: a step's button brings the rest (`no_simulation`)
+    const form = formOf(doc, words, state.fields.filter((field) => (screen.mode.portOnly ? field.name === "port" : field.name !== "dry_run")), words.deployRun ?? "Dry run, for free",
       (raw) => {
         this.sent = raw;
         void screen.submit({ ...raw, dry_run: true });
@@ -56,7 +56,7 @@ export class DeployView implements ToolView {
       const look = el("button", words.deployLook ?? "Look at the board", "deploy-look");
       look.type = "button";
       look.dataset.deployLook = "";
-      look.addEventListener("click", () => screen.open(step.op));
+      look.addEventListener("click", () => screen.open(step.op, false, step.values));
       root.append(el("p", step.why, "deploy-look-why"), look, el("p", tools.find((tool) => tool.name === step.op)?.description ?? "", "deploy-look-says"));
     }
     const finding = Array.from(root.children).find((child) => child.className === "findings"); // paintScreen's, tabindex set below

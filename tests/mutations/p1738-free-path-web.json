@@ -1,0 +1,92 @@
+[
+ {
+  "file": "scripts/spark/flow/phase_steps.py",
+  "name": "P1738: the simulate names no free step before the scenario run (test_flow.TheNextOnlyStepTest.test_the_free_step_is_the_first_of_the_checks_the_image_and_the_dry_run_that_is_not_done_yet)",
+  "find": "return ([free] if free else []) + scenario_steps(project)",
+  "replace": "return scenario_steps(project)"
+ },
+ {
+  "file": "scripts/spark/flow/phase_steps.py",
+  "name": "P1738: the free step names the checks even when a current ok record is there (the same test)",
+  "find": "if not checks_reading.is_current_ok(",
+  "replace": "if checks_reading.is_current_ok("
+ },
+ {
+  "file": "scripts/spark/flow/phase_steps.py",
+  "name": "P1738: an image older than the firmware names no image step (test_flow.TheNextOnlyStepTest.test_an_image_older_than_the_firmware_names_the_image_step_after_a_current_check)",
+  "find": "if not image.is_file() or fact == flow_codes.IMAGE_OLDER:",
+  "replace": "if not image.is_file() or fact == flow_codes.IMAGE_TESTED:"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1738: a deploy ok on the image now no longer closes the simulate (test_flow.TheNextOnlyStepTest.test_a_deploy_that_saw_ready_on_an_image_no_run_tested_closes_the_simulate)",
+  "find": "fact.fact in OPEN_IMAGE_FACTS and not deployed",
+  "replace": "fact.fact in OPEN_IMAGE_FACTS"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1738: a failed run no longer keeps the simulate open after a deploy (test_flow.TheNextOnlyStepTest.test_a_run_that_failed_on_an_image_a_deploy_saw_ready_on_keeps_the_simulate_open)",
+  "find": "(fact.fact == flow_codes.RUN_FAILED or fact.fact in OPEN_IMAGE_FACTS and not deployed)",
+  "replace": "(fact.fact in OPEN_IMAGE_FACTS and not deployed)"
+ },
+ {
+  "file": "scripts/spark/bench/deploy_image.py",
+  "name": "P1738: a refusal of an image that is not a build of firmware/ names no image step (test_deploy.TheNoSimulationDryRunTest.test_the_look_after_a_passed_dry_run_needs_no_person_and_a_changed_image_names_the_image_step)",
+  "find": "if DOES_NOT_MATCH in str(cannot):",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/bench/board_envelope.py",
+  "name": "P1738: the image step is dropped from the refusal's next (the same test)",
+  "find": "if reached.get(\"image_next\"):",
+  "replace": "if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1738: the real deploy line is pressable (test_mcp_server.TheFirmwareOnTheWebTest.test_a_step_that_erases_spends_or_is_still_to_be_filled_in_is_never_pressable, init-project's and the deploy's dry run keep it apart from the dry-only guard)",
+  "find": "not step.get(\"needs_yes\") and ",
+  "replace": ""
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1738: a dry-only Operation is pressable with no dry run (the same test)",
+  "find": " and (op not in self.dry_only or values.get(\"dry_run\") is True)",
+  "replace": ""
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1738: a step's values keep the project place (test_mcp_server.TheFirmwareOnTheWebTest.test_a_free_step_is_pressable_with_its_own_values_and_the_project_is_the_start_s)",
+  "find": "if argument.dest in hidden or value is None",
+  "replace": "if value is None"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1738: a step with a placeholder is pressable (the same test as the dry-only one)",
+  "find": "and not any(self._is_open_placeholder(word) for word in words)",
+  "replace": ""
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1738: deploy hides no_simulation again on --web (test_mcp_server.WebRunPolicyTest.test_deploy_is_listed_as_its_dry_run_alone_and_any_other_call_is_refused_before_a_run)",
+  "find": "(\"replies\",), dict(DRY_RUN_PRESET, no_simulation=True)",
+  "replace": "(\"no_simulation\",), dict(DRY_RUN_PRESET)"
+ },
+ {
+  "file": "scripts/spark/flow/page_words.py",
+  "name": "P1738: the page says nothing for the simulate's sentence (test_flow.ThePageWordsTest.test_each_sentence_of_the_guide_has_page_words_that_name_no_chat_and_no_terminal_command)",
+  "find": "    flow_codes.SIMULATE_NOW: FREE_PATH_ON_PAGE,\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/envelope_view.ts",
+  "name": "P1738: a step is a button by its op alone, whatever the server says (screens/tests/envelope_view.test.ts)",
+  "find": "button: step.pressable === true && listed.includes(op)",
+  "replace": "button: listed.includes(op)"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1738: a step's values are dropped from the press (screens/tests/tool_screen.test.ts)",
+  "find": "this.values = { ...this.given, ...valuesOf(this.schema(), raw) };",
+  "replace": "this.values = valuesOf(this.schema(), raw);"
+ }
+]

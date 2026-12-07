@@ -20,7 +20,7 @@ function screenOf(answers: Record<string, RunResult>) {
 test("the press of each tool comes from the tool list alone: a read runs, a previewed write previews, any other write asks yes", () => {
   expect(pressOf("show-flow", tools)).toBe("read");
   expect(pressOf("run-scenario", tools)).toBe("read"); // its const dry run is a read
-  expect(pressOf("deploy", tools)).toBe("read"); // P1692: so is deploy's
+  expect(pressOf("deploy", tools)).toBe("yes"); // P1738: deploy's widest dry run, with no_simulation, runs the compile check, so its hints ask first
   for (const name of ["needs-set", "pick", "requirements", "edit-layout"]) expect(pressOf(name, tools)).toBe("preview");
   for (const name of ["build-board", "check-firmware", "init-project", "add-surface", "look"]) expect(pressOf(name, tools)).toBe("yes");
   expect(menuOf(tools)).not.toContain("needs-set-preview");
@@ -29,7 +29,7 @@ test("the press of each tool comes from the tool list alone: a read runs, a prev
 });
 
 test("the journey opens on show-flow and, with nothing to fill in, runs it at once", async () => {
-  const s = screenOf({ "show-flow": ok("show-flow", { next: [{ op: "build-board", argv: [], why: "Build the board" }] }) });
+  const s = screenOf({ "show-flow": ok("show-flow", { next: [{ op: "build-board", argv: [], why: "Build the board", pressable: true, values: {} }] }) });
   s.screen.open(HOME_TOOL);
   await Promise.resolve();
   await Promise.resolve();
@@ -234,4 +234,19 @@ test("P1691: the flash-image yes card holds the server's fills, in order, and a 
   expect(yesCardOf(flash, {}).fills).toEqual([{ dest: "files", path: "firmware" }, { dest: "output", path: "sim/flash-with-firmware.bin" }]);
   expect(yesCardOf(tools.find((tool) => tool.name === "build-board")!, {}).fills).toEqual([]);
   expect(yesCardOf({ name: "x", _meta: { "spark/fills": ["not", "an object"] } }, {}).fills).toEqual([]);
+});
+
+test("a step's values open the screen: they go with the press under what the form sends, and a yes card names them (P1738)", async () => {
+  const s = screenOf({ deploy: ok("deploy") });
+  s.screen.open("deploy", true, { no_simulation: true, dry_run: true });
+  expect(s.last().stage).toBe("yes"); // deploy's widest dry run runs the compile check: the tool list asks first
+  expect(s.last().card?.values).toContain("no_simulation");
+  await s.screen.yes();
+  await s.screen.submit({ port: "/dev/cu.x" }); // a form press after it: the given values stay, the form's lay over them
+  expect(s.screen.state?.stage).toBe("yes");
+  await s.screen.yes();
+  expect(s.runner.calls).toEqual([{ op: "deploy", values: { no_simulation: true, dry_run: true } }, { op: "deploy", values: { no_simulation: true, dry_run: true, port: "/dev/cu.x" } }]);
+  s.screen.open("deploy", true); // a screen opened with no values forgets the last step's
+  await s.screen.yes();
+  expect(s.runner.calls[2].values).toEqual({ dry_run: true });
 });
