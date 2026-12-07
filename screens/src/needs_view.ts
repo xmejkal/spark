@@ -154,6 +154,31 @@ export class NeedsView {
     await this.picture(key);
   }
 
+  // "Pick this": the chosen candidate for the selected need goes to pick's preview on pickFlow. Nothing happens while a call runs.
+  async pickThis(): Promise<void> {
+    if (this.busy || this.selected === null || this.chosen === null) return;
+    this.pickFlow ??= this.screenFor(() => this.redraw());
+    this.pickFlow.open("pick");
+    await this.pickFlow.submit({ project_and_picks: `${this.selected}=${this.chosen}` });
+  }
+
+  // "Keep this pick": pick runs with the preview's values. A written pick opens `needs` once more (the selection stays, the tally is asked
+  // again); a refused one stays on the screen with Python's findings.
+  async keep(screen: ToolScreen): Promise<void> {
+    const flow = this.pickFlow;
+    if (flow === null) return;
+    await flow.keep();
+    if (flow.state?.outcome === "written" && flow.state.answer?.status === "ok") {
+      this.pickFlow = null;
+      screen.open("needs");
+    }
+  }
+
+  // "Not now": the preview goes, and a late answer of it is dropped (the screen's epoch rises).
+  notNow(): void {
+    this.pickFlow?.open("pick");
+  }
+
   // The picture of one part, asked for once (a second call, a chosen card again, asks nothing).
   async picture(key: string): Promise<void> {
     if (this.pictures.has(key) || this.runner === null) return;

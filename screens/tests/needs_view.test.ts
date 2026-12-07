@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { viewOf } from "../src/envelope_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { NeedsView } from "../src/needs_view";
+import { freePill, keyOf, NeedsView } from "../src/needs_view";
 import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
 
 // The real answers of `--needs`, `--match` (five pages), `--tally` and `--make-picture` on the p934-epaper walk, paths masked.
@@ -152,8 +152,6 @@ test("a load that is no longer current makes no further call", async () => {
 });
 
 // P1689 step 4c: choose, pictures, the free pill.
-import { freePill, keyOf } from "../src/needs_view";
-
 test("a card chosen twice asks for its picture once", async () => {
   const p = page();
   p.screen.open("needs");
@@ -191,4 +189,80 @@ test("the free pill is left out for \"many\" and \"unknown\" and shown for two n
   expect(freePill({ id: "m", entry: null, owned: "unknown", free: "unknown" })).toBeNull();
   expect(freePill({ id: "j", entry: null, owned: 2, free: 1 })).toEqual({ free: 1, owned: 2 });
   expect(freePill({ id: "z", entry: null, owned: 1, free: 0 })).toEqual({ free: 0, owned: 1 });
+});
+
+// P1689 step 4d: the pick, through pickFlow. Every call sends the one value of the plan.
+const PICKS = { project_and_picks: ["stick=joystick-module-mh"] };
+const preview = { op: "pick", status: "ok", data: { picks: { stick: "joystick-module-mh" }, reserved: [{ id: "joystick-module-mh", used_in: ["p581-sound-joystick"] }] }, notes: [{ subject: "stick", sentence: "a note" }] };
+async function ready(script: (op: string, values: Record<string, unknown>, n: number) => RunResult) {
+  const p = page(script);
+  p.screen.open("needs");
+  await settle();
+  p.view.select("stick");
+  await p.view.choose("joystick-module-mh");
+  return p;
+}
+
+test("pickThis runs pick-preview with the one value", async () => {
+  const p = await ready((op, v, n) => (op === "pick-preview" ? done(preview) : realScript(op, v, n)));
+  await p.view.pickThis();
+  expect(p.runner.of("pick-preview").map((c) => c.values)).toEqual([PICKS]);
+  expect(p.view.pickFlow?.state?.stage).toBe("preview");
+});
+
+test("Keep runs pick with the same values and then opens needs again; the selection stays and the tally is the second tally call's", async () => {
+  const tallies = [real.tally, { ...real.tally, data: { ...real.tally.data, line: "3 picks: after", needs_picked: 3 } }];
+  const p = await ready((op, v, n) => (op === "pick-preview" || op === "pick" ? done(preview) : op === "tally" ? done(tallies[n - 1]) : realScript(op, v, n)));
+  expect(p.view.tally?.line).toBe(real.tally.data.line);
+  await p.view.pickThis();
+  await p.view.keep(p.screen);
+  await settle();
+  expect(p.runner.of("pick").map((c) => c.values)).toEqual([PICKS]);
+  expect(p.runner.of("needs").length).toBe(2);
+  expect(p.view.selected).toBe("stick");
+  expect(p.view.chosen).toBe("joystick-module-mh");
+  expect(p.view.tally?.line).toBe("3 picks: after");
+  expect(p.view.pickFlow).toBeNull();
+});
+
+test("a second pickThis while the preview runs makes no call", async () => {
+  let release: (r: RunResult) => void = () => {};
+  const p = await ready((op, v, n) => (op === "pick-preview" ? (new Promise<RunResult>((r) => (release = r)) as unknown as RunResult) : realScript(op, v, n)));
+  const first = p.view.pickThis();
+  await settle();
+  expect(p.view.busy).toBe(true);
+  await p.view.pickThis();
+  expect(p.runner.of("pick-preview").length).toBe(1);
+  release(done(preview));
+  await first;
+  expect(p.view.busy).toBe(false);
+});
+
+test("a refused preview shows no Keep", async () => {
+  const p = await ready((op, v, n) => (op === "pick-preview" ? done({ op: "pick", status: "problems", problems: [{ subject: "stick", sentence: "stick is not a need" }] }) : realScript(op, v, n)));
+  await p.view.pickThis();
+  expect(p.view.pickFlow?.state?.stage).toBe("answer");
+  expect(p.view.pickFlow?.state?.answer?.findings).toBe("stick is not a need");
+});
+
+test("a refused Keep keeps the selection and holds Python's findings, and opens nothing", async () => {
+  const p = await ready((op, v, n) => (op === "pick-preview" ? done(preview) : op === "pick" ? done({ op: "pick", status: "problems", problems: [{ sentence: "joystick-module-mh is held by another project" }] }) : realScript(op, v, n)));
+  await p.view.pickThis();
+  await p.view.keep(p.screen);
+  await settle();
+  expect(p.runner.of("needs").length).toBe(1);
+  expect(p.view.selected).toBe("stick");
+  expect(p.view.pickFlow?.state?.answer?.findings).toBe("joystick-module-mh is held by another project");
+});
+
+test("Not now drops a late preview answer", async () => {
+  let release: (r: RunResult) => void = () => {};
+  const p = await ready((op, v, n) => (op === "pick-preview" ? (new Promise<RunResult>((r) => (release = r)) as unknown as RunResult) : realScript(op, v, n)));
+  const picking = p.view.pickThis();
+  await settle();
+  p.view.notNow();
+  release(done(preview));
+  await picking;
+  expect(p.view.pickFlow?.state?.stage).toBe("form");
+  expect(p.view.pickFlow?.state?.answer).toBeNull();
 });
