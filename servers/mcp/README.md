@@ -12,7 +12,7 @@ flowchart LR
     S -- content: the sentence, then the envelope without data.svg --> D
     S -- structuredContent: the whole envelope --> A[the App, viewer.html]
     D -- resources/read --> S
-    C[claude.ai] -- HTTPS --> T[a tunnel that --online starts (localhost.run), or your own] -- 127.0.0.1:3917/secret path/mcp --> H[uvicorn and the SDK's streamable_http_app]
+    C[claude.ai] -- HTTPS --> T[a tunnel that --online starts (Tailscale Funnel or localhost.run), or your own] -- 127.0.0.1:3917/secret path/mcp --> H[uvicorn and the SDK's streamable_http_app]
     H --> S
     B[Chrome] -- GET /, the bundle --> W[--web: 127.0.0.1:3917, stateless, JSON]
     B -- POST /mcp tools/call, Bearer --> W
@@ -62,7 +62,11 @@ server another store than the default. The venv stays in the default store whate
 | the token of `--web` | a new one on each start (`secrets.token_urlsafe(32)`), in the address's fragment; never the Keychain's or `SPARK_MCP_TOKEN` | code |
 | the port of `--http` and `--online` | 3917 | the command (`--port`) |
 | the tunnel's host | none | the command (`--allow-host HOST`, repeatable, exact) |
-| the tunnel of `--online` | `localhost.run` | the command (`--tunnel`) |
+| the tunnel of `--online` | `localhost.run` | your environment (`SPARK_MCP_TUNNEL`, such as `funnel`), and the command for one run (`--tunnel`) |
+| the host of Funnel | read from Tailscale (`<machine>.<tailnet>.ts.net`); Funnel serves 127.0.0.1 or localhost only | Tailscale |
+| the secret path of `--online` | made at the first successful start and kept in the Keychain (item `spark-mcp`, account `path`) | `--make-path` makes a new one |
+| the secret path of `--http` | new on each start | code |
+| the kept path across tunnels | one path for every `--online` tunnel; localhost.run ends TLS on its servers, so after a run over it, make a new path with `--make-path` before you rely on that path with Funnel | `--make-path` |
 | how long `--online` stays on | 60 minutes | the command (`--minutes`) |
 | where `--online` keeps its URL and what `--online-stop` needs | `<store>/mcp-online.json`, 0600, removed at the end | code (`OnlineState`) |
 | the address of `--http` | loopback only (127.0.0.1, localhost, ::1); any other host is refused: a tunnel is the way in | code (`HttpTransportSettings`) |
@@ -70,10 +74,10 @@ server another store than the default. The venv stays in the default store whate
 
 ## Serve claude.ai through a tunnel (P1451)
 
-`python -m spark_mcp --http --allow-host <the tunnel's host>` serves the same tools over Streamable HTTP on 127.0.0.1:3917, at a **secret path** (`/<secret path>/mcp`) that is new on each start and has 192 bits. `python -m spark_mcp --help` is the one help of its flags. With `--online` (P1752) spark starts the tunnel too, and this is the short way:
+`python -m spark_mcp --http --allow-host <the tunnel's host>` serves the same tools over Streamable HTTP on 127.0.0.1:3917, at a **secret path** (`/<secret path>/mcp`) that is new on each start of `--http` (`--online` keeps its own) and has 192 bits. `python -m spark_mcp --help` is the one help of its flags. With `--online` (P1752) spark starts the tunnel too, and this is the short way:
 
 1. Once, `--make-token` in your own terminal (step 0 below).
-2. `sh servers/mcp/serve.sh --online` (or `/spark:online` in Claude Code; `--minutes N` sets the time, 60 by default). It starts `ssh -R` to localhost.run (free, no account, a new host on each start), reads the host, serves `--http` in the same process with that host allowed, and puts the connector URL **on your clipboard and in `<store>/mcp-online.json` (0600)**. It shows the URL on stderr only when stderr is a terminal, so no agent's transcript holds it. Paste it into claude.ai as in step 3.
+2. `sh servers/mcp/serve.sh --online` (or `/spark:online` in Claude Code; `--minutes N` sets the time, 60 by default). It starts `ssh -R` to localhost.run (free, no account, a new host on each start), or with `--tunnel funnel` (or `SPARK_MCP_TUNNEL=funnel`) runs `tailscale funnel --bg --https=443` to a fixed host `<machine>.<tailnet>.ts.net`, reads the host, serves `--http` in the same process with that host allowed, and puts the connector URL **on your clipboard and in `<store>/mcp-online.json` (0600)**. It shows the URL on stderr only when stderr is a terminal, so no agent's transcript holds it. Paste it into claude.ai as in step 3.
 3. It stops by itself at the time limit, on Ctrl-C, when the tunnel ends, or with `sh servers/mcp/serve.sh --online-stop` from another terminal: the tunnel closes first, then the local server. A tool call that runs holds the end of the local server until it finishes, so `--online-stop` can say "still stopping": the tunnel is closed already.
 
 The way with two terminals below is the fallback, for your own tunnel. There the tunnel is outside spark: run it yourself, in your own terminal, because the start line prints the secret path once to stderr, and an agent's transcript would keep it.
@@ -84,11 +88,11 @@ The way with two terminals below is the fallback, for your own tunnel. There the
 3. claude.ai: Settings, Connectors, Add custom connector, paste the URL, open Advanced and give the token in the form your dialog has: in **Request headers**, header `Authorization` with the value `Bearer <the token>`; or, where the form says **Send as: Authorization: Bearer**, the token alone. Then ask for `show-layout` of a built project.
 4. At the end stop both with Ctrl-C. The old secret path is dead; the token stays until you make a new one (`--make-token` again replaces it) or remove it (`--revoke-token`; if `SPARK_MCP_TOKEN` is set, that variable still serves and you unset it). A running `--http` server reads the token again every 5 seconds: after a revoke it refuses every request within about 5 seconds, and after a new token it accepts only the new one (P1607). A variable set in the server's own environment changes only with a restart. A stream or tool call already open before a revoke runs until it closes.
 
-Claude cannot edit a connector's auth after you add it. After a new token, or a wrong paste, remove the connector and add it again (the secret path changes on each start anyway, so the URL needs a paste each time).
+Claude cannot edit a connector's auth after you add it. After a new token, or a wrong paste, remove the connector and add it again (the secret path of `--http` changes on each start, so its URL needs a paste each time; `--online` keeps its own, so with `--tunnel funnel` the URL stays).
 
 A Cloudflare quick tunnel does not work: claude.ai stops after `initialize` (spike P1449).
 
-**Two guards stand against a tunnel: the secret path and the bearer token.** Every request needs `Authorization: Bearer <token>` (a wrong or missing one gets a bare 401 with an empty body, asked before the path (404) and the Host check (421); the compare is `hmac.compare_digest`), and the path holds a secret that is new on each start. The token is made by `--make-token` (`secrets.token_urlsafe(32)`, 256 bits), kept in the Keychain through the stdin of `security -i`, so it never shows in `ps`, and shown only to a terminal. It guards against a leaked URL, not against the tunnel's operator: localhost.run ends TLS, so it sees the headers as well as the URL. The SDK's Host check is a DNS-rebinding guard, not a tunnel guard: a tunnel that rewrites Host to `127.0.0.1:<port>` (with the port; a Host with no port gets 421) passes the loopback rule even without `--allow-host`. `edit-layout` writes (`edit-layout-preview` reads only), so run the tunnel only while you try it. The access log of uvicorn is off, because it prints the path. A bind to any other address is refused. The guard is an `Authenticator` (`spark_mcp/authenticator.py`): `BearerToken` is the first member, and OAuth, which claude.ai's custom connectors do not yet manage, will be the next behind the same seam in `serve_http`. Over stdio and `--http` a call runs at a time: a long one blocks the others. Under `--web` each call runs in a worker thread (P1690), so a build of a minute holds no other request.
+**Two guards stand against a tunnel: the secret path and the bearer token.** Every request needs `Authorization: Bearer <token>` (a wrong or missing one gets a bare 401 with an empty body, asked before the path (404) and the Host check (421); the compare is `hmac.compare_digest`), and the path holds a secret (new on each start of `--http`; `--online` keeps it in the Keychain, account `path`, so the connector is added once). Funnel ends TLS on this Mac, so Tailscale's relays do not see the headers; its `.ts.net` host is public and fixed, so the time limit matters more. The token is made by `--make-token` (`secrets.token_urlsafe(32)`, 256 bits), kept in the Keychain through the stdin of `security -i`, so it never shows in `ps`, and shown only to a terminal. It guards against a leaked URL, not against the tunnel's operator: localhost.run ends TLS, so it sees the headers as well as the URL. The SDK's Host check is a DNS-rebinding guard, not a tunnel guard: a tunnel that rewrites Host to `127.0.0.1:<port>` (with the port; a Host with no port gets 421) passes the loopback rule even without `--allow-host`. `edit-layout` writes (`edit-layout-preview` reads only), so run the tunnel only while you try it. The access log of uvicorn is off, because it prints the path. A bind to any other address is refused. The guard is an `Authenticator` (`spark_mcp/authenticator.py`): `BearerToken` is the first member, and OAuth, which claude.ai's custom connectors do not yet manage, will be the next behind the same seam in `serve_http`. Over stdio and `--http` a call runs at a time: a long one blocks the others. Under `--web` each call runs in a worker thread (P1690), so a build of a minute holds no other request.
 
 Whether claude.ai sends the `Authorization` header on every request, `initialize` included, is unchecked until the PO's try. The Keychain read through `security -i` is unchecked on a real Keychain; `--make-token` reads it back and shows no token when it does not match.
 
@@ -240,11 +244,15 @@ person, own terminal: deploy.py ... --token T  -> types yes -> erase + write
 | a project that is not built | an error result with the finding's sentence and fix (`not_built`); the App shows them | build the project (`check_spine.py --keep .`) |
 | HTTP: 421 `Invalid Host header` | claude.ai or the tunnel is refused by the Host check | start the server with `--allow-host <the tunnel's current host>` (the free domain rotates) |
 | HTTP: 401, empty body | the connector has no token or an old one (after `--make-token` again) | remove the connector and add it again with the new token (its auth cannot be edited) |
-| HTTP: 404 | the connector's URL holds an old secret path (the server restarted) | copy the new connector URL into the connector |
+| HTTP: 404 | the connector's URL holds an old secret path (an `--http` server restarted, or `--make-path` ran) | copy the new connector URL into the connector |
 | `--host` that is not loopback | exit 2 with "binds only to 127.0.0.1, localhost or ::1" | none: use a tunnel |
 | `--http` with no token | exit 2 with "no token: run `python -m spark_mcp --make-token` in your own terminal first" | `--make-token` in your own terminal |
 | `--online`: "localhost.run gave no host" | exit 1 after 30 seconds, the tunnel stopped | ssh out to port 22 must be allowed (a sandbox can block it); try again |
 | `--online` on a port that is in use | uvicorn fails after the tunnel started, exit 1; the tunnel is stopped | free the port or give `--port` |
+| `--online --tunnel funnel`: no `tailscale` command, Tailscale stopped or signed out, Funnel or HTTPS off for the tailnet, a host other than 127.0.0.1 or localhost | exit 1 with a sentence that names the step; nothing is changed | install Tailscale with its command line and sign in; connect; turn on HTTPS and Funnel in the admin console; start without `--host ::1` |
+| `--online --tunnel funnel`: port 443 already serves something | exit 1; spark leaves it on. If it is exactly a proxy to this port, the sentence says it is probably a leftover of a spark run | `tailscale funnel status`, then `tailscale funnel --https=443 off` if you no longer need it |
+| `--online-stop` or a stale start: "was not checked" | the run was gone and its tunnel's record could not be checked (a crash, or a Funnel that holds more than spark's proxy) | `tailscale funnel status` (funnel) or `ps -p <pid>` (localhost.run) |
+| `--online`: "the Keychain keeps no secret path" | the Keychain did not keep the path (a sandbox can block it): this connector URL is new on each start | run in your own terminal |
 | `--online` while one is on | exit 2, "already online until ..." | `--online-stop` |
 | the tunnel ended early | the run ends by itself with exit 0 and says "the tunnel ended" | start again (a new host) |
 | `--online-stop`: "still stopping" | the tunnel is closed; a tool call holds the local server | it ends after the call |

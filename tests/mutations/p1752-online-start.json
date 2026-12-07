@@ -26,8 +26,8 @@
  {
   "file": "servers/mcp/spark_mcp/online.py",
   "name": "P1752: the stopper leaves the tunnel of a stale state on (test_mcp_online.StopperTest)",
-  "find": "self.tunnels[data[\"tunnel\"]](data.get(\"record\")).stop()",
-  "replace": "pass"
+  "find": "closed = known and self.tunnels[data[\"tunnel\"]](data.get(\"record\")).stop()",
+  "replace": "closed = False"
  },
  {
   "file": "servers/mcp/spark_mcp/online.py",
@@ -50,14 +50,14 @@
  {
   "file": "servers/mcp/spark_mcp/online.py",
   "name": "P1752: the clean-up leaves the tunnel on (test_mcp_online.ServiceTest)",
-  "find": "            self.tunnel.stop()\n            self.state.remove()",
-  "replace": "            pass\n            self.state.remove()"
+  "find": "            closed = self.tunnel.stop()\n",
+  "replace": "            closed = None\n"
  },
  {
   "file": "servers/mcp/spark_mcp/online.py",
   "name": "P1752: a stop by SIGTERM exits 143 (test_mcp_online.ServiceTest)",
-  "find": "            self.reason = self.reason or \"stopped\"\n            return 0",
-  "replace": "            self.reason = self.reason or \"stopped\"\n            return 143"
+  "find": "            self.reason = self.reason or (\"stopped\" if opened else \"stopped during the tunnel's start\")\n            return 0",
+  "replace": "            self.reason = self.reason or (\"stopped\" if opened else \"stopped during the tunnel's start\")\n            return 143"
  },
  {
   "file": "servers/mcp/spark_mcp/__main__.py",

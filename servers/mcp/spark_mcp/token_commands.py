@@ -68,3 +68,27 @@ class TokenMaker:
         if self.environ.get(ENV_NAME):
             print("%s is still set and still serves: unset it to revoke that token too." % ENV_NAME, file=out)
         return 0
+
+
+def kept_secret_path(keychain):
+    """The secret path that `--online` keeps (P1755): the held one, else a new one that is written and read back. None for a Keychain
+    that keeps nothing, so the caller says so and serves a path that is new on this start."""
+    held = keychain.read()
+    if held is None:
+        keychain.write(secrets.token_urlsafe(24))
+        held = keychain.read()
+    return held
+
+
+def make_path(keychain, out):
+    """`--make-path`: a new secret path, kept. The path is never shown, so it needs no terminal. Returns the exit code."""
+    old = keychain.read()
+    keychain.write(secrets.token_urlsafe(24))
+    kept = keychain.read()
+    if kept is None or kept == old:
+        print("could not keep a new secret path in the macOS Keychain. Nothing was changed", file=out)
+        return 1
+    print("A new secret path is kept in the macOS Keychain (item spark-mcp, account path). The next --online has a new connector URL: in "
+          "claude.ai remove the spark connector and add it again, with that URL and the same token. A run that is on keeps its URL until it ends.",
+          file=out)
+    return 0

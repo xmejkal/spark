@@ -1,0 +1,104 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: the 443 busy check ignores TCP (test_mcp_online.FunnelTest)",
+  "find": "\"443\" in (c.get(\"TCP\") or {})",
+  "replace": "False"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: the 443 busy check ignores a foreground funnel (test_mcp_online.FunnelTest)",
+  "find": "[config, *(config.get(\"Foreground\") or {}).values()]",
+  "replace": "[config]"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: ours compares only the \"/\" handler (test_mcp_online.FunnelTest)",
+  "find": "(web or {}).get(\"Handlers\") == {\"/\": {\"Proxy\": local}}",
+  "replace": "(web or {}).get(\"Handlers\", {}).get(\"/\") == {\"Proxy\": local}"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: the funnel capability is not checked (test_mcp_online.FunnelTest)",
+  "find": "{\"funnel\", \"https\"} <= set(",
+  "replace": "{\"https\"} <= set("
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: a Tailscale that is not Running goes on (test_mcp_online.FunnelTest)",
+  "find": "if status.get(\"BackendState\") != \"Running\":",
+  "replace": "if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: the host keeps its trailing dot (test_mcp_online.FunnelTest)",
+  "find": "str(me.get(\"DNSName\", \"\")).rstrip(\".\")",
+  "replace": "str(me.get(\"DNSName\", \"\"))"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: the loopback host check is removed (test_mcp_online.FunnelTest)",
+  "find": "if host not in (\"127.0.0.1\", \"localhost\"):",
+  "replace": "if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: the SIGTERM handler is not set before the start (test_mcp_online.ServiceTest)",
+  "find": "self.signals.signal(signal.SIGTERM, self._on_term)",
+  "replace": "self.signals.signal(signal.SIGTERM, signal.SIG_DFL)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: the state is not written before the start (test_mcp_online.ServiceTest)",
+  "find": "self.state.write({\"command\": command_of(os.getpid(), self.runner), \"pid\": os.getpid(), \"tunnel\": self.tunnel.name,\n                              \"record\": {\"local\": local}})",
+  "replace": "pass"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: a leftover reads as a port that spark did not start (test_mcp_online.FunnelTest)",
+  "find": "if ours(config, local) else PORT_443_BUSY",
+  "replace": "if False else PORT_443_BUSY"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: the stopper says closed for an unchecked tunnel (test_mcp_online.StopperTest)",
+  "find": "closed = known and self.tunnels[data[\"tunnel\"]](data.get(\"record\")).stop()",
+  "replace": "closed = known and (self.tunnels[data[\"tunnel\"]](data.get(\"record\")).stop() or True)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: LocalhostRun.stop says checked for a record with no command (test_mcp_online.TunnelTest)",
+  "find": "return not self.record or bool(record.get(\"command\"))",
+  "replace": "return True"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/token_commands.py",
+  "name": "P1755: kept_secret_path writes a new path on each read (test_mcp_online.ServiceTest)",
+  "find": "if held is None:",
+  "replace": "if True:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: a refused start prints an end line (test_mcp_online.ServiceTest)",
+  "find": "if opened or self.reason:",
+  "replace": "if True:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: chosen_tunnel ignores the setting (test_mcp_online.OnlineSettingTest)",
+  "find": "or environ.get(TUNNEL_SETTING, \"\").strip() or",
+  "replace": "or"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/token_commands.py",
+  "name": "P1755: make_path says kept for a path that is not kept (test_mcp_online.MakePathTest)",
+  "find": "if kept is None or kept == old:",
+  "replace": "if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: a stop that was not checked still removes the state (test_mcp_online.ServiceTest)",
+  "find": "            if closed is not False:\n                self.state.remove()",
+  "replace": "            if True:\n                self.state.remove()"
+ }
+]

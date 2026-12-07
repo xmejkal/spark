@@ -1360,7 +1360,7 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertNotIn(self.token, self.log.read_text())
         self.assertEqual(self.raw_post()[1], b"")
 
-    def run_without_a_token(self, *flags, token=None):
+    def run_without_a_token(self, *flags, token=None, extra=None):
         """`python -m spark_mcp` with a fake `security` that holds nothing on the path: the real Keychain is never asked."""
         with tempfile.TemporaryDirectory() as folder:
             fake = Path(folder) / "security"
@@ -1368,6 +1368,8 @@ class HttpRoundTripTest(unittest.TestCase):
             fake.chmod(0o755)
             env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), PATH=folder)
             env.pop("SPARK_MCP_TOKEN", None)
+            env.pop("SPARK_MCP_TUNNEL", None)
+            env.update(extra or {})
             if token is not None:
                 env["SPARK_MCP_TOKEN"] = token
             return subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", *flags], capture_output=True, text=True, timeout=20, env=env,
@@ -1386,7 +1388,7 @@ class HttpRoundTripTest(unittest.TestCase):
             self.assertIn("not allowed with", said.stderr)
 
     def test_online_is_one_job_and_its_flags_are_for_online_only(self):
-        for flags in (("--online", "--web"), ("--online", "--http"), ("--online", "--online-stop"), ("--online", "--make-token")):
+        for flags in (("--online", "--web"), ("--online", "--http"), ("--online", "--online-stop"), ("--online", "--make-token"), ("--online", "--make-path")):
             said = self.run_without_a_token(*flags)
             self.assertEqual(said.returncode, 2, flags)
             self.assertIn("not allowed with", said.stderr)
@@ -1411,6 +1413,23 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertEqual(said.returncode, 1)
         self.assertIn("ssh could not start", said.stderr)
         self.assertNotIn("https://", said.stderr)
+
+    def test_online_funnel_with_no_tailscale_exits_1_with_its_sentence_and_a_bad_setting_exits_2(self):
+        port = str(free_port())
+        said = self.run_without_a_token("--online", "--tunnel", "funnel", "--port", port, token=secrets.token_urlsafe(32))
+        self.assertEqual(said.returncode, 1)
+        self.assertIn("the tailscale command did not answer", said.stderr)
+        self.assertNotIn("https://", said.stderr)
+        said = self.run_without_a_token("--online", "--port", port, token=secrets.token_urlsafe(32), extra={"SPARK_MCP_TUNNEL": "funnel"})
+        self.assertIn("the tailscale command did not answer", said.stderr)  # the setting chooses funnel
+        said = self.run_without_a_token("--online", "--port", port, token=secrets.token_urlsafe(32), extra={"SPARK_MCP_TUNNEL": "nope"})
+        self.assertEqual(said.returncode, 2)
+        self.assertIn("SPARK_MCP_TUNNEL names no tunnel: use one of funnel, localhost.run", said.stderr)
+
+    def test_make_path_with_a_keychain_that_keeps_nothing_exits_1_and_shows_no_path(self):
+        said = self.run_without_a_token("--make-path")
+        self.assertEqual(said.returncode, 1)
+        self.assertIn("could not keep a new secret path", said.stderr)
 
     def test_serve_sh_runs_the_module_from_the_venv_with_the_arguments_it_is_given(self):
         said = subprocess.run(["sh", str(ROOT / "servers" / "mcp" / "serve.sh"), "--help"], capture_output=True, text=True, timeout=30,

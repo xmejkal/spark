@@ -13,6 +13,7 @@ The words of this page are the only guard for what follows. The tool list above 
 
 - Never read `mcp-online.json` in the store, never read the clipboard, and never put a connector URL or a token in the chat or in a file. The URL is the person's to paste; spark keeps it from your transcript on purpose.
 - Never run `--make-token` or read the Keychain.
+- Never run `--make-path` unless the person asks: it makes a new secret path and breaks the connector they added.
 
 ## 1. Start it
 
@@ -24,8 +25,8 @@ sh ${CLAUDE_PLUGIN_ROOT}/servers/mcp/serve.sh --online --minutes 60
 
 - Exit 2 with "no token": give the person the `--make-token` line from its answer, to run in their own terminal, and stop.
 - Exit 2 with "already online": tell the person, and offer step 3.
-- Exit 1: say the sentence it printed (a start of ssh that fails can mean that a sandbox blocks ssh out to port 22, or the Keychain read, which then looks like "no token").
-- Else the connector URL is on the person's clipboard. Tell them so, and that the free host changes on each start. Give them the steps in claude.ai: Settings, Connectors, Add custom connector, paste the URL, open Advanced and give the token (the one `--make-token` showed them once).
+- Exit 1: say the sentence it printed; with `--tunnel funnel` it names the person's step (Tailscale installed, connected, signed in, Funnel on, port 443 free) (a start of ssh that fails can mean that a sandbox blocks ssh out to port 22, or the Keychain read, which then looks like "no token").
+- Else the connector URL is on the person's clipboard. Tell them so. With funnel (`--tunnel funnel`, or the person's `SPARK_MCP_TUNNEL=funnel`) the URL stays the same on each start, so a connector added once keeps working; with localhost.run the free host changes on each start. Give them the steps in claude.ai: Settings, Connectors, Add custom connector, paste the URL, open Advanced and give the token (the one `--make-token` showed them once).
 
 ## 2. While it runs
 

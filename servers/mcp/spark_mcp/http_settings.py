@@ -1,6 +1,6 @@
 """The rules of the MCP server's second transport, Streamable HTTP (P1451), with no SDK: `McpRunPolicy` holds the rules of a
 call, this holds the rules of the address. It serves loopback only: a tunnel is how claude.ai reaches it. Two guards
-stand against a tunnel: the secret path, new on each start, and the bearer token (`authenticator`, P1581). The SDK's Host check
+stand against a tunnel: the secret path (new on each start unless the caller gives one: `--online` keeps its own), and the bearer token (`authenticator`, P1581). The SDK's Host check
 is a DNS-rebinding guard, not a tunnel guard."""
 
 import secrets
@@ -20,6 +20,11 @@ LOOPBACK_ORIGINS = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"
 NO_WEB_PROJECT = "--web needs --project: the folder of a built project, the one that holds requirements.json"
 #: A `--web` start on a folder that is not on the store's list of projects (decision 15): the line that lists it.
 NOT_LISTED = "--web: the --project folder is not on the store's list of projects; list it with: %s"
+
+
+def netloc(host, port):
+    """`host:port`, with an IPv6 host in brackets."""
+    return "%s:%d" % ("[%s]" % host if ":" in host else host, port)
 
 
 class HttpTransportSettings:
@@ -49,8 +54,7 @@ class HttpTransportSettings:
         return list(LOOPBACK_ORIGINS)
 
     def _netloc(self):
-        """`host:port`, with an IPv6 host in brackets."""
-        return "%s:%d" % ("[%s]" % self.host if ":" in self.host else self.host, self.port)
+        return netloc(self.host, self.port)
 
     def local_url(self):
         return "http://%s%s" % (self._netloc(), self.path)
