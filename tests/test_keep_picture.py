@@ -186,5 +186,52 @@ class PictureFrameTest(unittest.TestCase):
         self.assertEqual((said["status"], code), ("problems", 1))
 
 
+class KeepABoardsPictureTest(unittest.TestCase):
+    """P1719: `--keep-picture` finds a board as `--features-set` does, writes a project's board, and refuses spark's library."""
+
+    def setUp(self):
+        self.home, self.project = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.addCleanup(shutil.rmtree, self.project, True)
+        environment = mock.patch.dict(os.environ, {"SPARK_HOME": str(self.home)})
+        environment.start()
+        self.addCleanup(environment.stop)
+        (self.project / "boards").mkdir()
+        self.board = self.project / "boards" / "xiao-esp32-c6.json"
+        record = json.loads((ROOT / "boards" / "xiao-esp32-c6.json").read_text())
+        record["pictures"] = {}
+        record["documents"].pop("top-view")
+        self.board.write_text(json.dumps(record, indent=2))
+        self.drawing = next((ROOT / "data" / "sources").glob("*/xiao-esp32-c6-top.svg"))
+
+    def keep(self, project, *more):
+        return run(["--keep-picture", str(self.drawing), "--part", "xiao-esp32-c6", "--made-by", "drawing", "--likeness", "near",
+                    "--credit", "spark's own drawing", "--project", str(project)] + list(more))
+
+    def test_a_project_s_board_is_kept_a_picture_dry_then_written(self):
+        before = self.board.read_bytes()
+        said, code = self.keep(self.project, "--dry-run")
+        self.assertEqual((said["status"], code, said["data"]["written"]), ("ok", 0, False))
+        self.assertEqual(self.board.read_bytes(), before)
+        said, code = self.keep(self.project)
+        self.assertEqual((said["status"], code, said["data"]["written"]), ("ok", 0, True))
+        record = json.loads(self.board.read_text())
+        self.assertEqual(record["pictures"]["breadboard-top"]["document"], said["data"]["key"])
+        self.assertEqual(record["documents"][said["data"]["key"]]["file"], "xiao-esp32-c6-top.svg")
+
+    def test_spark_s_library_board_is_refused_with_its_fix(self):
+        empty = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, empty, True)
+        library = (ROOT / "boards" / "xiao-esp32-c6.json").read_bytes()
+        said, code = self.keep(empty)
+        self.assertEqual((said["status"], code, said["problems"][0]["code"]), ("problems", 1, "library_record"))
+        self.assertEqual((ROOT / "boards" / "xiao-esp32-c6.json").read_bytes(), library)
+
+    def test_an_unknown_id_is_still_no_such_part(self):
+        said, code = run(["--keep-picture", str(self.drawing), "--part", "nobody", "--made-by", "drawing", "--likeness", "near",
+                          "--credit", "c", "--project", str(self.project)])
+        self.assertEqual((said["status"], code, said["problems"][0]["code"]), ("problems", 1, "no_such_part"))
+
+
 if __name__ == "__main__":
     unittest.main()

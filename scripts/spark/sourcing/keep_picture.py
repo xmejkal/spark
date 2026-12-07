@@ -21,15 +21,15 @@ from spark.sourcing.part_operation import PartOperation
 # --- MVP ---
 class KeepPicture(PartOperation):
     """Operation: `keep-picture` as parts.py answers it: the picture's block and its documents key; a missing file or a
-    store that refuses it is a could-not-run item; a part with no record of its own, spark's library, a record with no
+    store that refuses it is a could-not-run item; a part or board with no record of its own, spark's library, a record with no
     frame, and each rule the picture breaks are problems, and nothing is kept."""
 
     name = "keep-picture"
     data_keys = ("record", "key", "view", "picture", "document", "written")
     arguments = (Argument(("--keep-picture",), "file", str, "keep a picture of a part (an SVG in its frame, see --picture-frame) "
-                          "and name it in the part's record as its picture for a view", metavar="FILE", path_token=0),
-                 Argument(("--part",), "part_id", str, "with --keep-picture: the part record the picture is of (--project picks "
-                          "the project's record; never spark's library)", required=True, metavar="PART"),
+                          "and name it in the part's or board's record as its picture for a view", metavar="FILE", path_token=0),
+                 Argument(("--part",), "part_id", str, "with --keep-picture: the part or board record the picture is of (--project "
+                          "picks the project's record; never spark's library)", required=True, metavar="PART"),
                  Argument(("--made-by",), "made_by", str, "with --keep-picture: who or what made it, one word: photo, drawing, "
                           "an AI's name", required=True, metavar="WORD"),
                  Argument(("--likeness",), "likeness", str, "with --keep-picture: how near it is to the real part",
@@ -48,11 +48,16 @@ class KeepPicture(PartOperation):
         path = Path(file)
         if not path.is_file():
             return Answer(unchecked=[_cannot("--keep-picture: no file at %s" % path, code=records_codes.FILE_REFUSED)])
-        home, _ = record_home.record_path(part_id, project)
-        record = _parse(home) if home is not None else None
+        home = record_home.record_path(part_id, project)
+        record = _parse(home[0]) if home[0] is not None else None
+        if not isinstance(record, dict):  # P1719: a board's record is kept a picture for as a part's is
+            home = record_home.record_path(part_id, project, "board")
+            record = _parse(home[0]) if home[0] is not None else None
         if not isinstance(record, dict):
             return Answer(problems=[_problem(part_id, "no record of a part called %r — `parts.py --need` finds what exists" % part_id,
                                              code=sourcing_codes.NO_SUCH_PART)])
+        if record_home.in_library(home[0]):  # before the picture is read: spark's library is changed in spark's repository
+            return Answer(problems=[record_home.library_problem(part_id)])
         shape, why = _frame(record)
         if shape is None:
             return Answer(problems=[_problem(part_id, "%s has no frame to draw on: %s" % (part_id, why), code=drawing.NO_HEADER_FACT)])
@@ -61,20 +66,20 @@ class KeepPicture(PartOperation):
             return Answer(problems=[_problem(problem.element, problem.sentence, code=problem.code) for problem in refused])
         block = {"made_by": given["made_by"], "likeness": given["likeness"], "credit": given["credit"],
                  "verified": _size_verified(record)}
-        return self._keep(path, record, (part_id, project, given["view"], given["url"], dry_run), block)
+        return self._keep(path, record, (part_id, home, given["view"], given["url"], dry_run), block)
 
     @staticmethod
     def _keep(path, record, where, block):
         """The record written dry, then the file kept, then the record written: all or nothing."""
-        part_id, project, view, url, dry_run = where
+        part_id, home, view, url, dry_run = where
         try:
             key, _, _, documents = document_listing(record, datasheets.keep_local(path, url, dry_run=True))
             values = {"documents": documents, "pictures": {view: dict(block, document=key)}}
-            answer = record_home.set_fields(part_id, project, values, True, _refusal)
+            answer = record_home.write_fields(part_id, home, values, True, _refusal)
             if answer.problems or dry_run:
                 return _said(answer, dict(values, key=key, view=view, record=part_id), documents[key], False)
             entry = datasheets.keep_local(path, url, dry_run=False)
-            answer = record_home.set_fields(part_id, project, values, False, _refusal)
+            answer = record_home.write_fields(part_id, home, values, False, _refusal)
         except store.StoreError as refused:
             return Answer(unchecked=[_cannot(str(refused), code=refused.code)])
         return _said(answer, dict(values, key=key, view=view, record=part_id), entry, True)

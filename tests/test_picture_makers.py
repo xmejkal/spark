@@ -187,7 +187,7 @@ class TheStoredMakerTest(unittest.TestCase):
         record = epaper()
         made = StoredPictureMaker().make(request(record))
         self.assertEqual(made.missing, ("pictures.breadboard-top: parts.py --keep-picture FILE --part epaper-2in9-bwr-mh-et-live "
-                                        "--project .",))
+                                        "--made-by WORD --likeness near --credit LINE --project .",))  # P1719: the command that runs
 
     def test_a_picture_of_another_size_than_the_frame_declines(self):
         record = kept_epaper(self.home, FIXTURE.read_bytes().replace(b'viewBox="0 0 85 44"', b'viewBox="0 0 90 44"'))
@@ -532,6 +532,19 @@ class TheLibraryXiaoPictureLiesOnWokwisHolesTest(unittest.TestCase):
                              left=100, top=50, rotate=0)
         self.assertIsNone(MadePartPictures.misplaced(made.pins, placed, part_shape.frame_turn(xiao)))
         self.assertIn("lies", MadePartPictures.misplaced(made.pins, placed))
+
+    def test_the_build_on_the_library_xiao_draws_the_kept_top_view_turned_180_and_no_box(self):
+        home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home, True)
+        project = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao-library"
+        with mock.patch.dict(os.environ, {"SPARK_HOME": home}):
+            read = sheet._read_build(project / "requirements.json")
+            layout = drawing.BreadboardPlanner(*sheet._drawing_inputs(read)).plan(read.steps)
+            pictures = MadePartPictures(PictureMakerChain([StoredPictureMaker()]))
+            text = svg_diagram.SvgBreadboardDiagram().text(breadboard_scene.BreadboardSceneMaker(pictures=pictures).make(layout))
+        self.assertTrue("XIAO ESP32-C6: spark's own drawing" in text)
+        self.assertRegex(text, r"translate\([\d. ]+\) rotate\(180\) scale\(3\.78 3\.78\) translate\(-8\.9 -10\.5\)")
+        self.assertTrue("not shown" not in text and "XIAO ESP32-C6: no top view" not in text)
 
 
 class PlaceAloneTest(unittest.TestCase):

@@ -956,7 +956,7 @@ class TheNoteTest(unittest.TestCase):
             "walk-c6": ["DFRobot FireBeetle 2 ESP32-C6: pads, row side and USB end not verified.",
                         "MH-ET LIVE 2.9 Inch E-paper Module: pads and header side not verified. MH-ET LIVE 2.9 Inch E-paper Module: no top view "
                         "(pictures.breadboard-top: parts.py --keep-picture FILE --part",
-                        "epaper-2in9-bwr-mh-et-live --project .)",  # the long line wraps at the sheet's width (L1)
+                        "epaper-2in9-bwr-mh-et-live --made-by WORD --likeness near --credit LINE --project .)",  # wraps at the sheet's width (L1); P1719: the command that runs
                         "wires 7, 10 and 11 bend more than 4 times to go around the parts and are drawn dashed"],
             "button-light": ["DFRobot FireBeetle 2 ESP32-S3: pads, USB end and the pads in a dashed ring not verified."]})
 

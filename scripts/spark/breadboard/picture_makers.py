@@ -111,7 +111,7 @@ class StoredPictureMaker(PartPictureMaker):
         block = pictures.get(request.view)
         if not isinstance(block, dict):
             return Decline(self.NAME, "no kept picture for %s" % request.view, (
-                "pictures.%s: parts.py --keep-picture FILE --part %s --project ." % (request.view, record.get("id")),))
+                "pictures.%s: parts.py --keep-picture FILE --part %s --made-by WORD --likeness near --credit LINE --project ." % (request.view, record.get("id")),))
         documents = record.get("documents") if isinstance(record.get("documents"), dict) else {}
         entry = documents.get(block.get("document")) if isinstance(block.get("document"), str) else None
         if not board_records.names_a_kept_file(entry):
