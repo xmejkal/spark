@@ -306,6 +306,14 @@ class TheBoardOverMcpTest(ScratchHome):
         self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", "no_known_board"))
         self.assertEqual([command for command in self.counter.commands if "esptool" in " ".join(command)], [])
 
+    def test_the_open_question_of_the_look_also_has_a_step_the_person_runs_as_it_stands(self):
+        """P1692: the agent's step keeps `--replies`; the second is the same look with no replies file, so its line runs as pasted."""
+        steps = self.call("look")["next"]
+        self.assertEqual(len(steps), 2)
+        self.assertIn("--replies", steps[0]["argv"])
+        self.assertTrue(all(step["op"] == "look" and step["needs_person"] for step in steps))
+        self.assertNotIn("--replies", steps[1]["argv"])
+
     def test_a_deploy_with_a_valid_token_answers_no_terminal_and_touches_nothing(self):
         token = self.token()
         deployed = self.call("deploy", token=token)

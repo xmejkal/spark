@@ -46,6 +46,8 @@ REPLIES_HELP = ('a file of your own with the person\'s yes to the look\'s open q
 LookRun = namedtuple("LookRun", "project port evidence")
 #: What the open question's next step is.
 ASK_AGAIN_WHY = "the same look, after the person's yes in the conversation"
+#: The open question's second step (P1692): the same look with no replies file, so a line the person pastes runs as it stands.
+ASK_IN_TERMINAL_WHY = "the same look in the person's terminal, which asks the board question itself"
 #: The text view's headline of a look with a stop, filled with the first stop's sentence; a second stop is in Problems.
 STOP_HEADLINE = "Stop: %s. deploy.py will refuse."
 #: The headline of a look whose fields differ with no stop, filled with the fields and the board record's id.
@@ -193,8 +195,9 @@ class LookAtBoard(Operation):
         --port and evidence flags, as the next step, which needs the person."""
         flags = [flag for flag, dest in ((IGNORE_OLDER_RUNS_FLAG, "ignore_older_runs"), (NO_SIMULATION_FLAG, "no_simulation")) if look.evidence.get(dest)]
         argv = [SCRIPT, "--project", str(look.project)] + (["--port", look.port] if look.port else []) + flags + ["--replies", "<your replies file>"]
-        step = NextStep("look", argv, ASK_AGAIN_WHY, [READS, RUNS, BOARD], needs_person=True)
-        return self._said(judged.findings(known_board.LOOK), judged.data(judged.row.device), [step], [judged.question.why])
+        steps = [NextStep("look", argv, why, [READS, RUNS, BOARD], needs_person=True)
+                 for argv, why in ((argv, ASK_AGAIN_WHY), (argv[:-2], ASK_IN_TERMINAL_WHY))]
+        return self._said(judged.findings(known_board.LOOK), judged.data(judged.row.device), steps, [judged.question.why])
 
     @staticmethod
     def _said(findings, data=None, following=(), more=()):
