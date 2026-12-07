@@ -17,7 +17,7 @@ from spark.core.events import TerminalReporter
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import DRY_ONLY_SAYS, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy, WriteSlot
+from spark_mcp.policy import DRY_ONLY_SAYS, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy, WriteSlot
 from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
@@ -29,11 +29,12 @@ ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layo
 #: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A page's Keep runs the write with the values
 #: of the preview it showed (P1688).
 PREVIEWED = ("edit-layout", "needs-set", "pick", "requirements")
-#: The Operations served only as their dry run (P1534), each with the line a person runs for the paid one (the script's whole path): the
+#: The Operations served only as their dry run (P1534), each with the cost of its real run and the line a person runs for it (the script's whole path): the
 #: policy refuses any call whose `dry_run` is not true, and the tool lists the hints of the dry run, and `dry_run` as required and `const` true.
-DRY_ONLY = {"run-scenario": shlex.join([str(CHECKOUT / "scripts" / "run_scenario.py"), "SCENARIO", "--project", "PROJECT"])}
-#: The values of the dry run of a DRY_ONLY Operation, which its tool's hints are read from.
-DRY_RUN_PRESET = {"dry_run": True}
+DRY_ONLY = {"run-scenario": DryOnly("spends Wokwi minutes", shlex.join([str(CHECKOUT / "scripts" / "run_scenario.py"), "SCENARIO", "--project", "PROJECT"]))}
+#: The values of the dry run of a dry-only Operation, which its tool's hints are read from: `no_simulation` false, deploy's default (its dry run
+#: then only reads).
+DRY_RUN_PRESET = {"dry_run": True, "no_simulation": False}
 #: The writes that the viewer App runs with no ask (P1577 #2240): the person's press on Keep on a shown preview is the yes, so their
 #: `_meta.ui.visibility` is ["model", "app"]. Every other write stays ["model"]. `APP_RUNS` in screens/src/app.ts is the App's own list
 #: of what it may run, and a test keeps the two in step. The History line (P1629) runs undo-layout-edit and redo-layout-edit.
@@ -66,11 +67,10 @@ APP_SAYS = {
     "undo-layout-edit": "The spark viewer already shows the layout after the undo to the person, with what moved marked.",
     "redo-layout-edit": "The spark viewer already shows the layout after the redo to the person, with what moved marked.",
 }
-#: The Operations that `python -m spark_mcp --web` serves (P1688): ALLOW, because every served tool has a generic screen there, and a
-#: press in the page is the person's yes for `--web` only (P1686 decision 1); APP_WRITES still holds the App in Claude. Not deploy: its
-#: own screen comes with slice 6 (P1692), and until then its yes stays in the terminal.
-WEB_EXCLUDED = ("deploy",)
-WEB_SERVED = tuple(op for op in ALLOW if op not in WEB_EXCLUDED)
+#: The dry-only map of `python -m spark_mcp --web` (P1692): the stdio one, and `deploy` too, whose dry run the page serves alone. Its real
+#: run erases and writes the board, and that yes is the person's, in their own terminal. A press in the page is the person's yes for `--web`
+#: only (P1686 decision 1); APP_WRITES still holds the App in Claude.
+WEB_DRY_ONLY = dict(DRY_ONLY, deploy=DryOnly("erases ALL of the board's flash and writes the image", shlex.join([str(CHECKOUT / "scripts" / "deploy.py"), "--project", "PROJECT"]), ("no_simulation",)))
 APP_MIME = "text/html;profile=mcp-app"
 #: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
 #: which its Copy button needs (P1483). It asks for no camera, no microphone, no location.
@@ -100,14 +100,14 @@ def tool_name(op, preview=False):
 
 
 class WebPolicy:
-    """The `make_policy` of a `--web` start on `project` (P1687, P1690): a WebRunPolicy that serves WEB_SERVED, with the start's one
+    """The `make_policy` of a `--web` start on `project` (P1687, P1690): a WebRunPolicy of ALLOW with WEB_DRY_ONLY, with the start's one
     WriteSlot, which every runner of the start shares. `slot` is here, beside the factory, for `web_result_of` to give back."""
 
     def __init__(self, project):
         self.project, self.slot = project, WriteSlot()
 
     def __call__(self, *args, **kwargs):
-        return WebRunPolicy(self.project, WEB_SERVED, *args, slot=self.slot, **kwargs)
+        return WebRunPolicy(self.project, *args, slot=self.slot, **dict(kwargs, dry_only=WEB_DRY_ONLY))
 
 
 def policy(preview=False, make_policy=McpRunPolicy):
@@ -116,14 +116,14 @@ def policy(preview=False, make_policy=McpRunPolicy):
     preview policy, the PREVIEWED ones whose preview tool it draws (`needs-set` takes no `svg`). The checkout is for the fix of a relative
     path. A preview policy also presets `dry_run`."""
     app_ops = tuple(op for op in PREVIEWED if tool_name(op, True) in APP_FOR) if preview else tuple(op for op in ALLOW if op in APP_FOR)
-    return make_policy(_privacy_of, app_ops, CHECKOUT, PREVIEW_PRESET if preview else None, DRY_ONLY)
+    return make_policy(_privacy_of, app_ops, CHECKOUT, PREVIEW_PRESET if preview else None, dry_only=DRY_ONLY)
 
 
 def runner(preview=False, make_policy=McpRunPolicy):
     """The CatalogueRunner of this server: its slice of the catalogue (with `preview`, the PREVIEWED Operations, run as a dry run) that
-    the policy serves, the area's outside builder, stderr for events and the paths' mask on every run."""
+    the allow-list holds, the area's outside builder, stderr for events and the paths' mask on every run."""
     rules = policy(preview, make_policy)
-    registry = {op: operation_catalogue.CATALOGUE[op] for op in (PREVIEWED if preview else ALLOW) if rules.serves(op)}
+    registry = {op: operation_catalogue.CATALOGUE[op] for op in (PREVIEWED if preview else ALLOW)}
     return CatalogueRunner(registry, operation_catalogue.outside_builder_for, TerminalReporter(sys.stderr), rules, TOOL)
 
 
@@ -136,9 +136,9 @@ def listed(make_policy=McpRunPolicy):
     tools = []
     for row in served.describe()["operations"]:
         op = row["op"]
-        dry = op in DRY_ONLY
+        dry = op in served.policy.dry_only
         tools.append(_tool(served.registry[op], row, op, served.registry[op]().effects_of(DRY_RUN_PRESET) if dry else served.registry[op].effects,
-                           " " + DRY_ONLY_SAYS if dry else "", served.policy))
+                           " " + DRY_ONLY_SAYS % served.policy.dry_only[op].cost if dry else "", served.policy))
         if op in previewed:
             tools.append(_tool(previews.registry[op], previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET),
                                " " + PREVIEW_SAYS % op, previews.policy))
@@ -150,7 +150,7 @@ def _tool(operation, row, name, effects, says, rules):
     that. `rules` is the runner's policy, whose `hidden` leaves its arguments out of `required` too."""
     schema = {"type": "object", "properties": rules.listed_schema(operation, row["arguments"]), "additionalProperties": False,
               "required": McpRunPolicy.listed_required(operation, rules.hidden(operation))}
-    if name in DRY_ONLY:  # `dry_run` is required, and only true is served
+    if name in rules.dry_only:  # `dry_run` is required, and only true is served
         schema["properties"]["dry_run"] = {k: v for k, v in schema["properties"]["dry_run"].items() if k != "default"} | {"const": True}
         schema["required"].append("dry_run")
     tool = {"name": name, "description": row["summary"] + says + (" " + APP_SAYS[name] if name in APP_SAYS else ""),

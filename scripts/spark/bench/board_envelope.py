@@ -14,7 +14,7 @@ from spark.bench import board_doctor
 from spark.bench import board_look
 from spark.bench import download_mode
 from spark.records import board_records
-from spark.bench.deploy_stages import DeployPhase
+from spark.bench.deploy_stages import DeployPhase, stage_rows
 from spark.core import codes, outcomes
 from spark.core.follow_up import step_line
 from spark.core.result import Finding, Headline, NextStep, OperationResult
@@ -245,6 +245,8 @@ def deploy_step(project, token, port, evidence, why):
 #: The placeholder of the agent's replies file in a step's arguments, and why the same deploy runs again after the person's
 #: yes to the board question (P892, decision 5): it reads the board, then stops at the erase's own yes.
 REPLIES_PLACEHOLDER = "<your replies file>"
+#: The look step after a dry run whose plan passed (P1692): what the dry run did not do, and what comes next.
+DRY_RUN_LOOK_WHY = "the dry run checks only the plan, not the board: look at the board for its token next, then run the real deploy in your own terminal"
 ASK_AGAIN_WHY = ("the same deploy, after the person's yes to the board question in the conversation: it reads the board (a "
                  "restart), then waits for the erase's own yes. With no terminal and no deploy grant, the person's own run in a "
                  "terminal asks the board question once more and reads the board again")
@@ -283,7 +285,8 @@ def _steps(reached):
     if reached.get("asleep_next"):  # P1048: the look step of the asleep fix, built at the stop
         return list(reached["asleep_next"])
     if reached.get("dry_run"):
-        following = [look_step(project, port, evidence, "deploy.py --dry-run did not look at the board")]
+        passed = not reached.get("reason") and not reached.get("findings")  # a failed plan keeps its own finding's fix: a look cannot help it
+        following = [look_step(project, port, evidence, DRY_RUN_LOOK_WHY)] if passed else []
     elif reached.get("reason") == codes.NEEDS_REPLY:  # P892: the board question is open
         following = [ask_again_step(project, reached.get("token"), port, evidence)]
     elif next_op == NEXT_LOOK:  # P892: after a stop at the board the look asks the person first
@@ -338,13 +341,14 @@ PASTED_KEYS = ("run_in_terminal", "board_log", "commands", "repl_command")
 
 
 # --- Later, not MVP: a typed record of the run; `reached` is the dict the old main filled, kept so the goldens stay byte-equal ---
-def deploy_data(reached):
-    """The `data` of a deploy run, keys in the order the goldens hold: what the run reached, the look, the yes, the board
+def deploy_data(reached, status):
+    """The `data` of a deploy run, keys in the order the goldens hold: what the run reached, the stages run (`status` is the
+    run's, P1692), the look, the yes, the board
     after the flash, the records, and the board's state after a flash that failed."""
     report, result, plan, consent = reached.get("report"), reached.get("result"), reached.get("plan"), reached.get("consent")
     ready, stage = result.ready if result else None, reached["stage"]
     data = {
-        "stage": stage, "simulation": report.simulation if report else None, "dry_run": bool(reached.get("dry_run")), "token": reached.get("token"),
+        "stage": stage, "stages": stage_rows(reached, status), "simulation": report.simulation if report else None, "dry_run": bool(reached.get("dry_run")), "token": reached.get("token"),
         "commands": [list(command) for command in plan.commands] if plan else None,
         "look": report.to_dict() if report else None,
         "yes": {"kind": reached["yes_kind"], "who": reached["who"]} if consent else None,
@@ -399,6 +403,6 @@ def deploy_result(reached, code):
     """
     plan = reached.get("plan")
     found = [] if code == outcomes.EXIT_OK else reached.get("findings") or [_finding(reached, code)]  # P892: a stop at the board gives its own
-    return OperationResult(deploy_data(reached), found, _steps(reached),
+    return OperationResult(deploy_data(reached, outcomes.STATUS_FOR[code]), found, _steps(reached),
                            notes=((list(plan.notes) if plan else []) + reached.get("notes", [])) or None,
                            headline=deploy_headline(reached, code, found))

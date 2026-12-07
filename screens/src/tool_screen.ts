@@ -227,26 +227,19 @@ export function toolbarOf(doc: Document, words: Record<string, string | undefine
   return bar;
 }
 
-export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
-  const words = root.dataset;
+// The form of a screen's fields (P1688, shared by the views with their own call, P1692): a label and an input for each field, `initial` in them (what the
+// last press sent, so a repaint keeps it), and one submit button with `goText`; `send` gets what the person put in each field.
+export function formOf(doc: Document, words: Record<string, string | undefined>, fields: readonly Field[], goText: string, send: (raw: Record<string, string | boolean>) => void,
+  initial: Record<string, string | boolean> = {}, disabled = false): HTMLFormElement {
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] => {
     const made = doc.createElement(tag);
     if (text !== undefined) made.textContent = text;
     if (cls) made.className = cls;
     return made;
   };
-  root.replaceChildren();
-  const bar = toolbarOf(doc, words, state, screen, tools);
-  root.append(bar, el("h2", state.tool.name), el("p", state.tool.description ?? "", "description"));
-  const outcome = outcomeLine(words, state);
-  if (outcome !== null) {
-    const line = el("p", outcome, "outcome " + (state.answer?.status ?? ""));
-    line.setAttribute("role", "status");
-    root.append(line);
-  }
-
   const form = el("form");
-  for (const field of state.fields) {
+  const inputs = new Map<string, HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>();
+  for (const field of fields) {
     const id = "field-" + field.name;
     const hint = field.kind === "lines" ? [field.item, words.lines].filter(Boolean).join(", ") : field.kind === "json" ? field.item ?? words.json ?? "" : "";
     const label = el("label", [field.label, hint].filter(Boolean).join(" — ") + (field.required ? " *" : ""));
@@ -268,22 +261,49 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
     }
     input.id = id;
     input.name = field.name;
+    const was = initial[field.name];
+    if (field.kind === "checkbox") (input as HTMLInputElement).checked = was === true;
+    else if (typeof was === "string") input.value = was;
+    inputs.set(field.name, input);
     const row = el("div", undefined, "field " + field.kind);
     row.append(label, input);
     form.append(row);
   }
-  const go = el("button", state.press === "read" ? words.run ?? "Run" : state.press === "preview" ? words.preview ?? "Preview" : words.continue ?? "Continue");
+  const go = el("button", goText);
   go.type = "submit";
+  go.disabled = disabled;
   form.append(go);
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
+  form.addEventListener("submit", (event?: Event) => {
+    event?.preventDefault();
     const raw: Record<string, string | boolean> = {};
-    for (const field of state.fields) {
-      const input = form.elements.namedItem(field.name) as HTMLInputElement | null;
-      if (input) raw[field.name] = field.kind === "checkbox" ? input.checked : input.value;
+    for (const field of fields) {
+      const input = inputs.get(field.name);
+      if (input) raw[field.name] = field.kind === "checkbox" ? (input as HTMLInputElement).checked : input.value;
     }
-    void screen.submit(raw);
+    send(raw);
   });
+  return form;
+}
+
+export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
+  const words = root.dataset;
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] => {
+    const made = doc.createElement(tag);
+    if (text !== undefined) made.textContent = text;
+    if (cls) made.className = cls;
+    return made;
+  };
+  root.replaceChildren();
+  const bar = toolbarOf(doc, words, state, screen, tools);
+  root.append(bar, el("h2", state.tool.name), el("p", state.tool.description ?? "", "description"));
+  const outcome = outcomeLine(words, state);
+  if (outcome !== null) {
+    const line = el("p", outcome, "outcome " + (state.answer?.status ?? ""));
+    line.setAttribute("role", "status");
+    root.append(line);
+  }
+
+  const form = formOf(doc, words, state.fields, state.press === "read" ? words.run ?? "Run" : state.press === "preview" ? words.preview ?? "Preview" : words.continue ?? "Continue", (raw) => void screen.submit(raw));
   if (state.fields.length > 0 || state.stage === "form") root.append(form);
 
   if (state.stage === "busy") root.append(el("p", words.busy ?? "Running…", "status"));

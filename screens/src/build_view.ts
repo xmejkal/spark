@@ -6,10 +6,7 @@
 import type { EnvelopeView } from "./envelope_view";
 import { HeldCall } from "./held_call";
 import { paintScreen, yesWords, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { rowsOf, text } from "./view_parts";
-
-// ok is done; skipped is amber and is no pass; anything else (could-not-run, problems) is failed.
-export const stageClass = (status: string): string => (status === "ok" ? "done" : status === "skipped" ? "skipped" : "failed");
+import { rowsOf, stageChips, text } from "./view_parts";
 
 // The page's clock: one interval, which a test replaces.
 export interface Timers {
@@ -74,7 +71,7 @@ export class BuildView implements ToolView {
       made.addEventListener("click", onClick);
       return made;
     };
-    const chips = el("ul", undefined, "stages");
+    let chips: HTMLElement = el("ul", undefined, "stages");
     if (busy) {
       const [before, after] = (words.buildWorking ?? "{seconds}").split("{seconds}");
       const chip = el("li", undefined, "chip working");
@@ -88,14 +85,7 @@ export class BuildView implements ToolView {
         this.timer = this.timers.every(() => this.tick(), 1000);
       }
     } else {
-      for (const stage of rowsOf(answer, "stages")) {
-        const status = text(stage.status);
-        const chip = el("li", undefined, "chip " + stageClass(status));
-        chip.dataset.stageStatus = status;
-        chip.append(el("span", text(stage.name), "name"), el("span", text(stage.detail), "detail"));
-        if (status !== "ok") chip.append(el("span", status, "status"), ...(text(stage.code) ? [el("span", text(stage.code), "code")] : []));
-        chips.append(chip);
-      }
+      chips = stageChips(el, rowsOf(answer, "stages"));
       strip.append(chips);
     }
     if (busy || chips.children.length > 0) root.append(strip); // no reserved gap above a yes card or a form

@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BuildView, stageClass, type Timers } from "../src/build_view";
+import { BuildView, type Timers } from "../src/build_view";
+import { stageClass } from "../src/view_parts";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
 

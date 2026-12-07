@@ -943,7 +943,7 @@
   },
   {
    "name": "run-scenario",
-   "description": "Run one scenario in Wokwi. A run spends Wokwi CI minutes. Only the dry run is served here (`dry_run` true): the free checks, which spend no Wokwi minute; a paid run is the person's own decision.",
+   "description": "Run one scenario in Wokwi. A run spends Wokwi CI minutes. Only the dry run is served here: the free checks. The real run spends Wokwi minutes, so it is the person's own decision, in their own terminal.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -1087,7 +1087,7 @@
   },
   {
    "name": "look",
-   "description": "Read the board on USB without changing it, compare it with the project's board record, and print a token (P219).",
+   "description": "Read the board on USB, compare it with the project's board record, and print a token for the deploy. The board restarts while it is read: a running program stops and starts again. Nothing is erased or written.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -1131,6 +1131,52 @@
       "model"
      ]
     }
+   }
+  },
+  {
+   "name": "deploy",
+   "description": "Put the flash image onto the board: the image that a passed simulation run names, or the one built from firmware/ when no simulation tested it. Only the dry run is served here: the free checks. The real run erases ALL of the board's flash and writes the image, so it is the person's own decision, in their own terminal.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "port": {
+      "type": "string",
+      "description": "the board's serial port, e.g. /dev/cu.usbmodem1101. Needed with two or more boards on USB: the look lists them"
+     },
+     "token": {
+      "type": "string",
+      "description": "the token the look printed for this board and this image"
+     },
+     "ignore_older_runs": {
+      "type": "boolean",
+      "description": "flash even when a log in sim/runs/ tested another image, and name it in a note (default: refuse)",
+      "default": false
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "print each command and run nothing",
+      "const": true
+     },
+     "replies": {
+      "type": "string",
+      "description": "a file of your own with the person's yes to the deploy's board question, {\"replies\": {\"<key>\": true}}. One yes answers one deploy: the deploy sets it back to null before it reads. The erase asks its own yes"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "dry_run"
+    ]
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   }
  ]

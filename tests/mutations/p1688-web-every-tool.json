@@ -1,18 +1,6 @@
 [
  {
   "file": "servers/mcp/spark_mcp/calls.py",
-  "name": "P1688: --web serves the App's tools only (test_mcp_server.WebRunPolicyTest.test_every_tool_but_deploy_is_listed_and_no_schema_names_a_project_place)",
-  "find": "WEB_SERVED = tuple(op for op in ALLOW if op not in WEB_EXCLUDED)",
-  "replace": "WEB_SERVED = tuple(op for op in ALLOW if op in APP_FOR or op in APP_WRITES)"
- },
- {
-  "file": "servers/mcp/spark_mcp/calls.py",
-  "name": "P1688 decision 2: --web serves deploy (test_mcp_server.WebRunPolicyTest.test_deploy_is_refused_as_not_served)",
-  "find": "WEB_EXCLUDED = (\"deploy\",)",
-  "replace": "WEB_EXCLUDED = ()"
- },
- {
-  "file": "servers/mcp/spark_mcp/calls.py",
   "name": "P1688: a preview policy sets svg on every PREVIEWED Operation (test_mcp_server.TheThreeWritesTest.test_each_new_preview_runs_on_stdio_with_no_svg_and_writes_nothing_P1688)",
   "find": "app_ops = tuple(op for op in PREVIEWED if tool_name(op, True) in APP_FOR) if preview",
   "replace": "app_ops = PREVIEWED if preview"

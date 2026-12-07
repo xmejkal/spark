@@ -25,27 +25,15 @@
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",
-  "name": "P1687: the web policy serves every Operation (test_mcp_server.WebRunPolicyTest.test_deploy_is_refused_as_not_served)",
-  "find": "        return op in self.served",
-  "replace": "        return True"
- },
- {
-  "file": "servers/mcp/spark_mcp/policy.py",
-  "name": "P1687: the project is listed in the web schema (test_mcp_server.WebRunPolicyTest.test_every_tool_but_deploy_is_listed_and_no_schema_names_a_project_place)",
+  "name": "P1687: the project is listed in the web schema (test_mcp_server.WebRunPolicyTest.test_every_tool_is_listed_and_deploy_is_dry_only_and_no_schema_names_a_project_place)",
   "find": "        return super().hidden(operation) | {dest for dest in self._fills(operation) if not self._is_list(operation, dest)}",
   "replace": "        return super().hidden(operation)"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",
-  "name": "P1687: required lists a hidden project (test_mcp_server.WebRunPolicyTest.test_every_tool_but_deploy_is_listed_and_no_schema_names_a_project_place)",
+  "name": "P1687: required lists a hidden project (test_mcp_server.WebRunPolicyTest.test_every_tool_is_listed_and_deploy_is_dry_only_and_no_schema_names_a_project_place)",
   "find": "held = [dest for dest in cls.required_of(operation) if dest not in hidden]",
   "replace": "held = cls.required_of(operation)"
- },
- {
-  "file": "servers/mcp/spark_mcp/calls.py",
-  "name": "P1687: the runner ignores what the policy serves (test_mcp_server.WebRunPolicyTest.test_every_tool_but_deploy_is_listed_and_no_schema_names_a_project_place)",
-  "find": "for op in (PREVIEWED if preview else ALLOW) if rules.serves(op)}",
-  "replace": "for op in (PREVIEWED if preview else ALLOW)}"
  },
  {
   "file": "servers/mcp/spark_mcp/calls.py",

@@ -977,7 +977,7 @@
    "key": "op:look",
    "op": "look",
    "area": "bench",
-   "summary": "Read the board on USB without changing it, compare it with the project's board record, and print a token (P219).",
+   "summary": "Read the board on USB, compare it with the project's board record, and print a token for the deploy. The board restarts while it is read: a running program stops and starts again. Nothing is erased or written.",
    "effects": [],
    "data_keys": [],
    "network": false
@@ -986,7 +986,7 @@
    "key": "op:deploy",
    "op": "deploy",
    "area": "bench",
-   "summary": "Put the flash image onto the board: one that a passed run names (P192), or, with --no-simulation, firmware/ (P337).",
+   "summary": "Put the flash image onto the board: the image that a passed simulation run names, or the one built from firmware/ when no simulation tested it.",
    "effects": [
     "writes",
     "deletes"

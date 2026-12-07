@@ -1,0 +1,46 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "deploy",
+ "status": "could-not-run",
+ "data": {
+  "stage": "plan",
+  "stages": [
+   {
+    "name": "plan",
+    "status": "could-not-run",
+    "detail": "spark checks the image and finds its tools first, so a wrong image stops before the board is touched",
+    "code": "no_sim_toml"
+   }
+  ],
+  "simulation": null,
+  "dry_run": true,
+  "token": null,
+  "commands": null,
+  "look": null,
+  "yes": null,
+  "ready": null,
+  "facts_line": null,
+  "image_sha256": null,
+  "board_log": null,
+  "repl_command": null,
+  "store_record": null,
+  "store_record_error": null,
+  "board_state": null,
+  "person_action": null,
+  "run_in_terminal": null
+ },
+ "problems": [],
+ "unchecked": [
+  {
+   "subject": "plan",
+   "code": "no_sim_toml",
+   "sentence": "no sim/wokwi.toml in <project>: build with /spark:build --keep . first",
+   "fix": ""
+  }
+ ],
+ "next": [],
+ "truncated": null,
+ "notes": [],
+ "assumptions": []
+}

@@ -1,5 +1,5 @@
 """
-Read the board on USB without changing it, and compare it with the project's board record (P219, #201).
+Read the board on USB (it restarts, and nothing is erased or written), and compare it with the project's board record (P219, #201).
 
 A library: `look_at_board.LookAtBoard` calls `looker(platform, outside.run, records).run(project, port, evidence)` and gives
 `report_lines(report)`; `records` is the DeployRecordStore the look reads the last deploy from (None: the store's own, P458).

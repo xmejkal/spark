@@ -339,6 +339,14 @@ class DeployJsonTest(JsonCase, GateCase):
         self.assert_the_log_is_named(said, err)
 
     @needs_littlefs
+    def test_a_crash_in_the_flash_gives_its_stage_row_the_code_crash_P1692(self):
+        self.run_the_scenario()
+        code, said, _ = self.go("--token", self.token(), consent=FakeConsent(True), fails=1, fail_code=RuntimeError("usb fell off"))
+        said = self.one(code, said, "deploy", "deploy")
+        last = said["data"]["stages"][-1]
+        self.assertEqual((last["name"], last["status"], last.get("code")), ("flash", "could-not-run", "crash"))
+
+    @needs_littlefs
     def test_a_failed_flash_whose_log_cannot_be_written_says_why_and_names_none(self):
         self.run_the_scenario()
         (self.project / "sim" / "runs" / "board").write_text("a file where the folder goes")
