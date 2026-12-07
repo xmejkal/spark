@@ -2595,24 +2595,19 @@ class ThePageScriptTest(unittest.TestCase):
         self.assertEqual(words["offers"]["build"]["says"], ["Saves its files in this project. Runs no simulation and costs nothing."])
         self.assertEqual(words["offers"]["pick:light:led-red-5mm"]["label"], "Pick “Red LED 5 mm” for light")
 
+    def test_the_now_line_carries_the_guide_s_button_sentence_and_a_line_with_none_carries_no_attribute(self):
+        said = "Build the board. It takes seconds and costs nothing. Use the button."
+        now = dict(a_guide()["now"], button_says=said)
+        with_it = guide_page(a_guide(now=now))
+        self.assertIn('<p class="next" data-button-says="%s"><strong>NEXT</strong>' % said, with_it)
+        self.assertNotIn(" data-button-says=", guide_page(a_guide(now=dict(now, button_says=None))))
+        self.assertNotIn(" data-button-says=", guide_page(a_guide()))
+
     def test_the_words_block_holds_the_plan_s_words_and_never_done_alone(self):
         words = words_of(self.text)
         self.assertEqual(words, page_words(sample_page().phases))
         self.assertEqual(page_words([])["intro"], "Where this project stands. Use a button to ask spark for a step; Claude runs it at your next /spark:page.")
-        # P993: where the script adds the NOW button, it puts the step and "Use the button." in place of the sentence
-        # that names Claude; the page from disk and `flow.py show` keep that sentence
-        self.assertEqual(page_words([])["now_button"], {
-            "Ask Claude in the chat to write the parts list from your picks.": "Write the parts list from your picks. Use the button.",
-            "Your picks changed. Ask Claude to write the parts list again.": "Your picks changed. Write the parts list again. Use the button.",
-            "The parts list was changed by hand. Writing it again keeps its parts and puts back what your picks give. "
-            "Ask Claude to write it again, or to change your picks first.":
-                "The parts list was changed by hand. Writing it again keeps its parts and puts back what your picks give. Use the button.",
-            "The parts list differs from what your picks give. Ask Claude to write it from your picks.":
-                "The parts list differs from what your picks give. Write it from your picks. Use the button.",
-            "Ask Claude in the chat to build the board. It takes seconds and costs nothing.":
-                "Build the board. It takes seconds and costs nothing. Use the button.",
-            "The parts list changed since the last build. Ask Claude to build again.":
-                "The parts list changed since the last build. Build the board again. Use the button."})
+        self.assertNotIn("now_button", words)  # P1732: the NOW line carries its own sentence, as `data-button-says`
         self.assertEqual(words["waiting"], "Sent at %s. Nothing has run yet. To run it, type /spark:page in Claude Code.")
         self.assertEqual((words["copy"], words["copied"]), ("Copy", "Copied: paste it in Claude Code."))  # P1122: a chat offer's Copy
         self.assertEqual(words["not_copied"], "Could not copy. Select the text and copy it.")  # P1290: a refused Copy says so

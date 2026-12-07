@@ -116,7 +116,7 @@ build go on, and a deploy asks your yes for firmware that no simulation tested.`
 `not-started`: the parts phase is `now` and holds the blocker. The guide's NOW sentence of the parts list and of the build
 names Claude (`Ask Claude in the chat to build the board. …`) in `flow.py show`, on the page from disk and for a viewer.
 Where the published page's script adds the NEXT line's button for the owner, it puts the step and `Use the button.` in its
-place (`Build the board. … Use the button.`, the words block's `now_button`). A pick's NEXT line stays as it is. Over the firmware's and the simulation's tells, NEXT on every page says the situation, where the tell goes and, for a scenario, the cost (`next_words.next_words`; the deploy's: P1338 [#1920](https://github.com/xmejkal/spark/issues/1920); [P1290](https://github.com/xmejkal/spark/issues/1856)) and the block holds the one ask; `flow.py show` keeps the whole sentence.
+place (`Build the board. … Use the button.`, the NOW line's `data-button-says`, the guide's `now.button_says`). A pick's NEXT line stays as it is. Over the firmware's and the simulation's tells, NEXT on every page says the situation, where the tell goes and, for a scenario, the cost (`next_words.next_words`; the deploy's: P1338 [#1920](https://github.com/xmejkal/spark/issues/1920); [P1290](https://github.com/xmejkal/spark/issues/1856)) and the block holds the one ask; `flow.py show` keeps the whole sentence.
 
 The parts phase offers at most three picks per need ([P976](https://github.com/xmejkal/spark/issues/1406)). They are
 the need's plausible candidates in the order of `parts.py --match`: each holds the need's words or scores above 0 with

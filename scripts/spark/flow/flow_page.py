@@ -87,7 +87,7 @@ def page_words(phases):
     marks = {status: MARKS[status][1] for status in (OK, PROBLEMS, COULD_NOT_RUN)}
     return {"offers": offers, "keep": keep, "send": flow_codes.SEND, "cancel": flow_codes.CANCEL, "copy": flow_codes.COPY, "copied": flow_codes.COPIED_SAYS, "not_copied": flow_codes.NOT_COPIED_SAYS,
             "withdraw": flow_codes.WITHDRAW, "command": flow_codes.PAGE_COMMAND, "waiting": flow_codes.WAITING_SAYS,
-            "now_button": flow_codes.NOW_BUTTON, "copied_line": flow_codes.COPIED_LINE_SAYS,
+            "copied_line": flow_codes.COPIED_LINE_SAYS,
             "withdrawn": flow_codes.WITHDRAWN_SAYS, "waiting_for": flow_codes.WAITING_FOR, "last_request": flow_codes.LAST_REQUEST_SAYS,
             "not_sent": flow_codes.NOT_SENT_SAYS, "not_withdrawn": flow_codes.NOT_WITHDRAWN_SAYS,
             "intro": flow_codes.PUBLISHED_INTRO, "months": list(MONTHS),

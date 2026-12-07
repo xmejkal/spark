@@ -332,6 +332,7 @@ class GuideHtmlSection:
         lines += self._tested(page)
         offer = sendable_now(page)
         hooks = ' data-key="%s"%s' % (_text(offer["key"]), _makes_stale(offer)) if offer else ""
+        hooks += ' data-button-says="%s"' % _text(now["button_says"]) if now.get("button_says") else ""  # the sentence the owner's script puts in place of this one (P1732)
         lines.append('<p class="next"%s><strong>%s</strong> %s%s</p>' % (
             hooks, _text(flow_codes.NEXT_ACT_LABEL), _text(next_words.next_words(now)), self._step_link(page)))
         lines += [_note_line(offer)] if offer and offer.get("notes") else []
