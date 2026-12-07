@@ -50,8 +50,8 @@
  {
   "file": "servers/mcp/spark_mcp/online.py",
   "name": "P1752: the clean-up leaves the tunnel on (test_mcp_online.ServiceTest)",
-  "find": "            closed = self.tunnel.stop()\n            self.state.remove()",
-  "replace": "            closed = None\n            self.state.remove()"
+  "find": "            closed = self.tunnel.stop()\n",
+  "replace": "            closed = None\n"
  },
  {
   "file": "servers/mcp/spark_mcp/online.py",
