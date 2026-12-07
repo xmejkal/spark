@@ -143,3 +143,15 @@ for (const name of ["app.html", "page.html"]) {
     expect(html.match(/aria-live="polite"/g)).toHaveLength(2);
   });
 }
+
+// P1689: each label the needs page reads is on the journey's root in app.html (the page's own words, never TypeScript's).
+test("app.html holds every data-needs label that NeedsView.paint reads", () => {
+  const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
+  const source = readFileSync(join(import.meta.dir, "..", "src", "needs_view.ts"), "utf8");
+  const read = new Set([...source.matchAll(/(?:label\(|words\.|words\[)"(needs[A-Za-z]+)"/g)].map((m) => m[1]));
+  const dataName = (key: string) => "data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+  for (const key of ["needsPickThis", "needsKeep", "needsNotNow", "needsNoCandidates", "needsFree", "needsHeldBy", "needsPickedFor", "needsAside", "needsUnsafe", "needsNow", "needsAfter", "needsBusy", "needsNoPicture", "needsUsedIn"]) expect(read.has(key)).toBe(true);
+  read.delete("needsIn"); // the "in" word is built from Python's `in`: shelf, project, library (below)
+  for (const key of read) expect(html).toContain(dataName(key) + '="');
+  for (const where of ["Shelf", "Project", "Library"]) expect(html).toContain(dataName("needsIn" + where) + '="');
+});

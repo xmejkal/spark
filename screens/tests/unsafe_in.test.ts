@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SVG_NAMESPACE } from "../src/svg_vocabulary";
-import { type Node_, unsafeIn } from "../src/viewer";
+import { type Node_, unsafeIn } from "../src/safe_svg";
 
 // The App holds the host's channel, so it draws only spark's own SVG vocabulary (D2 on #2139). bun has no DOM, so a small reader turns
 // the picture's text into the nodes unsafeIn reads: element names, the default namespace that each xmlns sets, attributes, children.
@@ -112,4 +112,14 @@ describe("the allow-list refuses what spark never writes", () => {
     expect(unsafeIn(read(`<svg xmlns="${SVG_NAMESPACE}" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>`))).toBe(false);
     expect(unsafeIn(read(`<svg xmlns="${SVG_NAMESPACE}" xmlns:xlink="http://evil/x"></svg>`))).toBe(true);
   });
+});
+
+describe("P1689: the pictures make-picture gave for the needs page pass", () => {
+  const fixture = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1689", "p934-epaper.json"), "utf8"));
+  for (const name of ["picture-firebeetle", "picture-epaper"]) {
+    test(name, () => {
+      expect(fixture[name].data.svg.startsWith("<svg ")).toBe(true);
+      expect(unsafeIn(read(fixture[name].data.svg))).toBe(false);
+    });
+  }
 });

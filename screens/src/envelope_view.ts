@@ -23,6 +23,8 @@ export interface EnvelopeView {
   op: string;
   status: string;
   findings: string | null;
+  notes: string[]; // each `subject: sentence`, or the sentence alone (P1689)
+  truncated: { shown: number; total: number } | null; // the page of a paged answer; null when it is whole (P1689)
   data: DataRow[];
   steps: StepView[];
 }
@@ -42,5 +44,9 @@ export function viewOf(envelope: unknown, listed: readonly string[], project: st
     return { op, why: typeof step.why === "string" ? step.why : op, line: typeof step.line === "string" ? step.line : null, button: listed.includes(op) && !byPerson };
   });
   const findings = findingWords(e);
-  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), data, steps };
+  const notes = (Array.isArray(e.notes) ? e.notes : []).filter(isObj).filter((note) => typeof note.sentence === "string")
+    .map((note) => named(typeof note.subject === "string" && note.subject ? `${note.subject}: ${note.sentence}` : (note.sentence as string)));
+  const t = isObj(e.truncated) ? e.truncated : {};
+  const truncated = typeof t.shown === "number" && typeof t.total === "number" ? { shown: t.shown, total: t.total } : null;
+  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), notes, truncated, data, steps };
 }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G8I+LAMLKfZuOb5OurJ1EbbZgDK5UUyj9GUBEGTpPVw='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AZ23RnQIRPj7logDFcFpERy+ifu49Z3JOxkBPQm9JE4='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -133,10 +133,39 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
   .drag-marks .wait-dot       { animation: waiting  1.2s  ease-in-out infinite; }
 }
 @media (prefers-reduced-motion: reduce) { .preview-marks .change { transition: none; } }
+/* The needs page (P1689): the board's look. The selected need and the chosen candidate have a teal frame of 2 px and corner ticks. */
+#journey .needs { list-style: none; padding: 0; margin: 8px 0; }
+#journey .needs li { margin: 6px 0; }
+#journey .need, #journey .choose { position: relative; text-align: left; border: 1px solid #C9C3B6; }
+#journey .need[aria-pressed="true"], #journey .choose[aria-pressed="true"], #journey .need:focus-visible, #journey .choose:focus-visible { border: 2px solid #0F766E; }
+#journey .need[aria-pressed="true"]::before, #journey .choose[aria-pressed="true"]::before { content: ""; position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; border-top: 2px solid #0F766E; border-left: 2px solid #0F766E; }
+#journey .need[aria-pressed="true"]::after, #journey .choose[aria-pressed="true"]::after { content: ""; position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; border-bottom: 2px solid #0F766E; border-right: 2px solid #0F766E; }
+#journey .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 10px 0; }
+#journey .card { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; opacity: 0.78; }
+#journey .card.chosen { opacity: 1; }
+#journey .choose { display: flex; flex-direction: column; gap: 4px; min-height: 44px; width: 100%; height: auto; padding: 6px; }
+#journey .picture { min-height: 56px; border: 1px solid #E4E1D8; border-radius: 6px; background: #FFFFFF; padding: 4px; font-size: 13px; color: #5B6270; }
+#journey .picture svg { max-height: 120px; width: 100%; }
+#journey .picture.dashed { border: 1px dashed #8A8F99; color: #3D434D; text-align: center; }
+#journey .pill { display: inline-block; margin: 2px 4px 2px 0; padding: 3px 10px; border: 1px solid transparent; border-radius: 999px; font: 600 12px system-ui, sans-serif; white-space: nowrap; }
+#journey .pill.dark { background: #15181D; color: #FFFFFF; }
+#journey .pill.red { background: #FEE4E2; color: #B42318; }
+#journey .pill.grn { background: #DCF3E6; color: #18794E; }
+#journey .pill.out { border-color: #C9C5B8; color: #3D434D; }
+#journey .need span + span { margin-left: 8px; }
+#journey .need .need-id { font-weight: 700; }
+#journey .tally-box { min-height: 3.4em; }
+#journey .why, #journey .limit { margin: 0; font-size: 13px; }
+#journey .limit { color: #5B6270; }
+#journey .meter { display: flex; gap: 4px; margin: 0 0 8px; }
+#journey .meter .bar { width: 28px; height: 8px; border-radius: 4px; background: #E4E1D8; }
+#journey .meter .bar.on { background: #0F766E; }
+#journey .sides { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; }
+#journey button:disabled { opacity: 0.6; cursor: progress; }
 </style>
 </head>
 <body>
-<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}"></section>
+<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}" data-needs-in-shelf="On your shelf" data-needs-in-project="In this project" data-needs-in-library="In the library" data-needs-held-by="Held by {x}" data-needs-free="{free} of {owned} free" data-needs-picked-for="Picked for {x}" data-needs-aside="Aside" data-needs-pick-this="Pick this" data-needs-keep="Keep this pick" data-needs-not-now="Not now" data-needs-no-candidates="Nothing the store knows fits this need." data-needs-now="Now" data-needs-busy="Loading the candidates and the cost line…" data-needs-no-picture="No picture for this part yet." data-needs-after="After" data-needs-used-in="Used in {x}" data-needs-unsafe="Not drawn: the picture holds something spark does not draw."></section>
 <header id="top">
   <div id="heading">
     <h1 id="title" hidden></h1>
@@ -1617,56 +1646,7 @@ function isSafeHref(value) {
   return /^#[A-Za-z][A-Za-z0-9_-]*$/.test(value) || /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+/=\s]*$/.test(value);
 }
 
-// src/player.ts
-function shown(numbers, n) {
-  return numbers.filter((x) => x <= n);
-}
-var numbers = (scene) => scene.steps.map((s) => s.number).sort((a, b) => a - b);
-function firstStep(scene) {
-  return numbers(scene)[0] ?? null;
-}
-function lastStep(scene) {
-  return numbers(scene).at(-1) ?? null;
-}
-function openingStep(scene, preview, stay = null, keep = false) {
-  if (preview && !keep)
-    return lastStep(scene);
-  return stay !== null && numbers(scene).includes(stay) ? stay : firstStep(scene);
-}
-function marksShown(n, last) {
-  return n === last;
-}
-function stepFrom(scene, n, d) {
-  const all = numbers(scene);
-  const at = Math.max(0, all.indexOf(n));
-  return all[Math.min(all.length - 1, Math.max(0, at + d))];
-}
-function partsAt(scene, n) {
-  return (scene.parts ?? []).filter((p) => p.step !== null && p.step <= n && p.pins.every((pin) => pin.step !== null && pin.step <= n)).map((p) => p.id);
-}
-function isShown(scene, n, partId, pin, parts) {
-  if (pin === undefined)
-    return (parts ?? new Set(partsAt(scene, n))).has(partId);
-  const step = (scene.parts ?? []).find((p) => p.id === partId)?.pins.find((q) => q.pin === pin)?.step;
-  return step !== undefined && step !== null && step <= n;
-}
-function joinsAt(scene, n) {
-  return shown((scene.joins ?? []).map((j) => j.step), n);
-}
-function wordsAt(scene, n) {
-  return scene.steps.find((s) => s.number === n)?.words ?? null;
-}
-function stepLine(n, last, preview = false) {
-  return preview ? `${UNKEPT_LABEL} step ${n} of ${last}` : `Step ${n} of ${last}`;
-}
-var UNKEPT_LABEL = "Preview ·";
-function veilAt(scene, n, preview, last) {
-  if (n === firstStep(scene) || preview && marksShown(n, last))
-    return null;
-  return scene.steps.find((s) => s.number === n)?.spotlight ?? null;
-}
-
-// src/viewer.ts
+// src/safe_svg.ts
 var runsCode = (value) => {
   const bare = value.replace(/[\u0000- ]/g, "").toLowerCase();
   return value.includes("\\") || bare.startsWith("javascript:") || /url\((?!#)/.test(bare);
@@ -1689,51 +1669,11 @@ function unsafeIn(node) {
   }
   return Array.from(node.children).some(unsafeIn);
 }
-function faceOrderOf(svg) {
-  return new Map([...svg.querySelectorAll("g[data-face]")].map((g) => [g, Array.from(g.children)]));
-}
-function mount(root, scene, unsafeWords = "The picture holds a script and is not drawn.") {
-  if (scene.svg === null)
-    throw new SceneError("The scene has no svg: show-layout gives it with --svg.");
-  const doc = new DOMParser().parseFromString(scene.svg, "image/svg+xml");
+function parseSvg(text) {
+  const doc = new DOMParser().parseFromString(text, "image/svg+xml");
   if (doc.getElementsByTagName("parsererror").length > 0)
-    throw new SceneError("The scene's svg does not parse.");
-  if (unsafeIn(doc.documentElement)) {
-    root.replaceChildren();
-    throw new SceneError(unsafeWords);
-  }
-  const svg = document.importNode(doc.documentElement, true);
-  if (!svg.hasAttribute("viewBox") && scene.view_box !== null)
-    svg.setAttribute("viewBox", scene.view_box.join(" "));
-  svg.setAttribute("width", "100%");
-  svg.removeAttribute("height");
-  svg.style.height = "auto";
-  svg.style.display = "block";
-  root.replaceChildren(svg);
-  const parts = new Map;
-  const joins = new Map;
-  for (const g of svg.querySelectorAll("[data-part]")) {
-    const id = g.dataset.part;
-    parts.set(id, [...parts.get(id) ?? [], g]);
-  }
-  for (const g of svg.querySelectorAll("g[data-step]")) {
-    const n = Number(g.dataset.step);
-    joins.set(n, [...joins.get(n) ?? [], g]);
-  }
-  const faces = collectFaces(svg.querySelectorAll("g[data-face]"));
-  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children), faceOrder: faceOrderOf(svg) };
-}
-function show(mounted, scene, n) {
-  const parts = new Set(partsAt(scene, n));
-  const joins = new Set(joinsAt(scene, n));
-  for (const [id, groups] of mounted.parts) {
-    for (const g of groups)
-      g.style.display = isShown(scene, n, id, g.dataset.pin, parts) ? "" : "none";
-  }
-  for (const [step, groups] of mounted.joins) {
-    for (const g of groups)
-      g.style.display = joins.has(step) ? "" : "none";
-  }
+    return "unparsed";
+  return unsafeIn(doc.documentElement) ? "unsafe" : doc.documentElement;
 }
 
 // src/preview_marks.ts
@@ -2431,6 +2371,55 @@ function wireTellCopy(bar, tell, copy, told, deps) {
   return changed;
 }
 
+// src/player.ts
+function shown(numbers, n) {
+  return numbers.filter((x) => x <= n);
+}
+var numbers = (scene) => scene.steps.map((s) => s.number).sort((a, b) => a - b);
+function firstStep(scene) {
+  return numbers(scene)[0] ?? null;
+}
+function lastStep(scene) {
+  return numbers(scene).at(-1) ?? null;
+}
+function openingStep(scene, preview, stay = null, keep = false) {
+  if (preview && !keep)
+    return lastStep(scene);
+  return stay !== null && numbers(scene).includes(stay) ? stay : firstStep(scene);
+}
+function marksShown(n, last) {
+  return n === last;
+}
+function stepFrom(scene, n, d) {
+  const all = numbers(scene);
+  const at = Math.max(0, all.indexOf(n));
+  return all[Math.min(all.length - 1, Math.max(0, at + d))];
+}
+function partsAt(scene, n) {
+  return (scene.parts ?? []).filter((p) => p.step !== null && p.step <= n && p.pins.every((pin) => pin.step !== null && pin.step <= n)).map((p) => p.id);
+}
+function isShown(scene, n, partId, pin, parts) {
+  if (pin === undefined)
+    return (parts ?? new Set(partsAt(scene, n))).has(partId);
+  const step = (scene.parts ?? []).find((p) => p.id === partId)?.pins.find((q) => q.pin === pin)?.step;
+  return step !== undefined && step !== null && step <= n;
+}
+function joinsAt(scene, n) {
+  return shown((scene.joins ?? []).map((j) => j.step), n);
+}
+function wordsAt(scene, n) {
+  return scene.steps.find((s) => s.number === n)?.words ?? null;
+}
+function stepLine(n, last, preview = false) {
+  return preview ? `${UNKEPT_LABEL} step ${n} of ${last}` : `Step ${n} of ${last}`;
+}
+var UNKEPT_LABEL = "Preview ·";
+function veilAt(scene, n, preview, last) {
+  if (n === firstStep(scene) || preview && marksShown(n, last))
+    return null;
+  return scene.steps.find((s) => s.number === n)?.spotlight ?? null;
+}
+
 // src/pick.ts
 class Pick {
   scene;
@@ -2770,6 +2759,54 @@ function drawVeil(mounted, holes, spotlight, step, unsafeWords) {
   }
 }
 
+// src/viewer.ts
+function faceOrderOf(svg) {
+  return new Map([...svg.querySelectorAll("g[data-face]")].map((g) => [g, Array.from(g.children)]));
+}
+function mount(root, scene, unsafeWords = "The picture holds a script and is not drawn.") {
+  if (scene.svg === null)
+    throw new SceneError("The scene has no svg: show-layout gives it with --svg.");
+  const parsed = parseSvg(scene.svg);
+  if (parsed === "unparsed")
+    throw new SceneError("The scene's svg does not parse.");
+  if (parsed === "unsafe") {
+    root.replaceChildren();
+    throw new SceneError(unsafeWords);
+  }
+  const svg = document.importNode(parsed, true);
+  if (!svg.hasAttribute("viewBox") && scene.view_box !== null)
+    svg.setAttribute("viewBox", scene.view_box.join(" "));
+  svg.setAttribute("width", "100%");
+  svg.removeAttribute("height");
+  svg.style.height = "auto";
+  svg.style.display = "block";
+  root.replaceChildren(svg);
+  const parts = new Map;
+  const joins = new Map;
+  for (const g of svg.querySelectorAll("[data-part]")) {
+    const id = g.dataset.part;
+    parts.set(id, [...parts.get(id) ?? [], g]);
+  }
+  for (const g of svg.querySelectorAll("g[data-step]")) {
+    const n = Number(g.dataset.step);
+    joins.set(n, [...joins.get(n) ?? [], g]);
+  }
+  const faces = collectFaces(svg.querySelectorAll("g[data-face]"));
+  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children), faceOrder: faceOrderOf(svg) };
+}
+function show(mounted, scene, n) {
+  const parts = new Set(partsAt(scene, n));
+  const joins = new Set(joinsAt(scene, n));
+  for (const [id, groups] of mounted.parts) {
+    for (const g of groups)
+      g.style.display = isShown(scene, n, id, g.dataset.pin, parts) ? "" : "none";
+  }
+  for (const [step, groups] of mounted.joins) {
+    for (const g of groups)
+      g.style.display = joins.has(step) ? "" : "none";
+  }
+}
+
 // src/words_box.ts
 function tallest(heights) {
   return heights.reduce((a, b) => Math.max(a, b), 0);
@@ -3036,7 +3073,10 @@ function viewOf(envelope, listed, project = null) {
     return { op, why: typeof step.why === "string" ? step.why : op, line: typeof step.line === "string" ? step.line : null, button: listed.includes(op) && !byPerson };
   });
   const findings = findingWords(e);
-  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), data, steps };
+  const notes = (Array.isArray(e.notes) ? e.notes : []).filter(isObj6).filter((note) => typeof note.sentence === "string").map((note) => named(typeof note.subject === "string" && note.subject ? `${note.subject}: ${note.sentence}` : note.sentence));
+  const t = isObj6(e.truncated) ? e.truncated : {};
+  const truncated = typeof t.shown === "number" && typeof t.total === "number" ? { shown: t.shown, total: t.total } : null;
+  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), notes, truncated, data, steps };
 }
 
 // src/operation_form.ts
@@ -3133,6 +3173,9 @@ class ToolScreen {
   constructor(d) {
     this.d = d;
   }
+  viewFor(name) {
+    return this.d.views?.[name] ?? GENERIC;
+  }
   tool(name) {
     return this.d.tools.find((tool) => tool.name === name);
   }
@@ -3206,6 +3249,13 @@ class ToolScreen {
     const view = viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null);
     const answer = drawn ? { ...view, data: [] } : view;
     this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null, outcome });
+    if (answer.status === "ok") {
+      const redraw = () => {
+        if (epoch === this.epoch && this.state)
+          this.d.render(this.state);
+      };
+      await this.viewFor(this.state.tool.name).load?.(answer, this.d.runner, () => epoch === this.epoch, redraw);
+    }
   }
 }
 var wordOf = (words, key, part) => words[key + part.charAt(0).toUpperCase() + part.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())];
@@ -3218,6 +3268,25 @@ function yesWords(words, card) {
   const effects = card.effects.map((effect) => wordOf(words, "effect", effect) ?? effect).join(", ");
   return (words.yesSays ?? "{effects}: {project}").replace("{project}", card.project).replace("{effects}", effects);
 }
+function toolbarOf(doc, words, state, screen, tools) {
+  const pick = doc.createElement("select");
+  pick.id = "tool";
+  pick.setAttribute("aria-label", words.tools ?? "Tool");
+  for (const name of menuOf(tools)) {
+    const option = doc.createElement("option");
+    option.textContent = name;
+    option.value = name;
+    option.selected = name === state.tool.name;
+    pick.append(option);
+  }
+  pick.addEventListener("change", () => screen.open(pick.value));
+  const label = doc.createElement("label");
+  label.textContent = words.tools ?? "Tool";
+  const bar = doc.createElement("div");
+  bar.className = "toolbar";
+  bar.append(label, pick);
+  return bar;
+}
 function paintScreen(doc, root, state, screen, tools) {
   const words = root.dataset;
   const el = (tag, text, cls) => {
@@ -3229,18 +3298,7 @@ function paintScreen(doc, root, state, screen, tools) {
     return made;
   };
   root.replaceChildren();
-  const pick = el("select");
-  pick.id = "tool";
-  pick.setAttribute("aria-label", words.tools ?? "Tool");
-  for (const name of menuOf(tools)) {
-    const option = el("option", name);
-    option.value = name;
-    option.selected = name === state.tool.name;
-    pick.append(option);
-  }
-  pick.addEventListener("change", () => screen.open(pick.value));
-  const bar = el("div", undefined, "toolbar");
-  bar.append(el("label", words.tools ?? "Tool"), pick);
+  const bar = toolbarOf(doc, words, state, screen, tools);
   root.append(bar, el("h2", state.tool.name), el("p", state.tool.description ?? "", "description"));
   const outcome = outcomeLine(words, state);
   if (outcome !== null) {
@@ -3311,6 +3369,12 @@ function paintScreen(doc, root, state, screen, tools) {
   if (answer !== null) {
     if (answer.findings)
       root.append(el("p", answer.findings, "findings"));
+    if (answer.notes.length > 0) {
+      const notes = el("ul", undefined, "notes");
+      for (const note of answer.notes)
+        notes.append(el("li", note));
+      root.append(notes);
+    }
     if (state.stage === "preview") {
       const keep = el("button", words.keep ?? "Keep");
       keep.className = "keep";
@@ -3342,6 +3406,7 @@ function paintScreen(doc, root, state, screen, tools) {
       root.append(data);
   }
 }
+var GENERIC = { paint: paintScreen };
 function setView(body, view) {
   body.dataset.view = view;
   for (const part of Array.from(body.children)) {
@@ -3352,6 +3417,347 @@ function setView(body, view) {
       part.setAttribute("aria-hidden", "true");
     else
       part.removeAttribute("aria-hidden");
+  }
+}
+
+// src/needs_view.ts
+var isObj7 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var keyOf = (c) => c.id ?? c.entry ?? "";
+var pickedOf = (need) => need.pick?.length ? Object.values(need.pick[0])[0] ?? null : null;
+var showsRows = (state) => state.refusal === null && (state.answer === null || state.answer.status === "ok");
+var slotText = (found, label) => found?.kind === "words" ? label("needsNoPicture") : found?.kind === "drawn" ? label("needsUnsafe") : "";
+var pickLabel = (need, candidates) => {
+  const key = pickedOf(need);
+  return key === null ? null : (candidates ?? []).find((c) => keyOf(c) === key)?.label ?? key;
+};
+var freePill = (c) => typeof c.free === "number" && typeof c.owned === "number" ? { free: c.free, owned: c.owned } : null;
+
+class NeedsView {
+  screenFor;
+  needs = [];
+  candidates = new Map;
+  matchFindings = new Map;
+  tally = null;
+  notes = [];
+  findings = [];
+  selected = null;
+  chosen = null;
+  pictures = new Map;
+  pickFlow = null;
+  loads = 0;
+  loading = false;
+  runner = null;
+  redraw = () => {};
+  isCurrent = () => true;
+  cardShown = false;
+  refocus = null;
+  constructor(screenFor) {
+    this.screenFor = screenFor;
+  }
+  get busy() {
+    return this.loading || this.pickFlow?.state?.stage === "busy";
+  }
+  async load(answer, runner, isCurrent, redraw) {
+    this.runner = runner;
+    this.redraw = redraw;
+    const rows = answer.data.find((row) => row.key === "needs")?.value;
+    this.needs = Array.isArray(rows) ? rows.filter(isObj7) : [];
+    this.notes = answer.notes;
+    this.findings = answer.findings === null ? [] : [answer.findings];
+    this.candidates = new Map;
+    this.matchFindings = new Map;
+    this.tally = null;
+    this.isCurrent = isCurrent;
+    const mine = ++this.loads;
+    this.loading = false;
+    if (this.needs.length === 0)
+      return redraw();
+    this.loading = true;
+    redraw();
+    try {
+      await this.loadAll(runner, isCurrent, redraw);
+    } finally {
+      if (mine === this.loads)
+        this.loading = false;
+    }
+    redraw();
+    for (const need of this.needs) {
+      const part = pickedOf(need);
+      if (part !== null && isCurrent())
+        await this.picture(part);
+    }
+  }
+  async loadAll(runner, isCurrent, redraw) {
+    if (!await this.loadMatches(runner, isCurrent, redraw))
+      return;
+    const ran = await runner.run("tally", {});
+    if (!isCurrent() || !ran.ok)
+      return;
+    const view = viewOf(ran.structured, []);
+    const value = (key) => view.data.find((row) => row.key === key)?.value;
+    const [line, needs, picked] = [value("line"), value("needs"), value("needs_picked")];
+    if (typeof line === "string" && typeof needs === "number" && typeof picked === "number")
+      this.tally = { line, needs, needsPicked: picked };
+  }
+  async loadMatches(runner, isCurrent, redraw) {
+    let start = 0;
+    while (isCurrent()) {
+      const ran = await runner.run("match", { start });
+      if (!isCurrent())
+        return false;
+      if (!ran.ok) {
+        if (ran.finding !== null)
+          this.findings.push(ran.finding);
+        redraw();
+        return false;
+      }
+      const page = viewOf(ran.structured, []);
+      const matched = page.data.find((row) => row.key === "needs")?.value;
+      for (const item of Array.isArray(matched) ? matched.filter(isObj7) : []) {
+        if (typeof item.need === "string")
+          this.candidates.set(item.need, Array.isArray(item.candidates) ? item.candidates : []);
+      }
+      for (const key of ["problems", "unchecked"]) {
+        for (const item of Array.isArray(ran.structured[key]) ? ran.structured[key] : []) {
+          const words = findingWords({ problems: [item] });
+          if (words === null)
+            continue;
+          const subject = isObj7(item) && typeof item.subject === "string" ? item.subject : null;
+          if (subject !== null && this.needs.some((need) => need.id === subject))
+            this.matchFindings.set(subject, [this.matchFindings.get(subject), words].filter(Boolean).join(`
+`));
+          else
+            this.findings.push(words);
+        }
+      }
+      redraw();
+      const t = page.truncated;
+      if (t === null || t.shown <= 0)
+        return true;
+      start += t.shown;
+      if (start >= t.total)
+        return true;
+    }
+    return false;
+  }
+  select(need) {
+    this.selected = need;
+    this.chosen = null;
+    this.redraw();
+  }
+  async choose(key) {
+    if (!this.isCurrent())
+      return;
+    this.chosen = key;
+    this.redraw();
+    await this.picture(key);
+  }
+  async pickThis() {
+    if (this.busy || this.selected === null || this.chosen === null)
+      return;
+    this.pickFlow ??= this.screenFor(() => this.redraw());
+    this.pickFlow.open("pick");
+    await this.pickFlow.submit({ project_and_picks: `${this.selected}=${this.chosen}` });
+  }
+  async keep(screen) {
+    const flow = this.pickFlow;
+    if (flow === null)
+      return;
+    await flow.keep();
+    if (flow.state?.outcome === "written" && flow.state.answer?.status === "ok") {
+      this.pickFlow = null;
+      screen.open("needs");
+    }
+  }
+  notNow() {
+    this.pickFlow?.open("pick");
+  }
+  async picture(key) {
+    if (this.pictures.has(key) || this.runner === null || !this.isCurrent())
+      return;
+    this.pictures.set(key, { kind: "loading" });
+    this.redraw();
+    const ran = await this.runner.run("make-picture", { part_id: key });
+    if (!this.isCurrent())
+      return void this.pictures.delete(key);
+    const view = ran.ok ? viewOf(ran.structured, []) : null;
+    const data = view?.data;
+    const svg = data?.find((row) => row.key === "svg")?.value;
+    const box = data?.find((row) => row.key === "view_box")?.value;
+    this.pictures.set(key, view !== null && view.status === "ok" && typeof svg === "string" ? { kind: "drawn", svg, viewBox: Array.isArray(box) && box.every((n) => typeof n === "number") ? box : null } : { kind: "words", words: (ran.ok ? view?.findings : ran.finding) ?? "" });
+    this.redraw();
+  }
+  paint(doc, root, state, screen, tools) {
+    const words = root.dataset;
+    const label = (key, fill = {}) => Object.entries(fill).reduce((text, [name, value]) => text.split(`{${name}}`).join(String(value)), words[key] ?? "");
+    const el = (tag, text, cls) => {
+      const made = doc.createElement(tag);
+      if (text !== undefined)
+        made.textContent = text;
+      if (cls)
+        made.className = cls;
+      return made;
+    };
+    const kept = this.refocus ?? doc.activeElement?.dataset?.focus ?? null;
+    this.refocus = null;
+    const busy = this.busy;
+    const button = (text, focus, onClick, cls) => {
+      const made = el("button", text, cls);
+      made.type = "button";
+      made.dataset.focus = focus;
+      made.disabled = busy;
+      made.addEventListener("click", onClick);
+      return made;
+    };
+    const slot = (key) => {
+      const box = el("div", undefined, "picture");
+      const found = key === null ? undefined : this.pictures.get(key);
+      const parsed = found?.kind === "drawn" ? parseSvg(found.svg) : null;
+      if (found?.kind === "drawn" && parsed !== null && typeof parsed !== "string") {
+        const svg = doc.importNode(parsed, true);
+        if (!svg.hasAttribute("viewBox") && found.viewBox)
+          svg.setAttribute("viewBox", found.viewBox.join(" "));
+        svg.setAttribute("width", "100%");
+        svg.removeAttribute("height");
+        box.append(svg);
+      } else {
+        box.classList.add("dashed");
+        box.textContent = slotText(found, label);
+        if (found?.kind === "loading")
+          box.setAttribute("aria-busy", "true");
+      }
+      return box;
+    };
+    const pill = (text, tone = "out") => el("span", text, "pill " + tone);
+    root.replaceChildren();
+    root.append(toolbarOf(doc, words, state, screen, tools), el("h2", state.tool.name));
+    if (state.refusal !== null)
+      root.append(el("p", state.refusal, "refusal"));
+    const rows = showsRows(state);
+    const [notes, findings] = rows ? [this.notes, this.findings] : [state.answer?.notes ?? [], state.answer?.findings ? [state.answer.findings] : []];
+    if (notes.length > 0) {
+      const list = el("ul", undefined, "notes");
+      for (const note of notes)
+        list.append(el("li", note));
+      root.append(list);
+    }
+    for (const found of findings)
+      root.append(el("p", found, "findings"));
+    if (rows) {
+      if (state.stage === "busy" && this.needs.length === 0)
+        root.append(el("p", words.busy ?? "", "status"));
+      if (this.loading) {
+        const wait = el("p", label("needsBusy"), "status");
+        wait.setAttribute("role", "status");
+        root.append(wait);
+      }
+      if (this.needs.length > 0) {
+        const box = el("div", undefined, "tally-box");
+        if (this.tally !== null) {
+          const meter = el("div", undefined, "meter");
+          meter.setAttribute("role", "img");
+          meter.setAttribute("aria-label", this.tally.line);
+          for (let i = 0;i < this.tally.needs; i++)
+            meter.append(el("span", undefined, i < this.tally.needsPicked ? "bar on" : "bar"));
+          box.append(el("p", this.tally.line, "tally"), meter);
+        }
+        root.append(box);
+      }
+    }
+    const list = el("ul", undefined, "needs");
+    for (const need of this.needs) {
+      const item = el("li");
+      const row = button("", "need:" + need.id, () => this.select(need.id), "need");
+      for (const [field, text] of [["id", need.id], ["does", need.does], ["what", need.what], ["condition", need.condition]]) {
+        if (text)
+          row.append(el("span", text, "need-" + field));
+      }
+      row.setAttribute("aria-pressed", String(this.selected === need.id));
+      item.append(row);
+      if (need.aside)
+        item.append(pill(label("needsAside")));
+      const part = pickedOf(need);
+      if (part !== null)
+        item.append(pill(pickLabel(need, this.candidates.get(need.id)) ?? part, "dark"), slot(part));
+      const why = this.matchFindings.get(need.id);
+      if (why)
+        item.append(el("p", why, "findings"));
+      list.append(item);
+    }
+    if (rows && this.needs.length > 0)
+      root.append(list);
+    const shown = !rows || this.selected === null ? null : this.candidates.get(this.selected);
+    if (shown !== undefined && shown !== null) {
+      if (shown.length === 0)
+        root.append(el("p", label("needsNoCandidates"), "no-candidates"));
+      const cards = el("div", undefined, "cards");
+      for (const c of shown) {
+        const key = keyOf(c);
+        const card = el("div", undefined, "card" + (this.chosen === key ? " chosen" : ""));
+        const pick = button("", "choose:" + key, () => void this.choose(key), "choose");
+        pick.setAttribute("aria-pressed", String(this.chosen === key));
+        pick.append(slot(this.pictures.has(key) ? key : null), el("span", c.label ?? key, "label"));
+        const pills = el("div", undefined, "pills");
+        if (c.in)
+          pills.append(pill(words["needsIn" + c.in.charAt(0).toUpperCase() + c.in.slice(1)] ?? c.in, c.in === "shelf" ? "dark" : "out"));
+        const free = freePill(c);
+        if (free !== null)
+          pills.append(pill(label("needsFree", free), "out"));
+        if (c.held_by?.length)
+          pills.append(pill(label("needsHeldBy", { x: c.held_by.join(", ") }), "red"));
+        if (c.picked_for?.length)
+          pills.append(pill(label("needsPickedFor", { x: c.picked_for.join(", ") }), "grn"));
+        card.append(pick, pills);
+        for (const why of c.why ?? [])
+          card.append(el("p", why, "why"));
+        for (const limit of c.limits ?? [])
+          card.append(el("p", limit, "limit"));
+        if (this.chosen === key)
+          card.append(button(label("needsPickThis"), "pick", () => void this.pickThis(), "pick-this"));
+        cards.append(card);
+      }
+      root.append(cards);
+    }
+    const flow = this.pickFlow?.state ?? null;
+    const flowAnswer = flow !== null && flow.stage !== "form" ? flow.answer : null;
+    const showCard = flow !== null && flowAnswer !== null;
+    if (flow !== null && flowAnswer !== null) {
+      const card = el("div", undefined, "yes-card");
+      card.setAttribute("role", "group");
+      const need = this.needs.find((n) => n.id === this.selected);
+      const before = need ? pickedOf(need) : null;
+      const sides = el("div", undefined, "sides");
+      sides.append(el("span", label("needsNow")), slot(before), el("span", label("needsAfter")), slot(this.chosen));
+      card.append(sides);
+      if (flowAnswer.findings)
+        card.append(el("p", flowAnswer.findings, "findings"));
+      const notes = el("ul", undefined, "notes");
+      for (const note of flowAnswer.notes)
+        notes.append(el("li", note));
+      card.append(notes);
+      const reserved = flowAnswer.data.find((row) => row.key === "reserved")?.value;
+      for (const r of Array.isArray(reserved) ? reserved : []) {
+        const used = isObj7(r) && Array.isArray(r.used_in) ? r.used_in.map(String) : [];
+        if (used.length > 0)
+          card.append(el("p", label("needsUsedIn", { x: used.join(", ") }), "used-in"));
+      }
+      if (flow.stage === "preview")
+        card.append(button(label("needsKeep"), "keep", () => void this.keep(screen), "keep"));
+      card.append(button(label("needsNotNow"), "notnow", () => {
+        this.refocus = "pick";
+        this.notNow();
+      }));
+      root.append(card);
+    }
+    if (kept !== null)
+      root.querySelector(`[data-focus="${CSS.escape(kept)}"]`)?.focus();
+    const fresh = root.querySelector(".yes-card");
+    if (showCard && !this.cardShown && fresh) {
+      fresh.tabIndex = -1;
+      fresh.scrollIntoView?.({ block: "nearest" });
+      fresh.focus();
+    }
+    this.cardShown = showCard;
   }
 }
 
@@ -3397,10 +3803,12 @@ async function openJourney(said) {
   if (!root || !bridge.listTools || said?.board !== false)
     return;
   const tools = await bridge.listTools();
-  const screen = new ToolScreen({
+  const views = {};
+  const screenFor = (render) => new ToolScreen({
     runner: new McpHostRunner(bridge, tools.map((tool) => tool.name)),
     tools,
-    render: (state) => paintScreen(document, root, state, screen, tools),
+    render,
+    views,
     clear: () => setView(document.body, "journey"),
     draw: (result) => {
       setView(document.body, "board");
@@ -3411,6 +3819,8 @@ async function openJourney(said) {
     },
     refused: root.dataset.refused ?? ""
   });
+  views.needs = new NeedsView(screenFor);
+  const screen = screenFor((state) => screen.viewFor(state.tool.name).paint(document, root, state, screen, tools));
   root.hidden = false;
   screen.open(HOME_TOOL);
 }

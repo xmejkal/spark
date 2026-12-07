@@ -5,7 +5,7 @@ import { previewOf } from "../src/envelope";
 import { dragMarks, lift, mouseReach, oldPlace, REST_OPACITY, restMarksOf, withoutOwn } from "../src/drag_view";
 import { asNode, INK, marksOf, RANK_OWN, safeGroup, type Mark } from "../src/preview_marks";
 import { SceneError } from "../src/scene";
-import { unsafeIn } from "../src/viewer";
+import { unsafeIn } from "../src/safe_svg";
 
 const base = { pitch: 9.6, halo: null, band: null, ring: null, faint: null };
 

@@ -1,0 +1,134 @@
+[
+ {
+  "file": "scripts/spark/design/list_needs.py",
+  "name": "P1689: an empty needs gives no note (test_needs, the empty note test)",
+  "find": "notes=[] if listed else [_note(NO_NEEDS_LINE.strip())])",
+  "replace": "notes=[])"
+ },
+ {
+  "file": "screens/src/envelope_view.ts",
+  "name": "P1689: viewOf returns no notes (envelope_view.test)",
+  "find": "const notes = (Array.isArray(e.notes) ? e.notes : [])",
+  "replace": "const notes = ([] as unknown[])"
+ },
+ {
+  "file": "screens/src/envelope_view.ts",
+  "name": "P1689: truncated is always null (envelope_view.test)",
+  "find": "const truncated = typeof t.shown === \"number\" && typeof t.total === \"number\" ? { shown: t.shown, total: t.total } : null;",
+  "replace": "const truncated = null;"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1689: load runs on an answer that is not ok (tool_screen.test, the load test)",
+  "find": "    if (answer.status === \"ok\") {\n      const redraw",
+  "replace": "    if (true) {\n      const redraw"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1689: isCurrent always gives true (tool_screen.test, the isCurrent test)",
+  "find": "load?.(answer, this.d.runner, () => epoch === this.epoch, redraw)",
+  "replace": "load?.(answer, this.d.runner, () => true, redraw)"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689: the paging stops one page late, at <= (needs_view.test, the paging test)",
+  "find": "if (start >= t.total) return true;",
+  "replace": "if (start > t.total) return true;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689: the shown > 0 guard is removed (needs_view.test, the nothing-shown test)",
+  "find": "if (t === null || t.shown <= 0) return true;",
+  "replace": "if (t === null) return true;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689: a null truncated does not stop the paging (needs_view.test, the one-page test)",
+  "find": "const t = page.truncated;\n      if (t === null || t.shown <= 0) return true;",
+  "replace": "const t = page.truncated ?? { shown: 1, total: 99 };\n      if (t.shown <= 0) return true;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689: candidates are joined by place, not by the need's id (needs_view.test, the left-out need test)",
+  "find": "for (const item of Array.isArray(matched) ? matched.filter(isObj) : []) {\n        if (typeof item.need === \"string\") this.candidates.set(item.need,",
+  "replace": "for (const [at, item] of (Array.isArray(matched) ? matched.filter(isObj) : []).entries()) {\n        if (typeof item.need === \"string\") this.candidates.set(this.needs[start + at]?.id ?? item.need,"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689: a failed page clears the loaded candidates (needs_view.test, the failed page test)",
+  "find": "        if (ran.finding !== null) this.findings.push(ran.finding);\n        redraw();\n        return false; // the candidates",
+  "replace": "        if (ran.finding !== null) this.findings.push(ran.finding);\n        this.candidates = new Map();\n        redraw();\n        return false; // the candidates"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689: the picture cache is removed (needs_view.test, the chosen twice test)",
+  "find": "if (this.pictures.has(key) || this.runner === null || !this.isCurrent()) return;",
+  "replace": "if (this.runner === null || !this.isCurrent()) return;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689: the free pill shows for words too (needs_view.test, the pill test)",
+  "find": "typeof c.free === \"number\" && typeof c.owned === \"number\" ? { free: c.free, owned: c.owned } : null;",
+  "replace": "c.free !== undefined && c.owned !== undefined ? { free: c.free as number, owned: c.owned as number } : null;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689: the busy guard of pickThis is removed (needs_view.test, the second pickThis test)",
+  "find": "if (this.busy || this.selected === null || this.chosen === null) return;",
+  "replace": "if (this.selected === null || this.chosen === null) return;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689: no needs after a written pick (needs_view.test, the Keep test)",
+  "find": "      this.pickFlow = null;\n      screen.open(\"needs\");",
+  "replace": "      this.pickFlow = null;"
+ },
+ {
+  "file": "screens/src/safe_svg.ts",
+  "name": "P1689: unsafeIn accepts any element (unsafe_in.test)",
+  "find": "if (node.namespaceURI !== SVG_NAMESPACE || !ELEMENTS.includes(node.localName)) return true;",
+  "replace": "if (node.namespaceURI !== SVG_NAMESPACE) return true;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 B1: an older load ends the flag of a newer one (needs_view.test, the stale load test)",
+  "find": "if (mine === this.loads) this.loading = false;",
+  "replace": "this.loading = false;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 B1: no redraw after the flag ends, so the page stays disabled (needs_view.test, the last redraw test)",
+  "find": "    }\n    redraw();\n    for (const need",
+  "replace": "    }\n    for (const need"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 B3: the stored rows are drawn for an answer that is not ok (needs_view.test, the showsRows test)",
+  "find": "state.answer === null || state.answer.status === \"ok\"",
+  "replace": "true"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 B2: a refused picture's finding goes into the slot (needs_view.test, the slot test)",
+  "find": "found?.kind === \"words\" ? label(\"needsNoPicture\")",
+  "replace": "found?.kind === \"words\" ? found.words"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 F5: a need's pick shows its key, not the label (needs_view.test, the pick label test)",
+  "find": "?.label ?? key;",
+  "replace": "?.id ?? key;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 F9: choose on a stale screen still runs (needs_view.test, the stale choose test)",
+  "find": "    if (!this.isCurrent()) return;\n    this.chosen = key;",
+  "replace": "    this.chosen = key;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1689 F9: a stale picture writes the cache (needs_view.test, the stale picture test)",
+  "find": "    if (!this.isCurrent()) return void this.pictures.delete(key);",
+  "replace": ""
+ }
+]

@@ -169,6 +169,17 @@ class TheNeedsFileTest(unittest.TestCase):
         run(["--needs-set", str(self.project), a_file([{"id": "soil", "mark": "gap"}])])
         self.assertEqual(self.saved()["needs"], [{"id": "soil", "does": "sense", "what": "soil-moisture", "aside": True, "mark": "gap"}])
 
+    def test_a_project_with_no_needs_says_so_in_one_note_and_the_text_says_it_once(self):
+        """P1689: `--needs` on a project with no needs file is ok with `needs` [] and the one note; the text prints the line once."""
+        self.project.mkdir(parents=True)
+        said, code = run(["--needs", str(self.project)])
+        self.assertEqual((code, said["status"], said["data"]["needs"]), (0, "ok", []))
+        self.assertEqual(said["notes"], [{"subject": None, "sentence": "no needs yet — /spark:idea writes them"}])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            parts.main(["--needs", str(self.project)])
+        self.assertEqual(out.getvalue().splitlines(), ["  no needs yet — /spark:idea writes them"])
+
     def test_the_needs_and_match_text_show_a_need_set_aside(self):
         """P977: list_needs and match_needs print `[aside]` on the line of a need set aside."""
         run(["--needs-set", str(self.project), a_file([{"id": "soil", "does": "sense", "what": "soil-moisture", "aside": True},

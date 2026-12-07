@@ -48,10 +48,19 @@ export interface ScreenState {
   outcome: Outcome | null;
 }
 
+// How one tool's answer is drawn (P1689): `paintScreen` is the generic view; a tool with its own page gives a view in `views`. A view only
+// paints, and may `load` more after an ok answer: `isCurrent` says whether the screen is still the one that ran (a later open drops it),
+// and `redraw` paints the screen again. A view never starts a load from `paint`.
+export interface ToolView {
+  paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void;
+  load?(answer: EnvelopeView, runner: OperationRunner, isCurrent: () => boolean, redraw: () => void): Promise<void>;
+}
+
 export interface ToolScreenDeps {
   runner: OperationRunner;
   tools: readonly ListedTool[];
   render: (state: ScreenState) => void;
+  views?: Readonly<Record<string, ToolView>>; // a tool's own view by its name; any other tool has the generic one
   draw: (result: ToolResult) => void; // the board's drawer, for a tool an App draws
   clear?: () => void; // a new tool's screen: the last tool's board goes
   refused: string; // the shell's words for a call the host did not pass on
@@ -63,6 +72,10 @@ export class ToolScreen {
   private epoch = 0; // each open rises it: an answer of an older screen is dropped
 
   constructor(private d: ToolScreenDeps) {}
+
+  viewFor(name: string): ToolView {
+    return this.d.views?.[name] ?? GENERIC;
+  }
 
   private tool(name: string): ListedTool | undefined {
     return this.d.tools.find((tool) => tool.name === name);
@@ -139,6 +152,12 @@ export class ToolScreen {
     const view = viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null);
     const answer = drawn ? { ...view, data: [] } : view; // the board shows a drawn answer's data, its scene
     this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null, outcome }); // Keep only on a preview that stands
+    if (answer.status === "ok") {
+      const redraw = () => {
+        if (epoch === this.epoch && this.state) this.d.render(this.state);
+      };
+      await this.viewFor(this.state!.tool.name).load?.(answer, this.d.runner, () => epoch === this.epoch, redraw);
+    }
   }
 }
 
@@ -163,6 +182,27 @@ export function yesWords(words: Record<string, string | undefined>, card: YesCar
 // The DOM half, checked in Chrome: the journey's root holds the shell's words as `data-*` (data-run, data-preview, data-continue,
 // data-keep, data-yes, data-cancel, data-copy, data-busy, data-tools, data-lines, data-json, data-yes-says, data-effect-*,
 // data-outcome-*, data-no-line). Every text goes in by `textContent`, never as markup.
+// The bar that every view starts with: the tool menu, so a person can leave a tool's page (P1689: shared with the needs view).
+export function toolbarOf(doc: Document, words: Record<string, string | undefined>, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): HTMLElement {
+  const pick = doc.createElement("select");
+  pick.id = "tool";
+  pick.setAttribute("aria-label", words.tools ?? "Tool");
+  for (const name of menuOf(tools)) {
+    const option = doc.createElement("option");
+    option.textContent = name;
+    option.value = name;
+    option.selected = name === state.tool.name;
+    pick.append(option);
+  }
+  pick.addEventListener("change", () => screen.open(pick.value));
+  const label = doc.createElement("label");
+  label.textContent = words.tools ?? "Tool";
+  const bar = doc.createElement("div");
+  bar.className = "toolbar";
+  bar.append(label, pick);
+  return bar;
+}
+
 export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
   const words = root.dataset;
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] => {
@@ -172,18 +212,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
     return made;
   };
   root.replaceChildren();
-  const pick = el("select");
-  pick.id = "tool";
-  pick.setAttribute("aria-label", words.tools ?? "Tool");
-  for (const name of menuOf(tools)) {
-    const option = el("option", name);
-    option.value = name;
-    option.selected = name === state.tool.name;
-    pick.append(option);
-  }
-  pick.addEventListener("change", () => screen.open(pick.value));
-  const bar = el("div", undefined, "toolbar");
-  bar.append(el("label", words.tools ?? "Tool"), pick);
+  const bar = toolbarOf(doc, words, state, screen, tools);
   root.append(bar, el("h2", state.tool.name), el("p", state.tool.description ?? "", "description"));
   const outcome = outcomeLine(words, state);
   if (outcome !== null) {
@@ -250,6 +279,11 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
   const answer = state.answer;
   if (answer !== null) {
     if (answer.findings) root.append(el("p", answer.findings, "findings"));
+    if (answer.notes.length > 0) {
+      const notes = el("ul", undefined, "notes");
+      for (const note of answer.notes) notes.append(el("li", note));
+      root.append(notes);
+    }
     if (state.stage === "preview") {
       const keep = el("button", words.keep ?? "Keep");
       keep.className = "keep";
@@ -277,6 +311,8 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
     if (answer.data.length > 0) root.append(data);
   }
 }
+
+export const GENERIC: ToolView = { paint: paintScreen };
 
 // Which view the page shows (P1688 fix pass): the journey alone, or the journey over a drawn board. On the journey alone, the board's
 // parts (Keep this move, Undo, the step words) are `inert` and hidden from assistive tech, not only from the eye.

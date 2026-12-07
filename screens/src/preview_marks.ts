@@ -7,7 +7,7 @@
 import type { Box, JoinMark, PartMark, Preview, Way } from "./envelope";
 import { SceneError } from "./scene";
 import { SVG_NAMESPACE } from "./svg_vocabulary";
-import { type Node_, unsafeIn } from "./viewer";
+import { type Node_, unsafeIn } from "./safe_svg";
 
 // A mark: an SVG element's name and attributes, its text, the markup of a ghost (a part's own group, parsed by the DOM half) and its children.
 export interface Mark {

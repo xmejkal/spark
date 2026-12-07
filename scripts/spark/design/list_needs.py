@@ -5,7 +5,7 @@ the core (P726). It was `goal_handlers._op_needs`. It writes nothing.
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
 from spark.records.answer_operation import AnswerOperation
-from spark.records.record_kind import Answer
+from spark.records.record_kind import Answer, _note
 from spark.design import needs
 
 # --- MVP ---
@@ -35,5 +35,6 @@ class ListNeeds(AnswerOperation):
                                                                    "  (%s)" % n["condition"] if n.get("condition") else "",
                                                                    "  [%s]" % n["mark"] if n.get("mark") else "")
                                                        + picked_words(n) + ("  [aside]" if n.get("aside") else "") for n in listed]
-                      or [NO_NEEDS_LINE])
+                      or [NO_NEEDS_LINE],
+                      notes=[] if listed else [_note(NO_NEEDS_LINE.strip())])  # P1689: the web page reads notes, not lines
 # --- end MVP ---
