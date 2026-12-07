@@ -170,13 +170,13 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1688 fix pass: a masked argv becomes a line to paste (test_mcp_server.WebRunPolicyTest.test_a_next_step_carries_the_line_a_person_pastes_or_none)",
-  "find": "if privacy is None or any(mark in word for word in words for mark in (PROJECT_PLACEHOLDER, STORE_PLACEHOLDER)):",
+  "find": "if privacy is None or WebRunPolicy._is_masked(words):",
   "replace": "if privacy is None:"
  },
  {
   "file": "servers/mcp/spark_mcp/calls.py",
   "name": "P1688 fix pass: the answer goes with no step lines (test_mcp_server.WebRoundTripTest.test_show_flow_answers_the_start_s_project_with_no_values)",
-  "find": "    envelope = served.policy.with_step_lines(_without_store(answer.envelope))",
+  "find": "    envelope = served.policy.for_host(_without_store(answer.envelope))",
   "replace": "    envelope = _without_store(answer.envelope)"
  }
 ]
