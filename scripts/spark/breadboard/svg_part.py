@@ -10,7 +10,7 @@ solder, P1530) goes through `paint` of the same helper, so it stands under a dra
 
 import xml.etree.ElementTree as ElementTree
 
-from spark.breadboard import part_pictures
+from spark.breadboard import part_pictures, part_shape
 from spark.breadboard.picture_transform import PictureTransform
 from spark.breadboard.pixels import round_px
 
@@ -129,7 +129,7 @@ class SvgPartPicture:
         """The transform of a picture's group in the part's own frame: a picture with pins at true scale on its holes
         (`PictureTransform`, P1450 L1), else its viewBox scaled on both axes into Wokwi's box."""
         if picture.pins:
-            return PictureTransform.by_pins(picture.pins, part).svg(part, part_px["center"])
+            return PictureTransform.by_pins(picture.pins, part, part_shape.frame_turn(part.record)).svg(part, part_px["center"])
         width, height = part_px["size"]
         x, y, view_width, view_height = picture.view_box
         return "scale(%s %s) translate(%s %s)" % (round_px(width / view_width), round_px(height / view_height),

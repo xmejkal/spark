@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/breadboard/picture_transform.py",
+  "name": "a picture's point is turned by the part alone, the frame's turn dropped",
+  "find": "self.rotate + self.turn)",
+  "replace": "self.rotate)"
+ },
+ {
+  "file": "scripts/spark/breadboard/picture_transform.py",
+  "name": "the picture's group is not turned in the svg",
+  "find": "turn = \" rotate(%s)\" % self.turn if self.turn else \"\"",
+  "replace": "turn = \"\""
+ },
+ {
+  "file": "scripts/spark/breadboard/part_shape.py",
+  "name": "the frame's turn is always nothing",
+  "find": "find_part_px(board)[0].get(\"frame_turn\", 0) if isinstance(board, dict) else 0",
+  "replace": "0"
+ },
+ {
+  "file": "scripts/spark/breadboard/picture_makers.py",
+  "name": "the pins are held to the holes without the frame's turn",
+  "find": "transform = PictureTransform.by_pins(pins, part, turn)",
+  "replace": "transform = PictureTransform.by_pins(pins, part)"
+ },
+ {
+  "file": "scripts/spark/breadboard/svg_part.py",
+  "name": "the drawn picture is placed without the frame's turn",
+  "find": "PictureTransform.by_pins(picture.pins, part, part_shape.frame_turn(part.record))",
+  "replace": "PictureTransform.by_pins(picture.pins, part)"
+ },
+ {
+  "file": "data/wokwi-geometry.json",
+  "name": "the XIAO's measured entry states no turn",
+  "find": "\"frame_turn\": 180,",
+  "replace": "\"frame_turn\": 0,"
+ },
+ {
+  "file": "scripts/spark/sourcing/keep_picture.py",
+  "name": "--keep-picture does not look for a board",
+  "find": "record_home.find_record(part_id, project)  # P1719",
+  "replace": "record_home.find_record(part_id, project, (\"part\",))  # P1719"
+ },
+ {
+  "file": "scripts/spark/sourcing/keep_picture.py",
+  "name": "spark's library board is read before it is refused",
+  "find": "if record_home.in_library(home[0]):  # before the picture is read",
+  "replace": "if False:  # before the picture is read"
+ }
+]

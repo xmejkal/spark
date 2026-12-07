@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import drawing  # noqa: E402
 from spark.breadboard import part_shape  # noqa: E402
+from spark.breadboard.picture_makers import PIN_TOLERANCE_MM  # noqa: E402
 from spark.records import provenance  # noqa: E402
 
 GEOMETRY = json.loads((ROOT / "data" / "wokwi-geometry.json").read_text())
@@ -107,6 +108,57 @@ class TheShapeIsReadFromTheRecordTest(unittest.TestCase):
                 board = firebeetle()
                 board["physical"]["header"]["row_side"]["value"] = value
                 self.assertEqual(refusal(board), ("header_disagrees", "physical.header.row_side"))
+
+
+class TheXiaoIsDrawnAsTheRealBoardTest(unittest.TestCase):
+    """P1719: spark's frame is the board from above, USB-C at the bottom, row 0 on the left. The PO's photo of the back of
+    his board (2026-10-14) gives D7..5V on the left and D6..D0 on the right, so the XIAO's frame is not a mirror."""
+
+    def test_d7_is_top_left_5v_bottom_left_d6_top_right_and_d0_bottom_right(self):
+        pins = RECORD.find_shape(xiao()).pins
+        for pin, corner in (("D7", (1.28, 2.88)), ("5V", (1.28, 18.12)), ("D6", (16.52, 2.88)), ("D0", (16.52, 18.12))):
+            self.assertAlmostEqual(pins[pin][0], corner[0], delta=0.02, msg=pin)
+            self.assertAlmostEqual(pins[pin][1], corner[1], delta=0.02, msg=pin)
+
+    def test_the_row_side_is_verified_with_its_source(self):
+        group = RECORD.find_shape(xiao()).groups["row_side"]
+        self.assertIs(group["verified"], True)
+        self.assertIn("2026-10-14", group["source"])
+
+
+class TheTwoFramesAgreeTest(unittest.TestCase):
+    """P1719: a board that Wokwi's measured drawing places has its record's frame held to Wokwi's pins. The record's pins,
+    turned by the entry's `frame_turn` about their mean, lie within 1 mm of Wokwi's about theirs. Mirrored rows fail this."""
+
+    def test_every_measured_board_with_a_record_frame_lies_on_wokwis_pins(self):
+        checked = []
+        for file in sorted((ROOT / "boards").glob("*.json")):
+            board = json.loads(file.read_text())
+            measured = GEOMETRY["parts"].get(board.get("wokwi_part_type"))
+            if not isinstance(board.get("physical"), dict) or board.get("wokwi_is_stand_in") or not isinstance(measured, dict):
+                continue
+            with self.subTest(board=board["id"]):
+                frame = RECORD.find_shape(board).pins
+                names = sorted(set(frame) & set(measured["pins"]))
+                self.assertTrue(names)
+                turn = part_shape.frame_turn(board)
+                self.assertIn(turn, (0, 180))
+                sign = -1 if turn == 180 else 1
+                # Wokwi draws 96 px to the inch: the test does not read the code's own constant
+                wokwi = {name: [v / (96 / 25.4) for v in measured["pins"][name]] for name in names}
+                frame_mean = [sum(frame[n][i] for n in names) / len(names) for i in (0, 1)]
+                wokwi_mean = [sum(wokwi[n][i] for n in names) / len(names) for i in (0, 1)]
+                for name in names:
+                    x = sign * (frame[name][0] - frame_mean[0]) + wokwi_mean[0]
+                    y = sign * (frame[name][1] - frame_mean[1]) + wokwi_mean[1]
+                    self.assertLess(((x - wokwi[name][0]) ** 2 + (y - wokwi[name][1]) ** 2) ** 0.5, PIN_TOLERANCE_MM, name)
+                checked.append(board["id"])
+        self.assertIn("xiao-esp32-c6", checked)
+
+    def test_the_xiao_states_a_turn_of_180_and_a_board_drawn_from_its_record_none(self):
+        self.assertEqual(part_shape.frame_turn(xiao()), 180)
+        self.assertEqual(part_shape.frame_turn(firebeetle()), 0)
+        self.assertEqual(part_shape.frame_turn(None), 0)
 
 
 class ABoardWithSeveralGroundPadsIsDrawnTest(unittest.TestCase):

@@ -89,7 +89,8 @@ and label in a `data-guide` group. It writes nothing. Draw the part on it in the
 parts at their places and no glow or shadow, take the guide group out, and keep it: `parts.py --keep-picture FILE
 --part <id> --made-by WORD --likeness exact|near|rough --credit LINE --project . --dry-run` first. It keeps the file
 in the store and names it in the record's `documents` and `pictures.breadboard-top` in one write, or keeps
-nothing. `verified` follows the frame's size fact (`body_mm.verified`). The next build draws it, with spark's pads
+nothing. `--part` is a part's record or a board's (a board's is found as `--features-set` finds it, and spark's library
+board is `library_record`: copy it into the project's `boards/` first). `verified` follows the frame's size fact (`body_mm.verified`). The next build draws it, with spark's pads
 and labels over it: the build asks the makers in the order `picture_makers.BUILD_MAKERS` (the kept picture, then
 spark's drawing of the part's family, then of the measured features, below), else no picture: the part is drawn as a dashed box of its own size with the words "no top view" (`NoPicture`, P1450 L4), and its line of the note
 names the next command, `<part>: no top view (<the field or command that gives one>)`, with the name the sheet shows the part by. A long line of the note wraps at the width of the board. The box is lightly filled with the page's colour, so its words read over the holes. spark has no icon for a part. A kept file is read from the

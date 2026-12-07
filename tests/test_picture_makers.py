@@ -26,7 +26,7 @@ from test_picture_transform import on_the_sheet  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import breadboard_scene, drawing, part_pictures, picture_makers, sheet, svg_diagram  # noqa: E402
+from spark.breadboard import breadboard_scene, drawing, part_pictures, part_shape, picture_makers, sheet, svg_diagram  # noqa: E402
 from spark.layout.surface import Hole  # noqa: E402
 from spark.breadboard.picture_makers import (  # noqa: E402
     Decline, FramePictureMaker, MadePartPictures, PartPictureMaker, PictureCandidate, PictureMakerChain, PictureRequest,
@@ -187,7 +187,7 @@ class TheStoredMakerTest(unittest.TestCase):
         record = epaper()
         made = StoredPictureMaker().make(request(record))
         self.assertEqual(made.missing, ("pictures.breadboard-top: parts.py --keep-picture FILE --part epaper-2in9-bwr-mh-et-live "
-                                        "--project .",))
+                                        "--made-by WORD --likeness near --credit LINE --project .",))  # P1719: the command that runs
 
     def test_a_picture_of_another_size_than_the_frame_declines(self):
         record = kept_epaper(self.home, FIXTURE.read_bytes().replace(b'viewBox="0 0 85 44"', b'viewBox="0 0 90 44"'))
@@ -517,6 +517,34 @@ class TheRequestTest(unittest.TestCase):
         del record["body_mm"]["width"]
         with self.assertRaises(drawing.NotDrawnError):
             picture_makers.request_of(record, None)
+
+
+class TheLibraryXiaoPictureLiesOnWokwisHolesTest(unittest.TestCase):
+    """P1719: spark's drawing of the XIAO is in the frame (USB-C at the bottom) and Wokwi draws the board with the USB-C at
+    the top, so the picture is turned by the entry's `frame_turn` to lie on the holes."""
+
+    def test_the_kept_picture_fits_the_holes_with_the_turn_and_not_without_it(self):
+        xiao = json.loads((ROOT / "boards" / "xiao-esp32-c6.json").read_text())
+        made = StoredPictureMaker().make(request(xiao))
+        self.assertIsInstance(made, PictureCandidate)
+        pins = part_shape.find_part_px(xiao)[0]["pins"]  # Wokwi's pins, the holes of the board laid unturned at (100, 50)
+        placed = placed_part("board-xiao-esp32-c6", holes={name: Hole(name, 100 + x, 50 + y, None, 0) for name, (x, y) in pins.items()},
+                             left=100, top=50, rotate=0)
+        self.assertIsNone(MadePartPictures.misplaced(made.pins, placed, part_shape.frame_turn(xiao)))
+        self.assertIn("lies", MadePartPictures.misplaced(made.pins, placed))
+
+    def test_the_build_on_the_library_xiao_draws_the_kept_top_view_turned_180_and_no_box(self):
+        home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home, True)
+        project = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao-library"
+        with mock.patch.dict(os.environ, {"SPARK_HOME": home}):
+            read = sheet._read_build(project / "requirements.json")
+            layout = drawing.BreadboardPlanner(*sheet._drawing_inputs(read)).plan(read.steps)
+            pictures = MadePartPictures(PictureMakerChain([StoredPictureMaker()]))
+            text = svg_diagram.SvgBreadboardDiagram().text(breadboard_scene.BreadboardSceneMaker(pictures=pictures).make(layout))
+        self.assertTrue("XIAO ESP32-C6: spark's own drawing" in text)
+        self.assertRegex(text, r"translate\([\d. ]+\) rotate\(180\) scale\(3\.78 3\.78\) translate\(-8\.9 -10\.5\)")
+        self.assertTrue("not shown" not in text and "XIAO ESP32-C6: no top view" not in text)
 
 
 class PlaceAloneTest(unittest.TestCase):

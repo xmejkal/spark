@@ -1,0 +1,525 @@
+# Breadboard: button-light-xiao-library, on a Seeed XIAO ESP32-C6
+
+## Parts
+
+| qty | part | for | have |
+| --- | --- | --- | --- |
+| 1 | Seeed XIAO ESP32-C6 | the board |  |
+| 1 | 6x6 mm tactile push button | TactileButton |  |
+| 1 | Kingbright L-7113ID 5 mm red LED | LedRed5mm |  |
+| 1 | 330Ω resistor, through-hole | R1 in series with LedRed5mm A |  |
+| | a breadboard and jumper wires | |  |
+
+*have*: yours = your drawer holds it for this project · in your drawer = you own it, not held here · to get = not in your drawer · blank = this project is not on your list (`/spark:init` puts it there)
+
+## Wiring
+
+### Steps
+
+One connection per step (a resistor's two legs go in together). The board's pins take the rows beside them, so a board pin always gets a jumper.
+
+1. Put the board in the breadboard, each pin in its own row. Holes: e3 to e9, i3 to i9.
+2. Put TactileButton in the breadboard, each pin in its own row. Holes: e12, e14, f12, f14.
+3. Put LedRed5mm in the breadboard, each pin in its own row. Holes: f17 to f18.
+4. Put R1 (330Ω in series with LedRed5mm A), end 1, in a free row, and end 2, in the row of LedRed5mm A. Holes: g24 and g18.
+5. Run a jumper from board D8 to the row of R1 end 1. Holes: from j4 to f24.
+6. Run a jumper from board D10 to the row of TactileButton A. Holes: from j6 to a14.
+7. Run a jumper from board GND to a free - rail. Mark it GND. Holes: from j8 to bottom - rail, hole 6.
+8. Run a jumper from the row of LedRed5mm K (the cathode, the shorter leg, by the flat of the rim) to the GND rail. Holes: from g17 to bottom - rail, hole 14.
+9. Run a jumper from the row of TactileButton B (either leg of the other pair) to the GND rail. Holes: from a12 to bottom - rail, hole 10.
+
+### Diagram
+
+Each line is one step, with its number.
+
+```mermaid
+flowchart LR
+  subgraph g1["board"]
+    n1["board D8"]
+    n2["board D10"]
+    n3["board GND"]
+  end
+  subgraph g2["R1"]
+    n4["R1 end 1"]
+    n5["R1 end 2"]
+  end
+  subgraph g3["TactileButton"]
+    n6["TactileButton A"]
+    n7["TactileButton B"]
+  end
+  subgraph g4["LedRed5mm"]
+    n8["LedRed5mm K"]
+    n9["LedRed5mm A"]
+  end
+  n10["GND rail"]
+  n5 ---|"4"| n9
+  n1 ---|"5"| n4
+  n2 ---|"6"| n6
+  n3 ---|"7"| n10
+  n8 ---|"8"| n10
+  n7 ---|"9"| n10
+```
+
+An example layout is in breadboard.json: paste it into the diagram.json of a new project on wokwi.com. Each jumper has the color of what it carries, red for power, black for ground and another color for each signal: 5 green, 6 blue, 7 black, 8 black, 9 black.
+
+![The layout on a breadboard](breadboard.svg)
+
+### Points
+
+After the steps, each line is one point: its ends must be joined, and nothing else.
+
+1. board D8 · R1 (330Ω in series with LedRed5mm A), end 1
+2. board D10 · TactileButton A (either leg of one joined pair; a meter on continuity shows which legs are joined)
+3. board GND · LedRed5mm K (the cathode, the shorter leg, by the flat of the rim) · TactileButton B (either leg of the other pair) — ground: join board GND to a - rail and the other ends to that rail
+4. LedRed5mm A (the anode, the longer leg) · R1 (330Ω in series with LedRed5mm A), end 2
+
+## Before you power it
+
+- TactileButton A has no resistor: the firmware must pull it up with Pin.PULL_UP, as `pins.py` says (P204)
+- 6x6 mm tactile push button: Decide the polarity against deep sleep, not convenience. MicroPython's esp32.wake_on_ext1(pins, level) takes ONE level for every pin in the mask, on every chip (ports/esp32/modesp32.c, v1.29.0), so a board with two wake sources must have them assert in the same direction. Both directions are an OR on the S3 and C6: WAKEUP_ALL_LOW is a true AND only on the original ESP32, and ESP-IDF aliases it to ANY_LOW on every later chip (components/esp_hw_support/include/esp_sleep.h, v5.5.2). Prefer wiring a wake button to 3V3 behind a pull-down and arming WAKEUP_ANY_HIGH: low-level wake has an open MicroPython bug, micropython#17334 ('stuck pin', reported on a C6, v1.25.0). Corrected 2026-10-01 (spark P63): this line used to say ALL_LOW is an AND here, which is false on these chips.
+- 6x6 mm tactile push button: Debounce in firmware, not hardware, unless the button is also a wake source — a wake pin's first edge is the one that matters and it is not debounced by anything.
+- Kingbright L-7113ID 5 mm red LED: A series resistor between the GPIO and the anode, always: without it the LED's current is set only by the pin's drive strength, and it either runs far past 30 mA or droops the pin's level.
+- Kingbright L-7113ID 5 mm red LED: Keep it off the chip's strapping pins: an LED and resistor to ground load the pin while the chip samples its straps at reset, and can change how it boots. (Reasoned from the circuit, not from this datasheet.)
+- Kingbright L-7113ID 5 mm red LED: On a breadboard: the LONG lead (anode) goes to the resistor; the short lead, on the side of the flat in the rim, goes to ground. Once the leads are trimmed equal, the flat is the mark that survives.
+
+Each record whole, with what it asks of the board: `parts.py --show led-red-5mm`, `parts.py --show tactile-button`.
+--- stderr ---
+wrote <project-dir>/breadboard.md
+wrote <project-dir>/breadboard.json — an example layout of the steps on a breadboard: paste it into a new project on wokwi.com
+wrote <project-dir>/breadboard.svg — a picture of the same layout, which breadboard.md shows
+--- breadboard.json ---
+{
+  "version": 1,
+  "author": "spark",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-breadboard-half",
+      "id": "bb1",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "board-xiao-esp32-c6",
+      "id": "board",
+      "top": 73.982,
+      "left": 43.435,
+      "rotate": 90,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-pushbutton-6mm",
+      "id": "TactileButton",
+      "top": 90.4,
+      "left": 126,
+      "rotate": 90,
+      "attrs": {
+        "color": "green"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "LedRed5mm",
+      "top": 76.2,
+      "left": 164.2,
+      "attrs": {
+        "color": "red"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "R1",
+      "top": 122.45,
+      "left": 189,
+      "rotate": 180,
+      "attrs": {
+        "value": "330"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "bb1:4b.j",
+      "bb1:24b.f",
+      "green",
+      []
+    ],
+    [
+      "bb1:6b.j",
+      "bb1:14t.a",
+      "blue",
+      []
+    ],
+    [
+      "bb1:8b.j",
+      "bb1:bn.6",
+      "black",
+      []
+    ],
+    [
+      "bb1:17b.g",
+      "bb1:bn.14",
+      "black",
+      []
+    ],
+    [
+      "bb1:12t.a",
+      "bb1:bn.10",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}
+--- breadboard.svg ---
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="260.8" viewBox="-17.2 -26.1 360 260.8" font-family="Helvetica,Arial,sans-serif"><defs><linearGradient id="picture-0491428ee9c0-xusb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9ea4ab" /><stop offset="0.5" stop-color="#e3e6e9" /><stop offset="1" stop-color="#9ea4ab" /></linearGradient><radialGradient id="picture-31e6e22b7d3a-lens" cx="0.4" cy="0.36" r="0.7"><stop offset="0" stop-color="#ff7a70" /><stop offset="0.6" stop-color="#d9262f" /><stop offset="1" stop-color="#9c121b" /></radialGradient></defs><rect x="-17.2" y="-26.1" width="360" height="260.8" fill="#ffffff" /><rect x="6.8" y="-6.9" width="316.8" height="222.4" rx="4.3" fill="#f4f1ea" stroke="#c9c3b6" stroke-width="0.53" /><rect x="6.8" y="91.8" width="316.8" height="24" fill="#e7e2d7" /><path d="M26 51h0M26 60.6h0M26 70.2h0M26 79.8h0M26 89.4h0M26 118.2h0M26 127.8h0M26 137.4h0M26 147h0M26 156.6h0M35.6 51h0M35.6 60.6h0M35.6 70.2h0M35.6 79.8h0M35.6 89.4h0M35.6 118.2h0M35.6 127.8h0M35.6 137.4h0M35.6 147h0M35.6 156.6h0M45.2 51h0M45.2 60.6h0M45.2 70.2h0M45.2 79.8h0M45.2 89.4h0M45.2 118.2h0M45.2 127.8h0M45.2 137.4h0M45.2 147h0M45.2 156.6h0M54.8 51h0M54.8 60.6h0M54.8 70.2h0M54.8 79.8h0M54.8 89.4h0M54.8 118.2h0M54.8 127.8h0M54.8 137.4h0M54.8 147h0M54.8 156.6h0M64.4 51h0M64.4 60.6h0M64.4 70.2h0M64.4 79.8h0M64.4 89.4h0M64.4 118.2h0M64.4 127.8h0M64.4 137.4h0M64.4 147h0M64.4 156.6h0M74 51h0M74 60.6h0M74 70.2h0M74 79.8h0M74 89.4h0M74 118.2h0M74 127.8h0M74 137.4h0M74 147h0M74 156.6h0M83.6 51h0M83.6 60.6h0M83.6 70.2h0M83.6 79.8h0M83.6 89.4h0M83.6 118.2h0M83.6 127.8h0M83.6 137.4h0M83.6 147h0M83.6 156.6h0M93.2 51h0M93.2 60.6h0M93.2 70.2h0M93.2 79.8h0M93.2 89.4h0M93.2 118.2h0M93.2 127.8h0M93.2 137.4h0M93.2 147h0M93.2 156.6h0M102.8 51h0M102.8 60.6h0M102.8 70.2h0M102.8 79.8h0M102.8 89.4h0M102.8 118.2h0M102.8 127.8h0M102.8 137.4h0M102.8 147h0M102.8 156.6h0M112.4 51h0M112.4 60.6h0M112.4 70.2h0M112.4 79.8h0M112.4 89.4h0M112.4 118.2h0M112.4 127.8h0M112.4 137.4h0M112.4 147h0M112.4 156.6h0M122 51h0M122 60.6h0M122 70.2h0M122 79.8h0M122 89.4h0M122 118.2h0M122 127.8h0M122 137.4h0M122 147h0M122 156.6h0M131.6 51h0M131.6 60.6h0M131.6 70.2h0M131.6 79.8h0M131.6 89.4h0M131.6 118.2h0M131.6 127.8h0M131.6 137.4h0M131.6 147h0M131.6 156.6h0M141.2 51h0M141.2 60.6h0M141.2 70.2h0M141.2 79.8h0M141.2 89.4h0M141.2 118.2h0M141.2 127.8h0M141.2 137.4h0M141.2 147h0M141.2 156.6h0M150.8 51h0M150.8 60.6h0M150.8 70.2h0M150.8 79.8h0M150.8 89.4h0M150.8 118.2h0M150.8 127.8h0M150.8 137.4h0M150.8 147h0M150.8 156.6h0M160.4 51h0M160.4 60.6h0M160.4 70.2h0M160.4 79.8h0M160.4 89.4h0M160.4 118.2h0M160.4 127.8h0M160.4 137.4h0M160.4 147h0M160.4 156.6h0M170 51h0M170 60.6h0M170 70.2h0M170 79.8h0M170 89.4h0M170 118.2h0M170 127.8h0M170 137.4h0M170 147h0M170 156.6h0M179.6 51h0M179.6 60.6h0M179.6 70.2h0M179.6 79.8h0M179.6 89.4h0M179.6 118.2h0M179.6 127.8h0M179.6 137.4h0M179.6 147h0M179.6 156.6h0M189.2 51h0M189.2 60.6h0M189.2 70.2h0M189.2 79.8h0M189.2 89.4h0M189.2 118.2h0M189.2 127.8h0M189.2 137.4h0M189.2 147h0M189.2 156.6h0M198.8 51h0M198.8 60.6h0M198.8 70.2h0M198.8 79.8h0M198.8 89.4h0M198.8 118.2h0M198.8 127.8h0M198.8 137.4h0M198.8 147h0M198.8 156.6h0M208.4 51h0M208.4 60.6h0M208.4 70.2h0M208.4 79.8h0M208.4 89.4h0M208.4 118.2h0M208.4 127.8h0M208.4 137.4h0M208.4 147h0M208.4 156.6h0M218 51h0M218 60.6h0M218 70.2h0M218 79.8h0M218 89.4h0M218 118.2h0M218 127.8h0M218 137.4h0M218 147h0M218 156.6h0M227.6 51h0M227.6 60.6h0M227.6 70.2h0M227.6 79.8h0M227.6 89.4h0M227.6 118.2h0M227.6 127.8h0M227.6 137.4h0M227.6 147h0M227.6 156.6h0M237.2 51h0M237.2 60.6h0M237.2 70.2h0M237.2 79.8h0M237.2 89.4h0M237.2 118.2h0M237.2 127.8h0M237.2 137.4h0M237.2 147h0M237.2 156.6h0M246.8 51h0M246.8 60.6h0M246.8 70.2h0M246.8 79.8h0M246.8 89.4h0M246.8 118.2h0M246.8 127.8h0M246.8 137.4h0M246.8 147h0M246.8 156.6h0M256.4 51h0M256.4 60.6h0M256.4 70.2h0M256.4 79.8h0M256.4 89.4h0M256.4 118.2h0M256.4 127.8h0M256.4 137.4h0M256.4 147h0M256.4 156.6h0M266 51h0M266 60.6h0M266 70.2h0M266 79.8h0M266 89.4h0M266 118.2h0M266 127.8h0M266 137.4h0M266 147h0M266 156.6h0M275.6 51h0M275.6 60.6h0M275.6 70.2h0M275.6 79.8h0M275.6 89.4h0M275.6 118.2h0M275.6 127.8h0M275.6 137.4h0M275.6 147h0M275.6 156.6h0M285.2 51h0M285.2 60.6h0M285.2 70.2h0M285.2 79.8h0M285.2 89.4h0M285.2 118.2h0M285.2 127.8h0M285.2 137.4h0M285.2 147h0M285.2 156.6h0M294.8 51h0M294.8 60.6h0M294.8 70.2h0M294.8 79.8h0M294.8 89.4h0M294.8 118.2h0M294.8 127.8h0M294.8 137.4h0M294.8 147h0M294.8 156.6h0M304.4 51h0M304.4 60.6h0M304.4 70.2h0M304.4 79.8h0M304.4 89.4h0M304.4 118.2h0M304.4 127.8h0M304.4 137.4h0M304.4 147h0M304.4 156.6h0" stroke="#8d969c" stroke-width="2.7" stroke-linecap="square" /><path d="M34 12.3h0M43.6 12.3h0M53.2 12.3h0M62.8 12.3h0M72.4 12.3h0M91.6 12.3h0M101.2 12.3h0M110.8 12.3h0M120.4 12.3h0M130 12.3h0M149.2 12.3h0M158.8 12.3h0M168.4 12.3h0M178 12.3h0M187.6 12.3h0M206.8 12.3h0M216.4 12.3h0M226 12.3h0M235.6 12.3h0M245.2 12.3h0M264.4 12.3h0M274 12.3h0M283.6 12.3h0M293.2 12.3h0M302.8 12.3h0M34 22.3h0M43.6 22.3h0M53.2 22.3h0M62.8 22.3h0M72.4 22.3h0M91.6 22.3h0M101.2 22.3h0M110.8 22.3h0M120.4 22.3h0M130 22.3h0M149.2 22.3h0M158.8 22.3h0M168.4 22.3h0M178 22.3h0M187.6 22.3h0M206.8 22.3h0M216.4 22.3h0M226 22.3h0M235.6 22.3h0M245.2 22.3h0M264.4 22.3h0M274 22.3h0M283.6 22.3h0M293.2 22.3h0M302.8 22.3h0M34 186.3h0M43.6 186.3h0M53.2 186.3h0M62.8 186.3h0M72.4 186.3h0M91.6 186.3h0M101.2 186.3h0M110.8 186.3h0M120.4 186.3h0M130 186.3h0M149.2 186.3h0M158.8 186.3h0M168.4 186.3h0M178 186.3h0M187.6 186.3h0M206.8 186.3h0M216.4 186.3h0M226 186.3h0M235.6 186.3h0M245.2 186.3h0M264.4 186.3h0M274 186.3h0M283.6 186.3h0M293.2 186.3h0M302.8 186.3h0M34 196.3h0M43.6 196.3h0M53.2 196.3h0M62.8 196.3h0M72.4 196.3h0M91.6 196.3h0M101.2 196.3h0M110.8 196.3h0M120.4 196.3h0M130 196.3h0M149.2 196.3h0M158.8 196.3h0M168.4 196.3h0M178 196.3h0M187.6 196.3h0M206.8 196.3h0M216.4 196.3h0M226 196.3h0M235.6 196.3h0M245.2 196.3h0M264.4 196.3h0M274 196.3h0M283.6 196.3h0M293.2 196.3h0M302.8 196.3h0" stroke="#c2c0b8" stroke-width="2.35" stroke-linecap="square" /><line x1="34" y1="8.46" x2="302.8" y2="8.46" stroke="#d0202a" stroke-width="0.8" stroke-opacity="0.6" /><text x="24.4" y="15.275" fill="#d0202a" font-size="8.5" font-weight="700" text-anchor="middle">+</text><line x1="34" y1="26.14" x2="302.8" y2="26.14" stroke="#1668c7" stroke-width="0.8" stroke-opacity="0.6" /><text x="24.4" y="25.275" fill="#1668c7" font-size="8.5" font-weight="700" text-anchor="middle">−</text><line x1="34" y1="182.46" x2="302.8" y2="182.46" stroke="#d0202a" stroke-width="0.8" stroke-opacity="0.6" /><text x="24.4" y="189.275" fill="#d0202a" font-size="8.5" font-weight="700" text-anchor="middle">+</text><line x1="34" y1="200.14" x2="302.8" y2="200.14" stroke="#1668c7" stroke-width="0.8" stroke-opacity="0.6" /><text x="24.4" y="199.275" fill="#1668c7" font-size="8.5" font-weight="700" text-anchor="middle">−</text><text x="16.4" y="53.065" fill="#6b7176" font-size="5.9" text-anchor="middle">a</text><text x="16.4" y="62.665" fill="#6b7176" font-size="5.9" text-anchor="middle">b</text><text x="16.4" y="72.265" fill="#6b7176" font-size="5.9" text-anchor="middle">c</text><text x="16.4" y="81.865" fill="#6b7176" font-size="5.9" text-anchor="middle">d</text><text x="16.4" y="91.465" fill="#6b7176" font-size="5.9" text-anchor="middle">e</text><text x="16.4" y="120.265" fill="#6b7176" font-size="5.9" text-anchor="middle">f</text><text x="16.4" y="129.865" fill="#6b7176" font-size="5.9" text-anchor="middle">g</text><text x="16.4" y="139.465" fill="#6b7176" font-size="5.9" text-anchor="middle">h</text><text x="16.4" y="149.065" fill="#6b7176" font-size="5.9" text-anchor="middle">i</text><text x="16.4" y="158.665" fill="#6b7176" font-size="5.9" text-anchor="middle">j</text><text x="26" y="4.555" fill="#6b7176" font-size="5.3" text-anchor="middle">1</text><text x="64.4" y="4.555" fill="#6b7176" font-size="5.3" text-anchor="middle">5</text><text x="112.4" y="4.555" fill="#6b7176" font-size="5.3" text-anchor="middle">10</text><text x="160.4" y="4.555" fill="#6b7176" font-size="5.3" text-anchor="middle">15</text><text x="208.4" y="4.555" fill="#6b7176" font-size="5.3" text-anchor="middle">20</text><text x="256.4" y="4.555" fill="#6b7176" font-size="5.3" text-anchor="middle">25</text><text x="304.4" y="4.555" fill="#6b7176" font-size="5.3" text-anchor="middle">30</text><text x="26" y="207.755" fill="#6b7176" font-size="5.3" text-anchor="middle">1</text><text x="64.4" y="207.755" fill="#6b7176" font-size="5.3" text-anchor="middle">5</text><text x="112.4" y="207.755" fill="#6b7176" font-size="5.3" text-anchor="middle">10</text><text x="160.4" y="207.755" fill="#6b7176" font-size="5.3" text-anchor="middle">15</text><text x="208.4" y="207.755" fill="#6b7176" font-size="5.3" text-anchor="middle">20</text><text x="256.4" y="207.755" fill="#6b7176" font-size="5.3" text-anchor="middle">25</text><text x="304.4" y="207.755" fill="#6b7176" font-size="5.3" text-anchor="middle">30</text><g transform="translate(43.435 73.982) rotate(90 34 44)" class="part" data-part="board"><g transform="translate(34.218 47.435) rotate(180) scale(3.78 3.78) translate(-8.9 -10.5)"><g transform="rotate(180 8.9 10.5)">
+<rect x="0" y="0" width="17.8" height="21" rx="1.0" fill="#17191c" stroke="#08090a" stroke-width="0.12" />
+<rect x="0" y="2.06" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M0 2.38 A0.5 0.5 0 0 1 0 3.38 Z" fill="#8a6a26" />
+<circle cx="1.28" cy="2.88" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="0.96" y="2.56" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="15.45" y="2.06" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M17.8 2.38 A0.5 0.5 0 0 0 17.8 3.38 Z" fill="#8a6a26" />
+<circle cx="16.52" cy="2.88" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="16.20" y="2.56" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="0" y="4.60" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M0 4.92 A0.5 0.5 0 0 1 0 5.92 Z" fill="#8a6a26" />
+<circle cx="1.28" cy="5.42" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="0.96" y="5.10" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="15.45" y="4.60" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M17.8 4.92 A0.5 0.5 0 0 0 17.8 5.92 Z" fill="#8a6a26" />
+<circle cx="16.52" cy="5.42" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="16.20" y="5.10" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="0" y="7.14" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M0 7.46 A0.5 0.5 0 0 1 0 8.46 Z" fill="#8a6a26" />
+<circle cx="1.28" cy="7.96" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="0.96" y="7.64" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="15.45" y="7.14" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M17.8 7.46 A0.5 0.5 0 0 0 17.8 8.46 Z" fill="#8a6a26" />
+<circle cx="16.52" cy="7.96" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="16.20" y="7.64" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="0" y="9.68" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M0 10.00 A0.5 0.5 0 0 1 0 11.00 Z" fill="#8a6a26" />
+<circle cx="1.28" cy="10.50" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="0.96" y="10.18" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="15.45" y="9.68" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M17.8 10.00 A0.5 0.5 0 0 0 17.8 11.00 Z" fill="#8a6a26" />
+<circle cx="16.52" cy="10.50" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="16.20" y="10.18" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="0" y="12.22" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M0 12.54 A0.5 0.5 0 0 1 0 13.54 Z" fill="#8a6a26" />
+<circle cx="1.28" cy="13.04" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="0.96" y="12.72" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="15.45" y="12.22" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M17.8 12.54 A0.5 0.5 0 0 0 17.8 13.54 Z" fill="#8a6a26" />
+<circle cx="16.52" cy="13.04" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="16.20" y="12.72" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="0" y="14.76" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M0 15.08 A0.5 0.5 0 0 1 0 16.08 Z" fill="#8a6a26" />
+<circle cx="1.28" cy="15.58" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="0.96" y="15.26" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="15.45" y="14.76" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M17.8 15.08 A0.5 0.5 0 0 0 17.8 16.08 Z" fill="#8a6a26" />
+<circle cx="16.52" cy="15.58" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="16.20" y="15.26" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="0" y="17.30" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M0 17.62 A0.5 0.5 0 0 1 0 18.62 Z" fill="#8a6a26" />
+<circle cx="1.28" cy="18.12" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="0.96" y="17.80" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="15.45" y="17.30" width="2.35" height="1.64" rx="0.82" fill="#c9a24b" />
+<path d="M17.8 17.62 A0.5 0.5 0 0 0 17.8 18.62 Z" fill="#8a6a26" />
+<circle cx="16.52" cy="18.12" r="0.5" fill="#c3c7cb" stroke="#8d939a" stroke-width="0.1" />
+<rect x="16.20" y="17.80" width="0.64" height="0.64" fill="#dfe2e5" />
+<rect x="1.35" y="0.45" width="1.75" height="1.35" rx="0.15" fill="#e8e7e2" stroke="#9a9993" stroke-width="0.08" />
+<rect x="1.35" y="0.38" width="0.35" height="0.24" fill="#b8b6ae" />
+<rect x="1.35" y="1.38" width="0.35" height="0.24" fill="#b8b6ae" />
+<rect x="2.75" y="0.38" width="0.35" height="0.24" fill="#b8b6ae" />
+<rect x="2.75" y="1.38" width="0.35" height="0.24" fill="#b8b6ae" />
+<circle cx="2.225" cy="1.12" r="0.38" fill="#d6cfbf" stroke="#a49d8e" stroke-width="0.06" />
+<rect x="14.7" y="0.45" width="1.75" height="1.35" rx="0.15" fill="#e8e7e2" stroke="#9a9993" stroke-width="0.08" />
+<rect x="14.70" y="0.38" width="0.35" height="0.24" fill="#b8b6ae" />
+<rect x="14.70" y="1.38" width="0.35" height="0.24" fill="#b8b6ae" />
+<rect x="16.10" y="0.38" width="0.35" height="0.24" fill="#b8b6ae" />
+<rect x="16.10" y="1.38" width="0.35" height="0.24" fill="#b8b6ae" />
+<circle cx="15.575" cy="1.12" r="0.38" fill="#d6cfbf" stroke="#a49d8e" stroke-width="0.06" />
+<g font-family="sans-serif" font-weight="600" fill="#eeeeea" font-size="0.95" text-anchor="middle"><text x="2.79" y="3.0">R</text><text x="14.55" y="3.0">B</text></g>
+<circle cx="3.66" cy="2.1" r="0.2" fill="#eeeeea" />
+<path d="M2.35 3.85 L2.80 3.45 L3.25 3.85 L3.25 5.05 L2.35 5.05 Z" fill="none" stroke="#eeeeea" stroke-width="0.1" />
+<rect x="2.55" y="4.05" width="0.5" height="0.85" fill="#f3f1ea" />
+<rect x="2.55" y="4.05" width="0.5" height="0.18" fill="#b9bcc0" /><rect x="2.55" y="4.72" width="0.5" height="0.18" fill="#b9bcc0" />
+<path d="M14.1 3.85 L14.55 3.45 L15.00 3.85 L15.00 5.05 L14.1 5.05 Z" fill="none" stroke="#eeeeea" stroke-width="0.1" />
+<rect x="14.30" y="4.05" width="0.5" height="0.85" fill="#f3f1ea" />
+<rect x="14.30" y="4.05" width="0.5" height="0.18" fill="#b9bcc0" /><rect x="14.30" y="4.72" width="0.5" height="0.18" fill="#b9bcc0" />
+<rect x="3.9" y="0.15" width="0.7" height="1.5" rx="0.2" fill="#c9a24b" /><rect x="13.24" y="0.15" width="0.7" height="1.5" rx="0.2" fill="#c9a24b" />
+<rect x="3.9" y="4.2" width="0.7" height="1.5" rx="0.2" fill="#c9a24b" /><rect x="13.24" y="4.2" width="0.7" height="1.5" rx="0.2" fill="#c9a24b" />
+<g fill="#a9aeb4"><rect x="5.30" y="5.6" width="0.3" height="0.9" /><rect x="5.88" y="5.6" width="0.3" height="0.9" /><rect x="6.46" y="5.6" width="0.3" height="0.9" /><rect x="7.04" y="5.6" width="0.3" height="0.9" /><rect x="7.62" y="5.6" width="0.3" height="0.9" /><rect x="8.20" y="5.6" width="0.3" height="0.9" /><rect x="8.78" y="5.6" width="0.3" height="0.9" /><rect x="9.36" y="5.6" width="0.3" height="0.9" /><rect x="9.94" y="5.6" width="0.3" height="0.9" /><rect x="10.52" y="5.6" width="0.3" height="0.9" /><rect x="11.10" y="5.6" width="0.3" height="0.9" /><rect x="11.68" y="5.6" width="0.3" height="0.9" /></g>
+<rect x="4.43" y="-1.8" width="8.94" height="7.5" rx="0.9" fill="url(#picture-0491428ee9c0-xusb)" stroke="#7e858c" stroke-width="0.12" />
+<path d="M5.0 4.3 h1.5 v-0.6 h4.8 v0.6 h1.5 v1.3 h-7.8 Z" fill="#3a3d42" />
+<rect x="6.35" y="2.95" width="1.05" height="0.45" rx="0.2" fill="#6d737a" /><rect x="10.4" y="2.95" width="1.05" height="0.45" rx="0.2" fill="#6d737a" />
+<line x1="4.6" y1="-1.35" x2="13.2" y2="-1.35" stroke="#f4f6f8" stroke-width="0.12" opacity="0.8" />
+<rect x="2.46" y="6.6" width="12.6" height="10.8" rx="0.35" fill="#a9adb2" stroke="#6f747a" stroke-width="0.1" />
+<rect x="2.72" y="6.86" width="12.08" height="10.28" rx="0.4" fill="#f5f5f2" />
+<g font-family="sans-serif" fill="#1d1f22">
+<text x="3.3" y="8.95" font-size="1.55" font-weight="700" fill="#23414e">seeed studio</text>
+<text x="3.3" y="10.35" font-size="0.74">Model:XIAO-ESP32-C6</text>
+<text x="3.3" y="11.3" font-size="0.74">FCC ID:Z4T-XIAOESP32C6</text>
+<text x="6.0" y="13.1" font-size="0.66">R 202-JCE066</text>
+<text x="4.2" y="16.0" font-size="1.6" font-weight="700">FC</text><text x="10.3" y="16.0" font-size="1.6">CE</text>
+</g>
+<circle cx="4.75" cy="12.85" r="0.6" fill="none" stroke="#1d1f22" stroke-width="0.12" />
+<rect x="2.97" y="18.4" width="2.3" height="2.3" rx="0.15" fill="#e6dcc4" stroke="#a89d82" stroke-width="0.08" />
+<circle cx="4.12" cy="19.55" r="0.95" fill="#d4ab52" stroke="#9c7a2a" stroke-width="0.12" />
+<circle cx="4.12" cy="19.55" r="0.55" fill="#b88d36" /><circle cx="4.12" cy="19.55" r="0.25" fill="#f2dc9a" />
+<g fill="#c9c4b5"><rect x="6.55" y="18.35" width="0.35" height="0.55" /><rect x="6.95" y="19.2" width="0.35" height="0.55" /><rect x="6.55" y="19.9" width="0.35" height="0.55" /></g>
+<rect x="8.43" y="18.9" width="6.6" height="1.8" rx="0.2" fill="#bdb8b1" stroke="#8e8982" stroke-width="0.08" />
+<rect x="8.43" y="18.9" width="0.85" height="1.8" fill="#d9dadb" /><rect x="14.18" y="18.9" width="0.85" height="1.8" fill="#d9dadb" />
+<rect x="10.25" y="19.55" width="0.5" height="0.5" fill="#55524e" />
+</g>
+</g><title>XIAO ESP32-C6: spark's own drawing in mm from the Seeed wiki outline, this record's header and Seeed's front pinout picture, checked against the PO's photo of his board</title></g><g transform="translate(126 90.4) rotate(90 14 13)" class="part" data-part="TactileButton"><g transform="translate(14.4 11.8) scale(3.78 3.78) translate(-4.25 -3.4)"><rect x="0.4" y="0.8" width="0.85" height="0.7" fill="#b9bdc2" stroke="#7d8389" stroke-width="0.05" />
+<rect x="7.25" y="0.8" width="0.85" height="0.7" fill="#b9bdc2" stroke="#7d8389" stroke-width="0.05" />
+<rect x="0.4" y="5.3" width="0.85" height="0.7" fill="#b9bdc2" stroke="#7d8389" stroke-width="0.05" />
+<rect x="7.25" y="5.3" width="0.85" height="0.7" fill="#b9bdc2" stroke="#7d8389" stroke-width="0.05" />
+<rect x="1.25" y="0.4" width="6" height="6" rx="0.6" fill="#222326" stroke="#0c0d0e" stroke-width="0.08" />
+<rect x="1.5" y="0.65" width="5.5" height="5.5" rx="0.475" fill="#2c2e32" />
+<circle cx="2.05" cy="1.2" r="0.45" fill="#36383d" />
+<circle cx="2.05" cy="5.6" r="0.45" fill="#36383d" />
+<circle cx="6.45" cy="1.2" r="0.45" fill="#36383d" />
+<circle cx="6.45" cy="5.6" r="0.45" fill="#36383d" />
+<circle cx="4.25" cy="3.4" r="2" fill="#1a1b1d" />
+<circle cx="4.25" cy="3.4" r="1.75" fill="#e9e2cf" stroke="#b7ad93" stroke-width="0.08" />
+<circle cx="3.667" cy="2.817" r="0.45" fill="#ffffff" opacity="0.7" />
+</g><title>spark's drawing of tactile-button as its family, 6 x 6 mm tactile switch, flat plunger, 4.3 mm high (Omron B3F-1000), from its datasheet Cat. No. A070-E1-08, 1014(0207)(O).</title></g><g transform="translate(164.2 76.2) rotate(0 20 25)" class="part" data-part="LedRed5mm"><g transform="translate(20.2 42) scale(3.78 3.78) translate(-3.35 -3.35)"><path d="M0.85 1.784 A2.95 2.95 0 1 1 0.85 4.916 Z" fill="#c21e27" stroke="#7c0f16" stroke-width="0.1" />
+<circle cx="3.35" cy="3.35" r="2.5" fill="url(#picture-31e6e22b7d3a-lens)" stroke="#8e1219" stroke-width="0.08" />
+<g fill="#5a0a10" opacity="0.16">
+<path d="M1.75 2.45 h0.75 l0.35 0.5 v0.8 l-0.35 0.5 h-0.75 Z" />
+<rect x="4.37" y="2.85" width="0.5" height="1" />
+</g>
+<rect x="1.83" y="3.1" width="0.5" height="0.5" fill="#d8dadc" opacity="0.5" />
+<rect x="4.37" y="3.1" width="0.5" height="0.5" fill="#d8dadc" opacity="0.5" />
+<ellipse cx="2.55" cy="2.3" rx="0.85" ry="0.5" fill="#ffffff" opacity="0.45" />
+</g><title>spark's drawing of led-red-5mm as its family, 5 mm round LED, T-1 3/4, red diffused lens (Kingbright L-7113ID), from its datasheet Rev V.29A, 09/04/2020 (Spec No DSAA6645).</title></g><g transform="translate(189 122.45) rotate(180 29.5 5.5)" class="part" data-part="R1"><g transform="translate(30 5.65) scale(3.78 3.78) translate(-8.02 -1.6)"><line x1="0.4" y1="1.6" x2="15.64" y2="1.6" stroke="#a7adb3" stroke-width="0.55" stroke-linecap="round" />
+<rect x="4.87" y="0.4" width="6.3" height="2.4" rx="0.48" fill="#d6c094" />
+<rect x="5.27" y="0.4" width="0.5" height="2.4" fill="#ff6600" stroke="#3a3a3a" stroke-width="0.05" />
+<rect x="6.37" y="0.4" width="0.5" height="2.4" fill="#ff6600" stroke="#3a3a3a" stroke-width="0.05" />
+<rect x="7.27" y="0.4" width="0.5" height="2.4" fill="#993300" stroke="#3a3a3a" stroke-width="0.05" />
+<rect x="9.945" y="0.4" width="0.5" height="2.4" fill="#ffcc99" stroke="#3a3a3a" stroke-width="0.05" />
+</g><title>spark's drawing of a 330 ohm 1/4 W carbon film resistor, axial (Yageo CFR-25), from its datasheet V.2, 2023-09-27. The circuit names no wattage or tolerance, so the family's 1/4 W and its gold tolerance band are assumed.</title></g><g class="wire" data-step="5"><path d="M54.8 156.6L54.8 180.6L270.8 180.6L270.8 113.4L246.8 113.4L246.8 118.2" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><path d="M54.8 156.6L54.8 180.6L270.8 180.6L270.8 113.4L246.8 113.4L246.8 118.2" fill="none" stroke="#0b7a43" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /><circle cx="54.8" cy="156.6" r="3" fill="#0b7a43" stroke="#ffffff" stroke-width="0.8" /><circle cx="246.8" cy="118.2" r="3" fill="#0b7a43" stroke="#ffffff" stroke-width="0.8" /><g class="pill"><rect x="178.01" y="175.8" width="63.18" height="9.6" rx="4.8" fill="#0b7a43" stroke="#ffffff" stroke-width="0.53" /><circle cx="182.81" cy="180.6" r="3.4" fill="#ffffff" /><text x="182.81" y="182.5" fill="#0b7a43" font-size="5.3" font-weight="800" text-anchor="middle">5</text><text x="187.81" y="182.8" fill="#ffffff" font-size="6.1" font-weight="700">R1 end 1 to D8</text></g></g><g class="wire" data-step="6"><path d="M74 156.6L74 171L2 171L2 27L150.8 27L150.8 51" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><path d="M74 156.6L74 171L2 171L2 27L150.8 27L150.8 51" fill="none" stroke="#1668c7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /><circle cx="74" cy="156.6" r="3" fill="#1668c7" stroke="#ffffff" stroke-width="0.8" /><circle cx="150.8" cy="51" r="3" fill="#1668c7" stroke="#ffffff" stroke-width="0.8" /><g class="pill"><rect x="55.52" y="22.2" width="41.76" height="9.6" rx="4.8" fill="#1668c7" stroke="#ffffff" stroke-width="0.53" /><circle cx="60.32" cy="27" r="3.4" fill="#ffffff" /><text x="60.32" y="28.9" fill="#1668c7" font-size="5.3" font-weight="800" text-anchor="middle">6</text><text x="65.32" y="29.2" fill="#ffffff" font-size="6.1" font-weight="700">A to D10</text></g></g><g class="wire" data-step="7"><path d="M93.2 156.6L93.2 161.4L91.6 161.4L91.6 196.3" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><path d="M93.2 156.6L93.2 161.4L91.6 161.4L91.6 196.3" fill="none" stroke="#20262b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /><circle cx="93.2" cy="156.6" r="3" fill="#20262b" stroke="#ffffff" stroke-width="0.8" /><circle cx="91.6" cy="196.3" r="3" fill="#20262b" stroke="#ffffff" stroke-width="0.8" /><g class="pill"><rect x="98.6" y="154.2" width="59.61" height="9.6" rx="4.8" fill="#20262b" stroke="#ffffff" stroke-width="0.53" /><circle cx="103.4" cy="159" r="3.4" fill="#ffffff" /><text x="103.4" y="160.9" fill="#20262b" font-size="5.3" font-weight="800" text-anchor="middle">7</text><text x="108.4" y="161.2" fill="#ffffff" font-size="6.1" font-weight="700">GND to - rail</text></g></g><g class="wire" data-step="8"><path d="M179.6 127.8L179.6 132.6L174.8 132.6L174.8 190.2L178 190.2L178 196.3" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><path d="M179.6 127.8L179.6 132.6L174.8 132.6L174.8 190.2L178 190.2L178 196.3" fill="none" stroke="#20262b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /><circle cx="179.6" cy="127.8" r="3" fill="#20262b" stroke="#ffffff" stroke-width="0.8" /><circle cx="178" cy="196.3" r="3" fill="#20262b" stroke="#ffffff" stroke-width="0.8" /><g class="pill"><rect x="178.8" y="156.6" width="52.47" height="9.6" rx="4.8" fill="#20262b" stroke="#ffffff" stroke-width="0.53" /><circle cx="183.6" cy="161.4" r="3.4" fill="#ffffff" /><text x="183.6" y="163.3" fill="#20262b" font-size="5.3" font-weight="800" text-anchor="middle">8</text><text x="188.6" y="163.6" fill="#ffffff" font-size="6.1" font-weight="700">K to - rail</text></g></g><g class="wire" data-step="9"><path d="M131.6 51L131.6 36.6L261.2 36.6L261.2 171L130 171L130 196.3" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><path d="M131.6 51L131.6 36.6L261.2 36.6L261.2 171L130 171L130 196.3" fill="none" stroke="#20262b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /><circle cx="131.6" cy="51" r="3" fill="#20262b" stroke="#ffffff" stroke-width="0.8" /><circle cx="130" cy="196.3" r="3" fill="#20262b" stroke="#ffffff" stroke-width="0.8" /><g class="pill"><rect x="170.165" y="31.8" width="52.47" height="9.6" rx="4.8" fill="#20262b" stroke="#ffffff" stroke-width="0.53" /><circle cx="174.965" cy="36.6" r="3.4" fill="#ffffff" /><text x="174.965" y="38.5" fill="#20262b" font-size="5.3" font-weight="800" text-anchor="middle">9</text><text x="179.965" y="38.8" fill="#ffffff" font-size="6.1" font-weight="700">B to - rail</text></g></g><circle cx="102.8" cy="89.4" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="D0" data-pad="free" data-part="board" /><circle cx="93.2" cy="89.4" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="D1" data-pad="free" data-part="board" /><circle cx="83.6" cy="89.4" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="D2" data-pad="free" data-part="board" /><circle cx="74" cy="89.4" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="D3" data-pad="free" data-part="board" /><circle cx="64.4" cy="89.4" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="D4" data-pad="free" data-part="board" /><circle cx="54.8" cy="89.4" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="D5" data-pad="free" data-part="board" /><circle cx="45.2" cy="89.4" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="D6" data-pad="free" data-part="board" /><circle cx="45.2" cy="147" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="D7" data-pad="free" data-part="board" /><circle cx="54.8" cy="147" r="2.5" fill="#ffd34d" stroke="#20262b" stroke-width="0.6" data-pin="D8" data-pad="used" data-part="board" /><circle cx="64.4" cy="147" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="D9" data-pad="free" data-part="board" /><circle cx="74" cy="147" r="2.5" fill="#ffd34d" stroke="#20262b" stroke-width="0.6" data-pin="D10" data-pad="used" data-part="board" /><circle cx="83.6" cy="147" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="3V3" data-pad="free" data-part="board" /><circle cx="93.2" cy="147" r="2.5" fill="#ffd34d" stroke="#20262b" stroke-width="0.6" data-pin="GND" data-pad="used" data-part="board" /><circle cx="102.8" cy="147" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="5V" data-pad="free" data-part="board" /><circle cx="150.8" cy="89.4" r="2.5" fill="#ffd34d" stroke="#20262b" stroke-width="0.6" data-pin="A" data-pad="used" data-part="TactileButton" /><circle cx="131.6" cy="89.4" r="2.5" fill="#ffd34d" stroke="#20262b" stroke-width="0.6" data-pin="B" data-pad="used" data-part="TactileButton" /><circle cx="150.8" cy="118.2" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="1.r" data-pad="free" data-part="TactileButton" /><circle cx="131.6" cy="118.2" r="2.5" fill="#c9a24b" stroke="#20262b" stroke-width="0.6" data-pin="2.r" data-pad="free" data-part="TactileButton" /><circle cx="189.2" cy="118.2" r="2.5" fill="#ffd34d" stroke="#20262b" stroke-width="0.6" data-pin="A" data-pad="used" data-part="LedRed5mm" /><circle cx="179.6" cy="118.2" r="2.5" fill="#ffd34d" stroke="#20262b" stroke-width="0.6" data-pin="K" data-pad="used" data-part="LedRed5mm" /><circle cx="246.8" cy="127.8" r="2.5" fill="#ffd34d" stroke="#20262b" stroke-width="0.6" data-pin="1" data-pad="used" data-part="R1" /><circle cx="189.2" cy="127.8" r="2.5" fill="#ffd34d" stroke="#20262b" stroke-width="0.6" data-pin="2" data-pad="used" data-part="R1" /><text x="33.435" y="77.432" fill="#20262b" class="caption" data-part="board" font-size="7" font-weight="600">Seeed XIAO ESP32-C6</text><text x="130.323" y="73.25" fill="#20262b" class="caption" data-part="TactileButton" font-size="7" font-weight="600">6x6 mm tactile push button</text><text x="164.2" y="21.65" fill="#20262b" class="caption" data-part="LedRed5mm" font-size="7" font-weight="600">Kingbright L-7113ID 5 mm red LED</text><text x="188.87" y="143.5" fill="#6b7176" class="caption" data-part="R1" font-size="7" font-weight="600">R1</text></svg>
+--- wiring-record.json ---
+{
+ "steps": [
+  {
+   "key": [
+    "place",
+    "board"
+   ],
+   "anchor": null,
+   "kind": "place",
+   "source": "the board",
+   "to": "",
+   "tag": "",
+   "value": "",
+   "job": "",
+   "color": null,
+   "marks": "",
+   "sign": ""
+  },
+  {
+   "key": [
+    "place",
+    "TactileButton"
+   ],
+   "anchor": null,
+   "kind": "place",
+   "source": "TactileButton",
+   "to": "",
+   "tag": "",
+   "value": "",
+   "job": "",
+   "color": null,
+   "marks": "",
+   "sign": ""
+  },
+  {
+   "key": [
+    "place",
+    "LedRed5mm"
+   ],
+   "anchor": null,
+   "kind": "place",
+   "source": "LedRed5mm",
+   "to": "",
+   "tag": "",
+   "value": "",
+   "job": "",
+   "color": null,
+   "marks": "",
+   "sign": ""
+  },
+  {
+   "key": [
+    "resistor",
+    "in series with LedRed5mm A",
+    "1"
+   ],
+   "anchor": [
+    "row",
+    "resistor",
+    "in series with LedRed5mm A",
+    "1"
+   ],
+   "kind": "leg",
+   "source": "R1 end 1 (in series with LedRed5mm A)",
+   "to": "a free row",
+   "tag": "R1",
+   "value": "330\u03a9",
+   "job": "in series with LedRed5mm A",
+   "color": null,
+   "marks": "",
+   "sign": ""
+  },
+  {
+   "key": [
+    "board",
+    "board D8"
+   ],
+   "anchor": [
+    "row",
+    "resistor",
+    "in series with LedRed5mm A",
+    "1"
+   ],
+   "kind": "jumper",
+   "source": "board D8",
+   "to": "the row of R1 end 1 (in series with LedRed5mm A)",
+   "tag": "",
+   "value": "",
+   "job": "",
+   "color": "green",
+   "marks": "",
+   "sign": ""
+  },
+  {
+   "key": [
+    "board",
+    "board D10"
+   ],
+   "anchor": [
+    "row",
+    "part",
+    "TactileButton A (either leg of one joined pair; a meter on continuity shows which legs are joined)"
+   ],
+   "kind": "jumper",
+   "source": "board D10",
+   "to": "the row of TactileButton A",
+   "tag": "",
+   "value": "",
+   "job": "",
+   "color": "blue",
+   "marks": "",
+   "sign": ""
+  },
+  {
+   "key": [
+    "board",
+    "board GND"
+   ],
+   "anchor": [
+    "rail",
+    "GND"
+   ],
+   "kind": "jumper",
+   "source": "board GND",
+   "to": "the GND rail",
+   "tag": "",
+   "value": "",
+   "job": "",
+   "color": "black",
+   "marks": "GND",
+   "sign": "-"
+  },
+  {
+   "key": [
+    "part",
+    "LedRed5mm K (the cathode, the shorter leg, by the flat of the rim)"
+   ],
+   "anchor": [
+    "rail",
+    "GND"
+   ],
+   "kind": "jumper",
+   "source": "the row of LedRed5mm K",
+   "to": "the GND rail",
+   "tag": "",
+   "value": "",
+   "job": "",
+   "color": "black",
+   "marks": "",
+   "sign": ""
+  },
+  {
+   "key": [
+    "part",
+    "TactileButton B (either leg of the other pair)"
+   ],
+   "anchor": [
+    "rail",
+    "GND"
+   ],
+   "kind": "jumper",
+   "source": "the row of TactileButton B",
+   "to": "the GND rail",
+   "tag": "",
+   "value": "",
+   "job": "",
+   "color": "black",
+   "marks": "",
+   "sign": ""
+  },
+  {
+   "key": [
+    "resistor",
+    "in series with LedRed5mm A",
+    "2"
+   ],
+   "anchor": [
+    "row",
+    "part",
+    "LedRed5mm A (the anode, the longer leg)"
+   ],
+   "kind": "leg",
+   "source": "R1 end 2 (in series with LedRed5mm A)",
+   "to": "the row of LedRed5mm A",
+   "tag": "R1",
+   "value": "330\u03a9",
+   "job": "in series with LedRed5mm A",
+   "color": null,
+   "marks": "",
+   "sign": ""
+  }
+ ],
+ "drawn_jumpers": [
+  [
+   "12t.a",
+   "bn.10"
+  ],
+  [
+   "14t.a",
+   "6b.j"
+  ],
+  [
+   "17b.g",
+   "bn.14"
+  ],
+  [
+   "24b.f",
+   "4b.j"
+  ],
+  [
+   "8b.j",
+   "bn.6"
+  ]
+ ],
+ "at": "<time>",
+ "base": null
+}

@@ -8,6 +8,9 @@ The frame, written down once: the board seen from above, component side up, USB-
 top-left corner of the PCB, y down, in mm. The outline is the PCB only, not the USB-C overhang. `footprint_emitter.pads`
 counts from the centre with y up, so `RecordShapeSource` flips it: x + W/2, H/2 - y.
 
+A board that Wokwi's measured drawing places states `frame_turn` on its `data/wokwi-geometry.json` entry (Wokwi draws the USB-C
+at the top): a picture in the frame is turned by it onto those holes, and a test holds the two frames to each other.
+
 A shape holds facts only. Each group of facts carries the provenance of `provenance.fact_problems`: a value, whether it
 is verified, its source, and why it matters when it is not. Wokwi's files are "the board's Wokwi definition" and a stand-in
 there never shows a board it is not.
@@ -373,6 +376,16 @@ def find_source(board, sources=SHAPE_SOURCES):
         if source.describe_part(board) is not None:
             return source
     raise NotDrawnError("nothing says how to draw the board %s" % board.get("id"), drawing.NO_DRAWING_FACT, board.get("id"))
+
+
+def frame_turn(board):
+    """The degrees that a picture drawn in the frame (USB-C at the bottom) is turned to lie on the holes of the part that
+    Wokwi's measured drawing places (P1719): that entry's stated `frame_turn`, else 0 (a board drawn from its own record is
+    placed in its own frame)."""
+    try:
+        return find_part_px(board)[0].get("frame_turn", 0) if isinstance(board, dict) else 0
+    except NotDrawnError:
+        return 0
 
 
 def find_part_px(board, sources=SHAPE_SOURCES):
