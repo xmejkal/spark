@@ -6,7 +6,7 @@ import type { Preview } from "./envelope";
 import { wireFaces } from "./faces";
 import { type DragHost, type DragShell, wireDrag } from "./drag_view";
 import { wireTellCopy } from "./tell_copy";
-import { firstStep, joinsAt, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, wordsAt } from "./player";
+import { firstStep, joinsAt, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, wordsAt, navAt } from "./player";
 import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick, writeReadout } from "./context_sink";
 import type { OperationRunner } from "./operation_runner";
@@ -132,6 +132,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const first = firstStep(scene);
   if (first === null) throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;
+  const start: number = first; // narrowed here, so render() keeps it a number
   const marks = preview ? drawMarks(mounted.svg, preview, words.dataset.unsafe ?? "", mounted.parts) : null;
   const changes = doc.getElementById("changes"); // a shell with none shows the marks only
   const looking: ChangeFocus | null = preview && marks && changes ? wireChangeList(doc, { list: changes, marks, sheet, sink: host.sink }, preview) : null;
@@ -212,8 +213,12 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     stepped();
     writeReadout(readout, shownLine(), null); // a step change leaves no old hover line
     words.textContent = wordsAt(scene, n);
-    (byId(doc, "back") as HTMLButtonElement).disabled = n === first;
-    (byId(doc, "next") as HTMLButtonElement).disabled = n === last;
+    const nav = navAt(n, start, last); // P1768: a refusal disabled all three, so each draw sets every one again
+    (byId(doc, "back") as HTMLButtonElement).disabled = nav.back.disabled;
+    (byId(doc, "next") as HTMLButtonElement).disabled = nav.next.disabled;
+    const steps = byId(doc, "steps") as HTMLButtonElement;
+    steps.hidden = nav.steps.hidden;
+    steps.disabled = nav.steps.disabled;
     doc.body.dataset.step = String(n);
   }
   const go = (d: number): void => {
@@ -222,6 +227,11 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   };
   byId(doc, "back").onclick = () => go(-1);
   byId(doc, "next").onclick = () => go(1);
+  byId(doc, "steps").onclick = () => {
+    n = first;
+    render();
+    byId(doc, "next").focus?.(); // the button hides itself at step 1
+  };
   doc.onkeydown = (e) => {
     if (e.defaultPrevented || inRadiogroup(e.target)) return; // a held or picked trail takes the arrows (P1636); the arrows inside the radiogroup move the pick, not the step
     if (escapeLooks(e)) looking?.clear(); // P1705: back to all the changes
@@ -249,7 +259,7 @@ export function refuse(doc: Document, text: string): void {
   byId(doc, "faces").hidden = true; // the old picture, if any, has no control over it
   // P1621: the old walk stops, so Back, Next and the arrows draw no step's words over the refusal; a new answer's open() wires them again.
   // The pick and the keyboard drag stay (drag_view.ts, picker.ts own their keys). The focus leaves a Next that is disabled for the words.
-  for (const id of ["back", "next"]) {
+  for (const id of ["back", "next", "steps"]) {
     const button = doc.getElementById(id) as HTMLButtonElement | null;
     if (button) button.disabled = true;
     if (button && doc.activeElement === button) {

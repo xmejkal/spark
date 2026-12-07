@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { firstStep, isShown, joinsAt, lastStep, openingStep, partsAt, stepFrom, wordsAt } from "../src/player";
+import { firstStep, isShown, joinsAt, lastStep, openingStep, partsAt, stepFrom, wordsAt, navAt } from "../src/player";
 import { sceneOf } from "../src/scene";
 import { type Mounted, show } from "../src/viewer";
 
@@ -113,15 +113,23 @@ describe("what show() shows of R1 at each step", () => {
 });
 
 describe("where a walk opens (P1504, P1579)", () => {
-  test("on the first step, or on the last with a move's preview", () => {
-    expect(openingStep(scene, false)).toBe(1);
+  test("on the last step, the finished board, plain or with a move's preview (P1768)", () => {
+    expect(openingStep(scene, false)).toBe(9);
     expect(openingStep(scene, true)).toBe(9);
   });
   test("a redraw stays on the step the person is at, when the new scene still has it", () => {
     expect(openingStep(scene, false, 5)).toBe(5);
   });
-  test("a redraw opens on the first step when the new scene has no such step, and a preview ignores the step to stay on", () => {
-    expect(openingStep(scene, false, 42)).toBe(1);
+  test("a redraw opens on the last step when the new scene has no such step, and a preview ignores the step to stay on", () => {
+    expect(openingStep(scene, false, 42)).toBe(9);
     expect(openingStep(scene, true, 5)).toBe(9);
+  });
+});
+
+describe("P1768: the walk's buttons", () => {
+  test("Wire it step by step shows past step 1 and is never left disabled by a refusal", () => {
+    expect(navAt(9, 1, 9)).toEqual({ back: { disabled: false }, next: { disabled: true }, steps: { hidden: false, disabled: false } });
+    expect(navAt(1, 1, 9)).toEqual({ back: { disabled: true }, next: { disabled: false }, steps: { hidden: true, disabled: false } });
+    expect(navAt(1, 1, 1).steps.hidden).toBe(true); // a one-step scene has no walk to offer
   });
 });

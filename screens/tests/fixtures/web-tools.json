@@ -2,7 +2,7 @@
  "tools": [
   {
    "name": "show-layout",
-   "description": "show the layout the next build draws as data: each part's holes and step, each join and each step (P1237) Where the host shows MCP Apps, the spark viewer draws this layout for the person, from the surface's own picture, and plays its steps. Claude cannot tell whether it did.",
+   "description": "show the layout the next build draws as data: each part's holes and step, each join and each step (P1237) Where the host shows MCP Apps, the spark viewer draws this layout for the person, from the surface's own picture, opened on the finished board; a button walks its steps from the first. Claude cannot tell whether it did.",
    "inputSchema": {
     "type": "object",
     "properties": {
