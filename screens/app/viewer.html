@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5rjV7/QJeZM/Bxi2BxYCCChjSz4Je7w1b0Xt+l2uy2E='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1jYcJjFAa5yrBZnrOlpz7s3I8tD8ZJDZFMFdvJ7njas='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -14,6 +14,7 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 #strip { background: #FFFBEB; color: #15181D; border: 1px solid #E8D9A8; border-left: 4px solid #B45309; border-radius: 8px; padding: 8px 12px; margin: 0 0 0.75rem; font-size: 15px; font-weight: 600; }
 #strip[data-state="kept"] { background: #F2F8F7; color: #0F766E; border-color: #B9DCD6; border-left-color: #0F766E; }
 #strip[data-state="refused"], #strip[data-state="failed"] { background: #FEF2F2; color: #B91C1C; border-color: #F2C4C4; border-left-color: #B91C1C; }
+#strip[data-state="refused"] { position: sticky; top: 0; z-index: 1; } /* a refused drop's words stay in view on a scrolled page (P1746) */
 #history { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-top: 0.75rem; }
 #history[hidden], #history [hidden] { display: none; }
 #history-words { flex: 1 1 100%; color: #15181D; font: 600 14px/1.4 system-ui, sans-serif; }
@@ -1471,6 +1472,7 @@ class DragSession {
     const grab = this.d.mover.grabAt(x, y, reach);
     if (grab === null)
       return false;
+    this.d.acted?.();
     this.grab = grab;
     this.state = "held";
     this.sprung = false;
@@ -1499,6 +1501,7 @@ class DragSession {
       this.end(this.state === "held" || this.state === "dropping");
   }
   forget() {
+    this.d.acted?.();
     if (this.state !== "idle" || this.words === "" && !this.sprung)
       return;
     this.reset();
@@ -1508,6 +1511,7 @@ class DragSession {
   pickUp(g) {
     if (this.state !== "idle" && this.state !== "picked")
       return;
+    this.d.acted?.();
     this.grab = g;
     this.state = "picked";
     this.sprung = false;
@@ -2101,6 +2105,13 @@ function dragMarks(m) {
     marks.push({ name: "circle", attrs: { cx: String(m.dot[0]), cy: String(m.dot[1]), r: DOT_R, class: "wait-dot", fill: INK } });
   return marks;
 }
+function tellDrag(w, text, dropped, refused) {
+  if (dropped) {
+    w.refused(text);
+    w.say(null, false, false);
+  } else
+    w.say(text === "" ? null : text, true, refused);
+}
 function perfboardKit(w) {
   const { svg } = w;
   const back = svg.querySelector('g[data-face="back"]');
@@ -2238,7 +2249,8 @@ function wire(w, kit) {
     radius: MOUSE_REACH_PX,
     preview: (envelope, values) => w.host.preview(envelope, values),
     told: (words) => w.host.told?.(words),
-    render: () => draw()
+    render: () => draw(),
+    acted: () => w.refused(null)
   });
   const on = () => kit.active(face);
   const toPicture = (e) => {
@@ -2313,7 +2325,7 @@ function wire(w, kit) {
     const text = session.words;
     if (text !== spoken) {
       spoken = text;
-      w.say(text === "" ? null : text, true, session.verdict === "refused" || session.state === "idle" && session.sprung && text !== "");
+      tellDrag(w, text, session.state === "idle" && session.sprung && text !== "", session.verdict === "refused");
     }
     if (session.state === "held" || session.state === "dropping") {
       last = { pointer: session.pointer, anchors: trail ? mover.anchors(trail) : [], home: trail ? mover.home(trail) : [0, 0] };
@@ -2973,6 +2985,20 @@ function showPreview(doc, marks, preview, n, last) {
     changes.hidden = !(onLast && (preview?.groups?.length ?? 0) > 0);
   byId(doc, "step").textContent = stepLine(n, last, unkept);
 }
+function refuseStrip(doc, text, preview, marks, n, last) {
+  const strip = doc.getElementById("strip");
+  if (!strip)
+    return;
+  if (text !== null) {
+    strip.textContent = text;
+    strip.dataset.state = "refused";
+    strip.hidden = false;
+  } else if (strip.dataset.state === "refused") {
+    strip.dataset.state = "";
+    strip.textContent = preview ? preview.words : "";
+    showPreview(doc, marks, preview, n, last);
+  }
+}
 function showTitle(doc, title) {
   const h1 = doc.getElementById("title");
   if (!h1)
@@ -3080,6 +3106,7 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
       host: host.drag,
       shown: (step) => joinsAt(scene, n).includes(step),
       onLast: () => n === last,
+      refused: (text) => refuseStrip(doc, text, preview, marks, n, last),
       picked: () => picker.pick.picked,
       shell: dragShell(sheet, scene.surface.kind === "breadboard", preview !== null),
       say: (text, loud, refused) => {

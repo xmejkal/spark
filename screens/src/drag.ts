@@ -215,6 +215,7 @@ export interface DragDeps<G> {
   preview: (envelope: Record<string, unknown>, values: Record<string, unknown>) => void; // an allowed drop: draw spark's answer, with the values of the call that made it (Keep resends them, P1577)
   told?: (words: string) => void; // after each drop, once its answer is drawn: spark's words for Claude (an allowed drop's, or a refusal's)
   render: () => void; // the session changed
+  acted?: () => void; // the person's next action (a grab, a pick, a step or a face): the words of a refused drop are old (P1746)
 }
 
 const ARROWS: Record<string, Pt> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -271,6 +272,7 @@ export class DragSession<G> {
     if (this.state !== "idle") return false;
     const grab = this.d.mover.grabAt(x, y, reach);
     if (grab === null) return false;
+    this.d.acted?.();
     this.grab = grab;
     this.state = "held";
     this.sprung = false;
@@ -301,6 +303,7 @@ export class DragSession<G> {
 
   // A step or a face change: what the last drag left (a refusal's words and its red mark) is old. A drag in the air is `cancel`'s.
   forget(): void {
+    this.d.acted?.(); // unconditional: a redraw made a new session, and the strip may still show the old one's refusal
     if (this.state !== "idle" || (this.words === "" && !this.sprung)) return;
     this.reset();
     this.sprung = false;
@@ -310,6 +313,7 @@ export class DragSession<G> {
   // Pick up a thing already picked elsewhere (the picker's part): the keys then go on as for any picked thing (D6).
   pickUp(g: G): void {
     if (this.state !== "idle" && this.state !== "picked") return;
+    this.d.acted?.();
     this.grab = g;
     this.state = "picked";
     this.sprung = false;

@@ -7,8 +7,8 @@ import { AppDrawer } from "../src/app_draw";
 import { BreadboardMover, type Grab } from "../src/breadboard_mover";
 import { type Clock, DragSession, DryRuns, HoleSnap, type Pad } from "../src/drag";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { breadboardKit, type DragWire } from "../src/drag_view";
-import { atRest, dragShell, enterFor, restHint } from "../src/screen";
+import { breadboardKit, type DragWire, tellDrag } from "../src/drag_view";
+import { atRest, dragShell, enterFor, refuseStrip, restHint } from "../src/screen";
 import { sceneOf } from "../src/scene";
 
 const read = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8"));
@@ -331,6 +331,47 @@ describe("the holes the App asks for", () => {
     const { host, told } = app({ available: () => true, onChanged: () => {}, run: async () => ({ ok: false, refused: true, finding: null }) });
     host.told("Keep it.");
     expect(told).toEqual(["Keep it."]);
+  });
+});
+
+// P1746: a refused drop's words go to the strip at the top, in red, and stay until the next action; the readout gives its line back.
+describe("a refused drop's words in the strip", () => {
+  const wire = () => {
+    const said: unknown[][] = [];
+    const strip: string[] = [];
+    return { said, strip, w: { say: (...a: unknown[]) => said.push(a), refused: (t: string | null) => strip.push(String(t)) } };
+  };
+  test("a dropped refusal goes to the strip and the readout says null; any other words are the readout's and the strip is left alone", () => {
+    const a = wire();
+    tellDrag(a.w as any, "This end stays in row 27. Put it in one of holes a to e.", true, false);
+    expect([a.strip, a.said]).toEqual([["This end stays in row 27. Put it in one of holes a to e."], [[null, false, false]]]);
+    const b = wire();
+    tellDrag(b.w as any, "Over 41b.f: no.", false, true);
+    tellDrag(b.w as any, "", false, false);
+    expect([b.strip, b.said]).toEqual([[], [["Over 41b.f: no.", true, true], [null, true, false]]]);
+  });
+
+  const fakeDoc = (state: string, hidden: boolean) => {
+    const strip: any = { hidden, textContent: "Preview words", dataset: { state } as Record<string, string> };
+    const step: any = { textContent: "" };
+    const doc: any = { getElementById: (id: string) => (id === "strip" ? strip : id === "step" ? step : null) };
+    return { doc, strip };
+  };
+  const unkept: any = { words: "Move LedRed5mm.", written: false };
+  test("the words show in red and the strip is shown; the next action gives the strip the preview's words, and a plain scene has it hidden again", () => {
+    const { doc, strip } = fakeDoc("", true);
+    refuseStrip(doc, "This end stays in row 27", null, null, 3, 9);
+    expect([strip.textContent, strip.dataset.state, strip.hidden]).toEqual(["This end stays in row 27", "refused", false]);
+    refuseStrip(doc, null, null, null, 3, 9);
+    expect([strip.textContent, strip.dataset.state, strip.hidden]).toEqual(["", "", true]);
+    refuseStrip(doc, "No.", unkept, null, 9, 9);
+    refuseStrip(doc, null, unkept, null, 9, 9);
+    expect([strip.textContent, strip.dataset.state, strip.hidden]).toEqual(["Move LedRed5mm.", "", false]);
+  });
+  test("a strip that is not red is left as it is: a Keep that was not written, or a kept move's words", () => {
+    const { doc, strip } = fakeDoc("kept", false);
+    refuseStrip(doc, null, unkept, null, 9, 9);
+    expect([strip.textContent, strip.dataset.state]).toEqual(["Preview words", "kept"]);
   });
 });
 

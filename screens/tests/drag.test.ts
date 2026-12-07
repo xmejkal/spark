@@ -54,7 +54,7 @@ class FakeClock implements Clock {
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const LABELS = { grab: "Drag to lay this trail through another pad.", enter: "Enter to move.", checking: "Through {pad}, checking", failed: "Could not check this pad: the chat did not pass the call to spark." };
 
-function setup(answer: (pad: string) => RunResult | null) {
+function setup(answer: (pad: string) => RunResult | null, acted?: () => void) {
   const runner = new ScriptedRunner(answer);
   const clock = new FakeClock();
   const shown: Record<string, unknown>[] = [];
@@ -68,6 +68,7 @@ function setup(answer: (pad: string) => RunResult | null) {
     radius: 12,
     preview: (e, values) => (shown.push(e), valuesShown.push(values)),
     render: () => {},
+    acted,
   });
   return { runner, clock, shown, valuesShown, session };
 }
@@ -252,6 +253,27 @@ describe("forget", () => {
     pick(session);
     session.forget();
     expect(session.state).toBe("held");
+  });
+});
+
+describe("the person's next action (P1746)", () => {
+  test("a grab, a pick up and a forget each call `acted`, and a press on nothing and a drag's own moves do not", async () => {
+    let acted = 0;
+    const { session } = setup(() => refusedRun("No trail runs there."), () => acted++);
+    expect(session.down(5000, 5000)).toBe(false);
+    expect(acted).toBe(0);
+    pick(session);
+    expect(acted).toBe(1);
+    over(session, "a20");
+    session.up(...at("a20"));
+    await settle();
+    expect(acted).toBe(1); // the refused drop itself is no action: its words stand
+    session.forget();
+    expect(acted).toBe(2);
+    session.forget(); // nothing to forget, and the strip may still hold an older refusal: called all the same
+    expect(acted).toBe(3);
+    session.pickUp(trail8);
+    expect(acted).toBe(4);
   });
 });
 

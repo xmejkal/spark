@@ -69,6 +69,21 @@ export function showPreview(doc: Document, marks: { style: { display: string } }
   byId(doc, "step").textContent = stepLine(n, last, unkept);
 }
 
+// A refused drop's words in the strip at the top, in red, until the next action (P1746); null gives the strip back to the preview's words as `open` put them.
+export function refuseStrip(doc: Document, text: string | null, preview: Preview | null, marks: { style: { display: string } } | null, n: number, last: number): void {
+  const strip = doc.getElementById("strip");
+  if (!strip) return;
+  if (text !== null) {
+    strip.textContent = text;
+    strip.dataset.state = "refused";
+    strip.hidden = false;
+  } else if (strip.dataset.state === "refused") {
+    strip.dataset.state = "";
+    strip.textContent = preview ? preview.words : "";
+    showPreview(doc, marks, preview, n, last);
+  }
+}
+
 // The board's title (P1545) at the top row's left; no title hides the h1 (a perfboard's comes with its own card).
 export function showTitle(doc: Document, title: string | null): void {
   const h1 = doc.getElementById("title"); // a shell with no title shows none
@@ -180,6 +195,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     const dragged = wireDrag({
       svg: mounted.svg, mounted, scene, sheet, runner: host.runner, host: host.drag, shown: (step) => joinsAt(scene, n).includes(step),
       onLast: () => n === last,
+      refused: (text) => refuseStrip(doc, text, preview, marks, n, last),
       picked: () => picker.pick.picked,
       shell: dragShell(sheet, scene.surface.kind === "breadboard", preview !== null),
       say: (text, loud, refused) => {

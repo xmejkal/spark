@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "4a969b0b5a371f5fa8ffc3936443cbaa0ce534afc9d64ba2f8335abdc0ae2b44",
+  "bundle": "3c4a149d9eeda013a26c7965e6ee843b7d05cb7e0f4a036d872d48ee701e8f50",
   "sources": {
     "src/app.ts": "ac6a228556f63eb5249fb22a99663c2f092eeb8f01ae2fe428aaa94c21a33ce6",
     "src/app_draw.ts": "6efd1a3fa49662ccd688621300a64a3cd44ac22a9c9eaa04d54fff9b06b697fe",
@@ -10,8 +10,8 @@
     "src/check_view.ts": "0e335d623ba2e695db6e710a5a6c767ae8381c7088ddfa3afed7284915a35ec5",
     "src/context_sink.ts": "3f12f3098d0dba87af6660203788b8e2f0bd2849b23d8f6843ee3317823ab45e",
     "src/deploy_view.ts": "de27d3534a16d6ce7c5d737d68e400d41b00c19f19c5d98efbacaba572ec5f67",
-    "src/drag.ts": "6fb4d09d57695335c1fd1dd1edc5ec5e835b57ef045f0aac52dc4883c685cb94",
-    "src/drag_view.ts": "faee3edcdf66f40f993f4bd067c3fa940eb48f883eeb3a09de707808e270b412",
+    "src/drag.ts": "3bf116f9d7ea5e42689b6da4a0f48317c1630fcc7153c909f5616d7f6d50623c",
+    "src/drag_view.ts": "9dfac7b4cb935861d56dbfbb2d9cdeee79c9fa1a48019845008469e4f48010dd",
     "src/envelope.ts": "a7df0956338938eaa7900eff5de5e86aa9e9a868288aaaa6d1d66a2ba008ea34",
     "src/envelope_view.ts": "2a242257789935aa5d8a6cfd18b88b9c2208ac4e61d714c143ac492fa1ba9b06",
     "src/faces.ts": "3ee2a339e90997776dbfef758c1e6a078aee7b63976ded39d55a409b48a5818f",
@@ -37,7 +37,7 @@
     "src/safe_svg.ts": "044fd668d494479be353eaa58bb5800db71294aa88870e989515159cfabb8243",
     "src/scenario_view.ts": "3f2945ac07edc0c90acd5a2981bef008f85bb5749be0c5d0ec8d0ae9bc821b42",
     "src/scene.ts": "73af1641440422e6f1c3ca515957d73935a595a3fa7ee0ae95e24dd03661a989",
-    "src/screen.ts": "da6e202e01cb5888391eebd18bc67b66734a5db0676be087a79ef8f4e4ea4ab6",
+    "src/screen.ts": "4c2f016268ce4d204ea0d08b0ec2050e5e0d203634c9a34dd985590fd9a37982",
     "src/step_veil.ts": "e07c81e52db4671d17df27bd0f16ee519cd8b93cabc716ee2665a6a0d2d3acd0",
     "src/svg_vocabulary.ts": "a33b59d7b9d9f115e8ae9870c6ab4550b63aaf7731b71cb1942ea91aeb2a4fd0",
     "src/tell_copy.ts": "81e463a4c73958cf4c4f9b20dd97f8cbbdf86bf8577d8530dddb876791b4558c",
@@ -49,7 +49,7 @@
     "src/words_box.ts": "47528e991008fa10d9159e0949ac9b3b17ca71e050f9913fac48fc8fef1fc41d",
     "src/yes_card.ts": "98e4ffacfe3f8f8fa798208a5255ebdc60a9b189ad9e08a916e0d64d410b3685",
     "shells/app.html": "2e63a472cd6c32ef74709703c3ea15791050168754fe5305ba1e357c7f412fac",
-    "shells/viewer.css": "e7a20b23061fa03eafeb09ee5e8c62d6741e644accc516d9922c5841372f04ad",
+    "shells/viewer.css": "d148716f14ae24bbd66f90db9e4f9678f5aeaa36632ce558309bb70aad2916bb",
     "build_app.ts": "eda1605ed0a3c5ad78fb1cdf5e4bffbec253f26df64cecdbb494c884d4ba3683"
   },
   "packages": []
