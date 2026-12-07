@@ -359,6 +359,10 @@ class PassedRunEvidence(ImageEvidence):
         return [IGNORE_OLDER_RUNS_FLAG] if self.ignore_older_runs else []
 
 
+#: The words of the refusal that the image is not a build of firmware/ as it is now: the deploy reads them to name the image step (P1738).
+DOES_NOT_MATCH = "does not match a build of firmware/"
+
+
 class NoSimulationEvidence(ImageEvidence):
     """
     Strategy: no simulation tested the image, so firmware/ stands for it. The image is ready when firmware/ has a
@@ -458,7 +462,7 @@ class NoSimulationEvidence(ImageEvidence):
         if held != built:
             build, entry = image_builder.build_entry(self.project)
             own = image_builder.own_build_hint_for(self.project, build, entry and entry[0])
-            return text_guards.flat_line("%s does not match a build of firmware/ as it is now (firmware/, the board's MicroPython or "
+            return text_guards.flat_line("%s " + DOES_NOT_MATCH + " as it is now (firmware/, the board's MicroPython or "
                                          "how spark builds images changed since): " + BUILD_IMAGE_HINT + ("\nOr, %s" if own else ""), image.path.name,
                                          image_builder.build_command(self.project, image.path), *([own] if own else []))
         return None

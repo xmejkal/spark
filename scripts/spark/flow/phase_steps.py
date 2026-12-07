@@ -11,13 +11,18 @@ read once more here (`guide.image_fact`): `guide_of` keeps its own inside, and e
 NextStep holds plain values only, so an event can carry it later.
 """
 
+from pathlib import Path
+
 from spark.bench.board_envelope import look_step
-from spark.bench.image_evidence import evidence_for
+from spark.bench.image_evidence import NO_SIMULATION_FLAG, evidence_for
 from spark.build.project_init import init_step
+from spark.core.operation import READS, RUNS
 from spark.core.result import NextStep
 from spark.firmware.firmware_check import check_step
 from spark.firmware.firmware_scenario import paid_run_step, scenario_names
-from spark.flow import flow_codes
+from spark.firmware.image_builder import image_step
+from spark.firmware.scenario_run import image_in_sim
+from spark.flow import checks_reading, flow_codes
 from spark.flow.guide import image_fact
 from spark.flow.offer_steps import build_step, picks_step, whole
 from spark.records import store
@@ -58,14 +63,31 @@ def look_first_step(project, no_simulation):
                                 needs_person=True))
 
 
+def free_step(project, fact):
+    """The first free step on the way to the look, with no simulation (P1738): the free checks while no current record says ok, else the
+    image while the sim/ folder holds none or `fact` says the firmware changed after it, else the deploy's dry run with --no-simulation,
+    which reads and runs the compile check. None when the image's place cannot be read: the scenario's step stands alone."""
+    if not checks_reading.is_current_ok(checks_reading.read_firmware_check(project)):
+        return check_step(project, flow_codes.FREE_CHECK_WHY)
+    try:
+        image = image_in_sim(Path(project) / "sim")
+    except (ValueError, OSError):  # a firmware line that cannot be read: the build or the simulate says so
+        return None
+    if not image.is_file() or fact == flow_codes.IMAGE_OLDER:
+        return image_step(project, image, flow_codes.FREE_IMAGE_WHY)
+    return NextStep("deploy", ["--project", str(Path(project).absolute()), NO_SIMULATION_FLAG, "--dry-run"], flow_codes.FREE_DRY_RUN_WHY,
+                    (READS, RUNS), False, None, store.read_given_env())
+
+
 def simulate_steps(project, phase, guide=None):
-    """The simulate's steps: the build while sim/wokwi.toml is no file, the scenario runs while no run tested the image
-    or the firmware changed after it, else none (a failed run, problems, a phase that could not run)."""
+    """The simulate's steps: the build while sim/wokwi.toml is no file, else while no run tested the image or the firmware changed
+    after it, the free step first (`free_step`) and the scenario runs after it, else none (a failed run, problems, a phase that could not run)."""
     fact = image_fact(project).fact if phase.status in (flow_codes.NOT_STARTED, None) else None
     if fact == flow_codes.NO_SIM_FILES:
         return [build_step(project)]
     if phase.status == flow_codes.NOT_STARTED or (phase.status is None and fact != flow_codes.RUN_FAILED):
-        return scenario_steps(project)
+        free = free_step(project, fact)
+        return ([free] if free else []) + scenario_steps(project)
     return []
 
 

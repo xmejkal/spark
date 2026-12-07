@@ -96,20 +96,21 @@ def image_fact(project, default_without_toml=False):
         return NO_IMAGE_FACT
 
 
-def is_open(phase, fact, changes=None):
+def is_open(phase, fact, changes=None, deployed=False):
     """True when the person acts on `phase` before the next: a status that is neither ok nor None, a simulate with no
-    status whose image `fact` leaves it open, or a breadboard with `changes`, the count of an open rewire (P1270,
-    `rewire_of`): the breadboard keeps no status, so a fact opens it, as the image fact opens the simulate."""
-    return phase.status not in (OK, None) or (phase.phase == flow_codes.SIMULATE and fact.fact in OPEN_IMAGE_FACTS) \
+    status whose image `fact` leaves it open (but a `deployed` image, one the deploy saw ready on, closes it unless a run failed on
+    it: no simulation tested it, P1738), or a breadboard with `changes`, the count of an open rewire (P1270, `rewire_of`): the breadboard keeps no
+    status, so a fact opens it, as the image fact opens the simulate."""
+    return phase.status not in (OK, None) or (phase.phase == flow_codes.SIMULATE and (fact.fact == flow_codes.RUN_FAILED or fact.fact in OPEN_IMAGE_FACTS and not deployed)) \
         or (phase.phase == flow_codes.BREADBOARD and changes is not None)
 
 
-def now_phase(phases, no_model, fact, all_aside=False, changes=None):
+def now_phase(phases, no_model, fact, all_aside=False, changes=None, deployed=False):
     """The phase to act on now: the first open one not counted as done, or the idea while no need is written, or the parts
     while every need is set aside (P980: there is no pick to write the parts list from). An idea that is ok (the brief holds a goal,
     P1142) gives way to the needs, and a stale one does not. None when no phase is open: a
-    deploy that saw ready on the image now (P1043), or a flow of other readers, which a test gives."""
-    now = next((phase for phase in phases if phase.phase not in no_model and is_open(phase, fact, changes)), None)
+    deploy that saw ready on the image now (P1043), or a flow of other readers, which a test gives. `deployed` closes the simulate."""
+    now = next((phase for phase in phases if phase.phase not in no_model and is_open(phase, fact, changes, deployed)), None)
     if now and now.phase == flow_codes.REQUIREMENTS and now.status != COULD_NOT_RUN and all_aside:  # a broken file is not hidden
         return next((phase for phase in phases if phase.phase == flow_codes.PARTS), now)
     if now and now.phase == flow_codes.NEEDS and now.status == flow_codes.NOT_STARTED and phases[0].status != OK:
@@ -425,7 +426,7 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     all_aside, check = bool(listed) and not counted(listed), checks_reading.read_firmware_check(project)  # the guide's one read
     board = board if board is not None else wired_board.read_wired(project, deploy)
     changes = rewire_of(project, by_name, board, check)
-    now = now_phase(phases, no_model, fact, all_aside, changes)
+    now = now_phase(phases, no_model, fact, all_aside, changes, deploy.status == OK and deploy.fact == flow_codes.DEPLOY_CURRENT)
     deployed = by_name.get(flow_codes.DEPLOY)
     reached = bool(deployed) and (deployed.status != flow_codes.NOT_STARTED or bool(now and now.phase == flow_codes.DEPLOY))  # the On the board station
     at = phases.index(now) if now else len(phases)
