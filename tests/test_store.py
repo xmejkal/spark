@@ -203,11 +203,12 @@ class AStepCarriesItsStoreTest(unittest.TestCase):
         return env
 
     def first_step(self, env):
-        """The first `next` step of `deploy.py --dry-run --json` run with `env`. The exit code depends on whether esptool is installed, so it is not read."""
-        done = subprocess.run([sys.executable, "-B", str(SCRIPTS / "deploy.py"), "--project", str(self.project), "--dry-run", "--json"],
+        """The first `next` step of `flow.py show --json` run with `env`. It was the dry run's look step until P1692: a dry run whose plan fails (no esptool in
+        the fresh environment) has no step now, and the property here is only that a step carries its store, so any step that always exists serves."""
+        done = subprocess.run([sys.executable, "-B", str(SCRIPTS / "flow.py"), "show", "--project", str(self.project), "--json"],
                               cwd=self.folder, env=env, capture_output=True, text=True, timeout=60)
         step = json.loads(done.stdout)["next"][0]
-        self.assertEqual(step["op"], "look")
+        self.assertEqual(step["op"], "build-board")
         return step
 
     def test_the_step_env_reaches_the_same_store_in_a_fresh_environment(self):

@@ -44,7 +44,7 @@ class StageRowsTest(unittest.TestCase):
     def test_the_look_is_the_next_step_only_after_a_dry_run_whose_plan_passed(self):
         passed = {"stage": "plan", "dry_run": True, "project": "p", "evidence": {}}
         steps = board_envelope._steps(passed)
-        self.assertEqual([(step.op, step.why) for step in steps], [("look", board_envelope.DRY_RUN_LOOK_WHY)])
+        self.assertEqual([(step.op, step.why) for step in steps], [("look", "the dry run checks only the plan, not the board: look at the board for its token next, then run the real deploy in your own terminal")])
         self.assertIn("checks only the plan, not the board", steps[0].why)
         self.assertEqual(board_envelope._steps(dict(passed, reason="no_image")), [])
 

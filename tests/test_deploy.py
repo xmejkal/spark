@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shlex
+import shutil
 import sys
 import tempfile
 import unittest
@@ -434,6 +435,16 @@ class TheGuardedPrintTest(ProjectCase):
         _, said, _, _ = self.deploy("--project", bad, "--dry-run", "--json")
         sentence = json.loads(said)["unchecked"][0]["sentence"]
         self.assertTrue(sentence.startswith("no sim/wokwi.toml in <project>: build"), sentence)
+        self.assertEqual(json.loads(said)["next"], [])  # P1692: a plan that failed offers no look; its finding holds the fix
+
+    @needs_littlefs
+    def test_a_step_names_a_project_with_a_bidi_mark_raw_in_the_json(self):
+        # the pasted-place half of the test above, on a project whose plan passes, so the dry run has its look step
+        self.run_the_scenario()
+        good = self.project.with_name("a\u202eb")
+        shutil.copytree(self.project, good)
+        self.addCleanup(shutil.rmtree, good, True)
+        _, said, _, _ = self.deploy("--project", str(good), "--dry-run", "--json")
         self.assertTrue(json.loads(said)["next"][0]["argv"][1].endswith("/a\u202eb"))  # a pasted place: --json keeps it raw
 
 
