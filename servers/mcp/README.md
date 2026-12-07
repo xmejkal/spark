@@ -66,6 +66,7 @@ server another store than the default. The venv stays in the default store whate
 | the host of Funnel | read from Tailscale (`<machine>.<tailnet>.ts.net`); Funnel serves 127.0.0.1 or localhost only | Tailscale |
 | the secret path of `--online` | made at the first successful start and kept in the Keychain (item `spark-mcp`, account `path`) | `--make-path` makes a new one |
 | the secret path of `--http` | new on each start | code |
+| the kept path across tunnels | one path for every `--online` tunnel; localhost.run ends TLS on its servers, so after a run over it, make a new path with `--make-path` before you rely on that path with Funnel | `--make-path` |
 | how long `--online` stays on | 60 minutes | the command (`--minutes`) |
 | where `--online` keeps its URL and what `--online-stop` needs | `<store>/mcp-online.json`, 0600, removed at the end | code (`OnlineState`) |
 | the address of `--http` | loopback only (127.0.0.1, localhost, ::1); any other host is refused: a tunnel is the way in | code (`HttpTransportSettings`) |

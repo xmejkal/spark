@@ -635,6 +635,26 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual((seen["state"]["pid"], seen["state"]["tunnel"], seen["state"]["record"]), (os.getpid(), "localhost.run", {"local": "http://127.0.0.1:4321"}))
         self.assertNotIn("ends", seen["state"])
 
+    def test_a_stop_that_was_not_checked_keeps_the_state_and_names_the_command_of_its_tunnel(self):
+        for tunnel, command in ((FakeTunnel(ends=False), "ps -p"), (Funnel(runner=FunnelRunner(config=None)), "tailscale funnel status")):
+            tunnel.look = tunnel.look or LocalhostRun.look  # the fake stands in for localhost.run
+            tunnel.record = {"local": LOCAL}
+            tunnel.stop = lambda: False
+            service = self.service(tunnel, self.serve_until_stopped)
+            if isinstance(tunnel, Funnel):
+                tunnel.start = lambda host, port: "mac.tail1234.ts.net"
+            else:
+                tunnel.start = lambda host, port: "abc123def.lhr.life"
+            code, said, _ = self.run_it(service)
+            self.assertEqual(code, 0)
+            self.assertIsNotNone(self.state.read())  # --online-stop can try again
+            self.assertIn("was not checked: look with " + command, said)
+            self.assertNotIn("tunnel is closed", said)
+            self.state.remove()
+            self.server_stopped.clear()
+        self.run_it(self.service(FakeTunnel(ends=False), self.serve_until_stopped))
+        self.assertIsNone(self.state.read())  # a checked stop removes it
+
     def test_a_held_state_with_no_ends_and_a_live_pid_is_refused_as_starting(self):
         self.state.write({"command": OWN, "pid": 9, "tunnel": "localhost.run", "record": {}})
         service = self.service(FakeTunnel(), self.serve_until_stopped)

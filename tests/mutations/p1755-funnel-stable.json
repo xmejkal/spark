@@ -94,5 +94,11 @@
   "name": "P1755: make_path says kept for a path that is not kept (test_mcp_online.MakePathTest)",
   "find": "if kept is None or kept == old:",
   "replace": "if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1755: a stop that was not checked still removes the state (test_mcp_online.ServiceTest)",
+  "find": "            if closed is not False:\n                self.state.remove()",
+  "replace": "            if True:\n                self.state.remove()"
  }
 ]

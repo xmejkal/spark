@@ -55,6 +55,7 @@ def command_of(pid, runner=run_security):
 class Tunnel:
     """Strategy: one way to reach a loopback port from the internet. `record` is what another process needs to stop this tunnel."""
     name = ""
+    look = ""  # the command that shows whether this tunnel is still on
 
     def __init__(self, record=None):
         self.record = record
@@ -75,6 +76,7 @@ class Tunnel:
 
 class LocalhostRun(Tunnel):
     name = "localhost.run"
+    look = "ps -p <pid of ssh>"
 
     def __init__(self, record=None, runner=run_security, kill=os.kill, deadline=30):
         super().__init__(record)
@@ -181,6 +183,7 @@ class Funnel(Tunnel):
     """Tailscale Funnel (P1755): a fixed host `<machine>.<tailnet>.ts.net` on 443, so the connector is added once. TLS ends on this Mac.
     It turns 443 off only while its handlers are exactly this run's one proxy, so a Funnel that the person set up stays on."""
     name = "funnel"
+    look = "tailscale funnel status"
 
     def __init__(self, record=None, runner=run_security):
         super().__init__(record)
@@ -386,12 +389,13 @@ class OnlineService:
             self.signals.signal(signal.SIGTERM, signal.SIG_IGN)
             self.done.set()
             closed = self.tunnel.stop()
-            self.state.remove()
+            if closed is not False:
+                self.state.remove()  # an unchecked stop keeps the state, so --online-stop can try again
             if self.watcher is not None:
                 self.watcher.join(timeout=5)
             if opened or self.reason:  # a refused start prints only its sentence
                 print("online ended: %s. %s" % (self.reason or "the server ended", "The tunnel is closed and the address is gone." if closed is not False
-                      else "The tunnel was not checked: look with tailscale funnel status."), file=out)
+                      else "The tunnel was not checked: look with %s." % self.tunnel.look), file=out)
             self.signals.signal(signal.SIGTERM, previous if previous is not None else signal.SIG_DFL)
         return 0
 

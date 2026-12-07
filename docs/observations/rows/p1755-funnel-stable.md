@@ -15,3 +15,6 @@ Card: [P1755 #2494](https://github.com/xmejkal/spark/issues/2494). The plan coun
 | 9 | `--online-stop` said "the tunnel is closed" for a record it could not check (case 2) | refuter of #2498 | acted: fixed | `Tunnel.stop()` returns whether it checked; row 11 and 12 |
 | 10 | a real Funnel turned on by the code is not tested; a `localhost` proxy's stored text is unchecked | plan, Unchecked | raised: the PO's first live run; a stop that cannot match says "not checked" and turns nothing off | |
 | 11 | a Funnel turned off outside spark is seen only at the time limit | plan, Risks | raised: dropped because the run ends at its limit and `--online-stop` still ends it; upgrade to a poll if a run shows it | |
+| 12 | a failed stop deleted the state, so `--online-stop` could not retry | refuter of #2499 | acted: fixed | the `finally` keeps the state when the stop was not checked; `ServiceTest`, row 17 |
+| 13 | the "not checked" end line named `tailscale funnel status` for every tunnel | refuter of #2499 | acted: fixed | `Tunnel.look` names the command per tunnel; same test |
+| 14 | the kept path is shared by both tunnels, and localhost.run ends TLS | refuter of #2499 | acted: said | one README row: `--make-path` after a run over localhost.run |
