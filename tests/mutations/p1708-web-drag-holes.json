@@ -2,7 +2,13 @@
  {
   "file": "screens/src/breadboard_mover.ts",
   "name": "P1708: the grabs are filtered once, before the holes arrive (breadboard_drag.test, the late holes test)",
-  "find": "    this.every = [...pins, ...ends];\n",
-  "replace": "    this.every = [...pins, ...ends].filter((g) => snap.get(g.hole) !== null);\n"
+  "find": "    this.allGrabs = [...pins, ...ends];\n",
+  "replace": "    this.allGrabs = [...pins, ...ends].filter((g) => snap.get(g.hole) !== null);\n"
+ },
+ {
+  "file": "screens/src/drag_view.ts",
+  "name": "P1708: a scene with no holes has no kit again, even when the host fetches every hole (breadboard_drag.test, the kit test)",
+  "find": "  if (snap.pads.length === 0 && !w.host.holes) return null;",
+  "replace": "  if (snap.pads.length === 0) return null;"
  }
 ]

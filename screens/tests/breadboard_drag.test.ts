@@ -7,6 +7,7 @@ import { AppDrawer } from "../src/app_draw";
 import { BreadboardMover, type Grab } from "../src/breadboard_mover";
 import { type Clock, DragSession, DryRuns, HoleSnap, type Pad } from "../src/drag";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
+import { breadboardKit, type DragWire } from "../src/drag_view";
 import { atRest, dragShell, enterFor, restHint } from "../src/screen";
 import { sceneOf } from "../src/scene";
 
@@ -34,6 +35,16 @@ describe("HoleSnap on a breadboard", () => {
     late.set(every);
     expect(waiting.all()).toEqual(mover.all());
     expect(waiting.all().length).toBeGreaterThan(0);
+  });
+  test("P1708: a breadboard scene with no holes still gets its kit when the host fetches every hole, and grabs once they arrive", async () => {
+    const holes = sceneOf(read("button-light.holes.scene.json")).holes!;
+    const wire = { scene: { ...scene, holes: [] }, host: { holes: () => Promise.resolve(holes) } } as unknown as DragWire;
+    const kit = breadboardKit(wire)!;
+    expect(kit).not.toBeNull();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(kit.mover.all().length).toBe(mover.all().length);
+    expect(breadboardKit({ ...wire, host: {} } as unknown as DragWire)).toBeNull(); // no holes and no way to fetch them: no drag
   });
   test("the pitch is 9.6 once every hole is known, and the taken holes alone give the same", () => {
     expect(snap.pitch).toBeCloseTo(9.6, 1);
