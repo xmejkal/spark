@@ -1055,24 +1055,13 @@
       "type": "string",
       "description": "the interpreter .bin from micropython.org for the board's chip; omitted, the tools list's download for the build the project's board names. It starts where that build's entry says (flash_offset, 0x1000 on the original ESP32), else at 0x0. A board whose record names no build stops a given file too, since its start is not known. look.py --no-simulation rebuilds the image with the build in the tools list, not with this file, so to use your own build, name it there"
      },
-     "files": {
-      "type": "string",
-      "description": "the directory whose files go into the image, as they are"
-     },
      "config": {
       "type": "string",
       "description": "JSON written as /config.json into the image"
-     },
-     "output": {
-      "type": "string",
-      "description": "the image file to write. Its folder is made."
      }
     },
     "additionalProperties": false,
-    "required": [
-     "files",
-     "output"
-    ]
+    "required": []
    },
    "annotations": {
     "readOnlyHint": false,
@@ -1085,6 +1074,10 @@
      "writes"
     ],
     "spark/project": "button-light",
+    "spark/fills": {
+     "files": "firmware",
+     "output": "sim/flash-with-firmware.bin"
+    },
     "ui": {
      "visibility": [
       "model"
