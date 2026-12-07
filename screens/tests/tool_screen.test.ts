@@ -20,11 +20,12 @@ function screenOf(answers: Record<string, RunResult>) {
 test("the press of each tool comes from the tool list alone: a read runs, a previewed write previews, any other write asks yes", () => {
   expect(pressOf("show-flow", tools)).toBe("read");
   expect(pressOf("run-scenario", tools)).toBe("read"); // its const dry run is a read
+  expect(pressOf("deploy", tools)).toBe("read"); // P1692: so is deploy's
   for (const name of ["needs-set", "pick", "requirements", "edit-layout"]) expect(pressOf(name, tools)).toBe("preview");
   for (const name of ["build-board", "check-firmware", "init-project", "add-surface", "look"]) expect(pressOf(name, tools)).toBe("yes");
   expect(menuOf(tools)).not.toContain("needs-set-preview");
   expect(menuOf(tools)).toContain("needs-set");
-  expect(menuOf(tools)).not.toContain("deploy");
+  expect(menuOf(tools)).toContain("deploy"); // P1692: served as its dry run alone
 });
 
 test("the journey opens on show-flow and, with nothing to fill in, runs it at once", async () => {
