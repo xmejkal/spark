@@ -64,5 +64,11 @@
   "name": "P1752: --online takes --allow-host (test_mcp_server)",
   "find": "if arguments.online and arguments.allowed_hosts:",
   "replace": "if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1752: --online-stop ends with the tunnel's own end line (test_mcp_online.ServiceTest)",
+  "find": "\"stopped\" if held.get(\"stopping\") else",
+  "replace": "\"\"  if False else"
  }
 ]

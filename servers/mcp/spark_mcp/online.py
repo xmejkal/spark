@@ -86,7 +86,8 @@ class LocalhostRun(Tunnel):
 
     def start(self, host, port):
         try:
-            self.child = subprocess.Popen(self.command(host, port), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            self.child = subprocess.Popen(self.command(host, port), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                          start_new_session=True)  # Ctrl-C then does not reach ssh: the run stops it itself
         except OSError:
             raise TunnelError("ssh could not start: localhost.run needs the ssh program") from None
         found = queue.Queue()
@@ -173,6 +174,7 @@ class OnlineStopper:
         if data is None:
             print("nothing online", file=out)
             return 0
+        self.state.write(dict(data, stopping=True))
         if data.get("tunnel") in self.tunnels:
             self.tunnels[data["tunnel"]](data.get("record")).stop()
         if not self.alive(data):
@@ -205,7 +207,9 @@ class OnlineService:
     def _watch(self, seconds):
         ended = self.tunnel.wait(seconds)
         if not self.done.is_set():
-            self.reason = "the tunnel ended" if ended else "the time limit"
+            held = self.state.read() or {}
+            # `--online-stop` marks the state before it closes the tunnel, so that this end is a stop, not the tunnel's own end
+            self.reason = self.reason or ("stopped" if held.get("stopping") else "the tunnel ended" if ended else "the time limit")
             if not ended:
                 self.tunnel.stop()  # the public way in closes first
             self.stop_server()

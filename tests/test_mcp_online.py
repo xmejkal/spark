@@ -82,6 +82,14 @@ class TunnelTest(unittest.TestCase):
         self.assertTrue(tunnel.wait(1))
         tunnel.stop()  # idempotent
 
+    def test_ssh_runs_in_its_own_session_so_ctrl_c_does_not_reach_it(self):
+        class Prints(AChild):
+            script = "import sys, time; print(%r); sys.stdout.flush(); time.sleep(60)" % RECORDED
+        tunnel = Prints()
+        tunnel.start("127.0.0.1", 3917)
+        self.addCleanup(tunnel.stop)
+        self.assertNotEqual(os.getpgid(tunnel.child.pid), os.getpgid(0))
+
     def test_a_child_that_exits_with_no_host_gives_an_error_that_shows_no_output_line(self):
         class Fails(AChild):
             script = "import sys; print('SECRET BANNER LINE'); sys.exit(1)"
@@ -131,8 +139,9 @@ class FakeTunnel(Tunnel):
     """`ends`: True gives wait() True at once, False gives False at once, None blocks until stop() (the Event)."""
     name = "localhost.run"
 
-    def __init__(self, record=None, ends=None, events=None):
+    def __init__(self, record=None, ends=None, events=None, before=None):
         super().__init__(record)
+        self.before = before
         self.ends, self.events, self.release, self.waited, self.stops = ends, [] if events is None else events, threading.Event(), None, 0
 
     def start(self, host, port):
@@ -142,6 +151,8 @@ class FakeTunnel(Tunnel):
 
     def wait(self, seconds):
         self.waited = seconds
+        if self.before:
+            self.before()
         if self.ends is None:
             self.release.wait(10)
             return False
@@ -164,6 +175,7 @@ class StopperTest(unittest.TestCase):
         class Recorded(FakeTunnel):
             def stop(this):
                 self.stopped.append(this.record)
+                self.marked = self.state.read().get("stopping")
         return OnlineStopper(self.state, tunnels={"localhost.run": Recorded}, runner=runner_of(commands),
                              kill=lambda pid, number: self.sent.append((pid, number)), sleep=self.slept.append)
 
@@ -190,6 +202,7 @@ class StopperTest(unittest.TestCase):
         out = io.StringIO()
         self.assertEqual(stopper.stop(out), 0)
         self.assertEqual(self.stopped, [{"pid": 4}])
+        self.assertTrue(self.marked)  # the run reads the mark, so its end line says "stopped"
         self.assertEqual(self.sent, [(9, signal.SIGTERM)])
         self.assertIn("stopped", out.getvalue())
         self.assertIsNone(self.state.read())
@@ -297,6 +310,19 @@ class ServiceTest(unittest.TestCase):
         self.assertIn("the tunnel ended", said)
         self.assertIsNone(self.state.read())
 
+    def test_a_stop_from_online_stop_says_stopped_even_though_the_tunnel_ended_first(self):
+        tunnel = FakeTunnel(ends=True, before=lambda: self.state.write(dict(self.state.read(), stopping=True)))
+        code, said, _ = self.run_it(self.service(tunnel, self.serve_until_stopped))
+        self.assertEqual(code, 0)
+        self.assertIn("online ended: stopped.", said)
+
+    def test_a_reason_that_is_set_is_kept_when_the_stop_signal_arrives_after_it(self):
+        def terminated(*arguments, **keywords):
+            self.server_stopped.wait(10)
+            raise OnlineStop
+        code, said, _ = self.run_it(self.service(FakeTunnel(ends=False), terminated))
+        self.assertIn("online ended: the time limit.", said)
+
     def test_ctrl_c_stops_the_tunnel_removes_the_state_runs_no_stop_server_and_exits_0(self):
         def interrupted(*arguments, **keywords):
             raise KeyboardInterrupt
@@ -308,7 +334,7 @@ class ServiceTest(unittest.TestCase):
         self.assertGreaterEqual(tunnel.stops, 1)
         self.assertNotIn("stop_server", self.events)
         self.assertIsNone(self.state.read())
-        self.assertIn("stopped", said)
+        self.assertIn("online ended: stopped.", said)
 
     def test_a_sigterm_that_reaches_the_server_is_a_normal_end_with_exit_0(self):
         def terminated(*arguments, **keywords):
