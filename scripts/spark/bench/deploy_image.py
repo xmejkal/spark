@@ -472,7 +472,7 @@ class DeployImage(Operation):
     """
 
     name = "deploy"
-    summary = "Put the flash image onto the board: the image that a passed simulation run names, or, with --no-simulation, the one built from firmware/."
+    summary = "Put the flash image onto the board: the image that a passed simulation run names, or the one built from firmware/ when no simulation tested it."
     details = DETAILS
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder with sim/ and requirements.json (default: here)"),
                  COMMON_ARGUMENTS["port"]._replace(help="the board's serial port, e.g. /dev/cu.usbmodem1101. Needed with two or more "

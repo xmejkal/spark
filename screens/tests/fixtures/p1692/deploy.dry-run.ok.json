@@ -59,7 +59,7 @@
     "--project",
     "<project>"
    ],
-   "why": "the dry run only checks the plan and did not look at the board: look at it for the token, then the person runs the real deploy in their own terminal",
+   "why": "the dry run checks only the plan, not the board: look at the board for its token next, then run the real deploy in your own terminal",
    "effects": [],
    "needs_yes": false,
    "env": null,

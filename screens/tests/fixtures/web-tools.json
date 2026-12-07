@@ -943,7 +943,7 @@
   },
   {
    "name": "run-scenario",
-   "description": "Run one scenario in Wokwi. A run spends Wokwi CI minutes. Only the dry run is served here (`dry_run` true): the free checks. The real run spends Wokwi minutes, so it is the person's own decision, in their own terminal.",
+   "description": "Run one scenario in Wokwi. A run spends Wokwi CI minutes. Only the dry run is served here: the free checks. The real run spends Wokwi minutes, so it is the person's own decision, in their own terminal.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -1135,7 +1135,7 @@
   },
   {
    "name": "deploy",
-   "description": "Put the flash image onto the board: the image that a passed simulation run names, or, with --no-simulation, the one built from firmware/. Only the dry run is served here (`dry_run` true): the free checks. The real run erases ALL of the board's flash and writes the image, so it is the person's own decision, in their own terminal.",
+   "description": "Put the flash image onto the board: the image that a passed simulation run names, or the one built from firmware/ when no simulation tested it. Only the dry run is served here: the free checks. The real run erases ALL of the board's flash and writes the image, so it is the person's own decision, in their own terminal.",
    "inputSchema": {
     "type": "object",
     "properties": {

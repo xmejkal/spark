@@ -248,7 +248,7 @@ How to read this page:
   - Summary: Read the board on USB, compare it with the project's board record, and print a token for the deploy. The board restarts while it is read: a running program stops and starts again. Nothing is erased or written.
 - `op:deploy`
   - Effects: writes, deletes. Data keys: none.
-  - Summary: Put the flash image onto the board: the image that a passed simulation run names, or, with --no-simulation, the one built from firmware/.
+  - Summary: Put the flash image onto the board: the image that a passed simulation run names, or the one built from firmware/ when no simulation tested it.
 - `op:issue-grant`
   - Effects: none, it only reads. Data keys: none.
   - Summary: Let Claude run code on one board for a time limit: one yes typed in your own terminal (P253).

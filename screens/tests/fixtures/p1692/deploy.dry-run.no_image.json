@@ -39,20 +39,7 @@
    "fix": ""
   }
  ],
- "next": [
-  {
-   "op": "look",
-   "argv": [
-    "--project",
-    "<project>"
-   ],
-   "why": "the dry run only checks the plan and did not look at the board: look at it for the token, then the person runs the real deploy in their own terminal",
-   "effects": [],
-   "needs_yes": false,
-   "env": null,
-   "line": "\"$HOME\"/Development/spark/scripts/look.py --project \"$HOME\"/projects/p934-epaper"
-  }
- ],
+ "next": [],
  "truncated": null,
  "notes": [],
  "assumptions": []

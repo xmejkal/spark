@@ -69,7 +69,7 @@ test("no_sim_toml shows its finding before a red plan chip", async () => {
   expect(chips.map((c) => c.dataset.stageStatus)).toEqual(["could-not-run"]);
   expect(chips[0].has("failed")).toBe(true);
   expect(chips[0].find("code")[0].textContent).toBe("no_sim_toml");
-  expect(p.root.find("deploy-look").length).toBe(1); // the look is still the next step
+  expect(p.root.find("deploy-look").length).toBe(0); // a failed plan has no look to offer: its finding holds the fix
 });
 
 test("no_image, a real dry run of a walk's project, shows its finding before the red plan chip and no commands", async () => {
@@ -79,7 +79,7 @@ test("no_image, a real dry run of a walk's project, shows its finding before the
   expect(order.indexOf("findings")).toBeLessThan(order.indexOf("deploy-strip"));
   expect(p.root.find("chip").map((c) => [c.dataset.stageStatus, c.find("code")[0].textContent])).toEqual([["could-not-run", "no_image"]]);
   expect(p.root.find("deploy-commands").length).toBe(0);
-  expect(p.root.find("deploy-look-why")[0].textContent).toContain("did not look at the board");
+  expect(p.root.find("deploy-look").length).toBe(0);
 });
 
 test("an ok dry run shows the plan chip, the commands and the Look button, which opens the look and runs nothing", async () => {
@@ -88,6 +88,7 @@ test("an ok dry run shows the plan chip, the commands and the Look button, which
   expect(p.root.find("chip").map((c) => c.dataset.stageStatus)).toEqual(["ok"]);
   const commands = p.root.find("deploy-commands")[0];
   expect(commands.all().filter((e) => e.name === "code").map((e) => e.textContent)[0]).toContain("erase-flash");
+  expect(p.root.find("deploy-look-why")[0].textContent).toBe("the dry run checks only the plan, not the board: look at the board for its token next, then run the real deploy in your own terminal");
   const look = p.root.find("deploy-look")[0];
   expect(look.textContent).toBe("Look at the board");
   look.click();

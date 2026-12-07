@@ -986,7 +986,7 @@
    "key": "op:deploy",
    "op": "deploy",
    "area": "bench",
-   "summary": "Put the flash image onto the board: the image that a passed simulation run names, or, with --no-simulation, the one built from firmware/.",
+   "summary": "Put the flash image onto the board: the image that a passed simulation run names, or the one built from firmware/ when no simulation tested it.",
    "effects": [
     "writes",
     "deletes"

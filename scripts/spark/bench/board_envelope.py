@@ -245,6 +245,8 @@ def deploy_step(project, token, port, evidence, why):
 #: The placeholder of the agent's replies file in a step's arguments, and why the same deploy runs again after the person's
 #: yes to the board question (P892, decision 5): it reads the board, then stops at the erase's own yes.
 REPLIES_PLACEHOLDER = "<your replies file>"
+#: The look step after a dry run whose plan passed (P1692): what the dry run did not do, and what comes next.
+DRY_RUN_LOOK_WHY = "the dry run checks only the plan, not the board: look at the board for its token next, then run the real deploy in your own terminal"
 ASK_AGAIN_WHY = ("the same deploy, after the person's yes to the board question in the conversation: it reads the board (a "
                  "restart), then waits for the erase's own yes. With no terminal and no deploy grant, the person's own run in a "
                  "terminal asks the board question once more and reads the board again")
@@ -283,7 +285,8 @@ def _steps(reached):
     if reached.get("asleep_next"):  # P1048: the look step of the asleep fix, built at the stop
         return list(reached["asleep_next"])
     if reached.get("dry_run"):
-        following = [look_step(project, port, evidence, "the dry run only checks the plan and did not look at the board: look at it for the token, then the person runs the real deploy in their own terminal")]
+        passed = not reached.get("reason") and not reached.get("findings")  # a failed plan keeps its own finding's fix: a look cannot help it
+        following = [look_step(project, port, evidence, DRY_RUN_LOOK_WHY)] if passed else []
     elif reached.get("reason") == codes.NEEDS_REPLY:  # P892: the board question is open
         following = [ask_again_step(project, reached.get("token"), port, evidence)]
     elif next_op == NEXT_LOOK:  # P892: after a stop at the board the look asks the person first

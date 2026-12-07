@@ -41,6 +41,13 @@ class StageRowsTest(unittest.TestCase):
         self.assertEqual(names_and_statuses(rows)[-2:], [("gate", "ok"), ("flash", "could-not-run")])
         self.assertEqual(len(rows), 4)
 
+    def test_the_look_is_the_next_step_only_after_a_dry_run_whose_plan_passed(self):
+        passed = {"stage": "plan", "dry_run": True, "project": "p", "evidence": {}}
+        steps = board_envelope._steps(passed)
+        self.assertEqual([(step.op, step.why) for step in steps], [("look", board_envelope.DRY_RUN_LOOK_WHY)])
+        self.assertIn("checks only the plan, not the board", steps[0].why)
+        self.assertEqual(board_envelope._steps(dict(passed, reason="no_image")), [])
+
     def test_deploy_data_carries_the_rows(self):
         reached = {"stage": "plan", "dry_run": True}
         self.assertEqual(board_envelope.deploy_data(reached, outcomes.OK)["stages"], stage_rows(reached, outcomes.OK))

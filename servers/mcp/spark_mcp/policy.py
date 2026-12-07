@@ -48,7 +48,7 @@ TILDE_WORDS = " (an absolute path, or one that starts with ~)"
 #: word of the refusal) the line a person runs for it in their own terminal and the arguments left out of its listing (`hidden`: one that would make its dry run more than a read). Each entry of a host's `dry_only` map is one.
 DryOnly = namedtuple("DryOnly", "cost line hidden", defaults=((),))
 #: What this server says of an Operation it serves only as its dry run, filled with its `DryOnly.cost`: the real run is the person's own decision.
-DRY_ONLY_SAYS = "Only the dry run is served here (`dry_run` true): the free checks. The real run %s, so it is the person's own decision, in their own terminal."
+DRY_ONLY_SAYS = "Only the dry run is served here: the free checks. The real run %s, so it is the person's own decision, in their own terminal."
 DRY_ONLY_SENTENCE = "%s: " + DRY_ONLY_SAYS[0].lower() + DRY_ONLY_SAYS[1:]
 DRY_ONLY_FIX = "call again with `dry_run` true, or the person runs the real one in their own terminal: %s"
 #: What this server says of an Operation that runs a project's own code on a folder that is not on the store's list (P1675).
