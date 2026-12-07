@@ -19,7 +19,7 @@ flowchart LR
     W --> S
 ```
 
-Every job serves the one `make_server()`, so a tool cannot exist on one and not on the other. `--web` serves fewer of them, by its policy (`WebRunPolicy`).
+Every job serves the one `make_server()`, so a tool cannot exist on one and not on the other. `--web` serves the same ones, with its own rules (`WebRunPolicy`).
 
 ## Set up
 
@@ -91,7 +91,7 @@ Whether claude.ai shows the viewer, and whether it asks before `edit-layout`, is
 **Ctrl-C during a build.** The first one waits for the running build, up to `BUILD_TIMEOUT_S` (900 s), so the project is not left half written. A second one stops the server's loop. A third, at exit, can cut the build in the middle of a write (anyio's worker thread is not a daemon). No test checks these three claims.
 
 `python -m spark_mcp --web --project <a built project>` serves spark's journey to Chrome (P1688): the page opens on `show-flow`, where
-the project stands, and every served tool but `deploy` has a screen there; `needs` opens its own page (P1689): the needs, each one's candidates with their pictures, the cost line, and Pick this, then Keep this pick. `requirements` shows its preview (the board and the parts with their pictures, what the picks leave off), Keep, then Build the board; `build-board` shows its stages as chips, the files it kept and The board (P1690). With `?surface=` it opens the board's viewer and editor
+the project stands, and every served tool has a screen there (`deploy` as its dry run alone); `needs` opens its own page (P1689): the needs, each one's candidates with their pictures, the cost line, and Pick this, then Keep this pick. `requirements` shows its preview (the board and the parts with their pictures, what the picks leave off), Keep, then Build the board; `build-board` shows its stages as chips, the files it kept and The board (P1690). With `?surface=` it opens the board's viewer and editor
 instead: the steps, the pick, the drag, Keep, Undo and Redo, as the App in Claude Desktop has them. It is the same server, the same
 bundle (`screens/app/viewer.html`) and the same calls; the page speaks MCP `tools/list` and `tools/call` with one `fetch` per call
 (`screens/src/web_bridge.ts`).
@@ -125,8 +125,11 @@ dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1
   project. `McpRunPolicy`'s own rules run first, so every guard of the
   base holds in the browser too (decision 15). The folder must be on the store's list of projects, or the start refuses with the
   `init_project.py --project` line that lists it.
-- **Every tool but `deploy`** (`WEB_SERVED` in `calls.py`: `ALLOW` without `WEB_EXCLUDED`). `deploy` answers `not_served` until its own
-  screen (P1692, slice 6): its yes stays in the person's terminal.
+- **Every tool**, and `deploy` as its dry run (P1692): the one dry-only map of a host (`WEB_DRY_ONLY` in `calls.py`, the stdio `DRY_ONLY` and `deploy`)
+  lists `dry_run` as required and `const` true with a read's hints, and the policy refuses any other call, a missing `dry_run` too, with
+  `bad_argument` and no run. The real deploy erases and writes the board, and that yes stays in the person's terminal. `DeployView` has one
+  button that sends the dry run, and `LookView` the look (a yes card first, since the board restarts), whose deploy step is only a line to copy,
+  with the erase said before it.
 - **One generic screen per tool** (`screens/src/tool_screen.ts`), drawn from the tool list alone: the form from its `inputSchema` (each
   label the argument's own help), the answer's status, findings, `data` and `next` steps (a step the server lists is a button that opens
   its screen, unless it needs the person's own act; any other is the line the server sends, `renderers.copy_line`'s, to copy). Each
@@ -218,7 +221,7 @@ person, own terminal: deploy.py ... --token T  -> types yes -> erase + write
 | a move the place check refuses | a result that is no error, status `problems`, with the finding's sentence and fix. Nothing is written | Claude says it and picks another hole |
 | no project in the call, or a path that is not absolute | an error result, `could-not-run`, with a fix that names the argument (for `project`, the checkout's folder of that name, when there is one); the App shows it. Nothing is written | Claude calls again with the absolute path |
 | a `build-board` call that is not the flow's build step | an error result: `requirements` is not the file `requirements.json` of the folder `keep` names, or `sim_dir` is given. Nothing is built | Claude calls again with `requirements` `<keep>/requirements.json` and `keep` |
-| a `run-scenario` call whose `dry_run` is not true, or whose `scenario` is outside the project | an error result, `bad_argument`, with the CLI line for a paid run or the fix for the scenario. No program starts | Claude calls again with `dry_run` true; the person runs a paid run in their own terminal |
+| a `run-scenario` call whose `dry_run` is not true, or whose `scenario` is outside the project | an error result, `bad_argument`, with the CLI line for the real run or the fix for the scenario. No program starts. The same holds for `deploy` on `--web` | Claude calls again with `dry_run` true; the person runs the real one in their own terminal |
 | a project that is not built | an error result with the finding's sentence and fix (`not_built`); the App shows them | build the project (`check_spine.py --keep .`) |
 | HTTP: 421 `Invalid Host header` | claude.ai or the tunnel is refused by the Host check | start the server with `--allow-host <the tunnel's current host>` (the free domain rotates) |
 | HTTP: 401, empty body | the connector has no token or an old one (after `--make-token` again) | remove the connector and add it again with the new token (its auth cannot be edited) |
