@@ -308,7 +308,7 @@ export class AppDrawer {
       const sheet = kept.ownerDocument?.getElementById("sheet");
       if (sheet) sheet.style.minHeight = sheetHold(0, false);
     }
-    this.d.revalidator.untrack(); // a preview, a written edit or a refusal is asked for nothing
+    this.d.revalidator.untrack(); // until the answer says what is on screen: a show-layout scene or a written edit tracks below
     try {
       if (result.isError) this.d.refuse(this.d.doc, findingWords(envelope) ?? NO_FINDING);
       else if (isRefusedMove(envelope)) this.d.refuse(this.d.doc, findingWords(envelope) ?? "The move was refused and gave no finding.");
@@ -327,7 +327,8 @@ export class AppDrawer {
         const dry = isObject(envelope) && isObject(envelope.data) && envelope.data.written === false; // a dry run of an undo is not a board as it stands
         if (isObject(envelope) && envelope.op === "show-layout") this.d.revalidator.track(scene.fingerprint);
         // a written edit, undo or redo is the board as it stands: ask on with its fingerprint (the layout's own), so an edit of another reaches the view
-        else if (!dry && preview?.written !== false) this.d.revalidator.track(fingerprintOf(envelope));
+        // (a write's fingerprint is the press plan's, never the every-hole view's, so that view is asked nothing)
+        else if (!dry && preview?.written !== false && this.args.holes !== "all") this.d.revalidator.track(fingerprintOf(envelope));
         // the History line shows on a board as it stands, never on a preview that nobody has kept (there Keep is the action, and an undo would stale it)
         const history = historyOf(envelope);
         if (history !== null && !dry && !!this.d.host.runner?.available() && preview?.written !== false) {

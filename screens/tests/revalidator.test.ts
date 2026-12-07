@@ -26,6 +26,14 @@ test("a re-check after a preview-opened App asks with project, surface and the k
   expect(runner.calls).toEqual([{ op: "show-layout", values: { project: "/p", surface: "breadboard", trail_spacing: "wide", seen: "a".repeat(64) } }]);
 });
 
+// P1761 review: an edit-layout join's holes is a list, which show-layout refuses with "takes one value"
+test("a join's list of holes is not asked; the every-hole view's \"all\" is", async () => {
+  const { runner, revalidator } = held(CURRENT);
+  revalidator.use({ project: "/p", holes: ["20b.j", "32t.c"] });
+  await revalidator.revalidate();
+  expect(runner.calls).toEqual([{ op: "show-layout", values: { project: "/p", seen: "a".repeat(64) } }]);
+});
+
 test("it asks show-layout again with the call's arguments and the fingerprint it holds as seen", async () => {
   const { runner, revalidator } = held(CURRENT);
   await revalidator.revalidate();

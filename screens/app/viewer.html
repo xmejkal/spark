@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Tm4ew1QBWu/uKDKDWogPAkQzLGNKRHjMkS16m+qY0l4='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-u2rxz2NquWgyVdnstoHtWHH2v8r4WYwpi8NfKcDvUWo='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -807,7 +807,7 @@ class AppDrawer {
         const dry = isObject(envelope) && isObject(envelope.data) && envelope.data.written === false;
         if (isObject(envelope) && envelope.op === "show-layout")
           this.d.revalidator.track(scene.fingerprint);
-        else if (!dry && preview?.written !== false)
+        else if (!dry && preview?.written !== false && this.args.holes !== "all")
           this.d.revalidator.track(fingerprintOf(envelope));
         const history = historyOf(envelope);
         if (history !== null && !dry && !!this.d.host.runner?.available() && preview?.written !== false) {
@@ -1121,7 +1121,7 @@ class SceneRevalidator {
     this.refuse = refuse;
   }
   use(args) {
-    this.args = Object.fromEntries(Object.entries(args).filter(([key]) => ASKED.includes(key)));
+    this.args = Object.fromEntries(Object.entries(args).filter(([key, value]) => ASKED.includes(key) && (key !== "holes" || typeof value === "string")));
   }
   track(fingerprint) {
     this.on = true;

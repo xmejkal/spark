@@ -35,7 +35,8 @@ export class SceneRevalidator implements Tracker {
 
   // The arguments of the call that opened the App (the host's tool-input).
   use(args: Obj): void {
-    this.args = Object.fromEntries(Object.entries(args).filter(([key]) => ASKED.includes(key)));
+    // an edit-layout join's `holes` is a list, which show-layout refuses: only a string ("all") is show-layout's
+    this.args = Object.fromEntries(Object.entries(args).filter(([key, value]) => ASKED.includes(key) && (key !== "holes" || typeof value === "string")));
   }
 
   // A show-layout scene is on screen, drawn with this fingerprint (null: the scene had a finding, so it carries none).

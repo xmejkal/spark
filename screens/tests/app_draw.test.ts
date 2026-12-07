@@ -126,7 +126,15 @@ test("a written edit, undo and redo track the answer's fingerprint; a dry run an
   expect(tracked({ ...written("edit-layout"), status: "problems", data: null })).toEqual([]);
 });
 
-test("a written undo is drawn with the strip kept (the same fingerprint answers current, so nothing redraws over it)", () => {
+// P1761 review: a write's fingerprint is the press plan's, so on the every-hole view it never matches and would redraw over the kept strip
+test("a written edit on the every-hole view is not tracked", () => {
+  const { d, log } = drawer();
+  d.use({ project: "/p", holes: "all" });
+  d.draw({ structuredContent: written("edit-layout") });
+  expect(log.some((entry) => entry[0] === "track")).toBe(false);
+});
+
+test("a written undo leaves the strip kept when drawn", () => {
   const { d } = drawer();
   const strip = { dataset: { state: "kept" } as Record<string, string>, textContent: "Undone." };
   (d as any).d.doc = { getElementById: (id: string) => (id === "strip" ? strip : null) };
