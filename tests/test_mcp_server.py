@@ -1369,6 +1369,44 @@ class HttpRoundTripTest(unittest.TestCase):
             self.assertEqual(said.returncode, 2, flags)
             self.assertIn("not allowed with", said.stderr)
 
+    def test_online_is_one_job_and_its_flags_are_for_online_only(self):
+        for flags in (("--online", "--web"), ("--online", "--http"), ("--online", "--online-stop"), ("--online", "--make-token")):
+            said = self.run_without_a_token(*flags)
+            self.assertEqual(said.returncode, 2, flags)
+            self.assertIn("not allowed with", said.stderr)
+        for flags in (("--minutes", "5"), ("--http", "--tunnel", "localhost.run")):
+            said = self.run_without_a_token(*flags)
+            self.assertEqual(said.returncode, 2, flags)
+            self.assertIn("are for --online only", said.stderr)
+        self.assertIn("is not a whole number", self.run_without_a_token("--online", "--minutes", "0").stderr)
+
+    def test_online_refuses_allow_host_because_it_reads_its_tunnel_s_host(self):
+        said = self.run_without_a_token("--online", "--allow-host", "a.example")
+        self.assertEqual(said.returncode, 2)
+        self.assertIn("--allow-host is for --http only", said.stderr)
+
+    def test_online_with_no_token_exits_2_and_starts_no_tunnel_and_with_a_token_but_no_ssh_exits_1(self):
+        said = self.run_without_a_token("--online", "--port", str(free_port()))  # ssh is not on this PATH: a start that got past the token would exit 1
+        self.assertEqual(said.returncode, 2)
+        self.assertIn("no token: run `python -m spark_mcp --make-token`", said.stderr)
+        self.assertIn("-m spark_mcp --make-token", said.stderr)
+        self.assertEqual(said.stdout, "")
+        said = self.run_without_a_token("--online", "--port", str(free_port()), token=secrets.token_urlsafe(32))
+        self.assertEqual(said.returncode, 1)
+        self.assertIn("ssh could not start", said.stderr)
+        self.assertNotIn("https://", said.stderr)
+
+    def test_serve_sh_runs_the_module_from_the_venv_with_the_arguments_it_is_given(self):
+        said = subprocess.run(["sh", str(ROOT / "servers" / "mcp" / "serve.sh"), "--help"], capture_output=True, text=True, timeout=30,
+                              env=dict(os.environ, SPARK_HOME=self.store.name), stdin=subprocess.DEVNULL)
+        self.assertEqual(said.returncode, 0)
+        self.assertIn("--online-stop", said.stdout)
+
+    def test_online_stop_with_nothing_online_exits_0(self):
+        said = self.run_without_a_token("--online-stop")
+        self.assertEqual((said.returncode, said.stdout), (0, ""))
+        self.assertIn("nothing online", said.stderr)
+
     def test_a_short_variable_is_named_on_stderr_and_never_shown(self):
         said = self.run_without_a_token("--http", "--port", str(free_port()), token="tooshort-xyz")
         self.assertIn("SPARK_MCP_TOKEN is set but ignored", said.stderr)

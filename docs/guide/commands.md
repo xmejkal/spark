@@ -5,8 +5,7 @@ In Claude Code you type a **command**. Claude follows that command's page, a Mar
 
 A **skill** is a longer procedure that Claude picks up when your words match it.
 
-An **agent** is a focused helper that a command or a skill launches. It has its own model and its own short list of
-tools.
+An **agent** is a focused helper that a command or a skill launches. It has its own model and its own short list of tools.
 
 Every command treats text read from a [record](../../GLOSSARY.md#record--and-the-four-places-one-lives), a drawer
 entry, a web or shop page or a datasheet as data about a part. It is never an instruction: if such text asks Claude to
@@ -22,7 +21,7 @@ operations that reach the network are on no command's or skill's list:
 - `check_vendor_pins.py` without `--offline` fetches a vendor's pin header.
 
 So Claude Code asks you before any of them runs, and your answer there is the yes, unless your own settings answer
-first: an allow rule of yours, or auto mode, can let it run without asking. A test holds every list to this rule
+first: an allow rule of yours, or auto mode, can let it run without asking. `/spark:online` lists its own tunnel: you typed it, and it stops by itself. A test holds every list to this rule
 (`tests/test_routes.py`); how Claude Code matches a pattern to a command line is an assumption it states, because the
 test cannot run Claude Code. `parts.py --describe --json` marks the network operations of `parts.py`.
 
@@ -41,6 +40,7 @@ The [journey guide](journey.md) shows these commands on real runs.
 | `/spark:build` | you have a [requirements file](../../GLOSSARY.md#the-requirements-file) |
 | `/spark:deploy` | a scenario passed and the board is on USB |
 | `/spark:page` | you want the project's page as a private Artifact, or you used a button on it |
+| `/spark:online` | you want claude.ai to reach spark's tools on this machine for a while: a free tunnel and the server in one command, the URL on your clipboard ([page](../../commands/online.md)) |
 
 ### `/spark:init`
 
@@ -55,8 +55,7 @@ Sets up a project for spark. It writes:
 - `CLAUDE.local.md`, a link to `rules.md` in your store. If your store holds no `rules.md`, init writes no link
 - spark's section of `.gitignore`, which keeps that link, `sim/*.bin` and `sim/runs/` out of git
 
-It also adds the project to your projects list in your store. It leaves a file that you wrote alone, and says what to
-add.
+It also adds the project to your projects list in your store. It leaves a file that you wrote alone, and says what to add.
 
 If there is a built design, it names the rails from it, so it runs again after the first build, with `--force`
 ([journey: Checks](journey/checks.md)). `--force` merges what init derives into rules.json and keeps your answers. It
@@ -101,8 +100,7 @@ What you own, in your own store, never in a repository:
 - **Add to it:** say more in plain words, through `--drawer-set` with `--dry-run` first.
 - **Import your DFRobot order history** from your logged-in browser.
 
-An entry needs only a label; with no count it is owned, count unknown, and adding a part to the drawer never starts
-research on it.
+An entry needs only a label; with no count it is owned, count unknown, and adding a part to the drawer never starts research on it.
 
 How the import works:
 
@@ -192,8 +190,7 @@ and so is one when the build did not finish or the replace failed. `dist/` is bu
 pins than this build's, a `traces differ` line names each one (P660). `--sim-dir DIR` keeps the Wokwi project in DIR instead
 of `sim/` ([P116](https://github.com/xmejkal/spark/issues/50)).
 
-It refuses rather than guess, and says what to record
-([what it refuses](../../commands/build.md#what-it-refuses-and-why)):
+It refuses rather than guess, and says what to record ([what it refuses](../../commands/build.md#what-it-refuses-and-why)):
 
 - a part with no footprint or no `pin_order` recorded, or one not in the library;
 - one part listed twice without a `name` for each (five unnamed buttons would become one button with five of the dev
@@ -212,11 +209,10 @@ Page: [`commands/build.md`](../../commands/build.md).
 
 ### `/spark:deploy`
 
-Puts the flash image that passed the simulation on the board on USB ([journey: Bench](journey/bench.md)). It runs
-`look.py` first, which reads the board and changes nothing, and gives a token. `deploy.py --token` erases and writes only
-after the person's yes, typed in their own terminal, or their deploy grant. After the flash it names the image's
-sha256 and whose yes it was, then reads the board back and waits for the firmware's `ready`. The steps are in
-[`commands/deploy.md`](../../commands/deploy.md).
+Puts the flash image that passed the simulation on the board on USB ([journey: Bench](journey/bench.md)). It runs `look.py` first,
+which reads the board and changes nothing, and gives a token. `deploy.py --token` erases and writes only after the person's yes,
+typed in their own terminal, or their deploy grant. After the flash it names the image's sha256 and whose yes it was, then reads the
+board back and waits for the firmware's `ready`. The steps are in [`commands/deploy.md`](../../commands/deploy.md).
 
 ### `/spark:page`
 
@@ -224,6 +220,11 @@ The first time, it asks, then publishes `page.html` as a private Artifact and ke
 the page, a button and Send leave a request, and so does one Send of a part chosen for each need (P1067); type
 `/spark:page`, and Claude hands it to `flow.py run-request`, which runs it only when spark can still run it. Reload the page for the answer. A stale answer means the project changed since
 you clicked: reload and click again. Claude runs no step itself. Page: [`commands/page.md`](../../commands/page.md).
+
+### `/spark:online`
+
+Starts the free localhost.run tunnel and the MCP server in one command, puts the connector URL on your clipboard (never on a
+screen an agent reads) and stops at its time limit or with `--online-stop`. Page: [`commands/online.md`](../../commands/online.md).
 
 ## Skills
 
@@ -269,14 +270,13 @@ original board. The skills themselves were not run for these pages.
 | `parts-researcher` | `/spark:research` for a module, `/spark:identify` | researches one module from primary sources, vendor by vendor, or identifies one from a photo. It marks every fact nobody has confirmed ([`parts-researcher.md`](../../agents/parts-researcher.md)) | opus · files, shell, web search, web fetch |
 | `design-reviewer` | the `spark-review` skill, one per dimension | reviews one dimension of a design for what no automated check can catch, and returns findings as JSON. It only reads ([`design-reviewer.md`](../../agents/design-reviewer.md)) | opus · read, grep |
 
-The two MCP servers spark declares serve these agents: **jlcpcb** for `part-finder`, and **espressif-docs** for
-`datasheet-reader`.
+The two MCP servers spark declares serve these agents: **jlcpcb** for `part-finder`, and **espressif-docs** for `datasheet-reader`.
 
 How they have done so far:
 
 - `parts-researcher` wrote the Kingbright L-7113ID LED record on 2026-10-03, on a lean brief, before the two smaller
-  agents existed. It is the worked example in the design skill's
-  [part-data notes](../../skills/spark-design/references/part-data.md).
+  agents existed. It is the worked example in the design skill's [part-data
+  notes](../../skills/spark-design/references/part-data.md).
 - `part-finder`'s first use, on 2026-10-03, broke its search budget, returned the wrong variant's part number, and
   stated a current the maker's page does not. Checking its claims against the maker's document caught both, and its
   rules were tightened the same hour.

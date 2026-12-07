@@ -1,0 +1,74 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1752: a start with no token goes on (test_mcp_online.ServiceTest)",
+  "find": "if start_refusal(self.tokens):",
+  "replace": "if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1752: the URL is shown to a pipe (test_mcp_online.ServiceTest)",
+  "find": "        if out.isatty():",
+  "replace": "        if True:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1752: the state file is not private (test_mcp_online.StateTest)",
+  "find": "json.dumps(data, indent=1) + \"\\n\", private=True)",
+  "replace": "json.dumps(data, indent=1) + \"\\n\", private=False)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1752: the stopper's ps check is a substring, so --online-stop is signalled (test_mcp_online.StopperTest)",
+  "find": "command_of(data.get(\"pid\"), self.runner) == data[\"command\"]",
+  "replace": "data[\"command\"] in (command_of(data.get(\"pid\"), self.runner) or \"\")"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1752: the stopper leaves the tunnel of a stale state on (test_mcp_online.StopperTest)",
+  "find": "self.tunnels[data[\"tunnel\"]](data.get(\"record\")).stop()",
+  "replace": "pass"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1752: a host of any shape is accepted from the tunnel's output (test_mcp_online.HostLineTest)",
+  "find": "HOST_SHAPE.fullmatch(found.group(1))",
+  "replace": "re.compile(\".*\").fullmatch(found.group(1))"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1752: the time limit is in minutes, not seconds (test_mcp_online.ServiceTest)",
+  "find": "args=(minutes * 60,)",
+  "replace": "args=(minutes,)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1752: the watcher stops the server after the run is done (test_mcp_online.ServiceTest)",
+  "find": "        if not self.done.is_set():",
+  "replace": "        if True:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1752: the clean-up leaves the tunnel on (test_mcp_online.ServiceTest)",
+  "find": "            self.tunnel.stop()\n            self.state.remove()",
+  "replace": "            pass\n            self.state.remove()"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1752: a stop by SIGTERM exits 143 (test_mcp_online.ServiceTest)",
+  "find": "            self.reason = self.reason or \"stopped\"\n            return 0",
+  "replace": "            self.reason = self.reason or \"stopped\"\n            return 143"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/__main__.py",
+  "name": "P1752: --online takes --allow-host (test_mcp_server)",
+  "find": "if arguments.online and arguments.allowed_hosts:",
+  "replace": "if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/online.py",
+  "name": "P1752: --online-stop ends with the tunnel's own end line (test_mcp_online.ServiceTest)",
+  "find": "\"stopped\" if held.get(\"stopping\") else",
+  "replace": "\"\"  if False else"
+ }
+]
