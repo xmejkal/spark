@@ -1812,6 +1812,19 @@ class WebRunPolicyTest(ScratchStore):
         self.assertNotIn("_on_page", json.dumps(web))
         self.assertIs(calls.policy().for_host(envelope), envelope)  # stdio: as it is, the chat words and the siblings
 
+    def test_an_empty_project_s_needs_note_and_its_home_say_the_page_words_on_web_and_the_chat_words_on_stdio_P1733(self):
+        """P1733 (the refuter's 7): the needs screen draws the note, which `for_host` reads over the whole answer, not only `data`."""
+        empty = Path(self.store.name) / "empty"
+        empty.mkdir()
+        _, web, _ = calls.result_of("needs", {}, make_policy=calls.WebPolicy(str(empty)))
+        self.assertEqual(web["notes"], [{"subject": None, "sentence": "No needs yet. In Claude Code, Claude writes them from your goal."}])
+        _, flow, _ = calls.result_of("show-flow", {}, make_policy=calls.WebPolicy(str(empty)))
+        self.assertEqual((flow["data"]["guide"]["now"]["says"], flow["data"]["guide"]["now"]["heading"]),
+                         ("Tell your goal to Claude, in Claude Code, in your own words.", "NOW (idea)"))
+        self.assertNotIn("_on_page", json.dumps([web, flow]))
+        _, chat, _ = calls.result_of("show-flow", {"project": str(empty)})
+        self.assertEqual(chat["data"]["guide"]["now"]["says"], "Tell Claude your goal in the chat, in your own words.")
+
     def test_the_commands_of_a_dry_run_show_the_home_folder_as_HOME_and_the_agent_s_step_is_not_sent_P1692(self):
         home = Path(self.store.name) / "home"
         scripts = home / "scripts"
