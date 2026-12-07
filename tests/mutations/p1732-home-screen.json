@@ -1,6 +1,6 @@
 [
  {
-  "file": "scripts/spark/flow/phase_readers.py",
+  "file": "scripts/spark/flow/guide.py",
   "name": "P1732: a station keeps the tick for a status that is not ok (test_flow.TheStationWordsTest)",
   "find": "    if mark == TICK and phase[\"status\"] != OK:\n        mark = MARKS[COULD_NOT_RUN][1]\n    return ShownPhase",
   "replace": "    if False:\n        mark = MARKS[COULD_NOT_RUN][1]\n    return ShownPhase"

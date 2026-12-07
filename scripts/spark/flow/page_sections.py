@@ -13,11 +13,11 @@ from collections import namedtuple
 from spark.breadboard import before_power, part_pictures, picture_check
 from spark.breadboard.svg_diagram import PAD_MARKS
 from spark.flow import flow_codes, next_words
-from spark.flow.guide import note_words
+from spark.flow.guide import TICK, ShownPhase, note_words, shown_phase, word_of
 from spark.flow.flow_codes import picked_sentence
-from spark.flow.phase_readers import MARKS, TICK, ShownPhase, pick_need, shown_phase, word_of
+from spark.flow.phase_readers import MARKS, pick_need
 from spark.flow.pick_notes import part_words
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
+from spark.core.outcomes import PROBLEMS
 from spark.core.zone_time import day_and_time
 
 # --- MVP ---
