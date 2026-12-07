@@ -432,11 +432,11 @@
     },
     "top-view": {
       "url": null,
-      "sha256": "2b613dbde94a9ebf2b5cb8db7d84cbd44c82de157f2f1cc0d1304fb976a293ea",
+      "sha256": "bda2af61c087586df26839de8457dd83d45f777192fcab97c3108c71f03c533f",
       "file": "xiao-esp32-c6-top.svg",
       "retrieved": "2026-11-28",
       "title": "XIAO ESP32-C6 seen from above, in mm, drawn by spark from the Seeed wiki outline, this record's header and Seeed's front pinout picture",
-      "version": "drawn 2026-11-28, set in the board's frame (viewBox 0 0 17.8 21) in P1719, so the USB-C overhang is cut off",
+      "version": "drawn 2026-11-28, set in the board's frame in P1719 (viewBox 0 0 17.8 21, USB-C at the bottom: the real top view turned 180 degrees inside a group), so the USB-C overhang is cut off",
       "//": "P1719: kept in spark's own data/sources/<sha256>/<file>, as the FireBeetle's top view is. spark's own drawing (made 2026-11-28, measured from Seeed's picture, the wiki's outline and this record's header): it copies no pixel and no path of any picture. The PO's back photo of 2026-10-14 is cited by date only and is not in the repository."
     }
   },

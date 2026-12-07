@@ -33,6 +33,7 @@ WRITTEN = ("breadboard.json", "breadboard.svg", "wiring-record.json")
 Case = namedtuple("Case", "golden script fixture argv exit_code plant then", defaults=((), None))
 CASES = [
     Case("breadboard-ok-xiao.txt", "breadboard.py", "button-light-xiao", [REQUIREMENTS], 0),
+    Case("breadboard-ok-xiao-library.txt", "breadboard.py", "button-light-xiao-library", [REQUIREMENTS], 0),  # P1719: the library XIAO's kept top view
     Case("breadboard-ok-firebeetle.txt", "breadboard.py", "button-light", [REQUIREMENTS], 0),
     Case("breadboard-ok-not-drawn.txt", "breadboard.py", "motor", [REQUIREMENTS], 0),
     Case("breadboard-ok-module.txt", "breadboard.py", "epaper", [REQUIREMENTS], 0),  # P945: a module drawn from its record

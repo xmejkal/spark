@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17.8 21" width="17.8mm" height="21mm">
-<title>Seeed Studio XIAO ESP32-C6, top view in mm, USB-C at the top: 21 x 17.8 mm outline from the Seeed wiki specification table (getting started page, last updated 2024-08-05); header pads 2.54 mm pitch, rows 15.24 mm apart, first pad 2.88 mm from the edge, from spark's board record (Seeed DIP footprint); the parts' places measured on Seeed's XIAO_ESP32-C6_front_pinout.png (files.seeedstudio.com, last-modified 2026-05-26) and checked against the PO's photo of his board</title>
+<title>Seeed Studio XIAO ESP32-C6, top view in mm, USB-C at the bottom (spark's frame, the real board turned 180 degrees): 21 x 17.8 mm outline from the Seeed wiki specification table (getting started page, last updated 2024-08-05); header pads 2.54 mm pitch, rows 15.24 mm apart, first pad 2.88 mm from the edge, from spark's board record (Seeed DIP footprint); the parts' places measured on Seeed's XIAO_ESP32-C6_front_pinout.png (files.seeedstudio.com, last-modified 2026-05-26) and checked against the PO's photo of his board</title>
+<g transform="rotate(180 8.9 10.5)">
 <defs><linearGradient id="xusb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9ea4ab"/><stop offset="0.5" stop-color="#e3e6e9"/><stop offset="1" stop-color="#9ea4ab"/></linearGradient></defs>
 <rect x="0" y="0" width="17.8" height="21" rx="1.0" fill="#17191c" stroke="#08090a" stroke-width="0.12"/>
 <rect x="0" y="2.06" width="2.35" height="1.64" rx="0.82" fill="#c9a24b"/>
@@ -102,4 +103,5 @@
 <rect x="8.43" y="18.9" width="6.6" height="1.8" rx="0.2" fill="#bdb8b1" stroke="#8e8982" stroke-width="0.08"/>
 <rect x="8.43" y="18.9" width="0.85" height="1.8" fill="#d9dadb"/><rect x="14.18" y="18.9" width="0.85" height="1.8" fill="#d9dadb"/>
 <rect x="10.25" y="19.55" width="0.5" height="0.5" fill="#55524e"/>
+</g>
 </svg>
