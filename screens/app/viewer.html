@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nq+weWQCGQkg2ko0+/hBZPgl8c5wKo+uIpPFZgmOxYo='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4X1T73kNgLj8mWUnO3EA+KgBrkDCKxwGbeK7JC4fN1k='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -4093,13 +4093,16 @@ class DeployView {
     const el = elFor(doc);
     const { busy, answer: given, refusal, partial } = this.held.shown(state, words, "deployStopped");
     const answer = given ?? partial;
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
+    const asking = state.stage === "yes" && !busy;
+    paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], card: asking ? state.card : null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
     const note = el("p", words.deployDryRun ?? "", "deploy-dry-run");
     note.dataset.deployDryRun = "";
     const form = formOf(doc, words, state.fields.filter((field) => screen.mode.portOnly ? field.name === "port" : field.name !== "dry_run"), words.deployRun ?? "Dry run, for free", (raw) => {
       this.sent = raw;
       screen.submit({ ...raw, dry_run: true });
     }, this.sent, busy);
+    if (asking)
+      return;
     root.append(note, form);
     if (busy || answer === null)
       return;

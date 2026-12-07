@@ -188,7 +188,7 @@ def a_built_project_with_a_sheet_from(requirements):
 
 NS = "not-started"
 #: The simulate's NOW sentence (P1738): the free path first, then the paid run.
-FREE_PATH_SAYS = ("Test the firmware for free first: ask Claude to run the free checks, to make the image and to dry-run the deploy. "
+FREE_PATH_SAYS = ("Test the firmware for free first: ask Claude to run the free checks, to make the image and to look at the board. "
                   "Or ask Claude for the scenario command, and run it in your terminal. It uses Wokwi CI minutes.")
 #: The says lines' close, and the a_store probe that smartbin-local holds, as a refused pick names it (P991 review).
 LIST = " Claude can list them with parts.py --match."
@@ -1092,7 +1092,7 @@ class TheGuideTest(FlowTest):
         (project / "sim" / "image.bin").write_bytes(b"an image")
         guide = show(project)[0]["data"]["guide"]
         self.assertEqual((guide["now"]["phase"], guide["now"]["by"], guide["now"]["says"]),
-                         ("simulate", ["your terminal"], FREE_PATH_SAYS))
+                         ("simulate", ["claude", "your terminal"], FREE_PATH_SAYS))
         self.assertEqual(guide["done"], ["idea", "requirements (no needs or picks behind it)", "build", "breadboard (spark cannot see it)", "firmware"])
 
     def test_an_old_image_on_a_board_wokwi_has_no_model_of_is_counted_as_done(self):
@@ -1333,6 +1333,14 @@ class ThePageWordsTest(unittest.TestCase):
                 for word in ("/spark:", "in the chat", "flow.py", "Ask Claude"):
                     self.assertNotIn(word, page_words.NOW_ON_PAGE[said])
                 self.assertEqual(said.count("%s") + said.count("%d"), page_words.NOW_ON_PAGE[said].count("%s") + page_words.NOW_ON_PAGE[said].count("%d"))
+
+    def test_a_sentence_whose_step_is_a_button_on_the_page_points_to_the_button_and_says_no_claude_does_it(self):
+        # P1738: the simulate's free steps, the older image, the build, the pin names and the rewire are buttons below the sentence
+        for said in (flow_codes.SIMULATE_NOW, flow_codes.SCENARIO_FIRST_NOW, "Your firmware changed after the image. Ask Claude to make the image again, then run the scenario.", flow_codes.SIM_FILES_NOW,
+                     flow_codes.BUILD_NOW, checks_reading.PIN_NAMES_NOW, wired_board.REWIRE_NOW):
+            with self.subTest(says=said[:40]):
+                self.assertRegex(page_words.NOW_ON_PAGE[said], "button")
+                self.assertNotIn("Claude", page_words.NOW_ON_PAGE[said])
 
     def test_each_chat_template_matches_its_own_row_alone(self):
         for template in page_words.NOW_ON_PAGE:
@@ -2509,9 +2517,9 @@ class TheNextOnlyStepTest(FlowTest):
         said = show(project)[0]
         self.assertEqual(said["next"][1:], [self.scenario_step(project, SCENARIO_PLACEHOLDER, SCENARIO_FIRST_WHY)])
         self.assertEqual(said["next"][0]["op"], "check-firmware")
-        self.assertEqual((said["data"]["guide"]["now"]["by"], said["data"]["guide"]["now"]["says"]), (["your terminal"],
+        self.assertEqual((said["data"]["guide"]["now"]["by"], said["data"]["guide"]["now"]["says"]), (["claude", "your terminal"],
                          "No scenario is written yet. Test the firmware for free first: ask Claude to run the free checks, to make the image and "
-                         "to dry-run the deploy. Or ask Claude to write a scenario first, then for the scenario command, and run it in your "
+                         "to look at the board. Or ask Claude to write a scenario first, then for the scenario command, and run it in your "
                          "terminal. It uses Wokwi CI minutes."))
 
     def test_with_a_scenario_the_now_sentence_asks_for_the_scenario_command(self):
@@ -2567,15 +2575,17 @@ class TheNextOnlyStepTest(FlowTest):
         self.assertEqual([step["op"] for step in said["next"]], ["flash-image", "run-scenario"])
         done = self.a_checked(a_simulate_now(a_built_project(), "a.scenario.yaml"))
         said, _ = show(done)
-        dry = said["next"][0]
+        look = said["next"][0]  # a dry run writes no record, so once the checks and the image stand the look comes first, never the same dry run again
+        self.assertEqual((look["op"], look["argv"], look["needs_person"]), ("look", ["--project", str(done.absolute()), "--no-simulation"], True))
+        dry = said["next"][1]
         self.assertEqual((dry["op"], dry["effects"], dry.get("needs_person"), dry["needs_yes"], dry["why"]),
                          ("deploy", ["reads", "runs"], None, False,
                           "The deploy's dry run with no simulation: it reads, and it runs the compile check of firmware/ here. It checks the plan "
                           "before the board is plugged in, and flashes nothing."))
         values = values_of(DeployImage(), dry["argv"])[0]
         self.assertEqual((values["project"], values["no_simulation"], values["dry_run"], values["token"]), (done.absolute(), True, True, None))
-        self.assertEqual([step["op"] for step in said["next"]], ["deploy", "run-scenario"])
-        self.assertTrue(now_line(done).endswith(" [next: deploy]"), now_line(done))
+        self.assertEqual([step["op"] for step in said["next"]], ["look", "deploy", "run-scenario"])
+        self.assertTrue(now_line(done).endswith(" [next: look, needs you]"), now_line(done))
 
     def test_an_image_older_than_the_firmware_names_the_image_step_after_a_current_check(self):
         project = self.a_checked(a_simulate_now(a_built_project(), "a.scenario.yaml"))
@@ -2588,7 +2598,7 @@ class TheNextOnlyStepTest(FlowTest):
         project = self.a_checked(a_firmware(a_project_built_with_no_simulation()))
         (project / "sim").mkdir()
         (project / "sim" / "wokwi.toml").write_text('[wokwi]\nversion = 1\nfirmware = 42\n')
-        self.assertIsNone(phase_steps.free_step(project, None))
+        self.assertEqual(phase_steps.free_steps(project, None), [])
 
     def test_a_deploy_that_saw_ready_on_an_image_no_run_tested_closes_the_simulate(self):
         # P1738: the guide leaves the simulate once the deploy is ok on the image now, though no run tested it

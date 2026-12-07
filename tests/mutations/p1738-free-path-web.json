@@ -2,7 +2,7 @@
  {
   "file": "scripts/spark/flow/phase_steps.py",
   "name": "P1738: the simulate names no free step before the scenario run (test_flow.TheNextOnlyStepTest.test_the_free_step_is_the_first_of_the_checks_the_image_and_the_dry_run_that_is_not_done_yet)",
-  "find": "return ([free] if free else []) + scenario_steps(project)",
+  "find": "return free_steps(project, fact) + scenario_steps(project)",
   "replace": "return scenario_steps(project)"
  },
  {
@@ -88,5 +88,23 @@
   "name": "P1738: a step's values are dropped from the press (screens/tests/tool_screen.test.ts)",
   "find": "this.values = { ...this.given, ...valuesOf(this.schema(), raw) };",
   "replace": "this.values = valuesOf(this.schema(), raw);"
+ },
+ {
+  "file": "scripts/spark/flow/phase_steps.py",
+  "name": "P1738: once the checks and the image stand the free steps offer the dry run again, not the look (test_flow.TheNextOnlyStepTest.test_the_free_step_is_the_first_of_the_checks_the_image_and_the_dry_run_that_is_not_done_yet)",
+  "find": "    return [look_first_step(project, True),\n            NextStep(",
+  "replace": "    return [NextStep("
+ },
+ {
+  "file": "scripts/spark/flow/page_words.py",
+  "name": "P1738: any deploy step is labelled the dry run with no simulation (test_mcp_server.TheFirmwareOnTheWebTest.test_a_step_that_erases_spends_or_is_still_to_be_filled_in_is_never_pressable)",
+  "find": "or not all(values.get(name) is True for name in LABEL_NEEDS.get(op, ())):",
+  "replace": "or False:"
+ },
+ {
+  "file": "screens/src/deploy_view.ts",
+  "name": "P1738: the deploy view draws no yes card (screens/tests/deploy_view.test.ts)",
+  "find": "card: asking ? state.card : null,",
+  "replace": "card: null,"
  }
 ]

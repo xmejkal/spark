@@ -17,7 +17,7 @@ IN_CLAUDE_CODE = "In Claude Code, Claude"
 LOOK_THEN_DEPLOY = "run the deploy line in your own terminal."
 #: Every NOW sentence that the page words. The simulate's two name the free path (P1738): the button below, one step at a time.
 #: The build and the parts list say what NOW_BUTTON says.
-FREE_PATH_ON_PAGE = ("Test the firmware for free first: use the button below, one step at a time (the free checks, the image, the dry run). "
+FREE_PATH_ON_PAGE = ("Test the firmware for free first: use the button below, one step at a time (the free checks, the image, the look). "
                      "A simulation runs only in your own terminal and uses Wokwi CI minutes.")
 NOW_ON_PAGE = {
     **flow_codes.NOW_BUTTON,
@@ -55,7 +55,7 @@ NOW_ON_PAGE = {
                                            "board and " + LOOK_THEN_DEPLOY),
     STALE[flow_codes.IMAGE_DIFFERS][1]: flow_codes.OTHER_IMAGE_MESSAGE + " Look at the board, then " + LOOK_THEN_DEPLOY,
     flow_codes.RUN_FAILED_NOW: "A run failed on this image (%s). " + IN_CLAUDE_CODE + " goes through its log with you.",
-    flow_codes.IMAGE_OLDER_NOW: "Your firmware changed after the image. %s makes the image again." % IN_CLAUDE_CODE,
+    flow_codes.IMAGE_OLDER_NOW: "Your firmware changed after the image. Use the button below, one step at a time: the free checks, then the image.",
     flow_codes.SIM_FILES_NOW: ("No simulation files yet (sim/wokwi.toml). Build the board again with the button below. It takes seconds "
                                "and costs nothing."),
     checks_reading.PIN_NAMES_NOW: ("The pin names changed after the free checks last read them. Run the free checks again with the "
@@ -74,6 +74,17 @@ NO_OPEN_PHASE_ON_PAGE = ("Nothing is waiting on you: the last deploy started the
 STEP_LABEL = {"needs": "Show the needs", "build-board": flow_codes.BUILD_LABEL, "requirements": flow_codes.REQUIREMENTS_LABEL,
               "check-firmware": "Run the free checks", "flash-image": "Make the image", "look": flow_codes.LOOK_AT_BOARD_LABEL,
               "deploy": "Dry run, no simulation"}
+#: The values a step's op must hold for its STEP_LABEL row to be its label (P1738): deploy's label names the dry run with no simulation, no other deploy step.
+LABEL_NEEDS = {"deploy": ("dry_run", "no_simulation")}
+
+
+def label_of(op, values):
+    """The button label of a step of `op` with the server's `values`, or None: STEP_LABEL's row, once every value LABEL_NEEDS names is true."""
+    if op not in STEP_LABEL or not all(values.get(name) is True for name in LABEL_NEEDS.get(op, ())):
+        return None
+    return STEP_LABEL[op]
+
+
 #: The row of a sentence that was filled in: each template as a pattern, "%s" and "%d" the groups that the page words take over in order.
 _PATTERNS = [(re.compile(re.escape(chat).replace("%s", "(.*)").replace("%d", "(\\d+)") + r"\Z", re.S), page.replace("%d", "%s")) for chat, page in NOW_ON_PAGE.items()]
 

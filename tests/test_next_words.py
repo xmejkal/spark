@@ -18,7 +18,7 @@ from spark.flow.guide import NO_IMAGE_FACT, ImageFact, now_of, now_sentence  # n
 from spark.flow.phase_readers import Phase  # noqa: E402
 
 FIRMWARE_SAYS = "Ask Claude in the chat to write the firmware for this board. Keep main.py thin, with the code in modules it calls, so the free checks can import them."
-FREE_PATH_SAYS = "Test the firmware for free first: ask Claude to run the free checks, to make the image and to dry-run the deploy."
+FREE_PATH_SAYS = "Test the firmware for free first: ask Claude to run the free checks, to make the image and to look at the board."
 SIMULATE_SAYS = FREE_PATH_SAYS + " Or ask Claude for the scenario command, and run it in your terminal. It uses Wokwi CI minutes."
 SCENARIO_FIRST_SAYS = ("No scenario is written yet. " + FREE_PATH_SAYS + " Or ask Claude to write a scenario first, then for the scenario "
                        "command, and run it in your terminal. It uses Wokwi CI minutes.")

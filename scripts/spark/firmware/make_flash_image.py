@@ -8,7 +8,9 @@ from pathlib import Path
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation, resolves_inside
 from spark.core.outcomes import COULD_NOT_RUN
-from spark.core.result import Finding, OperationResult
+from spark.bench.board_envelope import look_step
+from spark.bench.image_evidence import evidence_for
+from spark.core.result import Finding, NextStep, OperationResult
 from spark.firmware.image_builder import FILESYSTEM_OFFSET, ImageFile, make_image
 from spark.firmware.scenario_run import image_in_sim
 from spark.records import board_records
@@ -18,6 +20,9 @@ from spark.records.paths_privacy import paths_privacy
 #: The fix of a refused image, the stderr line that a refusal keeps raw, a file's text line and the last line (the words of flash_image.py before it).
 IMAGE_REFUSED_FIX = "fix what the sentence names, then make the image again"
 REFUSED_LINE, FILE_LINE = "flash_image.py: %s", "  %-28s %6d bytes"
+#: Why the look follows an image made for a project (P1738): the free path's next step, since no simulation tested the image.
+LOOK_AFTER_IMAGE_WHY = ("the image is made: plug the wired board into USB and look at it next. No simulation tested the image, so the look "
+                        "checks firmware/ by compiling it, and the board restarts while it is read")
 WROTE_LINE = "wrote %s: %d KB (MicroPython at %#x-%#x, filesystem at %#x, the \"vfs\" partition of its table)"
 
 #: What --micropython says in --help.
@@ -86,5 +91,6 @@ class MakeFlashImage(Operation):
                 "micropython_at": [interpreter.offset, end], "filesystem_at": FILESYSTEM_OFFSET}
         lines = [FILE_LINE % (path, len(content)) for path, content in files]
         lines.append(WROTE_LINE % (given["output"], len(flash) // 1024, interpreter.offset, end, FILESYSTEM_OFFSET))
-        return OperationResult(data, lines=lines)
+        look = [NextStep(**look_step(root, None, evidence_for(root, True, False), LOOK_AFTER_IMAGE_WHY, needs_person=True))] if given["project"] else []
+        return OperationResult(data, lines=lines, next=look)
 # --- end MVP ---

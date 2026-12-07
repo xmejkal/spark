@@ -122,3 +122,15 @@ test("the maker's form draws the port alone, and a step's button opens the look 
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(maker.runner.calls).toEqual([{ op: "deploy", values: { no_simulation: true, dry_run: true } }]);
 });
+
+test("a deploy press reaches the yes card first, and its Yes runs the call with dry_run true (P1738)", async () => {
+  const p = page(fixture("deploy.dry-run.ok.json"));
+  p.screen.open("deploy");
+  p.root.all().find((e) => e.name === "form")!.listeners.submit[0]();
+  expect(p.runner.calls).toEqual([]);
+  expect(p.root.find("yes-card").length).toBe(1);
+  const yes = p.root.find("yes-card")[0].all().find((e) => e.name === "button" && e.textContent === "Yes")!;
+  yes.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(p.runner.calls).toEqual([{ op: "deploy", values: { dry_run: true } }]);
+});

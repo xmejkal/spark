@@ -2000,6 +2000,14 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         image = str(self.project / "sim" / "flash-with-firmware.bin")
         self.assertEqual(self.pressed("flash-image", where + ["--files", str(self.project / "firmware"), "-o", image]), (True, {}))
 
+    def test_only_the_dry_run_with_no_simulation_is_labelled_so_and_any_other_deploy_step_has_no_label(self):
+        rules, where = calls.policy(make_policy=self.web), ["--project", str(self.project)]
+        def label(argv, **step):
+            return rules.for_host({"next": [dict({"op": "deploy", "argv": argv, "why": "w", "effects": [], "needs_yes": False}, **step)]})["next"][0].get("label")
+        self.assertEqual(label(where + ["--no-simulation", "--dry-run"]), "Dry run, no simulation")
+        self.assertIsNone(label(where + ["--dry-run"]))
+        self.assertIsNone(label(where + ["--no-simulation", "--token", "t"], needs_yes=True))
+
     def test_a_step_that_erases_spends_or_is_still_to_be_filled_in_is_never_pressable(self):
         where = ["--project", str(self.project)]
         self.assertFalse(self.pressed("deploy", where + ["--no-simulation", "--dry-run", "--token", "t"], needs_yes=True)[0])  # the typed yes

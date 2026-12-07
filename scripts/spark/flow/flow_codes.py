@@ -451,7 +451,7 @@ SHEET_STALE_NOW = "The wiring sheet is out of date. Ask Claude to build the boar
 TWO_JOBS_START, WIRING_UNSEEN_MESSAGE, WOKWI_COST_MESSAGE = "Two jobs, in any order: wire the breadboard (%d steps, power off),", "Spark cannot see your wiring.", "It uses Wokwi CI minutes."
 TWO_JOBS_NOW = TWO_JOBS_START + " and ask Claude to write the firmware. " + WIRING_UNSEEN_MESSAGE + " " + THIN_MAIN_RULE
 FIRMWARE_NOW = "Ask Claude in the chat to write the firmware for this board. " + THIN_MAIN_RULE
-FREE_PATH_NOW = "Test the firmware for free first: ask Claude to run the free checks, to make the image and to dry-run the deploy."  # P1738
+FREE_PATH_NOW = "Test the firmware for free first: ask Claude to run the free checks, to make the image and to look at the board."  # P1738
 SIMULATE_NOW = FREE_PATH_NOW + " Or ask Claude for the scenario command, and run it in your terminal. " + WOKWI_COST_MESSAGE
 #: The simulate phase's closing hint is the same sentence (P979).
 SCENARIO_HINT = SIMULATE_NOW
@@ -516,7 +516,7 @@ RUN_FAILED_NOW = "A run failed on this image (%s). Ask Claude to go through its 
 IMAGE_OLDER_NOW = "Your firmware changed after the image. Ask Claude to make the image again, then run the scenario."
 #: Who acts on each fact, and its sentence: Claude reads a failed log and makes the image; the terminal runs a scenario.
 IMAGE_NOW = {RUN_FAILED: ([BY_CLAUDE], RUN_FAILED_NOW), IMAGE_OLDER: ([BY_CLAUDE], IMAGE_OLDER_NOW),
-             IMAGE_UNTESTED: ([BY_TERMINAL], SIMULATE_NOW)}
+             IMAGE_UNTESTED: ([BY_CLAUDE, BY_TERMINAL], SIMULATE_NOW)}
 #: SIMULATE_NOW while no scenario is written (P1034): Claude writes one first, and the terminal still runs it.
 SCENARIO_FIRST_NOW = ("No scenario is written yet. " + FREE_PATH_NOW + " Or ask Claude to write a scenario first, then for the scenario "
                       "command, and run it in your terminal. " + WOKWI_COST_MESSAGE)

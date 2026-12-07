@@ -20,7 +20,7 @@ from spark.core import cli, codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
 from spark.core.host_words import on_page
-from spark.flow.page_words import STEP_LABEL
+from spark.flow.page_words import label_of
 from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of
 from spark.core.renderers import SCRIPTS, copy_line, script_of
 from spark.core.result import Finding, NextStep
@@ -274,9 +274,13 @@ class WebRunPolicy(McpRunPolicy):
         privacy = None if self.privacy_for is None else self.privacy_for(str(self.project))
         # a step with the agent's replies-file placeholder is the agent's, never the person's: the page shows only the steps that it can act on
         steps = [step for step in envelope["next"] if not (isinstance(step, dict) and REPLIES_PLACEHOLDER in (step.get("argv") or []))]
-        return dict(envelope, next=[dict(step, line=self._line_of(step, home, scripts, privacy), **self._press_of(step),
-                                         **({"label": STEP_LABEL[step["op"]]} if step.get("op") in STEP_LABEL else {}))
-                                    if isinstance(step, dict) else step for step in steps])
+        return dict(envelope, next=[self._with_press(step, self._line_of(step, home, scripts, privacy)) if isinstance(step, dict) else step for step in steps])
+
+    def _with_press(self, step, line):
+        """`step` with its `line`, its `values` and `pressable` (`_press_of`) and, when `page_words.label_of` has one for its op and values, its button `label`."""
+        press = self._press_of(step)
+        label = label_of(step.get("op"), press["values"])
+        return dict(step, line=line, **press, **({"label": label} if label else {}))
 
     def _press_of(self, step):
         """`{"values", "pressable"}` of a next step (P1738): `values`, what its argv gives the listed arguments of its Operation (the core's one parse,

@@ -145,7 +145,7 @@ def who_and_sentence(now, open_needs, fact, written=True):
     if now.phase == flow_codes.SIMULATE and fact.fact == flow_codes.NO_SIM_FILES:
         return flow_codes.NowSentence([flow_codes.BY_CLAUDE], flow_codes.SIM_FILES_NOW, (flow_codes.SIMULATE, flow_codes.NO_SIM_FILES))
     if now.phase == flow_codes.SIMULATE and not written and (now.status == flow_codes.NOT_STARTED or fact.fact == flow_codes.IMAGE_UNTESTED):
-        return flow_codes.NowSentence([flow_codes.BY_TERMINAL], flow_codes.SCENARIO_FIRST_NOW, (flow_codes.SIMULATE, flow_codes.NO_SCENARIO))
+        return flow_codes.NowSentence([flow_codes.BY_CLAUDE, flow_codes.BY_TERMINAL], flow_codes.SCENARIO_FIRST_NOW, (flow_codes.SIMULATE, flow_codes.NO_SCENARIO))
     if now.phase == flow_codes.SIMULATE and now.status is None:
         by, said = flow_codes.IMAGE_NOW[fact.fact]
         return flow_codes.NowSentence(by, said % fact.log if fact.fact == flow_codes.RUN_FAILED else said, (flow_codes.SIMULATE, fact.fact))

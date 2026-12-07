@@ -23,7 +23,8 @@ export class DeployView implements ToolView {
     const el = elFor(doc);
     const { busy, answer: given, refusal, partial } = this.held.shown(state, words, "deployStopped");
     const answer = given ?? partial; // a could-not-run envelope came as an error: it still holds the stages and the findings
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
+    const asking = state.stage === "yes" && !busy; // P1738: the tool list asks first (deploy's widest dry run runs the compile check): the generic yes card, as the look's
+    paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], card: asking ? state.card : null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
 
     const note = el("p", words.deployDryRun ?? "", "deploy-dry-run");
     note.dataset.deployDryRun = "";
@@ -33,6 +34,7 @@ export class DeployView implements ToolView {
         this.sent = raw;
         void screen.submit({ ...raw, dry_run: true });
       }, this.sent, busy);
+    if (asking) return; // the card holds Yes and Cancel; the note and the form come back after it
     root.append(note, form);
     if (busy || answer === null) return;
 

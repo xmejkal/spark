@@ -205,6 +205,7 @@ MAY_READ = {
     "research_part.SCRIPT": STRUCTURE + " (P1077: the script a frontend names research-part by, where the page and the guard look)",
     "parts.OPERATIONS": "the --describe row of audit is compared with AuditRecords' own help and effects: two sources that must agree, "
                         "neither the expectation (P707, until P726 deletes the row)",
+    "flow_codes.SIMULATE_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
     "flow_codes.SCENARIO_FIRST_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
     "flow_codes.DEPLOY_NO_START_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
     "flow_codes.DEPLOY_LOST_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
