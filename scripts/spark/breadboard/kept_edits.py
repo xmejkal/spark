@@ -83,7 +83,7 @@ class BreadboardJoinEditRules(JoinEditRules):
         hole is in neither group, or the group is a rail (which has no row)."""
         if found[1].group not in groups:
             return {}
-        stay = groups[1 - groups.index(found[1].group)] if groups[0] != groups[1] else groups[0]
+        stay = next(group for group in groups if group != found[1].group)
         end = join.one if join.one.group == stay else join.other
         if not end.column:
             return {}

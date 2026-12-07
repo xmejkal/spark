@@ -1,0 +1,68 @@
+[
+ {
+  "file": "scripts/spark/core/result.py",
+  "name": "P1746: the envelope leaves out sentence_on_page (test_edit_layout, the page-words test)",
+  "find": "item.update(sentence_on_page=finding.on_page[0], fix_on_page=finding.on_page[1])",
+  "replace": "item.update(fix_on_page=finding.on_page[1])"
+ },
+ {
+  "file": "scripts/spark/layout/edit_layout.py",
+  "name": "P1746: why_not_standing drops the page words of a refusal (test_edit_layout, the page-words test)",
+  "find": "refused.fix, refused.on_page)",
+  "replace": "refused.fix)"
+ },
+ {
+  "file": "scripts/spark/breadboard/kept_edits.py",
+  "name": "P1746: the page facts name the row of the end that moves, not the one that stays (test_breadboard_kept_edits)",
+  "find": "stay = next(group for group in groups if group != found[1].group)",
+  "replace": "stay = found[1].group"
+ },
+ {
+  "file": "scripts/spark/breadboard/kept_edits.py",
+  "name": "P1746: allowed_holes keeps a taken hole (test_breadboard_kept_edits and the agreement test)",
+  "find": "(hole.name == end.name or is_free(hole))",
+  "replace": "True"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1746: a hole under a body is free for a jumper end in the scene (test_breadboard_kept_edits)",
+  "find": "for hole in (*part.holes.values(), *part.covered)}",
+  "replace": "for hole in part.holes.values()}"
+ },
+ {
+  "file": "screens/src/drag_view.ts",
+  "name": "P1746: a refused drop's words do not go to the strip (breadboard_drag.test, the strip test)",
+  "find": "    w.refused(text);\n    w.say(null, false, false);",
+  "replace": "    w.say(null, false, false);"
+ },
+ {
+  "file": "screens/src/drag_view.ts",
+  "name": "P1746: dragMarks draws no lit hole (drag_marks.test)",
+  "find": "for (const at of m.allowed ?? [])",
+  "replace": "for (const at of [] as Pt[])"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1746: a grab does not clear the old refusal (drag.test, the next-action test)",
+  "find": "    if (grab === null) return false;\n    this.d.acted?.();\n",
+  "replace": "    if (grab === null) return false;\n"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1746: forget does not clear the old refusal when the session has nothing to forget (drag.test, the next-action test)",
+  "find": "    this.d.acted?.(); // unconditional",
+  "replace": "    // unconditional"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1746: the next action leaves the red strip (breadboard_drag.test, the strip test)",
+  "find": "} else if (strip.dataset.state === \"refused\") {",
+  "replace": "} else if (false) {"
+ },
+ {
+  "file": "screens/src/breadboard_mover.ts",
+  "name": "P1746: an end is allowed no hole (breadboard_drag.test, the mover test)",
+  "find": "allowed: j.allowed_holes?.[i] ?? [] }",
+  "replace": "allowed: [] }"
+ }
+]
