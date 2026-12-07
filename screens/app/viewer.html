@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5lxS41tF1dl/LCS26n+iAkdd2hqUhe1AJ4EwtfO4Trw='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6PUxeBYFyM1ibxYy2FqnLttjyx5iG9cSjcYJH3EISwg='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -2073,7 +2073,7 @@ var TOUCH_REACH_PX = 22;
 var SPRING_MS = 150;
 var REST_OPACITY = "0.7";
 var DOT_R = "4";
-var ALLOWED_R = 0.15;
+var ALLOWED_R = 0.42;
 var withoutOwn = (preview) => ({ ...preview, parts: preview.parts.filter((p) => p.rank !== RANK_OWN), joins: preview.joins.filter((j) => j.rank !== RANK_OWN) });
 var restMarksOf = (preview) => marksOf(withoutOwn(preview));
 var line2 = (a, b, stroke, extra = {}) => ({
@@ -2087,7 +2087,7 @@ var path = (points, attrs) => ({
 function dragMarks(m) {
   const marks = [];
   for (const at of m.allowed ?? [])
-    marks.push({ name: "circle", attrs: { cx: String(at[0]), cy: String(at[1]), r: String(m.pitch * ALLOWED_R), class: "allowed", fill: INK, "fill-opacity": "0.55" } });
+    marks.push({ name: "circle", attrs: { cx: String(at[0]), cy: String(at[1]), r: String(m.pitch * ALLOWED_R), class: "allowed", fill: "none", stroke: INK, "stroke-width": "1.2" } });
   if (m.rest && m.rest.length > 0)
     marks.push({ name: "g", attrs: { class: "rest", opacity: REST_OPACITY }, children: m.rest });
   if (m.halo)

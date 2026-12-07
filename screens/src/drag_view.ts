@@ -38,12 +38,12 @@ export interface MarksIn {
   rest?: Mark[] | null; // spark's marks for the hole the pointer rests on, at 70% (P1706)
   dot?: Pt | null; // the waiting dot: the pointer has rested and the answer is not in
   refused?: Box | null; // the held part's box over a refused hole: a dashed ink outline
-  allowed?: Pt[] | null; // the holes the held end may take, Python's list (P1746): one small ink dot each
+  allowed?: Pt[] | null; // the holes the held end may take, Python's list (P1746): one ink ring around each
 }
 
 export const REST_OPACITY = "0.7";
 export const DOT_R = "4";
-export const ALLOWED_R = 0.15; // of a pitch: a dot 0.3 pitch across
+export const ALLOWED_R = 0.42; // of a pitch: a ring that a person sees around a hole (a dot in the hole's own gray was not seen in Chrome)
 
 // The rest preview leaves out what the drag already shows: the lifted part and its old place, the change of rank 1 (the part or the join the person moves).
 export const withoutOwn = (preview: Preview): Preview => ({ ...preview, parts: preview.parts.filter((p) => p.rank !== RANK_OWN), joins: preview.joins.filter((j) => j.rank !== RANK_OWN) });
@@ -63,7 +63,7 @@ const path = (points: Pt[], attrs: Record<string, string>): Mark => ({
 // The marks of one state, in the spark SVG vocabulary, all in ink (no teal on the board): the ring on an allowed pad, the dot while a run is out, a dashed outline when refused.
 export function dragMarks(m: MarksIn): Mark[] {
   const marks: Mark[] = [];
-  for (const at of m.allowed ?? []) marks.push({ name: "circle", attrs: { cx: String(at[0]), cy: String(at[1]), r: String(m.pitch * ALLOWED_R), class: "allowed", fill: INK, "fill-opacity": "0.55" } });
+  for (const at of m.allowed ?? []) marks.push({ name: "circle", attrs: { cx: String(at[0]), cy: String(at[1]), r: String(m.pitch * ALLOWED_R), class: "allowed", fill: "none", stroke: INK, "stroke-width": "1.2" } });
   if (m.rest && m.rest.length > 0) marks.push({ name: "g", attrs: { class: "rest", opacity: REST_OPACITY }, children: m.rest });
   if (m.halo) marks.push(path(m.halo, { stroke: INK, "stroke-width": String(HALO_WIDTH), "stroke-opacity": "0.45" }));
   if (m.faint) marks.push(path(m.faint, { stroke: INK, "stroke-width": "3", "stroke-opacity": "0.55" }));

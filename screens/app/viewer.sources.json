@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "903f39f7214b829623b319c0f1f2d7a9c6febd7a6b06e533615abca1a921825b",
+  "bundle": "2f5237bfd77d28a3dcb233f10b4b7bac6e7a2e24552e7db76090117d7662f2b4",
   "sources": {
     "src/app.ts": "ac6a228556f63eb5249fb22a99663c2f092eeb8f01ae2fe428aaa94c21a33ce6",
     "src/app_draw.ts": "6efd1a3fa49662ccd688621300a64a3cd44ac22a9c9eaa04d54fff9b06b697fe",
@@ -11,7 +11,7 @@
     "src/context_sink.ts": "3f12f3098d0dba87af6660203788b8e2f0bd2849b23d8f6843ee3317823ab45e",
     "src/deploy_view.ts": "de27d3534a16d6ce7c5d737d68e400d41b00c19f19c5d98efbacaba572ec5f67",
     "src/drag.ts": "44c538376b06ac9a88a920c28a6459afedb5df83417099a31b27b01ec15bb0ea",
-    "src/drag_view.ts": "dc2d0adf6128f54802bba76dc4e1da9e1a05c5da5ea9645e3ded8ee02d5bc05c",
+    "src/drag_view.ts": "6c3f3dc01d4bd1b5add73cd28422cc3e5e852e87e983fdce29a462dc905843e4",
     "src/envelope.ts": "a7df0956338938eaa7900eff5de5e86aa9e9a868288aaaa6d1d66a2ba008ea34",
     "src/envelope_view.ts": "2a242257789935aa5d8a6cfd18b88b9c2208ac4e61d714c143ac492fa1ba9b06",
     "src/faces.ts": "3ee2a339e90997776dbfef758c1e6a078aee7b63976ded39d55a409b48a5818f",
