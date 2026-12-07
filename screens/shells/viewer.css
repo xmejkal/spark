@@ -173,3 +173,9 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .kept-row { display: grid; grid-template-columns: 8em 14em 1fr; gap: 8px; padding: 3px 0; font-size: 13px; }
 #journey .kept-row.did-not-written { color: #B42318; }
 #journey .kept-row.did-changed { color: #7C4A03; }
+/* The requirements page (P1690): the preview's rows. A picture's slot keeps its size, so nothing jumps when it fills. */
+#journey .requirements-preview { margin: 10px 0; }
+#journey .requirements-preview:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+#journey .requirements-preview ul { list-style: none; padding: 0; margin: 4px 0 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+#journey .requirements-preview li .id { font-weight: 700; margin-right: 8px; }
+#journey .requirements-preview li.unserved .why { color: #5B6270; }
