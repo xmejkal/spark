@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/core/host_words.py",
   "name": "P1733: on_page keeps the sibling key (test_host_words)",
-  "find": "if not (key.endswith(PAGE_SUFFIX) and key[:-len(PAGE_SUFFIX)] in value)}",
-  "replace": "}"
+  "find": "found[key[:-size]] = item",
+  "replace": "found[key] = item"
  },
  {
   "file": "scripts/spark/core/host_words.py",
@@ -26,8 +26,8 @@
  {
   "file": "scripts/spark/flow/show_flow.py",
   "name": "P1733: a sentence with no page words gets a null says_on_page key (test_flow.ThePageWordsTest)",
-  "find": "page = {\"says_on_page\": on_page} if on_page else {}",
-  "replace": "page = {\"says_on_page\": on_page}"
+  "find": "page = {\"says_on_page\": page_sentence} if page_sentence else {}",
+  "replace": "page = {\"says_on_page\": page_sentence}"
  },
  {
   "file": "scripts/spark/flow/show_flow.py",
@@ -46,5 +46,29 @@
   "name": "P1733: the home draws the design-checks line as NEXT's sentence (flow_view.test)",
   "find": "\" \" + text(now.says));",
   "replace": "\" \" + text(now.design_checks));"
+ },
+ {
+  "file": "scripts/spark/core/host_words.py",
+  "name": "P1733 fix pass: a sibling that is not a string renames a data key (test_host_words)",
+  "find": "key.endswith(PAGE_SUFFIX) and isinstance(item, str)}",
+  "replace": "key.endswith(PAGE_SUFFIX)}"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1733 fix pass: a step gets no button label (test_mcp_server, the P1733 home test)",
+  "find": "**({\"label\": STEP_LABEL[step[\"op\"]]} if step.get(\"op\") in STEP_LABEL else {}))",
+  "replace": "**{})"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1733 fix pass: the design checks line has no page sibling (test_flow exact now dicts)",
+  "find": "said[\"design_checks_on_page\"] = design_checks_of(project, now, checks_reading.DESIGN_ASK_ON_PAGE)",
+  "replace": "pass"
+ },
+ {
+  "file": "screens/src/envelope_view.ts",
+  "name": "P1733 fix pass: a step's label is its why always (flow_view.test)",
+  "find": "label: typeof step.label === \"string\" ? step.label : why,",
+  "replace": "label: why,"
  }
 ]

@@ -40,6 +40,8 @@ DESIGN_OLDER_NOW = "The design checks ran before their files changed."
 DESIGN_NOT_READ_NOW = "%s: %s."
 DESIGN_GLOSS_NOW = "They compare the circuit with the facts of the board, its parts and the project's rules."
 DESIGN_ASK_NOW = "Ask Claude to run the design checks."
+#: The same ask in the words of the `--web` page (P1733): no design check is a tool there.
+DESIGN_ASK_ON_PAGE = "In Claude Code, Claude runs the design checks."
 #: The firmware's out-of-date sentence (P1270): what pins.py gained or lost since the record, the record's day. And NOW's text.
 PIN_NAMES_CHANGED = "firmware/pins.py %s since the free checks read the pin names on %s."
 PIN_NAMES_NOW = ("The pin names changed after the free checks last read them. Ask Claude to check the firmware's pin names "
@@ -78,10 +80,10 @@ def design_line(project, built):
     return said_of(check, DESIGN_CHECKS_LABEL)
 
 
-def design_now_line(project, built):
+def design_now_line(project, built, ask=DESIGN_ASK_NOW):
     """NOW's text of the design checks (P1341): the head of the check-design record of `project` by its state (none, older
     or unread), the gloss and the ask. None when `built` is False, or for a current record at any status: the build row
-    says its status (`design_line`). It reads the record and runs nothing."""
+    says its status (`design_line`). `ask` is its last sentence: the chat's, or the page's (`DESIGN_ASK_ON_PAGE`). It reads the record and runs nothing."""
     check = read_check(project, CheckDesign.name)
     if not built or check.state == RECORDED and check.current:
         return None
@@ -91,7 +93,7 @@ def design_now_line(project, built):
         head = DESIGN_NOT_READ_NOW % (DESIGN_CHECKS_LABEL, check.why)
     else:
         head = DESIGN_OLDER_NOW
-    return " ".join((head, DESIGN_GLOSS_NOW, DESIGN_ASK_NOW))
+    return " ".join((head, DESIGN_GLOSS_NOW, ask))
 
 
 def is_current_ok(check):

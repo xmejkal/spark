@@ -727,6 +727,8 @@ class TheDesignChecksLineTest(FlowTest):
 #: P1341: NOW's text of the design checks while no check-design record is current.
 DESIGN_NOW = ("The design checks have not run yet. They compare the circuit with the facts of the board, its parts and the "
               "project's rules. Ask Claude to run the design checks.")
+DESIGN_NOW_PAGE = ("The design checks have not run yet. They compare the circuit with the facts of the board, its parts and the "
+                   "project's rules. In Claude Code, Claude runs the design checks.")  # P1733: the page's words, the sibling
 
 
 def design_checks(project):
@@ -947,7 +949,7 @@ class TheGuideTest(FlowTest):
         # P977 PR 2: now holds `steps`, the wiring's step count while the wiring is part of now, else None.
         self.assertEqual(said["data"]["guide"], {
             "now": {"phase": "firmware", "by": ["you", "claude"], "offer": None, "chat_offer": "write-firmware", "needs": [], "steps": 9,
-                    "changes": None, "with_wiring": True, "command": None, "no_command": None, "button_says": None, "heading": "NOW (firmware), by you and claude", "heading_on_page": "NOW (firmware)", "says_on_page": "Two jobs, in any order: wire the breadboard (9 steps, power off), and get the firmware from Claude, in Claude Code. Spark cannot see your wiring. Keep main.py thin, with the code in modules it calls, so the free checks can import them.", "design_checks": DESIGN_NOW,
+                    "changes": None, "with_wiring": True, "command": None, "no_command": None, "button_says": None, "heading": "NOW (firmware), by you and claude", "heading_on_page": "NOW (firmware)", "says_on_page": "Two jobs, in any order: wire the breadboard (9 steps, power off), and get the firmware from Claude, in Claude Code. Spark cannot see your wiring. Keep main.py thin, with the code in modules it calls, so the free checks can import them.", "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PAGE,
                     "says": "Two jobs, in any order: wire the breadboard (9 steps, power off), and ask Claude to write the "
                             "firmware. Spark cannot see your wiring. Keep main.py thin, with the code in modules it calls, so "
                             "the free checks can import them."},
@@ -1023,7 +1025,7 @@ class TheGuideTest(FlowTest):
         said, _ = show(project)
         self.assertEqual(said["data"]["guide"], {
             "now": {"phase": "deploy", "by": ["your terminal"], "offer": None, "chat_offer": "look-at-board", "needs": [], "steps": None,
-                    "changes": None, "with_wiring": True, "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "heading": "NOW (deploy), by your terminal", "heading_on_page": "NOW (deploy)", "says_on_page": "When the breadboard is wired, plug the board into USB. Look at the board first, then run the deploy line in your own terminal.", "design_checks": DESIGN_NOW,
+                    "changes": None, "with_wiring": True, "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "heading": "NOW (deploy), by your terminal", "heading_on_page": "NOW (deploy)", "says_on_page": "When the breadboard is wired, plug the board into USB. Look at the board first, then run the deploy line in your own terminal.", "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PAGE,
                     "says": "When the breadboard is wired, plug the board into USB. Ask Claude to look at it first, then "
                             "run the deploy in your terminal."},
             "done": ["idea", "requirements (no needs or picks behind it)", "build (no simulation)", "breadboard (spark cannot see it)", "firmware"],
@@ -1332,6 +1334,15 @@ class ThePageWordsTest(unittest.TestCase):
                 for word in ("/spark:", "in the chat", "flow.py", "Ask Claude"):
                     self.assertNotIn(word, page_words.NOW_ON_PAGE[said])
                 self.assertEqual(said.count("%s") + said.count("%d"), page_words.NOW_ON_PAGE[said].count("%s") + page_words.NOW_ON_PAGE[said].count("%d"))
+
+    def test_each_chat_template_matches_its_own_row_alone(self):
+        for template in page_words.NOW_ON_PAGE:
+            with self.subTest(template=template[:50]):
+                filled = template.replace("%s", "x").replace("%d", "3")
+                self.assertEqual(len([pattern for pattern, _ in page_words._PATTERNS if pattern.match(filled)]), 1)
+
+    def test_the_design_checks_line_and_the_closing_line_carry_their_page_words_as_siblings(self):
+        self.assertIn("In Claude Code, Claude runs the design checks.", DESIGN_NOW_PAGE)
 
     def test_a_filled_in_sentence_gets_its_page_words_filled_in_the_same_way(self):
         self.assertEqual(page_words.page_says("The build phase has problems. Ask Claude to go through them with you."),
@@ -2536,8 +2547,8 @@ class TheNextOnlyStepTest(FlowTest):
         said, _ = show(project)
         whole = str(project.absolute())
         self.assertEqual(said["data"]["guide"]["now"], {"phase": "simulate", "by": ["claude"], "says": SIM_FILES_NOW, "offer": None,
-                                                        "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (simulate), by claude", "heading_on_page": "NOW (simulate)", "says_on_page": "No simulation files yet (sim/wokwi.toml). In Claude Code, Claude builds the board again. It takes seconds and costs nothing.",
-                                                        "design_checks": DESIGN_NOW})
+                                                        "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (simulate), by claude", "heading_on_page": "NOW (simulate)", "says_on_page": "No simulation files yet (sim/wokwi.toml). Build the board again with the button below. It takes seconds and costs nothing.",
+                                                        "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PAGE})
         self.assertEqual(said["next"], [{"op": "build-board", "argv": [str(project.absolute() / "requirements.json"), "--keep", whole],
                                          "why": "Build the board", "effects": ["reads", "runs", "writes"], "needs_yes": False,
                                          "env": self.env()}])
@@ -3534,6 +3545,8 @@ class TheDeployNowTest(FlowTest):
         project = a_board_log(a_deploy_project(), "ready seen", SEEN_SENTENCE)
         said, _ = show(project)
         self.assertEqual((self.now(said), said["data"]["guide"]["no_open_phase"]), (None, NOTHING_WAITS))
+        self.assertEqual(said["data"]["guide"]["no_open_phase_on_page"],
+                         "Nothing is waiting on you: the last deploy started the image this project holds now. Tell Claude in Claude Code what to change next.")  # P1733: the page's words, beside
         self.assertEqual(lines_of(project)[0], "  " + NOTHING_WAITS)
 
     def test_each_open_deploy_has_its_own_now(self):
@@ -3559,7 +3572,7 @@ class TheDeployNowTest(FlowTest):
                 said, _ = show(a_board_log(a_deploy_project(), verdict, sentence, reason=reason))
                 self.assertEqual(self.now(said), {"phase": "deploy", "by": ["your terminal"], "says": now, "offer": None,
                                                   "chat_offer": chat, "needs": [], "steps": None, "changes": None, "with_wiring": True,
-                                                  "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "heading": "NOW (deploy), by your terminal", "heading_on_page": "NOW (deploy)", "says_on_page": PAGE_DEPLOY_NOW[now], "design_checks": DESIGN_NOW})
+                                                  "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "heading": "NOW (deploy), by your terminal", "heading_on_page": "NOW (deploy)", "says_on_page": PAGE_DEPLOY_NOW[now], "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PAGE})
                 self.assertEqual([step["op"] for step in said["next"]], ["look"])
                 self.assertIsNone(said["data"]["guide"]["no_open_phase"])
 

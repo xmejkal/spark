@@ -83,6 +83,18 @@ test("the home draws the now's own sentence and heading, with no actor and no ch
   expect(texts(p.root).join(" ")).not.toMatch(/by claude|in the chat/);
 });
 
+test("the home's button says the step's short label, and the step's own why when it has none", async () => {
+  const long = "breadboard.md lists changes under Changes since. Claude runs the free checks.";
+  const labelled = home({ "show-flow": flow([{ ...BUILD_STEP, why: long, label: "Run the free checks" }]) });
+  labelled.screen.open("show-flow");
+  await settle();
+  expect(labelled.root.find("home-step")[0].textContent).toBe("Run the free checks");
+  const plain = home({ "show-flow": flow([{ ...BUILD_STEP, why: long }]) });
+  plain.screen.open("show-flow");
+  await settle();
+  expect(plain.root.find("home-step")[0].textContent).toBe(long);
+});
+
 test("one press of the home's button reaches the yes card of the build, and the build has not run", async () => {
   const p = home({ "show-flow": flow([BUILD_STEP]) });
   p.screen.open("show-flow");

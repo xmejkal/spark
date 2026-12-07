@@ -205,8 +205,8 @@ def with_command(guide, steps, project, scripts=SCRIPTS):
     deploy = now["phase"] == flow_codes.DEPLOY
     command = copy_line(without_default_store(steps[0]), Path.home(), privacy_for(project), scripts) if deploy and steps else None
     no_command = flow_codes.NO_LINE_TO_TYPE_SAYS if deploy and command is None else None
-    on_page = page_says(now["says"])
-    page = {"says_on_page": on_page} if on_page else {}  # no row: the page keeps `says`
+    page_sentence = page_says(now["says"])
+    page = {"says_on_page": page_sentence} if page_sentence else {}  # no row: the page keeps `says`
     return dict(guide, now=dict(now, command=command, no_command=no_command, button_says=flow_codes.NOW_BUTTON.get(now["says"]), heading=flow_codes.NOW_BY % (now["phase"], flow_codes.NOW_BY_JOIN.join(now["by"])),
                                 heading_on_page=flow_codes.GUIDE_NOW % now["phase"], **page))
 
@@ -267,7 +267,7 @@ for a status that is not ok), word (its status word) and note_says (its note's w
 is the now sentence for a screen that draws the step's button, or null when the sentence has none. The core speaks to a chat and a terminal, and the
 `--web` page has neither (P1733): data.guide.now.says_on_page is the now sentence in the page's own words (absent where the page has none yet), and
 data.guide.now.heading_on_page its head with no actor. The `--web` server puts each in the place of its key (`host_words.on_page`); the CLI and stdio keep both
-keys beside the chat's words. flow.py show runs no offer."""
+keys beside the chat's words, and so do data.guide.now.design_checks_on_page and data.guide.no_open_phase_on_page. flow.py show runs no offer."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder (default: here)"), COMMON_ARGUMENTS["json"])
     effects = (READS,)
     data_keys = ("phases", "stands_at", "fingerprint", "guide", "deploy", "name", "title", "stamp", "artifact")

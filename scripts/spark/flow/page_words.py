@@ -3,6 +3,8 @@ The NOW sentence in the words of the `--web` page (P1733, #2467). The guide's se
 buttons and neither. `NOW_ON_PAGE` holds the page's sentence for each, keyed by the chat sentence's own template (its `%s` and `%d`
 stay, in the same order), and `page_says` finds the row of a sentence that was filled in. `show_flow.with_command` puts the result in the
 now as `says_on_page`; a host that is a page puts it in the place of `says` (`core/host_words`). The page holds no sentence of its own.
+The flow area keeps three tables of the NOW sentence's words, by who reads them: `flow_codes.NOW_BUTTON` (the published page's button),
+`next_words.NOW_WITH_TELL` (NEXT over a tell, in Claude Code) and `NOW_ON_PAGE` (the `--web` page). `STEP_LABEL` is the label of a step's button there.
 """
 
 import re
@@ -50,16 +52,23 @@ NOW_ON_PAGE = {
     STALE[flow_codes.IMAGE_DIFFERS][1]: flow_codes.OTHER_IMAGE_MESSAGE + " Look at the board, then " + LOOK_THEN_DEPLOY,
     flow_codes.RUN_FAILED_NOW: "A run failed on this image (%s). " + IN_CLAUDE_CODE + " goes through its log with you.",
     flow_codes.IMAGE_OLDER_NOW: "Your firmware changed after the image. %s makes the image again." % IN_CLAUDE_CODE,
-    flow_codes.SIM_FILES_NOW: ("No simulation files yet (sim/wokwi.toml). %s builds the board again. It takes seconds and costs "
-                               "nothing." % IN_CLAUDE_CODE),
-    checks_reading.PIN_NAMES_NOW: ("The pin names changed after the free checks last read them. %s checks the firmware's pin names "
-                                   "against the new pins.py, for free." % IN_CLAUDE_CODE),
+    flow_codes.SIM_FILES_NOW: ("No simulation files yet (sim/wokwi.toml). Build the board again with the button below. It takes seconds "
+                               "and costs nothing."),
+    checks_reading.PIN_NAMES_NOW: ("The pin names changed after the free checks last read them. Run the free checks again with the "
+                                   "button below: they check the firmware's pin names against the new pins.py, for free."),
     flow_codes.PROBLEMS_NOW: "The %s phase has problems. " + IN_CLAUDE_CODE + " goes through them with you.",
     flow_codes.COULD_NOT_RUN_NOW: "The %s phase could not run. " + IN_CLAUDE_CODE + " reads you why.",
     wired_board.REWIRE_NOW: ("breadboard.md lists %s under Changes since, for a breadboard wired from the earlier sheet. If you have not "
-                             "made them yet, unplug the USB cable and make them. In Claude Code, Claude checks the firmware's pin names "
-                             "against pins.py. Spark cannot see your wiring."),
+                             "made them yet, unplug the USB cable and make them. Then run the free checks with the button below: they "
+                             "check the firmware's pin names against pins.py. Spark cannot see your wiring."),
 }
+#: `flow_codes.NO_OPEN_PHASE_NOW` in the page's words: the guide's line when no phase is open (not a NOW sentence, so not in the table).
+NO_OPEN_PHASE_ON_PAGE = ("Nothing is waiting on you: the last deploy started the image this project holds now. Tell Claude in Claude Code "
+                         "what to change next.")
+#: The label of the button of a step, by its op, for each op that the page draws as a button (P1733): the step's own `why` is a sentence for
+#: Claude and is too long for a button. An op with no row keeps its `why`. The server adds the row as the step's `label`.
+STEP_LABEL = {"needs": "Show the needs", "build-board": flow_codes.BUILD_LABEL, "requirements": flow_codes.REQUIREMENTS_LABEL,
+              "check-firmware": "Run the free checks", "flash-image": "Make the image", "look": flow_codes.LOOK_AT_BOARD_LABEL}
 #: The row of a sentence that was filled in: each template as a pattern, "%s" and "%d" the groups that the page words take over in order.
 _PATTERNS = [(re.compile(re.escape(chat).replace("%s", "(.*)").replace("%d", "(\\d+)") + r"\Z", re.S), page.replace("%d", "%s")) for chat, page in NOW_ON_PAGE.items()]
 

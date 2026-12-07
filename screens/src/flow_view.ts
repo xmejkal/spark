@@ -62,7 +62,7 @@ export class FlowView implements ToolView {
     if (text(guide.no_open_phase) !== "") root.append(el("p", text(guide.no_open_phase), "no-open-phase"));
     if (step !== null) {
       if (button) {
-        const go = el("button", step.why, "home-step");
+        const go = el("button", step.label, "home-step");
         go.type = "button";
         go.addEventListener("click", () => screen.open(step.op, true));
         root.append(go);

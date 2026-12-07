@@ -54,7 +54,7 @@ export class LookView implements ToolView {
     if (answer.data.length > 0) root.append(rows);
     for (const step of answer.steps) {
       if (step.button) {
-        const open = el("button", step.why);
+        const open = el("button", step.label);
         open.type = "button";
         open.addEventListener("click", () => screen.open(step.op));
         root.append(open);

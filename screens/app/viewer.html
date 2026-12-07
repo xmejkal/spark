@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gqbv6Mzuc7w8ujCyhAzCz/emWxy8wef5Ce6WLokZqI0='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0q6FDJ5JPk3Vf3njKxoTfa8uR5/YlfujpUtvikC28wE='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3206,9 +3206,11 @@ function viewOf(envelope, listed, project = null) {
   const steps = (Array.isArray(e.next) ? e.next : []).filter(isObj6).map((step) => {
     const op = typeof step.op === "string" ? step.op : "";
     const byPerson = step.needs_person === true || step.needs_yes === true;
+    const why = typeof step.why === "string" ? step.why : op;
     return {
       op,
-      why: typeof step.why === "string" ? step.why : op,
+      why,
+      label: typeof step.label === "string" ? step.label : why,
       line: typeof step.line === "string" ? step.line : null,
       effects: Array.isArray(step.effects) ? step.effects.map(String) : [],
       button: listed.includes(op) && !byPerson
@@ -3662,7 +3664,7 @@ function paintScreen(doc, root, state, screen, tools) {
       if (screen.mode.viewlessSteps === "card" && step.button && !screen.hasOwnView(step.op))
         item.append(lineCard(elFor(doc), words, step));
       else if (step.button) {
-        const open = el("button", step.why);
+        const open = el("button", step.label);
         open.addEventListener("click", () => screen.open(step.op));
         item.append(open);
       } else if (step.line !== null) {
@@ -4176,7 +4178,7 @@ class LookView {
       root.append(rows);
     for (const step of answer.steps) {
       if (step.button) {
-        const open = el("button", step.why);
+        const open = el("button", step.label);
         open.type = "button";
         open.addEventListener("click", () => screen.open(step.op));
         root.append(open);
@@ -4739,7 +4741,7 @@ class FlowView {
       root.append(el("p", text(guide.no_open_phase), "no-open-phase"));
     if (step !== null) {
       if (button) {
-        const go = el("button", step.why, "home-step");
+        const go = el("button", step.label, "home-step");
         go.type = "button";
         go.addEventListener("click", () => screen.open(step.op, true));
         root.append(go);

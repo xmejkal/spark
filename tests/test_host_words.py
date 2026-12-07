@@ -27,6 +27,10 @@ class OnPageTest(unittest.TestCase):
         self.assertEqual(found, {"notes": [{"sentence": "b"}, "plain", 3, None]})
         self.assertEqual((on_page("x"), on_page(None), on_page(7)), ("x", None, 7))
 
+    def test_a_sibling_that_is_not_a_string_is_a_data_key_and_is_left_as_it_is(self):
+        data = {"x": {"id": "x"}, "x_on_page": {"id": "x_on_page"}, "note": "n", "note_on_page": None}
+        self.assertEqual(on_page({"needs": [data]}), {"needs": [data]})
+
     def test_the_answer_is_a_new_value_and_the_given_one_is_not_changed(self):
         given = {"a": [{"s": 1, "s_on_page": 2}]}
         on_page(given)

@@ -11,6 +11,7 @@ export const PROJECT_PLACEHOLDER = "<project>";
 export interface StepView {
   op: string;
   why: string;
+  label: string; // the button's words: the server's short `label` (P1733), else the step's `why`
   line: string | null;
   button: boolean;
   effects: string[]; // the core's effect words of the step (`deletes` for the erase), which a view warns by
@@ -42,7 +43,8 @@ export function viewOf(envelope: unknown, listed: readonly string[], project: st
   const steps = (Array.isArray(e.next) ? e.next : []).filter(isObj).map((step) => {
     const op = typeof step.op === "string" ? step.op : "";
     const byPerson = step.needs_person === true || step.needs_yes === true;
-    return { op, why: typeof step.why === "string" ? step.why : op, line: typeof step.line === "string" ? step.line : null,
+    const why = typeof step.why === "string" ? step.why : op;
+    return { op, why, label: typeof step.label === "string" ? step.label : why, line: typeof step.line === "string" ? step.line : null,
       effects: Array.isArray(step.effects) ? step.effects.map(String) : [], button: listed.includes(op) && !byPerson };
   });
   const findings = findingWords(e);
