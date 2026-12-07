@@ -160,7 +160,7 @@ test("app.html holds every data-needs label that NeedsView.paint reads", () => {
 test("app.html holds every data-build label that BuildView.paint reads", () => {
   const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
   const source = readFileSync(join(import.meta.dir, "..", "src", "build_view.ts"), "utf8");
-  const read = new Set([...source.matchAll(/words\.(build[A-Za-z]+)/g)].map((m) => m[1]));
+  const read = new Set([...source.matchAll(/(?:words\.|words, ")(build[A-Za-z]+)/g)].map((m) => m[1]));
   expect([...read].sort()).toEqual(["buildAgain", "buildBoard", "buildRun", "buildStopped", "buildWaiting", "buildWorking"]);
   for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
   expect(html).toMatch(/data-build-stopped="[^"]*Start spark again/);

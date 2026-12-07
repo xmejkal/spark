@@ -43,6 +43,8 @@ from spark.core import outcomes, outside  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.core.renderers import script_of  # noqa: E402
 from spark.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
+from micropython_fakes import fake_interpreter  # noqa: E402
+from suite_runs import needs_littlefs  # noqa: E402
 from spark.records import store  # noqa: E402
 from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
@@ -1875,6 +1877,64 @@ class WebRunPolicyTest(ScratchStore):
         self.assertEqual((is_error, structured["data"]["written"]), (False, True))
         _, structured, _ = calls.result_of("undo-layout-edit", {"project": ""}, self.web)
         self.assertEqual((structured["data"]["written"], structured["data"]["history"]["redo"]), (True, 1))
+
+
+class TheFirmwareOnTheWebTest(ScratchStore):
+    """P1691: the server fills flash-image's `files` and `output` from the project's own files, and lists the project's scenarios as choices."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, self.project)
+        (self.project / "firmware").mkdir()
+        (self.project / "firmware" / "main.py").write_text("print('hi')\n")
+        self.web = calls.WebPolicy(str(self.project))
+
+    def tools(self):
+        return {tool["name"]: tool for tool in calls.listed(self.web)}
+
+    def test_flash_image_lists_no_files_or_output_and_its_meta_says_the_fills(self):
+        tool = self.tools()["flash-image"]
+        for dest in ("files", "output"):
+            self.assertNotIn(dest, tool["inputSchema"]["properties"])
+        self.assertEqual(tool["inputSchema"]["required"], [])
+        self.assertEqual(tool["_meta"][policy.FILLS_META], {"files": "firmware", "output": "sim/flash-with-firmware.bin"})
+        self.assertNotIn(policy.FILLS_META, self.tools()["build-board"]["_meta"])  # a place is no fill beyond the places
+
+    @needs_littlefs
+    def test_a_call_with_nothing_writes_the_default_image_and_nothing_else(self):
+        (self.project / "mp.bin").write_bytes(fake_interpreter())  # inside the project: any other folder is refused
+        before = {path for path in self.project.rglob("*")}
+        _, structured, is_error = calls.result_of("flash-image", {"micropython": str(self.project / "mp.bin")}, self.web)
+        self.assertFalse(is_error, structured)
+        self.assertEqual(structured["data"]["image"], "sim/flash-with-firmware.bin")
+        self.assertEqual({path.relative_to(self.project).as_posix() for path in set(self.project.rglob("*")) - before},
+                         {"sim", "sim/flash-with-firmware.bin"})
+
+    def test_a_firmware_line_that_cannot_be_read_lists_output_again_and_the_run_refuses_its_own_way(self):
+        (self.project / "sim").mkdir()
+        (self.project / "sim" / "wokwi.toml").write_text("[wokwi]\nversion = 1\nfirmware = 5\n")
+        tool = self.tools()["flash-image"]
+        self.assertEqual((tool["inputSchema"]["required"], tool["_meta"][policy.FILLS_META]), (["output"], {"files": "firmware"}))
+        _, structured, is_error = calls.result_of("flash-image", {}, self.web)
+        self.assertTrue(is_error)
+        self.assertNotIn("outside the project", json.dumps(structured))
+        self.assertEqual(list((self.project / "sim").iterdir()), [self.project / "sim" / "wokwi.toml"])
+
+    def test_the_scenarios_are_the_choices_on_the_web_and_none_gives_no_enum(self):
+        self.assertNotIn("enum", self.tools()["run-scenario"]["inputSchema"]["properties"]["scenario"])
+        scenarios = self.project / "sim" / "scenarios"
+        scenarios.mkdir(parents=True)
+        for name in ("b", "a"):
+            (scenarios / (name + ".scenario.yaml")).write_text("name: x\n")
+        self.assertEqual(self.tools()["run-scenario"]["inputSchema"]["properties"]["scenario"]["enum"],
+                         ["sim/scenarios/a.scenario.yaml", "sim/scenarios/b.scenario.yaml"])
+        self.assertNotIn("enum", calls.listed()[[tool["name"] for tool in calls.listed()].index("run-scenario")]["inputSchema"]["properties"]["scenario"])
+
+    def test_a_paid_run_is_still_refused(self):
+        _, structured, is_error = calls.result_of("run-scenario", {"scenario": "sim/scenarios/a.scenario.yaml", "dry_run": False}, self.web)
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
 
 
 class WebProjectTest(ScratchStore):
