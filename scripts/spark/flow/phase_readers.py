@@ -34,6 +34,28 @@ MAIN_FILE = Path("firmware") / "main.py"
 MARKS = {OK: (None, "✓"), PROBLEMS: ("problems", "✗"), COULD_NOT_RUN: ("could not run", "?"),
          flow_codes.NOT_STARTED: ("not started", "○"), flow_codes.PARTIAL: ("partly done", "◐"),
          flow_codes.STALE: ("out of date", "↻"), None: (None, "·")}
+#: Value: what a page shows of a phase: its mark and its status word.
+ShownPhase = namedtuple("ShownPhase", "mark word")
+TICK = MARKS[OK][1]
+
+
+def word_of(status):
+    """The words a person reads for `status`: the flow's own word, `ok` for ok, "not checked by spark" for None, and the
+    code itself for one the flow does not know."""
+    if status is None:
+        return flow_codes.NOT_CHECKED_WORD
+    return (MARKS[status][0] or flow_codes.OK_WORD) if status in MARKS else str(status)
+
+
+def shown_phase(phase):
+    """The ShownPhase of one Phase dict. The guard: a phase whose status is not ok never shows the tick, it shows the
+    could-not-run mark. It can only remove a tick."""
+    mark = phase["mark"]
+    if mark == TICK and phase["status"] != OK:
+        mark = MARKS[COULD_NOT_RUN][1]
+    return ShownPhase(mark, word_of(phase["status"]))
+
+
 #: The reasons of a ProjectImage that say only that nothing was simulated yet, each with its sentences; any other reason is a
 #: problem. Never the library's own sentence: it names a store, a project and a script path (P979).
 NOT_SIMULATED_SAYS = {firmware_codes.NO_SIM_TOML: [flow_codes.NO_SIM_MESSAGE],

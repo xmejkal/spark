@@ -15,33 +15,12 @@ from spark.breadboard.svg_diagram import PAD_MARKS
 from spark.flow import flow_codes, next_words
 from spark.flow.guide import note_words
 from spark.flow.flow_codes import picked_sentence
-from spark.flow.phase_readers import MARKS, pick_need
+from spark.flow.phase_readers import MARKS, TICK, ShownPhase, pick_need, shown_phase, word_of
 from spark.flow.pick_notes import part_words
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 from spark.core.zone_time import day_and_time
 
 # --- MVP ---
-#: Value: what the page shows of a phase: its mark and its status word.
-ShownPhase = namedtuple("ShownPhase", "mark word")
-
-TICK = MARKS[OK][1]
-
-
-def word_of(status):
-    """The words a person reads for `status`: the flow's own word, `ok` for ok, "not checked by spark" for None, and the
-    code itself for one the flow does not know."""
-    if status is None:
-        return flow_codes.NOT_CHECKED_WORD
-    return (MARKS[status][0] or flow_codes.OK_WORD) if status in MARKS else str(status)
-
-
-def shown_phase(phase):
-    """The ShownPhase of one Phase dict. The guard: a phase whose status is not ok never shows the tick, it shows the
-    could-not-run mark. It can only remove a tick."""
-    mark = phase["mark"]
-    if mark == TICK and phase["status"] != OK:
-        mark = MARKS[COULD_NOT_RUN][1]
-    return ShownPhase(mark, word_of(phase["status"]))
 
 
 def _text(value):

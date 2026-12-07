@@ -1,8 +1,8 @@
 [
- {"file": "scripts/spark/flow/page_sections.py", "name": "P827: a phase that is not ok shows the tick", "find": "if mark == TICK and phase[\"status\"] != OK:", "replace": "if False:"},
- {"file": "scripts/spark/flow/page_sections.py", "name": "P827: the guard also strips the tick of an ok phase", "find": "if mark == TICK and phase[\"status\"] != OK:", "replace": "if mark == TICK:"},
- {"file": "scripts/spark/flow/page_sections.py", "name": "P827: the word of a code the flow does not know is empty", "find": "if status in MARKS else str(status)", "replace": "if status in MARKS else \"\""},
- {"file": "scripts/spark/flow/page_sections.py", "name": "P827: the word of a phase with no status is empty", "find": "return flow_codes.NOT_CHECKED_WORD", "replace": "return \"\""},
+ {"file": "scripts/spark/flow/phase_readers.py", "name": "P827: a phase that is not ok shows the tick", "find": "if mark == TICK and phase[\"status\"] != OK:", "replace": "if False:"},
+ {"file": "scripts/spark/flow/phase_readers.py", "name": "P827: the guard also strips the tick of an ok phase", "find": "if mark == TICK and phase[\"status\"] != OK:", "replace": "if mark == TICK:"},
+ {"file": "scripts/spark/flow/phase_readers.py", "name": "P827: the word of a code the flow does not know is empty", "find": "if status in MARKS else str(status)", "replace": "if status in MARKS else \"\""},
+ {"file": "scripts/spark/flow/phase_readers.py", "name": "P827: the word of a phase with no status is empty", "find": "return flow_codes.NOT_CHECKED_WORD", "replace": "return \"\""},
  {"file": "scripts/spark/flow/page_sections.py", "name": "P827: the developer fold loops over the flow's own phase names, not the page's", "find": "body = ['<section id=\"developer\">'] + [self._phase(phase) for phase in page.phases]", "replace": "body = ['<section id=\"developer\">'] + [self._phase(phase) for phase in [dict(phase, phase=name) for phase, name in zip(page.phases, flow_codes.PHASES)]]"},
  {"file": "scripts/spark/flow/page_sections.py", "name": "P827: the developer fold is cut to nine phases", "find": "body = ['<section id=\"developer\">'] + [self._phase(phase) for phase in page.phases]", "replace": "body = ['<section id=\"developer\">'] + [self._phase(phase) for phase in page.phases[:9]]"},
  {"file": "scripts/spark/flow/page_sections.py", "name": "P827: a mark is read aloud by a screen reader", "find": "return '<span aria-hidden=\"true\">%s</span>' % _text(shown.mark)", "replace": "return '<span>%s</span>' % _text(shown.mark)"},
