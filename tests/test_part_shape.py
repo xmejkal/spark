@@ -144,7 +144,8 @@ class TheTwoFramesAgreeTest(unittest.TestCase):
                 turn = part_shape.frame_turn(board)
                 self.assertIn(turn, (0, 180))
                 sign = -1 if turn == 180 else 1
-                wokwi = {name: [v / part_shape.PX_PER_MM for v in measured["pins"][name]] for name in names}
+                # Wokwi draws 96 px to the inch: the test does not read the code's own constant
+                wokwi = {name: [v / (96 / 25.4) for v in measured["pins"][name]] for name in names}
                 frame_mean = [sum(frame[n][i] for n in names) / len(names) for i in (0, 1)]
                 wokwi_mean = [sum(wokwi[n][i] for n in names) / len(names) for i in (0, 1)]
                 for name in names:
