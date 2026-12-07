@@ -311,6 +311,7 @@ class TheBoardOverMcpTest(ScratchHome):
         steps = self.call("look")["next"]
         self.assertEqual(len(steps), 2)
         self.assertIn("--replies", steps[0]["argv"])
+        self.assertEqual(steps[0]["argv"][0], "--project")  # no script name in it, or the pasted line would say look.py twice
         self.assertTrue(all(step["op"] == "look" and step["needs_person"] for step in steps))
         self.assertNotIn("--replies", steps[1]["argv"])
 

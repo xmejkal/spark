@@ -196,7 +196,8 @@ class LookAtBoard(Operation):
         """The result of an open question: its findings and `data` (known_board.KnownBoardResult), and the same look, with its
         --port and evidence flags, as the next step, which needs the person."""
         flags = [flag for flag, dest in ((IGNORE_OLDER_RUNS_FLAG, "ignore_older_runs"), (NO_SIMULATION_FLAG, "no_simulation")) if look.evidence.get(dest)]
-        argv = [SCRIPT, "--project", str(look.project)] + (["--port", look.port] if look.port else []) + flags + ["--replies", "<your replies file>"]
+        # P1692: a step's argv holds no script name (its line adds the script), so the line is not "look.py look.py ..."
+        argv = ["--project", str(look.project)] + (["--port", look.port] if look.port else []) + flags + ["--replies", "<your replies file>"]
         steps = [NextStep("look", argv, why, [READS, RUNS, BOARD], needs_person=True)
                  for argv, why in ((argv, ASK_AGAIN_WHY), (argv[:-2], ASK_IN_TERMINAL_WHY))]
         return self._said(judged.findings(known_board.LOOK), judged.data(judged.row.device), steps, [judged.question.why])
