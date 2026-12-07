@@ -21,8 +21,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
 from spark_mcp.http_settings import LOOPBACK_PATTERNS, HttpTransportSettings  # noqa: E402
-from spark_mcp.online import (LocalhostRun, OnlineService, OnlineState, OnlineStop, OnlineStopper, Tunnel, TunnelError,  # noqa: E402
-                              command_of, host_in)
+from spark_mcp.online import (TUNNELS, Funnel, LocalhostRun, OnlineService, OnlineState, OnlineStop, OnlineStopper, Tunnel,  # noqa: E402
+                              TunnelError, chosen_tunnel, command_of, host_in)
+from spark_mcp.token_commands import make_path  # noqa: E402
+from spark_mcp.token_store import KeychainToken  # noqa: E402
 
 #: The host line of localhost.run's real output (a run of 2026-12-07, ssh -T, no tty), with the host replaced.
 RECORDED = "abc123def.lhr.life tunneled with tls termination, https://abc123def.lhr.life\r"
@@ -45,6 +47,36 @@ def runner_of(commands):
         shown = commands.get(int(arguments[2]))
         return (0, shown + "\n") if shown else (1, "")
     return run
+
+
+LOCAL = "http://127.0.0.1:3917"
+#: `tailscale status --json` (the keys that spark reads, from a read of 2026-12-07 with the host replaced) and the ServeConfig of `funnel status --json`.
+STATUS = '{"BackendState":"Running","Self":{"DNSName":"mac.tail1234.ts.net.","CapMap":{"funnel":null,"https":null}}}'
+EMPTY = "{}"
+OURS = '{"TCP":{"443":{"HTTPS":true}},"Web":{"mac.tail1234.ts.net:443":{"Handlers":{"/":{"Proxy":"%s"}}}},"AllowFunnel":{"mac.tail1234.ts.net:443":true}}'
+BESIDE = ('{"TCP":{"443":{"HTTPS":true}},"Web":{"mac.tail1234.ts.net:443":{"Handlers":{"/":{"Proxy":"%s"},"/docs":{"Proxy":"http://127.0.0.1:1"}}}}}'
+          % LOCAL)
+FOREGROUND = '{"Foreground":{"s1":{"TCP":{"443":{"HTTPS":true}}}}}'
+
+
+class FunnelRunner:
+    """A fake `tailscale`, keyed by argv. `off` empties the ServeConfig. Every call is in `calls`."""
+
+    def __init__(self, config=EMPTY, calls=None, status=(0, STATUS), start_code=0):
+        self.config, self.calls, self.status, self.start_code = config, [] if calls is None else calls, status, start_code
+
+    def __call__(self, arguments, text=None):
+        self.calls.append(arguments)
+        if arguments[:3] == ["tailscale", "status", "--json"]:
+            return self.status
+        if arguments[:4] == ["tailscale", "funnel", "status", "--json"]:
+            return (0, self.config) if self.config is not None else (1, "")
+        if "off" in arguments:
+            self.config = EMPTY
+        return self.start_code, ""
+
+    def changed(self):
+        return [call for call in self.calls if "--bg" in call or "off" in call]
 
 
 class HostLineTest(unittest.TestCase):
@@ -113,9 +145,142 @@ class TunnelTest(unittest.TestCase):
             LocalhostRun(record, runner=runner_of({77: shown} if shown else {}), kill=lambda pid, number: sent.append((pid, number))).stop()
             self.assertEqual(sent, [(77, signal.SIGTERM)] if signalled else [], shown)
 
+    def test_a_record_with_no_command_is_not_checked_and_sends_no_signal(self):
+        sent = []
+        tunnel = LocalhostRun({"pid": 4, "command": None}, runner=runner_of({4: "x"}), kill=lambda pid, number: sent.append(pid))
+        self.assertIs(tunnel.stop(), False)
+        self.assertEqual(sent, [])
+        self.assertIs(LocalhostRun(None).stop(), True)
+
     def test_command_of_is_none_for_a_pid_that_is_gone(self):
         self.assertIsNone(command_of(1, runner_of({})))
         self.assertEqual(command_of(1, runner_of({1: "a b"})), "a b")
+
+
+class FunnelTest(unittest.TestCase):
+    def refused(self, runner, host="127.0.0.1"):
+        with self.assertRaises(TunnelError) as caught:
+            Funnel(runner=runner).start(host, 3917)
+        self.assertEqual(runner.changed(), [])
+        return str(caught.exception)
+
+    def test_each_refusal_says_its_next_step_and_changes_nothing(self):
+        cases = [
+            ("serves 127.0.0.1 or localhost only", FunnelRunner(), "::1"),
+            ("did not answer", FunnelRunner(status=(127, "")), "127.0.0.1"),
+            ("not connected", FunnelRunner(status=(1, "")), "127.0.0.1"),
+            ("not connected", FunnelRunner(status=(0, "not json")), "127.0.0.1"),
+            ("not connected", FunnelRunner(status=(0, STATUS.replace("Running", "Stopped"))), "127.0.0.1"),
+            ("not signed in", FunnelRunner(status=(0, STATUS.replace("Running", "NeedsLogin"))), "127.0.0.1"),
+            ("Funnel is not on", FunnelRunner(status=(0, STATUS.replace('"funnel":null,', ""))), "127.0.0.1"),
+            ("Funnel is not on", FunnelRunner(status=(0, STATUS.replace(',"https":null', ""))), "127.0.0.1"),
+            ("no host name", FunnelRunner(status=(0, STATUS.replace("mac.tail1234.ts.net.", "no space"))), "127.0.0.1"),
+            ("no answer that spark can read", FunnelRunner(config=None), "127.0.0.1"),
+            ("serves something that spark did not start", FunnelRunner(config=OURS % "http://127.0.0.1:9"), "127.0.0.1"),
+            ("serves something that spark did not start", FunnelRunner(config=BESIDE), "127.0.0.1"),
+            ("serves something that spark did not start", FunnelRunner(config=FOREGROUND), "127.0.0.1"),
+            ("probably a leftover of a spark run", FunnelRunner(config=OURS % LOCAL), "127.0.0.1"),
+        ]
+        for word, runner, host in cases:
+            self.assertIn(word, self.refused(runner, host), (word, runner.config, runner.status))
+
+    def test_a_busy_443_beside_a_leftover_is_not_a_leftover(self):
+        self.assertNotIn("leftover", self.refused(FunnelRunner(config=BESIDE)))
+
+    def test_the_happy_path_gives_the_host_with_no_dot_the_exact_bg_command_and_the_record(self):
+        runner = FunnelRunner()
+        funnel = Funnel(runner=runner)
+        self.assertEqual(funnel.start("localhost", 3917), "mac.tail1234.ts.net")
+        self.assertEqual(runner.changed(), [["tailscale", "funnel", "--bg", "--https=443", "http://localhost:3917"]])
+        self.assertEqual(funnel.record, {"local": "http://localhost:3917"})
+
+    def test_a_bg_that_fails_is_an_error_and_turns_off_only_exactly_our_handler(self):
+        class Half(FunnelRunner):
+            def __call__(self_, arguments, text=None):
+                if "--bg" in arguments:
+                    self_.calls.append(arguments)
+                    self_.config = self_.after
+                    return 1, ""
+                return super().__call__(arguments, text)
+        for after, offs in ((OURS % LOCAL, 1), (BESIDE, 0), (EMPTY, 0)):
+            runner = Half()
+            runner.after = after
+            with self.assertRaises(TunnelError) as caught:
+                Funnel(runner=runner).start("127.0.0.1", 3917)
+            self.assertIn("did not start (exit 1)", str(caught.exception))
+            self.assertEqual(sum("off" in call for call in runner.calls), offs, after)
+
+    def test_a_stop_from_a_record_turns_off_exactly_our_handler_once(self):
+        runner = FunnelRunner(config=OURS % LOCAL)
+        funnel = Funnel({"local": LOCAL}, runner=runner)
+        self.assertTrue(funnel.stop())
+        self.assertTrue(funnel.stop())  # the second finds 443 free and runs no second off
+        self.assertEqual(runner.changed(), [["tailscale", "funnel", "--https=443", "off"]])
+
+    def test_a_stop_leaves_what_is_not_exactly_ours_and_says_it_did_not_check(self):
+        for config in (OURS % "http://127.0.0.1:9", BESIDE, FOREGROUND, None):
+            runner = FunnelRunner(config=config)
+            self.assertIs(Funnel({"local": LOCAL}, runner=runner).stop(), False, config)
+            self.assertEqual(runner.changed(), [], config)
+
+    def test_a_stop_with_nothing_on_443_or_no_record_is_true_and_changes_nothing(self):
+        for record in ({"local": LOCAL}, None, {}):
+            runner = FunnelRunner()
+            self.assertIs(Funnel(record, runner=runner).stop(), True)
+            self.assertEqual(runner.changed(), [])
+
+    def test_wait_is_true_once_stop_ran_and_false_at_a_short_limit(self):
+        funnel = Funnel(runner=FunnelRunner())
+        self.assertFalse(funnel.wait(0.05))
+        funnel.stop()
+        self.assertTrue(funnel.wait(0.05))
+
+    def test_the_registry_has_both_and_the_setting_chooses(self):
+        self.assertEqual(sorted(TUNNELS), ["funnel", "localhost.run"])
+
+
+class OnlineSettingTest(unittest.TestCase):
+    def test_given_wins_then_the_setting_then_the_default_and_a_bad_name_gives_none(self):
+        self.assertEqual(chosen_tunnel("localhost.run", {"SPARK_MCP_TUNNEL": "funnel"}), "localhost.run")
+        self.assertEqual(chosen_tunnel(None, {"SPARK_MCP_TUNNEL": " funnel "}), "funnel")
+        self.assertEqual(chosen_tunnel(None, {}), "localhost.run")
+        self.assertIsNone(chosen_tunnel(None, {"SPARK_MCP_TUNNEL": "nope"}))
+
+
+class FakeKeychain:
+    """A keychain in memory: `keeps=False` keeps nothing, like a Keychain that a sandbox blocks."""
+
+    def __init__(self, keeps=True, held=None):
+        self.keeps, self.held, self.writes = keeps, held, 0
+
+    def read(self):
+        return self.held
+
+    def write(self, value):
+        self.writes += 1
+        if self.keeps:
+            self.held = value
+
+
+class MakePathTest(unittest.TestCase):
+    def test_a_new_path_is_kept_differs_from_the_old_and_is_not_in_the_output(self):
+        keychain, out = FakeKeychain(held="o" * 32), io.StringIO()
+        self.assertEqual(make_path(keychain, out), 0)
+        self.assertNotEqual(keychain.held, "o" * 32)
+        self.assertNotIn(keychain.held, out.getvalue())
+        self.assertIn("remove the spark connector and add it again", out.getvalue())
+
+    def test_a_path_that_is_not_kept_gives_exit_1(self):
+        for keychain in (FakeKeychain(keeps=False), FakeKeychain(keeps=False, held="o" * 32)):
+            out = io.StringIO()
+            self.assertEqual(make_path(keychain, out), 1)
+            self.assertIn("Nothing was changed", out.getvalue())
+
+    def test_the_keychain_of_the_path_sends_its_account_on_stdin_and_never_in_argv(self):
+        calls = []
+        KeychainToken(runner=lambda arguments, text=None: calls.append((arguments, text)) or (0, ""), account="path").write("x" * 32)
+        self.assertEqual(calls[0][0], ["security", "-i"])
+        self.assertIn("-a path ", calls[0][1])
 
 
 class StateTest(unittest.TestCase):
@@ -162,6 +327,7 @@ class FakeTunnel(Tunnel):
         self.stops += 1
         self.events.append("tunnel.stop")
         self.release.set()
+        return True
 
 
 class StopperTest(unittest.TestCase):
@@ -176,6 +342,7 @@ class StopperTest(unittest.TestCase):
             def stop(this):
                 self.stopped.append(this.record)
                 self.marked = self.state.read().get("stopping")
+                return True
         return OnlineStopper(self.state, tunnels={"localhost.run": Recorded}, runner=runner_of(commands),
                              kill=lambda pid, number: self.sent.append((pid, number)), sleep=self.slept.append)
 
@@ -219,6 +386,34 @@ class StopperTest(unittest.TestCase):
         self.assertEqual(len(self.slept), 15)
         self.assertEqual(self.sent, [(9, signal.SIGTERM)])
         self.assertIn("still stopping", out.getvalue())
+        self.assertIn("tunnel is closed", out.getvalue())
+
+
+    def test_a_stale_record_with_no_command_says_that_the_tunnel_was_not_checked(self):
+        self.write(record={"local": "http://127.0.0.1:1"})
+        out = io.StringIO()
+        stopper = self.stopper({})
+        stopper.tunnels = {"localhost.run": lambda record: LocalhostRun(record)}
+        self.assertEqual(stopper.stop(out), 0)
+        self.assertIn("not checked", out.getvalue())
+        self.assertNotIn("tunnel is closed", out.getvalue())
+        self.assertIsNone(self.state.read())
+
+    def test_a_stale_record_of_an_unknown_tunnel_says_the_same(self):
+        self.write(tunnel="nope")
+        out = io.StringIO()
+        self.assertEqual(self.stopper({}).stop(out), 0)
+        self.assertIn("(nope) was not checked", out.getvalue())
+
+    def test_a_stale_funnel_state_from_the_crash_window_turns_443_off_through_the_runner(self):
+        local = "http://127.0.0.1:3917"
+        calls = []
+        self.write(tunnel="funnel", record={"local": local})
+        stopper = OnlineStopper(self.state, tunnels={"funnel": lambda record: Funnel(record, runner=FunnelRunner(OURS % local, calls))},
+                                runner=runner_of({}))
+        out = io.StringIO()
+        self.assertEqual(stopper.stop(out), 0)
+        self.assertIn(["tailscale", "funnel", "--https=443", "off"], calls)
         self.assertIn("tunnel is closed", out.getvalue())
 
 
@@ -375,7 +570,7 @@ class ServiceTest(unittest.TestCase):
         self.run_it(self.service(FakeTunnel(ends=False), self.serve_until_stopped))
         self.assertEqual(self.seen["mode"], 0o600)
         held = self.seen["state"]
-        self.assertEqual((held["command"], held["pid"], held["tunnel"], held["record"]), (OWN, os.getpid(), "localhost.run", {"pid": 4, "command": "ssh fake"}))
+        self.assertEqual((held["command"], held["pid"], held["tunnel"], held["record"]), (OWN, os.getpid(), "localhost.run", {"pid": 4, "command": "ssh fake", "local": "http://127.0.0.1:4321"}))
         self.assertTrue(held["url"].startswith("https://abc123def.lhr.life/"))
         self.assertTrue(held["ends"])
 
@@ -385,6 +580,68 @@ class ServiceTest(unittest.TestCase):
         served, announce, graceful = self.served[0]
         self.assertEqual(served.allowed_hosts(), LOOPBACK_PATTERNS + ["abc123def.lhr.life"])
         self.assertEqual((served.port, tunnel.started_on, announce, graceful), (4321, ("127.0.0.1", 4321), False, 5))
+
+    def test_a_kept_path_gives_the_same_connector_url_on_two_runs_and_an_empty_keychain_gets_one_write(self):
+        keychain, urls = FakeKeychain(), []
+        for _ in range(2):
+            service = self.service(FakeTunnel(ends=False), self.serve_until_stopped)
+            service.path_keeper = keychain
+            self.run_it(service)
+            urls.append(self.served[-1][0].connector_url("h"))
+            self.server_stopped.clear()
+        self.assertEqual(urls[0], urls[1])
+        self.assertEqual(keychain.writes, 1)
+
+    def test_a_keychain_that_keeps_nothing_warns_and_serves_a_url_that_works(self):
+        service = self.service(FakeTunnel(ends=False), self.serve_until_stopped)
+        service.path_keeper = FakeKeychain(keeps=False)
+        code, said, _ = self.run_it(service)
+        self.assertEqual(code, 0)
+        self.assertIn("keeps no secret path", said)
+        self.assertTrue(self.served[0][0].path.endswith("/mcp"))
+
+    def test_a_refused_start_makes_no_keychain_call_prints_no_end_line_and_leaves_no_state(self):
+        class Broken(FakeTunnel):
+            def start(self, host, port):
+                raise TunnelError("refused")
+        service = self.service(Broken(), self.serve_until_stopped)
+        service.path_keeper = keychain = FakeKeychain()
+        code, said, _ = self.run_it(service)
+        self.assertEqual((code, keychain.writes), (1, 0))
+        self.assertIn("refused", said)
+        self.assertNotIn("online ended", said)
+        self.assertIsNone(self.state.read())
+
+    def test_a_stop_during_the_start_cleans_up_through_the_handler_and_the_state_is_there_during_it(self):
+        handlers, seen = {}, {}
+
+        class Signals:
+            def signal(self_, number, handler):
+                handlers[number] = handler
+                return signal.SIG_DFL
+
+        class Slow(FakeTunnel):
+            def start(this, host, port):
+                seen["state"] = self.state.read()
+                handlers[signal.SIGTERM](signal.SIGTERM, None)  # a SIGTERM arrives while the tunnel starts
+
+        service = self.service(Slow(), self.serve_until_stopped)
+        service.signals = Signals()
+        code, said, _ = self.run_it(service)
+        self.assertEqual(code, 0)
+        self.assertEqual(service.tunnel.stops, 1)
+        self.assertIsNone(self.state.read())
+        self.assertIn("stopped during the tunnel's start", said)
+        self.assertEqual((seen["state"]["pid"], seen["state"]["tunnel"], seen["state"]["record"]), (os.getpid(), "localhost.run", {"local": "http://127.0.0.1:4321"}))
+        self.assertNotIn("ends", seen["state"])
+
+    def test_a_held_state_with_no_ends_and_a_live_pid_is_refused_as_starting(self):
+        self.state.write({"command": OWN, "pid": 9, "tunnel": "localhost.run", "record": {}})
+        service = self.service(FakeTunnel(), self.serve_until_stopped)
+        service.stopper.runner = runner_of({9: OWN})
+        code, said, _ = self.run_it(service)
+        self.assertEqual(code, 2)
+        self.assertIn("already online (starting)", said)
 
     def test_the_token_is_in_no_output_no_state_and_no_stdout(self):
         service = self.service(FakeTunnel(ends=False), self.serve_until_stopped)

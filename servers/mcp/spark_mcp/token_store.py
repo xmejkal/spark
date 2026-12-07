@@ -9,7 +9,7 @@ import subprocess
 from spark_mcp.authenticator import MIN_TOKEN_LENGTH
 
 ENV_NAME = "SPARK_MCP_TOKEN"
-SERVICE, ACCOUNT = "spark-mcp", "bearer"
+SERVICE, ACCOUNT, PATH_ACCOUNT = "spark-mcp", "bearer", "path"
 TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_-]+")
 
 
@@ -37,23 +37,23 @@ class EnvironmentToken:
 
 
 class KeychainToken:
-    def __init__(self, runner=run_security):
-        self.runner = runner
+    def __init__(self, runner=run_security, account=ACCOUNT):
+        self.runner, self.account = runner, account
 
     def _run(self, command):
         return self.runner(["security", "-i"], command + "\n")
 
     def read(self):
-        code, said = self._run("find-generic-password -s %s -a %s -w" % (SERVICE, ACCOUNT))
+        code, said = self._run("find-generic-password -s %s -a %s -w" % (SERVICE, self.account))
         lines = [line.replace("security> ", "").strip() for line in said.splitlines()]
         found = next((line for line in reversed(lines) if line), "")
         return found if code == 0 and is_token(found) else None
 
     def write(self, token):
-        self._run("add-generic-password -s %s -a %s -w %s -U" % (SERVICE, ACCOUNT, token))
+        self._run("add-generic-password -s %s -a %s -w %s -U" % (SERVICE, self.account, token))
 
     def delete(self):
-        self._run("delete-generic-password -s %s -a %s" % (SERVICE, ACCOUNT))
+        self._run("delete-generic-password -s %s -a %s" % (SERVICE, self.account))
 
 
 class TokenStore:

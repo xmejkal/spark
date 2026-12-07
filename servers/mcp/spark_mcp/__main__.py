@@ -23,9 +23,9 @@ from starlette.routing import Route
 from spark_mcp import calls
 from spark_mcp.authenticator import AuthMiddleware, BearerToken
 from spark_mcp.http_settings import HttpTransportSettings, WebProject
-from spark_mcp.online import TUNNELS, OnlineService, OnlineState, OnlineStopper
-from spark_mcp.token_commands import TokenMaker, ignored_variable_line, start_refusal
-from spark_mcp.token_store import KeychainToken, TokenStore
+from spark_mcp.online import TUNNEL_SETTING, TUNNELS, OnlineService, OnlineState, OnlineStopper, chosen_tunnel
+from spark_mcp.token_commands import TokenMaker, make_path, ignored_variable_line, start_refusal
+from spark_mcp.token_store import PATH_ACCOUNT, KeychainToken, TokenStore
 
 
 #: MCP's code for a resource that is not there (the spec's "resource not found"), not the SDK's 0 for any other error.
@@ -162,16 +162,20 @@ def parser():
     one_job.add_argument("--web", action="store_true", help="serve spark's journey to a browser on 127.0.0.1, for the one project of "
                         "--project: every served tool but deploy, from where the project stands (show-flow) to the board and the firmware check; "
                         "opens http://127.0.0.1:PORT/#TOKEN, with a token made for this start (no Keychain token)")
-    one_job.add_argument("--online", action="store_true", help="start a tunnel to the port (localhost.run, free, a new host on each start) and "
+    one_job.add_argument("--online", action="store_true", help="start the tunnel (--tunnel) to the port and "
                         "serve --http behind it, in one process: needs a token (--make-token), puts the connector URL on the clipboard and in a "
                         "0600 file in the store, and shows it on stderr only in a terminal; stops at the time limit, on Ctrl-C, or with --online-stop")
     one_job.add_argument("--online-stop", action="store_true", help="stop the --online run that is on: its tunnel first, then its local server")
+    one_job.add_argument("--make-path", action="store_true", help="make a new secret path for --online and keep it in the macOS Keychain. "
+                        "Then remove claude.ai's connector and add it again")
     one_job.add_argument("--make-token", action="store_true", help="make a new bearer token, keep it in the macOS Keychain, show it once and "
                         "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the Keychain)")
     one_job.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start, and a running --http server refuses within about 5 seconds")
     built.add_argument("--project", help="with --web: the folder of a built project (it holds requirements.json); the page runs on it alone")
     built.add_argument("--minutes", type=positive_int, help="with --online: how long it stays online (default: 60)")
-    built.add_argument("--tunnel", choices=sorted(TUNNELS), help="with --online: the tunnel's provider (default: localhost.run)")
+    built.add_argument("--tunnel", choices=sorted(TUNNELS), help="with --online: the tunnel (default: the setting SPARK_MCP_TUNNEL, else localhost.run). funnel is Tailscale "
+                       "Funnel, with a fixed host, so a claude.ai connector is added once (needs Tailscale signed in and Funnel on). "
+                       "localhost.run is free with no account, and its host is new on each start")
     built.add_argument("--host", default="127.0.0.1", help="the address to bind (default: 127.0.0.1; only 127.0.0.1, localhost and ::1 are served)")
     built.add_argument("--port", type=int, default=3917, help="the port (default: 3917)")
     built.add_argument("--allow-host", action="append", default=[], dest="allowed_hosts", metavar="HOST",
@@ -186,6 +190,8 @@ def main(argv=None):
     if arguments.make_token or arguments.revoke_token:
         job = TokenMaker(KeychainToken(), os.environ)
         sys.exit(job.make(sys.stderr) if arguments.make_token else job.revoke(sys.stderr))
+    if arguments.make_path:
+        sys.exit(make_path(KeychainToken(account=PATH_ACCOUNT), sys.stderr))
     if arguments.project is not None and not arguments.web:
         parser().error("--project is for --web only")
     if arguments.online_stop:
@@ -212,8 +218,11 @@ def main(argv=None):
         print(ignored_variable_line(os.environ), file=sys.stderr)
     if arguments.online:
         stopper = OnlineStopper(OnlineState())
-        tunnel = TUNNELS[arguments.tunnel or "localhost.run"]()
-        sys.exit(OnlineService(tunnel, tokens, serve_http, OnlineState(), stopper).run(settings, arguments.minutes or 60, sys.stderr))
+        name = chosen_tunnel(arguments.tunnel, os.environ)
+        if name is None:
+            parser().error("%s names no tunnel: use one of %s" % (TUNNEL_SETTING, ", ".join(sorted(TUNNELS))))
+        service = OnlineService(TUNNELS[name](), tokens, serve_http, OnlineState(), stopper, path_keeper=KeychainToken(account=PATH_ACCOUNT))
+        sys.exit(service.run(settings, arguments.minutes or 60, sys.stderr))
     if start_refusal(tokens):
         parser().error(start_refusal(tokens))
     serve_http(settings, tokens.read, arguments.log_level)
