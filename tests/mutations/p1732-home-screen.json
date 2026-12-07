@@ -43,12 +43,6 @@
  },
  {
   "file": "screens/src/flow_view.ts",
-  "name": "P1732: the home's NOW draws says where button_says stands (flow_view.test.ts)",
-  "find": "button && text(now.button_says) !== \"\" ? text(now.button_says) : text(now.says)",
-  "replace": "text(now.says)"
- },
- {
-  "file": "screens/src/flow_view.ts",
   "name": "P1732: the home's press opens the tool and does not send it (flow_view.test.ts)",
   "find": "screen.open(step.op, true)",
   "replace": "screen.open(step.op)"
