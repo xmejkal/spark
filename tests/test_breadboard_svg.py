@@ -777,6 +777,9 @@ def compose(one, other):
     return (a * p + c * q, b * p + d * q, a * r + c * s, b * r + d * s, a * t + c * u + e, b * t + d * u + f)
 
 
+TEXT = "{http://www.w3.org/2000/svg}text"
+
+
 def sheet_texts(root):
     """(text element, the matrix that puts it on the sheet) of every text: its ancestors' transforms and its own."""
     found = []
@@ -878,7 +881,15 @@ class TheLabelsTest(unittest.TestCase):
         turned = 0
         for name, text in self.pictures.items():
             with self.subTest(name):
-                for element, matrix in sheet_texts(ElementTree.fromstring(text)):
+                root = ElementTree.fromstring(text)
+                # P1719: the silkscreen inside a kept picture is the real board's, and a board turned USB-C right reads top to
+                # bottom: it cannot obey the rule, so the picture's own group (a part's child with a scale) is left out
+                inside = {id(one) for group in root.iter("{http://www.w3.org/2000/svg}g") if "class" in group.attrib
+                          and group.get("class") == "part" for child in group
+                          if "scale(" in (child.get("transform") or "") for one in child.iter(TEXT)}
+                for element, matrix in sheet_texts(root):
+                    if id(element) in inside:
+                        continue
                     self.assertIn(turn_of(matrix), (0, 270), element.text)
                     turned += turn_of(matrix) == 270
         self.assertGreaterEqual(turned, 100)
@@ -1055,7 +1066,8 @@ class TheJumperLanesTest(unittest.TestCase):
         # P1237 L3: the tenth golden, button-light with one kept layout edit, has a picture too
         self.assertEqual(sorted(self.pictures), ["breadboard-ok-c6.txt", "breadboard-ok-firebeetle-edit.txt",
                                                  "breadboard-ok-firebeetle.txt", "breadboard-ok-module.txt",
-                                                 "breadboard-ok-rebuild.txt", "breadboard-ok-xiao.txt", "epaper"])
+                                                 "breadboard-ok-rebuild.txt", "breadboard-ok-xiao-library.txt", "breadboard-ok-xiao.txt",
+                                                 "epaper"])
 
     def test_no_two_jumpers_share_a_drawn_line(self):
         for name, text in self.pictures.items():
