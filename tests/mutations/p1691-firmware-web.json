@@ -100,5 +100,23 @@
   "name": "P1691: ImageView keeps the button enabled on write_running (screens/tests/image_view.test.ts, write_running disables the button)",
   "find": "      again.disabled = waiting;",
   "replace": "      again.disabled = false;"
+ },
+ {
+  "file": "screens/src/scenario_view.ts",
+  "name": "P1691 fix: the select forgets the scenario that was sent (screens/tests/scenario_view.test.ts, the select keeps the scenario)",
+  "find": "    if (this.chosen !== null && options.includes(this.chosen)) pick.value = this.chosen;",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/check_view.ts",
+  "name": "P1691 fix: a could-not-run answer draws no block (screens/tests/check_view.test.ts, a could-not-run answer still draws the blocks)",
+  "find": "    if (!busy && answer !== null) { // each block",
+  "replace": "    if (!busy && answer !== null && answer.status !== \"could-not-run\") { // each block"
+ },
+ {
+  "file": "screens/src/envelope.ts",
+  "name": "P1691 fix: a fix that the sentence already ends with is said twice (screens/tests/envelope.test.ts)",
+  "find": "&& !item.sentence.toLowerCase().endsWith(\": \" + item.fix.toLowerCase())",
+  "replace": ""
  }
 ]

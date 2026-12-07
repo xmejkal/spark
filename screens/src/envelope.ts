@@ -26,7 +26,7 @@ export function findingWords(envelope: unknown): string | null {
     if (!Array.isArray(found)) continue;
     for (const item of found) {
       if (isObj(item) && typeof item.sentence === "string") {
-        lines.push(typeof item.fix === "string" ? `${item.sentence}${/[.!?]$/.test(item.sentence) ? "" : "."} ${item.fix.charAt(0).toUpperCase()}${item.fix.slice(1)}` : item.sentence); // two sentences (P1656)
+        lines.push(typeof item.fix === "string" && !item.sentence.toLowerCase().endsWith(": " + item.fix.toLowerCase()) ? `${item.sentence}${/[.!?]$/.test(item.sentence) ? "" : "."} ${item.fix.charAt(0).toUpperCase()}${item.fix.slice(1)}` : item.sentence); // two sentences (P1656)
       }
     }
   }

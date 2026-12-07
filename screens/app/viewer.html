@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qRLfxuMVA+6Kkfgr1grsuKzLnOGjp4uTz3rMdmMGKp8='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yS0y6tvRJLP+VeogmEhR05w7ljBRG1Ju7uGddT84PKk='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -192,6 +192,9 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .check-block ul.chips li { border: 1px solid #C9C5B8; border-radius: 999px; padding: 1px 8px; }
 #journey .check-block ul.failed, #journey .check-block ul.missing { color: #B42318; }
 #journey .check-run, #journey .image-run, #journey .scenario-run { background: #18794E; color: #FFFFFF; }
+#journey .check-cancel, #journey .image-cancel { background: transparent; color: #18794E; border: 1px solid #18794E; }
+#journey .check-block ul.modules { display: block; }
+#journey .check-block ul.modules li { display: block; }
 #journey .check-run:disabled, #journey .image-run:disabled, #journey .scenario-run:disabled { background: #8A8F99; }
 #journey .line-card { position: relative; margin: 10px 0; padding: 10px 14px; border: 1px solid #0F766E; border-radius: 4px; background: #F1F8F6; }
 #journey .line-card::before, #journey .line-card::after { content: ""; position: absolute; width: 8px; height: 8px; border: 2px solid #0F766E; }
@@ -202,7 +205,9 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .image-slot { min-height: 3.2em; margin: 10px 0; padding: 8px 12px; border: 2px solid #18794E; border-radius: 8px; display: flex; align-items: center; }
 #journey .image-slot.before { border: 2px dashed #8A8F99; background: transparent; }
 #journey .image-bar { display: flex; height: 12px; margin: 6px 0; border-radius: 3px; overflow: hidden; background: #E4E1D8; }
-#journey .image-bar .block { background: #0F766E; border-right: 1px solid #FFFFFF; min-width: 2px; }
+#journey .image-bar .block { background: #0F766E; border-right: 1px solid #FFFFFF; min-width: 6px; }
+#journey .image-bar .block.micropython { background: #8A8F99; }
+#journey .image-slot.before .image-empty { color: #3D434D; }
 #journey .yes-fills { list-style: none; padding: 0; margin: 4px 0; font: 12px ui-monospace, monospace; }
 /* The requirements page (P1690): the preview's rows. A picture's slot keeps its size, so nothing jumps when it fills. */
 #journey .requirements-preview { margin: 10px 0; }
@@ -213,7 +218,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 </style>
 </head>
 <body>
-<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}" data-needs-in-shelf="On your shelf" data-needs-in-project="In this project" data-needs-in-library="In the library" data-needs-held-by="Held by {x}" data-needs-free="{free} of {owned} free" data-needs-picked-for="Picked for {x}" data-needs-aside="Aside" data-needs-pick-this="Pick this" data-needs-keep="Keep this pick" data-needs-not-now="Not now" data-needs-no-candidates="Nothing the store knows fits this need." data-needs-now="Now" data-needs-busy="Loading the candidates and the cost line…" data-needs-no-picture="No picture for this part yet." data-needs-after="After" data-needs-used-in="Used in {x}" data-needs-unsafe="Not drawn: the picture holds something spark does not draw." data-requirements-board="Board" data-requirements-parts="Parts" data-requirements-unserved="Not on the board" data-requirements-shelved="Put on the shelf" data-requirements-unplaced="Reserved, not placed" data-requirements-written="Kept in requirements.json." data-requirements-keep="Keep requirements.json" data-requirements-build="Build the board" data-build-run="Build the board" data-build-working="Building… {seconds} s" data-build-stopped="The server stopped while it built. Start spark again, then open show-flow to see where the project stands." data-build-waiting="Another build is running. Wait for it to end." data-build-again="Build again" data-build-board="The board" data-yes-fills="Also touches" data-check-run="Check the firmware" data-check-again="Check again" data-check-waiting="Another run is writing. Wait for it to end." data-check-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-check-imports="Imports" data-check-tests="Own tests" data-check-pin-map="Pin map" data-check-imports-count="{imported} of {total} imported" data-check-tests-count="{passed} of {total} passed" data-check-used="{used} used" data-check-state-none-recorded="This project has no tests of its own." data-check-state-not-checked="Not checked" data-check-written="The check's record is kept in the project." data-scenario-run="Check for free" data-scenario-choose="Scenario" data-scenario-none="none" data-scenario-none-found="This project has no scenario yet. Ask Claude to write one." data-scenario-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-image-run="Make the image" data-image-again="Make it again" data-image-waiting="Another run is writing. Wait for it to end." data-image-stopped="The server stopped while it made the image. Start spark again, then open show-flow to see where the project stands." data-image-micropython="MicroPython at" data-image-filesystem="Files at"></section>
+<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}" data-needs-in-shelf="On your shelf" data-needs-in-project="In this project" data-needs-in-library="In the library" data-needs-held-by="Held by {x}" data-needs-free="{free} of {owned} free" data-needs-picked-for="Picked for {x}" data-needs-aside="Aside" data-needs-pick-this="Pick this" data-needs-keep="Keep this pick" data-needs-not-now="Not now" data-needs-no-candidates="Nothing the store knows fits this need." data-needs-now="Now" data-needs-busy="Loading the candidates and the cost line…" data-needs-no-picture="No picture for this part yet." data-needs-after="After" data-needs-used-in="Used in {x}" data-needs-unsafe="Not drawn: the picture holds something spark does not draw." data-requirements-board="Board" data-requirements-parts="Parts" data-requirements-unserved="Not on the board" data-requirements-shelved="Put on the shelf" data-requirements-unplaced="Reserved, not placed" data-requirements-written="Kept in requirements.json." data-requirements-keep="Keep requirements.json" data-requirements-build="Build the board" data-build-run="Build the board" data-build-working="Building… {seconds} s" data-build-stopped="The server stopped while it built. Start spark again, then open show-flow to see where the project stands." data-build-waiting="Another build is running. Wait for it to end." data-build-again="Build again" data-build-board="The board" data-yes-fills="Also touches" data-check-run="Check the firmware" data-check-again="Check again" data-check-waiting="Another run is writing. Wait for it to end." data-check-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-check-imports="Imports" data-check-tests="Own tests" data-check-pin-map="Pin map" data-check-imports-count="{imported} of {total} imported" data-check-tests-count="{passed} of {total} passed" data-check-used="{used} used" data-check-state-none-recorded="This project has no tests of its own." data-check-state-not-checked="Not checked" data-check-written="The check's record is kept in the project." data-scenario-run="Dry run, for free" data-scenario-choose="Scenario" data-scenario-no-value="none" data-scenario-yes="yes" data-scenario-no="no" data-scenario-row-scenario="Scenario" data-scenario-row-ran="Wokwi run made" data-scenario-row-log="Run log" data-scenario-row-wokwi-minutes="Wokwi minutes used" data-scenario-none-found="This project has no scenario yet. Ask Claude to write one." data-scenario-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-image-run="Make the image" data-image-again="Make it again" data-image-waiting="Another run is writing. Wait for it to end." data-image-stopped="The server stopped while it made the image. Start spark again, then open show-flow to see where the project stands." data-image-micropython="MicroPython" data-image-micropython-at="bytes {from} to {to}" data-image-filesystem="Your files" data-image-filesystem-at="start at byte {at}" data-image-empty="Before: no image yet." data-yes-fill-files="Files read from" data-yes-fill-output="Image written to"></section>
 <header id="top">
   <div id="heading">
     <h1 id="title" hidden></h1>
@@ -392,7 +397,7 @@ function findingWords(envelope) {
       continue;
     for (const item of found) {
       if (isObj2(item) && typeof item.sentence === "string") {
-        lines.push(typeof item.fix === "string" ? `${item.sentence}${/[.!?]$/.test(item.sentence) ? "" : "."} ${item.fix.charAt(0).toUpperCase()}${item.fix.slice(1)}` : item.sentence);
+        lines.push(typeof item.fix === "string" && !item.sentence.toLowerCase().endsWith(": " + item.fix.toLowerCase()) ? `${item.sentence}${/[.!?]$/.test(item.sentence) ? "" : "."} ${item.fix.charAt(0).toUpperCase()}${item.fix.slice(1)}` : item.sentence);
       }
     }
   }
@@ -3260,7 +3265,8 @@ function fillsList(doc, words, card) {
   for (const fill of card.fills) {
     const row = doc.createElement("li");
     row.dataset.fill = fill.dest;
-    row.textContent = fill.path;
+    const label = words["yesFill" + fill.dest.charAt(0).toUpperCase() + fill.dest.slice(1)];
+    row.textContent = label ? label + ": " + fill.path : fill.path;
     list.append(row);
   }
   return list;
@@ -3714,7 +3720,7 @@ class CheckView {
     const words = root.dataset;
     const el = elFor(doc);
     const { busy, back, answer, refusal, code } = this.held.shown(state, words, "checkStopped", true);
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "ran" : state.outcome }, screen, tools);
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
     const blocks = el("div", undefined, "check-blocks");
     blocks.tabIndex = -1;
     const statuses = objOf(answer, "statuses");
@@ -3732,46 +3738,51 @@ class CheckView {
         ul.append(el("li", item));
       return ul;
     };
-    if (!busy && answer !== null && answer.status !== "could-not-run") {
+    if (!busy && answer !== null) {
       const imports = objOf(answer, "imports");
       const modules = rowsOf(answer, "modules");
       const own = objOf(answer, "tests");
       const pins = objOf(answer, "pin_map");
       const count = (template, values) => Object.entries(values).reduce((line, [k, v]) => line.replace("{" + k + "}", String(v)), template ?? "");
-      block("checkImports", "imports", [
-        typeof imports.imported === "number" ? count(words.checkImportsCount, imports) : wordOf(words, "checkState", text(imports.state)) ?? text(imports.state),
-        list(modules.map((m) => [text(m.module), text(m.status), text(m.detail)].filter(Boolean).join(" ")), "modules")
-      ]);
-      block("checkTests", "tests", [
-        own.state === "recorded" ? count(words.checkTestsCount, own) : wordOf(words, "checkState", text(own.state)) ?? text(own.state),
-        ...Array.isArray(own.failed) && own.failed.length > 0 ? [list(own.failed.map(String), "failed")] : []
-      ]);
-      block("checkPinMap", "pin_map", [
-        pins.state === "recorded" ? count(words.checkUsed, pins) : wordOf(words, "checkState", text(pins.state)) ?? text(pins.state),
-        list(Array.isArray(pins.names) ? pins.names.map(String) : [], "chips"),
-        ...Array.isArray(pins.missing) && pins.missing.length > 0 ? [list(pins.missing.map((m) => text(m.name)), "missing")] : [],
-        ...Array.isArray(pins.not_compared) && pins.not_compared.length > 0 ? [list(pins.not_compared.map((m) => text(m.file) + ":" + String(m.line)), "not-compared")] : []
-      ]);
+      const has = (value) => Object.keys(value).length > 0;
+      if (has(imports))
+        block("checkImports", "imports", [
+          typeof imports.imported === "number" ? count(words.checkImportsCount, imports) : wordOf(words, "checkState", text(imports.state)) ?? text(imports.state),
+          list(modules.map((m) => [text(m.module), text(m.status), text(m.detail)].filter(Boolean).join(": ")), "modules")
+        ]);
+      if (has(own))
+        block("checkTests", "tests", [
+          own.state === "recorded" ? count(words.checkTestsCount, own) : wordOf(words, "checkState", text(own.state)) ?? text(own.state),
+          ...Array.isArray(own.failed) && own.failed.length > 0 ? [list(own.failed.map(String), "failed")] : []
+        ]);
+      if (has(pins))
+        block("checkPinMap", "pin_map", [
+          pins.state === "recorded" ? count(words.checkUsed, pins) : wordOf(words, "checkState", text(pins.state)) ?? text(pins.state),
+          list(Array.isArray(pins.names) ? pins.names.map(String) : [], "chips"),
+          ...Array.isArray(pins.missing) && pins.missing.length > 0 ? [list(pins.missing.map((m) => text(m.name)), "missing")] : [],
+          ...Array.isArray(pins.not_compared) && pins.not_compared.length > 0 ? [list(pins.not_compared.map((m) => text(m.file) + ":" + String(m.line)), "not-compared")] : []
+        ]);
     }
     if (busy)
       blocks.dataset.checkWorking = "";
-    root.append(blocks);
+    if (busy || blocks.children.length > 0)
+      root.append(blocks);
     if (!busy && valueOf(answer, "written") === true)
       root.append(el("p", words.checkWritten ?? "", "written"));
-    const button = (content, name, onClick) => {
-      const made = el("button", content, "check-run");
+    const button = (content, name, onClick, cls = "check-run") => {
+      const made = el("button", content, cls);
       made.type = "button";
       made.dataset[name] = "";
       made.addEventListener("click", onClick);
       return made;
     };
     const done = state.stage === "answer" || back;
-    if (state.stage === "yes" && state.card !== null) {
+    if (state.stage === "yes" && !back && state.card !== null) {
       root.append(el("p", yesWords(words, state.card), "yes-says"));
       const fills = fillsList(doc, words, state.card);
       if (fills !== null)
         root.append(fills);
-      root.append(button(words.checkRun ?? "Check", "checkRun", () => void screen.yes()), button(words.cancel ?? "Cancel", "checkCancel", () => screen.cancel()));
+      root.append(button(words.checkRun ?? "Check", "checkRun", () => void screen.yes()), button(words.cancel ?? "Cancel", "checkCancel", () => screen.cancel(), "check-cancel"));
     } else if (busy) {
       const wait = button(words.checkRun ?? "Check", "checkWorking", () => {});
       wait.disabled = true;
@@ -3809,21 +3820,28 @@ class ImageView {
     const slot = el("div", undefined, "image-slot " + (made ? "after" : "before"));
     if (made)
       slot.append(el("span", text(valueOf(answer, "image")).split("/").pop() ?? "", "image-name"));
-    else
-      slot.dataset.imageNone = "";
+    else {
+      slot.dataset.imageEmpty = "";
+      slot.append(el("span", words.imageEmpty ?? "", "image-empty"));
+    }
     slot.tabIndex = -1;
     root.append(slot);
     if (made) {
       const at = valueOf(answer, "micropython_at");
       const rows = el("dl", undefined, "image-rows");
-      const micropython = el("dd", Array.isArray(at) ? at.map(String).join(" - ") : "");
+      const micropython = el("dd", Array.isArray(at) ? (words.imageMicropythonAt ?? "{from} - {to}").replace("{from}", String(at[0])).replace("{to}", String(at[1])) : "");
       micropython.dataset.imageMicropython = "";
-      const files = el("dd", String(valueOf(answer, "filesystem_at") ?? ""));
+      const files = el("dd", (words.imageFilesystemAt ?? "{at}").replace("{at}", String(valueOf(answer, "filesystem_at") ?? "")));
       files.dataset.imageFiles = "";
       rows.append(el("dt", words.imageMicropython ?? "MicroPython"), micropython, el("dt", words.imageFilesystem ?? "Files"), files);
       root.append(rows);
       const chips = el("ul", undefined, "chips");
       const bar = el("div", undefined, "image-bar");
+      if (Array.isArray(at)) {
+        const interpreter = el("span", undefined, "block micropython");
+        interpreter.style.flexGrow = String(at[1]);
+        bar.append(interpreter);
+      }
       for (const file of rowsOf(answer, "files")) {
         const chip = el("li", undefined, "chip");
         chip.append(el("span", text(file.path), "name"), el("span", String(file.bytes), "detail"));
@@ -3834,24 +3852,24 @@ class ImageView {
       }
       root.append(chips, bar);
     }
-    const button = (content, name, onClick) => {
-      const one = el("button", content, "image-run");
+    const button = (content, name, onClick, cls = "image-run") => {
+      const one = el("button", content, cls);
       one.type = "button";
       one.dataset[name] = "";
       one.addEventListener("click", onClick);
       return one;
     };
-    if (state.stage === "yes" && state.card !== null) {
+    if (state.stage === "yes" && !back && state.card !== null) {
       root.append(el("p", yesWords(words, state.card), "yes-says"));
       const fills = fillsList(doc, words, state.card);
       if (fills !== null)
         root.append(fills);
-      root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.yes()), button(words.cancel ?? "Cancel", "imageCancel", () => screen.cancel()));
+      root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.yes()), button(words.cancel ?? "Cancel", "imageCancel", () => screen.cancel(), "image-cancel"));
     } else if (busy) {
       const wait = button(words.imageRun ?? "Make the image", "imageWorking", () => {});
       wait.disabled = true;
       root.append(wait);
-    } else if (state.stage === "form")
+    } else if (state.stage === "form" && !back)
       root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.submit({})));
     else {
       const waiting = refusal !== null && code === "write_running";
@@ -3867,10 +3885,11 @@ class ImageView {
 }
 
 // src/scenario_view.ts
-var ROWS = ["scenario", "ran", "log", "wokwi_minutes"];
+var ROWS = [["scenario", "scenarioRowScenario"], ["ran", "scenarioRowRan"], ["log", "scenarioRowLog"], ["wokwi_minutes", "scenarioRowWokwiMinutes"]];
 
 class ScenarioView {
   held = new HeldCall;
+  chosen = null;
   began() {
     this.held.began();
   }
@@ -3896,7 +3915,12 @@ class ScenarioView {
     run.type = "button";
     run.dataset.scenarioRun = "";
     run.disabled = options.length === 0 || busy;
-    run.addEventListener("click", () => void screen.submit({ scenario: pick.value }));
+    if (this.chosen !== null && options.includes(this.chosen))
+      pick.value = this.chosen;
+    run.addEventListener("click", () => {
+      this.chosen = pick.value;
+      screen.submit({ scenario: pick.value });
+    });
     if (options.length === 0) {
       const none = el("p", words.scenarioNoneFound ?? "", "none-found");
       none.dataset.scenarioNoneFound = "";
@@ -3907,9 +3931,11 @@ class ScenarioView {
     if (busy || answer === null)
       return;
     const rows = el("dl", undefined, "scenario-rows");
-    for (const key of ROWS) {
+    rows.tabIndex = -1;
+    for (const [key, label] of ROWS) {
       const value = valueOf(answer, key);
-      rows.append(el("dt", key), el("dd", value === null || value === undefined ? words.scenarioNone ?? "" : String(value)));
+      const shown = value === null || value === undefined ? words.scenarioNoValue : typeof value === "boolean" ? words[value ? "scenarioYes" : "scenarioNo"] : String(value);
+      rows.append(el("dt", words[label] ?? key), el("dd", shown ?? ""));
     }
     root.append(rows);
     for (const step of answer.steps.filter((one) => !one.button)) {

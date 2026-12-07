@@ -21,7 +21,7 @@ export class CheckView implements ToolView {
     const words = root.dataset;
     const el = elFor(doc);
     const { busy, back, answer, refusal, code } = this.held.shown(state, words, "checkStopped", true);
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "ran" : state.outcome }, screen, tools);
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
 
     const blocks = el("div", undefined, "check-blocks"); // one reserved row in the working and the answer states
     blocks.tabIndex = -1;
@@ -38,22 +38,23 @@ export class CheckView implements ToolView {
       for (const item of items) ul.append(el("li", item));
       return ul;
     };
-    if (!busy && answer !== null && answer.status !== "could-not-run") {
+    if (!busy && answer !== null) { // each block whenever its own data has a value, also when the whole answer is could-not-run
       const imports = objOf(answer, "imports");
       const modules = rowsOf(answer, "modules");
       const own = objOf(answer, "tests");
       const pins = objOf(answer, "pin_map");
       const count = (template: string | undefined, values: Record<string, unknown>): string =>
         Object.entries(values).reduce((line, [k, v]) => line.replace("{" + k + "}", String(v)), template ?? "");
-      block("checkImports", "imports", [
+      const has = (value: object): boolean => Object.keys(value).length > 0;
+      if (has(imports)) block("checkImports", "imports", [
         typeof imports.imported === "number" ? count(words.checkImportsCount, imports) : wordOf(words, "checkState", text(imports.state)) ?? text(imports.state),
-        list(modules.map((m) => [text(m.module), text(m.status), text(m.detail)].filter(Boolean).join(" ")), "modules"),
+        list(modules.map((m) => [text(m.module), text(m.status), text(m.detail)].filter(Boolean).join(": ")), "modules"), // one line for each module
       ]);
-      block("checkTests", "tests", [
+      if (has(own)) block("checkTests", "tests", [
         own.state === "recorded" ? count(words.checkTestsCount, own) : wordOf(words, "checkState", text(own.state)) ?? text(own.state),
         ...(Array.isArray(own.failed) && own.failed.length > 0 ? [list(own.failed.map(String), "failed")] : []),
       ]);
-      block("checkPinMap", "pin_map", [
+      if (has(pins)) block("checkPinMap", "pin_map", [
         pins.state === "recorded" ? count(words.checkUsed, pins) : wordOf(words, "checkState", text(pins.state)) ?? text(pins.state),
         list(Array.isArray(pins.names) ? pins.names.map(String) : [], "chips"),
         ...(Array.isArray(pins.missing) && pins.missing.length > 0 ? [list(pins.missing.map((m) => text((m as Record<string, unknown>).name)), "missing")] : []),
@@ -61,22 +62,22 @@ export class CheckView implements ToolView {
       ]);
     }
     if (busy) blocks.dataset.checkWorking = "";
-    root.append(blocks);
+    if (busy || blocks.children.length > 0) root.append(blocks); // no reserved gap above a yes card or a form
     if (!busy && valueOf(answer, "written") === true) root.append(el("p", words.checkWritten ?? "", "written"));
 
-    const button = (content: string, name: string, onClick: () => void): HTMLButtonElement => {
-      const made = el("button", content, "check-run");
+    const button = (content: string, name: string, onClick: () => void, cls = "check-run"): HTMLButtonElement => {
+      const made = el("button", content, cls);
       made.type = "button";
       made.dataset[name] = "";
       made.addEventListener("click", onClick);
       return made;
     };
     const done = state.stage === "answer" || back;
-    if (state.stage === "yes" && state.card !== null) {
+    if (state.stage === "yes" && !back && state.card !== null) {
       root.append(el("p", yesWords(words, state.card), "yes-says"));
       const fills = fillsList(doc, words, state.card);
       if (fills !== null) root.append(fills);
-      root.append(button(words.checkRun ?? "Check", "checkRun", () => void screen.yes()), button(words.cancel ?? "Cancel", "checkCancel", () => screen.cancel()));
+      root.append(button(words.checkRun ?? "Check", "checkRun", () => void screen.yes()), button(words.cancel ?? "Cancel", "checkCancel", () => screen.cancel(), "check-cancel"));
     } else if (busy) {
       const wait = button(words.checkRun ?? "Check", "checkWorking", () => {});
       wait.disabled = true;

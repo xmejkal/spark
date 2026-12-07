@@ -184,6 +184,9 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .check-block ul.chips li { border: 1px solid #C9C5B8; border-radius: 999px; padding: 1px 8px; }
 #journey .check-block ul.failed, #journey .check-block ul.missing { color: #B42318; }
 #journey .check-run, #journey .image-run, #journey .scenario-run { background: #18794E; color: #FFFFFF; }
+#journey .check-cancel, #journey .image-cancel { background: transparent; color: #18794E; border: 1px solid #18794E; }
+#journey .check-block ul.modules { display: block; }
+#journey .check-block ul.modules li { display: block; }
 #journey .check-run:disabled, #journey .image-run:disabled, #journey .scenario-run:disabled { background: #8A8F99; }
 #journey .line-card { position: relative; margin: 10px 0; padding: 10px 14px; border: 1px solid #0F766E; border-radius: 4px; background: #F1F8F6; }
 #journey .line-card::before, #journey .line-card::after { content: ""; position: absolute; width: 8px; height: 8px; border: 2px solid #0F766E; }
@@ -194,7 +197,9 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .image-slot { min-height: 3.2em; margin: 10px 0; padding: 8px 12px; border: 2px solid #18794E; border-radius: 8px; display: flex; align-items: center; }
 #journey .image-slot.before { border: 2px dashed #8A8F99; background: transparent; }
 #journey .image-bar { display: flex; height: 12px; margin: 6px 0; border-radius: 3px; overflow: hidden; background: #E4E1D8; }
-#journey .image-bar .block { background: #0F766E; border-right: 1px solid #FFFFFF; min-width: 2px; }
+#journey .image-bar .block { background: #0F766E; border-right: 1px solid #FFFFFF; min-width: 6px; }
+#journey .image-bar .block.micropython { background: #8A8F99; }
+#journey .image-slot.before .image-empty { color: #3D434D; }
 #journey .yes-fills { list-style: none; padding: 0; margin: 4px 0; font: 12px ui-monospace, monospace; }
 /* The requirements page (P1690): the preview's rows. A picture's slot keeps its size, so nothing jumps when it fills. */
 #journey .requirements-preview { margin: 10px 0; }

@@ -27,20 +27,28 @@ export class ImageView implements ToolView {
     const made = !busy && answer !== null && answer.status === "ok" && typeof valueOf(answer, "image") === "string";
     const slot = el("div", undefined, "image-slot " + (made ? "after" : "before")); // one box in both states, so nothing jumps
     if (made) slot.append(el("span", text(valueOf(answer, "image")).split("/").pop() ?? "", "image-name"));
-    else slot.dataset.imageNone = "";
+    else {
+      slot.dataset.imageEmpty = "";
+      slot.append(el("span", words.imageEmpty ?? "", "image-empty"));
+    }
     slot.tabIndex = -1;
     root.append(slot);
     if (made) {
       const at = valueOf(answer, "micropython_at");
       const rows = el("dl", undefined, "image-rows");
-      const micropython = el("dd", Array.isArray(at) ? at.map(String).join(" - ") : "");
+      const micropython = el("dd", Array.isArray(at) ? (words.imageMicropythonAt ?? "{from} - {to}").replace("{from}", String(at[0])).replace("{to}", String(at[1])) : "");
       micropython.dataset.imageMicropython = "";
-      const files = el("dd", String(valueOf(answer, "filesystem_at") ?? ""));
+      const files = el("dd", (words.imageFilesystemAt ?? "{at}").replace("{at}", String(valueOf(answer, "filesystem_at") ?? "")));
       files.dataset.imageFiles = "";
       rows.append(el("dt", words.imageMicropython ?? "MicroPython"), micropython, el("dt", words.imageFilesystem ?? "Files"), files);
       root.append(rows);
       const chips = el("ul", undefined, "chips");
       const bar = el("div", undefined, "image-bar");
+      if (Array.isArray(at)) {
+        const interpreter = el("span", undefined, "block micropython"); // the interpreter's end, as Python gives it: the one block that is not a file
+        interpreter.style.flexGrow = String(at[1]);
+        bar.append(interpreter);
+      }
       for (const file of rowsOf(answer, "files")) {
         const chip = el("li", undefined, "chip");
         chip.append(el("span", text(file.path), "name"), el("span", String(file.bytes), "detail"));
@@ -52,23 +60,23 @@ export class ImageView implements ToolView {
       root.append(chips, bar);
     }
 
-    const button = (content: string, name: string, onClick: () => void): HTMLButtonElement => {
-      const one = el("button", content, "image-run");
+    const button = (content: string, name: string, onClick: () => void, cls = "image-run"): HTMLButtonElement => {
+      const one = el("button", content, cls);
       one.type = "button";
       one.dataset[name] = "";
       one.addEventListener("click", onClick);
       return one;
     };
-    if (state.stage === "yes" && state.card !== null) {
+    if (state.stage === "yes" && !back && state.card !== null) {
       root.append(el("p", yesWords(words, state.card), "yes-says"));
       const fills = fillsList(doc, words, state.card);
       if (fills !== null) root.append(fills);
-      root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.yes()), button(words.cancel ?? "Cancel", "imageCancel", () => screen.cancel()));
+      root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.yes()), button(words.cancel ?? "Cancel", "imageCancel", () => screen.cancel(), "image-cancel"));
     } else if (busy) {
       const wait = button(words.imageRun ?? "Make the image", "imageWorking", () => {});
       wait.disabled = true;
       root.append(wait);
-    } else if (state.stage === "form") root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.submit({})));
+    } else if (state.stage === "form" && !back) root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.submit({})));
     else {
       const waiting = refusal !== null && code === "write_running";
       const again = button(waiting ? words.imageWaiting ?? "Wait" : words.imageAgain ?? "Make it again", waiting ? "imageWaiting" : "imageAgain", () => {

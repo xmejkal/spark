@@ -34,7 +34,8 @@ export function fillsList(doc: Document, words: Record<string, string | undefine
   for (const fill of card.fills) {
     const row = doc.createElement("li");
     row.dataset.fill = fill.dest;
-    row.textContent = fill.path;
+    const label = words["yesFill" + fill.dest.charAt(0).toUpperCase() + fill.dest.slice(1)]; // `data-yes-fill-files`: what the path is, in the shell's words
+    row.textContent = label ? label + ": " + fill.path : fill.path;
     list.append(row);
   }
   return list;

@@ -8,7 +8,7 @@ import { doc, El } from "./fake_dom";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 const fixture = () => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1691", "flash-image.reaction-game.json"), "utf8"));
-const WORDS = { refused: "Not passed on.", imageStopped: "Stopped.", imageRun: "Make the image", imageAgain: "Again", imageWaiting: "Waiting", cancel: "Cancel", yesSays: "{effects}: {project}", yesFills: "Touches" };
+const WORDS = { refused: "Not passed on.", imageStopped: "Stopped.", imageRun: "Make the image", imageAgain: "Again", imageWaiting: "Waiting", cancel: "Cancel", yesSays: "{effects}: {project}", yesFills: "Touches", outcomeWritten: "Done. {status}", imageEmpty: "Before: no image yet.", imageMicropythonAt: "bytes {from} to {to}", imageFilesystemAt: "start at byte {at}", yesFillFiles: "Files read from", yesFillOutput: "Image written to" };
 
 class Gate implements OperationRunner {
   constructor(private answer: () => RunResult) {}
@@ -32,16 +32,16 @@ test("the real answer draws four chips, the slot's name, Python's numbers and on
   await make(p);
   expect(p.root.find("chip").map((c) => c.children[0].textContent)).toEqual(["/effects.py", "/game.py", "/main.py", "/pins.py"]);
   expect(p.root.find("image-name")[0].textContent).toBe("flash-with-firmware.bin");
-  expect(p.root.withData("imageMicropython")[0].textContent).toBe("0 - 1964944");
-  expect(p.root.withData("imageFiles")[0].textContent).toBe("2097152");
-  expect(p.root.find("block").map((b) => b.style.flexGrow)).toEqual(["3071", "2575", "29", "454"]);
+  expect(p.root.withData("imageMicropython")[0].textContent).toBe("bytes 0 to 1964944");
+  expect(p.root.withData("imageFiles")[0].textContent).toBe("start at byte 2097152");
+  expect(p.root.find("block").map((b) => b.style.flexGrow)).toEqual(["1964944", "3071", "2575", "29", "454"]); // the interpreter's end first, then each file by its bytes;
 });
 
 test("the before slot exists before the press and keeps the same box after it", async () => {
   const p = page(ok);
   p.screen.open("flash-image");
   expect(p.root.find("image-slot")[0].has("before")).toBe(true);
-  expect(p.root.find("image-slot")[0].dataset.imageNone).toBe("");
+  expect(p.root.find("image-slot")[0].dataset.imageEmpty).toBe("");
   await p.screen.submit({});
   await p.screen.yes();
   expect(p.root.find("image-slot").length).toBe(1);
@@ -52,11 +52,11 @@ test("the yes card shows firmware and sim/flash-with-firmware.bin", async () => 
   const p = page(ok);
   p.screen.open("flash-image");
   await p.screen.submit({});
-  expect(p.root.find("yes-fills")[0].children.map((c) => c.textContent)).toEqual(["firmware", "sim/flash-with-firmware.bin"]);
+  expect(p.root.find("yes-fills")[0].children.map((c) => c.textContent)).toEqual(["Files read from: firmware", "Image written to: sim/flash-with-firmware.bin"]);
 });
 
 test("a refusal shows its findings first, keeps the slot dashed and draws no bar", async () => {
-  const refused = { ...fixture(), status: "could-not-run", data: null, unchecked: [{ code: "no_image", sentence: "no firmware", fix: "write main.py" }] };
+  const refused = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1691", "flash-image.no-firmware.json"), "utf8")); // a real run on a project with no firmware/
   const p = page(() => ({ ok: true, structured: refused, text: "" }));
   await make(p);
   const order = p.root.all();
@@ -70,4 +70,24 @@ test("write_running disables the button", async () => {
   await make(p);
   const waiting = p.root.withData("imageWaiting").filter((e) => e !== p.root);
   expect([waiting.length, waiting[0].disabled]).toEqual([1, true]);
+});
+
+test("a call that lands on another tool comes back as the answer state with its done word and Make it again", async () => {
+  const p = page(ok);
+  p.screen.open("flash-image");
+  await p.screen.submit({});
+  const done = p.screen.yes();
+  p.screen.open("show-flow");
+  await done;
+  p.screen.open("flash-image");
+  expect(p.root.find("outcome")[0].textContent).toContain("Done");
+  expect(p.root.withData("imageAgain").filter((e) => e !== p.root).length).toBe(1);
+  expect(p.root.find("yes-says").length).toBe(0);
+  expect(p.root.find("image-slot")[0].focused).toBe(1);
+});
+
+test("the bar's first block is the interpreter's end and the files are blocks of their own", async () => {
+  const p = page(ok);
+  await make(p);
+  expect(p.root.find("block").map((b) => b.has("micropython"))).toEqual([true, false, false, false, false]);
 });

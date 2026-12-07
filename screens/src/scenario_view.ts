@@ -6,10 +6,12 @@ import { HeldCall } from "./held_call";
 import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 import { elFor, valueOf } from "./view_parts";
 
-const ROWS = ["scenario", "ran", "log", "wokwi_minutes"];
+// The answer's rows, each with the shell's word for its label (`data-scenario-row-ran`); a boolean is the shell's yes or no, a null the shell's no-value word.
+const ROWS: Array<[string, string]> = [["scenario", "scenarioRowScenario"], ["ran", "scenarioRowRan"], ["log", "scenarioRowLog"], ["wokwi_minutes", "scenarioRowWokwiMinutes"]];
 
 export class ScenarioView implements ToolView {
   private held = new HeldCall();
+  private chosen: string | null = null; // the scenario last sent, kept over a repaint so the select still shows it
 
   began(): void {
     this.held.began();
@@ -39,7 +41,11 @@ export class ScenarioView implements ToolView {
     run.type = "button";
     run.dataset.scenarioRun = "";
     run.disabled = options.length === 0 || busy; // no scenario: nothing to check (E2)
-    run.addEventListener("click", () => void screen.submit({ scenario: pick.value }));
+    if (this.chosen !== null && options.includes(this.chosen)) pick.value = this.chosen;
+    run.addEventListener("click", () => {
+      this.chosen = pick.value;
+      void screen.submit({ scenario: pick.value });
+    });
     if (options.length === 0) {
       const none = el("p", words.scenarioNoneFound ?? "", "none-found");
       none.dataset.scenarioNoneFound = "";
@@ -48,9 +54,11 @@ export class ScenarioView implements ToolView {
     root.append(run);
     if (busy || answer === null) return;
     const rows = el("dl", undefined, "scenario-rows");
-    for (const key of ROWS) {
+    rows.tabIndex = -1; // a focus target, once for each answer
+    for (const [key, label] of ROWS) {
       const value = valueOf(answer, key);
-      rows.append(el("dt", key), el("dd", value === null || value === undefined ? words.scenarioNone ?? "" : String(value)));
+      const shown = value === null || value === undefined ? words.scenarioNoValue : typeof value === "boolean" ? words[value ? "scenarioYes" : "scenarioNo"] : String(value);
+      rows.append(el("dt", words[label] ?? key), el("dd", shown ?? ""));
     }
     root.append(rows);
     for (const step of answer.steps.filter((one) => !one.button)) {

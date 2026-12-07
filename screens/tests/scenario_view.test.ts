@@ -9,10 +9,10 @@ import { doc, El } from "./fake_dom";
 const base: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 const fixture = () => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1691", "run-scenario.reaction-game.dry-run.json"), "utf8"));
 const SCENARIO = "sim/scenarios/five-rounds.scenario.yaml";
-// The server lists the project's scenarios as an enum (the real list has none for button-light, which has no scenario).
+// The server lists the project's scenarios as an enum (the golden project of web-tools.json has no sim/scenarios, so its list has none).
 const withScenarios = (names: string[]): ListedTool[] => base.map((tool) => tool.name !== "run-scenario" ? tool
   : { ...tool, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema!.properties, scenario: { ...(tool.inputSchema!.properties as Record<string, object>).scenario, ...(names.length ? { enum: names } : {}) } } } } as ListedTool);
-const WORDS = { refused: "Not passed on.", scenarioRun: "Check for free", scenarioNone: "none", scenarioNoneFound: "No scenario yet", noLine: "No line", copy: "Copy" };
+const WORDS = { refused: "Not passed on.", scenarioRun: "Check for free", scenarioNoValue: "none", scenarioNo: "no", scenarioYes: "yes", scenarioRowScenario: "Scenario", scenarioRowRan: "Wokwi run made", scenarioRowLog: "Run log", scenarioRowWokwiMinutes: "Wokwi minutes used", scenarioNoneFound: "No scenario yet", noLine: "No line", copy: "Copy" };
 
 class Recorder implements OperationRunner {
   calls: Array<{ op: string; values: Record<string, unknown> }> = [];
@@ -39,7 +39,7 @@ const press = async (p: ReturnType<typeof page>) => { p.screen.open("run-scenari
 test("the reaction-game answer draws the four rows and one line card", async () => {
   const p = page([SCENARIO]);
   await press(p);
-  expect(p.root.find("scenario-rows")[0].children.map((c) => c.textContent)).toEqual(["scenario", SCENARIO, "ran", "false", "log", "none", "wokwi_minutes", "none"]);
+  expect(p.root.find("scenario-rows")[0].children.map((c) => c.textContent)).toEqual(["Scenario", SCENARIO, "Wokwi run made", "no", "Run log", "none", "Wokwi minutes used", "none"]);
   expect(p.root.find("line-card").length).toBe(1);
 });
 
@@ -78,4 +78,19 @@ test("with no scenarios the shell's word shows and the button is disabled", () =
   p.screen.open("run-scenario");
   expect(p.root.withData("scenarioNoneFound").filter((e) => e !== p.root).length).toBe(1);
   expect(p.root.find("scenario-run")[0].disabled).toBe(true);
+});
+
+test("the select keeps the scenario that was sent, and a repaint of the answer keeps focus at one", async () => {
+  const second = "sim/scenarios/second.scenario.yaml";
+  const p = page([SCENARIO, second]);
+  p.screen.open("run-scenario");
+  const pick = () => p.root.all().find((e) => e.name === "select" && (e as any).id === "scenario") as any;
+  pick().value = second;
+  p.root.find("scenario-run")[0].click();
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  expect(pick().value).toBe(second); // the select is rebuilt by the repaint and still shows the second
+  expect(p.root.find("scenario-rows")[0].focused).toBe(1);
+  const view = p.screen.viewFor("run-scenario");
+  view.paint(doc, p.root as unknown as HTMLElement, p.screen.state!, p.screen, withScenarios([SCENARIO, second]));
+  expect(p.root.find("scenario-rows")[0].focused).toBe(0);
 });
