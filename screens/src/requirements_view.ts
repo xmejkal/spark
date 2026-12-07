@@ -43,6 +43,8 @@ export class RequirementsView implements ToolView {
   private loads = 0; // the number of the latest load
   loading = false; // that latest load is still out
   private focused: EnvelopeView | null = null; // the answer whose preview took the focus
+  private keptFocused: EnvelopeView | null = null; // the answer whose kept line took the focus
+  private keptEl: HTMLElement | null = null;
   private region: HTMLElement | null = null; // the preview's box on the last paint: a redraw makes a new one, which keeps the focus the old one had
 
   // The pictures of the board and each part, after an ok answer. A late answer of an older screen writes nothing (`isCurrent`).
@@ -94,8 +96,19 @@ export class RequirementsView implements ToolView {
     list(label("requirementsUnserved"), shown.unserved.map((item) => { const li = el("li", undefined, "unserved"); li.append(el("span", item.need, "id"), el("span", item.why, "why")); return li; }), "unserved-rows");
     list(label("requirementsShelved"), shown.shelved.map((id) => el("li", id, "shelved")), "shelved-rows");
     list(label("requirementsUnplaced"), shown.unplaced.map((id) => el("li", id, "unplaced")), "unplaced-rows");
-    if (shown.written) section.append(el("p", label("requirementsWritten"), "written"));
+    const hadKept = this.keptEl !== null && doc.activeElement === this.keptEl;
+    const written = shown.written ? el("p", label("requirementsWritten"), "written") : null;
+    if (written !== null) {
+      written.setAttribute("tabindex", "-1");
+      section.append(written);
+    }
     root.append(section);
+    this.keptEl = written;
+    if (written !== null && state.outcome === "written" && (this.keptFocused !== state.answer || hadKept)) { // after Keep: the kept line is read and in view
+      if (this.keptFocused !== state.answer) written.scrollIntoView?.({ block: "nearest" });
+      this.keptFocused = state.answer;
+      written.focus({ preventScroll: true }); // a redraw (a picture arriving) gives the focus on to the new line
+    }
     const had = this.region !== null && doc.activeElement === this.region;
     this.region = section;
     if (keeping && (this.focused !== state.answer || had)) { // a new preview takes the focus; a redraw gives it on only from the box that had it
@@ -104,7 +117,7 @@ export class RequirementsView implements ToolView {
       section.focus({ preventScroll: true });
     }
     if (keeping) {
-      const keep = el("button", label("keep") || "Keep", "keep");
+      const keep = el("button", label("requirementsKeep"), "keep");
       keep.type = "button";
       keep.disabled = this.loading;
       keep.addEventListener("click", () => void screen.keep());

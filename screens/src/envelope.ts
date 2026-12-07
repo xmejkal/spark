@@ -8,6 +8,16 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const FINDING_KEYS = ["problems", "unchecked"];
 
+// The `code` of the first finding that has one (a refusal's own word, `write_running`), or null.
+export function findingCode(envelope: unknown): string | null {
+  if (!isObj(envelope)) return null;
+  for (const key of FINDING_KEYS) {
+    const found = envelope[key];
+    for (const item of Array.isArray(found) ? found : []) if (isObj(item) && typeof item.code === "string") return item.code;
+  }
+  return null;
+}
+
 export function findingWords(envelope: unknown): string | null {
   if (!isObj(envelope)) return null;
   const lines: string[] = [];

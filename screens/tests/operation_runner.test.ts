@@ -91,3 +91,9 @@ test("the Fake records its calls, answers from its table, says what it is told a
   fake.fire();
   expect(told).toBe(1);
 });
+
+test("a refusal's own code comes with its finding (P1690: write_running)", async () => {
+  const envelope = { status: "could-not-run", unchecked: [{ sentence: "another run is running", code: "write_running" }] };
+  const runner = runnerOf(bridgeOf(true, async () => ({ answered: true, result: { isError: true, structuredContent: envelope } })));
+  expect(await runner.run("edit-layout-preview", {})).toEqual({ ok: false, refused: false, finding: "another run is running", code: "write_running" });
+});

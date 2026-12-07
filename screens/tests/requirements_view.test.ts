@@ -51,7 +51,7 @@ class Script implements OperationRunner {
   of = (op: string) => this.calls.filter((c) => c.op === op);
 }
 const preview = (more: Record<string, unknown> = {}): RunResult => ({ ok: true, structured: real, text: "", ...more });
-const WORDS = { refused: "Not passed on.", keep: "Keep", requirementsBoard: "Board", requirementsParts: "Parts", requirementsUnserved: "Not on the board", requirementsBuild: "Build the board", needsNoPicture: "No picture", needsUnsafe: "Not drawn" };
+const WORDS = { refused: "Not passed on.", keep: "Keep", requirementsBoard: "Board", requirementsParts: "Parts", requirementsUnserved: "Not on the board", requirementsBuild: "Build the board", requirementsKeep: "Keep requirements.json", requirementsWritten: "Kept.", needsNoPicture: "No picture", needsUnsafe: "Not drawn" };
 
 function page(answer: ConstructorParameters<typeof Script>[0] = (op, v) => (op === "make-picture" ? picture(String(v.part_id)) : preview())) {
   const runner = new Script(answer);
@@ -77,6 +77,7 @@ test("the rows come from the preview's data, in its words", async () => {
 test("Keep shows only on an ok preview, and runs the write with the preview's values", async () => {
   const p = await shown();
   expect(p.root.find("keep").length).toBe(1);
+  expect(p.root.find("keep")[0].textContent).toBe("Keep requirements.json");
   p.root.find("keep")[0].click();
   await settle();
   expect(p.runner.of("requirements").length).toBe(1);
@@ -126,17 +127,23 @@ test("focus lands on the preview and stays through the redraws, and a redraw doe
   expect(active.now).toBe(keep);
 });
 
+const keptAnswer = (): RunResult => ({ ok: true, structured: { ...real, data: { ...real.data, written: true } }, text: "" });
+
 test("Build the board shows only after an ok written Keep, and it ends on build-board's yes stage", async () => {
-  const p = await shown();
+  const p = await shown(page((op, v) => (op === "make-picture" ? picture(String(v.part_id)) : op === "requirements" ? keptAnswer() : preview())));
   expect(p.root.find("requirements-build").length).toBe(0); // before the Keep
   p.root.find("keep")[0].click();
   await settle();
   expect(p.screen.state?.outcome).toBe("written");
+  expect(p.root.find("written")[0].attrs.get("tabindex")).toBe("-1"); // the kept line takes the focus, once
+  expect(active.now).toBe(p.root.find("written")[0]);
   const [build] = p.root.find("requirements-build");
   expect(build.textContent).toBe("Build the board");
   build.click();
   await settle();
   expect([p.screen.state?.tool.name, p.screen.state?.stage]).toEqual(["build-board", "yes"]);
+  expect(p.screen.state?.card?.values).toBe(""); // `{}` was submitted: no value in the card
+  expect(p.runner.of("build-board").length).toBe(0); // and nothing ran before the yes
 });
 
 test("no Build the board for a server that does not list build-board", async () => {

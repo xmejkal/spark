@@ -186,7 +186,7 @@ test("each kept entry is a row by its did and its file name, a not-written one i
   await p.screen.yes();
   const rows = p.root.find("kept-row");
   expect(rows.map((r) => r.children.map((c) => c.textContent))).toEqual([["wrote", "board.json", "the board"], ["not written", "breadboard.svg", "no drawing"], ["changed", "sheet.md", "R1 moved"]]);
-  expect([rows[1].has("did-not-written"), rows[1].has("code-not_drawn_yet"), rows[2].has("code-part_moved")]).toEqual([true, true, true]);
+  expect([rows[1].has("not-written"), rows[1].has("code-not_drawn_yet"), rows[2].has("code-part_moved")]).toEqual([true, true, true]);
 });
 
 test("the Build button is ready on the form and the yes stage, disabled when busy, and Build again after an answer", async () => {
@@ -229,6 +229,67 @@ test("The board shows only on an ok answer with show-layout listed, and it opens
   await settle();
   expect(good.screen.state?.tool.name).toBe("show-layout");
   expect(good.runner.calls).toEqual(["build-board", "show-layout"]);
+});
+
+test("away and back mid-build: the working chip and its seconds are there, and the answer lands in the view", async () => {
+  const p = page((op) => (op === "build-board" ? "wait" : ok({})));
+  await ready(p);
+  void p.screen.yes();
+  await settle();
+  p.timers.at = 5000;
+  p.screen.open("show-flow");
+  await settle();
+  p.screen.open("build-board"); // a fresh screen, the build still out
+  await settle();
+  expect(p.root.find("working").length).toBe(1);
+  p.timers.at = 9000;
+  p.timers.tick();
+  expect(p.root.find("working")[0].children[0].textContent).toBe("9");
+  expect(p.root.find("build-run")[0].disabled).toBe(true);
+  p.runner.waiting[0](answer()); // the answer lands for the screen that has moved on: the view still gets it
+  await settle();
+  expect(p.root.find("chip").map((c) => c.children[0].textContent)).toEqual(["requirements", "simulation", "build"]);
+  expect(p.root.find("kept-row").length).toBe(3);
+  expect(p.timers.fn).toBeNull();
+});
+
+test("away and back after the build: the stages and the kept rows are drawn again, with Build again", async () => {
+  const p = page((op) => (op === "build-board" ? answer() : ok({})));
+  await ready(p);
+  await p.screen.yes();
+  p.screen.open("show-flow");
+  await settle();
+  p.screen.open("build-board");
+  await settle();
+  expect(p.root.find("chip").length).toBe(3);
+  expect(p.root.find("kept-row").length).toBe(3);
+  expect(p.root.find("build-again").length).toBe(1);
+  p.root.find("build-again")[0].click(); // and a second build starts from the yes card, not from the old answer
+  await settle();
+  expect([p.screen.state?.stage, p.root.find("yes-says").length, p.root.find("chip").length]).toEqual(["yes", 1, 0]);
+});
+
+test("after a write_running refusal Build again is disabled and says it waits", async () => {
+  const p = page(() => ({ ok: false, refused: false, finding: "build-board: another run is still running", code: "write_running" }));
+  p.root.dataset.buildWaiting = "Wait for the other build.";
+  await ready(p);
+  await p.screen.yes();
+  const [again] = p.root.find("build-again");
+  expect([again.disabled, again.textContent]).toEqual([true, "Wait for the other build."]);
+  expect(p.root.find("refusal")[0].textContent).toBe("build-board: another run is still running");
+});
+
+test("the stage strip comes before the data rows, which hold neither stages nor kept; and no gap above a yes card", async () => {
+  const p = page(() => ok({ check: "spine", stages: STAGES, kept: KEPT }, { status: "ok" }));
+  p.screen.open("build-board");
+  await p.screen.submit({});
+  expect(p.root.find("build-strip").length).toBe(0); // the yes card has no reserved strip above it
+  await p.screen.yes();
+  const names = p.root.children.map((c) => c.className);
+  expect(names.indexOf("build-strip")).toBeGreaterThan(-1);
+  expect(names.indexOf("build-strip")).toBeLessThan(names.indexOf("data"));
+  expect(p.root.find("data")[0].children.map((c) => c.textContent)).toEqual(["check", "spine"]);
+  expect(names.indexOf("build-board")).toBeLessThan(names.indexOf("build-again")); // the board leads
 });
 
 test("nothing is set by innerHTML", () => {

@@ -161,8 +161,9 @@ test("app.html holds every data-build label that BuildView.paint reads", () => {
   const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
   const source = readFileSync(join(import.meta.dir, "..", "src", "build_view.ts"), "utf8");
   const read = new Set([...source.matchAll(/words\.(build[A-Za-z]+)/g)].map((m) => m[1]));
-  expect([...read].sort()).toEqual(["buildAgain", "buildBoard", "buildRun", "buildStopped", "buildWorking"]);
+  expect([...read].sort()).toEqual(["buildAgain", "buildBoard", "buildRun", "buildStopped", "buildWaiting", "buildWorking"]);
   for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
+  expect(html).toMatch(/data-build-stopped="[^"]*Start spark again/);
 });
 
 // P1690: each label the requirements page reads is on the journey's root in app.html.
@@ -170,6 +171,6 @@ test("app.html holds every data-requirements label that RequirementsView.paint r
   const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
   const source = readFileSync(join(import.meta.dir, "..", "src", "requirements_view.ts"), "utf8");
   const read = new Set([...source.matchAll(/label\("(requirements[A-Za-z]+)"\)/g)].map((m) => m[1]));
-  expect([...read].sort()).toEqual(["requirementsBoard", "requirementsBuild", "requirementsParts", "requirementsShelved", "requirementsUnplaced", "requirementsUnserved", "requirementsWritten"]);
+  expect([...read].sort()).toEqual(["requirementsBoard", "requirementsBuild", "requirementsKeep", "requirementsParts", "requirementsShelved", "requirementsUnplaced", "requirementsUnserved", "requirementsWritten"]);
   for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
 });
