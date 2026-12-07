@@ -27,6 +27,14 @@ const pin = (part: string, name: string) => mover.all().find((g) => g.kind === "
 const end = (hole: string) => mover.all().find((g) => g.kind === "end" && g.hole === hole)!;
 
 describe("HoleSnap on a breadboard", () => {
+  test("P1708: a mover built before the holes arrive has no grab, and every grab once the snap knows the holes", () => {
+    const late = new HoleSnap([]);
+    const waiting = new BreadboardMover(scene, late);
+    expect(waiting.all()).toEqual([]);
+    late.set(every);
+    expect(waiting.all()).toEqual(mover.all());
+    expect(waiting.all().length).toBeGreaterThan(0);
+  });
   test("the pitch is 9.6 once every hole is known, and the taken holes alone give the same", () => {
     expect(snap.pitch).toBeCloseTo(9.6, 1);
     expect(every.length).toBeGreaterThan(scene.holes!.length);

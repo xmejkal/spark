@@ -9,7 +9,7 @@ export type Grab =
   | { kind: "end"; step: number; ends: string[]; hole: string; other: string; words: string };
 
 export class BreadboardMover implements Mover<Grab> {
-  private grabs: Grab[];
+  private every: Grab[];
 
   constructor(scene: Scene, private snap: HoleSnap) {
     const pins: Grab[] = (scene.parts ?? []).filter((p) => p.moves_with === undefined).flatMap((p) => // a part that only moves with another has no grab (P1646)
@@ -20,7 +20,12 @@ export class BreadboardMover implements Mover<Grab> {
         ? j.holes.map((hole, i): Grab => ({ kind: "end", step: j.step, ends: j.ends, hole, other: j.holes[1 - i], words: j.ends.join(" to ") }))
         : [],
     );
-    this.grabs = [...pins, ...ends].filter((g) => snap.get(g.hole) !== null);
+    this.every = [...pins, ...ends];
+  }
+
+  // The grabs whose hole the snap knows, read each time: a breadboard's holes can arrive after the picture (P1708).
+  private get grabs(): Grab[] {
+    return this.every.filter((g) => this.snap.get(g.hole) !== null);
   }
 
   all(): Grab[] {

@@ -1,0 +1,8 @@
+[
+ {
+  "file": "screens/src/breadboard_mover.ts",
+  "name": "P1708: the grabs are filtered once, before the holes arrive (breadboard_drag.test, the late holes test)",
+  "find": "    this.every = [...pins, ...ends];\n",
+  "replace": "    this.every = [...pins, ...ends].filter((g) => snap.get(g.hole) !== null);\n"
+ }
+]

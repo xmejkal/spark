@@ -166,7 +166,7 @@ export function oldPlace(el: Element): Element | null {
 function breadboardKit(w: DragWire): Kit<Grab> | null {
   const pad = (h: Hole): Pad => ({ name: h.name, at: h.at, group: h.group });
   const snap = new HoleSnap((w.scene.holes ?? []).map(pad));
-  if (snap.pads.length === 0) return null;
+  if (snap.pads.length === 0 && !w.host.holes) return null; // P1708: a scene with no holes drags once the host's every hole arrives
   void w.host.holes?.(w.scene).then((all) => snap.set(all.map(pad)), () => {});
   const mover = new BreadboardMover(w.scene, snap);
   const lifted = new Map<Element, string | null>();
