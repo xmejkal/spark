@@ -92,7 +92,7 @@
  {
   "file": "screens/src/revalidator.ts",
   "name": "P1621: the re-check asks with every argument of the opening call (revalidator.test.ts)",
-  "find": ".filter(([key]) => ASKED.includes(key))",
+  "find": ".filter(([key, value]) => ASKED.includes(key) && (key !== \"holes\" || typeof value === \"string\"))",
   "replace": ""
  },
  {
@@ -118,5 +118,17 @@
   "name": "P1646: a hover on R1's pin dot shows no words (picker.test.ts)",
   "find": "return part !== undefined && movesWith.has(part) && radios.has(part) ? part : null;",
   "replace": "return null;"
+ },
+ {
+  "file": "screens/src/revalidator.ts",
+  "name": "P1761: a join's list of holes is not asked again (revalidator.test.ts)",
+  "find": "(key !== \"holes\" || typeof value === \"string\")",
+  "replace": "true"
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1761: the every-hole view tracks no write (app_draw.test.ts)",
+  "find": " && this.args.holes !== \"all\") this.d.revalidator.track(fingerprintOf(envelope));",
+  "replace": ") this.d.revalidator.track(fingerprintOf(envelope));"
  }
 ]
