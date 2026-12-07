@@ -27,6 +27,21 @@ DEPLOY_STAGES = (
     DeployStage(DeployPhase.FLASH, "the erase and the write replace what the board runs, and esptool then restarts the chip with its watchdog where it has one, because a plain reset can leave an ESP32-S3 in download mode"),
     DeployStage(DeployPhase.VERIFY, "a written image is not yet a running one, so spark checks its files on the board and waits for ready"),
 )
+
+def stage_rows(reached, status):
+    """The rows of `data.stages` (P1692), in the shape of build's stages: `{name, status, detail}` and `code` when the
+    stage that stopped has one. Each stage up to the one the run reached is `ok`, the reached one has the run's `status`,
+    and a stage the run did not reach is left out. The code is the run's `reason`, or its first finding's."""
+    last = [stage.name for stage in DEPLOY_STAGES].index(reached["stage"])
+    findings = reached.get("findings")
+    code = reached.get("reason") or (findings[0].code if findings else None)
+    rows = [{"name": stage.name, "status": "ok", "detail": stage.summary} for stage in DEPLOY_STAGES[:last + 1]]
+    rows[-1]["status"] = status
+    if code and status != "ok":
+        rows[-1]["code"] = code
+    return rows
+
+
 #: The sentence a person reads when a stage starts: why spark does it (P476), made from the rows.
 PHASE_WHY = {stage.name: "why: " + stage.summary for stage in DEPLOY_STAGES}
 #: The lines of deploy's silent waits (P478 slice 2), each an Event of kind WAIT: the look's read and the verify stage's

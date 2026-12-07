@@ -540,7 +540,7 @@ class DeployImage(Operation):
             flow.say_not_finished(crashed)
         reached, name = flow.reached(), type(crashed).__name__
         state = CRASH_STATES[reached["stage"]]
-        data = dict(board_envelope.deploy_data(reached), board_state=state.board_state)
+        data = dict(board_envelope.deploy_data(reached, outcomes.COULD_NOT_RUN), board_state=state.board_state)
         finding = Finding(outcomes.COULD_NOT_RUN, reached["stage"], codes.CRASH, "%s; the board %s" % (CRASH_MESSAGE % name, state.words), state.fix)
         look = NextStep(**board_envelope.look_step(reached["project"], reached.get("port"), reached["evidence"], CRASH_WHY_LOOK % state.words))
         return OperationResult(data, [finding], [look], diagnostics=[CRASHED_MESSAGE % (self.name, name), state.fix] + traceback_lines(crashed),

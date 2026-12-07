@@ -14,7 +14,7 @@ from spark.bench import board_doctor
 from spark.bench import board_look
 from spark.bench import download_mode
 from spark.records import board_records
-from spark.bench.deploy_stages import DeployPhase
+from spark.bench.deploy_stages import DeployPhase, stage_rows
 from spark.core import codes, outcomes
 from spark.core.follow_up import step_line
 from spark.core.result import Finding, Headline, NextStep, OperationResult
@@ -338,13 +338,14 @@ PASTED_KEYS = ("run_in_terminal", "board_log", "commands", "repl_command")
 
 
 # --- Later, not MVP: a typed record of the run; `reached` is the dict the old main filled, kept so the goldens stay byte-equal ---
-def deploy_data(reached):
-    """The `data` of a deploy run, keys in the order the goldens hold: what the run reached, the look, the yes, the board
+def deploy_data(reached, status):
+    """The `data` of a deploy run, keys in the order the goldens hold: what the run reached, the stages run (`status` is the
+    run's, P1692), the look, the yes, the board
     after the flash, the records, and the board's state after a flash that failed."""
     report, result, plan, consent = reached.get("report"), reached.get("result"), reached.get("plan"), reached.get("consent")
     ready, stage = result.ready if result else None, reached["stage"]
     data = {
-        "stage": stage, "simulation": report.simulation if report else None, "dry_run": bool(reached.get("dry_run")), "token": reached.get("token"),
+        "stage": stage, "stages": stage_rows(reached, status), "simulation": report.simulation if report else None, "dry_run": bool(reached.get("dry_run")), "token": reached.get("token"),
         "commands": [list(command) for command in plan.commands] if plan else None,
         "look": report.to_dict() if report else None,
         "yes": {"kind": reached["yes_kind"], "who": reached["who"]} if consent else None,
@@ -399,6 +400,6 @@ def deploy_result(reached, code):
     """
     plan = reached.get("plan")
     found = [] if code == outcomes.EXIT_OK else reached.get("findings") or [_finding(reached, code)]  # P892: a stop at the board gives its own
-    return OperationResult(deploy_data(reached), found, _steps(reached),
+    return OperationResult(deploy_data(reached, outcomes.STATUS_FOR[code]), found, _steps(reached),
                            notes=((list(plan.notes) if plan else []) + reached.get("notes", [])) or None,
                            headline=deploy_headline(reached, code, found))
