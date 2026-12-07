@@ -104,6 +104,10 @@ for (const name of ["app.html", "page.html"]) {
   test(`${name}: the picture sits in the canvas's box`, () => {
     expect(html).toMatch(/#sheet \{[^}]*background: #ECEAE4;[^}]*padding: 8px;[^}]*border-radius: 12px/);
   });
+  // P1768: the plain show-layout opens on the finished board; this button, hidden at step 1, walks it from the first.
+  test(`${name}: a "Wire it step by step" button follows Back and Next, a real button, hidden until screen.ts shows it`, () => {
+    expect(html).toMatch(/<button id="next" type="button">Next<\/button>\s*<button id="steps" type="button" hidden>Wire it step by step<\/button>\s*<\/nav>/);
+  });
   // P1483: the pick's words that the shell holds, and the order a Tab walks.
   test(`${name}: the picture names its radiogroup, and a polite readout with its label follows it, before Back and Next`, () => {
     expect(html).toMatch(/<div id="sheet" data-pick-label="Pick a part"[^>]*>/);

@@ -214,6 +214,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     words.textContent = wordsAt(scene, n);
     (byId(doc, "back") as HTMLButtonElement).disabled = n === first;
     (byId(doc, "next") as HTMLButtonElement).disabled = n === last;
+    byId(doc, "steps").hidden = n === first; // P1768: the walk from step 1, offered wherever the person is past it
     doc.body.dataset.step = String(n);
   }
   const go = (d: number): void => {
@@ -222,6 +223,11 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   };
   byId(doc, "back").onclick = () => go(-1);
   byId(doc, "next").onclick = () => go(1);
+  byId(doc, "steps").onclick = () => {
+    n = first;
+    render();
+    byId(doc, "next").focus?.(); // the button hides itself at step 1
+  };
   doc.onkeydown = (e) => {
     if (e.defaultPrevented || inRadiogroup(e.target)) return; // a held or picked trail takes the arrows (P1636); the arrows inside the radiogroup move the pick, not the step
     if (escapeLooks(e)) looking?.clear(); // P1705: back to all the changes
@@ -249,7 +255,7 @@ export function refuse(doc: Document, text: string): void {
   byId(doc, "faces").hidden = true; // the old picture, if any, has no control over it
   // P1621: the old walk stops, so Back, Next and the arrows draw no step's words over the refusal; a new answer's open() wires them again.
   // The pick and the keyboard drag stay (drag_view.ts, picker.ts own their keys). The focus leaves a Next that is disabled for the words.
-  for (const id of ["back", "next"]) {
+  for (const id of ["back", "next", "steps"]) {
     const button = doc.getElementById(id) as HTMLButtonElement | null;
     if (button) button.disabled = true;
     if (button && doc.activeElement === button) {

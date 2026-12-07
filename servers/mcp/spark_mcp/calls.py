@@ -61,7 +61,7 @@ APP_WHERE = "Where the host shows MCP Apps, the spark viewer draws "
 #: How each ends: Claude cannot see whether the host drew it (claude.ai did not, P1757), so no sentence says the person sees it.
 APP_UNSEEN = " Claude cannot tell whether it did."
 APP_SAYS = {
-    "show-layout": APP_WHERE + "this layout for the person, from the surface's own picture, and plays its steps." + APP_UNSEEN,
+    "show-layout": APP_WHERE + "this layout for the person, from the surface's own picture, opened on the finished board; a button walks its steps from the first." + APP_UNSEEN,
     "edit-layout-preview": APP_WHERE + "this move for the person, from the plan's own picture as it would stand." + APP_UNSEEN,
     "edit-layout": APP_WHERE + "this move for the person on the finished board, from the plan's own picture, with what moved marked." + APP_UNSEEN,
     "undo-layout-edit": APP_WHERE + "the layout after the undo for the person, with what moved marked." + APP_UNSEEN,
