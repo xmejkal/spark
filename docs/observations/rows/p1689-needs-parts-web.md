@@ -37,3 +37,5 @@ Card: [P1689 #2411](https://github.com/xmejkal/spark/issues/2411). This file hol
 | 31 | "Keep this pick" should be "Keep" | review | rejected | the canvas names it "Keep this pick" |
 | 32 | the order of cards inside a need is loose | review | rejected | it is Python's (match's); a note goes to card P1710 #2440 |
 | 33 | the keyboard order puts cards after the rows | review | rejected | fine for now |
+| 34 | the second Chrome look: the 34 px jump at the end of load, "no picture" only on the chosen card, "free" not set apart and two meanings of the dark pill, the long pick label, the rows' lost separators, the bare empty and broken answers | Chrome look 2 | raised | Destination: card P1713 #2444 |
+| 35 | the second Chrome look: the yes card has no Python sentence or picks before and after; the cards have no heading naming their need and match is loose | Chrome look 2 | raised | Destination: card P1710 #2440 (items 1 and its comment on match) |
