@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cQenDIq045NeWKB7fkuNkPOLUU2pnLPaWTDZ22Zim6k='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qRLfxuMVA+6Kkfgr1grsuKzLnOGjp4uTz3rMdmMGKp8='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -183,6 +183,27 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .kept-row { display: grid; grid-template-columns: 8em 14em 1fr; gap: 8px; padding: 3px 0; font-size: 13px; }
 #journey .kept-row.not-written { color: #B42318; }
 #journey .kept-row.changed { color: #7C4A03; }
+/* The firmware pages (P1691): the check's blocks keep one row in the working and the answer states; a flagged block has a red border. The image's slot keeps its size before and after. */
+#journey .check-blocks { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; min-height: 7em; }
+#journey .check-block { flex: 1 1 14em; border: 1px solid #C9C5B8; border-radius: 8px; padding: 8px 12px; }
+#journey .check-block.flagged { border: 2px solid #B42318; }
+#journey .check-block h3 { margin: 0 0 4px; font: 600 13px system-ui, sans-serif; }
+#journey .check-block ul { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
+#journey .check-block ul.chips li { border: 1px solid #C9C5B8; border-radius: 999px; padding: 1px 8px; }
+#journey .check-block ul.failed, #journey .check-block ul.missing { color: #B42318; }
+#journey .check-run, #journey .image-run, #journey .scenario-run { background: #18794E; color: #FFFFFF; }
+#journey .check-run:disabled, #journey .image-run:disabled, #journey .scenario-run:disabled { background: #8A8F99; }
+#journey .line-card { position: relative; margin: 10px 0; padding: 10px 14px; border: 1px solid #0F766E; border-radius: 4px; background: #F1F8F6; }
+#journey .line-card::before, #journey .line-card::after { content: ""; position: absolute; width: 8px; height: 8px; border: 2px solid #0F766E; }
+#journey .line-card::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+#journey .line-card::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+@media (prefers-reduced-motion: no-preference) { #journey .line-card::before, #journey .line-card::after { animation: tick-pulse 2s ease-in-out infinite alternate; } }
+@keyframes tick-pulse { from { opacity: 0.4; } to { opacity: 1; } }
+#journey .image-slot { min-height: 3.2em; margin: 10px 0; padding: 8px 12px; border: 2px solid #18794E; border-radius: 8px; display: flex; align-items: center; }
+#journey .image-slot.before { border: 2px dashed #8A8F99; background: transparent; }
+#journey .image-bar { display: flex; height: 12px; margin: 6px 0; border-radius: 3px; overflow: hidden; background: #E4E1D8; }
+#journey .image-bar .block { background: #0F766E; border-right: 1px solid #FFFFFF; min-width: 2px; }
+#journey .yes-fills { list-style: none; padding: 0; margin: 4px 0; font: 12px ui-monospace, monospace; }
 /* The requirements page (P1690): the preview's rows. A picture's slot keeps its size, so nothing jumps when it fills. */
 #journey .requirements-preview { margin: 10px 0; }
 #journey .requirements-preview:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
@@ -192,7 +213,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 </style>
 </head>
 <body>
-<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}" data-needs-in-shelf="On your shelf" data-needs-in-project="In this project" data-needs-in-library="In the library" data-needs-held-by="Held by {x}" data-needs-free="{free} of {owned} free" data-needs-picked-for="Picked for {x}" data-needs-aside="Aside" data-needs-pick-this="Pick this" data-needs-keep="Keep this pick" data-needs-not-now="Not now" data-needs-no-candidates="Nothing the store knows fits this need." data-needs-now="Now" data-needs-busy="Loading the candidates and the cost line…" data-needs-no-picture="No picture for this part yet." data-needs-after="After" data-needs-used-in="Used in {x}" data-needs-unsafe="Not drawn: the picture holds something spark does not draw." data-requirements-board="Board" data-requirements-parts="Parts" data-requirements-unserved="Not on the board" data-requirements-shelved="Put on the shelf" data-requirements-unplaced="Reserved, not placed" data-requirements-written="Kept in requirements.json." data-requirements-keep="Keep requirements.json" data-requirements-build="Build the board" data-build-run="Build the board" data-build-working="Building… {seconds} s" data-build-stopped="The server stopped while it built. Start spark again, then open show-flow to see where the project stands." data-build-waiting="Another build is running. Wait for it to end." data-build-again="Build again" data-build-board="The board"></section>
+<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}" data-needs-in-shelf="On your shelf" data-needs-in-project="In this project" data-needs-in-library="In the library" data-needs-held-by="Held by {x}" data-needs-free="{free} of {owned} free" data-needs-picked-for="Picked for {x}" data-needs-aside="Aside" data-needs-pick-this="Pick this" data-needs-keep="Keep this pick" data-needs-not-now="Not now" data-needs-no-candidates="Nothing the store knows fits this need." data-needs-now="Now" data-needs-busy="Loading the candidates and the cost line…" data-needs-no-picture="No picture for this part yet." data-needs-after="After" data-needs-used-in="Used in {x}" data-needs-unsafe="Not drawn: the picture holds something spark does not draw." data-requirements-board="Board" data-requirements-parts="Parts" data-requirements-unserved="Not on the board" data-requirements-shelved="Put on the shelf" data-requirements-unplaced="Reserved, not placed" data-requirements-written="Kept in requirements.json." data-requirements-keep="Keep requirements.json" data-requirements-build="Build the board" data-build-run="Build the board" data-build-working="Building… {seconds} s" data-build-stopped="The server stopped while it built. Start spark again, then open show-flow to see where the project stands." data-build-waiting="Another build is running. Wait for it to end." data-build-again="Build again" data-build-board="The board" data-yes-fills="Also touches" data-check-run="Check the firmware" data-check-again="Check again" data-check-waiting="Another run is writing. Wait for it to end." data-check-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-check-imports="Imports" data-check-tests="Own tests" data-check-pin-map="Pin map" data-check-imports-count="{imported} of {total} imported" data-check-tests-count="{passed} of {total} passed" data-check-used="{used} used" data-check-state-none-recorded="This project has no tests of its own." data-check-state-not-checked="Not checked" data-check-written="The check's record is kept in the project." data-scenario-run="Check for free" data-scenario-choose="Scenario" data-scenario-none="none" data-scenario-none-found="This project has no scenario yet. Ask Claude to write one." data-scenario-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-image-run="Make the image" data-image-again="Make it again" data-image-waiting="Another run is writing. Wait for it to end." data-image-stopped="The server stopped while it made the image. Start spark again, then open show-flow to see where the project stands." data-image-micropython="MicroPython at" data-image-filesystem="Files at"></section>
 <header id="top">
   <div id="heading">
     <h1 id="title" hidden></h1>
@@ -3100,6 +3121,39 @@ function refuse(doc, text) {
     readout.textContent = "";
 }
 
+// src/held_call.ts
+class HeldCall {
+  running = false;
+  landed = null;
+  wasBusy = false;
+  focused = null;
+  began() {
+    this.running = true;
+    this.landed = null;
+  }
+  ended(answer, refusal, code) {
+    this.running = false;
+    this.landed = { answer, refusal, code };
+  }
+  shown(state, words, stopped, yesToo = false) {
+    const busy = state.stage === "busy" || this.running;
+    const back = !busy && state.answer === null && state.refusal === null && (state.stage === "form" || yesToo && state.stage === "yes") && this.landed !== null;
+    const answer = back ? this.landed.answer : state.answer;
+    const refusal = back ? this.landed.refusal : state.refusal;
+    const code = back || state.refusal !== null ? this.landed?.code ?? null : null;
+    const wasStopped = (this.wasBusy || back) && refusal !== null && refusal === words.refused && words[stopped] !== undefined;
+    this.wasBusy = busy;
+    return { busy, back, answer, refusal: wasStopped ? words[stopped] : refusal, code };
+  }
+  focusOnce(target, answer) {
+    if (answer === null || answer === this.focused)
+      return;
+    this.focused = answer;
+    target.focus?.({ preventScroll: true });
+    target.scrollIntoView?.({ block: "nearest" });
+  }
+}
+
 // src/envelope_view.ts
 var PROJECT_PLACEHOLDER = "<project>";
 var isObj6 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -3188,11 +3242,28 @@ function valuesOf(schema, raw) {
 // src/yes_card.ts
 var EFFECTS_META = "spark/effects";
 var PROJECT_META = "spark/project";
+var FILLS_META = "spark/fills";
 function yesCardOf(tool, values) {
   const meta = tool._meta ?? {};
   const effects = Array.isArray(meta[EFFECTS_META]) ? meta[EFFECTS_META].map(String) : [];
   const project = typeof meta[PROJECT_META] === "string" ? meta[PROJECT_META] : "";
-  return { tool: tool.name, effects, project, values: Object.keys(values).length === 0 ? "" : JSON.stringify(values, null, 2) };
+  const given = meta[FILLS_META];
+  const fills = typeof given === "object" && given !== null && !Array.isArray(given) ? Object.entries(given).map(([dest, path]) => ({ dest, path: String(path) })) : [];
+  return { tool: tool.name, effects, project, fills, values: Object.keys(values).length === 0 ? "" : JSON.stringify(values, null, 2) };
+}
+function fillsList(doc, words, card) {
+  if (card.fills.length === 0)
+    return null;
+  const list = doc.createElement("ul");
+  list.className = "yes-fills";
+  list.setAttribute("aria-label", words.yesFills ?? "");
+  for (const fill of card.fills) {
+    const row = doc.createElement("li");
+    row.dataset.fill = fill.dest;
+    row.textContent = fill.path;
+    list.append(row);
+  }
+  return list;
 }
 
 // src/tool_screen.ts
@@ -3413,6 +3484,9 @@ function paintScreen(doc, root, state, screen, tools) {
     const card = el("div", undefined, "yes-card");
     card.setAttribute("role", "group");
     card.append(el("p", yesWords(words, state.card)));
+    const fills = fillsList(doc, words, state.card);
+    if (fills !== null)
+      card.append(fills);
     if (state.card.values)
       card.append(el("pre", state.card.values));
     const yes = el("button", words.yes ?? "Yes");
@@ -3477,13 +3551,28 @@ function setView(body, view) {
   }
 }
 
-// src/build_view.ts
+// src/view_parts.ts
 var isObj7 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var text = (v) => typeof v === "string" ? v : "";
 var rowsOf = (answer, key) => {
   const value = answer?.data.find((row) => row.key === key)?.value;
   return Array.isArray(value) ? value.filter(isObj7) : [];
 };
-var text = (v) => typeof v === "string" ? v : "";
+var objOf = (answer, key) => {
+  const value = answer?.data.find((row) => row.key === key)?.value;
+  return isObj7(value) ? value : {};
+};
+var valueOf = (answer, key) => answer?.data.find((row) => row.key === key)?.value;
+var elFor = (doc) => (tag, content, cls) => {
+  const made = doc.createElement(tag);
+  if (content !== undefined)
+    made.textContent = content;
+  if (cls)
+    made.className = cls;
+  return made;
+};
+
+// src/build_view.ts
 var stageClass = (status) => status === "ok" ? "done" : status === "skipped" ? "skipped" : "failed";
 var REAL = { every: (fn, ms) => setInterval(fn, ms), stop: (handle) => clearInterval(handle), now: () => Date.now() };
 
@@ -3493,23 +3582,19 @@ class BuildView {
   startedAt = 0;
   span = null;
   screen = null;
-  wasBusy = false;
-  running = false;
-  landed = null;
+  held = new HeldCall;
   constructor(timers = REAL) {
     this.timers = timers;
   }
   began() {
-    this.running = true;
-    this.landed = null;
+    this.held.began();
   }
   ended(answer, refusal, code) {
-    this.running = false;
-    this.landed = { answer, refusal, code };
+    this.held.ended(answer, refusal, code);
   }
   tick() {
     const span = this.span;
-    if (span === null || !span.isConnected || !this.running)
+    if (span === null || !span.isConnected || !this.held.running)
       return this.stop();
     span.textContent = String(Math.floor((this.timers.now() - this.startedAt) / 1000));
   }
@@ -3529,18 +3614,12 @@ class BuildView {
         made.className = cls;
       return made;
     };
-    const busy = state.stage === "busy" || this.running;
+    const { busy, back, answer, refusal, code } = this.held.shown(state, words, "buildStopped");
     this.screen = screen;
     if (!busy)
       this.stop();
-    const back = !busy && state.answer === null && state.refusal === null && state.stage === "form" && this.landed !== null;
-    const answer = back ? this.landed.answer : state.answer;
-    const refusal = back ? this.landed.refusal : state.refusal;
-    const code = back || state.refusal !== null ? this.landed?.code ?? null : null;
-    const stopped = (this.wasBusy || back) && refusal !== null && refusal === words.refused && words.buildStopped !== undefined;
-    this.wasBusy = busy;
     const rest = answer === null ? [] : answer.data.filter((row) => row.key !== "stages" && row.key !== "kept");
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal: stopped ? words.buildStopped : refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
     const strip = el("div", undefined, "build-strip");
     const button = (content, name, onClick, cls) => {
       const made = el("button", content, cls);
@@ -3621,6 +3700,235 @@ async function open2(screen, name) {
   await screen.submit({});
 }
 var rebuild = (screen) => open2(screen, "build-board");
+
+// src/check_view.ts
+class CheckView {
+  held = new HeldCall;
+  began() {
+    this.held.began();
+  }
+  ended(...told) {
+    this.held.ended(...told);
+  }
+  paint(doc, root, state, screen, tools) {
+    const words = root.dataset;
+    const el = elFor(doc);
+    const { busy, back, answer, refusal, code } = this.held.shown(state, words, "checkStopped", true);
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "ran" : state.outcome }, screen, tools);
+    const blocks = el("div", undefined, "check-blocks");
+    blocks.tabIndex = -1;
+    const statuses = objOf(answer, "statuses");
+    const block = (name, key, lines) => {
+      const made = el("section", undefined, "check-block" + (!busy && answer !== null && text(statuses[key]) !== "" && statuses[key] !== "ok" ? " flagged" : ""));
+      made.dataset.checkBlock = key;
+      made.append(el("h3", words[name] ?? key));
+      for (const line of lines)
+        made.append(typeof line === "string" ? el("p", line) : line);
+      blocks.append(made);
+    };
+    const list = (items, cls) => {
+      const ul = el("ul", undefined, cls);
+      for (const item of items)
+        ul.append(el("li", item));
+      return ul;
+    };
+    if (!busy && answer !== null && answer.status !== "could-not-run") {
+      const imports = objOf(answer, "imports");
+      const modules = rowsOf(answer, "modules");
+      const own = objOf(answer, "tests");
+      const pins = objOf(answer, "pin_map");
+      const count = (template, values) => Object.entries(values).reduce((line, [k, v]) => line.replace("{" + k + "}", String(v)), template ?? "");
+      block("checkImports", "imports", [
+        typeof imports.imported === "number" ? count(words.checkImportsCount, imports) : wordOf(words, "checkState", text(imports.state)) ?? text(imports.state),
+        list(modules.map((m) => [text(m.module), text(m.status), text(m.detail)].filter(Boolean).join(" ")), "modules")
+      ]);
+      block("checkTests", "tests", [
+        own.state === "recorded" ? count(words.checkTestsCount, own) : wordOf(words, "checkState", text(own.state)) ?? text(own.state),
+        ...Array.isArray(own.failed) && own.failed.length > 0 ? [list(own.failed.map(String), "failed")] : []
+      ]);
+      block("checkPinMap", "pin_map", [
+        pins.state === "recorded" ? count(words.checkUsed, pins) : wordOf(words, "checkState", text(pins.state)) ?? text(pins.state),
+        list(Array.isArray(pins.names) ? pins.names.map(String) : [], "chips"),
+        ...Array.isArray(pins.missing) && pins.missing.length > 0 ? [list(pins.missing.map((m) => text(m.name)), "missing")] : [],
+        ...Array.isArray(pins.not_compared) && pins.not_compared.length > 0 ? [list(pins.not_compared.map((m) => text(m.file) + ":" + String(m.line)), "not-compared")] : []
+      ]);
+    }
+    if (busy)
+      blocks.dataset.checkWorking = "";
+    root.append(blocks);
+    if (!busy && valueOf(answer, "written") === true)
+      root.append(el("p", words.checkWritten ?? "", "written"));
+    const button = (content, name, onClick) => {
+      const made = el("button", content, "check-run");
+      made.type = "button";
+      made.dataset[name] = "";
+      made.addEventListener("click", onClick);
+      return made;
+    };
+    const done = state.stage === "answer" || back;
+    if (state.stage === "yes" && state.card !== null) {
+      root.append(el("p", yesWords(words, state.card), "yes-says"));
+      const fills = fillsList(doc, words, state.card);
+      if (fills !== null)
+        root.append(fills);
+      root.append(button(words.checkRun ?? "Check", "checkRun", () => void screen.yes()), button(words.cancel ?? "Cancel", "checkCancel", () => screen.cancel()));
+    } else if (busy) {
+      const wait = button(words.checkRun ?? "Check", "checkWorking", () => {});
+      wait.disabled = true;
+      root.append(wait);
+    } else if (!done)
+      root.append(button(words.checkRun ?? "Check", "checkRun", () => void screen.submit({})));
+    else {
+      const waiting = refusal !== null && code === "write_running";
+      const again = button(waiting ? words.checkWaiting ?? "Wait" : words.checkAgain ?? "Check again", waiting ? "checkWaiting" : "checkAgain", () => {
+        screen.open("check-firmware");
+        screen.submit({});
+      });
+      again.disabled = waiting;
+      root.append(again);
+    }
+    this.held.focusOnce(blocks, busy ? null : answer);
+  }
+}
+
+// src/image_view.ts
+class ImageView {
+  held = new HeldCall;
+  began() {
+    this.held.began();
+  }
+  ended(...told) {
+    this.held.ended(...told);
+  }
+  paint(doc, root, state, screen, tools) {
+    const words = root.dataset;
+    const el = elFor(doc);
+    const { busy, back, answer, refusal, code } = this.held.shown(state, words, "imageStopped", true);
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
+    const made = !busy && answer !== null && answer.status === "ok" && typeof valueOf(answer, "image") === "string";
+    const slot = el("div", undefined, "image-slot " + (made ? "after" : "before"));
+    if (made)
+      slot.append(el("span", text(valueOf(answer, "image")).split("/").pop() ?? "", "image-name"));
+    else
+      slot.dataset.imageNone = "";
+    slot.tabIndex = -1;
+    root.append(slot);
+    if (made) {
+      const at = valueOf(answer, "micropython_at");
+      const rows = el("dl", undefined, "image-rows");
+      const micropython = el("dd", Array.isArray(at) ? at.map(String).join(" - ") : "");
+      micropython.dataset.imageMicropython = "";
+      const files = el("dd", String(valueOf(answer, "filesystem_at") ?? ""));
+      files.dataset.imageFiles = "";
+      rows.append(el("dt", words.imageMicropython ?? "MicroPython"), micropython, el("dt", words.imageFilesystem ?? "Files"), files);
+      root.append(rows);
+      const chips = el("ul", undefined, "chips");
+      const bar = el("div", undefined, "image-bar");
+      for (const file of rowsOf(answer, "files")) {
+        const chip = el("li", undefined, "chip");
+        chip.append(el("span", text(file.path), "name"), el("span", String(file.bytes), "detail"));
+        chips.append(chip);
+        const block = el("span", undefined, "block");
+        block.style.flexGrow = String(file.bytes);
+        bar.append(block);
+      }
+      root.append(chips, bar);
+    }
+    const button = (content, name, onClick) => {
+      const one = el("button", content, "image-run");
+      one.type = "button";
+      one.dataset[name] = "";
+      one.addEventListener("click", onClick);
+      return one;
+    };
+    if (state.stage === "yes" && state.card !== null) {
+      root.append(el("p", yesWords(words, state.card), "yes-says"));
+      const fills = fillsList(doc, words, state.card);
+      if (fills !== null)
+        root.append(fills);
+      root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.yes()), button(words.cancel ?? "Cancel", "imageCancel", () => screen.cancel()));
+    } else if (busy) {
+      const wait = button(words.imageRun ?? "Make the image", "imageWorking", () => {});
+      wait.disabled = true;
+      root.append(wait);
+    } else if (state.stage === "form")
+      root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.submit({})));
+    else {
+      const waiting = refusal !== null && code === "write_running";
+      const again = button(waiting ? words.imageWaiting ?? "Wait" : words.imageAgain ?? "Make it again", waiting ? "imageWaiting" : "imageAgain", () => {
+        screen.open("flash-image");
+        screen.submit({});
+      });
+      again.disabled = waiting;
+      root.append(again);
+    }
+    this.held.focusOnce(slot, busy ? null : answer);
+  }
+}
+
+// src/scenario_view.ts
+var ROWS = ["scenario", "ran", "log", "wokwi_minutes"];
+
+class ScenarioView {
+  held = new HeldCall;
+  began() {
+    this.held.began();
+  }
+  ended(...told) {
+    this.held.ended(...told);
+  }
+  paint(doc, root, state, screen, tools) {
+    const words = root.dataset;
+    const el = elFor(doc);
+    const { busy, back, answer, refusal } = this.held.shown(state, words, "scenarioStopped");
+    const field = state.fields.find((one) => one.name === "scenario");
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal, outcome: back && answer !== null ? "ran" : state.outcome }, screen, tools);
+    const options = field?.options ?? [];
+    const pick = el("select");
+    pick.id = "scenario";
+    pick.setAttribute("aria-label", words.scenarioChoose ?? "Scenario");
+    for (const option of options) {
+      const made = el("option", option);
+      made.value = option;
+      pick.append(made);
+    }
+    const run = el("button", words.scenarioRun ?? "Check for free", "scenario-run");
+    run.type = "button";
+    run.dataset.scenarioRun = "";
+    run.disabled = options.length === 0 || busy;
+    run.addEventListener("click", () => void screen.submit({ scenario: pick.value }));
+    if (options.length === 0) {
+      const none = el("p", words.scenarioNoneFound ?? "", "none-found");
+      none.dataset.scenarioNoneFound = "";
+      root.append(none);
+    } else
+      root.append(pick);
+    root.append(run);
+    if (busy || answer === null)
+      return;
+    const rows = el("dl", undefined, "scenario-rows");
+    for (const key of ROWS) {
+      const value = valueOf(answer, key);
+      rows.append(el("dt", key), el("dd", value === null || value === undefined ? words.scenarioNone ?? "" : String(value)));
+    }
+    root.append(rows);
+    for (const step of answer.steps.filter((one) => !one.button)) {
+      const card = el("div", undefined, "line-card");
+      card.append(el("p", step.why));
+      if (step.line === null)
+        card.append(el("span", words.noLine ?? "", "no-line"));
+      else {
+        const line = step.line;
+        const copy = el("button", words.copy ?? "Copy");
+        copy.type = "button";
+        copy.addEventListener("click", () => void navigator.clipboard?.writeText(line));
+        card.append(el("code", line), copy);
+      }
+      root.append(card);
+    }
+    this.held.focusOnce(rows, answer);
+  }
+}
 
 // src/part_pictures.ts
 var slotText = (found, label) => found?.kind === "words" ? label("needsNoPicture") : found?.kind === "drawn" ? label("needsUnsafe") : "";
@@ -4161,6 +4469,9 @@ async function openJourney(said) {
   views.needs = new NeedsView(screenFor);
   views["build-board"] = new BuildView;
   views.requirements = new RequirementsView;
+  views["check-firmware"] = new CheckView;
+  views["run-scenario"] = new ScenarioView;
+  views["flash-image"] = new ImageView;
   const screen = screenFor((state) => screen.viewFor(state.tool.name).paint(document, root, state, screen, tools));
   root.hidden = false;
   screen.open(HOME_TOOL);
