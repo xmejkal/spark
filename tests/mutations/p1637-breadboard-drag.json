@@ -14,8 +14,8 @@
  {
   "file": "screens/src/drag.ts",
   "name": "P1637: a part can be picked up over a drag in the air (breadboard_drag.test, the pickUp test)",
-  "find": "    if (this.state !== \"idle\" && this.state !== \"picked\") return;\n    this.grab = g;",
-  "replace": "    this.grab = g;"
+  "find": "    if (this.state !== \"idle\" && this.state !== \"picked\") return;\n    this.d.acted?.();\n    this.grab = g;",
+  "replace": "    this.d.acted?.();\n    this.grab = g;"
  },
  {
   "file": "screens/src/breadboard_mover.ts",

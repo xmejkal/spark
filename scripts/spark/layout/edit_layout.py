@@ -231,7 +231,7 @@ def why_not_standing(kind, part, before, after, joins=()):
     after_refused = kind.refused_edits(after[0])
     if part in after_refused:
         refused = after_refused[part]
-        return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % words.THIS_EDIT, refused.fix)
+        return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % words.THIS_EDIT, refused.fix)._replace(on_page=refused.on_page)
     if after[1]["parts"] is None:
         stop = kind.findings(after[0])[0]
         if before[1]["parts"] is None:
@@ -405,7 +405,7 @@ layout.py show."""
             after = plan_and_scene(kind, project, read, proposal, View(edit["surface"]))
             if why_not_standing(kind, edit["part"], before, after) is None:
                 fix = words.HOLE_THAT_STANDS % (refusal.fix, name, edit["pin"])
-                return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % named, fix)
+                return refusal._replace(sentence=words.EDIT_REFUSED % named, fix=fix)  # keeps its on_page (the P1746 review)
         return refusal
 
     def _answer(self, project, edit, planned, refusal, dry_run):

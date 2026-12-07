@@ -12,12 +12,13 @@ from spark.core.codes import fix_of
 
 
 # --- MVP ---
-class Finding(namedtuple("Finding", "severity subject code sentence fix")):
+class Finding(namedtuple("Finding", "severity subject code sentence fix on_page", defaults=(None,))):
     """
     Value: one thing an Operation found. `severity` is `outcomes.PROBLEMS` (it looked and found this) or
     `outcomes.COULD_NOT_RUN` (it could not look at this). `subject` says what a problem is about; it is None for most
     unchecked items, which the envelope prints without one, and a name for one that says what it lacks (P464). `code` is
-    the word an agent decides on, `sentence` the text of this case and `fix` what to do.
+    the word an agent decides on, `sentence` the text of this case and `fix` what to do. `on_page` is None, or the pair
+    (sentence, fix) in the words of a page (P1746, as P1733): the envelope adds it as `sentence_on_page` and `fix_on_page`.
     """
 
     __slots__ = ()
@@ -56,6 +57,8 @@ def envelope_item(finding):
     """One Finding as the envelope's item, the one renderer of every interface: `subject, code, sentence, fix` for a
     problem, and the same for an unchecked item that has a subject, else `code, sentence, fix`, because the goldens compare bytes."""
     item = {"code": finding.code, "sentence": finding.sentence, "fix": finding.fix}
+    if finding.on_page:
+        item.update(sentence_on_page=finding.on_page[0], fix_on_page=finding.on_page[1])
     return dict(subject=finding.subject, **item) if finding.subject is not None or finding.severity == outcomes.PROBLEMS else item
 
 

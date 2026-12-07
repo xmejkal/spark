@@ -8,14 +8,14 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1623: the hole-that-stands refusal names no edit (test_edit_layout.TheRefusalNamesItsEditTest)",
-  "find": "return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % named, fix)",
-  "replace": "return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % words.THIS_EDIT, fix)"
+  "find": "return refusal._replace(sentence=words.EDIT_REFUSED % named, fix=fix)",
+  "replace": "return refusal._replace(sentence=words.EDIT_REFUSED % words.THIS_EDIT, fix=fix)"
  },
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1623: the refusal's sentence holds its fix again, so the fix is said twice (test_edit_layout.TheRefusalNamesItsEditTest)",
-  "find": "return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % words.THIS_EDIT, refused.fix)",
-  "replace": "return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % words.THIS_EDIT + \": \" + refused.fix, refused.fix)"
+  "find": "return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % words.THIS_EDIT, refused.fix)._replace(on_page=refused.on_page)",
+  "replace": "return Finding.of(PROBLEMS, refused.subject, refused.code, words.EDIT_REFUSED % words.THIS_EDIT + \": \" + refused.fix, refused.fix)._replace(on_page=refused.on_page)"
  },
  {
   "file": "scripts/spark/layout/layout_codes.py",

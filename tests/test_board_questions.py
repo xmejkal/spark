@@ -488,7 +488,7 @@ class TheStopsTest(BoardQuestionCase):
         self.assertEqual(tuple(found), ("could-not-run", "board", "other_board",
                                         "The board on /dev/cu.usbmodem101 (MAC ends 12:34) is not the kept board (its MAC ends ee:ff, "
                                         "kept since 2026-11-17). It did restart: a read restarts the board.",
-                                        "plug in this project's board, then run look.py again"))
+                                        "plug in this project's board, then run look.py again", None))
         self.assertIsNone(known_board.other_after(known, C6_PORT, "AA:BB:CC:DD:EE:FF", known_board.DEPLOY.after_fix))
         self.assertIsNone(known_board.other_after(None, C6_PORT, OTHER_MAC, known_board.DEPLOY.after_fix))
 

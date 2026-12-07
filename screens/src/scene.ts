@@ -24,6 +24,8 @@ export interface Join {
   holes: string[];
   ends: string[];
   step: number;
+  // A breadboard jumper's allowed holes (P1746), one list per end in `holes`' order: Python's, never computed here.
+  allowed_holes?: string[][];
 }
 // What one step is about, for the App's veil (P1549): the holes and the parts that it puts in. Python writes it for a breadboard's steps after the first.
 export interface Spotlight {
@@ -97,7 +99,8 @@ const okPart = (x: unknown): boolean =>
   isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) &&
   (x.words === undefined || isStr(x.words)) && (x.moves_with === undefined || isStr(x.moves_with));
 const okJoin = (x: unknown): boolean =>
-  isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step);
+  isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step) &&
+  (x.allowed_holes === undefined || (Array.isArray(x.allowed_holes) && x.allowed_holes.every((e) => Array.isArray(e) && e.every(isStr))));
 const okEdit = (x: unknown): boolean =>
   isObj(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) &&
   (x.kept === null || typeof x.kept === "boolean");

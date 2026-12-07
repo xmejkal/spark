@@ -31,6 +31,14 @@ describe("dragMarks", () => {
     const all = dragMarks({ pitch: 9.6, halo: [[0, 0], [1, 1]], band: { from: [[0, 0]], to: [5, 5] }, ring: { at: [1, 1], verdict: "ok" }, faint: [[0, 0], [2, 2]], refused: [0, 0, 5, 5] });
     expect(JSON.stringify(all)).not.toMatch(/#0F766E|#F87171|#B00020/i);
   });
+  test("P1746: each allowed hole is one ink ring of class allowed, 0.84 pitch across (a dot in the hole's gray was not seen), and no holes give none", () => {
+    const dots = dragMarks({ ...base, allowed: [[1, 2], [3, 4]] });
+    expect(dots.map((d) => [d.name, d.attrs.class, d.attrs.cx, d.attrs.cy, d.attrs.fill, d.attrs.stroke])).toEqual([["circle", "allowed", "1", "2", "none", INK], ["circle", "allowed", "3", "4", "none", INK]]);
+    expect(Number(dots[0].attrs.r) * 2).toBeCloseTo(9.6 * 0.84, 5);
+    expect(dragMarks({ ...base, allowed: [] })).toEqual([]);
+    expect(dragMarks({ ...base, allowed: null })).toEqual([]);
+    for (const m of dots) expect(unsafeIn(asNode(m))).toBe(false);
+  });
   test("the faint old path is ink", () => {
     expect(dragMarks({ ...base, faint: [[0, 0], [2, 2]] })[0].attrs.stroke).toBe(INK);
   });

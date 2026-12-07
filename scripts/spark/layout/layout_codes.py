@@ -52,6 +52,12 @@ JOIN_NOT_IN_PLAN = Code("join_not_in_plan", "the edit names ends that no join of
                         "pick the ends of one of the plan's joins: %(joins)s")
 JOIN_OFF_GROUP = Code("join_off_group", "a hole of the join lies in a group the join does not join",
                       "put the join's holes in the groups it joins, %(groups)s, such as %(free)s")
+#: The words of a page for a refusal (P1746, as P1733): (sentence, fix) filled with the facts of the refusal. `layout_edits.refused_findings`
+#: gives them to the Finding as `on_page`, and `--web` puts them in place of `sentence` and `fix`. A refusal that has no facts for them keeps its chat words.
+ON_PAGE = {JOIN_OFF_GROUP: ("This end stays in row %(row)s", "put it in %(where)s")}
+#: `where` of that fix: a run of three or more free holes of the row, else each free hole, or the one hole left (the end's own hole is always
+#: free for it, so a row never has none).
+WHERE_HOLES, WHERE_LIST, WHERE_HOLE = "one of holes %s to %s", "one of holes %s and %s", "hole %s"
 #: A perfboard's join edit is a trail held through one pad (P1552, `--through`): `through_one_pad` when the edit holds another number
 #: of holes or comes by --holes, `no_trail_through` when no free way runs from both ends through the pad.
 THROUGH_ONE_PAD = Code("through_one_pad", "a perfboard trail is held through one pad, and the edit names another number of holes",

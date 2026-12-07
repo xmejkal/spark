@@ -161,7 +161,7 @@ class Privacy:
 
     def _masked_finding(self, found, kept, raw):
         return found._replace(subject=self.masked(found.subject, kept, raw), sentence=self.masked(found.sentence, kept, raw),
-                              fix=self.masked(found.fix, kept, raw))
+                              fix=self.masked(found.fix, kept, raw), on_page=self.masked(found.on_page, kept, raw))
 
 
 class MaskingReporter(ReporterDecorator):
