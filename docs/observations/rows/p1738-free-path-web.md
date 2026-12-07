@@ -12,7 +12,7 @@ Cards: [P1738 #2474](https://github.com/xmejkal/spark/issues/2474), [P1736 #2470
 | 6 | one helper for the placeholder check | amendment 6 | acted | `_is_open_placeholder` is the one check of an open placeholder; `_is_masked` keeps the mask's own, which never makes a step unpressable |
 | 7 | the needs screen's `notes` sentence | amendment 7 | rejected | PR A's: not in PR B |
 | 8 | in button-light `deploy --no-simulation --dry-run` refuses with `next: []` | amendment 8 | acted | `deploy_image.plan` sets `image_next` when the refusal holds `image_evidence.DOES_NOT_MATCH`; `board_envelope._steps` returns it first; `test_deploy` |
-| 9 | the simulation counts as open while the deploy is ok | amendment 9 | acted | `guide.is_open(..., deployed)`: a deploy ok on the image now closes an untested or older simulation, never a failed run; two tests |
+| 9 | the simulation counts as open while the deploy is ok | amendment 9 | acted | `guide.closed_by_deploy(fact, deploy)` hands `now_phase` no image fact when the deploy is ok on the image now: an untested or older simulation closes, a failed run never; two tests |
 | 10 | no stdio clause | amendment 10 | acted | `values` and `pressable` are on `--web` only; the README says the stdio App never reads them |
 | 11 | the three tests that read `next[0]` | amendment 11 | acted | `test_flow`: the free step is `next[0]`, the scenario runs are `next[1:]`; `flow_view.ts` reads the server's decision |
 | 12 | no `/spark:flow` | amendment 12 | acted | not in the docs list |
@@ -22,4 +22,4 @@ Cards: [P1738 #2474](https://github.com/xmejkal/spark/issues/2474), [P1736 #2470
 | 16 | deploy's `readOnlyHint` is false on `--web`, so `pressOf("deploy")` is "yes" and the dry run asks first | the plan, risks | acted | `test_mcp_server`, `tool_screen.test.ts` change `read` to `yes` (old assertion `readOnlyHint` true and `pressOf` "read"; new the opposite, and `spark/effects` is reads, runs) |
 | 17 | a `needs_person` look on the home is a button | plan open question 3 | acted | the server's `pressable`; the line card stays for the real deploy and the agent's steps |
 | 18 | the real Chrome look and the XIAO C6 bench | the plan, "The Chrome look" | raised | not done by the builder: no browser was driven here. Destination: the PO's bench step and the PR's Chrome step |
-| 19 | `deploy` step label "Dry run, no simulation" shows on a line card of the real deploy | the build | dropped because the line card draws the step's `why`, not its label |
+| 19 | `deploy` step label "Dry run, no simulation" shows on a line card of the real deploy | the build | rejected | dropped because the line card draws the step's `why`, not its label |

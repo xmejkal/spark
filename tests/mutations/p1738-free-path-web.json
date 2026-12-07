@@ -20,14 +20,14 @@
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1738: a deploy ok on the image now no longer closes the simulate (test_flow.TheNextOnlyStepTest.test_a_deploy_that_saw_ready_on_an_image_no_run_tested_closes_the_simulate)",
-  "find": "fact.fact in OPEN_IMAGE_FACTS and not deployed",
-  "replace": "fact.fact in OPEN_IMAGE_FACTS"
+  "find": "return NO_IMAGE_FACT if deploy.status == OK and deploy.fact == flow_codes.DEPLOY_CURRENT and fact.fact != flow_codes.RUN_FAILED else fact",
+  "replace": "return fact"
  },
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1738: a failed run no longer keeps the simulate open after a deploy (test_flow.TheNextOnlyStepTest.test_a_run_that_failed_on_an_image_a_deploy_saw_ready_on_keeps_the_simulate_open)",
-  "find": "(fact.fact == flow_codes.RUN_FAILED or fact.fact in OPEN_IMAGE_FACTS and not deployed)",
-  "replace": "(fact.fact in OPEN_IMAGE_FACTS and not deployed)"
+  "find": " and fact.fact != flow_codes.RUN_FAILED else fact",
+  "replace": " else fact"
  },
  {
   "file": "scripts/spark/bench/deploy_image.py",

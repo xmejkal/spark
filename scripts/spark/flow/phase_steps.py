@@ -34,6 +34,11 @@ REWIRE_WHY = ("breadboard.md lists changes under Changes since. Make them on the
               "checks: the imports, the own tests and the pin names against firmware/pins.py.")
 PIN_NAMES_WHY = ("The pin names changed. Claude runs the free checks: the imports, the own tests and the pin names against "
                  "firmware/pins.py.")
+#: Why each free step is the simulate's first step (P1738): the free path to the look, with no simulation. None of them spends a minute or touches a board.
+FREE_CHECK_WHY = "The free checks of the firmware first: the imports, the own tests and the pin names. They cost nothing and touch no board."
+FREE_IMAGE_WHY = "Make the flash image of firmware/ as it is now. It costs nothing and touches no board."
+FREE_DRY_RUN_WHY = ("The deploy's dry run with no simulation: it reads, and it runs the compile check of firmware/ here. It checks the plan "
+                    "before the board is plugged in, and flashes nothing.")
 #: The scenario a step names while there is none (`firmware_scenario.scenario_names` finds the scenarios).
 SCENARIO_PLACEHOLDER = "sim/scenarios/<name>.scenario.yaml"
 #: The answers file the brief step names: Claude writes the must lines the person agreed to there, outside any repository.
@@ -69,14 +74,14 @@ def free_step(project, fact):
     image while the sim/ folder holds none or `fact` says the firmware changed after it, else the deploy's dry run with --no-simulation,
     which reads and runs the compile check. None when the image's place cannot be read: the scenario's step stands alone."""
     if not checks_reading.is_current_ok(checks_reading.read_firmware_check(project)):
-        return check_step(project, flow_codes.FREE_CHECK_WHY)
+        return check_step(project, FREE_CHECK_WHY)
     try:
         image = image_in_sim(Path(project) / "sim")
     except (ValueError, OSError):  # a firmware line that cannot be read: the build or the simulate says so
         return None
     if not image.is_file() or fact == flow_codes.IMAGE_OLDER:
-        return image_step(project, image, flow_codes.FREE_IMAGE_WHY)
-    return NextStep("deploy", ["--project", str(Path(project).absolute()), NO_SIMULATION_FLAG, "--dry-run"], flow_codes.FREE_DRY_RUN_WHY,
+        return image_step(project, image, FREE_IMAGE_WHY)
+    return NextStep("deploy", ["--project", str(Path(project).absolute()), NO_SIMULATION_FLAG, "--dry-run"], FREE_DRY_RUN_WHY,
                     (READS, RUNS), False, None, store.read_given_env())
 
 

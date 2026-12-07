@@ -451,8 +451,7 @@ SHEET_STALE_NOW = "The wiring sheet is out of date. Ask Claude to build the boar
 TWO_JOBS_START, WIRING_UNSEEN_MESSAGE, WOKWI_COST_MESSAGE = "Two jobs, in any order: wire the breadboard (%d steps, power off),", "Spark cannot see your wiring.", "It uses Wokwi CI minutes."
 TWO_JOBS_NOW = TWO_JOBS_START + " and ask Claude to write the firmware. " + WIRING_UNSEEN_MESSAGE + " " + THIN_MAIN_RULE
 FIRMWARE_NOW = "Ask Claude in the chat to write the firmware for this board. " + THIN_MAIN_RULE
-#: The free path to the look, in words: the checks, the image and the dry run, which cost nothing (P1738, the steps `phase_steps.free_step` names).
-FREE_PATH_NOW = "Test the firmware for free first: ask Claude to run the free checks, to make the image and to dry-run the deploy."
+FREE_PATH_NOW = "Test the firmware for free first: ask Claude to run the free checks, to make the image and to dry-run the deploy."  # P1738
 SIMULATE_NOW = FREE_PATH_NOW + " Or ask Claude for the scenario command, and run it in your terminal. " + WOKWI_COST_MESSAGE
 #: The simulate phase's closing hint is the same sentence (P979).
 SCENARIO_HINT = SIMULATE_NOW
@@ -529,12 +528,6 @@ SIM_FILES_NOW = "No simulation files yet (sim/wokwi.toml). Ask Claude to build t
 #: Why a scenario run is the simulate's step (P1034): the person runs it, and it spends Wokwi CI minutes.
 SCENARIO_WHY = ("The person runs it in their own terminal, with a Wokwi CI token in WOKWI_CLI_TOKEN. It spends Wokwi CI "
                 "minutes, so ask before each run.")
-#: Why each free step is the simulate's first step (P1738): the free path to the look, with no simulation. None of them spends a minute or
-#: touches a board.
-FREE_CHECK_WHY = "The free checks of the firmware first: the imports, the own tests and the pin names. They cost nothing and touch no board."
-FREE_IMAGE_WHY = "Make the flash image of firmware/ as it is now. It costs nothing and touches no board."
-FREE_DRY_RUN_WHY = ("The deploy's dry run with no simulation: it reads, and it runs the compile check of firmware/ here. It checks the plan "
-                    "before the board is plugged in, and flashes nothing.")
 #: Why the step names the placeholder scenario: no scenario is written yet, so Claude writes it first.
 SCENARIO_FIRST_WHY = "Claude first writes the scenario from the person's words, in place of <name>. " + SCENARIO_WHY
 #: Why the look is the deploy's step (P1034): the person wires and plugs the board in first.
