@@ -324,10 +324,12 @@ export class AppDrawer {
           if (this.d.keep) this.d.keep.hidden = !provable;
           if (this.d.keepNote) this.d.keepNote.hidden = provable;
         }
+        const dry = isObject(envelope) && isObject(envelope.data) && envelope.data.written === false; // a dry run of an undo is not a board as it stands
         if (isObject(envelope) && envelope.op === "show-layout") this.d.revalidator.track(scene.fingerprint);
+        // a written edit, undo or redo is the board as it stands: ask on with its fingerprint (the layout's own), so an edit of another reaches the view
+        else if (!dry && preview?.written !== false) this.d.revalidator.track(fingerprintOf(envelope));
         // the History line shows on a board as it stands, never on a preview that nobody has kept (there Keep is the action, and an undo would stale it)
         const history = historyOf(envelope);
-        const dry = isObject(envelope) && isObject(envelope.data) && envelope.data.written === false; // a dry run of an undo is not a board as it stands
         if (history !== null && !dry && !!this.d.host.runner?.available() && preview?.written !== false) {
           // a proof view (every hole) is another view than the press plans: nothing proves the layout is the same, so the line says so
           const listing = this.args.holes === "all";

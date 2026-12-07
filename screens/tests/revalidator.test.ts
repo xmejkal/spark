@@ -93,7 +93,7 @@ test("it revalidates on focus and every REVALIDATE_MS", async () => {
   const { runner, revalidator } = held(CURRENT);
   const w = watched();
   revalidator.watch(w.win, w.every);
-  expect(REVALIDATE_MS).toBe(30000);
+  expect(REVALIDATE_MS).toBe(3000);
   expect(w.timers.map((t) => t.ms)).toEqual([REVALIDATE_MS]);
   w.listeners.focus();
   w.timers[0].fn();
