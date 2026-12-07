@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DeployView } from "../src/deploy_view";
+import { findingCode, findingWords } from "../src/envelope";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
 import { doc, El } from "./fake_dom";
@@ -19,7 +20,10 @@ class Recorder implements OperationRunner {
   onChanged = () => {};
   async run(op: string, values: Record<string, unknown>): Promise<RunResult> {
     this.calls.push({ op, values });
-    return { ok: true, structured: this.answer as Record<string, unknown>, text: "" };
+    const structured = this.answer as Record<string, unknown>;
+    // as the host answers: a could-not-run envelope comes as an error that still carries it (operation_runner.ts)
+    if (structured.status === "could-not-run") return { ok: false, refused: false, finding: findingWords(structured), code: findingCode(structured), structured };
+    return { ok: true, structured, text: "" };
   }
 }
 function page(answer: unknown, listed: ListedTool[] = tools) {

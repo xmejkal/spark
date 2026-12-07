@@ -21,8 +21,9 @@ export class DeployView implements ToolView {
   paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
     const words = root.dataset;
     const el = elFor(doc);
-    const { busy, answer, refusal } = this.held.shown(state, words, "deployStopped");
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
+    const { busy, answer: given, refusal, partial } = this.held.shown(state, words, "deployStopped");
+    const answer = given ?? partial; // a could-not-run envelope came as an error: it still holds the stages and the findings
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
 
     const note = el("p", words.deployDryRun ?? "", "deploy-dry-run");
     note.dataset.deployDryRun = "";
