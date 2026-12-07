@@ -12,6 +12,7 @@ from spark.breadboard import sheet
 from spark.build.build_record import BuildRecordStore
 from spark.design import entry_origin, needs
 from spark.firmware import firmware_codes
+from spark.firmware.firmware_scenario import scenario_names
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, wired_board
 from spark.flow.no_model import stops_only_for_no_model
@@ -116,16 +117,6 @@ def is_sheet_current(project, by_name):
     """True when the wiring sheet is there and current: the breadboard phase has no status and breadboard.md is kept."""
     breadboard = by_name.get(flow_codes.BREADBOARD)
     return breadboard is not None and breadboard.status is None and (Path(project) / sheet.SHEET).is_file()
-
-
-#: Where the conversation writes a project's scenarios (P1034).
-SCENARIOS, SCENARIO_GLOB = Path("sim") / "scenarios", "*.scenario.yaml"
-
-
-def scenario_names(project):
-    """The scenarios of `project`, each as its path in the project, sorted."""
-    folder = Path(project)
-    return sorted(path.relative_to(folder).as_posix() for path in (folder / SCENARIOS).glob(SCENARIO_GLOB))
 
 
 def who_and_sentence(now, open_needs, fact, written=True):

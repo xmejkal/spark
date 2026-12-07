@@ -10,6 +10,8 @@ from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Arg
 from spark.core.outcomes import COULD_NOT_RUN
 from spark.core.result import Finding, OperationResult
 from spark.firmware.image_builder import FILESYSTEM_OFFSET, ImageFile, make_image
+from spark.firmware.scenario_run import image_in
+from spark.firmware.sim_project import DEFAULT_IMAGE
 from spark.records import board_records
 from spark.records.paths_privacy import paths_privacy
 
@@ -55,6 +57,21 @@ class MakeFlashImage(Operation):
     #: A frontend that serves one project writes the image only as a `sim/*.bin` of it, from files inside it (P1661): else an image
     #: could overwrite any file the server can write.
     inside_project = {"files": "**", "output": "sim/*.bin"}
+
+    @classmethod
+    def fills_in(cls, project):
+        """The project, its `firmware/` folder as `files` when it has one, and `output`: the image `scenario_run.image_in` names for
+        sim/wokwi.toml, else the default name. A firmware line that cannot be read gives no `output`: the call must say it, and the run refuses."""
+        fills = super().fills_in(project)
+        project = Path(project)
+        if (project / "firmware").is_dir():
+            fills["files"] = project / "firmware"
+        toml = project / "sim" / "wokwi.toml"
+        try:
+            fills["output"] = image_in(toml) if toml.is_file() else project / "sim" / DEFAULT_IMAGE
+        except (ValueError, OSError):  # FirmwareLineError is a ValueError
+            pass
+        return fills
 
     def run(self, *, outside, **given):
         root = board_records.project_here(given["project"])

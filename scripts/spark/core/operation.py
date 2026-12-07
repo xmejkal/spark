@@ -137,6 +137,24 @@ class Operation:
     #: project, that its value must resolve to (`resolves_inside`). The frontend also asks for the project's requirements.json, so
     #: any folder is not a project. Empty in the base; the CLI asks nothing of it (the person's own terminal is their own place).
     inside_project = {}
+    #: The dests, in argument order, that a frontend serving one project fills itself (P1691): each is a path argument that names the
+    #: project the Operation acts on, or a place beside it. A list argument (`takes_many`) holds the project as its token 0. Static, so
+    #: a policy reads it without a folder. `fills_in` gives each one's value, and may give more.
+    places = ("project",)
+
+    @classmethod
+    def fills_in(cls, project):
+        """What a frontend that serves one `project` puts in the Operation's paths, by dest (P1691): the project for each of `places`
+        (a one-item list, token 0, for a list argument), and any other path it derives from the project's files. A path it cannot
+        derive is left out, so the call must give it. The base: the project in each place."""
+        lists = {argument.dest for argument in cls.arguments if takes_many(argument)}
+        return {dest: [project] if dest in lists else project for dest in cls.places}
+
+    @classmethod
+    def choices_in(cls, project):
+        """The values a frontend serving one `project` offers for an argument, by dest (P1691): the project's own files, as a list that may
+        be empty. The base: none."""
+        return {}
 
     def step_refusal(self, values):
         """`(sentence, fix)` for a call whose `values` are not the flow's own step of this Operation (`offer_steps`), or None. The

@@ -22,6 +22,7 @@ class SetNeeds(AnswerOperation):
                           nargs=2, metavar=("PROJECT", "FILE"), payload=1, path_token=0),
                  ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
+    places = ("project_and_items",)
 
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects

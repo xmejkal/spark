@@ -16,9 +16,9 @@ from spark.bench.image_evidence import evidence_for
 from spark.build.project_init import init_step
 from spark.core.result import NextStep
 from spark.firmware.firmware_check import check_step
-from spark.firmware.firmware_scenario import paid_run_step
+from spark.firmware.firmware_scenario import paid_run_step, scenario_names
 from spark.flow import flow_codes
-from spark.flow.guide import image_fact, scenario_names
+from spark.flow.guide import image_fact
 from spark.flow.offer_steps import build_step, picks_step, whole
 from spark.records import store
 
@@ -28,7 +28,7 @@ REWIRE_WHY = ("breadboard.md lists changes under Changes since. Make them on the
               "checks: the imports, the own tests and the pin names against firmware/pins.py.")
 PIN_NAMES_WHY = ("The pin names changed. Claude runs the free checks: the imports, the own tests and the pin names against "
                  "firmware/pins.py.")
-#: The scenario a step names while there is none (`guide.scenario_names` finds the scenarios).
+#: The scenario a step names while there is none (`firmware_scenario.scenario_names` finds the scenarios).
 SCENARIO_PLACEHOLDER = "sim/scenarios/<name>.scenario.yaml"
 #: The answers file the brief step names: Claude writes the must lines the person agreed to there, outside any repository.
 ANSWERS_PLACEHOLDER = "<answers.json>"
