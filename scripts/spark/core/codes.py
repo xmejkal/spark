@@ -90,8 +90,12 @@ NOT_SERVED_NO_PRESET = Code(NOT_SERVED, NOT_SERVED.meaning, "run the operation w
 #: server's policy gives it.
 NOT_SERVED_BEYOND_WRITES = Code(NOT_SERVED, NOT_SERVED.meaning, "run the operation where it may run programs, touch a board or "
                                 "fetch: this frontend serves reads and writes only")
+#: A run that writes, sent while another run that is not read-only is still running on the project. Only the local server's web policy
+#: gives it. It is refused at once and never queued; `busy` is the page's word for a run that is out, so this one has its own.
+WRITE_RUNNING = Code("write_running", "a run that is not read-only, sent while another one is still running on this project",
+                     "wait for the running one to end, then send the run again. show-flow says where the project stands")
 
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (BAD_ARGUMENT, CRASH, UNDECLARED_EFFECT, NEEDS_REPLY, UNKNOWN_REPLY, BAD_REPLY, INPUT_UNREADABLE,
-                                         NOT_SERVED, NEEDS_YES)}
+                                         NOT_SERVED, NEEDS_YES, WRITE_RUNNING)}
 # --- end MVP ---

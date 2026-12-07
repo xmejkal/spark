@@ -18,6 +18,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
@@ -1472,6 +1473,121 @@ class TheCallingFlagTest(unittest.TestCase):
 
     def test_the_flag_is_false_after_an_exception(self):
         self.assertEqual(self.calling_during("raises"), "[True] False\n")
+
+
+#: A run of the venv's Python: two `call_tool`s under a web policy at once, with a stubbed `result_of` (plain assignment, rule T2). The
+#: "build-board" call blocks on an Event (5 s at most) until the "needs" call has answered, and each says in which thread it ran. argv[1]
+#: is `web` or `stdio`.
+WEB_CALL_PROBE = """import asyncio, sys, threading
+from types import SimpleNamespace
+from spark_mcp import __main__ as server
+order, started, answered = [], threading.Event(), threading.Event()
+def stub(name, arguments, make_policy=server.calls.McpRunPolicy):
+    order.append((name, threading.current_thread() is threading.main_thread()))
+    if name == "build-board":
+        started.set()
+        answered.wait(timeout=5)
+    else:
+        answered.set()
+    return ["x"], {}, False
+server.calls.result_of = stub
+policy = server.calls.web_policy("/x") if sys.argv[1] == "web" else server.calls.McpRunPolicy
+async def both():
+    build = asyncio.ensure_future(server.call_tool(None, SimpleNamespace(name="build-board", arguments={}), policy))
+    while not started.is_set():
+        await asyncio.sleep(0.01)
+    await server.call_tool(None, SimpleNamespace(name="needs", arguments={}), policy)
+    await build
+asyncio.run(both())
+print(order)
+"""
+
+
+@unittest.skipUnless(VENV_PYTHON.is_file(), "the store's mcp venv is not there; check_commit.mcp_refusal stops the gate")
+class TheWebCallTest(unittest.TestCase):
+    """P1690 decision 13: a `--web` call runs in a worker thread, so a read answers while a build runs; stdio keeps the main thread."""
+
+    def order_of(self, host):
+        said = subprocess.run([str(VENV_PYTHON), "-c", WEB_CALL_PROBE, host], capture_output=True, text=True, timeout=60,
+                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT))
+        self.assertEqual(said.returncode, 0, said.stderr)
+        return said.stdout
+
+    def test_a_read_answers_while_a_write_runs_and_neither_runs_on_the_main_thread(self):
+        self.assertEqual(self.order_of("web"), "[('build-board', False), ('needs', False)]\n")
+
+    def test_stdio_s_call_stays_on_the_main_thread(self):
+        """With the main thread held by the build, the read cannot answer (the 5 s wait ends first): the order is the build's own, alone."""
+        self.assertEqual(self.order_of("stdio"), "[('build-board', True), ('needs', True)]\n")
+
+
+class WriteSlotTest(ScratchStore):
+    """P1690 step 1: `WebRunPolicy` refuses, at once and with `write_running`, a run that is not read-only while another thread holds the
+    start's one slot; a read, a preview and a dry run need none; `web_result_of` gives the slot back after a crash."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = Path(self.store.name) / "p"
+        shutil.copytree(GOLDEN, self.project)
+        self.web = calls.web_policy(str(self.project))
+        self.rules = calls.policy(make_policy=self.web)
+
+    def hold(self):
+        """The slot, held by another thread until the test ends."""
+        done, taken = threading.Event(), threading.Event()
+
+        def holder():
+            self.web.slot.take()
+            taken.set()
+            done.wait(10)
+            self.web.slot.release()
+        thread = threading.Thread(target=holder)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(done.set)
+        taken.wait(5)
+
+    def refusal(self, name, **given):
+        operation = operation_catalogue.CATALOGUE[name]()
+        values = self.rules.values_for(operation, given)
+        return self.rules.why_not(operation, values, operation.effects_of(values), True)
+
+    def test_a_second_write_is_refused_write_running(self):
+        self.assertIsNone(self.refusal("build-board"))  # this thread takes the slot
+        self.assertIsNone(self.refusal("build-board"))  # and holds it again for a second check of its own call
+        self.web.slot.release()
+        self.hold()
+        for name, given in (("build-board", {}), ("requirements", {"dry_run": False})):
+            with self.subTest(op=name):
+                found = self.refusal(name, **given)
+                self.assertEqual((found.code, found.severity), ("write_running", outcomes.COULD_NOT_RUN))
+                self.assertIn(name, found.sentence)
+
+    def test_a_read_a_preview_and_a_dry_run_take_no_slot(self):
+        self.hold()
+        self.assertIsNone(self.refusal("show-flow"))
+        self.assertIsNone(self.refusal("requirements", dry_run=True))
+        preview = calls.policy(True, self.web)
+        operation = operation_catalogue.CATALOGUE["requirements"]()
+        values = preview.values_for(operation, {"dry_run": True})
+        self.assertIsNone(preview.why_not(operation, values, operation.effects_of(values), True))
+
+    def test_look_takes_the_slot(self):
+        """`look` reads a board and writes its log: not read-only, so it is refused while a build runs."""
+        self.hold()
+        found = self.refusal("look")
+        self.assertEqual(found.code, "write_running")
+
+    def test_the_slot_is_given_back_after_a_crash(self):
+        def boom(name, given, make_policy):
+            self.web.slot.take()
+            raise RuntimeError("boom")
+        real, calls.result_of = calls.result_of, boom
+        self.addCleanup(setattr, calls, "result_of", real)
+        with self.assertRaises(RuntimeError):
+            calls.web_result_of("build-board", {}, self.web)
+        self.hold()  # a thread can take it again only if it is free
+        self.assertEqual(self.refusal("build-board").code, "write_running")
 
 
 class Client:

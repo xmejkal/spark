@@ -41,16 +41,18 @@ calling = False
 
 
 async def call_tool(ctx, params, make_policy=calls.McpRunPolicy):
-    """One call under the host's `make_policy`. Stdio's and --http's call `result_of` with its own default, as before P1687."""
+    """One call under the host's `make_policy`. Stdio's and --http's call `result_of` with its own default, as before P1687, in the main
+    thread with `calling` set (P1661). A `--web` start runs each call in a worker thread (P1690, decision 13), so a build of 72 s holds
+    no other request: a read answers at once, and `WriteSlot` refuses a second write."""
     global calling
-    try:
-        calling = True
-        if make_policy is calls.McpRunPolicy:
+    if make_policy is not calls.McpRunPolicy:
+        texts, envelope, is_error = await anyio.to_thread.run_sync(calls.web_result_of, params.name, params.arguments, make_policy)
+    else:
+        try:
+            calling = True
             texts, envelope, is_error = calls.result_of(params.name, params.arguments)
-        else:
-            texts, envelope, is_error = calls.result_of(params.name, params.arguments, make_policy)
-    finally:
-        calling = False
+        finally:
+            calling = False
     return types.CallToolResult(content=[types.TextContent(text=text) for text in texts], structured_content=envelope, is_error=is_error)
 
 

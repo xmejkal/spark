@@ -18,7 +18,7 @@ from spark.core.events import TerminalReporter
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import DRY_ONLY_SAYS, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy
+from spark_mcp.policy import DRY_ONLY_SAYS, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy, WriteSlot
 from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
@@ -100,9 +100,20 @@ def tool_name(op, preview=False):
     return op + PREVIEW_SUFFIX if preview else op
 
 
+class WebPolicy:
+    """The `make_policy` of a `--web` start on `project` (P1687, P1690): a WebRunPolicy that serves WEB_SERVED, with the start's one
+    WriteSlot, which every runner of the start shares. `slot` is here, beside the factory, for `web_result_of` to give back."""
+
+    def __init__(self, project):
+        self.project, self.slot = project, WriteSlot()
+
+    def __call__(self, *args, **kwargs):
+        return WebRunPolicy(self.project, WEB_SERVED, *args, slot=self.slot, **kwargs)
+
+
 def web_policy(project):
-    """The policy factory of a `--web` start on `project` (P1687): a WebRunPolicy that serves WEB_SERVED. `make_policy` below takes it."""
-    return functools.partial(WebRunPolicy, project, WEB_SERVED)
+    """The policy factory of a `--web` start on `project` (WebPolicy). `make_policy` below takes it."""
+    return WebPolicy(project)
 
 
 def policy(preview=False, make_policy=McpRunPolicy):
@@ -266,3 +277,12 @@ def app_html(uri, bundle=APP_HTML):
     if not bundle.is_file():
         raise FileNotFoundError("the App's bundle is missing: build it with `bun screens/build_app.ts`")
     return bundle.read_text(encoding="utf-8")
+
+
+def web_result_of(name, given, make_policy):
+    """`result_of` for a `--web` start, which `__main__.call_tool` runs in a worker thread (P1690): the slot that this call took (the policy's
+    `why_not`) is given back at its end, a crash too."""
+    try:
+        return result_of(name, given, make_policy)
+    finally:
+        make_policy.slot.release()
