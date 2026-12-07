@@ -7,7 +7,8 @@ import { findingWords } from "./envelope";
 import { viewOf } from "./envelope_view";
 import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
-import type { ToolScreen } from "./tool_screen";
+import { parseSvg } from "./safe_svg";
+import { toolbarOf, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -50,7 +51,7 @@ export const pickedOf = (need: Need): string | null => (need.pick?.length ? Obje
 export const freePill = (c: Candidate): { free: number; owned: number } | null =>
   typeof c.free === "number" && typeof c.owned === "number" ? { free: c.free, owned: c.owned } : null;
 
-export class NeedsView {
+export class NeedsView implements ToolView {
   needs: Need[] = [];
   candidates = new Map<string, Candidate[]>(); // by the need's id, as match says it
   matchFindings = new Map<string, string>(); // match's problems by their subject: a need that match left out
@@ -64,6 +65,7 @@ export class NeedsView {
   private pending = 0;
   private runner: OperationRunner | null = null;
   private redraw: () => void = () => {};
+  private refocus: string | null = null; // the control to focus on the next paint: after Not now, the card's Pick this
 
   // `screenFor` is the journey's own factory of a ToolScreen (app.ts): pickFlow is made by it.
   constructor(private screenFor: (render: () => void) => ToolScreen) {}
@@ -196,5 +198,133 @@ export class NeedsView {
         : { kind: "words", words: (ran.ok ? view?.findings : ran.finding) ?? "" },
     );
     this.redraw();
+  }
+
+  // The DOM half, checked in Chrome and by shell.test.ts for its labels: the shell's `data-needs-*` words are on the journey's root. Every
+  // text goes in by `textContent`; a picture goes in only through parseSvg. A control keeps its focus across a redraw by its `data-focus`.
+  paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
+    const words = root.dataset;
+    const label = (key: string, fill: Record<string, string | number> = {}): string =>
+      Object.entries(fill).reduce((text, [name, value]) => text.split(`{${name}}`).join(String(value)), words[key] ?? "");
+    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] => {
+      const made = doc.createElement(tag);
+      if (text !== undefined) made.textContent = text;
+      if (cls) made.className = cls;
+      return made;
+    };
+    const kept = this.refocus ?? (doc.activeElement as HTMLElement | null)?.dataset?.focus ?? null;
+    this.refocus = null;
+    const busy = this.busy;
+    const button = (text: string, focus: string, onClick: () => void, cls?: string): HTMLButtonElement => {
+      const made = el("button", text, cls);
+      made.type = "button";
+      made.dataset.focus = focus;
+      made.disabled = busy;
+      made.addEventListener("click", onClick);
+      return made;
+    };
+    const slot = (key: string | null): HTMLElement => {
+      const box = el("div", undefined, "picture");
+      const found = key === null ? undefined : this.pictures.get(key);
+      const parsed = found?.kind === "drawn" ? parseSvg(found.svg) : null;
+      if (found?.kind === "drawn" && parsed !== null && typeof parsed !== "string") {
+        const svg = doc.importNode(parsed, true) as unknown as SVGSVGElement;
+        if (!svg.hasAttribute("viewBox") && found.viewBox) svg.setAttribute("viewBox", found.viewBox.join(" "));
+        svg.setAttribute("width", "100%");
+        svg.removeAttribute("height");
+        box.append(svg);
+      } else {
+        box.classList.add("dashed");
+        box.textContent = found?.kind === "words" ? found.words : found?.kind === "drawn" ? label("needsUnsafe") : "";
+        if (found?.kind === "loading") box.setAttribute("aria-busy", "true");
+      }
+      return box;
+    };
+    const pill = (text: string) => el("span", text, "pill");
+
+    root.replaceChildren();
+    root.append(toolbarOf(doc, words, state, screen, tools), el("h2", state.tool.name));
+    if (state.refusal !== null) root.append(el("p", state.refusal, "refusal"));
+    if (this.notes.length > 0) {
+      const list = el("ul", undefined, "notes");
+      for (const note of this.notes) list.append(el("li", note));
+      root.append(list);
+    }
+    for (const found of this.findings) root.append(el("p", found, "findings"));
+    if (state.stage === "busy" && this.needs.length === 0) root.append(el("p", words.busy ?? "", "status"));
+    if (this.tally !== null) {
+      const meter = el("div", undefined, "meter");
+      meter.setAttribute("role", "img");
+      meter.setAttribute("aria-label", this.tally.line);
+      for (let i = 0; i < this.tally.needs; i++) meter.append(el("span", undefined, i < this.tally.needsPicked ? "bar on" : "bar"));
+      root.append(el("p", this.tally.line, "tally"), meter);
+    }
+
+    const list = el("ul", undefined, "needs");
+    for (const need of this.needs) {
+      const item = el("li");
+      const row = button(`${need.id}  ${need.does ?? ""} / ${need.what ?? ""}${need.condition ? `  (${need.condition})` : ""}`, "need:" + need.id, () => this.select(need.id), "need");
+      row.setAttribute("aria-pressed", String(this.selected === need.id));
+      item.append(row);
+      if (need.aside) item.append(pill(label("needsAside")));
+      const part = pickedOf(need);
+      if (part !== null) item.append(el("span", part, "picked"), slot(part));
+      const why = this.matchFindings.get(need.id);
+      if (why) item.append(el("p", why, "findings"));
+      list.append(item);
+    }
+    if (this.needs.length > 0) root.append(list);
+
+    const shown = this.selected === null ? null : this.candidates.get(this.selected);
+    if (shown !== undefined && shown !== null) {
+      if (shown.length === 0) root.append(el("p", label("needsNoCandidates"), "no-candidates"));
+      const cards = el("div", undefined, "cards");
+      for (const c of shown) {
+        const key = keyOf(c);
+        const card = el("div", undefined, "card" + (this.chosen === key ? " chosen" : ""));
+        const pick = button("", "choose:" + key, () => void this.choose(key), "choose");
+        pick.setAttribute("aria-pressed", String(this.chosen === key));
+        pick.append(slot(this.pictures.has(key) ? key : null), el("span", c.label ?? key, "label"));
+        const pills = el("div", undefined, "pills");
+        if (c.in) pills.append(pill(words["needsIn" + c.in.charAt(0).toUpperCase() + c.in.slice(1)] ?? c.in));
+        const free = freePill(c);
+        if (free !== null) pills.append(pill(label("needsFree", free)));
+        if (c.held_by?.length) pills.append(pill(label("needsHeldBy", { x: c.held_by.join(", ") })));
+        if (c.picked_for?.length) pills.append(pill(label("needsPickedFor", { x: c.picked_for.join(", ") })));
+        card.append(pick, pills);
+        for (const why of c.why ?? []) card.append(el("p", why, "why"));
+        for (const limit of c.limits ?? []) card.append(el("p", limit, "limit"));
+        if (this.chosen === key) card.append(button(label("needsPickThis"), "pick", () => void this.pickThis(), "pick-this"));
+        cards.append(card);
+      }
+      root.append(cards);
+    }
+
+    const flow = this.pickFlow?.state ?? null;
+    if (flow !== null && flow.answer !== null && flow.stage !== "form") {
+      const card = el("div", undefined, "yes-card");
+      card.setAttribute("role", "group");
+      const need = this.needs.find((n) => n.id === this.selected);
+      const before = need ? pickedOf(need) : null;
+      const sides = el("div", undefined, "sides");
+      sides.append(el("span", label("needsBefore")), slot(before), el("span", label("needsAfter")), slot(this.chosen));
+      card.append(sides);
+      if (flow.answer.findings) card.append(el("p", flow.answer.findings, "findings"));
+      const notes = el("ul", undefined, "notes");
+      for (const note of flow.answer.notes) notes.append(el("li", note));
+      card.append(notes);
+      const reserved = flow.answer.data.find((row) => row.key === "reserved")?.value;
+      for (const r of Array.isArray(reserved) ? reserved : []) {
+        const used = isObj(r) && Array.isArray(r.used_in) ? r.used_in.map(String) : [];
+        if (used.length > 0) card.append(el("p", label("needsUsedIn", { x: used.join(", ") }), "used-in"));
+      }
+      if (flow.stage === "preview") card.append(button(label("needsKeep"), "keep", () => void this.keep(screen), "keep"));
+      card.append(button(label("needsNotNow"), "notnow", () => {
+        this.refocus = "pick";
+        this.notNow();
+      }));
+      root.append(card);
+    }
+    if (kept !== null) root.querySelector<HTMLElement>(`[data-focus="${CSS.escape(kept)}"]`)?.focus();
   }
 }

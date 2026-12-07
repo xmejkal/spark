@@ -125,3 +125,25 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
   .drag-marks .wait-dot       { animation: waiting  1.2s  ease-in-out infinite; }
 }
 @media (prefers-reduced-motion: reduce) { .preview-marks .change { transition: none; } }
+/* The needs page (P1689): the board's look. The selected need and the chosen candidate have a teal frame of 2 px and corner ticks. */
+#journey .needs { list-style: none; padding: 0; margin: 8px 0; }
+#journey .needs li { margin: 6px 0; }
+#journey .need, #journey .choose { position: relative; text-align: left; border: 1px solid #C9C3B6; }
+#journey .need[aria-pressed="true"], #journey .choose[aria-pressed="true"], #journey .need:focus-visible, #journey .choose:focus-visible { border: 2px solid #0F766E; }
+#journey .need[aria-pressed="true"]::before, #journey .choose[aria-pressed="true"]::before { content: ""; position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; border-top: 2px solid #0F766E; border-left: 2px solid #0F766E; }
+#journey .need[aria-pressed="true"]::after, #journey .choose[aria-pressed="true"]::after { content: ""; position: absolute; bottom: -4px; right: -4px; width: 8px; height: 8px; border-bottom: 2px solid #0F766E; border-right: 2px solid #0F766E; }
+#journey .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 10px 0; }
+#journey .card { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; opacity: 0.78; }
+#journey .card.chosen { opacity: 1; }
+#journey .choose { display: flex; flex-direction: column; gap: 4px; min-height: 44px; width: 100%; height: auto; padding: 6px; }
+#journey .picture { min-height: 56px; border: 1px solid #E4E1D8; border-radius: 6px; background: #FFFFFF; padding: 4px; font-size: 12px; color: #5B6270; }
+#journey .picture svg { max-height: 120px; width: 100%; }
+#journey .picture.dashed { border-style: dashed; }
+#journey .pill { display: inline-block; margin: 2px 4px 2px 0; padding: 2px 8px; border: 1px solid #C9C3B6; border-radius: 999px; font: 600 12px system-ui, sans-serif; color: #15181D; }
+#journey .why, #journey .limit { margin: 0; font-size: 13px; }
+#journey .limit { color: #5B6270; }
+#journey .meter { display: flex; gap: 4px; margin: 0 0 8px; }
+#journey .meter .bar { width: 28px; height: 8px; border-radius: 4px; background: #E4E1D8; }
+#journey .meter .bar.on { background: #0F766E; }
+#journey .sides { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; }
+#journey button:disabled { opacity: 0.6; cursor: progress; }

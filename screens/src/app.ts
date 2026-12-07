@@ -11,6 +11,7 @@ import { chooseBridge } from "./host_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { SceneRevalidator } from "./revalidator";
 import { open, refuse } from "./screen";
+import { NeedsView } from "./needs_view";
 import { HOME_TOOL, setView, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
 
 // The envelope's findings, in its own order, are what an error shows (AppDrawer, app_draw.ts). The sentences there and below are fallbacks
@@ -82,6 +83,7 @@ async function openJourney(said: unknown): Promise<void> {
       },
       refused: root.dataset.refused ?? "",
     });
+  views.needs = new NeedsView(screenFor);
   const screen: ToolScreen = screenFor((state) => screen.viewFor(state.tool.name).paint(document, root, state, screen, tools));
   root.hidden = false;
   screen.open(HOME_TOOL);
