@@ -20,7 +20,7 @@ import { LookView } from "./look_view";
 import { NeedsView } from "./needs_view";
 import { RequirementsView } from "./requirements_view";
 import { FlowView } from "./flow_view";
-import { homeBar, HOME_TOOL, isDeveloper, MAKER, setView, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
+import { HOME_TOOL, isDeveloper, MAKER_MODE, setView, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
 
 // The envelope's findings, in its own order, are what an error shows (AppDrawer, app_draw.ts). The sentences there and below are fallbacks
 // only, for a frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
@@ -83,8 +83,7 @@ async function openJourney(said: unknown): Promise<void> {
       tools,
       render,
       views,
-      toolbar: developer ? undefined : homeBar,
-      fallback: developer ? undefined : MAKER,
+      mode: developer ? undefined : MAKER_MODE,
       clear: () => setView(document.body as unknown as Parameters<typeof setView>[0], "journey"),
       draw: (result) => {
         setView(document.body as unknown as Parameters<typeof setView>[0], "board");

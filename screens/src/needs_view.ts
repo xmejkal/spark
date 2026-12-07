@@ -233,7 +233,7 @@ export class NeedsView implements ToolView {
 
     root.replaceChildren();
     root.append(screen.toolbar(doc, words, state, tools));
-    if (!screen.maker) root.append(el("h2", state.tool.name));
+    if (screen.mode.opName) root.append(el("h2", state.tool.name));
     if (state.refusal !== null) root.append(el("p", state.refusal, "refusal"));
     const rows = showsRows(state);
     // a refused or not-ok answer is drawn from its own notes and findings, never from the rows of an older load

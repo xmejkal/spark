@@ -70,8 +70,7 @@ export interface ToolScreenDeps {
   render: (state: ScreenState) => void;
   views?: Readonly<Record<string, ToolView>>; // a tool's own view by its name; any other tool has the generic one
   draw: (result: ToolResult) => void; // the board's drawer, for a tool an App draws
-  toolbar?: ToolBar; // the bar every view starts with: the developer's Tool menu (the default) or the maker's Home button (P1732, chosen once in app.ts)
-  fallback?: ToolView; // the view of a tool with none of its own: the generic one (the default) or the maker's, with no form and no raw data
+  mode?: Mode; // what differs between the page's two modes (P1732), chosen once in app.ts: the developer's (the default) or the maker's
   clear?: () => void; // a new tool's screen: the last tool's board goes
   refused: string; // the shell's words for a call the host did not pass on
 }
@@ -84,12 +83,11 @@ export class ToolScreen {
   constructor(private d: ToolScreenDeps) {}
 
   viewFor(name: string): ToolView {
-    return this.d.views?.[name] ?? this.d.fallback ?? GENERIC;
+    return this.d.views?.[name] ?? this.mode.fallback;
   }
 
-  // The maker mode (P1732): a fallback view that is not the generic one. There a step whose op has no view of its own is a line card.
-  get maker(): boolean {
-    return this.d.fallback !== undefined;
+  get mode(): Mode {
+    return this.d.mode ?? DEVELOPER;
   }
 
   hasOwnView(name: string): boolean {
@@ -97,7 +95,7 @@ export class ToolScreen {
   }
 
   toolbar(doc: Document, words: Record<string, string | undefined>, state: ScreenState, tools: readonly ListedTool[]): HTMLElement {
-    return (this.d.toolbar ?? toolbarOf)(doc, words, state, this, tools);
+    return this.mode.toolbar(doc, words, state, this, tools);
   }
 
   private tool(name: string): ListedTool | undefined {
@@ -226,6 +224,16 @@ export function yesWords(words: Record<string, string | undefined>, card: YesCar
 // data-keep, data-yes, data-cancel, data-copy, data-busy, data-tools, data-lines, data-json, data-yes-says, data-effect-*,
 // data-outcome-*, data-no-line). Every text goes in by `textContent`, never as markup.
 // The bar that every view starts with: the tool menu, so a person can leave a tool's page (P1689: shared with the needs view).
+// What differs between the two modes (P1732), the one place that says it: the bar, the view of a tool with none of its own, whether a view heads its page with the op's
+// name, whether it draws the answer's raw data rows, and whether a step whose op has no view of its own is a button (the generic form) or a line card.
+export interface Mode {
+  toolbar: ToolBar;
+  fallback: ToolView;
+  opName: boolean;
+  rawRows: boolean;
+  viewlessSteps: "button" | "card";
+}
+
 export type ToolBar = (doc: Document, words: Record<string, string | undefined>, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]) => HTMLElement;
 
 // The maker's bar (P1732): one Home button, which opens where the project stands, and no menu of tools.
@@ -330,7 +338,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
   root.replaceChildren();
   const bar = screen.toolbar(doc, words, state, tools);
   root.append(bar);
-  if (!screen.maker) root.append(el("h2", state.tool.name), el("p", state.tool.description ?? "", "description")); // the maker sees no op name
+  if (screen.mode.opName) root.append(el("h2", state.tool.name), el("p", state.tool.description ?? "", "description"));
   const outcome = outcomeLine(words, state);
   if (outcome !== null) {
     const line = el("p", outcome, "outcome " + (state.answer?.status ?? ""));
@@ -374,7 +382,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
     const steps = el("ul", undefined, "steps");
     for (const step of answer.steps) {
       const item = el("li");
-      if (screen.maker && step.button && !screen.hasOwnView(step.op)) item.append(lineCard(elFor(doc), words, step)); // A4 of P1732: a step with no view of its own is a line card
+      if (screen.mode.viewlessSteps === "card" && step.button && !screen.hasOwnView(step.op)) item.append(lineCard(elFor(doc), words, step)); // A4 of P1732: a step with no view of its own is a line card
       else if (step.button) {
         const open = el("button", step.why);
         open.addEventListener("click", () => screen.open(step.op));
@@ -395,12 +403,15 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
 }
 
 export const GENERIC: ToolView = { paint: paintScreen };
+export const DEVELOPER: Mode = { toolbar: toolbarOf, fallback: GENERIC, opName: true, rawRows: true, viewlessSteps: "button" };
 
 // The maker's fallback (P1732): the generic screen with no form and no raw data, so the bar, the outcome, the findings, the notes and the steps stand in words.
-export const MAKER: ToolView = {
+const MAKER_VIEW: ToolView = {
   paint: (doc, root, state, screen, tools) =>
     paintScreen(doc, root, { ...state, fields: [], stage: state.stage === "form" ? "answer" : state.stage, answer: state.answer && { ...state.answer, data: [] } }, screen, tools),
 };
+
+export const MAKER_MODE: Mode = { toolbar: homeBar, fallback: MAKER_VIEW, opName: false, rawRows: false, viewlessSteps: "card" };
 
 // Which view the page shows (P1688 fix pass): the journey alone, or the journey over a drawn board. On the journey alone, the board's
 // parts (Keep this move, Undo, the step words) are `inert` and hidden from assistive tech, not only from the eye.

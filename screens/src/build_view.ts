@@ -142,7 +142,7 @@ export class BuildView implements ToolView {
       }
       root.append(list);
     }
-    if (!busy && !screen.maker && rest.length > 0) { // the maker sees no raw row: the outcome line says the status
+    if (!busy && screen.mode.rawRows && rest.length > 0) { // the maker sees no raw row: the outcome line says the status
       const data = el("dl", undefined, "data");
       for (const row of rest) data.append(el("dt", row.key), el("dd", row.text));
       root.append(data);

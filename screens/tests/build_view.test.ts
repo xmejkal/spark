@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { BuildView, type Timers } from "../src/build_view";
 import { stageClass } from "../src/view_parts";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { homeBar, MAKER, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 
@@ -69,7 +69,7 @@ function page(answer: ConstructorParameters<typeof Gate>[0], maker = false) {
   root.attached = true;
   root.dataset = { ...WORDS };
   const views: Record<string, ToolView> = { "build-board": view };
-  const screen: ToolScreen = new ToolScreen({ runner, tools, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools), views, draw: () => {}, refused: WORDS.refused, toolbar: maker ? homeBar : undefined, fallback: maker ? MAKER : undefined });
+  const screen: ToolScreen = new ToolScreen({ runner, tools, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools), views, draw: () => {}, refused: WORDS.refused, mode: maker ? MAKER_MODE : undefined });
   return { runner, timers, view, root, screen };
 }
 const settle = async (n = 20) => { for (let i = 0; i < n; i++) await Promise.resolve(); };

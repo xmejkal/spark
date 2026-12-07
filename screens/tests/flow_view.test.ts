@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { BuildView } from "../src/build_view";
 import { FlowView } from "../src/flow_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { homeBar, isDeveloper, MAKER, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { isDeveloper, MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
 import { doc, El } from "./fake_dom";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
@@ -45,7 +45,7 @@ function home(answers: Record<string, RunResult>, maker = true) {
   if (maker) views["show-flow"] = new FlowView();
   const screen: ToolScreen = new ToolScreen({
     runner, tools, views, draw: () => {}, refused: WORDS.refused,
-    toolbar: maker ? homeBar : undefined, fallback: maker ? MAKER : undefined,
+    mode: maker ? MAKER_MODE : undefined,
     render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools),
   });
   return { runner, root, screen };
@@ -154,7 +154,7 @@ test("the board alone: the maker's view of show-layout holds no form and no data
   const root = new El("section");
   root.dataset = { ...WORDS };
   const screen: ToolScreen = new ToolScreen({
-    runner, tools, draw: () => {}, refused: "x", toolbar: homeBar, fallback: MAKER,
+    runner, tools, draw: () => {}, refused: "x", mode: MAKER_MODE,
     render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools),
   });
   screen.open("show-layout", true);

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Grnvdy3EkKme/2ewSeVNKGL1nOEG4Pu1KjDgfirBCZs='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ggo+ZZ5rJ/+HsOXBK8LW0t4IxjCpfRvhHOSe9UGdDUo='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3384,16 +3384,16 @@ class ToolScreen {
     this.d = d;
   }
   viewFor(name) {
-    return this.d.views?.[name] ?? this.d.fallback ?? GENERIC;
+    return this.d.views?.[name] ?? this.mode.fallback;
   }
-  get maker() {
-    return this.d.fallback !== undefined;
+  get mode() {
+    return this.d.mode ?? DEVELOPER;
   }
   hasOwnView(name) {
     return this.d.views?.[name] !== undefined;
   }
   toolbar(doc, words, state, tools) {
-    return (this.d.toolbar ?? toolbarOf)(doc, words, state, this, tools);
+    return this.mode.toolbar(doc, words, state, this, tools);
   }
   tool(name) {
     return this.d.tools.find((tool) => tool.name === name);
@@ -3608,7 +3608,7 @@ function paintScreen(doc, root, state, screen, tools) {
   root.replaceChildren();
   const bar = screen.toolbar(doc, words, state, tools);
   root.append(bar);
-  if (!screen.maker)
+  if (screen.mode.opName)
     root.append(el("h2", state.tool.name), el("p", state.tool.description ?? "", "description"));
   const outcome = outcomeLine(words, state);
   if (outcome !== null) {
@@ -3658,7 +3658,7 @@ function paintScreen(doc, root, state, screen, tools) {
     const steps = el("ul", undefined, "steps");
     for (const step of answer.steps) {
       const item = el("li");
-      if (screen.maker && step.button && !screen.hasOwnView(step.op))
+      if (screen.mode.viewlessSteps === "card" && step.button && !screen.hasOwnView(step.op))
         item.append(lineCard(elFor(doc), words, step));
       else if (step.button) {
         const open = el("button", step.why);
@@ -3683,9 +3683,11 @@ function paintScreen(doc, root, state, screen, tools) {
   }
 }
 var GENERIC = { paint: paintScreen };
-var MAKER = {
+var DEVELOPER = { toolbar: toolbarOf, fallback: GENERIC, opName: true, rawRows: true, viewlessSteps: "button" };
+var MAKER_VIEW = {
   paint: (doc, root, state, screen, tools) => paintScreen(doc, root, { ...state, fields: [], stage: state.stage === "form" ? "answer" : state.stage, answer: state.answer && { ...state.answer, data: [] } }, screen, tools)
 };
+var MAKER_MODE = { toolbar: homeBar, fallback: MAKER_VIEW, opName: false, rawRows: false, viewlessSteps: "card" };
 function setView(body, view) {
   body.dataset.view = view;
   for (const part of Array.from(body.children)) {
@@ -3701,7 +3703,7 @@ function setView(body, view) {
 
 // src/build_view.ts
 var REAL = { every: (fn, ms) => setInterval(fn, ms), stop: (handle) => clearInterval(handle), now: () => Date.now() };
-var BY_VIEW = ["stages", "kept", "missing_facts", "unserved"];
+var BY_VIEW = ["stages", "kept", "missing_facts", "unserved", "left_off"];
 
 class BuildView {
   timers;
@@ -3802,12 +3804,12 @@ class BuildView {
         list.append(el("li", [text(item.subject), text(item.sentence), text(item.fix)].filter(Boolean).join(" ")));
       root.append(list);
     }
-    const unserved = rowsOf(answer, "unserved");
-    if (!busy && unserved.length > 0) {
+    const leftOff = valueOf(answer, "left_off");
+    if (!busy && Array.isArray(leftOff) && leftOff.length > 0) {
       const list = el("ul", undefined, "unserved-rows");
       list.setAttribute("aria-label", words.buildUnserved ?? "");
-      for (const item of unserved)
-        list.append(el("li", [text(item.need), text(item.why)].filter(Boolean).join(": ")));
+      for (const sentence of leftOff)
+        list.append(el("li", text(sentence)));
       root.append(list);
     }
     const kept = rowsOf(answer, "kept");
@@ -3822,7 +3824,7 @@ class BuildView {
       }
       root.append(list);
     }
-    if (!busy && !screen.maker && rest.length > 0) {
+    if (!busy && screen.mode.rawRows && rest.length > 0) {
       const data = el("dl", undefined, "data");
       for (const row of rest)
         data.append(el("dt", row.key), el("dd", row.text));
@@ -3917,10 +3919,7 @@ class CheckView {
       root.append(button(words.checkRun ?? "Check", "checkRun", () => void screen.submit({})));
     else {
       const waiting = refusal !== null && code === "write_running";
-      const again = button(waiting ? words.checkWaiting ?? "Wait" : words.checkAgain ?? "Check again", waiting ? "checkWaiting" : "checkAgain", () => {
-        screen.open("check-firmware");
-        screen.submit({});
-      });
+      const again = button(waiting ? words.checkWaiting ?? "Wait" : words.checkAgain ?? "Check again", waiting ? "checkWaiting" : "checkAgain", () => screen.open("check-firmware", true));
       again.disabled = waiting;
       root.append(again);
     }
@@ -4005,10 +4004,7 @@ class ImageView {
       root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.submit({})));
     else {
       const waiting = refusal !== null && code === "write_running";
-      const again = button(waiting ? words.imageWaiting ?? "Wait" : words.imageAgain ?? "Make it again", waiting ? "imageWaiting" : "imageAgain", () => {
-        screen.open("flash-image");
-        screen.submit({});
-      });
+      const again = button(waiting ? words.imageWaiting ?? "Wait" : words.imageAgain ?? "Make it again", waiting ? "imageWaiting" : "imageAgain", () => screen.open("flash-image", true));
       again.disabled = waiting;
       root.append(again);
     }
@@ -4424,7 +4420,7 @@ class NeedsView {
     const pill = (text, tone = "out") => el("span", text, "pill " + tone);
     root.replaceChildren();
     root.append(screen.toolbar(doc, words, state, tools));
-    if (!screen.maker)
+    if (screen.mode.opName)
       root.append(el("h2", state.tool.name));
     if (state.refusal !== null)
       root.append(el("p", state.refusal, "refusal"));
@@ -4806,8 +4802,7 @@ async function openJourney(said) {
     tools,
     render,
     views,
-    toolbar: developer ? undefined : homeBar,
-    fallback: developer ? undefined : MAKER,
+    mode: developer ? undefined : MAKER_MODE,
     clear: () => setView(document.body, "journey"),
     draw: (result) => {
       setView(document.body, "board");
