@@ -48,10 +48,19 @@ export interface ScreenState {
   outcome: Outcome | null;
 }
 
+// How one tool's answer is drawn (P1689): `paintScreen` is the generic view; a tool with its own page gives a view in `views`. A view only
+// paints, and may `load` more after an ok answer: `isCurrent` says whether the screen is still the one that ran (a later open drops it),
+// and `redraw` paints the screen again. A view never starts a load from `paint`.
+export interface ToolView {
+  paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void;
+  load?(answer: EnvelopeView, runner: OperationRunner, isCurrent: () => boolean, redraw: () => void): Promise<void>;
+}
+
 export interface ToolScreenDeps {
   runner: OperationRunner;
   tools: readonly ListedTool[];
   render: (state: ScreenState) => void;
+  views?: Readonly<Record<string, ToolView>>; // a tool's own view by its name; any other tool has the generic one
   draw: (result: ToolResult) => void; // the board's drawer, for a tool an App draws
   clear?: () => void; // a new tool's screen: the last tool's board goes
   refused: string; // the shell's words for a call the host did not pass on
@@ -63,6 +72,10 @@ export class ToolScreen {
   private epoch = 0; // each open rises it: an answer of an older screen is dropped
 
   constructor(private d: ToolScreenDeps) {}
+
+  viewFor(name: string): ToolView {
+    return this.d.views?.[name] ?? GENERIC;
+  }
 
   private tool(name: string): ListedTool | undefined {
     return this.d.tools.find((tool) => tool.name === name);
@@ -139,6 +152,12 @@ export class ToolScreen {
     const view = viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null);
     const answer = drawn ? { ...view, data: [] } : view; // the board shows a drawn answer's data, its scene
     this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null, outcome }); // Keep only on a preview that stands
+    if (answer.status === "ok") {
+      const redraw = () => {
+        if (epoch === this.epoch && this.state) this.d.render(this.state);
+      };
+      await this.viewFor(this.state!.tool.name).load?.(answer, this.d.runner, () => epoch === this.epoch, redraw);
+    }
   }
 }
 
@@ -282,6 +301,8 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
     if (answer.data.length > 0) root.append(data);
   }
 }
+
+export const GENERIC: ToolView = { paint: paintScreen };
 
 // Which view the page shows (P1688 fix pass): the journey alone, or the journey over a drawn board. On the journey alone, the board's
 // parts (Keep this move, Undo, the step words) are `inert` and hidden from assistive tech, not only from the eye.

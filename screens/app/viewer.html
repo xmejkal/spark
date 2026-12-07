@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G8I+LAMLKfZuOb5OurJ1EbbZgDK5UUyj9GUBEGTpPVw='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-q53ptbn4OBu9rGuTDFA5vkgho6lvkfI6vx1vWZQ+GAA='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -1617,56 +1617,7 @@ function isSafeHref(value) {
   return /^#[A-Za-z][A-Za-z0-9_-]*$/.test(value) || /^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+/=\s]*$/.test(value);
 }
 
-// src/player.ts
-function shown(numbers, n) {
-  return numbers.filter((x) => x <= n);
-}
-var numbers = (scene) => scene.steps.map((s) => s.number).sort((a, b) => a - b);
-function firstStep(scene) {
-  return numbers(scene)[0] ?? null;
-}
-function lastStep(scene) {
-  return numbers(scene).at(-1) ?? null;
-}
-function openingStep(scene, preview, stay = null, keep = false) {
-  if (preview && !keep)
-    return lastStep(scene);
-  return stay !== null && numbers(scene).includes(stay) ? stay : firstStep(scene);
-}
-function marksShown(n, last) {
-  return n === last;
-}
-function stepFrom(scene, n, d) {
-  const all = numbers(scene);
-  const at = Math.max(0, all.indexOf(n));
-  return all[Math.min(all.length - 1, Math.max(0, at + d))];
-}
-function partsAt(scene, n) {
-  return (scene.parts ?? []).filter((p) => p.step !== null && p.step <= n && p.pins.every((pin) => pin.step !== null && pin.step <= n)).map((p) => p.id);
-}
-function isShown(scene, n, partId, pin, parts) {
-  if (pin === undefined)
-    return (parts ?? new Set(partsAt(scene, n))).has(partId);
-  const step = (scene.parts ?? []).find((p) => p.id === partId)?.pins.find((q) => q.pin === pin)?.step;
-  return step !== undefined && step !== null && step <= n;
-}
-function joinsAt(scene, n) {
-  return shown((scene.joins ?? []).map((j) => j.step), n);
-}
-function wordsAt(scene, n) {
-  return scene.steps.find((s) => s.number === n)?.words ?? null;
-}
-function stepLine(n, last, preview = false) {
-  return preview ? `${UNKEPT_LABEL} step ${n} of ${last}` : `Step ${n} of ${last}`;
-}
-var UNKEPT_LABEL = "Preview ·";
-function veilAt(scene, n, preview, last) {
-  if (n === firstStep(scene) || preview && marksShown(n, last))
-    return null;
-  return scene.steps.find((s) => s.number === n)?.spotlight ?? null;
-}
-
-// src/viewer.ts
+// src/safe_svg.ts
 var runsCode = (value) => {
   const bare = value.replace(/[\u0000- ]/g, "").toLowerCase();
   return value.includes("\\") || bare.startsWith("javascript:") || /url\((?!#)/.test(bare);
@@ -1689,51 +1640,11 @@ function unsafeIn(node) {
   }
   return Array.from(node.children).some(unsafeIn);
 }
-function faceOrderOf(svg) {
-  return new Map([...svg.querySelectorAll("g[data-face]")].map((g) => [g, Array.from(g.children)]));
-}
-function mount(root, scene, unsafeWords = "The picture holds a script and is not drawn.") {
-  if (scene.svg === null)
-    throw new SceneError("The scene has no svg: show-layout gives it with --svg.");
-  const doc = new DOMParser().parseFromString(scene.svg, "image/svg+xml");
+function parseSvg(text) {
+  const doc = new DOMParser().parseFromString(text, "image/svg+xml");
   if (doc.getElementsByTagName("parsererror").length > 0)
-    throw new SceneError("The scene's svg does not parse.");
-  if (unsafeIn(doc.documentElement)) {
-    root.replaceChildren();
-    throw new SceneError(unsafeWords);
-  }
-  const svg = document.importNode(doc.documentElement, true);
-  if (!svg.hasAttribute("viewBox") && scene.view_box !== null)
-    svg.setAttribute("viewBox", scene.view_box.join(" "));
-  svg.setAttribute("width", "100%");
-  svg.removeAttribute("height");
-  svg.style.height = "auto";
-  svg.style.display = "block";
-  root.replaceChildren(svg);
-  const parts = new Map;
-  const joins = new Map;
-  for (const g of svg.querySelectorAll("[data-part]")) {
-    const id = g.dataset.part;
-    parts.set(id, [...parts.get(id) ?? [], g]);
-  }
-  for (const g of svg.querySelectorAll("g[data-step]")) {
-    const n = Number(g.dataset.step);
-    joins.set(n, [...joins.get(n) ?? [], g]);
-  }
-  const faces = collectFaces(svg.querySelectorAll("g[data-face]"));
-  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children), faceOrder: faceOrderOf(svg) };
-}
-function show(mounted, scene, n) {
-  const parts = new Set(partsAt(scene, n));
-  const joins = new Set(joinsAt(scene, n));
-  for (const [id, groups] of mounted.parts) {
-    for (const g of groups)
-      g.style.display = isShown(scene, n, id, g.dataset.pin, parts) ? "" : "none";
-  }
-  for (const [step, groups] of mounted.joins) {
-    for (const g of groups)
-      g.style.display = joins.has(step) ? "" : "none";
-  }
+    return "unparsed";
+  return unsafeIn(doc.documentElement) ? "unsafe" : doc.documentElement;
 }
 
 // src/preview_marks.ts
@@ -2431,6 +2342,55 @@ function wireTellCopy(bar, tell, copy, told, deps) {
   return changed;
 }
 
+// src/player.ts
+function shown(numbers, n) {
+  return numbers.filter((x) => x <= n);
+}
+var numbers = (scene) => scene.steps.map((s) => s.number).sort((a, b) => a - b);
+function firstStep(scene) {
+  return numbers(scene)[0] ?? null;
+}
+function lastStep(scene) {
+  return numbers(scene).at(-1) ?? null;
+}
+function openingStep(scene, preview, stay = null, keep = false) {
+  if (preview && !keep)
+    return lastStep(scene);
+  return stay !== null && numbers(scene).includes(stay) ? stay : firstStep(scene);
+}
+function marksShown(n, last) {
+  return n === last;
+}
+function stepFrom(scene, n, d) {
+  const all = numbers(scene);
+  const at = Math.max(0, all.indexOf(n));
+  return all[Math.min(all.length - 1, Math.max(0, at + d))];
+}
+function partsAt(scene, n) {
+  return (scene.parts ?? []).filter((p) => p.step !== null && p.step <= n && p.pins.every((pin) => pin.step !== null && pin.step <= n)).map((p) => p.id);
+}
+function isShown(scene, n, partId, pin, parts) {
+  if (pin === undefined)
+    return (parts ?? new Set(partsAt(scene, n))).has(partId);
+  const step = (scene.parts ?? []).find((p) => p.id === partId)?.pins.find((q) => q.pin === pin)?.step;
+  return step !== undefined && step !== null && step <= n;
+}
+function joinsAt(scene, n) {
+  return shown((scene.joins ?? []).map((j) => j.step), n);
+}
+function wordsAt(scene, n) {
+  return scene.steps.find((s) => s.number === n)?.words ?? null;
+}
+function stepLine(n, last, preview = false) {
+  return preview ? `${UNKEPT_LABEL} step ${n} of ${last}` : `Step ${n} of ${last}`;
+}
+var UNKEPT_LABEL = "Preview ·";
+function veilAt(scene, n, preview, last) {
+  if (n === firstStep(scene) || preview && marksShown(n, last))
+    return null;
+  return scene.steps.find((s) => s.number === n)?.spotlight ?? null;
+}
+
 // src/pick.ts
 class Pick {
   scene;
@@ -2770,6 +2730,54 @@ function drawVeil(mounted, holes, spotlight, step, unsafeWords) {
   }
 }
 
+// src/viewer.ts
+function faceOrderOf(svg) {
+  return new Map([...svg.querySelectorAll("g[data-face]")].map((g) => [g, Array.from(g.children)]));
+}
+function mount(root, scene, unsafeWords = "The picture holds a script and is not drawn.") {
+  if (scene.svg === null)
+    throw new SceneError("The scene has no svg: show-layout gives it with --svg.");
+  const parsed = parseSvg(scene.svg);
+  if (parsed === "unparsed")
+    throw new SceneError("The scene's svg does not parse.");
+  if (parsed === "unsafe") {
+    root.replaceChildren();
+    throw new SceneError(unsafeWords);
+  }
+  const svg = document.importNode(parsed, true);
+  if (!svg.hasAttribute("viewBox") && scene.view_box !== null)
+    svg.setAttribute("viewBox", scene.view_box.join(" "));
+  svg.setAttribute("width", "100%");
+  svg.removeAttribute("height");
+  svg.style.height = "auto";
+  svg.style.display = "block";
+  root.replaceChildren(svg);
+  const parts = new Map;
+  const joins = new Map;
+  for (const g of svg.querySelectorAll("[data-part]")) {
+    const id = g.dataset.part;
+    parts.set(id, [...parts.get(id) ?? [], g]);
+  }
+  for (const g of svg.querySelectorAll("g[data-step]")) {
+    const n = Number(g.dataset.step);
+    joins.set(n, [...joins.get(n) ?? [], g]);
+  }
+  const faces = collectFaces(svg.querySelectorAll("g[data-face]"));
+  return { svg, parts, joins, faces, whole: svg.getAttribute("viewBox") ?? "", order: Array.from(svg.children), faceOrder: faceOrderOf(svg) };
+}
+function show(mounted, scene, n) {
+  const parts = new Set(partsAt(scene, n));
+  const joins = new Set(joinsAt(scene, n));
+  for (const [id, groups] of mounted.parts) {
+    for (const g of groups)
+      g.style.display = isShown(scene, n, id, g.dataset.pin, parts) ? "" : "none";
+  }
+  for (const [step, groups] of mounted.joins) {
+    for (const g of groups)
+      g.style.display = joins.has(step) ? "" : "none";
+  }
+}
+
 // src/words_box.ts
 function tallest(heights) {
   return heights.reduce((a, b) => Math.max(a, b), 0);
@@ -3036,7 +3044,10 @@ function viewOf(envelope, listed, project = null) {
     return { op, why: typeof step.why === "string" ? step.why : op, line: typeof step.line === "string" ? step.line : null, button: listed.includes(op) && !byPerson };
   });
   const findings = findingWords(e);
-  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), data, steps };
+  const notes = (Array.isArray(e.notes) ? e.notes : []).filter(isObj6).filter((note) => typeof note.sentence === "string").map((note) => named(typeof note.subject === "string" && note.subject ? `${note.subject}: ${note.sentence}` : note.sentence));
+  const t = isObj6(e.truncated) ? e.truncated : {};
+  const truncated = typeof t.shown === "number" && typeof t.total === "number" ? { shown: t.shown, total: t.total } : null;
+  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), notes, truncated, data, steps };
 }
 
 // src/operation_form.ts
@@ -3133,6 +3144,9 @@ class ToolScreen {
   constructor(d) {
     this.d = d;
   }
+  viewFor(name) {
+    return this.d.views?.[name] ?? GENERIC;
+  }
   tool(name) {
     return this.d.tools.find((tool) => tool.name === name);
   }
@@ -3206,6 +3220,13 @@ class ToolScreen {
     const view = viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null);
     const answer = drawn ? { ...view, data: [] } : view;
     this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null, outcome });
+    if (answer.status === "ok") {
+      const redraw = () => {
+        if (epoch === this.epoch && this.state)
+          this.d.render(this.state);
+      };
+      await this.viewFor(this.state.tool.name).load?.(answer, this.d.runner, () => epoch === this.epoch, redraw);
+    }
   }
 }
 var wordOf = (words, key, part) => words[key + part.charAt(0).toUpperCase() + part.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())];
@@ -3311,6 +3332,12 @@ function paintScreen(doc, root, state, screen, tools) {
   if (answer !== null) {
     if (answer.findings)
       root.append(el("p", answer.findings, "findings"));
+    if (answer.notes.length > 0) {
+      const notes = el("ul", undefined, "notes");
+      for (const note of answer.notes)
+        notes.append(el("li", note));
+      root.append(notes);
+    }
     if (state.stage === "preview") {
       const keep = el("button", words.keep ?? "Keep");
       keep.className = "keep";
@@ -3342,6 +3369,7 @@ function paintScreen(doc, root, state, screen, tools) {
       root.append(data);
   }
 }
+var GENERIC = { paint: paintScreen };
 function setView(body, view) {
   body.dataset.view = view;
   for (const part of Array.from(body.children)) {
@@ -3397,10 +3425,12 @@ async function openJourney(said) {
   if (!root || !bridge.listTools || said?.board !== false)
     return;
   const tools = await bridge.listTools();
-  const screen = new ToolScreen({
+  const views = {};
+  const screenFor = (render) => new ToolScreen({
     runner: new McpHostRunner(bridge, tools.map((tool) => tool.name)),
     tools,
-    render: (state) => paintScreen(document, root, state, screen, tools),
+    render,
+    views,
     clear: () => setView(document.body, "journey"),
     draw: (result) => {
       setView(document.body, "board");
@@ -3411,6 +3441,7 @@ async function openJourney(said) {
     },
     refused: root.dataset.refused ?? ""
   });
+  const screen = screenFor((state) => screen.viewFor(state.tool.name).paint(document, root, state, screen, tools));
   root.hidden = false;
   screen.open(HOME_TOOL);
 }

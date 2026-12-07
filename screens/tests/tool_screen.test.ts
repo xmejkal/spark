@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FakeOperationRunner, type RunResult } from "../src/operation_runner";
-import { HOME_TOOL, menuOf, outcomeLine, pressOf, setView, ToolScreen, yesWords, type ListedTool, type ScreenState } from "../src/tool_screen";
+import { GENERIC, HOME_TOOL, menuOf, outcomeLine, pressOf, setView, ToolScreen, yesWords, type ListedTool, type ScreenState, type ToolView } from "../src/tool_screen";
 import { yesCardOf } from "../src/yes_card";
 
 // The real tool list of `python -m spark_mcp --web` (tests/test_screens_contract.py keeps it current).
@@ -146,4 +146,58 @@ test("on the journey alone the board's parts are inert and hidden from assistive
   expect([journey.inert, journey.attributes.size, script.attributes.size]).toEqual([false, 0, 0]);
   setView(body, "board");
   expect([moves.inert, moves.attributes.has("aria-hidden")]).toEqual([false, false]);
+});
+
+// P1689 step 4a: a tool's own view, chosen by name, with a load that starts only after an ok answer.
+function viewed(answers: Record<string, RunResult>) {
+  const loads: Array<{ answer: string; isCurrent: () => boolean; redraw: () => void }> = [];
+  const view: ToolView = { paint: () => {}, load: async (answer, _runner, isCurrent, redraw) => void loads.push({ answer: answer.op, isCurrent, redraw }) };
+  const runner = new FakeOperationRunner(answers);
+  const states: ScreenState[] = [];
+  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: () => {}, refused: "", views: { needs: view } });
+  return { screen, loads, states, view };
+}
+const settle = async () => {
+  for (let i = 0; i < 4; i++) await Promise.resolve();
+};
+
+test("P1689: a tool with no view of its own has the generic one, and a listed one has its own", () => {
+  const v = viewed({});
+  expect(v.screen.viewFor("show-flow")).toBe(GENERIC);
+  expect(v.screen.viewFor("needs")).toBe(v.view);
+});
+
+test("P1689: an ok answer of a tool with a view loads once; a problems answer, a refusal and a tool with no view load nothing", async () => {
+  const v = viewed({ needs: ok("needs"), "show-flow": ok("show-flow") });
+  v.screen.open("needs");
+  await settle();
+  expect(v.loads.map((l) => l.answer)).toEqual(["needs"]);
+  v.screen.open("show-flow");
+  await settle();
+  expect(v.loads.length).toBe(1);
+  const bad = viewed({ needs: ok("needs", { status: "problems" }) });
+  bad.screen.open("needs");
+  await settle();
+  expect(bad.loads.length).toBe(0);
+  const refused = viewed({ needs: { ok: false, refused: false, finding: "No." } });
+  refused.screen.open("needs");
+  await settle();
+  expect(refused.loads.length).toBe(0);
+});
+
+test("P1689: after another tool opens, the load's isCurrent is false and its redraw paints nothing", async () => {
+  const v = viewed({ needs: ok("needs"), "show-flow": ok("show-flow") });
+  v.screen.open("needs");
+  await settle();
+  const [load] = v.loads;
+  expect(load.isCurrent()).toBe(true);
+  const before = v.states.length;
+  load.redraw();
+  expect(v.states.length).toBe(before + 1);
+  v.screen.open("show-flow");
+  await settle();
+  expect(load.isCurrent()).toBe(false);
+  const after = v.states.length;
+  load.redraw();
+  expect(v.states.length).toBe(after);
 });

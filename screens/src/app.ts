@@ -11,7 +11,7 @@ import { chooseBridge } from "./host_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { SceneRevalidator } from "./revalidator";
 import { open, refuse } from "./screen";
-import { HOME_TOOL, paintScreen, setView, ToolScreen } from "./tool_screen";
+import { HOME_TOOL, setView, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
 
 // The envelope's findings, in its own order, are what an error shows (AppDrawer, app_draw.ts). The sentences there and below are fallbacks
 // only, for a frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
@@ -64,20 +64,25 @@ async function openJourney(said: unknown): Promise<void> {
   const root = document.getElementById("journey");
   if (!root || !bridge.listTools || (said as { board?: boolean } | null)?.board !== false) return;
   const tools = await bridge.listTools();
-  const screen: ToolScreen = new ToolScreen({
-    runner: new McpHostRunner(bridge, tools.map((tool) => tool.name)),
-    tools,
-    render: (state) => paintScreen(document, root, state, screen, tools),
-    clear: () => setView(document.body as unknown as Parameters<typeof setView>[0], "journey"),
-    draw: (result) => {
-      setView(document.body as unknown as Parameters<typeof setView>[0], "board");
-      const args = { project: "" }; // the server fills in its one project
-      revalidator.use(args);
-      drawer.use(args);
-      drawer.draw(result);
-    },
-    refused: root.dataset.refused ?? "",
-  });
+  const views: Record<string, ToolView> = {};
+  // The one factory of a ToolScreen (P1689): the journey's screen and any screen a view runs beside it (the needs page's `pickFlow`) are made alike.
+  const screenFor = (render: (state: ScreenState) => void): ToolScreen =>
+    new ToolScreen({
+      runner: new McpHostRunner(bridge, tools.map((tool) => tool.name)),
+      tools,
+      render,
+      views,
+      clear: () => setView(document.body as unknown as Parameters<typeof setView>[0], "journey"),
+      draw: (result) => {
+        setView(document.body as unknown as Parameters<typeof setView>[0], "board");
+        const args = { project: "" }; // the server fills in its one project
+        revalidator.use(args);
+        drawer.use(args);
+        drawer.draw(result);
+      },
+      refused: root.dataset.refused ?? "",
+    });
+  const screen: ToolScreen = screenFor((state) => screen.viewFor(state.tool.name).paint(document, root, state, screen, tools));
   root.hidden = false;
   screen.open(HOME_TOOL);
 }
