@@ -1,0 +1,159 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { BuildView } from "../src/build_view";
+import { FlowView } from "../src/flow_view";
+import type { OperationRunner, RunResult } from "../src/operation_runner";
+import { homeBar, isDeveloper, MAKER, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { doc, El } from "./fake_dom";
+
+const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
+const WORDS = { refused: "Not passed on.", homeStations: "Where the project stands", homeNow: "Now", homeDev: "For developers", home: "Home", noLine: "No line here.", yesSays: "{effects}: {project}", cancel: "Cancel", yes: "Yes", buildRun: "Build" };
+
+const STATIONS = [
+  { phase: "idea", place: "done", note: null, name: "Idea", shown_mark: "✓", word: "ok", note_says: null },
+  { phase: "requirements", place: "done", note: "no-picks", name: "Parts list", shown_mark: "✓", word: "ok", note_says: "no needs or picks behind it" },
+  { phase: "build", place: "now", note: null, name: "Board files", shown_mark: "○", word: "not started", note_says: null },
+  { phase: "deploy", place: "later", note: null, name: "On the board", shown_mark: "○", word: "not started", note_says: null },
+];
+const BUILD_SAYS = "Ask Claude in the chat to build the board. It takes seconds and costs nothing.";
+const BUTTON_SAYS = "Build the board. It takes seconds and costs nothing. Use the button.";
+const flow = (next: unknown[], now: Record<string, unknown> = { phase: "build", says: BUILD_SAYS, button_says: BUTTON_SAYS, design_checks: null }): RunResult => ({
+  ok: true, text: "",
+  structured: { op: "show-flow", status: "ok", data: { title: "Button light", guide: { now, stations: STATIONS, no_open_phase: null } }, next },
+});
+const BUILD_STEP = { op: "build-board", argv: [], why: "Build the board", effects: ["writes"], needs_yes: false };
+
+class Fake implements OperationRunner {
+  calls: string[] = [];
+  constructor(private answers: Record<string, RunResult>) {}
+  available = () => true;
+  onChanged = () => {};
+  async run(op: string): Promise<RunResult> {
+    this.calls.push(op);
+    return this.answers[op] ?? { ok: true, structured: { op, status: "ok", data: {}, next: [] }, text: "" };
+  }
+}
+
+function home(answers: Record<string, RunResult>, maker = true) {
+  const runner = new Fake(answers);
+  const root = new El("section");
+  root.attached = true;
+  root.dataset = { ...WORDS };
+  const views: Record<string, ToolView> = { "build-board": new BuildView() };
+  if (maker) views["show-flow"] = new FlowView();
+  const screen: ToolScreen = new ToolScreen({
+    runner, tools, views, draw: () => {}, refused: WORDS.refused,
+    toolbar: maker ? homeBar : undefined, fallback: maker ? MAKER : undefined,
+    render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools),
+  });
+  return { runner, root, screen };
+}
+const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const homes = (root: El) => root.withData("home").filter((e) => e !== root); // the root holds the word, the button holds `data-home`
+const texts = (root: El) => root.all().map((e) => e.textContent);
+
+test("the home draws the title, a row for each station with its mark, name, word and note, and no raw data", async () => {
+  const p = home({ "show-flow": flow([BUILD_STEP]) });
+  p.screen.open("show-flow");
+  await settle();
+  expect(p.root.find("home-title")[0].textContent).toBe("Button light");
+  const rows = p.root.find("station");
+  expect(rows.map((row) => row.children.map((c) => c.textContent))).toEqual([
+    ["✓", "Idea", "ok"], ["✓", "Parts list", "ok", "no needs or picks behind it"], ["○", "Board files", "not started"], ["○", "On the board", "not started"]]);
+  expect(rows[2].attrs.get("aria-current")).toBe("step");
+  expect(rows[0].attrs.has("aria-current")).toBe(false);
+  expect(p.root.all().some((e) => e.name === "dl" || e.name === "select" || e.name === "form")).toBe(false);
+  expect(texts(p.root).some((t) => t.includes("{"))).toBe(false);
+  expect(p.root.find("home-dev")[0].attrs.get("href")).toBe("?dev");
+});
+
+test("a step that the page draws as a button says the button's sentence, and any other sentence says what the answer's says", async () => {
+  const p = home({ "show-flow": flow([BUILD_STEP]) });
+  p.screen.open("show-flow");
+  await settle();
+  expect(p.root.find("says")[0].textContent).toBe(BUTTON_SAYS);
+  expect(p.root.find("home-step")[0].textContent).toBe("Build the board");
+  const none = home({ "show-flow": flow([BUILD_STEP], { phase: "build", says: BUILD_SAYS, button_says: null }) });
+  none.screen.open("show-flow");
+  await settle();
+  expect(none.root.find("says")[0].textContent).toBe(BUILD_SAYS);
+});
+
+test("one press of the home's button reaches the yes card of the build, and the build has not run", async () => {
+  const p = home({ "show-flow": flow([BUILD_STEP]) });
+  p.screen.open("show-flow");
+  await settle();
+  p.root.find("home-step")[0].click();
+  await settle();
+  expect(p.screen.state?.tool.name).toBe("build-board");
+  expect(p.screen.state?.stage).toBe("yes");
+  expect(p.runner.calls).toEqual(["show-flow"]);
+});
+
+test("a step for the person's own terminal is a line card with its line, and no button", async () => {
+  const look = { op: "look", argv: [], why: "Look at the board", line: "python3 look.py", needs_person: true };
+  const p = home({ "show-flow": flow([look], { phase: "deploy", says: "Plug the board in.", button_says: null }) });
+  p.screen.open("show-flow");
+  await settle();
+  expect(p.root.find("home-step")).toEqual([]);
+  expect(p.root.find("line-card")[0].all().find((e) => e.name === "code")?.textContent).toBe("python3 look.py");
+});
+
+test("a step whose op has no view of its own is a line card with the shell's no-line words, never a form", async () => {
+  const pick = { op: "pick", argv: [], why: "Pick the soil sensor", effects: ["writes"] };
+  const p = home({ "show-flow": flow([pick]) });
+  p.screen.open("show-flow");
+  await settle();
+  expect(p.root.find("home-step")).toEqual([]);
+  expect(p.root.find("line-card")[0].find("no-line")[0].textContent).toBe("No line here.");
+  expect(p.root.find("says")[0].textContent).toBe(BUILD_SAYS); // no button is drawn, so the sentence names Claude
+});
+
+test("the maker mode draws a Home button and no tool menu, no op name and no form; the developer mode keeps all three", async () => {
+  const maker = home({});
+  maker.screen.open("make-picture");
+  await settle();
+  const all = maker.root.all();
+  expect(all.some((e) => e.name === "select" || e.name === "h2" || e.name === "form" || e.name === "dl")).toBe(false);
+  expect(homes(maker.root).length).toBe(1);
+  homes(maker.root)[0].click(); // Home opens the home view
+  await settle();
+  expect(maker.screen.state?.tool.name).toBe("show-flow");
+  const dev = home({}, false);
+  dev.screen.open("make-picture");
+  await settle();
+  const names = dev.root.all().map((e) => e.name);
+  expect(names).toContain("select");
+  expect(names).toContain("h2");
+  expect(names).toContain("form");
+});
+
+test("?dev is the developer mode, whatever else the address says", () => {
+  expect([isDeveloper(""), isDeveloper("?surface=breadboard"), isDeveloper("?dev"), isDeveloper("?dev&surface=breadboard"), isDeveloper("?surface=perfboard&dev=1")]).toEqual([false, false, true, true, true]);
+});
+
+test("a press that names a tool runs it at once when no field is required, and a tool with a required field keeps its form", async () => {
+  const p = home({});
+  p.screen.open("build-board", true);
+  expect(p.screen.state?.stage).toBe("yes"); // its one field, firmware, is optional
+  p.screen.open("build-board");
+  expect(p.screen.state?.stage).toBe("form"); // a plain open stops at a form that has a field
+  p.screen.open("run-scenario", true);
+  expect(p.screen.state?.stage).toBe("form"); // scenario is required
+});
+
+test("the board alone: the maker's view of show-layout holds no form and no data", async () => {
+  const runner = new Fake({ "show-layout": { ok: true, structured: { op: "show-layout", status: "ok", data: { holes: [1] }, next: [] }, text: "" } });
+  const root = new El("section");
+  root.dataset = { ...WORDS };
+  const screen: ToolScreen = new ToolScreen({
+    runner, tools, draw: () => {}, refused: "x", toolbar: homeBar, fallback: MAKER,
+    render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools),
+  });
+  screen.open("show-layout", true);
+  await settle();
+  expect(runner.calls).toEqual(["show-layout"]);
+  expect(root.all().some((e) => e.name === "form" || e.name === "dl" || e.name === "h2" || e.name === "select")).toBe(false);
+  expect(homes(root).length).toBe(1);
+});

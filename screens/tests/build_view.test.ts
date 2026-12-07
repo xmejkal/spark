@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { BuildView, type Timers } from "../src/build_view";
 import { stageClass } from "../src/view_parts";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { homeBar, MAKER, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 
@@ -61,7 +61,7 @@ class Gate implements OperationRunner {
   }
 }
 
-function page(answer: ConstructorParameters<typeof Gate>[0]) {
+function page(answer: ConstructorParameters<typeof Gate>[0], maker = false) {
   const runner = new Gate(answer);
   const timers = new FakeTimers();
   const view = new BuildView(timers);
@@ -69,7 +69,7 @@ function page(answer: ConstructorParameters<typeof Gate>[0]) {
   root.attached = true;
   root.dataset = { ...WORDS };
   const views: Record<string, ToolView> = { "build-board": view };
-  const screen: ToolScreen = new ToolScreen({ runner, tools, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools), views, draw: () => {}, refused: WORDS.refused });
+  const screen: ToolScreen = new ToolScreen({ runner, tools, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools), views, draw: () => {}, refused: WORDS.refused, toolbar: maker ? homeBar : undefined, fallback: maker ? MAKER : undefined });
   return { runner, timers, view, root, screen };
 }
 const settle = async (n = 20) => { for (let i = 0; i < n; i++) await Promise.resolve(); };
@@ -296,3 +296,21 @@ test("the stage strip comes before the data rows, which hold neither stages nor 
 test("nothing is set by innerHTML", () => {
   expect(readFileSync(join(import.meta.dir, "..", "src", "build_view.ts"), "utf8")).not.toContain("innerHTML");
 });
+
+// P1732 A3: what the board record lacks and the needs left off the board are drawn in Python's words in both modes, never as a raw row.
+const FACTS = [{ subject: "led", code: "no_current", sentence: "The LED's forward current is not in its record.", fix: "Ask Claude to add it." },
+  { code: "no_pins", sentence: "The board's pin list is missing.", fix: "Ask Claude for the board record." }];
+const UNSERVED = [{ need: "soil", why: "no pick", picks: [] }];
+for (const maker of [false, true]) {
+  test(`missing facts and unserved needs stand in words (${maker ? "maker" : "developer"} mode)`, async () => {
+    const p = page(() => ok({ check: "spine", status: "ok", stages: STAGES, missing_facts: FACTS, unserved: UNSERVED }), maker);
+    await ready(p);
+    await p.screen.yes();
+    expect(p.root.find("missing-facts")[0].children.map((li) => li.textContent)).toEqual([
+      "led The LED's forward current is not in its record. Ask Claude to add it.", "The board's pin list is missing. Ask Claude for the board record."]);
+    expect(p.root.find("unserved-rows")[0].children.map((li) => li.textContent)).toEqual(["soil: no pick"]);
+    const keys = p.root.all().filter((e) => e.name === "dt").map((e) => e.textContent);
+    expect(keys.includes("missing_facts") || keys.includes("unserved")).toBe(false);
+    expect(keys).toEqual(maker ? [] : ["check", "status"]); // only the developer mode keeps the other raw rows
+  });
+}

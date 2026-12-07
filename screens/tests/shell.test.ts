@@ -161,9 +161,20 @@ test("app.html holds every data-build label that BuildView.paint reads", () => {
   const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
   const source = readFileSync(join(import.meta.dir, "..", "src", "build_view.ts"), "utf8");
   const read = new Set([...source.matchAll(/(?:words\.|words, ")(build[A-Za-z]+)/g)].map((m) => m[1]));
-  expect([...read].sort()).toEqual(["buildAgain", "buildBoard", "buildRun", "buildStopped", "buildWaiting", "buildWorking"]);
+  expect([...read].sort()).toEqual(["buildAgain", "buildBoard", "buildMissing", "buildRun", "buildStopped", "buildUnserved", "buildWaiting", "buildWorking"]);
   for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
   expect(html).toMatch(/data-build-stopped="[^"]*Start spark again/);
+});
+
+// P1732: each label the home and the maker's bar read is on the journey's root in app.html, with the shell's own words.
+test("app.html holds every data-home label that FlowView and the Home bar read", () => {
+  const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
+  const read = new Set([
+    ...readFileSync(join(import.meta.dir, "..", "src", "flow_view.ts"), "utf8").matchAll(/words\.(home[A-Za-z]*)/g),
+    ...readFileSync(join(import.meta.dir, "..", "src", "tool_screen.ts"), "utf8").matchAll(/words\.(home)\b/g),
+  ].map((m) => m[1]));
+  expect([...read].sort()).toEqual(["home", "homeDev", "homeNow", "homeStations"]);
+  expect(html).toMatch(/data-home="Home" data-home-now="Now" data-home-stations="Where the project stands" data-home-dev="For developers"/);
 });
 
 // P1690: each label the requirements page reads is on the journey's root in app.html.
