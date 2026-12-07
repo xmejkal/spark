@@ -1,0 +1,6 @@
+[
+  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P1757: an App tool loses the flat ui/resourceUri key (test_mcp_server.SparkSideTest.test_only_an_app_tool_has_the_flat_key)", "find": "ui[\"resourceUri\"] = meta[LEGACY_URI_KEY] = APP_FOR[name]", "replace": "ui[\"resourceUri\"] = APP_FOR[name]"},
+  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P1757: an App sentence claims the view again (test_mcp_server.SparkSideTest.test_no_app_sentence_claims_a_view)", "find": "APP_WHERE = \"Where the host shows MCP Apps, the spark viewer draws \"", "replace": "APP_WHERE = \"The spark viewer already shows \""},
+  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P1757: an App sentence drops that Claude cannot tell (test_mcp_server.SparkSideTest.test_no_app_sentence_claims_a_view)", "find": "APP_UNSEEN = \" Claude cannot tell whether it did.\"", "replace": "APP_UNSEEN = \"\""},
+  {"file": "servers/mcp/spark_mcp/__main__.py", "name": "P1757: resources/list loses the resource's _meta (test_mcp_server.RoundTripTest.test_resources_read_gives_the_bundle_with_the_app_s_mime)", "find": "mime_type=calls.APP_MIME, meta=calls.APP_META)", "replace": "mime_type=calls.APP_MIME)"}
+]
