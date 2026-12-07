@@ -1,0 +1,82 @@
+"""
+The NOW sentence in the words of the `--web` page (P1733, #2467). The guide's sentences name a chat and a terminal, and the page has
+buttons and neither. `NOW_ON_PAGE` holds the page's sentence for each, keyed by the chat sentence's own template (its `%s` and `%d`
+stay, in the same order), and `page_says` finds the row of a sentence that was filled in. `show_flow.with_command` puts the result in the
+now as `says_on_page`; a host that is a page puts it in the place of `says` (`core/host_words`). The page holds no sentence of its own.
+The flow area keeps three tables of the NOW sentence's words, by who reads them: `flow_codes.NOW_BUTTON` (the published page's button),
+`next_words.NOW_WITH_TELL` (NEXT over a tell, in Claude Code) and `NOW_ON_PAGE` (the `--web` page). `STEP_LABEL` is the label of a step's button there.
+"""
+
+import re
+
+from spark.flow import checks_reading, flow_codes, wired_board
+from spark.flow.flow_codes import STALE_DEPLOY_NOW as STALE
+
+#: The page says "in Claude Code" for a job that only Claude does, and "your own terminal" for the one that only a terminal does.
+IN_CLAUDE_CODE = "In Claude Code, Claude"
+LOOK_THEN_DEPLOY = "run the deploy line in your own terminal."
+#: Every NOW sentence that the page words, but the simulate's two (`SIMULATE_NOW`, `SCENARIO_FIRST_NOW`, which name the free path: P1738).
+#: The build and the parts list say what NOW_BUTTON says.
+NOW_ON_PAGE = {
+    **flow_codes.NOW_BUTTON,
+    flow_codes.IDEA_NOW: "Tell your goal to Claude, in Claude Code, in your own words.",
+    flow_codes.IDEA_STALE_NOW: ("A need was dropped. %s names it and the must lines it served: tell Claude whether they still hold. "
+                                "Claude can change them for you." % IN_CLAUDE_CODE),
+    flow_codes.NEEDS_NOW: "Claude writes the needs from your goal, in Claude Code.",
+    flow_codes.NEEDS_STALE_NOW: ("Your goal or must lines changed after the needs were written. %s goes through the needs and the must "
+                                 "lines with you." % IN_CLAUDE_CODE),
+    flow_codes.PARTS_NOW: "%s no part yet: %s. Pick a part for each here, or tell Claude in Claude Code to set one aside.",
+    flow_codes.ALL_ASIDE_NOW: ("Every need is set aside, so no pick can make the parts list. In Claude Code, tell Claude which need to "
+                               "bring back, then pick a part here."),
+    flow_codes.BUILD_PARTIAL_NOW: "The build stopped. %s reads you what stopped it and what to do." % IN_CLAUDE_CODE,
+    flow_codes.SHEET_NOW: "No wiring sheet yet. %s builds the board." % IN_CLAUDE_CODE,
+    flow_codes.SHEET_STALE_NOW: "The wiring sheet is out of date. %s builds the board again." % IN_CLAUDE_CODE,
+    flow_codes.FIRMWARE_NOW: "Claude writes the firmware for this board, in Claude Code. " + flow_codes.THIN_MAIN_RULE,
+    flow_codes.TWO_JOBS_NOW: (flow_codes.TWO_JOBS_START + " and get the firmware from Claude, in Claude Code. " + flow_codes.WIRING_UNSEEN_MESSAGE
+                              + " " + flow_codes.THIN_MAIN_RULE),
+    flow_codes.DEPLOY_NOW: "When the breadboard is wired, plug the board into USB. Look at the board first, then " + LOOK_THEN_DEPLOY,
+    flow_codes.DEPLOY_NO_START_NOW: ("Spark could not confirm that the firmware started after the last deploy. Look at the board with "
+                                     "spark. If the look asks for it, run the deploy again in your own terminal."),
+    flow_codes.DEPLOY_LOST_NOW: ("Spark saw ready after the last deploy, then lost the board, and cannot tell from here whether the "
+                                 "firmware still runs. If your gadget works, nothing is wrong. Else look at the board with spark."),
+    flow_codes.DEPLOY_AWAY_NOW: "After the last deploy, %s. Look at the board with spark.",
+    flow_codes.DEPLOY_UNKNOWN_NOW: ("The log does not say whether the firmware started after the last deploy. Look at the board "
+                                    "with spark."),
+    flow_codes.DEPLOY_PROBLEMS_NOW: "After the last deploy, %s. " + IN_CLAUDE_CODE + " goes through the board log with you.",
+    flow_codes.DEPLOY_NOT_FINISHED_NOW: ("The last flash did not finish, so the board may be erased. The board log says what failed. "
+                                         "Look at the board with spark, then run the deploy again in your own terminal."),
+    STALE[flow_codes.FIRMWARE_NEWER][1]: (flow_codes.FIRMWARE_NEWER_MESSAGE + " " + IN_CLAUDE_CODE + " makes the image again. Then look at "
+                                          "the board and " + LOOK_THEN_DEPLOY),
+    STALE[flow_codes.DEPLOY_NO_IMAGE][1]: (flow_codes.NO_IMAGE_NOW_MESSAGE + " " + IN_CLAUDE_CODE + " makes the image. Then look at the "
+                                           "board and " + LOOK_THEN_DEPLOY),
+    STALE[flow_codes.IMAGE_DIFFERS][1]: flow_codes.OTHER_IMAGE_MESSAGE + " Look at the board, then " + LOOK_THEN_DEPLOY,
+    flow_codes.RUN_FAILED_NOW: "A run failed on this image (%s). " + IN_CLAUDE_CODE + " goes through its log with you.",
+    flow_codes.IMAGE_OLDER_NOW: "Your firmware changed after the image. %s makes the image again." % IN_CLAUDE_CODE,
+    flow_codes.SIM_FILES_NOW: ("No simulation files yet (sim/wokwi.toml). Build the board again with the button below. It takes seconds "
+                               "and costs nothing."),
+    checks_reading.PIN_NAMES_NOW: ("The pin names changed after the free checks last read them. Run the free checks again with the "
+                                   "button below: they check the firmware's pin names against the new pins.py, for free."),
+    flow_codes.PROBLEMS_NOW: "The %s phase has problems. " + IN_CLAUDE_CODE + " goes through them with you.",
+    flow_codes.COULD_NOT_RUN_NOW: "The %s phase could not run. " + IN_CLAUDE_CODE + " reads you why.",
+    wired_board.REWIRE_NOW: ("breadboard.md lists %s under Changes since, for a breadboard wired from the earlier sheet. If you have not "
+                             "made them yet, unplug the USB cable and make them. Then run the free checks with the button below: they "
+                             "check the firmware's pin names against pins.py. Spark cannot see your wiring."),
+}
+#: `flow_codes.NO_OPEN_PHASE_NOW` in the page's words: the guide's line when no phase is open (not a NOW sentence, so not in the table).
+NO_OPEN_PHASE_ON_PAGE = ("Nothing is waiting on you: the last deploy started the image this project holds now. Tell Claude in Claude Code "
+                         "what to change next.")
+#: The label of the button of a step, by its op, for each op that the page draws as a button (P1733): the step's own `why` is a sentence for
+#: Claude and is too long for a button. An op with no row keeps its `why`. The server adds the row as the step's `label`.
+STEP_LABEL = {"needs": "Show the needs", "build-board": flow_codes.BUILD_LABEL, "requirements": flow_codes.REQUIREMENTS_LABEL,
+              "check-firmware": "Run the free checks", "flash-image": "Make the image", "look": flow_codes.LOOK_AT_BOARD_LABEL}
+#: The row of a sentence that was filled in: each template as a pattern, "%s" and "%d" the groups that the page words take over in order.
+_PATTERNS = [(re.compile(re.escape(chat).replace("%s", "(.*)").replace("%d", "(\\d+)") + r"\Z", re.S), page.replace("%d", "%s")) for chat, page in NOW_ON_PAGE.items()]
+
+
+def page_says(says):
+    """The page's sentence for the guide's NOW sentence `says` (filled in or not), or None when the page words none: the simulate's two."""
+    for pattern, page in _PATTERNS:
+        found = pattern.match(says)
+        if found:
+            return page % found.groups() if found.groups() else page
+    return None

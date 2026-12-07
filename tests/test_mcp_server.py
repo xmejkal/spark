@@ -1796,10 +1796,51 @@ class WebRunPolicyTest(ScratchStore):
         step = {"op": "build-board", "argv": [str(project / "requirements.json"), "--keep", str(project)], "why": "Build the board",
                 "effects": ["reads", "runs", "writes"], "needs_yes": False, "env": None}
         masked = dict(step, argv=["<project>/requirements.json", "--keep", "<project>"])
-        envelope = rules.with_step_lines({"next": [step, masked, dict(step, env={"X": "1"})]}, home, scripts)
+        envelope = rules.for_host({"next": [step, masked, dict(step, env={"X": "1"})]}, home, scripts)
         lines = [one["line"] for one in envelope["next"]]
         self.assertEqual(lines[1:], [None, None])  # a masked argv or an env is no line to paste
         self.assertEqual(lines[0], '"$HOME"/scripts/%s "$HOME"/p/requirements.json --keep "$HOME"/p' % script_of("build-board"))
+
+    def test_the_page_gets_the_core_s_page_words_in_place_of_the_chat_words_and_stdio_keeps_the_chat_words_P1733(self):
+        """P1733: `for_host` of a `--web` start puts each `<key>_on_page` sibling of the whole answer (data and notes) in place of its key."""
+        envelope = {"data": {"guide": {"now": {"says": "Ask Claude.", "says_on_page": "Use the button.", "heading": "NOW (build), by claude",
+                                               "heading_on_page": "NOW (build)"}}},
+                    "notes": [{"subject": None, "sentence": "chat", "sentence_on_page": "page"}], "next": []}
+        web = calls.policy(make_policy=calls.WebPolicy(str(self.project))).for_host(envelope)
+        self.assertEqual(web["data"]["guide"]["now"], {"says": "Use the button.", "heading": "NOW (build)"})
+        self.assertEqual(web["notes"], [{"subject": None, "sentence": "page"}])
+        self.assertNotIn("_on_page", json.dumps(web))
+        self.assertIs(calls.policy().for_host(envelope), envelope)  # stdio: as it is, the chat words and the siblings
+
+    def test_an_empty_project_s_needs_note_and_its_home_say_the_page_words_on_web_and_the_chat_words_on_stdio_P1733(self):
+        """P1733 (the refuter's 7): the needs screen draws the note, which `for_host` reads over the whole answer, not only `data`."""
+        empty = Path(self.store.name) / "empty"
+        empty.mkdir()
+        _, web, _ = calls.result_of("needs", {}, make_policy=calls.WebPolicy(str(empty)))
+        self.assertEqual(web["notes"], [{"subject": None, "sentence": "No needs yet. In Claude Code, Claude writes them from your goal."}])
+        _, flow, _ = calls.result_of("show-flow", {}, make_policy=calls.WebPolicy(str(empty)))
+        self.assertEqual((flow["data"]["guide"]["now"]["says"], flow["data"]["guide"]["now"]["heading"]),
+                         ("Tell your goal to Claude, in Claude Code, in your own words.", "NOW (idea)"))
+        self.assertNotIn("_on_page", json.dumps([web, flow]))
+        _, chat, _ = calls.result_of("show-flow", {"project": str(empty)})
+        self.assertEqual(chat["data"]["guide"]["now"]["says"], "Tell Claude your goal in the chat, in your own words.")
+
+    def test_the_web_home_answer_holds_no_chat_words_in_any_key_the_page_draws_and_a_step_has_a_short_label_P1733(self):
+        """P1733: the drawn keys of the home (`now.says`, `now.heading`, `now.design_checks`, `guide.no_open_phase`, each step's `label`) say none of the chat's words."""
+        empty = Path(self.store.name) / "empty-home"
+        empty.mkdir()
+        for project in (empty, self.project):
+            _, flow, _ = calls.result_of("show-flow", {}, make_policy=calls.WebPolicy(str(project)))
+            guide = flow["data"]["guide"]
+            drawn = [guide["now"]["says"], guide["now"]["heading"], guide["now"].get("design_checks"), guide["no_open_phase"]] \
+                + [step.get("label") for step in flow["next"]]
+            for words in drawn:
+                for chat in ("Ask Claude", "/spark:", "in the chat", "flow.py", "by claude"):
+                    self.assertNotIn(chat, words or "")
+        steps = calls.policy(make_policy=calls.WebPolicy(str(self.project))).for_host(
+            {"next": [{"op": "check-firmware", "argv": [], "why": "a long why for Claude"}, {"op": "deploy", "argv": [], "why": "w"}]})["next"]
+        self.assertEqual([step.get("label") for step in steps], ["Run the free checks", None])
+        self.assertNotIn("label", steps[1])  # an op with no row keeps its why alone
 
     def test_the_commands_of_a_dry_run_show_the_home_folder_as_HOME_and_the_agent_s_step_is_not_sent_P1692(self):
         home = Path(self.store.name) / "home"
@@ -1810,7 +1851,7 @@ class WebRunPolicyTest(ScratchStore):
         rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
         python = str(home / ".pyenv" / "bin" / "python3")
         agent = {"op": "look", "argv": ["--project", str(project), "--replies", "<your replies file>"], "why": "for the agent", "effects": [], "needs_yes": False}
-        envelope = rules.with_step_lines({"data": {"commands": [[python, "-m", "esptool", "write-flash", "<project>/sim/x.bin", str(home)]]}, "next": [agent]}, home, scripts)
+        envelope = rules.for_host({"data": {"commands": [[python, "-m", "esptool", "write-flash", "<project>/sim/x.bin", str(home)]]}, "next": [agent]}, home, scripts)
         self.assertEqual(envelope["data"]["commands"], [['"$HOME"/.pyenv/bin/python3', "-m", "esptool", "write-flash", "<project>/sim/x.bin", '"$HOME"']])
         self.assertEqual(envelope["next"], [])
         self.assertNotIn(str(home), json.dumps(envelope))
@@ -1826,10 +1867,10 @@ class WebRunPolicyTest(ScratchStore):
         rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
         step = {"op": "run-scenario", "argv": ["sim/scenarios/a.scenario.yaml", "--project", str(project)], "why": "the free checks passed", "effects": ["reads", "runs", "writes"],
                 "needs_yes": False, "needs_person": True, "env": None}
-        line = rules.with_step_lines({"next": [step]}, home, scripts)["next"][0]["line"]
+        line = rules.for_host({"next": [step]}, home, scripts)["next"][0]["line"]
         self.assertEqual(line, '"$HOME"/scripts/%s sim/scenarios/a.scenario.yaml --project "$HOME"/p' % script_of("run-scenario"))
         outside = Path(self.store.name) / "elsewhere"
-        self.assertIsNone(rules.with_step_lines({"next": [step]}, home, outside)["next"][0]["line"])  # a script outside the home folder: no line, by design
+        self.assertIsNone(rules.for_host({"next": [step]}, home, outside)["next"][0]["line"])  # a script outside the home folder: no line, by design
 
     def test_a_subfolder_in_any_project_place_is_refused(self):
         """Decision 5: every project token and `keep` equal the project after resolve, and `requirements` its requirements.json."""

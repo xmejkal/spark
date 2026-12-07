@@ -17,6 +17,8 @@ from spark.bench.board_envelope import REPLIES_PLACEHOLDER
 from spark.core import codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
+from spark.core.host_words import on_page
+from spark.flow.page_words import STEP_LABEL
 from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of
 from spark.core.renderers import SCRIPTS, copy_line, script_of
 from spark.core.result import Finding, NextStep
@@ -175,8 +177,8 @@ class McpRunPolicy(RunPolicy):
         """The `_meta` keys this host adds to a listed tool of `operation` with these effects: none for stdio and --http."""
         return {}
 
-    def with_step_lines(self, envelope):
-        """The answer as this host sends it: as it is for stdio and --http, where Claude reads each step's argv."""
+    def for_host(self, envelope):
+        """The answer as this host sends it: as it is for stdio and --http, where Claude reads each step's argv and the chat's words."""
         return envelope
 
     def values_for(self, operation, given):
@@ -251,8 +253,13 @@ class WebRunPolicy(McpRunPolicy):
         extra = {dest: Path(fill).relative_to(self.project).as_posix() for dest, fill in self._fills(operation).items() if dest not in operation.project_places}
         return dict(meta, **{FILLS_META: extra}) if extra else meta
 
-    def with_step_lines(self, envelope, home=None, scripts=SCRIPTS):
-        """`envelope` with each next step's `line`: `renderers.copy_line`'s text, the one line a person pastes (the script's path, the
+    def for_host(self, envelope, home=None, scripts=SCRIPTS):
+        """`envelope` as the page gets it: the core's `<key>_on_page` words in the place of each key (`host_words.on_page`, P1733), over the whole
+        answer, and the steps with their lines (`_with_step_lines`). The page chooses no words."""
+        return on_page(self._with_step_lines(envelope, home, scripts))
+
+    def _with_step_lines(self, envelope, home, scripts):
+        """`envelope` with each next step's `line` and its button `label` (`page_words.STEP_LABEL`; none for an op with no row): `renderers.copy_line`'s text, the one line a person pastes (the script's path, the
         quoting, the home folder as "$HOME", the mask), or None where there is none. The page shows it and builds none."""
         home = Path.home() if home is None else Path(home)
         envelope = self._homed(envelope, home)
@@ -261,7 +268,8 @@ class WebRunPolicy(McpRunPolicy):
         privacy = None if self.privacy_for is None else self.privacy_for(str(self.project))
         # a step with the agent's replies-file placeholder is the agent's, never the person's: the page shows only the steps that it can act on
         steps = [step for step in envelope["next"] if not (isinstance(step, dict) and REPLIES_PLACEHOLDER in (step.get("argv") or []))]
-        return dict(envelope, next=[dict(step, line=self._line_of(step, home, scripts, privacy)) if isinstance(step, dict) else step for step in steps])
+        return dict(envelope, next=[dict(step, line=self._line_of(step, home, scripts, privacy), **({"label": STEP_LABEL[step["op"]]} if step.get("op") in STEP_LABEL else {}))
+                                    if isinstance(step, dict) else step for step in steps])
 
     @staticmethod
     def _homed(envelope, home):
@@ -281,10 +289,15 @@ class WebRunPolicy(McpRunPolicy):
                                                         for command in data["commands"]]))
 
     @staticmethod
+    def _is_masked(words):
+        """Whether a step's argv `words` holds a placeholder of the mask (`<project>`, the store's): no line to paste."""
+        return any(mark in word for word in words for mark in (PROJECT_PLACEHOLDER, STORE_PLACEHOLDER))
+
+    @staticmethod
     def _line_of(step, home, scripts, privacy):
         """The copy line of one step's dict, or None: a masked argv (a placeholder) is no line to paste, and the mask's `~` is expanded."""
         words = [str(word) for word in step.get("argv") or []]
-        if privacy is None or any(mark in word for word in words for mark in (PROJECT_PLACEHOLDER, STORE_PLACEHOLDER)):
+        if privacy is None or WebRunPolicy._is_masked(words):
             return None
         words = [os.path.expanduser(word) for word in words]
         try:

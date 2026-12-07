@@ -13,6 +13,8 @@ from spark.design import needs
 NO_NEEDS_LINE = "  no needs yet — /spark:idea writes them"
 #: The words of a need's picks (P1141): the key of each part it picks.
 PICKED = "  picked: %s"
+#: The same line in the words of the `--web` page (P1733), the note's `sentence_on_page`: the page has no slash command.
+NO_NEEDS_ON_PAGE = "No needs yet. In Claude Code, Claude writes them from your goal."
 
 
 def picked_words(need):
@@ -36,5 +38,5 @@ class ListNeeds(AnswerOperation):
                                                                    "  [%s]" % n["mark"] if n.get("mark") else "")
                                                        + picked_words(n) + ("  [aside]" if n.get("aside") else "") for n in listed]
                       or [NO_NEEDS_LINE],
-                      notes=[] if listed else [_note(NO_NEEDS_LINE.strip())])  # P1689: the web page reads notes, not lines
+                      notes=[] if listed else [dict(_note(NO_NEEDS_LINE.strip()), sentence_on_page=NO_NEEDS_ON_PAGE)])  # P1689: the web page reads notes, not lines
 # --- end MVP ---

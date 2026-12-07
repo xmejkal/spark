@@ -39,8 +39,9 @@ BOARD_LOG = ROOT / "tests" / "data" / "board_log" / "2026-11-23T14-09-49.log"
 WRITE_FLOW_PAGE = ROOT / "scripts" / "spark" / "flow" / "write_flow_page.py"
 #: The keys whose leaves the page does not show (the design's exemptions): the fingerprint is the page's data-fingerprint,
 #: its first 12 hex digits only, the Artifact's id is no fact of the project, and the NOW sentence for a screen that draws the step's button
-#: (P1732) is the page's own script's: it says `flow_codes.NOW_BUTTON`, the table that `button_says` reads.
-EXEMPT = ("data.fingerprint", "data.artifact", "data.guide.now.button_says")
+#: (P1732) is the page's own script's: it says `flow_codes.NOW_BUTTON`, the table that `button_says` reads. The NOW sentence in the words of
+#: the `--web` page (P1733) is that host's: the published page and the file page say the chat's sentence.
+EXEMPT = ("data.fingerprint", "data.artifact", "data.guide.now.button_says", "data.guide.now.says_on_page")
 #: The leaves the page says in other words, each by its path and its value, with the reason (A7). The board log's verdict
 #: `ready unknown` is said by the deploy phase's sentence in words: "nothing read back, start not seen". Only that value
 #: is exempt, so another verdict the page lost (`ready seen`) still fails (the review of #1605).

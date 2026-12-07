@@ -1,6 +1,6 @@
 // The home (P1732): the view of `show-flow` in the maker mode. It draws what the answer says of where the project stands: its title, one row
 // for each station (its mark, name, status word and note), the NOW sentence and the one step as a button. It holds no sentence and computes
-// nothing: the station's `name`, `shown_mark`, `word` and `note_says` and the now's `says` and `button_says` are Python's (`guide.with_words`,
+// nothing: the station's `name`, `shown_mark`, `word` and `note_says` and the now's `says` and `heading` are Python's, in the page's own words (`says_on_page` and `heading_on_page` put in their place by the server, P1733) (`guide.with_words`,
 // `show_flow.with_command`), and the labels are the shell's `data-home-*`. A step whose op has a view of its own is a button that opens that view
 // and sends it at once; any other step is a line card.
 import { elFor, isObj, lineCard, objOf, text, valueOf } from "./view_parts";
@@ -50,12 +50,11 @@ export class FlowView implements ToolView {
     const button = step !== null && step.button && screen.hasOwnView(step.op);
     const now = isObj(guide.now) ? guide.now : null;
     if (now !== null) {
-      const said = button && text(now.button_says) !== "" ? text(now.button_says) : text(now.says); // a screen that draws the button says "use the button"
       const box = el("div", undefined, "now");
       const head = el("p");
       head.append(el("strong", text(now.heading)));
       const next = el("p", undefined, "next");
-      next.append(el("strong", words.homeNext ?? ""), " " + said);
+      next.append(el("strong", words.homeNext ?? ""), " " + text(now.says));
       box.append(head, next);
       if (text(now.design_checks) !== "") box.append(el("p", text(now.design_checks), "design-checks"));
       root.append(box);
@@ -63,7 +62,7 @@ export class FlowView implements ToolView {
     if (text(guide.no_open_phase) !== "") root.append(el("p", text(guide.no_open_phase), "no-open-phase"));
     if (step !== null) {
       if (button) {
-        const go = el("button", step.why, "home-step");
+        const go = el("button", step.label, "home-step");
         go.type = "button";
         go.addEventListener("click", () => screen.open(step.op, true));
         root.append(go);

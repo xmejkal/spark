@@ -43,7 +43,7 @@ from spark.breadboard.sheet import have_of  # noqa: E402
 from spark.flow.flow_codes import effect_lines, picked_sentence  # noqa: E402
 from spark.flow import flow_codes  # noqa: E402
 from spark.flow import flow_page, run_request  # noqa: E402
-from spark.flow import checks_reading, deploy_reading  # noqa: E402
+from spark.flow import checks_reading, deploy_reading, page_words, wired_board  # noqa: E402
 from spark.breadboard import bench_changes, sheet as sheet_module  # noqa: E402
 from spark.design import pin_assigner  # noqa: E402
 import golden_breadboard  # noqa: E402
@@ -727,6 +727,8 @@ class TheDesignChecksLineTest(FlowTest):
 #: P1341: NOW's text of the design checks while no check-design record is current.
 DESIGN_NOW = ("The design checks have not run yet. They compare the circuit with the facts of the board, its parts and the "
               "project's rules. Ask Claude to run the design checks.")
+DESIGN_NOW_PAGE = ("The design checks have not run yet. They compare the circuit with the facts of the board, its parts and the "
+                   "project's rules. In Claude Code, Claude runs the design checks.")  # P1733: the page's words, the sibling
 
 
 def design_checks(project):
@@ -947,7 +949,7 @@ class TheGuideTest(FlowTest):
         # P977 PR 2: now holds `steps`, the wiring's step count while the wiring is part of now, else None.
         self.assertEqual(said["data"]["guide"], {
             "now": {"phase": "firmware", "by": ["you", "claude"], "offer": None, "chat_offer": "write-firmware", "needs": [], "steps": 9,
-                    "changes": None, "with_wiring": True, "command": None, "no_command": None, "button_says": None, "heading": "NOW (firmware), by you and claude", "design_checks": DESIGN_NOW,
+                    "changes": None, "with_wiring": True, "command": None, "no_command": None, "button_says": None, "heading": "NOW (firmware), by you and claude", "heading_on_page": "NOW (firmware)", "says_on_page": "Two jobs, in any order: wire the breadboard (9 steps, power off), and get the firmware from Claude, in Claude Code. Spark cannot see your wiring. Keep main.py thin, with the code in modules it calls, so the free checks can import them.", "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PAGE,
                     "says": "Two jobs, in any order: wire the breadboard (9 steps, power off), and ask Claude to write the "
                             "firmware. Spark cannot see your wiring. Keep main.py thin, with the code in modules it calls, so "
                             "the free checks can import them."},
@@ -1023,7 +1025,7 @@ class TheGuideTest(FlowTest):
         said, _ = show(project)
         self.assertEqual(said["data"]["guide"], {
             "now": {"phase": "deploy", "by": ["your terminal"], "offer": None, "chat_offer": "look-at-board", "needs": [], "steps": None,
-                    "changes": None, "with_wiring": True, "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "heading": "NOW (deploy), by your terminal", "design_checks": DESIGN_NOW,
+                    "changes": None, "with_wiring": True, "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "heading": "NOW (deploy), by your terminal", "heading_on_page": "NOW (deploy)", "says_on_page": "When the breadboard is wired, plug the board into USB. Look at the board first, then run the deploy line in your own terminal.", "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PAGE,
                     "says": "When the breadboard is wired, plug the board into USB. Ask Claude to look at it first, then "
                             "run the deploy in your terminal."},
             "done": ["idea", "requirements (no needs or picks behind it)", "build (no simulation)", "breadboard (spark cannot see it)", "firmware"],
@@ -1122,7 +1124,7 @@ class TheGuideTest(FlowTest):
         project = Path(tempfile.mkdtemp()) / "plant-alarm"
         project.mkdir()
         self.assertEqual(show(project)[0]["data"]["guide"], {
-            "now": {"phase": "idea", "by": ["you"], "offer": None, "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (idea), by you", "design_checks": None,
+            "now": {"phase": "idea", "by": ["you"], "offer": None, "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (idea), by you", "heading_on_page": "NOW (idea)", "says_on_page": "Tell your goal to Claude, in Claude Code, in your own words.", "design_checks": None,
                     "says": "Tell Claude your goal in the chat, in your own words."},
             "done": [], "later": ["needs", "parts", "requirements", "build", "breadboard", "firmware", "simulate", "deploy"],
             "set_aside": [], "no_simulation": None, "no_open_phase": None, "wired": None,  # P1044: no sheet and no board log
@@ -1193,7 +1195,7 @@ class TheGuideTest(FlowTest):
             {"id": "wet", "does": "sense", "what": "soil-moisture", "aside": True}])
         guide = show(project)[0]["data"]["guide"]
         self.assertEqual(guide["now"], {
-            "phase": "parts", "by": ["you"], "offer": None, "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (parts), by you", "design_checks": None,
+            "phase": "parts", "by": ["you"], "offer": None, "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (parts), by you", "heading_on_page": "NOW (parts)", "says_on_page": "Every need is set aside, so no pick can make the parts list. In Claude Code, tell Claude which need to bring back, then pick a part here.", "design_checks": None,
             "says": "Every need is set aside, so no pick can make the parts list. Tell Claude which need to bring back, "
                     "then pick a part."})
         self.assertEqual((guide["done"], guide["later"], guide["set_aside"]), (
@@ -1306,6 +1308,58 @@ class TheStationWordsTest(unittest.TestCase):
     def test_the_now_heading_names_its_phase_and_joins_those_who_act(self):
         guide = with_command({"now": {"phase": "build", "by": ["you", "claude"], "says": "x"}}, [], Path(tempfile.mkdtemp()))
         self.assertEqual(guide["now"]["heading"], "NOW (build), by you and claude")
+
+
+class ThePageWordsTest(unittest.TestCase):
+    """P1733: every NOW sentence of the guide has a sentence in the page's own words, which names no chat, no slash command and no script."""
+
+    #: The simulate's two sentences, whose page words name the free path (P1738): they keep the chat's words on the page until then.
+    PAGE_WORDS_LATER = (flow_codes.SIMULATE_NOW, flow_codes.SCENARIO_FIRST_NOW)
+
+    @staticmethod
+    def every_now_sentence():
+        """Each NOW sentence, as a template or as it is written, from every table and constant that the guide chooses one from."""
+        deploy = [flow_codes.DEPLOY_NO_START_NOW, flow_codes.DEPLOY_LOST_NOW, flow_codes.DEPLOY_AWAY_NOW, flow_codes.DEPLOY_UNKNOWN_NOW,
+                  flow_codes.DEPLOY_PROBLEMS_NOW, flow_codes.DEPLOY_NOT_FINISHED_NOW]
+        others = [flow_codes.TWO_JOBS_NOW, flow_codes.SIM_FILES_NOW, flow_codes.SCENARIO_FIRST_NOW, flow_codes.PROBLEMS_NOW,
+                  flow_codes.COULD_NOT_RUN_NOW, checks_reading.PIN_NAMES_NOW, wired_board.REWIRE_NOW]
+        tables = list(flow_codes.NOW_SENTENCES.values()) + [said for _, said in flow_codes.IMAGE_NOW.values()]
+        tables += [said for _, said in flow_codes.STALE_DEPLOY_NOW.values()] + [pair[1] for pair in flow_codes.STALE_REQUIREMENTS.values()]
+        return set(deploy + others + tables)
+
+    def test_each_sentence_of_the_guide_has_page_words_that_name_no_chat_and_no_terminal_command(self):
+        for said in sorted(self.every_now_sentence() - set(self.PAGE_WORDS_LATER)):
+            with self.subTest(says=said[:50]):
+                self.assertIn(said, page_words.NOW_ON_PAGE)
+                for word in ("/spark:", "in the chat", "flow.py", "Ask Claude"):
+                    self.assertNotIn(word, page_words.NOW_ON_PAGE[said])
+                self.assertEqual(said.count("%s") + said.count("%d"), page_words.NOW_ON_PAGE[said].count("%s") + page_words.NOW_ON_PAGE[said].count("%d"))
+
+    def test_each_chat_template_matches_its_own_row_alone(self):
+        for template in page_words.NOW_ON_PAGE:
+            with self.subTest(template=template[:50]):
+                filled = template.replace("%s", "x").replace("%d", "3")
+                self.assertEqual(len([pattern for pattern, _ in page_words._PATTERNS if pattern.match(filled)]), 1)
+
+    def test_the_design_checks_line_and_the_closing_line_carry_their_page_words_as_siblings(self):
+        self.assertIn("In Claude Code, Claude runs the design checks.", DESIGN_NOW_PAGE)
+
+    def test_a_filled_in_sentence_gets_its_page_words_filled_in_the_same_way(self):
+        self.assertEqual(page_words.page_says("The build phase has problems. Ask Claude to go through them with you."),
+                         "The build phase has problems. In Claude Code, Claude goes through them with you.")
+        self.assertEqual(page_words.page_says(flow_codes.TWO_JOBS_NOW % 9).split(" (")[1][:9], "9 steps, ")
+        self.assertEqual(page_words.page_says("A run failed on this image (sim/runs/a.log). Ask Claude to go through its log with you."),
+                         "A run failed on this image (sim/runs/a.log). In Claude Code, Claude goes through its log with you.")
+
+    def test_a_sentence_with_no_page_words_gets_none_and_so_no_key(self):
+        self.assertIsNone(page_words.page_says(flow_codes.SIMULATE_NOW))
+        guide = with_command({"now": {"phase": "simulate", "by": ["terminal"], "says": flow_codes.SIMULATE_NOW}}, [], Path(tempfile.mkdtemp()))
+        self.assertNotIn("says_on_page", guide["now"])
+        self.assertEqual(guide["now"]["heading_on_page"], "NOW (simulate)")
+
+    def test_a_build_button_sentence_reads_the_same_on_the_page_and_the_published_page(self):
+        guide = with_command({"now": {"phase": "build", "by": ["claude"], "says": flow_codes.BUILD_NOW}}, [], Path(tempfile.mkdtemp()))
+        self.assertEqual((guide["now"]["says_on_page"], guide["now"]["heading_on_page"]), (guide["now"]["button_says"], "NOW (build)"))
 
 
 class TheSharedLineStyleTest(unittest.TestCase):
@@ -2493,8 +2547,8 @@ class TheNextOnlyStepTest(FlowTest):
         said, _ = show(project)
         whole = str(project.absolute())
         self.assertEqual(said["data"]["guide"]["now"], {"phase": "simulate", "by": ["claude"], "says": SIM_FILES_NOW, "offer": None,
-                                                        "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (simulate), by claude",
-                                                        "design_checks": DESIGN_NOW})
+                                                        "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (simulate), by claude", "heading_on_page": "NOW (simulate)", "says_on_page": "No simulation files yet (sim/wokwi.toml). Build the board again with the button below. It takes seconds and costs nothing.",
+                                                        "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PAGE})
         self.assertEqual(said["next"], [{"op": "build-board", "argv": [str(project.absolute() / "requirements.json"), "--keep", whole],
                                          "why": "Build the board", "effects": ["reads", "runs", "writes"], "needs_yes": False,
                                          "env": self.env()}])
@@ -3460,6 +3514,26 @@ NO_START_NOW = ("Spark could not confirm that the firmware started after the las
                 "you. If the look asks for it, run the deploy again in your terminal.")
 
 
+#: The page's own words (P1733) of each open deploy's NOW, by the chat sentence of `test_each_open_deploy_has_its_own_now`.
+PAGE_DEPLOY_NOW = {
+    NO_START_NOW: ("Spark could not confirm that the firmware started after the last deploy. Look at the board with spark. If the look asks for "
+                   "it, run the deploy again in your own terminal."),
+    ("Spark saw ready after the last deploy, then lost the board, and cannot tell from here whether the firmware still runs. "
+     "If your gadget works, nothing is wrong. Else ask Claude to look at the board with you."):
+        ("Spark saw ready after the last deploy, then lost the board, and cannot tell from here whether the firmware still runs. "
+         "If your gadget works, nothing is wrong. Else look at the board with spark."),
+    "After the last deploy, the board's port was gone. Ask Claude to look at the board with you.":
+        "After the last deploy, the board's port was gone. Look at the board with spark.",
+    "After the last deploy, the board stayed in download mode. Ask Claude to look at the board with you.":
+        "After the last deploy, the board stayed in download mode. Look at the board with spark.",
+    "The log does not say whether the firmware started after the last deploy. Ask Claude to look at the board with you.":
+        "The log does not say whether the firmware started after the last deploy. Look at the board with spark.",
+    "After the last deploy, the firmware stopped with an error. Ask Claude to go through the board log with you.":
+        "After the last deploy, the firmware stopped with an error. In Claude Code, Claude goes through the board log with you.",
+    "After the last deploy, spark did not see ready. Ask Claude to go through the board log with you.":
+        "After the last deploy, spark did not see ready. In Claude Code, Claude goes through the board log with you."}
+
+
 class TheDeployNowTest(FlowTest):
     """P1043: who acts on an open deploy, and the one sentence when nothing is open. Each NOW says the job in words, never
     what the board does now; a lost board after ready says what spark saw and never that the start was not seen."""
@@ -3471,6 +3545,8 @@ class TheDeployNowTest(FlowTest):
         project = a_board_log(a_deploy_project(), "ready seen", SEEN_SENTENCE)
         said, _ = show(project)
         self.assertEqual((self.now(said), said["data"]["guide"]["no_open_phase"]), (None, NOTHING_WAITS))
+        self.assertEqual(said["data"]["guide"]["no_open_phase_on_page"],
+                         "Nothing is waiting on you: the last deploy started the image this project holds now. Tell Claude in Claude Code what to change next.")  # P1733: the page's words, beside
         self.assertEqual(lines_of(project)[0], "  " + NOTHING_WAITS)
 
     def test_each_open_deploy_has_its_own_now(self):
@@ -3496,7 +3572,7 @@ class TheDeployNowTest(FlowTest):
                 said, _ = show(a_board_log(a_deploy_project(), verdict, sentence, reason=reason))
                 self.assertEqual(self.now(said), {"phase": "deploy", "by": ["your terminal"], "says": now, "offer": None,
                                                   "chat_offer": chat, "needs": [], "steps": None, "changes": None, "with_wiring": True,
-                                                  "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "heading": "NOW (deploy), by your terminal", "design_checks": DESIGN_NOW})
+                                                  "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "heading": "NOW (deploy), by your terminal", "heading_on_page": "NOW (deploy)", "says_on_page": PAGE_DEPLOY_NOW[now], "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PAGE})
                 self.assertEqual([step["op"] for step in said["next"]], ["look"])
                 self.assertIsNone(said["data"]["guide"]["no_open_phase"])
 
@@ -4549,7 +4625,7 @@ class TheIdeaGoalTest(FlowTest):
         said, _ = show(a_project_with_a_brief(json.dumps({"goal": GOAL})))
         guide = said["data"]["guide"]
         self.assertEqual(guide["now"], {"phase": "needs", "by": ["claude"], "says": "Ask Claude in the chat to write the needs from your goal.",
-                                        "offer": None, "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (needs), by claude",
+                                        "offer": None, "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (needs), by claude", "heading_on_page": "NOW (needs)", "says_on_page": "Claude writes the needs from your goal, in Claude Code.",
                                         "design_checks": None})
         self.assertEqual(([each["place"] for each in guide["stations"] if each["phase"] == "idea"], said["next"], said["data"]["stands_at"]),
                          (["done"], [], "needs"))

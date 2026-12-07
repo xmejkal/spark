@@ -252,7 +252,7 @@ def result_of(name, given, make_policy=McpRunPolicy):
     answer = served.run(op, served.policy.values_for(served.registry.get(op), {} if given is None else given))
     for line in answer.diagnostics:
         print(line, file=sys.stderr)
-    envelope = served.policy.with_step_lines(_without_store(answer.envelope))
+    envelope = served.policy.for_host(_without_store(answer.envelope))
     held = _scene_of(envelope["data"]) if isinstance(envelope.get("data"), dict) else None
     drawn = (name in APP_FOR and held is not None and isinstance(held.get(SVG_KEY), str)
              and envelope["status"] != outcomes.COULD_NOT_RUN)

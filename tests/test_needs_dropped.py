@@ -170,7 +170,9 @@ class ADroppedNeedTest(WithNeedsInGit):
         self.assertEqual(idea["says"], [DROPPED_LINE % "wifi", MUST_ASK])
         self.assertEqual(phase_of(said, "needs")["status"], "ok")
         self.assertEqual(said["data"]["guide"]["now"], {"phase": "idea", "by": ["you"], "says": IDEA_STALE_NOW, "offer": None,
-                                                        "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (idea), by you",
+                                                        "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (idea), by you", "heading_on_page": "NOW (idea)",
+                                                        "says_on_page": ("A need was dropped. In Claude Code, Claude names it and the must lines it served: tell Claude whether they still hold. "
+                                                                         "Claude can change them for you."),
                                                         "design_checks": None})
         self.assertEqual(said["next"], [self.brief_step(project)])
         self.assertTrue(now_line(project).endswith(" [next: init-project, needs you]"), now_line(project))  # P1035 review: needs_yes too

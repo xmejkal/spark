@@ -14,7 +14,7 @@ from spark.design import entry_origin, needs
 from spark.firmware import firmware_codes
 from spark.firmware.firmware_scenario import scenario_names
 from spark.firmware.project_image import DeployError, ProjectImage
-from spark.flow import checks_reading, deploy_reading, flow_codes, wired_board
+from spark.flow import checks_reading, deploy_reading, flow_codes, page_words, wired_board
 from spark.flow.no_model import stops_only_for_no_model
 from spark.flow.phase_readers import MARKS, REQUIREMENTS_FILE, counted, is_built, read_requirements, set_aside
 from spark.core.errors import CodedMessageError
@@ -54,13 +54,25 @@ def no_model_phases(project, by_name):
     return {flow_codes.BUILD} | ({flow_codes.SIMULATE} if simulate and simulate.status in (flow_codes.NOT_STARTED, None) else set())
 
 
-def design_checks_of(project, now):
+def design_checks_of(project, now, ask=checks_reading.DESIGN_ASK_NOW):
     """The guide's `now.design_checks` (P1341): NOW's text of the design checks (`checks_reading.design_now_line`) on a now
     phase of NOWS_WITH_DESIGN_CHECKS, from the last build's record (`is_built`), else None. A breadboard or build now asks
     for a build first. It reads .spark/build.json once more, as `no_model_phases` does, and only on those now phases."""
     if now.phase not in NOWS_WITH_DESIGN_CHECKS:
         return None
-    return checks_reading.design_now_line(project, is_built(readable(BuildRecordStore(project).read, None)))
+    return checks_reading.design_now_line(project, is_built(readable(BuildRecordStore(project).read, None)), ask)
+
+
+def with_design_page(project, now, said):
+    """`said`, the guide's now, with `design_checks_on_page` beside its `design_checks` when it has one: the same line in the page's words (P1733)."""
+    if said["design_checks"]:
+        said["design_checks_on_page"] = design_checks_of(project, now, checks_reading.DESIGN_ASK_ON_PAGE)
+    return said
+
+
+def no_open_phase_page(said):
+    """`{"no_open_phase_on_page": the page's words}` when the guide says nothing is open (`said` is its sentence), else `{}` (P1733)."""
+    return {"no_open_phase_on_page": page_words.NO_OPEN_PHASE_ON_PAGE} if said else {}
 
 
 def image_fact(project, default_without_toml=False):
@@ -423,7 +435,7 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     written = not (now and now.phase == flow_codes.SIMULATE) or bool(scenario_names(project))
     sentence = with_requirements_now(project, with_rewire_now(with_deploy_now(now_sentence(now, open_needs, fact, count, written), now, deploy), now, changes), now) \
         if now else None
-    said = dict(now_of(now, sentence, open_needs, count, changes), with_wiring=with_wiring(project, now, by_name, count), design_checks=design_checks_of(project, now)) if now else None
+    said = with_design_page(project, now, dict(now_of(now, sentence, open_needs, count, changes), with_wiring=with_wiring(project, now, by_name, count), design_checks=design_checks_of(project, now))) if now else None
     # beside the firmware, the wiring is part of now
     breadboard_place = flow_codes.NOW_PLACE if two_jobs else flow_codes.DONE_PLACE if is_sheet_current(project, by_name) else None
     stations = with_start_not_seen(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), deploy_reading.is_start_not_seen(deploy))
@@ -434,5 +446,5 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
             "no_simulation": flow_codes.NO_SIMULATION_NOW if no_sim else None,
             "simulation": checks_reading.simulation_of(project, firmware is not None and firmware.status != flow_codes.NOT_STARTED, no_sim, check),
             "no_open_phase": no_open_phase(said, by_name), "wired": wired_board.wired_data(board),
-            "gate_a": gate_a_of(fact, reached, flow_codes.SIMULATE in no_model)}
+            "gate_a": gate_a_of(fact, reached, flow_codes.SIMULATE in no_model), **no_open_phase_page(no_open_phase(said, by_name))}
 # --- end MVP ---

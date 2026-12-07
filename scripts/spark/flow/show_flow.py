@@ -16,6 +16,7 @@ from spark.flow.guide import guide_of
 from spark.flow.published_page import PublishedPageStore
 from spark.flow.wired_board import read_wired, with_wired
 from spark.flow.flow_codes import picked_sentence
+from spark.flow.page_words import page_says
 from spark.flow.phase_readers import MARKS, READERS, DeployReader, pick_need
 from spark.firmware.project_secrets import ProjectSecrets
 from spark.records import store
@@ -195,7 +196,7 @@ def stamp_of(project):
 def with_command(guide, steps, project, scripts=SCRIPTS):
     """`guide` with `command` and `no_command` on its now (P1286): for the deploy, `command` is the line a person types for
     its step (`renderers.copy_line` of `steps[0]` without the default store's env, in the page's privacy), and when there
-    is none `no_command` is NO_LINE_TO_TYPE_SAYS; every other now gets both null. Every now also gets `heading` (the NOW box's head, as the page writes it) and `button_says`: its sentence for a screen that draws the step's button
+    is none `no_command` is NO_LINE_TO_TYPE_SAYS; every other now gets both null. Every now also gets `heading` (the NOW box's head, as the page writes it), `heading_on_page` (the same with no actor) and `says_on_page` (the sentence in the words of the `--web` page, `page_words.page_says`; none for a sentence with no row; P1733), and `button_says`: its sentence for a screen that draws the step's button
     (`flow_codes.NOW_BUTTON`), or None for a sentence that has none (P1732). `scripts` is the scripts folder a test
     swaps."""
     now = guide["now"]
@@ -204,7 +205,10 @@ def with_command(guide, steps, project, scripts=SCRIPTS):
     deploy = now["phase"] == flow_codes.DEPLOY
     command = copy_line(without_default_store(steps[0]), Path.home(), privacy_for(project), scripts) if deploy and steps else None
     no_command = flow_codes.NO_LINE_TO_TYPE_SAYS if deploy and command is None else None
-    return dict(guide, now=dict(now, command=command, no_command=no_command, button_says=flow_codes.NOW_BUTTON.get(now["says"]), heading=flow_codes.NOW_BY % (now["phase"], flow_codes.NOW_BY_JOIN.join(now["by"]))))
+    page_sentence = page_says(now["says"])
+    page = {"says_on_page": page_sentence} if page_sentence else {}  # no row: the page keeps `says`
+    return dict(guide, now=dict(now, command=command, no_command=no_command, button_says=flow_codes.NOW_BUTTON.get(now["says"]), heading=flow_codes.NOW_BY % (now["phase"], flow_codes.NOW_BY_JOIN.join(now["by"])),
+                                heading_on_page=flow_codes.GUIDE_NOW % now["phase"], **page))
 
 
 def reading_of(project, readers=None, scripts=SCRIPTS):
@@ -260,7 +264,10 @@ read them, the firmware is stale, and the next step is check-firmware. A pin tha
 the firmware stale, and spark still says to rewire. A rebuild of the same design keeps the time of the list's first sheet. A check or a board log after it keeps the rewire closed (P1363).
 Each station of data.guide.stations also says its words (P1732): name (its plain name), shown_mark (its mark, never a tick
 for a status that is not ok), word (its status word) and note_says (its note's words, or null) and said (its place and word, for a screen reader). data.guide.unbuilt lists the steps spark has not built (key, name, said). data.guide.now.heading is the NOW box's head, as the page writes it, and data.guide.now.button_says
-is the now sentence for a screen that draws the step's button, or null when the sentence has none. flow.py show runs no offer."""
+is the now sentence for a screen that draws the step's button, or null when the sentence has none. The core speaks to a chat and a terminal, and the
+`--web` page has neither (P1733): data.guide.now.says_on_page is the now sentence in the page's own words (absent where the page has none yet), and
+data.guide.now.heading_on_page its head with no actor. The `--web` server puts each in the place of its key (`host_words.on_page`); the CLI and stdio keep both
+keys beside the chat's words, and so do data.guide.now.design_checks_on_page and data.guide.no_open_phase_on_page. flow.py show runs no offer."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder (default: here)"), COMMON_ARGUMENTS["json"])
     effects = (READS,)
     data_keys = ("phases", "stands_at", "fingerprint", "guide", "deploy", "name", "title", "stamp", "artifact")

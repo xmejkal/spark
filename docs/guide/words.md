@@ -11,6 +11,14 @@ Words for a rules file (P454, #615): a *rule* is one `fabrication` entry of a pr
 | `above`, `at_least` | the two kinds of limit: the value must be greater, or may equal it | the entries of `lowest` |
 | `TOO_LOW`, `NOT_A_NUMBER`, `NOT_AN_OBJECT` | the reason `fab.fabrication_problem` returns beside the field | `scripts/spark/design/fab.py` |
 
+Words for the page's own words ([P1733](https://github.com/xmejkal/spark/issues/2467)).
+
+| Word | Means | Where |
+|---|---|---|
+| `<key>_on_page` | the sibling key of a sentence that names a chat or a terminal: the same sentence in the words of the `--web` page | `says_on_page`, `heading_on_page`, `sentence_on_page` |
+| page words | the sentence that the page shows in place of the chat's: the core writes it, the host chooses it, the page draws it | `flow/page_words.py` (`NOW_ON_PAGE`, `page_says`), `core/host_words.py` (`on_page`) |
+| `for_host` | the one method of a host's RunPolicy that shapes an answer for that host: the identity on stdio and `--http`; on `--web` the step lines and the page words | `RunPolicy.for_host` of the MCP server (`spark_mcp`) |
+
 Words for the project timeline ([P1157](https://github.com/xmejkal/spark/issues/1693)). A council of three on Fable chose
 them on 2026-11-25, delegated by the PO and his to change. The discovery `docs/discovery/2026-11-25-spark-and-git/`
 (`brief.md` and `items.md`) wrote "the project-history strategy" for the first word. No code holds these names
