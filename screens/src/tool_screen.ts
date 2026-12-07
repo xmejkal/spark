@@ -69,7 +69,7 @@ export interface ToolScreenDeps {
   tools: readonly ListedTool[];
   render: (state: ScreenState) => void;
   views?: Readonly<Record<string, ToolView>>; // a tool's own view by its name; any other tool has the generic one
-  draw: (result: ToolResult) => void; // the board's drawer, for a tool an App draws
+  draw: (result: ToolResult, values: Record<string, unknown>) => void; // the board's drawer, for a tool an App draws, with the values it ran with
   mode?: Mode; // what differs between the page's two modes (P1732), chosen once in app.ts: the developer's (the default) or the maker's
   clear?: () => void; // a new tool's screen: the last tool's board goes
   refused: string; // the shell's words for a call the host did not pass on
@@ -193,7 +193,7 @@ export class ToolScreen {
     const answer = drawn ? { ...view, data: [] } : view; // the board shows a drawn answer's data, its scene
     told(answer, null, null);
     if (stale) return;
-    if (drawn) this.d.draw({ structuredContent: ran.structured });
+    if (drawn) this.d.draw({ structuredContent: ran.structured }, { ...this.values });
     this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null, outcome }); // Keep only on a preview that stands
     if (answer.status === "ok") {
       const redraw = () => {

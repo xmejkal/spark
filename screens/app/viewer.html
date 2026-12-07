@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XF5BATHH+FPZ0/wxjvZsHsPdr3aOfBQg+gRytSQVxsM='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Tm4ew1QBWu/uKDKDWogPAkQzLGNKRHjMkS16m+qY0l4='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -804,10 +804,12 @@ class AppDrawer {
           if (this.d.keepNote)
             this.d.keepNote.hidden = provable;
         }
+        const dry = isObject(envelope) && isObject(envelope.data) && envelope.data.written === false;
         if (isObject(envelope) && envelope.op === "show-layout")
           this.d.revalidator.track(scene.fingerprint);
+        else if (!dry && preview?.written !== false)
+          this.d.revalidator.track(fingerprintOf(envelope));
         const history = historyOf(envelope);
-        const dry = isObject(envelope) && isObject(envelope.data) && envelope.data.written === false;
         if (history !== null && !dry && !!this.d.host.runner?.available() && preview?.written !== false) {
           const listing = this.args.holes === "all";
           const fingerprint = listing ? null : fingerprintOf(envelope);
@@ -1101,7 +1103,7 @@ class McpHostRunner {
 
 // src/revalidator.ts
 var ASKED = ["project", "surface", "holes", ...KIND_SETTINGS];
-var REVALIDATE_MS = 30000;
+var REVALIDATE_MS = 3000;
 var isObj5 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 
 class SceneRevalidator {
@@ -3504,7 +3506,7 @@ class ToolScreen {
     if (stale)
       return;
     if (drawn)
-      this.d.draw({ structuredContent: ran.structured });
+      this.d.draw({ structuredContent: ran.structured }, { ...this.values });
     this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null, outcome });
     if (answer.status === "ok") {
       const redraw = () => {
@@ -4825,9 +4827,9 @@ async function openJourney(said) {
     views,
     mode: developer ? undefined : MAKER_MODE,
     clear: () => setView(document.body, "journey"),
-    draw: (result) => {
+    draw: (result, values) => {
       setView(document.body, "board");
-      const args = { project: "" };
+      const args = { ...values, project: "" };
       revalidator.use(args);
       drawer.use(args);
       drawer.draw(result);

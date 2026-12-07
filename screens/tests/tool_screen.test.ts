@@ -13,8 +13,9 @@ function screenOf(answers: Record<string, RunResult>) {
   const runner = new FakeOperationRunner(answers);
   const states: ScreenState[] = [];
   const drawn: unknown[] = [];
-  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: (result) => drawn.push(result), refused: "Not passed on." });
-  return { runner, states, drawn, screen, last: () => states[states.length - 1] };
+  const drawnWith: Record<string, unknown>[] = [];
+  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: (result, values) => { drawn.push(result); drawnWith.push(values); }, refused: "Not passed on." });
+  return { runner, states, drawn, drawnWith, screen, last: () => states[states.length - 1] };
 }
 
 test("the press of each tool comes from the tool list alone: a read runs, a previewed write previews, any other write asks yes", () => {
@@ -73,6 +74,13 @@ test("a write with no preview shows its yes card first, runs only on Yes, and Ca
   await Promise.resolve();
   await s.screen.yes();
   expect(s.runner.calls).toEqual([{ op: "check-firmware", values: {} }]);
+});
+
+test("P1761: the board gets the values the screen ran with, so its re-read asks the same surface", async () => {
+  const s = screenOf({ "show-layout": ok("show-layout", { data: { svg: "<svg/>" } }) });
+  s.screen.open("show-layout");
+  await s.screen.submit({ surface: "perfboard" });
+  expect(s.drawnWith[0]?.surface).toBe("perfboard");
 });
 
 test("a tool that an App draws hands its answer to the board too; a refusal shows the finding or the shell's words", async () => {
