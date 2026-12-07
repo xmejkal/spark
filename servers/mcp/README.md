@@ -12,7 +12,7 @@ flowchart LR
     S -- content: the sentence, then the envelope without data.svg --> D
     S -- structuredContent: the whole envelope --> A[the App, viewer.html]
     D -- resources/read --> S
-    C[claude.ai] -- HTTPS --> T[a tunnel, outside spark] -- 127.0.0.1:3917/secret path/mcp --> H[uvicorn and the SDK's streamable_http_app]
+    C[claude.ai] -- HTTPS --> T[a tunnel that --online starts (localhost.run), or your own] -- 127.0.0.1:3917/secret path/mcp --> H[uvicorn and the SDK's streamable_http_app]
     H --> S
     B[Chrome] -- GET /, the bundle --> W[--web: 127.0.0.1:3917, stateless, JSON]
     B -- POST /mcp tools/call, Bearer --> W
@@ -60,14 +60,23 @@ server another store than the default. The venv stays in the default store whate
 | the transport | stdio; Streamable HTTP with `--http`; a browser's page with `--web` | the command |
 | the project of `--web` | none: `--web` refuses to start without `--project`, on a folder with no `requirements.json`, or on one that is not on the store's list of projects (its refusal names the `init_project.py --project` line that lists it) | the command (`--project`) |
 | the token of `--web` | a new one on each start (`secrets.token_urlsafe(32)`), in the address's fragment; never the Keychain's or `SPARK_MCP_TOKEN` | code |
-| the port of `--http` | 3917 | the command (`--port`) |
+| the port of `--http` and `--online` | 3917 | the command (`--port`) |
 | the tunnel's host | none | the command (`--allow-host HOST`, repeatable, exact) |
+| the tunnel of `--online` | `localhost.run` | the command (`--tunnel`) |
+| how long `--online` stays on | 60 minutes | the command (`--minutes`) |
+| where `--online` keeps its URL and what `--online-stop` needs | `<store>/mcp-online.json`, 0600, removed at the end | code (`OnlineState`) |
 | the address of `--http` | loopback only (127.0.0.1, localhost, ::1); any other host is refused: a tunnel is the way in | code (`HttpTransportSettings`) |
 | the bearer token of `--http` | none: the server refuses to start without one. A token has 32 or more characters of `A-Z a-z 0-9 - _`; the environment variable `SPARK_MCP_TOKEN` wins, then the macOS Keychain item `spark-mcp` (account `bearer`) | your machine (`--make-token`, `--revoke-token`) |
 
 ## Serve claude.ai through a tunnel (P1451)
 
-`python -m spark_mcp --http --allow-host <the tunnel's host>` serves the same tools over Streamable HTTP on 127.0.0.1:3917, at a **secret path** (`/<secret path>/mcp`) that is new on each start and has 192 bits. `python -m spark_mcp --help` is the one help of its flags. The tunnel is outside spark. Run it yourself, in your own terminal: the start line prints the secret path once to stderr, and an agent's transcript would keep it.
+`python -m spark_mcp --http --allow-host <the tunnel's host>` serves the same tools over Streamable HTTP on 127.0.0.1:3917, at a **secret path** (`/<secret path>/mcp`) that is new on each start and has 192 bits. `python -m spark_mcp --help` is the one help of its flags. With `--online` (P1752) spark starts the tunnel too, and this is the short way:
+
+1. Once, `--make-token` in your own terminal (step 0 below).
+2. `sh servers/mcp/serve.sh --online` (or `/spark:online` in Claude Code; `--minutes N` sets the time, 60 by default). It starts `ssh -R` to localhost.run (free, no account, a new host on each start), reads the host, serves `--http` in the same process with that host allowed, and puts the connector URL **on your clipboard and in `<store>/mcp-online.json` (0600)**. It shows the URL on stderr only when stderr is a terminal, so no agent's transcript holds it. Paste it into claude.ai as in step 3.
+3. It stops by itself at the time limit, on Ctrl-C, when the tunnel ends, or with `sh servers/mcp/serve.sh --online-stop` from another terminal: the tunnel closes first, then the local server. A tool call that runs holds the end of the local server until it finishes, so `--online-stop` can say "still stopping": the tunnel is closed already.
+
+The way with two terminals below is the fallback, for your own tunnel. There the tunnel is outside spark: run it yourself, in your own terminal, because the start line prints the secret path once to stderr, and an agent's transcript would keep it.
 
 0. Once, in your own terminal (never through an agent: it refuses a pipe, so no transcript holds the token): `SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --make-token`. It keeps a new token in the macOS Keychain, copies it to your clipboard and shows it once, in both forms of Claude's dialog.
 1. Terminal A, the tunnel first: `ssh -R 80:127.0.0.1:3917 nokey@localhost.run` (free, no account, no install; the domain rotates on each run). Note its host, like `<id>.lhr.life`.
@@ -228,6 +237,12 @@ person, own terminal: deploy.py ... --token T  -> types yes -> erase + write
 | HTTP: 404 | the connector's URL holds an old secret path (the server restarted) | copy the new connector URL into the connector |
 | `--host` that is not loopback | exit 2 with "binds only to 127.0.0.1, localhost or ::1" | none: use a tunnel |
 | `--http` with no token | exit 2 with "no token: run `python -m spark_mcp --make-token` in your own terminal first" | `--make-token` in your own terminal |
+| `--online`: "localhost.run gave no host" | exit 1 after 30 seconds, the tunnel stopped | ssh out to port 22 must be allowed (a sandbox can block it); try again |
+| `--online` on a port that is in use | uvicorn fails after the tunnel started, exit 1; the tunnel is stopped | free the port or give `--port` |
+| `--online` while one is on | exit 2, "already online until ..." | `--online-stop` |
+| the tunnel ended early | the run ends by itself with exit 0 and says "the tunnel ended" | start again (a new host) |
+| `--online-stop`: "still stopping" | the tunnel is closed; a tool call holds the local server | it ends after the call |
+| `--online` from an agent in a sandbox | the Keychain read looks like "no token", or ssh is blocked | the person runs it in their terminal, or turns the sandbox off for this command |
 | `--make-token` with no terminal | exit 2, no token shown or kept | run it in your own terminal |
 | a store problem (`store_problem`, `breadboard/planned_layout.py`) | an error result with that finding; the App shows it. Untested: it was not reproduced, because `show-layout` on the golden projects never reads the store | the fix in the finding |
 
@@ -240,4 +255,4 @@ The App shows every finding of the envelope, in the envelope's own order, whenev
 `tests/test_mcp_server.py`: the spark side with no SDK, and a round trip that starts the server with the store's venv and
 speaks JSON-RPC to it over stdio. `HttpTransportSettingsTest` tests the HTTP rules with no SDK, and `HttpRoundTripTest` starts `--http` once on loopback with a token made at run time and compares its tool list with stdio's, on both protocol paths, and checks the 401. `WebRunPolicyTest` tests `--web`'s rules with no SDK, and `WebRoundTripTest` starts `--web` once on a scratch
 copy of a golden project (with `BROWSER=true`, so no browser opens) and checks the page, the token, the Origin port, the version header,
-Keep and Undo, and the refusals. `tests/test_mcp_bearer.py` tests the guard, the token store and the make and revoke jobs with no SDK and a fake runner: no test reads or writes a real Keychain. Without the venv the gate stops (`check_commit.mcp_refusal`).
+Keep and Undo, and the refusals. `tests/test_mcp_bearer.py` tests the guard, the token store and the make and revoke jobs with no SDK and a fake runner: no test reads or writes a real Keychain. `tests/test_mcp_online.py` tests `--online` (P1752) with no SDK and no network: a Python child stands in for ssh, and the rest are fakes; the CLI refusals are in `test_mcp_server.py`. Without the venv the gate stops (`check_commit.mcp_refusal`).

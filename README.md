@@ -144,7 +144,7 @@ shows the output of each step and gives each status in full. **works**: it ran e
 ## Commands, skills and agents
 
 - **Commands** in Claude Code: `/spark:init`, `/spark:setup`, `/spark:drawer`, `/spark:idea`, `/spark:research`,
-  `/spark:identify`, `/spark:build`, `/spark:deploy` and `/spark:page`.
+  `/spark:identify`, `/spark:build`, `/spark:deploy`, `/spark:page` and `/spark:online`.
 - **Skills**: `spark-design` designs a board, `spark-review` reviews and gates it, `spark-reverse-engineer` reads one
   from a photo. **Agents**: `part-finder`, `datasheet-reader`, `parts-researcher` and `design-reviewer`.
 - **Without Claude Code**, the scripts run in any terminal; read [the exit codes](docs/guide/agents.md#the-outcomes-and-their-exit-codes)

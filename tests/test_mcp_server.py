@@ -1396,6 +1396,12 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertIn("ssh could not start", said.stderr)
         self.assertNotIn("https://", said.stderr)
 
+    def test_serve_sh_runs_the_module_from_the_venv_with_the_arguments_it_is_given(self):
+        said = subprocess.run(["sh", str(ROOT / "servers" / "mcp" / "serve.sh"), "--help"], capture_output=True, text=True, timeout=30,
+                              env=dict(os.environ, SPARK_HOME=self.store.name), stdin=subprocess.DEVNULL)
+        self.assertEqual(said.returncode, 0)
+        self.assertIn("--online-stop", said.stdout)
+
     def test_online_stop_with_nothing_online_exits_0(self):
         said = self.run_without_a_token("--online-stop")
         self.assertEqual((said.returncode, said.stdout), (0, ""))

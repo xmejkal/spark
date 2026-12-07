@@ -41,6 +41,7 @@ The [journey guide](journey.md) shows these commands on real runs.
 | `/spark:build` | you have a [requirements file](../../GLOSSARY.md#the-requirements-file) |
 | `/spark:deploy` | a scenario passed and the board is on USB |
 | `/spark:page` | you want the project's page as a private Artifact, or you used a button on it |
+| `/spark:online` | you want claude.ai to reach spark's tools on this machine for a while: a free tunnel and the server in one command, the URL on your clipboard ([page](../../commands/online.md)) |
 
 ### `/spark:init`
 
@@ -269,8 +270,7 @@ original board. The skills themselves were not run for these pages.
 | `parts-researcher` | `/spark:research` for a module, `/spark:identify` | researches one module from primary sources, vendor by vendor, or identifies one from a photo. It marks every fact nobody has confirmed ([`parts-researcher.md`](../../agents/parts-researcher.md)) | opus · files, shell, web search, web fetch |
 | `design-reviewer` | the `spark-review` skill, one per dimension | reviews one dimension of a design for what no automated check can catch, and returns findings as JSON. It only reads ([`design-reviewer.md`](../../agents/design-reviewer.md)) | opus · read, grep |
 
-The two MCP servers spark declares serve these agents: **jlcpcb** for `part-finder`, and **espressif-docs** for
-`datasheet-reader`.
+The two MCP servers spark declares serve these agents: **jlcpcb** for `part-finder`, and **espressif-docs** for `datasheet-reader`.
 
 How they have done so far:
 
