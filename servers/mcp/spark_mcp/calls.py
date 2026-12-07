@@ -5,7 +5,6 @@ the answer masked there; this module maps names, maps the envelope to what MCP s
 Everything printed goes to stderr: stdout carries protocol frames only.
 """
 
-import functools
 import shlex
 import sys
 from pathlib import Path
