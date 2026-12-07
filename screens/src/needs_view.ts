@@ -340,8 +340,9 @@ export class NeedsView implements ToolView {
     }
 
     const flow = this.pickFlow?.state ?? null;
-    const showCard = flow !== null && flow.answer !== null && flow.stage !== "form";
-    if (showCard) {
+    const flowAnswer = flow !== null && flow.stage !== "form" ? flow.answer : null;
+    const showCard = flow !== null && flowAnswer !== null;
+    if (flow !== null && flowAnswer !== null) {
       const card = el("div", undefined, "yes-card");
       card.setAttribute("role", "group");
       const need = this.needs.find((n) => n.id === this.selected);
@@ -349,11 +350,11 @@ export class NeedsView implements ToolView {
       const sides = el("div", undefined, "sides");
       sides.append(el("span", label("needsNow")), slot(before), el("span", label("needsAfter")), slot(this.chosen));
       card.append(sides);
-      if (flow.answer.findings) card.append(el("p", flow.answer.findings, "findings"));
+      if (flowAnswer.findings) card.append(el("p", flowAnswer.findings, "findings"));
       const notes = el("ul", undefined, "notes");
-      for (const note of flow.answer.notes) notes.append(el("li", note));
+      for (const note of flowAnswer.notes) notes.append(el("li", note));
       card.append(notes);
-      const reserved = flow.answer.data.find((row) => row.key === "reserved")?.value;
+      const reserved = flowAnswer.data.find((row) => row.key === "reserved")?.value;
       for (const r of Array.isArray(reserved) ? reserved : []) {
         const used = isObj(r) && Array.isArray(r.used_in) ? r.used_in.map(String) : [];
         if (used.length > 0) card.append(el("p", label("needsUsedIn", { x: used.join(", ") }), "used-in"));

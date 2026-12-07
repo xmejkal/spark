@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OEHpwqMzCDFfbKEkO8PbfuCLOKoydggBZnKQhbLne3Q='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AZ23RnQIRPj7logDFcFpERy+ifu49Z3JOxkBPQm9JE4='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3719,8 +3719,9 @@ class NeedsView {
       root.append(cards);
     }
     const flow = this.pickFlow?.state ?? null;
-    const showCard = flow !== null && flow.answer !== null && flow.stage !== "form";
-    if (showCard) {
+    const flowAnswer = flow !== null && flow.stage !== "form" ? flow.answer : null;
+    const showCard = flow !== null && flowAnswer !== null;
+    if (flow !== null && flowAnswer !== null) {
       const card = el("div", undefined, "yes-card");
       card.setAttribute("role", "group");
       const need = this.needs.find((n) => n.id === this.selected);
@@ -3728,13 +3729,13 @@ class NeedsView {
       const sides = el("div", undefined, "sides");
       sides.append(el("span", label("needsNow")), slot(before), el("span", label("needsAfter")), slot(this.chosen));
       card.append(sides);
-      if (flow.answer.findings)
-        card.append(el("p", flow.answer.findings, "findings"));
+      if (flowAnswer.findings)
+        card.append(el("p", flowAnswer.findings, "findings"));
       const notes = el("ul", undefined, "notes");
-      for (const note of flow.answer.notes)
+      for (const note of flowAnswer.notes)
         notes.append(el("li", note));
       card.append(notes);
-      const reserved = flow.answer.data.find((row) => row.key === "reserved")?.value;
+      const reserved = flowAnswer.data.find((row) => row.key === "reserved")?.value;
       for (const r of Array.isArray(reserved) ? reserved : []) {
         const used = isObj7(r) && Array.isArray(r.used_in) ? r.used_in.map(String) : [];
         if (used.length > 0)
