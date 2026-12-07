@@ -158,7 +158,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .build-strip { min-height: 4.2em; margin: 8px 0; }
 #journey .stages { list-style: none; padding: 0; margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 6px; }
 #journey .chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 10px; border: 1px solid #C9C5B8; border-radius: 999px; font: 600 12px system-ui, sans-serif; color: #3D434D; }
-#journey .chip .detail { font-weight: 400; }
+#journey .chip .detail { font-weight: 400; min-width: 0; }
+#journey .chip .name, #journey .chip .status, #journey .chip .code { flex-shrink: 0; white-space: nowrap; } /* the label never shrinks: the detail wraps instead */
 #journey .chip.done { background: #DCF3E6; border-color: #18794E; color: #18794E; }
 #journey .chip.skipped { background: #FEF3C7; border: 1px dashed #B45309; color: #7C4A03; }
 #journey .chip.failed { background: #FEE4E2; border: 1px solid #B42318; color: #B42318; }
