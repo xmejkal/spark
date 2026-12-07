@@ -309,12 +309,12 @@ A pick is the person's choice. Its step has `needs_person: true`, and `why` name
 | now phase | when | op (script) | `needs_person` |
 | --- | --- | --- | --- |
 | simulate | no `sim/wokwi.toml` | `build-board` (`check_spine.py`), the build's offer step | no key |
-| simulate | no image, an image no run tested, or one older than `firmware/` | `run-scenario` (`run_scenario.py`), one per `sim/scenarios/*.scenario.yaml`. While none is written, it names `sim/scenarios/<name>.scenario.yaml`, and Claude writes that scenario first | true |
+| simulate | no image, an image no run tested, or one older than `firmware/` | first the free step ([P1738](https://github.com/xmejkal/spark/issues/2474), below the table), then `run-scenario` (`run_scenario.py`), one per `sim/scenarios/*.scenario.yaml`. While none is written, it names `sim/scenarios/<name>.scenario.yaml`, and Claude writes that scenario first | the free step: no key; `run-scenario`: true |
 | deploy | `not-started`, `partial`, `problems` or `stale` | `look` (`look.py`), with `--no-simulation` when `data.guide.no_simulation` is set | true |
 | idea | `stale` (a need was dropped) | `init-project` (`init_project.py`), the brief step, with `needs_yes: true` and `--answers <answers.json>` | no key |
 | parts | `not-started` or `partial`, and no one pick offer ([P1141](https://github.com/xmejkal/spark/issues/1676)) | `pick` (`parts.py`), one step with `<need>=<part>` for each need in `data.guide.now.needs`. Claude fills each `<part>` with the person's choice | true |
 
-`run-request` runs the build step from the page's button, and refuses `run-scenario` and `look`. Each op runs the script
+The simulate's free step is the first of these that is not done yet: `check-firmware` (`check_firmware.py`) while no current record says ok, then `flash-image` (`flash_image.py`) while the `sim/` folder holds no image or `firmware/` changed after it, then `deploy --no-simulation --dry-run` (`deploy.py`: it reads and runs the compile check, and flashes nothing), whose own next is the look with `--no-simulation`. None needs a person. `run-request` runs the build step from the page's button, and refuses `run-scenario` and `look`. The simulate's `next[0]` is the free step, so the NOW line ends `[next: check-firmware]` there, and an agent that reads `next[0]` as the paid run reads `run-scenario` as the step after it: never run it unasked, because it spends Wokwi CI minutes. A deploy ok on the image the project holds now closes the simulate (the home then says nothing is open), though no run tested the image, unless a run failed on it. Each op runs the script
 in the table's brackets (`renderers.script_of`, [P1078](https://github.com/xmejkal/spark/issues/1582)). With
 `needs_person`, the person acts first: they run a scenario in their own terminal, and it spends Wokwi CI minutes, so ask
 before each run. Before a look, they plug the wired board into USB. After a deploy, the deploy phase reads the newest

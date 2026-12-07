@@ -2560,7 +2560,7 @@ class TheNextOnlyStepTest(FlowTest):
         said, _ = show(self.a_checked(noimage))
         image = said["next"][0]
         self.assertEqual((image["op"], image["effects"], image.get("needs_person"), image["why"], image["env"]),
-                         ("flash-image", ["reads", "writes"], None, flow_codes.FREE_IMAGE_WHY, self.env()))
+                         ("flash-image", ["reads", "writes"], None, "Make the flash image of firmware/ as it is now. It costs nothing and touches no board.", self.env()))
         values = values_of(MakeFlashImage(), image["argv"])[0]
         self.assertEqual((values["project"], values["files"], values["output"]),
                          (noimage.resolve(), noimage.resolve() / "firmware", noimage.resolve() / "sim" / "image.bin"))
@@ -2569,7 +2569,9 @@ class TheNextOnlyStepTest(FlowTest):
         said, _ = show(done)
         dry = said["next"][0]
         self.assertEqual((dry["op"], dry["effects"], dry.get("needs_person"), dry["needs_yes"], dry["why"]),
-                         ("deploy", ["reads", "runs"], None, False, flow_codes.FREE_DRY_RUN_WHY))
+                         ("deploy", ["reads", "runs"], None, False,
+                          "The deploy's dry run with no simulation: it reads, and it runs the compile check of firmware/ here. It checks the plan "
+                          "before the board is plugged in, and flashes nothing."))
         values = values_of(DeployImage(), dry["argv"])[0]
         self.assertEqual((values["project"], values["no_simulation"], values["dry_run"], values["token"]), (done.absolute(), True, True, None))
         self.assertEqual([step["op"] for step in said["next"]], ["deploy", "run-scenario"])
@@ -2578,7 +2580,7 @@ class TheNextOnlyStepTest(FlowTest):
     def test_an_image_older_than_the_firmware_names_the_image_step_after_a_current_check(self):
         project = self.a_checked(a_simulate_now(a_built_project(), "a.scenario.yaml"))
         os.utime(project / "firmware" / "main.py", (1_700_007_200, 1_700_007_200))
-        self.assertEqual(show(project)[0]["data"]["guide"]["now"]["says"], flow_codes.IMAGE_OLDER_NOW)
+        self.assertEqual(show(project)[0]["data"]["guide"]["now"]["says"], "Your firmware changed after the image. Ask Claude to make the image again, then run the scenario.")
         self.assertEqual([step["op"] for step in show(self.a_checked(project))[0]["next"]], ["flash-image", "run-scenario"])
 
     def test_an_image_the_toml_cannot_name_leaves_the_scenario_run_alone_after_the_checks(self):
@@ -2593,7 +2595,7 @@ class TheNextOnlyStepTest(FlowTest):
         project = a_board_log(a_simulate_now(a_built_project(), "a.scenario.yaml"), "ready seen", SEEN_SENTENCE)
         said, _ = show(project)
         self.assertEqual((statuses(said)["deploy"], said["data"]["guide"]["now"], said["next"]), ("ok", None, []))
-        self.assertEqual(said["data"]["guide"]["no_open_phase"], flow_codes.NO_OPEN_PHASE_NOW)
+        self.assertEqual(said["data"]["guide"]["no_open_phase"], "Nothing is waiting on you: the last deploy started the image this project holds now. Tell Claude what to change next.")
 
     def test_a_run_that_failed_on_an_image_a_deploy_saw_ready_on_keeps_the_simulate_open(self):
         project = a_board_log(a_run(an_image(a_firmware(a_built_project())), "failed"), "ready seen", SEEN_SENTENCE)
@@ -2935,7 +2937,7 @@ class TheFollowUpTest(FlowTest):
         project = a_firmware(a_built_project())
         given = {"project": project, "need": "soil", "pick_id": "x-many", "name": "A soil probe", "no_simulation": False,
                  "phase": types.SimpleNamespace(status=NS), "pairs": ["soil=x-many"], "why": "the why",
-                 "guide": {"now": {"needs": ["soil"]}, "no_simulation": False}, "fact": flow_codes.IMAGE_UNTESTED}
+                 "guide": {"now": {"needs": ["soil"]}, "no_simulation": False}, "fact": "image-untested"}
         ops = set()
         for module in (offer_steps, phase_steps):
             for name, builder in inspect.getmembers(module, inspect.isfunction):

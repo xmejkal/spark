@@ -259,7 +259,10 @@ else null: a board's pick for a need that does not compute names it in its label
 compute need picked that board (P1136). The text says a pick's notes on a line of its own under its need's line.
 With listed changes in breadboard.md and no follow-up after the list's first sheet (no board log, no check record of the free checks
 later than it), the breadboard is now, by you and Claude: data.guide.now.changes holds the count of the sheet's own
-"Changes since" lines, and the next step is check-firmware (P1270). After the pin names changed since the free checks last
+"Changes since" lines, and the next step is check-firmware (P1270). A simulate that no run tested names the free step first in next (P1738):
+check-firmware while no current record says ok, then flash-image while the sim/ folder holds no image or firmware/ changed after
+it, then deploy --no-simulation --dry-run, which reads, runs the compile check and flashes nothing. The paid run-scenario step
+comes after it. A deploy ok on the image the project holds now closes the simulate. After the pin names changed since the free checks last
 read them, the firmware is stale, and the next step is check-firmware. A pin that moved keeps its name, so it does not make
 the firmware stale, and spark still says to rewire. A rebuild of the same design keeps the time of the list's first sheet. A check or a board log after it keeps the rewire closed (P1363).
 Each station of data.guide.stations also says its words (P1732): name (its plain name), shown_mark (its mark, never a tick

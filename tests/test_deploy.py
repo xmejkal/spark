@@ -236,7 +236,7 @@ class TheNoSimulationDryRunTest(ProjectCase):
         self.assertEqual((code, envelope["unchecked"][0]["code"]), (deploy.EXIT_COULD_NOT_RUN, "evidence_refuses"))
         step = envelope["next"][0]
         self.assertEqual((len(envelope["next"]), step["op"], step["why"], step["effects"], step["needs_yes"]),
-                         (1, "flash-image", board_envelope.REBUILD_IMAGE_WHY, ["reads", "writes"], False))
+                         (1, "flash-image", "The image is not a build of firmware/ as it is now: make it again. It costs nothing and touches no board.", ["reads", "writes"], False))
         self.assertEqual(step["argv"], ["--project", str(self.project.resolve()), "--files", str(self.project.resolve() / "firmware"),
                                         "-o", str(self.image.resolve())])
 

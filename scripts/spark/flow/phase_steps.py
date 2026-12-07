@@ -4,7 +4,8 @@ scenario run (or the build, while sim/wokwi.toml is missing), the deploy's look,
 after a need was dropped (P1027, slice 2), and a pick for each open need of a parts phase whose offers are not one
 (P1141). `PHASE_STEPS` holds one step function per phase, so a phase's step changes in one entry. The firmware names
 the free checks only while it is out of date (P1270), and the breadboard while a rewire is open: Claude writes
-firmware/main.py in the chat. Each step is next-only: the page shows no button for it, and
+firmware/main.py in the chat. A simulate that no run tested names the free step first (`free_step`, P1738: the checks, the image or the deploy's dry run
+with --no-simulation) and the paid scenario runs after it. Each step is next-only for `flow.py`: it shows no button for it, and
 `flow.py run-request` never runs a scenario run or a look (the build is the build phase's own offer step). The scenario
 run's step is the firmware's own (`firmware_scenario.paid_run_step`, op `run-scenario`, P1078). The image fact is
 read once more here (`guide.image_fact`): `guide_of` keeps its own inside, and exposing it costs more than its value. A

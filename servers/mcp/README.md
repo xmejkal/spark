@@ -126,10 +126,16 @@ dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1
   base holds in the browser too (decision 15). The folder must be on the store's list of projects, or the start refuses with the
   `init_project.py --project` line that lists it.
 - **Every tool**, and `deploy` as its dry run (P1692): the one dry-only map of a host (`WEB_DRY_ONLY` in `calls.py`, the stdio `DRY_ONLY` and `deploy`)
-  lists `dry_run` as required and `const` true with a read's hints (an argument that makes the dry run more than a read, deploy's `no_simulation`, is left out of the listing), and the policy refuses any other call, a missing `dry_run` too, naming the cost of the real run (each entry of the map is a `DryOnly`: the cost, the line the person runs, the arguments left out), with
+  lists `dry_run` as required and `const` true, with the hints of the entry's own dry run (`DryOnly.preset`: a read for `run-scenario`, and for `deploy` its widest dry run, with `no_simulation` true, which runs the compile check, so its hints say reads and runs and the page asks first, P1738; deploy lists `no_simulation` and hides `replies`, the agent's), and the policy refuses any other call, a missing `dry_run` too, naming the cost of the real run (each entry of the map is a `DryOnly`: the cost, the line the person runs, the arguments left out, the preset), with
   `bad_argument` and no run. The real deploy erases and writes the board, and that yes stays in the person's terminal. `DeployView` has one
-  button that sends the dry run, and `LookView` the look (a yes card first, since the board restarts), whose deploy step is only a line to copy,
+  button that sends the dry run (the maker's form draws the port alone, and a step's button brings `no_simulation`), and `LookView` the look (a yes card first, since the board restarts), whose deploy step is only a line to copy,
   with the erase said before it (the step's own `deletes` effect). `--web` leaves the home folder out of `data.commands` (it shows `"$HOME"`) and does not send the agent's own step (the one with the replies-file placeholder).
+- **Each next step carries `values` and `pressable`** (P1738, `WebRunPolicy._press_of`), so the page computes neither. `values` is what the core's one
+  parse of the step's argv (`cli.values_of`) gives the tool's listed arguments, with no project place and no default (the free dry run: `no_simulation` and
+  `dry_run` true). `pressable` is true when the step's Operation is listed, it needs no typed yes (`needs_yes`: the real deploy), no word of its argv is a
+  placeholder that someone still fills in (`<part>`), and an Operation served as its dry run alone has `dry_run` true. A step that needs the person is
+  pressable here: on `--web` the press is the person's own act (P1686). A step's button opens its tool with its `values`, under what the form sends. The
+  stdio App never reads these keys.
 - **One generic screen per tool** (`screens/src/tool_screen.ts`), drawn from the tool list alone: the form from its `inputSchema` (each
   label the argument's own help), the answer's status, findings, `data` and `next` steps (a step the server lists is a button that opens
   its screen, unless it needs the person's own act; any other is the line the server sends, `renderers.copy_line`'s, to copy). Each

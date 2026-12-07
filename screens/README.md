@@ -90,6 +90,12 @@ The App's one bundle also runs in a browser, served by `python -m spark_mcp --we
   It runs only while a show-layout scene is on screen (`track`; a move's preview or a written edit calls `untrack`, and so does a refusal), and with no `serverTools` or no tool-input it asks nothing. A run that was out when what is on screen changed draws nothing. A scene that had a finding has no fingerprint: it is asked for with no `seen` and replaced only by a scene that has one. A revalidation that could not run shows its finding as any refusal, drops the fingerprint and asks on with no `seen`, so a fixed record is drawn. `src/app_draw.ts` (`AppDrawer`, `connectApp`) holds what `app.ts` does with each answer, so it is tested.
   A revalidated redraw sends nothing to Claude, not even the clearing of a pick: P1578 (the ContextSink) tells Claude. Not checked in Claude Desktop: that the host sends tool-input, that an App's `tools/call` reaches the local server, and that `focus` and `visibilitychange` reach the frame; where they fail the App is as it was.
 
+## Steps
+
+A step of an answer is a button when the server marks it `pressable` and lists its tool (`envelope_view.ts`); the page decides nothing of its own (P1738).
+The button opens the tool with the step's `values` (`ToolScreen.open(name, go, given)`), laid under what the form sends. In the maker's mode (`portOnly`)
+the deploy and look forms draw the port alone.
+
 ## Test and look
 
 Run from `screens/`, because the fixtures are paths from the tests' folder:
