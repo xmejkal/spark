@@ -32,7 +32,7 @@ RESOURCE_NOT_FOUND = -32002
 
 
 async def list_tools(ctx, params, make_policy=calls.McpRunPolicy):
-    """`make_policy` is the host's: McpRunPolicy for stdio and --http, a `--web` start's `calls.web_policy` (P1687)."""
+    """`make_policy` is the host's: McpRunPolicy for stdio and --http, a `--web` start's `calls.WebPolicy` (P1687)."""
     return types.ListToolsResult(tools=[types.Tool.model_validate(tool) for tool in calls.listed(make_policy)])
 
 
@@ -124,10 +124,10 @@ def page(request):
 
 def serve_web(settings, project, log_level="warning"):
     """Serve spark's journey to a browser (P1687, P1688): the bundle at `/`, and the same server at /mcp, stateless and JSON, on
-    WEB_SERVED for `project` alone (`calls.web_policy`), behind a token made for this start, which goes in the address's fragment.
+    WEB_SERVED for `project` alone (`calls.WebPolicy`), behind a token made for this start, which goes in the address's fragment.
     Host and Origin are the start's own port. The port is bound before the browser opens, so the page's first request waits for it."""
     token = secrets.token_urlsafe(32)
-    app = http_app(make_server(make_policy=calls.web_policy(project)), settings, settings.web_hosts(), settings.web_origins(),
+    app = http_app(make_server(make_policy=calls.WebPolicy(project)), settings, settings.web_hosts(), settings.web_origins(),
                    streamable_http_path="/mcp", json_response=True, stateless_http=True, custom_starlette_routes=[Route("/", page, methods=["GET"])])
     family = socket.AF_INET6 if ":" in settings.host else socket.AF_INET
     try:

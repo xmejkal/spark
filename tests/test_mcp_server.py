@@ -1491,7 +1491,7 @@ def stub(name, arguments, make_policy=server.calls.McpRunPolicy):
         answered.set()
     return ["x"], {}, False
 server.calls.result_of = stub
-policy = server.calls.web_policy("/x") if sys.argv[1] == "web" else server.calls.McpRunPolicy
+policy = server.calls.WebPolicy("/x") if sys.argv[1] == "web" else server.calls.McpRunPolicy
 async def both():
     build = asyncio.ensure_future(server.call_tool(None, SimpleNamespace(name="build-board", arguments={}), policy))
     while not started.is_set():
@@ -1529,7 +1529,7 @@ class WriteSlotTest(ScratchStore):
         super().setUp()
         self.project = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, self.project)
-        self.web = calls.web_policy(str(self.project))
+        self.web = calls.WebPolicy(str(self.project))
         self.rules = calls.policy(make_policy=self.web)
 
     def hold(self):
@@ -1737,7 +1737,7 @@ class WebRunPolicyTest(ScratchStore):
         super().setUp()
         self.project = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, self.project)
-        self.web = calls.web_policy(str(self.project))
+        self.web = calls.WebPolicy(str(self.project))
 
     def test_every_tool_but_deploy_is_listed_and_no_schema_names_a_project_place(self):
         tools = calls.listed(self.web)
@@ -1785,7 +1785,7 @@ class WebRunPolicyTest(ScratchStore):
         (scripts / script_of("build-board")).write_text("")
         project = home / "p"
         shutil.copytree(GOLDEN, project)
-        rules = calls.policy(make_policy=calls.web_policy(str(project)))
+        rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
         step = {"op": "build-board", "argv": [str(project / "requirements.json"), "--keep", str(project)], "why": "Build the board",
                 "effects": ["reads", "runs", "writes"], "needs_yes": False, "env": None}
         masked = dict(step, argv=["<project>/requirements.json", "--keep", "<project>"])

@@ -88,7 +88,7 @@ Whether claude.ai shows the viewer, and whether it asks before `edit-layout`, is
 ## The board in a browser (P1687)
 
 **One write at a time under `--web` (P1690).** A call that is not read-only (by its effects, as `hints_of` says) takes the start's one `WriteSlot`. While another one holds it, a second such call is refused at once with the core code `write_running`, never queued, so a reload or a second tab cannot start a second build. A read, a preview and a dry run take no slot and answer while a build runs. The slot is per process: a CLI run beside the page is not kept out.
-**Ctrl-C during a build.** The first one waits for the running build, up to `BUILD_TIMEOUT_S` (900 s), so the project is not left half written. A second one stops the server's loop. A third, at exit, can cut the build in the middle of a write (anyio's worker thread is not a daemon).
+**Ctrl-C during a build.** The first one waits for the running build, up to `BUILD_TIMEOUT_S` (900 s), so the project is not left half written. A second one stops the server's loop. A third, at exit, can cut the build in the middle of a write (anyio's worker thread is not a daemon). No test checks these three claims.
 
 `python -m spark_mcp --web --project <a built project>` serves spark's journey to Chrome (P1688): the page opens on `show-flow`, where
 the project stands, and every served tool but `deploy` has a screen there; `needs` opens its own page (P1689): the needs, each one's candidates with their pictures, the cost line, and Pick this, then Keep this pick. `requirements` shows its preview (the board and the parts with their pictures, what the picks leave off), Keep, then Build the board; `build-board` shows its stages as chips, the files it kept and The board (P1690). With `?surface=` it opens the board's viewer and editor
@@ -149,7 +149,7 @@ The page asks for Keep or a yes card; the server does not demand either: whoever
 (P1686 decision 1), as Claude can over stdio. The person's press on Keep, Undo or Redo, Keep on a shown preview or Yes on the yes card is the yes for a write from the page (the
 PO's rule of 2026-12-03 for the App, and spark-main's decision 1 on P1686 for `--web`). Keep on the previews of `needs-set`, `pick` and
 `requirements` checks no fingerprint: a record that changes between the preview and Keep is still written (accepted for P1688,
-decision 3). One call blocks the server, so a build holds the page until it answers. A call runs at a time, as on `--http`. Not checked by a test: the page in a real Chrome (the PR's
+decision 3). Under `--web` a build holds no other read, and a second write is refused with `write_running`. Not checked by a test: the page in a real Chrome (the PR's
 look), and that the App in Claude Desktop still draws after the bundle's new `connect-src 'self'` and `chooseBridge` (a person's look).
 
 ## What a call sends
