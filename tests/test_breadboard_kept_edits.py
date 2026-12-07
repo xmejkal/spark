@@ -165,6 +165,27 @@ class TheJoinRulesTest(unittest.TestCase):
         after, again = self.plan(JoinEdit(STEP_6, tuple(free)))
         self.assertEqual((jumper_holes(after, STEP_6), again.refused), (free, {}))
 
+    def test_join_off_group_names_the_row_the_new_end_stays_in_and_the_free_holes_of_it_for_the_page(self):
+        # P1746: the drag sends the new hole first, so the second hole is the end that stays, and the new one belongs in the other group
+        _, router = self.plan(JoinEdit(STEP_6, ("33t.c", "20b.j")))
+        facts = router.refused[STEP_6_SUBJECT].facts
+        self.assertEqual((facts["row"], facts["where"]), (32, "one of holes a to d"))
+
+    def test_join_off_group_has_no_page_facts_when_the_second_hole_is_in_neither_group_or_the_group_is_a_rail(self):
+        for holes in (("20b.j", "31t.c"), ("33t.c", "9b.j"), ("20b.j", "30t.c")):  # the last: the new end belongs in the rail bn
+            with self.subTest(holes=holes):
+                _, router = self.plan(JoinEdit(STEP_9, holes))
+                refused = router.refused[" to ".join(STEP_9)]
+                self.assertEqual((refused.code, "row" in refused.facts), ("join_off_group", False))
+
+    def test_the_page_words_name_the_one_hole_that_is_left_a_row_never_has_none_because_the_end_s_own_hole_is_free_for_it(self):
+        join = next(one for one in self.fresh.jumpers if one.ends == STEP_6)  # 20b.j to 32t.a
+        surface, rules = self.geometry.surface, BreadboardJoinEditRules()
+        by_name = {hole.name: hole for hole in surface.holes}
+        found = [by_name["33t.c"], by_name["20b.j"]]
+        ledger = drawing.BreadboardHoleLedger(surface, {hole.name: "x" for hole in surface.holes if hole.group == "32t"})
+        self.assertEqual(rules._page_facts(["20b", "32t"], found, join, ledger), {"row": 32, "where": "hole a"})
+
     def test_a_hole_under_the_body_or_a_pin_is_hole_taken_and_names_who_holds_it(self):
         _, router = self.plan(JoinEdit(STEP_6, ("20b.h", "32t.c")))
         refused = router.refused[STEP_6_SUBJECT]

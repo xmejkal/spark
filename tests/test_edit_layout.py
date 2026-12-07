@@ -407,6 +407,17 @@ class TheJoinEditTest(unittest.TestCase):
         self.assertIn("20b.h holds board", envelope["problems"][0]["fix"])
         self.assertEqual(record(project)["surfaces"]["breadboard"]["joins"][0]["holes"], [found.group(1), found.group(2)])
 
+    def test_a_refused_end_has_the_page_words_beside_the_chat_words_and_a_second_hole_in_no_group_has_none(self):
+        # P1746: the drag sends the new hole first; the end that stays is the second, and the new one belongs in the other row
+        project = copied()
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", *STEP_6, "--holes", "33t.c", "20b.j", "--dry-run"])
+        found = envelope["problems"][0]
+        self.assertEqual((code, found["code"]), (1, "join_off_group"))
+        self.assertEqual((found["sentence_on_page"], found["fix_on_page"]), ("This end stays in row 32", "put it in one of holes a to d"))
+        self.assertIn("is refused and the layout record is unchanged", found["sentence"])
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", *STEP_6, "--holes", "20b.j", "31t.c", "--dry-run"])
+        self.assertNotIn("sentence_on_page", envelope["problems"][0])
+
     def test_a_join_that_is_not_in_the_plan_and_a_hole_the_board_lacks_are_refused_by_their_codes(self):
         project = copied()
         code, envelope = run_cli(["edit", "--project", str(project), "--join", "board D9", "Fan", "--holes", "20b.j", "32t.c"])

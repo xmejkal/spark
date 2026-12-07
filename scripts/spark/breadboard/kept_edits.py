@@ -18,7 +18,7 @@ from spark.breadboard.kept_moves import MESSAGES, RESISTOR_TYPE, NotKeptResult
 from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.core.outcomes import PROBLEMS
 from spark.core.result import Finding
-from spark.layout.layout_codes import HOLE_TAKEN, JOIN_OFF_GROUP, join_subject
+from spark.layout.layout_codes import HOLE_TAKEN, JOIN_OFF_GROUP, WHERE_HOLE, WHERE_HOLES, join_subject
 from spark.layout.layout_edits import RECORD_FILE, JoinEditRules, PartEditRules, PlanFootprints, NamedFootprints, refused_findings
 from spark.layout.placement import NotHereResult
 
@@ -62,13 +62,34 @@ class BreadboardJoinEditRules(JoinEditRules):
         holes = {hole.name: hole for hole in ledger.surface.holes}
         found = [holes[name] for name in edit.holes]
         if sorted(hole.group for hole in found) != groups:
-            return NotHereResult(JOIN_OFF_GROUP, {"groups": " and ".join(groups), "free": self._free_of(groups, ledger)})
+            return NotHereResult(JOIN_OFF_GROUP, {"groups": " and ".join(groups), "free": self._free_of(groups, ledger),
+                                                  **self._page_facts(groups, found, join, ledger)})
         taken = next((hole for hole in found if not ledger.is_free(hole)), None)
         if taken:
             return NotHereResult(HOLE_TAKEN, {"hole": taken.name, "by": ledger.taken[taken.name]})
         for hole in found:
             ledger.claim(hole, join_subject(join.ends))
         return join.with_holes(found)
+
+    @staticmethod
+    def allowed_holes(end, holes, is_free):
+        """The names of the holes `end` (a Hole of a jumper) may take (P1746): its own, and each hole of its group that `is_free` says is free.
+        The rule of `hold`, which asks the ledger the same; the scene lists it for the view, and the page words of a refusal name its letters."""
+        return [hole.name for hole in holes if hole.group == end.group and (hole.name == end.name or is_free(hole))]
+
+    def _page_facts(self, groups, found, join, ledger):
+        """The facts of the page words of join_off_group (`layout_codes.ON_PAGE`): the `row` the new hole belongs in, and `where` in it. The drag sends the
+        new hole first, so the hole that stays is the second: its group is one of the join's, and the new hole belongs in the other. {} when the second
+        hole is in neither group, or the group is a rail (which has no row)."""
+        if found[1].group not in groups:
+            return {}
+        stay = groups[1 - groups.index(found[1].group)] if groups[0] != groups[1] else groups[0]
+        end = join.one if join.one.group == stay else join.other
+        if not end.column:
+            return {}
+        letters = [name.rsplit(".", 1)[-1] for name in self.allowed_holes(end, ledger.surface.holes, ledger.is_free)]
+        where = WHERE_HOLE % letters[0] if len(letters) == 1 else WHERE_HOLES % (letters[0], letters[-1])
+        return {"row": end.column, "where": where}
 
     def reroute(self, join, held, ledger):
         by = "jumper %d" % join.step
