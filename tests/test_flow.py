@@ -1296,6 +1296,10 @@ class TheStationWordsTest(unittest.TestCase):
                 guide = with_command({"now": {"phase": "build", "by": ["claude"], "says": says}}, [], Path(tempfile.mkdtemp()))
                 self.assertEqual(guide["now"]["button_says"], button)
 
+    def test_the_now_heading_names_its_phase_and_joins_those_who_act(self):
+        guide = with_command({"now": {"phase": "build", "by": ["you", "claude"], "says": "x"}}, [], Path(tempfile.mkdtemp()))
+        self.assertEqual(guide["now"]["heading"], "NOW (build), by you and claude")
+
 
 class TheSharedLineStyleTest(unittest.TestCase):
     """P1732: the station line and the NOW box look the same in the published page and in the screens' viewer: one file for the line's

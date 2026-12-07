@@ -42,6 +42,7 @@ from spark.flow.flow_page import FlowHtmlPage, FlowPage, PageWiring, Picture, pa
 from spark.flow.page_sections import TICK, shown_phase, word_of  # noqa: E402
 from spark.flow.offer_steps import build_step  # noqa: E402
 from spark.flow.phase_readers import MARKS, Offer, PartsNeed, Phase  # noqa: E402
+from spark.flow.guide import unbuilt_steps, with_words  # noqa: E402
 from spark.flow.show_flow import need_lines, privacy_for, read_flow, reading_of  # noqa: E402
 from spark.records.folder_walk import MISSING  # noqa: E402
 from spark.flow import flow_codes  # noqa: E402
@@ -1655,9 +1656,9 @@ class TheGuidingOrderTest(unittest.TestCase):
 
 def a_guide(**changes):
     """A guide as `data.guide` holds it: a now with its sentence and no wiring steps, and the lists beside it."""
-    guide = {"now": {"phase": "build", "by": ["claude"], "says": "Ask Claude to build the board.", "offer": "build", "needs": [],
+    guide = {"now": {"phase": "build", "by": ["claude"], "heading": "NOW (build), by claude", "says": "Ask Claude to build the board.", "offer": "build", "needs": [],
                      "steps": None},
-             "done": ["idea", "needs"], "later": ["firmware", "deploy"], "set_aside": ["stick"], "no_simulation": None}
+             "done": ["idea", "needs"], "later": ["firmware", "deploy"], "set_aside": ["stick"], "no_simulation": None, "unbuilt": unbuilt_steps()}
     return dict(guide, **changes)
 
 
@@ -1883,9 +1884,11 @@ class TheGuideThroughWritePageTest(unittest.TestCase):
         self.assertEqual(written.guide["done"], ["read ~/secret"])
 
 
-def stations(*rows):
-    """The guide's `stations` (P1119) from (phase, place, note) rows."""
-    return [{"phase": phase, "place": place, "note": note} for phase, place, note in rows]
+def stations(*rows, phases=()):
+    """The guide's `stations` (P1119) from (phase, place, note) rows, each with its words as `guide.with_words` gives them (P1732: the
+    page draws those and computes none) from the Phase dicts of `phases`."""
+    by_name = {phase["phase"]: Phase(phase["phase"], phase["status"], phase["mark"], phase["by"], phase["says"], phase["offers"]) for phase in phases}
+    return with_words([{"phase": phase, "place": place, "note": note} for phase, place, note in rows], by_name)
 
 
 def line_of(text):
@@ -1897,7 +1900,7 @@ def line_of(text):
 def station_page(rows, phases=None, **changes):
     """The page of `phases` (Phase dicts; by default one per row, each not started) with a guide whose stations are `rows`."""
     phases = phases or [a_phase(phase, "not-started").to_dict() for phase, _place, _note in rows]
-    page = FlowPage("t", phases, phases[0]["phase"], [], [], None, None, None, a_guide(stations=stations(*rows), **changes))
+    page = FlowPage("t", phases, phases[0]["phase"], [], [], None, None, None, a_guide(stations=stations(*rows, phases=phases), **changes))
     return FlowHtmlPage().text(page)
 
 
@@ -2137,7 +2140,7 @@ def order_page(guide=None, phases=None, wiring=PageWiring(THREE, [an_item()], ["
     build = {"key": "build", "label": "Build the board", "effect": "Builds it.", "makes_stale": []}
     phases = phases if phases is not None else [a_phase("idea", None).to_dict(), a_need_phase(),
                                                  dict(a_phase("build", "not-started").to_dict(), offers=[build])]
-    now = {"phase": "parts", "by": ["you"], "says": "2 needs have no part yet.", "offer": None, "needs": ["light"], "steps": None}
+    now = {"phase": "parts", "by": ["you"], "heading": "NOW (parts), by you", "says": "2 needs have no part yet.", "offer": None, "needs": ["light"], "steps": None}
     guide = guide if guide is not None else a_guide(now=now)
     return FlowHtmlPage().text(FlowPage("t", phases, "parts", list(pictures), ["The bench note."], wiring, None, written, guide,
                                         deployed))
@@ -2187,7 +2190,7 @@ class TheSliceOneOrderTest(unittest.TestCase):
         self.assertIn('<p class="fresh">This page does not know when the project last changed.', order_page(written=None))
 
     def test_the_now_box_says_who_acts_on_the_board_and_next_with_its_hooks(self):
-        build = dict(a_guide()["now"], by=["you", "claude"])
+        build = dict(a_guide()["now"], by=["you", "claude"], heading="NOW (build), by you and claude")  # the join is the core's: test_flow.TheStationWordsTest
         text = order_page(guide=a_guide(now=build), deployed="Last deploy 23 Nov 2026, 14:09. Written by the flasher.")
         box = text.split('<div class="now">')[1].split("</div>")[0]
         lines = re.findall(r"<p[^>]*><strong>([^<]*)</strong> ?(.*?)</p>", box)
@@ -2206,7 +2209,7 @@ class TheSliceOneOrderTest(unittest.TestCase):
         self.assertIn('<a href="#step-1">One at a time: start at step 1</a></p>', box)
 
     def test_the_developer_lines_are_always_folded(self):
-        deploy = {"phase": "deploy", "by": ["you"], "says": "Plug it in.", "offer": None, "needs": [], "steps": None}
+        deploy = {"phase": "deploy", "by": ["you"], "heading": "NOW (deploy), by you", "says": "Plug it in.", "offer": None, "needs": [], "steps": None}
         steps = dict(deploy, phase="firmware", steps=3, with_wiring=True)
         sheet = [a_phase("breadboard", None).to_dict(), a_need_phase()]
         for guide in (None, a_guide(now=deploy), a_guide(now=steps), a_guide(now=None, no_open_phase="Nothing waits.")):
@@ -2465,7 +2468,7 @@ class ThePickNotesOnThePageTest(unittest.TestCase):
 
     def test_a_pick_on_the_now_line_says_its_notes_under_it_and_its_row_leaves_the_fold(self):
         """The PR refuter's finding 1: the parts fold leaves out the NOW line's offer, so its notes stand under NEXT."""
-        now = {"phase": "parts", "by": ["you"], "says": "Pick a part for light.", "offer": "pick:light:x-a", "needs": ["light"],
+        now = {"phase": "parts", "by": ["you"], "heading": "NOW (parts), by you", "says": "Pick a part for light.", "offer": "pick:light:x-a", "needs": ["light"],
                "steps": None}
         text = order_page(guide=a_guide(now=now), phases=[self.phase().to_dict()])
         box = text.split('<div class="now">')[1].split("</div>")[0]
