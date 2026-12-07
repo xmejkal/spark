@@ -201,3 +201,14 @@ test("P1689: after another tool opens, the load's isCurrent is false and its red
   load.redraw();
   expect(v.states.length).toBe(after);
 });
+
+test("a runner that throws ends busy like a refusal, on the generic view too (P1690)", async () => {
+  const runner = { available: () => true, onChanged: () => {}, run: async () => { throw new Error("boom"); } };
+  const states: ScreenState[] = [];
+  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: () => {}, refused: "Not passed on." });
+  screen.open(HOME_TOOL);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(states.map((state) => state.stage)).toContain("busy");
+  expect([states[states.length - 1].stage, states[states.length - 1].refusal]).toEqual(["answer", "Not passed on."]);
+});

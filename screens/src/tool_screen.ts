@@ -6,7 +6,7 @@
 import { viewOf, type EnvelopeView } from "./envelope_view";
 import type { ToolResult } from "./mcp_app_bridge";
 import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
-import type { OperationRunner } from "./operation_runner";
+import type { OperationRunner, RunResult } from "./operation_runner";
 import { PROJECT_META, yesCardOf, type YesCard } from "./yes_card";
 
 // The suffix of a preview tool's name: `PREVIEW_SUFFIX` of servers/mcp/spark_mcp/calls.py, which a test keeps in step.
@@ -143,7 +143,12 @@ export class ToolScreen {
   private async run(name: string, after: Stage, outcome: Outcome): Promise<void> {
     const epoch = this.epoch;
     this.set({ stage: "busy", card: null });
-    const ran = await this.d.runner.run(name, this.values);
+    let ran: RunResult;
+    try {
+      ran = await this.d.runner.run(name, this.values);
+    } catch {
+      ran = { ok: false, refused: true, finding: null }; // a runner that throws is a call that was not passed on: busy always ends
+    }
     if (epoch !== this.epoch) return;
     if (!ran.ok) return this.set({ stage: "answer", answer: null, refusal: ran.finding ?? this.d.refused, outcome: null });
     const drawn = !!this.tool(name)?._meta?.ui?.resourceUri;

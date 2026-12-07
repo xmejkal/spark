@@ -11,6 +11,7 @@ import { chooseBridge } from "./host_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { SceneRevalidator } from "./revalidator";
 import { open, refuse } from "./screen";
+import { BuildView } from "./build_view";
 import { NeedsView } from "./needs_view";
 import { HOME_TOOL, setView, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
 
@@ -84,6 +85,7 @@ async function openJourney(said: unknown): Promise<void> {
       refused: root.dataset.refused ?? "",
     });
   views.needs = new NeedsView(screenFor);
+  views["build-board"] = new BuildView();
   const screen: ToolScreen = screenFor((state) => screen.viewFor(state.tool.name).paint(document, root, state, screen, tools));
   root.hidden = false;
   screen.open(HOME_TOOL);
