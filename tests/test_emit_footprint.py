@@ -125,6 +125,15 @@ class WhereThePadsGoTest(unittest.TestCase):
         self.assertEqual(labels[14:], order["row_18"])
 
 
+class TheXiaoPadsAreTheRealBoardsTest(unittest.TestCase):
+    def test_d7_is_at_the_far_end_of_the_left_row_and_d0_at_the_near_end_of_the_right_row(self):
+        # P1719: the rows were swapped, which footprints drew mirrored.
+        xiao = json.loads((ROOT / "boards" / "xiao-esp32-c6.json").read_text())
+        placed = {label: (x, y) for label, x, y in footprint_emitter.pads(xiao)}
+        self.assertEqual(placed["D7"], (-7.62, 7.62))
+        self.assertEqual(placed["D0"], (7.62, -7.62))
+
+
 class WhatItWillNotInventTest(unittest.TestCase):
     """
     Each of these is a fact that cannot be derived from the others. A generator that fills one in

@@ -109,6 +109,22 @@ class TheShapeIsReadFromTheRecordTest(unittest.TestCase):
                 self.assertEqual(refusal(board), ("header_disagrees", "physical.header.row_side"))
 
 
+class TheXiaoIsDrawnAsTheRealBoardTest(unittest.TestCase):
+    """P1719: spark's frame is the board from above, USB-C at the bottom, row 0 on the left. The PO's photo of the back of
+    his board (2026-10-14) gives D7..5V on the left and D6..D0 on the right, so the XIAO's frame is not a mirror."""
+
+    def test_d7_is_top_left_5v_bottom_left_d6_top_right_and_d0_bottom_right(self):
+        pins = RECORD.find_shape(xiao()).pins
+        for pin, corner in (("D7", (1.28, 2.88)), ("5V", (1.28, 18.12)), ("D6", (16.52, 2.88)), ("D0", (16.52, 18.12))):
+            self.assertAlmostEqual(pins[pin][0], corner[0], delta=0.02, msg=pin)
+            self.assertAlmostEqual(pins[pin][1], corner[1], delta=0.02, msg=pin)
+
+    def test_the_row_side_is_verified_with_its_source(self):
+        group = RECORD.find_shape(xiao()).groups["row_side"]
+        self.assertIs(group["verified"], True)
+        self.assertIn("2026-10-14", group["source"])
+
+
 class ABoardWithSeveralGroundPadsIsDrawnTest(unittest.TestCase):
     """P955: the walk's FireBeetle 2 ESP32-C6 has two ground pads, GND1 and GND2, on one net (DFRobot's V1.1 schematic).
     The drawing wires the step word GND to the first ground pad of `power_pads` that is not doubtful."""

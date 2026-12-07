@@ -85,10 +85,15 @@ class TheCopiedFactsEqualTheCheckedRecordTest(unittest.TestCase):
     def test_documents_equal_the_fresh_record_but_the_p346_datasheet_each_with_a_url_and_a_sha256(self):
         read_later = READ_AFTER_THE_BENCH_RECORD["documents"]
         self.assertNotIn(read_later, FRESH["documents"])
-        self.assertEqual({name: one for name, one in SHIPPED["documents"].items() if name != read_later},
+        # P1719 changes this on purpose: the shipped record also keeps spark's own top view (documents.top-view).
+        self.assertEqual({name: one for name, one in SHIPPED["documents"].items() if name not in (read_later, "top-view")},
                          FRESH["documents"])
+        self.assertEqual(SHIPPED["documents"]["top-view"]["file"], "xiao-esp32-c6-top.svg")
         for name, document in SHIPPED["documents"].items():
-            self.assertTrue(document["url"].startswith("https://"), name)
+            if name == "top-view":  # spark's own drawing has no url
+                self.assertIsNone(document["url"])
+            else:
+                self.assertTrue(document["url"].startswith("https://"), name)
             self.assertRegex(document["sha256"], r"^[0-9a-f]{64}$", name)
 
     def test_every_cite_in_the_record_names_a_kept_document(self):
@@ -104,9 +109,19 @@ class TheCopiedFactsEqualTheCheckedRecordTest(unittest.TestCase):
             self.assertIn(document, SHIPPED["documents"], where)
 
     def test_physical_equals_the_fresh_record_except_the_footprint_module_name(self):
-        left = {k: v for k, v in SHIPPED["physical"].items() if "footprint_module" not in k}
-        right = {k: v for k, v in FRESH["physical"].items() if "footprint_module" not in k}
+        # P1719 changes this on purpose, and names each difference: the fresh copy's header_order has its rows swapped
+        # (the board drawn mirrored), and the shipped header states doubtful_pads [] and a verified row_side.
+        named = ("footprint_module", "header")
+        left = {k: v for k, v in SHIPPED["physical"].items() if not any(n in k for n in named)}
+        right = {k: v for k, v in FRESH["physical"].items() if not any(n in k for n in named)}
         self.assertEqual(left, right)
+        header = {k: v for k, v in SHIPPED["physical"]["header"].items() if "row_side" not in k and "doubtful" not in k}
+        self.assertEqual(header, {k: v for k, v in FRESH["physical"]["header"].items() if "doubtful" not in k})
+        self.assertEqual(SHIPPED["physical"]["header"]["doubtful_pads"], [])
+        self.assertIs(SHIPPED["physical"]["header"]["row_side"]["verified"], True)
+        self.assertEqual(SHIPPED["physical"]["header_order"],
+                         {"row_left": FRESH["physical"]["header_order"]["row_right"],
+                          "row_right": FRESH["physical"]["header_order"]["row_left"]})
         self.assertEqual(SHIPPED["physical"]["footprint_module"], "XIAO-ESP32-C6-SMD")
 
     def test_the_buttons_name_a_silkscreen_and_a_place_and_cite_the_photo_note(self):

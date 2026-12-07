@@ -51,6 +51,13 @@
       "//first_pad_from_edge_mm": "(21.0 - 6 x 2.54) / 2 = 2.88 mm. Both rows are centred, so they are flush at both ends.",
       "first_pad_from_edge_mm": 2.88,
       "flush_edge": "+y",
+      "//row_side": "P1719: row 0 is the left row seen from above, parts up, USB-C at the bottom. Read by the picture's fact groups (part_shape).",
+      "row_side": {
+        "value": "row 0 on the left",
+        "verified": true,
+        "source": "the PO's photo of the back of his own board, 2026-10-14 (USB-C up: left column VBUS GND 3V3 D10 D9 D8 D7, right column D0..D6), mirrored for the top view. Wokwi's board.json (sha256 e5200e012416f096bcc188f9cb4fe8f292cd9d973dc0249513624bf5768856a8) and Seeed's front pinout agree.",
+        "why_it_matters": "a mirrored board puts every jumper on the wrong pin"
+      },
       "//doubtful_pads": "P1719: none. The schematic, sheet 03 Power, symbol U2, names one net for each of the 14 pads (see header_order), and no source read disagrees. The doubt in header_order is which end the USB-C is at, not a pad's net",
       "doubtful_pads": []
     },
@@ -60,18 +67,9 @@
       "width": 68,
       "height": 88
     },
-    "//header_order": "From the schematic, sheet 03 Power, symbol U2 'XIAO ESP32-C6': pins 1-7 are D0, D1, D2, D3, D4, D5, D6/TX; pins 8-14 are D7/RX, D8, D9, D10, 3V3_OUT, GND, VBUS. In the DIP footprint pin 7 sits opposite pin 8 and pin 1 opposite pin 14. Wokwi's board.json agrees (D0 beside 5V, D6 beside D7). Each row is listed from the end away from the USB-C, as spark's other board does. Which end the USB-C is at comes from Wokwi's drawing (D0 and 5V nearest the top, where the connector overhangs) and the wiki's pinout picture, not from the footprint, which has no connector in it: UNVERIFIED against the board in hand.",
+    "//header_order": "From the schematic, sheet 03 Power, symbol U2 'XIAO ESP32-C6': pins 1-7 are D0, D1, D2, D3, D4, D5, D6/TX; pins 8-14 are D7/RX, D8, D9, D10, 3V3_OUT, GND, VBUS. In the DIP footprint pin 7 sits opposite pin 8 and pin 1 opposite pin 14. Wokwi's board.json agrees (D0 beside 5V, D6 beside D7). Each row is listed from the end away from the USB-C, as spark's other board does, and row 0 is spark's left row, seen parts up with the USB-C at the bottom (boards/README.md). P1719: the rows were swapped before, which drew the board mirrored. The PO's photo of the back of his own board (2026-10-14, USB-C up: left VBUS GND 3V3 D10 D9 D8 D7, right D0..D6), mirrored for the top view, gives the end and the side. Wokwi's drawing (D0 and 5V nearest the USB-C) and Seeed's front pinout agree.",
     "header_order": {
       "row_left": [
-        "D6",
-        "D5",
-        "D4",
-        "D3",
-        "D2",
-        "D1",
-        "D0"
-      ],
-      "row_right": [
         "D7",
         "D8",
         "D9",
@@ -79,6 +77,15 @@
         "3V3",
         "GND",
         "5V"
+      ],
+      "row_right": [
+        "D6",
+        "D5",
+        "D4",
+        "D3",
+        "D2",
+        "D1",
+        "D0"
       ]
     },
     "//pad_aliases": "The silkscreen prints D0-D10 only. The bus and analogue names are the variant header's.",
@@ -430,7 +437,7 @@
       "retrieved": "2026-11-28",
       "title": "XIAO ESP32-C6 seen from above, in mm, drawn by spark from the Seeed wiki outline, this record's header and Seeed's front pinout picture",
       "version": "drawn 2026-11-28, set in the board's frame (viewBox 0 0 17.8 21) in P1719, so the USB-C overhang is cut off",
-      "//": "P1719: kept in spark's own data/sources/<sha256>/<file>, as the FireBeetle's top view is. spark's own drawing: it measures Seeed's picture and copies none of it."
+      "//": "P1719: kept in spark's own data/sources/<sha256>/<file>, as the FireBeetle's top view is. spark's own drawing (made 2026-11-28, measured from Seeed's picture, the wiki's outline and this record's header): it copies no pixel and no path of any picture. The PO's back photo of 2026-10-14 is cited by date only and is not in the repository."
     }
   },
   "//power": "Copied from the checked record xiao-esp32-c6-fresh (P229, 2026-10-13) in P278, with its cites and its unverified marks, but regulator_3v3_a, read from the SGM6029 datasheet in P346 on 28 November 2026. Every cite names an entry of documents.",
