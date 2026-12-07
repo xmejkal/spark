@@ -227,3 +227,10 @@ test("a view hears its tool's call begin and end, also when the screen has moved
   expect(told).toEqual(["began", "ended ok"]);
   expect(screen.state?.tool.name).toBe("needs");
 });
+
+test("P1691: the flash-image yes card holds the server's fills, in order, and a tool with none holds []", () => {
+  const flash = tools.find((tool) => tool.name === "flash-image")!;
+  expect(yesCardOf(flash, {}).fills).toEqual([{ dest: "files", path: "firmware" }, { dest: "output", path: "sim/flash-with-firmware.bin" }]);
+  expect(yesCardOf(tools.find((tool) => tool.name === "build-board")!, {}).fills).toEqual([]);
+  expect(yesCardOf({ name: "x", _meta: { "spark/fills": ["not", "an object"] } }, {}).fills).toEqual([]);
+});

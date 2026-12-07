@@ -4,15 +4,9 @@
 // the answer lists, and the kept files. It holds no sentence: every stage, status, code, detail and `why` is Python's (`stages` and `kept`
 // of the answer), and the labels are the shell's `data-build-*`. A stage the answer leaves out is not drawn: the page has no stage table.
 import type { EnvelopeView } from "./envelope_view";
+import { HeldCall } from "./held_call";
 import { paintScreen, yesWords, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
-const rowsOf = (answer: EnvelopeView | null, key: string): Obj[] => {
-  const value = answer?.data.find((row) => row.key === key)?.value;
-  return Array.isArray(value) ? value.filter(isObj) : [];
-};
-const text = (v: unknown): string => (typeof v === "string" ? v : "");
+import { rowsOf, text } from "./view_parts";
 
 // ok is done; skipped is amber and is no pass; anything else (could-not-run, problems) is failed.
 export const stageClass = (status: string): string => (status === "ok" ? "done" : status === "skipped" ? "skipped" : "failed");
@@ -30,28 +24,23 @@ export class BuildView implements ToolView {
   private startedAt = 0;
   private span: HTMLElement | null = null;
   private screen: ToolScreen | null = null;
-  private wasBusy = false; // the last paint was the working state: a refusal after it is a stopped server
-  // The build's own call and answer, kept across a switch to another tool and back in one page (P1690): `began` and `ended` are told even
-  // when the screen moved on. A reload loses them (P1714).
-  private running = false;
-  private landed: { answer: EnvelopeView | null; refusal: string | null; code: string | null } | null = null;
+  // The build's own call and answer, kept across a switch to another tool and back in one page (P1690, held_call.ts).
+  private held = new HeldCall();
 
   constructor(private timers: Timers = REAL) {}
 
   began(): void {
-    this.running = true;
-    this.landed = null;
+    this.held.began();
   }
 
   ended(answer: EnvelopeView | null, refusal: string | null, code: string | null): void {
-    this.running = false;
-    this.landed = { answer, refusal, code };
+    this.held.ended(answer, refusal, code);
   }
 
   // The seconds of the working chip. A tick stops itself for a span gone from the page or a call that has ended.
   private tick(): void {
     const span = this.span;
-    if (span === null || !span.isConnected || !this.running) return this.stop();
+    if (span === null || !span.isConnected || !this.held.running) return this.stop();
     span.textContent = String(Math.floor((this.timers.now() - this.startedAt) / 1000));
   }
 
@@ -69,19 +58,13 @@ export class BuildView implements ToolView {
       if (cls) made.className = cls;
       return made;
     };
-    const busy = state.stage === "busy" || this.running; // a build still out when the person comes back to this tool is working too
+    // a build still out when the person comes back to this tool is working too; coming back, the last answer is drawn under a fresh form
+    const { busy, back, answer, refusal, code } = this.held.shown(state, words, "buildStopped");
     this.screen = screen;
     if (!busy) this.stop();
-    // coming back to the tool: the screen is a fresh form or yes card, and the view's last answer is drawn under it
-    const back = !busy && state.answer === null && state.refusal === null && state.stage === "form" && this.landed !== null;
-    const answer = back ? this.landed!.answer : state.answer;
-    const refusal = back ? this.landed!.refusal : state.refusal;
-    const code = back || state.refusal !== null ? this.landed?.code ?? null : null;
-    const stopped = (this.wasBusy || back) && refusal !== null && refusal === words.refused && words.buildStopped !== undefined;
-    this.wasBusy = busy;
     const rest = answer === null ? [] : answer.data.filter((row) => row.key !== "stages" && row.key !== "kept");
     // the generic part: no form, no yes card, no working line and no raw data (this view draws them; the other data rows go last)
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal: stopped ? words.buildStopped! : refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
 
     const strip = el("div", undefined, "build-strip"); // the same box in the working and the answer states, so nothing jumps
     const button = (content: string, name: string, onClick: () => void, cls: string): HTMLButtonElement => {

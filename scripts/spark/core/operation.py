@@ -31,6 +31,8 @@ Argument = namedtuple("Argument", "flags dest kind help default group required c
 #: on it, writes to it, asks the person for a yes, fetches a URL. They are the words of a step's `effects` (`outcomes.step`); DELETES and
 #: WRITES came with deploy (P655), ASKS with grant (P657), FETCHES with research (P737): `build_outside_world` gives `make_consent`,
 #: `replies` and `fetch` only to an Operation that declares the effect.
+#: The dest of the project path argument, the one place that every Operation which acts on a project has (P1691).
+PROJECT_DEST = "project"
 READS, RUNS, BOARD, DELETES, WRITES, ASKS, FETCHES = "reads", "runs", "board", "deletes", "writes", "asks", "fetches"
 #: The flag that asks for the envelope. `run_cli` reads it, and the Operation never sees it.
 JSON_FLAG, JSON_DEST = "--json", "json"
@@ -137,6 +139,25 @@ class Operation:
     #: project, that its value must resolve to (`resolves_inside`). The frontend also asks for the project's requirements.json, so
     #: any folder is not a project. Empty in the base; the CLI asks nothing of it (the person's own terminal is their own place).
     inside_project = {}
+    #: The dests, in argument order, that a frontend serving one project fills itself (P1691): each is a path argument that names the
+    #: project the Operation acts on, or a place beside it. Each must be a real path argument (a test walks the catalogue), so an Operation
+    #: with no `project` argument declares its own. A list argument (`takes_many`) holds the project as its token 0. Static, so
+    #: a policy reads it without a folder. `fills_in` gives each one's value, and may give more.
+    project_places = (PROJECT_DEST,)
+
+    @classmethod
+    def fills_in(cls, project):
+        """What a frontend that serves one `project` puts in the Operation's paths, by dest (P1691): the project for each of `project_places`
+        (a one-item list, token 0, for a list argument), and any other path it derives from the project's files. A path it cannot
+        derive is left out, so the call must give it. The base: the project in each place."""
+        lists = {argument.dest for argument in cls.arguments if takes_many(argument)}
+        return {dest: [project] if dest in lists else project for dest in cls.project_places}
+
+    @classmethod
+    def choices_in(cls, project):
+        """The values a frontend serving one `project` offers for an argument, by dest (P1691): the project's own files, as a list that may
+        be empty. The base: none."""
+        return {}
 
     def step_refusal(self, values):
         """`(sentence, fix)` for a call whose `values` are not the flow's own step of this Operation (`offer_steps`), or None. The

@@ -151,6 +151,7 @@ class MoveHold(Operation):
                  Argument(("--apply",), "apply", bool, APPLY_HELP),
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
+    project_places = ()  # it names two projects (FROM, TO): no frontend of one project serves it
 
     def __init__(self, needs_file=None, drawer_store=None, picker=None):
         self.needs, self.drawer, self.picker = needs_file or needs, drawer_store or drawer, picker or PickParts()

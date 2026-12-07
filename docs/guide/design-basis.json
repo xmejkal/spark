@@ -935,6 +935,7 @@
     "modules",
     "tests",
     "pin_map",
+    "statuses",
     "written"
    ],
    "network": false

@@ -6,11 +6,13 @@ import type { ListedTool } from "./tool_screen";
 
 export const EFFECTS_META = "spark/effects";
 export const PROJECT_META = "spark/project";
+export const FILLS_META = "spark/fills"; // each path the server fills beyond the project, relative to it (P1691)
 
 export interface YesCard {
   tool: string;
   effects: string[];
   project: string;
+  fills: Array<{ dest: string; path: string }>; // in the server's order
   values: string;
 }
 
@@ -18,5 +20,23 @@ export function yesCardOf(tool: ListedTool, values: Record<string, unknown>): Ye
   const meta = tool._meta ?? {};
   const effects = Array.isArray(meta[EFFECTS_META]) ? (meta[EFFECTS_META] as unknown[]).map(String) : [];
   const project = typeof meta[PROJECT_META] === "string" ? (meta[PROJECT_META] as string) : "";
-  return { tool: tool.name, effects, project, values: Object.keys(values).length === 0 ? "" : JSON.stringify(values, null, 2) };
+  const given = meta[FILLS_META];
+  const fills = typeof given === "object" && given !== null && !Array.isArray(given) ? Object.entries(given).map(([dest, path]) => ({ dest, path: String(path) })) : [];
+  return { tool: tool.name, effects, project, fills, values: Object.keys(values).length === 0 ? "" : JSON.stringify(values, null, 2) };
+}
+
+// The fills as a list under the shell's `data-yes-fills` label, or null for a card with none: what the press touches besides the project.
+export function fillsList(doc: Document, words: Record<string, string | undefined>, card: YesCard): HTMLElement | null {
+  if (card.fills.length === 0) return null;
+  const list = doc.createElement("ul");
+  list.className = "yes-fills";
+  list.setAttribute("aria-label", words.yesFills ?? "");
+  for (const fill of card.fills) {
+    const row = doc.createElement("li");
+    row.dataset.fill = fill.dest;
+    const label = words["yesFill" + fill.dest.charAt(0).toUpperCase() + fill.dest.slice(1)]; // `data-yes-fill-files`: what the path is, in the shell's words
+    row.textContent = label ? label + ": " + fill.path : fill.path;
+    list.append(row);
+  }
+  return list;
 }

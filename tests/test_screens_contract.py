@@ -278,8 +278,22 @@ class ThePackageOwnChecksTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, "the viewer's types are red:\n%s" % (result.stdout + result.stderr)[-2000:])
 
 
+class TheCheckStatesHaveWordsTest(unittest.TestCase):
+    """P1691: each `state` that check-firmware can answer without counts has a `data-check-state-*` word in the shell, for the page's blocks."""
+
+    def test_each_state_of_firmware_check_has_a_word(self):
+        from spark.core import outcomes
+        html = (ROOT / "screens" / "shells" / "app.html").read_text()
+        for state in (outcomes.NONE_RECORDED, outcomes.NOT_CHECKED):
+            with self.subTest(state=state):
+                self.assertIn('data-check-state-%s="' % state, html)
+        source = (ROOT / "scripts" / "spark" / "firmware" / "firmware_check.py").read_text()
+        self.assertEqual(sorted(set(__import__("re").findall(r"\b(NONE_RECORDED|NOT_CHECKED|RECORDED)\b", source))), ["NONE_RECORDED", "NOT_CHECKED", "RECORDED"])  # a new state is a new word here
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--write"]:
         write_all()
     else:
         unittest.main()
+

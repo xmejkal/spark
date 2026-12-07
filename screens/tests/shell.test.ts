@@ -160,7 +160,7 @@ test("app.html holds every data-needs label that NeedsView.paint reads", () => {
 test("app.html holds every data-build label that BuildView.paint reads", () => {
   const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
   const source = readFileSync(join(import.meta.dir, "..", "src", "build_view.ts"), "utf8");
-  const read = new Set([...source.matchAll(/words\.(build[A-Za-z]+)/g)].map((m) => m[1]));
+  const read = new Set([...source.matchAll(/(?:words\.|words, ")(build[A-Za-z]+)/g)].map((m) => m[1]));
   expect([...read].sort()).toEqual(["buildAgain", "buildBoard", "buildRun", "buildStopped", "buildWaiting", "buildWorking"]);
   for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
   expect(html).toMatch(/data-build-stopped="[^"]*Start spark again/);
@@ -173,4 +173,17 @@ test("app.html holds every data-requirements label that RequirementsView.paint r
   const read = new Set([...source.matchAll(/label\("(requirements[A-Za-z]+)"\)/g)].map((m) => m[1]));
   expect([...read].sort()).toEqual(["requirementsBoard", "requirementsBuild", "requirementsKeep", "requirementsParts", "requirementsShelved", "requirementsUnplaced", "requirementsUnserved", "requirementsWritten"]);
   for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
+});
+
+// P1691: each label the firmware pages read is on the journey's root in app.html.
+test("app.html holds every data-check, data-scenario and data-image label that the firmware views read", () => {
+  const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
+  const dataName = (key: string) => "data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+  const read = (file: string, prefix: string) => {
+    const source = readFileSync(join(import.meta.dir, "..", "src", file), "utf8");
+    return new Set([...source.matchAll(new RegExp(`(?:words\\.|words, "|name, ")(${prefix}[A-Za-z]+)`, "g"))].map((m) => m[1]));
+  };
+  for (const [file, prefix] of [["check_view.ts", "check"], ["scenario_view.ts", "scenario"], ["image_view.ts", "image"]] as const)
+    for (const key of read(file, prefix)) if (key !== "checkState") expect(html).toContain(dataName(key) + '="');
+  for (const key of ["checkStateNoneRecorded", "checkStateNotChecked", "yesFills", "scenarioNoneFound", "scenarioStopped", "imageStopped", "checkStopped"]) expect(html).toContain(dataName(key) + '="');
 });

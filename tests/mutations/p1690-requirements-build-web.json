@@ -48,10 +48,10 @@
   "replace": ""
  },
  {
-  "file": "screens/src/build_view.ts",
+  "file": "screens/src/held_call.ts",
   "name": "P1690 9: the stopped label is never shown (build_view.test, a call not passed on shows it)",
-  "find": "const stopped = (this.wasBusy || back) && ",
-  "replace": "const stopped = false && "
+  "find": "const wasStopped = (this.wasBusy || back) && ",
+  "replace": "const wasStopped = false && "
  },
  {
   "file": "screens/src/build_view.ts",
@@ -72,13 +72,13 @@
   "replace": "    } catch (error) {\n      throw error;\n    }\n    if (mine === this.loads) this.loading = false;\n    redraw();"
  },
  {
-  "file": "screens/src/build_view.ts",
+  "file": "screens/src/held_call.ts",
   "name": "P1690 13: a build still out is not working when the person comes back (build_view.test, away and back mid-build)",
   "find": "state.stage === \"busy\" || this.running;",
   "replace": "state.stage === \"busy\";"
  },
  {
-  "file": "screens/src/build_view.ts",
+  "file": "screens/src/held_call.ts",
   "name": "P1690 14: the last answer is not drawn on coming back (build_view.test, away and back after the build)",
   "find": "const back = !busy && ",
   "replace": "const back = false && "

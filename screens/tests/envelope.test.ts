@@ -73,3 +73,8 @@ describe("the preview's change list fields", () => {
     expect(of({ groups: "none" })).toThrow(SceneError);
   });
 });
+
+test("a fix that the sentence already ends with after a colon is said once (nothing_to_import)", () => {
+  const said = "firmware/ holds nothing to import. The firmware cannot be imported without running main.py: move the code out of main.py into a module that main.py calls";
+  expect(findingWords({ problems: [{ sentence: said, fix: "move the code out of main.py into a module that main.py calls" }] })).toBe(said);
+});

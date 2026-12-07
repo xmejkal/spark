@@ -18,6 +18,16 @@ from spark.firmware.scenario_steps import PASSED
 from spark.records import store
 
 # --- MVP ---
+#: Where the conversation writes a project's scenarios (P1034).
+SCENARIOS, SCENARIO_GLOB = Path("sim") / "scenarios", "*.scenario.yaml"
+
+
+def scenario_names(project):
+    """The scenarios of `project`, each as its path in the project, sorted."""
+    folder = Path(project)
+    return sorted(path.relative_to(folder).as_posix() for path in (folder / SCENARIOS).glob(SCENARIO_GLOB))
+
+
 #: The status line of each answer: a run that passed says its sentence, the caveat too; the others say what happened, and
 #: their finding says why.
 DRY_RUN_HEADLINE, REFUSED_HEADLINE = "%s: the free checks passed", "%s: not run, so no Wokwi minute was spent"
@@ -115,6 +125,10 @@ class RunScenario(Operation):
     text_renderer = RunReport
     #: A frontend that serves one project's runs keeps the scenario inside it (P1534; declared since P1661).
     inside_project = {"scenario": "**"}
+
+    @classmethod
+    def choices_in(cls, project):
+        return {"scenario": scenario_names(project)}
 
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects

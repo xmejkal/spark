@@ -1,0 +1,57 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "check-firmware",
+ "status": "could-not-run",
+ "data": {
+  "project": "<project>",
+  "imports": {
+   "imported": 2,
+   "total": 2
+  },
+  "modules": [
+   {
+    "module": "light",
+    "status": "imported",
+    "detail": ""
+   },
+   {
+    "module": "pins",
+    "status": "imported",
+    "detail": ""
+   }
+  ],
+  "tests": {
+   "state": "not-checked"
+  },
+  "pin_map": {
+   "state": "recorded",
+   "used": 2,
+   "missing": [],
+   "not_compared": [],
+   "names": [
+    "BUTTON",
+    "BUTTON_PULL",
+    "STATUS_LED"
+   ]
+  },
+  "statuses": {
+   "imports": "ok",
+   "tests": "could-not-run",
+   "pin_map": "ok"
+  },
+  "written": true
+ },
+ "problems": [],
+ "unchecked": [
+  {
+   "code": "own_tests_not_run",
+   "sentence": "tests/ holds no test: nothing ran, so there is no count",
+   "fix": "run `python3 -m unittest discover -s tests` in the project to see why, then run check_firmware.py again"
+  }
+ ],
+ "next": [],
+ "truncated": null,
+ "notes": [],
+ "assumptions": []
+}

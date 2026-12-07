@@ -30,6 +30,7 @@ class MarkStep(PartOperation):
                           nargs=2, metavar=("PROJECT", "STEP"), path_token=0),
                  ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
+    project_places = ("project_and_step",)
 
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects

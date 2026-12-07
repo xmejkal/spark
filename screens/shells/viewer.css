@@ -175,6 +175,35 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .kept-row { display: grid; grid-template-columns: 8em 14em 1fr; gap: 8px; padding: 3px 0; font-size: 13px; }
 #journey .kept-row.not-written { color: #B42318; }
 #journey .kept-row.changed { color: #7C4A03; }
+/* The firmware pages (P1691): the check's blocks keep one row in the working and the answer states; a flagged block has a red border. The image's slot keeps its size before and after. */
+#journey .check-blocks { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; min-height: 7em; }
+#journey .check-block { flex: 1 1 14em; border: 1px solid #C9C5B8; border-radius: 8px; padding: 8px 12px; }
+#journey .check-block.flagged { border: 2px solid #B42318; }
+#journey .check-block h3 { margin: 0 0 4px; font: 600 13px system-ui, sans-serif; }
+#journey .check-block ul { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
+#journey .check-block ul.chips li { border: 1px solid #C9C5B8; border-radius: 999px; padding: 1px 8px; }
+#journey .check-block ul.failed, #journey .check-block ul.missing { color: #B42318; }
+#journey .check-run, #journey .image-run, #journey .scenario-run { background: #18794E; color: #FFFFFF; }
+#journey .check-cancel, #journey .image-cancel { background: transparent; color: #18794E; border: 1px solid #18794E; }
+#journey .check-block ul.modules { display: block; }
+#journey .check-block ul.modules li { display: block; }
+#journey .check-run:disabled, #journey .image-run:disabled, #journey .scenario-run:disabled { background: #8A8F99; }
+#journey .line-card { position: relative; margin: 10px 0; padding: 10px 14px; border: 1px solid #0F766E; border-radius: 4px; background: #F1F8F6; }
+#journey .line-card::before, #journey .line-card::after { content: ""; position: absolute; width: 8px; height: 8px; border: 2px solid #0F766E; }
+#journey .line-card::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+#journey .line-card::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
+@media (prefers-reduced-motion: no-preference) { #journey .line-card::before, #journey .line-card::after { animation: tick-pulse 2s ease-in-out infinite alternate; } }
+@keyframes tick-pulse { from { opacity: 0.4; } to { opacity: 1; } }
+#journey .image-slot { min-height: 3.2em; margin: 10px 0; padding: 8px 12px; border: 2px solid #18794E; border-radius: 8px; display: flex; align-items: center; }
+#journey .image-slot.before { border: 2px dashed #8A8F99; background: transparent; }
+#journey .image-bar { display: flex; height: 12px; margin: 6px 0; border-radius: 3px; overflow: hidden; background: #E4E1D8; }
+#journey .image-bar .block { background: #0F766E; border-right: 1px solid #FFFFFF; min-width: 6px; }
+#journey .image-bar .block.micropython { background: #8A8F99; }
+#journey .image-legend { list-style: none; padding: 0; margin: 4px 0; display: flex; gap: 14px; font-size: 12px; }
+#journey .image-legend .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; background: #0F766E; }
+#journey .image-legend .swatch.micropython { background: #8A8F99; }
+#journey .image-slot.before .image-empty { color: #3D434D; }
+#journey .yes-fills { list-style: none; padding: 0; margin: 4px 0; font: 12px ui-monospace, monospace; }
 /* The requirements page (P1690): the preview's rows. A picture's slot keeps its size, so nothing jumps when it fills. */
 #journey .requirements-preview { margin: 10px 0; }
 #journey .requirements-preview:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }

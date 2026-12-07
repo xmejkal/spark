@@ -1,0 +1,61 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "check-firmware",
+ "status": "ok",
+ "data": {
+  "project": "<project>",
+  "imports": {
+   "imported": 3,
+   "total": 3
+  },
+  "modules": [
+   {
+    "module": "effects",
+    "status": "imported",
+    "detail": ""
+   },
+   {
+    "module": "game",
+    "status": "imported",
+    "detail": ""
+   },
+   {
+    "module": "pins",
+    "status": "imported",
+    "detail": ""
+   }
+  ],
+  "tests": {
+   "state": "none-recorded"
+  },
+  "pin_map": {
+   "state": "recorded",
+   "used": 2,
+   "missing": [],
+   "not_compared": [],
+   "names": [
+    "BUTTON",
+    "BUTTON_PULL",
+    "ONBOARD_LED"
+   ]
+  },
+  "statuses": {
+   "imports": "ok",
+   "tests": "ok",
+   "pin_map": "ok"
+  },
+  "written": true
+ },
+ "problems": [],
+ "unchecked": [],
+ "next": [],
+ "truncated": null,
+ "notes": [
+  {
+   "subject": "tests",
+   "sentence": "no tests/ folder: this project has no own tests"
+  }
+ ],
+ "assumptions": []
+}

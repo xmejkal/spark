@@ -18,6 +18,7 @@ class ListDrawer(PartOperation):
 
     name = "drawer"
     data_keys = ('entries',)
+    project_places = ()  # it acts on the store, not on a project
     arguments = (Argument(("--drawer",), "drawer", bool, "what you own: each entry's key, label, count, the record it is, unsure, skip — 20 at a time"),
                  ANSWER_ARGUMENTS["start"], COMMON_ARGUMENTS[JSON_DEST])
 

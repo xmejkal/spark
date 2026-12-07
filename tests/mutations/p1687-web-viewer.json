@@ -2,13 +2,13 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1687: another folder is not refused (test_mcp_server.WebRunPolicyTest.test_another_folder_is_refused_and_so_is_the_project_s_parent)",
-  "find": "            if dest in places and path != Path(self._place_value(dest)).resolve():",
+  "find": "            if dest in project_places and path != Path(self._project_place_of(operation, dest)).resolve():",
   "replace": "            if False:"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1687: a path outside the project is not refused (test_mcp_server.WebRunPolicyTest.test_any_path_outside_the_project_is_refused)",
-  "find": "            if dest != REQUIRED_PATHS[0] and not path.is_relative_to(self.project):",
+  "find": "            if dest != PROJECT_DEST and not path.is_relative_to(self.project):",
   "replace": "            if False:"
  },
  {
@@ -32,7 +32,7 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1687: the project is listed in the web schema (test_mcp_server.WebRunPolicyTest.test_every_tool_but_deploy_is_listed_and_no_schema_names_a_project_place)",
-  "find": "        return super().hidden(operation) | {dest for dest in self.required_of(operation) if not self._is_list(operation, dest)}",
+  "find": "        return super().hidden(operation) | {dest for dest in self._fills(operation) if not self._is_list(operation, dest)}",
   "replace": "        return super().hidden(operation)"
  },
  {

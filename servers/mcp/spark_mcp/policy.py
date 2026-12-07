@@ -14,19 +14,14 @@ from typing import Optional
 
 from spark.core import codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
-from spark.core.operation import resolves_inside, takes_many
+from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
 from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER
 from spark.core.renderers import SCRIPTS, copy_line, script_of
 from spark.core.result import Finding, NextStep
-from spark.flow.offer_steps import kept_requirements
 from spark.records import board_records, store
 
 from spark_mcp.tools import hints_of
 
-#: The project argument of a call, by `dest`, in the order they are asked: the paths that an Operation takes for the project it acts on (it
-#: has one or two). There is no default project, and the server's working folder is never read. It repeats what
-#: `Operation.written_project` knows, because the schema needs it without values (P1534).
-REQUIRED_PATHS = ("project", "project_and_picks", "project_and_items", "requirements", "keep")
 #: The argument the server sets itself on the Operations that an App draws: the picture, which only the App reads. It is
 #: also the data key of an answer's picture (make-picture's), which stays in Claude's text up to SVG_TEXT_MAX_BYTES.
 SVG_KEY = "svg"
@@ -66,7 +61,7 @@ NOT_A_PROJECT_SENTENCE = "%s: the project folder holds no requirements.json, so 
 NOT_A_PROJECT_FIX = "call again with `project` as the folder that holds requirements.json"
 #: The `_meta` keys of a tool that `--web` lists (P1688 fix pass): the Operation's effect words (the core's, as `--describe` says them) and
 #: the project's name, which the page's yes card shows. `spark/` is this server's own prefix of `_meta` keys.
-EFFECTS_META, PROJECT_META = "spark/effects", "spark/project"
+EFFECTS_META, PROJECT_META, FILLS_META = "spark/effects", "spark/project", "spark/fills"
 #: A `--web` call whose project place (P1688: the project, `keep`, a list's token 0, `requirements`) is not the start's project: the op and the dest.
 OTHER_PROJECT_SENTENCE = "%s: this page serves the one project its server was started with, and `%s` names another folder"
 OTHER_PROJECT_FIX = "call again without `%s`: the server fills in its own project"
@@ -107,9 +102,8 @@ class McpRunPolicy(RunPolicy):
 
     @staticmethod
     def required_of(operation):
-        """The dests of `REQUIRED_PATHS` that `operation` takes as a path, in their order: the schema and `why_not` read this."""
-        taken = {dest for dest, _ in operation.path_arguments()}
-        return [dest for dest in REQUIRED_PATHS if dest in taken]
+        """The dests of `operation.project_places`, in their order: the schema and `why_not` read this, and no file."""
+        return list(operation.project_places)
 
     @classmethod
     def listed_required(cls, operation, hidden=()):
@@ -121,7 +115,7 @@ class McpRunPolicy(RunPolicy):
 
     def _refusal(self, operation, dest, value):
         """The could-not-run Finding of a path `dest` that is missing or not absolute: the project's own words for `project`."""
-        if dest == REQUIRED_PATHS[0]:
+        if dest == PROJECT_DEST:
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NO_PROJECT_SENTENCE % operation.name, self._fix_for(value))
         return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_ABSOLUTE_SENTENCE % (operation.name, dest), NOT_ABSOLUTE_FIX % dest)
 
@@ -176,8 +170,8 @@ class McpRunPolicy(RunPolicy):
         """Whether this policy's host serves Operation `op` of ALLOW: stdio and --http serve all of it."""
         return True
 
-    def tool_meta(self, effects):
-        """The `_meta` keys this host adds to a listed tool with these effects: none for stdio and --http."""
+    def tool_meta(self, operation, effects):
+        """The `_meta` keys this host adds to a listed tool of `operation` with these effects: none for stdio and --http."""
         return {}
 
     def with_step_lines(self, envelope):
@@ -242,7 +236,7 @@ class WebRunPolicy(McpRunPolicy):
     path. Each project place of an Operation (`required_of`) is filled by the server: a list's token 0 gets the project before the page's
     items (`pick`, `needs-set`), and a single place its value when it is empty or missing (`project` and `keep` the project, `requirements`
     its requirements.json, the flow's build step's own fact). `why_not` refuses a place that is not exactly that value (after
-    `Path.resolve`, so a subfolder too) and any other path outside the project. `hidden` and `listed_schema` keep the places out of the
+    `Path.resolve`, so a subfolder too) and any other path outside the project. `hidden` and `listed_schema` keep the project places out of the
     listed schema. `served` holds the Operations of this start, which `serves` reads. The other arguments are McpRunPolicy's."""
 
     def __init__(self, project, served, *args, slot=None, **kwargs):
@@ -252,8 +246,12 @@ class WebRunPolicy(McpRunPolicy):
     def serves(self, op):
         return op in self.served
 
-    def tool_meta(self, effects):
-        return {EFFECTS_META: list(effects), PROJECT_META: self.project.name}
+    def tool_meta(self, operation, effects):
+        """The effects, the project's name and, when the Operation fills a path beyond its project places (flash-image's `files` and `output`), each
+        such fill relative to the project (`FILLS_META`), so the page's yes card names what a press touches."""
+        meta = {EFFECTS_META: list(effects), PROJECT_META: self.project.name}
+        extra = {dest: Path(fill).relative_to(self.project).as_posix() for dest, fill in self._fills(operation).items() if dest not in operation.project_places}
+        return dict(meta, **{FILLS_META: extra}) if extra else meta
 
     def with_step_lines(self, envelope, home=None, scripts=SCRIPTS):
         """`envelope` with each next step's `line`: `renderers.copy_line`'s text, the one line a person pastes (the script's path, the
@@ -283,18 +281,25 @@ class WebRunPolicy(McpRunPolicy):
         """Whether the project place `dest` is a list whose token 0 is the project (its schema is an array), not the whole value."""
         return any(takes_many(argument) for argument in operation.arguments if argument.dest == dest)
 
-    # shortcut: `requirements` is special-cased here, outside REQUIRED_PATHS; P1671 #2383 replaces both with the Operation's own fact
-    def _place_value(self, dest):
-        """What the server puts in the single project place `dest`: the requirements file for `requirements`, else the project."""
-        return str(kept_requirements(self.project)) if dest == "requirements" else str(self.project)
+    def _fills(self, operation):
+        """The Operation's `fills_in` for this start's project: each place, and any path it derives from the project's files."""
+        return operation.fills_in(self.project)
+
+    def _project_place_of(self, operation, dest):
+        """The one path the place `dest` must hold: a list's token 0 is the project, a single place its fill."""
+        fill = self._fills(operation)[dest]
+        return str(fill[0] if self._is_list(operation, dest) else fill)
 
     def hidden(self, operation):
-        return super().hidden(operation) | {dest for dest in self.required_of(operation) if not self._is_list(operation, dest)}
+        return super().hidden(operation) | {dest for dest in self._fills(operation) if not self._is_list(operation, dest)}
 
     def listed_schema(self, operation, arguments):
         """McpRunPolicy's, with a list place's token 0 left out (its first `prefixItems` and `metavar`, one fewer of an integer `nargs`),
         and no words that ask for an absolute path: the page sends the items only."""
         listed = super().listed_schema(operation, arguments)
+        for dest, values in operation.choices_in(self.project).items():  # the project's own files as choices; none, no `enum`
+            if values and dest in listed:
+                listed[dest] = dict(listed[dest], enum=list(values))
         for dest in self.required_of(operation):
             if dest in listed and self._is_list(operation, dest):
                 schema = dict(listed[dest])
@@ -311,26 +316,26 @@ class WebRunPolicy(McpRunPolicy):
     def values_for(self, operation, given):
         if isinstance(given, dict) and operation is not None:
             given = dict(given)
-            for dest in self.required_of(operation):
+            for dest, fill in self._fills(operation).items():
                 items = given.get(dest)
                 if self._is_list(operation, dest):
                     if items is None or isinstance(items, list):  # anything else goes on, and the run's own check refuses its type
-                        given[dest] = [str(self.project)] + list(items or [])
+                        given[dest] = [str(fill[0])] + list(items or [])
                 elif items in (None, ""):
-                    given[dest] = self._place_value(dest)
+                    given[dest] = str(fill)
         return super().values_for(operation, given)
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
         refusal = super().why_not(operation, given, effects, yes)  # first (decision 15), so every guard of the base holds in a browser
         if refusal is not None:
             return refusal
-        places = self.required_of(operation)
+        project_places = self.required_of(operation)
         for dest, _, value in operation.paths_of(given):
             path = Path(value).resolve()  # absolute: the base refused anything else
-            if dest != REQUIRED_PATHS[0] and not path.is_relative_to(self.project):
+            if dest != PROJECT_DEST and not path.is_relative_to(self.project):
                 return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OUTSIDE_PROJECT_SENTENCE % (operation.name, dest),
                                   OUTSIDE_PROJECT_FIX % dest)
-            if dest in places and path != Path(self._place_value(dest)).resolve():  # decision 5: exactly, never a subfolder
+            if dest in project_places and path != Path(self._project_place_of(operation, dest)).resolve():  # decision 5: exactly, never a subfolder
                 return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OTHER_PROJECT_SENTENCE % (operation.name, dest),
                                   OTHER_PROJECT_FIX % dest)
         if self.slot is not None and not hints_of(effects)["readOnlyHint"] and not self.slot.take():  # a read, a preview and a dry run need no slot

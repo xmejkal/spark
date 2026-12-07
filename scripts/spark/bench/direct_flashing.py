@@ -39,6 +39,7 @@ class DisallowDirectFlashing(Operation):
     arguments = (Argument((DISALLOW_FLAG,), "disallow_direct_flashing", bool,
                           "keep the file grants/direct_flashing_disallowed in your store, at once and with no question"),)
     effects = (WRITES,)
+    project_places = ()  # it takes no project path
     privacy_for = staticmethod(bench_privacy.privacy_for)
 
     def run(self, *, outside, disallow_direct_flashing=True):

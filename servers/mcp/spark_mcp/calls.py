@@ -155,7 +155,7 @@ def _tool(operation, row, name, effects, says, rules):
         schema["required"].append("dry_run")
     tool = {"name": name, "description": row["summary"] + says + (" " + APP_SAYS[name] if name in APP_SAYS else ""),
             "inputSchema": schema, "annotations": hints_of(effects)}
-    meta, ui = rules.tool_meta(effects), {}
+    meta, ui = rules.tool_meta(operation, effects), {}
     if name in APP_FOR:
         ui["resourceUri"] = APP_FOR[name]
     visibility = ["model", "app"] if name in APP_WRITES else visibility_of(effects)

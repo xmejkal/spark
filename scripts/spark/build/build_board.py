@@ -162,6 +162,12 @@ class BuildBoard(Operation):
     effects = (READS, RUNS, WRITES)
     json_renderer = FlatJsonLine
     unset_in_step = ("sim_dir",)
+    #: The flow's build step writes the project's own requirements.json into the project (`offer_steps.build_step`).
+    project_places = ("requirements", "keep")
+
+    @classmethod
+    def fills_in(cls, project):
+        return {"requirements": kept_requirements(project), "keep": project}
     step_help = {"requirements": "the requirements.json of the folder `keep` names, as the flow's build step gives it (the reference design is "
                                  "not built into a project); \"board_only\": true with no parts builds the board alone",
                  "keep": "the project folder: write the built board into it (board.tsx, its footprint, dist/, breadboard.md, breadboard.json, "

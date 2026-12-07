@@ -1,0 +1,19 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "flash-image",
+ "status": "could-not-run",
+ "data": null,
+ "problems": [],
+ "unchecked": [
+  {
+   "code": "bad_argument",
+   "sentence": "the following arguments are required: --files",
+   "fix": "give the values as the operation's input schema lists them"
+  }
+ ],
+ "next": [],
+ "truncated": null,
+ "notes": [],
+ "assumptions": []
+}
