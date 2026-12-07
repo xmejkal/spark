@@ -1796,6 +1796,22 @@ class WebRunPolicyTest(ScratchStore):
         self.assertEqual(lines[1:], [None, None])  # a masked argv or an env is no line to paste
         self.assertEqual(lines[0], '"$HOME"/scripts/%s "$HOME"/p/requirements.json --keep "$HOME"/p' % script_of("build-board"))
 
+    def test_a_passing_dry_run_s_paid_step_carries_the_line_to_paste_from_a_checkout_in_the_home_folder(self):
+        """P1691 fix 16: the paid run is a line to copy. It comes from `renderers.copy_line`, so it is None where the checkout lies outside the home folder (a worktree under /tmp)."""
+        home = Path(self.store.name) / "home"
+        scripts = home / "scripts"
+        scripts.mkdir(parents=True)
+        (scripts / script_of("run-scenario")).write_text("")
+        project = home / "p"
+        shutil.copytree(GOLDEN, project)
+        rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
+        step = {"op": "run-scenario", "argv": ["sim/scenarios/a.scenario.yaml", "--project", str(project)], "why": "the free checks passed", "effects": ["reads", "runs", "writes"],
+                "needs_yes": False, "needs_person": True, "env": None}
+        line = rules.with_step_lines({"next": [step]}, home, scripts)["next"][0]["line"]
+        self.assertEqual(line, '"$HOME"/scripts/%s sim/scenarios/a.scenario.yaml --project "$HOME"/p' % script_of("run-scenario"))
+        outside = Path(self.store.name) / "elsewhere"
+        self.assertIsNone(rules.with_step_lines({"next": [step]}, home, outside)["next"][0]["line"])  # a script outside the home folder: no line, by design
+
     def test_a_subfolder_in_any_project_place_is_refused(self):
         """Decision 5: every project token and `keep` equal the project after resolve, and `requirements` its requirements.json."""
         rules = calls.policy(make_policy=self.web)
@@ -1899,7 +1915,7 @@ class TheFirmwareOnTheWebTest(ScratchStore):
             self.assertNotIn(dest, tool["inputSchema"]["properties"])
         self.assertEqual(tool["inputSchema"]["required"], [])
         self.assertEqual(tool["_meta"][policy.FILLS_META], {"files": "firmware", "output": "sim/flash-with-firmware.bin"})
-        self.assertNotIn(policy.FILLS_META, self.tools()["build-board"]["_meta"])  # a place is no fill beyond the places
+        self.assertNotIn(policy.FILLS_META, self.tools()["build-board"]["_meta"])  # a project place is no fill beyond the project places
 
     @needs_littlefs
     def test_a_call_with_nothing_writes_the_default_image_and_nothing_else(self):
@@ -1920,6 +1936,14 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         self.assertTrue(is_error)
         self.assertNotIn("outside the project", json.dumps(structured))
         self.assertEqual(list((self.project / "sim").iterdir()), [self.project / "sim" / "wokwi.toml"])
+
+    def test_a_wokwi_toml_that_names_an_image_outside_the_project_still_lists_the_tools(self):
+        (self.project / "sim").mkdir()
+        for firmware in ("/elsewhere/x.bin", "../../x.bin"):
+            with self.subTest(firmware=firmware):
+                (self.project / "sim" / "wokwi.toml").write_text('[wokwi]\nversion = 1\nfirmware = "%s"\n' % firmware)
+                tool = self.tools()["flash-image"]  # the list never raises, and `output` is the call's to give
+                self.assertEqual((tool["inputSchema"]["required"], tool["_meta"][policy.FILLS_META]), (["output"], {"files": "firmware"}))
 
     def test_the_scenarios_are_the_choices_on_the_web_and_none_gives_no_enum(self):
         self.assertNotIn("enum", self.tools()["run-scenario"]["inputSchema"]["properties"]["scenario"])

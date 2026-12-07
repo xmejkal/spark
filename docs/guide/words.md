@@ -197,10 +197,10 @@ Words for a pick in the App ([P1483](https://github.com/xmejkal/spark/issues/211
 | `CheckView` | the page's view of `check-firmware`: three blocks, each flagged only from `data.statuses` (P1691) | `GENERIC` | `screens/src/check_view.ts` |
 | `ScenarioView` | the page's view of `run-scenario`'s dry run: the project's scenarios, the answer's rows and the paid run as a line to copy (P1691) | `GENERIC` | `screens/src/scenario_view.ts` |
 | `ImageView` | the page's view of `flash-image`: the before slot, the chips and the bar (P1691) | `GENERIC` | `screens/src/image_view.ts` |
-| `places` | an Operation's static dests that a one-project frontend fills; `McpRunPolicy.required_of` reads it (P1691) | the old `REQUIRED_PATHS` list of names | `Operation` |
+| `project_places` | an Operation's static dests that a one-project frontend fills; `McpRunPolicy.required_of` reads it (P1691) | the old `REQUIRED_PATHS` list of names | `Operation` |
 | `fills_in` | the classmethod that gives each place's value for a project, and any path derived from its files (`flash-image`'s `files`, `output`); `WebRunPolicy` fills, hides and checks by it (P1691) | none | `Operation` |
 | `choices_in` | the classmethod that lists the project's own choices for an argument (`run-scenario`'s scenarios) (P1691) | none | `Operation` |
-| `spark/fills` | the `_meta` key of a listed tool: each path the server fills beyond its places, relative to the project, which the yes card shows (P1691) | none | `spark_mcp.policy` |
+| `spark/fills` | the `_meta` key of a listed tool: each path the server fills beyond its project places, relative to the project, which the yes card shows (P1691) | none | `spark_mcp.policy` |
 | `data.statuses` | check-firmware's envelope outcome of each block (`imports`, `tests`, `pin_map`): an outcome like `ok` or `problems`, never a module's `status` (`imported`) nor a block's `state` (P1691) | none | `firmware_check` |
 | `PartPictures` | `make-picture`'s answers by part key and the slot that shows one, for the needs and requirements pages (P1690) | a picture map in each view | `screens/src/part_pictures.ts` |
 | `WebRunPolicy` | the MCP server's rules for `--web` (P1687, P1688) over `McpRunPolicy`'s: one project per start, filled into each place the Operation's `fills_in` gives (a list's first item too), a place that is not exactly it or a path outside it refused, only `WEB_SERVED` served | `LocalServerRunPolicy` of the core, which no frontend uses | `spark_mcp.policy` |

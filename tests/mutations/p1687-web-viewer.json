@@ -2,7 +2,7 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1687: another folder is not refused (test_mcp_server.WebRunPolicyTest.test_another_folder_is_refused_and_so_is_the_project_s_parent)",
-  "find": "            if dest in places and path != Path(self._place_of(operation, dest)).resolve():",
+  "find": "            if dest in project_places and path != Path(self._project_place_of(operation, dest)).resolve():",
   "replace": "            if False:"
  },
  {

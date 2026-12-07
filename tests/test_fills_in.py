@@ -1,4 +1,4 @@
-"""P1691: the Operation's own facts for a frontend that serves one project: `places`, `fills_in` and `choices_in`."""
+"""P1691: the Operation's own facts for a frontend that serves one project: `project_places`, `fills_in` and `choices_in`."""
 
 import sys
 import tempfile
@@ -20,15 +20,14 @@ CATALOGUE = operation_catalogue.CATALOGUE
 
 
 class ThePlacesTest(unittest.TestCase):
-    def test_each_allowed_operation_s_fills_hold_its_places_and_its_places_are_its_paths(self):
-        for name in calls.ALLOW:
+    def test_each_operation_of_the_catalogue_s_fills_hold_its_project_places_and_its_project_places_are_its_paths(self):
+        for name, operation in CATALOGUE.items():  # the whole catalogue, not only ALLOW: an Operation with no `project` argument declares its own
             with self.subTest(op=name):
-                operation = CATALOGUE[name]
-                self.assertLessEqual(set(operation.places), {dest for dest, _ in operation.path_arguments()})
-                self.assertLessEqual(set(operation.places), set(operation.fills_in(Path("/p"))))
+                self.assertLessEqual(set(operation.project_places), {dest for dest, _ in operation.path_arguments()})
+                self.assertLessEqual(set(operation.project_places), set(operation.fills_in(Path("/p"))))
 
     def test_only_pick_needs_set_and_build_board_have_a_place_beside_project(self):  # P1691 step 1's claim, checked on the whole allow-list
-        beside = {name: CATALOGUE[name].places for name in calls.ALLOW if CATALOGUE[name].places != ("project",)}
+        beside = {name: CATALOGUE[name].project_places for name in calls.ALLOW if CATALOGUE[name].project_places != ("project",)}
         self.assertEqual(beside, {"pick": ("project_and_picks",), "needs-set": ("project_and_items",), "build-board": ("requirements", "keep")})
 
     def test_a_list_place_gets_the_project_as_token_0_and_a_single_place_the_project(self):
@@ -60,6 +59,12 @@ class TheFlashImageFillsTest(unittest.TestCase):
     def test_a_wokwi_toml_that_names_game_bin_gives_sim_game_bin(self):
         self.write_toml('[wokwi]\nversion = 1\nfirmware = "game.bin"\nelf = "game.bin"\n')
         self.assertEqual(self.fills()["output"], self.project / "sim" / "game.bin")
+
+    def test_a_firmware_line_that_names_a_place_outside_sim_gives_no_output(self):
+        for firmware in ("../../x.bin", "/elsewhere/x.bin", "game.txt"):
+            with self.subTest(firmware=firmware):
+                self.write_toml('[wokwi]\nversion = 1\nfirmware = "%s"\n' % firmware)
+                self.assertNotIn("output", self.fills())
 
     def test_a_firmware_line_that_cannot_be_read_gives_no_output(self):
         self.write_toml('[wokwi]\nversion = 1\nfirmware = 5\n')

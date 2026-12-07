@@ -163,7 +163,7 @@ class BuildBoard(Operation):
     json_renderer = FlatJsonLine
     unset_in_step = ("sim_dir",)
     #: The flow's build step writes the project's own requirements.json into the project (`offer_steps.build_step`).
-    places = ("requirements", "keep")
+    project_places = ("requirements", "keep")
 
     @classmethod
     def fills_in(cls, project):

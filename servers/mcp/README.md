@@ -114,7 +114,7 @@ The start line prints `http://127.0.0.1:3917/#<token>` and opens it in the defau
 dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1.
 
 - **One project per start.** The page names no project, and the server fills in its own (`WebRunPolicy` in `policy.py`): the page
-  holds no path, and the tool list names no project place. Each Operation says its places (`places`, static) and what it fills in
+  holds no path, and the tool list names no project place. Each Operation says its project places (`project_places`, static) and what it fills in
   them (`fills_in(project)`, P1691): a single place gets its value when it is empty or missing (`project` and
   `keep` the project, `build-board`'s `requirements` its `requirements.json`), and `flash-image` also gets `files` (the project's `firmware/`) and
   `output` (the image that `sim/wokwi.toml` names, else `sim/flash-with-firmware.bin`), named in the tool's `_meta` `spark/fills` for the page's yes card; a bad

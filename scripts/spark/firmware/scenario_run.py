@@ -85,6 +85,12 @@ def image_in(toml):
     return toml.parent / (named.name or sim_project.DEFAULT_IMAGE)
 
 
+def image_in_sim(sim):
+    """`image_in` of the sim folder's wokwi.toml, or the default image when the build wrote no wokwi.toml (P1691)."""
+    toml = sim / "wokwi.toml"
+    return image_in(toml) if toml.is_file() else sim / sim_project.DEFAULT_IMAGE
+
+
 def write_image_name(toml):  # --- MVP --- (P399)
     """When the build named no image, name sim_project.DEFAULT_IMAGE in wokwi.toml: wokwi-cli refuses a wokwi.toml that names none."""
     text = toml.read_text()

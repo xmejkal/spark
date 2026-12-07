@@ -62,7 +62,7 @@ class PickParts(AnswerOperation):
                  Argument(("--passed-over",), "passed_over", str, PASSED_OVER_HELP, NO_PASSED_OVER, metavar="FILE", payload=0),
                  ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
-    places = ("project_and_picks",)
+    project_places = ("project_and_picks",)
 
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects

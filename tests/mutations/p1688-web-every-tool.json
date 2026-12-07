@@ -38,8 +38,8 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1688 decision 5: a subfolder passes as a project place (test_mcp_server.WebRunPolicyTest.test_a_subfolder_in_any_project_place_is_refused)",
-  "find": "if dest in places and path != Path(self._place_of(operation, dest)).resolve():",
-  "replace": "if dest in places and not path.is_relative_to(self.project):"
+  "find": "if dest in project_places and path != Path(self._project_place_of(operation, dest)).resolve():",
+  "replace": "if dest in project_places and not path.is_relative_to(self.project):"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",

@@ -14,7 +14,7 @@ from typing import Optional
 
 from spark.core import codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
-from spark.core.operation import resolves_inside, takes_many
+from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
 from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER
 from spark.core.renderers import SCRIPTS, copy_line, script_of
 from spark.core.result import Finding, NextStep
@@ -22,8 +22,6 @@ from spark.records import board_records, store
 
 from spark_mcp.tools import hints_of
 
-#: The place of the project itself, by `dest`: the one whose refusal speaks of the project (an Operation's other `places` are other paths).
-PROJECT_DEST = "project"
 #: The argument the server sets itself on the Operations that an App draws: the picture, which only the App reads. It is
 #: also the data key of an answer's picture (make-picture's), which stays in Claude's text up to SVG_TEXT_MAX_BYTES.
 SVG_KEY = "svg"
@@ -104,8 +102,8 @@ class McpRunPolicy(RunPolicy):
 
     @staticmethod
     def required_of(operation):
-        """The dests of `operation.places`, in their order: the schema and `why_not` read this, and no file."""
-        return list(operation.places)
+        """The dests of `operation.project_places`, in their order: the schema and `why_not` read this, and no file."""
+        return list(operation.project_places)
 
     @classmethod
     def listed_required(cls, operation, hidden=()):
@@ -238,7 +236,7 @@ class WebRunPolicy(McpRunPolicy):
     path. Each project place of an Operation (`required_of`) is filled by the server: a list's token 0 gets the project before the page's
     items (`pick`, `needs-set`), and a single place its value when it is empty or missing (`project` and `keep` the project, `requirements`
     its requirements.json, the flow's build step's own fact). `why_not` refuses a place that is not exactly that value (after
-    `Path.resolve`, so a subfolder too) and any other path outside the project. `hidden` and `listed_schema` keep the places out of the
+    `Path.resolve`, so a subfolder too) and any other path outside the project. `hidden` and `listed_schema` keep the project places out of the
     listed schema. `served` holds the Operations of this start, which `serves` reads. The other arguments are McpRunPolicy's."""
 
     def __init__(self, project, served, *args, slot=None, **kwargs):
@@ -249,10 +247,10 @@ class WebRunPolicy(McpRunPolicy):
         return op in self.served
 
     def tool_meta(self, operation, effects):
-        """The effects, the project's name and, when the Operation fills a path beyond its places (flash-image's `files` and `output`), each
+        """The effects, the project's name and, when the Operation fills a path beyond its project places (flash-image's `files` and `output`), each
         such fill relative to the project (`FILLS_META`), so the page's yes card names what a press touches."""
         meta = {EFFECTS_META: list(effects), PROJECT_META: self.project.name}
-        extra = {dest: Path(fill).relative_to(self.project).as_posix() for dest, fill in self._fills(operation).items() if dest not in operation.places}
+        extra = {dest: Path(fill).relative_to(self.project).as_posix() for dest, fill in self._fills(operation).items() if dest not in operation.project_places}
         return dict(meta, **{FILLS_META: extra}) if extra else meta
 
     def with_step_lines(self, envelope, home=None, scripts=SCRIPTS):
@@ -287,7 +285,7 @@ class WebRunPolicy(McpRunPolicy):
         """The Operation's `fills_in` for this start's project: each place, and any path it derives from the project's files."""
         return operation.fills_in(self.project)
 
-    def _place_of(self, operation, dest):
+    def _project_place_of(self, operation, dest):
         """The one path the place `dest` must hold: a list's token 0 is the project, a single place its fill."""
         fill = self._fills(operation)[dest]
         return str(fill[0] if self._is_list(operation, dest) else fill)
@@ -331,13 +329,13 @@ class WebRunPolicy(McpRunPolicy):
         refusal = super().why_not(operation, given, effects, yes)  # first (decision 15), so every guard of the base holds in a browser
         if refusal is not None:
             return refusal
-        places = self.required_of(operation)
+        project_places = self.required_of(operation)
         for dest, _, value in operation.paths_of(given):
             path = Path(value).resolve()  # absolute: the base refused anything else
             if dest != PROJECT_DEST and not path.is_relative_to(self.project):
                 return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OUTSIDE_PROJECT_SENTENCE % (operation.name, dest),
                                   OUTSIDE_PROJECT_FIX % dest)
-            if dest in places and path != Path(self._place_of(operation, dest)).resolve():  # decision 5: exactly, never a subfolder
+            if dest in project_places and path != Path(self._project_place_of(operation, dest)).resolve():  # decision 5: exactly, never a subfolder
                 return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OTHER_PROJECT_SENTENCE % (operation.name, dest),
                                   OTHER_PROJECT_FIX % dest)
         if self.slot is not None and not hints_of(effects)["readOnlyHint"] and not self.slot.take():  # a read, a preview and a dry run need no slot

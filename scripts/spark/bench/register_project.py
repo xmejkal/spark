@@ -50,6 +50,7 @@ class RegisterProject(Operation):
                  Argument(("--tool",), "tool", str, TOOL_HELP, required=True),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
+    project_places = ()  # it takes no project path: the folder is the run's own
     data_keys = ("registered", "changed", "launcher")
     privacy_for = staticmethod(bench_privacy.privacy_for)
 

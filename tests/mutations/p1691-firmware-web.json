@@ -1,15 +1,15 @@
 [
  {
-  "file": "scripts/spark/firmware/make_flash_image.py",
+  "file": "scripts/spark/firmware/scenario_run.py",
   "name": "P1691: flash-image's fill always gives the default image name (test_fills_in.TheFlashImageFillsTest.test_a_wokwi_toml_that_names_game_bin_gives_sim_game_bin)",
-  "find": "fills[\"output\"] = image_in(toml) if toml.is_file() else project / \"sim\" / DEFAULT_IMAGE",
-  "replace": "fills[\"output\"] = project / \"sim\" / DEFAULT_IMAGE"
+  "find": "return image_in(toml) if toml.is_file() else sim / sim_project.DEFAULT_IMAGE",
+  "replace": "return sim / sim_project.DEFAULT_IMAGE"
  },
  {
   "file": "scripts/spark/firmware/make_flash_image.py",
   "name": "P1691: a firmware line that cannot be read still gives the default output (test_fills_in.TheFlashImageFillsTest.test_a_firmware_line_that_cannot_be_read_gives_no_output)",
-  "find": "        except (ValueError, OSError):  # FirmwareLineError is a ValueError\n            pass",
-  "replace": "        except (ValueError, OSError):  # FirmwareLineError is a ValueError\n            fills[\"output\"] = project / \"sim\" / DEFAULT_IMAGE"
+  "find": "        except (ValueError, OSError):  # FirmwareLineError is a ValueError\n            return fills",
+  "replace": "        except (ValueError, OSError):  # FirmwareLineError is a ValueError\n            fills[\"output\"] = project / \"sim\" / \"flash-with-firmware.bin\"\n            return fills"
  },
  {
   "file": "scripts/spark/build/build_board.py",
@@ -20,7 +20,7 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1691: required_of takes every path argument (test_mcp_server.EveryPathAbsoluteTest.test_each_listed_operation_s_required_are_its_own_path_arguments)",
-  "find": "        return list(operation.places)\n",
+  "find": "        return list(operation.project_places)\n",
   "replace": "        return [dest for dest, _ in operation.path_arguments()]\n"
  },
  {
@@ -32,14 +32,20 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1691: a subfolder passes as a place (test_mcp_server.WebRunPolicyTest.test_a_subfolder_in_any_project_place_is_refused)",
-  "find": "if dest in places and path != Path(self._place_of(operation, dest)).resolve():  # decision 5: exactly, never a subfolder",
-  "replace": "if dest in places and not path.is_relative_to(Path(self._place_of(operation, dest)).resolve()):  # decision 5: exactly, never a subfolder"
+  "find": "if dest in project_places and path != Path(self._project_place_of(operation, dest)).resolve():  # decision 5: exactly, never a subfolder",
+  "replace": "if dest in project_places and not path.is_relative_to(Path(self._project_place_of(operation, dest)).resolve()):  # decision 5: exactly, never a subfolder"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1691: the tool's meta drops spark/fills (test_mcp_server.TheFirmwareOnTheWebTest.test_flash_image_lists_no_files_or_output_and_its_meta_says_the_fills)",
   "find": "return dict(meta, **{FILLS_META: extra}) if extra else meta",
   "replace": "return meta"
+ },
+ {
+  "file": "scripts/spark/firmware/make_flash_image.py",
+  "name": "P1691 fix: an image outside sim/*.bin is still filled (test_fills_in.TheFlashImageFillsTest.test_a_firmware_line_that_names_a_place_outside_sim_gives_no_output, test_mcp_server.TheFirmwareOnTheWebTest.test_a_wokwi_toml_that_names_an_image_outside_the_project_still_lists_the_tools)",
+  "find": "        if resolves_inside(project, output, cls.inside_project[\"output\"]):",
+  "replace": "        if True:"
  },
  {
   "file": "scripts/spark/firmware/firmware_scenario.py",

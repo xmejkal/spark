@@ -19,6 +19,7 @@ class ListCatalog(PartOperation):
 
     name = "catalog"
     data_keys = ('records', 'broken')
+    project_places = ()  # it acts on the store, not on a project
     arguments = (Argument(("--catalog",), "catalog", bool, "every record research has kept, chosen or not"),
                  ANSWER_ARGUMENTS["start"], COMMON_ARGUMENTS[JSON_DEST])
 
