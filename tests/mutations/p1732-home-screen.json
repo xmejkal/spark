@@ -20,14 +20,14 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1732: the maker's bar draws the Tool menu (flow_view.test.ts)",
-  "find": "(this.d.toolbar ?? toolbarOf)(doc, words, state, this, tools)",
+  "find": "this.mode.toolbar(doc, words, state, this, tools)",
   "replace": "toolbarOf(doc, words, state, this, tools)"
  },
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1732: a step with no view of its own is a button in the maker mode (flow_view.test.ts)",
-  "find": "if (screen.maker && step.button && !screen.hasOwnView(step.op))",
-  "replace": "if (false)"
+  "find": "screen.mode.viewlessSteps === \"card\" && step.button && !screen.hasOwnView(step.op)",
+  "replace": "false"
  },
  {
   "file": "screens/src/tool_screen.ts",
@@ -56,13 +56,13 @@
  {
   "file": "screens/src/build_view.ts",
   "name": "P1732: missing facts are drawn as a raw row, not in words (build_view.test.ts)",
-  "find": "const BY_VIEW = [\"stages\", \"kept\", \"missing_facts\", \"unserved\"];",
+  "find": "const BY_VIEW = [\"stages\", \"kept\", \"missing_facts\", \"unserved\", \"left_off\"];",
   "replace": "const BY_VIEW = [\"stages\", \"kept\"];"
  },
  {
   "file": "screens/src/build_view.ts",
   "name": "P1732: the maker mode draws the raw rows (build_view.test.ts)",
-  "find": "if (!busy && !screen.maker && rest.length > 0)",
+  "find": "if (!busy && screen.mode.rawRows && rest.length > 0)",
   "replace": "if (!busy && rest.length > 0)"
  },
  {
