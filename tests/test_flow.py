@@ -972,9 +972,16 @@ class TheGuideTest(FlowTest):
         guide = said["data"]["guide"]
         self.assertEqual(guide.pop("wired"), {"sheet_at": sheet_at(new), "deploy_at": None})  # each fixture keeps its own sheet
         old_guide.pop("wired")
-        # P1732: a station says its status (`shown_mark`, `word`), and the new record has none for the build and what follows it
+        # P1732: a station says its status (`shown_mark`, `word`, `said`). The two records differ in the build's status, so the build station
+        # differs in just these three, and every other word and key of the two guides is the same.
+        words = ("shown_mark", "word", "said")
+        differing = [(new_one["phase"], [new_one[key] for key in words], old_one["phase"], [old_one[key] for key in words])
+                     for new_one, old_one in zip(guide["stations"], old_guide["stations"]) if any(new_one[key] != old_one[key] for key in words)]
+        self.assertEqual(differing, [("build", ["·", "not checked by spark", ": done, not checked by spark"],
+                                      "build", ["?", "could not run", ": done, could not run"])])
         for each in guide["stations"] + old_guide["stations"]:
-            each.pop("shown_mark"), each.pop("word"), each.pop("said")
+            for key in words:
+                each.pop(key)
         self.assertEqual(guide, old_guide)
         self.assertEqual((code, statuses(said)["build"], said["data"]["stands_at"]), (0, None, "firmware"))
         self.assertEqual(says(said, "build")[-2], "No simulation: Wokwi has no model of this board. You test it on the real board.")
