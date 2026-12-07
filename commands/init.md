@@ -99,7 +99,7 @@ init derives into rules.json and keeps your answers; it rewrites project.json on
 never rewrites package.json ([P114](https://github.com/xmejkal/spark/issues/48)).
 
 It also writes one line outside the project: it lists the project in the person's store, in `projects.json`, and prints
-`on your projects list as <name>`. If the store refuses, it prints `not on your projects list: <why>` and still writes the files.
+`on your projects list as <name>`. `flow.py projects` lists the projects on that list, and a chat that serves spark over MCP can name a project by that name. If the store refuses, it prints `not on your projects list: <why>` and still writes the files.
 
 It also writes the files that AI tools read ([P216](https://github.com/xmejkal/spark/issues/197)), and one note for
 each:

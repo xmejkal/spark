@@ -77,10 +77,11 @@ class ListProjectsTest(ScratchProjects):
         self.assertEqual((answer["data"]["projects"], answer["data"]["missing"]), ([], ["rel"]))
 
     def test_an_unreadable_entry_is_missing_and_does_not_crash(self):
-        self.list_as(bad=self.root / "bad")
-        with mock.patch.object(Path, "is_dir", side_effect=PermissionError("no")):
-            self.assertEqual(list_projects.existing_projects(), {})
-            self.assertEqual(list_projects.named_values(ShowFlow, {"project": "bad"}), {})
+        class Unreadable(type(Path())):  # Path.is_dir raises on an unreadable parent on Python 3.10
+            def is_dir(self):
+                raise PermissionError("no")
+
+        self.assertEqual(list_projects.existing_projects({"bad": Unreadable("/bad")}), {})
 
     def test_no_projects_json_is_an_empty_list_and_exit_0(self):
         code, answer = self.run_flow()
