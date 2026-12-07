@@ -17,7 +17,7 @@ Words for the page's own words ([P1733](https://github.com/xmejkal/spark/issues/
 |---|---|---|
 | `<key>_on_page` | the sibling key of a sentence that names a chat or a terminal: the same sentence in the words of the `--web` page | `says_on_page`, `heading_on_page`, `sentence_on_page` |
 | page words | the sentence that the page shows in place of the chat's: the core writes it, the host chooses it, the page draws it | `flow/page_words.py` (`NOW_ON_PAGE`, `page_says`), `core/host_words.py` (`on_page`) |
-| `for_host` | the one method of a host's RunPolicy that shapes an answer for that host: the identity on stdio and `--http`; on `--web` the step lines and the page words | `servers/mcp/spark_mcp/policy.py` |
+| `for_host` | the one method of a host's RunPolicy that shapes an answer for that host: the identity on stdio and `--http`; on `--web` the step lines and the page words | `RunPolicy.for_host` of the MCP server (`spark_mcp`) |
 
 Words for the project timeline ([P1157](https://github.com/xmejkal/spark/issues/1693)). A council of three on Fable chose
 them on 2026-11-25, delegated by the PO and his to change. The discovery `docs/discovery/2026-11-25-spark-and-git/`

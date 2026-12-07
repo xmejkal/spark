@@ -303,7 +303,8 @@ class TheReaderTest(WithAStore):
         self.assertEqual([offer["key"] for offer in phase["offers"]], ["needs-drop:board", "needs-drop:screen"])
         self.assertEqual(said["data"]["stands_at"], "needs")
         self.assertEqual(said["data"]["guide"]["now"], {"phase": "needs", "by": ["claude"], "says": STALE_NOW, "offer": None,
-                                                        "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (needs), by claude",
+                                                        "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (needs), by claude", "heading_on_page": "NOW (needs)",
+                                                        "says_on_page": "Your goal or must lines changed after the needs were written. In Claude Code, Claude goes through the needs and the must lines with you.",
                                                         "design_checks": None})
 
     def test_a_goal_blanked_after_the_needs_makes_them_out_of_date(self):

@@ -205,6 +205,26 @@ MAY_READ = {
     "research_part.SCRIPT": STRUCTURE + " (P1077: the script a frontend names research-part by, where the page and the guard look)",
     "parts.OPERATIONS": "the --describe row of audit is compared with AuditRecords' own help and effects: two sources that must agree, "
                         "neither the expectation (P707, until P726 deletes the row)",
+    "flow_codes.SIMULATE_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.SCENARIO_FIRST_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.DEPLOY_NO_START_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.DEPLOY_LOST_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.DEPLOY_AWAY_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.DEPLOY_UNKNOWN_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.DEPLOY_PROBLEMS_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.DEPLOY_NOT_FINISHED_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.TWO_JOBS_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.SIM_FILES_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.PROBLEMS_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.COULD_NOT_RUN_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.BUILD_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.NOW_SENTENCES": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.IMAGE_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.STALE_DEPLOY_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.STALE_REQUIREMENTS": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "checks_reading.PIN_NAMES_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "wired_board.REWIRE_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "page_words.NOW_ON_PAGE": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
 }
 
 

@@ -123,13 +123,6 @@ The requirements files, which buildability and physics also read, are not listed
 - The board that each `*requirements.json` of the folder names, else the project's board. When none names a board with a definition, or a requirements file cannot be read or the build refuses it (signals, parts), every board available: the project's, the shelf's and spark's library. A second `boards` line gives the reason (`not resolved (...)`). `--boards` replaces both.
 - A project on a shelf board with no cached header still ends `could-not-run` (`no_cached_header`): copy `$SPARK_HOME/shelf/boards/<id>.json` into the project's `boards/` and run `check_vendor_pins.py` once without `--offline`, which downloads the vendor's header from the internet. A design built with `assign_pins.py --board` is checked against the board the requirements name; pass `--boards` for the built one.
 
-## The page's words, `<key>_on_page` ([P1733](https://github.com/xmejkal/spark/issues/2467))
-
-The core speaks to a chat and a terminal, and the `--web` page has neither. Where an answer holds a sentence that names one, the core writes the
-page's sentence beside it as a sibling key `<key>_on_page`: `data.guide.now.says_on_page` and `heading_on_page` of `show-flow`, and `sentence_on_page` of the
-`needs` note "no needs yet". The CLI and stdio carry both keys and read the chat's. `python -m spark_mcp --web` puts each sibling in the place of its key over
-the whole answer (`spark.core.host_words.on_page`), and the page draws what it gets and chooses no words. A key with no sibling is as it was.
-
 ## The other scripts' JSON
 
 Each script's top-level keys, as `tests/test_json_contracts.py` pins them (the test fails when a shape changes). For `compare_design.py`: a rules file that names no rule gives `design`, `checked`, `fix` and `reason` instead of `problems`. The `fix` of `compare_design.py` is the one its refusal's code holds (P935). Its old "not valid JSON" sentence for a broken rules file is now "could not be read". The keys:
