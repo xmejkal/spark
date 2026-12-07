@@ -42,10 +42,11 @@ NAMED_FIX = ("call again with `project` %s, the folder of that name in the check
 HERE_WORDS = " (default: here)"
 #: What only this server adds to `project`'s description: it expands `~`, which the CLI's help does not say.
 TILDE_WORDS = " (an absolute path, or one that starts with ~)"
-#: What this server says once of an Operation it serves only as its dry run: a paid run is the person's own decision (money).
-DRY_ONLY_SAYS = "Only the dry run is served here (`dry_run` true): the free checks, which spend no Wokwi minute; a paid run is the person's own decision."
+#: What this server says once of an Operation it serves only as its dry run: the real run is the person's own decision (it may cost
+#: money, or erase and write a board), in their own terminal. The words are neutral, for each Operation of the host's `dry_only` map.
+DRY_ONLY_SAYS = "Only the dry run is served here (`dry_run` true): the free checks. The real run is the person's own decision, in their own terminal."
 DRY_ONLY_SENTENCE = "%s: " + DRY_ONLY_SAYS[0].lower() + DRY_ONLY_SAYS[1:]
-DRY_ONLY_FIX = "call again with `dry_run` true, or the person runs the paid one in their own terminal: %s"
+DRY_ONLY_FIX = "call again with `dry_run` true, or the person runs the real one in their own terminal: %s"
 #: What this server says of an Operation that runs a project's own code on a folder that is not on the store's list (P1675).
 UNLISTED_SENTENCE = "%s: it runs the project's own code or puts the folder on the person's list, and this server does that only for a project already on the list (the folder `%s` is not on it)"
 UNLISTED_FIX = "the person lists the folder in their own terminal: %s, then calls again"
@@ -166,10 +167,6 @@ class McpRunPolicy(RunPolicy):
     def hidden(self, operation):
         return super().hidden(operation) | {SVG_KEY, SEEN_KEY} | set(operation.unset_in_step)
 
-    def serves(self, op):
-        """Whether this policy's host serves Operation `op` of ALLOW: stdio and --http serve all of it."""
-        return True
-
     def tool_meta(self, operation, effects):
         """The `_meta` keys this host adds to a listed tool of `operation` with these effects: none for stdio and --http."""
         return {}
@@ -237,14 +234,11 @@ class WebRunPolicy(McpRunPolicy):
     items (`pick`, `needs-set`), and a single place its value when it is empty or missing (`project` and `keep` the project, `requirements`
     its requirements.json, the flow's build step's own fact). `why_not` refuses a place that is not exactly that value (after
     `Path.resolve`, so a subfolder too) and any other path outside the project. `hidden` and `listed_schema` keep the project places out of the
-    listed schema. `served` holds the Operations of this start, which `serves` reads. The other arguments are McpRunPolicy's."""
+    listed schema. The other arguments are McpRunPolicy's."""
 
-    def __init__(self, project, served, *args, slot=None, **kwargs):
+    def __init__(self, project, *args, slot=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.project, self.served, self.slot = Path(project).resolve(), tuple(served), slot
-
-    def serves(self, op):
-        return op in self.served
+        self.project, self.slot = Path(project).resolve(), slot
 
     def tool_meta(self, operation, effects):
         """The effects, the project's name and, when the Operation fills a path beyond its project places (flash-image's `files` and `output`), each

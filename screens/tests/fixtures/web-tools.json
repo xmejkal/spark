@@ -943,7 +943,7 @@
   },
   {
    "name": "run-scenario",
-   "description": "Run one scenario in Wokwi. A run spends Wokwi CI minutes. Only the dry run is served here (`dry_run` true): the free checks, which spend no Wokwi minute; a paid run is the person's own decision.",
+   "description": "Run one scenario in Wokwi. A run spends Wokwi CI minutes. Only the dry run is served here (`dry_run` true): the free checks. The real run is the person's own decision, in their own terminal.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -1131,6 +1131,57 @@
       "model"
      ]
     }
+   }
+  },
+  {
+   "name": "deploy",
+   "description": "Put the flash image onto the board: one that a passed run names (P192), or, with --no-simulation, firmware/ (P337). Only the dry run is served here (`dry_run` true): the free checks. The real run is the person's own decision, in their own terminal.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "port": {
+      "type": "string",
+      "description": "the board's serial port, e.g. /dev/cu.usbmodem1101. Needed with two or more boards on USB: the look lists them"
+     },
+     "token": {
+      "type": "string",
+      "description": "the token look.py printed for this board and this image"
+     },
+     "ignore_older_runs": {
+      "type": "boolean",
+      "description": "flash even when a log in sim/runs/ tested another image, and name it in a note (default: refuse)",
+      "default": false
+     },
+     "no_simulation": {
+      "type": "boolean",
+      "description": "flash an image that no simulation tested: firmware/ must have a main.py, compile and be what the image holds. Needs look.py --no-simulation. The person's typed yes names the caveat",
+      "default": false
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "print each command and run nothing",
+      "const": true
+     },
+     "replies": {
+      "type": "string",
+      "description": "a file of your own with the person's yes to the deploy's board question, {\"replies\": {\"<key>\": true}}. One yes answers one deploy: the deploy sets it back to null before it reads. The erase asks its own yes"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "dry_run"
+    ]
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   }
  ]

@@ -124,7 +124,7 @@ def page(request):
 
 def serve_web(settings, project, log_level="warning"):
     """Serve spark's journey to a browser (P1687, P1688): the bundle at `/`, and the same server at /mcp, stateless and JSON, on
-    WEB_SERVED for `project` alone (`calls.WebPolicy`), behind a token made for this start, which goes in the address's fragment.
+    every tool (deploy as its dry run) for `project` alone (`calls.WebPolicy`), behind a token made for this start, which goes in the address's fragment.
     Host and Origin are the start's own port. The port is bound before the browser opens, so the page's first request waits for it."""
     token = secrets.token_urlsafe(32)
     app = http_app(make_server(make_policy=calls.WebPolicy(project)), settings, settings.web_hosts(), settings.web_origins(),

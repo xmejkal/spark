@@ -24,6 +24,7 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -37,6 +38,7 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by it
 import calls  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
+from spark.bench import deploy_image  # noqa: E402
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes, outside  # noqa: E402
@@ -919,7 +921,7 @@ class TheFirmwareOverMcpTest(ScratchStore):
                 self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
                 self.assertIn("/scripts/run_scenario.py SCENARIO --project PROJECT", structured["unchecked"][0]["fix"])  # whole path, masked as any
                 self.assertNotIn("python3", structured["unchecked"][0]["fix"])
-                self.assertEqual(structured["unchecked"][0]["sentence"].count("Wokwi"), 1)
+                self.assertEqual(structured["unchecked"][0]["sentence"].count("Wokwi"), 0)  # P1692: the words are neutral, for deploy's erase too
         self.assertEqual(tree_of(self.project), tree_of(GOLDEN))
 
     def test_the_policy_refuses_a_paid_run_of_a_project_the_free_checks_would_reach_P1534(self):
@@ -1722,11 +1724,10 @@ class RoundTripTest(ScratchStore):
         self.assertTrue(self.client.frames and all(frame.get("jsonrpc") == "2.0" for frame in self.client.frames))
 
 
-#: The tools that `--web` serves (P1688): every tool of ALLOW but deploy, which waits for its own screen (slice 6), in ALLOW's order with each
-#: preview after its own.
+#: The tools that `--web` serves (P1688, P1692): every tool of ALLOW, deploy as its dry run alone, in ALLOW's order with each preview after its own.
 WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit",
              "show-flow", "needs", "match", "offer", "tally", "requirements", "requirements-preview", "pick", "pick-preview",
-             "needs-set", "needs-set-preview", "build-board", "check-firmware", "run-scenario", "init-project", "flash-image", "look"]
+             "needs-set", "needs-set-preview", "build-board", "check-firmware", "run-scenario", "init-project", "flash-image", "look", "deploy"]
 #: The places of the project that a `--web` page never names (P1688): the server fills each.
 PROJECT_PLACES = ("project", "keep", "requirements")
 
@@ -1741,7 +1742,7 @@ class WebRunPolicyTest(ScratchStore):
         shutil.copytree(GOLDEN, self.project)
         self.web = calls.WebPolicy(str(self.project))
 
-    def test_every_tool_but_deploy_is_listed_and_no_schema_names_a_project_place(self):
+    def test_every_tool_is_listed_and_deploy_is_dry_only_and_no_schema_names_a_project_place(self):
         tools = calls.listed(self.web)
         self.assertEqual([tool["name"] for tool in tools], WEB_TOOLS)
         for tool in tools:
@@ -1860,11 +1861,23 @@ class WebRunPolicyTest(ScratchStore):
         _, _, is_error = calls.result_of("show-layout", {"project": str(self.project / "boards" / "..")}, self.web)
         self.assertFalse(is_error)
 
-    def test_deploy_is_refused_as_not_served(self):
-        """Decision 2: deploy waits for its own screen (slice 6), so `--web` does not serve it."""
-        _, structured, is_error = calls.result_of("deploy", {"project": ""}, self.web)
-        self.assertTrue(is_error)
-        self.assertEqual(structured["unchecked"][0]["code"], "not_served")
+    def test_deploy_is_listed_as_its_dry_run_alone_and_any_other_call_is_refused_before_a_run(self):
+        """P1692: one dry-only map per host. `--web` lists `dry_run` as const true with the hints of a read; a call with `dry_run` false, or none, is
+        refused, and the DeployImage that would run it fails the test."""
+        tool = {one["name"]: one for one in calls.listed(self.web)}["deploy"]
+        self.assertEqual(tool["inputSchema"]["properties"]["dry_run"]["const"], True)
+        self.assertIn("dry_run", tool["inputSchema"]["required"])
+        self.assertTrue(tool["annotations"]["readOnlyHint"])
+        self.assertNotIn("Wokwi", tool["description"])
+        stdio = {one["name"]: one for one in calls.listed()}["deploy"]
+        self.assertNotIn("const", stdio["inputSchema"]["properties"]["dry_run"])  # stdio: a plain flag
+        self.assertNotIn("dry_run", stdio["inputSchema"]["required"])
+        for given in ({"project": ""}, {"project": "", "dry_run": False}):
+            with self.subTest(given=given), mock.patch.object(deploy_image.DeployImage, "run", side_effect=AssertionError("deploy ran")):
+                _, structured, is_error = calls.result_of("deploy", given, self.web)
+                self.assertTrue(is_error)
+                self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+                self.assertNotIn("Wokwi", structured["unchecked"][0]["sentence"])
 
     def test_any_path_outside_the_project_is_refused(self):
         build = operation_catalogue.CATALOGUE["build-board"]()
@@ -2083,7 +2096,7 @@ class WebRoundTripTest(unittest.TestCase):
         undone = client.call("undo-layout-edit", {"project": ""})
         self.assertEqual((undone["structuredContent"]["data"]["written"], undone["structuredContent"]["data"]["history"]["redo"]), (True, 1))
         self.assertTrue(client.call("show-layout", {"project": str(GOLDEN)})["isError"])
-        self.assertEqual(client.call("deploy", {})["structuredContent"]["unchecked"][0]["code"], "not_served")
+        self.assertEqual(client.call("deploy", {})["structuredContent"]["unchecked"][0]["code"], "bad_argument")
 
     def test_show_flow_answers_the_start_s_project_with_no_values(self):
         shown = self.client().call("show-flow", {})
