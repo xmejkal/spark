@@ -98,7 +98,7 @@
  {
   "file": "screens/src/build_view.ts",
   "name": "P1690 17: the other data rows are drawn nowhere (build_view.test, strip before data)",
-  "find": "if (!busy && rest.length > 0) {",
+  "find": "if (!busy && !screen.maker && rest.length > 0) {",
   "replace": "if (false) {"
  },
  {
