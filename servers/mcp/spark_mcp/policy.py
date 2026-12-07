@@ -7,6 +7,7 @@ listed schema, on every Operation, because a model never sets them; `preset` hol
 runner (`dry_run`); `listed_schema` lists each required path with no default."""
 
 import os
+import re
 import shlex
 import threading
 from collections import namedtuple
@@ -14,11 +15,12 @@ from pathlib import Path
 from typing import Optional
 
 from spark.bench.board_envelope import REPLIES_PLACEHOLDER
-from spark.core import codes, outcomes
+from spark import operation_catalogue
+from spark.core import cli, codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
 from spark.core.host_words import on_page
-from spark.flow.page_words import STEP_LABEL
+from spark.flow.page_words import label_of
 from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of
 from spark.core.renderers import SCRIPTS, copy_line, script_of
 from spark.core.result import Finding, NextStep
@@ -47,8 +49,12 @@ HERE_WORDS = " (default: here)"
 #: What only this server adds to `project`'s description: it expands `~`, which the CLI's help does not say.
 TILDE_WORDS = " (an absolute path, or one that starts with ~)"
 #: An Operation served only as its dry run (P1534, P1692): what its real run costs (`cost`, a clause that follows "the real run", named in every
-#: word of the refusal) the line a person runs for it in their own terminal and the arguments left out of its listing (`hidden`: one that would make its dry run more than a read). Each entry of a host's `dry_only` map is one.
-DryOnly = namedtuple("DryOnly", "cost line hidden", defaults=((),))
+#: word of the refusal) the line a person runs for it in their own terminal and the arguments left out of its listing (`hidden`) and `preset`, the values whose dry run its tool's hints say (`effects_of`; a deploy's widest dry run, with `no_simulation` true, reads and runs). Each entry of a host's `dry_only` map is one.
+#: The values of an Operation's dry run that its tool's hints are read from (`effects_of`): `dry_run` true, and deploy's `no_simulation` false, its default (the dry run then only reads).
+DRY_RUN_PRESET = {"dry_run": True, "no_simulation": False}
+#: A word of a step's argv that holds a placeholder: `<part>`, `<answers.json>`, `sim/scenarios/<name>.scenario.yaml`.
+PLACEHOLDER = re.compile(r"<[^<>\s][^<>]*>")
+DryOnly = namedtuple("DryOnly", "cost line hidden preset", defaults=((), DRY_RUN_PRESET))
 #: What this server says of an Operation it serves only as its dry run, filled with its `DryOnly.cost`: the real run is the person's own decision.
 DRY_ONLY_SAYS = "Only the dry run is served here: the free checks. The real run %s, so it is the person's own decision, in their own terminal."
 DRY_ONLY_SENTENCE = "%s: " + DRY_ONLY_SAYS[0].lower() + DRY_ONLY_SAYS[1:]
@@ -242,9 +248,9 @@ class WebRunPolicy(McpRunPolicy):
     `Path.resolve`, so a subfolder too) and any other path outside the project. `hidden` and `listed_schema` keep the project places out of the
     listed schema. The other arguments are McpRunPolicy's."""
 
-    def __init__(self, project, *args, slot=None, **kwargs):
+    def __init__(self, project, *args, slot=None, served=(), **kwargs):
         super().__init__(*args, **kwargs)
-        self.project, self.slot = Path(project).resolve(), slot
+        self.project, self.slot, self.served = Path(project).resolve(), slot, tuple(served)  # `served`: the names of the Operations this start lists
 
     def tool_meta(self, operation, effects):
         """The effects, the project's name and, when the Operation fills a path beyond its project places (flash-image's `files` and `output`), each
@@ -268,8 +274,44 @@ class WebRunPolicy(McpRunPolicy):
         privacy = None if self.privacy_for is None else self.privacy_for(str(self.project))
         # a step with the agent's replies-file placeholder is the agent's, never the person's: the page shows only the steps that it can act on
         steps = [step for step in envelope["next"] if not (isinstance(step, dict) and REPLIES_PLACEHOLDER in (step.get("argv") or []))]
-        return dict(envelope, next=[dict(step, line=self._line_of(step, home, scripts, privacy), **({"label": STEP_LABEL[step["op"]]} if step.get("op") in STEP_LABEL else {}))
-                                    if isinstance(step, dict) else step for step in steps])
+        return dict(envelope, next=[self._with_press(step, self._line_of(step, home, scripts, privacy)) if isinstance(step, dict) else step for step in steps])
+
+    def _with_press(self, step, line):
+        """`step` with its `line`, its `values` and `pressable` (`_press_of`) and, when `page_words.label_of` has one for its op and values, its button `label`."""
+        press = self._press_of(step)
+        label = label_of(step.get("op"), press["values"])
+        return dict(step, line=line, **press, **({"label": label} if label else {}))
+
+    def _press_of(self, step):
+        """`{"values", "pressable"}` of a next step (P1738): `values`, what its argv gives the listed arguments of its Operation (the core's one parse,
+        `cli.values_of`, without the places this start fills, the hidden arguments and the arguments left at their default), for the page to open
+        its tool with. `pressable` is true when the page may run it for the person: the Operation is listed, the step needs no typed yes
+        (`needs_yes`: the real deploy), no word of its argv is a placeholder that someone still fills in, and an Operation served as its dry run alone is
+        pressed with `dry_run` true. A step that needs the person (`needs_person`) is pressable: on `--web` the press is the person's own act (P1686)."""
+        op, words = step.get("op"), [str(word) for word in step.get("argv") or []]
+        if op not in self.served or op not in operation_catalogue.CATALOGUE:
+            return {"values": {}, "pressable": False}
+        operation = operation_catalogue.CATALOGUE[op]()
+        try:
+            given = cli.values_of(operation, words)[0]
+        except outcomes.BadArgumentError:
+            return {"values": {}, "pressable": False}
+        hidden, fills = self.hidden(operation), self._fills(operation)
+        values = {}
+        for argument in operation.arguments:
+            value = given.get(argument.dest)
+            if argument.dest in hidden or value is None or value is False or value == argument.default or argument.dest == cli.JSON_DEST:
+                continue
+            tokens = list(value)[1:] if argument.dest in fills and isinstance(value, list) else value  # a list place holds the project as token 0
+            values[argument.dest] = [str(item) for item in tokens] if isinstance(tokens, list) else str(tokens) if isinstance(tokens, Path) else tokens
+        pressable = not step.get("needs_yes") and not any(self._is_open_placeholder(word) for word in words) \
+            and (op not in self.dry_only or values.get("dry_run") is True)
+        return {"values": values, "pressable": pressable}
+
+    @staticmethod
+    def _is_open_placeholder(word):
+        """Whether `word` holds a `<...>` that someone still fills in: any placeholder but the mask's own (`PROJECT_PLACEHOLDER`, `STORE_PLACEHOLDER`)."""
+        return any(found not in (PROJECT_PLACEHOLDER, STORE_PLACEHOLDER) for found in PLACEHOLDER.findall(word))
 
     @staticmethod
     def _homed(envelope, home):

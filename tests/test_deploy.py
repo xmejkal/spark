@@ -226,6 +226,20 @@ class TheNoSimulationDryRunTest(ProjectCase):
         self.assertEqual((code, envelope["data"]["simulation"]), (deploy.EXIT_OK, None))
         self.assertIn("--no-simulation", envelope["next"][0]["argv"])
 
+    def test_the_look_after_a_passed_dry_run_needs_no_person_and_a_changed_image_names_the_image_step(self):
+        # P1738: the page presses the look, and presses the image step when the plan refused an image that is not a build of firmware/
+        envelope = json.loads(self.deploy("--dry-run", "--no-simulation", "--json")[1])
+        self.assertEqual([(step["op"], step.get("needs_person")) for step in envelope["next"]], [("look", None)])
+        (self.project / "firmware" / "main.py").write_text("print('ready')\nprint(2)\n")
+        code, said, _, _ = self.deploy("--dry-run", "--no-simulation", "--json")
+        envelope = json.loads(said)
+        self.assertEqual((code, envelope["unchecked"][0]["code"]), (deploy.EXIT_COULD_NOT_RUN, "evidence_refuses"))
+        step = envelope["next"][0]
+        self.assertEqual((len(envelope["next"]), step["op"], step["why"], step["effects"], step["needs_yes"]),
+                         (1, "flash-image", "The image is not a build of firmware/ as it is now: make it again. It costs nothing and touches no board.", ["reads", "writes"], False))
+        self.assertEqual(step["argv"], ["--project", str(self.project.resolve()), "--files", str(self.project.resolve() / "firmware"),
+                                        "-o", str(self.image.resolve())])
+
     def test_both_flags_are_an_argument_error(self):
         err = io.StringIO()
         with self.assertRaises(SystemExit) as raised, contextlib.redirect_stderr(err):

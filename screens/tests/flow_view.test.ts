@@ -23,7 +23,7 @@ const flow = (next: unknown[], now: Record<string, unknown> = { phase: "build", 
   ok: true, text: "",
   structured: { op: "show-flow", status: "ok", data: { title: "Button light", guide: { now, stations: STATIONS, no_open_phase: null, unbuilt: UNBUILT } }, next },
 });
-const BUILD_STEP = { op: "build-board", argv: [], why: "Build the board", effects: ["writes"], needs_yes: false };
+const BUILD_STEP = { op: "build-board", argv: [], why: "Build the board", effects: ["writes"], needs_yes: false, pressable: true, values: {} }; // the server decides what is pressable (P1738)
 
 class Fake implements OperationRunner {
   calls: string[] = [];
@@ -174,7 +174,7 @@ test("the board alone: the maker's view of show-layout holds no form and no data
 });
 
 test("in an answer's steps, an op with no view of its own is a line card in the maker mode and a button in the developer mode, and no raw data row is drawn in the maker mode", async () => {
-  const answer: RunResult = { ok: true, text: "", structured: { op: "make-picture", status: "ok", data: { part_id: "led" }, next: [{ op: "pick", argv: [], why: "Pick a part", effects: ["writes"] }] } };
+  const answer: RunResult = { ok: true, text: "", structured: { op: "make-picture", status: "ok", data: { part_id: "led" }, next: [{ op: "pick", argv: [], why: "Pick a part", effects: ["writes"], pressable: true, values: {} }] } };
   const maker = home({ "make-picture": answer });
   maker.screen.open("make-picture", true);
   await settle();
@@ -186,4 +186,17 @@ test("in an answer's steps, an op with no view of its own is a line card in the 
   expect(dev.root.find("line-card").length).toBe(0);
   expect(dev.root.all().filter((e) => e.name === "button" && e.textContent === "Pick a part").length).toBe(1);
   expect(dev.root.all().some((e) => e.name === "dl")).toBe(true);
+});
+
+test("a step that needs the person is a button when the server says it is pressable, and its values open the tool (P1738)", async () => {
+  const step = { ...BUILD_STEP, needs_person: true, values: { keep: "kept" } };
+  const p = home({ "show-flow": flow([step]) });
+  p.screen.open("show-flow");
+  await settle();
+  expect(p.root.find("line-card")).toEqual([]);
+  p.root.find("home-step")[0].click();
+  await settle();
+  expect([p.screen.state?.tool.name, p.screen.state?.stage]).toEqual(["build-board", "yes"]);
+  expect(p.screen.state?.card?.values).toContain("kept");
+  expect(p.runner.calls).toEqual(["show-flow"]); // the build has not run: the yes card is first
 });

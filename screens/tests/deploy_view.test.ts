@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { DeployView } from "../src/deploy_view";
 import { findingCode, findingWords } from "../src/envelope";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
 import { doc, El } from "./fake_dom";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
@@ -26,18 +26,19 @@ class Recorder implements OperationRunner {
     return { ok: true, structured, text: "" };
   }
 }
-function page(answer: unknown, listed: ListedTool[] = tools) {
+function page(answer: unknown, listed: ListedTool[] = tools, maker = false) {
   const runner = new Recorder(answer);
   const root = new El("section");
   root.attached = true;
   root.dataset = { ...WORDS };
   const views: Record<string, ToolView> = { deploy: new DeployView() };
-  const screen: ToolScreen = new ToolScreen({ runner, tools: listed, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, listed), views, draw: () => {}, refused: "x" });
+  const screen: ToolScreen = new ToolScreen({ runner, tools: listed, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, listed), views, draw: () => {}, refused: "x", mode: maker ? MAKER_MODE : undefined });
   return { runner, root, screen };
 }
 const press = async (p: ReturnType<typeof page>) => {
   p.screen.open("deploy");
   p.root.all().find((e) => e.name === "form")!.listeners.submit[0]();
+  await p.screen.yes(); // P1738: its widest dry run runs the compile check, so the tool list asks first
   await new Promise((resolve) => setTimeout(resolve, 0));
 };
 const names = (el: El) => el.children.map((c) => c.className);
@@ -107,4 +108,29 @@ test("the focus goes once for each answer: to the first finding, else to the str
   await press(stopped);
   expect(stopped.root.find("findings")[0].focused).toBe(1);
   expect(stopped.root.find("deploy-strip")[0].focused).toBe(0);
+});
+
+test("the maker's form draws the port alone, and a step's button opens the look with the step's values", async () => {
+  const dev = page(fixture("deploy.dry-run.ok.json"));
+  dev.screen.open("deploy");
+  expect(dev.root.all().filter((e) => String((e as any).id).startsWith("field-")).map((e) => (e as any).id)).toEqual(["field-port", "field-token", "field-ignore_older_runs", "field-no_simulation"]);
+  const maker = page(fixture("deploy.dry-run.ok.json"), tools, true);
+  maker.screen.open("deploy", false, { no_simulation: true });
+  expect(maker.root.all().filter((e) => String((e as any).id).startsWith("field-")).map((e) => (e as any).id)).toEqual(["field-port"]);
+  maker.root.all().find((e) => e.name === "form")!.listeners.submit[0]();
+  await maker.screen.yes();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(maker.runner.calls).toEqual([{ op: "deploy", values: { no_simulation: true, dry_run: true } }]);
+});
+
+test("a deploy press reaches the yes card first, and its Yes runs the call with dry_run true (P1738)", async () => {
+  const p = page(fixture("deploy.dry-run.ok.json"));
+  p.screen.open("deploy");
+  p.root.all().find((e) => e.name === "form")!.listeners.submit[0]();
+  expect(p.runner.calls).toEqual([]);
+  expect(p.root.find("yes-card").length).toBe(1);
+  const yes = p.root.find("yes-card")[0].all().find((e) => e.name === "button" && e.textContent === "Yes")!;
+  yes.click();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(p.runner.calls).toEqual([{ op: "deploy", values: { dry_run: true } }]);
 });

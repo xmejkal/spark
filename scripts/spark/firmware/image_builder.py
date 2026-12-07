@@ -23,7 +23,8 @@ from collections import namedtuple
 from pathlib import Path
 
 from spark.records import board_records, folder_walk
-from spark.core.result import Refusal
+from spark.core.operation import READS, WRITES
+from spark.core.result import NextStep, Refusal
 from spark.core.text_guards import ValueMessageError, flat_line
 from spark.firmware import firmware_codes
 from spark.records import store
@@ -248,11 +249,22 @@ OWN_BUILD_HINT = "to use another MicroPython build, name it in this project's to
 BUILD_AGAIN = "build the image again"
 
 
+def image_args(project, image):
+    """The arguments of flash_image.py that build the image of the project's firmware/ into `image`, as whole paths: the line and the step share them."""
+    project = Path(project).resolve()
+    return ["--project", project, "--files", project / "firmware", "-o", Path(image).resolve()]
+
+
 def build_command(project, image):
     """The line that builds the image of the project's firmware/ (P463): whole paths, quoted, led by the store, so it runs
     from any folder in a new terminal window."""
-    project = Path(project).resolve()
-    return store.format_rerun_line(FLASH_IMAGE_SCRIPT, ["--project", project, "--files", project / "firmware", "-o", Path(image).resolve()])
+    return store.format_rerun_line(FLASH_IMAGE_SCRIPT, image_args(project, image))
+
+
+def image_step(project, image, why):
+    """The step that makes the image of the project's firmware/ (P1738): op flash-image, whole paths, it reads firmware/ and writes `image`
+    and touches no board, so it needs no person and no yes. `why` is the flow's reason."""
+    return NextStep("flash-image", [str(word) for word in image_args(project, image)], why, (READS, WRITES), False, None, store.read_given_env())
 
 
 def own_build_hint_for(project, build, name):

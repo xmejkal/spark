@@ -1152,14 +1152,15 @@
       "description": "flash even when a log in sim/runs/ tested another image, and name it in a note (default: refuse)",
       "default": false
      },
+     "no_simulation": {
+      "type": "boolean",
+      "description": "flash an image that no simulation tested: firmware/ must have a main.py, compile and be what the image holds. Needs the look with --no-simulation first. The person's typed yes names the caveat",
+      "default": false
+     },
      "dry_run": {
       "type": "boolean",
       "description": "print each command and run nothing",
       "const": true
-     },
-     "replies": {
-      "type": "string",
-      "description": "a file of your own with the person's yes to the deploy's board question, {\"replies\": {\"<key>\": true}}. One yes answers one deploy: the deploy sets it back to null before it reads. The erase asks its own yes"
      }
     },
     "additionalProperties": false,
@@ -1168,15 +1169,21 @@
     ]
    },
    "annotations": {
-    "readOnlyHint": true,
+    "readOnlyHint": false,
     "destructiveHint": false,
     "openWorldHint": false
    },
    "_meta": {
     "spark/effects": [
-     "reads"
+     "reads",
+     "runs"
     ],
-    "spark/project": "button-light"
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
    }
   }
  ]

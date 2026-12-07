@@ -64,7 +64,7 @@ export class FlowView implements ToolView {
       if (button) {
         const go = el("button", step.label, "home-step");
         go.type = "button";
-        go.addEventListener("click", () => screen.open(step.op, true));
+        go.addEventListener("click", () => screen.open(step.op, true, step.values));
         root.append(go);
       } else root.append(lineCard(el, words, step));
     }

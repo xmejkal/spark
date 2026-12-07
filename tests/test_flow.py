@@ -187,6 +187,9 @@ def a_built_project_with_a_sheet_from(requirements):
 
 
 NS = "not-started"
+#: The simulate's NOW sentence (P1738): the free path first, then the paid run.
+FREE_PATH_SAYS = ("Test the firmware for free first: ask Claude to run the free checks, to make the image and to look at the board. "
+                  "Or ask Claude for the scenario command, and run it in your terminal. It uses Wokwi CI minutes.")
 #: The says lines' close, and the a_store probe that smartbin-local holds, as a refused pick names it (P991 review).
 LIST = " Claude can list them with parts.py --match."
 HELD = "“A soil probe” (none free, held by smartbin-local)"
@@ -526,7 +529,7 @@ class ThePhasesTest(FlowTest):
         # P979: the untested sentence is the flow's own, keyed on the fact, and the scenario hint has no placeholder
         self.assertEqual(says(said, "simulate"), [
             "No run tested this image yet. To skip the simulation, ask Claude to deploy firmware/ untested.",
-            "Ask Claude for the scenario command, and run it in your terminal. It uses Wokwi CI minutes."])
+            FREE_PATH_SAYS])
         self.assertIsNone(statuses(said)["simulate"])
 
     def test_a_run_that_failed_on_the_image_keeps_the_library_s_sentence(self):
@@ -550,7 +553,7 @@ class ThePhasesTest(FlowTest):
         self.assertEqual(statuses(said)["simulate"], NS)
         self.assertEqual(says(said, "simulate"), [
             "No firmware image yet. The scenario run makes one. To skip the simulation, ask Claude to deploy firmware/ untested.",
-            "Ask Claude for the scenario command, and run it in your terminal. It uses Wokwi CI minutes."])
+            FREE_PATH_SAYS])
         with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
             write_page(project, store=FlowPageStore())
         text = (project / "page.html").read_text(encoding="utf-8")
@@ -1089,8 +1092,7 @@ class TheGuideTest(FlowTest):
         (project / "sim" / "image.bin").write_bytes(b"an image")
         guide = show(project)[0]["data"]["guide"]
         self.assertEqual((guide["now"]["phase"], guide["now"]["by"], guide["now"]["says"]),
-                         ("simulate", ["your terminal"], "Ask Claude for the scenario command, and run it in your terminal. "
-                                                         "It uses Wokwi CI minutes."))
+                         ("simulate", ["claude", "your terminal"], FREE_PATH_SAYS))
         self.assertEqual(guide["done"], ["idea", "requirements (no needs or picks behind it)", "build", "breadboard (spark cannot see it)", "firmware"])
 
     def test_an_old_image_on_a_board_wokwi_has_no_model_of_is_counted_as_done(self):
@@ -1313,9 +1315,6 @@ class TheStationWordsTest(unittest.TestCase):
 class ThePageWordsTest(unittest.TestCase):
     """P1733: every NOW sentence of the guide has a sentence in the page's own words, which names no chat, no slash command and no script."""
 
-    #: The simulate's two sentences, whose page words name the free path (P1738): they keep the chat's words on the page until then.
-    PAGE_WORDS_LATER = (flow_codes.SIMULATE_NOW, flow_codes.SCENARIO_FIRST_NOW)
-
     @staticmethod
     def every_now_sentence():
         """Each NOW sentence, as a template or as it is written, from every table and constant that the guide chooses one from."""
@@ -1328,12 +1327,20 @@ class ThePageWordsTest(unittest.TestCase):
         return set(deploy + others + tables)
 
     def test_each_sentence_of_the_guide_has_page_words_that_name_no_chat_and_no_terminal_command(self):
-        for said in sorted(self.every_now_sentence() - set(self.PAGE_WORDS_LATER)):
+        for said in sorted(self.every_now_sentence()):
             with self.subTest(says=said[:50]):
                 self.assertIn(said, page_words.NOW_ON_PAGE)
                 for word in ("/spark:", "in the chat", "flow.py", "Ask Claude"):
                     self.assertNotIn(word, page_words.NOW_ON_PAGE[said])
                 self.assertEqual(said.count("%s") + said.count("%d"), page_words.NOW_ON_PAGE[said].count("%s") + page_words.NOW_ON_PAGE[said].count("%d"))
+
+    def test_a_sentence_whose_step_is_a_button_on_the_page_points_to_the_button_and_says_no_claude_does_it(self):
+        # P1738: the simulate's free steps, the older image, the build, the pin names and the rewire are buttons below the sentence
+        for said in (flow_codes.SIMULATE_NOW, flow_codes.SCENARIO_FIRST_NOW, "Your firmware changed after the image. Ask Claude to make the image again, then run the scenario.", flow_codes.SIM_FILES_NOW,
+                     flow_codes.BUILD_NOW, checks_reading.PIN_NAMES_NOW, wired_board.REWIRE_NOW):
+            with self.subTest(says=said[:40]):
+                self.assertRegex(page_words.NOW_ON_PAGE[said], "button")
+                self.assertNotIn("Claude", page_words.NOW_ON_PAGE[said])
 
     def test_each_chat_template_matches_its_own_row_alone(self):
         for template in page_words.NOW_ON_PAGE:
@@ -1352,8 +1359,8 @@ class ThePageWordsTest(unittest.TestCase):
                          "A run failed on this image (sim/runs/a.log). In Claude Code, Claude goes through its log with you.")
 
     def test_a_sentence_with_no_page_words_gets_none_and_so_no_key(self):
-        self.assertIsNone(page_words.page_says(flow_codes.SIMULATE_NOW))
-        guide = with_command({"now": {"phase": "simulate", "by": ["terminal"], "says": flow_codes.SIMULATE_NOW}}, [], Path(tempfile.mkdtemp()))
+        self.assertIsNone(page_words.page_says("A sentence that no table holds."))
+        guide = with_command({"now": {"phase": "simulate", "by": ["terminal"], "says": "A sentence that no table holds."}}, [], Path(tempfile.mkdtemp()))
         self.assertNotIn("says_on_page", guide["now"])
         self.assertEqual(guide["now"]["heading_on_page"], "NOW (simulate)")
 
@@ -2498,24 +2505,27 @@ class TheNextOnlyStepTest(FlowTest):
         project = a_simulate_now(a_built_project(), "b.scenario.yaml", "a.scenario.yaml")
         said, _ = show(project)
         self.assertEqual(said["data"]["guide"]["now"]["phase"], "simulate")
-        self.assertEqual(said["next"], [self.scenario_step(project, "sim/scenarios/%s.scenario.yaml" % name) for name in "ab"])
-        parsed = [values_of(RunScenario(), step["argv"])[0] for step in said["next"]]
+        self.assertEqual(said["next"][1:], [self.scenario_step(project, "sim/scenarios/%s.scenario.yaml" % name) for name in "ab"])
+        self.assertEqual(said["next"][0]["op"], "check-firmware")  # P1738: the free step comes first, the paid runs after it
+        parsed = [values_of(RunScenario(), step["argv"])[0] for step in said["next"][1:]]
         self.assertEqual([(values["scenario"], values["project"]) for values in parsed],
                          [("sim/scenarios/%s.scenario.yaml" % name, project.absolute()) for name in "ab"])
-        self.assertTrue(now_line(project).endswith(" [next: run-scenario, needs you]"), now_line(project))
+        self.assertTrue(now_line(project).endswith(" [next: check-firmware]"), now_line(project))
 
     def test_with_no_scenario_the_step_names_the_placeholder_and_claude_writes_it_first(self):
         project = a_simulate_now(a_built_project())
         said = show(project)[0]
-        self.assertEqual(said["next"], [self.scenario_step(project, SCENARIO_PLACEHOLDER, SCENARIO_FIRST_WHY)])
-        self.assertEqual((said["data"]["guide"]["now"]["by"], said["data"]["guide"]["now"]["says"]), (["your terminal"],
-                         "No scenario is written yet, so ask Claude to write one first. Then ask for the scenario command, and "
-                         "run it in your terminal. It uses Wokwi CI minutes."))
+        self.assertEqual(said["next"][1:], [self.scenario_step(project, SCENARIO_PLACEHOLDER, SCENARIO_FIRST_WHY)])
+        self.assertEqual(said["next"][0]["op"], "check-firmware")
+        self.assertEqual((said["data"]["guide"]["now"]["by"], said["data"]["guide"]["now"]["says"]), (["claude", "your terminal"],
+                         "No scenario is written yet. Test the firmware for free first: ask Claude to run the free checks, to make the image and "
+                         "to look at the board. Or ask Claude to write a scenario first, then for the scenario command, and run it in your "
+                         "terminal. It uses Wokwi CI minutes."))
 
     def test_with_a_scenario_the_now_sentence_asks_for_the_scenario_command(self):
         said = show(a_simulate_now(a_built_project(), "a.scenario.yaml"))[0]
         self.assertEqual(said["data"]["guide"]["now"]["says"],
-                         "Ask Claude for the scenario command, and run it in your terminal. It uses Wokwi CI minutes.")
+                         FREE_PATH_SAYS)
 
     def test_a_simulate_with_its_toml_and_no_image_names_the_scenario_run_which_makes_the_image(self):
         project = a_firmware(a_built_project())
@@ -2523,13 +2533,83 @@ class TheNextOnlyStepTest(FlowTest):
         (project / "sim" / "wokwi.toml").write_text('[wokwi]\nversion = 1\nfirmware = "image.bin"\n')
         said, _ = show(project)
         self.assertEqual((statuses(said)["simulate"], said["data"]["guide"]["now"]["phase"]), ("not-started", "simulate"))
-        self.assertEqual(said["next"], [self.scenario_step(project, SCENARIO_PLACEHOLDER, SCENARIO_FIRST_WHY)])
+        self.assertEqual([step["op"] for step in said["next"]], ["check-firmware", "run-scenario"])
+        self.assertEqual(said["next"][1:], [self.scenario_step(project, SCENARIO_PLACEHOLDER, SCENARIO_FIRST_WHY)])
 
     def test_firmware_changed_after_a_passed_run_names_the_scenario_run_again(self):
         project = a_run(an_image(a_firmware(a_built_project())), "passed")
         os.utime(project / "firmware" / "main.py", (1_700_007_200, 1_700_007_200))
         said, _ = show(project)
-        self.assertEqual((said["data"]["guide"]["now"]["phase"], said["next"][0]["op"]), ("simulate", "run-scenario"))
+        self.assertEqual((said["data"]["guide"]["now"]["phase"], [step["op"] for step in said["next"]]),
+                         ("simulate", ["check-firmware", "run-scenario"]))
+
+    def a_checked(self, project):
+        """`project` with a current check-firmware record that says ok."""
+        from spark.firmware.firmware_check import INPUTS
+        from spark.firmware.project_secrets import is_secret_path
+        CheckRecordStore(project, "check-firmware", leave_out=is_secret_path).save(
+            INPUTS, "2026-11-27T02:10:00+01:00", {"status": "ok", "data": {}, "lines": ["imports: 1 of 1 imported"]})
+        return project
+
+    def test_the_free_step_is_the_first_of_the_checks_the_image_and_the_dry_run_that_is_not_done_yet(self):
+        # P1738: no current ok record gives the checks, a current one with no image gives the image (made into the name sim/wokwi.toml
+        # gives, in sim/), and the image and the record both current give the deploy's dry run with --no-simulation
+        from spark.core.cli import values_of
+        from spark.bench.deploy_image import DeployImage
+        from spark.firmware.firmware_check import CheckFirmware
+        from spark.firmware.make_flash_image import MakeFlashImage
+        unchecked = a_simulate_now(a_built_project(), "a.scenario.yaml")
+        first = show(unchecked)[0]["next"][0]
+        self.assertEqual((first["op"], first["effects"], first["needs_person"], values_of(CheckFirmware(), first["argv"])[0]["project"]),
+                         ("check-firmware", ["reads", "runs", "writes"], False, unchecked.absolute()))
+        noimage = a_firmware(a_built_project())
+        (noimage / "sim").mkdir()
+        (noimage / "sim" / "wokwi.toml").write_text('[wokwi]\nversion = 1\nfirmware = "image.bin"\n')
+        said, _ = show(self.a_checked(noimage))
+        image = said["next"][0]
+        self.assertEqual((image["op"], image["effects"], image.get("needs_person"), image["why"], image["env"]),
+                         ("flash-image", ["reads", "writes"], None, "Make the flash image of firmware/ as it is now. It costs nothing and touches no board.", self.env()))
+        values = values_of(MakeFlashImage(), image["argv"])[0]
+        self.assertEqual((values["project"], values["files"], values["output"]),
+                         (noimage.resolve(), noimage.resolve() / "firmware", noimage.resolve() / "sim" / "image.bin"))
+        self.assertEqual([step["op"] for step in said["next"]], ["flash-image", "run-scenario"])
+        done = self.a_checked(a_simulate_now(a_built_project(), "a.scenario.yaml"))
+        said, _ = show(done)
+        look = said["next"][0]  # a dry run writes no record, so once the checks and the image stand the look comes first, never the same dry run again
+        self.assertEqual((look["op"], look["argv"], look["needs_person"]), ("look", ["--project", str(done.absolute()), "--no-simulation"], True))
+        dry = said["next"][1]
+        self.assertEqual((dry["op"], dry["effects"], dry.get("needs_person"), dry["needs_yes"], dry["why"]),
+                         ("deploy", ["reads", "runs"], None, False,
+                          "The deploy's dry run with no simulation: it reads, and it runs the compile check of firmware/ here. It checks the plan "
+                          "before the board is plugged in, and flashes nothing."))
+        values = values_of(DeployImage(), dry["argv"])[0]
+        self.assertEqual((values["project"], values["no_simulation"], values["dry_run"], values["token"]), (done.absolute(), True, True, None))
+        self.assertEqual([step["op"] for step in said["next"]], ["look", "deploy", "run-scenario"])
+        self.assertTrue(now_line(done).endswith(" [next: look, needs you]"), now_line(done))
+
+    def test_an_image_older_than_the_firmware_names_the_image_step_after_a_current_check(self):
+        project = self.a_checked(a_simulate_now(a_built_project(), "a.scenario.yaml"))
+        os.utime(project / "firmware" / "main.py", (1_700_007_200, 1_700_007_200))
+        self.assertEqual(show(project)[0]["data"]["guide"]["now"]["says"], "Your firmware changed after the image. Ask Claude to make the image again, then run the scenario.")
+        self.assertEqual([step["op"] for step in show(self.a_checked(project))[0]["next"]], ["flash-image", "run-scenario"])
+
+    def test_an_image_the_toml_cannot_name_leaves_the_scenario_run_alone_after_the_checks(self):
+        from spark.flow import phase_steps
+        project = self.a_checked(a_firmware(a_project_built_with_no_simulation()))
+        (project / "sim").mkdir()
+        (project / "sim" / "wokwi.toml").write_text('[wokwi]\nversion = 1\nfirmware = 42\n')
+        self.assertEqual(phase_steps.free_steps(project, None), [])
+
+    def test_a_deploy_that_saw_ready_on_an_image_no_run_tested_closes_the_simulate(self):
+        # P1738: the guide leaves the simulate once the deploy is ok on the image now, though no run tested it
+        project = a_board_log(a_simulate_now(a_built_project(), "a.scenario.yaml"), "ready seen", SEEN_SENTENCE)
+        said, _ = show(project)
+        self.assertEqual((statuses(said)["deploy"], said["data"]["guide"]["now"], said["next"]), ("ok", None, []))
+        self.assertEqual(said["data"]["guide"]["no_open_phase"], "Nothing is waiting on you: the last deploy started the image this project holds now. Tell Claude what to change next.")
+
+    def test_a_run_that_failed_on_an_image_a_deploy_saw_ready_on_keeps_the_simulate_open(self):
+        project = a_board_log(a_run(an_image(a_firmware(a_built_project())), "failed"), "ready seen", SEEN_SENTENCE)
+        self.assertEqual(show(project)[0]["data"]["guide"]["now"]["phase"], "simulate")
 
     def test_a_failed_run_and_a_simulate_with_problems_name_no_step(self):
         failed = a_run(an_image(a_firmware(a_built_project())), "failed")
@@ -2620,7 +2700,7 @@ class TheNextOnlyStepTest(FlowTest):
         from spark.flow.write_flow_page import FlowPageStore, write_page
         simulate, deploy = a_simulate_now(a_built_project(), "a.scenario.yaml"), a_run(an_image(a_firmware(a_built_project())), "passed")
         ops = {step["op"] for project in (simulate, deploy) for step in show(project)[0]["next"]}
-        self.assertEqual(ops, {"run-scenario", "look"})
+        self.assertEqual(ops, {"check-firmware", "run-scenario", "look"})
         self.assertFalse(ops & set(STEP_OPERATIONS))
         said = show(deploy)[0]
         self.assertIsNone(said["data"]["guide"]["now"]["offer"])
@@ -2801,7 +2881,7 @@ class TheFollowUpTest(FlowTest):
         self.assertEqual(show(project)[0]["data"]["guide"]["now"]["phase"], "deploy")
         lines, code = a_kept_build(project, [Stage("build", OK, "fine")])
         steps, flow_steps = json.loads(lines[0])["next"], show(project)[0]["next"]
-        self.assertEqual((code, [step["op"] for step in flow_steps]), (0, ["run-scenario"]))
+        self.assertEqual((code, [step["op"] for step in flow_steps]), (0, ["check-firmware", "run-scenario"]))
         self.assertEqual(steps[-len(flow_steps):], flow_steps)
 
     def test_a_build_that_could_not_run_names_no_flow_step(self):
@@ -2842,7 +2922,7 @@ class TheFollowUpTest(FlowTest):
         lines, code = a_kept_build(project, [Stage("build", OK, "fine")], keep=False)
         self.assertEqual(code, 0)
         self.assertNotIn("next", json.loads(lines[0]))  # P1292: no look step of its own
-        self.assertEqual([step["op"] for step in show(project)[0]["next"]], ["run-scenario"])
+        self.assertEqual([step["op"] for step in show(project)[0]["next"]], ["check-firmware", "run-scenario"])
         text, _ = a_kept_build(project, [Stage("build", OK, "fine")], keep=False, as_json=False)
         self.assertFalse([line for line in text if line.startswith(("  next: ", "  NOW ("))], text)
 
@@ -2867,7 +2947,7 @@ class TheFollowUpTest(FlowTest):
         project = a_firmware(a_built_project())
         given = {"project": project, "need": "soil", "pick_id": "x-many", "name": "A soil probe", "no_simulation": False,
                  "phase": types.SimpleNamespace(status=NS), "pairs": ["soil=x-many"], "why": "the why",
-                 "guide": {"now": {"needs": ["soil"]}, "no_simulation": False}}
+                 "guide": {"now": {"needs": ["soil"]}, "no_simulation": False}, "fact": "image-untested"}
         ops = set()
         for module in (offer_steps, phase_steps):
             for name, builder in inspect.getmembers(module, inspect.isfunction):
@@ -2986,7 +3066,7 @@ class TheClosingLineTest(FlowTest):
     def test_with_the_flag_where_show_names_a_step_there_is_no_closing_line(self):
         from spark.flow.now_follow_up import FlowFollowUp
         project, follow_up = an_image(a_firmware(a_built_project())), FlowFollowUp(says_now=True)
-        self.assertEqual([step.op for step in follow_up.steps(project)], ["run-scenario"])
+        self.assertEqual([step.op for step in follow_up.steps(project)], ["check-firmware", "run-scenario"])  # P1738: the free step first
         self.assertIsNone(follow_up.closing_line(project))
 
     def test_no_closing_line_before_any_steps_or_for_another_project(self):
@@ -4263,7 +4343,7 @@ class TheNextWordsOnThePageTest(FlowTest):
         from spark.flow.write_flow_page import FlowPageStore, write_page
         project = a_simulate_now(a_built_project(), "a.scenario.yaml")
         said = show(project)[0]
-        self.assertEqual(said["data"]["guide"]["now"]["says"], "Ask Claude for the scenario command, and run it in your terminal. It uses Wokwi CI minutes.")
+        self.assertEqual(said["data"]["guide"]["now"]["says"], FREE_PATH_SAYS)
         write_page(project, store=FlowPageStore())
         page = (project / "page.html").read_text(encoding="utf-8")
         self.assertIn("NEXT</strong> No simulation tested this firmware yet. Paste the line below in Claude Code. "

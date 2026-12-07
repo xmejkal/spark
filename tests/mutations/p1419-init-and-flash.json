@@ -74,7 +74,7 @@
  {
   "file": "scripts/spark/core/renderers.py",
   "name": "P1419: script_of loses init-project, so the brief step's line names init-project.py (test_flow.TheFollowUpTest.test_every_op_a_flow_step_names_has_its_script)",
-  "find": ", \"init-project\": \"init_project.py\"}",
-  "replace": "}"
+  "find": "\"init-project\": \"init_project.py\", ",
+  "replace": ""
  }
 ]

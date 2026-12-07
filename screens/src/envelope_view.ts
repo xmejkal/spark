@@ -1,7 +1,7 @@
 // What a screen shows of any answer (P1688), with no DOM: the envelope's status, its findings in Python's words (`findingWords`),
 // its `data` by its own keys (each with its raw `value`, so a shaped screen reads the structure), and each `next` step. A step whose
-// `op` the server lists and that needs no person's own act (`needs_person`, `needs_yes`) is a button that opens that tool's screen;
-// any other is its `why` and the line the server sends to paste (`renderers.copy_line`'s, or null where there is none). The mask's
+// `op` the server lists and that the server marks `pressable` (P1738: it decides, and the page computes nothing) is a button that opens that
+// tool's screen, with the step's `values`; any other is its `why` and the line the server sends to paste (`renderers.copy_line`'s, or null where there is none). The mask's
 // project placeholder is shown as the project's own name.
 import { findingWords } from "./envelope";
 
@@ -14,6 +14,7 @@ export interface StepView {
   label: string; // the button's words: the server's short `label` (P1733), else the step's `why`
   line: string | null;
   button: boolean;
+  values: Record<string, unknown>; // what the server parsed of the step's argv for its tool's listed arguments (P1738): the screen opens with them
   effects: string[]; // the core's effect words of the step (`deletes` for the erase), which a view warns by
 }
 export interface DataRow {
@@ -42,10 +43,10 @@ export function viewOf(envelope: unknown, listed: readonly string[], project: st
     : [];
   const steps = (Array.isArray(e.next) ? e.next : []).filter(isObj).map((step) => {
     const op = typeof step.op === "string" ? step.op : "";
-    const byPerson = step.needs_person === true || step.needs_yes === true;
     const why = typeof step.why === "string" ? step.why : op;
     return { op, why, label: typeof step.label === "string" ? step.label : why, line: typeof step.line === "string" ? step.line : null,
-      effects: Array.isArray(step.effects) ? step.effects.map(String) : [], button: listed.includes(op) && !byPerson };
+      effects: Array.isArray(step.effects) ? step.effects.map(String) : [], values: isObj(step.values) ? step.values : {},
+      button: step.pressable === true && listed.includes(op) };
   });
   const findings = findingWords(e);
   const notes = (Array.isArray(e.notes) ? e.notes : []).filter(isObj).filter((note) => typeof note.sentence === "string")

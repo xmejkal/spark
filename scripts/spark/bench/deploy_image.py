@@ -25,7 +25,8 @@ from spark.bench.board_console import LEAVE_CONSOLE
 from spark.bench.deploy_stages import DEPLOY_STAGES, PHASE_WHY, READ_WAIT_MESSAGE, DeployPhase
 from spark.bench.deploy_service import DeployService, ended_after_the_yes
 from spark.bench.firmware_platform import FINDING_THE_TOOLS, MicroPythonPlatform
-from spark.bench.image_evidence import IGNORE_OLDER_RUNS_FLAG, NO_SIMULATION_CAVEAT, NO_SIMULATION_FLAG, SIMULATION_NONE, evidence_for
+from spark.bench.image_evidence import DOES_NOT_MATCH, IGNORE_OLDER_RUNS_FLAG, NO_SIMULATION_CAVEAT, NO_SIMULATION_FLAG, SIMULATION_NONE, evidence_for, image_of
+from spark.firmware.image_builder import image_step
 from spark.firmware.project_image import DeployError
 from spark.bench import bench_privacy
 from spark.bench.stops import reason_of
@@ -197,6 +198,9 @@ class DeployFlowService:
         try:
             planned = self._reached["plan"] = self.service.plan(self.asked.port)
         except (DeployError, tool_finder.ToolError) as cannot:
+            if DOES_NOT_MATCH in str(cannot):  # P1738: the image is the one thing to make again, so the refusal's next is its step
+                self._reached["image_next"] = image_step(self.service.project, image_of(self.service.project, self.service.evidence).path,
+                                                         board_envelope.REBUILD_IMAGE_WHY)
             return self.refuse(cannot)
         for note in planned.notes:
             self.say(DeployPhase.PLAN, "note: %s" % note)

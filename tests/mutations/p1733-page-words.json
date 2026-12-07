@@ -56,8 +56,8 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1733 fix pass: a step gets no button label (test_mcp_server, the P1733 home test)",
-  "find": "**({\"label\": STEP_LABEL[step[\"op\"]]} if step.get(\"op\") in STEP_LABEL else {}))",
-  "replace": "**{})"
+  "find": "**press, **({\"label\": label} if label else {}))",
+  "replace": "**press)"
  },
  {
   "file": "scripts/spark/flow/guide.py",
