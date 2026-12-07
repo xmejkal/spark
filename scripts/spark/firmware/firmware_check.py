@@ -92,7 +92,8 @@ class CheckFirmware(Operation):
     Operation: the free checks of a project's firmware, the import check, the project's own tests and the pin names, in one
     answer. Its data is `project`, `imports` ({"imported", "total"}, or {"state": "not-checked"} when firmware/ is not there), `modules` (what `import_probe.look`
     gives: `module`, `status`, `detail`, and `code` for one not imported) and `tests` (the OwnTests: `state`, and `passed`,
-    `total`, `failed` and `skipped` only when recorded) and `pin_map` (the PinMapUses' `to_data`). A module not imported, a failed
+    `total`, `failed` and `skipped` only when recorded), `pin_map` (the PinMapUses' `to_data`) and `statuses` (the outcome of the findings of each of
+    `imports`, `tests` and `pin_map`: an envelope outcome, never a module's status). A module not imported, a failed
     own test and a pin name that the map lacks are problems; a firmware/
     that is not there and a run of tests that gave no count are could-not-run, never ok; a project with no tests/ is a note.
     It reads files, runs children on this machine and writes one file, the check record (P1209): `data.written` says
@@ -106,7 +107,7 @@ class CheckFirmware(Operation):
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, RUNS, WRITES)
     runs_project_code = True
-    data_keys = ("project", "imports", "modules", "tests", "pin_map", "written")
+    data_keys = ("project", "imports", "modules", "tests", "pin_map", "statuses", "written")
 
     def __init__(self, import_timeout_s=IMPORT_TIMEOUT_S, tests_timeout_s=None, own_tests_reader=None):
         """The timeouts are constants of the firmware area, no setting; a test gives a shorter one. `own_tests_reader` is the
@@ -123,10 +124,12 @@ class CheckFirmware(Operation):
         modules, import_problems, unchecked = look(project, self.import_timeout_s, outside.run)
         tests = self.reader.read(project, outside)
         pins = PinMapUses.read(project)
-        findings = self.import_findings(modules, import_problems, unchecked) + self.own_test_findings(tests)
-        findings += self.pin_findings(pins)
+        groups = {"imports": self.import_findings(modules, import_problems, unchecked), "tests": self.own_test_findings(tests),
+                  "pin_map": self.pin_findings(pins)}
+        findings = groups["imports"] + groups["tests"] + groups["pin_map"]
         imports = self.imports_of(modules, unchecked)
-        data = {"project": str(project), "imports": imports, "modules": modules, "tests": self.tests_data(tests), "pin_map": pins.to_data()}
+        data = {"project": str(project), "imports": imports, "modules": modules, "tests": self.tests_data(tests), "pin_map": pins.to_data(),
+                "statuses": {block: OperationResult(None, found).status() for block, found in groups.items()}}
         notes = [{"subject": TESTS_FOLDER, "sentence": NO_TESTS_NOTE}] if tests.state == NONE_RECORDED else None
         kept_lines = self.result_lines(imports, tests, data["pin_map"])
         result = OperationResult(data, findings, lines=self.module_lines(modules) + kept_lines, notes=notes,

@@ -63,6 +63,30 @@ def files_of(project):
     return sorted(str(path.relative_to(project)) for path in project.rglob("*"))
 
 
+class TheBlockStatusesTest(unittest.TestCase):
+    """P1691: `data.statuses` is the envelope outcome of each block's own findings, never the whole answer's."""
+
+    def test_a_project_that_is_ok_has_ok_blocks(self):
+        result = check(a_project({"light": LIGHT, "pins": "LED = 2\n"}, {"test_a": TWO_PASSING}))
+        self.assertEqual(result.data["statuses"], {"imports": "ok", "tests": "ok", "pin_map": "ok"})
+
+    def test_a_failed_import_flags_only_the_imports(self):
+        result = check(a_project({"light": LIGHT, "bad": "raise KeyError('k')\n"}))
+        self.assertEqual(result.data["statuses"], {"imports": outcomes.PROBLEMS, "tests": "ok", "pin_map": "ok"})
+
+    def test_a_failed_own_test_flags_only_the_tests(self):
+        result = check(a_project({"light": LIGHT}, {"test_a": ONE_FAILING}))
+        self.assertEqual(result.data["statuses"], {"imports": "ok", "tests": outcomes.PROBLEMS, "pin_map": "ok"})
+
+    def test_a_pin_name_the_map_lacks_flags_only_the_pin_map(self):
+        result = check(a_project({"light": LIGHT, "main": USES_JOY, "pins": "LED = 2\n"}))
+        self.assertEqual(result.data["statuses"], {"imports": "ok", "tests": "ok", "pin_map": outcomes.PROBLEMS})
+
+    def test_nothing_to_import_is_an_import_problem(self):
+        result = check(a_project({}))
+        self.assertEqual(result.data["statuses"]["imports"], outcomes.PROBLEMS)
+
+
 class TheFreeChecksTogetherTest(unittest.TestCase):
     def test_a_project_whose_firmware_imports_and_tests_pass_is_ok(self):
         result = check(a_project({"light": LIGHT}, {"test_a": TWO_PASSING}))
