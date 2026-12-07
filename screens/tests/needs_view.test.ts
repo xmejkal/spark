@@ -1,0 +1,152 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { viewOf } from "../src/envelope_view";
+import type { OperationRunner, RunResult } from "../src/operation_runner";
+import { NeedsView } from "../src/needs_view";
+import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+
+// The real answers of `--needs`, `--match` (five pages), `--tally` and `--make-picture` on the p934-epaper walk, paths masked.
+const real = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1689", "p934-epaper.json"), "utf8"));
+const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
+const done = (structured: Record<string, unknown>): RunResult => ({ ok: true, structured, text: "" });
+
+// A runner that answers each call from a function of the Operation, its values and how many times it was called.
+class ScriptRunner implements OperationRunner {
+  calls: Array<{ op: string; values: Record<string, unknown> }> = [];
+  constructor(private script: (op: string, values: Record<string, unknown>, n: number) => RunResult) {}
+  available = () => true;
+  onChanged = () => {};
+  async run(op: string, values: Record<string, unknown>): Promise<RunResult> {
+    this.calls.push({ op, values });
+    return this.script(op, values, this.calls.filter((c) => c.op === op).length);
+  }
+  of = (op: string) => this.calls.filter((c) => c.op === op);
+}
+
+// What the real p934-epaper answers say, by call.
+const realScript = (op: string, values: Record<string, unknown>, n: number): RunResult => {
+  if (op === "needs") return done(real.needs);
+  if (op === "match") return done(real["match" + values.start]);
+  if (op === "tally") return done(real.tally);
+  return done(real["picture-" + (values.part_id === "firebeetle2-esp32c6" ? "firebeetle" : "epaper")]);
+};
+
+// The journey's screen and the view, made as app.ts makes them: one factory of ToolScreens.
+function page(script: (op: string, values: Record<string, unknown>, n: number) => RunResult = realScript) {
+  const runner = new ScriptRunner(script);
+  const views: Record<string, ToolView> = {};
+  const draws: number[] = [];
+  const screenFor = (render: () => void) => new ToolScreen({ runner, tools, render, views, draw: () => {}, refused: "" });
+  const view = new NeedsView((render) => screenFor(render));
+  views.needs = { paint: () => {}, load: (...args) => view.load(...args) };
+  const screen = screenFor(() => draws.push(1));
+  return { runner, view, screen, draws };
+}
+const settle = async (n = 40) => {
+  for (let i = 0; i < n; i++) await Promise.resolve();
+};
+
+const needsOf = (rows: unknown[], more: Record<string, unknown> = {}) => ({ op: "needs", status: "ok", data: { needs: rows }, ...more });
+const matchOf = (needs: unknown[], more: Record<string, unknown> = {}) => ({ op: "match", status: "ok", data: { needs }, ...more });
+
+test("the five needs of p934-epaper come from `needs`, and each need's candidates are joined by its id from five match pages", async () => {
+  const p = page();
+  p.screen.open("needs");
+  await settle();
+  expect(p.view.needs.map((n) => n.id)).toEqual(["board", "screen", "stick", "buttons", "export"]);
+  expect([...p.view.candidates.keys()]).toEqual(["board", "screen", "stick", "buttons", "export"]);
+  expect(p.view.candidates.get("stick")?.map((c) => c.id)[0]).toBe("joystick-module-mh");
+  expect(p.view.tally?.line).toBe(real.tally.data.line);
+  expect(p.view.tally?.needsPicked).toBe(2);
+});
+
+test("a project with no needs holds Python's note and no rows, and asks for no match", async () => {
+  const p = page((op) => done(needsOf([], { notes: [{ subject: null, sentence: "no needs yet — /spark:idea writes them" }] })));
+  p.screen.open("needs");
+  await settle();
+  expect(p.view.needs).toEqual([]);
+  expect(p.view.notes).toEqual(["no needs yet — /spark:idea writes them"]);
+  expect(p.runner.calls.map((c) => c.op)).toEqual(["needs"]);
+});
+
+test("the paging asks start 0, 1, 2, 3 and 4 by Python's `shown`, and stops at `total`", async () => {
+  const p = page();
+  p.screen.open("needs");
+  await settle();
+  expect(p.runner.of("match").map((c) => c.values)).toEqual([{ start: 0 }, { start: 1 }, { start: 2 }, { start: 3 }, { start: 4 }]);
+});
+
+test("a match answer with `truncated` null is one page: one call only", async () => {
+  const rows = [{ id: "a", does: "x", what: "y" }];
+  const p = page((op) => done(op === "needs" ? needsOf(rows) : op === "match" ? matchOf([{ need: "a", candidates: [] }], { truncated: null }) : { op: "tally", status: "ok", data: {} }));
+  p.screen.open("needs");
+  await settle();
+  expect(p.runner.of("match").length).toBe(1);
+});
+
+test("a page that shows nothing stops the paging", async () => {
+  const rows = [{ id: "a", does: "x", what: "y" }];
+  const p = page((op, _v, n) =>
+    op === "needs" ? done(needsOf(rows)) : op === "match" ? (n > 3 ? { ok: false, refused: false, finding: "looped" } : done(matchOf([], { truncated: { shown: 0, total: 5 } }))) : done({ op: "tally", status: "ok", data: {} }),
+  );
+  p.screen.open("needs");
+  await settle();
+  expect(p.runner.of("match").length).toBe(1);
+});
+
+test("a need that match left out holds match's problem, and the candidates are still joined by the need's id, never by place", async () => {
+  const rows = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const p = page((op) =>
+    done(
+      op === "needs"
+        ? needsOf(rows)
+        : op === "match"
+          ? matchOf([{ need: "a", candidates: [{ id: "x1", entry: null }] }, { need: "c", candidates: [{ id: "x3", entry: null }] }], { status: "problems", problems: [{ subject: "b", sentence: "b has no `does`", fix: "set it" }], truncated: null })
+          : { op: "tally", status: "ok", data: {} },
+    ),
+  );
+  p.screen.open("needs");
+  await settle();
+  expect(p.view.candidates.get("c")?.[0].id).toBe("x3");
+  expect(p.view.candidates.has("b")).toBe(false);
+  expect(p.view.matchFindings.get("b")).toBe("b has no `does`. Set it");
+});
+
+test("a need whose candidates are empty is held with an empty list, with no words of the view's own", async () => {
+  const p = page((op) => done(op === "needs" ? needsOf([{ id: "a" }]) : op === "match" ? matchOf([{ need: "a", candidates: [] }], { truncated: null }) : { op: "tally", status: "ok", data: {} }));
+  p.screen.open("needs");
+  await settle();
+  expect(p.view.candidates.get("a")).toEqual([]);
+  expect(p.view.findings).toEqual([]);
+});
+
+test("when page 2 fails, page 1's candidates stay and the failure's words are in the findings", async () => {
+  const p = page((op, values, n) => (op === "match" && values.start === 1 ? { ok: false, refused: false, finding: "match could not run" } : realScript(op, values, n)));
+  p.screen.open("needs");
+  await settle();
+  expect([...p.view.candidates.keys()]).toEqual(["board"]);
+  expect(p.view.findings).toEqual(["match could not run"]);
+  expect(p.runner.of("match").length).toBe(2);
+});
+
+test("the view redraws after each page and once more for the tally", async () => {
+  const p = page();
+  let redraws = 0;
+  const answer = viewOf(real.needs, []);
+  await p.view.load(answer, p.runner, () => true, () => redraws++);
+  expect(redraws).toBeGreaterThanOrEqual(1 + 5 + 1);
+});
+
+test("a load that is no longer current makes no further call", async () => {
+  const p = page();
+  let current = true;
+  const first = p.runner.run;
+  const answer = viewOf(real.needs, []);
+  const loading = p.view.load(answer, p.runner, () => current, () => {});
+  current = false; // another tool opened while the first match page was out
+  await loading;
+  expect(p.runner.of("match").length).toBe(1);
+  expect(p.runner.of("tally").length).toBe(0);
+  void first;
+});
