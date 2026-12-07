@@ -187,3 +187,19 @@ test("app.html holds every data-check, data-scenario and data-image label that t
     for (const key of read(file, prefix)) if (key !== "checkState") expect(html).toContain(dataName(key) + '="');
   for (const key of ["checkStateNoneRecorded", "checkStateNotChecked", "yesFills", "scenarioNoneFound", "scenarioStopped", "imageStopped", "checkStopped"]) expect(html).toContain(dataName(key) + '="');
 });
+
+// P1692: each label the deploy and look pages read is on the journey's root in app.html, and the strip and the pre-wrapped findings keep their box in the stylesheet.
+test("app.html holds every data-deploy and data-look label that the two views read, and viewer.css reserves the strip", () => {
+  const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
+  const dataName = (key: string) => "data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+  for (const [file, prefix] of [["deploy_view.ts", "deploy"], ["look_view.ts", "look"]] as const) {
+    const source = readFileSync(join(import.meta.dir, "..", "src", file), "utf8");
+    const read = new Set([...source.matchAll(new RegExp(`(?:words\\.|words, ")(${prefix}[A-Za-z]+)`, "g"))].map((m) => m[1]));
+    expect(read.size).toBeGreaterThan(3);
+    for (const key of read) expect(html).toContain(dataName(key) + '="');
+  }
+  expect(html).toContain('data-deploy-dry-run="Checks the plan only. Nothing is flashed."');
+  expect(html).toMatch(/data-look-erase-warning="This line erases ALL of the board's flash/);
+  expect(css).toMatch(/#journey \.deploy-strip \{[^}]*min-height: 3\.4em/);
+  expect(css).toMatch(/#journey \.findings \{ white-space: pre-wrap; \}/);
+});

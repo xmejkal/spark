@@ -15,6 +15,8 @@ import { BuildView } from "./build_view";
 import { CheckView } from "./check_view";
 import { ImageView } from "./image_view";
 import { ScenarioView } from "./scenario_view";
+import { DeployView } from "./deploy_view";
+import { LookView } from "./look_view";
 import { NeedsView } from "./needs_view";
 import { RequirementsView } from "./requirements_view";
 import { HOME_TOOL, setView, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
@@ -94,6 +96,8 @@ async function openJourney(said: unknown): Promise<void> {
   views["check-firmware"] = new CheckView();
   views["run-scenario"] = new ScenarioView();
   views["flash-image"] = new ImageView();
+  views.deploy = new DeployView();
+  views.look = new LookView();
   const screen: ToolScreen = screenFor((state) => screen.viewFor(state.tool.name).paint(document, root, state, screen, tools));
   root.hidden = false;
   screen.open(HOME_TOOL);
