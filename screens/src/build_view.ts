@@ -6,7 +6,7 @@
 import type { EnvelopeView } from "./envelope_view";
 import { HeldCall } from "./held_call";
 import { paintScreen, yesWords, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { rowsOf, stageChips, text } from "./view_parts";
+import { rowsOf, stageChips, text, valueOf } from "./view_parts";
 
 // The page's clock: one interval, which a test replaces.
 export interface Timers {
@@ -17,7 +17,7 @@ export interface Timers {
 const REAL: Timers = { every: (fn, ms) => setInterval(fn, ms), stop: (handle) => clearInterval(handle as number), now: () => Date.now() };
 
 // The data rows this view draws itself (the others are raw rows that only the developer mode keeps).
-const BY_VIEW = ["stages", "kept", "missing_facts", "unserved"];
+const BY_VIEW = ["stages", "kept", "missing_facts", "unserved", "left_off"];
 
 export class BuildView implements ToolView {
   private timer: unknown = null;
@@ -122,11 +122,11 @@ export class BuildView implements ToolView {
       for (const item of missing) list.append(el("li", [text(item.subject), text(item.sentence), text(item.fix)].filter(Boolean).join(" ")));
       root.append(list);
     }
-    const unserved = rowsOf(answer, "unserved");
-    if (!busy && unserved.length > 0) {
+    const leftOff = valueOf(answer, "left_off"); // the CLI's own sentence for each need, with its picks
+    if (!busy && Array.isArray(leftOff) && leftOff.length > 0) {
       const list = el("ul", undefined, "unserved-rows");
       list.setAttribute("aria-label", words.buildUnserved ?? "");
-      for (const item of unserved) list.append(el("li", [text(item.need), text(item.why)].filter(Boolean).join(": ")));
+      for (const sentence of leftOff) list.append(el("li", text(sentence)));
       root.append(list);
     }
 

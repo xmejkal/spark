@@ -301,16 +301,17 @@ test("nothing is set by innerHTML", () => {
 const FACTS = [{ subject: "led", code: "no_current", sentence: "The LED's forward current is not in its record.", fix: "Ask Claude to add it." },
   { code: "no_pins", sentence: "The board's pin list is missing.", fix: "Ask Claude for the board record." }];
 const UNSERVED = [{ need: "soil", why: "no pick", picks: [] }];
+const LEFT_OFF = ["soil (no pick)"]; // the CLI's sentence, which Python sends beside `unserved`
 for (const maker of [false, true]) {
   test(`missing facts and unserved needs stand in words (${maker ? "maker" : "developer"} mode)`, async () => {
-    const p = page(() => ok({ check: "spine", status: "ok", stages: STAGES, missing_facts: FACTS, unserved: UNSERVED }), maker);
+    const p = page(() => ok({ check: "spine", status: "ok", stages: STAGES, missing_facts: FACTS, unserved: UNSERVED, left_off: LEFT_OFF }), maker);
     await ready(p);
     await p.screen.yes();
     expect(p.root.find("missing-facts")[0].children.map((li) => li.textContent)).toEqual([
       "led The LED's forward current is not in its record. Ask Claude to add it.", "The board's pin list is missing. Ask Claude for the board record."]);
-    expect(p.root.find("unserved-rows")[0].children.map((li) => li.textContent)).toEqual(["soil: no pick"]);
+    expect(p.root.find("unserved-rows")[0].children.map((li) => li.textContent)).toEqual(LEFT_OFF);
     const keys = p.root.all().filter((e) => e.name === "dt").map((e) => e.textContent);
-    expect(keys.includes("missing_facts") || keys.includes("unserved")).toBe(false);
+    expect(keys.includes("missing_facts") || keys.includes("unserved") || keys.includes("left_off")).toBe(false);
     expect(keys).toEqual(maker ? [] : ["check", "status"]); // only the developer mode keeps the other raw rows
   });
 }

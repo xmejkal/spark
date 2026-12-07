@@ -94,5 +94,17 @@
   "name": "P1732: the unbuilt steps are not drawn (flow_view.test.ts)",
   "find": "Array.isArray(guide.unbuilt) ? guide.unbuilt.filter(isObj) : []",
   "replace": "[]"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "P1732: the build sends no sentence for the needs left off the board (test_check_spine.TheVerdictSaysWhatIsNotOnTheBoardTest)",
+  "find": "\"left_off\": left_off(requirements)}",
+  "replace": "\"left_off\": []}"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1732: the build page draws no sentence for the needs left off the board (build_view.test.ts)",
+  "find": "for (const sentence of leftOff) list.append(el(\"li\", text(sentence)));",
+  "replace": ""
  }
 ]
