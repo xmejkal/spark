@@ -2,7 +2,7 @@
 // and the fingerprint of the scene it drew, and runs show-layout again with `seen` set to that fingerprint (docs/guide/agents/layout.md). Python
 // answers "current" (no scene) or a new scene; the App compares nothing and writes no sentence. A new scene is handed to `redraw`, a refusal to
 // `refuse` (and the App asks on with no `seen`, so a fix is noticed). It asks on focus, when the document turns visible and every REVALIDATE_MS, one run at a time, and only
-// while a show-layout scene is on screen (`track`; a move's preview or a written edit calls `untrack`), when it holds the call's arguments and
+// while a show-layout scene is on screen (`track`; a move's preview calls `untrack`; a written edit tracks its own fingerprint), when it holds the call's arguments and
 // the host can run a tool. A scene with a finding carries no fingerprint, so it asks with no `seen` and takes only a scene that carries one
 // (the finding is fixed). Claude is not told of a redraw here (the ContextSink of P1578 does that).
 import { findingWords, isCurrent } from "./envelope";
@@ -12,8 +12,8 @@ import type { OperationRunner } from "./operation_runner";
 // What show-layout takes of the call that opened the App: the call may be an edit-layout-preview (part, pin, hole), whose arguments show-layout refuses.
 const ASKED = ["project", "surface", "holes", ...KIND_SETTINGS];
 
-// A fixed 30 s, with no setting until a need shows.
-export const REVALIDATE_MS = 30000;
+// A fixed 3 s, with no setting until a need shows.
+export const REVALIDATE_MS = 3000;
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -35,7 +35,8 @@ export class SceneRevalidator implements Tracker {
 
   // The arguments of the call that opened the App (the host's tool-input).
   use(args: Obj): void {
-    this.args = Object.fromEntries(Object.entries(args).filter(([key]) => ASKED.includes(key)));
+    // an edit-layout join's `holes` is a list, which show-layout refuses: only a string ("all") is show-layout's
+    this.args = Object.fromEntries(Object.entries(args).filter(([key, value]) => ASKED.includes(key) && (key !== "holes" || typeof value === "string")));
   }
 
   // A show-layout scene is on screen, drawn with this fingerprint (null: the scene had a finding, so it carries none).

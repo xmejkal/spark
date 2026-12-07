@@ -85,9 +85,9 @@ async function openJourney(said: unknown): Promise<void> {
       views,
       mode: developer ? undefined : MAKER_MODE,
       clear: () => setView(document.body as unknown as Parameters<typeof setView>[0], "journey"),
-      draw: (result) => {
+      draw: (result, values) => {
         setView(document.body as unknown as Parameters<typeof setView>[0], "board");
-        const args = { project: "" }; // the server fills in its one project
+        const args = { ...values, project: "" }; // P1761: the re-read asks the surface the screen ran (a perfboard stays a perfboard); the server fills in its one project
         revalidator.use(args);
         drawer.use(args);
         drawer.draw(result);

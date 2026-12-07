@@ -111,3 +111,33 @@ test("a scene that cannot be drawn (open throws) is shown as a refusal, is not t
   expect(refusals).toEqual(["The scene has no steps."]);
   expect(log).toEqual(["untrack", "after"]);
 });
+
+// P1761: a written edit, undo or redo is the board as it stands, so the view asks on with the answer's own fingerprint; a dry run is not
+const written = (op: string, extra: object = {}) => ({ ...PREVIEW, op, data: { ...PREVIEW.data, fingerprint: "fp-written", written: true, preview: { words: "Undone.", written: true, parts: [], joins: [] }, ...extra } });
+
+test("a written edit, undo and redo track the answer's fingerprint; a dry run and a refused one do not", () => {
+  const tracked = (envelope: any) => {
+    const { d, log } = drawer();
+    d.draw({ structuredContent: envelope });
+    return log.filter((entry) => entry[0] === "track").map((entry) => entry[1]);
+  };
+  expect(["edit-layout", "undo-layout-edit", "redo-layout-edit"].map((op) => tracked(written(op)))).toEqual([["fp-written"], ["fp-written"], ["fp-written"]]);
+  expect(tracked(written("undo-layout-edit", { written: false, preview: { words: "Dry.", written: false, parts: [], joins: [] } }))).toEqual([]);
+  expect(tracked({ ...written("edit-layout"), status: "problems", data: null })).toEqual([]);
+});
+
+// P1761 review: a write's fingerprint is the press plan's, so on the every-hole view it never matches and would redraw over the kept strip
+test("a written edit on the every-hole view is not tracked", () => {
+  const { d, log } = drawer();
+  d.use({ project: "/p", holes: "all" });
+  d.draw({ structuredContent: written("edit-layout") });
+  expect(log.some((entry) => entry[0] === "track")).toBe(false);
+});
+
+test("a written undo leaves the strip kept when drawn", () => {
+  const { d } = drawer();
+  const strip = { dataset: { state: "kept" } as Record<string, string>, textContent: "Undone." };
+  (d as any).d.doc = { getElementById: (id: string) => (id === "strip" ? strip : null) };
+  d.draw({ structuredContent: written("undo-layout-edit") });
+  expect(strip.dataset.state).toBe("kept");
+});
