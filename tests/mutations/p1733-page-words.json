@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/core/host_words.py",
+  "name": "P1733: on_page keeps the sibling key (test_host_words)",
+  "find": "if not (key.endswith(PAGE_SUFFIX) and key[:-len(PAGE_SUFFIX)] in value)}",
+  "replace": "}"
+ },
+ {
+  "file": "scripts/spark/core/host_words.py",
+  "name": "P1733: on_page does not walk lists (test_host_words)",
+  "find": "return [on_page(item) for item in value]",
+  "replace": "return value"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1733: --web for_host without on_page (test_mcp_server, the P1733 tests)",
+  "find": "return on_page(self._with_step_lines(envelope, home, scripts))",
+  "replace": "return self._with_step_lines(envelope, home, scripts)"
+ },
+ {
+  "file": "scripts/spark/flow/page_words.py",
+  "name": "P1733: a filled-in sentence gets its page words unfilled (test_flow.ThePageWordsTest)",
+  "find": "return page % found.groups() if found.groups() else page",
+  "replace": "return page"
+ },
+ {
+  "file": "scripts/spark/flow/show_flow.py",
+  "name": "P1733: a sentence with no page words gets a null says_on_page key (test_flow.ThePageWordsTest)",
+  "find": "page = {\"says_on_page\": on_page} if on_page else {}",
+  "replace": "page = {\"says_on_page\": on_page}"
+ },
+ {
+  "file": "scripts/spark/flow/show_flow.py",
+  "name": "P1733: heading_on_page names the actor (test_flow exact now dicts)",
+  "find": "heading_on_page=flow_codes.GUIDE_NOW % now[\"phase\"]",
+  "replace": "heading_on_page=flow_codes.NOW_BY % (now[\"phase\"], flow_codes.NOW_BY_JOIN.join(now[\"by\"]))"
+ },
+ {
+  "file": "scripts/spark/design/list_needs.py",
+  "name": "P1733: the empty-needs note has no page sentence (test_needs)",
+  "find": "dict(_note(NO_NEEDS_LINE.strip()), sentence_on_page=NO_NEEDS_ON_PAGE)",
+  "replace": "_note(NO_NEEDS_LINE.strip())"
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "P1733: the home draws the design-checks line as NEXT's sentence (flow_view.test)",
+  "find": "\" \" + text(now.says));",
+  "replace": "\" \" + text(now.design_checks));"
+ }
+]
