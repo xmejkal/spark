@@ -1284,8 +1284,8 @@ class TheStationWordsTest(unittest.TestCase):
         self.assertEqual((said[0]["shown_mark"], said[1]["shown_mark"], said[1]["word"]), ("?", "", "not checked by spark"))
 
     def test_a_now_sentence_with_a_button_has_its_button_sentence_and_the_others_have_none(self):
-        for says, button in ((flow_codes.BUILD_NOW, "Build the board. It takes seconds and costs nothing. Use the button."),
-                             (flow_codes.IDEA_NOW, None)):
+        for says, button in (("Ask Claude in the chat to build the board. It takes seconds and costs nothing.", "Build the board. It takes seconds and costs nothing. Use the button."),
+                             ("Tell Claude your goal in the chat, in your own words.", None)):
             with self.subTest(says=says):
                 guide = with_command({"now": {"phase": "build", "says": says}}, [], Path(tempfile.mkdtemp()))
                 self.assertEqual(guide["now"]["button_says"], button)
