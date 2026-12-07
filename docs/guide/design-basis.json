@@ -1143,6 +1143,18 @@
    "network": false
   },
   {
+   "key": "op:list-projects",
+   "op": "list-projects",
+   "area": "flow",
+   "summary": "List the person's spark projects by name, with each folder: a name works as `project` in every other tool.",
+   "effects": [],
+   "data_keys": [
+    "projects",
+    "missing"
+   ],
+   "network": false
+  },
+  {
    "key": "unbuilt:perfboard",
    "name": "Perfboard",
    "status": "not built",
