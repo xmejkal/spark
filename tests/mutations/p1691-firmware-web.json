@@ -62,8 +62,8 @@
  {
   "file": "screens/src/held_call.ts",
   "name": "P1691: a call that ended stays running (screens/tests/held_call.test.ts, a call that ended while another tool showed)",
-  "find": "    this.running = false;\n    this.landed = { answer, refusal, code };",
-  "replace": "    this.landed = { answer, refusal, code };"
+  "find": "    this.running = false;\n    this.landed = { answer, refusal, code, partial };",
+  "replace": "    this.landed = { answer, refusal, code, partial };"
  },
  {
   "file": "screens/src/held_call.ts",
@@ -118,5 +118,11 @@
   "name": "P1691 fix: a fix that the sentence already ends with is said twice (screens/tests/envelope.test.ts)",
   "find": "&& !item.sentence.toLowerCase().endsWith(\": \" + item.fix.toLowerCase())",
   "replace": ""
+ },
+ {
+  "file": "screens/src/check_view.ts",
+  "name": "P1691 fix 2: a could-not-run check that the host sent as an error draws no block (screens/tests/check_view.test.ts, a real could-not-run check keeps its status line)",
+  "find": "const answer = given ?? partial;",
+  "replace": "const answer = given;"
  }
 ]

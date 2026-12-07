@@ -8,7 +8,7 @@ import { doc, El } from "./fake_dom";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 const fixture = () => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1691", "flash-image.reaction-game.json"), "utf8"));
-const WORDS = { refused: "Not passed on.", imageStopped: "Stopped.", imageRun: "Make the image", imageAgain: "Again", imageWaiting: "Waiting", cancel: "Cancel", yesSays: "{effects}: {project}", yesFills: "Touches", outcomeWritten: "Done. {status}", imageEmpty: "Before: no image yet.", imageMicropythonAt: "bytes {from} to {to}", imageFilesystemAt: "start at byte {at}", yesFillFiles: "Files read from", yesFillOutput: "Image written to" };
+const WORDS = { refused: "Not passed on.", imageStopped: "Stopped.", imageRun: "Make the image", imageAgain: "Again", imageWaiting: "Waiting", cancel: "Cancel", yesSays: "{effects}: {project}", yesFills: "Touches", outcomeWritten: "Done. {status}", imageEmpty: "Before: no image yet.", imageMicropython: "MicroPython", imageFilesystem: "Your files", imageMicropythonAt: "bytes {from} to {to}", imageFilesystemAt: "start at byte {at}", yesFillFiles: "Files read from", yesFillOutput: "Image written to" };
 
 class Gate implements OperationRunner {
   constructor(private answer: () => RunResult) {}
@@ -32,8 +32,8 @@ test("the real answer draws four chips, the slot's name, Python's numbers and on
   await make(p);
   expect(p.root.find("chip").map((c) => c.children[0].textContent)).toEqual(["/effects.py", "/game.py", "/main.py", "/pins.py"]);
   expect(p.root.find("image-name")[0].textContent).toBe("flash-with-firmware.bin");
-  expect(p.root.withData("imageMicropython")[0].textContent).toBe("bytes 0 to 1964944");
-  expect(p.root.withData("imageFiles")[0].textContent).toBe("start at byte 2097152");
+  expect(p.root.withData("imageMicropython").filter((e) => e !== p.root)[0].textContent).toBe("bytes 0 to 1964944");
+  expect(p.root.withData("imageFiles").filter((e) => e !== p.root)[0].textContent).toBe("start at byte 2097152");
   expect(p.root.find("block").map((b) => b.style.flexGrow)).toEqual(["1964944", "3071", "2575", "29", "454"]); // the interpreter's end first, then each file by its bytes;
 });
 
@@ -90,4 +90,11 @@ test("the bar's first block is the interpreter's end and the files are blocks of
   const p = page(ok);
   await make(p);
   expect(p.root.find("block").map((b) => b.has("micropython"))).toEqual([true, false, false, false, false]);
+});
+
+test("a legend ties the grey part of the bar to MicroPython and the teal part to the files", async () => {
+  const p = page(ok);
+  await make(p);
+  const legend = p.root.find("image-legend")[0].children;
+  expect(legend.map((l) => [l.children[0].className, l.textContent])).toEqual([["swatch micropython", "MicroPython"], ["swatch files", "Your files"]]);
 });

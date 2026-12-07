@@ -8,6 +8,7 @@ export interface Landed {
   answer: EnvelopeView | null;
   refusal: string | null;
   code: string | null;
+  partial: EnvelopeView | null;
 }
 
 // What one paint shows of the call: `busy` is a call still out (also one that began in another visit), `back` is the screen coming back to
@@ -18,6 +19,7 @@ export interface Held {
   answer: EnvelopeView | null;
   refusal: string | null;
   code: string | null;
+  partial: EnvelopeView | null; // what a refused call still answered
 }
 
 export class HeldCall {
@@ -31,9 +33,9 @@ export class HeldCall {
     this.landed = null;
   }
 
-  ended(answer: EnvelopeView | null, refusal: string | null, code: string | null): void {
+  ended(answer: EnvelopeView | null, refusal: string | null, code: string | null, partial: EnvelopeView | null = null): void {
     this.running = false;
-    this.landed = { answer, refusal, code };
+    this.landed = { answer, refusal, code, partial };
   }
 
   // One paint's view of the call. `stopped` is the key of the shell's word for a stopped server (`buildStopped`); where the root holds none,
@@ -44,9 +46,10 @@ export class HeldCall {
     const answer = back ? this.landed!.answer : state.answer;
     const refusal = back ? this.landed!.refusal : state.refusal;
     const code = back || state.refusal !== null ? this.landed?.code ?? null : null;
+    const partial = back ? this.landed!.partial : state.partial ?? null;
     const wasStopped = (this.wasBusy || back) && refusal !== null && refusal === words.refused && words[stopped] !== undefined;
     this.wasBusy = busy;
-    return { busy, back, answer, refusal: wasStopped ? words[stopped]! : refusal, code };
+    return { busy, back, answer, refusal: wasStopped ? words[stopped]! : refusal, code, partial };
   }
 
   // The keyboard focus and the view to an answer's block, once for each answer.

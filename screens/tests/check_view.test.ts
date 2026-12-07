@@ -147,3 +147,19 @@ test("Cancel is an outline button of its own class", async () => {
   await p.screen.submit({});
   expect(p.root.find("check-cancel").length).toBe(1);
 });
+
+// A real run (a scratch copy of button-light with an empty tests/ file): the host answers a could-not-run envelope as an error, so the runner
+// gives a refusal with its words and code, and the envelope itself as `structured`.
+test("a real could-not-run check keeps its status line and the blocks whose data is readable", async () => {
+  const real = fixture("check-firmware.no-count.json");
+  const p = page(() => ({ ok: false, refused: false, finding: "tests/ holds no test. Run them", code: "own_tests_not_run", structured: real }) as RunResult);
+  await check(p);
+  expect(p.root.find("outcome")[0].textContent).toContain("could-not-run");
+  expect(p.root.find("check-block").map((b) => b.dataset.checkBlock)).toEqual(["imports", "tests", "pin_map"]);
+  expect(p.root.find("check-block")[0].children[1].textContent).toBe("2 of 2");
+  expect(p.root.find("check-block")[2].children[1].textContent).toBe("2 used");
+  expect(flagged(p)).toEqual(["tests"]);
+  expect(p.root.find("findings")[0].textContent).toContain("tests/ holds no test"); // the core's sentence, once
+  expect(p.root.find("refusal").length).toBe(0);
+  expect(p.root.withData("checkAgain").filter((e) => e !== p.root).length).toBe(1);
+});

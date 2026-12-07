@@ -7,10 +7,11 @@ import type { ToolCall } from "./mcp_app_bridge";
 // ok: the Operation ran and answered; `structured` is its whole envelope (a refused move is an ok run whose status is `problems`).
 // Not ok and `refused`: the host would not run it (no server tools, a tool hidden from an App, no answer), so the caller falls back,
 // as the Tell Claude button does, and shows the words of its own shell. Not ok and not `refused`: the Operation could not run,
-// and `finding` is the envelope's own words for it, or null when it holds none.
+// and `finding` is the envelope's own words for it, or null when it holds none; `structured` is the envelope the host sent with the error, when
+// it sent one, so a page can still draw what the run did read (P1691).
 export type RunResult =
   | { ok: true; structured: Record<string, unknown>; text: string }
-  | { ok: false; refused: boolean; finding: string | null; code?: string | null };
+  | { ok: false; refused: boolean; finding: string | null; code?: string | null; structured?: Record<string, unknown> };
 
 export interface OperationRunner {
   // Whether a run can work now. The one check a button reads; a refused run does not turn it off.
@@ -44,7 +45,7 @@ export class McpHostRunner implements OperationRunner {
     const { isError, structuredContent, content } = call.result;
     if (isError) {
       const code = findingCode(structuredContent);
-      return { ok: false, refused: false, finding: findingWords(structuredContent), ...(code === null ? {} : { code }) };
+      return { ok: false, refused: false, finding: findingWords(structuredContent), ...(code === null ? {} : { code }), ...(structuredContent ? { structured: structuredContent } : {}) };
     }
     const text = (content ?? []).map((part) => part.text ?? "").join("\n");
     return { ok: true, structured: structuredContent ?? {}, text };

@@ -46,6 +46,7 @@ export interface ScreenState {
   refusal: string | null;
   card: YesCard | null;
   outcome: Outcome | null;
+  partial?: EnvelopeView | null; // what a refused call still answered (a could-not-run envelope that the host sent as an error), for a view that draws it
 }
 
 // How one tool's answer is drawn (P1689): `paintScreen` is the generic view; a tool with its own page gives a view in `views`. A view only
@@ -56,7 +57,7 @@ export interface ToolView {
   // A call of this view's tool began, and ended (P1690): told even when the screen has moved on, so a view can keep its running call and its
   // last answer across a switch to another tool and back. `code` is a refusal's own word (`write_running`).
   began?(): void;
-  ended?(answer: EnvelopeView | null, refusal: string | null, code: string | null): void;
+  ended?(answer: EnvelopeView | null, refusal: string | null, code: string | null, partial?: EnvelopeView | null): void;
   load?(answer: EnvelopeView, runner: OperationRunner, isCurrent: () => boolean, redraw: () => void): Promise<void>;
 }
 
@@ -156,14 +157,16 @@ export class ToolScreen {
       ran = { ok: false, refused: true, finding: null }; // a runner that throws is a call that was not passed on: busy always ends
     }
     const stale = epoch !== this.epoch;
-    const told = (answer: EnvelopeView | null, refusal: string | null, code: string | null) => {
-      this.viewFor(home.name).ended?.(answer, refusal, code);
+    const told = (answer: EnvelopeView | null, refusal: string | null, code: string | null, partial: EnvelopeView | null = null) => {
+      this.viewFor(home.name).ended?.(answer, refusal, code, partial);
       if (stale && this.state?.tool.name === home.name) this.d.render(this.state); // the person came back to this tool: its view draws the answer
     };
     if (!ran.ok) {
       const refusal = ran.finding ?? this.d.refused;
-      told(null, refusal, ran.code ?? null);
-      return stale ? undefined : this.set({ stage: "answer", answer: null, refusal, outcome: null });
+      const project = home._meta?.[PROJECT_META];
+      const partial = ran.structured ? viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null) : null;
+      told(null, refusal, ran.code ?? null, partial);
+      return stale ? undefined : this.set({ stage: "answer", answer: null, refusal, outcome: null, partial });
     }
     const drawn = !!this.tool(name)?._meta?.ui?.resourceUri;
     const project = home._meta?.[PROJECT_META];

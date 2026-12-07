@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yS0y6tvRJLP+VeogmEhR05w7ljBRG1Ju7uGddT84PKk='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZmUAmOHNV1eKJCeDZKussIWu9znF2jCH1IDzFyiec+o='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -207,6 +207,9 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .image-bar { display: flex; height: 12px; margin: 6px 0; border-radius: 3px; overflow: hidden; background: #E4E1D8; }
 #journey .image-bar .block { background: #0F766E; border-right: 1px solid #FFFFFF; min-width: 6px; }
 #journey .image-bar .block.micropython { background: #8A8F99; }
+#journey .image-legend { list-style: none; padding: 0; margin: 4px 0; display: flex; gap: 14px; font-size: 12px; }
+#journey .image-legend .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; background: #0F766E; }
+#journey .image-legend .swatch.micropython { background: #8A8F99; }
 #journey .image-slot.before .image-empty { color: #3D434D; }
 #journey .yes-fills { list-style: none; padding: 0; margin: 4px 0; font: 12px ui-monospace, monospace; }
 /* The requirements page (P1690): the preview's rows. A picture's slot keeps its size, so nothing jumps when it fills. */
@@ -1051,7 +1054,7 @@ class McpHostRunner {
     const { isError, structuredContent, content } = call.result;
     if (isError) {
       const code = findingCode(structuredContent);
-      return { ok: false, refused: false, finding: findingWords(structuredContent), ...code === null ? {} : { code } };
+      return { ok: false, refused: false, finding: findingWords(structuredContent), ...code === null ? {} : { code }, ...structuredContent ? { structured: structuredContent } : {} };
     }
     const text = (content ?? []).map((part) => part.text ?? "").join(`
 `);
@@ -3136,9 +3139,9 @@ class HeldCall {
     this.running = true;
     this.landed = null;
   }
-  ended(answer, refusal, code) {
+  ended(answer, refusal, code, partial = null) {
     this.running = false;
-    this.landed = { answer, refusal, code };
+    this.landed = { answer, refusal, code, partial };
   }
   shown(state, words, stopped, yesToo = false) {
     const busy = state.stage === "busy" || this.running;
@@ -3146,9 +3149,10 @@ class HeldCall {
     const answer = back ? this.landed.answer : state.answer;
     const refusal = back ? this.landed.refusal : state.refusal;
     const code = back || state.refusal !== null ? this.landed?.code ?? null : null;
+    const partial = back ? this.landed.partial : state.partial ?? null;
     const wasStopped = (this.wasBusy || back) && refusal !== null && refusal === words.refused && words[stopped] !== undefined;
     this.wasBusy = busy;
-    return { busy, back, answer, refusal: wasStopped ? words[stopped] : refusal, code };
+    return { busy, back, answer, refusal: wasStopped ? words[stopped] : refusal, code, partial };
   }
   focusOnce(target, answer) {
     if (answer === null || answer === this.focused)
@@ -3363,15 +3367,17 @@ class ToolScreen {
       ran = { ok: false, refused: true, finding: null };
     }
     const stale = epoch !== this.epoch;
-    const told = (answer, refusal, code) => {
-      this.viewFor(home.name).ended?.(answer, refusal, code);
+    const told = (answer, refusal, code, partial = null) => {
+      this.viewFor(home.name).ended?.(answer, refusal, code, partial);
       if (stale && this.state?.tool.name === home.name)
         this.d.render(this.state);
     };
     if (!ran.ok) {
       const refusal = ran.finding ?? this.d.refused;
-      told(null, refusal, ran.code ?? null);
-      return stale ? undefined : this.set({ stage: "answer", answer: null, refusal, outcome: null });
+      const project = home._meta?.[PROJECT_META];
+      const partial = ran.structured ? viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null) : null;
+      told(null, refusal, ran.code ?? null, partial);
+      return stale ? undefined : this.set({ stage: "answer", answer: null, refusal, outcome: null, partial });
     }
     const drawn = !!this.tool(name)?._meta?.ui?.resourceUri;
     const project = home._meta?.[PROJECT_META];
@@ -3719,8 +3725,9 @@ class CheckView {
   paint(doc, root, state, screen, tools) {
     const words = root.dataset;
     const el = elFor(doc);
-    const { busy, back, answer, refusal, code } = this.held.shown(state, words, "checkStopped", true);
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
+    const { busy, back, answer: given, refusal, code, partial } = this.held.shown(state, words, "checkStopped", true);
+    const answer = given ?? partial;
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: given === null && partial !== null ? "ran" : back && answer !== null ? "written" : state.outcome }, screen, tools);
     const blocks = el("div", undefined, "check-blocks");
     blocks.tabIndex = -1;
     const statuses = objOf(answer, "statuses");
@@ -3850,7 +3857,13 @@ class ImageView {
         block.style.flexGrow = String(file.bytes);
         bar.append(block);
       }
-      root.append(chips, bar);
+      const legend = el("ul", undefined, "image-legend");
+      for (const [kind, label] of [["micropython", words.imageMicropython ?? "MicroPython"], ["files", words.imageFilesystem ?? "Files"]]) {
+        const entry = el("li");
+        entry.append(el("span", undefined, "swatch " + kind), label);
+        legend.append(entry);
+      }
+      root.append(chips, bar, legend);
     }
     const button = (content, name, onClick, cls = "image-run") => {
       const one = el("button", content, cls);
@@ -3901,7 +3914,7 @@ class ScenarioView {
     const el = elFor(doc);
     const { busy, back, answer, refusal } = this.held.shown(state, words, "scenarioStopped");
     const field = state.fields.find((one) => one.name === "scenario");
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal, outcome: back && answer !== null ? "ran" : state.outcome }, screen, tools);
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal, outcome: answer !== null ? "written" : state.outcome }, screen, tools);
     const options = field?.options ?? [];
     const pick = el("select");
     pick.id = "scenario";

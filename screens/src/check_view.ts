@@ -20,8 +20,9 @@ export class CheckView implements ToolView {
   paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
     const words = root.dataset;
     const el = elFor(doc);
-    const { busy, back, answer, refusal, code } = this.held.shown(state, words, "checkStopped", true);
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
+    const { busy, back, answer: given, refusal, code, partial } = this.held.shown(state, words, "checkStopped", true);
+    const answer = given ?? partial; // a could-not-run envelope came as an error: it still holds the data that was read
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: given === null && partial !== null ? "ran" : back && answer !== null ? "written" : state.outcome }, screen, tools);
 
     const blocks = el("div", undefined, "check-blocks"); // one reserved row in the working and the answer states
     blocks.tabIndex = -1;

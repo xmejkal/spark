@@ -94,3 +94,10 @@ test("the select keeps the scenario that was sent, and a repaint of the answer k
   view.paint(doc, p.root as unknown as HTMLElement, p.screen.state!, p.screen, withScenarios([SCENARIO, second]));
   expect(p.root.find("scenario-rows")[0].focused).toBe(0);
 });
+
+test("the banner after a dry run says the same done word as the other firmware pages", async () => {
+  const p = page([SCENARIO]);
+  p.root.dataset.outcomeWritten = "Done. {status}";
+  await press(p);
+  expect(p.root.find("outcome")[0].textContent).toBe("Done. ok");
+});

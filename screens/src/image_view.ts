@@ -57,7 +57,13 @@ export class ImageView implements ToolView {
         block.style.flexGrow = String(file.bytes);
         bar.append(block);
       }
-      root.append(chips, bar);
+      const legend = el("ul", undefined, "image-legend"); // which part of the bar is which, in the labels of the rows above
+      for (const [kind, label] of [["micropython", words.imageMicropython ?? "MicroPython"], ["files", words.imageFilesystem ?? "Files"]]) {
+        const entry = el("li");
+        entry.append(el("span", undefined, "swatch " + kind), label);
+        legend.append(entry);
+      }
+      root.append(chips, bar, legend);
     }
 
     const button = (content: string, name: string, onClick: () => void, cls = "image-run"): HTMLButtonElement => {

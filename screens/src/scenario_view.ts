@@ -26,8 +26,9 @@ export class ScenarioView implements ToolView {
     const el = elFor(doc);
     const { busy, back, answer, refusal } = this.held.shown(state, words, "scenarioStopped");
     const field = state.fields.find((one) => one.name === "scenario");
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal, outcome: back && answer !== null ? "ran" : state.outcome }, screen, tools);
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal, outcome: answer !== null ? "written" : state.outcome }, screen, tools);
 
+    // the outcome above is the same done word as the other firmware pages
     const options = field?.options ?? [];
     const pick = el("select");
     pick.id = "scenario";

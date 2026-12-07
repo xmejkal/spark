@@ -199,6 +199,9 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .image-bar { display: flex; height: 12px; margin: 6px 0; border-radius: 3px; overflow: hidden; background: #E4E1D8; }
 #journey .image-bar .block { background: #0F766E; border-right: 1px solid #FFFFFF; min-width: 6px; }
 #journey .image-bar .block.micropython { background: #8A8F99; }
+#journey .image-legend { list-style: none; padding: 0; margin: 4px 0; display: flex; gap: 14px; font-size: 12px; }
+#journey .image-legend .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; background: #0F766E; }
+#journey .image-legend .swatch.micropython { background: #8A8F99; }
 #journey .image-slot.before .image-empty { color: #3D434D; }
 #journey .yes-fills { list-style: none; padding: 0; margin: 4px 0; font: 12px ui-monospace, monospace; }
 /* The requirements page (P1690): the preview's rows. A picture's slot keeps its size, so nothing jumps when it fills. */
