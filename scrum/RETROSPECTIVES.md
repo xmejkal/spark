@@ -231,6 +231,34 @@ found a commit that does not pass its own suite as committed (C3), a regression 
 three misnumbered commit messages — all of which this retro should have carried. R5 follows R4.3:
 the audit first, then the retro, citing its report.
 
+## R12 — 2026-12-07, on 15 days after R11
+
+Prepared by the scheduled task spark-retro-prep (Sonnet, P1619 #2301) and by spark-main from the day's work, and decided
+by Petr on 2026-12-07, one question at a time.
+
+R12 came 15 days after R11. 287 PRs merged, with a median of 0.3 hours from open to merge. 748 cards were filed and
+292 closed (2.6 to 1, R11 had 1.75 to 1). No stage is over its limit. P1251 sat 11 days in Discovery and P1438 7 days
+in Design. The two repeated slips were a story run that misses repo-wide tests (8 red mains or refused pushes) and
+times written from memory ahead of the clock (about 20).
+
+### R11's actions, checked as written
+
+| | |
+| --- | --- |
+| **R11.1** | **held in part**: both lines print; closed was not at least filed (409 filed, 137 closed from 11-23 to 11-29). |
+| **R11.2** | **held as measured**: `board.py move` exists and no `slip:lane` entry follows R11, but no entry carries a `slip:` tag at all. |
+
+### Actions, as Petr decided them (all to R13, due 2026-12-14)
+
+| # | change | decision | check at R13 |
+| --- | --- | --- | --- |
+| **R12.1** | Every story run also runs test_architecture, test_self_confirmation, test_routes, test_board_look, test_observation_rows, test_screens_contract and test_map. P1748 #2485. | yes | no "main went red" or "first push failed" inbox entry after R12 |
+| **R12.2** | A time is stamped, never typed: `tools/now.py` prints the Prague time, briefs and the handoff say a time is only pasted from it, in the same command, `board.py` stamps its comments, and each slip is tagged `slip:time`. P1749 #2486. | yes | no `slip:time` entry after R12 |
+| **R12.3** | A review or look finding that belongs to an open card goes onto it as a comment, not a new card. A Discovery or Design card older than 7 days is finished, split or sent back with its why, and `board.py status` warns. P1750 #2487. | yes | filed per closed under 1.5 after R12 |
+| **R12.4** | Right after every merge, the coordinator fast-forwards the main checkout, which the plugin and Claude Desktop run, and says when Claude needs a restart. | yes, no card | no real-project build from a checkout behind origin/main |
+
+---
+
 ## R11 — 2026-11-22, on 33 days after R10
 
 Prepared by two facts agents (Sonnet), reviewed by a Lean and Agile lens and the refuter (Opus), and decided by Petr
