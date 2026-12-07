@@ -74,8 +74,8 @@
  {
   "file": "scripts/spark/firmware/firmware_check.py",
   "name": "P882: pin_findings is not added",
-  "find": "findings += self.pin_findings(pins)\n",
-  "replace": "pass\n"
+  "find": "\"pin_map\": self.pin_findings(pins)}",
+  "replace": "\"pin_map\": []}"
  },
  {
   "file": "scripts/spark/firmware/firmware_check.py",
