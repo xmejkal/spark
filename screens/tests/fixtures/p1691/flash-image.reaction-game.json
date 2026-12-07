@@ -1,0 +1,38 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "flash-image",
+ "status": "ok",
+ "data": {
+  "image": "sim/flash-with-firmware.bin",
+  "files": [
+   {
+    "path": "/effects.py",
+    "bytes": 3071
+   },
+   {
+    "path": "/game.py",
+    "bytes": 2575
+   },
+   {
+    "path": "/main.py",
+    "bytes": 29
+   },
+   {
+    "path": "/pins.py",
+    "bytes": 454
+   }
+  ],
+  "micropython_at": [
+   0,
+   1964944
+  ],
+  "filesystem_at": 2097152
+ },
+ "problems": [],
+ "unchecked": [],
+ "next": [],
+ "truncated": null,
+ "notes": [],
+ "assumptions": []
+}

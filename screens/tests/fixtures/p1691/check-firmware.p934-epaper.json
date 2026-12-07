@@ -1,0 +1,67 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "check-firmware",
+ "status": "problems",
+ "data": {
+  "project": "<project>",
+  "imports": {
+   "imported": 1,
+   "total": 1
+  },
+  "modules": [
+   {
+    "module": "pins",
+    "status": "imported",
+    "detail": ""
+   }
+  ],
+  "tests": {
+   "state": "none-recorded"
+  },
+  "pin_map": {
+   "state": "recorded",
+   "used": 0,
+   "missing": [],
+   "not_compared": [],
+   "names": [
+    "EPD_BUSY",
+    "EPD_CS",
+    "EPD_DC",
+    "EPD_RST",
+    "MOSI",
+    "ONBOARD_BATTERY_SENSE",
+    "ONBOARD_BATTERY_SENSE_DIVIDER",
+    "ONBOARD_BUTTON",
+    "ONBOARD_BUTTON_ON",
+    "ONBOARD_LED",
+    "ONBOARD_LED_ON",
+    "SCLK"
+   ]
+  },
+  "statuses": {
+   "imports": "problems",
+   "tests": "ok",
+   "pin_map": "ok"
+  },
+  "written": true
+ },
+ "problems": [
+  {
+   "subject": "firmware",
+   "code": "nothing_to_import",
+   "sentence": "firmware/ holds nothing to import but boot.py, main.py and pins.py. The firmware cannot be imported without running main.py: move the code out of main.py into a module that main.py calls",
+   "fix": "move the code out of main.py into a module that main.py calls"
+  }
+ ],
+ "unchecked": [],
+ "next": [],
+ "truncated": null,
+ "notes": [
+  {
+   "subject": "tests",
+   "sentence": "no tests/ folder: this project has no own tests"
+  }
+ ],
+ "assumptions": []
+}

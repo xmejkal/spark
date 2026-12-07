@@ -1,0 +1,38 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "run-scenario",
+ "status": "ok",
+ "data": {
+  "project": "<project>",
+  "scenario": "sim/scenarios/five-rounds.scenario.yaml",
+  "log": null,
+  "ran": false,
+  "wokwi_minutes": null
+ },
+ "problems": [],
+ "unchecked": [],
+ "next": [
+  {
+   "op": "run-scenario",
+   "argv": [
+    "sim/scenarios/five-rounds.scenario.yaml",
+    "--project",
+    "<project>"
+   ],
+   "why": "the free checks passed: the paid run spends Wokwi CI minutes, so the person runs it in their own terminal",
+   "effects": [
+    "reads",
+    "runs",
+    "writes"
+   ],
+   "needs_yes": false,
+   "needs_person": true,
+   "env": null,
+   "line": "\"$HOME\"/Development/spark/scripts/run_scenario.py sim/scenarios/five-rounds.scenario.yaml --project \"$HOME\"/Development/spark-walks/reaction-game"
+  }
+ ],
+ "truncated": null,
+ "notes": [],
+ "assumptions": []
+}
