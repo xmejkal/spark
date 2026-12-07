@@ -141,7 +141,7 @@ class SparkSideTest(ScratchStore):
         tools = calls.listed()
         self.assertEqual([tool["name"] for tool in tools], served_names())
         self.assertEqual(tools[0]["description"], summary_of(ShowLayout) + " " + calls.APP_SAYS["show-layout"])
-        self.assertTrue(tools[0]["description"].endswith("and plays its steps."))
+        self.assertTrue(tools[0]["description"].endswith("and plays its steps." + calls.APP_UNSEEN))
         self.assertEqual(tools[0]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
         self.assertIn("project", tools[0]["inputSchema"]["properties"])
         self.assertNotIn("json", tools[0]["inputSchema"]["properties"])

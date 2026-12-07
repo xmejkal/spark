@@ -2,7 +2,7 @@
  "tools": [
   {
    "name": "show-layout",
-   "description": "show the layout the next build draws as data: each part's holes and step, each join and each step (P1237) The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps.",
+   "description": "show the layout the next build draws as data: each part's holes and step, each join and each step (P1237) Where the host shows MCP Apps, the spark viewer draws this layout for the person, from the surface's own picture, and plays its steps. Claude cannot tell whether it did.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -55,6 +55,7 @@
      "reads"
     ],
     "spark/project": "button-light",
+    "ui/resourceUri": "ui://spark/viewer.html",
     "ui": {
      "resourceUri": "ui://spark/viewer.html"
     }
@@ -62,7 +63,7 @@
   },
   {
    "name": "edit-layout",
-   "description": "move or turn one part, or move one join to two other holes (a perfboard's solder trail through one pad), on the project's breadboard or a perfboard, or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237) The spark viewer already shows this move to the person on the finished board, drawn from the plan's own picture, with what moved marked.",
+   "description": "move or turn one part, or move one join to two other holes (a perfboard's solder trail through one pad), on the project's breadboard or a perfboard, or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237) Where the host shows MCP Apps, the spark viewer draws this move for the person on the finished board, from the plan's own picture, with what moved marked. Claude cannot tell whether it did.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -165,6 +166,7 @@
      "writes"
     ],
     "spark/project": "button-light",
+    "ui/resourceUri": "ui://spark/viewer.html",
     "ui": {
      "resourceUri": "ui://spark/viewer.html",
      "visibility": [
@@ -176,7 +178,7 @@
   },
   {
    "name": "edit-layout-preview",
-   "description": "move or turn one part, or move one join to two other holes (a perfboard's solder trail through one pad), on the project's breadboard or a perfboard, or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237) Reads only: the same run as `edit-layout` with `dry_run` true; nothing is written. The spark viewer already shows this move to the person, drawn from the plan's own picture as it would stand.",
+   "description": "move or turn one part, or move one join to two other holes (a perfboard's solder trail through one pad), on the project's breadboard or a perfboard, or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237) Reads only: the same run as `edit-layout` with `dry_run` true; nothing is written. Where the host shows MCP Apps, the spark viewer draws this move for the person, from the plan's own picture as it would stand. Claude cannot tell whether it did.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -273,6 +275,7 @@
      "reads"
     ],
     "spark/project": "button-light",
+    "ui/resourceUri": "ui://spark/viewer.html",
     "ui": {
      "resourceUri": "ui://spark/viewer.html"
     }
@@ -377,7 +380,7 @@
   },
   {
    "name": "undo-layout-edit",
-   "description": "undo the newest kept layout edit of a surface: put the part or join back where it was before, through the one place check; run with --dry-run first, its next is the exact write (P1485) The spark viewer already shows the layout after the undo to the person, with what moved marked.",
+   "description": "undo the newest kept layout edit of a surface: put the part or join back where it was before, through the one place check; run with --dry-run first, its next is the exact write (P1485) Where the host shows MCP Apps, the spark viewer draws the layout after the undo for the person, with what moved marked. Claude cannot tell whether it did.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -427,6 +430,7 @@
      "writes"
     ],
     "spark/project": "button-light",
+    "ui/resourceUri": "ui://spark/viewer.html",
     "ui": {
      "resourceUri": "ui://spark/viewer.html",
      "visibility": [
@@ -438,7 +442,7 @@
   },
   {
    "name": "redo-layout-edit",
-   "description": "redo the newest undone layout edit of a surface: put the part or join where the undone edit had it, through the one place check; run with --dry-run first, its next is the exact write (P1485) The spark viewer already shows the layout after the redo to the person, with what moved marked.",
+   "description": "redo the newest undone layout edit of a surface: put the part or join where the undone edit had it, through the one place check; run with --dry-run first, its next is the exact write (P1485) Where the host shows MCP Apps, the spark viewer draws the layout after the redo for the person, with what moved marked. Claude cannot tell whether it did.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -488,6 +492,7 @@
      "writes"
     ],
     "spark/project": "button-light",
+    "ui/resourceUri": "ui://spark/viewer.html",
     "ui": {
      "resourceUri": "ui://spark/viewer.html",
      "visibility": [
