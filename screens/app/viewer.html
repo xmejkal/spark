@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kgce3IhbWSD/T+80AnkXNWfq8ERgMv72diti+Z0jvFM='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XF5BATHH+FPZ0/wxjvZsHsPdr3aOfBQg+gRytSQVxsM='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3021,6 +3021,7 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
   if (first === null)
     throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;
+  const start = first;
   const marks = preview ? drawMarks(mounted.svg, preview, words.dataset.unsafe ?? "", mounted.parts) : null;
   const changes = doc.getElementById("changes");
   const looking = preview && marks && changes ? wireChangeList(doc, { list: changes, marks, sheet, sink: host.sink }, preview) : null;
@@ -3110,7 +3111,7 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
     stepped();
     writeReadout(readout, shownLine(), null);
     words.textContent = wordsAt(scene, n);
-    const nav = navAt(n, first, last);
+    const nav = navAt(n, start, last);
     byId(doc, "back").disabled = nav.back.disabled;
     byId(doc, "next").disabled = nav.next.disabled;
     const steps = byId(doc, "steps");

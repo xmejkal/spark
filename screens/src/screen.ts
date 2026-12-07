@@ -132,6 +132,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const first = firstStep(scene);
   if (first === null) throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;
+  const start: number = first; // narrowed here, so render() keeps it a number
   const marks = preview ? drawMarks(mounted.svg, preview, words.dataset.unsafe ?? "", mounted.parts) : null;
   const changes = doc.getElementById("changes"); // a shell with none shows the marks only
   const looking: ChangeFocus | null = preview && marks && changes ? wireChangeList(doc, { list: changes, marks, sheet, sink: host.sink }, preview) : null;
@@ -212,7 +213,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     stepped();
     writeReadout(readout, shownLine(), null); // a step change leaves no old hover line
     words.textContent = wordsAt(scene, n);
-    const nav = navAt(n, first, last); // P1768: a refusal disabled all three, so each draw sets every one again
+    const nav = navAt(n, start, last); // P1768: a refusal disabled all three, so each draw sets every one again
     (byId(doc, "back") as HTMLButtonElement).disabled = nav.back.disabled;
     (byId(doc, "next") as HTMLButtonElement).disabled = nav.next.disabled;
     const steps = byId(doc, "steps") as HTMLButtonElement;
