@@ -136,6 +136,15 @@ class ASvgTest(unittest.TestCase):
         self.assertEqual(drawn["next"], plain["next"])
         self.assertFalse((project / ".spark").exists())
 
+    def test_the_dry_run_with_svg_carries_the_change_list_of_each_part_and_join_and_its_groups(self):
+        """P1705: the golden move's preview holds the facts of the change list, for the viewer and for Claude."""
+        _, drawn = run_cli(["edit", "--project", str(copied()), "--dry-run", "--svg"] + MOVE)
+        preview = drawn["data"]["preview"]
+        self.assertTrue(all({"rank", "words", "because"} <= set(one) for one in preview["parts"] + preview["joins"]))
+        self.assertTrue(all({"subject", "parts"} <= set(one) for one in preview["joins"]) and all("rides" not in one for one in preview["joins"]))
+        self.assertEqual([one["words"] for one in preview["groups"]], ["Moved 3", "Moved to fit 2", "Jumpers 2"])
+        self.assertTrue(preview["words"].endswith(" Everything else stays."), preview["words"])
+
     def test_a_refused_edit_with_svg_draws_the_plan_as_it_stands(self):
         project = copied()
         run_cli(["edit", "--project", str(project), "--part", "LedRed5mm", "--pin", "A", "--hole", "39b.f"])
@@ -974,6 +983,12 @@ class TheUndrawnJumperIsSaidTest(unittest.TestCase):
         self.assertIn("1 jumper is rewired, and 1 is not drawn", envelope["data"]["preview"]["words"])
         self.assertEqual([one["tag"] for one in envelope["data"]["preview"]["joins"]].count("not drawn"), 1)
         self.assertIsNone(envelope["data"]["fingerprint"])
+
+    def test_the_undrawn_jumper_that_no_edit_moved_takes_its_ends_from_the_scene_for_its_words(self):
+        """P1705, spark-main's decision 2: the jumper of step 8 has no `changed` row, so its words, why and parts come from the scenes."""
+        undrawn = [one for one in self.dry(*self.still)["data"]["preview"]["joins"] if one["tag"] == "not drawn"]
+        self.assertEqual([(one["step"], one["rank"], one["because"], one["parts"]) for one in undrawn], [(8, 5, None, ["LedRed5mm"])])
+        self.assertTrue(undrawn[0]["words"].startswith("LedRed5mm K to GND rail: was "), undrawn[0]["words"])
 
     def test_the_write_of_that_move_is_kept_and_its_tell_says_the_problem_and_no_fingerprint_is_given(self):
         code, envelope = run_cli(self.argv + self.still)

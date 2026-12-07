@@ -157,6 +157,20 @@ describe("a drag on a breadboard", () => {
     expect(shown).toEqual([answers.led]);
     expect(told).toEqual([answers.led.data.tell]);
   });
+  test("P1706: the rest is spark's preview of the hole, with the held part's own change (rank 1) in it for the view to leave out; a refused hole has none", async () => {
+    const { session, clock } = setup();
+    session.down(...at("39b.f"));
+    session.move(...at("41b.f"));
+    clock.tick();
+    await settle();
+    expect(session.rest?.parts.map((p) => [p.id, p.rank])).toEqual([["LedRed5mm", 1], ["R1", 4]]);
+    const refused = setup(bare);
+    refused.session.down(...at("45b.g"));
+    refused.session.move(...at("44b.g"));
+    refused.clock.tick();
+    await settle();
+    expect([refused.session.verdict, refused.session.rest]).toEqual(["refused", null]);
+  });
   test("R1 is refused on each hole with spark's reason, springs back, draws nothing, and Claude is told the reason", async () => {
     const { session, clock, shown, told } = setup(bare);
     session.down(...at("45b.g"));

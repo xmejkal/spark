@@ -251,6 +251,17 @@ class TheAppBundleIsCurrentTest(unittest.TestCase):
             self.assertNotIn("/home/", (APP / name).read_text(), name)
 
 
+class TheRanksAreOnePlaceTest(unittest.TestCase):
+    """P1705: the viewer names the ranks it reads as constants, and each is Python's (`move_preview.OWN`, `FITTED`): a rank renumbered there fails here."""
+
+    def test_the_viewer_s_rank_constants_are_pythons(self):
+        from spark.layout import move_preview
+        source = (SCREENS / "src" / "preview_marks.ts").read_text()
+        for name, value in (("RANK_OWN", move_preview.OWN), ("RANK_FITTED", move_preview.FITTED)):
+            with self.subTest(name):
+                self.assertEqual(re.findall(r"export const %s = (\d+);" % name, source), [str(value)])
+
+
 class ThePackageOwnChecksTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("bun"), "bun is not installed; check_commit.screens_refusal stops the gate")
     def test_bun_test_passes(self):

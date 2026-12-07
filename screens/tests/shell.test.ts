@@ -20,6 +20,13 @@ const css = readFileSync(join(import.meta.dir, "..", "shells", "viewer.css"), "u
 
 for (const name of ["app.html", "page.html"]) {
   const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8") + "\n" + css;
+  // P1705: the change list, hidden until a preview shows it, under the board and before Back and Next, with the shell's words.
+  test(`${name}: the change list holds the shell's labels, stands under the board, and its buttons are the PO's look`, () => {
+    expect(html).toMatch(/<div id="changes" data-label="Changes:" data-looking-label="Looking at \(preview, not kept\):" data-hint="Click it again, press Esc, or click the empty board: all changes come back\." hidden><\/div>/);
+    expect(html.indexOf('id="sheet"')).toBeLessThan(html.indexOf('id="changes"'));
+    expect(html.indexOf('id="changes"')).toBeLessThan(html.indexOf("<nav>"));
+    expect(html).toMatch(/#changes button\[aria-pressed="true"\] \{[^}]*border-color: #15181D/);
+  });
   test(`${name}: P1636 the sheet holds the shell's words of the trail drag, and the refused readout is red`, () => {
     expect(html).toMatch(/<div id="sheet"[^>]*data-grab-label="Drag to lay this trail through another pad\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-back-label="Show the back face to move a trail\."/);

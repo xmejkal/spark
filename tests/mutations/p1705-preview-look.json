@@ -1,0 +1,80 @@
+[
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1705: the ring takes the wire's own color (preview_marks.test, the ring test)",
+  "find": "class: \"changed-end\", fill: \"none\", stroke: color,",
+  "replace": "class: \"changed-end\", fill: \"none\", stroke: NEW,"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1705: a join with no tag_at is drawn a tag (preview_marks.test, the tag_at test)",
+  "find": "if (join.tag_at) out.push(tag(join.subject ?? join.tag, join.tag_at, size, join.tag_extent));",
+  "replace": "out.push(tag(join.subject ?? join.tag, join.tag_at!, size, join.tag_extent));"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1705: every part's outline is dashed (preview_marks.test, the dashed outline test)",
+  "find": "part.rank === RANK_FITTED ?",
+  "replace": "true ?"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1705: a wide part's old place has no outline (preview_marks.test, the wide part test)",
+  "find": "else if (part.before_box) {",
+  "replace": "else if (false) {"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1705: the change-<i> classes run against Python's order (preview_marks.test, the wrapper test)",
+  "find": ".forEach((m, i) => place.set(",
+  "replace": ".reverse().forEach((m, i) => place.set("
+ },
+ {
+  "file": "screens/src/change_list.ts",
+  "name": "P1705: the groups are sorted the other way (change_list.test, the rows test)",
+  "find": "return (preview.groups ?? []).map((group) => ({",
+  "replace": "return (preview.groups ?? []).slice().reverse().map((group) => ({"
+ },
+ {
+  "file": "screens/src/change_list.ts",
+  "name": "P1705: a second click on a change keeps the look (change_list.test, the second click test)",
+  "find": "look(looked === index ? null : index)",
+  "replace": "look(index)"
+ },
+ {
+  "file": "screens/src/change_list.ts",
+  "name": "P1705: the parts at a looked wire's ends are not kept lit (change_list.test, the click test)",
+  "find": "row.parts.includes(r.part)",
+  "replace": "false"
+ },
+ {
+  "file": "screens/src/change_list.ts",
+  "name": "P1705: going back to all tells Claude nothing (change_list.test, the line to Claude test)",
+  "find": "if (host.sink && !preview.written && (row || was !== null))",
+  "replace": "if (host.sink && !preview.written && row)"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1705: Esc does not go back to all (change_list.test, the Escape test)",
+  "find": "if (escapeLooks(e)) looking?.clear();",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/envelope.ts",
+  "name": "P1705: a group may name a part the preview does not hold (envelope.test, the groups test)",
+  "find": "parts.some((p) => p.id === m.part)",
+  "replace": "true"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "P1705: the other changes are not dimmed (preview_marks.test, the dim test)",
+  "find": ".change:not(.looked) { opacity: .25; }",
+  "replace": ".change:not(.looked) { opacity: 1; }"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "P1705: the pill's width is a copy of the letter width again (preview_marks.test, the tag_extent test)",
+  "find": "box[0] + 2 * PILL_PAD",
+  "replace": "0.62 * size * text.length + 2 * PILL_PAD"
+ }
+]

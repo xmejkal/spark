@@ -1,0 +1,122 @@
+[
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "R3: a join of an undone clear of everything rides on a part that is none (test_move_preview, the undo of a clear test)",
+  "find": "RIDER if tag == words.PREVIEW_MOVED and self.edit[\"part\"] else OWN",
+  "replace": "RIDER if tag == words.PREVIEW_MOVED and not self.edit[\"join\"] else OWN"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "L5: the edit's part names its first pin, not the pin moved (test_move_preview, the pin words test)",
+  "find": "one[\"rank\"] == OWN and one[\"id\"] == self.edit[\"part\"] and",
+  "replace": "False and"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "L4: the third group is called Wires (test_move_preview, the groups test)",
+  "find": "noun = self.join_noun.capitalize() + \"s\"",
+  "replace": "noun = \"Wires\""
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "C5: a join's tag is tried at the middle first (test_move_preview, the moved end test)",
+  "find": "anchors = ends + [centre] + sorted(",
+  "replace": "anchors = [centre] + sorted("
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "C7: the arrow runs from centre to centre again (test_move_preview, the arrow tests)",
+  "find": "start, tip = leave(before), 1 - leave(after)",
+  "replace": "start, tip = 0, 1"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "R5: a join has no subject (test_move_preview, the subject test)",
+  "find": "one[\"subject\"] = words.join_subject(ends)\n",
+  "replace": "one[\"subject\"] = \"\"\n"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "L4: rank 1 is renumbered in the viewer (test_screens_contract, the ranks test)",
+  "find": "export const RANK_OWN = 1;",
+  "replace": "export const RANK_OWN = 2;"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "C1: a trail's casing is teal again (preview_marks.test, the casing test)",
+  "find": "{ class: \"casing\", stroke: INK, \"stroke-width\": wide(TRAIL_CASING_PITCHES) }",
+  "replace": "{ class: \"casing\", stroke: \"#0F766E\", \"stroke-width\": wide(TRAIL_CASING_PITCHES) }"
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "R2: the built group is not checked (drag_marks.test, the one build test)",
+  "find": "if (unsafeIn(group as unknown as Node_)) throw new SceneError(unsafeWords);\n  return group;",
+  "replace": "return group;"
+ },
+ {
+  "file": "screens/src/drag_view.ts",
+  "name": "R1: the rest marks copy the picture's wires (drag_marks.test, the rider test)",
+  "find": "marksOf(withoutOwn(preview))",
+  "replace": "marksOf(withoutOwn(preview), new Map(), new Map(preview.joins.map((j) => [j.step, \"<g/>\"] as [number, string])))"
+ },
+ {
+  "file": "screens/src/drag_view.ts",
+  "name": "C1: the faint path is teal again (drag_marks.test, the faint test)",
+  "find": "path(m.faint, { stroke: INK,",
+  "replace": "path(m.faint, { stroke: \"#0F766E\","
+ },
+ {
+  "file": "screens/src/change_list.ts",
+  "name": "L8: a click that began on a part clears the look (change_list.test, the L8 test)",
+  "find": "if (armed && backgroundOf(e.target, host)) look(null);",
+  "replace": "if (backgroundOf(e.target, host)) look(null);"
+ },
+ {
+  "file": "screens/src/change_list.ts",
+  "name": "L8: Esc clears even when the drag took it (change_list.test, the Escape test)",
+  "find": "e.key === \"Escape\" && !e.defaultPrevented",
+  "replace": "e.key === \"Escape\""
+ },
+ {
+  "file": "screens/src/change_list.ts",
+  "name": "L6: the line to Claude leaves out the because (change_list.test, the line test)",
+  "find": "[label, row.words, row.because].filter",
+  "replace": "[label, row.words].filter"
+ },
+ {
+  "file": "screens/src/change_list.ts",
+  "name": "L8: the hint shows at every look (change_list.test, the hint test)",
+  "find": "...(hinted ? [] : [",
+  "replace": "...(false ? [] : ["
+ },
+ {
+  "file": "screens/src/change_list.ts",
+  "name": "L6: a kept move tells Claude (change_list.test, the kept test)",
+  "find": "host.sink && !preview.written &&",
+  "replace": "host.sink &&"
+ },
+ {
+  "file": "screens/src/change_list.ts",
+  "name": "L7: the dot is read out (change_list.test, the aria test)",
+  "find": "dot.setAttribute(\"aria-hidden\", \"true\");",
+  "replace": "dot.setAttribute(\"data-x\", \"true\");"
+ },
+ {
+  "file": "screens/src/change_list.ts",
+  "name": "L7: the looked sentence is not live (change_list.test, the aria test)",
+  "find": "\"aria-live\": \"polite\"",
+  "replace": "\"aria-live\": \"off\""
+ },
+ {
+  "file": "screens/src/preview_marks.ts",
+  "name": "C6: the tag draws the kind, not the subject (preview_marks.test, the subject word test)",
+  "find": "out.push(tag(part.subject ?? part.tag,",
+  "replace": "out.push(tag(part.tag,"
+ },
+ {
+  "file": "scripts/spark/layout/move_preview.py",
+  "name": "C6: the tag is placed and measured by the kind word (test_move_preview, the subject word test)",
+  "find": "one[\"tag_extent\"] = self.extent_of(one[\"subject\"])\n\n    @staticmethod",
+  "replace": "one[\"tag_extent\"] = self.extent_of(one[\"tag\"])\n\n    @staticmethod"
+ }
+]

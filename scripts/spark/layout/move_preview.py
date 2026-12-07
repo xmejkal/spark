@@ -4,18 +4,22 @@
 `data.preview` of an edit-layout answer. Python writes every sentence and every number; the App draws marks from them and joins none.
 
     MovePreview(edit, written).of(before, after, changed, ways)
-        -> {words, written, pitch, tag_size, parts: [{id, tag, tag_at, turned, before_box, after_box, arrow, ghost}], joins: [{step, tag, tag_at, kind, color, moved, way_before, way_after}]}
+        -> {words, written, pitch, tag_size, parts: [{id, tag, tag_at, tag_extent, turned, before_box, after_box, arrow, ghost, rank, subject, words, because}],
+            joins: [{step, tag, tag_at, tag_extent, kind, color, moved, way_before, way_after, rank, subject, words, because, parts}], groups: [{words, members: [{part} | {step}]}]}
 
 `words` is the strip: a word of the layout words for a preview, a kept move or a put-back, then a sentence for the person (P1593) that Python writes
 from the edit and the tagged parts and joins: the move, the parts that move to fit and the joins that are rewired. edit-layout's `tell` is for Claude and is not in it. A box is `[x, y, w, h]`
 and a way a list of `[x, y]`, in the picture's units. A box is only the fallback of the part's drawing: the App measures the part's own group
 (the ghost for the old place, the live part for the new one), which Python cannot, and takes the box where it cannot measure. `ghost` is the part's own group lifted from the picture
 before the edit, with its `data-part`, `data-pin` and `data-step` and its `<title>` taken out, so the App draws it as a mark and no pick or step touches it.
-`arrow` is `[[x, y], [x, y]]`, from the centre of the old box to the centre of the new one (P1697), null when either box is missing or the centres are less than `MIN_ARROW` apart.
+`arrow` is `[[x, y], [x, y]]`, along the line between the centres of the old and the new box, from the edge of one to the edge of the other (P1697, C7), null when either box is missing, the boxes overlap or the arrow is less than `MIN_ARROW` apart,
+and null for a part moved to fit (P1705: its ghost and outline show both places). `ghost` is null for a part whose old box is wider than `GHOST_PITCHES` of the surface's pitch:
+the App draws its `before_box` as an outline alone. `rank`, `subject` (the part's id or the join's ends, the change list's label), `words`, `because`, a join's `parts` and the preview's `groups` are the change list's (`ChangeList`).
 A join's `color` is the hex of its wire in the picture (`SurfaceKind.join_colors`, null where the surface has none) and `moved` says `[first end, last end]` of its new way: true for an end
 that is neither end of the old way (both when it has no old way, none when it has no new way), so the App rings a moved end and compares no point. A join's `kind` is the one the scene gives it (a jumper, a bridge, a bare-wire), so the App draws a trail as a trail and a jumper as a jumper (P1642),
-and the preview's `pitch` is the surface's own gap between two holes (`SurfaceKind.pitch`), in the picture's units, that the marks' widths are shares of. Each tag has its own place, `tag_at` `[x, y]` (the start of its baseline, in the picture's units), at the font size `tag_size`: the tag takes the first place that meets no part (its body, label or caption), no letter, number or sign of the board (P1668; when none is clear, the one that covers the least, a body before a mark),
-no way and no tag placed before it and stays in the view (`LabelPlacer`); a join with no way has none. Null when the picture of either side is missing (a run with no --svg, or a plan that stopped).
+and the preview's `pitch` is the surface's own gap between two holes (`SurfaceKind.pitch`), in the picture's units, that the marks' widths are shares of. The word drawn on the board is the change's `subject` (the list button's name; `tag` stays the change's kind, the strip's count). Each tag has its own place, `tag_at` `[x, y]` (the start of its baseline, in the picture's units), at the font size `tag_size`, and `tag_extent` `[width, height]` (the size of its words, which the viewer pads into a pill): the tag takes the first place that meets no part (its body, label or caption), no letter, number or sign of the board (P1668; when none is clear, the one that covers the least, a body before a mark),
+no way and no tag placed before it and stays in the view (`LabelPlacer`); a join with no way has none, and so has a join whose tag the picture does not draw: a rider and a
+rewired or re-routed join (P1705: its color, halo and rings say it). Null when the picture of either side is missing (a run with no --svg, or a plan that stopped).
 """
 
 import collections
@@ -99,17 +103,34 @@ def way_of(points):
 #: and its `colors`, {step: the hex of that join's wire in the picture} (`SurfaceKind.join_colors`).
 SurfaceFacts = collections.namedtuple("SurfaceFacts", "pitch obstacles colors", defaults=(None, (), {}))
 
-#: A move shorter than this, in the picture's units, gets no arrow (P1697).
+#: An arrow shorter than this, in the picture's units, is not drawn (P1697): the gap between the two boxes along the line.
 MIN_ARROW = 8
+#: A part whose old box is wider than this many of the surface's pitches gets no ghost (P1705, spark-main's decision 5: on button-light the board alone).
+GHOST_PITCHES = 12
+#: The rank of a change (P1705): the edit's own part or join (a put-back too), a join that rides on the edit's part, a join rewired or re-routed,
+#: a part moved to fit, a join the picture does not draw. `GROUP_OF` puts each rank in one of the three groups (Moved, Moved to fit, the surface's join noun in the plural), in that order.
+OWN, RIDER, REWIRED, FITTED, UNDRAWN = 1, 2, 3, 4, 5
+GROUP_OF = {OWN: 0, RIDER: 0, FITTED: 1, REWIRED: 2, UNDRAWN: 2}
 
 
 def arrow_of(before, after):
-    """`[[x, y], [x, y]]` from the centre of the box `before` to the centre of the box `after`, None when either is missing or the centres are less than MIN_ARROW apart.
-    The tip is the holes box's centre, so it can stand a few units off the outline that the App measures round the drawn part."""
+    """`[[x, y], [x, y]]` along the line between the centres of the boxes `before` and `after`, from the edge of the first to the edge of the second (never
+    across a box, C7). None when either is missing, when the boxes overlap or touch (the line then leaves the first box after it enters the second: nothing between them to point across) or when the arrow is shorter than MIN_ARROW."""
     if not before or not after:
         return None
-    start, tip = ([round(box[0] + box[2] / 2, 1), round(box[1] + box[3] / 2, 1)] for box in (before, after))
-    return [start, tip] if math.dist(start, tip) >= MIN_ARROW else None
+    centres = [(box[0] + box[2] / 2, box[1] + box[3] / 2) for box in (before, after)]
+    dx, dy = centres[1][0] - centres[0][0], centres[1][1] - centres[0][1]
+
+    def leave(box):
+        """The share of the centre-to-centre line that lies inside `box`, from its centre to its edge."""
+        return min((box[2] / 2 / abs(dx)) if dx else math.inf, (box[3] / 2 / abs(dy)) if dy else math.inf)
+    start, tip = leave(before), 1 - leave(after)
+    if start >= tip or math.hypot(dx, dy) * (tip - start) < MIN_ARROW:
+        return None
+
+    def at(share):
+        return [round(centres[0][0] + dx * share, 1), round(centres[0][1] + dy * share, 1)]
+    return [at(start), at(tip)]
 
 
 def moved_ends(before, after):
@@ -140,6 +161,11 @@ class PreviewTags:
         """The width of a tag's words in px."""
         return cls.CHARACTER * cls.SIZE * len(words) + cls.ROOM
 
+    @classmethod
+    def extent_of(cls, words):
+        """The `[width, height]` of a tag's words in px, which the viewer pads into the pill it draws behind them."""
+        return [round(cls.CHARACTER * cls.SIZE * len(words), 1), cls.SIZE]
+
     def place(self, parts, joins, after, ways, obstacles=()):
         """Give each of `parts` and each of `joins` that has a way its `tag_at`, among `obstacles` (Boxes), the points of `ways` ({step: points}) and the tags before it, inside the
         `view_box` of the scene `after` (anywhere when it has none)."""
@@ -149,10 +175,12 @@ class PreviewTags:
         placer = LabelPlacer(taken, self.CLEAR, Box(view[0], view[1], view[0] + view[2], view[1] + view[3]) if view else None)
         for one in parts:
             if one["after_box"]:
-                one["tag_at"] = self._placed(placer, self._around(one["after_box"], one["tag"]))
+                one["tag_at"] = self._placed(placer, self._around(one["after_box"], one["subject"]))
+                one["tag_extent"] = self.extent_of(one["subject"])
         for one in joins:
             if one["way_after"]:
-                one["tag_at"] = self._placed(placer, self._along(one["way_after"], one["tag"]))
+                one["tag_at"] = self._placed(placer, self._along(one["way_after"], one["subject"], one["moved"]))
+                one["tag_extent"] = self.extent_of(one["subject"])
 
     @staticmethod
     def _placed(placer, tries):
@@ -175,13 +203,82 @@ class PreviewTags:
                    for py in (y - self.ABOVE - away * self.step, y + height + ascent + self.ABOVE + away * self.step)]
         return straight + shifted
 
-    def _along(self, way, words):
+    def _along(self, way, words, moved=(False, False)):
+        """The tries of a join's tag: first beside the end of the way that moved (C5), then the middle and the other points, out a step at a time."""
         middle = way[max(len(way) // 2 - 1, 0):len(way) // 2 + 1]
         centre = ((middle[0][0] + middle[-1][0]) / 2, (middle[0][1] + middle[-1][1]) / 2)
-        anchors = [centre] + sorted(map(tuple, way), key=lambda at: abs(at[0] - centre[0]) + abs(at[1] - centre[1]))
+        ends = [tuple(point) for point, was in zip((way[0], way[-1]), moved) if was]
+        anchors = ends + [centre] + sorted(map(tuple, way), key=lambda at: abs(at[0] - centre[0]) + abs(at[1] - centre[1]))
         text, ascent = self.width(words), Label.ASCENT * self.SIZE
         return [self._label(words, ax + (away if right else -away - text), ay + (-away if above else away + ascent))
                 for away in (self.BESIDE + k * self.step for k in range(self.FARTHEST + 1)) for ax, ay in anchors for right, above in ((1, 1), (1, 0), (0, 1), (0, 0))]
+
+
+class ChangeList:
+    """Service (P1705): the change list of one preview, for the viewer's list, the one change looked at and Claude. `mark` gives each part and join its
+    `rank`, its `words` (its holes before and after) and its `because` (why a change that follows another moves: a rider and a join off the fitted parts
+    name the edit's part or join, a join with an end on a part moved to fit names that part; null for rank 1 and 5), and each join the `parts` of the
+    scene at its ends and the `subject` of each. It answers the preview's `groups`: the changes in rank order, with no empty group."""
+
+    def __init__(self, edit, written, join_noun="jumper"):
+        self.edit, self.now, self.join_noun = edit, int(written), join_noun
+
+    def mark(self, parts, joins, changed, before, after):
+        """Mark `parts` and `joins` (the preview's, in `changed`'s order; a join not drawn that no edit moved comes after the rows) and answer the groups."""
+        rows = {row["step"]: row for row in changed["joins"]}
+        scene = {join["step"]: join for join in after["joins"] or ()}
+        earlier = {join["step"]: join_keys(before).get(key) for key, join in join_keys(after).items()}
+        ids = [one["id"] for one in after["parts"] or ()]
+        pins = {one["id"]: [pin["pin"] for pin in one["pins"]] for one in after["parts"] or ()}
+        subject = self._subject(changed)
+        for row, one in zip(changed["parts"], parts):
+            one["rank"] = FITTED if one["tag"] == words.PREVIEW_REPLANNED else OWN
+            # the pin the person moved (the edit's), else the part's first pin (L5)
+            at = pins[one["id"]].index(self.edit["pin"]) if one["rank"] == OWN and one["id"] == self.edit["part"] and self.edit["pin"] in pins.get(one["id"], ()) else 0
+            one["subject"] = one["id"]
+            one["words"] = self._part_words(one["id"], pins[one["id"]][at] if pins.get(one["id"]) else "1", row["before"], row["after"], at)
+            one["because"] = words.PREVIEW_BECAUSE_MOVED[self.now] % subject if one["rank"] == FITTED and subject else None
+        fitted = [one["id"] for one in parts if one["rank"] == FITTED]
+        for one in joins:
+            row = rows.get(one["step"])  # a join not drawn that no edit moved has no row (P1662): its ends and holes are the scenes' (spark-main's decision 2)
+            ends = row["ends"] if row else scene[one["step"]]["ends"]
+            was = row["before"] if row else (earlier.get(one["step"]) or {}).get("holes")
+            one["rank"] = self._rank(one["tag"])
+            one["subject"] = words.join_subject(ends)
+            one["words"] = self._words(words.join_subject(ends), was, row["after"] if row else scene[one["step"]]["holes"])
+            one["parts"] = list(dict.fromkeys(name for end in ends for name in ids if end.startswith(name + " ")))  # an end is "<part> <pin>"; "GND rail" names no part
+            fit = next((name for name in one["parts"] if name in fitted), None)
+            one["because"] = (None if one["rank"] in (OWN, UNDRAWN) or not subject else words.PREVIEW_BECAUSE_FIT[self.now] % fit if fit and one["rank"] == REWIRED
+                              else words.PREVIEW_BECAUSE_MOVED[self.now] % subject)
+        order = sorted(parts + joins, key=lambda one: (GROUP_OF[one["rank"]], one["rank"]))  # stable: the scene's order within a rank
+        grouped = [[{"part": one["id"]} if "id" in one else {"step": one["step"]} for one in order if GROUP_OF[one["rank"]] == group]
+                   for group in range(3)]
+        noun = self.join_noun.capitalize() + "s"
+        return [{"words": "%s %d" % ((words.PREVIEW_MOVED_GROUP, words.PREVIEW_FITTED_GROUP, noun)[group], len(members)), "members": members} for group, members in enumerate(grouped) if members]
+
+    def _rank(self, tag):
+        """A join's rank by its tag: a moved join of a part's edit rides on it; the edited join and a put-back are the edit's own."""
+        if tag == words.PREVIEW_NOT_DRAWN:
+            return UNDRAWN
+        if tag in (words.PREVIEW_REWIRED, words.PREVIEW_REROUTED):
+            return REWIRED
+        return RIDER if tag == words.PREVIEW_MOVED and self.edit["part"] else OWN  # a clear of everything has no part for a join to ride on
+
+    def _subject(self, changed):
+        """What the edit moves, as a because names it: the part, or the edited join by both its ends (the person may give one), else None (a clear of everything)."""
+        if self.edit["part"] or not self.edit["join"]:
+            return self.edit["part"]
+        return words.join_subject(next((row["ends"] for row in changed["joins"] if set(self.edit["join"]) <= set(row["ends"])), self.edit["join"]))
+
+    @staticmethod
+    def _part_words(subject, pin, was, now, at=0):
+        """A part names one pin's hole before and after (`at` is that pin's place), never all its holes."""
+        now = (now or ["?"] * (at + 1))[at]
+        return words.PREVIEW_CHANGE_PART % (subject, pin, was[at], now) if was else words.PREVIEW_CHANGE_NEW % (subject, now)
+
+    @staticmethod
+    def _words(subject, was, now):
+        return words.PREVIEW_CHANGE % (subject, words.names_list(was), words.names_list(now or ())) if was else words.PREVIEW_CHANGE_NEW % (subject, words.names_list(now or ()))
 
 
 class MovePreview:
@@ -197,12 +294,14 @@ class MovePreview:
         left out when it is not given."""
         if not before.get("svg") or not after.get("svg"):
             return None
-        parts = [self._part(row, before, after) for row in changed["parts"]]
+        parts = [self._part(row, before, after, facts.pitch) for row in changed["parts"]]
         joins = self._joins(changed["joins"], before, after, ways, facts.colors)
+        groups = ChangeList(self.edit, self.written, self.join_noun).mark(parts, joins, changed, before, after)
         nothing = not (parts or joins)  # a kept edit that moved nothing says so (P1597)
-        PreviewTags(facts.pitch).place(parts, joins, after, ways[1], facts.obstacles)
-        return {"words": "%s %s" % (self._strip(nothing), self._sentence(parts, joins, changed)), "written": self.written, **({"pitch": facts.pitch} if facts.pitch else {}),
-                "tag_size": PreviewTags.SIZE, "parts": parts, "joins": joins}
+        # a rider and a rewired or re-routed join get no tag: their color, halo and rings say it, and the change list names them (P1705)
+        PreviewTags(facts.pitch).place(parts, [one for one in joins if one["rank"] in (OWN, UNDRAWN)], after, ways[1], facts.obstacles)
+        return {"words": "%s %s" % (self._strip(nothing), self._sentence(parts, joins, changed, after)), "written": self.written, **({"pitch": facts.pitch} if facts.pitch else {}),
+                "tag_size": PreviewTags.SIZE, "parts": parts, "joins": joins, "groups": groups}
 
     def _strip(self, nothing):
         """The strip's own word: a preview's, a kept move's, a kept put-back's, or that a kept edit moved nothing."""
@@ -212,13 +311,16 @@ class MovePreview:
             return words.PREVIEW_NOTHING_MOVED
         return words.PREVIEW_CLEARED if self.edit["clear"] else words.PREVIEW_KEPT
 
-    def _sentence(self, parts, joins, changed):
-        """The sentence for the person: what the person asked for, then the parts that move to fit and the joins that follow, in one clause."""
+    def _sentence(self, parts, joins, changed, after):
+        """The sentence for the person: what the person asked for, then the parts that move to fit and the joins that follow, in one clause; a preview that
+        changes something and leaves a part or join of `after` as it is ends with PREVIEW_REST_STAYS (P1705), a kept move does not."""
         now = int(self.written)
         fit, joined, two = self._followers(parts, joins, changed, now)
         # the parts and the joins are two sentences when the joins hold two counts after a not drawn one: "B moves to fit. 2 jumpers are rewired, and 1 is not drawn."
         clauses = [". ".join(filter(None, (", and ".join(fit), ", and ".join(joined))))] if two and fit else fit + joined
-        return " ".join(part for part in (self._own(parts, joins, changed, now), ", and ".join(clauses) + "." if clauses else "") if part)
+        stays = ({one["id"] for one in after["parts"] or ()} - {one["id"] for one in parts}) or ({one["step"] for one in after["joins"] or ()} - {one["step"] for one in joins})
+        rest = words.PREVIEW_REST_STAYS if not self.written and (parts or joins) and stays else ""
+        return " ".join(part for part in (self._own(parts, joins, changed, now), ", and ".join(clauses) + "." if clauses else "", rest) if part)
 
     def _own(self, parts, joins, changed, now):
         """The move the person asked for, a put-back, or that the place is the one it already has."""
@@ -266,15 +368,17 @@ class MovePreview:
             return words.PREVIEW_JOIN_SUBJECT % (self.join_noun, words.join_subject(ends))
         return words.PREVIEW_JOIN_AT % (self.join_noun, ends[0])
 
-    def _part(self, row, before, after):
-        """One changed part: its tag, whether it turned, its box on each side and its ghost."""
+    def _part(self, row, before, after, pitch=None):
+        """One changed part: its tag, whether it turned, its box on each side, its arrow (the edit's own part only) and its ghost (none wider than
+        GHOST_PITCHES of the surface's `pitch`)."""
         turns = {one["id"]: one["turn"] for one in (before["parts"] or ())}, {one["id"]: one["turn"] for one in (after["parts"] or ())}
         own = self.edit["part"] == row["id"] or self.edit["clear"] and self.edit["part"] is None and self.edit["join"] is None
-        ghost = lifted(before["svg"], row["id"]) if row["before"] else None
         boxes = box_of(before, row["before"]), box_of(after, row["after"])
+        wide = bool(pitch and boxes[0] and boxes[0][2] > GHOST_PITCHES * pitch)
+        ghost = lifted(before["svg"], row["id"]) if row["before"] and not wide else None
         return {"id": row["id"], "tag": self._tag(own, words.PREVIEW_MOVED, words.PREVIEW_REPLANNED),
                 "turned": row["id"] in turns[0] and turns[0][row["id"]] != turns[1].get(row["id"]),
-                "before_box": boxes[0], "after_box": boxes[1], "arrow": arrow_of(*boxes), "ghost": ghost}
+                "before_box": boxes[0], "after_box": boxes[1], "arrow": arrow_of(*boxes) if own else None, "ghost": ghost}
 
     def _joins(self, rows, before, after, ways, colors=None):
         """One entry per changed join: its tag and its way on each side (the step of the join in each scene)."""
@@ -316,7 +420,7 @@ class HistoryStepPreview(MovePreview):
     def _strip(self, nothing):
         return self.strip
 
-    def _sentence(self, parts, joins, changed):
+    def _sentence(self, parts, joins, changed, after):
         return self.sentence
 
     def _tag(self, own, mine, other):

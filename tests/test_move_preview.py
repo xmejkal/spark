@@ -23,7 +23,7 @@ from spark.layout.label_placer import Box, Label, polyline_boxes  # noqa: E402
 from spark.layout.edit_layout import EditLayout, also_moved  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardSurfaceKind  # noqa: E402
-from spark.layout.move_preview import MovePreview, PreviewTags, SurfaceFacts, arrow_of, box_of, followers, lifted, pitch_of  # noqa: E402
+from spark.layout.move_preview import HistoryStepPreview, MovePreview, PreviewTags, SurfaceFacts, arrow_of, box_of, followers, lifted, pitch_of  # noqa: E402
 from test_edit_layout import MOVE, copied, run_cli  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
 
@@ -83,7 +83,7 @@ class TheBoxTest(unittest.TestCase):
     def test_a_breadboard_jumper_carries_the_hex_of_its_wire_and_a_part_its_arrow(self):
         """P1697: the color is the picture's own, so the App draws the wire again in it and reads nothing back."""
         project = copied("button-light-xiao")
-        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
+        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "30b.f"])
         preview = envelope["data"]["preview"]
         self.assertTrue(preview["joins"] and all(re.fullmatch(r"#[0-9a-fA-F]{6}", join["color"]) and join["color"].lower() in envelope["data"]["scene"]["svg"].lower()
                                                  for join in preview["joins"]), preview["joins"])
@@ -112,26 +112,29 @@ class ThePreviewTest(unittest.TestCase):
         one = self.preview()["parts"][0]
         self.assertEqual((one["id"], one["before_box"], one["after_box"]), ("A", [10 - 5, 10 - 5, 10, 10], [30 - 5, 10 - 5, 10, 10]))
 
-    def test_a_part_gets_the_arrow_from_the_centre_of_its_old_box_to_the_centre_of_its_new_one(self):
-        """P1697: the viewer draws the arrow's two ends and joins nothing."""
-        self.assertEqual([one["arrow"] for one in self.preview()["parts"]], [[[10, 10], [30, 10]], [[50, 50], [60, 50]]])
+    def test_a_part_gets_the_arrow_along_the_centre_line_from_the_edge_of_its_old_box_to_the_edge_of_its_new_one(self):
+        """P1697: the viewer draws the arrow's two ends and joins nothing; P1705: a part moved to fit has no arrow; C7: it starts and ends at the boxes' edges."""
+        self.assertEqual([one["arrow"] for one in self.preview()["parts"]], [[[15, 10], [25, 10]], None])  # boxes [5,5,10,10] and [25,5,10,10]; B moves to fit, so it has none
 
-    def test_the_arrow_points_the_way_the_part_moved_up_down_left_and_right(self):
-        """P1697: a move down points down, so the head is never behind the shaft; a one-row move is as long as the move."""
-        origin = [50, 50]
-        for name, to, direction in (("up", [50, 30], (0, -1)), ("down", [50, 70], (0, 1)), ("left", [30, 50], (-1, 0)), ("right", [70, 50], (1, 0))):
+    def test_the_arrow_points_the_way_the_part_moved_up_down_left_and_right_and_starts_and_ends_at_the_boxes_edges(self):
+        """C7: boxes 10 wide, 40 apart centre to centre: the arrow is the 30 between their edges, in the direction of the move."""
+        box = [45, 45, 10, 10]
+        for name, to, direction in (("up", [45, 5, 10, 10], (0, -1)), ("down", [45, 85, 10, 10], (0, 1)), ("left", [5, 45, 10, 10], (-1, 0)), ("right", [85, 45, 10, 10], (1, 0))):
             with self.subTest(name):
-                before = scene({"o": origin, "p": [0, 0]}, svg="<svg/>")
-                after = scene({"t": to, "p": [0, 0]}, svg="<svg/>")
-                changed = {"parts": [{"id": "A", "before": ["o"], "after": ["t"]}], "joins": []}
-                start, tip = MovePreview(EDIT, False).of(before, after, changed, ({}, {}))["parts"][0]["arrow"]
-                self.assertEqual((start, [tip[0] - start[0], tip[1] - start[1]]), (origin, [20 * direction[0], 20 * direction[1]]))
+                start, tip = arrow_of(box, to)
+                self.assertEqual(([tip[0] - start[0], tip[1] - start[1]], start), ([30 * direction[0], 30 * direction[1]], [50 + 5 * direction[0], 50 + 5 * direction[1]]))
 
-    def test_a_move_of_exactly_eight_units_gets_an_arrow_and_a_hair_less_gets_none(self):
-        """MIN_ARROW is the least distance between the centres that draws an arrow: at it there is one, under it none."""
-        def arrow(far):
-            return arrow_of([0, 0, 10, 10], [far, 0, 10, 10])
-        self.assertEqual((arrow(8), arrow(7.9)), ([[5, 5], [13, 5]], None))
+    def test_the_arrow_crosses_no_box_on_a_slant_and_has_none_when_the_boxes_overlap(self):
+        start, tip = arrow_of([0, 0, 10, 10], [60, 30, 10, 10])  # centres (5,5) and (65,35): the line leaves the first box through its right edge and enters the second through its left
+        self.assertEqual((start, tip), ([10, 7.5], [60, 32.5]))
+        self.assertIsNone(arrow_of([0, 0, 10, 10], [8, 3, 10, 10]))  # overlap
+        self.assertIsNone(arrow_of([0, 0, 10, 10], [10, 0, 10, 10]))  # touching: nothing to point across
+
+    def test_an_arrow_of_exactly_eight_units_between_the_edges_is_drawn_and_a_hair_less_is_not(self):
+        """MIN_ARROW is the least length of the arrow between the two edges: at it there is one, under it none."""
+        def arrow(gap):
+            return arrow_of([0, 0, 10, 10], [10 + gap, 0, 10, 10])
+        self.assertEqual((arrow(8), arrow(7.9)), ([[10, 5], [18, 5]], None))
 
     def test_a_move_shorter_than_eight_units_or_a_part_with_a_box_missing_has_no_arrow(self):
         near = {"parts": [{"id": "A", "before": ["h1"], "after": ["h1b"]}, {"id": "B", "before": ["g1"], "after": None}], "joins": []}
@@ -193,15 +196,15 @@ class TheStripSentenceTest(unittest.TestCase):
         return MovePreview(dict(EDIT, **(edit or {})), written, noun).of(before, after, changed, ({}, {}))["words"]
 
     def test_a_move_says_which_pin_goes_where_and_that_it_turns_with_the_unit(self):
-        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(0, 90)), self.DRY + "A, pin K, moves to 16t.e, turned 90\u00b0.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(0, 90)), self.DRY + "A, pin K, moves to 16t.e, turned 90\u00b0. Everything else stays.")
 
     def test_a_move_with_no_pin_says_the_part_alone(self):
-        self.assertEqual(self.words_of({"hole": "16t.e", "pin": None}), self.DRY + "A moves to 16t.e.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "pin": None}), self.DRY + "A moves to 16t.e. Everything else stays.")
 
     def test_a_turn_the_part_keeps_is_not_a_turn_and_a_turn_to_0_is(self):
-        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(90, 90)), self.DRY + "A, pin K, moves to 16t.e.")
-        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(0, 90)), self.DRY + "A, pin K, moves to 16t.e, turned 90\u00b0.")
-        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 0}, turns=(90, 0)), self.DRY + "A, pin K, moves to 16t.e, turned 0\u00b0.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(90, 90)), self.DRY + "A, pin K, moves to 16t.e. Everything else stays.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 90}, turns=(0, 90)), self.DRY + "A, pin K, moves to 16t.e, turned 90\u00b0. Everything else stays.")
+        self.assertEqual(self.words_of({"hole": "16t.e", "turn": 0}, turns=(90, 0)), self.DRY + "A, pin K, moves to 16t.e, turned 0\u00b0. Everything else stays.")
 
     def test_a_part_that_does_not_move_stays_where_it_is(self):
         self.assertEqual(self.words_of(parts=()), self.DRY + "A stays where it is.")
@@ -234,16 +237,16 @@ class TheStripSentenceTest(unittest.TestCase):
         self.assertEqual(self.in_place("h1"), self.DRY + "A, pin K, moves to h3, turned 180\u00b0.")  # the pin's hole changed: a move
 
     def test_the_parts_moved_to_fit_are_named_one_or_many(self):
-        self.assertEqual(self.words_of(parts=("A", "B")), self.DRY + "A, pin K, moves to h2. B moves to fit.")
+        self.assertEqual(self.words_of(parts=("A", "B")), self.DRY + "A, pin K, moves to h2. B moves to fit. Everything else stays.")
         self.assertEqual(self.words_of(parts=("A", "B", "C")), self.DRY + "A, pin K, moves to h2. B and C move to fit.")
 
     def test_the_joins_rewired_are_counted_one_or_many_and_a_way_alone_is_re_routed(self):
-        self.assertEqual(self.words_of(joins=("holes",)), self.DRY + "A, pin K, moves to h2. 1 jumper is rewired.")
+        self.assertEqual(self.words_of(joins=("holes",)), self.DRY + "A, pin K, moves to h2. 1 jumper is rewired. Everything else stays.")
         self.assertEqual(self.words_of(joins=("holes", "holes", "way")),
-                         self.DRY + "A, pin K, moves to h2. 2 jumpers are rewired, and 1 jumper is re-routed.")
+                         self.DRY + "A, pin K, moves to h2. 2 jumpers are rewired, and 1 jumper is re-routed. Everything else stays.")
 
     def test_a_perfboard_s_join_is_a_trail_by_its_kind_and_not_by_a_name(self):
-        self.assertEqual(self.words_of(joins=("holes", "holes"), noun="trail"), self.DRY + "A, pin K, moves to h2. 2 trails are rewired.")
+        self.assertEqual(self.words_of(joins=("holes", "holes"), noun="trail"), self.DRY + "A, pin K, moves to h2. 2 trails are rewired. Everything else stays.")
         self.assertEqual(SurfaceKind.join_noun, "jumper")
         self.assertEqual(PerfboardSurfaceKind.join_noun, "trail")
 
@@ -253,23 +256,23 @@ class TheStripSentenceTest(unittest.TestCase):
 
     def test_a_join_move_names_both_ends_from_the_record_and_its_holes(self):
         edit = {"part": None, "pin": None, "hole": None, "join": ["x1", "y"], "holes": ["a", "b"]}
-        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to holes a and b.")
+        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to holes a and b. Everything else stays.")
 
     def test_a_join_moved_to_one_hole_says_hole_and_a_trail_through_one_pad_says_through_pad(self):
         edit = {"part": None, "pin": None, "hole": None, "join": ["x1", "y"], "holes": ["e9"]}
-        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to hole e9.")
-        self.assertEqual(self.words_of({**edit, "through": "e9"}, parts=(), joins=("holes",), noun="trail"), self.DRY + "The trail x1 to y moves through pad e9.")
+        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to hole e9. Everything else stays.")
+        self.assertEqual(self.words_of({**edit, "through": "e9"}, parts=(), joins=("holes",), noun="trail"), self.DRY + "The trail x1 to y moves through pad e9. Everything else stays.")
 
     def test_a_join_given_with_one_end_is_named_by_both_ends_the_record_gives(self):
         edit = {"part": None, "pin": None, "hole": None, "join": ["x1"], "holes": ["a", "b"]}
-        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to holes a and b.")
+        self.assertEqual(self.words_of(edit, parts=(), joins=("holes",)), self.DRY + "The jumper x1 to y moves to holes a and b. Everything else stays.")
 
     def test_a_clear_says_what_goes_back_and_a_clear_of_everything_says_so(self):
-        self.assertEqual(self.words_of({"clear": True}, parts=("A",)), self.DRY + "A goes back to where spark placed it.")
+        self.assertEqual(self.words_of({"clear": True}, parts=("A",)), self.DRY + "A goes back to where spark placed it. Everything else stays.")
         self.assertEqual(self.words_of({"clear": True, "part": None, "join": ["x1", "y"]}, parts=(), joins=("holes",)),
-                         self.DRY + "The jumper x1 to y goes back to where spark placed it.")
+                         self.DRY + "The jumper x1 to y goes back to where spark placed it. Everything else stays.")
         self.assertEqual(self.words_of({"clear": True, "part": None}, parts=("A", "B"), joins=("holes",)),
-                         self.DRY + "Every move goes back to where spark placed it.")
+                         self.DRY + "Every move goes back to where spark placed it. Everything else stays.")
 
     def test_a_clear_of_one_part_counts_the_joins_that_follow_and_says_the_parts_also_move_to_fit(self):
         """The two clears differ on purpose: everything put back leaves no join to follow, one part put back leaves the rest to."""
@@ -405,6 +408,121 @@ class TheJoinTest(unittest.TestCase):
         self.assertEqual([one["tag"] for one in other], [words.PREVIEW_REWIRED, words.PREVIEW_REROUTED])
 
 
+class TheChangeListTest(unittest.TestCase):
+    """P1705: each change of a preview has its rank, its words and why it moves, and the preview its groups, all Python's: the viewer counts nothing.
+    A moves (the edit), B moves to fit, C stays; join 1 rides on A, join 2 has an end on B, join 3 follows A, join 4 stays."""
+    HOLES = {name: [10 * at, 10] for at, name in enumerate(("h1", "h3", "g1", "g2", "c1", "a", "a2", "b", "c", "c2", "d", "e", "e2", "f", "m", "n"), 1)}
+    BEFORE = scene(HOLES, [part("A", "h1"), part("B", "g1"), part("C", "c1")], joins=[
+        {"step": 1, "ends": ["A K", "p"], "holes": ["a", "b"]}, {"step": 2, "ends": ["B P", "q"], "holes": ["c", "d"]},
+        {"step": 3, "ends": ["x", "y"], "holes": ["e", "f"]}, {"step": 4, "ends": ["s", "t"], "holes": ["m", "n"]}], svg=PART_SVG)
+    AFTER = scene(HOLES, [part("A", "h3"), part("B", "g2"), part("C", "c1")], joins=[
+        {"step": 1, "ends": ["A K", "p"], "holes": ["a2", "b"]}, {"step": 2, "ends": ["B P", "q"], "holes": ["c2", "d"]},
+        {"step": 3, "ends": ["x", "y"], "holes": ["e2", "f"]}, {"step": 4, "ends": ["s", "t"], "holes": ["m", "n"]}], svg="<svg/>")
+    CHANGED = {"parts": [{"id": "A", "before": ["h1"], "after": ["h3"]}, {"id": "B", "before": ["g1"], "after": ["g2"]}],
+               "joins": [{"step": n, "ends": ends, "before": was, "after": now, "moved": "holes"} for n, ends, was, now in (
+                   (1, ["A K", "p"], ["a", "b"], ["a2", "b"]), (2, ["B P", "q"], ["c", "d"], ["c2", "d"]), (3, ["x", "y"], ["e", "f"], ["e2", "f"]))]}
+    WAYS = ({n: ((n, 0), (n, 5)) for n in (1, 2, 3, 4)}, {n: ((n, 1), (n, 6)) for n in (1, 2, 3, 4)})
+
+    def preview(self, edit=EDIT, written=False, changed=None, ways=None, before=None, after=None):
+        return MovePreview(edit, written).of(before or self.BEFORE, after or self.AFTER, changed or self.CHANGED, ways or self.WAYS)
+
+    def test_the_edit_s_part_is_rank_1_its_rider_2_a_rewired_join_3_and_a_part_moved_to_fit_4(self):
+        out = self.preview()
+        self.assertEqual(([one["rank"] for one in out["parts"]], [one["rank"] for one in out["joins"]]), ([1, 4], [2, 3, 3]))
+
+    def test_the_words_of_a_change_hold_its_holes_before_and_after(self):
+        out = self.preview()
+        self.assertEqual(out["parts"][0]["words"], "A: pin P from h1 to h3.")
+        self.assertEqual(out["joins"][1]["words"], "B P to q: was c and d, now c2 and d.")
+
+    def test_a_rider_names_the_edit_s_part_and_a_join_on_a_part_moved_to_fit_names_that_part(self):
+        out = self.preview()
+        self.assertEqual([one["because"] for one in out["joins"]], ["because A moves", "because B moves to fit", "because A moves"])
+        self.assertEqual([one["because"] for one in out["parts"]], [None, "because A moves"])
+        kept = self.preview(written=True)
+        self.assertEqual(kept["joins"][1]["because"], "because B moved to fit")
+
+    def test_a_rider_rides_keeps_its_moved_tag_and_has_no_tag_at(self):
+        rider = self.preview()["joins"][0]
+        self.assertEqual((rider["rank"], rider["tag"], "tag_at" in rider, "rides" in rider), (2, words.PREVIEW_MOVED, False, False))
+
+    def test_a_rewired_join_has_no_tag_at_and_does_not_ride_and_a_part_s_tag_is_placed(self):
+        out = self.preview()
+        self.assertEqual([("tag_at" in one, one["rank"]) for one in out["joins"][1:]], [(False, 3), (False, 3)])
+        self.assertTrue(all("tag_at" in one for one in out["parts"]))
+
+    def test_a_join_names_the_parts_at_its_ends_that_the_scene_holds(self):
+        self.assertEqual([one["parts"] for one in self.preview()["joins"]], [["A"], ["B"], []])
+
+    def test_a_part_moved_to_fit_has_no_arrow_and_the_edit_s_part_has_one(self):
+        far = scene(self.HOLES, [part("A", "m"), part("B", "g2"), part("C", "c1")], joins=self.AFTER["joins"], svg="<svg/>")  # A moves 14 holes: its two boxes are apart
+        changed = dict(self.CHANGED, parts=[dict(self.CHANGED["parts"][0], after=["m"]), self.CHANGED["parts"][1]])
+        self.assertEqual([one["arrow"] is None for one in self.preview(after=far, changed=changed)["parts"]], [False, True])
+
+    def test_a_part_wider_than_12_pitches_has_no_ghost_and_one_as_wide_keeps_it(self):
+        holes = {"w%d" % at: [10 * at, 0] for at in range(21)}
+        svg = '<svg><g class="part" data-part="A"><rect/></g><g class="part" data-part="B"><rect/></g></svg>'
+        before = scene(holes, [part("A", "w0", "w11"), part("B", "w0", "w12")], svg=svg)  # A's box is 120 wide (12 pitches of 10), B's 130
+        after = scene(holes, [part("A", "w20"), part("B", "w20")], svg="<svg/>")
+        changed = {"parts": [{"id": "A", "before": ["w0", "w11"], "after": ["w20"]}, {"id": "B", "before": ["w0", "w12"], "after": ["w20"]}], "joins": []}
+        out = MovePreview(EDIT, False).of(before, after, changed, ({}, {}), SurfaceFacts(10))
+        self.assertEqual([one["ghost"] is None for one in out["parts"]], [False, True])
+
+    def test_the_strip_of_a_preview_ends_with_everything_else_stays_and_a_write_s_and_an_undo_s_do_not(self):
+        self.assertTrue(self.preview()["words"].endswith(" " + words.PREVIEW_REST_STAYS), self.preview()["words"])
+        self.assertNotIn(words.PREVIEW_REST_STAYS, self.preview(written=True)["words"])
+        undone = HistoryStepPreview(EDIT, "Undone.", "A is back.").of(self.BEFORE, self.AFTER, self.CHANGED, self.WAYS)
+        self.assertEqual(undone["words"], "Undone. A is back.")
+        self.assertEqual([one["rank"] for one in undone["joins"]], [2, 3, 3])  # the undo's marks have their ranks too
+
+    def test_the_groups_are_moved_fitted_and_wires_in_rank_order_and_an_empty_one_is_left_out(self):
+        self.assertEqual(self.preview()["groups"], [
+            {"words": "Moved 2", "members": [{"part": "A"}, {"step": 1}]}, {"words": "Moved to fit 1", "members": [{"part": "B"}]},
+            {"words": "Jumpers 2", "members": [{"step": 2}, {"step": 3}]}])
+        unfit = dict(self.CHANGED, parts=self.CHANGED["parts"][:1])
+        self.assertEqual([one["words"] for one in self.preview(changed=unfit)["groups"]], ["Moved 2", "Jumpers 2"])
+        trails = MovePreview(EDIT, False, "trail").of(self.BEFORE, self.AFTER, self.CHANGED, self.WAYS)
+        self.assertEqual(trails["groups"][2]["words"], "Trails 2")  # the surface kind's own noun, in the plural
+
+    def test_each_change_has_its_subject_for_the_list_label(self):
+        out = self.preview()
+        self.assertEqual(([one["subject"] for one in out["parts"]], [one["subject"] for one in out["joins"]]), (["A", "B"], ["A K to p", "B P to q", "x to y"]))
+
+    def test_an_edit_s_part_words_name_the_pin_the_person_moved_and_a_fitted_part_its_first_pin(self):
+        def two(name, holes, turn=0):
+            return {"id": name, "turn": turn, "pins": [{"pin": "A", "hole": holes[0]}, {"pin": "K", "hole": holes[1]}]}
+        before = scene(self.HOLES, [two("A", ("h1", "g1")), two("B", ("c1", "a"))], svg=PART_SVG)
+        after = scene(self.HOLES, [two("A", ("h3", "g1")), two("B", ("c2", "b"))], svg="<svg/>")
+        changed = {"parts": [{"id": "A", "before": ["h1", "g1"], "after": ["h3", "g1"]}, {"id": "B", "before": ["c1", "a"], "after": ["c2", "b"]}], "joins": []}
+        out = MovePreview(dict(EDIT, pin="K"), False).of(before, after, changed, ({}, {}))
+        self.assertEqual([one["words"] for one in out["parts"]], ["A: pin K from g1 to g1.", "B: pin A from c1 to c2."])
+
+    def test_the_undo_of_a_clear_of_everything_ranks_every_change_own_and_has_no_because(self):
+        """R3: no part for a join to ride on, so no rider and no `because None moves`."""
+        everything = dict(EDIT, clear=True, part=None, pin=None, hole=None)
+        undone = HistoryStepPreview(everything, "Undone.", "All is back.").of(self.BEFORE, self.AFTER, self.CHANGED, self.WAYS)
+        self.assertEqual({one["rank"] for one in undone["parts"] + undone["joins"]}, {1})
+        self.assertEqual({one["because"] for one in undone["parts"] + undone["joins"]}, {None})
+
+    def test_a_join_edit_has_no_rider(self):
+        out = self.preview(dict(EDIT, part=None, pin=None, hole=None, join=["x", "y"], holes=["e2", "f"]))
+        self.assertEqual([one["rank"] for one in out["joins"]], [3, 3, 1])
+        self.assertEqual((out["parts"][0]["because"], out["joins"][0]["because"]), ("because x to y moves", "because A moves to fit"))  # A and B move to fit
+
+    def test_a_clear_of_everything_is_all_rank_1_and_nothing_stays(self):
+        everything = scene(self.HOLES, [part("A", "h3"), part("B", "g2")], joins=self.AFTER["joins"][:3], svg="<svg/>")
+        out = self.preview(dict(EDIT, clear=True, part=None), after=everything)
+        self.assertEqual({one["rank"] for one in out["parts"] + out["joins"]}, {1})
+        self.assertEqual(out["words"], words.PREVIEW_STRIP + " Every move goes back to where spark placed it.")
+
+    def test_a_join_not_drawn_with_no_changed_row_takes_its_ends_and_holes_from_the_scenes(self):
+        """P1662: join 4 did not move and the picture draws it nowhere."""
+        ways = (self.WAYS[0], {**self.WAYS[1], 4: ()})
+        undrawn = self.preview(ways=ways)["joins"][-1]
+        self.assertEqual((undrawn["step"], undrawn["rank"], undrawn["because"], undrawn["parts"]), (4, 5, None, []))
+        self.assertEqual(undrawn["words"], "s to t: was m and n, now m and n.")
+
+
 class TheStoryTest(unittest.TestCase):
     """The golden fixture, a TactileButton move that re-plans the LED and R1 (3 parts, 4 joins)."""
 
@@ -419,7 +537,7 @@ class TheStoryTest(unittest.TestCase):
                          [("TactileButton", "moved"), ("LedRed5mm", "moved to fit"), ("R1", "moved to fit")])
         self.assertEqual([(one["step"], one["tag"]) for one in self.preview["joins"]], [(5, "rewired"), (6, "moved"), (8, "rewired"), (9, "moved")])  # P1657: the button's own joins (6, 9) are moved, not rewired
         self.assertEqual(self.preview["words"], "Preview: nothing is kept yet. TactileButton, pin 1.l, moves to 50t.e. "  # the button already stood at 90, so the move turns nothing
-                         "LedRed5mm and R1 move to fit, and 2 jumpers are rewired.")  # P1647: the tell's 2, not the 4 that the button's own joins make
+                         "LedRed5mm and R1 move to fit, and 2 jumpers are rewired. Everything else stays.")  # P1705: the board and jumper 7 stay  # P1647: the tell's 2, not the 4 that the button's own joins make
         self.assertNotIn(self.envelope["data"]["tell"], self.preview["words"])
         self.assertEqual(self.preview["written"], False)
 
@@ -483,17 +601,49 @@ class TheTagTest(unittest.TestCase):
     @staticmethod
     def boxes(preview):
         """The Box of each tag of `preview`, with its size and its words' width as PreviewTags measures them."""
-        return [Label(one["tag"], one["tag_at"][0], one["tag_at"][1], preview["tag_size"], PreviewTags.width(one["tag"])).box()
+        return [Label(one["subject"], one["tag_at"][0], one["tag_at"][1], preview["tag_size"], PreviewTags.width(one["subject"])).box()
                 for one in preview["parts"] + preview["joins"] if "tag_at" in one]
 
     def check(self, preview, view, obstacles):
         boxes = self.boxes(preview)
-        self.assertEqual(len(boxes), len(preview["parts"]) + len([one for one in preview["joins"] if one["way_after"]]))
+        self.assertEqual(len(boxes), len(preview["parts"]) + len([one for one in preview["joins"] if one["way_after"] and one["rank"] in (1, 5)]))  # P1705: a rider and a rewired join have no tag
         for index, box in enumerate(boxes):
             for other in boxes[:index] + list(obstacles):
                 self.assertFalse(box.meets(other, 0), (box, other))
             left, top, width, height = view
             self.assertTrue(left <= box.left and top <= box.top and box.right <= left + width and box.bottom <= top + height, (box, view))
+
+    def test_each_placed_tag_carries_the_size_of_its_words_and_an_unplaced_one_has_none(self):
+        _, envelope = run_cli(["edit", "--project", str(copied()), "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
+        preview = envelope["data"]["preview"]
+        for one in preview["parts"] + preview["joins"]:
+            self.assertEqual("tag_extent" in one, "tag_at" in one)
+            if "tag_at" in one:
+                self.assertEqual(one["tag_extent"], [round(PreviewTags.CHARACTER * preview["tag_size"] * len(one["subject"]), 1), preview["tag_size"]])
+        self.assertTrue(any("tag_extent" in one for one in preview["parts"]))
+
+    def test_the_word_on_the_board_is_the_subject_and_the_tag_stays_the_kind(self):
+        """C6: the tag pill reads the same short name as the list button; `tag` stays the kind that the strip counts, and the pill's size follows the subject."""
+        _, envelope = run_cli(["edit", "--project", str(copied()), "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
+        preview = envelope["data"]["preview"]
+        placed = [one for one in preview["parts"] + preview["joins"] if "tag_at" in one]
+        self.assertTrue(placed and all(one["subject"] != one["tag"] for one in placed))
+        self.assertEqual([one["tag_extent"][0] for one in placed], [PreviewTags.extent_of(one["subject"])[0] for one in placed])
+        self.assertEqual({one["tag"] for one in preview["parts"]}, {words.PREVIEW_MOVED, words.PREVIEW_REPLANNED})
+
+    def test_a_join_s_tag_is_tried_first_beside_the_end_that_moved(self):
+        """C5: the same way, tagged beside its first end or beside its last, by which end moved."""
+        way = [[0, 100], [200, 100]]
+        def at(moved):
+            return next(iter(self.place(moved, way)))
+        first, last = at([True, False]), at([False, True])
+        self.assertTrue(first[0] < 50 and last[0] > 150, (first, last))
+
+    @staticmethod
+    def place(moved, way):
+        joins = [{"tag": "moved", "subject": "moved", "way_after": way, "moved": moved}]
+        PreviewTags(10).place([], joins, {}, {})
+        return [joins[0]["tag_at"]]
 
     def test_the_golden_breadboard_move_has_no_tag_over_a_body_a_caption_or_another_tag(self):
         project = copied()
@@ -518,7 +668,7 @@ class TheTagTest(unittest.TestCase):
 
     def overlaps(self, preview, obstacles):
         """[(words, obstacle)] of each tag of `preview` over an obstacle."""
-        return [(one["tag"], other) for one, box in zip([one for one in preview["parts"] + preview["joins"] if "tag_at" in one], self.boxes(preview))
+        return [(one["subject"], other) for one, box in zip([one for one in preview["parts"] + preview["joins"] if "tag_at" in one], self.boxes(preview))
                 for other in obstacles if box.meets(other, 0)]
 
     def breadboard_move(self, fixture, hole):
@@ -591,7 +741,8 @@ class TheTagTest(unittest.TestCase):
         changed = {"parts": [{"id": "A", "before": ["h1"], "after": ["h2"]}], "joins": [{"step": 5, "ends": ["x", "y"], "before": ["a"], "after": ["h2"], "moved": "holes"}]}
         wall = Box(90, 30, 140, 70)  # on the part's own box, and on the first place of its tag
         way = [[100, 50], [200, 50]]
-        out = MovePreview(EDIT, False).of(before, after, changed, ({}, {5: way}), SurfaceFacts(10, [wall]))
+        edit = dict(EDIT, part=None, pin=None, hole=None, join=["x", "y"], holes=["h2"])  # P1705: the edited join's tag is drawn, a rewired one's is not
+        out = MovePreview(edit, False).of(before, after, changed, ({}, {5: way}), SurfaceFacts(10, [wall]))
         self.check(out, after["view_box"], [wall] + polyline_boxes(way, 5, 5))
         self.assertTrue(out["joins"][0]["tag_at"][1] != 46 or out["joins"][0]["tag_at"][0] != 104)  # not where the App had it: that is on its own way
 

@@ -164,6 +164,15 @@ PREVIEW_JOIN_SUBJECT, PREVIEW_JOIN_AT, PREVIEW_ALL_SUBJECT = "The %s %s", "The %
 PREVIEW_FIT = (("%s moves to fit", "%s move to fit"), ("%s moved to fit", "%s moved to fit"))
 PREVIEW_FIT_ALSO = (("%s also moves to fit", "%s also move to fit"), ("%s also moved to fit", "%s also moved to fit"))
 PREVIEW_JOINS = (("%d %s is %s", "%d %ss are %s"), ("%d %s was %s", "%d %ss were %s"))
+#: The change list of a preview (P1705): the words of one changed part or join, its subject and its holes before and after (or after alone, for a
+#: join or part that had none); why a change that follows another moves, by tense like PREVIEW_FIT; the strip's last sentence when something stays;
+#: and the words of the three groups, Moved, Fitted and Wires, each with its count.
+PREVIEW_CHANGE, PREVIEW_CHANGE_NEW = "%s: was %s, now %s.", "%s: new, now %s."
+PREVIEW_CHANGE_PART = "%s: pin %s from %s to %s."  # a part names one pin's hole only, never all its holes
+PREVIEW_BECAUSE_MOVED = ("because %s moves", "because %s moved")
+PREVIEW_BECAUSE_FIT = ("because %s moves to fit", "because %s moved to fit")
+PREVIEW_REST_STAYS = "Everything else stays."
+PREVIEW_MOVED_GROUP, PREVIEW_FITTED_GROUP = "Moved", "Moved to fit"  # the third group is the surface's join noun, in the plural
 #: The why of the first next of a kept edit, show-layout, which Claude's MCP server serves.
 SHOW_WHY = "draw the layout with the kept edit: show-layout reads the layout record"
 #: What edit-layout adds to an unknown hole's fix: a hole it tried, which is free and which the plan keeps (P1507).

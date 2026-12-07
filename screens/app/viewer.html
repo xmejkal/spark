@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BZM+qNFvrtoS+8dcpz3+T/CAceArK50zVeZc6OOxZGs='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QZ8kt5JcCXQpvKviny7TOB7UeOz/QlirPaVgENo+bLQ='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -93,27 +93,46 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .data dd { margin: 0 0 8px; white-space: pre-wrap; font: 12px ui-monospace, monospace; max-height: 16em; overflow: auto; }
 #journey .data dt { font-weight: 600; }
 
-/* The move preview's slow hints (P1697). The marks carry only classes, as spark's SVG vocabulary refuses style and animate; an animation multiplies
-   the mark's own opacity (a stroke-opacity, a fill-opacity or an inner group's), and with reduced motion every mark stands at its own steady value. */
-@keyframes breathe  { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
-@keyframes nowp     { 0%, 100% { opacity: .5 }  50% { opacity: 1 } }
-@keyframes beforep  { 0%, 100% { opacity: .5 }  50% { opacity: 1 } }
-@keyframes drawline { 0%, 8% { stroke-dashoffset: 1; opacity: 1 }
-                      50%, 78% { stroke-dashoffset: 0; opacity: 1 }
-                      100% { stroke-dashoffset: 0; opacity: 0 } }
-@keyframes headin   { 0%, 44% { opacity: 0 } 54%, 78% { opacity: 1 } 100% { opacity: 0 } }
-@keyframes ring     { 0%, 100% { transform: scale(1); opacity: .95 }
-                      50% { transform: scale(1.3); opacity: .3 } }
+/* The move preview's change list and its looking at one change (P1705). */
+#changes { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: baseline; margin: 10px 0 0; padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }
+#changes[hidden] { display: none; }
+#changes .label { font: 600 13px system-ui, sans-serif; color: #5B6270; }
+#changes .change-groups { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 0; }
+#changes details { display: contents; }
+#changes summary { font: 600 12px system-ui, sans-serif; color: #5B6270; align-self: center; cursor: pointer; }
+#changes details:not([open]) > button { display: none; }
+#changes button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#changes button:hover { background: #F6F5F1; }
+#changes button[aria-pressed="true"] { background: #EEF0F3; border-color: #15181D; }
+#changes button:focus-visible, #changes summary:focus-visible { outline: 2px solid #15181D; outline-offset: 2px; }
+#changes .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid #15181D; }
+#changes .step { display: inline-block; min-width: 18px; padding: 0 4px; border-radius: 9px; background: #15181D; color: #FFFFFF; font: 700 11px/18px system-ui, sans-serif; text-align: center; }
+#changes .looking { flex: 1 1 100%; margin: 0; }
+#changes .looking:empty { display: none; }
+#changes .looking strong { display: block; font-size: 15px; color: #15181D; }
+#changes .looking .because, #changes .looking .hint { display: block; font-size: 14px; color: #5B6270; }
+
+/* The move preview's marks (P1697, P1705). The marks carry only classes, as spark's SVG vocabulary refuses style and animate. With reduced motion every mark stands at its own steady value.
+   Looking at one change dims the others to 25% (200 ms); the looked change, and the parts at a looked wire's ends, stay at full strength. */
+@keyframes breathe  { 0%, 100% { stroke-opacity: .25 } 50% { stroke-opacity: .45 } }
+@keyframes drawline { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+@keyframes fadein   { from { opacity: 0 } to { opacity: 1 } }
+@keyframes ring     { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.15) } }
+@keyframes restin   { from { opacity: 0 } to { opacity: .7 } }
+@keyframes waiting  { 0%, 100% { opacity: 1 } 50% { opacity: .3 } }
 .preview-marks .changed-end { transform-box: fill-box; transform-origin: center; }
+.preview-marks .change { transition: opacity 200ms ease; }
+.preview-marks[data-looking] .change:not(.looked) { opacity: .25; }
 @media (prefers-reduced-motion: no-preference) {
   .preview-marks .halo        { animation: breathe  6s   ease-in-out infinite; }
-  .preview-marks .before      { animation: beforep  7s   ease-in-out infinite; }
-  .preview-marks .now         { animation: nowp     4.5s ease-in-out infinite; }
-  .preview-marks .corners     { animation: nowp     4.5s ease-in-out infinite; }
-  .preview-marks .draw        { animation: drawline 7s   ease-in-out infinite; }
-  .preview-marks .head        { animation: headin   7s   ease-in-out infinite; }
   .preview-marks .changed-end { animation: ring     4.5s ease-in-out infinite; }
+  .preview-marks .draw        { animation: drawline 600ms ease-out both; }
+  .preview-marks .head        { animation: fadein   600ms ease-out both; }
+  .preview-marks .tag         { animation: fadein   300ms ease-out both; }
+  .drag-marks .rest           { animation: restin   150ms ease-out both; }
+  .drag-marks .wait-dot       { animation: waiting  1.2s  ease-in-out infinite; }
 }
+@media (prefers-reduced-motion: reduce) { .preview-marks .change { transition: none; } }
 </style>
 </head>
 <body>
@@ -138,6 +157,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
   <button id="copy" type="button">Copy</button>
   <span id="told" role="status"></span>
 </div>
+<div id="changes" data-label="Changes:" data-looking-label="Looking at (preview, not kept):" data-hint="Click it again, press Esc, or click the empty board: all changes come back." hidden></div>
 <div id="moves" hidden>
   <button id="keep" type="button" data-busy="Keeping…" data-keeping="Keeping this move…" data-failed="Could not keep it: the chat did not pass the call to spark. Check the layout before you go on." data-told-refused="Keep refused (scene_changed): the layout changed since the preview. Nothing kept." data-told-failed="Keep failed: the host refused the App's call. It is not known that anything was kept.">Keep this move</button>
   <button id="kept" type="button" aria-pressed="false" data-told-kept="The viewer shows the kept board, without the move." data-told-move="The viewer shows the move. Nothing is kept yet.">Show the kept board</button>
@@ -308,8 +328,12 @@ var okWay = (v) => v === null || Array.isArray(v) && v.every((p) => Array.isArra
 var okAt = (v) => v === undefined || Array.isArray(v) && v.length === 2 && v.every(isNum);
 var okPair = (v) => Array.isArray(v) && v.length === 2 && v.every(isNum);
 var okArrow = (v) => v === undefined || v === null || Array.isArray(v) && v.length === 2 && v.every(okPair);
-var okPartMark = (v) => isObj2(v) && okArrow(v.arrow) && isStr2(v.id) && isStr2(v.tag) && okAt(v.tag_at) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr2(v.ghost));
-var okJoinMark = (v) => isObj2(v) && Number.isInteger(v.step) && isStr2(v.tag) && okAt(v.tag_at) && (v.kind === undefined || isStr2(v.kind)) && (v.color === undefined || v.color === null || isStr2(v.color)) && (v.moved === undefined || Array.isArray(v.moved) && v.moved.length === 2 && v.moved.every((m) => typeof m === "boolean")) && okWay(v.way_before) && okWay(v.way_after);
+var okRank = (v) => v === undefined || Number.isInteger(v) && v >= 1 && v <= 5;
+var okWhy = (v) => v === undefined || v === null || isStr2(v);
+var okListed = (v) => okRank(v.rank) && (v.subject === undefined || isStr2(v.subject)) && (v.words === undefined || isStr2(v.words)) && okWhy(v.because);
+var okPartMark = (v) => isObj2(v) && okListed(v) && okArrow(v.arrow) && isStr2(v.id) && isStr2(v.tag) && okAt(v.tag_at) && okAt(v.tag_extent) && typeof v.turned === "boolean" && okBox(v.before_box) && okBox(v.after_box) && (v.ghost === null || isStr2(v.ghost));
+var okJoinMark = (v) => isObj2(v) && okListed(v) && (v.parts === undefined || Array.isArray(v.parts) && v.parts.every(isStr2)) && Number.isInteger(v.step) && isStr2(v.tag) && okAt(v.tag_at) && okAt(v.tag_extent) && (v.kind === undefined || isStr2(v.kind)) && (v.color === undefined || v.color === null || isStr2(v.color)) && (v.moved === undefined || Array.isArray(v.moved) && v.moved.length === 2 && v.moved.every((m) => typeof m === "boolean")) && okWay(v.way_before) && okWay(v.way_after);
+var okGroups = (v, parts, joins) => v === undefined || Array.isArray(v) && v.every((g) => isObj2(g) && isStr2(g.words) && Array.isArray(g.members) && g.members.every((m) => isObj2(m) && (isStr2(m.part) ? parts.some((p) => p.id === m.part) : joins.some((j) => j.step === m.step))));
 function previewOf(answer) {
   if (!isObj2(answer) || !EDIT_OPS.includes(answer.op) || !isObj2(answer.data))
     return null;
@@ -328,6 +352,8 @@ function previewOf(answer) {
     throw new SceneError("The preview's parts do not fit.");
   if (!Array.isArray(found.joins) || !found.joins.every(okJoinMark))
     throw new SceneError("The preview's joins do not fit.");
+  if (!okGroups(found.groups, found.parts, found.joins))
+    throw new SceneError("The preview's change list does not fit.");
   return found;
 }
 
@@ -1173,6 +1199,7 @@ class HoleSnap {
 }
 var realClock = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h) };
 var OPERATION = "edit-layout-preview";
+var REST_MS = 250;
 
 class DryRuns {
   runner;
@@ -1185,7 +1212,7 @@ class DryRuns {
   busy = false;
   epoch = 0;
   token = 0;
-  constructor(runner, clock = realClock, pause = 150) {
+  constructor(runner, clock = realClock, pause = REST_MS) {
     this.runner = runner;
     this.clock = clock;
     this.pause = pause;
@@ -1209,7 +1236,7 @@ class DryRuns {
     this.flight.set(key, run);
     return run;
   }
-  ask(key, values, done) {
+  ask(key, values, done, started) {
     this.drop();
     const hit = this.cache.get(key);
     if (hit)
@@ -1217,6 +1244,7 @@ class DryRuns {
     this.waiting = { key, values, done };
     this.timer = this.clock.set(() => {
       this.timer = null;
+      started?.();
       this.pump();
     }, this.pause);
   }
@@ -1267,6 +1295,8 @@ class DragSession {
   words = "";
   pointer = null;
   faint = null;
+  rest = null;
+  asking = false;
   sprung = false;
   byKeys = false;
   turn = 0;
@@ -1284,6 +1314,8 @@ class DragSession {
     this.verdict = null;
     this.pointer = null;
     this.faint = null;
+    this.rest = null;
+    this.asking = false;
     this.words = "";
   }
   end(sprung) {
@@ -1367,9 +1399,12 @@ class DragSession {
       this.verdict = "checking";
       const { holding } = this.d.labels;
       this.words = this.byKeys && holding && this.d.mover.holding ? this.d.mover.holding(this.grab, holding, pad.name) : this.d.labels.checking.replace("{pad}", pad.name);
-      this.d.runs.ask(key, values, (r) => {
-        if (turn === this.turn && this.state === "held" && this.pad?.name === pad.name)
-          this.answered(r);
+      const current = () => turn === this.turn && this.state === "held" && this.pad?.name === pad.name;
+      this.d.runs.ask(key, values, (r) => current() && this.answered(r), () => {
+        if (!current())
+          return;
+        this.asking = true;
+        this.d.render();
       });
     }
     this.d.render();
@@ -1377,15 +1412,21 @@ class DragSession {
   clearOver() {
     this.verdict = null;
     this.faint = null;
+    this.rest = null;
+    this.asking = false;
     this.words = "";
   }
   answered(r) {
     const grab = this.grab;
+    this.asking = false;
+    this.rest = null;
     if (r.ok && r.structured.status === "ok") {
       this.verdict = "ok";
       let words = "";
       try {
-        words = previewOf(r.structured)?.words ?? "";
+        const preview = previewOf(r.structured);
+        words = preview?.words ?? "";
+        this.rest = preview;
       } catch {}
       this.words = words;
       this.faint = this.d.mover.after(grab, r.structured);
@@ -1693,18 +1734,22 @@ function show(mounted, scene, n) {
 }
 
 // src/preview_marks.ts
-var NEW = "#0F766E";
-var INK = "#15181D";
-var TAG_INK = "#3D434D";
+var INK = "#2B2B2B";
+var TAG_INK = INK;
+var PAPER = "#FBFAF7";
+var PAPER_EDGE = "#C9C3B6";
+var PILL_PAD = 3;
 var WHITE = "#FFFFFF";
 var GHOST_OPACITY = "0.30";
-var NEW_FILL_OPACITY = "0.06";
-var HALO = [{ width: "9", opacity: "0.12" }, { width: "6", opacity: "0.20" }];
+var OUTLINE = { off: 4, width: "1.5", dash: "4 3" };
+var RANK_OWN = 1;
+var RANK_FITTED = 4;
+var HALO = { width: "8.8", opacity: "0.25" };
 var WIRE_CASING_WIDTH = 4;
 var WIRE_WIDTH = 2.2;
 var END_DOT = { r: "3", ring: "0.8" };
-var OLD_WAY = { width: "1.1", opacity: "0.55" };
-var RING_RADIUS = "5";
+var OLD_WAY = { width: "1.1", opacity: "0.35", dash: "3 3" };
+var RING = { r: "6.5", width: "1.4" };
 var ARROW = { casing: "3.4", line: "1.2", head: 6, spread: 0.5, gap: 4 };
 var TICK = 5;
 var TRAIL_CASING_PITCHES = 0.98;
@@ -1723,13 +1768,19 @@ var TRAIL_OLD_OPACITY = "0.5";
 var DEFAULT_TAG_SIZE = 7.2;
 var tagSize = (preview) => preview.tag_size ?? DEFAULT_TAG_SIZE;
 var num = (n) => String(Math.round(n * 10) / 10);
-var outline = (b) => [b[0] - 1, b[1] - 1, b[2] + 2, b[3] + 2];
+var outline = (b) => [b[0] - OUTLINE.off, b[1] - OUTLINE.off, b[2] + 2 * OUTLINE.off, b[3] + 2 * OUTLINE.off];
 var pathOf = (way) => way.map(([x, y], i) => `${i === 0 ? "M" : "L"}${num(x)} ${num(y)}`).join(" ");
-var tag = (text, at, size) => ({
-  name: "text",
-  text,
-  attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "600", fill: TAG_INK, stroke: WHITE, "stroke-width": "2.4", "paint-order": "stroke", "text-anchor": "start" }
-});
+var tag = (text, at, size, box) => {
+  const word = { name: "text", text, attrs: { x: num(at[0]), y: num(at[1]), "font-size": String(size), "font-weight": "600", fill: TAG_INK, "text-anchor": "start" } };
+  if (!box)
+    return { name: "g", attrs: { class: "tag" }, children: [word] };
+  const [x, y, width, height] = [at[0] - PILL_PAD, at[1] - 0.75 * size - PILL_PAD / 2, box[0] + 2 * PILL_PAD, box[1] + PILL_PAD];
+  return {
+    name: "g",
+    attrs: { class: "tag" },
+    children: [{ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: num(height / 2), fill: PAPER, stroke: PAPER_EDGE, "stroke-width": "0.6" } }, word]
+  };
+};
 var line = (way, attrs) => ({
   name: "path",
   attrs: { d: pathOf(way), fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", ...attrs }
@@ -1748,9 +1799,9 @@ function arrowMarks(from, tip) {
     attrs: { class: "move-arrow" },
     children: [
       shaft(WHITE, ARROW.casing),
-      shaft(NEW, ARROW.line),
+      shaft(INK, ARROW.line),
       { name: "polygon", attrs: { points, class: "head", fill: WHITE, stroke: WHITE, "stroke-width": "2", "stroke-linejoin": "round" } },
-      { name: "polygon", attrs: { points, class: "head", fill: NEW } }
+      { name: "polygon", attrs: { points, class: "head", fill: INK } }
     ]
   }];
 }
@@ -1760,14 +1811,18 @@ function partMarks(part, size, measured) {
   const after = measured?.after ?? part.after_box;
   if (part.before_box && part.ghost)
     out.push({ name: "g", attrs: { class: "before" }, children: [{ name: "g", attrs: { class: "ghost", opacity: GHOST_OPACITY }, markup: part.ghost }] });
+  else if (part.before_box) {
+    const [x, y, width, height] = outline(part.before_box);
+    out.push({ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: "5", class: "before old-box", fill: "none", stroke: INK, "stroke-opacity": GHOST_OPACITY, "stroke-width": OUTLINE.width, "stroke-dasharray": OLD_WAY.dash } });
+  }
   if (part.arrow)
     out.push(...arrowMarks(part.arrow[0], part.arrow[1]));
   if (after) {
     const [x, y, width, height] = outline(after);
-    out.push({ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: "5", class: "new-place now", fill: NEW, "fill-opacity": NEW_FILL_OPACITY, stroke: NEW, "stroke-width": "1" } });
-    out.push({ name: "path", attrs: { d: cornerTicks(outline(after)), class: "corners", fill: "none", stroke: NEW, "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" } });
+    out.push({ name: "rect", attrs: { x: num(x), y: num(y), width: num(width), height: num(height), rx: "5", class: "new-place now", fill: "none", stroke: INK, "stroke-width": OUTLINE.width, ...part.rank === RANK_FITTED ? { "stroke-dasharray": OUTLINE.dash } : {} } });
+    out.push({ name: "path", attrs: { d: cornerTicks(outline(after)), class: "corners", fill: "none", stroke: INK, "stroke-width": "1.6", "stroke-linecap": "round", "stroke-linejoin": "round" } });
     if (part.tag_at)
-      out.push(tag(part.tag, part.tag_at, size));
+      out.push(tag(part.subject ?? part.tag, part.tag_at, size, part.tag_extent));
   }
   return out;
 }
@@ -1777,11 +1832,11 @@ function joinMarks(join, size, pitch, wire) {
   const color = join.color ?? INK;
   const out = [];
   if (join.way_before && join.way_before.length > 1) {
-    out.push(line(join.way_before, trail ? { class: "old-way", stroke: TRAIL_OLD, "stroke-width": wide(TRAIL_OLD_PITCHES), "stroke-linecap": "butt", "stroke-dasharray": "4 3", opacity: TRAIL_OLD_OPACITY } : { class: "old-way before", stroke: color, "stroke-width": OLD_WAY.width, "stroke-dasharray": "4 3", "stroke-opacity": OLD_WAY.opacity }));
+    out.push(line(join.way_before, trail ? { class: "old-way", stroke: TRAIL_OLD, "stroke-width": wide(TRAIL_OLD_PITCHES), "stroke-linecap": "butt", "stroke-dasharray": "4 3", opacity: TRAIL_OLD_OPACITY } : { class: "old-way before", stroke: color, "stroke-width": OLD_WAY.width, "stroke-dasharray": OLD_WAY.dash, "stroke-opacity": OLD_WAY.opacity }));
   }
   if (join.way_after && join.way_after.length > 1) {
     if (trail) {
-      out.push(line(join.way_after, { class: "casing", stroke: NEW, "stroke-width": wide(TRAIL_CASING_PITCHES) }));
+      out.push(line(join.way_after, { class: "casing", stroke: INK, "stroke-width": wide(TRAIL_CASING_PITCHES) }));
       out.push(line(join.way_after, { class: "edge", stroke: TRAIL_EDGE, "stroke-width": wide(TRAIL_EDGE_PITCHES) }));
       out.push(line(join.way_after, { class: "new-way", stroke: TRAIL_BODY, "stroke-width": wide(TRAIL_BODY_PITCHES) }));
       const bridge = join.kind === "bridge";
@@ -1791,8 +1846,7 @@ function joinMarks(join, size, pitch, wire) {
       for (const [x, y] of join.way_after)
         out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: wide(BEAD_PITCHES), fill: BEAD_FILL } });
     } else {
-      for (const halo of HALO)
-        out.push(line(join.way_after, { class: "halo", stroke: color, "stroke-width": halo.width, "stroke-opacity": halo.opacity }));
+      out.push(line(join.way_after, { class: "halo", stroke: color, "stroke-width": HALO.width, "stroke-opacity": HALO.opacity }));
       const ends = [join.way_after[0], join.way_after[join.way_after.length - 1]];
       if (wire !== undefined) {
         out.push({ name: "g", attrs: { class: "wire-again" }, markup: wire });
@@ -1804,16 +1858,22 @@ function joinMarks(join, size, pitch, wire) {
       }
       ends.forEach(([x, y], at) => {
         if (join.moved?.[at])
-          out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: RING_RADIUS, class: "changed-end", fill: "none", stroke: NEW, "stroke-width": "1" } });
+          out.push({ name: "circle", attrs: { cx: num(x), cy: num(y), r: RING.r, class: "changed-end", fill: "none", stroke: color, "stroke-width": RING.width } });
       });
     }
     if (join.tag_at)
-      out.push(tag(join.tag, join.tag_at, size));
+      out.push(tag(join.subject ?? join.tag, join.tag_at, size, join.tag_extent));
   }
   return out;
 }
 function marksOf(preview, measured = new Map, wires = new Map) {
-  return [...preview.parts.flatMap((part) => partMarks(part, tagSize(preview), measured.get(part.id))), ...preview.joins.flatMap((join) => joinMarks(join, tagSize(preview), preview.pitch, wires.get(join.step)))];
+  const place = new Map;
+  (preview.groups ?? []).flatMap((g) => g.members).forEach((m, i) => place.set("part" in m ? m.part : `#${m.step}`, i));
+  const wrap = (key, marks) => place.has(key) && marks.length > 0 ? [{ name: "g", attrs: { class: `change change-${place.get(key)}` }, children: marks }] : marks;
+  return [
+    ...preview.parts.flatMap((part) => wrap(part.id, partMarks(part, tagSize(preview), measured.get(part.id)))),
+    ...preview.joins.flatMap((join) => wrap(`#${join.step}`, joinMarks(join, tagSize(preview), preview.pitch, wires.get(join.step))))
+  ];
 }
 function asNode(mark) {
   return {
@@ -1883,14 +1943,17 @@ function wiresOf(svg, preview, serialize = (el) => new XMLSerializer().serialize
   }
   return out;
 }
-function drawMarks(svg, preview, unsafeWords, parts = new Map) {
-  const doc = svg.ownerDocument;
+function safeGroup(doc, marks, unsafeWords) {
   const group = doc.createElementNS(SVG_NAMESPACE, "g");
-  group.setAttribute("class", "preview-marks");
-  for (const mark of marksOf(preview, measure(preview, svg, parts), wiresOf(svg, preview)))
+  for (const mark of marks)
     group.appendChild(build(doc, mark, unsafeWords));
   if (unsafeIn(group))
     throw new SceneError(unsafeWords);
+  return group;
+}
+function drawMarks(svg, preview, unsafeWords, parts = new Map) {
+  const group = safeGroup(svg.ownerDocument, marksOf(preview, measure(preview, svg, parts), wiresOf(svg, preview)), unsafeWords);
+  group.setAttribute("class", "preview-marks");
   group.style.pointerEvents = "none";
   svg.appendChild(group);
   return group;
@@ -1951,13 +2014,14 @@ class TrailMover {
 }
 
 // src/drag_view.ts
-var TEAL = "#0F766E";
-var INK2 = "#15181D";
-var RING_RED = "#F87171";
 var HALO_WIDTH = 10;
 var MOUSE_REACH_PX = 12;
 var TOUCH_REACH_PX = 22;
 var SPRING_MS = 150;
+var REST_OPACITY = "0.7";
+var DOT_R = "4";
+var withoutOwn = (preview) => ({ ...preview, parts: preview.parts.filter((p) => p.rank !== RANK_OWN), joins: preview.joins.filter((j) => j.rank !== RANK_OWN) });
+var restMarksOf = (preview) => marksOf(withoutOwn(preview));
 var line2 = (a, b, stroke, extra = {}) => ({
   name: "line",
   attrs: { x1: String(a[0]), y1: String(a[1]), x2: String(b[0]), y2: String(b[1]), stroke, "stroke-width": "1.5", "stroke-linecap": "round", ...extra }
@@ -1968,23 +2032,25 @@ var path = (points, attrs) => ({
 });
 function dragMarks(m) {
   const marks = [];
+  if (m.rest && m.rest.length > 0)
+    marks.push({ name: "g", attrs: { class: "rest", opacity: REST_OPACITY }, children: m.rest });
   if (m.halo)
-    marks.push(path(m.halo, { stroke: TEAL, "stroke-width": String(HALO_WIDTH), "stroke-opacity": "0.45" }));
+    marks.push(path(m.halo, { stroke: INK, "stroke-width": String(HALO_WIDTH), "stroke-opacity": "0.45" }));
   if (m.faint)
-    marks.push(path(m.faint, { stroke: TEAL, "stroke-width": "3", "stroke-opacity": "0.55" }));
+    marks.push(path(m.faint, { stroke: INK, "stroke-width": "3", "stroke-opacity": "0.55" }));
   if (m.band)
     for (const from of m.band.from)
-      marks.push(line2(from, m.band.to, TEAL, { "stroke-dasharray": "4 3" }));
+      marks.push(line2(from, m.band.to, INK, { "stroke-dasharray": "4 3" }));
   if (m.ring) {
-    const { at, verdict } = m.ring;
-    const colour = verdict === "ok" ? TEAL : verdict === "refused" ? RING_RED : INK2;
     const r = m.pitch * 0.75;
-    marks.push({ name: "circle", attrs: { cx: String(at[0]), cy: String(at[1]), r: String(r), fill: "none", stroke: colour, "stroke-width": "1.5" } });
-    if (verdict === "refused") {
-      const d = r * 0.7;
-      marks.push(line2([at[0] - d, at[1] - d], [at[0] + d, at[1] + d], RING_RED), line2([at[0] - d, at[1] + d], [at[0] + d, at[1] - d], RING_RED));
-    }
+    marks.push({ name: "circle", attrs: { cx: String(m.ring.at[0]), cy: String(m.ring.at[1]), r: String(r), fill: "none", stroke: INK, "stroke-width": "1.5" } });
   }
+  if (m.refused) {
+    const [x, y, w, h] = m.refused.map((v, i) => i < 2 ? v - OUTLINE.off : v + 2 * OUTLINE.off);
+    marks.push({ name: "rect", attrs: { x: String(x), y: String(y), width: String(w), height: String(h), rx: "5", class: "refused-box", fill: "none", stroke: INK, "stroke-width": OUTLINE.width, "stroke-dasharray": OUTLINE.dash } });
+  }
+  if (m.dot)
+    marks.push({ name: "circle", attrs: { cx: String(m.dot[0]), cy: String(m.dot[1]), r: DOT_R, class: "wait-dot", fill: INK } });
   return marks;
 }
 function perfboardKit(w) {
@@ -2079,6 +2145,12 @@ function breadboardKit(w) {
       const id = w.picked();
       return id === null ? null : mover.ofPart(id);
     },
+    box(g) {
+      if (g.kind === "end")
+        return null;
+      const live = (w.mounted.parts.get(g.part) ?? []).find((el) => el.classList.contains("part"));
+      return live ? boxOfElement(w.svg, live) : null;
+    },
     tab: false,
     captureOnDown: false,
     reach: true
@@ -2131,16 +2203,36 @@ function wire(w, kit) {
     return [p.x, p.y];
   };
   const reachOf = (e) => (e.pointerType === "touch" ? TOUCH_REACH_PX : MOUSE_REACH_PX) / (svg.getScreenCTM()?.a || 1);
+  let made = null;
+  function restMarks() {
+    const from = session.rest;
+    if (!from)
+      return null;
+    if (made?.from !== from)
+      made = { from, marks: restMarksOf(from) };
+    return made.marks;
+  }
   function render(band, ring) {
     const grab = session.grab;
-    const marks = dragMarks({
+    const rest = session.state === "held" || session.state === "dropping" ? restMarks() : null;
+    const carried = session.state === "held" || session.state === "dropping";
+    const drawn = (rest) => Array.from(safeGroup(svg.ownerDocument, dragMarks({
       pitch: snap.pitch,
       halo: session.state === "picked" && grab ? mover.halo(grab) : session.state === "idle" && hover ? mover.halo(hover) : null,
       band: grab && band ? { from: mover.anchors(grab), to: band } : null,
-      ring: ring && session.pad ? { at: session.pad.at, verdict: session.verdict } : null,
-      faint: session.state === "held" || session.state === "dropping" ? session.faint : null
-    });
-    overlay.replaceChildren(...marks.map((m) => build(svg.ownerDocument, m, "")));
+      ring: ring && session.pad && session.verdict === "ok" ? { at: session.pad.at, verdict: "ok" } : null,
+      faint: carried && !rest ? session.faint : null,
+      rest,
+      dot: session.asking ? session.pointer ?? session.pad?.at ?? null : null,
+      refused: session.verdict === "refused" && grab ? kit.box?.(grab) ?? null : null
+    }), "").children);
+    try {
+      overlay.replaceChildren(...drawn(carried ? restMarks() : null));
+    } catch {
+      if (made)
+        made = { from: made.from, marks: null };
+      overlay.replaceChildren(...drawn(null));
+    }
   }
   function spring(from, anchors, home) {
     if (reduced)
@@ -2375,7 +2467,7 @@ class Pick {
 }
 
 // src/picker.ts
-var RING = { colour: "#0F766E", casing: "#FFFFFF", picked: 3, casingWidth: 9, hover: 1.5 };
+var RING2 = { colour: "#0F766E", casing: "#FFFFFF", picked: 3, casingWidth: 9, hover: 1.5 };
 function svgRing(g) {
   const group = g;
   let rects = null;
@@ -2405,10 +2497,10 @@ function svgRing(g) {
       rects.casing.style.display = state === "picked" ? "" : "none";
       rects.ring.style.display = state === null ? "none" : "";
       if (state === "picked") {
-        paint(rects.casing, RING.casing, RING.casingWidth);
-        paint(rects.ring, RING.colour, RING.picked);
+        paint(rects.casing, RING2.casing, RING2.casingWidth);
+        paint(rects.ring, RING2.colour, RING2.picked);
       } else if (state === "hover")
-        paint(rects.ring, RING.colour, RING.hover);
+        paint(rects.ring, RING2.colour, RING2.hover);
     }
   };
 }
@@ -2524,11 +2616,103 @@ function wirePicker(mounted, scene, hooks) {
   return { pick, refresh };
 }
 
+// src/change_list.ts
+function changeRows(preview) {
+  let index = 0;
+  return (preview.groups ?? []).map((group) => ({
+    label: group.words,
+    members: group.members.map((member) => {
+      if ("part" in member) {
+        const part = preview.parts.find((p) => p.id === member.part);
+        return { index: index++, label: `${part.subject ?? part.id} ${part.tag}`, words: part.words ?? "", because: part.because ?? null, color: null, step: null, part: part.id, parts: [] };
+      }
+      const join = preview.joins.find((j) => j.step === member.step);
+      const words = join.words ?? "";
+      return { index: index++, label: join.subject ?? `${join.step}`, words, because: join.because ?? null, color: join.color ?? INK, step: join.step, part: null, parts: join.parts ?? [] };
+    })
+  }));
+}
+var lookingLine = (label, row) => [label, row.words, row.because].filter((part) => part).join(" ");
+var escapeLooks = (e) => e.key === "Escape" && !e.defaultPrevented;
+var backgroundOf = (target, host) => target === host.sheet || target === host.marks.parentNode;
+var element = (doc, name, attrs = {}, text) => {
+  const el = doc.createElement(name);
+  for (const [key, value] of Object.entries(attrs))
+    el.setAttribute(key, value);
+  if (text !== undefined)
+    el.textContent = text;
+  return el;
+};
+function wireChangeList(doc, host, preview) {
+  const groups = changeRows(preview);
+  const rows = groups.flatMap((g) => g.members);
+  const { list } = host;
+  list.replaceChildren();
+  list.dataset.empty = rows.length === 0 ? "true" : "false";
+  const buttons = [];
+  const said = element(doc, "p", { class: "looking", "aria-live": "polite" });
+  let looked = null;
+  let hinted = false;
+  const look = (index) => {
+    const was = looked;
+    looked = index;
+    const row = index === null ? null : rows[index];
+    if (row)
+      host.marks.setAttribute("data-looking", String(index));
+    else
+      host.marks.removeAttribute("data-looking");
+    const lit = new Set(row ? [row.index, ...rows.filter((r) => r.part !== null && row.parts.includes(r.part)).map((r) => r.index)] : []);
+    for (const r of rows)
+      host.marks.querySelector(`.change-${r.index}`)?.classList.toggle("looked", lit.has(r.index));
+    buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === index)));
+    said.replaceChildren(...row ? [element(doc, "strong", {}, row.words), ...row.because ? [element(doc, "span", { class: "because" }, row.because)] : [], ...hinted ? [] : [element(doc, "span", { class: "hint" }, list.dataset.hint ?? "")]] : []);
+    if (row)
+      hinted = true;
+    if (host.sink && !preview.written && (row || was !== null))
+      host.sink.tell(row ? lookingLine(list.dataset.lookingLabel ?? "", row) : "");
+  };
+  const toggle = (index) => look(looked === index ? null : index);
+  const body = element(doc, "div", { class: "change-groups" });
+  for (const group of groups) {
+    const details = element(doc, "details", { open: "" });
+    details.appendChild(element(doc, "summary", {}, group.label));
+    for (const row of group.members) {
+      const button = element(doc, "button", { type: "button", "aria-pressed": "false", ...row.because ? { title: row.because } : {} });
+      if (row.color !== null) {
+        const dot = element(doc, "i", { class: "dot" });
+        dot.setAttribute("aria-hidden", "true");
+        dot.style.background = row.color;
+        button.appendChild(dot);
+      }
+      if (row.step !== null)
+        button.appendChild(element(doc, "b", { class: "step" }, String(row.step)));
+      button.appendChild(element(doc, "span", {}, row.label));
+      button.addEventListener("click", () => toggle(row.index));
+      buttons.push(button);
+      details.appendChild(button);
+    }
+    body.appendChild(details);
+  }
+  list.setAttribute("role", "group");
+  list.setAttribute("aria-labelledby", "changes-label");
+  list.append(element(doc, "span", { class: "label", id: "changes-label" }, list.dataset.label ?? ""), body, said);
+  let armed = false;
+  host.sheet.onpointerdown = (e) => {
+    armed = backgroundOf(e.target, host);
+  };
+  host.sheet.onclick = (e) => {
+    if (armed && backgroundOf(e.target, host))
+      look(null);
+    armed = false;
+  };
+  return { look, clear: () => look(null) };
+}
+
 // src/step_veil.ts
 var VEIL = "#0B0C0E";
 var VEIL_OPACITY = "0.25";
 var HOLE_RADIUS = 5;
-var RING2 = "#0F766E";
+var RING3 = "#0F766E";
 function veilMarks(spotlight, holes, viewBox) {
   const [x, y, width, height] = viewBox;
   const at = new Map(holes.map((hole) => [hole.name, hole.at]));
@@ -2536,7 +2720,7 @@ function veilMarks(spotlight, holes, viewBox) {
     const point = at.get(name);
     if (!point)
       return [];
-    return [{ name: "circle", attrs: { cx: String(point[0]), cy: String(point[1]), r: String(HOLE_RADIUS), fill: "none", stroke: RING2, "stroke-width": "1.5" } }];
+    return [{ name: "circle", attrs: { cx: String(point[0]), cy: String(point[1]), r: String(HOLE_RADIUS), fill: "none", stroke: RING3, "stroke-width": "1.5" } }];
   });
   const rect = { name: "rect", attrs: { x, y, width, height, rx: "4.3", fill: VEIL, "fill-opacity": VEIL_OPACITY } };
   return { veil: { name: "g", attrs: { class: "step-veil" }, children: [rect] }, rings: { name: "g", attrs: { class: "step-rings" }, children: rings } };
@@ -2636,6 +2820,9 @@ function showPreview(doc, marks, preview, n, last) {
   const strip = doc.getElementById("strip");
   if (strip)
     strip.hidden = !(unkept || onLast);
+  const changes = doc.getElementById("changes");
+  if (changes)
+    changes.hidden = !(onLast && (preview?.groups?.length ?? 0) > 0);
   byId(doc, "step").textContent = stepLine(n, last, unkept);
 }
 function showTitle(doc, title) {
@@ -2668,6 +2855,11 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
   const oldStrip = doc.getElementById("strip");
   if (oldStrip)
     oldStrip.hidden = true;
+  const oldChanges = doc.getElementById("changes");
+  if (oldChanges) {
+    oldChanges.hidden = true;
+    oldChanges.replaceChildren();
+  }
   const oldStep = doc.getElementById("step");
   if (oldStep)
     oldStep.textContent = "";
@@ -2684,6 +2876,8 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
     throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;
   const marks = preview ? drawMarks(mounted.svg, preview, words.dataset.unsafe ?? "", mounted.parts) : null;
+  const changes = doc.getElementById("changes");
+  const looking = preview && marks && changes ? wireChangeList(doc, { list: changes, marks, sheet, sink: host.sink }, preview) : null;
   const strip = doc.getElementById("strip");
   if (strip)
     strip.textContent = preview ? preview.words : "";
@@ -2783,6 +2977,8 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
   doc.onkeydown = (e) => {
     if (e.defaultPrevented || inRadiogroup(e.target))
       return;
+    if (escapeLooks(e))
+      looking?.clear();
     if (e.key === "ArrowLeft")
       go(-1);
     if (e.key === "ArrowRight")
@@ -2800,6 +2996,11 @@ function refuse(doc, text) {
   const strip = doc.getElementById("strip");
   if (strip && !doc.getElementById("step")?.textContent?.startsWith(UNKEPT_LABEL))
     strip.hidden = true;
+  if (strip?.hidden) {
+    const changes = doc.getElementById("changes");
+    if (changes)
+      changes.hidden = true;
+  }
   byId(doc, "faces").hidden = true;
   for (const id of ["back", "next"]) {
     const button = doc.getElementById(id);

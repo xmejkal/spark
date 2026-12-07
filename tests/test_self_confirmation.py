@@ -181,6 +181,8 @@ MAY_READ = {
     "idea_codes.CODES": AGREEMENT + ": its keys against the module's own constants, and no code it shares (P853)",
     "board_log.CAUSES": AGREEMENT + ": its codes against the codes whose sentences the bench's own probe and download mode "
                         "make, each start checked by running them (P1043)",
+    "move_preview.OWN": AGREEMENT + ": the rank against the viewer's RANK_OWN in preview_marks.ts (P1705)",
+    "move_preview.FITTED": AGREEMENT + ": the rank against the viewer's RANK_FITTED in preview_marks.ts (P1705)",
     "flow_codes.CAUSE_WORDS": AGREEMENT + ": its codes against board_log.REASONS, the bench's table of the same codes (P1043-D1, P1092)",
     "board_log.REASONS": AGREEMENT + ": its codes against flow_codes.CAUSE_WORDS, so every reason a board log can hold has the "
                          "flow's words (P1092)",
