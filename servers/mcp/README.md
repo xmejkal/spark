@@ -126,10 +126,10 @@ dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1
   base holds in the browser too (decision 15). The folder must be on the store's list of projects, or the start refuses with the
   `init_project.py --project` line that lists it.
 - **Every tool**, and `deploy` as its dry run (P1692): the one dry-only map of a host (`WEB_DRY_ONLY` in `calls.py`, the stdio `DRY_ONLY` and `deploy`)
-  lists `dry_run` as required and `const` true with a read's hints, and the policy refuses any other call, a missing `dry_run` too, with
+  lists `dry_run` as required and `const` true with a read's hints (an argument that makes the dry run more than a read, deploy's `no_simulation`, is left out of the listing), and the policy refuses any other call, a missing `dry_run` too, naming the cost of the real run (each entry of the map is a `DryOnly`: the cost, the line the person runs, the arguments left out), with
   `bad_argument` and no run. The real deploy erases and writes the board, and that yes stays in the person's terminal. `DeployView` has one
   button that sends the dry run, and `LookView` the look (a yes card first, since the board restarts), whose deploy step is only a line to copy,
-  with the erase said before it.
+  with the erase said before it (the step's own `deletes` effect). `--web` leaves the home folder out of `data.commands` (it shows `"$HOME"`) and does not send the agent's own step (the one with the replies-file placeholder).
 - **One generic screen per tool** (`screens/src/tool_screen.ts`), drawn from the tool list alone: the form from its `inputSchema` (each
   label the argument's own help), the answer's status, findings, `data` and `next` steps (a step the server lists is a button that opens
   its screen, unless it needs the person's own act; any other is the line the server sends, `renderers.copy_line`'s, to copy). Each

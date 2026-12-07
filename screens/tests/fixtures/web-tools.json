@@ -943,7 +943,7 @@
   },
   {
    "name": "run-scenario",
-   "description": "Run one scenario in Wokwi. A run spends Wokwi CI minutes. Only the dry run is served here (`dry_run` true): the free checks. The real run is the person's own decision, in their own terminal.",
+   "description": "Run one scenario in Wokwi. A run spends Wokwi CI minutes. Only the dry run is served here (`dry_run` true): the free checks. The real run spends Wokwi minutes, so it is the person's own decision, in their own terminal.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -1087,7 +1087,7 @@
   },
   {
    "name": "look",
-   "description": "Read the board on USB, compare it with the project's board record, and print a token (P219). The board restarts while it is read: a running program stops and starts again. Nothing is erased or written.",
+   "description": "Read the board on USB, compare it with the project's board record, and print a token for the deploy. The board restarts while it is read: a running program stops and starts again. Nothing is erased or written.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -1135,7 +1135,7 @@
   },
   {
    "name": "deploy",
-   "description": "Put the flash image onto the board: one that a passed run names (P192), or, with --no-simulation, firmware/ (P337). Only the dry run is served here (`dry_run` true): the free checks. The real run is the person's own decision, in their own terminal.",
+   "description": "Put the flash image onto the board: the image that a passed simulation run names, or, with --no-simulation, the one built from firmware/. Only the dry run is served here (`dry_run` true): the free checks. The real run erases ALL of the board's flash and writes the image, so it is the person's own decision, in their own terminal.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -1145,16 +1145,11 @@
      },
      "token": {
       "type": "string",
-      "description": "the token look.py printed for this board and this image"
+      "description": "the token the look printed for this board and this image"
      },
      "ignore_older_runs": {
       "type": "boolean",
       "description": "flash even when a log in sim/runs/ tested another image, and name it in a note (default: refuse)",
-      "default": false
-     },
-     "no_simulation": {
-      "type": "boolean",
-      "description": "flash an image that no simulation tested: firmware/ must have a main.py, compile and be what the image holds. Needs look.py --no-simulation. The person's typed yes names the caveat",
       "default": false
      },
      "dry_run": {

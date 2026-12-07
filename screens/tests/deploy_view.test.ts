@@ -52,7 +52,7 @@ test("every call sends dry_run true, with the schema's const and with a schema t
   }
 });
 
-test("the dry-run line and its one button stand before any answer", () => {
+test("the dry run line and its one button stand before any answer", () => {
   const p = page(fixture("deploy.dry-run.ok.json"));
   p.screen.open("deploy");
   expect(p.root.find("deploy-dry-run")[0].textContent).toBe("Checks the plan only. Nothing is flashed.");
@@ -70,6 +70,16 @@ test("no_sim_toml shows its finding before a red plan chip", async () => {
   expect(chips[0].has("failed")).toBe(true);
   expect(chips[0].find("code")[0].textContent).toBe("no_sim_toml");
   expect(p.root.find("deploy-look").length).toBe(1); // the look is still the next step
+});
+
+test("no_image, a real dry run of a walk's project, shows its finding before the red plan chip and no commands", async () => {
+  const p = page(fixture("deploy.dry-run.no_image.json"));
+  await press(p);
+  const order = names(p.root);
+  expect(order.indexOf("findings")).toBeLessThan(order.indexOf("deploy-strip"));
+  expect(p.root.find("chip").map((c) => [c.dataset.stageStatus, c.find("code")[0].textContent])).toEqual([["could-not-run", "no_image"]]);
+  expect(p.root.find("deploy-commands").length).toBe(0);
+  expect(p.root.find("deploy-look-why")[0].textContent).toContain("did not look at the board");
 });
 
 test("an ok dry run shows the plan chip, the commands and the Look button, which opens the look and runs nothing", async () => {

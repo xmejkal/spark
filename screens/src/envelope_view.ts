@@ -13,6 +13,7 @@ export interface StepView {
   why: string;
   line: string | null;
   button: boolean;
+  effects: string[]; // the core's effect words of the step (`deletes` for the erase), which a view warns by
 }
 export interface DataRow {
   key: string;
@@ -41,7 +42,8 @@ export function viewOf(envelope: unknown, listed: readonly string[], project: st
   const steps = (Array.isArray(e.next) ? e.next : []).filter(isObj).map((step) => {
     const op = typeof step.op === "string" ? step.op : "";
     const byPerson = step.needs_person === true || step.needs_yes === true;
-    return { op, why: typeof step.why === "string" ? step.why : op, line: typeof step.line === "string" ? step.line : null, button: listed.includes(op) && !byPerson };
+    return { op, why: typeof step.why === "string" ? step.why : op, line: typeof step.line === "string" ? step.line : null,
+      effects: Array.isArray(step.effects) ? step.effects.map(String) : [], button: listed.includes(op) && !byPerson };
   });
   const findings = findingWords(e);
   const notes = (Array.isArray(e.notes) ? e.notes : []).filter(isObj).filter((note) => typeof note.sentence === "string")

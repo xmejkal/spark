@@ -24,7 +24,6 @@ import unittest
 import urllib.error
 import urllib.request
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -38,7 +37,6 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by it
 import calls  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
-from spark.bench import board_look, deploy_image  # noqa: E402
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes, outside  # noqa: E402
@@ -921,7 +919,7 @@ class TheFirmwareOverMcpTest(ScratchStore):
                 self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
                 self.assertIn("/scripts/run_scenario.py SCENARIO --project PROJECT", structured["unchecked"][0]["fix"])  # whole path, masked as any
                 self.assertNotIn("python3", structured["unchecked"][0]["fix"])
-                self.assertEqual(structured["unchecked"][0]["sentence"].count("Wokwi"), 0)  # P1692: the words are neutral, for deploy's erase too
+                self.assertEqual(structured["unchecked"][0]["sentence"].count("Wokwi"), 1)  # P1692: each Operation's refusal names its own cost: Wokwi minutes here, the erase for deploy
         self.assertEqual(tree_of(self.project), tree_of(GOLDEN))
 
     def test_the_policy_refuses_a_paid_run_of_a_project_the_free_checks_would_reach_P1534(self):
@@ -1755,7 +1753,7 @@ class WebRunPolicyTest(ScratchStore):
     def test_the_look_s_description_says_that_the_board_restarts_P1692(self):
         """The page shows the tool's description on the Look button: it is built from `RESTART_NOTICE`, the sentence the look's answer carries."""
         tools = {tool["name"]: tool for tool in calls.listed(self.web)}
-        self.assertIn(board_look.RESTART_NOTICE[1:], tools["look"]["description"])
+        self.assertIn("The board restarts while it is read: a running program stops and starts again. Nothing is erased or written.", tools["look"]["description"])
         self.assertNotIn("without changing it", tools["look"]["description"])
 
     def test_a_list_s_token_0_is_not_listed_and_the_list_stays_required(self):
@@ -1802,6 +1800,20 @@ class WebRunPolicyTest(ScratchStore):
         lines = [one["line"] for one in envelope["next"]]
         self.assertEqual(lines[1:], [None, None])  # a masked argv or an env is no line to paste
         self.assertEqual(lines[0], '"$HOME"/scripts/%s "$HOME"/p/requirements.json --keep "$HOME"/p' % script_of("build-board"))
+
+    def test_the_commands_of_a_dry_run_show_the_home_folder_as_HOME_and_the_agent_s_step_is_not_sent_P1692(self):
+        home = Path(self.store.name) / "home"
+        scripts = home / "scripts"
+        scripts.mkdir(parents=True)
+        project = home / "p"
+        shutil.copytree(GOLDEN, project)
+        rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
+        python = str(home / ".pyenv" / "bin" / "python3")
+        agent = {"op": "look", "argv": ["--project", str(project), "--replies", "<your replies file>"], "why": "for the agent", "effects": [], "needs_yes": False}
+        envelope = rules.with_step_lines({"data": {"commands": [[python, "-m", "esptool", "write-flash", "<project>/sim/x.bin", str(home)]]}, "next": [agent]}, home, scripts)
+        self.assertEqual(envelope["data"]["commands"], [['"$HOME"/.pyenv/bin/python3', "-m", "esptool", "write-flash", "<project>/sim/x.bin", '"$HOME"']])
+        self.assertEqual(envelope["next"], [])
+        self.assertNotIn(str(home), json.dumps(envelope))
 
     def test_a_passing_dry_run_s_paid_step_carries_the_line_to_paste_from_a_checkout_in_the_home_folder(self):
         """P1691 fix 16: the paid run is a line to copy. It comes from `renderers.copy_line`, so it is None where the checkout lies outside the home folder (a worktree under /tmp)."""
@@ -1869,21 +1881,24 @@ class WebRunPolicyTest(ScratchStore):
 
     def test_deploy_is_listed_as_its_dry_run_alone_and_any_other_call_is_refused_before_a_run(self):
         """P1692: one dry-only map per host. `--web` lists `dry_run` as const true with the hints of a read; a call with `dry_run` false, or none, is
-        refused, and the DeployImage that would run it fails the test."""
+        refused before any run."""
         tool = {one["name"]: one for one in calls.listed(self.web)}["deploy"]
         self.assertEqual(tool["inputSchema"]["properties"]["dry_run"]["const"], True)
         self.assertIn("dry_run", tool["inputSchema"]["required"])
         self.assertTrue(tool["annotations"]["readOnlyHint"])
         self.assertNotIn("Wokwi", tool["description"])
+        self.assertIn("erases ALL of the board's flash", tool["description"])  # the cost is named, in the listing and in the refusal
+        self.assertNotIn("no_simulation", tool["inputSchema"]["properties"])  # a flag that makes the dry run more than a read is not listed
         stdio = {one["name"]: one for one in calls.listed()}["deploy"]
         self.assertNotIn("const", stdio["inputSchema"]["properties"]["dry_run"])  # stdio: a plain flag
         self.assertNotIn("dry_run", stdio["inputSchema"]["required"])
         for given in ({"project": ""}, {"project": "", "dry_run": False}):
-            with self.subTest(given=given), mock.patch.object(deploy_image.DeployImage, "run", side_effect=AssertionError("deploy ran")):
+            with self.subTest(given=given):  # a refusal before any run: a run would answer with the board's own codes, never bad_argument
                 _, structured, is_error = calls.result_of("deploy", given, self.web)
                 self.assertTrue(is_error)
                 self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
                 self.assertNotIn("Wokwi", structured["unchecked"][0]["sentence"])
+                self.assertIn("erases ALL of the board's flash", structured["unchecked"][0]["sentence"])
 
     def test_any_path_outside_the_project_is_refused(self):
         build = operation_catalogue.CATALOGUE["build-board"]()

@@ -201,5 +201,6 @@ test("app.html holds every data-deploy and data-look label that the two views re
   expect(html).toContain('data-deploy-dry-run="Checks the plan only. Nothing is flashed."');
   expect(html).toMatch(/data-look-erase-warning="This line erases ALL of the board's flash/);
   expect(css).toMatch(/#journey \.deploy-strip \{[^}]*min-height: 3\.4em/);
+  expect(css).toMatch(/#journey \.field\.checkbox \{[^}]*display: flex[^}]*row-reverse/); // a checkbox stands beside its label
   expect(css).toMatch(/#journey \.findings \{ white-space: pre-wrap; \}/);
 });

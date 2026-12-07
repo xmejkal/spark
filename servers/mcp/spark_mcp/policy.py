@@ -9,13 +9,15 @@ runner (`dry_run`); `listed_schema` lists each required path with no default."""
 import os
 import shlex
 import threading
+from collections import namedtuple
 from pathlib import Path
 from typing import Optional
 
+from spark.bench.board_envelope import REPLIES_PLACEHOLDER
 from spark.core import codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
-from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER
+from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of
 from spark.core.renderers import SCRIPTS, copy_line, script_of
 from spark.core.result import Finding, NextStep
 from spark.records import board_records, store
@@ -42,9 +44,11 @@ NAMED_FIX = ("call again with `project` %s, the folder of that name in the check
 HERE_WORDS = " (default: here)"
 #: What only this server adds to `project`'s description: it expands `~`, which the CLI's help does not say.
 TILDE_WORDS = " (an absolute path, or one that starts with ~)"
-#: What this server says once of an Operation it serves only as its dry run: the real run is the person's own decision (it may cost
-#: money, or erase and write a board), in their own terminal. The words are neutral, for each Operation of the host's `dry_only` map.
-DRY_ONLY_SAYS = "Only the dry run is served here (`dry_run` true): the free checks. The real run is the person's own decision, in their own terminal."
+#: An Operation served only as its dry run (P1534, P1692): what its real run costs (`cost`, a clause that follows "the real run", named in every
+#: word of the refusal) the line a person runs for it in their own terminal and the arguments left out of its listing (`hidden`: one that would make its dry run more than a read). Each entry of a host's `dry_only` map is one.
+DryOnly = namedtuple("DryOnly", "cost line hidden", defaults=((),))
+#: What this server says of an Operation it serves only as its dry run, filled with its `DryOnly.cost`: the real run is the person's own decision.
+DRY_ONLY_SAYS = "Only the dry run is served here (`dry_run` true): the free checks. The real run %s, so it is the person's own decision, in their own terminal."
 DRY_ONLY_SENTENCE = "%s: " + DRY_ONLY_SAYS[0].lower() + DRY_ONLY_SAYS[1:]
 DRY_ONLY_FIX = "call again with `dry_run` true, or the person runs the real one in their own terminal: %s"
 #: What this server says of an Operation that runs a project's own code on a folder that is not on the store's list (P1675).
@@ -83,7 +87,7 @@ class McpRunPolicy(RunPolicy):
 
     def __init__(self, privacy_for=None, app_ops=(), checkout=None, preset=None, dry_only=None):
         super().__init__(preset=preset, privacy_for=privacy_for)
-        self.dry_only = {} if dry_only is None else dry_only  # Operation name -> the line a person runs for its paid run
+        self.dry_only = {} if dry_only is None else dry_only  # Operation name -> its DryOnly: the cost of its real run and the line a person runs for it
         self.app_ops = tuple(app_ops)
         self.checkout = None if checkout is None else Path(checkout)
 
@@ -134,9 +138,9 @@ class McpRunPolicy(RunPolicy):
         for (dest, _), value in found.items():
             if not os.path.isabs(value):
                 return self._refusal(operation, dest, value)
-        if operation.name in self.dry_only and given.get("dry_run") is not True:  # a missing key is a paid run too
-            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, DRY_ONLY_SENTENCE % operation.name,
-                              DRY_ONLY_FIX % self.dry_only[operation.name])
+        if operation.name in self.dry_only and given.get("dry_run") is not True:  # a missing key is a real run too
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, DRY_ONLY_SENTENCE % (operation.name, self.dry_only[operation.name].cost),
+                              DRY_ONLY_FIX % self.dry_only[operation.name].line)
         if operation.runs_project_code or (operation.lists_project and given.get("dry_run") is not True):
             folder = next(iter(found.values()), None)  # the first path is the project's
             if folder is not None and store.find_listed_name(folder) is None:  # a folder that is not listed never starts its code or joins the list from here
@@ -165,7 +169,7 @@ class McpRunPolicy(RunPolicy):
         return None
 
     def hidden(self, operation):
-        return super().hidden(operation) | {SVG_KEY, SEEN_KEY} | set(operation.unset_in_step)
+        return super().hidden(operation) | {SVG_KEY, SEEN_KEY} | set(operation.unset_in_step) | set(self.dry_only.get(operation.name, DryOnly("", "")).hidden)
 
     def tool_meta(self, operation, effects):
         """The `_meta` keys this host adds to a listed tool of `operation` with these effects: none for stdio and --http."""
@@ -250,12 +254,31 @@ class WebRunPolicy(McpRunPolicy):
     def with_step_lines(self, envelope, home=None, scripts=SCRIPTS):
         """`envelope` with each next step's `line`: `renderers.copy_line`'s text, the one line a person pastes (the script's path, the
         quoting, the home folder as "$HOME", the mask), or None where there is none. The page shows it and builds none."""
+        home = Path.home() if home is None else Path(home)
+        envelope = self._homed(envelope, home)
         if not isinstance(envelope.get("next"), list):
             return envelope
-        home = Path.home() if home is None else Path(home)
         privacy = None if self.privacy_for is None else self.privacy_for(str(self.project))
-        return dict(envelope, next=[dict(step, line=self._line_of(step, home, scripts, privacy)) if isinstance(step, dict) else step
-                                    for step in envelope["next"]])
+        # a step with the agent's replies-file placeholder is the agent's, never the person's: the page shows only the steps that it can act on
+        steps = [step for step in envelope["next"] if not (isinstance(step, dict) and REPLIES_PLACEHOLDER in (step.get("argv") or []))]
+        return dict(envelope, next=[dict(step, line=self._line_of(step, home, scripts, privacy)) if isinstance(step, dict) else step for step in steps])
+
+    @staticmethod
+    def _homed(envelope, home):
+        """`envelope` with each token of `data.commands` (deploy's dry run: the commands a real run would run) that starts with the home folder
+        in its `"$HOME"` form, as `copy_line` writes it, so the page shows no home path (P1692)."""
+        data = envelope.get("data")
+        if not isinstance(data, dict) or not isinstance(data.get("commands"), list):
+            return envelope
+        homes = forms_of(home)
+
+        def homed(token):
+            for form in homes:
+                if isinstance(token, str) and (token == form or token.startswith(form + "/")):
+                    return '"$HOME"' + token[len(form):]
+            return token
+        return dict(envelope, data=dict(data, commands=[[homed(token) for token in command] if isinstance(command, list) else command
+                                                        for command in data["commands"]]))
 
     @staticmethod
     def _line_of(step, home, scripts, privacy):

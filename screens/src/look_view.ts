@@ -1,15 +1,11 @@
 // The look page (P1692): `look` reads the board on USB and restarts it (the tool's own description says so, from Python's `RESTART_NOTICE`, and the
 // page shows it above the button), then writes nothing to the board. The press goes through the generic yes card. The form is the port field of the
 // listed schema; after an answer the button reads "Look again" and sends that port again. The answer's findings come first (`paintScreen`), then the
-// board's rows as Python gives them, then each step that is the person's own, as a line to copy. A deploy step is only ever a line: the erase's yes is the
-// person's, in their own terminal, so the card says so before the Copy line. Every label is the shell's `data-look-*`.
+// board's rows as Python gives them, then each step that is the person's own, as a line to copy. A step that needs the person is only ever a line, and one whose effects hold `deletes` (the deploy's erase) is warned first: its yes is the
+// person's, in their own terminal. Every label is the shell's `data-look-*`.
 import { HeldCall } from "./held_call";
 import { formOf, paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 import { elFor, lineCard } from "./view_parts";
-
-const DEPLOY = "deploy";
-// A line with a placeholder in it (`<your replies file>`) is the agent's step, not one to paste.
-const PLACEHOLDER = /<[^>]+>/;
 
 export class LookView implements ToolView {
   private held = new HeldCall();
@@ -57,19 +53,19 @@ export class LookView implements ToolView {
     for (const row of answer.data) rows.append(el("dt", row.key), el("dd", row.text));
     if (answer.data.length > 0) root.append(rows);
     for (const step of answer.steps) {
-      if (step.button && step.op !== DEPLOY) {
+      if (step.button) {
         const open = el("button", step.why);
         open.type = "button";
         open.addEventListener("click", () => screen.open(step.op));
         root.append(open);
-      } else if (step.line === null || !PLACEHOLDER.test(step.line)) {
-        let warning: HTMLElement | undefined; // the erase: said before the line that can run it
-        if (step.op === DEPLOY) {
-          warning = el("p", words.lookEraseWarning ?? "", "erase-warning");
-          warning.dataset.lookEraseWarning = "";
-        }
-        root.append(lineCard(el, words, step, warning));
+        continue;
       }
+      let warning: HTMLElement | undefined; // the erase (the core's `deletes`): said before the line that can run it
+      if (step.effects.includes("deletes")) {
+        warning = el("p", words.lookEraseWarning ?? "", "erase-warning");
+        warning.dataset.lookEraseWarning = "";
+      }
+      root.append(lineCard(el, words, step, warning));
     }
     const finding = Array.from(root.children).find((child) => child.className === "findings");
     if (finding) (finding as HTMLElement).tabIndex = -1;

@@ -472,17 +472,17 @@ class DeployImage(Operation):
     """
 
     name = "deploy"
-    summary = "Put the flash image onto the board: one that a passed run names (P192), or, with --no-simulation, firmware/ (P337)."
+    summary = "Put the flash image onto the board: the image that a passed simulation run names, or, with --no-simulation, the one built from firmware/."
     details = DETAILS
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder with sim/ and requirements.json (default: here)"),
                  COMMON_ARGUMENTS["port"]._replace(help="the board's serial port, e.g. /dev/cu.usbmodem1101. Needed with two or more "
                                                    "boards on USB: the look lists them"),
-                 Argument(("--token",), "token", str, "the token look.py printed for this board and this image"),
+                 Argument(("--token",), "token", str, "the token the look printed for this board and this image"),
                  Argument((IGNORE_OLDER_RUNS_FLAG,), "ignore_older_runs", bool,
                           "flash even when a log in sim/runs/ tested another image, and name it in a note (default: refuse)", group=EVIDENCE_GROUP),
                  Argument((NO_SIMULATION_FLAG,), "no_simulation", bool,
                           "flash an image that no simulation tested: firmware/ must have a main.py, compile and be what the "
-                          "image holds. Needs look.py --no-simulation. The person's typed yes names the caveat", group=EVIDENCE_GROUP),
+                          "image holds. Needs the look with --no-simulation first. The person's typed yes names the caveat", group=EVIDENCE_GROUP),
                  Argument(("--dry-run",), "dry_run", bool, "print each command and run nothing"),
                  COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP),
                  COMMON_ARGUMENTS["json"]._replace(help="print one envelope on stdout, the lines a person reads on stderr (docs/guide/agents/json.md)"))
@@ -540,7 +540,7 @@ class DeployImage(Operation):
             flow.say_not_finished(crashed)
         reached, name = flow.reached(), type(crashed).__name__
         state = CRASH_STATES[reached["stage"]]
-        data = dict(board_envelope.deploy_data(reached, outcomes.COULD_NOT_RUN), board_state=state.board_state)
+        data = dict(board_envelope.deploy_data(dict(reached, reason=codes.CRASH), outcomes.COULD_NOT_RUN), board_state=state.board_state)
         finding = Finding(outcomes.COULD_NOT_RUN, reached["stage"], codes.CRASH, "%s; the board %s" % (CRASH_MESSAGE % name, state.words), state.fix)
         look = NextStep(**board_envelope.look_step(reached["project"], reached.get("port"), reached["evidence"], CRASH_WHY_LOOK % state.words))
         return OperationResult(data, [finding], [look], diagnostics=[CRASHED_MESSAGE % (self.name, name), state.fix] + traceback_lines(crashed),

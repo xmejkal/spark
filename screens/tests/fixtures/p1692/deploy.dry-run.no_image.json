@@ -1,0 +1,59 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "deploy",
+ "status": "could-not-run",
+ "data": {
+  "stage": "plan",
+  "stages": [
+   {
+    "name": "plan",
+    "status": "could-not-run",
+    "detail": "spark checks the image and finds its tools first, so a wrong image stops before the board is touched",
+    "code": "no_image"
+   }
+  ],
+  "simulation": null,
+  "dry_run": true,
+  "token": null,
+  "commands": null,
+  "look": null,
+  "yes": null,
+  "ready": null,
+  "facts_line": null,
+  "image_sha256": null,
+  "board_log": null,
+  "repl_command": null,
+  "store_record": null,
+  "store_record_error": null,
+  "board_state": null,
+  "person_action": null,
+  "run_in_terminal": null
+ },
+ "problems": [],
+ "unchecked": [
+  {
+   "subject": "plan",
+   "code": "no_image",
+   "sentence": "no <project>/sim/flash-with-firmware.bin yet: run a scenario first (run_scenario.py), which writes the image and tests it, or, with no simulation, the board is the test: build it with this line:\n  SPARK_HOME=<store> ~/Development/spark/scripts/flash_image.py --project <project> --files <project>/firmware -o <project>/sim/flash-with-firmware.bin\nthen run look.py --no-simulation",
+   "fix": ""
+  }
+ ],
+ "next": [
+  {
+   "op": "look",
+   "argv": [
+    "--project",
+    "<project>"
+   ],
+   "why": "the dry run only checks the plan and did not look at the board: look at it for the token, then the person runs the real deploy in their own terminal",
+   "effects": [],
+   "needs_yes": false,
+   "env": null,
+   "line": "\"$HOME\"/Development/spark/scripts/look.py --project \"$HOME\"/projects/p934-epaper"
+  }
+ ],
+ "truncated": null,
+ "notes": [],
+ "assumptions": []
+}

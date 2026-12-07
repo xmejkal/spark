@@ -283,7 +283,7 @@ def _steps(reached):
     if reached.get("asleep_next"):  # P1048: the look step of the asleep fix, built at the stop
         return list(reached["asleep_next"])
     if reached.get("dry_run"):
-        following = [look_step(project, port, evidence, "deploy.py --dry-run did not look at the board")]
+        following = [look_step(project, port, evidence, "the dry run only checks the plan and did not look at the board: look at it for the token, then the person runs the real deploy in their own terminal")]
     elif reached.get("reason") == codes.NEEDS_REPLY:  # P892: the board question is open
         following = [ask_again_step(project, reached.get("token"), port, evidence)]
     elif next_op == NEXT_LOOK:  # P892: after a stop at the board the look asks the person first

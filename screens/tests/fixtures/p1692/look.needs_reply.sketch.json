@@ -39,24 +39,6 @@
    "op": "look",
    "argv": [
     "--project",
-    "<project>",
-    "--replies",
-    "<your replies file>"
-   ],
-   "why": "the same look, after the person's yes in the conversation",
-   "effects": [
-    "reads",
-    "runs",
-    "board"
-   ],
-   "needs_yes": false,
-   "needs_person": true,
-   "line": "\"$HOME\"/Development/spark/scripts/look.py --project \"$HOME\"/projects/pixel-pad --replies '<your replies file>'"
-  },
-  {
-   "op": "look",
-   "argv": [
-    "--project",
     "<project>"
    ],
    "why": "the same look in the person's terminal, which asks the board question itself",

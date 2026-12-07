@@ -34,7 +34,7 @@
     "watchdog-reset",
     "write-flash",
     "0x0",
-    "<project>/sim/flash-with-firmware.bin"
+    "\"$HOME\"/projects/pixel-pad/sim/flash-with-firmware.bin"
    ]
   ],
   "look": null,
@@ -59,7 +59,7 @@
     "--project",
     "<project>"
    ],
-   "why": "deploy.py --dry-run did not look at the board",
+   "why": "the dry run only checks the plan and did not look at the board: look at it for the token, then the person runs the real deploy in their own terminal",
    "effects": [],
    "needs_yes": false,
    "env": null,

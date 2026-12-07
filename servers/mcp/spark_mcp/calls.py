@@ -17,7 +17,7 @@ from spark.core.events import TerminalReporter
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import DRY_ONLY_SAYS, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy, WriteSlot
+from spark_mcp.policy import DRY_ONLY_SAYS, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy, WriteSlot
 from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
@@ -29,9 +29,9 @@ ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layo
 #: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A page's Keep runs the write with the values
 #: of the preview it showed (P1688).
 PREVIEWED = ("edit-layout", "needs-set", "pick", "requirements")
-#: The Operations served only as their dry run (P1534), each with the line a person runs for the paid one (the script's whole path): the
+#: The Operations served only as their dry run (P1534), each with the cost of its real run and the line a person runs for it (the script's whole path): the
 #: policy refuses any call whose `dry_run` is not true, and the tool lists the hints of the dry run, and `dry_run` as required and `const` true.
-DRY_ONLY = {"run-scenario": shlex.join([str(CHECKOUT / "scripts" / "run_scenario.py"), "SCENARIO", "--project", "PROJECT"])}
+DRY_ONLY = {"run-scenario": DryOnly("spends Wokwi minutes", shlex.join([str(CHECKOUT / "scripts" / "run_scenario.py"), "SCENARIO", "--project", "PROJECT"]))}
 #: The values of the dry run of a dry-only Operation, which its tool's hints are read from: `no_simulation` false, deploy's default (its dry run
 #: then only reads).
 DRY_RUN_PRESET = {"dry_run": True, "no_simulation": False}
@@ -70,7 +70,7 @@ APP_SAYS = {
 #: The dry-only map of `python -m spark_mcp --web` (P1692): the stdio one, and `deploy` too, whose dry run the page serves alone. Its real
 #: run erases and writes the board, and that yes is the person's, in their own terminal. A press in the page is the person's yes for `--web`
 #: only (P1686 decision 1); APP_WRITES still holds the App in Claude.
-WEB_DRY_ONLY = dict(DRY_ONLY, deploy=shlex.join([str(CHECKOUT / "scripts" / "deploy.py"), "--project", "PROJECT"]))
+WEB_DRY_ONLY = dict(DRY_ONLY, deploy=DryOnly("erases ALL of the board's flash and writes the image", shlex.join([str(CHECKOUT / "scripts" / "deploy.py"), "--project", "PROJECT"]), ("no_simulation",)))
 APP_MIME = "text/html;profile=mcp-app"
 #: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
 #: which its Copy button needs (P1483). It asks for no camera, no microphone, no location.
@@ -138,7 +138,7 @@ def listed(make_policy=McpRunPolicy):
         op = row["op"]
         dry = op in served.policy.dry_only
         tools.append(_tool(served.registry[op], row, op, served.registry[op]().effects_of(DRY_RUN_PRESET) if dry else served.registry[op].effects,
-                           " " + DRY_ONLY_SAYS if dry else "", served.policy))
+                           " " + DRY_ONLY_SAYS % served.policy.dry_only[op].cost if dry else "", served.policy))
         if op in previewed:
             tools.append(_tool(previews.registry[op], previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET),
                                " " + PREVIEW_SAYS % op, previews.policy))

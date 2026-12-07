@@ -218,3 +218,4 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .look-rows { margin: 10px 0; }
 #journey .findings { white-space: pre-wrap; }
 #journey .line-card .erase-warning { margin: 6px 0; color: #B42318; font-weight: 600; }
+#journey .field.checkbox { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: flex-start; gap: 8px; }

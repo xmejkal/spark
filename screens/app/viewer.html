@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OG5LUFtDEzbtnReKPIvGHpljXTs1O7eVZ0TBeE0hO+o='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Yfq9i1f5TNjOMpkDxx7BBOK7VDbGH2nJR140pR7C+ac='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -226,6 +226,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .look-rows { margin: 10px 0; }
 #journey .findings { white-space: pre-wrap; }
 #journey .line-card .erase-warning { margin: 6px 0; color: #B42318; font-weight: 600; }
+#journey .field.checkbox { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: flex-start; gap: 8px; }
 </style>
 </head>
 <body>
@@ -3181,7 +3182,13 @@ function viewOf(envelope, listed, project = null) {
   const steps = (Array.isArray(e.next) ? e.next : []).filter(isObj6).map((step) => {
     const op = typeof step.op === "string" ? step.op : "";
     const byPerson = step.needs_person === true || step.needs_yes === true;
-    return { op, why: typeof step.why === "string" ? step.why : op, line: typeof step.line === "string" ? step.line : null, button: listed.includes(op) && !byPerson };
+    return {
+      op,
+      why: typeof step.why === "string" ? step.why : op,
+      line: typeof step.line === "string" ? step.line : null,
+      effects: Array.isArray(step.effects) ? step.effects.map(String) : [],
+      button: listed.includes(op) && !byPerson
+    };
   });
   const findings = findingWords(e);
   const notes = (Array.isArray(e.notes) ? e.notes : []).filter(isObj6).filter((note) => typeof note.sentence === "string").map((note) => named(typeof note.subject === "string" && note.subject ? `${note.subject}: ${note.sentence}` : note.sentence));
@@ -4053,7 +4060,7 @@ class DeployView {
       look.type = "button";
       look.dataset.deployLook = "";
       look.addEventListener("click", () => screen.open(step.op));
-      root.append(look, el("p", tools.find((tool) => tool.name === step.op)?.description ?? "", "deploy-look-says"));
+      root.append(el("p", step.why, "deploy-look-why"), look, el("p", tools.find((tool) => tool.name === step.op)?.description ?? "", "deploy-look-says"));
     }
     const finding = Array.from(root.children).find((child) => child.className === "findings");
     if (finding)
@@ -4063,9 +4070,6 @@ class DeployView {
 }
 
 // src/look_view.ts
-var DEPLOY = "deploy";
-var PLACEHOLDER = /<[^>]+>/;
-
 class LookView {
   held = new HeldCall;
   sent = {};
@@ -4110,19 +4114,19 @@ class LookView {
     if (answer.data.length > 0)
       root.append(rows);
     for (const step of answer.steps) {
-      if (step.button && step.op !== DEPLOY) {
+      if (step.button) {
         const open = el("button", step.why);
         open.type = "button";
         open.addEventListener("click", () => screen.open(step.op));
         root.append(open);
-      } else if (step.line === null || !PLACEHOLDER.test(step.line)) {
-        let warning;
-        if (step.op === DEPLOY) {
-          warning = el("p", words.lookEraseWarning ?? "", "erase-warning");
-          warning.dataset.lookEraseWarning = "";
-        }
-        root.append(lineCard(el, words, step, warning));
+        continue;
       }
+      let warning;
+      if (step.effects.includes("deletes")) {
+        warning = el("p", words.lookEraseWarning ?? "", "erase-warning");
+        warning.dataset.lookEraseWarning = "";
+      }
+      root.append(lineCard(el, words, step, warning));
     }
     const finding = Array.from(root.children).find((child) => child.className === "findings");
     if (finding)

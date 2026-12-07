@@ -9,7 +9,8 @@ import { doc, El } from "./fake_dom";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 // The answers of `look` through the --web policy, run by spark's own code with a fake mpremote and esptool, never a board (P1692): `no_port` is the real
-// answer of a look with no board on USB; the others carry `sketch` in their names until the bench gives real ones.
+// answer of a look with no board on USB; the others carry `sketch` in their names until the bench gives real ones. A busy port has no fixture: nothing
+// in spark raises one yet.
 const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1692", name), "utf8"));
 const WORDS = { refused: "Not passed on.", lookRun: "Look at the board", lookAgain: "Look again", lookWorking: "Reading the board.", lookWaiting: "Another run is working.",
   lookStopped: "The server stopped.", lookEraseWarning: "This erases ALL of the board's flash. It runs in your terminal, not here.", copy: "Copy",
@@ -88,13 +89,6 @@ test("Look again sends the port the person typed", async () => {
   expect(p.runner.calls.map((c) => c.values.port)).toEqual(["/dev/cu.usbmodem101", "/dev/cu.usbmodem101"]);
 });
 
-test("a busy port shows esptool's line", async () => {
-  const p = page(fixture("look.busy_port.sketch.json"));
-  open(p);
-  await look(p);
-  expect(p.root.find("findings")[0].textContent).toContain("Could not exclusively lock port");
-});
-
 test("a look with an open question shows the line the person runs as it stands, with Copy, and not the agent's line with a placeholder", async () => {
   const written: string[] = [];
   (globalThis as any).navigator = { clipboard: { writeText: (t: string) => written.push(t) } };
@@ -104,28 +98,33 @@ test("a look with an open question shows the line the person runs as it stands, 
   await look(p);
   const cards = p.root.find("line-card");
   expect(cards.length).toBe(1);
-  const line = answer.next[1].line;
+  const line = answer.next[0].line;
   expect(line).not.toContain("<");
   expect(cards[0].all().find((e) => e.name === "code")!.textContent).toBe(line);
   cards[0].all().find((e) => e.name === "button")!.click();
   expect(written).toEqual([line]);
 });
 
-test("an ok look's only deploy control is Copy, with the erase warning before it, even for a step that would be a button", async () => {
-  const answer = fixture("look.ok.sketch.json");
-  const own = JSON.parse(JSON.stringify(answer));
-  own.next[0].needs_yes = false; // the page reads it as a step that a button may open
-  for (const given of [answer, own]) {
-    const p = page(given);
-    open(p);
-    await look(p);
-    const cards = p.root.find("line-card");
-    expect(cards.length).toBe(1);
-    const order = cards[0].children.map((c) => (c.dataset.lookEraseWarning !== undefined ? "warning" : c.name));
-    expect(order).toEqual(["p", "warning", "code", "button"]); // the why, the warning, then the line and Copy
-    expect(cards[0].find("erase-warning")[0].textContent).toContain("erases ALL");
-    expect(p.root.all().filter((e) => e.name === "button" && e.textContent !== "Copy" && e.textContent !== "Look again").length).toBe(0);
-  }
+test("an ok look's only deploy control is Copy, with the erase warning's own words before it", async () => {
+  const p = page(fixture("look.ok.sketch.json"));
+  open(p);
+  await look(p);
+  const cards = p.root.find("line-card");
+  expect(cards.length).toBe(1);
+  const order = cards[0].children.map((c) => (c.dataset.lookEraseWarning !== undefined ? "warning" : c.name));
+  expect(order).toEqual(["p", "warning", "code", "button"]); // the why, the warning, then the line and Copy
+  expect(cards[0].find("erase-warning")[0].textContent).toBe(WORDS.lookEraseWarning);
+  expect(p.root.all().filter((e) => e.name === "button" && e.textContent !== "Copy" && e.textContent !== "Look again").length).toBe(0);
+});
+
+test("a step with no erase has no erase warning", async () => {
+  const answer = JSON.parse(JSON.stringify(fixture("look.ok.sketch.json")));
+  answer.next[0].effects = ["reads"];
+  const p = page(answer);
+  open(p);
+  await look(p);
+  expect(p.root.find("line-card").length).toBe(1);
+  expect(p.root.find("erase-warning").length).toBe(0);
 });
 
 test("the focus goes once for each answer, to the first finding", async () => {
