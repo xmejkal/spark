@@ -7,7 +7,7 @@ import { viewOf, type EnvelopeView } from "./envelope_view";
 import type { ToolResult } from "./mcp_app_bridge";
 import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
 import type { OperationRunner, RunResult } from "./operation_runner";
-import { PROJECT_META, yesCardOf, type YesCard } from "./yes_card";
+import { fillsList, PROJECT_META, yesCardOf, type YesCard } from "./yes_card";
 
 // The suffix of a preview tool's name: `PREVIEW_SUFFIX` of servers/mcp/spark_mcp/calls.py, which a test keeps in step.
 export const PREVIEW_SUFFIX = "-preview";
@@ -289,6 +289,8 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
     const card = el("div", undefined, "yes-card");
     card.setAttribute("role", "group");
     card.append(el("p", yesWords(words, state.card)));
+    const fills = fillsList(doc, words, state.card);
+    if (fills !== null) card.append(fills);
     if (state.card.values) card.append(el("pre", state.card.values));
     const yes = el("button", words.yes ?? "Yes");
     yes.addEventListener("click", () => void screen.yes());
