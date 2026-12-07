@@ -58,7 +58,7 @@ async def call_tool(ctx, params, make_policy=calls.McpRunPolicy):
 
 
 async def list_resources(ctx, params):
-    return types.ListResourcesResult(resources=[types.Resource(uri=uri, name="spark viewer", mime_type=calls.APP_MIME)
+    return types.ListResourcesResult(resources=[types.Resource(uri=uri, name="spark viewer", mime_type=calls.APP_MIME, meta=calls.APP_META)
                                                 for uri in dict.fromkeys(calls.APP_FOR.values())])
 
 

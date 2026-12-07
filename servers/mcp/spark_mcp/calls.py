@@ -57,12 +57,15 @@ APP_FOR = {"show-layout": APP_URI, "edit-layout": APP_URI, "edit-layout-preview"
            "undo-layout-edit": APP_URI, "redo-layout-edit": APP_URI}
 #: What each App does, as a fact for Claude, by TOOL name. It is appended to the tool's description and put before the
 #: text of a call that the App drew, because Claude reads only those.
+APP_WHERE = "Where the host shows MCP Apps, the spark viewer draws "
+#: How each ends: Claude cannot see whether the host drew it (claude.ai did not, P1757), so no sentence says the person sees it.
+APP_UNSEEN = " Claude cannot tell whether it did."
 APP_SAYS = {
-    "show-layout": "The spark viewer already shows this layout to the person, drawn from the surface's own picture, and plays its steps.",
-    "edit-layout-preview": "The spark viewer already shows this move to the person, drawn from the plan's own picture as it would stand.",
-    "edit-layout": "The spark viewer already shows this move to the person on the finished board, drawn from the plan's own picture, with what moved marked.",
-    "undo-layout-edit": "The spark viewer already shows the layout after the undo to the person, with what moved marked.",
-    "redo-layout-edit": "The spark viewer already shows the layout after the redo to the person, with what moved marked.",
+    "show-layout": APP_WHERE + "this layout for the person, from the surface's own picture, and plays its steps." + APP_UNSEEN,
+    "edit-layout-preview": APP_WHERE + "this move for the person, from the plan's own picture as it would stand." + APP_UNSEEN,
+    "edit-layout": APP_WHERE + "this move for the person on the finished board, from the plan's own picture, with what moved marked." + APP_UNSEEN,
+    "undo-layout-edit": APP_WHERE + "the layout after the undo for the person, with what moved marked." + APP_UNSEEN,
+    "redo-layout-edit": APP_WHERE + "the layout after the redo for the person, with what moved marked." + APP_UNSEEN,
 }
 #: The dry-only map of `python -m spark_mcp --web` (P1692): the stdio one, and `deploy` too, whose dry run the page serves alone. Its real
 #: run erases and writes the board, and that yes is the person's, in their own terminal. A press in the page is the person's yes for `--web`
@@ -71,6 +74,8 @@ APP_SAYS = {
 #: of firmware/, so the page asks first. `replies` is the agent's and stays out.
 WEB_DRY_ONLY = dict(DRY_ONLY, deploy=DryOnly("erases ALL of the board's flash and writes the image", shlex.join([str(CHECKOUT / "scripts" / "deploy.py"), "--project", "PROJECT"]), ("replies",), dict(DRY_RUN_PRESET, no_simulation=True)))
 APP_MIME = "text/html;profile=mcp-app"
+#: The MCP Apps flat key, deprecated in the spec, which ext-apps 2.1.0 `registerAppTool` still writes beside the nested one and which the claude.ai path needs (P1757).
+LEGACY_URI_KEY = "ui/resourceUri"
 #: The resource's `_meta` (MCP Apps 2026-01-26): the one permission the App's sandboxed frame asks for, writing the clipboard,
 #: which its Copy button needs (P1483). It asks for no camera, no microphone, no location.
 APP_META = {"ui": {"permissions": {"clipboardWrite": {}}}}
@@ -156,7 +161,7 @@ def _tool(operation, row, name, effects, says, rules):
             "inputSchema": schema, "annotations": hints_of(effects)}
     meta, ui = rules.tool_meta(operation, effects), {}
     if name in APP_FOR:
-        ui["resourceUri"] = APP_FOR[name]
+        ui["resourceUri"] = meta[LEGACY_URI_KEY] = APP_FOR[name]
     visibility = ["model", "app"] if name in APP_WRITES else visibility_of(effects)
     if visibility:
         ui["visibility"] = visibility

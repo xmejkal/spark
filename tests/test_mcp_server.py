@@ -223,7 +223,22 @@ class SparkSideTest(ScratchStore):
             self.assertEqual(calls._for_claude(envelope, False), envelope)
 
     def test_the_tool_links_the_app(self):
-        self.assertEqual(calls.listed()[0]["_meta"], {"ui": {"resourceUri": calls.APP_URI}})
+        self.assertEqual(calls.listed()[0]["_meta"], {"ui": {"resourceUri": calls.APP_URI}, "ui/resourceUri": calls.APP_URI})
+
+    def test_only_an_app_tool_has_the_flat_key(self):
+        """P1757: claude.ai reads the flat `ui/resourceUri` key (as ext-apps' registerAppTool writes it), so an App tool has it, beside the nested one."""
+        for tool in calls.listed():
+            if tool["name"] in calls.APP_FOR:
+                self.assertEqual(tool["_meta"]["ui/resourceUri"], tool["_meta"]["ui"]["resourceUri"])
+            else:
+                self.assertNotIn("ui/resourceUri", tool.get("_meta", {}))
+
+    def test_no_app_sentence_claims_a_view(self):
+        """P1757: the host may not draw Apps, so a sentence is conditional and says Claude cannot tell."""
+        for says in calls.APP_SAYS.values():
+            self.assertTrue(says.startswith("Where the host shows MCP Apps, the spark viewer draws "))
+            self.assertTrue(says.endswith(" Claude cannot tell whether it did."))
+            self.assertNotIn("already shows", says)
 
     def test_edit_layout_is_listed_with_its_summary_its_arguments_and_write_hints(self):
         tool = calls.listed()[1]
@@ -273,7 +288,7 @@ class SparkSideTest(ScratchStore):
             self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "surface", "dry_run", "track_routing", "trail_spacing"]))  # no seen, no svg
             self.assertEqual(tool["inputSchema"]["required"], ["project"])
             self.assertEqual(tool["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
-            self.assertEqual(tool["_meta"], {"ui": {"resourceUri": calls.APP_URI, "visibility": ["model", "app"]}})
+            self.assertEqual(tool["_meta"], {"ui": {"resourceUri": calls.APP_URI, "visibility": ["model", "app"]}, "ui/resourceUri": calls.APP_URI})
             self.assertNotIn(name + "-preview", tools)
             self.assertIn(name, calls.APP_FOR)
             self.assertNotIn(name, calls.PREVIEWED)
@@ -337,7 +352,7 @@ class SparkSideTest(ScratchStore):
 
     def test_a_tool_that_is_not_read_only_is_for_the_model_only_and_a_read_is_not_restricted(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
-        self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"resourceUri": calls.APP_URI, "visibility": ["model", "app"]}})  # P1577: Keep runs it from the App
+        self.assertEqual(tools["edit-layout"]["_meta"], {"ui": {"resourceUri": calls.APP_URI, "visibility": ["model", "app"]}, "ui/resourceUri": calls.APP_URI})  # P1577: Keep runs it from the App
         self.assertNotIn("visibility", tools["show-layout"]["_meta"]["ui"])
 
     def test_only_the_app_writable_list_is_for_the_app_and_it_is_served(self):
@@ -375,7 +390,7 @@ class SparkSideTest(ScratchStore):
         tools = {tool["name"]: tool for tool in calls.listed()}
         tool = tools["edit-layout-preview"]
         self.assertEqual(tool["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
-        self.assertEqual(tool["_meta"], {"ui": {"resourceUri": calls.APP_URI}})  # the viewer draws it (P1575), and no visibility limit
+        self.assertEqual(tool["_meta"], {"ui": {"resourceUri": calls.APP_URI}, "ui/resourceUri": calls.APP_URI})  # the viewer draws it (P1575), and no visibility limit
         write = tools["edit-layout"]
         self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(set(write["inputSchema"]["properties"]) - {"dry_run"}))
         self.assertNotIn("svg", tool["inputSchema"]["properties"])
@@ -904,6 +919,7 @@ class TheFirmwareOverMcpTest(ScratchStore):
         self.assertIs(scenario["inputSchema"]["properties"]["dry_run"]["const"], True)
         self.assertNotIn("default", scenario["inputSchema"]["properties"]["dry_run"])  # a client that fills defaults would send false
         self.assertNotIn("resourceUri", scenario.get("_meta", {}).get("ui", {}))
+        self.assertNotIn("ui/resourceUri", scenario.get("_meta", {}))
         self.assertIn("Only the dry run", scenario["description"])
         self.assertNotIn("Wokwi", scenario["inputSchema"]["properties"]["dry_run"]["description"])
 
@@ -1689,7 +1705,7 @@ class RoundTripTest(ScratchStore):
         self.assertEqual(tools[1]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board
         self.assertEqual(tools[1]["_meta"]["ui"]["visibility"], ["model", "app"])
         self.assertFalse(tools[1]["annotations"]["readOnlyHint"])
-        self.assertEqual(tools[2]["_meta"], {"ui": {"resourceUri": calls.APP_URI}})  # the viewer draws the preview (P1575), no visibility limit
+        self.assertEqual(tools[2]["_meta"], {"ui": {"resourceUri": calls.APP_URI}, "ui/resourceUri": calls.APP_URI})  # the viewer draws the preview (P1575), no visibility limit
         self.assertTrue(tools[2]["annotations"]["readOnlyHint"])
 
     def test_tools_call_edit_layout_dry_run_gives_the_envelope_as_text_and_structured_content(self):
@@ -1723,6 +1739,7 @@ class RoundTripTest(ScratchStore):
     def test_resources_read_gives_the_bundle_with_the_app_s_mime(self):
         listed = self.client.request("resources/list")["result"]["resources"]
         self.assertEqual([resource["uri"] for resource in listed], [calls.APP_URI])
+        self.assertEqual(listed[0]["_meta"], calls.APP_META)  # P1757: the listing carries the resource's `_meta` too
         contents = self.client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
         self.assertEqual(contents["mimeType"], calls.APP_MIME)
         self.assertEqual(contents["text"], calls.APP_HTML.read_text(encoding="utf-8"))
