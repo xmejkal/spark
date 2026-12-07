@@ -340,7 +340,7 @@ class MadePartPictures(part_pictures.PartPictures):
         result = self.chain.first(request)
         if result.candidate:
             made = result.candidate
-            refused = self.misplaced(made.pins, part) if made.pins else None
+            refused = self.misplaced(made.pins, part, part_shape.frame_turn(record)) if made.pins else None
             if refused:
                 return part_pictures.NoPicture("%s: picture not shown (%s)" % (named, refused), (refused,))
             return part_pictures.Picture(made.markup, made.view_box, made.credit, "", made.pins, made.made_by, made.likeness)
@@ -355,14 +355,14 @@ class MadePartPictures(part_pictures.PartPictures):
         return part_pictures.NoPicture("%s: no top view%s" % (shown, " (%s)" % missing[0] if missing else ""), missing)
 
     @staticmethod
-    def misplaced(pins, part):
+    def misplaced(pins, part, turn=0):
         """Why `pins` do not fit `part`, or None: their names are its holes' names, and each pin, placed by them
-        (`PictureTransform`), lies within `PIN_TOLERANCE_MM` of its hole. A part's holes are all its footprint's pins
+        (`PictureTransform`), lies within `PIN_TOLERANCE_MM` of its hole, the picture turned by `turn` (`part_shape.frame_turn`). A part's holes are all its footprint's pins
         (`placement.find_place_holes` places none else), so a name that one holds and the other lacks is a picture of
         another part or another naming, and the names rule compares them whole."""
         if set(pins) != set(part.holes):
             return "its pins %s are not the part's holes %s" % (sorted(pins), sorted(part.holes))
-        transform = PictureTransform.by_pins(pins, part)
+        transform = PictureTransform.by_pins(pins, part, turn)
         for name in sorted(pins):
             x, y = transform.point(*pins[name])
             hole = part.holes[name]

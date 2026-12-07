@@ -7,7 +7,7 @@ placed alone on an empty breadboard by `picture_makers.place_alone`). So it refu
 text is the SVG alone, so `> part.svg` writes the file. It writes nothing.
 """
 
-from spark.breadboard import drawing, drawing_catalog, part_pictures, picture_makers
+from spark.breadboard import drawing, drawing_catalog, part_pictures, part_shape, picture_makers
 from spark.core import codes
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Argument
 from spark.core.text_guards import flat_line
@@ -115,7 +115,8 @@ class MakePicture(PartOperation):
             return self._without_picture(declines)
         pins = {name: list(xy) for name, xy in candidate.pins.items()} if candidate.pins else None
         placed = picture_makers.place_drawn(drawn) if candidate.pins else None
-        misplaced = picture_makers.MadePartPictures.misplaced(candidate.pins, placed) if placed is not None else None
+        misplaced = picture_makers.MadePartPictures.misplaced(
+            candidate.pins, placed, part_shape.frame_turn(drawn.record)) if placed is not None else None
         if misplaced:
             return self._off_the_holes(declines, candidate, pins, misplaced)
         svg = part_pictures.svg_file(part_pictures.bare_markup(candidate.markup), candidate.view_box, candidate.credit or "")

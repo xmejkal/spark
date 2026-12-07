@@ -156,7 +156,8 @@ class TheAnswerTest(MakePictureTest):
         self.assertEqual(said["problems"][0]["fix"], said["data"]["declines"][0]["missing"][0])
 
     def test_a_board_whose_frame_the_file_does_not_say_is_a_problem_with_the_errors_code_and_no_data(self):
-        said, code = run(["--make-picture", "xiao-esp32-c6"])
+        # P1719 changes this on purpose: the library XIAO now has a frame, so the board that lacks one is the project's copy.
+        said, code = run(["--make-picture", "xiao-esp32-c6-fresh", "--project", str(ROOT / "tests" / "data" / "breadboard" / "button-light-xiao")])
         self.assertEqual((code, said["data"], said["problems"][0]["code"]), (1, None, "no_doubtful_pad_fact"))
 
     def test_an_unknown_part_is_no_such_part(self):

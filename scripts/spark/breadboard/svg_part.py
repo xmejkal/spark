@@ -129,7 +129,7 @@ class SvgPartPicture:
         """The transform of a picture's group in the part's own frame: a picture with pins at true scale on its holes
         (`PictureTransform`, P1450 L1), else its viewBox scaled on both axes into Wokwi's box."""
         if picture.pins:
-            return PictureTransform.by_pins(picture.pins, part).svg(part, part_px["center"])
+            return PictureTransform.by_pins(picture.pins, part, part_px.get("frame_turn", 0)).svg(part, part_px["center"])
         width, height = part_px["size"]
         x, y, view_width, view_height = picture.view_box
         return "scale(%s %s) translate(%s %s)" % (round_px(width / view_width), round_px(height / view_height),

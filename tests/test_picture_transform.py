@@ -91,5 +91,35 @@ class ThePictureTransformTest(unittest.TestCase):
                 self.assertAlmostEqual(math.hypot(tall[0] - one[0], tall[1] - one[1]), 9.6, delta=0.01)
 
 
+class AFrameTurnedOnTheHolesTest(unittest.TestCase):
+    """P1719: a picture drawn in spark's frame on a board that Wokwi's drawing turns by 180 degrees (`frame_turn`)."""
+
+    TURNED = {"A": (3.54, 1.0), "C": (1.0, 1.0)}  # PINS turned 180 degrees about their mean
+
+    def test_a_turned_pin_lands_on_its_hole(self):
+        part = part_turned(0)
+        transform = PictureTransform.by_pins(self.TURNED, part, 180)
+        for name, (x, y) in self.TURNED.items():
+            landed = transform.point(x, y)
+            self.assertAlmostEqual(landed[0], part.holes[name].x, delta=0.1)
+            self.assertAlmostEqual(landed[1], part.holes[name].y, delta=0.1)
+        unturned = PictureTransform.by_pins(self.TURNED, part)
+        self.assertGreater(abs(unturned.point(*self.TURNED["A"])[0] - part.holes["A"].x), 5)
+
+    def test_the_svg_turns_the_group_and_puts_a_pin_where_point_says(self):
+        part = part_turned(90)
+        transform = PictureTransform.by_pins(self.TURNED, part, 180)
+        text = transform.svg(part, CENTER)
+        self.assertIn(" rotate(180) scale(3.78 3.78)", text)
+        move, _, scale, back = (tuple(float(number) for number in group.split()) for group in re.findall(r"\(([^)]*)\)", text))
+        x, y = self.TURNED["A"]
+        turned = _rotate(scale[0] * (x + back[0]), scale[1] * (y + back[1]), 180)
+        px, py = move[0] + turned[0], move[1] + turned[1]
+        turned = _rotate(px - CENTER[0], py - CENTER[1], part.rotate)
+        landed = part.left + CENTER[0] + turned[0], part.top + CENTER[1] + turned[1]
+        self.assertAlmostEqual(landed[0], transform.point(x, y)[0], delta=0.01)
+        self.assertAlmostEqual(landed[1], transform.point(x, y)[1], delta=0.01)
+
+
 if __name__ == "__main__":
     unittest.main()

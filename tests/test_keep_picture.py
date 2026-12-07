@@ -165,7 +165,8 @@ class PictureFrameTest(unittest.TestCase):
         self.assertEqual((code, said["data"]["view_box"]), (0, [0, 0, 25.4, 60]))
 
     def test_a_board_whose_frame_the_file_does_not_say_gives_the_errors_own_sentence_not_it_lacks_none(self):
-        said, code = run(["--picture-frame", "xiao-esp32-c6"])
+        # P1719 changes this on purpose: the library XIAO now has a frame, so the board that lacks one is the project's copy.
+        said, code = run(["--picture-frame", "xiao-esp32-c6-fresh", "--project", str(ROOT / "tests" / "data" / "breadboard" / "button-light-xiao")])
         self.assertEqual((code, said["data"]), (1, None))
         self.assertIn("physical.header.doubtful_pads", said["problems"][0]["sentence"])
         self.assertNotIn("None", said["problems"][0]["sentence"])
