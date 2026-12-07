@@ -163,10 +163,10 @@ export function oldPlace(el: Element): Element | null {
 
 // A breadboard: the scene's holes (every one once the host has fetched them), a part held by a pin or a jumper by an end. A held part is the
 // picture's own elements moved with a translate put in front of their own transform (so a turn is kept) and put back after; a held jumper is dimmed.
-function breadboardKit(w: DragWire): Kit<Grab> | null {
+export function breadboardKit(w: DragWire): Kit<Grab> | null {
   const pad = (h: Hole): Pad => ({ name: h.name, at: h.at, group: h.group });
   const snap = new HoleSnap((w.scene.holes ?? []).map(pad));
-  if (snap.pads.length === 0) return null;
+  if (snap.pads.length === 0 && !w.host.holes) return null; // P1708: a scene with no holes drags once the host's every hole arrives
   void w.host.holes?.(w.scene).then((all) => snap.set(all.map(pad)), () => {});
   const mover = new BreadboardMover(w.scene, snap);
   const lifted = new Map<Element, string | null>();

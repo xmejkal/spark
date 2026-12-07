@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QZ8kt5JcCXQpvKviny7TOB7UeOz/QlirPaVgENo+bLQ='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-G8I+LAMLKfZuOb5OurJ1EbbZgDK5UUyj9GUBEGTpPVw='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -1092,12 +1092,15 @@ function padsIn(root) {
 // src/breadboard_mover.ts
 class BreadboardMover {
   snap;
-  grabs;
+  allGrabs;
   constructor(scene, snap) {
     this.snap = snap;
     const pins = (scene.parts ?? []).filter((p) => p.moves_with === undefined).flatMap((p) => p.pins.map((q) => ({ kind: "pin", part: p.id, pin: q.pin, hole: q.hole, words: p.words ?? p.id })));
     const ends = (scene.joins ?? []).flatMap((j) => j.holes.length === 2 ? j.holes.map((hole, i) => ({ kind: "end", step: j.step, ends: j.ends, hole, other: j.holes[1 - i], words: j.ends.join(" to ") })) : []);
-    this.grabs = [...pins, ...ends].filter((g) => snap.get(g.hole) !== null);
+    this.allGrabs = [...pins, ...ends];
+  }
+  get grabs() {
+    return this.allGrabs.filter((g) => this.snap.get(g.hole) !== null);
   }
   all() {
     return this.grabs;
@@ -2097,7 +2100,7 @@ function oldPlace(el) {
 function breadboardKit(w) {
   const pad = (h) => ({ name: h.name, at: h.at, group: h.group });
   const snap = new HoleSnap((w.scene.holes ?? []).map(pad));
-  if (snap.pads.length === 0)
+  if (snap.pads.length === 0 && !w.host.holes)
     return null;
   w.host.holes?.(w.scene).then((all) => snap.set(all.map(pad)), () => {});
   const mover = new BreadboardMover(w.scene, snap);

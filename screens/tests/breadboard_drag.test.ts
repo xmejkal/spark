@@ -7,6 +7,7 @@ import { AppDrawer } from "../src/app_draw";
 import { BreadboardMover, type Grab } from "../src/breadboard_mover";
 import { type Clock, DragSession, DryRuns, HoleSnap, type Pad } from "../src/drag";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
+import { breadboardKit, type DragWire } from "../src/drag_view";
 import { atRest, dragShell, enterFor, restHint } from "../src/screen";
 import { sceneOf } from "../src/scene";
 
@@ -27,6 +28,24 @@ const pin = (part: string, name: string) => mover.all().find((g) => g.kind === "
 const end = (hole: string) => mover.all().find((g) => g.kind === "end" && g.hole === hole)!;
 
 describe("HoleSnap on a breadboard", () => {
+  test("P1708: a mover built before the holes arrive has no grab, and every grab once the snap knows the holes", () => {
+    const late = new HoleSnap([]);
+    const waiting = new BreadboardMover(scene, late);
+    expect(waiting.all()).toEqual([]);
+    late.set(every);
+    expect(waiting.all()).toEqual(mover.all());
+    expect(waiting.all().length).toBeGreaterThan(0);
+  });
+  test("P1708: a breadboard scene with no holes still gets its kit when the host fetches every hole, and grabs once they arrive", async () => {
+    const holes = sceneOf(read("button-light.holes.scene.json")).holes!;
+    const wire = { scene: { ...scene, holes: [] }, host: { holes: () => Promise.resolve(holes) } } as unknown as DragWire;
+    const kit = breadboardKit(wire)!;
+    expect(kit).not.toBeNull();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(kit.mover.all().length).toBe(mover.all().length);
+    expect(breadboardKit({ ...wire, host: {} } as unknown as DragWire)).toBeNull(); // no holes and no way to fetch them: no drag
+  });
   test("the pitch is 9.6 once every hole is known, and the taken holes alone give the same", () => {
     expect(snap.pitch).toBeCloseTo(9.6, 1);
     expect(every.length).toBeGreaterThan(scene.holes!.length);
