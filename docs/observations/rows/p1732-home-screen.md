@@ -26,3 +26,5 @@ Card: [P1732 #2466](https://github.com/xmejkal/spark/issues/2466). The plan writ
 | 20 | `screen.maker` is read in `paintScreen`, `needs_view` and `build_view` | council fix pass | acted | one `Mode` object (`DEVELOPER`, `MAKER_MODE`) in `ToolScreenDeps.mode`, chosen in `app.ts`; the views read `screen.mode.opName`, `.rawRows` and `.viewlessSteps` |
 | 21 | the test of row 8 dropped the status keys from both guides and compared the rest | council fix pass | acted | it first asserts which station differs and in what (`build`: the mark, the word and the said words), then compares the rest |
 | 22 | `screens/README.md` named `data-home-now` | council fix pass | acted | it is `data-home-next` |
+| 23 | the build's outcome chip "simulation" wrapped one syllable a line beside its long note | the PO's Chrome look | acted | `.chip .name`, `.status` and `.code` never shrink and never wrap (`viewer.css`); the detail wraps |
+| 24 | a missing fact started with its subject key (`pin_roles.onboard_led.active_level`) in the maker mode | the PO's Chrome look | acted | the key shows only where `Mode.rawRows` is true, the developer mode |

@@ -114,12 +114,12 @@ export class BuildView implements ToolView {
       root.append(again);
     }
 
-    // P1732 A3: what the board record lacks and the needs left off the board, in Python's words, in both modes
+    // P1732 A3: what the board record lacks (its subject key is for the developer mode) and the needs left off the board, in Python's words, in both modes
     const missing = rowsOf(answer, "missing_facts");
     if (!busy && missing.length > 0) {
       const list = el("ul", undefined, "missing-facts");
       list.setAttribute("aria-label", words.buildMissing ?? "");
-      for (const item of missing) list.append(el("li", [text(item.subject), text(item.sentence), text(item.fix)].filter(Boolean).join(" ")));
+      for (const item of missing) list.append(el("li", [screen.mode.rawRows ? text(item.subject) : "", text(item.sentence), text(item.fix)].filter(Boolean).join(" ")));
       root.append(list);
     }
     const leftOff = valueOf(answer, "left_off"); // the CLI's own sentence for each need, with its picks

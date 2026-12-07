@@ -106,5 +106,11 @@
   "name": "P1732: the build page draws no sentence for the needs left off the board (build_view.test.ts)",
   "find": "for (const sentence of leftOff) list.append(el(\"li\", text(sentence)));",
   "replace": ""
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1732: the maker mode shows a missing fact's subject key (build_view.test.ts)",
+  "find": "screen.mode.rawRows ? text(item.subject) : \"\"",
+  "replace": "text(item.subject)"
  }
 ]

@@ -308,7 +308,7 @@ for (const maker of [false, true]) {
     await ready(p);
     await p.screen.yes();
     expect(p.root.find("missing-facts")[0].children.map((li) => li.textContent)).toEqual([
-      "led The LED's forward current is not in its record. Ask Claude to add it.", "The board's pin list is missing. Ask Claude for the board record."]);
+      (maker ? "" : "led ") + "The LED's forward current is not in its record. Ask Claude to add it.", "The board's pin list is missing. Ask Claude for the board record."]); // the subject key is the developer mode's
     expect(p.root.find("unserved-rows")[0].children.map((li) => li.textContent)).toEqual(LEFT_OFF);
     const keys = p.root.all().filter((e) => e.name === "dt").map((e) => e.textContent);
     expect(keys.includes("missing_facts") || keys.includes("unserved") || keys.includes("left_off")).toBe(false);

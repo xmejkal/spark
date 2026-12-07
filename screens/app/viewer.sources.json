@@ -1,11 +1,11 @@
 {
   "bun": "1.4.2",
-  "bundle": "c6673be8a8de473e9ad2024367d467193c6e58291558313dcb5a879749be648e",
+  "bundle": "80f6e1379af841eeeee930cc55ae9be5db3a1d2d4b13278ed36f3f5288c4739d",
   "sources": {
     "src/app.ts": "53e3cd00c596a21f0e6b4e04919f2dcdb85f25a2b64e4d941c3d9992db41423d",
     "src/app_draw.ts": "0fbb6e008d529373528a70595bc0776989f0173bd31247598bbbdef3df1a48e4",
     "src/breadboard_mover.ts": "99d21a80ced0ca356f5464a16123c86783ae704fa9c02da7e651e226598d383e",
-    "src/build_view.ts": "d8b42ea28c3d18245fd0b7af7516742824c0733e6f512cce46dac5329df2948e",
+    "src/build_view.ts": "b7caf10a4672ec2d39d5a1bbea5667ebe837e5e73138246ed52276b860e32a8b",
     "src/change_list.ts": "b81dc8e2eda46fc6c4ad4b41c9d21d2685b9c6d73aee4e1d5e9d9cd96524c078",
     "src/check_view.ts": "0e335d623ba2e695db6e710a5a6c767ae8381c7088ddfa3afed7284915a35ec5",
     "src/context_sink.ts": "3f12f3098d0dba87af6660203788b8e2f0bd2849b23d8f6843ee3317823ab45e",

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Ggo+ZZ5rJ/+HsOXBK8LW0t4IxjCpfRvhHOSe9UGdDUo='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-c32Niytl9QP30VgY0MzvUFrsJ4z5znI3stVlPUxjkhY='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3802,7 +3802,7 @@ class BuildView {
       const list = el("ul", undefined, "missing-facts");
       list.setAttribute("aria-label", words.buildMissing ?? "");
       for (const item of missing)
-        list.append(el("li", [text(item.subject), text(item.sentence), text(item.fix)].filter(Boolean).join(" ")));
+        list.append(el("li", [screen.mode.rawRows ? text(item.subject) : "", text(item.sentence), text(item.fix)].filter(Boolean).join(" ")));
       root.append(list);
     }
     const leftOff = valueOf(answer, "left_off");
