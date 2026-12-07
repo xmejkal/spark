@@ -4,7 +4,7 @@
 // is the schema's const true. Every label is the shell's `data-scenario-*`.
 import { HeldCall } from "./held_call";
 import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { elFor, valueOf } from "./view_parts";
+import { elFor, lineCard, valueOf } from "./view_parts";
 
 // The answer's rows, each with the shell's word for its label (`data-scenario-row-ran`); a boolean is the shell's yes or no, a null the shell's no-value word.
 const ROWS: Array<[string, string]> = [["scenario", "scenarioRowScenario"], ["ran", "scenarioRowRan"], ["log", "scenarioRowLog"], ["wokwi_minutes", "scenarioRowWokwiMinutes"]];
@@ -63,17 +63,7 @@ export class ScenarioView implements ToolView {
     }
     root.append(rows);
     for (const step of answer.steps.filter((one) => !one.button)) {
-      const card = el("div", undefined, "line-card"); // the paid run: its why, then the line to copy; the card holds no other button
-      card.append(el("p", step.why));
-      if (step.line === null) card.append(el("span", words.noLine ?? "", "no-line"));
-      else {
-        const line = step.line;
-        const copy = el("button", words.copy ?? "Copy");
-        copy.type = "button";
-        copy.addEventListener("click", () => void navigator.clipboard?.writeText(line));
-        card.append(el("code", line), copy);
-      }
-      root.append(card);
+      root.append(lineCard(el, words, step)); // the paid run: its why, then the line to copy
     }
     this.held.focusOnce(rows as unknown as { focus?: () => void }, answer);
   }
