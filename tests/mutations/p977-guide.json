@@ -86,7 +86,7 @@
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "an image no run tested is taken as done (P977)",
-  "find": " or (phase.phase == flow_codes.SIMULATE and fact.fact in OPEN_IMAGE_FACTS)",
+  "find": " or (phase.phase == flow_codes.SIMULATE and (fact.fact == flow_codes.RUN_FAILED or fact.fact in OPEN_IMAGE_FACTS and not deployed))",
   "replace": ""
  },
  {
