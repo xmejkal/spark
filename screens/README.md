@@ -18,7 +18,9 @@ The App's one bundle also runs in a browser, served by `python -m spark_mcp --we
 - `src/scene.ts`: `sceneOf(answer)` and `readScene(data)` read a scene of schema 1 and refuse any other.
 - `src/player.ts`: pure functions with no DOM. `firstStep`, `lastStep`, `stepFrom`, `partsAt`, `isShown`, `joinsAt` and `wordsAt`. A part shows once its step and the step of each of its pins are at most n, and
   those are the scene's own `step` fields, never the SVG's `data-step`. A pin dot (`data-pin`) shows from its pin's step (`isShown`); the rest of a part, from the step of its last pin.
-- `src/viewer.ts`: `mount(root, scene)` puts the scene's SVG in the page; `show(mounted, scene, n)` shows step n;
+- `src/safe_svg.ts` (P1689, moved out of `viewer.ts`): `unsafeIn(node)` is the one check of a picture's SVG against spark's own vocabulary (bun tests it with
+  plain nodes), and `parseSvg(text)` is its DOM step (`DOMParser`, the parse-error check, `unsafeIn`), checked in Chrome. `mount` and the needs page both draw through it.
+- `src/viewer.ts`: `mount(root, scene)` puts the scene's SVG in the page (through `parseSvg`); `show(mounted, scene, n)` shows step n;
   `nameAt(scene, partId or step)` returns the part's or join's own record.
   `show` is checked by bun (`walk.test.ts` runs it over the fixture's elements, with plain objects for the DOM elements). `mount` is checked only by the Chrome check, because no DOM library is added.
 - `src/faces.ts` (P1524): no DOM. `collectFaces` keeps each `g[data-face]` group with a `data-box` of four finite numbers; `showFace(view, name)` sets the SVG's `viewBox` to that face's box (the whole one for "" or an unknown name) and sets `aria-hidden` on the other face; `wireFaces` shows the faces control when there are two faces, opens on both and wires its three buttons with `onclick`. Checked by bun with plain objects (`faces.test.ts`; `shell.test.ts` checks the buttons' `data-face` against the fixture's faces); the call from `mount` and the control's look are checked in Chrome.
@@ -58,14 +60,21 @@ The App's one bundle also runs in a browser, served by `python -m spark_mcp --we
     is no field. `valuesOf` sends every `const` and each field that holds something; only text that is no JSON is refused (`FormError`).
   - `src/envelope_view.ts`: no DOM. `viewOf(envelope, listed)`: the status, `findingWords`, `data` by its keys, and each `next` step, a
     button when its `op` is listed and needs no person's own act, else its `why` and the server's `line` to copy (none built here). Each
-    data row keeps its raw `value`; the mask's `<project>` shows as the project's name.
+    data row keeps its raw `value`; the mask's `<project>` shows as the project's name. It also holds `notes` (`subject: sentence`) and `truncated` (`{shown, total}`, else null, P1689).
   - `src/yes_card.ts`: `yesCardOf(tool, values)`: the Operation's effect words and the project's name (the tool's `_meta` `spark/effects`
     and `spark/project`) and the values a Yes sends; the shell's `data-yes-says` and `data-effect-*` say them.
   - `src/tool_screen.ts`: `pressOf` (a read runs, a write with a listed `<op>-preview` previews and Keep runs the write with the same
     values, any other write shows the yes card), `menuOf` (the tools to pick, no preview), `ToolScreen` (the state, no DOM; a tool an App
-    draws also hands its answer to `AppDrawer`) and `paintScreen` (the DOM, checked in Chrome). `PREVIEW_SUFFIX` repeats Python's, and a
+    draws also hands its answer to `AppDrawer`) and `paintScreen` (the DOM, checked in Chrome). `ToolView` (P1689) is how one tool's answer is
+    drawn: `paint`, and an optional `load` that starts after an ok answer with `isCurrent` and `redraw`; `ToolScreen.viewFor(name)` gives the tool's view
+    from `views`, else `GENERIC` (`paintScreen`). `app.ts` makes every `ToolScreen` with one factory, `screenFor(render)`, the journey's and `pickFlow`'s. `PREVIEW_SUFFIX` repeats Python's, and a
     test of `tests/test_mcp_server.py` keeps the two in step; `tests/fixtures/web-tools.json`, the real `--web` tool list, is kept current
     by `tests/test_screens_contract.py`.
+  - `src/needs_view.ts` (P1689): `NeedsView`, the view of `needs` (`views.needs`). Its `load` reads the rows and Python's notes and findings, pages `match`
+    (`{start}`) by Python's own `truncated` (`start += shown` until `total`; no `truncated` is one page; a page that shows nothing stops), joins the candidates
+    by the need's `need` id, asks `tally`, then `make-picture` once per picked part; a candidate's picture is asked once, when it is chosen, and a refused one shows
+    Python's words. "Pick this" runs `pick-preview` on `pickFlow`, a second `ToolScreen` from the same factory; Keep runs `pick`, and a written pick opens `needs`
+    again with the selection kept. The labels are the shell's `data-needs-*`; the DOM half is checked in Chrome, and `shell.test.ts` checks the labels.
 - `src/revalidator.ts` (P1579): `SceneRevalidator` holds the arguments of the show-layout call that opened the App (the host's tool-input) and the
   `fingerprint` of the scene it drew, and runs show-layout again with `seen` set to it, when the window gets focus, when the document turns visible
   and every 30 s (`REVALIDATE_MS`, no setting) while it is visible, one run at a time. Python answers current (`envelope.isCurrent`: ok, `data` null) and the view

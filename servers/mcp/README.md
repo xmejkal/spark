@@ -88,7 +88,7 @@ Whether claude.ai shows the viewer, and whether it asks before `edit-layout`, is
 ## The board in a browser (P1687)
 
 `python -m spark_mcp --web --project <a built project>` serves spark's journey to Chrome (P1688): the page opens on `show-flow`, where
-the project stands, and every served tool but `deploy` has a screen there. With `?surface=` it opens the board's viewer and editor
+the project stands, and every served tool but `deploy` has a screen there; `needs` opens its own page (P1689): the needs, each one's candidates with their pictures, the cost line, and Pick this, then Keep this pick. With `?surface=` it opens the board's viewer and editor
 instead: the steps, the pick, the drag, Keep, Undo and Redo, as the App in Claude Desktop has them. It is the same server, the same
 bundle (`screens/app/viewer.html`) and the same calls; the page speaks MCP `tools/list` and `tools/call` with one `fetch` per call
 (`screens/src/web_bridge.ts`).
