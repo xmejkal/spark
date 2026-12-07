@@ -102,14 +102,14 @@ export interface DragWire {
   onLast: () => boolean; // a breadboard moves on its last step only
   picked: () => string | null; // the part the picker holds picked, for the keyboard path
   say: (text: string | null, loud: boolean, refused: boolean) => void; // the readout: null gives it back to the pick's line
-  refused: (text: string | null) => void; // the strip above the board: a refused drop's words (P1746), or null to give it back
+  strip: (text: string | null) => void; // the strip above the board: a refused drop's words (P1746), or null to give it back
 }
 
 // What a drag's words do (P1746): the words of a refused drop go to the strip at the top, where the person looks, and the readout under the board
 // gives its line back; any other words (a grab, a hover's check, a refusal while the end is held) are the readout's.
-export function tellDrag(w: Pick<DragWire, "say" | "refused">, text: string, dropped: boolean, refused: boolean): void {
+export function tellDrag(w: Pick<DragWire, "say" | "strip">, text: string, dropped: boolean, refused: boolean): void {
   if (dropped) {
-    w.refused(text);
+    w.strip(text);
     w.say(null, false, false);
   } else w.say(text === "" ? null : text, true, refused);
 }
@@ -271,7 +271,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
     preview: (envelope, values) => w.host.preview(envelope, values),
     told: (words) => w.host.told?.(words),
     render: () => draw(),
-    acted: () => w.refused(null),
+    acted: () => w.strip(null),
   });
   const on = (): boolean => kit.active(face);
 

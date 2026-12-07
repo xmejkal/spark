@@ -24,7 +24,7 @@ from spark.core.outcomes import PROBLEMS
 from spark.core.result import Finding
 from spark.core.text_guards import flat_line, printable
 from spark.layout.footprint import TURNS
-from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, ON_PAGE,JOIN_NOT_IN_PLAN, LAST_WORDS, REDO_LAST_WORDS, join_subject, HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN,
+from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, ON_PAGE, JOIN_NOT_IN_PLAN, LAST_WORDS, REDO_LAST_WORDS, join_subject, HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN,
                                        LAYOUT_RECORD_NEWER, LAYOUT_RECORD_UNREADABLE, PART_NOT_IN_PLAN, PIN_UNKNOWN, label_words)
 from spark.layout.joins import JoinRouter
 from spark.layout.placement import NotHereResult, PartPlacement, Place, check_place, claim_place
@@ -556,6 +556,14 @@ class EditKeepingJoinRouter(JoinRouter):
         return held, rest + [(len(wanted) + number, join) for number, join in enumerate(left) if join is not None]
 
 
+def _on_page(page, facts):
+    """The (sentence, fix) of `page`, an `ON_PAGE` pair, filled with `facts`; None when there is no pair or a fact it names is missing (the chat words stand)."""
+    try:
+        return (page[0] % facts, page[1] % facts) if page else None
+    except KeyError:
+        return None
+
+
 def refused_findings(edits, refused):
     """{subject: Finding}, a problem, in the record's order, for each of `edits` (part and join edits) that `refused`
     ({subject: NotHereResult}) holds: its Code, `EDIT_NOT_KEPT_MESSAGE` filled with the reason's fix, and that fix."""
@@ -564,9 +572,8 @@ def refused_findings(edits, refused):
         why = refused.get(edit.subject)
         if why is not None:
             fix = why.code.fix % why.facts
-            page = ON_PAGE.get(why.code)
             found[edit.subject] = Finding.of(PROBLEMS, edit.subject, why.code, flat_line(EDIT_NOT_KEPT_MESSAGE, fix), fix)._replace(
-                on_page=(page[0] % why.facts, page[1] % why.facts) if page and "row" in why.facts else None)
+                on_page=_on_page(ON_PAGE.get(why.code), why.facts))
     return found
 
 

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6PUxeBYFyM1ibxYy2FqnLttjyx5iG9cSjcYJH3EISwg='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OOTOrfDwTkJhhwH0xGcgtEdY2FSfgKVAXDv4gI7Zpyg='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -1632,6 +1632,7 @@ class DragSession {
         const pad = this.d.snap.get(mover.start(this.grab));
         if (pad === null)
           return true;
+        this.d.acted?.();
         this.state = "held";
         this.byKeys = true;
         this.sprung = false;
@@ -1665,6 +1666,7 @@ class DragSession {
     const at = this.grab === null ? -1 : all.findIndex((g) => mover.key(g) === mover.key(this.grab));
     const forward = dir[0] + dir[1] > 0;
     const next = at < 0 ? forward ? 0 : all.length - 1 : (at + (forward ? 1 : -1) + all.length) % all.length;
+    this.d.acted?.();
     this.grab = all[next];
     this.state = "picked";
     this.sprung = false;
@@ -2111,7 +2113,7 @@ function dragMarks(m) {
 }
 function tellDrag(w, text, dropped, refused) {
   if (dropped) {
-    w.refused(text);
+    w.strip(text);
     w.say(null, false, false);
   } else
     w.say(text === "" ? null : text, true, refused);
@@ -2254,7 +2256,7 @@ function wire(w, kit) {
     preview: (envelope, values) => w.host.preview(envelope, values),
     told: (words) => w.host.told?.(words),
     render: () => draw(),
-    acted: () => w.refused(null)
+    acted: () => w.strip(null)
   });
   const on = () => kit.active(face);
   const toPicture = (e) => {
@@ -3111,7 +3113,7 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
       host: host.drag,
       shown: (step) => joinsAt(scene, n).includes(step),
       onLast: () => n === last,
-      refused: (text) => refuseStrip(doc, text, preview, marks, n, last),
+      strip: (text) => refuseStrip(doc, text, preview, marks, n, last),
       picked: () => picker.pick.picked,
       shell: dragShell(sheet, scene.surface.kind === "breadboard", preview !== null),
       say: (text, loud, refused) => {

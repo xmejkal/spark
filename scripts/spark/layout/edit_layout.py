@@ -405,7 +405,7 @@ layout.py show."""
             after = plan_and_scene(kind, project, read, proposal, View(edit["surface"]))
             if why_not_standing(kind, edit["part"], before, after) is None:
                 fix = words.HOLE_THAT_STANDS % (refusal.fix, name, edit["pin"])
-                return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % named, fix)
+                return refusal._replace(sentence=words.EDIT_REFUSED % named, fix=fix)  # keeps its on_page (the P1746 review)
         return refusal
 
     def _answer(self, project, edit, planned, refusal, dry_run):

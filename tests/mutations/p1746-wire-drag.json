@@ -32,7 +32,7 @@
  {
   "file": "screens/src/drag_view.ts",
   "name": "P1746: a refused drop's words do not go to the strip (breadboard_drag.test, the strip test)",
-  "find": "    w.refused(text);\n    w.say(null, false, false);",
+  "find": "    w.strip(text);\n    w.say(null, false, false);",
   "replace": "    w.say(null, false, false);"
  },
  {
@@ -64,5 +64,17 @@
   "name": "P1746: an end is allowed no hole (breadboard_drag.test, the mover test)",
   "find": "allowed: j.allowed_holes?.[i] ?? [] }",
   "replace": "allowed: [] }"
+ },
+ {
+  "file": "screens/src/drag.ts",
+  "name": "P1746 review: a pick by the arrow keys leaves an old refusal in the strip (drag.test, the arrow keys test)",
+  "find": "    this.d.acted?.(); // a pick by the arrow keys is the person's next action (the P1746 review)\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/kept_edits.py",
+  "name": "P1746 review: free holes with a gap are said as a range (test_breadboard_kept_edits, the run and gaps test)",
+  "find": "        run = len(letters) > 2 and all(ord(b) - ord(a) == 1 for a, b in zip(letters, letters[1:]))",
+  "replace": "        run = len(letters) > 2"
  }
 ]

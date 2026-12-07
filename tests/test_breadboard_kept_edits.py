@@ -172,6 +172,11 @@ class TheJoinRulesTest(unittest.TestCase):
         facts = router.refused[STEP_6_SUBJECT].facts
         self.assertEqual((facts["row"], facts["where"]), (32, "one of holes a to d"))
 
+    def test_the_page_words_say_a_run_of_holes_as_a_range_and_holes_with_gaps_one_by_one(self):  # the P1746 review
+        where = BreadboardJoinEditRules.where
+        self.assertEqual([where(["a"]), where(["a", "b", "c", "d"]), where(["a", "e"]), where(["a", "c", "e"]), where(["a", "b"])],
+                         ["hole a", "one of holes a to d", "one of holes a and e", "one of holes a, c and e", "one of holes a and b"])
+
     def test_join_off_group_has_no_page_facts_when_the_second_hole_is_in_neither_group_or_the_group_is_a_rail(self):
         for holes in (("20b.j", "31t.c"), ("33t.c", "9b.j"), ("20b.j", "30t.c")):  # the last: the new end belongs in the rail bn
             with self.subTest(holes=holes):

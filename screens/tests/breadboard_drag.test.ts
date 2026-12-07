@@ -347,7 +347,7 @@ describe("a refused drop's words in the strip", () => {
   const wire = () => {
     const said: unknown[][] = [];
     const strip: string[] = [];
-    return { said, strip, w: { say: (...a: unknown[]) => said.push(a), refused: (t: string | null) => strip.push(String(t)) } };
+    return { said, strip, w: { say: (...a: unknown[]) => said.push(a), strip: (t: string | null) => strip.push(String(t)) } };
   };
   test("a dropped refusal goes to the strip and the readout says null; any other words are the readout's and the strip is left alone", () => {
     const a = wire();

@@ -8,8 +8,8 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1623: the hole-that-stands refusal names no edit (test_edit_layout.TheRefusalNamesItsEditTest)",
-  "find": "return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % named, fix)",
-  "replace": "return Finding.of(PROBLEMS, refusal.subject, refusal.code, words.EDIT_REFUSED % words.THIS_EDIT, fix)"
+  "find": "return refusal._replace(sentence=words.EDIT_REFUSED % named, fix=fix)",
+  "replace": "return refusal._replace(sentence=words.EDIT_REFUSED % words.THIS_EDIT, fix=fix)"
  },
  {
   "file": "scripts/spark/layout/edit_layout.py",

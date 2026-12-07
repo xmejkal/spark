@@ -195,7 +195,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     const dragged = wireDrag({
       svg: mounted.svg, mounted, scene, sheet, runner: host.runner, host: host.drag, shown: (step) => joinsAt(scene, n).includes(step),
       onLast: () => n === last,
-      refused: (text) => refuseStrip(doc, text, preview, marks, n, last),
+      strip: (text) => refuseStrip(doc, text, preview, marks, n, last),
       picked: () => picker.pick.picked,
       shell: dragShell(sheet, scene.surface.kind === "breadboard", preview !== null),
       say: (text, loud, refused) => {

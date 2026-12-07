@@ -275,6 +275,15 @@ describe("the person's next action (P1746)", () => {
     session.pickUp(trail8);
     expect(acted).toBe(4);
   });
+
+  test("a pick by the arrow keys and Enter on a picked item each call `acted` (the P1746 review: the perfboard's keys)", () => {
+    let acted = 0;
+    const { session } = setup(() => null, () => acted++);
+    expect(session.key({ key: "ArrowRight", shiftKey: false })).toBe(true);
+    expect(acted).toBe(1);
+    expect(session.key({ key: "Enter", shiftKey: false })).toBe(true);
+    expect([session.state, acted]).toEqual(["held", 2]);
+  });
 });
 
 describe("the dry runs", () => {

@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "2f5237bfd77d28a3dcb233f10b4b7bac6e7a2e24552e7db76090117d7662f2b4",
+  "bundle": "b2f35c31eb782273a4ba116cefc3f3aaca9a4fa9f044dd37fb900eb9ce8c663b",
   "sources": {
     "src/app.ts": "ac6a228556f63eb5249fb22a99663c2f092eeb8f01ae2fe428aaa94c21a33ce6",
     "src/app_draw.ts": "6efd1a3fa49662ccd688621300a64a3cd44ac22a9c9eaa04d54fff9b06b697fe",
@@ -10,8 +10,8 @@
     "src/check_view.ts": "0e335d623ba2e695db6e710a5a6c767ae8381c7088ddfa3afed7284915a35ec5",
     "src/context_sink.ts": "3f12f3098d0dba87af6660203788b8e2f0bd2849b23d8f6843ee3317823ab45e",
     "src/deploy_view.ts": "de27d3534a16d6ce7c5d737d68e400d41b00c19f19c5d98efbacaba572ec5f67",
-    "src/drag.ts": "44c538376b06ac9a88a920c28a6459afedb5df83417099a31b27b01ec15bb0ea",
-    "src/drag_view.ts": "6c3f3dc01d4bd1b5add73cd28422cc3e5e852e87e983fdce29a462dc905843e4",
+    "src/drag.ts": "3f48001514127fbfd22b8758b8f7e6437a2afe49720e11694e7b5c27394725e7",
+    "src/drag_view.ts": "7f460809e2df8904f67a628c6f13419682714a1adb5555b722543da12da200d6",
     "src/envelope.ts": "a7df0956338938eaa7900eff5de5e86aa9e9a868288aaaa6d1d66a2ba008ea34",
     "src/envelope_view.ts": "2a242257789935aa5d8a6cfd18b88b9c2208ac4e61d714c143ac492fa1ba9b06",
     "src/faces.ts": "3ee2a339e90997776dbfef758c1e6a078aee7b63976ded39d55a409b48a5818f",
@@ -37,7 +37,7 @@
     "src/safe_svg.ts": "044fd668d494479be353eaa58bb5800db71294aa88870e989515159cfabb8243",
     "src/scenario_view.ts": "3f2945ac07edc0c90acd5a2981bef008f85bb5749be0c5d0ec8d0ae9bc821b42",
     "src/scene.ts": "73af1641440422e6f1c3ca515957d73935a595a3fa7ee0ae95e24dd03661a989",
-    "src/screen.ts": "4c2f016268ce4d204ea0d08b0ec2050e5e0d203634c9a34dd985590fd9a37982",
+    "src/screen.ts": "bea520c51e08b8992b7392451715077b300efb268de9ba85620e81d40a6e182f",
     "src/step_veil.ts": "e07c81e52db4671d17df27bd0f16ee519cd8b93cabc716ee2665a6a0d2d3acd0",
     "src/svg_vocabulary.ts": "a33b59d7b9d9f115e8ae9870c6ab4550b63aaf7731b71cb1942ea91aeb2a4fd0",
     "src/tell_copy.ts": "81e463a4c73958cf4c4f9b20dd97f8cbbdf86bf8577d8530dddb876791b4558c",

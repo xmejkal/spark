@@ -216,7 +216,7 @@ export interface DragDeps<G> {
   preview: (envelope: Record<string, unknown>, values: Record<string, unknown>) => void; // an allowed drop: draw spark's answer, with the values of the call that made it (Keep resends them, P1577)
   told?: (words: string) => void; // after each drop, once its answer is drawn: spark's words for Claude (an allowed drop's, or a refusal's)
   render: () => void; // the session changed
-  acted?: () => void; // the person's next action (a grab, a pick, a step or a face): the words of a refused drop are old (P1746)
+  acted?: () => void; // the person's next action or a redraw (a grab, a pick, a step, a face, a new picture): the words of a refused drop are old (P1746)
 }
 
 const ARROWS: Record<string, Pt> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -436,6 +436,7 @@ export class DragSession<G> {
       if (this.state === "picked") {
         const pad = this.d.snap.get(mover.start(this.grab as G));
         if (pad === null) return true;
+        this.d.acted?.();
         this.state = "held";
         this.byKeys = true;
         this.sprung = false;
@@ -465,6 +466,7 @@ export class DragSession<G> {
     const at = this.grab === null ? -1 : all.findIndex((g) => mover.key(g) === mover.key(this.grab as G));
     const forward = dir[0] + dir[1] > 0;
     const next = at < 0 ? (forward ? 0 : all.length - 1) : (at + (forward ? 1 : -1) + all.length) % all.length;
+    this.d.acted?.(); // a pick by the arrow keys is the person's next action (the P1746 review)
     this.grab = all[next];
     this.state = "picked";
     this.sprung = false;

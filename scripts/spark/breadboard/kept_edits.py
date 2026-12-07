@@ -18,7 +18,7 @@ from spark.breadboard.kept_moves import MESSAGES, RESISTOR_TYPE, NotKeptResult
 from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.core.outcomes import PROBLEMS
 from spark.core.result import Finding
-from spark.layout.layout_codes import HOLE_TAKEN, JOIN_OFF_GROUP, WHERE_HOLE, WHERE_HOLES, join_subject
+from spark.layout.layout_codes import HOLE_TAKEN, JOIN_OFF_GROUP, WHERE_HOLE, WHERE_HOLES, WHERE_LIST, join_subject
 from spark.layout.layout_edits import RECORD_FILE, JoinEditRules, PartEditRules, PlanFootprints, NamedFootprints, refused_findings
 from spark.layout.placement import NotHereResult
 
@@ -88,8 +88,16 @@ class BreadboardJoinEditRules(JoinEditRules):
         if not end.column:
             return {}
         letters = [name.rsplit(".", 1)[-1] for name in self.allowed_holes(end, ledger.surface.holes, ledger.is_free)]
-        where = WHERE_HOLE % letters[0] if len(letters) == 1 else WHERE_HOLES % (letters[0], letters[-1])
-        return {"row": end.column, "where": where}
+        return {"row": end.column, "where": self.where(letters)}
+
+    @staticmethod
+    def where(letters):
+        """The page words of the holes `letters` (in the row's order): "hole a", "one of holes a to d" for a run of three or more, else
+        "one of holes a, c and e" (the P1746 review: a row with taken holes between is no run)."""
+        if len(letters) == 1:
+            return WHERE_HOLE % letters[0]
+        run = len(letters) > 2 and all(ord(b) - ord(a) == 1 for a, b in zip(letters, letters[1:]))
+        return WHERE_HOLES % (letters[0], letters[-1]) if run else WHERE_LIST % (", ".join(letters[:-1]), letters[-1])
 
     def reroute(self, join, held, ledger):
         by = "jumper %d" % join.step
