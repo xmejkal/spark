@@ -157,3 +157,18 @@ test("the board alone: the maker's view of show-layout holds no form and no data
   expect(root.all().some((e) => e.name === "form" || e.name === "dl" || e.name === "h2" || e.name === "select")).toBe(false);
   expect(homes(root).length).toBe(1);
 });
+
+test("in an answer's steps, an op with no view of its own is a line card in the maker mode and a button in the developer mode, and no raw data row is drawn in the maker mode", async () => {
+  const answer: RunResult = { ok: true, text: "", structured: { op: "make-picture", status: "ok", data: { part_id: "led" }, next: [{ op: "pick", argv: [], why: "Pick a part", effects: ["writes"] }] } };
+  const maker = home({ "make-picture": answer });
+  maker.screen.open("make-picture", true);
+  await settle();
+  expect(maker.root.find("line-card").length).toBe(1);
+  expect(maker.root.all().some((e) => e.name === "dl")).toBe(false);
+  const dev = home({ "make-picture": answer }, false);
+  dev.screen.open("make-picture", true);
+  await settle();
+  expect(dev.root.find("line-card").length).toBe(0);
+  expect(dev.root.all().filter((e) => e.name === "button" && e.textContent === "Pick a part").length).toBe(1);
+  expect(dev.root.all().some((e) => e.name === "dl")).toBe(true);
+});
