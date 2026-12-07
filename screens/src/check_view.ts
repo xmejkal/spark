@@ -86,10 +86,7 @@ export class CheckView implements ToolView {
     } else if (!done) root.append(button(words.checkRun ?? "Check", "checkRun", () => void screen.submit({})));
     else {
       const waiting = refusal !== null && code === "write_running"; // another write is running: the same press would repeat the refusal
-      const again = button(waiting ? words.checkWaiting ?? "Wait" : words.checkAgain ?? "Check again", waiting ? "checkWaiting" : "checkAgain", () => {
-        screen.open("check-firmware");
-        void screen.submit({});
-      });
+      const again = button(waiting ? words.checkWaiting ?? "Wait" : words.checkAgain ?? "Check again", waiting ? "checkWaiting" : "checkAgain", () => screen.open("check-firmware", true));
       again.disabled = waiting;
       root.append(again);
     }
