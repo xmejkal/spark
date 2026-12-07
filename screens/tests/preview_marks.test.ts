@@ -52,8 +52,8 @@ describe("previewOf: a typed, validated read of data.preview", () => {
   });
 });
 
-describe("the walk opens on the finished board for a preview and on step 1 otherwise", () => {
-  test("a preview opens on the last step (9) and a plain scene on the first (1)", () => {
+describe("the walk opens on the finished board, plain or preview", () => {
+  test("a preview and a plain scene both open on the last step (9)", () => {
     expect(openingStep(scene, true)).toBe(lastStep(scene));
     expect(openingStep(scene, true)).toBe(9);
     expect(openingStep(scene, false)).toBe(lastStep(scene));

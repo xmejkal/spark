@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Y/M+9kIfxcr7y374pztZimcPU1g+V2L2FmernVComjY='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kgce3IhbWSD/T+80AnkXNWfq8ERgMv72diti+Z0jvFM='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -2490,6 +2490,9 @@ function openingStep(scene, preview, stay = null, keep = false) {
     return lastStep(scene);
   return stay !== null && numbers(scene).includes(stay) ? stay : lastStep(scene);
 }
+function navAt(n, first, last) {
+  return { back: { disabled: n === first }, next: { disabled: n === last }, steps: { hidden: n === first, disabled: false } };
+}
 function marksShown(n, last) {
   return n === last;
 }
@@ -3107,9 +3110,12 @@ function open(scene, doc, host = {}, preview = null, stay = null, keep = false) 
     stepped();
     writeReadout(readout, shownLine(), null);
     words.textContent = wordsAt(scene, n);
-    byId(doc, "back").disabled = n === first;
-    byId(doc, "next").disabled = n === last;
-    byId(doc, "steps").hidden = n === first;
+    const nav = navAt(n, first, last);
+    byId(doc, "back").disabled = nav.back.disabled;
+    byId(doc, "next").disabled = nav.next.disabled;
+    const steps = byId(doc, "steps");
+    steps.hidden = nav.steps.hidden;
+    steps.disabled = nav.steps.disabled;
     doc.body.dataset.step = String(n);
   }
   const go = (d) => {

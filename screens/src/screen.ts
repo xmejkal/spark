@@ -6,7 +6,7 @@ import type { Preview } from "./envelope";
 import { wireFaces } from "./faces";
 import { type DragHost, type DragShell, wireDrag } from "./drag_view";
 import { wireTellCopy } from "./tell_copy";
-import { firstStep, joinsAt, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, wordsAt } from "./player";
+import { firstStep, joinsAt, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, wordsAt, navAt } from "./player";
 import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick, writeReadout } from "./context_sink";
 import type { OperationRunner } from "./operation_runner";
@@ -212,9 +212,12 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     stepped();
     writeReadout(readout, shownLine(), null); // a step change leaves no old hover line
     words.textContent = wordsAt(scene, n);
-    (byId(doc, "back") as HTMLButtonElement).disabled = n === first;
-    (byId(doc, "next") as HTMLButtonElement).disabled = n === last;
-    byId(doc, "steps").hidden = n === first; // P1768: the walk from step 1, offered wherever the person is past it
+    const nav = navAt(n, first, last); // P1768: a refusal disabled all three, so each draw sets every one again
+    (byId(doc, "back") as HTMLButtonElement).disabled = nav.back.disabled;
+    (byId(doc, "next") as HTMLButtonElement).disabled = nav.next.disabled;
+    const steps = byId(doc, "steps") as HTMLButtonElement;
+    steps.hidden = nav.steps.hidden;
+    steps.disabled = nav.steps.disabled;
     doc.body.dataset.step = String(n);
   }
   const go = (d: number): void => {

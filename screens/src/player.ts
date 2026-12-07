@@ -9,7 +9,7 @@ export function shown(numbers: number[], n: number): number[] {
 
 const numbers = (scene: Scene): number[] => scene.steps.map((s) => s.number).sort((a, b) => a - b);
 
-// The step a walk opens on: the scene's first, or null when it has none.
+// The walk's first step: the scene's first, or null when it has none.
 export function firstStep(scene: Scene): number | null {
   return numbers(scene)[0] ?? null;
 }
@@ -26,6 +26,12 @@ export function lastStep(scene: Scene): number | null {
 export function openingStep(scene: Scene, preview: boolean, stay: number | null = null, keep = false): number | null {
   if (preview && !keep) return lastStep(scene);
   return stay !== null && numbers(scene).includes(stay) ? stay : lastStep(scene);
+}
+
+// The walk's buttons at step n of first..last (P1768): Back and Next end the walk at its ends; "Wire it step by step" shows past
+// step 1. None stays disabled from a refusal, because every draw answers all three again.
+export function navAt(n: number, first: number, last: number): { back: { disabled: boolean }; next: { disabled: boolean }; steps: { hidden: boolean; disabled: boolean } } {
+  return { back: { disabled: n === first }, next: { disabled: n === last }, steps: { hidden: n === first, disabled: false } };
 }
 
 // Whether a preview's marks show at step n of a walk that ends on `last`: on the last step only, never on the steps that Back walks to.
