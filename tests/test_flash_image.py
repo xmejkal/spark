@@ -801,7 +801,8 @@ class TheFlashImageOperationTest(unittest.TestCase):
         self.assertEqual(envelope["data"]["image"], "sim/f.bin")
         self.assertEqual(envelope["data"]["files"], [{"path": "/main.py", "bytes": 12}])
         self.assertEqual(envelope["data"]["filesystem_at"], 0x200000)
-        self.assertNotIn(str(self.root), out)
+        self.assertEqual([step["op"] for step in envelope["next"]], ["look"])  # P1738: the free path's next step, with the whole path a person pastes (as every next step keeps it)
+        self.assertNotIn(str(self.root), jsonlib.dumps({key: value for key, value in envelope.items() if key != "next"}))
 
     @needs_littlefs
     def test_a_run_from_firmware_with_no_project_masks_the_project_and_reads_its_tools_list(self):

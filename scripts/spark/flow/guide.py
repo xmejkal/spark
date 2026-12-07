@@ -104,6 +104,12 @@ def is_open(phase, fact, changes=None):
         or (phase.phase == flow_codes.BREADBOARD and changes is not None)
 
 
+def closed_by_deploy(fact, deploy):
+    """`fact`, the image's, as the simulate reads it for the phase to act on now: NO_IMAGE_FACT when the DeployState `deploy` is ok (ready seen on the image
+    the project holds now), which closes a simulate that no run tested or that firmware/ outran (P1738), but never one with a run that failed on the image."""
+    return NO_IMAGE_FACT if deploy.status == OK and deploy.fact == flow_codes.DEPLOY_CURRENT and fact.fact != flow_codes.RUN_FAILED else fact
+
+
 def now_phase(phases, no_model, fact, all_aside=False, changes=None):
     """The phase to act on now: the first open one not counted as done, or the idea while no need is written, or the parts
     while every need is set aside (P980: there is no pick to write the parts list from). An idea that is ok (the brief holds a goal,
@@ -139,7 +145,7 @@ def who_and_sentence(now, open_needs, fact, written=True):
     if now.phase == flow_codes.SIMULATE and fact.fact == flow_codes.NO_SIM_FILES:
         return flow_codes.NowSentence([flow_codes.BY_CLAUDE], flow_codes.SIM_FILES_NOW, (flow_codes.SIMULATE, flow_codes.NO_SIM_FILES))
     if now.phase == flow_codes.SIMULATE and not written and (now.status == flow_codes.NOT_STARTED or fact.fact == flow_codes.IMAGE_UNTESTED):
-        return flow_codes.NowSentence([flow_codes.BY_TERMINAL], flow_codes.SCENARIO_FIRST_NOW, (flow_codes.SIMULATE, flow_codes.NO_SCENARIO))
+        return flow_codes.NowSentence([flow_codes.BY_CLAUDE, flow_codes.BY_TERMINAL], flow_codes.SCENARIO_FIRST_NOW, (flow_codes.SIMULATE, flow_codes.NO_SCENARIO))
     if now.phase == flow_codes.SIMULATE and now.status is None:
         by, said = flow_codes.IMAGE_NOW[fact.fact]
         return flow_codes.NowSentence(by, said % fact.log if fact.fact == flow_codes.RUN_FAILED else said, (flow_codes.SIMULATE, fact.fact))
@@ -425,7 +431,7 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     all_aside, check = bool(listed) and not counted(listed), checks_reading.read_firmware_check(project)  # the guide's one read
     board = board if board is not None else wired_board.read_wired(project, deploy)
     changes = rewire_of(project, by_name, board, check)
-    now = now_phase(phases, no_model, fact, all_aside, changes)
+    now = now_phase(phases, no_model, closed_by_deploy(fact, deploy), all_aside, changes)
     deployed = by_name.get(flow_codes.DEPLOY)
     reached = bool(deployed) and (deployed.status != flow_codes.NOT_STARTED or bool(now and now.phase == flow_codes.DEPLOY))  # the On the board station
     at = phases.index(now) if now else len(phases)

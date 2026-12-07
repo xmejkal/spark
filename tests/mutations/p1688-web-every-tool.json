@@ -92,7 +92,7 @@
  {
   "file": "screens/src/envelope_view.ts",
   "name": "P1688: every step is a button, listed or not (screens/tests/envelope_view.test.ts, a step whose op the server lists)",
-  "find": "button: listed.includes(op) && !byPerson };",
+  "find": "button: step.pressable === true && listed.includes(op) };",
   "replace": "button: true };"
  },
  {
@@ -110,8 +110,8 @@
  {
   "file": "screens/src/envelope_view.ts",
   "name": "P1688 fix pass: a step that needs the person is a button (screens/tests/envelope_view.test.ts, the server's line to copy)",
-  "find": "button: listed.includes(op) && !byPerson };",
-  "replace": "button: listed.includes(op) };"
+  "find": "button: step.pressable === true && listed.includes(op) };",
+  "replace": "button: step.pressable === true };"
  },
  {
   "file": "screens/src/envelope_view.ts",

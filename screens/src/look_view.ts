@@ -56,7 +56,7 @@ export class LookView implements ToolView {
       if (step.button) {
         const open = el("button", step.label);
         open.type = "button";
-        open.addEventListener("click", () => screen.open(step.op));
+        open.addEventListener("click", () => screen.open(step.op, false, step.values));
         root.append(open);
         continue;
       }

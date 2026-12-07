@@ -1838,7 +1838,7 @@ class WebRunPolicyTest(ScratchStore):
                 for chat in ("Ask Claude", "/spark:", "in the chat", "flow.py", "by claude"):
                     self.assertNotIn(chat, words or "")
         steps = calls.policy(make_policy=calls.WebPolicy(str(self.project))).for_host(
-            {"next": [{"op": "check-firmware", "argv": [], "why": "a long why for Claude"}, {"op": "deploy", "argv": [], "why": "w"}]})["next"]
+            {"next": [{"op": "check-firmware", "argv": [], "why": "a long why for Claude"}, {"op": "run-scenario", "argv": [], "why": "w"}]})["next"]
         self.assertEqual([step.get("label") for step in steps], ["Run the free checks", None])
         self.assertNotIn("label", steps[1])  # an op with no row keeps its why alone
 
@@ -1926,10 +1926,12 @@ class WebRunPolicyTest(ScratchStore):
         tool = {one["name"]: one for one in calls.listed(self.web)}["deploy"]
         self.assertEqual(tool["inputSchema"]["properties"]["dry_run"]["const"], True)
         self.assertIn("dry_run", tool["inputSchema"]["required"])
-        self.assertTrue(tool["annotations"]["readOnlyHint"])
+        self.assertFalse(tool["annotations"]["readOnlyHint"])  # P1738: its widest dry run runs the compile check, so the hints say reads and runs
+        self.assertEqual(tool["_meta"]["spark/effects"], ["reads", "runs"])
         self.assertNotIn("Wokwi", tool["description"])
         self.assertIn("erases ALL of the board's flash", tool["description"])  # the cost is named, in the listing and in the refusal
-        self.assertNotIn("no_simulation", tool["inputSchema"]["properties"])  # a flag that makes the dry run more than a read is not listed
+        self.assertIn("no_simulation", tool["inputSchema"]["properties"])  # the free path presses the dry run with it
+        self.assertNotIn("replies", tool["inputSchema"]["properties"])  # the agent's own
         stdio = {one["name"]: one for one in calls.listed()}["deploy"]
         self.assertNotIn("const", stdio["inputSchema"]["properties"]["dry_run"])  # stdio: a plain flag
         self.assertNotIn("dry_run", stdio["inputSchema"]["required"])
@@ -1983,6 +1985,37 @@ class TheFirmwareOnTheWebTest(ScratchStore):
 
     def tools(self):
         return {tool["name"]: tool for tool in calls.listed(self.web)}
+
+    def pressed(self, op, argv, **step):
+        """`pressable` and `values` of a next step, as the page gets them from `for_host` (P1738)."""
+        rules = calls.policy(make_policy=self.web)
+        made = rules.for_host({"next": [dict({"op": op, "argv": argv, "why": "w", "effects": [], "needs_yes": False}, **step)]})["next"][0]
+        return made["pressable"], made["values"]
+
+    def test_a_free_step_is_pressable_with_its_own_values_and_the_project_is_the_start_s(self):
+        where = ["--project", str(self.project)]
+        self.assertEqual(self.pressed("check-firmware", where), (True, {}))
+        self.assertEqual(self.pressed("deploy", where + ["--no-simulation", "--dry-run"]), (True, {"no_simulation": True, "dry_run": True}))
+        self.assertEqual(self.pressed("look", where + ["--no-simulation"], needs_person=True), (True, {"no_simulation": True}))  # the press is the person's own
+        image = str(self.project / "sim" / "flash-with-firmware.bin")
+        self.assertEqual(self.pressed("flash-image", where + ["--files", str(self.project / "firmware"), "-o", image]), (True, {}))
+
+    def test_only_the_dry_run_with_no_simulation_is_labelled_so_and_any_other_deploy_step_has_no_label(self):
+        rules, where = calls.policy(make_policy=self.web), ["--project", str(self.project)]
+        def label(argv, **step):
+            return rules.for_host({"next": [dict({"op": "deploy", "argv": argv, "why": "w", "effects": [], "needs_yes": False}, **step)]})["next"][0].get("label")
+        self.assertEqual(label(where + ["--no-simulation", "--dry-run"]), "Dry run, no simulation")
+        self.assertIsNone(label(where + ["--dry-run"]))
+        self.assertIsNone(label(where + ["--no-simulation", "--token", "t"], needs_yes=True))
+
+    def test_a_step_that_erases_spends_or_is_still_to_be_filled_in_is_never_pressable(self):
+        where = ["--project", str(self.project)]
+        self.assertFalse(self.pressed("deploy", where + ["--no-simulation", "--dry-run", "--token", "t"], needs_yes=True)[0])  # the typed yes
+        self.assertFalse(self.pressed("deploy", where + ["--no-simulation"])[0])  # a dry-only Operation, pressed with no dry run
+        self.assertFalse(self.pressed("run-scenario", ["sim/scenarios/a.scenario.yaml"] + where, needs_person=True)[0])
+        self.assertFalse(self.pressed("pick", ["--pick", str(self.project), "soil=<part>"])[0])  # a placeholder
+        self.assertEqual(self.pressed("show-flow-not-served", where), (False, {}))
+        self.assertEqual(self.pressed("deploy", where + ["--bad-flag"]), (False, {}))
 
     def test_flash_image_lists_no_files_or_output_and_its_meta_says_the_fills(self):
         tool = self.tools()["flash-image"]

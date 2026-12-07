@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-0q6FDJ5JPk3Vf3njKxoTfa8uR5/YlfujpUtvikC28wE='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-4X1T73kNgLj8mWUnO3EA+KgBrkDCKxwGbeK7JC4fN1k='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3205,7 +3205,6 @@ function viewOf(envelope, listed, project = null) {
   const data = isObj6(e.data) ? Object.entries(e.data).map(([key, value]) => ({ key, value, text: named(typeof value === "string" ? value : JSON.stringify(value, null, 2)) })) : [];
   const steps = (Array.isArray(e.next) ? e.next : []).filter(isObj6).map((step) => {
     const op = typeof step.op === "string" ? step.op : "";
-    const byPerson = step.needs_person === true || step.needs_yes === true;
     const why = typeof step.why === "string" ? step.why : op;
     return {
       op,
@@ -3213,7 +3212,8 @@ function viewOf(envelope, listed, project = null) {
       label: typeof step.label === "string" ? step.label : why,
       line: typeof step.line === "string" ? step.line : null,
       effects: Array.isArray(step.effects) ? step.effects.map(String) : [],
-      button: listed.includes(op) && !byPerson
+      values: isObj6(step.values) ? step.values : {},
+      button: step.pressable === true && listed.includes(op)
     };
   });
   const findings = findingWords(e);
@@ -3382,6 +3382,7 @@ class ToolScreen {
   d;
   state = null;
   values = {};
+  given = {};
   epoch = 0;
   constructor(d) {
     this.d = d;
@@ -3410,9 +3411,10 @@ class ToolScreen {
     this.state = { ...this.state, ...change };
     this.d.render(this.state);
   }
-  open(name, go = false) {
+  open(name, go = false, given = {}) {
     this.epoch++;
     this.values = {};
+    this.given = given;
     this.d.clear?.();
     const tool = this.tool(name);
     if (!tool) {
@@ -3432,7 +3434,7 @@ class ToolScreen {
     if (!state || state.stage === "busy")
       return;
     try {
-      this.values = valuesOf(this.schema(), raw);
+      this.values = { ...this.given, ...valuesOf(this.schema(), raw) };
     } catch (e) {
       if (!(e instanceof FormError))
         throw e;
@@ -3665,7 +3667,7 @@ function paintScreen(doc, root, state, screen, tools) {
         item.append(lineCard(elFor(doc), words, step));
       else if (step.button) {
         const open = el("button", step.label);
-        open.addEventListener("click", () => screen.open(step.op));
+        open.addEventListener("click", () => screen.open(step.op, false, step.values));
         item.append(open);
       } else if (step.line !== null) {
         const line = step.line;
@@ -3686,11 +3688,11 @@ function paintScreen(doc, root, state, screen, tools) {
   }
 }
 var GENERIC = { paint: paintScreen };
-var DEVELOPER = { toolbar: toolbarOf, fallback: GENERIC, opName: true, rawRows: true, viewlessSteps: "button" };
+var DEVELOPER = { toolbar: toolbarOf, fallback: GENERIC, opName: true, rawRows: true, viewlessSteps: "button", portOnly: false };
 var MAKER_VIEW = {
   paint: (doc, root, state, screen, tools) => paintScreen(doc, root, { ...state, fields: [], stage: state.stage === "form" ? "answer" : state.stage, answer: state.answer && { ...state.answer, data: [] } }, screen, tools)
 };
-var MAKER_MODE = { toolbar: homeBar, fallback: MAKER_VIEW, opName: false, rawRows: false, viewlessSteps: "card" };
+var MAKER_MODE = { toolbar: homeBar, fallback: MAKER_VIEW, opName: false, rawRows: false, viewlessSteps: "card", portOnly: true };
 function setView(body, view) {
   body.dataset.view = view;
   for (const part of Array.from(body.children)) {
@@ -4091,13 +4093,16 @@ class DeployView {
     const el = elFor(doc);
     const { busy, answer: given, refusal, partial } = this.held.shown(state, words, "deployStopped");
     const answer = given ?? partial;
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
+    const asking = state.stage === "yes" && !busy;
+    paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], card: asking ? state.card : null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
     const note = el("p", words.deployDryRun ?? "", "deploy-dry-run");
     note.dataset.deployDryRun = "";
-    const form = formOf(doc, words, state.fields.filter((field) => field.name !== "dry_run"), words.deployRun ?? "Dry run, for free", (raw) => {
+    const form = formOf(doc, words, state.fields.filter((field) => screen.mode.portOnly ? field.name === "port" : field.name !== "dry_run"), words.deployRun ?? "Dry run, for free", (raw) => {
       this.sent = raw;
       screen.submit({ ...raw, dry_run: true });
     }, this.sent, busy);
+    if (asking)
+      return;
     root.append(note, form);
     if (busy || answer === null)
       return;
@@ -4122,7 +4127,7 @@ class DeployView {
       const look = el("button", words.deployLook ?? "Look at the board", "deploy-look");
       look.type = "button";
       look.dataset.deployLook = "";
-      look.addEventListener("click", () => screen.open(step.op));
+      look.addEventListener("click", () => screen.open(step.op, false, step.values));
       root.append(el("p", step.why, "deploy-look-why"), look, el("p", tools.find((tool) => tool.name === step.op)?.description ?? "", "deploy-look-says"));
     }
     const finding = Array.from(root.children).find((child) => child.className === "findings");
@@ -4180,7 +4185,7 @@ class LookView {
       if (step.button) {
         const open = el("button", step.label);
         open.type = "button";
-        open.addEventListener("click", () => screen.open(step.op));
+        open.addEventListener("click", () => screen.open(step.op, false, step.values));
         root.append(open);
         continue;
       }
@@ -4743,7 +4748,7 @@ class FlowView {
       if (button) {
         const go = el("button", step.label, "home-step");
         go.type = "button";
-        go.addEventListener("click", () => screen.open(step.op, true));
+        go.addEventListener("click", () => screen.open(step.op, true, step.values));
         root.append(go);
       } else
         root.append(lineCard(el, words, step));

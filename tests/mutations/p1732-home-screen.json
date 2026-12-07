@@ -44,8 +44,8 @@
  {
   "file": "screens/src/flow_view.ts",
   "name": "P1732: the home's press opens the tool and does not send it (flow_view.test.ts)",
-  "find": "screen.open(step.op, true)",
-  "replace": "screen.open(step.op)"
+  "find": "screen.open(step.op, true, step.values)",
+  "replace": "screen.open(step.op, false, step.values)"
  },
  {
   "file": "screens/src/build_view.ts",

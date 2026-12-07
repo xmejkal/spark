@@ -63,7 +63,9 @@
    "effects": [],
    "needs_yes": false,
    "env": null,
-   "line": "\"$HOME\"/Development/spark/scripts/look.py --project \"$HOME\"/projects/pixel-pad"
+   "line": "\"$HOME\"/Development/spark/scripts/look.py --project \"$HOME\"/projects/pixel-pad",
+   "values": {},
+   "pressable": true
   }
  ],
  "truncated": null,

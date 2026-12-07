@@ -8,7 +8,7 @@ const envelope = {
   problems: [{ subject: "light", sentence: "`does` is one of sense, input", fix: "use one of them" }],
   unchecked: [],
   next: [
-    { op: "build-board", argv: ["p/requirements.json", "--keep", "p"], why: "Build the board", effects: ["writes"], needs_yes: false, line: null },
+    { op: "build-board", argv: ["p/requirements.json", "--keep", "p"], why: "Build the board", effects: ["writes"], needs_yes: false, line: null, pressable: true, values: { keep: "p" } },
     { op: "deploy", argv: ["--project", "p"], why: "Deploy it in your terminal", effects: ["board"], needs_yes: true, line: '"$HOME"/spark/scripts/deploy.py --project "$HOME"/p' },
     { op: "pick", argv: ["--pick", "p", "light=x"], why: "Pick it", effects: ["writes"], needs_yes: false, needs_person: true },
   ],
@@ -24,10 +24,11 @@ test("the view holds the status, the findings in Python's words and each data ke
   expect(JSON.parse(view.data[2].text)).toEqual({ now: { phase: "build" } });
 });
 
-test("a step whose op the server lists is a button; any other is its why and the server's line to copy, never one built here", () => {
+test("a step the server marks pressable and lists is a button with the server's values; any other is its why and the server's line to copy, never one built here", () => {
   const [build, deploy, pick] = viewOf(envelope, ["build-board", "deploy", "pick"]).steps;
-  expect([build.button, build.op, build.why, build.line]).toEqual([true, "build-board", "Build the board", null]);
-  // listed, but a yes or a person's own choice: its line, no button (P1688 fix pass, item 2)
+  expect([build.button, build.op, build.why, build.line, build.values]).toEqual([true, "build-board", "Build the board", null, { keep: "p" }]);
+  expect(viewOf(envelope, []).steps[0].button).toBe(false); // pressable but not listed: no tool to open
+  // a step with no `pressable` is never a button, whatever it needs: the server decides, the page computes nothing (P1738)
   expect([deploy.button, deploy.why, deploy.line]).toEqual([false, "Deploy it in your terminal", '"$HOME"/spark/scripts/deploy.py --project "$HOME"/p']);
   expect([pick.button, pick.line]).toEqual([false, null]);
 });

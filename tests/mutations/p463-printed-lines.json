@@ -62,8 +62,8 @@
  {
   "file": "scripts/spark/firmware/image_builder.py",
   "name": "build-line-not-whole-path",
-  "find": "store.format_rerun_line(FLASH_IMAGE_SCRIPT, [\"--project\", project, \"--files\", project / \"firmware\"",
-  "replace": "store.format_rerun_line(Path(\"flash_image.py\"), [\"--project\", project, \"--files\", project / \"firmware\""
+  "find": "store.format_rerun_line(FLASH_IMAGE_SCRIPT, image_args(project, image))",
+  "replace": "store.format_rerun_line(Path(\"flash_image.py\"), image_args(project, image))"
  },
  {
   "file": "scripts/spark/firmware/image_builder.py",
