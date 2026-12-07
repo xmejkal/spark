@@ -503,6 +503,27 @@
    }
   },
   {
+   "name": "list-projects",
+   "description": "List the person's spark projects by name, with each folder: a name works as `project` in every other tool.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
    "name": "show-flow",
    "description": "Say where a project stands, phase by phase from the idea to the deploy, and what each phase offers next (P825).",
    "inputSchema": {

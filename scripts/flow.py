@@ -12,15 +12,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spark.core.cli import HelpText, run_cli
 from spark.core.outside import build_bare_outside_world
+from spark.flow.list_projects import ListProjects
 from spark.flow.run_request import RunRequest
 from spark.flow.show_flow import ShowFlow
 from spark.flow.write_flow_page import WriteFlowPage
 
 #: The verbs, each the Operation it runs. With no verb word, flow.py shows.
-VERBS = {"show": ShowFlow, "page": WriteFlowPage, "run-request": RunRequest}
+VERBS = {"show": ShowFlow, "page": WriteFlowPage, "run-request": RunRequest, "projects": ListProjects}
 DEFAULT_VERB = "show"
 
-EPILOG = """Each verb's own --help says what it does: flow.py show --help, flow.py page --help and flow.py run-request --help.
+EPILOG = """Each verb's own --help says what it does: flow.py show --help, flow.py page --help, flow.py run-request --help and flow.py projects --help.
 The rest of this text is the CLI's own, for every verb.
 
 The guide (P977) starts the text: NOW, the phase to act on now, its sentence and the key of its offer, or next: and the
@@ -88,7 +89,11 @@ last build could not run, or an argument is wrong. Problems win: with both, the 
 and the phase that could not run is listed under unchecked. Every phase answers either way.
 For page, 0 means the page was written and 2 that it could not be written or an argument is wrong. A phase's own
 problems do not change them. For run-request, 0 means the step ran ok, 1 that it ran with problems, and 2 that nothing
-ran, the step could not run or an argument is wrong."""
+ran, the step could not run or an argument is wrong.
+
+flow.py projects lists the projects on the person's list (P1751): data.projects, each {name, folder}, in name order, and
+data.missing, the names whose folder is gone or is no absolute path. It reads the store only, and masks the home folder as ~.
+Exit 0: the list, an empty one too. Exit 2: projects.json cannot be read. Over MCP a project's name works as `project`."""
 
 
 def operation_for(argv):

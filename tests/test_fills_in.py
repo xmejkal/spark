@@ -27,7 +27,9 @@ class ThePlacesTest(unittest.TestCase):
                 self.assertLessEqual(set(operation.project_places), set(operation.fills_in(Path("/p"))))
 
     def test_only_pick_needs_set_and_build_board_have_a_place_beside_project(self):  # P1691 step 1's claim, checked on the whole allow-list
-        beside = {name: CATALOGUE[name].project_places for name in calls.ALLOW if CATALOGUE[name].project_places != ("project",)}
+        # list-projects (P1751) acts on the store and has no project place at all: none beside project either
+        self.assertEqual(CATALOGUE["list-projects"].project_places, ())
+        beside = {name: CATALOGUE[name].project_places for name in calls.ALLOW if name != "list-projects" and CATALOGUE[name].project_places != ("project",)}
         self.assertEqual(beside, {"pick": ("project_and_picks",), "needs-set": ("project_and_items",), "build-board": ("requirements", "keep")})
 
     def test_a_list_place_gets_the_project_as_token_0_and_a_single_place_the_project(self):

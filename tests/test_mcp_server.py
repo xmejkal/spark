@@ -49,7 +49,7 @@ from spark.records import store  # noqa: E402
 from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
 from spark_mcp import policy  # noqa: E402
-from spark_mcp.policy import NO_PROJECT_SENTENCE  # noqa: E402
+from spark_mcp.policy import KNOWN_NAMES_FIX, NO_PROJECT_FIX, NO_PROJECT_SENTENCE, OTHER_PROJECT_SENTENCE  # noqa: E402
 from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
@@ -830,6 +830,91 @@ class EveryPathAbsoluteTest(ScratchStore):
                              ("build-board", ["requirements", "keep"]), ("show-layout", ["project"])):
             with self.subTest(op=op):
                 self.assertEqual(policy.McpRunPolicy.required_of(self.OPS[op]), required)
+
+
+class ProjectByNameTest(ScratchStore):
+    """P1751: a listed project's name works in every project place, and `list-projects` is a tool of every host."""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = Path(self.store.name).resolve() / "button-light"
+        shutil.copytree(GOLDEN, self.folder)
+        self.write_list({"button-light": str(self.folder)})
+
+    def write_list(self, listed):
+        (Path(self.store.name) / "projects.json").write_text(json.dumps(listed), encoding="utf-8")
+
+    def values(self, op, given):
+        return calls.policy().values_for(operation_catalogue.CATALOGUE[op](), given)
+
+    def refusal(self, op, given):
+        operation = operation_catalogue.CATALOGUE[op]()
+        return calls.policy().why_not(operation, self.values(op, given), operation.effects, False)
+
+    def test_list_projects_is_listed_read_only_with_no_required_and_answers(self):
+        tool = next(tool for tool in calls.listed() if tool["name"] == "list-projects")
+        self.assertEqual(tool["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
+        self.assertNotIn("_meta", tool)
+        self.assertTrue(tool["description"].startswith("List the person's spark projects by name"))
+        self.assertFalse(tool["inputSchema"].get("required"))
+        for make_policy in (calls.McpRunPolicy, calls.WebPolicy(str(self.folder))):
+            _, structured, is_error = calls.result_of("list-projects", {}, **({} if make_policy is calls.McpRunPolicy else {"make_policy": make_policy}))
+            self.assertFalse(is_error)
+            self.assertEqual(structured["data"]["projects"], [{"name": "button-light", "folder": "<store>/button-light"}])  # the folder is in the scratch store: masked
+
+    def test_a_name_gives_the_folder_and_the_call_answers_as_the_path_does(self):
+        self.assertEqual(self.values("show-layout", {"project": "button-light"})["project"], str(self.folder))
+        by_name = calls.result_of("show-layout", {"project": "button-light"})
+        by_path = calls.result_of("show-layout", {"project": str(self.folder)})
+        self.assertFalse(by_name[2])
+        self.assertEqual(by_name[1]["data"], by_path[1]["data"])
+
+    def test_a_name_works_in_a_list_place_and_in_build_boards_two_places(self):
+        self.assertEqual(self.values("pick", {"project_and_picks": ["button-light", "led=x"]})["project_and_picks"], [str(self.folder), "led=x"])
+        got = self.values("build-board", {"requirements": "button-light", "keep": "button-light"})
+        self.assertEqual((got["requirements"], got["keep"]), (str(self.folder / "requirements.json"), str(self.folder)))
+
+    def test_a_name_in_an_argument_that_is_no_project_place_is_refused_by_name(self):
+        self.assertEqual(self.values("requirements", {"project": str(self.folder), "replies": "button-light"})["replies"], "button-light")
+        self.assertIn("`replies`", self.refusal("requirements", {"project": str(self.folder), "replies": "button-light"}).sentence)
+
+    def test_a_listed_name_whose_folder_is_gone_does_not_resolve_and_the_fix_names_only_the_others(self):
+        other = Path(self.store.name).resolve() / "other"
+        other.mkdir()
+        self.write_list({"button-light": str(self.folder), "gone": str(self.folder / "nope"), "other": str(other)})
+        finding = self.refusal("show-flow", {"project": "gone"})
+        self.assertEqual(finding.sentence, NO_PROJECT_SENTENCE % "show-flow")
+        self.assertEqual(finding.fix, KNOWN_NAMES_FIX % "button-light, other")
+
+    def test_an_unknown_name_names_the_known_ones_and_an_empty_list_keeps_the_old_fix(self):
+        finding = self.refusal("show-flow", {"project": "nothing"})
+        self.assertEqual((finding.sentence, finding.fix), (NO_PROJECT_SENTENCE % "show-flow", KNOWN_NAMES_FIX % "button-light"))
+        self.assertIn("list-projects", finding.fix)
+        self.write_list({})
+        self.assertEqual(self.refusal("show-flow", {"project": "nothing"}).fix, NO_PROJECT_FIX)
+
+    def test_a_broken_projects_json_is_the_stores_code_and_values_for_does_not_raise(self):
+        (Path(self.store.name) / "projects.json").write_text("{nope")
+        self.assertEqual(self.values("show-flow", {"project": "x"}), {"project": "x"})
+        _, structured, is_error = calls.result_of("show-flow", {"project": "x"})
+        self.assertTrue(is_error)
+        self.assertEqual(structured["status"], "could-not-run")
+        self.assertEqual(structured["unchecked"][0]["code"], "record_file_broken")
+
+    def test_under_web_the_start_projects_name_passes_and_another_listed_name_is_refused(self):
+        other = Path(self.store.name).resolve() / "other"
+        other.mkdir()
+        self.write_list({"button-light": str(self.folder), "other": str(other)})
+        web = calls.policy(make_policy=calls.WebPolicy(str(self.folder)))
+        operation = operation_catalogue.CATALOGUE["show-flow"]()
+        for name, sentence in (("button-light", None), ("other", OTHER_PROJECT_SENTENCE % ("show-flow", "project"))):
+            finding = web.why_not(operation, web.values_for(operation, {"project": name}), operation.effects, False)
+            self.assertEqual(None if finding is None else finding.sentence, sentence, name)
+
+    def test_the_description_of_project_says_that_a_name_works(self):
+        tool = next(tool for tool in calls.listed() if tool["name"] == "show-flow")
+        self.assertIn("a project's name, as list-projects gives it", tool["inputSchema"]["properties"]["project"]["description"])
+
 
 class TheToolsMatchTheCatalogueTest(ScratchStore):
     """P1534: each tool is its Operation's catalogue row, with the hints and the visibility of its effects, so a name that joins ALLOW
@@ -1798,7 +1883,7 @@ class RoundTripTest(ScratchStore):
 
 #: The tools that `--web` serves (P1688, P1692): every tool of ALLOW, deploy as its dry run alone, in ALLOW's order with each preview after its own.
 WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit",
-             "show-flow", "needs", "match", "offer", "tally", "requirements", "requirements-preview", "pick", "pick-preview",
+             "list-projects", "show-flow", "needs", "match", "offer", "tally", "requirements", "requirements-preview", "pick", "pick-preview",
              "needs-set", "needs-set-preview", "build-board", "check-firmware", "run-scenario", "init-project", "flash-image", "look", "deploy"]
 #: The places of the project that a `--web` page never names (P1688): the server fills each.
 PROJECT_PLACES = ("project", "keep", "requirements")

@@ -285,6 +285,9 @@ How to read this page:
 - `op:run-request`
   - Effects: writes. Data keys: for, key, keys, label, ran, status, mark, line, note, fingerprint.
   - Summary: Run the step the page asked for in .spark/page-request.json, a pick or several picks, the parts list or the build, only when spark can run it now and the project has not changed since the page was read (P829, P1067).
+- `op:list-projects`
+  - Effects: none, it only reads. Data keys: projects, missing.
+  - Summary: List the person's spark projects by name, with each folder: a name works as `project` in every other tool.
 
 ## Unbuilt steps
 

@@ -20,6 +20,7 @@ from spark.core import cli, codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
 from spark.core.host_words import on_page
+from spark.flow.list_projects import existing_projects, named_values
 from spark.flow.page_words import label_of
 from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of
 from spark.core.renderers import SCRIPTS, copy_line, script_of
@@ -35,19 +36,22 @@ SVG_KEY = "svg"
 SVG_TEXT_MAX_BYTES = 65536
 #: The argument only the App sends (P1579): the fingerprint of the scene it holds, so a model never fills it.
 SEEN_KEY = "seen"
-NO_PROJECT_SENTENCE = "%s: the call names no project, or one that is not an absolute path, and this server never reads its own working folder"
+NO_PROJECT_SENTENCE = "%s: the call names no project of the person's list and no absolute path, and this server never reads its own working folder"
 #: The sentence of a path, other than the project, that is missing or is not absolute: the op and the argument.
 NOT_ABSOLUTE_SENTENCE = "%s: `%s` is missing or is not an absolute path, and this server never reads its own working folder"
 NOT_ABSOLUTE_FIX = "call again with `%s` as an absolute path (a path that starts with `~` works)"
 NO_PROJECT_FIX = ("call again with `project`: the absolute path of the project folder, the one that holds requirements.json "
                   "(a relative path or `.` is refused; a path that starts with `~` works)")
+#: The fix of a `project` that is no listed name, when the person lists some: the names that resolve (P1751).
+KNOWN_NAMES_FIX = ("call again with `project` as one of the person's projects (%s), or the project folder's absolute path. "
+                   "list-projects gives each one's folder.")
 #: The fix when the checkout holds a folder of the relative name: the absolute path it names, as a checked fact.
 NAMED_FIX = ("call again with `project` %s, the folder of that name in the checkout this server runs from "
              "(a path that starts with `~` works)")
 #: What the core's help puts after a default of the working folder; the listed description leaves it out.
 HERE_WORDS = " (default: here)"
 #: What only this server adds to `project`'s description: it expands `~`, which the CLI's help does not say.
-TILDE_WORDS = " (an absolute path, or one that starts with ~)"
+TILDE_WORDS = " (a project's name, as list-projects gives it, or its folder: an absolute path, or one that starts with ~)"
 #: An Operation served only as its dry run (P1534, P1692): what its real run costs (`cost`, a clause that follows "the real run", named in every
 #: word of the refusal) the line a person runs for it in their own terminal and the arguments left out of its listing (`hidden`) and `preset`, the values whose dry run its tool's hints say (`effects_of`; a deploy's widest dry run, with `no_simulation` true, reads and runs). Each entry of a host's `dry_only` map is one.
 #: The values of an Operation's dry run that its tool's hints are read from (`effects_of`): `dry_run` true, and deploy's `no_simulation` false, its default (the dry run then only reads).
@@ -111,7 +115,8 @@ class McpRunPolicy(RunPolicy):
             named = self.checkout / value
             if (named / board_records.REQUIREMENTS_NAME).is_file():
                 return NAMED_FIX % named
-        return NO_PROJECT_FIX
+        names = list(existing_projects())  # a broken list raises here, inside the runner's guard, as the store's own code
+        return KNOWN_NAMES_FIX % ", ".join(names) if names else NO_PROJECT_FIX
 
     @staticmethod
     def required_of(operation):
@@ -194,6 +199,7 @@ class McpRunPolicy(RunPolicy):
         if not isinstance(given, dict) or operation is None:
             return given
         values = dict(given)
+        values.update(named_values(operation, values))  # a listed project's name in a project place (P1751), before `~` is expanded
         for dest, index, value in operation.paths_of(values):
             tokens = values[dest]
             values[dest] = [self.expanded(item) if i == index else item for i, item in enumerate(tokens)] if isinstance(tokens, list) else self.expanded(value)
