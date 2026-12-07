@@ -353,7 +353,7 @@
    "key": "op:keep-picture",
    "op": "keep-picture",
    "area": "sourcing",
-   "summary": "keep a picture of a part (an SVG in its frame, see --picture-frame) and name it in the part's record as its picture for a view",
+   "summary": "keep a picture of a part (an SVG in its frame, see --picture-frame) and name it in the part's or board's record as its picture for a view",
    "effects": [
     "writes"
    ],

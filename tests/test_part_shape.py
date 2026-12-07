@@ -125,6 +125,40 @@ class TheXiaoIsDrawnAsTheRealBoardTest(unittest.TestCase):
         self.assertIn("2026-10-14", group["source"])
 
 
+class TheTwoFramesAgreeTest(unittest.TestCase):
+    """P1719: a board that Wokwi's measured drawing places has its record's frame held to Wokwi's pins. The record's pins,
+    turned by the entry's `frame_turn` about their mean, lie within 1 mm of Wokwi's about theirs. Mirrored rows fail this."""
+
+    def test_every_measured_board_with_a_record_frame_lies_on_wokwis_pins(self):
+        checked = []
+        for file in sorted((ROOT / "boards").glob("*.json")):
+            board = json.loads(file.read_text())
+            measured = GEOMETRY["parts"].get(board.get("wokwi_part_type"))
+            if not isinstance(board.get("physical"), dict) or board.get("wokwi_is_stand_in") or not isinstance(measured, dict):
+                continue
+            with self.subTest(board=board["id"]):
+                frame = RECORD.find_shape(board).pins
+                names = sorted(set(frame) & set(measured["pins"]))
+                self.assertTrue(names)
+                turn = part_shape.frame_turn(board)
+                self.assertIn(turn, (0, 180))
+                sign = -1 if turn == 180 else 1
+                wokwi = {name: [v / (96 / 25.4) for v in measured["pins"][name]] for name in names}
+                frame_mean = [sum(frame[n][i] for n in names) / len(names) for i in (0, 1)]
+                wokwi_mean = [sum(wokwi[n][i] for n in names) / len(names) for i in (0, 1)]
+                for name in names:
+                    x = sign * (frame[name][0] - frame_mean[0]) + wokwi_mean[0]
+                    y = sign * (frame[name][1] - frame_mean[1]) + wokwi_mean[1]
+                    self.assertLess(((x - wokwi[name][0]) ** 2 + (y - wokwi[name][1]) ** 2) ** 0.5, 1.0, name)
+                checked.append(board["id"])
+        self.assertIn("xiao-esp32-c6", checked)
+
+    def test_the_xiao_states_a_turn_of_180_and_a_board_drawn_from_its_record_none(self):
+        self.assertEqual(part_shape.frame_turn(xiao()), 180)
+        self.assertEqual(part_shape.frame_turn(firebeetle()), 0)
+        self.assertEqual(part_shape.frame_turn(None), 0)
+
+
 class ABoardWithSeveralGroundPadsIsDrawnTest(unittest.TestCase):
     """P955: the walk's FireBeetle 2 ESP32-C6 has two ground pads, GND1 and GND2, on one net (DFRobot's V1.1 schematic).
     The drawing wires the step word GND to the first ground pad of `power_pads` that is not doubtful."""

@@ -107,7 +107,7 @@ How to read this page:
   - Summary: put a file you already have into your store; answers its documents entry, and with --part lists it in that record
 - `op:keep-picture`
   - Effects: writes. Data keys: record, key, view, picture, document, written.
-  - Summary: keep a picture of a part (an SVG in its frame, see --picture-frame) and name it in the part's record as its picture for a view
+  - Summary: keep a picture of a part (an SVG in its frame, see --picture-frame) and name it in the part's or board's record as its picture for a view
 - `op:picture-frame`
   - Effects: none, it only reads. Data keys: svg, view_box, made_by, likeness.
   - Summary: the frame a part's picture is drawn on: an SVG in mm of its outline and its pads, from its record or its board's
