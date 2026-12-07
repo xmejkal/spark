@@ -8,8 +8,8 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1746: why_not_standing drops the page words of a refusal (test_edit_layout, the page-words test)",
-  "find": "refused.fix, refused.on_page)",
-  "replace": "refused.fix)"
+  "find": "._replace(on_page=refused.on_page)",
+  "replace": ""
  },
  {
   "file": "scripts/spark/breadboard/kept_edits.py",

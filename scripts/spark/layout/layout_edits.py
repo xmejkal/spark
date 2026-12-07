@@ -565,8 +565,8 @@ def refused_findings(edits, refused):
         if why is not None:
             fix = why.code.fix % why.facts
             page = ON_PAGE.get(why.code)
-            found[edit.subject] = Finding.of(PROBLEMS, edit.subject, why.code, flat_line(EDIT_NOT_KEPT_MESSAGE, fix), fix,
-                                             (page[0] % why.facts, page[1] % why.facts) if page and "row" in why.facts else None)
+            found[edit.subject] = Finding.of(PROBLEMS, edit.subject, why.code, flat_line(EDIT_NOT_KEPT_MESSAGE, fix), fix)._replace(
+                on_page=(page[0] % why.facts, page[1] % why.facts) if page and "row" in why.facts else None)
     return found
 
 

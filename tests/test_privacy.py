@@ -148,12 +148,12 @@ class MaskResultTest(unittest.TestCase):
     def test_a_token_is_masked_in_the_raw_places_too(self):
         line = "%s/deploy.py --token %s" % (PROJECT, TOKEN)
         step = NextStep("deploy", ["--project", PROJECT, TOKEN], "why", env={"SPARK_HOME": STORE, "T": TOKEN})
-        result = OperationResult({"run_in_terminal": line}, [Finding(outcomes.PROBLEMS, TOKEN, "no_terminal", "run " + line, TOKEN)],
+        result = OperationResult({"run_in_terminal": line}, [Finding(outcomes.PROBLEMS, TOKEN, "no_terminal", "run " + line, TOKEN, ("run " + line, TOKEN))],
                                  [step], lines=[PastedLine("rm %s %s" % (STORE, TOKEN))])
         masked = privacy().mask_result(result)
         raw = "%s/deploy.py --token ***" % PROJECT
         self.assertEqual((masked.data["run_in_terminal"], masked.findings[0][1:], masked.next[0].argv, masked.next[0].env, masked.lines),
-                         (raw, ("***", "no_terminal", "run " + raw, "***"), ["--project", PROJECT, "***"], {"SPARK_HOME": STORE, "T": "***"},
+                         (raw, ("***", "no_terminal", "run " + raw, "***", ("run " + raw, "***")), ["--project", PROJECT, "***"], {"SPARK_HOME": STORE, "T": "***"},
                           ["rm %s ***" % STORE]))
         self.assertIsInstance(masked.lines[0], PastedLine)
 

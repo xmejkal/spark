@@ -24,9 +24,9 @@ class Finding(namedtuple("Finding", "severity subject code sentence fix on_page"
     __slots__ = ()
 
     @classmethod
-    def of(cls, severity, subject, code, sentence, fix=None, on_page=None):
+    def of(cls, severity, subject, code, sentence, fix=None):
         """The Finding with the fix that `codes.fix_of` gives (P853)."""
-        return cls(severity, subject, code, sentence, fix_of(code, fix), on_page)
+        return cls(severity, subject, code, sentence, fix_of(code, fix))
 
 
 #: Value: a step an agent may take next, with the fields of `outcomes.step`, which prints it. `needs_person` is None

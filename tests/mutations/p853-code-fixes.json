@@ -14,8 +14,8 @@
  {
   "file": "scripts/spark/core/result.py",
   "name": "Finding.of gives no fix when none is given",
-  "find": "        return cls(severity, subject, code, sentence, fix_of(code, fix), on_page)\n",
-  "replace": "        return cls(severity, subject, code, sentence, fix, on_page)\n"
+  "find": "        return cls(severity, subject, code, sentence, fix_of(code, fix))\n",
+  "replace": "        return cls(severity, subject, code, sentence, fix)\n"
  },
  {
   "file": "scripts/spark/core/errors.py",
