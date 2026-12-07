@@ -17,9 +17,9 @@ const STATIONS = [
   { phase: "deploy", place: "later", note: null, name: "On the board", shown_mark: "○", word: "not started", note_says: null, said: ": later, not started" },
 ];
 const UNBUILT = [{ key: "perfboard", name: "Perfboard", said: "not built" }, { key: "pcb", name: "PCB", said: "not built" }];
-const BUILD_SAYS = "Ask Claude in the chat to build the board. It takes seconds and costs nothing.";
-const BUTTON_SAYS = "Build the board. It takes seconds and costs nothing. Use the button.";
-const flow = (next: unknown[], now: Record<string, unknown> = { phase: "build", says: BUILD_SAYS, button_says: BUTTON_SAYS, heading: "NOW (build), by claude", design_checks: null }): RunResult => ({
+// the page's own words, as the --web server sends them: `says_on_page` and `heading_on_page` are already in the place of `says` and `heading` (P1733)
+const BUILD_SAYS = "Build the board. It takes seconds and costs nothing. Use the button.";
+const flow = (next: unknown[], now: Record<string, unknown> = { phase: "build", says: BUILD_SAYS, heading: "NOW (build)", design_checks: null }): RunResult => ({
   ok: true, text: "",
   structured: { op: "show-flow", status: "ok", data: { title: "Button light", guide: { now, stations: STATIONS, no_open_phase: null, unbuilt: UNBUILT } }, next },
 });
@@ -73,17 +73,14 @@ test("the home draws the title, a row for each station with its mark, name, word
   expect(p.root.find("home-dev")[0].attrs.get("href")).toBe("?dev");
 });
 
-test("a step that the page draws as a button says the button's sentence, and any other sentence says what the answer's says", async () => {
+test("the home draws the now's own sentence and heading, with no actor and no chat in them", async () => {
   const p = home({ "show-flow": flow([BUILD_STEP]) });
   p.screen.open("show-flow");
   await settle();
-  expect([p.root.find("next")[0].children[0].textContent, p.root.find("next")[0].textContent]).toEqual(["NEXT", " " + BUTTON_SAYS]);
-  expect(p.root.find("now")[0].children[0].children[0].textContent).toBe("NOW (build), by claude");
+  expect([p.root.find("next")[0].children[0].textContent, p.root.find("next")[0].textContent]).toEqual(["NEXT", " " + BUILD_SAYS]);
+  expect(p.root.find("now")[0].children[0].children[0].textContent).toBe("NOW (build)");
   expect(p.root.find("home-step")[0].textContent).toBe("Build the board");
-  const none = home({ "show-flow": flow([BUILD_STEP], { phase: "build", says: BUILD_SAYS, button_says: null }) });
-  none.screen.open("show-flow");
-  await settle();
-  expect([none.root.find("next")[0].children[0].textContent, none.root.find("next")[0].textContent]).toEqual(["NEXT", " " + BUILD_SAYS]);
+  expect(texts(p.root).join(" ")).not.toMatch(/by claude|in the chat/);
 });
 
 test("one press of the home's button reaches the yes card of the build, and the build has not run", async () => {
@@ -99,7 +96,7 @@ test("one press of the home's button reaches the yes card of the build, and the 
 
 test("a step for the person's own terminal is a line card with its line, and no button", async () => {
   const look = { op: "look", argv: [], why: "Look at the board", line: "python3 look.py", needs_person: true };
-  const p = home({ "show-flow": flow([look], { phase: "deploy", says: "Plug the board in.", button_says: null }) });
+  const p = home({ "show-flow": flow([look], { phase: "deploy", says: "Plug the board in." }) });
   p.screen.open("show-flow");
   await settle();
   expect(p.root.find("home-step")).toEqual([]);
