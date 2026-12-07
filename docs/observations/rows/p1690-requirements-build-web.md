@@ -39,3 +39,5 @@ Card: [P1690 #2412](https://github.com/xmejkal/spark/issues/2412). This file hol
 | 33 | C9 and the 72 s fetch limit | Chrome look 1 | raised | Destination: card P1716 #2447 |
 | 34 | C10: one frame per second of the look | Chrome look 1 | rejected | not judged: the look takes one frame per second |
 | 35 | existing tests that changed in this pass | the build | acted | none for a changed expectation; `shell.test.ts`'s own P1690 label lists gained `requirementsKeep` and `buildWaiting` |
+| 36 | the second Chrome look: the blocker (a switch away loses the build), the second tab's button, the strip leading, the board button leading, the Keep label and the yes card's gap, the stopped label | Chrome look 2 | acted | seen fixed in frames 01 to 06 of `spark-looks/p1690-chrome-look-2/` |
+| 37 | the second Chrome look: the focus stays on the body after Keep, the seconds restart on a return, a second tab stays disabled after the other build ends, a build refused at its input shows no stage strip | Chrome look 2 | raised | Destination: card P1718 #2449 |
