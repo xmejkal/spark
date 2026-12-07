@@ -232,7 +232,7 @@ How to read this page:
 ### firmware
 
 - `op:check-firmware`
-  - Effects: writes. Data keys: project, imports, modules, tests, pin_map, written.
+  - Effects: writes. Data keys: project, imports, modules, tests, pin_map, statuses, written.
   - Summary: Check the firmware for free: its imports, the project's own tests and the pin names against firmware/pins.py, with no sim/ and no board.
 - `op:run-scenario`
   - Effects: writes. Data keys: project, scenario, log, ran, wokwi_minutes.
