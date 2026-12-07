@@ -21,17 +21,28 @@ export class FlowView implements ToolView {
     if (typeof title === "string" && title !== "") root.append(el("h2", title, "home-title"));
     const guide = objOf(answer, "guide");
     const stations = Array.isArray(guide.stations) ? guide.stations.filter(isObj) : [];
+    // The station line is the published page's markup (`page_sections.StationsHtmlLine`), drawn from the answer's own words and styled by the one shared file (stations.css).
     const list = el("ol", undefined, "stations");
     list.setAttribute("aria-label", words.homeStations ?? "");
+    const item = (cls: string | undefined, mark: string, name: string, said: string, note: string): HTMLElement => {
+      const li = el("li", undefined, cls);
+      const markEl = el("span", mark, "mark");
+      if (mark !== "") markEl.setAttribute("aria-hidden", "true");
+      li.append(markEl, el("span", name, "name"), el("span", said, "clip"));
+      if (note !== "") li.append(el("span", note, "note"));
+      return li;
+    };
     for (const station of stations) {
-      const item = el("li", undefined, "station " + text(station.place));
-      item.dataset.phase = text(station.phase);
-      if (station.place === "now") item.setAttribute("aria-current", "step");
-      const mark = el("span", text(station.shown_mark), "mark");
-      mark.setAttribute("aria-hidden", "true");
-      item.append(mark, el("span", text(station.name), "name"), el("span", text(station.word), "word"));
-      if (text(station.note_says) !== "") item.append(el("span", text(station.note_says), "note"));
-      list.append(item);
+      const li = item(undefined, text(station.shown_mark), text(station.name), text(station.said), text(station.note_says));
+      li.dataset.phase = text(station.phase);
+      li.dataset.place = text(station.place);
+      if (station.place === "now") li.setAttribute("aria-current", "step");
+      list.append(li);
+    }
+    for (const built of Array.isArray(guide.unbuilt) ? guide.unbuilt.filter(isObj) : []) {
+      const li = item("unbuilt", "", text(built.name), " " + text(built.said), "");
+      li.dataset.unbuilt = text(built.key);
+      list.append(li);
     }
     if (stations.length > 0) root.append(list);
 
@@ -40,8 +51,12 @@ export class FlowView implements ToolView {
     const now = isObj(guide.now) ? guide.now : null;
     if (now !== null) {
       const said = button && text(now.button_says) !== "" ? text(now.button_says) : text(now.says); // a screen that draws the button says "use the button"
-      const box = el("div", undefined, "home-now");
-      box.append(el("span", words.homeNow ?? "", "label"), el("p", said, "says"));
+      const box = el("div", undefined, "now");
+      const head = el("p");
+      head.append(el("strong", text(now.heading)));
+      const next = el("p", undefined, "next");
+      next.append(el("strong", words.homeNext ?? ""), " " + said);
+      box.append(head, next);
       if (text(now.design_checks) !== "") box.append(el("p", text(now.design_checks), "design-checks"));
       root.append(box);
     }

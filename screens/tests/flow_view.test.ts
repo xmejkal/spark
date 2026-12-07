@@ -8,19 +8,20 @@ import { homeBar, isDeveloper, MAKER, ToolScreen, type ListedTool, type ToolView
 import { doc, El } from "./fake_dom";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
-const WORDS = { refused: "Not passed on.", homeStations: "Where the project stands", homeNow: "Now", homeDev: "For developers", home: "Home", noLine: "No line here.", yesSays: "{effects}: {project}", cancel: "Cancel", yes: "Yes", buildRun: "Build" };
+const WORDS = { refused: "Not passed on.", homeStations: "Where the project stands", homeNext: "NEXT", homeDev: "For developers", home: "Home", noLine: "No line here.", yesSays: "{effects}: {project}", cancel: "Cancel", yes: "Yes", buildRun: "Build" };
 
 const STATIONS = [
-  { phase: "idea", place: "done", note: null, name: "Idea", shown_mark: "✓", word: "ok", note_says: null },
-  { phase: "requirements", place: "done", note: "no-picks", name: "Parts list", shown_mark: "✓", word: "ok", note_says: "no needs or picks behind it" },
-  { phase: "build", place: "now", note: null, name: "Board files", shown_mark: "○", word: "not started", note_says: null },
-  { phase: "deploy", place: "later", note: null, name: "On the board", shown_mark: "○", word: "not started", note_says: null },
+  { phase: "idea", place: "done", note: null, name: "Idea", shown_mark: "✓", word: "ok", note_says: null, said: ": done, ok" },
+  { phase: "requirements", place: "done", note: "no-picks", name: "Parts list", shown_mark: "✓", word: "ok", note_says: "no needs or picks behind it", said: ": done, ok" },
+  { phase: "build", place: "now", note: null, name: "Board files", shown_mark: "○", word: "not started", note_says: null, said: ": now, not started" },
+  { phase: "deploy", place: "later", note: null, name: "On the board", shown_mark: "○", word: "not started", note_says: null, said: ": later, not started" },
 ];
+const UNBUILT = [{ key: "perfboard", name: "Perfboard", said: "not built" }, { key: "pcb", name: "PCB", said: "not built" }];
 const BUILD_SAYS = "Ask Claude in the chat to build the board. It takes seconds and costs nothing.";
 const BUTTON_SAYS = "Build the board. It takes seconds and costs nothing. Use the button.";
-const flow = (next: unknown[], now: Record<string, unknown> = { phase: "build", says: BUILD_SAYS, button_says: BUTTON_SAYS, design_checks: null }): RunResult => ({
+const flow = (next: unknown[], now: Record<string, unknown> = { phase: "build", says: BUILD_SAYS, button_says: BUTTON_SAYS, heading: "NOW (build), by claude", design_checks: null }): RunResult => ({
   ok: true, text: "",
-  structured: { op: "show-flow", status: "ok", data: { title: "Button light", guide: { now, stations: STATIONS, no_open_phase: null } }, next },
+  structured: { op: "show-flow", status: "ok", data: { title: "Button light", guide: { now, stations: STATIONS, no_open_phase: null, unbuilt: UNBUILT } }, next },
 });
 const BUILD_STEP = { op: "build-board", argv: [], why: "Build the board", effects: ["writes"], needs_yes: false };
 
@@ -58,11 +59,15 @@ test("the home draws the title, a row for each station with its mark, name, word
   p.screen.open("show-flow");
   await settle();
   expect(p.root.find("home-title")[0].textContent).toBe("Button light");
-  const rows = p.root.find("station");
+  const rows = p.root.all().filter((e) => e.name === "li");
   expect(rows.map((row) => row.children.map((c) => c.textContent))).toEqual([
-    ["✓", "Idea", "ok"], ["✓", "Parts list", "ok", "no needs or picks behind it"], ["○", "Board files", "not started"], ["○", "On the board", "not started"]]);
+    ["✓", "Idea", ": done, ok"], ["✓", "Parts list", ": done, ok", "no needs or picks behind it"], ["○", "Board files", ": now, not started"],
+    ["○", "On the board", ": later, not started"], ["", "Perfboard", " not built"], ["", "PCB", " not built"]]);
+  expect(p.root.all().filter((e) => e.name === "ol")[0].className).toBe("stations"); // the published page's markup, with no list numbers of its own
   expect(rows[2].attrs.get("aria-current")).toBe("step");
+  expect(rows[2].dataset).toEqual({ phase: "build", place: "now" });
   expect(rows[0].attrs.has("aria-current")).toBe(false);
+  expect(rows[4].has("unbuilt")).toBe(true);
   expect(p.root.all().some((e) => e.name === "dl" || e.name === "select" || e.name === "form")).toBe(false);
   expect(texts(p.root).some((t) => t.includes("{"))).toBe(false);
   expect(p.root.find("home-dev")[0].attrs.get("href")).toBe("?dev");
@@ -72,12 +77,13 @@ test("a step that the page draws as a button says the button's sentence, and any
   const p = home({ "show-flow": flow([BUILD_STEP]) });
   p.screen.open("show-flow");
   await settle();
-  expect(p.root.find("says")[0].textContent).toBe(BUTTON_SAYS);
+  expect([p.root.find("next")[0].children[0].textContent, p.root.find("next")[0].textContent]).toEqual(["NEXT", " " + BUTTON_SAYS]);
+  expect(p.root.find("now")[0].children[0].children[0].textContent).toBe("NOW (build), by claude");
   expect(p.root.find("home-step")[0].textContent).toBe("Build the board");
   const none = home({ "show-flow": flow([BUILD_STEP], { phase: "build", says: BUILD_SAYS, button_says: null }) });
   none.screen.open("show-flow");
   await settle();
-  expect(none.root.find("says")[0].textContent).toBe(BUILD_SAYS);
+  expect([none.root.find("next")[0].children[0].textContent, none.root.find("next")[0].textContent]).toEqual(["NEXT", " " + BUILD_SAYS]);
 });
 
 test("one press of the home's button reaches the yes card of the build, and the build has not run", async () => {
@@ -107,7 +113,7 @@ test("a step whose op has no view of its own is a line card with the shell's no-
   await settle();
   expect(p.root.find("home-step")).toEqual([]);
   expect(p.root.find("line-card")[0].find("no-line")[0].textContent).toBe("No line here.");
-  expect(p.root.find("says")[0].textContent).toBe(BUILD_SAYS); // no button is drawn, so the sentence names Claude
+  expect([p.root.find("next")[0].children[0].textContent, p.root.find("next")[0].textContent]).toEqual(["NEXT", " " + BUILD_SAYS]); // no button is drawn, so the sentence names Claude
 });
 
 test("the maker mode draws a Home button and no tool menu, no op name and no form; the developer mode keeps all three", async () => {

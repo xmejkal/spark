@@ -70,5 +70,29 @@
   "name": "P1732: the maker's fallback keeps the raw data rows (flow_view.test.ts)",
   "find": "answer: state.answer && { ...state.answer, data: [] } }, screen, tools),\n};",
   "replace": "answer: state.answer }, screen, tools),\n};"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1732: a station's screen-reader words are empty (test_flow.TheStationWordsTest)",
+  "find": "said=flow_codes.STATION_SAID % \", \".join(spoken)",
+  "replace": "said=\"\""
+ },
+ {
+  "file": "scripts/spark/flow/show_flow.py",
+  "name": "P1732: the now has no heading (test_flow.TheGuideTest)",
+  "find": "heading=flow_codes.NOW_BY % (now[\"phase\"], flow_codes.NOW_BY_JOIN.join(now[\"by\"]))",
+  "replace": "heading=\"\""
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "P1732: the now station has no aria-current (flow_view.test.ts)",
+  "find": "if (station.place === \"now\") li.setAttribute(\"aria-current\", \"step\");",
+  "replace": "if (false) li.setAttribute(\"aria-current\", \"step\");"
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "P1732: the unbuilt steps are not drawn (flow_view.test.ts)",
+  "find": "Array.isArray(guide.unbuilt) ? guide.unbuilt.filter(isObj) : []",
+  "replace": "[]"
  }
 ]

@@ -195,7 +195,7 @@ def stamp_of(project):
 def with_command(guide, steps, project, scripts=SCRIPTS):
     """`guide` with `command` and `no_command` on its now (P1286): for the deploy, `command` is the line a person types for
     its step (`renderers.copy_line` of `steps[0]` without the default store's env, in the page's privacy), and when there
-    is none `no_command` is NO_LINE_TO_TYPE_SAYS; every other now gets both null. Every now also gets `button_says`: its sentence for a screen that draws the step's button
+    is none `no_command` is NO_LINE_TO_TYPE_SAYS; every other now gets both null. Every now also gets `heading` (the NOW box's head, as the page writes it) and `button_says`: its sentence for a screen that draws the step's button
     (`flow_codes.NOW_BUTTON`), or None for a sentence that has none (P1732). `scripts` is the scripts folder a test
     swaps."""
     now = guide["now"]
@@ -204,7 +204,7 @@ def with_command(guide, steps, project, scripts=SCRIPTS):
     deploy = now["phase"] == flow_codes.DEPLOY
     command = copy_line(without_default_store(steps[0]), Path.home(), privacy_for(project), scripts) if deploy and steps else None
     no_command = flow_codes.NO_LINE_TO_TYPE_SAYS if deploy and command is None else None
-    return dict(guide, now=dict(now, command=command, no_command=no_command, button_says=flow_codes.NOW_BUTTON.get(now["says"])))
+    return dict(guide, now=dict(now, command=command, no_command=no_command, button_says=flow_codes.NOW_BUTTON.get(now["says"]), heading=flow_codes.NOW_BY % (now["phase"], flow_codes.NOW_BY_JOIN.join(now["by"]))))
 
 
 def reading_of(project, readers=None, scripts=SCRIPTS):
@@ -259,7 +259,7 @@ later than it), the breadboard is now, by you and Claude: data.guide.now.changes
 read them, the firmware is stale, and the next step is check-firmware. A pin that moved keeps its name, so it does not make
 the firmware stale, and spark still says to rewire. A rebuild of the same design keeps the time of the list's first sheet. A check or a board log after it keeps the rewire closed (P1363).
 Each station of data.guide.stations also says its words (P1732): name (its plain name), shown_mark (its mark, never a tick
-for a status that is not ok), word (its status word) and note_says (its note's words, or null). data.guide.now.button_says
+for a status that is not ok), word (its status word) and note_says (its note's words, or null) and said (its place and word, for a screen reader). data.guide.unbuilt lists the steps spark has not built (key, name, said). data.guide.now.heading is the NOW box's head, as the page writes it, and data.guide.now.button_says
 is the now sentence for a screen that draws the step's button, or null when the sentence has none. flow.py show runs no offer."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder (default: here)"), COMMON_ARGUMENTS["json"])
     effects = (READS,)

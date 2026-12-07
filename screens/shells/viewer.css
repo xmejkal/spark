@@ -219,3 +219,10 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .findings { white-space: pre-wrap; }
 #journey .line-card .erase-warning { margin: 6px 0; color: #B42318; font-weight: 600; }
 #journey .field.checkbox { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: flex-start; gap: 8px; }
+/* The home (P1732): the station line is the published page's own (scripts/spark/flow/stations.css, appended by build_app.ts), so it
+   takes the page's tokens, light, on the journey. The NOW box repeats the page's two rules, which tests/test_flow.py keeps in step. */
+#journey { --bg: #FFFFFF; --ink: #15181D; --muted: #5B6270; --now-bg: #15181D; --now-ink: #F6F5F1; --now-halo: #5EEAD4; --space-s: 8px; --space-l: 16px; --radius-frame: 12px; --size-heading: 20px; }
+#journey .now{background:var(--now-bg);color:var(--now-ink);border-radius:var(--radius-frame);padding:var(--space-s) var(--space-l);margin:var(--space-s) 0}
+#journey .now>p:first-child::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--space-s);border:2px solid var(--now-halo);border-radius:50%;vertical-align:1px}
+#journey .now p{margin:var(--space-s) 0}
+#journey .next{font-size:var(--size-heading)}

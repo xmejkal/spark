@@ -929,7 +929,12 @@ def stations_said(*rows, said, note_says):
     """The `stations` of the shown guide with the words of P1732: `name`, `shown_mark` and `word` (`said` maps a phase to its
     (mark, word), else not checked) and `note_says` (a phase to its note's words, else None)."""
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
-                 word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"])) for each in stations(*rows)]
+                 word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
+                 said=": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1])) for each in stations(*rows)]
+
+
+UNBUILT = [{"key": "perfboard", "name": "Perfboard", "said": "not built"}, {"key": "pcb", "name": "PCB", "said": "not built"},
+           {"key": "case", "name": "Case", "said": "not built"}]
 
 
 class TheGuideTest(FlowTest):
@@ -942,7 +947,7 @@ class TheGuideTest(FlowTest):
         # P977 PR 2: now holds `steps`, the wiring's step count while the wiring is part of now, else None.
         self.assertEqual(said["data"]["guide"], {
             "now": {"phase": "firmware", "by": ["you", "claude"], "offer": None, "chat_offer": "write-firmware", "needs": [], "steps": 9,
-                    "changes": None, "with_wiring": True, "command": None, "no_command": None, "button_says": None, "design_checks": DESIGN_NOW,
+                    "changes": None, "with_wiring": True, "command": None, "no_command": None, "button_says": None, "heading": "NOW (firmware), by you and claude", "design_checks": DESIGN_NOW,
                     "says": "Two jobs, in any order: wire the breadboard (9 steps, power off), and ask Claude to write the "
                             "firmware. Spark cannot see your wiring. Keep main.py thin, with the code in modules it calls, so "
                             "the free checks can import them."},
@@ -952,7 +957,7 @@ class TheGuideTest(FlowTest):
             "no_open_phase": None, "wired": {"sheet_at": sheet_at(project), "deploy_at": None},  # P1044: the fixture keeps a sheet
             "gate_a": None,  # P1220: no board log yet
             # P1119: the two jobs: the breadboard is now beside the firmware, so it is in no list
-            "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
+            "unbuilt": UNBUILT, "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
                                  ("requirements", "done", "no-picks"), ("build", "done", "no-model"), ("breadboard", "now", None),
                                  ("firmware", "now", None), ("simulate", "later", "no-model"), ("deploy", "later", None),
                                  said={"build": ("?", "could not run"), "firmware": NOT_STARTED, "simulate": NOT_STARTED, "deploy": NOT_STARTED},
@@ -969,7 +974,7 @@ class TheGuideTest(FlowTest):
         old_guide.pop("wired")
         # P1732: a station says its status (`shown_mark`, `word`), and the new record has none for the build and what follows it
         for each in guide["stations"] + old_guide["stations"]:
-            each.pop("shown_mark"), each.pop("word")
+            each.pop("shown_mark"), each.pop("word"), each.pop("said")
         self.assertEqual(guide, old_guide)
         self.assertEqual((code, statuses(said)["build"], said["data"]["stands_at"]), (0, None, "firmware"))
         self.assertEqual(says(said, "build")[-2], "No simulation: Wokwi has no model of this board. You test it on the real board.")
@@ -1011,7 +1016,7 @@ class TheGuideTest(FlowTest):
         said, _ = show(project)
         self.assertEqual(said["data"]["guide"], {
             "now": {"phase": "deploy", "by": ["your terminal"], "offer": None, "chat_offer": "look-at-board", "needs": [], "steps": None,
-                    "changes": None, "with_wiring": True, "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "design_checks": DESIGN_NOW,
+                    "changes": None, "with_wiring": True, "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "heading": "NOW (deploy), by your terminal", "design_checks": DESIGN_NOW,
                     "says": "When the breadboard is wired, plug the board into USB. Ask Claude to look at it first, then "
                             "run the deploy in your terminal."},
             "done": ["idea", "requirements (no needs or picks behind it)", "build (no simulation)", "breadboard (spark cannot see it)", "firmware"],
@@ -1020,7 +1025,7 @@ class TheGuideTest(FlowTest):
             "wired": {"sheet_at": sheet_at(project), "deploy_at": None},  # P1044: the fixture keeps a sheet
             "gate_a": {"shut_by": [], "fact": "no-model", "says": "No simulator run: none covers this board."},  # P1220: the deploy is now
             # P1119: a simulate with no model is later, though it stands before the deploy now
-            "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
+            "unbuilt": UNBUILT, "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
                                  ("requirements", "done", "no-picks"), ("build", "done", "no-model"), ("breadboard", "done", "unseen"),
                                  ("firmware", "done", None), ("simulate", "later", "no-model"), ("deploy", "now", None),
                                  said={"build": ("?", "could not run"), "simulate": NOT_STARTED, "deploy": NOT_STARTED},
@@ -1110,13 +1115,13 @@ class TheGuideTest(FlowTest):
         project = Path(tempfile.mkdtemp()) / "plant-alarm"
         project.mkdir()
         self.assertEqual(show(project)[0]["data"]["guide"], {
-            "now": {"phase": "idea", "by": ["you"], "offer": None, "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "design_checks": None,
+            "now": {"phase": "idea", "by": ["you"], "offer": None, "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (idea), by you", "design_checks": None,
                     "says": "Tell Claude your goal in the chat, in your own words."},
             "done": [], "later": ["needs", "parts", "requirements", "build", "breadboard", "firmware", "simulate", "deploy"],
             "set_aside": [], "no_simulation": None, "no_open_phase": None, "wired": None,  # P1044: no sheet and no board log
             "simulation": {"line": None, "grey": False, "check": NO_CHECK},  # P1209: nothing to say
             "gate_a": None,  # P1220
-            "stations": stations_said(("idea", "now", None), *[(phase, "later", None) for phase in PHASES[1:]],
+            "unbuilt": UNBUILT, "stations": stations_said(("idea", "now", None), *[(phase, "later", None) for phase in PHASES[1:]],
                                  said={phase: NOT_STARTED for phase in PHASES[1:]}, note_says={})})  # P1119
 
     def test_needs_set_aside_do_not_count_and_a_picked_one_counts_as_picked(self):
@@ -1181,7 +1186,7 @@ class TheGuideTest(FlowTest):
             {"id": "wet", "does": "sense", "what": "soil-moisture", "aside": True}])
         guide = show(project)[0]["data"]["guide"]
         self.assertEqual(guide["now"], {
-            "phase": "parts", "by": ["you"], "offer": None, "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "design_checks": None,
+            "phase": "parts", "by": ["you"], "offer": None, "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (parts), by you", "design_checks": None,
             "says": "Every need is set aside, so no pick can make the parts list. Tell Claude which need to bring back, "
                     "then pick a part."})
         self.assertEqual((guide["done"], guide["later"], guide["set_aside"]), (
@@ -1275,8 +1280,9 @@ class TheStationWordsTest(unittest.TestCase):
     def test_a_station_says_its_name_its_mark_its_word_and_its_note(self):
         phases = [Phase("idea", OK, "✓", "you", [], []), Phase("build", "stale", "↻", "claude", [], []), Phase("firmware", "problems", "✗", "claude", [], [])]
         said = with_words(stations_of(phases, 1, set(), None), {phase.phase: phase for phase in phases})
-        self.assertEqual([(row["name"], row["shown_mark"], row["word"], row["note_says"]) for row in said],
-                         [("Idea", "✓", "ok", None), ("Board files", "↻", "out of date", None), ("Firmware", "✗", "problems", None)])
+        self.assertEqual([(row["name"], row["shown_mark"], row["word"], row["note_says"], row["said"]) for row in said],
+                         [("Idea", "✓", "ok", None, ": done, ok"), ("Board files", "↻", "out of date", None, ": now, out of date"),
+                          ("Firmware", "✗", "problems", None, ": later, problems")])
 
     def test_the_tick_guard_holds_on_a_station_and_a_phase_the_guide_lacks_says_nothing(self):
         liar = Phase("idea", "problems", "✓", "you", [], [])  # a tick for a status that is not ok
@@ -1287,8 +1293,23 @@ class TheStationWordsTest(unittest.TestCase):
         for says, button in (("Ask Claude in the chat to build the board. It takes seconds and costs nothing.", "Build the board. It takes seconds and costs nothing. Use the button."),
                              ("Tell Claude your goal in the chat, in your own words.", None)):
             with self.subTest(says=says):
-                guide = with_command({"now": {"phase": "build", "says": says}}, [], Path(tempfile.mkdtemp()))
+                guide = with_command({"now": {"phase": "build", "by": ["claude"], "says": says}}, [], Path(tempfile.mkdtemp()))
                 self.assertEqual(guide["now"]["button_says"], button)
+
+
+class TheSharedLineStyleTest(unittest.TestCase):
+    """P1732: the station line and the NOW box look the same in the published page and in the screens' viewer: one file for the line's
+    rules, and the viewer's NOW rules say what the page's say."""
+
+    def test_the_page_and_the_viewer_read_the_one_stations_file_and_the_viewer_has_the_pages_now_rules(self):
+        viewer = (ROOT / "screens" / "shells" / "viewer.css").read_text(encoding="utf-8")
+        squeezed = re.sub(r"\s+", "", viewer)
+        stations = (ROOT / "scripts" / "spark" / "flow" / "stations.css").read_text(encoding="utf-8")
+        self.assertIn(stations.splitlines()[0], flow_page.FlowHtmlPage.STYLE)
+        self.assertIn(".stations>li::before", flow_page.FlowHtmlPage.STYLE)
+        for rule in re.findall(r"\.now\{[^}]*\}|\.now>p:first-child::before\{[^}]*\}", flow_page.FlowHtmlPage.STYLE):
+            self.assertIn(re.sub(r"\s+", "", rule), squeezed)
+        self.assertIn(stations, (ROOT / "screens" / "app" / "viewer.html").read_text(encoding="utf-8"))  # the bundle holds the file's text
 
 
 def offer_of(envelope, key):
@@ -2461,7 +2482,7 @@ class TheNextOnlyStepTest(FlowTest):
         said, _ = show(project)
         whole = str(project.absolute())
         self.assertEqual(said["data"]["guide"]["now"], {"phase": "simulate", "by": ["claude"], "says": SIM_FILES_NOW, "offer": None,
-                                                        "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None,
+                                                        "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (simulate), by claude",
                                                         "design_checks": DESIGN_NOW})
         self.assertEqual(said["next"], [{"op": "build-board", "argv": [str(project.absolute() / "requirements.json"), "--keep", whole],
                                          "why": "Build the board", "effects": ["reads", "runs", "writes"], "needs_yes": False,
@@ -3464,7 +3485,7 @@ class TheDeployNowTest(FlowTest):
                 said, _ = show(a_board_log(a_deploy_project(), verdict, sentence, reason=reason))
                 self.assertEqual(self.now(said), {"phase": "deploy", "by": ["your terminal"], "says": now, "offer": None,
                                                   "chat_offer": chat, "needs": [], "steps": None, "changes": None, "with_wiring": True,
-                                                  "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "design_checks": DESIGN_NOW})
+                                                  "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "heading": "NOW (deploy), by your terminal", "design_checks": DESIGN_NOW})
                 self.assertEqual([step["op"] for step in said["next"]], ["look"])
                 self.assertIsNone(said["data"]["guide"]["no_open_phase"])
 
@@ -4517,7 +4538,7 @@ class TheIdeaGoalTest(FlowTest):
         said, _ = show(a_project_with_a_brief(json.dumps({"goal": GOAL})))
         guide = said["data"]["guide"]
         self.assertEqual(guide["now"], {"phase": "needs", "by": ["claude"], "says": "Ask Claude in the chat to write the needs from your goal.",
-                                        "offer": None, "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None,
+                                        "offer": None, "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (needs), by claude",
                                         "design_checks": None})
         self.assertEqual(([each["place"] for each in guide["stations"] if each["phase"] == "idea"], said["next"], said["data"]["stands_at"]),
                          (["done"], [], "needs"))

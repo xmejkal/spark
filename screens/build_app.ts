@@ -18,7 +18,8 @@ if (!built.success) {
 // A "</script" inside the code would end the tag.
 const code = (await built.outputs[0].text()).replace(/<\/script/gi, "<\\/script");
 const shell = readFileSync(join(here, "shells/app.html"), "utf8");
-const css = readFileSync(join(here, "shells/viewer.css"), "utf8"); // the one stylesheet of both shells; the dev page links it
+// The one stylesheet of both shells (the dev page links it), and the published page's station line (P1732), the one file that both draw it from.
+const css = readFileSync(join(here, "shells/viewer.css"), "utf8") + readFileSync(join(here, "../scripts/spark/flow/stations.css"), "utf8");
 mkdirSync(out, { recursive: true });
 // The second layer under the viewer's SVG allow-list (P1575): a CSP in the page itself. The host's own default (MCP Apps 2026-01-26) is
 // default-src 'none', script-src 'self' 'unsafe-inline' and frame-src 'none'; a meta adds to it (the strictest of both holds), and its

@@ -318,16 +318,22 @@ def shown_phase(phase):
     return ShownPhase(mark, word_of(phase["status"]))
 
 
+def unbuilt_steps():
+    """The steps spark has not built (`flow_codes.UNBUILT_STEPS`), each `{key, name, said}`, which a screen draws greyed after the stations."""
+    return [{"key": key, "name": name, "said": flow_codes.NOT_BUILT} for key, name, _moment in flow_codes.UNBUILT_STEPS]
+
+
 def with_words(stations, by_name):
     """The `stations` with the words a screen draws (A5 of P1732), so no screen computes them: `name` (the phase's plain name,
     `flow_codes.PHASE_NAMES`), `shown_mark` (`shown_phase`, so the tick guard holds; "" for a phase the page holds not), `word` (its
-    status word) and `note_says` (`note_words`, None for none). Pure."""
+    status word), `note_says` (`note_words`, None for none) and `said` (its place and word, for a screen reader). Pure."""
     said = []
     for station in stations:
         phase = by_name.get(station["phase"])
         shown = shown_phase({"mark": phase.mark, "status": phase.status}) if phase else None
-        said.append(dict(station, name=flow_codes.PHASE_NAMES.get(station["phase"], station["phase"]),
-                         shown_mark=shown.mark if shown else "", word=shown.word if shown else word_of(None), note_says=note_words(station)))
+        spoken = [station["place"]] + ([shown.word] if shown else [])  # what a screen reader hears after the name
+        said.append(dict(station, name=flow_codes.PHASE_NAMES.get(station["phase"], station["phase"]), shown_mark=shown.mark if shown else "",
+                         word=shown.word if shown else word_of(None), note_says=note_words(station), said=flow_codes.STATION_SAID % ", ".join(spoken)))
     return said
 
 
@@ -423,7 +429,7 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     stations = with_start_not_seen(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), deploy_reading.is_start_not_seen(deploy))
     stations = with_words(stations, by_name)
     no_sim, firmware = flow_codes.BUILD in no_model, by_name.get(flow_codes.FIRMWARE)  # one no-model rule for both keys
-    return {"now": said, "stations": stations, "done": names_at(stations, flow_codes.DONE_PLACE),
+    return {"now": said, "stations": stations, "unbuilt": unbuilt_steps(), "done": names_at(stations, flow_codes.DONE_PLACE),
             "later": names_at(stations, flow_codes.LATER_PLACE), "set_aside": [need["id"] for need in set_aside(listed)],
             "no_simulation": flow_codes.NO_SIMULATION_NOW if no_sim else None,
             "simulation": checks_reading.simulation_of(project, firmware is not None and firmware.status != flow_codes.NOT_STARTED, no_sim, check),
