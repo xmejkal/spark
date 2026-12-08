@@ -172,9 +172,26 @@ class WhatTheChoiceRemovesTest(unittest.TestCase):
     def test_the_story_says_how_much_it_chose(self):
         self.assertEqual(chosen("tools/widget.py", "README.md").scope(), "2 of 10 test files")
 
+    def test_the_story_line_names_the_shown_always_run_tests_it_holds(self):
+        # P1748: the gate's line names the always-run tests of the seven that are in the run, in their order
+        tests = dict(TESTS, test_map="", test_routes="")
+        self.assertEqual(chosen("tools/widget.py", tests=tests).scope(), "4 of 12 test files, among them test_routes, test_map")
+
     def test_every_always_run_test_exists_in_this_repository(self):
         texts = {found.stem: "" for found in (ROOT / "tests").glob("test_*.py")}
-        self.assertEqual(len(story_tests.select(["README.md"], texts, {}).modules), 19)
+        self.assertEqual(len(story_tests.select(["README.md"], texts, {}).modules), 21)
+
+    def test_every_chosen_story_run_holds_the_seven(self):
+        # P1748 (R12.1): the seven tests that read the whole tree run in every story run
+        texts = {found.stem: "" for found in (ROOT / "tests").glob("test_*.py")}
+        texts["test_widget"] = "import widget\n"
+        seven = {"test_architecture", "test_self_confirmation", "test_routes", "test_board_look", "test_observation_rows",
+                 "test_screens_contract", "test_map"}
+        for changed in ("README.md", "tools/widget.py", "screens/src/x.ts"):
+            with self.subTest(changed=changed):
+                story = story_tests.select([changed], texts, {})
+                self.assertEqual(story.state, "chosen")
+                self.assertLessEqual(seven, set(story.modules))
 
 
 #: P1017: a small tree of scripts/. top imports mid, mid imports low, and the package file of b imports its neighbour.
