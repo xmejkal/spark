@@ -31,3 +31,7 @@ especially due to halucinating, its good to question things from time to time, v
 
 At most 8 numbered points, each CONFIRMED (a defect, with its evidence and the smallest fix) or REJECTED (a
 reviewer's claim that is wrong, with the evidence). Say what you could not check, and why. Under 300 words.
+
+## Never
+
+- Type a time. A time in a commit, a comment, a PR, a note or your report is pasted from `python3 tools/now.py` in the same command, never typed (R12.2).
