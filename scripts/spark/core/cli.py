@@ -86,8 +86,9 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
     try:
         with ProjectWriteLock(written[0]).held(operation.name) if written[0] else contextlib.nullcontext():  # P1724: one writer at a time
             result = _guarded_result(operation, values, outside, build_outside, options.reporter)
-    except SparkError as refused:
-        result = _refused_result(refused)
+    except SparkError as refused:  # the lock's refusal: the build's views print no finding, so stderr says it (P1724)
+        said = "%s (%s); fix: %s" % (printable(str(refused)), refused.code, printable(refused.fix))
+        result = _refused_result(refused)._replace(diagnostics=[said])
     seconds = options.clock.monotonic() - started
     result = _followed(operation, values, result, options.follow_up, written)
     masked = options.privacy.mask_result(result)

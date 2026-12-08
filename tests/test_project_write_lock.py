@@ -89,14 +89,22 @@ class TwoProcessesTest(Held):
         self.assertTrue(lock.take())
         lock.release()
 
-    def test_the_cli_refuses_a_build_while_another_process_writes(self):
+    def build(self, *flags):
+        return subprocess.run([sys.executable, str(ROOT / "scripts" / "check_spine.py"), str(self.project / "requirements.json"),
+                               "--keep", str(self.project), *flags], capture_output=True, text=True, cwd=ROOT,
+                              env=dict(os.environ, SPARK_HOME=self.temp.name + "/store"))
+
+    def test_the_cli_refuses_a_build_while_another_process_writes_and_says_so_on_stderr(self):
         self.child()
         before = tree_of(self.project)
-        done = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_spine.py"), str(self.project / "requirements.json"),
-                               "--keep", str(self.project), "--json"], capture_output=True, text=True, cwd=ROOT,
-                              env=dict(os.environ, SPARK_HOME=self.temp.name + "/store"))
-        # check_spine's flat JSON line prints nothing for a result with no data, so the refusal shows in the exit code and in the bytes
-        self.assertEqual((done.returncode, done.stdout), (2, ""))
+        json_run, plain_run = self.build("--json"), self.build()
+        # check_spine's flat JSON line prints nothing for a result with no data; the plain view prints only the follow-up's line
+        self.assertEqual((json_run.returncode, json_run.stdout), (2, ""))
+        self.assertEqual(plain_run.returncode, 2)
+        self.assertNotIn("ok", plain_run.stdout.split())
+        for run in (json_run, plain_run):
+            self.assertIn("another run that is not read-only is still running on this project (write_running); fix: wait", run.stderr)
+            self.assertIn("build-board: another run", run.stderr)
         self.assertEqual(tree_of(self.project), before)
 
     def test_the_web_slot_is_refused_across_processes(self):
