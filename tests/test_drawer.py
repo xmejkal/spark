@@ -514,7 +514,9 @@ class TheDrawerQueryTest(unittest.TestCase):
 
     def test_every_word_of_a_search_must_match_the_label_the_key_or_the_record(self):
         self.a_mixed_drawer()
-        by = lambda search: [row["entry"] for row in drawer.DrawerQuery(search).select(drawer.listing())[0]]
+
+        def by(search):
+            return [row["entry"] for row in drawer.DrawerQuery(search).select(drawer.listing())[0]]
         self.assertEqual(by("beetle"), ["firebeetle-c6", "firebeetle-e"])
         self.assertEqual(by("BEETLE c6"), ["firebeetle-c6"])  # case-folded, and every word
         self.assertEqual(by("sen0193"), ["probe"])  # the record id
@@ -524,7 +526,7 @@ class TheDrawerQueryTest(unittest.TestCase):
     def test_each_filter_and_the_counts_before_the_filter(self):
         self.a_mixed_drawer()
         rows = drawer.listing()
-        shown = {name: [row["entry"] for row in drawer.DrawerQuery("", name).select(rows)[0]] for name in drawer.FILTERS}
+        shown = {name: [row["entry"] for row in drawer.DrawerQuery("", name).select(rows)[0]] for name in ("all", "held", "known", "unsure", "skipped", "gone")}
         self.assertEqual(shown, {"all": ["stepper", "firebeetle-c6", "firebeetle-e", "mp3", "probe"], "held": ["firebeetle-c6"],
                                  "known": ["probe"], "unsure": ["mp3"], "skipped": ["stepper"], "gone": []})
         counts = {"all": 5, "held": 1, "known": 1, "unsure": 1, "skipped": 1, "gone": 0}

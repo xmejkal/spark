@@ -428,7 +428,7 @@ QUESTION_UNSURE = "Do you own %s? Your drawer says “maybe owned”."
 
 
 class DrawerQuery:
-    """What the drawer screen asks of the listing (P1769): `search`, words that must all be in a row's label, key or record
+    """Value: what the drawer screen asks of the listing (P1769): `search`, words that must all be in a row's label, key or record
     id (case-folded), and `filter_by`, one of FILTERS. `select` gives the rows it shows and the count of each filter over
     the rows the search leaves, so each chip says what it shows."""
 
