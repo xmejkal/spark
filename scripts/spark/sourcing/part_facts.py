@@ -177,6 +177,12 @@ def promote(part_id, project, to=None, dry_run=False):
     return target
 
 
+#: The one home of the word "perfboard" (`perfboard_kind.NAME` imports it). A board of holes has no pins, so its skeleton owes
+#: no `pin_order` (P1358): the contract refuses an empty one, and the FIT0193's `//pin_order` says the same.
+PERFBOARD = "perfboard"
+BOARDS_OF_HOLES = (PERFBOARD,)
+
+
 def skeleton(part_id, kind, vendor=None, sku=None):
     """
     A record with every field present and nothing guessed: what research fills in. `sku` is the maker's exact part
@@ -186,9 +192,9 @@ def skeleton(part_id, kind, vendor=None, sku=None):
     same rule `init` applies to the rules file. A fact is `verified: true` only when its value
     is the vendor's own text at the cited URL; read off an image, scaled, inferred or computed,
     it is `verified: false` with `why_it_matters` (the rule `commands/research.md` states). No `sourcing`: the
-    rules keep no seller listing and no price (W21, P740).
+    rules keep no seller listing and no price (W21, P740). A board of holes gets no `pin_order` key at all (P1358).
     """
-    return {
+    record = {
         "schema": 1, "id": part_id, "name": None, "kind": kind,
         "//": ("Written by /spark:research. A null is a fact nobody has recorded. verified: true = the "
                "vendor's own text at the cited URL; read off an image, inferred or computed = false. A pin is a wiring "
@@ -199,6 +205,9 @@ def skeleton(part_id, kind, vendor=None, sku=None):
                     "why_it_matters": "every placement is arranged around it"},
         "facts": {}, "host_requirements": [],
     }
+    if kind in BOARDS_OF_HOLES:
+        del record["pin_order"]
+    return record
 
 
 def _physical_lines(part):
