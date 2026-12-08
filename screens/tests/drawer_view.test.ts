@@ -245,3 +245,22 @@ test("spark not reached: the screen's refusal, the last rows greyed, and every b
   expect(p.root.all().find((e) => e.name === "table")!.has("stale")).toBe(true);
   expect(p.root.all().filter((e) => e.name === "button" && !("home" in e.dataset)).every((b) => b.disabled)).toBe(true);
 });
+
+test("Yes previews the question's yes items, Keep writes them, and the drawer asks about the next maybe-owned entry, or no more", async () => {
+  const next = { ...QUESTION, entry: "other", sentence: "Do you own OTHER? Your drawer says “maybe owned”.", yes: [{ entry: "other", unsure: false }] };
+  const p = page((op, _v, n) => op === "drawer" ? done(drawerOf(ROWS, { question: n === 1 ? QUESTION : n === 2 ? next : null })) : usual(op));
+  p.screen.open("drawer", true);
+  await settle();
+  buttonOf(p.root, "yes").click();
+  await settle();
+  expect(p.runner.of("drawer-set-preview").map((c) => c.values)).toEqual([{ items: QUESTION.yes }]);
+  buttonOf(p.root, "keep").click();
+  await settle();
+  expect(p.runner.of("drawer-set").map((c) => c.values)).toEqual([{ items: QUESTION.yes }]);
+  expect(p.root.find("drawer-question")[0].all()[1].textContent).toBe(next.sentence);
+  await p.view.preview(next.yes);
+  await settle();
+  await p.view.keep(p.screen);
+  await settle();
+  expect(p.root.find("drawer-question").length).toBe(0);
+});
