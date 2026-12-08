@@ -86,7 +86,7 @@
  {
 "file": "scripts/spark/breadboard/sheet.py",
 "name": "a stale breadboard.json is kept",
-"find": "    for refused in not_written:\n        refused.path.unlink(missing_ok=True)",
+"find": "    for refused in not_written:\n        _remove_earlier(refused.path, refused.renderer)",
 "replace": "    for refused in not_written:\n        pass"
 },
  {
