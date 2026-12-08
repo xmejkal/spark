@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GlwNmikD4tDiBTRLTeLq14Xlgda3PGvr1bjN6QLTtqo='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9amlfbPndpJ3IV6cQ5yllAtajMHbDXljomw6ueSHJU0='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -188,7 +188,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .drawer-held .free.none { color: #8A8F98; } /* "0 free": nothing is left, so no green */
 #journey .pill.held { background: #EEF0F3; border-color: #D6D9DE; color: #2B2F36; }
 #journey .pill.unk { border-color: #E3E3E3; color: #8A8F98; }
-#journey .drawer-preview { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; padding: 10px 14px; border: 2px dashed #8A8F98; border-radius: 8px; }
+#journey .drawer-preview { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; padding: 10px 14px; border: 2px dashed #8A8F98; border-radius: 8px; background: #FFFFFF; box-shadow: 0 -4px 12px rgba(21, 24, 29, 0.12); } /* stays in view above a long list */
+#journey table.drawer tr.editing td { background: #FFF8DB; } /* the row in change, as the proposal */
 #journey .drawer-preview p { margin: 0; flex-basis: 100%; }
 /* The build page (P1690): the strip keeps one height in the working and the answer states, so nothing jumps. The bar stands still unless motion is welcome. */
 #journey .build-strip { min-height: 4.2em; margin: 8px 0; }
@@ -4675,6 +4676,7 @@ class DrawerView {
   loading = false;
   parts = new PartPictures;
   redraw = () => {};
+  keepShown = false;
   searchTimer = null;
   previewTimer = null;
   constructor(screenFor, clock = realClock) {
@@ -4856,6 +4858,8 @@ class DrawerView {
     }
     const flow = this.changeFlow?.state ?? null;
     const answer = flow !== null && flow.stage !== "form" ? flow.answer : null;
+    const fresh = flow?.stage === "preview" && !this.keepShown;
+    this.keepShown = flow?.stage === "preview";
     if (flow !== null && (answer !== null || flow.refusal !== null)) {
       const bar = el("div", undefined, "drawer-preview");
       bar.setAttribute("role", "group");
@@ -4873,6 +4877,8 @@ class DrawerView {
       root.append(bar);
     }
     this.focus(focusable, active);
+    if (fresh)
+      focusable.get("keep")?.focus();
   }
   focus(focusable, active) {
     if (active !== null)
@@ -4880,7 +4886,7 @@ class DrawerView {
   }
   rowOf(doc, row, label, button, pill) {
     const el = elFor(doc);
-    const tr = el("tr");
+    const tr = el("tr", undefined, this.editing === row.entry ? "editing" : undefined);
     if (row.is !== null)
       tr.setAttribute("title", Object.values(row.is)[0] ?? "");
     const part = el("td", undefined, "drawer-part");

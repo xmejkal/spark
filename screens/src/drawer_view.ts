@@ -59,6 +59,7 @@ export class DrawerView implements ToolView {
   private loading = false;
   private parts = new PartPictures();
   private redraw: () => void = () => {};
+  private keepShown = false; // Keep was on the last paint: the focus moves to it only when it first shows
   private searchTimer: unknown = null;
   private previewTimer: unknown = null;
 
@@ -243,6 +244,9 @@ export class DrawerView implements ToolView {
 
     const flow = this.changeFlow?.state ?? null;
     const answer = flow !== null && flow.stage !== "form" ? flow.answer : null;
+    // the bar sticks to the bottom of the window (viewer.css), and its Keep takes the focus when it first shows, so a keyboard and a screen reader land on it
+    const fresh = flow?.stage === "preview" && !this.keepShown;
+    this.keepShown = flow?.stage === "preview";
     if (flow !== null && (answer !== null || flow.refusal !== null)) {
       const bar = el("div", undefined, "drawer-preview");
       bar.setAttribute("role", "group");
@@ -256,6 +260,7 @@ export class DrawerView implements ToolView {
       root.append(bar);
     }
     this.focus(focusable, active);
+    if (fresh) focusable.get("keep")?.focus();
   }
 
   private focus(focusable: Map<string, HTMLElement>, active: string | null): void {
@@ -265,7 +270,7 @@ export class DrawerView implements ToolView {
   private rowOf(doc: Document, row: DrawerRow, label: (key: string, fill?: Record<string, string | number>) => string,
     button: (said: string, focus: string, onClick: () => void, cls?: string) => HTMLButtonElement, pill: (said: string, tone?: string) => HTMLElement): HTMLElement {
     const el = elFor(doc);
-    const tr = el("tr");
+    const tr = el("tr", undefined, this.editing === row.entry ? "editing" : undefined); // the row in change is pale yellow (the proposal)
     if (row.is !== null) tr.setAttribute("title", Object.values(row.is)[0] ?? "");
     const part = el("td", undefined, "drawer-part");
     if (row.is !== null) part.append(this.parts.slot(doc, Object.values(row.is)[0] ?? null, (key) => label(key))); // a part spark does not know gets no slot

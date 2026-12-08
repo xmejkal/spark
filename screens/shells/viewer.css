@@ -180,7 +180,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .drawer-held .free.none { color: #8A8F98; } /* "0 free": nothing is left, so no green */
 #journey .pill.held { background: #EEF0F3; border-color: #D6D9DE; color: #2B2F36; }
 #journey .pill.unk { border-color: #E3E3E3; color: #8A8F98; }
-#journey .drawer-preview { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; padding: 10px 14px; border: 2px dashed #8A8F98; border-radius: 8px; }
+#journey .drawer-preview { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; padding: 10px 14px; border: 2px dashed #8A8F98; border-radius: 8px; background: #FFFFFF; box-shadow: 0 -4px 12px rgba(21, 24, 29, 0.12); } /* stays in view above a long list */
+#journey table.drawer tr.editing td { background: #FFF8DB; } /* the row in change, as the proposal */
 #journey .drawer-preview p { margin: 0; flex-basis: 100%; }
 /* The build page (P1690): the strip keeps one height in the working and the answer states, so nothing jumps. The bar stands still unless motion is welcome. */
 #journey .build-strip { min-height: 4.2em; margin: 8px 0; }

@@ -15,3 +15,5 @@ Chrome. This file holds the acted, raised and rejected findings only (rules.md).
 | 7 | "0 free" is drawn green | PR review (Chrome) | acted | fixed: the class `none` from Python's free of 0, drawn grey, with a test |
 | 8 | `PREVIEW_MS` and `SEARCH_MS` are imported by the view's test and not used | PR review | acted | fixed: the fake clock keeps each pause, and the two pause tests assert them |
 | 9 | commands/drawer.md lists the `--filter` values without `gone` | PR review | acted | fixed: `gone` (a count of 0) is listed |
+| 10 | on the full list the preview bar with Keep and Cancel is drawn after the table, about 116 rows down, so after No or an early Change nothing visible happens | the Chrome look | acted | fixed: `.drawer-preview` sticks to the bottom of the window, with a white background and a top shadow, and Keep takes the focus when it first shows, with a test and a mutation row |
+| 11 | the proposal turns the row in change pale yellow | the Chrome look | acted | fixed: the row in change has the class `editing`, drawn #FFF8DB, with a test |

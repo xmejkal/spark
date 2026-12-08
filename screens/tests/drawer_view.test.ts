@@ -149,6 +149,19 @@ test("Change, then Preview, runs drawer-set-preview with the entry and the new c
   expect(bar.all().map((e) => e.textContent).filter(Boolean)).toEqual(["AMP: 2 → 3. p581-sound-joystick holds 1, so 2 will be free. Everything else stays.", "Keep", "Cancel"]);
 });
 
+test("when the preview bar opens, the focus moves to Keep once, and the row in change is marked (the Chrome look of PR #2534)", async () => {
+  const p = page();
+  p.screen.open("drawer", true);
+  await settle();
+  buttonOf(p.root, "change:amp").click();
+  expect(p.root.all().filter((e) => e.name === "tr" && e.has("editing")).length).toBe(1);
+  buttonOf(p.root, "preview").click();
+  await settle();
+  expect(buttonOf(p.root, "keep").focused).toBe(1);
+  p.repaint();
+  expect(buttonOf(p.root, "keep").focused).toBe(0); // a repaint does not take the focus again
+});
+
 test("a pause after a count change runs the preview once, with the last count", async () => {
   const p = page();
   p.screen.open("drawer", true);
