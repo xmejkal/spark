@@ -48,6 +48,15 @@ class Writer(Operation):
         return Path(values["project"])
 
 
+class Unsure(Writer):
+    """An Operation whose `effects_of` raises."""
+
+    name = "fake-unsure"
+
+    def effects_of(self, values):
+        raise RuntimeError("no effects")
+
+
 class Reader(Writer):
     name = "fake-reader"
     effects = (READS,)
@@ -136,6 +145,10 @@ class CoreRunTest(Held):
         self.child()
         result = self.run_of(Writer())
         self.assertEqual(([finding.code for finding in result.findings], Writer.ran), ([WRITE_RUNNING], []))
+
+    def test_an_effects_of_that_raises_is_the_runs_crash_and_takes_no_lock(self):
+        result = self.run_of(Unsure())
+        self.assertEqual(([finding.code for finding in result.findings], Writer.ran), (["crash"], []))
 
     def test_a_read_runs_while_another_process_holds_it(self):
         self.child()

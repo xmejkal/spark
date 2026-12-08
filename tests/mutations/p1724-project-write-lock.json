@@ -28,5 +28,23 @@
   "name": "P1724 5: a read takes the lock (test_project_write_lock, a read runs while another process holds it)",
   "find": "if WRITES in operation.effects_of(values) else (None, None)",
   "replace": "if True else (None, None)"
+ },
+ {
+  "file": "scripts/spark/core/cli.py",
+  "name": "P1724 6: the follow-up is not given the run's written project (test_core.TheFollowUpTest, the written project is asked once for the steps and the refresh)",
+  "find": "result = _followed(operation, values, result, options.follow_up, written)",
+  "replace": "result = _followed(operation, values, result, options.follow_up, (None, None))"
+ },
+ {
+  "file": "scripts/spark/core/cli.py",
+  "name": "P1724 7: an effects_of that raises escapes _writing (test_project_write_lock, an effects_of that raises is the run's crash)",
+  "find": "    except Exception:  # noqa: BLE001  the run's own `effects_of` says it",
+  "replace": "    except ZeroDivisionError:  # noqa: BLE001  the run's own `effects_of` says it"
+ },
+ {
+  "file": "scripts/spark/core/cli.py",
+  "name": "P1724 8: the refusal says nothing on stderr (test_project_write_lock, the cli refuses a build and says so on stderr)",
+  "find": "result = _refused_result(refused)._replace(diagnostics=[said])",
+  "replace": "result = _refused_result(refused)"
  }
 ]
