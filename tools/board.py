@@ -17,7 +17,7 @@ card.
 
 The status and the close also print two lines (P1020): the inflow, "filed in 7 days: N, closed: M", from one more
 GraphQL query of two searches, and the retro's age, "last retro: R11, D days ago", from scrum/RETROSPECTIVES.md. Either
-one slipping puts the close at risk.
+one slipping puts the close at risk. The close ends with the time it was written (P1749).
 """
 
 import argparse
@@ -34,6 +34,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import check_backlog  # noqa: E402
+from now import stamp_now  # noqa: E402
 from board_read import FAILURES, Unreadable, cause, read_board, to_items, unread  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
 
@@ -547,7 +548,7 @@ CLOSE_HELP = ("post the day's one status update to spark's board: the line, then
               "PO; a card in flight that waits on him carries the mark '(waits on the PO)'. It is at risk when the gate "
               "finds a problem or a wait is older than three days, else on track. It is at risk too when more cards "
               "were filed than closed in 7 days or the last retro is more than 7 days old, and the update ends with "
-              "those two lines (see status). It "
+              "those two lines (see status), then 'stamped <Prague time>', the time it was written (tools/now.py). It "
               "refuses a day already closed (exit 1), and exits 1 with could-not-run when the boards could not be read "
               "or a card is in a stage the gate does not know, or the inflow or the last retro could not be read")
 MOVE_HELP = ("move a card of spark's board to a stage (P1021). It checks the gate's limits on a copy of the board first: "
@@ -648,6 +649,7 @@ def main(argv=None, ask=None):
     except check_backlog.UnknownStage as unplaced:  # a stage the gate does not know: nothing judged, nothing posted (P167)
         print("board: could-not-run — %s" % unplaced)
         return 1
+    body += "\n\nstamped %s" % stamp_now()
     print("close %s (%s):\n%s" % (day.isoformat(), state, body))
     if args.dry_run:
         print("(dry run — nothing posted)")

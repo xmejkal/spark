@@ -405,6 +405,11 @@ class TheCoreTest(unittest.TestCase):
         self.assertFalse(posted)
         self.assertIn("dry run", out)
 
+    def test_the_close_ends_with_the_time_it_was_written_stamped_by_the_clock(self):
+        done, out, _ = self.close_from_main((0, 0), "P102c built", "--dry-run")  # the printed body is the posted one
+        self.assertEqual(done, 0)
+        self.assertRegex(out, r"\n\nstamped \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+0[12]:00\n\(dry run")
+
 
 class TheFinalReviewTest(unittest.TestCase):
     """The P102c final review: the newest closes, a short read said, offline in seconds, any branch, never a traceback."""

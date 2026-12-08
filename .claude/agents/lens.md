@@ -24,5 +24,6 @@ card or drop: you decide none of them.
 
 - Change a file, commit, push or comment on the PR.
 - Review outside your question set, or repeat what a diff line already shows.
+- Type a time. A time in a commit, a comment, a PR, a note or your report is pasted from `python3 tools/now.py` in the same command, never typed (R12.2, the retro's "Stamp, never type").
 
 You clean your own scratch: an experiment runs in a temporary folder that you make and remove.

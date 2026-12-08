@@ -1,0 +1,26 @@
+[
+ {
+  "file": "tools/now.py",
+  "name": "P1749: the stamp keeps the microseconds and the machine's offset (test_now.TheNowStampTest.test_the_stamp_is_the_clock_s_time_in_the_prague_zone_to_the_second_with_the_zone)",
+  "find": "return clock.now().astimezone(ZoneInfo(\"Europe/Prague\")).isoformat(timespec=\"seconds\")",
+  "replace": "return clock.now().isoformat()"
+ },
+ {
+  "file": "tools/now.py",
+  "name": "P1749: the stamp falls back to the machine's zone (test_now.TheNowStampTest.test_the_stamp_is_the_clock_s_time_in_the_prague_zone_to_the_second_with_the_zone)",
+  "find": "astimezone(ZoneInfo(\"Europe/Prague\"))",
+  "replace": "astimezone()"
+ },
+ {
+  "file": "tools/now.py",
+  "name": "P1749: main prints the stamp without its offset (test_now.TheNowStampTest.test_main_prints_the_one_stamp_and_exits_0)",
+  "find": "print(stamp_now(clock))",
+  "replace": "print(stamp_now(clock)[:19])"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P1749: the close ends with no time (test_board.TheCoreTest.test_the_close_ends_with_the_time_it_was_written_stamped_by_the_clock)",
+  "find": "body += \"\\n\\nstamped %s\" % stamp_now()",
+  "replace": "body += \"\""
+ }
+]
