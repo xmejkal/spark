@@ -51,7 +51,7 @@
  {
   "file": "scripts/spark/bench/board_look.py",
   "name": "token image half from MAC",
-  "find": "hashlib.sha256(self.image.read_bytes()).hexdigest()[:4]",
+  "find": "hashlib.sha256(self.image.read_bytes() if data is None else data).hexdigest()[:4]",
   "replace": "hashlib.sha256(self.reading.mac.encode()).hexdigest()[:4]"
  },
  {

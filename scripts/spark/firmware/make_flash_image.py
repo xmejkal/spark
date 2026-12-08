@@ -53,7 +53,7 @@ class MakeFlashImage(Operation):
                  Argument(("--project",), "project", Path, PROJECT_HELP),
                  Argument(("--files",), "files", Path, "the directory whose files go into the image, as they are", required=True),
                  Argument(("--config",), "config", str, "JSON written as /config.json into the image"),
-                 Argument(("-o", "--output"), "output", Path, "the image file to write. Its folder is made.", required=True),
+                 Argument(("-o", "--output"), "output", Path, "the image file to write. Its folder is made. It is written whole: a reader gets the old image or the new one.", required=True),
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
     data_keys = ("image", "files", "micropython_at", "filesystem_at")

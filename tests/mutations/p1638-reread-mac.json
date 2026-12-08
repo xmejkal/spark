@@ -2,7 +2,7 @@
  {
   "file": "scripts/spark/bench/deploy_service.py",
   "name": "P1638: the deploy does not read the board's MAC again before the erase (test_deploy_service.TheFlashTest)",
-  "find": "        self.require_same_board(look)\n",
+  "find": "            self.require_same_board(look)\n",
   "replace": ""
  },
  {

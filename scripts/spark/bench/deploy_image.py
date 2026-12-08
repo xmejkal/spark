@@ -382,7 +382,9 @@ firmware that fails on the board shows only after the flash. The question starts
 answers it, or a deploy grant given with --no-simulation (P1029). The spark.json, the board log, the store record and the --json data say
 `simulation: none`. It cannot be given with --ignore-older-runs.
 
-It erases the board's flash first. If the erase stops with esptool's exit 2,
+It erases the board's flash first. esptool gets a private copy of the image, 0600, in the temp folder. deploy.py read
+its bytes once and checked them against the token, and it removes the copy after the flash. The facts file, the board
+log, the store record and the `running:` line name that copy (P1723). If the erase stops with esptool's exit 2,
 it makes one retry after 5 s and prints `retry in 5 s: ...` (P290).
 When the board refuses mpremote's raw REPL for the facts copy after the flash, that copy gets one retry after 2 s (P420).
 
