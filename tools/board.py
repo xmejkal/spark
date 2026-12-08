@@ -139,26 +139,44 @@ def ready(items):
     return [_short(i) for i in items if i.get("status") == "Ready"]
 
 
+def _pullable(items):
+    """
+    spark's lane's cards as the gate counts them (check_backlog.counts, lane_of, waits_apart): no epic, no task riding
+    on its story, no sound-lane card, and no card in flight that waits on the PO (P1787).
+    """
+    return [i for i in items if check_backlog.counts(i) and not check_backlog.waits_apart(i)
+            and check_backlog.lane_of(i) is check_backlog.LANES[0]]
+
+
 def pull_from(items, stage):
     """
-    The words that name the card `stage` pulls next: the top card, in the board's order, of the nearest stage before it
-    that holds one, so an empty column's pull goes on upstream (P1787).
+    The card `stage` pulls next, as (its stage, its words), or None: the top card, in the board's order, of the nearest
+    stage before it that holds one and waits on nobody, so an empty column's pull goes on upstream (P1787).
     """
     for before in reversed(PULLS[:PULLS.index(stage)]):
-        held = [i for i in items if i.get("status") == before]
+        held = [i for i in _pullable(items) if i.get("status") == before and not i.get("waiting on")]
         if held:
-            return "pull the top of %s: %s" % (before, _short(held[0]))
-    return "no stage before it holds a card — file an Idea"
+            return before, _short(held[0])
+    return None
 
 
 def pulls(items):
-    """One '!' line for each stage in PULLS that is empty, and for Ready at READY_LOW or fewer, naming its pull (P1787)."""
-    said = []
-    for stage in PULLS[1:]:
-        held = sum(1 for i in items if i.get("status") == stage)
-        if held == 0 or (stage == "Ready" and held <= READY_LOW):
-            said.append("  ! %s is %s — %s" % (stage, "down to %d" % held if held else "empty", pull_from(items, stage)))
-    return said
+    """
+    One '!' line for each stage in PULLS that is empty in spark's lane, and for Ready at READY_LOW or fewer, naming its
+    pull (P1787). A card is named once, on the line of the stage nearest Build that pulls it.
+    """
+    said, named = [], set()
+    for stage in reversed(PULLS[1:]):
+        held = sum(1 for i in _pullable(items) if i.get("status") == stage)
+        if held and not (stage == "Ready" and held <= READY_LOW):
+            continue
+        source = pull_from(items, stage)
+        if (source and source[1]) in named:
+            continue
+        named.add(source and source[1])
+        words = "pull the top of %s: %s" % source if source else "nothing to pull before it — file an Idea"
+        said.append("  ! %s is %s — %s" % (stage, "down to %d" % held if held else "empty", words))
+    return said[::-1]
 
 
 def missing_close(work_days, close_days, today):
@@ -574,8 +592,9 @@ def disk_status(folder=None):
 #: the status prints, close_update() for when a close is at risk and the day it refuses, main() for the exit codes.
 STATUS_HELP = ("print the state of both boards: the gate's verdict, the cards in flight (expedite and bench marked), "
                "every wait oldest first ('!' past three days), Ready in the PO's order, a line marked '!' for each of "
-               "Discovery, Design, Ready and Build that is empty, and for Ready down to one or two, naming the top card "
-               "of the nearest stage before it that holds one, to pull (kanban pull, P1787), open PRs, the last close and a working day left without one. A card more than 7 days in Discovery "
+               "Discovery, Design, Ready and Build that is empty in spark's lane, and for Ready down to one or two, "
+               "naming the top card of the nearest stage before it that holds one, to pull (kanban pull, P1787; no "
+               "epic, task or card that waits; each card named once; with none, it says to file an Idea), open PRs, the last close and a working day left without one. A card more than 7 days in Discovery "
                "or Design since its Status changed is named in one line marked '!' (R12.3). A card in flight that waits on the PO "
                "is marked '(waits on the PO)': the gate counts it apart from the cards in work. A board it could not read, "
                "or a card "

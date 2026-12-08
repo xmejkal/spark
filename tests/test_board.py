@@ -145,13 +145,14 @@ class TheCoreTest(unittest.TestCase):
         three = board.to_items(project(node(1, "A — x", "Ready"), node(2, "B — y", "Ready"), node(3, "C — z", "Ready")))
         lines_two = board.status_lines([("spark", two), ("bin", [])], [], [], set(), dt.date(2026, 10, 9))
         lines_three = board.status_lines([("spark", three), ("bin", [])], [], [], set(), dt.date(2026, 10, 9))
-        self.assertIn("  ! Ready is down to 2 — no stage before it holds a card — file an Idea", lines_two)
+        self.assertIn("  ! Ready is down to 2 — nothing to pull before it — file an Idea", lines_two)
         self.assertFalse(any("Ready is down" in line for line in lines_three))
 
     def test_an_empty_ready_keeps_its_own_line(self):
         lines = board.status_lines([("spark", []), ("bin", [])], [], [], set(), dt.date(2026, 10, 9))
         self.assertIn("  Ready: empty", lines)
-        self.assertIn("  ! Ready is empty — no stage before it holds a card — file an Idea", lines)
+        # Every stage is empty: the one pull, nothing, is named once, on the line nearest Build.
+        self.assertIn("  ! Build is empty — nothing to pull before it — file an Idea", lines)
         self.assertFalse(any("Ready is down" in line for line in lines))
         self.assertFalse(any("PO refills" in line or "propose an order" in line for line in lines))
 
@@ -166,9 +167,18 @@ class TheCoreTest(unittest.TestCase):
             "  ! Ready is empty — pull the top of Design: D1 (#3)"])
         ready = board.to_items(project(node(3, "D1 — c", "Design"), node(6, "R1 — f", "Ready")))
         self.assertEqual(board.pulls(ready), [
-            "  ! Discovery is empty — no stage before it holds a card — file an Idea",
+            "  ! Discovery is empty — nothing to pull before it — file an Idea",
             "  ! Ready is down to 1 — pull the top of Design: D1 (#3)",
             "  ! Build is empty — pull the top of Ready: R1 (#6)"])
+
+    def test_the_pull_skips_what_the_gate_does_not_count_and_names_a_card_once(self):
+        # P1787's review: an epic, a sound-lane card and a card that waits are never pulled, an epic does not fill a
+        # stage, and a card that two empty stages would pull is named once, on the line nearest Build.
+        items = board.to_items(project(node(1, "E1 — epic", "Design", labels=("epic",)),
+                                       node(2, "W1 — waits", "Idea", waiting="the PO", since="2026-10-05"),
+                                       node(3, "I1 — a", "Idea"), node(4, "B1 — b", "Build"),
+                                       node(5, "S1 — sound", "Design", slice_="pixel-games")))
+        self.assertEqual(board.pulls(items), ["  ! Ready is empty — pull the top of Idea: I1 (#3)"])
 
     def test_an_undated_wait_reaches_the_status_and_puts_the_close_at_risk(self):
         items = board.to_items(project(node(16, "R2.7 — A wait nobody dated", "Idea", waiting="the PO")))
@@ -287,9 +297,7 @@ class TheCoreTest(unittest.TestCase):
             "  in flight: Build P102c (#26) 2 d",
             "  waits on the PO: bin B1 (#1) since 2026-09-25, 12 d !, R2.6 (#15) since 2026-10-05, 2 d",
             "  Ready: P103 (#32), P97 (#18)",
-            "  ! Discovery is empty — pull the top of Idea: R2.6 (#15)",
-            "  ! Design is empty — pull the top of Idea: R2.6 (#15)",
-            "  ! Ready is down to 2 — pull the top of Idea: R2.6 (#15)",
+            "  ! Ready is down to 2 — nothing to pull before it — file an Idea",
             "  open PRs: spark #34 P102c: the state in view (draft)",
             "  last close 2026-10-05: P102a merged; P102c designed",
             "  ! the day of 2026-10-06 has no close — write it first"])
