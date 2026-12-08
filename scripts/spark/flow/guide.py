@@ -18,6 +18,7 @@ from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, page_words, wired_board
 from spark.flow.no_model import stops_only_for_no_model
 from spark.flow.offer_steps import layout_step
+from spark.layout.layout_edits import LayoutRecordError, read_layout_edits
 from spark.flow.phase_readers import MARKS, REQUIREMENTS_FILE, counted, is_built, read_requirements, set_aside
 from spark.core.errors import CodedMessageError
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
@@ -360,6 +361,29 @@ def with_steps(stations, wiring):
             if station["phase"] == flow_codes.BREADBOARD else dict(station, step=None) for station in stations]
 
 
+def perfboard_station(project, fresh):
+    """The Perfboard station (P1770): `{key, name, place, said, note_says, step}`, with `note_says_on_page` when it says how to add one. `fresh` is
+    `is_fresh_build`'s answer. With a perfboard surface in the layout record, its step is show-layout on it, once the build is fresh, else it says
+    to build first. With none, it says how to add one. A record spark cannot read gives the step on the `perfboard` surface: show-layout's own
+    refusal then tells the person what is wrong with the record, and the station never says to add what may be held."""
+    key, name = page_words.PERFBOARD_STATION
+    try:
+        held = [surface for surface, edits in read_layout_edits(project).surfaces.items() if edits.kind == key][:1]
+    except LayoutRecordError:
+        held = [key]
+    station = {"key": key, "name": name, "place": flow_codes.LATER_PLACE, "said": page_words.PERFBOARD_HELD_SAID if held else page_words.PERFBOARD_NONE_SAID,
+               "note_says": None, "step": step_dicts([layout_step(project, held[0])])[0] if held and fresh else None}
+    if not held:
+        return dict(station, note_says=page_words.NO_PERFBOARD_SAYS, note_says_on_page=page_words.NO_PERFBOARD_SAYS_ON_PAGE)
+    return station if fresh else dict(station, note_says=page_words.BUILD_FIRST_SAYS)
+
+
+def station_steps(project, stations):
+    """The `stations` with their steps (`with_steps`) and the Perfboard station (`perfboard_station`), with the build read once (P1770)."""
+    fresh = is_fresh_build(project)
+    return with_steps(stations, step_dicts([layout_step(project)])[0] if fresh else None), perfboard_station(project, fresh)
+
+
 def with_words(stations, by_name):
     """The `stations` with the words a screen draws (A5 of P1732), so no screen computes them: `name` (the phase's plain name,
     `flow_codes.PHASE_NAMES`), `shown_mark` (`shown_phase`, so the tick guard holds; "" for a phase the page holds not), `word` (its
@@ -464,9 +488,9 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     # beside the firmware, the wiring is part of now
     breadboard_place = flow_codes.NOW_PLACE if two_jobs else flow_codes.DONE_PLACE if is_sheet_current(project, by_name) else None
     stations = with_start_not_seen(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), deploy_reading.is_start_not_seen(deploy))
-    stations = with_steps(with_words(stations, by_name), step_dicts([layout_step(project)])[0] if is_fresh_build(project) else None)
+    stations, perfboard = station_steps(project, with_words(stations, by_name))
     no_sim, firmware = flow_codes.BUILD in no_model, by_name.get(flow_codes.FIRMWARE)  # one no-model rule for both keys
-    return {"now": said, "stations": stations, "unbuilt": unbuilt_steps(), "done": names_at(stations, flow_codes.DONE_PLACE),
+    return {"now": said, "stations": stations, "unbuilt": unbuilt_steps(), "perfboard": perfboard, "done": names_at(stations, flow_codes.DONE_PLACE),
             "later": names_at(stations, flow_codes.LATER_PLACE), "set_aside": [need["id"] for need in set_aside(listed)],
             "no_simulation": flow_codes.NO_SIMULATION_NOW if no_sim else None,
             "simulation": checks_reading.simulation_of(project, firmware is not None and firmware.status != flow_codes.NOT_STARTED, no_sim, check),

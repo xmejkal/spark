@@ -293,6 +293,5 @@ How to read this page:
 
 | Key | Name | Status | Moment |
 |---|---|---|---|
-| `unbuilt:perfboard` | Perfboard | not built | At the bench with a soldering iron: the same circuit, soldered to last. Optional. |
 | `unbuilt:pcb` | PCB | not built | At the desk: a board to order, once the breadboard works. |
 | `unbuilt:case` | Case | not built | At the printer: a case for the board. |

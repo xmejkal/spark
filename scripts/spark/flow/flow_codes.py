@@ -574,7 +574,6 @@ PHASE_NAMES = {IDEA: "Idea", NEEDS: "Needs", PARTS: "Parts", REQUIREMENTS: "Part
 #: The steps spark does not have yet (P1102, P1119, the PO's "Nine plus three greyed"): (key, name, the person's moment,
 #: hand-written). The station line greys them after the nine, and the design basis lists them.
 UNBUILT_STEPS = (
-    ("perfboard", "Perfboard", "At the bench with a soldering iron: the same circuit, soldered to last. Optional."),
     ("pcb", "PCB", "At the desk: a board to order, once the breadboard works."),
     ("case", "Case", "At the printer: a case for the board."),
 )

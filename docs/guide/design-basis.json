@@ -1155,12 +1155,6 @@
    "network": false
   },
   {
-   "key": "unbuilt:perfboard",
-   "name": "Perfboard",
-   "status": "not built",
-   "moment": "At the bench with a soldering iron: the same circuit, soldered to last. Optional."
-  },
-  {
    "key": "unbuilt:pcb",
    "name": "PCB",
    "status": "not built",
