@@ -254,7 +254,7 @@ class StationsHtmlLine:
     gives (`guide.stations`), in its order, with its mark (`shown_phase`, so the tick guard holds) and its plain name
     (`name`), with its note's words under it (`note_says`, the PO's "Visible
     note" of 2026-11-25; none for a note left out of every list), then spark's unbuilt steps (`guide.unbuilt`) greyed, with no
-    status mark. Each now station is `aria-current`, which the style rings. Under the line, a caption names the now
+    status mark. The Perfboard station (`guide.perfboard`, P1770) comes between, dashed and with its note. Each now station is `aria-current`, which the style rings. Under the line, a caption names the now
     stations for a phone, where the names are clipped. It draws the places as given and decides nothing. No line with no
     guide, or a guide with no stations (an older page value).
     """
@@ -266,13 +266,23 @@ class StationsHtmlLine:
         stations = (page.guide or {}).get("stations")
         if not stations:
             return ""
-        items = [self._station(station) for station in stations]
+        items = [self._station(station) for station in stations] + self._perfboard(page.guide.get("perfboard"))
         items += ['<li class="unbuilt" data-unbuilt="%s"><span class="mark"></span><span class="name">%s</span>'
                   '<span class="clip"> %s</span></li>' % (_text(built["key"]), _text(built["name"]), _text(built["said"]))
                   for built in page.guide.get("unbuilt", [])]
         now = [station["name"] for station in stations if station["place"] == flow_codes.NOW_PLACE]
         caption = ['<p class="stations-now" aria-hidden="true">%s</p>' % _text(", ".join(now))] if now else []
         return "\n".join(['<ol class="stations" aria-label="%s">' % _text(flow_codes.STATIONS_LABEL)] + items + ["</ol>"] + caption)
+
+    @staticmethod
+    def _perfboard(station):
+        """The Perfboard station's `<li>` (P1770), dashed by its place and with no link: this page runs no show-layout. It follows the nine and is no
+        greyed step, so it has no `unbuilt` class. Nothing for a guide without it (an older page value)."""
+        if not isinstance(station, dict):
+            return []
+        note = '<span class="note">%s</span>' % _text(station["note_says"]) if station.get("note_says") else ""
+        return ['<li data-board="%s" data-place="%s"><span class="mark"></span><span class="name">%s</span><span class="clip">%s</span>%s</li>'
+                % (_text(station["key"]), _text(station["place"]), _text(station["name"]), _text(station["said"]), note)]
 
     @staticmethod
     def _station(station):
