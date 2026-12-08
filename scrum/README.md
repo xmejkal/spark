@@ -70,7 +70,7 @@ choice after a three-lens council).
 
 | when | what | what it leaves |
 | --- | --- | --- |
-| each session start | `tools/board.py status`, the existing hook | what is in flight and its age, the waits oldest first, Ready, the last close |
+| each session start | `tools/board.py status`, the existing hook | what is in flight and its age, the Discovery and Design cards over 7 days, the waits oldest first, Ready, the last close |
 | when the PO stops | the day-close, `tools/board.py close` | one status update: what moved, what was proven, what is aging, the runs and their tokens, the next card |
 | Ready is down to two | ordering Ready | Claude proposes in a batch, and the PO orders. When he names "next" in conversation, the card moves that turn, with his words quoted |
 | an epic's last story is Done, or its appetite is spent (decision 5; the PO reads it on the board) | value check, outside audit, retro | the PO's verdict; the audit's report in `docs/observations/`; a retro of at most two changes, each with the command that checks it, plus a look at the limits, and a process check that is not one of the two changes: is the process agile enough, with planning done as we go and not all at once in great detail (P257). Before a retro, run `python3 tools/gate_times.py` and bring its top three steps after `gate` (the whole gate is always first) (P1568) |
@@ -176,7 +176,8 @@ skipped twice, do epics start and finish? If not, one-day sprints replace it (th
   - runs use Agent-tool agents, which the PO's VS Code panel shows, and a workflow only when he asks (D);
   - when a run ends, it gets one comment on its card: what it found and refuted, its size and cost, and where the
     report is.
-- **Found work** goes into that comment as one checklist. At most 3 items become cards — those that block the card's
+- **Found work** goes into that comment as one checklist. A finding for an open card is a comment on that card (R12.3,
+  P1750). At most 3 items become cards — those that block the card's
   proof or break W1 — filed in Idea with no slice; the rest are filed when a design pulls them (decision 3 (a)).
 
 ### The council before every pull request
