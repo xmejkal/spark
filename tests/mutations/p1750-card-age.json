@@ -1,0 +1,8 @@
+[
+  {"file": "tools/board.py", "name": "P1750: a card at exactly 7 days is warned (test_board.TheStageAgeTest.test_a_discovery_or_design_card_over_seven_days_is_named_and_one_at_seven_is_not)", "find": "> STAGE_TOO_LONG], today)", "replace": ">= STAGE_TOO_LONG], today)"},
+  {"file": "tools/board.py", "name": "P1750: Design is left out (test_board.TheStageAgeTest.test_a_discovery_or_design_card_over_seven_days_is_named_and_one_at_seven_is_not)", "find": "in (\"Discovery\", \"Design\")", "replace": "in (\"Discovery\",)"},
+  {"file": "tools/board.py", "name": "P1750: the age counts the wrong way, so no card is ever old (test_board.TheStageAgeTest.test_a_discovery_or_design_card_over_seven_days_is_named_and_one_at_seven_is_not)", "find": "and age(i[\"status_changed\"], today) > STAGE_TOO_LONG", "replace": "and -age(i[\"status_changed\"], today) > STAGE_TOO_LONG"},
+  {"file": "tools/board.py", "name": "P1750: the line loses its '!' (test_board.TheStageAgeTest.test_the_status_warns_in_one_line_after_the_flight_and_not_at_all_when_none_is_old)", "find": "lines.append(\"  ! over %d days", "replace": "lines.append(\"  over %d days"},
+  {"file": "tools/board.py", "name": "P1750: the bin's cards are left out (test_board.TheStageAgeTest.test_the_status_warns_in_one_line_after_the_flight_and_not_at_all_when_none_is_old)", "find": "_boards_join(boards, too_long_in_stage, today)", "replace": "too_long_in_stage(dict(boards)[\"spark\"], today)"},
+  {"file": "tools/board.py", "name": "P1750: a move to the card's own stage writes the Status again (test_board.TheMoveTest.test_a_move_to_the_stage_the_card_is_in_writes_no_status_so_its_age_stays)", "find": "if not (same and c[0] == status)", "replace": "if not (False and c[0] == status)"}
+]

@@ -866,6 +866,33 @@ class FakeWrites:
         return answer
 
 
+class TheStageAgeTest(unittest.TestCase):
+    """P1750 (R12.3): a Discovery or Design card more than 7 days in its stage is named in one line marked '!'."""
+
+    def aged(self, number, title, status, days, **kwargs):
+        changed = (TODAY - dt.timedelta(days=days)).isoformat() + "T10:00:00Z"
+        return node(number, title, status, changed=changed, **kwargs)
+
+    def test_a_discovery_or_design_card_over_seven_days_is_named_and_one_at_seven_is_not(self):
+        items = board.to_items(project(
+            self.aged(1, "P1 — a", "Discovery", 8), self.aged(2, "P2 — b", "Design", 7),
+            self.aged(3, "P3 — c", "Build", 30), self.aged(4, "P4 — d", "Discovery", 30, labels=("epic",)),
+            self.aged(5, "P5 — e", "Design", 8)))
+        self.assertEqual(board.too_long_in_stage(items, TODAY), ["Discovery P1 (#1) 8 d", "Design P5 (#5) 8 d"])
+
+    def test_the_status_warns_in_one_line_after_the_flight_and_not_at_all_when_none_is_old(self):
+        spark = board.to_items(project(self.aged(1, "P1 — a", "Discovery", 9, waiting="the PO", since="2026-10-06"),
+                                       self.aged(2, "P2 — b", "Design", 3)))
+        binned = board.to_items(project(self.aged(7, "B7 — x", "Design", 8)))
+        lines = board.status_lines([("spark", spark), ("bin", binned)], [], [], set(), TODAY)
+        at = next(n for n, line in enumerate(lines) if line.startswith("  in flight: "))
+        self.assertEqual(lines[at + 1], "  ! over 7 days in Discovery or Design — finish, split or send back with its why "
+                                        "(R12.3): Discovery P1 (#1) 9 d (waits on the PO), bin Design B7 (#7) 8 d")
+        fresh = board.to_items(project(self.aged(1, "P1 — a", "Discovery", 7)))
+        lines = board.status_lines([("spark", fresh), ("bin", [])], [], [], set(), TODAY)
+        self.assertFalse(any("over 7 days" in line for line in lines))
+
+
 class TheMoveTest(unittest.TestCase):
     """
     P1021 (#1488): `board.py move <card> <stage>` checks the gate's limits on a copy of the board first. It refuses a move
@@ -995,6 +1022,14 @@ class TheMoveTest(unittest.TestCase):
         code, lines, calls = self.move(boards_of(card(4, "Build", "the PO")), 4, "Review", "the PO")
         self.assertEqual((code, lines), (0, ["moved #4 to Review, waiting on the PO since 2026-11-23"]))
         self.assertIn('"2026-11-23"', calls[0])
+
+    def test_a_move_to_the_stage_the_card_is_in_writes_no_status_so_its_age_stays(self):
+        code, lines, calls = self.move(boards_of(card(4, "Build")), 4, "Build", "the PO")
+        self.assertEqual((code, len(calls), lines), (0, 1, ["#4 stays in Build, waiting on the PO since 2026-11-23"]))
+        self.assertIn("waitOn:updateProjectV2ItemFieldValue", calls[0])
+        self.assertNotIn("status:updateProjectV2ItemFieldValue", calls[0])
+        code, lines, calls = self.move(boards_of(card(4, "Build")), 4, "Build")
+        self.assertEqual((code, calls, lines), (0, [], ["#4 is already in Build, its Status was not written"]))
 
     def test_a_wait_that_fails_to_write_writes_no_status(self):
         gh = FakeWrites({"errors": [{"message": "Could not resolve to a node"}]})
@@ -1212,6 +1247,10 @@ class TheHelpTest(unittest.TestCase):
             "or the inflow or the last retro could not be read",
             "the inflow and the retro's age still count from today"))
 
+    def test_the_status_help_names_the_stage_age_line(self):
+        self.assert_says(self.help_of("status"), (
+            "A card more than 7 days in Discovery or Design since its Status changed is named in one line marked '!' (R12.3)",))
+
     def test_the_move_help_says_what_it_checks_writes_and_refuses(self):
         self.assert_says(self.help_of("move"), (
             "move a card of spark's board to a stage", "checks the gate's limits on a copy of the board first",
@@ -1219,7 +1258,8 @@ class TheHelpTest(unittest.TestCase):
             "A move to Done clears both", "--dry-run", "writes nothing", "could-not-run",
             "keeps the card's own date only when it already waits on the same one and has a date",
             "A card that is not on spark's board, or a WHO that is no option of Waiting on, is refused (exit 1)",
-            "A stage that is not one of the seven, or --waiting-on with Done, exits 2"))
+            "A stage that is not one of the seven, or --waiting-on with Done, exits 2",
+            "A card already in that stage gets no Status write, in case a write of the same Status resets its days in the stage"))
 
     def test_the_top_help_names_both_verbs_with_what_they_do(self):
         self.assert_says(self.help_of(), ("both boards", "status print the state of both boards",
