@@ -405,6 +405,16 @@ class TheCoreTest(unittest.TestCase):
         self.assertFalse(posted)
         self.assertIn("dry run", out)
 
+    def test_the_close_ends_with_the_time_it_was_written_stamped_by_the_clock(self):
+        out = io.StringIO()
+        with mock.patch.object(board, "gather", return_value=([("spark", SPARK)], [], [], "P", None, (0, 0))), \
+                mock.patch.object(board, "_gh") as gh, \
+                mock.patch.object(board, "stamp_now", return_value="2026-12-08T21:04:11+01:00"), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(board.main(["close", "P102c built"]), 0)
+        self.assertTrue(gh.call_args.args[-1].endswith("\n\nstamped 2026-12-08T21:04:11+01:00"))
+        self.assertIn("stamped 2026-12-08T21:04:11+01:00\nposted on the spark board", out.getvalue())
+
 
 class TheFinalReviewTest(unittest.TestCase):
     """The P102c final review: the newest closes, a short read said, offline in seconds, any branch, never a traceback."""
