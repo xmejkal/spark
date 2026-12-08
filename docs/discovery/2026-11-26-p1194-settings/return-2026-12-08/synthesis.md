@@ -39,7 +39,7 @@ Read-only on the tree. One scratch experiment ran in the scratchpad and was remo
 
 **Defects found on the way:**
 
-1. `scripts/spark/records/tool_finder.py:39-40` fixes `PERSONAL` and `DOWNLOADS` at import, while `store.home()` reads `SPARK_HOME` per call (`store.py:57-59`). The comment at `:37-38` is right for a CLI run. In a server, A server imports `tool_finder` for the life of the process (correction 4: `operation_catalogue.py:26` imports `build_tool_outside_world`). It is harmless today and becomes a bug the day a setting or a server changes the store. It has 16 uses in three files.
+1. `scripts/spark/records/tool_finder.py:39-40` fixes `PERSONAL` and `DOWNLOADS` at import, while `store.home()` reads `SPARK_HOME` per call (`store.py:57-59`). The comment at `:37-38` is right for a CLI run. A server imports `tool_finder` for the life of the process (correction 4: `operation_catalogue.py:26` imports `build_tool_outside_world`). It is harmless today and becomes a bug the day a setting or a server changes the store. It has 16 uses in three files.
 2. `servers/mcp/README.md` (from line 50) holds a second, hand-written settings table whose layer words ("your machine", "the command", "code") are not D11's.
 3. A restart of `--http` gives a new secret path, so claude.ai's connector must be added again. `--online` keeps its path in the Keychain.
 4. The server declares no `listChanged` (E, grep empty). This is fine while no setting changes the tool list.
