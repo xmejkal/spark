@@ -1,0 +1,38 @@
+[
+ {
+  "file": "tools/board.py",
+  "name": "P1787: the pull goes to the farthest stage, not the nearest (test_board, the pull goes on upstream test)",
+  "find": "for before in reversed(PULLS[:PULLS.index(stage)]):",
+  "replace": "for before in PULLS[:PULLS.index(stage)]:"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P1787: the pull names the bottom card of the stage, not the top (test_board, the pull goes on upstream test)",
+  "find": "return before, _short(held[0])",
+  "replace": "return before, _short(held[-1])"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P1787: Build is never pulled into (test_board, the pull goes on upstream test)",
+  "find": "PULLS = (\"Idea\", \"Discovery\", \"Design\", \"Ready\", \"Build\")",
+  "replace": "PULLS = (\"Idea\", \"Discovery\", \"Design\", \"Ready\")"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P1787: an epic or a sound-lane card is pulled (test_board, the pull skips what the gate does not count)",
+  "find": "    return [i for i in items if check_backlog.counts(i) and not check_backlog.waits_apart(i)\n            and check_backlog.lane_of(i) is check_backlog.LANES[0]]",
+  "replace": "    return list(items)"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P1787: a card that waits on the PO is pulled (test_board, the pull skips what the gate does not count)",
+  "find": "if i.get(\"status\") == before and not i.get(\"waiting on\")]",
+  "replace": "if i.get(\"status\") == before]"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P1787: a card is named on every line that pulls it (test_board, the pull skips ... names a card once)",
+  "find": "        if (source and source[1]) in named:\n            continue\n",
+  "replace": ""
+ }
+]
