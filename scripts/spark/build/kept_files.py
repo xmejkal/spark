@@ -466,7 +466,7 @@ def keep_pins(requirements, destination, finished):
             return _left_from_earlier(target, "pin map", "%s; the pin map is from the earlier requirements" % stopped, finished)
         return {"file": str(target), "did": "not written", "why": str(stopped), "line": "no pin map: %s" % stopped}
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(module.module)
+    store.replace_file(target, module.module)
     why, missing = "the pins the firmware imports", [envelope_item(each) for each in module.missing_facts]
     return dict({"file": str(target), "did": "wrote", "why": why, "line": "wrote %s — %s%s" % (target, why, "".join(
         "\n  missing fact: %s. %s" % (item["sentence"], item["fix"]) for item in missing))}, **{"missing_facts": missing} if missing else {})
