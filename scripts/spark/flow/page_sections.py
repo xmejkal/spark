@@ -280,9 +280,9 @@ class StationsHtmlLine:
         greyed step, so it has no `unbuilt` class. Nothing for a guide without it (an older page value)."""
         if not isinstance(station, dict):
             return []
-        note = '<span class="note">%s</span>' % _text(station["note_says"]) if station.get("note_says") else ""
+        held_note = '<span class="note">%s</span>' % _text(station["note_says"]) if station.get("note_says") else ""
         return ['<li data-board="%s" data-place="%s"><span class="mark"></span><span class="name">%s</span><span class="clip">%s</span>%s</li>'
-                % (_text(station["key"]), _text(station["place"]), _text(station["name"]), _text(station["said"]), note)]
+                % (_text(station["key"]), _text(station["place"]), _text(station["name"]), _text(station["said"]), held_note)]
 
     @staticmethod
     def _station(station):
