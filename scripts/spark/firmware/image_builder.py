@@ -313,9 +313,10 @@ class ImageFile:
 
     @staticmethod
     def write(path, flash):
-        """Write `flash` to `path`, its folder made (P1001: a board with no Wokwi part gets no sim/ from the build)."""
+        """Write `flash` to `path` whole, its folder made (P1001: a board with no Wokwi part gets no sim/ from the build).
+        A reader gets the old image or the new one, never half (P1723). It is 0600: an image can hold the person's config (P1060)."""
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_bytes(flash)
+        store.replace_file(Path(path), flash, private=True)
 
 
 def make_image(given, project, folder, config_text=None, find_tool=None):

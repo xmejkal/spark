@@ -692,6 +692,16 @@ class APartNameTakenTest(unittest.TestCase):
         self.assertTrue((folder / "ds.pdf.part").is_symlink())
 
 
+class ReplaceFileTakesBytesTest(unittest.TestCase):
+    """P1723: `replace_file` writes bytes as they are, for the flash image, and leaves no `.part`."""
+
+    def test_bytes_are_written_exactly(self):
+        target = Path(tempfile.mkdtemp()) / "image.bin"
+        store.replace_file(target, b"\x00\xff\r\n")
+        self.assertEqual((target.read_bytes(), sorted(entry.name for entry in target.parent.iterdir())),
+                         (b"\x00\xff\r\n", ["image.bin"]))
+
+
 class AValueInAStoreSentenceIsOnOneLineTest(unittest.TestCase):
     """P444 (#592): a path or a URL with a newline in a StoreError cannot start a line that looks like spark's own."""
 

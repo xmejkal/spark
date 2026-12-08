@@ -226,7 +226,7 @@ def write_file(path, text, private=False):
 
 def replace_file(path, text, private=False):
     """
-    Write `path` whole, whatever it holds now (P1035 PR 2): `text` goes to `.part`, which is renamed over it, so a write
+    Write `path` whole, whatever it holds now (P1035 PR 2): `text`, a str or bytes (P1723), goes to `.part`, renamed over it, so a write
     that fails halfway leaves the old file whole and no `.part` behind (a killed one leaves its own, removed by the next write). A link or a FIFO at `path` is replaced by the file,
     never written through. Its `.part` is its own (`part_of`, P1608) and made new (P1054); a link, a folder or a FIFO at the old fixed `.part`
     is PartTakenError, a file a killed older write left there is removed, as is any `.part` of a dead process (`clear_dead_parts`), and a private one is 0600 before it holds a byte. `write_file` calls it once the bytes
@@ -238,8 +238,8 @@ def replace_file(path, text, private=False):
     part = part_of(path)
     descriptor = _new_part(part, 0o600 if private else 0o666)  # before the try: a `.part` it refused is never removed
     try:
-        with open(descriptor, "w", encoding="utf-8") as out:
-            out.write(text)
+        with open(descriptor, "wb") as out:
+            out.write(text if isinstance(text, bytes) else text.encode("utf-8"))
         part.replace(path)
     except BaseException:
         part.unlink(missing_ok=True)
