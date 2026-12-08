@@ -1170,7 +1170,7 @@ class TheFactsAfterTheFlashTest(GateCase):
     def test_the_facts_carry_the_moment_given_and_no_clock(self):
         moment = datetime.datetime(2026, 1, 2, 3, 4, 5)
         self.run_the_scenario()
-        said = board_facts.facts(self.project, "xiao-esp32-c6", "aa:bb", self.image, {}, moment, "passed")
+        said = board_facts.facts(self.project, "xiao-esp32-c6", "aa:bb", self.image.read_bytes(), {}, moment, "passed")
         self.assertEqual(said["deployed"], "2026-01-02T03:04:05")
 
     @needs_littlefs
@@ -1188,9 +1188,9 @@ class TheFactsAfterTheFlashTest(GateCase):
     def test_the_facts_name_the_banner_the_image_file_holds_or_none(self):
         moment = datetime.datetime(2026, 1, 2, 3, 4, 5)
         self.run_the_scenario()  # the fake interpreter holds no banner
-        self.assertIsNone(board_facts.facts(self.project, "b", "aa:bb", self.image, {}, moment, "passed")["micropython_banner"])
+        self.assertIsNone(board_facts.facts(self.project, "b", "aa:bb", self.image.read_bytes(), {}, moment, "passed")["micropython_banner"])
         self.image.write_bytes(INTERPRETER_WITH_BANNER)
-        self.assertEqual(board_facts.facts(self.project, "b", "aa:bb", self.image, {}, moment, "passed")["micropython_banner"], BANNER)
+        self.assertEqual(board_facts.facts(self.project, "b", "aa:bb", self.image.read_bytes(), {}, moment, "passed")["micropython_banner"], BANNER)
 
     def test_the_record_writes_the_who_it_is_given(self):
         said = {"mac": "aa:bb:test-who", "project": "p", "board": "b", "image_sha256": "0", "simulation": "passed", "deployed": "d"}

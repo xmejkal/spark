@@ -501,6 +501,27 @@ class TheVerifyNotFinishedTest(ServiceCase):
         self.assertEqual(board_log.newest_logged_deploy(self.project)[1].image, project_image.ProjectImage(self.project).sha256)
 
 
+@needs_littlefs
+class TheVerifyRecordsTheFlashedBytesTest(ServiceCase):
+    """P1723: an image written again during the flash: the verify's facts, its board log and the store record name the
+    bytes the board got, never the new file."""
+
+    def fake_run(self, command, **kwargs):
+        if "erase-flash" in command:
+            image_builder.ImageFile.write(self.image, b"newer")
+        return super().fake_run(command, **kwargs)
+
+    def test_the_facts_the_board_log_and_the_record_name_the_old_bytes(self):
+        old = hashlib.sha256(self.image.read_bytes()).hexdigest()
+        report, records = self.look(), FakeDeployRecordStore()
+        service = self.service(records=records)
+        result = service.verify(report, service.deploy(report, report.token(), FakeConsent(True)))
+        service.record(result, FakeConsent(True))
+        (facts, _, _), = records.written
+        self.assertEqual((result.image_sha256, result.facts["image_sha256"], facts["image_sha256"],
+                          board_log.newest_logged_deploy(self.project)[1].image), (old,) * 4)
+
+
 class TheStoreRecordOfAFlashNotFinishedTest(ServiceCase):
     """The review of #1635 (lens 3, refuter 6): record_not_finished writes through the records seam, with the image the
     flash was given and no banner."""

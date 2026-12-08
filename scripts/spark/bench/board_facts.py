@@ -21,11 +21,10 @@ FACTS_FILE = "spark.json"
 PLUGIN_JSON = Path(__file__).resolve().parents[3] / ".claude-plugin" / "plugin.json"
 
 
-def facts(project, board, mac, image, files, moment, simulation):
+def facts(project, board, mac, data, files, moment, simulation):
     """The facts file's content: what spark put on this board, from records it holds, at `moment` (a datetime). `simulation` is
     "passed" or "none": what tested the image (ImageEvidence.simulation). The image's sha256 and its MicroPython banner
-    (image_builder.banner_in, None when it holds none, P779) are read from one read of the image file."""
-    data = Path(image).read_bytes()
+    (image_builder.banner_in, None when it holds none, P779) are of `data`, the image's bytes the flash got (P1723)."""
     return dict(facts_without_image(project, board, mac, moment, simulation), image_sha256=hashlib.sha256(data).hexdigest(),
                 micropython_banner=image_builder.banner_in(data), files=files)
 

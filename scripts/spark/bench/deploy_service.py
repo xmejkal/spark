@@ -286,6 +286,7 @@ class DeployService:
         with self.logs_what_ends(look, planned.image_sha256, VERIFY_NOT_FINISHED_LOG):  # P1110: a crash or a Ctrl-C
             image = image_evidence.image_of(self.project, self.evidence)  # fresh: the flash and the person's wait are behind us
             expected = self.evidence.expected_files(image)
+            data = image.path.read_bytes() if planned.image_data is None else planned.image_data  # P1723: the bytes flashed
             moment = self.clock.now()  # once: the facts file and the board log share it
             starter = board_start.BoardStartService(self.platform.make_port_finder(self.run), look.reading.mac, self.clock,
                                                     board_records.ButtonPlaces.of_project(self.project))
@@ -294,7 +295,7 @@ class DeployService:
 
             def read(on):  # P1007: the USB id the port has at this read picks the connection
                 connection = on and self.platform.make_connection(planned.mpremote, on, self.run, starter.usb_of(on) or (row and row.usb))
-                board = self._read_board(image, look, connection, expected, moment)
+                board = self._read_board(data, look, connection, expected, moment)
                 reads.append(board)
                 return board
 
@@ -307,7 +308,7 @@ class DeployService:
             facts, facts_line, ready = every_read(reads)  # board is the last of them
             if start and start.code:
                 ready = ready._replace(sentence=start.sentence)
-            image_sha256 = image.sha256  # read once: the board log and the result name the same image (P213)
+            image_sha256 = hashlib.sha256(data).hexdigest()  # the board log and the result name the same image (P213)
             log_path = self.write_log(self.project, BoardLog(moment, look.port, image_sha256,
                                                               facts_line, ready.verdict, ready.sentence,
                                                               "".join(starter.heard) + ready.log + "".join(read[1].heard for read in reads), self.evidence.simulation,
@@ -357,7 +358,7 @@ class DeployService:
         not written, and a DeployError when a flash's image cannot be read now."""
         # the image the flash was given, and no banner: none was written to the board (P1096, G4)
         if verdict == board_log.FLASH_NOT_FINISHED:  # P1111: a flash that did not finish still says an image it cannot read
-            facts = dict(self._facts_of(image_evidence.image_of(self.project, self.evidence), look, (), moment),
+            facts = dict(self._facts_of(image_evidence.image_of(self.project, self.evidence).path.read_bytes(), look, (), moment),
                          image_sha256=image_sha256, micropython_banner=None)
         elif verdict == ready_probe.UNKNOWN:  # P1112: a verify's entry needs no read of the file, which may be gone by now
             facts = dict(board_facts.facts_without_image(self.project, self.platform.board_of(), look.reading.mac, moment,
@@ -366,23 +367,23 @@ class DeployService:
             raise ValueError("no store entry for the verdict %r of a stage that did not finish" % verdict)
         return self.records.write_deploy(facts, verdict, who)
 
-    def _read_board(self, image, report, connection, expected, moment):
+    def _read_board(self, data, report, connection, expected, moment):
         """(the facts, the facts line, a ReadyResult) of the board on `connection` after a flash: the facts, then ready. With
         none (the port is gone) nothing is read, because mpremote would choose a board of its own: the facts are made and not written."""
         if connection is None:
-            return (self._facts_of(image, report, expected, moment), board_facts.FactsLine("facts file: not written: the board's port is gone", False),
+            return (self._facts_of(data, report, expected, moment), board_facts.FactsLine("facts file: not written: the board's port is gone", False),
                     ready_probe.ReadyResult(ready_probe.UNKNOWN, "", ""))
-        facts, facts_line = self._put_facts(image, report, connection, expected, moment)
+        facts, facts_line = self._put_facts(data, report, connection, expected, moment)
         return facts, facts_line, self.platform.make_ready_probe(connection).check(expected, sleeps=self.sleeps.places)
 
-    def _facts_of(self, image, report, expected, moment):
-        """The facts that spark puts on the board (D22)."""
-        return board_facts.facts(self.project, self.platform.board_of(), report.reading.mac, image.path, expected, moment,
+    def _facts_of(self, data, report, expected, moment):
+        """The facts that spark puts on the board (D22), of the image's bytes `data`."""
+        return board_facts.facts(self.project, self.platform.board_of(), report.reading.mac, data, expected, moment,
                                  self.evidence.simulation)
 
-    def _put_facts(self, image, report, connection, expected, moment):
+    def _put_facts(self, data, report, connection, expected, moment):
         """(the facts, the board log's line about the facts file, a board_facts.FactsLine): copied to the board and read back (D22)."""
-        said = self._facts_of(image, report, expected, moment)
+        said = self._facts_of(data, report, expected, moment)
         facts_file = board_facts.ReadingFile(connection, self.clock.sleep)
         why = facts_file.write(said)
         if why:
