@@ -95,8 +95,12 @@ class StoryTests:
         return RUN_STORY if self.state == CHOSEN else RUN_QUICK
 
     def scope(self):
-        """How much of the suite was chosen, for the gate's line; None for the quick run."""
-        return "{:,} of {:,} test files".format(len(self.modules), self.test_files) if self.state == CHOSEN else None
+        """How much of the suite was chosen, and which of SHOWN_ALWAYS_RUN_TESTS it holds, for the gate's line; None for the quick run."""
+        if self.state != CHOSEN:
+            return None
+        shown = [name for name in SHOWN_ALWAYS_RUN_TESTS if name in self.modules]
+        among = ", among them " + ", ".join(shown) if shown else ""
+        return "{:,} of {:,} test files{}".format(len(self.modules), self.test_files, among)
 
 
 def _quick_run(why):

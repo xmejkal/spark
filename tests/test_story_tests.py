@@ -172,6 +172,11 @@ class WhatTheChoiceRemovesTest(unittest.TestCase):
     def test_the_story_says_how_much_it_chose(self):
         self.assertEqual(chosen("tools/widget.py", "README.md").scope(), "2 of 10 test files")
 
+    def test_the_story_line_names_the_shown_always_run_tests_it_holds(self):
+        # P1748: the gate's line names the always-run tests of the seven that are in the run, in their order
+        tests = dict(TESTS, test_map="", test_routes="")
+        self.assertEqual(chosen("tools/widget.py", tests=tests).scope(), "4 of 12 test files, among them test_routes, test_map")
+
     def test_every_always_run_test_exists_in_this_repository(self):
         texts = {found.stem: "" for found in (ROOT / "tests").glob("test_*.py")}
         self.assertEqual(len(story_tests.select(["README.md"], texts, {}).modules), 21)
