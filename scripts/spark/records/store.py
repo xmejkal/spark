@@ -73,10 +73,10 @@ def read_given_env():
     return {"SPARK_HOME": str(Path(given).resolve())} if given else None
 
 
-def page_with_store(items, start, op, argv):
+def page_with_store(items, start, op, argv, budget=3400):
     """outcomes.page, with this store on the next step's env, so a caller in a fresh environment pages the same drawer
-    (P473)."""
-    shown, truncated = outcomes.page(items, start, op, argv)
+    (P473). `budget` is the page's, less what the caller's other data takes (P1769)."""
+    shown, truncated = outcomes.page(items, start, op, argv, budget=budget)
     if truncated and truncated["next"]:
         outcomes.add_env(truncated["next"], read_given_env())
     return shown, truncated

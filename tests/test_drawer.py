@@ -466,6 +466,120 @@ def orders(*items, lines=None, stated=None):
             "stated": len(rows) if stated is None else stated, "items": rows}
 
 
+class TheDrawerQueryTest(unittest.TestCase):
+    """P1769: the store screen's search, filter, counts, summary and question, all Python's."""
+
+    def setUp(self):
+        self.home, _ = a_store()
+        patcher = mock.patch.dict(os.environ, {"SPARK_HOME": str(self.home)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        (self.home / "drawer").mkdir()
+
+    def keep(self, key, **entry):
+        (self.home / "drawer" / (key + ".json")).write_text(json.dumps(dict({"schema": 1, "label": key, "count": 1}, **entry)))
+
+    def a_mixed_drawer(self):
+        self.keep("firebeetle-c6", label="FireBeetle 2 ESP32-C6", used_in={"alarm": 1})
+        self.keep("firebeetle-e", label="FireBeetle ESP32-E")
+        self.keep("probe", label="soil probe", **{"is": {"part": "sen0193-soil-moisture"}})
+        self.keep("mp3", label="MP3 mini module", unsure=True)
+        self.keep("stepper", label="A4988 HW-134", skip="I think it's dead")
+
+    def pages(self, argv):
+        """Every page of `argv` with --json: (the entries of all pages, each page's bytes, each page's envelope)."""
+        seen, sizes, said = [], [], []
+        while argv:
+            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+                parts.main(argv + ["--json"])
+            sizes.append(len(out.getvalue().encode("utf-8")))
+            said.append(json.loads(out.getvalue()))
+            seen += [e["entry"] for e in said[-1]["data"]["entries"]]
+            truncated = said[-1]["truncated"]
+            argv = truncated["next"]["argv"] if truncated and truncated["next"] else None
+        return seen, sizes, said
+
+    def test_a_search_finds_entry_90_of_99_across_pages(self):
+        for n in range(99):
+            self.keep("x%02d" % n, label="a part numbered %02d with a long label %s" % (n, "y" * 60))
+        seen, _, said = self.pages(["--drawer", "--search", "numbered 90"])
+        self.assertEqual((seen, said[0]["data"]["summary"]), (["x90"], "1 part matches \u201cnumbered 90\u201d."))
+
+    def test_every_word_of_a_search_must_match_the_label_the_key_or_the_record(self):
+        self.a_mixed_drawer()
+        by = lambda search: [row["entry"] for row in drawer.DrawerQuery(search).select(drawer.listing())[0]]
+        self.assertEqual(by("beetle"), ["firebeetle-c6", "firebeetle-e"])
+        self.assertEqual(by("BEETLE c6"), ["firebeetle-c6"])  # case-folded, and every word
+        self.assertEqual(by("sen0193"), ["probe"])  # the record id
+        self.assertEqual(by("mp3 beetle"), [])
+        self.assertEqual(len(by("")), 5)
+
+    def test_each_filter_and_the_counts_before_the_filter(self):
+        self.a_mixed_drawer()
+        rows = drawer.listing()
+        shown = {name: [row["entry"] for row in drawer.DrawerQuery("", name).select(rows)[0]] for name in drawer.FILTERS}
+        self.assertEqual(shown, {"all": ["stepper", "firebeetle-c6", "firebeetle-e", "mp3", "probe"], "held": ["firebeetle-c6"],
+                                 "known": ["probe"], "unsure": ["mp3"], "skipped": ["stepper"]})
+        counts = {"all": 5, "held": 1, "known": 1, "unsure": 1, "skipped": 1}
+        self.assertEqual(drawer.DrawerQuery("", "held").select(rows)[1], counts)  # the chips count before the filter
+        self.assertEqual(drawer.DrawerQuery("beetle", "held").select(rows)[1], {"all": 2, "held": 1, "known": 0, "unsure": 0, "skipped": 0})
+
+    def test_the_answer_holds_the_counts_the_summary_and_the_question(self):
+        self.a_mixed_drawer()
+        said, code = run(["--drawer", "--filter", "held"])
+        self.assertEqual((code, [e["entry"] for e in said["data"]["entries"]]), (0, ["firebeetle-c6"]))
+        self.assertEqual(said["data"]["counts"]["all"], 5)
+        self.assertEqual(said["data"]["summary"], "5 parts you own. Spark knows 1 of them, and 1 is held by your projects.")
+        self.assertEqual(said["data"]["question"], {"entry": "mp3", "sentence": "Do you own MP3 mini module? Your drawer says \u201cmaybe owned\u201d.",
+                                                    "yes": [{"entry": "mp3", "unsure": False}], "no": None})
+
+    def test_the_question_asks_the_whole_drawer_not_the_search(self):
+        self.a_mixed_drawer()
+        said, _ = run(["--drawer", "--search", "beetle"])
+        self.assertEqual((said["data"]["question"]["entry"], said["data"]["summary"]), ("mp3", "2 parts match \u201cbeetle\u201d."))
+
+    def test_no_question_with_no_unsure_entry(self):
+        self.keep("probe")
+        self.keep("stepper", skip="dead")
+        said, _ = run(["--drawer"])
+        self.assertIsNone(said["data"]["question"])
+
+    def test_no_match_and_an_empty_drawer_say_so(self):
+        said, _ = run(["--drawer"])
+        self.assertEqual(said["data"]["summary"], "Your drawer is empty. Tell Claude what you own, or bring in your orders with /spark:drawer.")
+        self.keep("probe")
+        said, _ = run(["--drawer", "--search", "x"])
+        self.assertEqual((said["data"]["entries"], said["data"]["summary"]), ([], "No part matches \u201cx\u201d."))
+
+    def test_the_text_ends_with_the_summary(self):
+        self.a_mixed_drawer()
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            parts.main(["--drawer", "--search", "beetle"])
+        lines = out.getvalue().splitlines()
+        self.assertEqual((len(lines), lines[-1]), (3, "  2 parts match \u201cbeetle\u201d."))
+
+    def test_truncated_next_keeps_the_search_and_the_filter(self):
+        for n in range(30):
+            self.keep("x%02d" % n, label="beetle %02d" % n, used_in={"alarm": 1})
+        _, _, said = self.pages(["--drawer", "--search", "beetle", "--filter", "held"])
+        argv = said[0]["truncated"]["next"]["argv"]
+        self.assertEqual((argv[argv.index("--search") + 1], argv[argv.index("--filter") + 1]), ("beetle", "held"))
+
+    def test_the_drawer_with_a_search_goes_to_the_drawer(self):
+        self.assertIs(parts.asked_on_the_core(["--drawer", "--search", "x", "--filter", "held"]).__name__, "ListDrawer")
+
+    def test_long_entries_an_unsure_one_and_a_long_search_stay_in_4_kb_pages(self):
+        names = ['Gravity: "Analog" $%d Capacitive Soil Moisture Sensor - Corrosion Resistant, pack of 10 pcs %s' % (n, "x" * 60)
+                 for n in range(99)]
+        for n, name in enumerate(names):
+            self.keep("dfrobot-x%02d" % n, label=name, unsure=n == 50, used_in={"a-project-with-a-long-name": 1})
+        search = " ".join(["soil"] * 40)  # 199 characters, every word in every label
+        seen, sizes, said = self.pages(["--drawer", "--search", search])
+        self.assertLessEqual(max(sizes), 4096)
+        self.assertLessEqual(max(len(one["data"]["entries"]) for one in said), 20)
+        self.assertEqual(sorted(seen), ["dfrobot-x%02d" % n for n in range(99)])
+
+
 class TheDfrobotImportTest(unittest.TestCase):
     """§5.2's re-import rule and §6.6's checks: imported parts count as owned; the person corrects; a re-import never undoes it."""
 

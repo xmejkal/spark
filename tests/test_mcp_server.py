@@ -2434,7 +2434,9 @@ class WebRoundTripTest(unittest.TestCase):
         self.assertEqual((tools["drawer"]["annotations"]["readOnlyHint"], tools["drawer-set"]["annotations"]["readOnlyHint"], tools["drawer-set-preview"]["annotations"]["readOnlyHint"]),
                          (True, False, True))
         self.assertNotIn("project", tools["drawer-set"]["inputSchema"]["properties"])  # the page's project fills it
-        values = {"items": [{"entry": "resistor-220r", "label": "220 ohm resistor", "count": 7}]}
+        listed = tools["drawer"]["inputSchema"]["properties"]  # P1769: the store screen's search and filter, from the catalogue row
+        self.assertEqual((listed["search"]["type"], listed["filter_by"]["enum"]), ("string", ["all", "held", "known", "unsure", "skipped"]))
+        values ={"items": [{"entry": "resistor-220r", "label": "220 ohm resistor", "count": 7}]}
 
         def entries():
             return {e["entry"]: e["count"] for e in client.call("drawer", {})["structuredContent"]["data"]["entries"]}

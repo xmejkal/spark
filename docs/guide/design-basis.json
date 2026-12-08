@@ -487,7 +487,10 @@
    "summary": "what you own: each entry's key, label, count, the record it is, unsure, skip, holds and free; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next` asks for the rest",
    "effects": [],
    "data_keys": [
-    "entries"
+    "entries",
+    "counts",
+    "summary",
+    "question"
    ],
    "network": false
   },

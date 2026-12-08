@@ -415,6 +415,59 @@ def listing():
     return shown
 
 
+#: The filters of the drawer's listing (P1769): every row, the held ones, the ones spark knows (their `is` resolves),
+#: the maybe owned and the skipped. `all` keeps the skipped rows.
+FILTERS = ("all", "held", "known", "unsure", "skipped")
+#: The summary of the listing, Python's sentence for every interface (P1769).
+SUMMARY_OWNED = "%d %s you own. Spark knows %d of them, and %d %s held by your projects."
+SUMMARY_FOUND = "%d %s “%s”."
+SUMMARY_NO_MATCH = "No part matches “%s”."
+SUMMARY_EMPTY = "Your drawer is empty. Tell Claude what you own, or bring in your orders with /spark:drawer."
+QUESTION_UNSURE = "Do you own %s? Your drawer says “maybe owned”."
+
+
+class DrawerQuery:
+    """What the drawer screen asks of the listing (P1769): `search`, words that must all be in a row's label, key or record
+    id (case-folded), and `filter_by`, one of FILTERS. `select` gives the rows it shows and the count of each filter over
+    the rows the search leaves, so each chip says what it shows."""
+
+    TESTS = {"all": lambda row: True, "held": lambda row: bool(row["holds"]), "known": lambda row: row["in"] is not None,
+             "unsure": lambda row: row["unsure"], "skipped": lambda row: bool(row["skip"])}
+
+    def __init__(self, search="", filter_by="all"):
+        self.search, self.filter_by = search or "", filter_by
+
+    def matches(self, row):
+        said = " ".join([str(row["label"]), row["entry"]] + [str(one) for one in (row["is"] or {}).values()]).casefold()
+        return all(word in said for word in self.search.casefold().split())
+
+    def select(self, rows):
+        found = [row for row in rows if self.matches(row)]
+        counts = {name: sum(1 for row in found if test(row)) for name, test in self.TESTS.items()}
+        return [row for row in found if self.TESTS[self.filter_by](row)], counts
+
+    def summary(self, rows, counts):
+        """The sentence over the listing: what the drawer holds, or what the search found."""
+        if not rows:
+            return SUMMARY_EMPTY
+        if not self.search.strip():
+            return SUMMARY_OWNED % (counts["all"], "part" if counts["all"] == 1 else "parts", counts["known"], counts["held"],
+                                    "is" if counts["held"] == 1 else "are")
+        if not counts["all"]:
+            return SUMMARY_NO_MATCH % self.search
+        return SUMMARY_FOUND % (counts["all"], "part matches" if counts["all"] == 1 else "parts match", self.search)
+
+
+def question(rows):
+    """The one "maybe owned" question of the whole drawer (P1769): the first unsure row, with the `--drawer-set` items of a
+    yes; None when no row is unsure. `no` is None until a no is defined."""
+    for row in rows:
+        if row["unsure"]:
+            return {"entry": row["entry"], "sentence": QUESTION_UNSURE % row["label"], "yes": [{"entry": row["entry"], "unsure": False}],
+                    "no": None}
+    return None
+
+
 #: An importer's SKU, by source (§6.6): capitals, digits, and the suffixes the shop really prints (DFR0675-EN,
 #: FIT0654-1, SEN0161-V2, MYST01-Raspberry Pi). Importers are a set keyed by source, and this is that set.
 SKU_SHAPES = {"dfrobot": re.compile(r"[A-Z]{2,6}\d{2,5}(?:-[A-Za-z0-9][A-Za-z0-9 ]{0,30})?")}

@@ -5,33 +5,44 @@ prints every entry; with --json, a page holds at most 20 entries and about 3,400
 asks for the rest. It writes nothing.
 """
 
+import json
+
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
 from spark.core.text_guards import printable
 from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer
+from spark.sourcing.drawer import FILTERS, DrawerQuery, question
 from spark.sourcing.drawer import listing as drawer_listing  # the Operation's own dest is `drawer`
 from spark.sourcing.part_operation import PartOperation
 
 
 # --- MVP ---
 class ListDrawer(PartOperation):
-    """Operation: `drawer` as parts.py answers it: the entries, a count, paged from `--from`."""
+    """Operation: `drawer` as parts.py answers it: the entries a search and a filter leave, paged from `--from`, the count of
+    each filter, the summary sentence and the one "maybe owned" question (P1769)."""
 
     name = "drawer"
-    data_keys = ('entries',)
+    data_keys = ('entries', 'counts', 'summary', 'question')
     project_places = ()  # it acts on the store, not on a project
     arguments = (Argument(("--drawer",), "drawer", bool, "what you own: each entry's key, label, count, the record it is, unsure, skip, holds and free; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next` asks for the rest"),
+                 Argument(("--search",), "search", str, "words that must all be in an entry's label, key or record id (any case)", ""),
+                 Argument(("--filter",), "filter_by", str, "which entries: all, held (by a project), known (spark has its record), "
+                          "unsure (maybe owned) or skipped", "all", choices=FILTERS),
                  ANSWER_ARGUMENTS["start"], COMMON_ARGUMENTS[JSON_DEST])
 
-    def build_answer(self, start, drawer=True):
-        entries = drawer_listing()
-        shown, truncated = store.page_with_store(entries, start, "drawer", ["--drawer"])
+    def build_answer(self, start, drawer=True, search="", filter_by="all"):
+        rows, query = drawer_listing(), DrawerQuery(search, filter_by)
+        entries, counts = query.select(rows)
+        said = {"counts": counts, "summary": query.summary(rows, counts), "question": question(rows)}
+        extra = len(json.dumps(said)) + 2 * len(json.dumps(query.search))  # the page's other data, and the search in its next step
+        shown, truncated = store.page_with_store(entries, start, "drawer", ["--drawer", "--search", query.search, "--filter", filter_by],
+                                                 budget=3400 - extra)
         lines = ["  %-28s %-44s %6s  %-38s %s" % (printable(e["entry"]), printable(e["label"])[:44], "?" if e["count"] is None else e["count"],
                                              "%s %s" % next(iter(e["is"].items())) if e["is"] else "—",
                                              "  ".join(filter(None, ["maybe owned — check the drawer" if e["unsure"] else ("skip: %s" % e["skip"] if e["skip"] else ""),
                                                                    "held by %s; %s free" % (", ".join("%s %s" % (printable(who), n) for who, n in sorted(e["holds"].items())), e["free"]) if e["holds"] else ""])))
                  for e in entries]
-        lines.append("  %d entr%s" % (len(entries), "y" if len(entries) == 1 else "ies"))
-        return Answer({"entries": shown}, lines, truncated=truncated)
+        lines.append("  " + said["summary"])
+        return Answer(dict({"entries": shown}, **said), lines, truncated=truncated)
 # --- end MVP ---
