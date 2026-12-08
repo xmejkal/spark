@@ -89,7 +89,7 @@ With --json, data holds surface ({id, kind, record}), tell (one sentence for Cla
         return self._answer(project, ref, not dry_run, dry_run)
 
     def _answer(self, project, ref, written, dry_run, held=False):
-        shown = layout_step(project, ref.id, words.ADD_SHOW_WHY)._replace(env=None)  # add-surface's step has never named the store
+        shown = layout_step(project, ref.id, words.ADD_SHOW_WHY, env=None)  # add-surface's step has never named the store
         if held:
             tell, headline, steps = words.ALREADY_TELL % (ref.id, ref.record), words.ALREADY_HEADLINE, [shown]
         elif dry_run:

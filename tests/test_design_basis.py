@@ -178,6 +178,7 @@ class TheShapeTest(unittest.TestCase):
     def test_t12_the_unbuilt_steps_are_pcb_and_case_each_with_a_moment(self):  # T12 (P1770: the PO moved Perfboard out)
         steps = group("unbuilt")
         self.assertEqual([one["key"] for one in steps], ["unbuilt:pcb", "unbuilt:case"])
+        self.assertEqual([(one["key"], one["name"], bool(one["moment"])) for one in group("station")], [("station:perfboard", "Perfboard", True)])  # the PO: nine plus Perfboard plus two greyed
         for one in steps:
             self.assertEqual(one["status"], "not built")
             self.assertTrue(one["moment"])

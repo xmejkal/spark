@@ -9,7 +9,7 @@ requests (P829) read the same phases.
 import datetime
 from pathlib import Path
 
-from spark.flow import deploy_reading, flow_codes, phase_steps
+from spark.flow import deploy_reading, flow_codes, page_words, phase_steps
 from spark.flow.fingerprint import FILES, fingerprint_of
 from spark.flow.flow_reading import FlowReading
 from spark.flow.guide import guide_of
@@ -24,7 +24,7 @@ from spark.records.paths_privacy import paths_privacy
 from spark.core.operation import COMMON_ARGUMENTS, READS, Operation
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 from spark.core.renderers import SCRIPTS, copy_line
-from spark.core.result import Finding, OperationResult
+from spark.core.result import Finding, NextStep, OperationResult
 from spark.core.text_guards import printable
 from spark.core.zone_time import stamp
 
@@ -137,6 +137,10 @@ def guide_lines(guide, steps=()):
     lines += [GUIDE_LINE % (flow_codes.TESTED_LABEL, guide["gate_a"]["says"])] if guide.get("gate_a") else []  # P1220: gate A's row
     lines += [GUIDE_LINE % (flow_codes.GUIDE_DONE, ", ".join(guide["done"]))] if guide["done"] else []
     lines += [GUIDE_LINE % (flow_codes.GUIDE_LATER, ", ".join(guide["later"]))] if guide["later"] else []
+    board = guide.get("perfboard")  # P1770: the Perfboard station, its note and its step: the line to type, else the step's op and argv
+    step = board.get("step") if board else None
+    typed = board.get("command") or " ".join([step["op"], *map(str, step["argv"])]) if step else None
+    lines += [GUIDE_LINE % (page_words.PERFBOARD_LABEL, " ".join(filter(None, [board.get("note_says"), typed])) or board["said"])] if board else []
     simulation = guide.get("simulation") or {}
     lines += ["  " + simulation["line"]] if simulation.get("line") else []
     lines += [GUIDE_LINE % (flow_codes.GUIDE_SET_ASIDE, ", ".join(guide["set_aside"]))] if guide["set_aside"] else []
@@ -193,12 +197,23 @@ def stamp_of(project):
     return {"newest": stamp(datetime.datetime.fromtimestamp(max(times))) if times else None}
 
 
+def with_perfboard_command(guide, project, scripts=SCRIPTS):
+    """`guide` with `command` on its Perfboard station when it holds a step (P1770): the line a person types for it, as `with_command`'s."""
+    board = guide.get("perfboard")
+    step = board.get("step") if board else None
+    if not step:
+        return guide
+    given = NextStep(step["op"], step["argv"], step["why"], tuple(step["effects"]), step["needs_yes"], step.get("needs_person"), step.get("env"))
+    return dict(guide, perfboard=dict(board, command=copy_line(without_default_store(given), Path.home(), privacy_for(project), scripts)))
+
+
 def with_command(guide, steps, project, scripts=SCRIPTS):
     """`guide` with `command` and `no_command` on its now (P1286): for the deploy, `command` is the line a person types for
     its step (`renderers.copy_line` of `steps[0]` without the default store's env, in the page's privacy), and when there
     is none `no_command` is NO_LINE_TO_TYPE_SAYS; every other now gets both null. Every now also gets `heading` (the NOW box's head, as the page writes it), `heading_on_page` (the same with no actor) and `says_on_page` (the sentence in the words of the `--web` page, `page_words.page_says`; none for a sentence with no row; P1733), and `button_says`: its sentence for a screen that draws the step's button
     (`flow_codes.NOW_BUTTON`), or None for a sentence that has none (P1732). `scripts` is the scripts folder a test
     swaps."""
+    guide = with_perfboard_command(guide, project, scripts)
     now = guide["now"]
     if not now:
         return guide

@@ -50,10 +50,12 @@ def joined_picks(steps):
 LAYOUT_STEP_WHY = "draw the board with its parts and wires: show-layout reads the layout record"
 
 
-def layout_step(project, surface=None, why=LAYOUT_STEP_WHY):
-    """The step of show-layout on `surface` of `project` (the breadboard with no `surface`)."""
+def layout_step(project, surface=None, why=LAYOUT_STEP_WHY, env=...):
+    """The step of show-layout on `surface` of `project` (the breadboard with no `surface`). `env` is the step's env: the store this run was
+    given (`store.read_given_env`) unless one is passed, None included."""
+    env = store.read_given_env() if env is ... else env
     argv = ["--project", str(whole(project))] + (["--surface", surface] if surface else [])
-    return NextStep("show-layout", argv, why, (READS,), False, None, store.read_given_env())
+    return NextStep("show-layout", argv, why, (READS,), False, None, env)
 
 
 def requirements_step(project):

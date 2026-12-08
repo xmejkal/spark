@@ -289,6 +289,12 @@ How to read this page:
   - Effects: none, it only reads. Data keys: projects, missing.
   - Summary: List the person's spark projects by name, with each folder: a name works as `project` in every other tool.
 
+## Station after the nine
+
+| Key | Name | Status | Moment |
+|---|---|---|---|
+| `station:perfboard` | Perfboard | optional | At the bench with a soldering iron: the same circuit, soldered to last. Optional. |
+
 ## Unbuilt steps
 
 | Key | Name | Status | Moment |

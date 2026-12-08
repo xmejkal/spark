@@ -571,8 +571,9 @@ NOTED_PHASE = "%s (%s)"
 #: The plain name of each phase on the page's station line (P1119, the canvas of 2026-11-25). A phase not here shows its word.
 PHASE_NAMES = {IDEA: "Idea", NEEDS: "Needs", PARTS: "Parts", REQUIREMENTS: "Parts list", BUILD: "Board files",
                BREADBOARD: "Wiring", FIRMWARE: "Firmware", SIMULATE: "Simulation", DEPLOY: "On the board"}
-#: The steps spark does not have yet (P1102, P1119, the PO's "Nine plus three greyed"): (key, name, the person's moment,
-#: hand-written). The station line greys them after the nine, and the design basis lists them.
+#: The steps spark does not have yet (P1102, P1119, the PO's "Nine plus three greyed"; P1770: nine plus the Perfboard station plus the two
+#: greyed, by the PO's word of 2026-12-08): (key, name, the person's moment, hand-written). The station line greys them after the
+#: nine and the Perfboard station, and the design basis lists them.
 UNBUILT_STEPS = (
     ("pcb", "PCB", "At the desk: a board to order, once the breadboard works."),
     ("case", "Case", "At the printer: a case for the board."),

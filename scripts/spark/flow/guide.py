@@ -356,9 +356,14 @@ def is_fresh_build(project):
 
 def with_steps(stations, wiring):
     """The `stations` with a `step` each (P1770): the breadboard's is the step dict `wiring` (show-layout on the breadboard), and every other is
-    None. With `wiring` None the breadboard's note says to build first. Pure."""
-    return [dict(station, step=wiring, note_says=station["note_says"] if wiring else page_words.BUILD_FIRST_SAYS)
+    None. With `wiring` None a breadboard with no note of its own says to build first; a note it has stays. Pure."""
+    return [dict(station, step=wiring, note_says=station["note_says"] or (None if wiring else page_words.BUILD_FIRST_SAYS))
             if station["phase"] == flow_codes.BREADBOARD else dict(station, step=None) for station in stations]
+
+
+def layout_step_dict(project, surface=None):
+    """The step dict of show-layout on `surface` of `project` (`offer_steps.layout_step`, as `next` holds a step)."""
+    return step_dicts([layout_step(project, surface)])[0]
 
 
 def perfboard_station(project, fresh):
@@ -368,11 +373,11 @@ def perfboard_station(project, fresh):
     refusal then tells the person what is wrong with the record, and the station never says to add what may be held."""
     key, name = page_words.PERFBOARD_STATION
     try:
-        held = [surface for surface, edits in read_layout_edits(project).surfaces.items() if edits.kind == key][:1]
+        held = next((surface for surface, edits in read_layout_edits(project).surfaces.items() if edits.kind == key), None)
     except LayoutRecordError:
-        held = [key]
+        held = key
     station = {"key": key, "name": name, "place": flow_codes.LATER_PLACE, "said": page_words.PERFBOARD_HELD_SAID if held else page_words.PERFBOARD_NONE_SAID,
-               "note_says": None, "step": step_dicts([layout_step(project, held[0])])[0] if held and fresh else None}
+               "note_says": None, "step": layout_step_dict(project, held) if held and fresh else None}
     if not held:
         return dict(station, note_says=page_words.NO_PERFBOARD_SAYS, note_says_on_page=page_words.NO_PERFBOARD_SAYS_ON_PAGE)
     return station if fresh else dict(station, note_says=page_words.BUILD_FIRST_SAYS)
@@ -381,7 +386,7 @@ def perfboard_station(project, fresh):
 def station_steps(project, stations):
     """The `stations` with their steps (`with_steps`) and the Perfboard station (`perfboard_station`), with the build read once (P1770)."""
     fresh = is_fresh_build(project)
-    return with_steps(stations, step_dicts([layout_step(project)])[0] if fresh else None), perfboard_station(project, fresh)
+    return with_steps(stations, layout_step_dict(project) if fresh else None), perfboard_station(project, fresh)
 
 
 def with_words(stations, by_name):

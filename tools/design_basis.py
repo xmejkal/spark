@@ -32,6 +32,8 @@ MOMENTS = {
     "simulate": "At the desk: you run the simulation in your terminal and read whether it passed.",
     "deploy": "At the bench, the board on USB: you run the deploy in your terminal and look at the board.",
 }
+#: The person's moment at the Perfboard station (P1770), which is no phase.
+PERFBOARD_MOMENT = "At the bench with a soldering iron: the same circuit, soldered to last. Optional."
 NO_WORD = "(the mark alone)"
 #: The Op cell of a chat offer, which has no step of spark's: Claude does its job in the chat (P1122).
 NO_OP = "none"
@@ -57,7 +59,7 @@ def spark_modules():
     if str(ROOT / "scripts") not in sys.path:
         sys.path.insert(0, str(ROOT / "scripts"))
     names = ("flow.flow_codes", "flow.phase_readers", "flow.run_request", "flow.offer_steps", "operation_catalogue",
-             "core.describe_operations")
+             "core.describe_operations", "flow.page_words")
     return [importlib.import_module("spark." + name) for name in names]
 
 
@@ -93,7 +95,7 @@ class DesignBasis:
 
     @classmethod
     def of(cls):
-        flow_codes, phase_readers, run_request, _, catalogue, describe = spark_modules()
+        flow_codes, phase_readers, run_request, _, catalogue, describe, page_words = spark_modules()
         usual = {reader.PHASE: reader.BY for reader in phase_readers.READERS}
         items = [{"key": "phase:" + phase, "phase": phase, "name": flow_codes.PHASE_NAMES.get(phase), "usual_by": usual[phase],
                   "moment": MOMENTS.get(phase, "")} for phase in flow_codes.PHASES]
@@ -109,6 +111,8 @@ class DesignBasis:
             items.append({"key": "op:" + op, "op": op, "area": area, "summary": " ".join(describe.summary_of(operation).split()),
                           "effects": describe.effect_words_of(operation), "data_keys": list(operation.data_keys),
                           "network": op in catalogue.NETWORK})
+        key, name = page_words.PERFBOARD_STATION  # P1770: the station between the nine and the greyed steps
+        items.append({"key": "station:" + key, "name": name, "status": "optional", "moment": PERFBOARD_MOMENT})
         items += [{"key": "unbuilt:" + key, "name": name, "status": flow_codes.NOT_BUILT, "moment": moment}
                   for key, name, moment in flow_codes.UNBUILT_STEPS]
         return cls(items)
@@ -145,6 +149,8 @@ class DesignBasis:
                               "  - Effects: %s. Data keys: %s." % (", ".join(one["effects"]) or "none, it only reads",
                                                                     ", ".join(one["data_keys"]) or "none"),
                               "  - Summary: %s" % one["summary"]]
+        lines += ["", "## Station after the nine", "", "| Key | Name | Status | Moment |", "|---|---|---|---|"]
+        lines += ["| `%(key)s` | %(name)s | %(status)s | %(moment)s |" % one for one in self.of_group("station")]
         lines += ["", "## Unbuilt steps", "", "| Key | Name | Status | Moment |", "|---|---|---|---|"]
         lines += ["| `%(key)s` | %(name)s | %(status)s | %(moment)s |" % one for one in self.of_group("unbuilt")]
         return "\n".join(lines) + "\n"

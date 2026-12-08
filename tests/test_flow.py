@@ -50,7 +50,7 @@ import golden_breadboard  # noqa: E402
 from spark.bench import board_log  # noqa: E402
 from spark.flow.deploy_reading import DeployState  # noqa: E402
 from spark.flow.guide import NO_IMAGE_FACT, ImageFact, chat_offer_of, guide_of, job_offer, names_at, requirements_now  # noqa: E402
-from spark.flow.guide import stations_of, who_and_sentence, with_start_not_seen, with_words  # noqa: E402
+from spark.flow.guide import stations_of, who_and_sentence, with_start_not_seen, with_steps, with_words  # noqa: E402
 from spark.flow.show_flow import ShowFlow, flow_and_guide, need_lines, read_flow, with_command  # noqa: E402
 from spark.flow.fingerprint import fingerprint_of  # noqa: E402
 from spark.flow.pick_notes import own_part_of, pick_notes  # noqa: E402
@@ -943,8 +943,7 @@ def wiring_step():
 def stations_said(*rows, said, note_says, step=None):
     """The `stations` of the shown guide with the words of P1732: `name`, `shown_mark` and `word` (`said` maps a phase to its
     (mark, word), else not checked) and `note_says` (a phase to its note's words, else None). `step` is the Wiring station's step
-    (P1770); with None its note says to build first, and every other station's step is None."""
-    note_says = dict(note_says, **({} if step else {"breadboard": BUILD_FIRST}))
+    (P1770), and every other station's step is None. A test with no step says its Wiring note in `note_says`."""
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
                  word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
                  step=step if each["phase"] == "breadboard" else None,
@@ -1207,6 +1206,38 @@ class TheGuideTest(FlowTest):
         station = self.perfboard_of(project)
         self.assertEqual((station["note_says"], station["step"]), (BUILD_FIRST, None))
 
+    def test_a_done_wiring_station_with_no_fresh_build_keeps_its_own_note(self):
+        """P1770 (review R2): the build-first note takes the place of no note only."""
+        done = with_steps([{"phase": "breadboard", "place": "done", "note": "unseen", "note_says": "spark cannot see it"}], None)
+        self.assertEqual((done[0]["step"], done[0]["note_says"]), (None, "spark cannot see it"))
+        bare = with_steps([{"phase": "breadboard", "place": "later", "note": None, "note_says": None}], None)
+        self.assertEqual(bare[0]["note_says"], BUILD_FIRST)
+
+    def test_flow_show_names_the_perfboard_station_and_the_command_of_its_step(self):
+        """P1770 (review R5): the terminal reaches what the page shows: a line for the Perfboard station."""
+        def line(project):
+            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+                flow.main(["show", "--project", str(project)])
+            return [each for each in out.getvalue().splitlines() if "PERFBOARD" in each]
+        none = line(a_built_project())
+        self.assertEqual(len(none), 1)
+        self.assertIn("No perfboard yet", none[0])
+        held = line(self.with_layout_record(a_built_project(), self.PERFBOARD_RECORD))
+        self.assertEqual(len(held), 1)
+        self.assertIn("show-layout", held[0])
+        self.assertIn("--surface perfboard", held[0])
+
+    def test_the_perfboard_station_s_step_gives_the_line_to_type_when_it_has_no_env(self):
+        from spark.flow.show_flow import with_perfboard_command
+        scripts = self.user_home / "scripts"
+        scripts.mkdir()
+        (scripts / "layout.py").write_text("")
+        project = self.user_home / "p"
+        step = {"op": "show-layout", "argv": ["--project", str(project), "--surface", "perfboard"], "why": "w", "effects": ["reads"], "needs_yes": False}
+        said = with_perfboard_command({"perfboard": {"step": step}}, project, scripts)["perfboard"]["command"]
+        self.assertTrue(said.endswith('/scripts/layout.py --project "$HOME"/p --surface perfboard'), said)
+        self.assertEqual(with_perfboard_command({"perfboard": {"step": None}}, project), {"perfboard": {"step": None}})
+
     def test_the_step_of_show_layout_is_pinned_against_its_operation(self):
         from spark.core.cli import values_of
         from spark.flow.offer_steps import layout_step
@@ -1228,7 +1259,7 @@ class TheGuideTest(FlowTest):
             "simulation": {"line": None, "grey": False, "check": NO_CHECK},  # P1209: nothing to say
             "gate_a": None,  # P1220
             "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD, "stations": stations_said(("idea", "now", None), *[(phase, "later", None) for phase in PHASES[1:]],
-                                 said={phase: NOT_STARTED for phase in PHASES[1:]}, note_says={})})  # P1119
+                                 said={phase: NOT_STARTED for phase in PHASES[1:]}, note_says={"breadboard": BUILD_FIRST})})  # P1119
 
     def test_needs_set_aside_do_not_count_and_a_picked_one_counts_as_picked(self):
         project = with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
@@ -3041,7 +3072,7 @@ class TheFollowUpTest(FlowTest):
         from spark.flow import offer_steps, phase_steps
         project = a_firmware(a_built_project())
         given = {"project": project, "need": "soil", "pick_id": "x-many", "name": "A soil probe", "no_simulation": False,
-                 "phase": types.SimpleNamespace(status=NS), "surface": "perfboard", "pairs": ["soil=x-many"], "why": "the why",
+                 "phase": types.SimpleNamespace(status=NS), "surface": "perfboard", "env": None, "pairs": ["soil=x-many"], "why": "the why",
                  "guide": {"now": {"needs": ["soil"]}, "no_simulation": False}, "fact": "image-untested"}
         ops = set()
         for module in (offer_steps, phase_steps):

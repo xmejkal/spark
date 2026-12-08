@@ -14,14 +14,14 @@
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1770: the Wiring station leaves out the build-first note (test_flow.TheGuideTest: the build-first note)",
-  "find": "note_says=station[\"note_says\"] if wiring else page_words.BUILD_FIRST_SAYS)",
+  "find": "note_says=station[\"note_says\"] or (None if wiring else page_words.BUILD_FIRST_SAYS))",
   "replace": "note_says=station[\"note_says\"])"
  },
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1770: a held perfboard surface is not found (test_flow.TheGuideTest: the perfboard step)",
-  "find": "if edits.kind == key][:1]",
-  "replace": "if edits.kind != key][:1]"
+  "find": "if edits.kind == key), None)",
+  "replace": "if edits.kind != key), None)"
  },
  {
   "file": "scripts/spark/flow/guide.py",
@@ -32,8 +32,8 @@
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1770: an unreadable layout record is read as no perfboard, so it says to add one (test_flow.TheGuideTest: unreadable record)",
-  "find": "    except LayoutRecordError:\n        held = [key]",
-  "replace": "    except LayoutRecordError:\n        held = []"
+  "find": "    except LayoutRecordError:\n        held = key",
+  "replace": "    except LayoutRecordError:\n        held = None"
  },
  {
   "file": "scripts/spark/flow/offer_steps.py",

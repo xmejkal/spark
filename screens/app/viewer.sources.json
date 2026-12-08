@@ -15,7 +15,7 @@
     "src/envelope.ts": "a7df0956338938eaa7900eff5de5e86aa9e9a868288aaaa6d1d66a2ba008ea34",
     "src/envelope_view.ts": "c15b9225b71cba3be88ff32981f1139be62c9cc4898e9f61a68fc043eb2e2ba6",
     "src/faces.ts": "3ee2a339e90997776dbfef758c1e6a078aee7b63976ded39d55a409b48a5818f",
-    "src/flow_view.ts": "aaeec2599a82adaacda9f764523cfafdef6c599f54db0aae03fa08f08697f024",
+    "src/flow_view.ts": "bd39314f6d9baa4d2cecc35492afa39d8f0dc4078c3a1f9963500fe57fce1218",
     "src/held_call.ts": "22be761e6380f594a189cc95961f33dace6ebc90b0df8d85149aab5d95aae832",
     "src/history_line.ts": "77e8f74ce51918f32ff9fd022db4997946353b01337123932ed70ccd633ca1bc",
     "src/host_bridge.ts": "d04950c08518c6ceda9cfc9eb30b6527bba11463e2237462b2e4ee4ecb16ff59",
