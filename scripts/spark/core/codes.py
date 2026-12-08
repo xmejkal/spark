@@ -90,8 +90,9 @@ NOT_SERVED_NO_PRESET = Code(NOT_SERVED, NOT_SERVED.meaning, "run the operation w
 #: server's policy gives it.
 NOT_SERVED_BEYOND_WRITES = Code(NOT_SERVED, NOT_SERVED.meaning, "run the operation where it may run programs, touch a board or "
                                 "fetch: this frontend serves reads and writes only")
-#: A run that writes, sent while another run that is not read-only is still running on the project. Only the local server's web policy
-#: gives it. It is refused at once and never queued; `busy` is the page's word for a run that is out, so this one has its own.
+#: A run that writes, sent while another run that is not read-only is still running on the project. The core run gives it for a run that names its
+#: project and writes it (build with `--keep`, pick, move-hold's target, deploy, firmware check and scenario, check-design), and the local server's web
+#: policy for any run that is not read-only. It is refused at once and never queued; `busy` is the page's word for a run that is out, so this one has its own.
 WRITE_RUNNING = Code("write_running", "a run that is not read-only, sent while another one is still running on this project",
                      "wait for the running one to end, then send the run again. show-flow says where the project stands")
 

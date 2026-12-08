@@ -11,7 +11,6 @@ A kept edit also pushes a row of the history (`layout_edits.EditHistory`, P1485)
     EditLayout().run(project, part, pin, hole, turn, join, holes, dry_run)  ->  data: scene, edit, changed, tell, written, history, fingerprint
 """
 
-import fcntl
 import os
 from pathlib import Path
 
@@ -19,6 +18,7 @@ from spark.core.codes import BAD_ARGUMENT
 from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
 from spark.core.outcomes import OK, PROBLEMS
+from spark.core.project_lock import locked_file
 from spark.core.result import Finding, Headline, NextStep, OperationResult
 from spark.core.text_guards import printable
 from spark.flow.offer_steps import build_step, whole
@@ -57,9 +57,8 @@ def save(project, edits):
     the write are one step under an exclusive flock on `.spark/layout-edits.lock`, which is never deleted: a second save waits for the first."""
     path = Path(project) / RECORD_FILE
     path.parent.mkdir(exist_ok=True)
-    lock = os.open(path.with_suffix(".lock"), os.O_CREAT | os.O_RDWR)  # holds no byte: only the lock
+    lock = locked_file(path.with_suffix(".lock"))  # holds no byte: only the lock
     try:
-        fcntl.flock(lock, fcntl.LOCK_EX)
         if edits.source is not NOT_READ and (path.read_text(encoding="utf-8") if path.is_file() else None) != edits.source:
             raise LayoutRecordError(".spark/layout-edits.json changed since this run read it", code=LAYOUT_RECORD_CHANGED)
         store.write_file(path, edits.text())

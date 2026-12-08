@@ -1,0 +1,180 @@
+"""
+P1724 (#2456): one write lock per project across processes. `ProjectWriteLock` is a flock on the project folder; the core run takes it for a
+run that writes a project it names, so the CLI, stdio, `--http` and `--web` refuse a second writer with `write_running`. Real processes.
+
+    python3 -m unittest tests.test_project_write_lock
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "servers" / "mcp"))
+
+from spark.core.cli import run_operation  # noqa: E402
+from spark.core.codes import WRITE_RUNNING  # noqa: E402
+from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Operation  # noqa: E402
+from spark.core.project_lock import ProjectWriteLock  # noqa: E402
+from spark.core.result import OperationResult  # noqa: E402
+
+GOLDEN = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
+HOLDER = ("import sys; from spark.core.project_lock import ProjectWriteLock as L; l = L(sys.argv[1]); assert l.take(); "
+          "print('held', flush=True); sys.stdin.read()")
+
+
+class Writer(Operation):
+    """The fake writing Operation: it names its project and does nothing else."""
+
+    name = "fake-writer"
+    arguments = (COMMON_ARGUMENTS["project"],)
+    effects = (WRITES,)
+    ran = []
+
+    def run(self, project, *, outside):
+        self.ran.append(str(project))
+        return OperationResult({}, [], [], [], [])
+
+    def written_project(self, values):
+        return Path(values["project"])
+
+
+class Unsure(Writer):
+    """An Operation whose `effects_of` raises."""
+
+    name = "fake-unsure"
+
+    def effects_of(self, values):
+        raise RuntimeError("no effects")
+
+
+class Reader(Writer):
+    name = "fake-reader"
+    effects = (READS,)
+
+
+def tree_of(folder):
+    """Each file's bytes: the lock is the folder itself, so a refused run adds none."""
+    return {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+
+class Held(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.project = Path(self.temp.name) / "p"
+        shutil.copytree(GOLDEN, self.project)
+        Writer.ran, Reader.ran = [], []
+
+    def child(self):
+        """A process that holds the project's lock until the test ends."""
+        proc = subprocess.Popen([sys.executable, "-c", HOLDER, str(self.project)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                                env={"PYTHONPATH": str(ROOT / "scripts")})
+        self.addCleanup(proc.wait)
+        self.addCleanup(proc.stdin.close)
+        self.assertEqual(proc.stdout.readline().strip(), "held")
+        return proc
+
+    def run_of(self, operation):
+        return run_operation(operation, {"project": str(self.project)}, None, lambda effects, reporter: None)
+
+
+class TwoProcessesTest(Held):
+    def test_a_second_process_is_refused_until_the_first_ends(self):
+        proc = self.child()
+        self.assertFalse(ProjectWriteLock(self.project).take())
+        proc.stdin.close()
+        proc.wait()
+        lock = ProjectWriteLock(self.project)
+        self.assertTrue(lock.take())
+        lock.release()
+
+    def build(self, *flags):
+        return subprocess.run([sys.executable, str(ROOT / "scripts" / "check_spine.py"), str(self.project / "requirements.json"),
+                               "--keep", str(self.project), *flags], capture_output=True, text=True, cwd=ROOT,
+                              env=dict(os.environ, SPARK_HOME=self.temp.name + "/store"))
+
+    def test_the_cli_refuses_a_build_while_another_process_writes_and_says_so_on_stderr(self):
+        self.child()
+        before = tree_of(self.project)
+        json_run, plain_run = self.build("--json"), self.build()
+        # check_spine's flat JSON line prints nothing for a result with no data; the plain view prints only the follow-up's line
+        self.assertEqual((json_run.returncode, json_run.stdout), (2, ""))
+        self.assertEqual(plain_run.returncode, 2)
+        self.assertNotIn("ok", plain_run.stdout.split())
+        for run in (json_run, plain_run):
+            self.assertIn("another run that is not read-only is still running on this project (write_running); fix: wait", run.stderr)
+            self.assertIn("build-board: another run", run.stderr)
+        self.assertEqual(tree_of(self.project), before)
+
+    def test_the_web_slot_is_refused_across_processes(self):
+        from spark_mcp import calls
+        self.child()
+        self.assertFalse(calls.WebPolicy(str(self.project)).slot.take())
+
+
+class CoreRunTest(Held):
+    def test_a_writing_run_in_the_holding_thread_passes_through_and_keeps_the_lock(self):
+        lock = ProjectWriteLock(self.project)
+        self.assertTrue(lock.take())
+        self.addCleanup(lock.release)
+        self.run_of(Writer())
+        self.assertEqual(Writer.ran, [str(self.project)])
+        taken = []
+        thread = threading.Thread(target=lambda: taken.append(ProjectWriteLock(self.project).take()))
+        thread.start()
+        thread.join()
+        self.assertEqual(taken, [False])
+
+    def test_a_writing_run_that_took_the_lock_gives_it_back(self):
+        self.run_of(Writer())
+        lock = ProjectWriteLock(self.project)
+        self.assertTrue(lock.take())
+        lock.release()
+
+    def test_a_writing_run_is_refused_write_running_while_another_process_holds_it(self):
+        self.child()
+        result = self.run_of(Writer())
+        self.assertEqual(([finding.code for finding in result.findings], Writer.ran), ([WRITE_RUNNING], []))
+
+    def test_an_effects_of_that_raises_is_the_runs_crash_and_takes_no_lock(self):
+        result = self.run_of(Unsure())
+        self.assertEqual(([finding.code for finding in result.findings], Writer.ran), (["crash"], []))
+
+    def test_a_read_runs_while_another_process_holds_it(self):
+        self.child()
+        self.run_of(Reader())
+        self.assertEqual(Reader.ran, [str(self.project)])
+
+    def test_a_project_with_no_spark_folder_is_held_and_gets_none(self):
+        self.assertFalse((self.project / ".spark").exists())
+        lock = ProjectWriteLock(self.project)
+        self.assertTrue(lock.take())
+        self.addCleanup(lock.release)
+        taken = []
+        thread = threading.Thread(target=lambda: taken.append(ProjectWriteLock(self.project).take()))
+        thread.start()
+        thread.join()
+        self.assertEqual((taken, (self.project / ".spark").exists()), ([False], False))
+
+    def test_a_child_holds_a_project_with_no_spark_folder(self):
+        self.child()
+        self.assertFalse(ProjectWriteLock(self.project).take())
+
+    def test_a_missing_project_runs_and_makes_no_folder(self):
+        gone = Path(self.temp.name) / "new"
+        run_operation(Writer(), {"project": str(gone)}, None, lambda effects, reporter: None)
+        self.assertEqual((Writer.ran, gone.exists()), ([str(gone)], False))
+
+
+if __name__ == "__main__":
+    unittest.main()

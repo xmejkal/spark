@@ -6,6 +6,7 @@ agent or an MCP tool can call the core without it.
 """
 
 import argparse
+import contextlib
 import json
 from pathlib import Path
 import sys
@@ -18,6 +19,7 @@ from spark.core.errors import CodedMessageError, SparkError
 from spark.core.events import Reporter, TerminalReporter
 from spark.core.operation import JSON_DEST, JSON_FLAG, TERMINAL_DEST, WRITES, takes_many
 from spark.core.privacy import MaskingReporter, Privacy
+from spark.core.project_lock import ProjectWriteLock
 from spark.core.renderers import PlainPainter, TextReport, import_rich, painter_for  # noqa: F401  (test_core reads TextReport here)
 from spark.core.replies import Terminal
 from spark.core.result import Finding, OperationResult
@@ -72,16 +74,23 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
     Then `options.trace`, when given, sees the run once: the name, the masked values, the masked result and the seconds
     of `options.clock`, the run's alone. A trace that raises adds one diagnostics line, and the result stands. A
     `privacy_for` that raises fails closed: the crash's result (`_crash_result`) at once, with no run and no trace, masked
-    by `options.privacy`; its traceback lines keep their raw paths, as stderr shows them."""
+    by `options.privacy`; its traceback lines keep their raw paths, as stderr shows them. A run that writes the project it names holds
+    its `ProjectWriteLock` while it runs, and a second writer is refused `write_running` before any world is built (P1724)."""
     try:
         privacy, reporter = _privacy_and_reporter(operation, values, options)
     except Exception as crashed:  # noqa: BLE001  fail closed: no run, and no trace of values nothing masked
         return options.privacy.mask_result(_crash_result(operation, crashed))
     options = options._replace(privacy=privacy, reporter=reporter)
     started = options.clock.monotonic()
-    result = _guarded_result(operation, values, outside, build_outside, options.reporter)
+    written = _writing(operation, values)
+    try:
+        with ProjectWriteLock(written[0]).held(operation.name) if written[0] else contextlib.nullcontext():  # P1724: one writer at a time
+            result = _guarded_result(operation, values, outside, build_outside, options.reporter)
+    except SparkError as refused:  # the lock's refusal: the build's views print no finding, so stderr says it (P1724)
+        said = "%s (%s); fix: %s" % (printable(str(refused)), refused.code, printable(refused.fix))
+        result = _refused_result(refused)._replace(diagnostics=[said])
     seconds = options.clock.monotonic() - started
-    result = _followed(operation, values, result, options.follow_up)
+    result = _followed(operation, values, result, options.follow_up, written)
     masked = options.privacy.mask_result(result)
     if options.trace is None:
         return masked
@@ -129,6 +138,15 @@ def _written_project(operation, values):
         return operation.written_project(values), None
     except Exception as failed:  # noqa: BLE001  a follow-up never changes the answer
         return None, printable(type(failed).__name__)
+
+
+def _writing(operation, values):
+    """`_written_project`'s answer for a run that writes, else (None, None): asked once per run, for the write lock and the follow-up. An
+    `effects_of` that raises answers (None, None) here, and the run's own call of it crashes as before."""
+    try:
+        return _written_project(operation, values) if WRITES in operation.effects_of(values) else (None, None)
+    except Exception:  # noqa: BLE001  the run's own `effects_of` says it
+        return None, None
 
 
 def _added_steps(operation, values, follow_up, project):
@@ -182,7 +200,7 @@ def _closing_line(follow_up, project):
     return ([] if line is None else [line]), None
 
 
-def _followed(operation, values, result, follow_up):
+def _followed(operation, values, result, follow_up, written):
     """`result` with the follow-up's steps after its own, then one line per step (P1035), after an ok run that writes to a
     project, then its closing line unless the steps raised (P1292), then its refresh when `refreshes(result)`: a run that
     writes, at any status but a crash (PR 2, P1069). The written project is asked once. The steps are added first, so a
@@ -190,7 +208,7 @@ def _followed(operation, values, result, follow_up):
     steps_due, refresh_due = result.status() == outcomes.OK, refreshes(result)
     if follow_up is None or not (steps_due or refresh_due) or WRITES not in operation.effects_of(values):
         return result
-    project, failed = _written_project(operation, values)
+    project, failed = written
     added, raised = _added_steps(operation, values, follow_up, project) if steps_due else ([], None)
     lines, broken = _step_lines(follow_up, added)
     closing_due = steps_due and project is not None and raised is None
@@ -215,10 +233,15 @@ def _guarded_result(operation, values, outside, build_outside, reporter):
         world = outside or build_outside(operation.effects_of(values), reporter)
         result = operation.run(**values, outside=world if world is None else world._replace(add_diagnostics=added.extend))
     except SparkError as refused:
-        result = OperationResult(findings=[Finding.of(refused.status, None, refused.code, str(refused), refused.fix)])
+        result = _refused_result(refused)
     except Exception as crashed:  # noqa: BLE001  the core's catch-all of a run: a crash is answered as could-not-run, never hidden
         result = _crash_result(operation, crashed)
     return result._replace(diagnostics=added + list(result.diagnostics)) if added else result
+
+
+def _refused_result(refused):
+    """The OperationResult of a SparkError: one Finding of its status, code, sentence and fix."""
+    return OperationResult(findings=[Finding.of(refused.status, None, refused.code, str(refused), refused.fix)])
 
 
 def _crash_result(operation, crashed):

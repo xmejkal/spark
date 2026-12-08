@@ -9,7 +9,6 @@ runner (`dry_run`); `listed_schema` lists each required path with no default."""
 import os
 import re
 import shlex
-import threading
 from collections import namedtuple
 from pathlib import Path
 from typing import Optional
@@ -19,6 +18,7 @@ from spark import operation_catalogue
 from spark.core import cli, codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
+from spark.core.project_lock import write_running
 from spark.core.host_words import on_page
 from spark.flow.list_projects import existing_projects, named_values
 from spark.flow.page_words import label_of
@@ -66,9 +66,6 @@ DRY_ONLY_FIX = "call again with `dry_run` true, or the person runs the real one 
 #: What this server says of an Operation that runs a project's own code on a folder that is not on the store's list (P1675).
 UNLISTED_SENTENCE = "%s: it runs the project's own code or puts the folder on the person's list, and this server does that only for a project already on the list (the folder `%s` is not on it)"
 UNLISTED_FIX = "the person lists the folder in their own terminal: %s, then calls again"
-
-#: What a `--web` start says to a run that is not read-only while another one runs (the code holds the fix).
-WRITE_RUNNING_SENTENCE = "%s: another run that is not read-only is still running on this project"
 
 #: A path outside the globs that an Operation declares (`Operation.inside_project`, P1661): the op, the dest and its glob.
 NOT_INSIDE_SENTENCE = "%s: `%s` is not inside the project, where this server keeps it (`%s`, relative to the project)"
@@ -223,27 +220,6 @@ class McpRunPolicy(RunPolicy):
                 schema["description"] = schema["description"].replace(HERE_WORDS, "") + TILDE_WORDS
             listed[key] = schema
         return listed
-
-
-class WriteSlot:
-    """The one place of a `--web` start for a run that is not read-only (P1690): `take()` is true for the thread that holds it (again, as
-    often as it asks) or when it is free, else false at once, never a wait. `release()` does nothing in a thread that does not hold it."""
-
-    def __init__(self):
-        self._lock, self._mine = threading.Lock(), threading.local()
-
-    def take(self):
-        if getattr(self._mine, "held", False):
-            return True
-        if not self._lock.acquire(blocking=False):
-            return False
-        self._mine.held = True
-        return True
-
-    def release(self):
-        if getattr(self._mine, "held", False):
-            self._mine.held = False
-            self._lock.release()
 
 
 class WebRunPolicy(McpRunPolicy):
@@ -435,5 +411,5 @@ class WebRunPolicy(McpRunPolicy):
                 return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OTHER_PROJECT_SENTENCE % (operation.name, dest),
                                   OTHER_PROJECT_FIX % dest)
         if self.slot is not None and not hints_of(effects)["readOnlyHint"] and not self.slot.take():  # a read, a preview and a dry run need no slot
-            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.WRITE_RUNNING, WRITE_RUNNING_SENTENCE % operation.name)
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.WRITE_RUNNING, str(write_running(operation.name)))
         return None
