@@ -26,12 +26,16 @@ QUICK_RUN = "quick_run"
 RUN_STORY = "story"
 RUN_QUICK = "quick"
 
-#: These read the whole tree, so no file's name finds them. Together 54 s for 306 tests on 2026-11-19, with
-#: test_agents_block (P927), which takes under 2 s.
-ALWAYS_RUN_TESTS = ("test_architecture", "test_self_confirmation", "test_docs", "test_map", "test_journey", "test_doc_blocks",
-                    "test_lint", "test_no_magic_strings", "test_no_board_address", "test_observation_rows", "test_orphans",
-                    "test_python_floor", "test_scripts_isolated", "test_routes", "test_json_contracts", "test_part_shape",
-                    "test_suite_temp", "test_suite_runs", "test_agents_block")
+#: P1748 (R12.1, the PO, 2026-12-07): main went red or a push was refused 8 times since R11 because one of these did not
+#: run. They read much of the tree, so they run in every story run, and the gate's line names them.
+SHOWN_ALWAYS_RUN_TESTS = ("test_architecture", "test_self_confirmation", "test_routes", "test_board_look",
+                          "test_observation_rows", "test_screens_contract", "test_map")
+#: These read much of the tree, so they run in every story run. Together 54 s for 306 tests on 2026-11-19, with
+#: test_agents_block (P927), which takes under 2 s, and +14 s for test_board_look and test_screens_contract, 2026-12-08.
+ALWAYS_RUN_TESTS = SHOWN_ALWAYS_RUN_TESTS + (
+    "test_docs", "test_journey", "test_doc_blocks", "test_lint", "test_no_magic_strings", "test_no_board_address",
+    "test_orphans", "test_python_floor", "test_scripts_isolated", "test_json_contracts", "test_part_shape",
+    "test_suite_temp", "test_suite_runs", "test_agents_block")
 
 #: An area whose golden net has another area's name. Every other area's net is test_golden_<area>. Idea's operation runs in
 #: the records net (`parts.py --needs-drop`, P802). Layout's holes are drawn by the breadboard's goldens (P1378).

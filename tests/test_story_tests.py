@@ -174,7 +174,19 @@ class WhatTheChoiceRemovesTest(unittest.TestCase):
 
     def test_every_always_run_test_exists_in_this_repository(self):
         texts = {found.stem: "" for found in (ROOT / "tests").glob("test_*.py")}
-        self.assertEqual(len(story_tests.select(["README.md"], texts, {}).modules), 19)
+        self.assertEqual(len(story_tests.select(["README.md"], texts, {}).modules), 21)
+
+    def test_every_chosen_story_run_holds_the_seven(self):
+        # P1748 (R12.1): the seven tests that read the whole tree run in every story run
+        texts = {found.stem: "" for found in (ROOT / "tests").glob("test_*.py")}
+        texts["test_widget"] = "import widget\n"
+        seven = {"test_architecture", "test_self_confirmation", "test_routes", "test_board_look", "test_observation_rows",
+                 "test_screens_contract", "test_map"}
+        for changed in ("README.md", "tools/widget.py", "screens/src/x.ts"):
+            with self.subTest(changed=changed):
+                story = story_tests.select([changed], texts, {})
+                self.assertEqual(story.state, "chosen")
+                self.assertLessEqual(seven, set(story.modules))
 
 
 #: P1017: a small tree of scripts/. top imports mid, mid imports low, and the package file of b imports its neighbour.
