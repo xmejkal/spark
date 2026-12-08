@@ -87,14 +87,14 @@
  {
   "file": "scripts/spark/bench/deploy_service.py",
   "name": "DeployPlan field order swapped",
-  "find": "\"flasher commands mpremote notes image_sha256 image_data\"",
-  "replace": "\"commands flasher mpremote notes image_sha256 image_data\""
+  "find": "\"flasher commands mpremote notes image_sha256 image_data image_path\"",
+  "replace": "\"commands flasher mpremote notes image_sha256 image_data image_path\""
  },
  {
   "file": "scripts/spark/bench/deploy_service.py",
   "name": "plan swaps mpremote and notes",
-  "find": "DeployPlan(project_flasher, project_flasher.build_commands(image.path, port), shell_command, notes)",
-  "replace": "DeployPlan(project_flasher, project_flasher.build_commands(image.path, port), notes, shell_command)"
+  "find": "DeployPlan(project_flasher, commands, shell_command, notes, image_path=image.path)",
+  "replace": "DeployPlan(project_flasher, commands, notes, shell_command, image_path=image.path)"
  },
  {
   "file": "scripts/spark/bench/deploy_service.py",

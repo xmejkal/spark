@@ -389,7 +389,7 @@ class TheGateTest(GateCase):
     def test_a_flasher_with_no_hint_ends_the_failure_line_at_the_error(self):
         self.run_the_scenario()
         silent = flasher.Flasher()
-        silent.build_commands = lambda image, port=None: [["probe", "write"]]
+        silent.build_commands = lambda image, port=None: [["probe", "write", str(image)]]  # P1723: the image is one argument
 
         class SilentPlatform(MicroPythonPlatform):
             def make_flasher(self):

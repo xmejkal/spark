@@ -1,6 +1,8 @@
 """P239 PR 8: DeployService runs a deploy without a terminal, over a FirmwarePlatform, and prints nothing."""
 
 import ast
+import contextlib
+import errno
 import hashlib
 import json
 import os
@@ -521,6 +523,15 @@ class TheVerifyRecordsTheFlashedBytesTest(ServiceCase):
         self.assertEqual((result.image_sha256, result.facts["image_sha256"], facts["image_sha256"],
                           board_log.newest_logged_deploy(self.project)[1].image), (old,) * 4)
 
+    def test_the_verify_s_expected_files_are_the_evidence_of_the_flashed_bytes(self):
+        # the review of #2546 (rows 9): the passed run's files of the bytes on the board, not of the file written since
+        evidence, flashed = image_evidence.PassedRunEvidence(), self.image.read_bytes()
+        before = evidence.expected_files(image_evidence.image_of(self.project, evidence))
+        self.image.write_bytes(b"newer")
+        image = image_evidence.image_of(self.project, evidence)
+        deploy_service.flashed_image(image, deploy_service.DeployPlan(None, [], None, [], image_data=flashed))
+        self.assertEqual((evidence.expected_files(image), bool(before)), (before, True))
+
 
 class TheStoreRecordOfAFlashNotFinishedTest(ServiceCase):
     """The review of #1635 (lens 3, refuter 6): record_not_finished writes through the records seam, with the image the
@@ -667,12 +678,61 @@ class ThePrivateCopyTest(ServiceCase):
             self.service().deploy(report, token, FakeConsent(True))
         self.assertEqual((refused.exception.reason, self.commands), ("no_image", []))
 
-    def test_an_image_that_cannot_be_read_or_copied_is_image_changed_without_its_path(self):
-        # the read after the plan's check, or the copy's write on a full disk: a refusal before the erase, never a crash
+    def test_an_image_that_cannot_be_read_after_the_plan_is_image_changed_without_its_path(self):
+        # the read after the plan's check: a refusal before the erase, never a crash
         with self.assertRaises(project_image.DeployError) as refused:
-            deploy_service.image_unchanged((self.project / "gone.bin").read_bytes)
+            deploy_service.not_flashed_on_os_error((self.project / "gone.bin").read_bytes, "image_changed")
         self.assertEqual(refused.exception.reason, "image_changed")
         self.assertNotIn(str(self.project), str(refused.exception))
+
+    def test_a_copy_that_cannot_be_written_runs_no_command_and_says_so(self):
+        # the review of #2546 (lens): a full disk at the private copy is image_copy_failed, before the erase
+        @contextlib.contextmanager
+        def no_space(data):
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+            yield
+        report, service = self.look(), self.service()
+        service.private_copy = no_space
+        with self.assertRaises(project_image.DeployError) as refused:
+            service.deploy(report, report.token(), FakeConsent(True))
+        self.assertEqual((refused.exception.reason, self.commands), ("image_copy_failed", []))
+        self.assertIn("free space there and deploy again", str(refused.exception))
+        self.assertNotIn(str(self.project), str(refused.exception))
+
+    def test_a_flasher_whose_commands_do_not_name_the_image_is_refused_before_any_command(self):
+        # the review of #2546 (lens): a Flasher that hides the image's path cannot skip the private copy
+        class Hides(flasher.EsptoolFlasher):
+            def build_commands(self, image, port=None):
+                return [["esptool", "write-flash", "0x0", "--file=%s" % image]]
+        platform = self.platform()
+        platform.make_flasher = lambda: Hides(None, "esp32c6")
+        service = deploy_service.DeployService(self.project, platform, image_evidence.PassedRunEvidence(), self.service_outside())
+        report = self.look()
+        with self.assertRaises(project_image.DeployError) as refused:
+            service.deploy(report, report.token(), FakeConsent(True))
+        self.assertEqual((refused.exception.reason, self.commands), ("image_copy_failed", []))
+
+    def test_a_plan_that_names_another_image_is_image_changed_before_any_command(self):
+        # the review of #2546 (refuter): sim/wokwi.toml names image B after deploy() resolved image A
+        report, service = self.look(), self.service()
+        planned = service.plan
+        service.plan = lambda port=None: planned(port)._replace(image_path=self.project / "sim" / "other.bin")
+        with self.assertRaises(project_image.DeployError) as refused:
+            service.deploy(report, report.token(), FakeConsent(True))
+        self.assertEqual((refused.exception.reason, self.commands), ("image_changed", []))
+
+    def test_the_token_is_checked_against_the_bytes_read_not_the_look_s_file(self):
+        # the review of #2546 (refuter): after the gate, the look's file differs from the bytes the deploy read
+        report, service = self.look(), self.service()
+        token, planned, other = report.token(), service.plan, self.project / "sim" / "other.bin"
+        other.write_bytes(b"another image")
+
+        def plan(port=None):
+            report.image = other
+            return planned(port)
+        service.plan = plan
+        service.deploy(report, token, FakeConsent(True))
+        self.assertEqual(len(self.commands), 2)
 
 
 @needs_littlefs

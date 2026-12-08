@@ -46,6 +46,8 @@ LOG_UNREADABLE, CHIP_UNKNOWN = "log_unreadable", "chip_unknown"
 EVIDENCE_REFUSES, IMAGE_CHANGED = "evidence_refuses", "image_changed"
 #: P1638: the board on the port after the yes has another MAC than the look read.
 BOARD_SWAPPED = "board_swapped"
+#: P1723: the private copy of the image that esptool flashes cannot be made or given to the flasher.
+IMAGE_COPY_FAILED = "image_copy_failed"
 #: What deploy.py reports on its own: the flash and the board's start.
 FLASH_FAILED = "flash_failed"
 #: The board log's reason of a flash that a Ctrl-C ended (P1096). It reaches no envelope: the Ctrl-C goes on.
@@ -142,6 +144,7 @@ CODES = {
     EVIDENCE_REFUSES: "the evidence refuses the image: no passed run names it, or another check failed",
     IMAGE_CHANGED: "the image changed after the person's yes",
     BOARD_SWAPPED: "the board on the port after the person's yes has another MAC than the look read",
+    IMAGE_COPY_FAILED: "spark could not write the private copy of the image that the flash takes, or give it to the flasher, so nothing was erased",
     FLASH_FAILED: "a flash command failed, so the board may be erased and not written",
     # the flash log's own sentence names the flash on purpose; flow_codes.CAUSE_WORDS say "during the deploy" (P1110)
     INTERRUPTED: "a Ctrl-C interrupted the flash, so the board may be erased and not written",
