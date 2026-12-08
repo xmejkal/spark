@@ -968,6 +968,33 @@
    }
   },
   {
+   "name": "check-design",
+   "description": "Run every deterministic check and answer once.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
+   }
+  },
+  {
    "name": "run-scenario",
    "description": "Run one scenario in Wokwi. A run spends Wokwi CI minutes. Only the dry run is served here: the free checks. The real run spends Wokwi minutes, so it is the person's own decision, in their own terminal.",
    "inputSchema": {

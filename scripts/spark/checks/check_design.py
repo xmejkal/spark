@@ -117,6 +117,8 @@ class CheckDesign(Operation):
                  COMMON_ARGUMENTS["json"]._replace(help="for a caller that is not a person: one JSON document with the status, "
                                                    "`unmeasured` (how many ? lines the answer rests on) and each check's result"))
     effects = (READS, WRITES)
+    #: The dests that a frontend serving one project neither lists nor takes (P1721): the inputs are found from the project by convention, and a path of one's own reads any file.
+    unset_in_step = ("boards", "circuit", "rules", "package")
     json_renderer = JsonDocument
     #: The keys of a normal answer; a refusal holds `tool`, `status` and `reason` only.
     data_keys = ("tool", "status", "unmeasured", "resolved", "results", "project", "written", "not_written")
