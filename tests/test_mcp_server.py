@@ -2405,7 +2405,10 @@ class WebRoundTripTest(unittest.TestCase):
                          (True, False, True))
         self.assertNotIn("project", tools["drawer-set"]["inputSchema"]["properties"])  # the page's project fills it
         values = {"items": [{"entry": "resistor-220r", "label": "220 ohm resistor", "count": 7}]}
-        entries = lambda: {e["entry"]: e["count"] for e in client.call("drawer", {})["structuredContent"]["data"]["entries"]}
+
+        def entries():
+            return {e["entry"]: e["count"] for e in client.call("drawer", {})["structuredContent"]["data"]["entries"]}
+
         self.assertNotIn("resistor-220r", entries())
         shown = client.call("drawer-set-preview", values)["structuredContent"]
         self.assertEqual((shown["status"], shown["data"]["written"]), ("ok", False), shown)
