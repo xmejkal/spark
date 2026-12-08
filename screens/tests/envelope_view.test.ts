@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { viewOf } from "../src/envelope_view";
+import { stepOf, viewOf } from "../src/envelope_view";
 
 const envelope = {
   op: "show-flow",
@@ -55,4 +55,11 @@ test("P1689: `truncated` is read from two numbers; anything else is null", () =>
   expect(viewOf({ op: "match", status: "ok", truncated: { shown: "1", total: 5 } }, []).truncated).toBeNull();
   expect(viewOf({ op: "match", status: "ok", truncated: null }, []).truncated).toBeNull();
   expect(viewOf({ op: "match", status: "ok" }, []).truncated).toBeNull();
+});
+
+test("P1770: stepOf reads one step as a next step: a button only when pressable and listed, with its values, its label else its why", () => {
+  const step = { op: "show-layout", why: "draw the board", pressable: true, values: { surface: "perfboard" } };
+  expect(stepOf(step, ["show-layout"])).toEqual({ op: "show-layout", why: "draw the board", label: "draw the board", line: null, effects: [], values: { surface: "perfboard" }, button: true });
+  expect(stepOf(step, []).button).toBe(false);
+  expect(stepOf({ op: "show-layout" }, ["show-layout"]).button).toBe(false);
 });

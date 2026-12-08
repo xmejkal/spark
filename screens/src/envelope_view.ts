@@ -35,19 +35,22 @@ export interface EnvelopeView {
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
+/** One step of an answer as the screens draw it (the home's stations hold steps of the same shape, P1770). */
+export function stepOf(step: Obj, listed: readonly string[]): StepView {
+  const op = typeof step.op === "string" ? step.op : "";
+  const why = typeof step.why === "string" ? step.why : op;
+  return { op, why, label: typeof step.label === "string" ? step.label : why, line: typeof step.line === "string" ? step.line : null,
+    effects: Array.isArray(step.effects) ? step.effects.map(String) : [], values: isObj(step.values) ? step.values : {},
+    button: step.pressable === true && listed.includes(op) };
+}
+
 export function viewOf(envelope: unknown, listed: readonly string[], project: string | null = null): EnvelopeView {
   const named = (text: string): string => (project === null ? text : text.split(PROJECT_PLACEHOLDER).join(project));
   const e = isObj(envelope) ? envelope : {};
   const data = isObj(e.data)
     ? Object.entries(e.data).map(([key, value]) => ({ key, value, text: named(typeof value === "string" ? value : JSON.stringify(value, null, 2)) }))
     : [];
-  const steps = (Array.isArray(e.next) ? e.next : []).filter(isObj).map((step) => {
-    const op = typeof step.op === "string" ? step.op : "";
-    const why = typeof step.why === "string" ? step.why : op;
-    return { op, why, label: typeof step.label === "string" ? step.label : why, line: typeof step.line === "string" ? step.line : null,
-      effects: Array.isArray(step.effects) ? step.effects.map(String) : [], values: isObj(step.values) ? step.values : {},
-      button: step.pressable === true && listed.includes(op) };
-  });
+  const steps = (Array.isArray(e.next) ? e.next : []).filter(isObj).map((step) => stepOf(step, listed));
   const findings = findingWords(e);
   const notes = (Array.isArray(e.notes) ? e.notes : []).filter(isObj).filter((note) => typeof note.sentence === "string")
     .map((note) => named(typeof note.subject === "string" && note.subject ? `${note.subject}: ${note.sentence}` : (note.sentence as string)));
