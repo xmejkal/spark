@@ -10,8 +10,6 @@ from pathlib import Path
 from spark.core import codes
 from spark.core.errors import SparkError
 
-#: What a run that writes a project says to a second one while the first runs (the code holds the fix).
-WRITE_RUNNING_SENTENCE = "%s: another run that is not read-only is still running on this project"
 LOCK_FILE = Path(".spark") / "write.lock"
 
 
@@ -30,8 +28,13 @@ def locked_file(path, wait=True):
     return fd
 
 
+def write_running(name):
+    """The SparkError of run `name` that finds the project's write lock held (the code holds the fix)."""
+    return SparkError("%s: another run that is not read-only is still running on this project", name, code=codes.WRITE_RUNNING)
+
+
 class ProjectWriteLock:
-    """The write lock of `project`, as the one place of a run that writes it: `take()` is true for the thread that holds it (again, as often as
+    """Service: the write lock of `project`, the one place of a run that writes it: `take()` is true for the thread that holds it (again, as often as
     it asks) or when it is free, else false at once. `release()` does nothing in a thread that does not hold it. `held(name)` takes it for a
     block and refuses with `write_running` when it cannot, and gives back only what it took itself."""
 
@@ -47,12 +50,9 @@ class ProjectWriteLock:
     def take(self):
         if self._key in self._held:
             return True
-        if not self.project.is_dir():  # a first `--keep` into a new folder: nothing to lock yet, and none is made
-            return True
         try:
-            (self.project / LOCK_FILE).parent.mkdir(exist_ok=True)
             fd = locked_file(self.project / LOCK_FILE, wait=False)
-        except OSError:  # shortcut: a folder spark cannot write holds nothing, so the run's own write says what is wrong
+        except OSError:  # no `.spark` (a new folder, or no project: the lock makes none) or unwritable: hold nothing, the run's own write says
             return True
         if fd is None:
             return False
@@ -68,7 +68,7 @@ class ProjectWriteLock:
     def held(self, name):
         already = self._key in self._held
         if not already and not self.take():
-            raise SparkError(WRITE_RUNNING_SENTENCE, name, code=codes.WRITE_RUNNING)
+            raise write_running(name)
         try:
             yield
         finally:

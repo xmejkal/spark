@@ -1702,6 +1702,7 @@ class WriteSlotTest(ScratchStore):
         super().setUp()
         self.project = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, self.project)
+        (self.project / ".spark").mkdir(exist_ok=True)  # P1724: the lock is a file in the project's `.spark`, which a built project has
         self.web = calls.WebPolicy(str(self.project))
         self.rules = calls.policy(make_policy=self.web)
 

@@ -1,0 +1,32 @@
+[
+ {
+  "file": "scripts/spark/core/project_lock.py",
+  "name": "P1724 1: take() ignores another holder (test_project_write_lock, a second process is refused until the first ends)",
+  "find": "        if fd is None:",
+  "replace": "        if False:"
+ },
+ {
+  "file": "scripts/spark/core/project_lock.py",
+  "name": "P1724 2: a thread that holds the lock is not passed again (test_mcp_server.WriteSlotTest, a second take of the same thread; test_project_write_lock, passes through)",
+  "find": "        if self._key in self._held:",
+  "replace": "        if False:"
+ },
+ {
+  "file": "scripts/spark/core/project_lock.py",
+  "name": "P1724 3: held() releases what it did not take (test_project_write_lock, a writing run in the holding thread keeps the lock)",
+  "find": "        already = self._key in self._held",
+  "replace": "        already = False"
+ },
+ {
+  "file": "scripts/spark/core/cli.py",
+  "name": "P1724 4: the core run takes no lock (test_project_write_lock, a writing run is refused write_running while another process holds it)",
+  "find": "with ProjectWriteLock(written[0]).held(operation.name) if written[0] else contextlib.nullcontext():",
+  "replace": "with contextlib.nullcontext():"
+ },
+ {
+  "file": "scripts/spark/core/cli.py",
+  "name": "P1724 5: a read takes the lock (test_project_write_lock, a read runs while another process holds it)",
+  "find": "if WRITES in operation.effects_of(values) else (None, None)",
+  "replace": "if True else (None, None)"
+ }
+]

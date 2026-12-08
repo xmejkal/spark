@@ -6,10 +6,10 @@
   "replace": "calls.web_result_of(params.name, params.arguments, make_policy)"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "scripts/spark/core/project_lock.py",
   "name": "P1690 2: take() always succeeds (test_mcp_server, a second write is refused write_running)",
-  "find": "if not self._lock.acquire(blocking=False):",
-  "replace": "if not self._lock.acquire(blocking=False) and False:"
+  "find": "    except BlockingIOError:",
+  "replace": "    except ZeroDivisionError:"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",

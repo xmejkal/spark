@@ -2224,8 +2224,8 @@ class TheMoveHoldTest(unittest.TestCase):
 
     def digest(self):
         import hashlib
-        return {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
-                for root in (self.home, self.project.parent) for path in sorted(root.rglob("*")) if path.is_file()}
+        return {str(path): hashlib.sha256(path.read_bytes()).hexdigest()  # P1724: the lock file of a run that held a project is no write
+                for root in (self.home, self.project.parent) for path in sorted(root.rglob("*")) if path.is_file() and path.name != "write.lock"}
 
     def text(self, argv):
         out = io.StringIO()

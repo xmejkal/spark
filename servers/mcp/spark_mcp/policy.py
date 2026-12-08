@@ -18,7 +18,7 @@ from spark import operation_catalogue
 from spark.core import cli, codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
-from spark.core.project_lock import WRITE_RUNNING_SENTENCE
+from spark.core.project_lock import write_running
 from spark.core.host_words import on_page
 from spark.flow.list_projects import existing_projects, named_values
 from spark.flow.page_words import label_of
@@ -411,5 +411,5 @@ class WebRunPolicy(McpRunPolicy):
                 return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OTHER_PROJECT_SENTENCE % (operation.name, dest),
                                   OTHER_PROJECT_FIX % dest)
         if self.slot is not None and not hints_of(effects)["readOnlyHint"] and not self.slot.take():  # a read, a preview and a dry run need no slot
-            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.WRITE_RUNNING, WRITE_RUNNING_SENTENCE % operation.name)
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.WRITE_RUNNING, str(write_running(operation.name)))
         return None
