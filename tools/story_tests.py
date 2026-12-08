@@ -27,11 +27,12 @@ RUN_STORY = "story"
 RUN_QUICK = "quick"
 
 #: P1748 (R12.1, the PO, 2026-12-07): main went red or a push was refused 8 times since R11 because one of these did not
-#: run. They read much of the tree, so they run in every story run, and the gate's line names them.
+#: run. Every story run runs them, and the gate's line names them.
 SHOWN_ALWAYS_RUN_TESTS = ("test_architecture", "test_self_confirmation", "test_routes", "test_board_look",
                           "test_observation_rows", "test_screens_contract", "test_map")
-#: These read much of the tree, so they run in every story run. Together 54 s for 306 tests on 2026-11-19, with
-#: test_agents_block (P927), which takes under 2 s, and +14 s for test_board_look and test_screens_contract, 2026-12-08.
+#: These and the seven above read much of the tree, so every story run runs them. Together 54 s for 306 tests on
+#: 2026-11-19, with test_agents_block (P927), which takes under 2 s, and +14 s for test_board_look and
+#: test_screens_contract, 2026-12-08.
 ALWAYS_RUN_TESTS = SHOWN_ALWAYS_RUN_TESTS + (
     "test_docs", "test_journey", "test_doc_blocks", "test_lint", "test_no_magic_strings", "test_no_board_address",
     "test_orphans", "test_python_floor", "test_scripts_isolated", "test_json_contracts", "test_part_shape",
