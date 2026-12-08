@@ -1,0 +1,56 @@
+[
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1725: a drawing is written in place again",
+  "find": "_replace_file(path, text)",
+  "replace": "path.write_text(text)"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1725: a refused drawing removes the ones written before it",
+  "find": "            _remove_earlier(path, renderer)\n            refused.append",
+  "replace": "            [one.unlink(missing_ok=True) for one, _ in written]\n            refused.append"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1725: a refused drawing's earlier file stays beside the new sheet",
+  "find": "            _remove_earlier(path, renderer)\n            refused.append",
+  "replace": "            refused.append"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1725: a refused drawing is not reported",
+  "find": "    not_written += failed\n",
+  "replace": "    pass\n"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1725: a breadboard.json with the person's moves is removed by a refused write",
+  "find": "    if not (renderer is EDITABLE_DRAWING and path.exists() and holds_parts(path)):",
+  "replace": "    if True:"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1725: a scene maker that fails removes a breadboard.json with the person's moves",
+  "find": "            _remove_earlier(path, renderer)\n        raise",
+  "replace": "            path.unlink(missing_ok=True)\n        raise"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1725: a drawing that cannot be removed raises instead of being said",
+  "find": "        with contextlib.suppress(OSError):\n",
+  "replace": "        if True:\n"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1725: the sheet is written in place again",
+  "find": "        _replace_file(out, sheet(",
+  "replace": "        Path(out).write_text(sheet("
+ },
+ {
+  "file": "scripts/spark/build/kept_files.py",
+  "name": "P1725: the pin map is written in place again",
+  "find": "    store.replace_file(target, module.module)\n",
+  "replace": "    target.write_text(module.module)\n"
+ }
+]

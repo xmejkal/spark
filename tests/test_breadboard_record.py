@@ -164,9 +164,8 @@ class WriteOrderTest(unittest.TestCase):
         build(project)
         change_requirements(project, FULL)
         (project / "breadboard.svg").unlink()
-        (project / "breadboard.svg").mkdir()  # the picture cannot be written over a folder
-        with self.assertRaises(OSError):
-            build(project)
+        (project / "breadboard.svg").mkdir()  # the picture cannot be written over a folder; it is said, not raised (P1725)
+        self.assertEqual([each.path.name for each in build(project).not_written], ["breadboard.svg"])
         self.assertEqual(len(record(project)["steps"]), 10)  # P953: ground through the - rail, one jumper per end
         self.assertIn("LedRed5mm", (project / "breadboard.md").read_text())
 
@@ -207,12 +206,16 @@ class WriteOrderTest(unittest.TestCase):
         self.assertEqual(written.sheet, project / "breadboard.md")
         self.assertEqual([each.path.name for each in written.not_written], ["breadboard.svg"])
 
-    def test_a_renderer_that_fails_keeps_a_breadboard_json_with_the_moves(self):
+    def test_a_scene_maker_that_fails_keeps_a_breadboard_json_with_the_moves(self):
+        class Failing:
+            def make(self, layout):
+                raise RuntimeError("boom")
         project = self.moved_project()
-        with mock.patch.object(sheet.DRAWING_RENDERERS[1], "text", side_effect=RuntimeError("boom")):
-            with self.assertRaises(RuntimeError):
-                build(project)
+        paths = [(project / each.FILE_NAME, each) for each in sheet.DRAWING_RENDERERS]
+        with self.assertRaises(RuntimeError):
+            sheet._texts(paths, paths, argparse.Namespace(layout=None), Failing())
         self.assertIn("bb1:14t.b", (project / "breadboard.json").read_text())
+        self.assertFalse((project / "breadboard.svg").exists())
 
     def test_a_sheet_the_file_system_refuses_leaves_the_earlier_sheet_whole(self):
         project = new_project(FULL)
