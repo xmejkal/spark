@@ -47,7 +47,11 @@ WAIT_TOO_LONG = 3
 #: A Discovery or Design card more than this many days in its stage is named (R12.3, P1750).
 STAGE_TOO_LONG = 7
 UNDATED = check_backlog.UNDATED  #: an undated wait sorts after every dated one, as in the gate's waiting sentence
-READY_LOW = 2  #: at two the PO is asked to order Ready (the spec's cadences: "Ready is down to two")
+READY_LOW = 2  #: at two Ready pulls its next card from the column before (the spec's cadences: "Ready is down to two")
+#: The stages a session pulls through, each from the nearest one before it that holds a card: kanban pull (the PO,
+#: 2026-12-04, 2026-12-05 and 2026-12-08, P1787: "whenever there's nothing in a column ... it pulls it from the top of
+#: the previous one"). Review fills from Build and is never pulled into.
+PULLS = ("Idea", "Discovery", "Design", "Ready", "Build")
 TRIAL_CHECK = "2026-11-02"
 #: Seconds each gh call may take at a session start before the status is skipped; a close may wait longer.
 STATUS_TIMEOUT = 8
@@ -135,6 +139,28 @@ def ready(items):
     return [_short(i) for i in items if i.get("status") == "Ready"]
 
 
+def pull_from(items, stage):
+    """
+    The words that name the card `stage` pulls next: the top card, in the board's order, of the nearest stage before it
+    that holds one, so an empty column's pull goes on upstream (P1787).
+    """
+    for before in reversed(PULLS[:PULLS.index(stage)]):
+        held = [i for i in items if i.get("status") == before]
+        if held:
+            return "pull the top of %s: %s" % (before, _short(held[0]))
+    return "no stage before it holds a card — file an Idea"
+
+
+def pulls(items):
+    """One '!' line for each stage in PULLS that is empty, and for Ready at READY_LOW or fewer, naming its pull (P1787)."""
+    said = []
+    for stage in PULLS[1:]:
+        held = sum(1 for i in items if i.get("status") == stage)
+        if held == 0 or (stage == "Ready" and held <= READY_LOW):
+            said.append("  ! %s is %s — %s" % (stage, "down to %d" % held if held else "empty", pull_from(items, stage)))
+    return said
+
+
 def missing_close(work_days, close_days, today):
     """The last working day before today when no close covers it, or None (only that day: a restart needs one line)."""
     last = max((day for day in work_days if day < today), default=None)
@@ -201,9 +227,8 @@ def status_lines(boards, prs, closes, worked, today, bin_why="no bin board was g
         lines.append("  ! over %d days in Discovery or Design — finish, split or send back with its why (R12.3): %s"
                      % (STAGE_TOO_LONG, ", ".join(old)))
     lines.append("  waits on the PO: " + (", ".join(all_waiting(boards, today)) or "nothing"))
-    lines.append("  Ready: " + (", ".join(ready(spark)) or "empty — the PO refills it"))
-    if 0 < len(ready(spark)) <= READY_LOW:
-        lines.append("  ! Ready is down to %d — propose an order for the PO" % len(ready(spark)))
+    lines.append("  Ready: " + (", ".join(ready(spark)) or "empty"))
+    lines += pulls(spark)
     lines.append("  open PRs: " + (", ".join("%s #%s %s%s" % (repo, number, title[:48], " (draft)" if draft else "")
                                              for repo, number, title, draft in prs) or "none"))
     if closes:
@@ -548,8 +573,9 @@ def disk_status(folder=None):
 #: What each verb's --help says it does, each claim read off the code below (P146 council, C3): status_lines() for what
 #: the status prints, close_update() for when a close is at risk and the day it refuses, main() for the exit codes.
 STATUS_HELP = ("print the state of both boards: the gate's verdict, the cards in flight (expedite and bench marked), "
-               "every wait oldest first ('!' past three days), Ready in the PO's order (a warning when down to one or "
-               "two), open PRs, the last close and a working day left without one. A card more than 7 days in Discovery "
+               "every wait oldest first ('!' past three days), Ready in the PO's order, a line marked '!' for each of "
+               "Discovery, Design, Ready and Build that is empty, and for Ready down to one or two, naming the top card "
+               "of the nearest stage before it that holds one, to pull (kanban pull, P1787), open PRs, the last close and a working day left without one. A card more than 7 days in Discovery "
                "or Design since its Status changed is named in one line marked '!' (R12.3). A card in flight that waits on the PO "
                "is marked '(waits on the PO)': the gate counts it apart from the cards in work. A board it could not read, "
                "or a card "

@@ -190,22 +190,22 @@ python3 tools/board.py close --dry-run "the day's one line"
 python3 tools/board.py move '<card>' Build --dry-run
 ```
 
-The gate on the live boards, then the status (the last close's line cut short here):
+The gate on the live boards, then the status (long lines cut short, and the lines after Ready left out):
 
 <!-- output: run 2026-10-09, spark 0.7.0 -->
 ```text
   backlog: 84 open, the limits hold; the bin: 22 open
 ```
 
-<!-- output: run 2026-10-09, spark 0.7.0 -->
+<!-- output: run 2026-12-08, spark 0.9.0 -->
 ```text
-spark — 84 open, the limits hold · trial check 2026-11-02
-  in flight: Build P146 (#80) 3 d, Discovery P136 (#70) 3 d, Discovery P158 (#94) 1 d
-  waits on the PO: R2.6 (#15) since 2026-10-05, 4 d !, P136 (#70) since 2026-10-06, 3 d, P146 (#80) since 2026-10-09, 0 d
-  Ready: P143 (#77)
-  ! Ready is down to 1 — propose an order for the PO
-  open PRs: spark #104 P146: the process fits how we work — the gate's  (draft)
-  last close 2026-10-08: P97 (store 1c) finished subagent-driven: …
+spark — 885 open, the limits hold · trial check 2026-11-02
+  in flight: Discovery P1251: the MVP journey's missing screens and CLI steps have no checked list and no order …
+  ! over 7 days in Discovery or Design — finish, split or send back with its why (R12.3): Discovery P1251: the …
+  waits on the PO: nothing
+  Ready: P1724: two builds of one project can run at once from the CLI, Claude Desktop and the web page and mix …
+  ! Ready is down to 2 — pull the top of Design: P1438: no screen draws the breadboard and the perfboard that s …
+  …
 ```
 
 A refusal: the gate's rules run on the board as `gh` printed it at the migration of 2026-10-05 (the suite's recording,

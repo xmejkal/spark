@@ -1,0 +1,26 @@
+[
+ {
+  "file": "tools/board.py",
+  "name": "P1787: the pull goes to the farthest stage, not the nearest (test_board, the pull goes on upstream test)",
+  "find": "for before in reversed(PULLS[:PULLS.index(stage)]):",
+  "replace": "for before in PULLS[:PULLS.index(stage)]:"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P1787: the pull names the bottom card of the stage, not the top (test_board, the pull goes on upstream test)",
+  "find": "return \"pull the top of %s: %s\" % (before, _short(held[0]))",
+  "replace": "return \"pull the top of %s: %s\" % (before, _short(held[-1]))"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P1787: a low Ready is not said (test_board, Ready down to two)",
+  "find": "if held == 0 or (stage == \"Ready\" and held <= READY_LOW):",
+  "replace": "if held == 0:"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P1787: Build is never pulled into (test_board, the pull goes on upstream test)",
+  "find": "PULLS = (\"Idea\", \"Discovery\", \"Design\", \"Ready\", \"Build\")",
+  "replace": "PULLS = (\"Idea\", \"Discovery\", \"Design\", \"Ready\")"
+ }
+]
