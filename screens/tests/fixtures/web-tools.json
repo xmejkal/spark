@@ -918,13 +918,14 @@
      },
      "filter_by": {
       "type": "string",
-      "description": "which entries: all, held (by a project), known (spark has its record), unsure (maybe owned) or skipped",
+      "description": "which entries: all, held (by a project), known (spark has its record), unsure (maybe owned), skipped, or gone (a count of 0, which all leaves out unless a search asks)",
       "enum": [
        "all",
        "held",
        "known",
        "unsure",
-       "skipped"
+       "skipped",
+       "gone"
       ],
       "default": "all"
      },

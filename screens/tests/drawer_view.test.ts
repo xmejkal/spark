@@ -195,6 +195,16 @@ test("the question shows Yes, and No stays hidden while spark defines no no", as
   expect(box.all().some((e) => e.dataset.focus === "no")).toBe(false);
 });
 
+test("No shows once Python gives its items (count 0 and not unsure, the PO's option A), and previews them", async () => {
+  const no = [{ entry: "mp3", count: 0, unsure: false }];
+  const p = page((op) => (op === "drawer" ? done(drawerOf(ROWS, { question: { ...QUESTION, no } })) : usual(op)));
+  p.screen.open("drawer", true);
+  await settle();
+  buttonOf(p.root, "no").click();
+  await settle();
+  expect(p.runner.of("drawer-set-preview").map((c) => c.values)).toEqual([{ items: no }]);
+});
+
 test("loading: the shell's busy words while page 1 loads, and the rows so far while the rest load, by Python's truncated", async () => {
   let release: () => void = () => {};
   const later = new Promise<void>((resolve) => (release = resolve));

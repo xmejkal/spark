@@ -415,9 +415,10 @@ def listing():
     return shown
 
 
-#: The filters of the drawer's listing (P1769): every row, the held ones, the ones spark knows (their `is` resolves),
-#: the maybe owned and the skipped. `all` keeps the skipped rows.
-FILTERS = ("all", "held", "known", "unsure", "skipped")
+#: The filters of the drawer's listing (P1769): every row owned, the held ones, the ones spark knows (their `is` resolves),
+#: the maybe owned, the skipped and the gone (a count of 0: nothing is deleted, the PO's option A of 2026-12-08). `all` keeps
+#: the skipped rows and leaves the gone out, unless a search asks: a search still finds a gone row.
+FILTERS = ("all", "held", "known", "unsure", "skipped", "gone")
 #: The summary of the listing, Python's sentence for every interface (P1769).
 SUMMARY_OWNED = "%d %s you own. Spark knows %d of them, and %d %s held by your projects."
 SUMMARY_FOUND = "%d %s “%s”."
@@ -431,8 +432,8 @@ class DrawerQuery:
     id (case-folded), and `filter_by`, one of FILTERS. `select` gives the rows it shows and the count of each filter over
     the rows the search leaves, so each chip says what it shows."""
 
-    TESTS = {"all": lambda row: True, "held": lambda row: bool(row["holds"]), "known": lambda row: row["in"] is not None,
-             "unsure": lambda row: row["unsure"], "skipped": lambda row: bool(row["skip"])}
+    TESTS = {"all": lambda row: row["count"] != 0, "held": lambda row: bool(row["holds"]), "known": lambda row: row["in"] is not None,
+             "unsure": lambda row: row["unsure"], "skipped": lambda row: bool(row["skip"]), "gone": lambda row: row["count"] == 0}
 
     def __init__(self, search="", filter_by="all"):
         self.search, self.filter_by = search or "", filter_by
@@ -443,8 +444,9 @@ class DrawerQuery:
 
     def select(self, rows):
         found = [row for row in rows if self.matches(row)]
-        counts = {name: sum(1 for row in found if test(row)) for name, test in self.TESTS.items()}
-        return [row for row in found if self.TESTS[self.filter_by](row)], counts
+        tests = dict(self.TESTS, all=lambda row: True) if self.search.split() else self.TESTS  # a search still finds a gone row
+        counts = {name: sum(1 for row in found if test(row)) for name, test in tests.items()}
+        return [row for row in found if tests[self.filter_by](row)], counts
 
     def summary(self, rows, counts):
         """The sentence over the listing: what the drawer holds, or what the search found."""
@@ -460,11 +462,11 @@ class DrawerQuery:
 
 def question(rows):
     """The one "maybe owned" question of the whole drawer (P1769): the first unsure row, with the `--drawer-set` items of a
-    yes; None when no row is unsure. `no` is None until a no is defined."""
+    yes (not unsure) and of a no (count 0 and not unsure: the PO's option A, 2026-12-08); None when no row is unsure."""
     for row in rows:
         if row["unsure"]:
             return {"entry": row["entry"], "sentence": QUESTION_UNSURE % row["label"], "yes": [{"entry": row["entry"], "unsure": False}],
-                    "no": None}
+                    "no": [{"entry": row["entry"], "count": 0, "unsure": False}]}
     return None
 
 

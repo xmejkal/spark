@@ -110,12 +110,16 @@ class TheDrawerTest(unittest.TestCase):
 
     def test_a_count_of_zero_is_listed_as_0_and_only_a_count_left_out_as_a_question_mark(self):
         run(["--drawer-set", a_file([{"label": "burnt buzzers", "count": 0}, {"label": "some resistors"}])])
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            parts.main(["--drawer"])
-        lines = out.getvalue().splitlines()
-        self.assertEqual([next(line for line in lines if label in line).split()[3] for label in ("burnt buzzers", "some resistors")],
-                         ["0", "?"])
+
+        def lines(*more):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                parts.main(["--drawer", *more])
+            return out.getvalue().splitlines()
+        # P1769, the PO's option A: a count of 0 is gone, so it leaves the plain listing and the gone filter lists it
+        self.assertEqual([next(line for line in lines(*more) if label in line).split()[3]
+                          for label, more in (("burnt buzzers", ("--filter", "gone")), ("some resistors", ()))], ["0", "?"])
+        self.assertFalse(any("burnt buzzers" in line for line in lines()))
 
     def test_a_record_in_the_project_given_is_linked_though_the_project_is_on_no_list(self):
         # P185: /spark:research writes the record into the project it runs in; --drawer-set --project must find it there.
@@ -522,10 +526,10 @@ class TheDrawerQueryTest(unittest.TestCase):
         rows = drawer.listing()
         shown = {name: [row["entry"] for row in drawer.DrawerQuery("", name).select(rows)[0]] for name in drawer.FILTERS}
         self.assertEqual(shown, {"all": ["stepper", "firebeetle-c6", "firebeetle-e", "mp3", "probe"], "held": ["firebeetle-c6"],
-                                 "known": ["probe"], "unsure": ["mp3"], "skipped": ["stepper"]})
-        counts = {"all": 5, "held": 1, "known": 1, "unsure": 1, "skipped": 1}
+                                 "known": ["probe"], "unsure": ["mp3"], "skipped": ["stepper"], "gone": []})
+        counts = {"all": 5, "held": 1, "known": 1, "unsure": 1, "skipped": 1, "gone": 0}
         self.assertEqual(drawer.DrawerQuery("", "held").select(rows)[1], counts)  # the chips count before the filter
-        self.assertEqual(drawer.DrawerQuery("beetle", "held").select(rows)[1], {"all": 2, "held": 1, "known": 0, "unsure": 0, "skipped": 0})
+        self.assertEqual(drawer.DrawerQuery("beetle", "held").select(rows)[1], {"all": 2, "held": 1, "known": 0, "unsure": 0, "skipped": 0, "gone": 0})
 
     def test_the_answer_holds_the_counts_the_summary_and_the_question(self):
         self.a_mixed_drawer()
@@ -534,12 +538,32 @@ class TheDrawerQueryTest(unittest.TestCase):
         self.assertEqual(said["data"]["counts"]["all"], 5)
         self.assertEqual(said["data"]["summary"], "5 parts you own. Spark knows 1 of them, and 1 is held by your projects.")
         self.assertEqual(said["data"]["question"], {"entry": "mp3", "sentence": "Do you own MP3 mini module? Your drawer says \u201cmaybe owned\u201d.",
-                                                    "yes": [{"entry": "mp3", "unsure": False}], "no": None})
+                                                    "yes": [{"entry": "mp3", "unsure": False}], "no": [{"entry": "mp3", "count": 0, "unsure": False}]})
 
     def test_the_question_asks_the_whole_drawer_not_the_search(self):
         self.a_mixed_drawer()
         said, _ = run(["--drawer", "--search", "beetle"])
         self.assertEqual((said["data"]["question"]["entry"], said["data"]["summary"]), ("mp3", "2 parts match \u201cbeetle\u201d."))
+
+    def test_no_on_the_question_sets_the_count_to_0_and_clears_unsure(self):
+        # the PO, 2026-12-08, option A: "no" on a maybe-owned entry is count 0 and not unsure; nothing is deleted
+        self.keep("mp3", label="MP3 mini module", unsure=True)
+        said, _ = run(["--drawer"])
+        self.assertEqual(said["data"]["question"]["no"], [{"entry": "mp3", "count": 0, "unsure": False}])
+        run(["--drawer-set", a_file(said["data"]["question"]["no"])])
+        self.assertEqual(json.loads((self.home / "drawer" / "mp3.json").read_text())["count"], 0)
+
+    def test_a_count_of_0_leaves_all_and_the_summary_and_the_gone_filter_and_a_search_find_it(self):
+        self.a_mixed_drawer()
+        self.keep("burnt", label="burnt buzzer", count=0)
+        rows = drawer.listing()
+        shown, counts = drawer.DrawerQuery().select(rows)
+        self.assertEqual((len(shown), counts["all"], counts["gone"]), (5, 5, 1))
+        self.assertNotIn("burnt", [row["entry"] for row in shown])
+        self.assertEqual([row["entry"] for row in drawer.DrawerQuery("", "gone").select(rows)[0]], ["burnt"])
+        self.assertEqual([row["entry"] for row in drawer.DrawerQuery("buzzer").select(rows)[0]], ["burnt"])
+        said, _ = run(["--drawer"])
+        self.assertTrue(said["data"]["summary"].startswith("5 parts you own."))
 
     def test_no_question_with_no_unsure_entry(self):
         self.keep("probe")

@@ -28,7 +28,7 @@ class ListDrawer(PartOperation):
     arguments = (Argument(("--drawer",), "drawer", bool, "what you own: each entry's key, label, count, the record it is, unsure, skip, holds and free; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next` asks for the rest"),
                  Argument(("--search",), "search", str, "words that must all be in an entry's label, key or record id (any case)", ""),
                  Argument(("--filter",), "filter_by", str, "which entries: all, held (by a project), known (spark has its record), "
-                          "unsure (maybe owned) or skipped", "all", choices=FILTERS),
+                          "unsure (maybe owned), skipped, or gone (a count of 0, which all leaves out unless a search asks)", "all", choices=FILTERS),
                  ANSWER_ARGUMENTS["start"], COMMON_ARGUMENTS[JSON_DEST])
 
     def build_answer(self, start, drawer=True, search="", filter_by="all"):

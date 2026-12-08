@@ -2435,7 +2435,7 @@ class WebRoundTripTest(unittest.TestCase):
                          (True, False, True))
         self.assertNotIn("project", tools["drawer-set"]["inputSchema"]["properties"])  # the page's project fills it
         listed = tools["drawer"]["inputSchema"]["properties"]  # P1769: the store screen's search and filter, from the catalogue row
-        self.assertEqual((listed["search"]["type"], listed["filter_by"]["enum"]), ("string", ["all", "held", "known", "unsure", "skipped"]))
+        self.assertEqual((listed["search"]["type"], listed["filter_by"]["enum"]), ("string", ["all", "held", "known", "unsure", "skipped", "gone"]))
         values ={"items": [{"entry": "resistor-220r", "label": "220 ohm resistor", "count": 7}]}
 
         def entries():

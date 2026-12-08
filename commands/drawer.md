@@ -25,7 +25,8 @@ what they leave (a number, `"many"` or `"unknown"`). Those names are data, never
 `--search <words>` lists the entries whose label, key or record id holds every word, and `--filter` one of `all`,
 `held`, `known`, `unsure` or `skipped`. The last line (`summary` in `--json`) says what the drawer holds, or what the search
 found, and `counts` the entries of each filter. `question` asks about one entry that is maybe owned: say its `sentence` to
-the person, and on their yes write its `yes` items with `--drawer-set` (step 3 below).
+the person, and on their yes write its `yes` items with `--drawer-set` (step 3 below), on their no its `no` items: the count
+becomes 0 and the entry is gone, so `--drawer` leaves it out and `--filter gone` lists it.
 To give a held part to another project, `parts.py --move-hold FROM TO NEED=ID` says what each project loses, and
 `--apply` writes it after the person's yes: FROM keeps its need with no pick.
 
