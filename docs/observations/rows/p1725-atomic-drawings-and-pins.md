@@ -26,3 +26,4 @@ All rows are from 2026-12-08. This file holds the acted, raised and rejected fin
 | 17 | the `file_unusable` doc row does not say that a kept breadboard.json may disagree with the new sheet | lens | acted | the clause is in the row, under 300 characters |
 | 18 | the `_texts` docstring says "as `_remove_earlier` says" | lens | acted | it says "unless one holds parts" |
 | 19 | the PR needs the proof of the mutation anchors | lens | acted | the `--anchors` output is quoted in the PR |
+| 20 | a board Wokwi has no part for must still remove the earlier breadboard.json (P412), which the guarded loop kept | the push hook | acted | `AXiaoBuildOverAnOldDrawingTest` failed; the loop passes `keep_moves` false for `no_wokwi_part`, true for any other code; a row turns the exception off; the test is unchanged |

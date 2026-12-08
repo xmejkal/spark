@@ -297,10 +297,10 @@ def _texts(drawn, paths, planned, maker):
         raise
 
 
-def _remove_earlier(path, renderer):
+def _remove_earlier(path, renderer, keep_moves=True):
     """Remove the drawing `path` from an earlier build, which describes another one, except a breadboard.json that holds
-    parts, which may hold the person's moves (P273); a file that cannot be removed is left (P1725)."""
-    if not (renderer is EDITABLE_DRAWING and holds_parts(path)):
+    parts, which may hold the person's moves (P273), when `keep_moves`; a file that cannot be removed is left (P1725)."""
+    if not (keep_moves and renderer is EDITABLE_DRAWING and holds_parts(path)):
         with contextlib.suppress(OSError):
             path.unlink(missing_ok=True)  # the earlier drawing is removed
 
@@ -347,7 +347,8 @@ def write(requirements_path, out, circuit_path=None):
     finally:
         staged.remove()
     for refused in not_written:
-        _remove_earlier(refused.path, refused.renderer)  # a drawing left from an earlier build describes another one
+        # a board Wokwi has no part for describes no earlier board's moves (P412); a plan that stopped keeps them (P273)
+        _remove_earlier(refused.path, refused.renderer, refused.code != drawing.NO_WOKWI_PART)  # a drawing left from an earlier build describes another one
     drawn, failed = _written_or_not(drawn, texts)
     not_written += failed
     since = new_record.base.at if new_record.base else None

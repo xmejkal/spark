@@ -26,8 +26,8 @@
  {
   "file": "scripts/spark/breadboard/sheet.py",
   "name": "P1725: a breadboard.json with the person's moves is removed by a refused write",
-  "find": "    if not (renderer is EDITABLE_DRAWING and holds_parts(path)):",
-  "replace": "    if True:"
+  "find": "if not (keep_moves and renderer is EDITABLE_DRAWING and holds_parts(path)):",
+  "replace": "if True:"
  },
  {
   "file": "scripts/spark/breadboard/sheet.py",
@@ -56,7 +56,13 @@
  {
   "file": "scripts/spark/breadboard/sheet.py",
   "name": "P1725: a drawing the plan did not draw removes a breadboard.json with the person's moves",
-  "find": "    for refused in not_written:\n        _remove_earlier(refused.path, refused.renderer)",
-  "replace": "    for refused in not_written:\n        refused.path.unlink(missing_ok=True)"
+  "find": "        _remove_earlier(refused.path, refused.renderer, refused.code != drawing.NO_WOKWI_PART)",
+  "replace": "        refused.path.unlink(missing_ok=True)"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1725: a board Wokwi has no part for keeps an earlier breadboard.json",
+  "find": "refused.code != drawing.NO_WOKWI_PART)",
+  "replace": "True)"
  }
 ]
