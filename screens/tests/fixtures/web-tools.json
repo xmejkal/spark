@@ -907,10 +907,28 @@
   },
   {
    "name": "drawer",
-   "description": "what you own: each entry's key, label, count, the record it is, unsure, skip — 20 at a time",
+   "description": "what you own: each entry's key, label, count, the record it is, unsure, skip, holds and free; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next` asks for the rest",
    "inputSchema": {
     "type": "object",
     "properties": {
+     "search": {
+      "type": "string",
+      "description": "words that must all be in an entry's label, key or record id (any case)",
+      "default": ""
+     },
+     "filter_by": {
+      "type": "string",
+      "description": "which entries: all, held (by a project), known (spark has its record), unsure (maybe owned), skipped, or gone (a count of 0, which all leaves out unless a search asks)",
+      "enum": [
+       "all",
+       "held",
+       "known",
+       "unsure",
+       "skipped",
+       "gone"
+      ],
+      "default": "all"
+     },
      "start": {
       "type": "integer",
       "description": "with a listing: start at item N (truncated.next says where)",

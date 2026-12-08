@@ -133,8 +133,8 @@ How to read this page:
   - Effects: none, it only reads. Data keys: records, broken.
   - Summary: every record research has kept, chosen or not
 - `op:drawer`
-  - Effects: none, it only reads. Data keys: entries.
-  - Summary: what you own: each entry's key, label, count, the record it is, unsure, skip — 20 at a time
+  - Effects: none, it only reads. Data keys: entries, counts, summary, question.
+  - Summary: what you own: each entry's key, label, count, the record it is, unsure, skip, holds and free; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next` asks for the rest
 - `op:step`
   - Effects: writes. Data keys: step, written.
   - Summary: a spine step of a project starts now, in this Claude Code session — the cost line counts its transcript from here

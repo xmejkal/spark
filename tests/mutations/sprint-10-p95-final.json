@@ -75,7 +75,7 @@
  {
   "file": "scripts/spark/sourcing/write_answers.py",
   "name": "a refused write's change lines are not marked",
-  "find": "(\"  not written: \" + change_line(change, False).strip()) if problems else change_line(change, dry_run)",
-  "replace": "change_line(change, dry_run)"
+  "find": "(\"not written: \" + change_line(change, False).strip()) if problems else change_line(change, dry_run).strip()",
+  "replace": "change_line(change, dry_run).strip()"
  }
 ]

@@ -12,6 +12,7 @@ export class El {
   tabIndex = 0;
   focused = 0;
   style: Record<string, string> = {};
+  classList = { add: (cls: string) => void (this.className = [this.className, cls].filter(Boolean).join(" ")) }; // P1769: PartPictures' dashed slot
   constructor(public name: string) {}
   get isConnected(): boolean { return this.attached || (this.parent?.isConnected ?? false); }
   setAttribute(k: string, v: string) { this.attrs.set(k, v); }

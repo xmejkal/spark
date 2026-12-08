@@ -2029,9 +2029,9 @@ class TheNeedsDropTest(unittest.TestCase):
     def picks(self):
         return {need["id"]: need.get("pick") for need in json.loads((self.project / ".spark" / "needs.json").read_text())["needs"]}
 
-    def held_by(self, key):
+    def holds(self, key):
         said, _ = run(["--drawer"])
-        return next(entry["held_by"] for entry in said["data"]["entries"] if entry["entry"] == key)
+        return next(entry["holds"] for entry in said["data"]["entries"] if entry["entry"] == key)
 
     def digest(self):
         import hashlib
@@ -2061,15 +2061,15 @@ class TheNeedsDropTest(unittest.TestCase):
 
     def test_another_projects_hold_on_the_same_entry_stays(self):
         run(["--drawer-set", a_file([{"entry": "speaker", "used_in": {"plant-alarm": 1, "other-gadget": 1}}])])
-        self.assertEqual(self.held_by("speaker"), ["other-gadget", "plant-alarm"])
+        self.assertEqual(self.holds("speaker"), {"other-gadget": 1, "plant-alarm": 1})
         said, _ = run(["--needs-drop", str(self.project), "alarm"])
-        self.assertEqual((self.entry("speaker")["used_in"], self.held_by("speaker")), ({"other-gadget": 1}, ["other-gadget"]))
+        self.assertEqual((self.entry("speaker")["used_in"], self.holds("speaker")), ({"other-gadget": 1}, {"other-gadget": 1}))
         self.assertEqual(said["data"]["released"], [{"entry": "speaker", "was": 1, "now": 0}])
 
     def test_a_hold_only_this_project_has_shows_in_the_drawer_before_and_not_after(self):
-        self.assertEqual(self.held_by("speaker"), ["plant-alarm"])
+        self.assertEqual(self.holds("speaker"), {"plant-alarm": 1})
         run(["--needs-drop", str(self.project), "alarm"])
-        self.assertEqual(self.held_by("speaker"), [])
+        self.assertEqual(self.holds("speaker"), {})
 
     def test_a_board_picked_by_two_needs_keeps_its_hold_when_one_is_dropped(self):
         (self.home / "drawer" / "xiao.json").write_text(json.dumps({"schema": 1, "label": "XIAO", "count": 1, "is": {"board": "xiao-esp32-c6"}}))

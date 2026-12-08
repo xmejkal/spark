@@ -155,9 +155,9 @@ test("app.html holds every data-needs label that NeedsView.paint reads", () => {
   const read = new Set([...source.matchAll(/(?:label\(|words\.|words\[)"(needs[A-Za-z]+)"/g)].map((m) => m[1]));
   const dataName = (key: string) => "data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
   for (const key of ["needsPickThis", "needsKeep", "needsNotNow", "needsNoCandidates", "needsFree", "needsHeldBy", "needsPickedFor", "needsAside", "needsUnsafe", "needsNow", "needsAfter", "needsBusy", "needsNoPicture", "needsUsedIn"]) expect(read.has(key)).toBe(true);
-  read.delete("needsIn"); // the "in" word is built from Python's `in`: shelf, project, library (below)
+  read.delete("needsIn"); // the "in" word is built from Python's `in`: shelf, project, library, catalog (below)
   for (const key of read) expect(html).toContain(dataName(key) + '="');
-  for (const where of ["Shelf", "Project", "Library"]) expect(html).toContain(dataName("needsIn" + where) + '="');
+  for (const where of ["Shelf", "Project", "Library", "Catalog"]) expect(html).toContain(dataName("needsIn" + where) + '="'); // P1769: catalog, which the needs page showed raw
 });
 
 // P1690: each label the build page reads is on the journey's root in app.html.
@@ -177,8 +177,21 @@ test("app.html holds every data-home label that FlowView and the Home bar read",
     ...readFileSync(join(import.meta.dir, "..", "src", "flow_view.ts"), "utf8").matchAll(/words\.(home[A-Za-z]*)/g),
     ...readFileSync(join(import.meta.dir, "..", "src", "tool_screen.ts"), "utf8").matchAll(/words\.(home)\b/g),
   ].map((m) => m[1]));
-  expect([...read].sort()).toEqual(["home", "homeDev", "homeNext", "homeStations"]);
+  expect([...read].sort()).toEqual(["home", "homeDev", "homeDrawer", "homeNext", "homeStations"]);
   expect(html).toMatch(/data-home="Home" data-home-next="NEXT" data-home-stations="Where the project stands" data-home-dev="For developers"/);
+});
+
+// P1769: each label the store screen reads is on the journey's root in app.html, the chips' names too (built from Python's filter names).
+test("app.html holds every data-drawer label that DrawerView.paint reads", () => {
+  const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
+  const source = readFileSync(join(import.meta.dir, "..", "src", "drawer_view.ts"), "utf8");
+  const dataName = (key: string) => "data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
+  const read = new Set([...source.matchAll(/label\("((?:drawer|home)[A-Za-z]+)"/g)].map((m) => m[1]));
+  read.delete("drawerFilter"); // built from the chips' filter names (below)
+  for (const key of ["homeDrawer", "drawerYes", "drawerNo", "drawerClear", "drawerFree", "drawerInNamed", "drawerUnknown", "drawerChange", "drawerPreview"]) expect(read.has(key)).toBe(true);
+  for (const key of read) expect(html).toContain(dataName(key) + '="');
+  for (const chip of ["All", "Held", "Known", "Unsure"]) expect(html).toContain(dataName("drawerFilter" + chip) + '="');
+  expect(html).toContain('data-home-drawer="Your drawer"');
 });
 
 // P1690: each label the requirements page reads is on the journey's root in app.html.

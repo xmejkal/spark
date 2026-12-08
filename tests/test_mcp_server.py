@@ -2434,7 +2434,9 @@ class WebRoundTripTest(unittest.TestCase):
         self.assertEqual((tools["drawer"]["annotations"]["readOnlyHint"], tools["drawer-set"]["annotations"]["readOnlyHint"], tools["drawer-set-preview"]["annotations"]["readOnlyHint"]),
                          (True, False, True))
         self.assertNotIn("project", tools["drawer-set"]["inputSchema"]["properties"])  # the page's project fills it
-        values = {"items": [{"entry": "resistor-220r", "label": "220 ohm resistor", "count": 7}]}
+        listed = tools["drawer"]["inputSchema"]["properties"]  # P1769: the store screen's search and filter, from the catalogue row
+        self.assertEqual((listed["search"]["type"], listed["filter_by"]["enum"]), ("string", ["all", "held", "known", "unsure", "skipped", "gone"]))
+        values ={"items": [{"entry": "resistor-220r", "label": "220 ohm resistor", "count": 7}]}
 
         def entries():
             return {e["entry"]: e["count"] for e in client.call("drawer", {})["structuredContent"]["data"]["entries"]}
@@ -2442,6 +2444,8 @@ class WebRoundTripTest(unittest.TestCase):
         self.assertNotIn("resistor-220r", entries())
         shown = client.call("drawer-set-preview", values)["structuredContent"]
         self.assertEqual((shown["status"], shown["data"]["written"]), ("ok", False), shown)
+        self.assertEqual((shown["data"]["changes"][0]["holds"], shown["data"]["changes"][0]["says"]),  # P1769: the change's holds and its sentence
+                         ({}, "would add resistor-220r: 220 ohm resistor × 7"))
         self.assertNotIn("resistor-220r", entries())  # a preview writes nothing
         kept = client.call("drawer-set", dict(values, dry_run=False))["structuredContent"]
         self.assertEqual((kept["status"], kept["data"]["written"]), ("ok", True), kept)

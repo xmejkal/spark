@@ -27,6 +27,7 @@ import math
 import re
 from xml.sax.saxutils import escape
 
+from spark.core.outcomes import PREVIEW_REST_STAYS
 from spark.layout import layout_codes as words
 from spark.layout.label_placer import Box, Label, LabelPlacer, polyline_boxes
 
@@ -319,7 +320,7 @@ class MovePreview:
         # the parts and the joins are two sentences when the joins hold two counts after a not drawn one: "B moves to fit. 2 jumpers are rewired, and 1 is not drawn."
         clauses = [". ".join(filter(None, (", and ".join(fit), ", and ".join(joined))))] if two and fit else fit + joined
         stays = ({one["id"] for one in after["parts"] or ()} - {one["id"] for one in parts}) or ({one["step"] for one in after["joins"] or ()} - {one["step"] for one in joins})
-        rest = words.PREVIEW_REST_STAYS if not self.written and (parts or joins) and stays else ""
+        rest = PREVIEW_REST_STAYS if not self.written and (parts or joins) and stays else ""
         return " ".join(part for part in (self._own(parts, joins, changed, now), ", and ".join(clauses) + "." if clauses else "", rest) if part)
 
     def _own(self, parts, joins, changed, now):

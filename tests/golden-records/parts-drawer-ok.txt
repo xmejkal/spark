@@ -1,2 +1,2 @@
   red-leds                     red leds                                          5  part led-red-5mm                       
-  1 entry
+  1 part you own. Spark knows 1 of them, and 0 are held by your projects.

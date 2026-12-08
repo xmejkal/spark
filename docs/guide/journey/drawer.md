@@ -47,4 +47,4 @@ Your DFRobot order history can also come in from your logged-in browser, through
   other way (no page text, no accessibility tree, no screenshot), and it never types credentials or solves a challenge.
 - The same page also lets Claude adapt the extractor when DFRobot changes its pages.
 
-This path was not run here.
+This path was not run here. On the `--web` page, the home's button "Your drawer" opens the store screen ([P1769](https://github.com/xmejkal/spark/issues/2511)): spark's sentence, a search, the filters with spark's counts, and one row per entry with its picture, its key, its count and the projects that hold it. Change sets a count, spark says what the holds leave, and only Keep writes it.

@@ -375,6 +375,22 @@ def apply(changes):
 
 
 # --- MVP --- P403
+def counts(holding, mine=None):
+    """
+    (owned, free, unsure) over the live drawer entries (callers pass none said to be dead) — `many` stays many, an entry
+    with no count is owned, count unknown (the PO, 2026-10-06), and what `mine`, the asking project, holds is free to it:
+    only other projects' reservations are not free. Moved here from `offers` by P1769, so the listing gives each entry's free count.
+    """
+    unsure = any(entry.get("unsure") for entry in holding)
+    if any(entry.get("count") == "many" for entry in holding):
+        return "many", "many", unsure
+    if any("count" not in entry for entry in holding):
+        return "unknown", "unknown", unsure
+    owned = sum(entry["count"] for entry in holding)
+    held = sum(n for entry in holding for who, n in (entry.get("used_in") or {}).items() if who != mine)
+    return owned, max(owned - held, 0), unsure
+
+
 def holders_of(entries, mine):
     """The other projects that hold any of these drawer entries, sorted. `mine` is the asking project's name, or None for every holder."""
     return sorted({who for entry in entries for who in entry.get("used_in") or {} if who != mine})
@@ -387,14 +403,72 @@ def held_here(entries, mine):
 
 
 def listing():
-    """Every entry as the drawer shows it (§8 D4): its key, label, count, what it is and where that lives, unsure, skip, holders."""
+    """Every entry as the drawer shows it (§8 D4): its key, label, count, what it is and where that lives, unsure, skip, `holds`
+    (every project that holds some of it, with its pieces: the entry's `used_in`) and `free` (what the holds leave: a number,
+    "many" or "unknown", `counts` with every hold counted, P1769)."""
     known, shown = linkable(), []
     for entry_id, entry in sorted(entries().items(), key=lambda pair: (str(pair[1].get("label", "")).lower(), pair[0])):
         target = entry.get("is") if isinstance(entry.get("is"), dict) and entry.get("is") else None
         shown.append({"entry": entry_id, "label": entry.get("label"), "count": entry.get("count"), "is": target,
                       "in": resolve(target, known)[0] if target else None, "unsure": bool(entry.get("unsure")),
-                      "skip": entry.get("skip"), "held_by": holders_of([entry], None)})
+                      "skip": entry.get("skip"), "holds": dict(entry.get("used_in") or {}), "free": counts([entry])[1]})
     return shown
+
+
+#: The filters of the drawer's listing (P1769): every row owned, the held ones, the ones spark knows (their `is` resolves),
+#: the maybe owned, the skipped and the gone (a count of 0: nothing is deleted, the PO's option A of 2026-12-08). `all` keeps
+#: the skipped rows. Every filter but `gone` leaves the gone rows out, unless a search asks: a search still finds a gone row.
+FILTERS = ("all", "held", "known", "unsure", "skipped", "gone")
+#: The summary of the listing, Python's sentence for every interface (P1769).
+SUMMARY_OWNED = "%d %s you own. Spark knows %d of them, and %d %s held by your projects."
+SUMMARY_FOUND = "%d %s “%s”."
+SUMMARY_NO_MATCH = "No part matches “%s”."
+SUMMARY_EMPTY = "Your drawer is empty. Tell Claude what you own, or bring in your orders with /spark:drawer."
+QUESTION_UNSURE = "Do you own %s? Your drawer says “maybe owned”."
+
+
+class DrawerQuery:
+    """Value: what the drawer screen asks of the listing (P1769): `search`, words that must all be in a row's label, key or record
+    id (case-folded), and `filter_by`, one of FILTERS. `select` gives the rows it shows and the count of each filter over
+    the rows the search leaves, so each chip says what it shows."""
+
+    TESTS = {"all": lambda row: True, "held": lambda row: bool(row["holds"]), "known": lambda row: row["in"] is not None,
+             "unsure": lambda row: row["unsure"], "skipped": lambda row: bool(row["skip"]), "gone": lambda row: row["count"] == 0}
+
+    def __init__(self, search="", filter_by="all"):
+        self.search, self.filter_by = search or "", filter_by
+
+    def matches(self, row):
+        said = " ".join([str(row["label"]), row["entry"]] + [str(one) for one in (row["is"] or {}).values()]).casefold()
+        return all(word in said for word in self.search.casefold().split())
+
+    def select(self, rows):
+        found = [row for row in rows if self.matches(row)]
+        owned = (lambda row: True) if self.search.split() else (lambda row: row["count"] != 0)  # a search still finds a gone row
+        tests = {name: test if name == "gone" else (lambda row, test=test: owned(row) and test(row)) for name, test in self.TESTS.items()}
+        counts = {name: sum(1 for row in found if test(row)) for name, test in tests.items()}
+        return [row for row in found if tests[self.filter_by](row)], counts
+
+    def summary(self, rows, counts):
+        """The sentence over the listing: what the drawer holds, or what the search found."""
+        if not rows:
+            return SUMMARY_EMPTY
+        if not self.search.strip():
+            return SUMMARY_OWNED % (counts["all"], "part" if counts["all"] == 1 else "parts", counts["known"], counts["held"],
+                                    "is" if counts["held"] == 1 else "are")
+        if not counts["all"]:
+            return SUMMARY_NO_MATCH % self.search
+        return SUMMARY_FOUND % (counts["all"], "part matches" if counts["all"] == 1 else "parts match", self.search)
+
+
+def question(rows):
+    """The one "maybe owned" question of the whole drawer (P1769): the first unsure row, with the `--drawer-set` items of a
+    yes (not unsure) and of a no (count 0 and not unsure: the PO's option A, 2026-12-08); None when no row is unsure."""
+    for row in rows:
+        if row["unsure"]:
+            return {"entry": row["entry"], "sentence": QUESTION_UNSURE % row["label"], "yes": [{"entry": row["entry"], "unsure": False}],
+                    "no": [{"entry": row["entry"], "count": 0, "unsure": False}]}
+    return None
 
 
 #: An importer's SKU, by source (§6.6): capitals, digits, and the suffixes the shop really prints (DFR0675-EN,

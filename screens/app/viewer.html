@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-poE4+t3rok5RoJnL5RXnBCCKlg4hM19tJ7CXE/454fI='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9amlfbPndpJ3IV6cQ5yllAtajMHbDXljomw6ueSHJU0='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -163,6 +163,35 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .meter .bar.on { background: #0F766E; }
 #journey .sides { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; }
 #journey button:disabled { opacity: 0.6; cursor: progress; }
+/* The store screen "Your drawer" (P1769): the summary, the one question in the dark box, the search, the chips with Python's counts, one row per
+   entry (the picture slot, the label with its key small under it, the count with Change, the "Spark knows it" pill, the holds) and the preview bar. */
+#journey .drawer-summary { margin: 6px 0; font-size: 15px; }
+#journey .drawer-kept { margin: 6px 0; padding: 10px 14px; border-radius: 8px; background: #EAF6EF; color: #18794E; font-weight: 600; }
+#journey .drawer-question { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-radius: 8px; background: #15181D; color: #FFFFFF; }
+#journey .drawer-question p { margin: 0; flex-basis: 100%; font-size: 16px; }
+#journey .drawer-find input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 9px 12px; font: inherit; font-size: 15px; border: 1px solid #B9B9B9; border-radius: 8px; }
+#journey .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+#journey .chips .chip { min-height: 32px; background: #FFFFFF; }
+#journey .chips .chip.on { background: #15181D; border-color: #15181D; color: #FFFFFF; }
+#journey table.drawer { width: 100%; border-collapse: collapse; }
+#journey table.drawer.stale { opacity: 0.5; }
+#journey table.drawer th { text-align: left; font-size: 12px; font-weight: 600; color: #5B6270; padding: 6px 8px; border-bottom: 1px solid #E3E3E3; }
+#journey table.drawer td { padding: 7px 8px; border-bottom: 1px solid #EFEFEF; vertical-align: middle; }
+#journey .drawer-part { display: grid; grid-template-columns: 64px 1fr; gap: 2px 10px; align-items: center; }
+#journey .drawer-part .picture { grid-row: span 2; width: 60px; min-height: 44px; padding: 2px; font-size: 9px; }
+#journey .drawer-part .label, #journey .drawer-part .key { grid-column: 2; } /* the key under the label, with a picture slot or none */
+#journey .drawer-part .key { font: 11px ui-monospace, Menlo, monospace; color: #8A8F98; }
+#journey .drawer-have .count { display: inline-block; min-width: 34px; font-weight: 700; font-size: 15px; }
+#journey .drawer-step { display: inline-flex; flex-wrap: nowrap; gap: 6px; align-items: center; white-space: nowrap; } /* one line: the column grows */
+#journey .drawer-step button { white-space: nowrap; }
+#journey .drawer-step input { width: 4em; }
+#journey .drawer-held .free { display: block; font-size: 12px; color: #18794E; }
+#journey .drawer-held .free.none { color: #8A8F98; } /* "0 free": nothing is left, so no green */
+#journey .pill.held { background: #EEF0F3; border-color: #D6D9DE; color: #2B2F36; }
+#journey .pill.unk { border-color: #E3E3E3; color: #8A8F98; }
+#journey .drawer-preview { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; padding: 10px 14px; border: 2px dashed #8A8F98; border-radius: 8px; background: #FFFFFF; box-shadow: 0 -4px 12px rgba(21, 24, 29, 0.12); } /* stays in view above a long list */
+#journey table.drawer tr.editing td { background: #FFF8DB; } /* the row in change, as the proposal */
+#journey .drawer-preview p { margin: 0; flex-basis: 100%; }
 /* The build page (P1690): the strip keeps one height in the working and the answer states, so nothing jumps. The bar stands still unless motion is welcome. */
 #journey .build-strip { min-height: 4.2em; margin: 8px 0; }
 #journey .stages { list-style: none; padding: 0; margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -257,7 +286,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 </style>
 </head>
 <body>
-<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}" data-needs-in-shelf="On your shelf" data-needs-in-project="In this project" data-needs-in-library="In the library" data-needs-held-by="Held by {x}" data-needs-free="{free} of {owned} free" data-needs-picked-for="Picked for {x}" data-needs-aside="Aside" data-needs-pick-this="Pick this" data-needs-keep="Keep this pick" data-needs-not-now="Not now" data-needs-no-candidates="Nothing the store knows fits this need." data-needs-now="Now" data-needs-busy="Loading the candidates and the cost line…" data-needs-no-picture="No picture for this part yet." data-needs-after="After" data-needs-used-in="Used in {x}" data-needs-unsafe="Not drawn: the picture holds something spark does not draw." data-requirements-board="Board" data-requirements-parts="Parts" data-requirements-unserved="Not on the board" data-requirements-shelved="Put on the shelf" data-requirements-unplaced="Reserved, not placed" data-requirements-written="Kept in requirements.json." data-requirements-keep="Keep requirements.json" data-requirements-build="Build the board" data-build-run="Build the board" data-build-working="Building… {seconds} s" data-build-stopped="The server stopped while it built. Start spark again, then open show-flow to see where the project stands." data-build-waiting="Another build is running. Wait for it to end." data-build-again="Build again" data-build-board="The board" data-build-missing="Facts the board record lacks" data-build-unserved="Needs left off the board" data-home="Home" data-home-next="NEXT" data-home-stations="Where the project stands" data-home-dev="For developers" data-yes-fills="Also touches" data-check-run="Check the firmware" data-check-again="Check again" data-check-waiting="Another run is writing. Wait for it to end." data-check-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-check-imports="Imports" data-check-tests="Own tests" data-check-pin-map="Pin map" data-check-imports-count="{imported} of {total} imported" data-check-tests-count="{passed} of {total} passed" data-check-used="{used} used" data-check-state-none-recorded="This project has no tests of its own." data-check-state-not-checked="Not checked" data-check-written="The check's record is kept in the project." data-deploy-run="Dry run, for free" data-deploy-dry-run="Checks the plan only. Nothing is flashed." data-deploy-commands="A real run would run these, in your terminal:" data-deploy-look="Look at the board" data-deploy-stopped="The server stopped during the dry run. Start spark again, then open show-flow to see where the project stands." data-look-run="Look at the board" data-look-again="Look again" data-look-working="Reading the board. It restarts while it is read." data-look-waiting="Another run is working on this project. Wait for it to end, then look again." data-look-stopped="The server stopped during the look. Start spark again, then open show-flow to see where the project stands." data-look-erase-warning="This line erases ALL of the board's flash, then writes the image. It runs in your own terminal, not here." data-scenario-run="Dry run, for free" data-scenario-choose="Scenario" data-scenario-no-value="none" data-scenario-yes="yes" data-scenario-no="no" data-scenario-row-scenario="Scenario" data-scenario-row-ran="Wokwi run made" data-scenario-row-log="Run log" data-scenario-row-wokwi-minutes="Wokwi minutes used" data-scenario-none-found="This project has no scenario yet. Ask Claude to write one." data-scenario-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-image-run="Make the image" data-image-again="Make it again" data-image-waiting="Another run is writing. Wait for it to end." data-image-stopped="The server stopped while it made the image. Start spark again, then open show-flow to see where the project stands." data-image-micropython="MicroPython" data-image-micropython-at="bytes {from} to {to}" data-image-filesystem="Your files" data-image-filesystem-at="start at byte {at}" data-image-empty="Before: no image yet." data-yes-fill-files="Files read from" data-yes-fill-output="Image written to"></section>
+<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}" data-needs-in-shelf="On your shelf" data-needs-in-project="In this project" data-needs-in-library="In the library" data-needs-held-by="Held by {x}" data-needs-free="{free} of {owned} free" data-needs-picked-for="Picked for {x}" data-needs-aside="Aside" data-needs-pick-this="Pick this" data-needs-keep="Keep this pick" data-needs-not-now="Not now" data-needs-no-candidates="Nothing the store knows fits this need." data-needs-now="Now" data-needs-busy="Loading the candidates and the cost line…" data-needs-no-picture="No picture for this part yet." data-needs-after="After" data-needs-used-in="Used in {x}" data-needs-unsafe="Not drawn: the picture holds something spark does not draw." data-requirements-board="Board" data-requirements-parts="Parts" data-requirements-unserved="Not on the board" data-requirements-shelved="Put on the shelf" data-requirements-unplaced="Reserved, not placed" data-requirements-written="Kept in requirements.json." data-requirements-keep="Keep requirements.json" data-requirements-build="Build the board" data-build-run="Build the board" data-build-working="Building… {seconds} s" data-build-stopped="The server stopped while it built. Start spark again, then open show-flow to see where the project stands." data-build-waiting="Another build is running. Wait for it to end." data-build-again="Build again" data-build-board="The board" data-build-missing="Facts the board record lacks" data-build-unserved="Needs left off the board" data-home="Home" data-home-next="NEXT" data-home-stations="Where the project stands" data-home-dev="For developers" data-home-drawer="Your drawer" data-needs-in-catalog="In the catalog" data-drawer-part="Part" data-drawer-have="You have" data-drawer-known="Spark knows it" data-drawer-held="Held by" data-drawer-unknown="not known yet" data-drawer-in-named="In {x}" data-drawer-free="{free} free" data-drawer-no-count="count not known" data-drawer-change="Change" data-drawer-less="One less" data-drawer-more="One more" data-drawer-many="many" data-drawer-preview="Preview" data-drawer-find="Find a part" data-drawer-clear="Clear the search" data-drawer-yes="Yes, I own it" data-drawer-no="No" data-drawer-filter-all="All" data-drawer-filter-held="Held" data-drawer-filter-known="Spark knows it" data-drawer-filter-unsure="Maybe owned" data-yes-fills="Also touches" data-check-run="Check the firmware" data-check-again="Check again" data-check-waiting="Another run is writing. Wait for it to end." data-check-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-check-imports="Imports" data-check-tests="Own tests" data-check-pin-map="Pin map" data-check-imports-count="{imported} of {total} imported" data-check-tests-count="{passed} of {total} passed" data-check-used="{used} used" data-check-state-none-recorded="This project has no tests of its own." data-check-state-not-checked="Not checked" data-check-written="The check's record is kept in the project." data-deploy-run="Dry run, for free" data-deploy-dry-run="Checks the plan only. Nothing is flashed." data-deploy-commands="A real run would run these, in your terminal:" data-deploy-look="Look at the board" data-deploy-stopped="The server stopped during the dry run. Start spark again, then open show-flow to see where the project stands." data-look-run="Look at the board" data-look-again="Look again" data-look-working="Reading the board. It restarts while it is read." data-look-waiting="Another run is working on this project. Wait for it to end, then look again." data-look-stopped="The server stopped during the look. Start spark again, then open show-flow to see where the project stands." data-look-erase-warning="This line erases ALL of the board's flash, then writes the image. It runs in your own terminal, not here." data-scenario-run="Dry run, for free" data-scenario-choose="Scenario" data-scenario-no-value="none" data-scenario-yes="yes" data-scenario-no="no" data-scenario-row-scenario="Scenario" data-scenario-row-ran="Wokwi run made" data-scenario-row-log="Run log" data-scenario-row-wokwi-minutes="Wokwi minutes used" data-scenario-none-found="This project has no scenario yet. Ask Claude to write one." data-scenario-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-image-run="Make the image" data-image-again="Make it again" data-image-waiting="Another run is writing. Wait for it to end." data-image-stopped="The server stopped while it made the image. Start spark again, then open show-flow to see where the project stands." data-image-micropython="MicroPython" data-image-micropython-at="bytes {from} to {to}" data-image-filesystem="Your files" data-image-filesystem-at="start at byte {at}" data-image-empty="Before: no image yet." data-yes-fill-files="Files read from" data-yes-fill-output="Image written to"></section>
 <header id="top">
   <div id="heading">
     <h1 id="title" hidden></h1>
@@ -3382,6 +3411,28 @@ var objOf = (answer, key) => {
   return isObj7(value) ? value : {};
 };
 var valueOf = (answer, key) => answer?.data.find((row) => row.key === key)?.value;
+var nextStart = (t, start) => {
+  if (t === null || t.shown <= 0)
+    return null;
+  const next = start + t.shown;
+  return next >= t.total ? null : next;
+};
+async function loadPages(runner, op, values, isCurrent, onPage, onFail, start = 0) {
+  let at = start;
+  while (at !== null && isCurrent()) {
+    const ran = await runner.run(op, { ...values, start: at });
+    if (!isCurrent())
+      return false;
+    if (!ran.ok) {
+      onFail(ran);
+      return false;
+    }
+    const page = viewOf(ran.structured, []);
+    onPage(page, ran.structured);
+    at = nextStart(page.truncated, at);
+  }
+  return at === null;
+}
 var elFor = (doc) => (tag, content, cls) => {
   const made = doc.createElement(tag);
   if (content !== undefined)
@@ -4379,26 +4430,20 @@ class NeedsView {
     if (typeof line === "string" && typeof needs === "number" && typeof picked === "number")
       this.tally = { line, needs, needsPicked: picked };
   }
-  async loadMatches(runner, isCurrent, redraw) {
-    let start = 0;
-    while (isCurrent()) {
-      const ran = await runner.run("match", { start });
-      if (!isCurrent())
-        return false;
-      if (!ran.ok) {
-        if (ran.finding !== null)
-          this.findings.push(ran.finding);
-        redraw();
-        return false;
-      }
-      const page = viewOf(ran.structured, []);
+  loadMatches(runner, isCurrent, redraw) {
+    const fail = (ran) => {
+      if (ran.finding !== null)
+        this.findings.push(ran.finding);
+      redraw();
+    };
+    return loadPages(runner, "match", {}, isCurrent, (page, structured) => {
       const matched = page.data.find((row) => row.key === "needs")?.value;
       for (const item of Array.isArray(matched) ? matched.filter(isObj8) : []) {
         if (typeof item.need === "string")
           this.candidates.set(item.need, Array.isArray(item.candidates) ? item.candidates : []);
       }
       for (const key of ["problems", "unchecked"]) {
-        for (const item of Array.isArray(ran.structured[key]) ? ran.structured[key] : []) {
+        for (const item of Array.isArray(structured[key]) ? structured[key] : []) {
           const words = findingWords({ problems: [item] });
           if (words === null)
             continue;
@@ -4411,14 +4456,7 @@ class NeedsView {
         }
       }
       redraw();
-      const t = page.truncated;
-      if (t === null || t.shown <= 0)
-        return true;
-      start += t.shown;
-      if (start >= t.total)
-        return true;
-    }
-    return false;
+    }, fail);
   }
   select(need) {
     this.selected = need;
@@ -4610,6 +4648,282 @@ class NeedsView {
       fresh.focus();
     }
     this.cardShown = showCard;
+  }
+}
+
+// src/drawer_view.ts
+var TOOL = "drawer";
+var SEARCH_MS = 300;
+var PREVIEW_MS = 600;
+var CHIPS = ["all", "held", "known", "unsure"];
+var OWN_LAYERS = ["shelf", "library", "catalog"];
+var knownWords = (where, label) => where === null ? label("drawerUnknown") : OWN_LAYERS.includes(where) ? label("needsIn" + where.charAt(0).toUpperCase() + where.slice(1)) : label("drawerInNamed", { x: where });
+
+class DrawerView {
+  screenFor;
+  clock;
+  search = "";
+  filterBy = "all";
+  rows = [];
+  counts = {};
+  summary = "";
+  question = null;
+  editing = null;
+  draft = 0;
+  kept = null;
+  changeFlow = null;
+  asked = false;
+  loads = 0;
+  loading = false;
+  parts = new PartPictures;
+  redraw = () => {};
+  keepShown = false;
+  searchTimer = null;
+  previewTimer = null;
+  constructor(screenFor, clock = realClock) {
+    this.screenFor = screenFor;
+    this.clock = clock;
+  }
+  get busy() {
+    return this.loading || this.changeFlow?.state?.stage === "busy";
+  }
+  show(screen, search = this.search, filterBy = this.filterBy) {
+    this.clock.clear(this.searchTimer);
+    [this.search, this.filterBy, this.asked] = [search, filterBy, true];
+    screen.open(TOOL, true, { search, filter_by: filterBy });
+  }
+  async load(answer, runner, isCurrent, redraw) {
+    if (!this.asked)
+      [this.search, this.filterBy] = ["", "all"];
+    this.asked = false;
+    this.redraw = redraw;
+    this.rows = rowsOf(answer, "entries");
+    this.counts = objOf(answer, "counts");
+    this.summary = text(valueOf(answer, "summary"));
+    const asked = valueOf(answer, "question");
+    this.question = isObj7(asked) ? asked : null;
+    const mine = ++this.loads;
+    const t = answer.truncated;
+    this.loading = t !== null && t.shown > 0 && t.shown < t.total;
+    redraw();
+    try {
+      if (this.loading) {
+        await loadPages(runner, TOOL, { search: this.search, filter_by: this.filterBy }, isCurrent, (page) => {
+          this.rows = [...this.rows, ...rowsOf(page, "entries")];
+          redraw();
+        }, () => redraw(), t.shown);
+      }
+    } finally {
+      if (mine === this.loads)
+        this.loading = false;
+    }
+    redraw();
+    for (const row of this.rows) {
+      const id = row.is === null ? null : Object.values(row.is)[0] ?? null;
+      if (id !== null && isCurrent())
+        await this.parts.ask(id, runner, isCurrent, redraw);
+    }
+  }
+  change(entry) {
+    const row = this.rows.find((one) => one.entry === entry);
+    if (!row || this.busy)
+      return;
+    this.changeFlow = null;
+    this.kept = null;
+    this.editing = entry;
+    this.draft = typeof row.count === "number" ? row.count : row.count === "many" ? "many" : 0;
+    this.redraw();
+  }
+  setDraft(count) {
+    if (this.editing === null)
+      return;
+    this.draft = typeof count === "number" ? Math.max(0, Math.floor(count)) : count;
+    this.redraw();
+    this.clock.clear(this.previewTimer);
+    this.previewTimer = this.clock.set(() => void this.preview(), PREVIEW_MS);
+  }
+  async preview(items) {
+    this.clock.clear(this.previewTimer);
+    if (this.changeFlow?.state?.stage === "busy")
+      return;
+    const said = items ?? (this.editing === null ? null : [{ entry: this.editing, count: this.draft }]);
+    if (said === null)
+      return;
+    this.kept = null;
+    this.changeFlow = this.screenFor(() => this.redraw());
+    this.changeFlow.open("drawer-set");
+    await this.changeFlow.submit({ items: JSON.stringify(said) });
+  }
+  async keep(screen) {
+    const flow = this.changeFlow;
+    if (flow === null)
+      return;
+    await flow.keep();
+    if (flow.state?.outcome === "written" && flow.state.answer?.status === "ok") {
+      this.kept = rowsOf(flow.state.answer, "changes").map((row) => text(row.says)).filter(Boolean).join(" ");
+      [this.changeFlow, this.editing] = [null, null];
+      this.show(screen);
+    }
+  }
+  cancel() {
+    this.clock.clear(this.previewTimer);
+    [this.changeFlow, this.editing] = [null, null];
+    this.redraw();
+  }
+  paint(doc, root, state, screen, tools) {
+    const words = root.dataset;
+    const label = (key, fill = {}) => Object.entries(fill).reduce((said, [name, value]) => said.split(`{${name}}`).join(String(value)), words[key] ?? "");
+    const el = elFor(doc);
+    const active = doc.activeElement?.dataset?.focus ?? null;
+    const focusable = new Map;
+    const off = this.busy || state.refusal !== null;
+    const button = (said, focus, onClick, cls) => {
+      const made = el("button", said, cls);
+      made.type = "button";
+      made.dataset.focus = focus;
+      made.disabled = off;
+      made.addEventListener("click", onClick);
+      focusable.set(focus, made);
+      return made;
+    };
+    const pill = (said, tone = "out") => el("span", said, "pill " + tone);
+    root.replaceChildren();
+    root.append(screen.toolbar(doc, words, state, tools));
+    root.append(el("h2", label("homeDrawer")));
+    if (state.refusal !== null)
+      root.append(el("p", state.refusal, "refusal"));
+    if (state.stage === "busy" && this.rows.length === 0)
+      root.append(el("p", words.busy ?? "", "status"));
+    if (state.answer !== null && state.answer.status !== "ok" && state.answer.findings)
+      root.append(el("p", state.answer.findings, "findings"));
+    if (this.summary !== "")
+      root.append(el("p", this.summary, "drawer-summary"));
+    if (this.kept) {
+      const kept = el("p", this.kept, "drawer-kept");
+      kept.setAttribute("role", "status");
+      root.append(kept);
+    }
+    const q = this.question;
+    if (q !== null) {
+      const box = el("div", undefined, "drawer-question");
+      box.append(el("p", q.sentence), button(label("drawerYes"), "yes", () => void this.preview(q.yes)));
+      box.append(button(label("drawerNo"), "no", () => void this.preview(q.no)));
+      root.append(box);
+    }
+    const empty = this.search === "" && (this.counts.all ?? 0) === 0;
+    if (empty)
+      return this.focus(focusable, active);
+    const find = el("form", undefined, "drawer-find");
+    const input = el("input");
+    input.type = "search";
+    input.value = this.search;
+    input.dataset.focus = "search";
+    input.setAttribute("aria-label", label("drawerFind"));
+    input.setAttribute("placeholder", label("drawerFind"));
+    focusable.set("search", input);
+    input.addEventListener("input", () => {
+      this.clock.clear(this.searchTimer);
+      this.searchTimer = this.clock.set(() => this.show(screen, input.value), SEARCH_MS);
+    });
+    find.addEventListener("submit", (event) => {
+      event?.preventDefault();
+      this.show(screen, input.value);
+    });
+    find.append(input);
+    root.append(find);
+    const chips = el("div", undefined, "chips");
+    chips.setAttribute("role", "group");
+    for (const name of CHIPS) {
+      const chip = button("", "chip:" + name, () => this.show(screen, this.search, name), "chip" + (this.filterBy === name ? " on" : ""));
+      chip.setAttribute("aria-pressed", String(this.filterBy === name));
+      chip.append(el("span", label("drawerFilter" + name.charAt(0).toUpperCase() + name.slice(1))), el("b", String(this.counts[name] ?? 0)));
+      chips.append(chip);
+    }
+    root.append(chips);
+    if (this.search !== "" && (this.counts.all ?? 0) === 0)
+      root.append(button(label("drawerClear"), "clear", () => this.show(screen, "", this.filterBy), "drawer-clear"));
+    if (this.loading) {
+      const wait = el("p", words.busy ?? "", "status");
+      wait.setAttribute("role", "status");
+      root.append(wait);
+    }
+    if (this.rows.length > 0) {
+      const table = el("table", undefined, "drawer" + (state.refusal !== null ? " stale" : ""));
+      const head = el("tr");
+      for (const key of ["drawerPart", "drawerHave", "drawerKnown", "drawerHeld"])
+        head.append(el("th", label(key)));
+      table.append(head);
+      for (const row of this.rows)
+        table.append(this.rowOf(doc, row, label, button, pill));
+      root.append(table);
+    }
+    const flow = this.changeFlow?.state ?? null;
+    const answer = flow !== null && flow.stage !== "form" ? flow.answer : null;
+    const fresh = flow?.stage === "preview" && !this.keepShown;
+    this.keepShown = flow?.stage === "preview";
+    if (flow !== null && (answer !== null || flow.refusal !== null)) {
+      const bar = el("div", undefined, "drawer-preview");
+      bar.setAttribute("role", "group");
+      for (const change of rowsOf(answer, "changes"))
+        bar.append(el("p", text(change.says)));
+      if (flow.refusal !== null)
+        bar.append(el("p", flow.refusal, "refusal"));
+      if (answer?.findings)
+        bar.append(el("p", answer.findings, "findings"));
+      if (flow.stage === "preview")
+        bar.append(button(words.keep ?? "", "keep", () => void this.keep(screen), "keep"));
+      const cancel = button(words.cancel ?? "", "cancel", () => this.cancel());
+      cancel.disabled = state.refusal !== null;
+      bar.append(cancel);
+      root.append(bar);
+    }
+    this.focus(focusable, active);
+    if (fresh)
+      focusable.get("keep")?.focus();
+  }
+  focus(focusable, active) {
+    if (active !== null)
+      focusable.get(active)?.focus();
+  }
+  rowOf(doc, row, label, button, pill) {
+    const el = elFor(doc);
+    const tr = el("tr", undefined, this.editing === row.entry ? "editing" : undefined);
+    if (row.is !== null)
+      tr.setAttribute("title", Object.values(row.is)[0] ?? "");
+    const part = el("td", undefined, "drawer-part");
+    if (row.is !== null)
+      part.append(this.parts.slot(doc, Object.values(row.is)[0] ?? null, (key) => label(key)));
+    part.append(el("span", row.label, "label"), el("span", row.entry, "key"));
+    const have = el("td", undefined, "drawer-have");
+    if (this.editing === row.entry) {
+      const step = el("span", undefined, "drawer-step");
+      const n = typeof this.draft === "number" ? this.draft : null;
+      const less = button("−", "less", () => this.setDraft(Math.max(0, (n ?? 1) - 1)));
+      less.setAttribute("aria-label", label("drawerLess"));
+      const field = el("input");
+      field.type = "number";
+      field.value = n === null ? "" : String(n);
+      field.dataset.focus = "count";
+      field.setAttribute("aria-label", label("drawerHave"));
+      field.addEventListener("change", () => this.setDraft(Number(field.value)));
+      const more = button("+", "more", () => this.setDraft((n ?? 0) + 1));
+      more.setAttribute("aria-label", label("drawerMore"));
+      const many = button(label("drawerMany"), "many", () => this.setDraft("many"), this.draft === "many" ? "on" : undefined);
+      many.setAttribute("aria-pressed", String(this.draft === "many"));
+      step.append(less, field, more, many, button(label("drawerPreview"), "preview", () => void this.preview()));
+      have.append(step);
+    } else {
+      have.append(el("span", row.count === null ? label("drawerNoCount") : String(row.count), "count"), button(label("drawerChange"), "change:" + row.entry, () => this.change(row.entry), "drawer-change"));
+    }
+    const known = el("td", undefined, "drawer-known");
+    known.append(pill(knownWords(row.in, label), row.in === null ? "unk" : "dark"));
+    const held = el("td", undefined, "drawer-held");
+    for (const [project, pieces] of Object.entries(row.holds))
+      held.append(pill(`${project} ${pieces}`, "held"));
+    if (Object.keys(row.holds).length > 0 && typeof row.free === "number")
+      held.append(el("span", label("drawerFree", { free: row.free }), "free" + (row.free === 0 ? " none" : "")));
+    tr.append(part, have, known, held);
+    return tr;
   }
 }
 
@@ -4823,6 +5137,10 @@ class FlowView {
       } else
         root.append(lineCard(el, words, step));
     }
+    const drawer = el("button", words.homeDrawer ?? "", "home-drawer");
+    drawer.type = "button";
+    drawer.addEventListener("click", () => screen.open("drawer", true));
+    root.append(drawer);
     const dev = el("a", words.homeDev ?? "", "home-dev");
     dev.setAttribute("href", "?dev");
     root.append(dev);
@@ -4893,6 +5211,7 @@ async function openJourney(said) {
   if (!developer)
     views[HOME_TOOL] = new FlowView;
   views.needs = new NeedsView(screenFor);
+  views.drawer = new DrawerView(screenFor);
   views["build-board"] = new BuildView;
   views.requirements = new RequirementsView;
   views["check-firmware"] = new CheckView;

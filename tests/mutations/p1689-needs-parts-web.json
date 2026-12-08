@@ -30,34 +30,34 @@
   "replace": "load?.(answer, this.d.runner, () => true, redraw)"
  },
  {
-  "file": "screens/src/needs_view.ts",
-  "name": "P1689: the paging stops one page late, at <= (needs_view.test, the paging test)",
-  "find": "if (start >= t.total) return true;",
-  "replace": "if (start > t.total) return true;"
+  "file": "screens/src/view_parts.ts",
+  "name": "P1689, P1769: the paging stops one page late, at <= (needs_view.test, the paging test; drawer_view.test, the paging test)",
+  "find": "  return next >= t.total ? null : next;",
+  "replace": "  return next > t.total ? null : next;"
  },
  {
-  "file": "screens/src/needs_view.ts",
+  "file": "screens/src/view_parts.ts",
   "name": "P1689: the shown > 0 guard is removed (needs_view.test, the nothing-shown test)",
-  "find": "if (t === null || t.shown <= 0) return true;",
-  "replace": "if (t === null) return true;"
+  "find": "  if (t === null || t.shown <= 0) return null;",
+  "replace": "  if (t === null) return null;"
  },
  {
-  "file": "screens/src/needs_view.ts",
+  "file": "screens/src/view_parts.ts",
   "name": "P1689: a null truncated does not stop the paging (needs_view.test, the one-page test)",
-  "find": "const t = page.truncated;\n      if (t === null || t.shown <= 0) return true;",
-  "replace": "const t = page.truncated ?? { shown: 1, total: 99 };\n      if (t.shown <= 0) return true;"
+  "find": "    at = nextStart(page.truncated, at);",
+  "replace": "    at = nextStart(page.truncated ?? { shown: 1, total: 99 }, at);"
  },
  {
   "file": "screens/src/needs_view.ts",
   "name": "P1689: candidates are joined by place, not by the need's id (needs_view.test, the left-out need test)",
   "find": "for (const item of Array.isArray(matched) ? matched.filter(isObj) : []) {\n        if (typeof item.need === \"string\") this.candidates.set(item.need,",
-  "replace": "for (const [at, item] of (Array.isArray(matched) ? matched.filter(isObj) : []).entries()) {\n        if (typeof item.need === \"string\") this.candidates.set(this.needs[start + at]?.id ?? item.need,"
+  "replace": "for (const [at, item] of (Array.isArray(matched) ? matched.filter(isObj) : []).entries()) {\n        if (typeof item.need === \"string\") this.candidates.set(this.needs[at]?.id ?? item.need,"
  },
  {
   "file": "screens/src/needs_view.ts",
   "name": "P1689: a failed page clears the loaded candidates (needs_view.test, the failed page test)",
-  "find": "        if (ran.finding !== null) this.findings.push(ran.finding);\n        redraw();\n        return false; // the candidates",
-  "replace": "        if (ran.finding !== null) this.findings.push(ran.finding);\n        this.candidates = new Map();\n        redraw();\n        return false; // the candidates"
+  "find": "      if (ran.finding !== null) this.findings.push(ran.finding);\n      redraw(); // the candidates",
+  "replace": "      if (ran.finding !== null) this.findings.push(ran.finding);\n      this.candidates = new Map();\n      redraw(); // the candidates"
  },
  {
   "file": "screens/src/part_pictures.ts",

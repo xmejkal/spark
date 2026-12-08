@@ -56,26 +56,26 @@
  {
   "file": "scripts/spark/sourcing/write_answers.py",
   "name": "a write's own lines are dropped",
-  "find": "             for change in changes] + list(said)",
-  "replace": "             for change in changes]"
+  "find": "    lines = [\"  \" + one for one in own] + list(said)",
+  "replace": "    lines = [\"  \" + one for one in own]"
  },
  {
   "file": "scripts/spark/sourcing/write_answers.py",
   "name": "a write's own lines come before its changes",
-  "find": "    lines = [(\"  not written: \" + change_line(change, False).strip()) if problems else change_line(change, dry_run)\n             for change in changes] + list(said)",
-  "replace": "    lines = list(said) + [(\"  not written: \" + change_line(change, False).strip()) if problems else change_line(change, dry_run)\n             for change in changes]"
+  "find": "    lines = [\"  \" + one for one in own] + list(said)",
+  "replace": "    lines = list(said) + [\"  \" + one for one in own]"
  },
  {
   "file": "scripts/spark/sourcing/write_answers.py",
   "name": "a write's own lines come after its refusals",
-  "find": "             for change in changes] + list(said)\n    lines += [\"  refused, so nothing was written: %s — %s\" % (p[\"subject\"], p[\"sentence\"]) for p in problems]",
-  "replace": "             for change in changes]\n    lines += [\"  refused, so nothing was written: %s — %s\" % (p[\"subject\"], p[\"sentence\"]) for p in problems] + list(said)"
+  "find": "    lines = [\"  \" + one for one in own] + list(said)\n    lines += [\"  refused, so nothing was written: %s — %s\" % (p[\"subject\"], p[\"sentence\"]) for p in problems]",
+  "replace": "    lines = [\"  \" + one for one in own]\n    lines += [\"  refused, so nothing was written: %s — %s\" % (p[\"subject\"], p[\"sentence\"]) for p in problems] + list(said)"
  },
  {
   "file": "scripts/spark/sourcing/write_answers.py",
   "name": "a write's own lines come in reverse",
-  "find": "             for change in changes] + list(said)",
-  "replace": "             for change in changes] + list(said)[::-1]"
+  "find": "    lines = [\"  \" + one for one in own] + list(said)",
+  "replace": "    lines = [\"  \" + one for one in own] + list(said)[::-1]"
  },
  {
   "file": "scripts/spark/design/pick_parts.py",

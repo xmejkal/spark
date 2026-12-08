@@ -110,12 +110,16 @@ class TheDrawerTest(unittest.TestCase):
 
     def test_a_count_of_zero_is_listed_as_0_and_only_a_count_left_out_as_a_question_mark(self):
         run(["--drawer-set", a_file([{"label": "burnt buzzers", "count": 0}, {"label": "some resistors"}])])
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            parts.main(["--drawer"])
-        lines = out.getvalue().splitlines()
-        self.assertEqual([next(line for line in lines if label in line).split()[3] for label in ("burnt buzzers", "some resistors")],
-                         ["0", "?"])
+
+        def lines(*more):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                parts.main(["--drawer", *more])
+            return out.getvalue().splitlines()
+        # P1769, the PO's option A: a count of 0 is gone, so it leaves the plain listing and the gone filter lists it
+        self.assertEqual([next(line for line in lines(*more) if label in line).split()[3]
+                          for label, more in (("burnt buzzers", ("--filter", "gone")), ("some resistors", ()))], ["0", "?"])
+        self.assertFalse(any("burnt buzzers" in line for line in lines()))
 
     def test_a_record_in_the_project_given_is_linked_though_the_project_is_on_no_list(self):
         # P185: /spark:research writes the record into the project it runs in; --drawer-set --project must find it there.
@@ -257,7 +261,9 @@ class TheDrawerTest(unittest.TestCase):
     def test_a_dry_run_says_what_would_change_and_changes_nothing(self):
         run(["--drawer-set", a_file([{"entry": "dfrobot-dfr0954", "label": "I2S amplifier", "count": 2}])])
         said, code = run(["--drawer-set", a_file([{"entry": "dfrobot-dfr0954", "count": 4}]), "--dry-run"])
-        self.assertEqual(said["data"]["changes"], [{"entry": "dfrobot-dfr0954", "new": False, "was": {"count": 2}, "now": {"count": 4}}])
+        self.assertEqual(said["data"]["changes"], [{"entry": "dfrobot-dfr0954", "new": False, "was": {"count": 2}, "now": {"count": 4}, "holds": {}, "free": 4,
+                                                    "says": "would set dfrobot-dfr0954: count 2 → 4",
+                                                    "says_on_page": "I2S amplifier: 2 → 4. Everything else stays."}])
         self.assertEqual((code, self.entry("dfrobot-dfr0954")["count"]), (0, 2))
 
     def test_every_write_sets_never_adds_and_a_retried_one_changes_nothing(self):
@@ -343,7 +349,7 @@ class TheDrawerTest(unittest.TestCase):
         said, code = run(["--drawer"])
         self.assertEqual(code, 0)
         self.assertEqual(said["data"]["entries"][0], {"entry": "a4988-hw-134", "label": "A4988 HW-134", "count": 1, "is": None,
-                                                      "in": None, "unsure": False, "skip": "I think it's dead", "held_by": []})
+                                                      "in": None, "unsure": False, "skip": "I think it's dead", "holds": {}, "free": 1})
         self.assertTrue(said["data"]["entries"][1]["unsure"])
 
     def test_ninety_nine_entries_answer_in_at_most_4_kb_20_at_a_time(self):
@@ -414,7 +420,8 @@ class TheDrawerTest(unittest.TestCase):
     def test_a_link_can_be_removed_and_stays_removed(self):
         run(["--drawer-set", a_file([{"label": "probe", "count": 8, "part_number": {"number": "SEN0193"}}])])
         said, _ = run(["--drawer-set", a_file([{"entry": "probe", "is": None}])])
-        self.assertEqual(said["data"]["changes"], [{"entry": "probe", "new": False, "was": {"is": {"part": "sen0193-soil-moisture"}}, "now": {"is": None}}])
+        self.assertEqual(said["data"]["changes"], [{"entry": "probe", "new": False, "was": {"is": {"part": "sen0193-soil-moisture"}}, "now": {"is": None},
+                                                    "holds": {}, "free": 8, "says": 'set probe: is {"part": "sen0193-soil-moisture"} → null'}])
         run(["--drawer-set", a_file([{"entry": "probe", "count": 2}])])
         self.assertIsNone(self.entry("probe")["is"])
 
@@ -466,6 +473,251 @@ def orders(*items, lines=None, stated=None):
             "stated": len(rows) if stated is None else stated, "items": rows}
 
 
+class TheDrawerQueryTest(unittest.TestCase):
+    """P1769: the store screen's search, filter, counts, summary and question, all Python's."""
+
+    def setUp(self):
+        self.home, _ = a_store()
+        patcher = mock.patch.dict(os.environ, {"SPARK_HOME": str(self.home)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        (self.home / "drawer").mkdir()
+
+    def keep(self, key, **entry):
+        (self.home / "drawer" / (key + ".json")).write_text(json.dumps(dict({"schema": 1, "label": key, "count": 1}, **entry)))
+
+    def a_mixed_drawer(self):
+        self.keep("firebeetle-c6", label="FireBeetle 2 ESP32-C6", used_in={"alarm": 1})
+        self.keep("firebeetle-e", label="FireBeetle ESP32-E")
+        self.keep("probe", label="soil probe", **{"is": {"part": "sen0193-soil-moisture"}})
+        self.keep("mp3", label="MP3 mini module", unsure=True)
+        self.keep("stepper", label="A4988 HW-134", skip="I think it's dead")
+
+    def pages(self, argv):
+        """Every page of `argv` with --json: (the entries of all pages, each page's bytes, each page's envelope)."""
+        seen, sizes, said = [], [], []
+        while argv:
+            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+                parts.main(argv + ["--json"])
+            sizes.append(len(out.getvalue().encode("utf-8")))
+            said.append(json.loads(out.getvalue()))
+            seen += [e["entry"] for e in said[-1]["data"]["entries"]]
+            truncated = said[-1]["truncated"]
+            argv = truncated["next"]["argv"] if truncated and truncated["next"] else None
+        return seen, sizes, said
+
+    def test_a_search_finds_entry_90_of_99_across_pages(self):
+        for n in range(99):
+            self.keep("x%02d" % n, label="a part numbered %02d with a long label %s" % (n, "y" * 60))
+        seen, _, said = self.pages(["--drawer", "--search", "numbered 90"])
+        self.assertEqual((seen, said[0]["data"]["summary"]), (["x90"], "1 part matches \u201cnumbered 90\u201d."))
+
+    def test_every_word_of_a_search_must_match_the_label_the_key_or_the_record(self):
+        self.a_mixed_drawer()
+
+        def by(search):
+            return [row["entry"] for row in drawer.DrawerQuery(search).select(drawer.listing())[0]]
+        self.assertEqual(by("beetle"), ["firebeetle-c6", "firebeetle-e"])
+        self.assertEqual(by("BEETLE c6"), ["firebeetle-c6"])  # case-folded, and every word
+        self.assertEqual(by("sen0193"), ["probe"])  # the record id
+        self.assertEqual(by("mp3 beetle"), [])
+        self.assertEqual(len(by("")), 5)
+
+    def test_each_filter_and_the_counts_before_the_filter(self):
+        self.a_mixed_drawer()
+        rows = drawer.listing()
+        shown = {name: [row["entry"] for row in drawer.DrawerQuery("", name).select(rows)[0]] for name in ("all", "held", "known", "unsure", "skipped", "gone")}
+        self.assertEqual(shown, {"all": ["stepper", "firebeetle-c6", "firebeetle-e", "mp3", "probe"], "held": ["firebeetle-c6"],
+                                 "known": ["probe"], "unsure": ["mp3"], "skipped": ["stepper"], "gone": []})
+        counts = {"all": 5, "held": 1, "known": 1, "unsure": 1, "skipped": 1, "gone": 0}
+        self.assertEqual(drawer.DrawerQuery("", "held").select(rows)[1], counts)  # the chips count before the filter
+        self.assertEqual(drawer.DrawerQuery("beetle", "held").select(rows)[1], {"all": 2, "held": 1, "known": 0, "unsure": 0, "skipped": 0, "gone": 0})
+
+    def test_the_answer_holds_the_counts_the_summary_and_the_question(self):
+        self.a_mixed_drawer()
+        said, code = run(["--drawer", "--filter", "held"])
+        self.assertEqual((code, [e["entry"] for e in said["data"]["entries"]]), (0, ["firebeetle-c6"]))
+        self.assertEqual(said["data"]["counts"]["all"], 5)
+        self.assertEqual(said["data"]["summary"], "5 parts you own. Spark knows 1 of them, and 1 is held by your projects.")
+        self.assertEqual(said["data"]["question"], {"entry": "mp3", "sentence": "Do you own MP3 mini module? Your drawer says \u201cmaybe owned\u201d.",
+                                                    "yes": [{"entry": "mp3", "unsure": False}], "no": [{"entry": "mp3", "count": 0, "unsure": False}]})
+
+    def test_the_question_asks_the_whole_drawer_not_the_search(self):
+        self.a_mixed_drawer()
+        said, _ = run(["--drawer", "--search", "beetle"])
+        self.assertEqual((said["data"]["question"]["entry"], said["data"]["summary"]), ("mp3", "2 parts match \u201cbeetle\u201d."))
+
+    def test_no_on_the_question_sets_the_count_to_0_and_clears_unsure(self):
+        # the PO, 2026-12-08, option A: "no" on a maybe-owned entry is count 0 and not unsure; nothing is deleted
+        self.keep("mp3", label="MP3 mini module", unsure=True)
+        said, _ = run(["--drawer"])
+        self.assertEqual(said["data"]["question"]["no"], [{"entry": "mp3", "count": 0, "unsure": False}])
+        run(["--drawer-set", a_file(said["data"]["question"]["no"])])
+        self.assertEqual(json.loads((self.home / "drawer" / "mp3.json").read_text())["count"], 0)
+
+    def test_a_count_of_0_leaves_all_and_the_summary_and_the_gone_filter_and_a_search_find_it(self):
+        self.a_mixed_drawer()
+        self.keep("burnt", label="burnt buzzer", count=0)
+        rows = drawer.listing()
+        shown, counts = drawer.DrawerQuery().select(rows)
+        self.assertEqual((len(shown), counts["all"], counts["gone"]), (5, 5, 1))
+        self.assertNotIn("burnt", [row["entry"] for row in shown])
+        self.assertEqual([row["entry"] for row in drawer.DrawerQuery("", "gone").select(rows)[0]], ["burnt"])
+        self.assertEqual([row["entry"] for row in drawer.DrawerQuery("buzzer").select(rows)[0]], ["burnt"])
+        said, _ = run(["--drawer"])
+        self.assertTrue(said["data"]["summary"].startswith("5 parts you own."))
+
+    def test_a_gone_row_that_is_held_and_known_leaves_every_filter_but_gone_with_no_search(self):
+        # the review of PR #2534: amp (2, held by alarm), buzz (1), old (0, held by alarm, known) say "1 is held", not "2 are held"
+        self.keep("amp", count=2, used_in={"alarm": 1})
+        self.keep("buzz")
+        self.keep("old", count=0, used_in={"alarm": 1}, **{"is": {"part": "sen0193-soil-moisture"}})
+        rows = drawer.listing()
+        by = {name: [row["entry"] for row in drawer.DrawerQuery("", name).select(rows)[0]] for name in ("all", "held", "known", "gone")}
+        self.assertEqual(by, {"all": ["amp", "buzz"], "held": ["amp"], "known": [], "gone": ["old"]})
+        self.assertEqual(drawer.DrawerQuery().select(rows)[1], {"all": 2, "held": 1, "known": 0, "unsure": 0, "skipped": 0, "gone": 1})
+        said, _ = run(["--drawer"])
+        self.assertEqual(said["data"]["summary"], "2 parts you own. Spark knows 0 of them, and 1 is held by your projects.")
+        self.assertEqual([row["entry"] for row in drawer.DrawerQuery("old", "held").select(rows)[0]], ["old"])  # a search still finds it
+
+    def test_no_question_with_no_unsure_entry(self):
+        self.keep("probe")
+        self.keep("stepper", skip="dead")
+        said, _ = run(["--drawer"])
+        self.assertIsNone(said["data"]["question"])
+
+    def test_no_match_and_an_empty_drawer_say_so(self):
+        said, _ = run(["--drawer"])
+        self.assertEqual(said["data"]["summary"], "Your drawer is empty. Tell Claude what you own, or bring in your orders with /spark:drawer.")
+        self.keep("probe")
+        said, _ = run(["--drawer", "--search", "x"])
+        self.assertEqual((said["data"]["entries"], said["data"]["summary"]), ([], "No part matches \u201cx\u201d."))
+
+    def test_the_text_ends_with_the_summary(self):
+        self.a_mixed_drawer()
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            parts.main(["--drawer", "--search", "beetle"])
+        lines = out.getvalue().splitlines()
+        self.assertEqual((len(lines), lines[-1]), (3, "  2 parts match \u201cbeetle\u201d."))
+
+    def test_truncated_next_keeps_the_search_and_the_filter(self):
+        for n in range(30):
+            self.keep("x%02d" % n, label="beetle %02d" % n, used_in={"alarm": 1})
+        _, _, said = self.pages(["--drawer", "--search", "beetle", "--filter", "held"])
+        argv = said[0]["truncated"]["next"]["argv"]
+        self.assertEqual((argv[argv.index("--search") + 1], argv[argv.index("--filter") + 1]), ("beetle", "held"))
+
+    def test_the_drawer_with_a_search_goes_to_the_drawer(self):
+        self.assertIs(parts.asked_on_the_core(["--drawer", "--search", "x", "--filter", "held"]).__name__, "ListDrawer")
+
+    def test_long_entries_an_unsure_one_and_a_long_search_stay_in_4_kb_pages(self):
+        names = ['Gravity: "Analog" $%d Capacitive Soil Moisture Sensor - Corrosion Resistant, pack of 10 pcs %s' % (n, "x" * 60)
+                 for n in range(99)]
+        for n, name in enumerate(names):
+            self.keep("dfrobot-x%02d" % n, label=name, unsure=n == 50, used_in={"a-project-with-a-long-name": 1})
+        search = " ".join(["soil"] * 40)  # 199 characters, every word in every label
+        seen, sizes, said = self.pages(["--drawer", "--search", search])
+        self.assertLessEqual(max(sizes), 4096)
+        self.assertLessEqual(max(len(one["data"]["entries"]) for one in said), 20)
+        self.assertEqual(sorted(seen), ["dfrobot-x%02d" % n for n in range(99)])
+
+
+class TheHoldsOfAChangeTest(unittest.TestCase):
+    """P1769: each change of drawer-set and drawer-import gives the entry's holds and free count, and says them."""
+
+    def setUp(self):
+        self.home, _ = a_store()
+        patcher = mock.patch.dict(os.environ, {"SPARK_HOME": str(self.home)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        (self.home / "drawer").mkdir()
+
+    def keep(self, key, **entry):
+        (self.home / "drawer" / (key + ".json")).write_text(json.dumps(dict({"schema": 1, "label": key}, **entry)))
+
+    def change(self, items, *more):
+        said, code = run(["--drawer-set", a_file(items)] + list(more))
+        self.assertEqual(code, 0, said)
+        return said["data"]["changes"][0]
+
+    def test_a_count_raised_on_a_held_entry_says_what_is_free_and_the_page_names_the_label(self):
+        self.keep("amp", label="MAX98357 I2S Amplifier Module", count=2, used_in={"p581-sound-joystick": 1})
+        row = self.change([{"entry": "amp", "count": 3}], "--dry-run")
+        self.assertEqual((row["holds"], row["free"]), ({"p581-sound-joystick": 1}, 2))
+        self.assertEqual(row["says"], "would set amp: count 2 → 3. p581-sound-joystick holds 1, so 2 will be free")
+        self.assertEqual(row["says_on_page"], "MAX98357 I2S Amplifier Module: 2 → 3. p581-sound-joystick holds 1, so 2 will be free. "
+                                              "Everything else stays.")
+
+    def test_a_written_change_is_kept_on_the_page_with_its_label_and_new_count(self):
+        self.keep("amp", label="MAX98357 I2S Amplifier Module", count=2, used_in={"p581-sound-joystick": 1})
+        row = self.change([{"entry": "amp", "count": 3}])
+        self.assertEqual(row["says"], "set amp: count 2 → 3. p581-sound-joystick holds 1, so 2 are free")
+        self.assertEqual(row["says_on_page"], "Kept. MAX98357 I2S Amplifier Module: you have 3.")
+
+    def test_an_import_that_raises_a_held_count_gives_its_holds(self):
+        self.keep("dfrobot-dfr0954", label="amp", count=2, bought={"dfrobot": 2}, used_in={"alarm": 2})
+        payload = {"source": "dfrobot", "lines": 1, "stated": 1, "items": [{"sku": "DFR0954", "name": "amp", "count": 3}]}
+        said, code = run(["--drawer-import", "dfrobot", a_file(payload), "--dry-run"])
+        row = said["data"]["changes"][0]
+        self.assertEqual((code, row["holds"], row["free"], row["says"].endswith("alarm holds 2, so 1 will be free")), (0, {"alarm": 2}, 1, True))
+
+    def test_a_change_of_unsure_only_says_you_own_it(self):
+        self.keep("mp3", label="MP3 mini module", count=1, unsure=True)
+        self.assertEqual(self.change([{"entry": "mp3", "unsure": False}], "--dry-run")["says_on_page"],
+                         "MP3 mini module: you own it, so it is no longer “maybe owned”. Everything else stays.")
+        self.assertEqual(self.change([{"entry": "mp3", "unsure": False}])["says_on_page"], "Kept. MP3 mini module: you own it.")
+
+    def test_no_on_a_maybe_owned_entry_says_you_do_not_own_it(self):
+        self.keep("mp3", label="MP3 mini module", count=1, unsure=True)
+        no = [{"entry": "mp3", "count": 0, "unsure": False}]
+        self.assertEqual(self.change(no, "--dry-run")["says_on_page"],
+                         "MP3 mini module: you do not own it (1 → 0), so it is no longer “maybe owned”. Everything else stays.")
+        self.assertEqual(self.change(no)["says_on_page"], "Kept. MP3 mini module: you do not own it.")
+
+    def test_a_refused_write_keeps_not_written_on_the_page(self):
+        self.keep("amp", label="amp", count=2)
+        said, code = run(["--drawer-set", a_file([{"entry": "amp", "count": 3}, {"entry": "amp-2", "count": -1}])])
+        row = said["data"]["changes"][0]
+        self.assertEqual((code, row["says"].startswith("not written: "), "says_on_page" in row), (1, True, False))
+
+    def test_a_count_of_many_says_many_and_no_holds(self):
+        self.keep("buttons", label="6×6 tactile buttons", count=4, used_in={"alarm": 1})
+        row = self.change([{"entry": "buttons", "count": "many"}], "--dry-run")
+        self.assertEqual((row["says_on_page"], row["says"], row["free"]),
+                         ("6×6 tactile buttons: 4 → many. Everything else stays.", 'would set buttons: count 4 → "many"', "many"))
+        self.assertEqual(self.change([{"entry": "buttons", "count": "many"}])["says_on_page"], "Kept. 6×6 tactile buttons: you have many.")
+
+    def test_a_count_given_to_an_entry_with_none_says_the_count_was_not_known(self):
+        # a write cannot take a count away (a count is whole pieces or "many"), so "not known" is only ever the count before
+        self.keep("probe", label="Probe")
+        self.assertEqual(self.change([{"entry": "probe", "count": 3}], "--dry-run")["says_on_page"], "Probe: count not known → 3. Everything else stays.")
+        self.assertEqual(self.change([{"entry": "probe", "count": 3}])["says_on_page"], "Kept. Probe: you have 3.")
+
+    def test_a_count_below_the_holds_says_so_and_is_still_written(self):
+        self.keep("amp", label="amp", count=3, used_in={"alarm": 2})
+        row = self.change([{"entry": "amp", "count": 1}])
+        self.assertEqual((row["says"], row["free"]), ("set amp: count 3 → 1. alarm holds 2, more than the 1 you have", 0))
+        self.assertEqual(json.loads((self.home / "drawer" / "amp.json").read_text())["count"], 1)
+        self.assertTrue(self.change([{"entry": "amp", "count": 0}], "--dry-run")["says"].endswith("alarm holds 2, more than the 0 you will have"))
+
+    def test_a_count_equal_to_the_holds_says_0_free(self):
+        self.keep("amp", label="amp", count=3, used_in={"alarm": 2})
+        self.assertTrue(self.change([{"entry": "amp", "count": 2}], "--dry-run")["says"].endswith("alarm holds 2, so 0 will be free"))
+
+    def test_the_text_says_the_holds_as_the_data_does(self):
+        self.keep("amp", label="amp", count=2, used_in={"alarm": 1, "zebra": 1})
+        row = self.change([{"entry": "amp", "count": 3}], "--dry-run")
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            parts.main(["--drawer-set", a_file([{"entry": "amp", "count": 3}]), "--dry-run"])
+        self.assertIn("  " + row["says"] + "\n", out.getvalue())
+        self.assertTrue(row["says"].endswith("alarm and zebra hold 2, so 1 will be free"))
+
+    def test_an_entry_with_no_holds_has_no_holds_sentence(self):
+        self.keep("amp", label="amp", count=2)
+        row = self.change([{"entry": "amp", "count": 3}], "--dry-run")
+        self.assertEqual((row["holds"], row["says"]), ({}, "would set amp: count 2 → 3"))
+
+
 class TheDfrobotImportTest(unittest.TestCase):
     """§5.2's re-import rule and §6.6's checks: imported parts count as owned; the person corrects; a re-import never undoes it."""
 
@@ -507,7 +759,9 @@ class TheDfrobotImportTest(unittest.TestCase):
         said, _ = self.bring(orders(("DFR0954", "amp", 3)), "--dry-run")
         self.assertEqual(said["data"]["changes"], [{"entry": "dfrobot-dfr0954", "new": False,
                                                     "was": {"count": 2, "bought": {"dfrobot": 2}},
-                                                    "now": {"count": 3, "bought": {"dfrobot": 3}}}])
+                                                    "now": {"count": 3, "bought": {"dfrobot": 3}}, "holds": {}, "free": 3,
+                                                    "says": 'would set dfrobot-dfr0954: count 2 → 3; bought {"dfrobot": 2} → {"dfrobot": 3}',
+                                                    "says_on_page": "amp: 2 → 3. Everything else stays."}])
 
     def test_a_re_import_never_undoes_a_correction(self):
         self.bring(orders(("FIT0773", "Dupont cables, pack of 10", 1)))
@@ -542,7 +796,8 @@ class TheDfrobotImportTest(unittest.TestCase):
         self.assertEqual(self.entry("my-amplifiers"), {"schema": 1, "label": "my amplifiers", "from": tied, "bought": {"dfrobot": 2}})
         said, _ = self.bring(orders(("DFR0954", "amp", 5)))
         self.assertEqual(said["data"]["changes"], [{"entry": "my-amplifiers", "new": False, "was": {"bought": {"dfrobot": 2}},
-                                                    "now": {"bought": {"dfrobot": 5}}}], "three more bought: not three owned")
+                                                    "now": {"bought": {"dfrobot": 5}}, "holds": {}, "free": "unknown",
+                                                    "says": 'set my-amplifiers: bought {"dfrobot": 2} → {"dfrobot": 5}'}], "three more bought: not three owned")
         self.assertEqual(self.entry("my-amplifiers"), {"schema": 1, "label": "my amplifiers", "from": tied, "bought": {"dfrobot": 5}})
 
     def test_an_import_confirms_an_unsure_entry(self):
@@ -906,14 +1161,22 @@ class TheHoldersTest(unittest.TestCase):
     def test_the_listing_gives_each_entry_its_holders(self):
         self.keep("xiao", "XIAO", {"reaction-game": 1, "alarm": 1})
         self.keep("wire", "a wire")
-        by_entry = {each["entry"]: each["held_by"] for each in drawer.listing()}
-        self.assertEqual((by_entry["xiao"], by_entry["wire"]), (["alarm", "reaction-game"], []))
+        by_entry = {each["entry"]: (each["holds"], each["free"]) for each in drawer.listing()}
+        self.assertEqual((by_entry["xiao"], by_entry["wire"]), (({"reaction-game": 1, "alarm": 1}, 0), ({}, 2)))
+
+    def test_the_listing_gives_the_free_count_a_number_many_or_unknown(self):
+        # P1769: what the holds leave free, the arithmetic of --match (`drawer.counts`) with every hold counted
+        for key, entry in (("three", {"count": 3, "used_in": {"a": 1}}), ("lots", {"count": "many", "used_in": {"a": 1}}), ("some", {})):
+            (self.home / "drawer").mkdir(exist_ok=True)
+            (self.home / "drawer" / (key + ".json")).write_text(json.dumps(dict({"schema": 1, "label": key}, **entry)))
+        by_entry = {each["entry"]: (each["holds"], each["free"]) for each in drawer.listing()}
+        self.assertEqual([by_entry[key] for key in ("three", "lots", "some")], [({"a": 1}, 2), ({"a": 1}, "many"), ({}, "unknown")])
 
     def test_the_drawer_text_says_who_holds_an_entry_and_says_nothing_for_a_free_one(self):
         self.keep("xiao", "XIAO", {"reaction-game": 1, "alarm": 1})
         self.keep("wire", "a wire")
         lines = self.text(["--drawer"]).splitlines()
-        self.assertTrue(next(line for line in lines if "XIAO" in line).endswith("held by alarm, reaction-game"))
+        self.assertTrue(next(line for line in lines if "XIAO" in line).endswith("held by alarm 1, reaction-game 1; 0 free"))
         self.assertNotIn("held by", next(line for line in lines if "a wire" in line))
 
     def test_a_holder_name_with_a_newline_shows_a_question_mark_in_the_drawer_text(self):

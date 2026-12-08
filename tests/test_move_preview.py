@@ -19,6 +19,7 @@ from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from spark.layout import layout_codes as words  # noqa: E402
+from spark.core.outcomes import PREVIEW_REST_STAYS  # noqa: E402  (P1769: moved from layout_codes)
 from spark.layout.label_placer import Box, Label, polyline_boxes  # noqa: E402
 from spark.layout.edit_layout import EditLayout, also_moved  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind  # noqa: E402
@@ -469,8 +470,8 @@ class TheChangeListTest(unittest.TestCase):
         self.assertEqual([one["ghost"] is None for one in out["parts"]], [False, True])
 
     def test_the_strip_of_a_preview_ends_with_everything_else_stays_and_a_write_s_and_an_undo_s_do_not(self):
-        self.assertTrue(self.preview()["words"].endswith(" " + words.PREVIEW_REST_STAYS), self.preview()["words"])
-        self.assertNotIn(words.PREVIEW_REST_STAYS, self.preview(written=True)["words"])
+        self.assertTrue(self.preview()["words"].endswith(" " + PREVIEW_REST_STAYS), self.preview()["words"])
+        self.assertNotIn(PREVIEW_REST_STAYS, self.preview(written=True)["words"])
         undone = HistoryStepPreview(EDIT, "Undone.", "A is back.").of(self.BEFORE, self.AFTER, self.CHANGED, self.WAYS)
         self.assertEqual(undone["words"], "Undone. A is back.")
         self.assertEqual([one["rank"] for one in undone["joins"]], [2, 3, 3])  # the undo's marks have their ranks too

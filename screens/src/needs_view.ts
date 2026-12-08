@@ -9,6 +9,7 @@ import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures, slotText, type Picture } from "./part_pictures";
 import { type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
+import { loadPages } from "./view_parts";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -126,25 +127,19 @@ export class NeedsView implements ToolView {
     if (typeof line === "string" && typeof needs === "number" && typeof picked === "number") this.tally = { line, needs, needsPicked: picked };
   }
 
-  // match, page by page from 0: the next start is Python's `shown` further, and the paging stops at its `total`, at no `truncated` (one page)
-  // and at a page that shows nothing. False when the load must stop (a failed page, or a screen that is no longer the current one).
-  private async loadMatches(runner: OperationRunner, isCurrent: () => boolean, redraw: () => void): Promise<boolean> {
-    let start = 0;
-    while (isCurrent()) {
-      const ran = await runner.run("match", { start });
-      if (!isCurrent()) return false;
-      if (!ran.ok) {
-        if (ran.finding !== null) this.findings.push(ran.finding);
-        redraw();
-        return false; // the candidates loaded so far stay
-      }
-      const page = viewOf(ran.structured, []);
+  // match, page by page from 0 (`loadPages`, view_parts.ts). False when the load must stop (a failed page, or a screen that is no longer the current one).
+  private loadMatches(runner: OperationRunner, isCurrent: () => boolean, redraw: () => void): Promise<boolean> {
+    const fail = (ran: { finding: string | null }) => {
+      if (ran.finding !== null) this.findings.push(ran.finding);
+      redraw(); // the candidates loaded so far stay
+    };
+    return loadPages(runner, "match", {}, isCurrent, (page, structured) => {
       const matched = page.data.find((row) => row.key === "needs")?.value;
       for (const item of Array.isArray(matched) ? matched.filter(isObj) : []) {
         if (typeof item.need === "string") this.candidates.set(item.need, Array.isArray(item.candidates) ? (item.candidates as Candidate[]) : []);
       }
       for (const key of ["problems", "unchecked"]) {
-        for (const item of Array.isArray(ran.structured[key]) ? (ran.structured[key] as unknown[]) : []) {
+        for (const item of Array.isArray(structured[key]) ? (structured[key] as unknown[]) : []) {
           const words = findingWords({ problems: [item] });
           if (words === null) continue;
           const subject = isObj(item) && typeof item.subject === "string" ? item.subject : null;
@@ -153,12 +148,7 @@ export class NeedsView implements ToolView {
         }
       }
       redraw();
-      const t = page.truncated;
-      if (t === null || t.shown <= 0) return true;
-      start += t.shown;
-      if (start >= t.total) return true;
-    }
-    return false;
+    }, fail);
   }
 
   select(need: string): void {

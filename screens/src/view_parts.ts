@@ -1,5 +1,6 @@
 // The small parts that the tools' own views share (P1690, P1691): reading an answer's data rows by key and making an element.
-import type { EnvelopeView, StepView } from "./envelope_view";
+import { viewOf, type EnvelopeView, type StepView } from "./envelope_view";
+import type { OperationRunner, RunResult } from "./operation_runner";
 
 export type Obj = Record<string, unknown>;
 export const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -13,6 +14,34 @@ export const objOf = (answer: EnvelopeView | null, key: string): Obj => {
   return isObj(value) ? value : {};
 };
 export const valueOf = (answer: EnvelopeView | null, key: string): unknown => answer?.data.find((row) => row.key === key)?.value;
+
+// The start of the page after one that began at `start` (P1689, P1769): Python's `shown` further; null at its `total`, at no `truncated` (one page)
+// and at a page that shows nothing.
+export const nextStart = (t: EnvelopeView["truncated"], start: number): number | null => {
+  if (t === null || t.shown <= 0) return null;
+  const next = start + t.shown;
+  return next >= t.total ? null : next;
+};
+
+// The pages of a paged tool from `start` (the needs page's `match`, the drawer's rest, P1769): `op` with `values` and the page's `start`, each ok page
+// handed to `onPage` with its answer. A failed page goes to `onFail` and ends the load. False when the load stopped (a failed page, or a screen
+// that is no longer the current one), true when every page came.
+export async function loadPages(runner: OperationRunner, op: string, values: Record<string, unknown>, isCurrent: () => boolean,
+  onPage: (page: EnvelopeView, structured: Record<string, unknown>) => void, onFail: (ran: RunResult & { ok: false }) => void, start = 0): Promise<boolean> {
+  let at: number | null = start;
+  while (at !== null && isCurrent()) {
+    const ran = await runner.run(op, { ...values, start: at });
+    if (!isCurrent()) return false;
+    if (!ran.ok) {
+      onFail(ran);
+      return false;
+    }
+    const page = viewOf(ran.structured, []);
+    onPage(page, ran.structured);
+    at = nextStart(page.truncated, at);
+  }
+  return at === null;
+}
 
 // `el(tag, text, class)`: an element whose text goes in by `textContent`, never as markup.
 export const elFor = (doc: Document) => <K extends keyof HTMLElementTagNameMap>(tag: K, content?: string, cls?: string): HTMLElementTagNameMap[K] => {

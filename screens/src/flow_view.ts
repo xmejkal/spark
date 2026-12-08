@@ -86,6 +86,11 @@ export class FlowView implements ToolView {
         root.append(go);
       } else root.append(lineCard(el, words, step));
     }
+    // P1769: the store screen is no journey step, so it is a button beside the developer link, and opens the `drawer` tool as the step's button does
+    const drawer = el("button", words.homeDrawer ?? "", "home-drawer");
+    drawer.type = "button";
+    drawer.addEventListener("click", () => screen.open("drawer", true));
+    root.append(drawer);
     const dev = el("a", words.homeDev ?? "", "home-dev");
     dev.setAttribute("href", "?dev");
     root.append(dev);
