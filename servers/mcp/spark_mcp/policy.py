@@ -275,12 +275,30 @@ class WebRunPolicy(McpRunPolicy):
         quoting, the home folder as "$HOME", the mask), or None where there is none. The page shows it and builds none."""
         home = Path.home() if home is None else Path(home)
         envelope = self._homed(envelope, home)
+        privacy = None if self.privacy_for is None else self.privacy_for(str(self.project))
+        envelope = self._pressed_guide(envelope, home, scripts, privacy)  # before the return below: a guide needs no `next`
         if not isinstance(envelope.get("next"), list):
             return envelope
-        privacy = None if self.privacy_for is None else self.privacy_for(str(self.project))
         # a step with the agent's replies-file placeholder is the agent's, never the person's: the page shows only the steps that it can act on
         steps = [step for step in envelope["next"] if not (isinstance(step, dict) and REPLIES_PLACEHOLDER in (step.get("argv") or []))]
         return dict(envelope, next=[self._with_press(step, self._line_of(step, home, scripts, privacy)) if isinstance(step, dict) else step for step in steps])
+
+    def _pressed_guide(self, envelope, home, scripts, privacy):
+        """`envelope` with the step of each station of `data.guide.stations` and of `data.guide.perfboard` pressed the way `next`'s are (P1770): a copy,
+        the nested dicts too, and the envelope it was given stays as it was. A holder with no step dict is left as it is."""
+        data = envelope.get("data")
+        guide = data.get("guide") if isinstance(data, dict) else None
+        if not isinstance(guide, dict):
+            return envelope
+
+        def pressed(holder):
+            step = holder.get("step") if isinstance(holder, dict) else None
+            return dict(holder, step=self._with_press(step, self._line_of(step, home, scripts, privacy))) if isinstance(step, dict) else holder
+
+        changed = {"stations": [pressed(station) for station in guide["stations"]]} if isinstance(guide.get("stations"), list) else {}
+        if "perfboard" in guide:
+            changed["perfboard"] = pressed(guide["perfboard"])
+        return dict(envelope, data=dict(data, guide=dict(guide, **changed)))
 
     def _with_press(self, step, line):
         """`step` with its `line`, its `values` and `pressable` (`_press_of`) and, when `page_words.label_of` has one for its op and values, its button `label`."""

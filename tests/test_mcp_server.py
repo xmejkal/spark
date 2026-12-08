@@ -2180,6 +2180,36 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         self.assertIsNone(label(where + ["--dry-run"]))
         self.assertIsNone(label(where + ["--no-simulation", "--token", "t"], needs_yes=True))
 
+    def guide_of(self, **more):
+        """A show-flow answer whose guide holds the Wiring station's step and the Perfboard station's (P1770), plus `more` of the envelope."""
+        where = ["--project", str(self.project)]
+        step = {"op": "show-layout", "argv": where, "why": "w", "effects": ["reads"], "needs_yes": False}
+        return dict({"data": {"guide": {"stations": [{"phase": "idea", "step": None}, {"phase": "breadboard", "step": step}],
+                                        "perfboard": {"key": "perfboard", "step": dict(step, argv=where + ["--surface", "perfboard"]),
+                                                      "note_says": "chat", "note_says_on_page": "page"}}}}, **more)
+
+    def test_the_steps_of_the_guide_s_stations_are_pressed_with_their_values(self):
+        """P1770: the Wiring station's step leaves the project and the default surface out of `values`; the Perfboard station's names its surface."""
+        rules = calls.policy(make_policy=self.web)
+        for more in ({}, {"next": []}, {"next": "none"}):  # a guide is pressed with no `next` list too
+            with self.subTest(more=more):
+                guide = rules.for_host(self.guide_of(**more))["data"]["guide"]
+                wiring, perfboard = guide["stations"][1]["step"], guide["perfboard"]["step"]
+                self.assertEqual((wiring["pressable"], wiring["values"], guide["stations"][0]["step"]), (True, {}, None))
+                self.assertEqual((perfboard["pressable"], perfboard["values"]), (True, {"surface": "perfboard"}))
+                self.assertEqual(guide["perfboard"]["note_says"], "page")  # the page's words, not the chat's
+
+    def test_pressing_the_guide_changes_none_of_the_envelope_it_was_given(self):
+        envelope = self.guide_of()
+        before = json.dumps(envelope, sort_keys=True)
+        calls.policy(make_policy=self.web).for_host(envelope)
+        self.assertEqual(json.dumps(envelope, sort_keys=True), before)
+
+    def test_a_guide_with_no_step_is_left_as_it_is_and_stdio_presses_none(self):
+        bare = {"data": {"guide": {"stations": [{"phase": "idea", "step": None}, "odd"], "perfboard": {"key": "perfboard", "step": None}}}}
+        self.assertEqual(calls.policy(make_policy=self.web).for_host(bare), bare)
+        self.assertNotIn("pressable", calls.policy().for_host(self.guide_of())["data"]["guide"]["stations"][1]["step"])
+
     def test_a_step_that_erases_spends_or_is_still_to_be_filled_in_is_never_pressable(self):
         where = ["--project", str(self.project)]
         self.assertFalse(self.pressed("deploy", where + ["--no-simulation", "--dry-run", "--token", "t"], needs_yes=True)[0])  # the typed yes
