@@ -1,0 +1,26 @@
+[
+ {
+  "file": "tools/story_tests.py",
+  "name": "P1748: test_board_look leaves every story run",
+  "find": "\"test_routes\", \"test_board_look\",",
+  "replace": "\"test_routes\","
+ },
+ {
+  "file": "tools/story_tests.py",
+  "name": "P1748: the viewer contract leaves every story run",
+  "find": "\"test_observation_rows\", \"test_screens_contract\",",
+  "replace": "\"test_observation_rows\","
+ },
+ {
+  "file": "tools/story_tests.py",
+  "name": "P1748: the gate's line names no always-run test",
+  "find": "\", among them \" + \", \".join(shown) if shown else \"\"",
+  "replace": "\"\""
+ },
+ {
+  "file": "tools/story_tests.py",
+  "name": "P1748: the line names an always-run test the run left out",
+  "find": "if name in self.modules]",
+  "replace": "]"
+ }
+]
