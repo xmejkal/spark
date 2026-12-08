@@ -567,6 +567,19 @@ class TheDrawerQueryTest(unittest.TestCase):
         said, _ = run(["--drawer"])
         self.assertTrue(said["data"]["summary"].startswith("5 parts you own."))
 
+    def test_a_gone_row_that_is_held_and_known_leaves_every_filter_but_gone_with_no_search(self):
+        # the review of PR #2534: amp (2, held by alarm), buzz (1), old (0, held by alarm, known) say "1 is held", not "2 are held"
+        self.keep("amp", count=2, used_in={"alarm": 1})
+        self.keep("buzz")
+        self.keep("old", count=0, used_in={"alarm": 1}, **{"is": {"part": "sen0193-soil-moisture"}})
+        rows = drawer.listing()
+        by = {name: [row["entry"] for row in drawer.DrawerQuery("", name).select(rows)[0]] for name in ("all", "held", "known", "gone")}
+        self.assertEqual(by, {"all": ["amp", "buzz"], "held": ["amp"], "known": [], "gone": ["old"]})
+        self.assertEqual(drawer.DrawerQuery().select(rows)[1], {"all": 2, "held": 1, "known": 0, "unsure": 0, "skipped": 0, "gone": 1})
+        said, _ = run(["--drawer"])
+        self.assertEqual(said["data"]["summary"], "2 parts you own. Spark knows 0 of them, and 1 is held by your projects.")
+        self.assertEqual([row["entry"] for row in drawer.DrawerQuery("old", "held").select(rows)[0]], ["old"])  # a search still finds it
+
     def test_no_question_with_no_unsure_entry(self):
         self.keep("probe")
         self.keep("stepper", skip="dead")
@@ -650,8 +663,22 @@ class TheHoldsOfAChangeTest(unittest.TestCase):
 
     def test_a_change_of_unsure_only_says_you_own_it(self):
         self.keep("mp3", label="MP3 mini module", count=1, unsure=True)
-        self.assertEqual(self.change([{"entry": "mp3", "unsure": False}], "--dry-run")["says_on_page"], "MP3 mini module: you own it. Everything else stays.")
+        self.assertEqual(self.change([{"entry": "mp3", "unsure": False}], "--dry-run")["says_on_page"],
+                         "MP3 mini module: you own it, so it is no longer “maybe owned”. Everything else stays.")
         self.assertEqual(self.change([{"entry": "mp3", "unsure": False}])["says_on_page"], "Kept. MP3 mini module: you own it.")
+
+    def test_no_on_a_maybe_owned_entry_says_you_do_not_own_it(self):
+        self.keep("mp3", label="MP3 mini module", count=1, unsure=True)
+        no = [{"entry": "mp3", "count": 0, "unsure": False}]
+        self.assertEqual(self.change(no, "--dry-run")["says_on_page"],
+                         "MP3 mini module: you do not own it (1 → 0), so it is no longer “maybe owned”. Everything else stays.")
+        self.assertEqual(self.change(no)["says_on_page"], "Kept. MP3 mini module: you do not own it.")
+
+    def test_a_refused_write_keeps_not_written_on_the_page(self):
+        self.keep("amp", label="amp", count=2)
+        said, code = run(["--drawer-set", a_file([{"entry": "amp", "count": 3}, {"entry": "amp-2", "count": -1}])])
+        row = said["data"]["changes"][0]
+        self.assertEqual((code, row["says"].startswith("not written: "), "says_on_page" in row), (1, True, False))
 
     def test_a_count_of_many_says_many_and_no_holds(self):
         self.keep("buttons", label="6×6 tactile buttons", count=4, used_in={"alarm": 1})

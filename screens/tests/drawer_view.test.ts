@@ -26,7 +26,7 @@ const ROWS = [
   row("mp3", { unsure: true, count: 1, free: 1 }),
 ];
 const COUNTS = { all: 4, held: 1, known: 3, unsure: 1, skipped: 0 };
-const QUESTION = { entry: "mp3", sentence: "Do you own MP3? Your drawer says “maybe owned”.", yes: [{ entry: "mp3", unsure: false }], no: null };
+const QUESTION = { entry: "mp3", sentence: "Do you own MP3? Your drawer says “maybe owned”.", yes: [{ entry: "mp3", unsure: false }], no: [{ entry: "mp3", count: 0, unsure: false }] };
 const drawerOf = (entries = ROWS, more: Record<string, unknown> = {}) =>
   ({ op: "drawer", status: "ok", data: { entries, counts: COUNTS, summary: "4 parts you own. Spark knows 3 of them, and 1 is held by your projects.", question: QUESTION, ...more }, next: [], truncated: null });
 const changed = (written: boolean) => done({ op: "drawer-set", status: "ok", data: { changes: [{ entry: "amp", holds: { "p581-sound-joystick": 1 }, free: 2,
@@ -49,8 +49,9 @@ const usual = (op: string): RunResult =>
 // A clock whose timers run when the test says (drag.ts's `Clock`).
 class FakeClock implements Clock {
   timers = new Map<number, () => void>();
+  pauses: number[] = []; // the ms of each timer set
   private n = 0;
-  set(fn: () => void): unknown { this.timers.set(++this.n, fn); return this.n; }
+  set(fn: () => void, ms: number): unknown { this.pauses.push(ms); this.timers.set(++this.n, fn); return this.n; }
   clear(handle: unknown): void { this.timers.delete(handle as number); }
   runAll(): void { const due = [...this.timers.values()]; this.timers.clear(); due.forEach((fn) => fn()); }
 }
@@ -108,7 +109,7 @@ test("a chip opens the drawer with its filter, and a search with the words, afte
   const input = p.root.all().find((e) => e.dataset.focus === "search")! as El & { value: string };
   input.value = "beetle";
   input.listeners.input.forEach((f) => f());
-  expect(p.runner.of("drawer").length).toBe(2); // nothing before the pause
+  expect([p.runner.of("drawer").length, p.clock.pauses.at(-1)]).toEqual([2, SEARCH_MS]); // nothing before the pause
   p.clock.runAll();
   await settle();
   expect(p.runner.of("drawer").at(-1)!.values).toEqual({ search: "beetle", filter_by: "held" });
@@ -126,6 +127,13 @@ test("the home's open starts afresh: no search and the All filter", async () => 
   p.screen.open("drawer", true);
   await settle();
   expect([p.view.search, p.view.filterBy, p.runner.of("drawer")[0].values]).toEqual(["", "all", {}]);
+});
+
+test("\"0 free\" is drawn neutral, any other free count green (Python's free, the review of PR #2534)", async () => {
+  const p = page((op) => (op === "drawer" ? done(drawerOf([row("a", { holds: { x: 2 }, free: 0 }), row("b", { holds: { x: 1 }, free: 1 })])) : usual(op)));
+  p.screen.open("drawer", true);
+  await settle();
+  expect(p.root.find("free").map((e) => [e.textContent, e.className])).toEqual([["0 free", "free none"], ["1 free", "free"]]);
 });
 
 test("Change, then Preview, runs drawer-set-preview with the entry and the new count, and the bar shows Python's sentence with Keep", async () => {
@@ -149,7 +157,7 @@ test("a pause after a count change runs the preview once, with the last count", 
   p.view.setDraft(3);
   p.view.setDraft(5);
   p.view.setDraft("many");
-  expect(p.runner.of("drawer-set-preview").length).toBe(0);
+  expect([p.runner.of("drawer-set-preview").length, p.clock.pauses.at(-1)]).toEqual([0, PREVIEW_MS]);
   p.clock.runAll();
   await settle();
   expect(p.runner.of("drawer-set-preview").map((c) => c.values)).toEqual([{ items: [{ entry: "amp", count: "many" }] }]);
@@ -184,15 +192,6 @@ test("a refused preview keeps Keep off and Cancel on, with Python's words", asyn
   expect(bar.all().some((e) => e.dataset.focus === "keep")).toBe(false);
   expect(buttonOf(p.root, "cancel").disabled).toBe(false);
   expect(bar.find("findings")[0].textContent).toContain("a count is whole pieces");
-});
-
-test("the question shows Yes, and No stays hidden while spark defines no no", async () => {
-  const p = page();
-  p.screen.open("drawer", true);
-  await settle();
-  const box = p.root.find("drawer-question")[0];
-  expect(box.all().map((e) => e.textContent).filter(Boolean)).toEqual([QUESTION.sentence, "Yes, I own it"]);
-  expect(box.all().some((e) => e.dataset.focus === "no")).toBe(false);
 });
 
 test("No shows once Python gives its items (count 0 and not unsure, the PO's option A), and previews them", async () => {

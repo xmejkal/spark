@@ -417,7 +417,7 @@ def listing():
 
 #: The filters of the drawer's listing (P1769): every row owned, the held ones, the ones spark knows (their `is` resolves),
 #: the maybe owned, the skipped and the gone (a count of 0: nothing is deleted, the PO's option A of 2026-12-08). `all` keeps
-#: the skipped rows and leaves the gone out, unless a search asks: a search still finds a gone row.
+#: the skipped rows. Every filter but `gone` leaves the gone rows out, unless a search asks: a search still finds a gone row.
 FILTERS = ("all", "held", "known", "unsure", "skipped", "gone")
 #: The summary of the listing, Python's sentence for every interface (P1769).
 SUMMARY_OWNED = "%d %s you own. Spark knows %d of them, and %d %s held by your projects."
@@ -432,7 +432,7 @@ class DrawerQuery:
     id (case-folded), and `filter_by`, one of FILTERS. `select` gives the rows it shows and the count of each filter over
     the rows the search leaves, so each chip says what it shows."""
 
-    TESTS = {"all": lambda row: row["count"] != 0, "held": lambda row: bool(row["holds"]), "known": lambda row: row["in"] is not None,
+    TESTS = {"all": lambda row: True, "held": lambda row: bool(row["holds"]), "known": lambda row: row["in"] is not None,
              "unsure": lambda row: row["unsure"], "skipped": lambda row: bool(row["skip"]), "gone": lambda row: row["count"] == 0}
 
     def __init__(self, search="", filter_by="all"):
@@ -444,7 +444,8 @@ class DrawerQuery:
 
     def select(self, rows):
         found = [row for row in rows if self.matches(row)]
-        tests = dict(self.TESTS, all=lambda row: True) if self.search.split() else self.TESTS  # a search still finds a gone row
+        owned = (lambda row: True) if self.search.split() else (lambda row: row["count"] != 0)  # a search still finds a gone row
+        tests = {name: test if name == "gone" else (lambda row, test=test: owned(row) and test(row)) for name, test in self.TESTS.items()}
         counts = {name: sum(1 for row in found if test(row)) for name, test in tests.items()}
         return [row for row in found if tests[self.filter_by](row)], counts
 

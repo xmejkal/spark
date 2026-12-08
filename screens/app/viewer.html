@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-klHCcVM5WNxzmaDd+/MxZefsEjQC+8PFD1BIf/2c5Jw='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-GlwNmikD4tDiBTRLTeLq14Xlgda3PGvr1bjN6QLTtqo='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -179,11 +179,13 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey table.drawer td { padding: 7px 8px; border-bottom: 1px solid #EFEFEF; vertical-align: middle; }
 #journey .drawer-part { display: grid; grid-template-columns: 64px 1fr; gap: 2px 10px; align-items: center; }
 #journey .drawer-part .picture { grid-row: span 2; width: 60px; min-height: 44px; padding: 2px; font-size: 9px; }
+#journey .drawer-part .label, #journey .drawer-part .key { grid-column: 2; } /* the key under the label, with a picture slot or none */
 #journey .drawer-part .key { font: 11px ui-monospace, Menlo, monospace; color: #8A8F98; }
 #journey .drawer-have .count { display: inline-block; min-width: 34px; font-weight: 700; font-size: 15px; }
 #journey .drawer-step { display: inline-flex; gap: 6px; align-items: center; }
 #journey .drawer-step input { width: 4em; }
 #journey .drawer-held .free { display: block; font-size: 12px; color: #18794E; }
+#journey .drawer-held .free.none { color: #8A8F98; } /* "0 free": nothing is left, so no green */
 #journey .pill.held { background: #EEF0F3; border-color: #D6D9DE; color: #2B2F36; }
 #journey .pill.unk { border-color: #E3E3E3; color: #8A8F98; }
 #journey .drawer-preview { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; padding: 10px 14px; border: 2px dashed #8A8F98; border-radius: 8px; }
@@ -4672,9 +4674,7 @@ class DrawerView {
   loads = 0;
   loading = false;
   parts = new PartPictures;
-  runner = null;
   redraw = () => {};
-  isCurrent = () => true;
   searchTimer = null;
   previewTimer = null;
   constructor(screenFor, clock = realClock) {
@@ -4693,7 +4693,7 @@ class DrawerView {
     if (!this.asked)
       [this.search, this.filterBy] = ["", "all"];
     this.asked = false;
-    [this.runner, this.redraw, this.isCurrent] = [runner, redraw, isCurrent];
+    this.redraw = redraw;
     this.rows = rowsOf(answer, "entries");
     this.counts = objOf(answer, "counts");
     this.summary = text(valueOf(answer, "summary"));
@@ -4804,8 +4804,7 @@ class DrawerView {
     if (q !== null) {
       const box = el("div", undefined, "drawer-question");
       box.append(el("p", q.sentence), button(label("drawerYes"), "yes", () => void this.preview(q.yes)));
-      if (q.no !== null)
-        box.append(button(label("drawerNo"), "no", () => void this.preview(q.no)));
+      box.append(button(label("drawerNo"), "no", () => void this.preview(q.no)));
       root.append(box);
     }
     const empty = this.search === "" && (this.counts.all ?? 0) === 0;
@@ -4915,7 +4914,7 @@ class DrawerView {
     for (const [project, pieces] of Object.entries(row.holds))
       held.append(pill(`${project} ${pieces}`, "held"));
     if (Object.keys(row.holds).length > 0 && typeof row.free === "number")
-      held.append(el("span", label("drawerFree", { free: row.free }), "free"));
+      held.append(el("span", label("drawerFree", { free: row.free }), "free" + (row.free === 0 ? " none" : "")));
     tr.append(part, have, known, held);
     return tr;
   }

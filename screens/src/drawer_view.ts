@@ -1,5 +1,5 @@
 // The store screen "Your drawer" (P1769): the view of the `drawer` tool. Python gives every fact and sentence: the rows, each one's holds and free
-// count, the count of each filter, the summary and the one "maybe owned" question with its yes items (and its no items, once spark defines a no).
+// count, the count of each filter, the summary and the one "maybe owned" question with its yes items and its no items.
 // The view holds only its own state: the search, the filter, the rows loaded, the row in change with its draft count, and the kept line. A search
 // or a chip opens `drawer` again with `search` and `filter_by`; the rest of the pages load by Python's `truncated` (`loadPages`). A count change runs
 // `drawer-set` on a second screen from the same factory (`changeFlow`, as the needs page's `pickFlow`): its preview, then Keep. The labels are the
@@ -35,7 +35,7 @@ export interface Question {
   entry: string;
   sentence: string;
   yes: Obj[];
-  no: Obj[] | null;
+  no: Obj[];
 }
 export type Count = number | "many";
 
@@ -58,9 +58,7 @@ export class DrawerView implements ToolView {
   private loads = 0;
   private loading = false;
   private parts = new PartPictures();
-  private runner: OperationRunner | null = null;
   private redraw: () => void = () => {};
-  private isCurrent: () => boolean = () => true;
   private searchTimer: unknown = null;
   private previewTimer: unknown = null;
 
@@ -81,7 +79,7 @@ export class DrawerView implements ToolView {
   async load(answer: EnvelopeView, runner: OperationRunner, isCurrent: () => boolean, redraw: () => void): Promise<void> {
     if (!this.asked) [this.search, this.filterBy] = ["", "all"];
     this.asked = false;
-    [this.runner, this.redraw, this.isCurrent] = [runner, redraw, isCurrent];
+    this.redraw = redraw;
     this.rows = rowsOf(answer, "entries") as unknown as DrawerRow[];
     this.counts = objOf(answer, "counts") as Record<string, number>;
     this.summary = text(valueOf(answer, "summary"));
@@ -193,7 +191,7 @@ export class DrawerView implements ToolView {
     if (q !== null) {
       const box = el("div", undefined, "drawer-question");
       box.append(el("p", q.sentence), button(label("drawerYes"), "yes", () => void this.preview(q.yes)));
-      if (q.no !== null) box.append(button(label("drawerNo"), "no", () => void this.preview(q.no!)));
+      box.append(button(label("drawerNo"), "no", () => void this.preview(q.no)));
       root.append(box);
     }
     const empty = this.search === "" && (this.counts.all ?? 0) === 0;
@@ -297,7 +295,7 @@ export class DrawerView implements ToolView {
     known.append(pill(knownWords(row.in, label), row.in === null ? "unk" : "dark"));
     const held = el("td", undefined, "drawer-held");
     for (const [project, pieces] of Object.entries(row.holds)) held.append(pill(`${project} ${pieces}`, "held"));
-    if (Object.keys(row.holds).length > 0 && typeof row.free === "number") held.append(el("span", label("drawerFree", { free: row.free }), "free"));
+    if (Object.keys(row.holds).length > 0 && typeof row.free === "number") held.append(el("span", label("drawerFree", { free: row.free }), "free" + (row.free === 0 ? " none" : "")));
     tr.append(part, have, known, held);
     return tr;
   }

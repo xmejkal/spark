@@ -20,8 +20,10 @@ from spark.sourcing.part_facts import shelf_of, shelvable
 HOLDS_FREE = ("%s %s %d, so %d will be free", "%s %s %d, so %d are free")
 HOLDS_ABOVE = ("%s %s %d, more than the %d you will have", "%s %s %d, more than the %d you have")
 #: The page's sentence of a drawer change (P1769): a count before and after, an unsure cleared, and the same kept.
-PAGE_COUNT, PAGE_OWNED = "%s: %s → %s.", "%s: you own it."
+PAGE_COUNT, PAGE_OWNED = "%s: %s → %s.", "%s: you own it, so it is no longer “maybe owned”."
 PAGE_KEPT_COUNT, PAGE_KEPT_OWNED = "Kept. %s: you have %s.", "Kept. %s: you own it."
+#: The page's sentence of the No on a maybe-owned entry (count 0 and not unsure, the PO's option A), and the same kept.
+PAGE_NOT_OWNED, PAGE_KEPT_NOT_OWNED = "%s: you do not own it (%s → 0), so it is no longer “maybe owned”.", "Kept. %s: you do not own it."
 #: The count before, of an entry that had none (a write never takes a count away).
 NO_COUNT = "count not known"
 
@@ -68,17 +70,20 @@ def holds_sentence(holds, count, kept):
     return HOLDS_ABOVE[kept] % (who, verb, held, count) if count < held else HOLDS_FREE[kept] % (who, verb, held, count - held)
 
 
-def page_sentence(change, held, kept):
-    """The page's words of one drawer change (P1769): the label, the count before and after or the unsure cleared, and the holds;
-    a preview's end with PREVIEW_REST_STAYS. None for any other change, which keeps the chat's `says`."""
+def page_sentence(change, held, kept, refused):
+    """The page's words of one drawer change (P1769): the label, the count before and after, the unsure cleared (a yes) or a count of 0
+    with it (a no), and the holds; a preview's end with PREVIEW_REST_STAYS. None for any other change and for a refused write, which keep
+    the chat's `says` (a refused one says `not written`)."""
     label, now = change["after"].get("label") or change["entry"], change["now"]
-    if change["new"] or not ("count" in now or now == {"unsure": False}):
+    if refused or change["new"] or not ("count" in now or now == {"unsure": False}):
         return None
+    was = change["was"].get("count")
     if "count" not in now:
         return (PAGE_KEPT_OWNED if kept else PAGE_OWNED + " " + PREVIEW_REST_STAYS) % label
+    if now == {"count": 0, "unsure": False}:
+        return PAGE_KEPT_NOT_OWNED % label if kept else PAGE_NOT_OWNED % (label, NO_COUNT if was is None else was) + " " + PREVIEW_REST_STAYS
     if kept:
         return PAGE_KEPT_COUNT % (label, now["count"])
-    was = change["was"].get("count")
     return " ".join([PAGE_COUNT % (label, NO_COUNT if was is None else was, now["count"])] + ([held + "."] if held else []) + [PREVIEW_REST_STAYS])
 
 
@@ -90,7 +95,7 @@ def drawer_change(change, problems, dry_run):
     held = holds_sentence(holds, after.get("count"), kept)
     row = dict({key: change[key] for key in ("entry", "new", "was", "now")}, holds=holds, free=drawer.counts([after])[1],
                says=own_line(change, problems, dry_run) + (". " + held if held else ""))
-    page = page_sentence(change, held, kept)
+    page = page_sentence(change, held, kept, bool(problems))
     return dict(row, says_on_page=page) if page else row
 
 
