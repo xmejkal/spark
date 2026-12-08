@@ -182,7 +182,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .drawer-part .label, #journey .drawer-part .key { grid-column: 2; } /* the key under the label, with a picture slot or none */
 #journey .drawer-part .key { font: 11px ui-monospace, Menlo, monospace; color: #8A8F98; }
 #journey .drawer-have .count { display: inline-block; min-width: 34px; font-weight: 700; font-size: 15px; }
-#journey .drawer-step { display: inline-flex; gap: 6px; align-items: center; }
+#journey .drawer-step { display: inline-flex; flex-wrap: nowrap; gap: 6px; align-items: center; white-space: nowrap; } /* one line: the column grows */
+#journey .drawer-step button { white-space: nowrap; }
 #journey .drawer-step input { width: 4em; }
 #journey .drawer-held .free { display: block; font-size: 12px; color: #18794E; }
 #journey .drawer-held .free.none { color: #8A8F98; } /* "0 free": nothing is left, so no green */
