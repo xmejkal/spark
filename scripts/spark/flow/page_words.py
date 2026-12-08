@@ -96,3 +96,6 @@ def page_says(says):
         if found:
             return page % found.groups() if found.groups() else page
     return None
+
+#: What the Wiring and Perfboard stations say before a fresh, good build (P1770).
+BUILD_FIRST_SAYS = "Build the board first: show-layout draws a fresh build."

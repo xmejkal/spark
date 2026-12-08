@@ -46,6 +46,16 @@ def joined_picks(steps):
     return picks_step(steps[0].argv[1], pairs, flow_codes.LABELS_JOIN.join(step.why for step in steps))
 
 
+#: The why of the show-layout step a station holds (P1770).
+LAYOUT_STEP_WHY = "draw the board with its parts and wires: show-layout reads the layout record"
+
+
+def layout_step(project, surface=None, why=LAYOUT_STEP_WHY):
+    """The step of show-layout on `surface` of `project` (the breadboard with no `surface`)."""
+    argv = ["--project", str(whole(project))] + (["--surface", surface] if surface else [])
+    return NextStep("show-layout", argv, why, (READS,), False, None, store.read_given_env())
+
+
 def requirements_step(project):
     """The step of the offer to write the parts list from the picks."""
     return NextStep("requirements", ["--requirements", str(whole(project))], flow_codes.REQUIREMENTS_LABEL, (READS, WRITES),

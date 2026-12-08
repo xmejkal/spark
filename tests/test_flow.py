@@ -930,11 +930,24 @@ def stations(*rows):
     return [{"phase": phase, "place": place, "note": note} for phase, place, note in rows]
 
 
-def stations_said(*rows, said, note_says):
+WIRING_STEP_WHY = "draw the board with its parts and wires: show-layout reads the layout record"
+BUILD_FIRST = "Build the board first: show-layout draws a fresh build."
+
+
+def wiring_step():
+    """The step dict the Wiring station holds after a fresh, good build (P1770), as `flow.py show` prints it."""
+    step = {"op": "show-layout", "argv": ["--project", "<project>"], "why": WIRING_STEP_WHY, "effects": ["reads"], "needs_yes": False}
+    return dict(step, env={"SPARK_HOME": "<store>"}) if os.environ.get("SPARK_HOME") else step  # the shown answer masks both paths
+
+
+def stations_said(*rows, said, note_says, step=None):
     """The `stations` of the shown guide with the words of P1732: `name`, `shown_mark` and `word` (`said` maps a phase to its
-    (mark, word), else not checked) and `note_says` (a phase to its note's words, else None)."""
+    (mark, word), else not checked) and `note_says` (a phase to its note's words, else None). `step` is the Wiring station's step
+    (P1770); with None its note says to build first, and every other station's step is None."""
+    note_says = dict(note_says, **({} if step else {"breadboard": BUILD_FIRST}))
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
                  word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
+                 step=step if each["phase"] == "breadboard" else None,
                  said=": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1])) for each in stations(*rows)]
 
 
@@ -967,7 +980,8 @@ class TheGuideTest(FlowTest):
                                  ("firmware", "now", None), ("simulate", "later", "no-model"), ("deploy", "later", None),
                                  said={"build": ("?", "could not run"), "firmware": NOT_STARTED, "simulate": NOT_STARTED, "deploy": NOT_STARTED},
                                  note_says={"requirements": "no needs or picks behind it", "build": "no simulation",
-                                            "simulate": "no Wokwi model of this board"})})
+                                            "simulate": "no Wokwi model of this board"},
+                                 step=wiring_step())})
 
     def test_a_new_record_of_a_board_wokwi_has_no_model_of_gives_the_same_guide_and_exits_0(self):
         """P1207 (D11): the build now ends the simulation stage skipped with board_not_in_wokwi and the record ok. The guide
@@ -1042,7 +1056,8 @@ class TheGuideTest(FlowTest):
                                  ("firmware", "done", None), ("simulate", "later", "no-model"), ("deploy", "now", None),
                                  said={"build": ("?", "could not run"), "simulate": NOT_STARTED, "deploy": NOT_STARTED},
                                  note_says={"requirements": "no needs or picks behind it", "build": "no simulation",
-                                            "breadboard": "spark cannot see it", "simulate": "no Wokwi model of this board"})})
+                                            "breadboard": "spark cannot see it", "simulate": "no Wokwi model of this board"},
+                                 step=wiring_step())})
 
     def test_any_other_cause_of_a_simulation_that_could_not_run_stops_at_the_build(self):
         for code in ("simulation_fact_missing", "converter_lacks_part", None):
@@ -1121,6 +1136,43 @@ class TheGuideTest(FlowTest):
         self.assertEqual((guide["now"]["phase"], guide["now"]["by"], guide["now"]["says"]),
                          ("simulate", ["claude"], "Your firmware changed after the image. Ask Claude to make the image again, then run the scenario."))
         self.assertNotIn("simulate", guide["done"])
+
+    def shown_layout(self, project, *argv):
+        """`layout.py show --project <project>`: the exit code."""
+        import layout
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return layout.main(["show", "--project", str(project), "--json", *argv])
+
+    def test_after_a_fresh_build_the_wiring_station_holds_the_step_of_show_layout_on_the_breadboard(self):
+        """P1770: the step is show-layout with no --surface, and show-layout runs on that project."""
+        project = a_built_project()
+        said, _ = show(project)
+        stations = {each["phase"]: each for each in said["data"]["guide"]["stations"]}
+        step = stations["breadboard"]["step"]
+        self.assertEqual((step["op"], step["argv"][0], "--surface" in step["argv"], stations["breadboard"]["note_says"]), ("show-layout", "--project", False, None))
+        self.assertEqual({phase: each["step"] for phase, each in stations.items() if phase != "breadboard"}, {phase: None for phase in PHASES if phase != "breadboard"})
+        self.assertEqual(self.shown_layout(project), 0)
+
+    def test_without_a_fresh_build_the_wiring_station_has_no_step_and_says_to_build_first(self):
+        """P1770 (answer B): a stale and a missing build give no step, and show-layout refuses on each."""
+        stale = a_built_project()
+        (stale / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6", "parts": []}))
+        for name, project in (("stale", stale), ("none", Path(tempfile.mkdtemp()) / "plant-alarm")):
+            with self.subTest(build=name):
+                project.mkdir(parents=True, exist_ok=True)
+                station = [each for each in show(project)[0]["data"]["guide"]["stations"] if each["phase"] == "breadboard"][0]
+                self.assertEqual((station["step"], station["note_says"]), (None, BUILD_FIRST))
+                self.assertNotEqual(self.shown_layout(project), 0)
+
+    def test_the_step_of_show_layout_is_pinned_against_its_operation(self):
+        from spark.core.cli import values_of
+        from spark.flow.offer_steps import layout_step
+        from spark.layout.show_layout import ShowLayout
+        project = Path(tempfile.mkdtemp()) / "xiao"
+        for surface in (None, "perfboard"):
+            step = layout_step(project, surface)
+            self.assertEqual((step.op, step.effects, step.needs_yes), (ShowLayout.name, tuple(ShowLayout.effects), False))
+            self.assertEqual(values_of(ShowLayout(), step.argv)[0]["surface"], surface or "breadboard")
 
     def test_a_fresh_project_starts_at_the_idea(self):
         project = Path(tempfile.mkdtemp()) / "plant-alarm"
@@ -2946,7 +2998,7 @@ class TheFollowUpTest(FlowTest):
         from spark.flow import offer_steps, phase_steps
         project = a_firmware(a_built_project())
         given = {"project": project, "need": "soil", "pick_id": "x-many", "name": "A soil probe", "no_simulation": False,
-                 "phase": types.SimpleNamespace(status=NS), "pairs": ["soil=x-many"], "why": "the why",
+                 "phase": types.SimpleNamespace(status=NS), "surface": "perfboard", "pairs": ["soil=x-many"], "why": "the why",
                  "guide": {"now": {"needs": ["soil"]}, "no_simulation": False}, "fact": "image-untested"}
         ops = set()
         for module in (offer_steps, phase_steps):

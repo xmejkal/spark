@@ -10,12 +10,14 @@ from pathlib import Path
 
 from spark.breadboard import sheet
 from spark.build.build_record import BuildRecordStore
-from spark.design import entry_origin, needs
+from spark.core.result import step_dicts
+from spark.design import built_circuit, entry_origin, needs
 from spark.firmware import firmware_codes
 from spark.firmware.firmware_scenario import scenario_names
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, page_words, wired_board
 from spark.flow.no_model import stops_only_for_no_model
+from spark.flow.offer_steps import layout_step
 from spark.flow.phase_readers import MARKS, REQUIREMENTS_FILE, counted, is_built, read_requirements, set_aside
 from spark.core.errors import CodedMessageError
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
@@ -341,6 +343,23 @@ def unbuilt_steps():
     return [{"key": key, "name": name, "said": flow_codes.NOT_BUILT} for key, name, _moment in flow_codes.UNBUILT_STEPS]
 
 
+def is_fresh_build(project):
+    """True when show-layout can read the project's build: kept, not stale, not failed (`built_circuit.read_built`, the read both
+    of its kinds make), so a station's step is pressed only where show-layout runs (P1770)."""
+    try:
+        built_circuit.read_built(Path(project) / REQUIREMENTS_FILE)
+    except SHEET_UNREADABLE:
+        return False
+    return True
+
+
+def with_steps(stations, wiring):
+    """The `stations` with a `step` each (P1770): the breadboard's is the step dict `wiring` (show-layout on the breadboard), and every other is
+    None. With `wiring` None the breadboard's note says to build first. Pure."""
+    return [dict(station, step=wiring, note_says=station["note_says"] if wiring else page_words.BUILD_FIRST_SAYS)
+            if station["phase"] == flow_codes.BREADBOARD else dict(station, step=None) for station in stations]
+
+
 def with_words(stations, by_name):
     """The `stations` with the words a screen draws (A5 of P1732), so no screen computes them: `name` (the phase's plain name,
     `flow_codes.PHASE_NAMES`), `shown_mark` (`shown_phase`, so the tick guard holds; "" for a phase the page holds not), `word` (its
@@ -445,7 +464,7 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     # beside the firmware, the wiring is part of now
     breadboard_place = flow_codes.NOW_PLACE if two_jobs else flow_codes.DONE_PLACE if is_sheet_current(project, by_name) else None
     stations = with_start_not_seen(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), deploy_reading.is_start_not_seen(deploy))
-    stations = with_words(stations, by_name)
+    stations = with_steps(with_words(stations, by_name), step_dicts([layout_step(project)])[0] if is_fresh_build(project) else None)
     no_sim, firmware = flow_codes.BUILD in no_model, by_name.get(flow_codes.FIRMWARE)  # one no-model rule for both keys
     return {"now": said, "stations": stations, "unbuilt": unbuilt_steps(), "done": names_at(stations, flow_codes.DONE_PLACE),
             "later": names_at(stations, flow_codes.LATER_PLACE), "set_aside": [need["id"] for need in set_aside(listed)],
