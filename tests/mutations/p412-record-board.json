@@ -86,8 +86,8 @@
  {
 "file": "scripts/spark/breadboard/sheet.py",
 "name": "a stale breadboard.json is kept",
-"find": "    for refused in not_written:\n        refused.path.unlink(missing_ok=True)",
-"replace": "    for refused in not_written:\n        pass"
+"find": "        _remove_earlier(refused.path, refused.renderer, refused.code != drawing.NO_WOKWI_PART)",
+"replace": "        pass"
 },
  {
 "file": "scripts/spark/breadboard/planned_layout.py",

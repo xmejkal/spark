@@ -164,11 +164,77 @@ class WriteOrderTest(unittest.TestCase):
         build(project)
         change_requirements(project, FULL)
         (project / "breadboard.svg").unlink()
-        (project / "breadboard.svg").mkdir()  # the picture cannot be written over a folder
-        with self.assertRaises(OSError):
-            build(project)
+        (project / "breadboard.svg").mkdir()  # the picture cannot be written over a folder; it is said, not raised (P1725)
+        self.assertEqual([each.path.name for each in build(project).not_written], ["breadboard.svg"])
         self.assertEqual(len(record(project)["steps"]), 10)  # P953: ground through the - rail, one jumper per end
         self.assertIn("LedRed5mm", (project / "breadboard.md").read_text())
+
+    def moved_project(self):
+        """A built project whose breadboard.json holds a move of the person's, and the text of that file."""
+        from test_breadboard_keep import edit
+        project = new_project(FULL)
+        build(project)
+        edit(project, lambda drawn: drawn["connections"][1].__setitem__(1, "bb1:14t.b"))
+        return project
+
+    def test_a_drawing_the_file_system_refuses_removes_only_itself_and_the_new_breadboard_json_keeps_the_moves(self):
+        from spark.build import kept_files
+        project = self.moved_project()
+        # relies on breadboard.json being written before breadboard.svg, the order of DRAWING_RENDERERS
+        (project / "breadboard.svg.part").mkdir()  # replace_file cannot stage the picture over a folder
+        written = build(project)
+        self.assertEqual([path.name for path, _ in written.drawings], ["breadboard.json"])
+        self.assertEqual([(each.path.name, each.code, each.subject) for each in written.not_written],
+                         [("breadboard.svg", "file_unusable", None)])
+        self.assertIn("bb1:14t.b", (project / "breadboard.json").read_text())
+        self.assertFalse((project / "breadboard.svg").exists())
+        entry = kept_files.not_written_entry(written.not_written[0])
+        self.assertEqual((entry["did"], entry["expected"]), ("not written", False))
+
+    def test_a_design_that_cannot_be_drawn_keeps_a_breadboard_json_with_the_moves(self):
+        from test_breadboard_keep import DATA
+        project = self.moved_project()
+        change_requirements(project, DATA / "motor")  # a module no record draws: the drawings are not written
+        written = build(project)
+        self.assertEqual(sorted(each.path.name for each in written.not_written), ["breadboard.json", "breadboard.svg"])
+        self.assertIn("bb1:14t.b", (project / "breadboard.json").read_text())
+        self.assertFalse((project / "breadboard.svg").exists())
+
+    def test_a_breadboard_json_the_file_system_refuses_keeps_the_earlier_one_with_the_moves(self):
+        project = self.moved_project()
+        (project / "breadboard.json.part").mkdir()
+        written = build(project)
+        self.assertIn("bb1:14t.b", (project / "breadboard.json").read_text())
+        self.assertEqual([(each.path.name, each.code) for each in written.not_written], [("breadboard.json", "file_unusable")])
+
+    def test_a_folder_at_a_drawing_does_not_turn_the_written_sheet_into_not_written(self):
+        project = new_project(FULL)
+        build(project)
+        (project / "breadboard.svg").unlink()
+        (project / "breadboard.svg").mkdir()
+        written = build(project)
+        self.assertEqual(written.sheet, project / "breadboard.md")
+        self.assertEqual([each.path.name for each in written.not_written], ["breadboard.svg"])
+
+    def test_a_scene_maker_that_fails_keeps_a_breadboard_json_with_the_moves(self):
+        class Failing:
+            def make(self, layout):
+                raise RuntimeError("boom")
+        project = self.moved_project()
+        paths = [(project / each.FILE_NAME, each) for each in sheet.DRAWING_RENDERERS]
+        with self.assertRaises(RuntimeError):
+            sheet._texts(paths, paths, argparse.Namespace(layout=None), Failing())
+        self.assertIn("bb1:14t.b", (project / "breadboard.json").read_text())
+        self.assertFalse((project / "breadboard.svg").exists())
+
+    def test_a_sheet_the_file_system_refuses_leaves_the_earlier_sheet_whole(self):
+        project = new_project(FULL)
+        build(project)
+        earlier = (project / "breadboard.md").read_text()
+        (project / "breadboard.md.part").mkdir()
+        with self.assertRaises(OSError):
+            build(project)
+        self.assertEqual((project / "breadboard.md").read_text(), earlier)
 
     def test_a_renderer_that_fails_leaves_the_earlier_sheet_and_record_alone(self):
         project = new_project(BUTTON_ONLY)

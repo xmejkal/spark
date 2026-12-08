@@ -740,6 +740,22 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
                        "why": "spark did not write it; delete it to have it written"}, kept)
         self.assertIn("left alone: %s" % (into / "firmware" / "pins.py"), err)
 
+    def test_a_pin_map_that_cannot_be_replaced_stays_whole_and_the_next_build_writes_it(self):
+        fixture = Path(__file__).resolve().parent / "data" / "breadboard" / "button-light"
+        into = Path(tempfile.mkdtemp()) / "project"
+        (into / "firmware").mkdir(parents=True)
+        pins = into / "firmware" / "pins.py"
+        stale = self.emitted_pins(fixture / "requirements.json") + "OLD_SIGNAL = 99\n"
+        pins.write_text(stale)
+        (into / "firmware" / "pins.py.part").mkdir()  # replace_file cannot stage the new map over a folder
+        kept, _ = self.keep_with_pins(into)
+        self.assertEqual([each["did"] for each in kept if each["file"].endswith("pins.py")], ["not written"])
+        self.assertEqual(pins.read_text(), stale)
+        (into / "firmware" / "pins.py.part").rmdir()
+        kept, _ = self.keep_with_pins(into)
+        self.assertEqual([each["did"] for each in kept if each["file"].endswith("pins.py")], ["wrote"])
+        self.assertEqual(pins.read_text(), self.emitted_pins(fixture / "requirements.json"))
+
     def test_a_pin_map_from_an_earlier_design_is_removed_when_the_pins_cannot_be_placed(self):
         fixture = Path(__file__).resolve().parent / "data" / "breadboard" / "button-light"
         broken = Path(tempfile.mkdtemp()) / "requirements.json"

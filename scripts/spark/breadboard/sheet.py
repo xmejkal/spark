@@ -8,6 +8,7 @@ scene.
 """
 
 import collections
+import contextlib
 import errno
 import json
 import os
@@ -286,14 +287,37 @@ def _drawn_or_not(paths, planned):
 def _texts(drawn, paths, planned, maker):
     """(the scene, the text of each drawing in `drawn`), all made before any file is written: `maker` makes the scene of
     the layout once, and every drawing draws it; with no drawing drawn, no scene is made (None). A renderer or the
-    maker that fails removes the drawings beside the sheet and raises."""
+    maker that fails removes the drawings beside the sheet, unless one holds parts (`_remove_earlier`), and raises."""
     try:
         scene = maker.make(planned.layout) if drawn else None
         return scene, [renderer.text(scene) for _, renderer in drawn]
     except Exception:
-        for path, _ in paths:
-            path.unlink(missing_ok=True)
+        for path, renderer in paths:
+            _remove_earlier(path, renderer)
         raise
+
+
+def _remove_earlier(path, renderer, keep_moves=True):
+    """Remove the drawing `path` from an earlier build, which describes another one, except a breadboard.json that holds
+    parts, which may hold the person's moves (P273), when `keep_moves`; a file that cannot be removed is left (P1725)."""
+    if not (keep_moves and renderer is EDITABLE_DRAWING and holds_parts(path)):
+        with contextlib.suppress(OSError):
+            path.unlink(missing_ok=True)  # the earlier drawing is removed
+
+
+def _written_or_not(drawn, texts):
+    """([(path, renderer)] written, [NotWritten]) for the drawings in `drawn`, each through `store.replace_file`, so a
+    refused write leaves no half file (P1725). A refused drawing's earlier file is removed unless it holds parts;
+    one written before it stays, since the new breadboard.json holds the person's moves."""
+    written, refused = [], []
+    for (path, renderer), text in zip(drawn, texts):
+        try:
+            store.replace_file(path, text)
+            written.append((path, renderer))
+        except OSError as stopped:
+            _remove_earlier(path, renderer)
+            refused.append(drawing.NotWritten(path, renderer, refusal_code(stopped), None, str(stopped)))
+    return written, refused
 
 
 def write(requirements_path, out, circuit_path=None):
@@ -303,7 +327,7 @@ def write(requirements_path, out, circuit_path=None):
     describes another one. The record beside the sheet is staged, the sheet is written, then the record is put in place."""
     read = _read_build(requirements_path, circuit_path)
     paths = [(Path(out).parent / renderer.FILE_NAME, renderer) for renderer in DRAWING_RENDERERS]
-    store = bench_changes.WiringLogStore(Path(out).parent)
+    log_store = bench_changes.WiringLogStore(Path(out).parent)
     # the earlier breadboard.json and record are read here, before the new ones overwrite them
     # the layout record is the project's, beside the requirements file, wherever the sheet goes (P1237 L3)
     edits = planned_layout.read_edits(Path(requirements_path).resolve().parent)
@@ -312,25 +336,21 @@ def write(requirements_path, out, circuit_path=None):
     scene, texts = _texts(drawn, paths, planned, SCENE_MAKER)
     planned, seated, colors = planned._replace(scene=scene), read.steps.anchored(), scene.colors() if scene else {}
     new_record = bench_changes.WiringLog.from_build(seated, colors, record, _spark_jumpers(
-        planned, earlier_path, record), store.now())
+        planned, earlier_path, record), log_store.now())
     changes = bench_changes.changes_between(new_record.base, seated, colors) if new_record.base else []
     if not Path(out).parent.is_dir():
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(out))
-    staged = store.stage(new_record)
+    staged = log_store.stage(new_record)
     try:
-        Path(out).write_text(sheet(requirements_path, read=read, planned=planned, change_lines=_change_lines(record, new_record, changes)))
-        store.commit(staged)
+        store.replace_file(out, sheet(requirements_path, read=read, planned=planned, change_lines=_change_lines(record, new_record, changes)))
+        log_store.commit(staged)
     finally:
         staged.remove()
     for refused in not_written:
-        refused.path.unlink(missing_ok=True)  # a drawing left from an earlier build describes another one
-    try:
-        for (path, _), text in zip(drawn, texts):
-            path.write_text(text)
-    except Exception:
-        for path, _ in paths:
-            path.unlink(missing_ok=True)  # an old drawing describes another build: never leave it beside a new sheet
-        raise
+        # a board Wokwi has no part for describes no earlier board's moves (P412); a plan that stopped keeps them (P273)
+        _remove_earlier(refused.path, refused.renderer, refused.code != drawing.NO_WOKWI_PART)  # a drawing left from an earlier build describes another one
+    drawn, failed = _written_or_not(drawn, texts)
+    not_written += failed
     since = new_record.base.at if new_record.base else None
     if not planned.layout:
         return WriteResult(Path(out), [], not_written, [], changes, since=since)
