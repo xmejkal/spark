@@ -161,7 +161,10 @@ class Operation:
 
     def step_refusal(self, values):
         """`(sentence, fix)` for a call whose `values` are not the flow's own step of this Operation (`offer_steps`), or None. The
-        frontend that serves only that step asks it. The base: None."""
+        frontend that serves only that step asks it. The base refuses a value for any dest of `unset_in_step`."""
+        for dest in self.unset_in_step:
+            if values.get(dest) not in (None, [], ()):
+                return "%s is not a value of this call here: spark finds it from the project." % dest, "Call again with the project alone."
         return None
 
     def run(self, *, outside, **values):

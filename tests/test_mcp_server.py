@@ -993,6 +993,11 @@ class TheFirmwareOverMcpTest(ScratchStore):
         self.assertEqual(started, [])
         return structured, is_error
 
+    def test_check_design_is_listed_as_a_write_for_the_model_with_only_its_project_P1721(self):
+        tool = self.tools["check-design"]
+        self.assertEqual((tool["annotations"]["readOnlyHint"], tool["_meta"], list(tool["inputSchema"]["properties"]), tool["inputSchema"]["required"]),
+                         (False, {"ui": {"visibility": ["model"]}}, ["project"], ["project"]))
+
     def test_check_firmware_is_listed_as_a_write_for_the_model_and_run_scenario_with_the_hints_of_its_dry_run(self):
         self.assertEqual(self.tools["check-firmware"]["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
         self.assertEqual(self.tools["check-firmware"]["_meta"], {"ui": {"visibility": ["model"]}})
@@ -1884,7 +1889,7 @@ class RoundTripTest(ScratchStore):
 #: The tools that `--web` serves (P1688, P1692): every tool of ALLOW, deploy as its dry run alone, in ALLOW's order with each preview after its own.
 WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit",
              "list-projects", "show-flow", "needs", "match", "offer", "tally", "requirements", "requirements-preview", "pick", "pick-preview",
-             "needs-set", "needs-set-preview", "build-board", "check-firmware", "run-scenario", "init-project", "flash-image", "look", "deploy"]
+             "needs-set", "needs-set-preview", "build-board", "check-firmware", "check-design", "run-scenario", "init-project", "flash-image", "look", "deploy"]
 #: The places of the project that a `--web` page never names (P1688): the server fills each.
 PROJECT_PLACES = ("project", "keep", "requirements")
 
@@ -2376,6 +2381,13 @@ class WebRoundTripTest(unittest.TestCase):
     def test_check_firmware_on_its_yes_checks_the_project_s_firmware(self):
         checked = self.client().call("check-firmware", {})["structuredContent"]
         self.assertEqual((checked["op"], checked["status"] in ("ok", "problems")), ("check-firmware", True), checked.get("unchecked"))
+
+    def test_check_design_on_its_yes_runs_on_the_project_and_refuses_a_path_of_its_own_P1721(self):
+        checked = self.client().call("check-design", {})["structuredContent"]
+        self.assertEqual((checked["op"], checked["status"] in ("ok", "problems", "could-not-run")), ("check-design", True), checked)
+        self.assertIn("results", checked["data"])
+        refused = self.client().call("check-design", {"rules": "/etc/passwd"})
+        self.assertEqual((refused["isError"], refused["structuredContent"]["unchecked"][0]["code"]), (True, "bad_argument"))
 
     def test_the_log_holds_no_token_after_the_start_line(self):
         self.client().call("show-layout", {"project": ""})
