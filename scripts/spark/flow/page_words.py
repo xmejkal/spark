@@ -96,3 +96,15 @@ def page_says(says):
         if found:
             return page % found.groups() if found.groups() else page
     return None
+
+#: What the Wiring and Perfboard stations say before a fresh, good build (P1770).
+BUILD_FIRST_SAYS = "Build the board first: show-layout draws a fresh build."
+#: The Perfboard station (P1770): its key and name (the key is the perfboard kind's own name, which guide.py may not import:
+#: tests/test_flow.py pins the two), what it says by its name, and what it tells a person who has no perfboard in the layout record.
+PERFBOARD_STATION = ("perfboard", "Perfboard")
+PERFBOARD_LABEL = "PERFBOARD"  # the label of its line in `flow.py show`
+PERFBOARD_HELD_SAID = ": in the layout record"
+PERFBOARD_NONE_SAID = ": none yet"
+NO_PERFBOARD_SAYS = ("No perfboard yet: layout.py add --project PROJECT --record ID adds one (ID: a perfboard's part record, such as "
+                     "dfrobot-fit0193), then layout.py show --surface perfboard draws it.")
+NO_PERFBOARD_SAYS_ON_PAGE = "No perfboard yet: ask Claude to add one to the layout record."

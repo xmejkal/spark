@@ -9,7 +9,7 @@ requests (P829) read the same phases.
 import datetime
 from pathlib import Path
 
-from spark.flow import deploy_reading, flow_codes, phase_steps
+from spark.flow import deploy_reading, flow_codes, page_words, phase_steps
 from spark.flow.fingerprint import FILES, fingerprint_of
 from spark.flow.flow_reading import FlowReading
 from spark.flow.guide import guide_of
@@ -24,7 +24,7 @@ from spark.records.paths_privacy import paths_privacy
 from spark.core.operation import COMMON_ARGUMENTS, READS, Operation
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 from spark.core.renderers import SCRIPTS, copy_line
-from spark.core.result import Finding, OperationResult
+from spark.core.result import Finding, NextStep, OperationResult
 from spark.core.text_guards import printable
 from spark.core.zone_time import stamp
 
@@ -137,6 +137,10 @@ def guide_lines(guide, steps=()):
     lines += [GUIDE_LINE % (flow_codes.TESTED_LABEL, guide["gate_a"]["says"])] if guide.get("gate_a") else []  # P1220: gate A's row
     lines += [GUIDE_LINE % (flow_codes.GUIDE_DONE, ", ".join(guide["done"]))] if guide["done"] else []
     lines += [GUIDE_LINE % (flow_codes.GUIDE_LATER, ", ".join(guide["later"]))] if guide["later"] else []
+    board = guide.get("perfboard")  # P1770: the Perfboard station, its note and its step: the line to type, else the step's op and argv
+    step = board.get("step") if board else None
+    typed = board.get("command") or " ".join([step["op"], *map(str, step["argv"])]) if step else None
+    lines += [GUIDE_LINE % (page_words.PERFBOARD_LABEL, " ".join(filter(None, [board.get("note_says"), typed])) or board["said"])] if board else []
     simulation = guide.get("simulation") or {}
     lines += ["  " + simulation["line"]] if simulation.get("line") else []
     lines += [GUIDE_LINE % (flow_codes.GUIDE_SET_ASIDE, ", ".join(guide["set_aside"]))] if guide["set_aside"] else []
@@ -193,12 +197,23 @@ def stamp_of(project):
     return {"newest": stamp(datetime.datetime.fromtimestamp(max(times))) if times else None}
 
 
+def with_perfboard_command(guide, project, scripts=SCRIPTS):
+    """`guide` with `command` on its Perfboard station when it holds a step (P1770): the line a person types for it, as `with_command`'s."""
+    board = guide.get("perfboard")
+    step = board.get("step") if board else None
+    if not step:
+        return guide
+    given = NextStep(step["op"], step["argv"], step["why"], tuple(step["effects"]), step["needs_yes"], step.get("needs_person"), step.get("env"))
+    return dict(guide, perfboard=dict(board, command=copy_line(without_default_store(given), Path.home(), privacy_for(project), scripts)))
+
+
 def with_command(guide, steps, project, scripts=SCRIPTS):
     """`guide` with `command` and `no_command` on its now (P1286): for the deploy, `command` is the line a person types for
     its step (`renderers.copy_line` of `steps[0]` without the default store's env, in the page's privacy), and when there
     is none `no_command` is NO_LINE_TO_TYPE_SAYS; every other now gets both null. Every now also gets `heading` (the NOW box's head, as the page writes it), `heading_on_page` (the same with no actor) and `says_on_page` (the sentence in the words of the `--web` page, `page_words.page_says`; none for a sentence with no row; P1733), and `button_says`: its sentence for a screen that draws the step's button
     (`flow_codes.NOW_BUTTON`), or None for a sentence that has none (P1732). `scripts` is the scripts folder a test
     swaps."""
+    guide = with_perfboard_command(guide, project, scripts)
     now = guide["now"]
     if not now:
         return guide
@@ -266,7 +281,7 @@ comes after it. A deploy ok on the image the project holds now closes the simula
 read them, the firmware is stale, and the next step is check-firmware. A pin that moved keeps its name, so it does not make
 the firmware stale, and spark still says to rewire. A rebuild of the same design keeps the time of the list's first sheet. A check or a board log after it keeps the rewire closed (P1363).
 Each station of data.guide.stations also says its words (P1732): name (its plain name), shown_mark (its mark, never a tick
-for a status that is not ok), word (its status word) and note_says (its note's words, or null) and said (its place and word, for a screen reader). data.guide.unbuilt lists the steps spark has not built (key, name, said). data.guide.now.heading is the NOW box's head, as the page writes it, and data.guide.now.button_says
+for a status that is not ok), word (its status word) and note_says (its note's words, or null) and said (its place and word, for a screen reader). data.guide.unbuilt lists the steps spark has not built (PCB and Case: key, name, said). Each station also holds `step` (P1770): the show-layout step on the Wiring station after a fresh, good build, else null. data.guide.perfboard is the Perfboard station (key, name, place, said, note_says, step): its step is show-layout on the perfboard surface of the layout record, after a fresh, good build. data.guide.now.heading is the NOW box's head, as the page writes it, and data.guide.now.button_says
 is the now sentence for a screen that draws the step's button, or null when the sentence has none. The core speaks to a chat and a terminal, and the
 `--web` page has neither (P1733): data.guide.now.says_on_page is the now sentence in the page's own words (absent where the page has none yet), and
 data.guide.now.heading_on_page its head with no actor. The `--web` server puts each in the place of its key (`host_words.on_page`); the CLI and stdio keep both

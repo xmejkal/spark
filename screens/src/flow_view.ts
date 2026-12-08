@@ -2,12 +2,13 @@
 // for each station (its mark, name, status word and note), the NOW sentence and the one step as a button. It holds no sentence and computes
 // nothing: the station's `name`, `shown_mark`, `word` and `note_says` and the now's `says` and `heading` are Python's, in the page's own words (`says_on_page` and `heading_on_page` put in their place by the server, P1733) (`guide.with_words`,
 // `show_flow.with_command`), and the labels are the shell's `data-home-*`. A step whose op has a view of its own is a button that opens that view
-// and sends it at once; any other step is a line card.
+// and sends it at once (a station that holds a pressed step is a button too, P1770); any other step is a line card.
 import { elFor, isObj, lineCard, objOf, text, valueOf } from "./view_parts";
+import { stepOf } from "./envelope_view";
 import type { ListedTool, ScreenState, ToolScreen, ToolView } from "./tool_screen";
 
 export class FlowView implements ToolView {
-  paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, _tools: readonly ListedTool[]): void {
+  paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
     const words = root.dataset;
     const el = elFor(doc);
     root.replaceChildren();
@@ -24,19 +25,36 @@ export class FlowView implements ToolView {
     // The station line is the published page's markup (`page_sections.StationsHtmlLine`), drawn from the answer's own words and styled by the one shared file (stations.css).
     const list = el("ol", undefined, "stations");
     list.setAttribute("aria-label", words.homeStations ?? "");
-    const item = (cls: string | undefined, mark: string, name: string, said: string, note: string): HTMLElement => {
+    const listed = tools.map((tool) => tool.name);
+    // A station that holds a step the server pressed (P1770) is one button that opens the step's tool, as the home's own button does; the view decides nothing.
+    const item = (cls: string | undefined, mark: string, name: string, said: string, note: string, held?: unknown): HTMLElement => {
       const li = el("li", undefined, cls);
       const markEl = el("span", mark, "mark");
       if (mark !== "") markEl.setAttribute("aria-hidden", "true");
-      li.append(markEl, el("span", name, "name"), el("span", said, "clip"));
-      if (note !== "") li.append(el("span", note, "note"));
+      const parts = [markEl, el("span", name, "name"), el("span", said, "clip")];
+      if (note !== "") parts.push(el("span", note, "note"));
+      const press = isObj(held) ? stepOf(held, listed) : null;
+      if (press !== null && press.button) {
+        const go = el("button", undefined, "station-step");
+        go.type = "button";
+        go.append(...parts);
+        go.addEventListener("click", () => screen.open(press.op, true, press.values));
+        li.append(go);
+      } else li.append(...parts);
       return li;
     };
     for (const station of stations) {
-      const li = item(undefined, text(station.shown_mark), text(station.name), text(station.said), text(station.note_says));
+      const li = item(undefined, text(station.shown_mark), text(station.name), text(station.said), text(station.note_says), station.step);
       li.dataset.phase = text(station.phase);
       li.dataset.place = text(station.place);
       if (station.place === "now") li.setAttribute("aria-current", "step");
+      list.append(li);
+    }
+    if (isObj(guide.perfboard)) {
+      const board = guide.perfboard; // the Perfboard station follows the nine, dashed by its place (later), and is no greyed step
+      const li = item(undefined, "", text(board.name), text(board.said), text(board.note_says), board.step);
+      li.dataset.board = text(board.key);
+      li.dataset.place = text(board.place);
       list.append(li);
     }
     for (const built of Array.isArray(guide.unbuilt) ? guide.unbuilt.filter(isObj) : []) {

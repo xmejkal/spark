@@ -77,8 +77,7 @@ class ThePhaseNamesTest(unittest.TestCase):
 
     def test_t16_the_unbuilt_steps_are_read_from_flow_codes_with_their_names(self):  # T16 (P1119)
         self.assertEqual([(one["key"], one["name"], one["status"]) for one in group("unbuilt")],
-                         [("unbuilt:perfboard", "Perfboard", "not built"), ("unbuilt:pcb", "PCB", "not built"),
-                          ("unbuilt:case", "Case", "not built")])
+                         [("unbuilt:pcb", "PCB", "not built"), ("unbuilt:case", "Case", "not built")])  # P1770: Perfboard is a station
         with swapped(flow_codes, "UNBUILT_STEPS", (("lathe", "Lathe", "At the lathe."),)):
             self.assertEqual([(one["key"], one["name"], one["moment"]) for one in group("unbuilt", design_basis.DesignBasis.of())],
                              [("unbuilt:lathe", "Lathe", "At the lathe.")])
@@ -176,9 +175,10 @@ class TheShapeTest(unittest.TestCase):
         for one in group("phase"):
             self.assertIn(one["usual_by"], names)
 
-    def test_t12_the_unbuilt_steps_are_perfboard_pcb_and_case_each_with_a_moment(self):  # T12
+    def test_t12_the_unbuilt_steps_are_pcb_and_case_each_with_a_moment(self):  # T12 (P1770: the PO moved Perfboard out)
         steps = group("unbuilt")
-        self.assertEqual([one["key"] for one in steps], ["unbuilt:perfboard", "unbuilt:pcb", "unbuilt:case"])
+        self.assertEqual([one["key"] for one in steps], ["unbuilt:pcb", "unbuilt:case"])
+        self.assertEqual([(one["key"], one["name"], bool(one["moment"])) for one in group("station")], [("station:perfboard", "Perfboard", True)])  # the PO: nine plus Perfboard plus two greyed
         for one in steps:
             self.assertEqual(one["status"], "not built")
             self.assertTrue(one["moment"])

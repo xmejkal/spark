@@ -50,7 +50,7 @@ import golden_breadboard  # noqa: E402
 from spark.bench import board_log  # noqa: E402
 from spark.flow.deploy_reading import DeployState  # noqa: E402
 from spark.flow.guide import NO_IMAGE_FACT, ImageFact, chat_offer_of, guide_of, job_offer, names_at, requirements_now  # noqa: E402
-from spark.flow.guide import stations_of, who_and_sentence, with_start_not_seen, with_words  # noqa: E402
+from spark.flow.guide import stations_of, who_and_sentence, with_start_not_seen, with_steps, with_words  # noqa: E402
 from spark.flow.show_flow import ShowFlow, flow_and_guide, need_lines, read_flow, with_command  # noqa: E402
 from spark.flow.fingerprint import fingerprint_of  # noqa: E402
 from spark.flow.pick_notes import own_part_of, pick_notes  # noqa: E402
@@ -930,16 +930,31 @@ def stations(*rows):
     return [{"phase": phase, "place": place, "note": note} for phase, place, note in rows]
 
 
-def stations_said(*rows, said, note_says):
+WIRING_STEP_WHY = "draw the board with its parts and wires: show-layout reads the layout record"
+BUILD_FIRST = "Build the board first: show-layout draws a fresh build."
+
+
+def wiring_step():
+    """The step dict the Wiring station holds after a fresh, good build (P1770), as `flow.py show` prints it."""
+    step = {"op": "show-layout", "argv": ["--project", "<project>"], "why": WIRING_STEP_WHY, "effects": ["reads"], "needs_yes": False}
+    return dict(step, env={"SPARK_HOME": "<store>"}) if os.environ.get("SPARK_HOME") else step  # the shown answer masks both paths
+
+
+def stations_said(*rows, said, note_says, step=None):
     """The `stations` of the shown guide with the words of P1732: `name`, `shown_mark` and `word` (`said` maps a phase to its
-    (mark, word), else not checked) and `note_says` (a phase to its note's words, else None)."""
+    (mark, word), else not checked) and `note_says` (a phase to its note's words, else None). `step` is the Wiring station's step
+    (P1770), and every other station's step is None. A test with no step says its Wiring note in `note_says`."""
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
                  word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
+                 step=step if each["phase"] == "breadboard" else None,
                  said=": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1])) for each in stations(*rows)]
 
 
-UNBUILT = [{"key": "perfboard", "name": "Perfboard", "said": "not built"}, {"key": "pcb", "name": "PCB", "said": "not built"},
-           {"key": "case", "name": "Case", "said": "not built"}]
+UNBUILT = [{"key": "pcb", "name": "PCB", "said": "not built"}, {"key": "case", "name": "Case", "said": "not built"}]
+NO_PERFBOARD = {"key": "perfboard", "name": "Perfboard", "place": "later", "said": ": none yet", "step": None,
+                "note_says": "No perfboard yet: layout.py add --project PROJECT --record ID adds one (ID: a perfboard's part record, such as "
+                             "dfrobot-fit0193), then layout.py show --surface perfboard draws it.",
+                "note_says_on_page": "No perfboard yet: ask Claude to add one to the layout record."}
 
 
 class TheGuideTest(FlowTest):
@@ -962,12 +977,13 @@ class TheGuideTest(FlowTest):
             "no_open_phase": None, "wired": {"sheet_at": sheet_at(project), "deploy_at": None},  # P1044: the fixture keeps a sheet
             "gate_a": None,  # P1220: no board log yet
             # P1119: the two jobs: the breadboard is now beside the firmware, so it is in no list
-            "unbuilt": UNBUILT, "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
+            "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD, "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
                                  ("requirements", "done", "no-picks"), ("build", "done", "no-model"), ("breadboard", "now", None),
                                  ("firmware", "now", None), ("simulate", "later", "no-model"), ("deploy", "later", None),
                                  said={"build": ("?", "could not run"), "firmware": NOT_STARTED, "simulate": NOT_STARTED, "deploy": NOT_STARTED},
                                  note_says={"requirements": "no needs or picks behind it", "build": "no simulation",
-                                            "simulate": "no Wokwi model of this board"})})
+                                            "simulate": "no Wokwi model of this board"},
+                                 step=wiring_step())})
 
     def test_a_new_record_of_a_board_wokwi_has_no_model_of_gives_the_same_guide_and_exits_0(self):
         """P1207 (D11): the build now ends the simulation stage skipped with board_not_in_wokwi and the record ok. The guide
@@ -1037,12 +1053,13 @@ class TheGuideTest(FlowTest):
             "wired": {"sheet_at": sheet_at(project), "deploy_at": None},  # P1044: the fixture keeps a sheet
             "gate_a": {"shut_by": [], "fact": "no-model", "says": "No simulator run: none covers this board."},  # P1220: the deploy is now
             # P1119: a simulate with no model is later, though it stands before the deploy now
-            "unbuilt": UNBUILT, "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
+            "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD, "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
                                  ("requirements", "done", "no-picks"), ("build", "done", "no-model"), ("breadboard", "done", "unseen"),
                                  ("firmware", "done", None), ("simulate", "later", "no-model"), ("deploy", "now", None),
                                  said={"build": ("?", "could not run"), "simulate": NOT_STARTED, "deploy": NOT_STARTED},
                                  note_says={"requirements": "no needs or picks behind it", "build": "no simulation",
-                                            "breadboard": "spark cannot see it", "simulate": "no Wokwi model of this board"})})
+                                            "breadboard": "spark cannot see it", "simulate": "no Wokwi model of this board"},
+                                 step=wiring_step())})
 
     def test_any_other_cause_of_a_simulation_that_could_not_run_stops_at_the_build(self):
         for code in ("simulation_fact_missing", "converter_lacks_part", None):
@@ -1122,6 +1139,115 @@ class TheGuideTest(FlowTest):
                          ("simulate", ["claude"], "Your firmware changed after the image. Ask Claude to make the image again, then run the scenario."))
         self.assertNotIn("simulate", guide["done"])
 
+    def shown_layout(self, project, *argv):
+        """`layout.py show --project <project>`: the exit code."""
+        import layout
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return layout.main(["show", "--project", str(project), "--json", *argv])
+
+    def test_after_a_fresh_build_the_wiring_station_holds_the_step_of_show_layout_on_the_breadboard(self):
+        """P1770: the step is show-layout with no --surface, and show-layout runs on that project."""
+        project = a_built_project()
+        said, _ = show(project)
+        stations = {each["phase"]: each for each in said["data"]["guide"]["stations"]}
+        step = stations["breadboard"]["step"]
+        self.assertEqual((step["op"], step["argv"][0], "--surface" in step["argv"], stations["breadboard"]["note_says"]), ("show-layout", "--project", False, None))
+        self.assertEqual({phase: each["step"] for phase, each in stations.items() if phase != "breadboard"}, {phase: None for phase in PHASES if phase != "breadboard"})
+        self.assertEqual(self.shown_layout(project), 0)
+
+    def test_without_a_fresh_build_the_wiring_station_has_no_step_and_says_to_build_first(self):
+        """P1770 (answer B): a stale and a missing build give no step, and show-layout refuses on each."""
+        stale = a_built_project()
+        (stale / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6", "parts": []}))
+        for name, project in (("stale", stale), ("none", Path(tempfile.mkdtemp()) / "plant-alarm")):
+            with self.subTest(build=name):
+                project.mkdir(parents=True, exist_ok=True)
+                station = [each for each in show(project)[0]["data"]["guide"]["stations"] if each["phase"] == "breadboard"][0]
+                self.assertEqual((station["step"], station["note_says"]), (None, BUILD_FIRST))
+                self.assertNotEqual(self.shown_layout(project), 0)
+
+    @staticmethod
+    def with_layout_record(project, text):
+        (project / ".spark").mkdir(exist_ok=True)
+        (project / ".spark" / "layout-edits.json").write_text(text)
+        return project
+
+    PERFBOARD_RECORD = json.dumps({"schema": 1, "surfaces": {"perfboard": {"kind": "perfboard", "record": "dfrobot-fit0193", "parts": []}}})
+
+    def perfboard_of(self, project):
+        return show(project)[0]["data"]["guide"]["perfboard"]
+
+    def test_the_perfboard_station_s_key_is_the_perfboard_kind_s_name(self):
+        """guide.py may not import the perfboard area, so its words hold the kind's name as text."""
+        from spark.perfboard.perfboard_kind import PerfboardSurfaceKind
+        self.assertEqual(self.perfboard_of(a_built_project())["key"], PerfboardSurfaceKind.name)
+
+    def test_a_perfboard_in_the_layout_record_and_a_fresh_build_give_the_station_the_step_on_that_surface(self):
+        station = self.perfboard_of(self.with_layout_record(a_built_project(), self.PERFBOARD_RECORD))
+        self.assertEqual((station["said"], station["note_says"], station["step"]["op"], station["step"]["argv"][2:]),
+                         (": in the layout record", None, "show-layout", ["--surface", "perfboard"]))
+
+    def test_a_perfboard_with_no_fresh_build_says_to_build_first_and_has_no_step(self):
+        project = self.with_layout_record(a_built_project(), self.PERFBOARD_RECORD)
+        (project / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6", "parts": []}))
+        station = self.perfboard_of(project)
+        self.assertEqual((station["said"], station["note_says"], station["step"]), (": in the layout record", BUILD_FIRST, None))
+
+    def test_a_record_that_holds_a_breadboard_edit_only_says_to_add_a_perfboard(self):
+        record = json.dumps({"schema": 1, "surfaces": {"breadboard": {"kind": "breadboard", "parts": []}}})
+        self.assertEqual(self.perfboard_of(self.with_layout_record(a_built_project(), record)), NO_PERFBOARD)
+
+    def test_a_record_spark_cannot_read_never_says_to_add_one_and_the_click_shows_its_refusal(self):
+        project = self.with_layout_record(a_built_project(), "{not json")
+        station = self.perfboard_of(project)
+        self.assertEqual((station["note_says"], station["step"]["argv"][2:]), (None, ["--surface", "perfboard"]))
+        self.assertNotEqual(self.shown_layout(project, "--surface", "perfboard"), 0)
+        (project / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6", "parts": []}))
+        station = self.perfboard_of(project)
+        self.assertEqual((station["note_says"], station["step"]), (BUILD_FIRST, None))
+
+    def test_a_done_wiring_station_with_no_fresh_build_keeps_its_own_note(self):
+        """P1770 (review R2): the build-first note takes the place of no note only."""
+        done = with_steps([{"phase": "breadboard", "place": "done", "note": "unseen", "note_says": "spark cannot see it"}], None)
+        self.assertEqual((done[0]["step"], done[0]["note_says"]), (None, "spark cannot see it"))
+        bare = with_steps([{"phase": "breadboard", "place": "later", "note": None, "note_says": None}], None)
+        self.assertEqual(bare[0]["note_says"], BUILD_FIRST)
+
+    def test_flow_show_names_the_perfboard_station_and_the_command_of_its_step(self):
+        """P1770 (review R5): the terminal reaches what the page shows: a line for the Perfboard station."""
+        def line(project):
+            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+                flow.main(["show", "--project", str(project)])
+            return [each for each in out.getvalue().splitlines() if "PERFBOARD" in each]
+        none = line(a_built_project())
+        self.assertEqual(len(none), 1)
+        self.assertIn("No perfboard yet", none[0])
+        held = line(self.with_layout_record(a_built_project(), self.PERFBOARD_RECORD))
+        self.assertEqual(len(held), 1)
+        self.assertIn("show-layout", held[0])
+        self.assertIn("--surface perfboard", held[0])
+
+    def test_the_perfboard_station_s_step_gives_the_line_to_type_when_it_has_no_env(self):
+        from spark.flow.show_flow import with_perfboard_command
+        scripts = self.user_home / "scripts"
+        scripts.mkdir()
+        (scripts / "layout.py").write_text("")
+        project = self.user_home / "p"
+        step = {"op": "show-layout", "argv": ["--project", str(project), "--surface", "perfboard"], "why": "w", "effects": ["reads"], "needs_yes": False}
+        said = with_perfboard_command({"perfboard": {"step": step}}, project, scripts)["perfboard"]["command"]
+        self.assertTrue(said.endswith('/scripts/layout.py --project "$HOME"/p --surface perfboard'), said)
+        self.assertEqual(with_perfboard_command({"perfboard": {"step": None}}, project), {"perfboard": {"step": None}})
+
+    def test_the_step_of_show_layout_is_pinned_against_its_operation(self):
+        from spark.core.cli import values_of
+        from spark.flow.offer_steps import layout_step
+        from spark.layout.show_layout import ShowLayout
+        project = Path(tempfile.mkdtemp()) / "xiao"
+        for surface in (None, "perfboard"):
+            step = layout_step(project, surface)
+            self.assertEqual((step.op, step.effects, step.needs_yes), (ShowLayout.name, tuple(ShowLayout.effects), False))
+            self.assertEqual(values_of(ShowLayout(), step.argv)[0]["surface"], surface or "breadboard")
+
     def test_a_fresh_project_starts_at_the_idea(self):
         project = Path(tempfile.mkdtemp()) / "plant-alarm"
         project.mkdir()
@@ -1132,8 +1258,8 @@ class TheGuideTest(FlowTest):
             "set_aside": [], "no_simulation": None, "no_open_phase": None, "wired": None,  # P1044: no sheet and no board log
             "simulation": {"line": None, "grey": False, "check": NO_CHECK},  # P1209: nothing to say
             "gate_a": None,  # P1220
-            "unbuilt": UNBUILT, "stations": stations_said(("idea", "now", None), *[(phase, "later", None) for phase in PHASES[1:]],
-                                 said={phase: NOT_STARTED for phase in PHASES[1:]}, note_says={})})  # P1119
+            "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD, "stations": stations_said(("idea", "now", None), *[(phase, "later", None) for phase in PHASES[1:]],
+                                 said={phase: NOT_STARTED for phase in PHASES[1:]}, note_says={"breadboard": BUILD_FIRST})})  # P1119
 
     def test_needs_set_aside_do_not_count_and_a_picked_one_counts_as_picked(self):
         project = with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
@@ -2946,7 +3072,7 @@ class TheFollowUpTest(FlowTest):
         from spark.flow import offer_steps, phase_steps
         project = a_firmware(a_built_project())
         given = {"project": project, "need": "soil", "pick_id": "x-many", "name": "A soil probe", "no_simulation": False,
-                 "phase": types.SimpleNamespace(status=NS), "pairs": ["soil=x-many"], "why": "the why",
+                 "phase": types.SimpleNamespace(status=NS), "surface": "perfboard", "env": None, "pairs": ["soil=x-many"], "why": "the why",
                  "guide": {"now": {"needs": ["soil"]}, "no_simulation": False}, "fact": "image-untested"}
         ops = set()
         for module in (offer_steps, phase_steps):

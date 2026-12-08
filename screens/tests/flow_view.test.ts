@@ -16,12 +16,18 @@ const STATIONS = [
   { phase: "build", place: "now", note: null, name: "Board files", shown_mark: "○", word: "not started", note_says: null, said: ": now, not started" },
   { phase: "deploy", place: "later", note: null, name: "On the board", shown_mark: "○", word: "not started", note_says: null, said: ": later, not started" },
 ];
-const UNBUILT = [{ key: "perfboard", name: "Perfboard", said: "not built" }, { key: "pcb", name: "PCB", said: "not built" }];
+const UNBUILT = [{ key: "pcb", name: "PCB", said: "not built" }];
+// P1770: the Perfboard station with no perfboard in the layout record (a note, no step), and the steps the server pressed for the Wiring and the Perfboard stations
+const NO_PERFBOARD = { key: "perfboard", name: "Perfboard", place: "later", said: ": none yet", note_says: "No perfboard yet: ask Claude to add one to the layout record.", step: null };
+const LAYOUT_STEP = { op: "show-layout", argv: [], why: "draw the board", effects: ["reads"], needs_yes: false, pressable: true, values: {} };
+const WIRING = { phase: "breadboard", place: "later", note: null, name: "Wiring", shown_mark: "○", word: "not started", note_says: null, said: ": later, not started" };
+const HELD = { key: "perfboard", name: "Perfboard", place: "later", said: ": in the layout record", note_says: null, step: { ...LAYOUT_STEP, values: { surface: "perfboard" } } };
 // the page's own words, as the --web server sends them: `says_on_page` and `heading_on_page` are already in the place of `says` and `heading` (P1733)
 const BUILD_SAYS = "Build the board. It takes seconds and costs nothing. Use the button.";
-const flow = (next: unknown[], now: Record<string, unknown> = { phase: "build", says: BUILD_SAYS, heading: "NOW (build)", design_checks: null }): RunResult => ({
+const flow = (next: unknown[], now: Record<string, unknown> = { phase: "build", says: BUILD_SAYS, heading: "NOW (build)", design_checks: null },
+  stations: unknown[] = STATIONS, perfboard: unknown = NO_PERFBOARD): RunResult => ({
   ok: true, text: "",
-  structured: { op: "show-flow", status: "ok", data: { title: "Button light", guide: { now, stations: STATIONS, no_open_phase: null, unbuilt: UNBUILT } }, next },
+  structured: { op: "show-flow", status: "ok", data: { title: "Button light", guide: { now, stations, perfboard, no_open_phase: null, unbuilt: UNBUILT } }, next },
 });
 const BUILD_STEP = { op: "build-board", argv: [], why: "Build the board", effects: ["writes"], needs_yes: false, pressable: true, values: {} }; // the server decides what is pressable (P1738)
 
@@ -62,12 +68,12 @@ test("the home draws the title, a row for each station with its mark, name, word
   const rows = p.root.all().filter((e) => e.name === "li");
   expect(rows.map((row) => row.children.map((c) => c.textContent))).toEqual([
     ["✓", "Idea", ": done, ok"], ["✓", "Parts list", ": done, ok", "no needs or picks behind it"], ["○", "Board files", ": now, not started"],
-    ["○", "On the board", ": later, not started"], ["", "Perfboard", " not built"], ["", "PCB", " not built"]]);
+    ["○", "On the board", ": later, not started"], ["", "Perfboard", ": none yet", NO_PERFBOARD.note_says], ["", "PCB", " not built"]]);
   expect(p.root.all().filter((e) => e.name === "ol")[0].className).toBe("stations"); // the published page's markup, with no list numbers of its own
   expect(rows[2].attrs.get("aria-current")).toBe("step");
   expect(rows[2].dataset).toEqual({ phase: "build", place: "now" });
   expect(rows[0].attrs.has("aria-current")).toBe(false);
-  expect(rows[4].has("unbuilt")).toBe(true);
+  expect([rows[4].has("unbuilt"), rows[4].dataset, rows[5].has("unbuilt")]).toEqual([false, { board: "perfboard", place: "later" }, true]); // P1770: dashed by its place, not dotted
   expect(p.root.all().some((e) => e.name === "dl" || e.name === "select" || e.name === "form")).toBe(false);
   expect(texts(p.root).some((t) => t.includes("{"))).toBe(false);
   expect(p.root.find("home-dev")[0].attrs.get("href")).toBe("?dev");
@@ -199,4 +205,41 @@ test("a step that needs the person is a button when the server says it is pressa
   expect([p.screen.state?.tool.name, p.screen.state?.stage]).toEqual(["build-board", "yes"]);
   expect(p.screen.state?.card?.values).toContain("kept");
   expect(p.runner.calls).toEqual(["show-flow"]); // the build has not run: the yes card is first
+});
+
+// P1770: a station that holds a step the server pressed is a button
+const wired = (perfboard: unknown, step: unknown = LAYOUT_STEP) => flow([BUILD_STEP], undefined, [...STATIONS, { ...WIRING, step }], perfboard);
+const stationButtons = (root: El) => root.find("station-step");
+
+test("a click on the Wiring station's button opens show-layout with its values, and on the Perfboard's with its surface (P1770)", async () => {
+  const p = home({ "show-flow": wired(HELD) });
+  p.screen.open("show-flow");
+  await settle();
+  const buttons = stationButtons(p.root);
+  expect(buttons.map((b) => [b.name, b.children.map((c) => c.textContent)])).toEqual([
+    ["button", ["○", "Wiring", ": later, not started"]], ["button", ["", "Perfboard", ": in the layout record"]]]);
+  const opened: unknown[] = [];
+  const open = p.screen.open.bind(p.screen);
+  p.screen.open = (op: string, run?: boolean, values?: unknown) => { opened.push([op, run, values]); return open(op, run, values as never); };
+  buttons[0].click();
+  buttons[1].click();
+  expect(opened).toEqual([["show-layout", true, {}], ["show-layout", true, { surface: "perfboard" }]]);
+});
+
+test("a station whose step is not pressable, or whose op is not listed, or that holds none, is no button (P1770)", async () => {
+  for (const [step, perfboard] of [[{ ...LAYOUT_STEP, pressable: false }, { ...HELD, step: { ...LAYOUT_STEP, pressable: false } }],
+                                    [{ ...LAYOUT_STEP, op: "not-a-tool" }, { ...HELD, step: { ...LAYOUT_STEP, op: "not-a-tool" } }], [null, NO_PERFBOARD]]) {
+    const p = home({ "show-flow": wired(perfboard, step) });
+    p.screen.open("show-flow");
+    await settle();
+    expect(stationButtons(p.root)).toEqual([]);
+  }
+});
+
+test("with no perfboard the station shows its note and no button, dashed by data-place and not the unbuilt class (P1770)", async () => {
+  const p = home({ "show-flow": wired(NO_PERFBOARD, null) });
+  p.screen.open("show-flow");
+  await settle();
+  const li = p.root.all().filter((e) => e.name === "li" && e.dataset.board === "perfboard")[0];
+  expect([li.dataset.place, li.has("unbuilt"), li.find("note")[0].textContent, stationButtons(p.root)]).toEqual(["later", false, NO_PERFBOARD.note_says, []]);
 });

@@ -1,0 +1,86 @@
+[
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1770: no station holds a step (test_flow.TheGuideTest: the Wiring station's step)",
+  "find": "dict(station, step=wiring, note_says=",
+  "replace": "dict(station, step=None, note_says="
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1770: a stale or missing build still gives the step (test_flow.TheGuideTest: no step on a stale build)",
+  "find": "    try:\n        built_circuit.read_built(Path(project) / REQUIREMENTS_FILE)\n    except SHEET_UNREADABLE:\n        return False\n    return True",
+  "replace": "    return True"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1770: the Wiring station leaves out the build-first note (test_flow.TheGuideTest: the build-first note)",
+  "find": "note_says=station[\"note_says\"] or (None if wiring else page_words.BUILD_FIRST_SAYS))",
+  "replace": "note_says=station[\"note_says\"])"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1770: a held perfboard surface is not found (test_flow.TheGuideTest: the perfboard step)",
+  "find": "if edits.kind == key), None)",
+  "replace": "if edits.kind != key), None)"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1770: the perfboard step without the fresh-build gate (test_flow.TheGuideTest: perfboard, no fresh build)",
+  "find": "if held and fresh else None}",
+  "replace": "if held else None}"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1770: an unreadable layout record is read as no perfboard, so it says to add one (test_flow.TheGuideTest: unreadable record)",
+  "find": "    except LayoutRecordError:\n        held = key",
+  "replace": "    except LayoutRecordError:\n        held = None"
+ },
+ {
+  "file": "scripts/spark/flow/offer_steps.py",
+  "name": "P1770: layout_step drops --surface (test_flow.TheGuideTest, test_mcp_server.TheFirmwareOnTheWebTest: values surface perfboard)",
+  "find": "([\"--surface\", surface] if surface else [])",
+  "replace": "[]"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1770: the guide is pressed after the early return, so a `next` that is no list leaves it unpressed (test_mcp_server.TheFirmwareOnTheWebTest)",
+  "find": "        envelope = self._pressed_guide(envelope, home, scripts, privacy)  # before the return below: a guide needs no `next`\n        if not isinstance(envelope.get(\"next\"), list):\n            return envelope\n",
+  "replace": "        if not isinstance(envelope.get(\"next\"), list):\n            return envelope\n        envelope = self._pressed_guide(envelope, home, scripts, privacy)  # before the return below: a guide needs no `next`\n"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1770: the guide's steps are never pressed (test_mcp_server.TheFirmwareOnTheWebTest: pressable on the station steps)",
+  "find": "        envelope = self._pressed_guide(envelope, home, scripts, privacy)  # before the return below: a guide needs no `next`\n",
+  "replace": "        envelope = envelope\n"
+ },
+ {
+  "file": "scripts/spark/flow/page_sections.py",
+  "name": "P1770: the perfboard station is drawn as an unbuilt step (test_flow_page.TheStationLineTest)",
+  "find": "['<li data-board=\"%s\" data-place=\"%s\"><span",
+  "replace": "['<li class=\"unbuilt\" data-board=\"%s\" data-place=\"%s\"><span"
+ },
+ {
+  "file": "scripts/spark/flow/flow_codes.py",
+  "name": "P1770: perfboard is back among the greyed steps (test_flow.TheGuideTest, test_design_basis)",
+  "find": "UNBUILT_STEPS = (\n",
+  "replace": "UNBUILT_STEPS = (\n    (\"perfboard\", \"Perfboard\", \"At the bench.\"),\n"
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "P1770: a station is a button whatever the server says of its step (flow_view.test.ts: a step not pressable draws no button)",
+  "find": "if (press !== null && press.button) {",
+  "replace": "if (press !== null) {"
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "P1770: a station's click opens its tool with no values (flow_view.test.ts: the Perfboard click)",
+  "find": "screen.open(press.op, true, press.values)",
+  "replace": "screen.open(press.op, true, {})"
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "P1770: the perfboard station has no place (flow_view.test.ts: dashed by data-place)",
+  "find": "li.dataset.place = text(board.place);",
+  "replace": ";"
+ }
+]

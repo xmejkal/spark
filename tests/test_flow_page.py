@@ -1654,6 +1654,11 @@ class TheGuidingOrderTest(unittest.TestCase):
         self.assertEqual(lines[2:], ["<li>Panel: three</li>", "<li>Other: four</li>"])
 
 
+#: The Perfboard station of a project with no perfboard (P1770): the chat's note, its step none.
+NO_PERFBOARD = {"key": "perfboard", "name": "Perfboard", "place": "later", "said": ": none yet", "step": None,
+                "note_says": "No perfboard yet: layout.py add --project PROJECT --record ID adds one.", "note_says_on_page": "No perfboard yet: ask Claude to add one."}
+
+
 def a_guide(**changes):
     """A guide as `data.guide` holds it: a now with its sentence and no wiring steps, and the lists beside it."""
     guide = {"now": {"phase": "build", "by": ["claude"], "heading": "NOW (build), by claude", "says": "Ask Claude to build the board.", "offer": "build", "needs": [],
@@ -1931,9 +1936,19 @@ class TheStationLineTest(unittest.TestCase):
                           "○Firmware: now, not started", "○Simulation: later, not started", "○On the board: later, not started"])
         cells = re.findall(r'<li class="unbuilt" data-unbuilt="([a-z]+)">(.*?)</li>', line_of(station_page(TWO_JOBS)))
         self.assertEqual([(key, re.sub("<[^>]+>", "", inner)) for key, inner in cells],
-                         [("perfboard", "Perfboard not built"), ("pcb", "PCB not built"), ("case", "Case not built")])
-        line = line_of(station_page(TWO_JOBS))
-        self.assertLess(line.index('data-phase="deploy"'), line.index('data-unbuilt="perfboard"'))
+                         [("pcb", "PCB not built"), ("case", "Case not built")])  # P1770: the Perfboard station is none of them
+        line = line_of(station_page(TWO_JOBS, perfboard=NO_PERFBOARD))
+        self.assertLess(line.index('data-phase="deploy"'), line.index('data-board="perfboard"'))
+        self.assertLess(line.index('data-board="perfboard"'), line.index('data-unbuilt="pcb"'))
+
+    def test_the_perfboard_station_is_dashed_by_its_place_with_its_note_and_is_not_an_unbuilt_step(self):
+        """P1770: no `unbuilt` class (the dotted line and the grey), `data-place="later"` (the dashed line), the note, and no link."""
+        line = line_of(station_page(TWO_JOBS, perfboard=NO_PERFBOARD))
+        cell = re.search(r'<li data-board="perfboard" data-place="later">(.*?)</li>', line).group(1)
+        self.assertEqual(re.findall(r'<span class="([a-z]+)">([^<]*)</span>', cell),
+                         [("mark", ""), ("name", "Perfboard"), ("clip", ": none yet"), ("note", NO_PERFBOARD["note_says"])])
+        self.assertNotIn("<a ", cell)
+        self.assertEqual(re.findall(r'class="unbuilt" data-unbuilt="([a-z]+)"', line), ["pcb", "case"])
 
     def test_each_station_says_its_place_and_its_status_word_to_a_screen_reader_only(self):
         # the PR review (lens 1): the mark is hidden from a screen reader, so a clipped span says the place and the status

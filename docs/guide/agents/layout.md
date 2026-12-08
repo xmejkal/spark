@@ -4,7 +4,7 @@
 each part's holes and step, each join and each step. It reads the project and writes nothing. `layout.py edit`
 (op `edit-layout`, L3 and L4) keeps one part, or one join (a jumper), where you put it, in the layout record `.spark/layout-edits.json`; see below.
 `layout.py add` (op `add-surface`, P1500) adds a perfboard to that record as one more surface, and `show --surface ID` then places each part
-of the build on its pads; see the last section. `layout.py undo` and `layout.py redo` (ops `undo-layout-edit` and `redo-layout-edit`, P1485) step a kept edit back and forward; see
+of the build on its pads; see the last section. On the `--web` home, the Wiring station opens `show` and the Perfboard station opens `show --surface ID` (P1770). `layout.py undo` and `layout.py redo` (ops `undo-layout-edit` and `redo-layout-edit`, P1485) step a kept edit back and forward; see
 [Undo and redo](#undo-and-redo-layoutpy-undo-and-layoutpy-redo).
 
 ```
