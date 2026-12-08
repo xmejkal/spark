@@ -56,8 +56,9 @@ To give a held part to another project, `parts.py --move-hold FROM TO NEED=ID` s
    it on the person's shelf, so every project finds it.
 
    To change an entry, give its key as `entry` and only the fields that change, each with its **new value**: you
-   work out "2 → 4"; the drawer never adds. Show the person the lines and the questions, then run it without
-   `--dry-run`.
+   work out "2 → 4"; the drawer never adds. A change to an entry that projects hold says what they leave
+   (`alarm holds 1, so 3 will be free`), or that they hold more than the new count; the write still happens. Show the
+   person the lines and the questions, then run it without `--dry-run`.
 
 ## Bring in DFRobot orders
 
@@ -81,7 +82,7 @@ The person is logged in to dfrobot.com in their own Chrome, and you drive it. Th
 
   Lines read ≠ lines stated is refused — say so; do not work around it. A line the extractor cannot read makes
   lines read fewer than lines stated, and spark refuses the import: that is the cue to adapt `parseOrder`. Show the
-  person what would be added, ask about packs (a "10 pcs" pack is counted in pieces) and every question it raised, in
+  person what would be added (a change to a held entry says what its holds leave, as with `--drawer-set`), ask about packs (a "10 pcs" pack is counted in pieces) and every question it raised, in
   one message; then run it without `--dry-run`, and correct counts with `--drawer-set`. A later re-import adds only
   what was bought since, never undoes a correction, and leaves an entry with no count without one (owned, count
   unknown) — unless the entry was `unsure`: the import confirms it, and its count becomes the shop's total. When a

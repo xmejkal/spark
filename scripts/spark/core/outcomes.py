@@ -49,6 +49,9 @@ SKIPPED = "skipped"
 #: tests/test_outcomes.py, one row per reader that follows it (board_records.read_simulated_part, P397, is one of them).
 RECORDED, NONE_RECORDED, NOT_CHECKED = "recorded", "none-recorded", "not-checked"
 NOT_CHECKED_MESSAGE = "not checked: %s"
+#: The last sentence of a preview's words on the page, when the preview leaves something as it is: a layout move's (P1705) and a
+#: drawer change's (P1769). Here, because two areas say it and the layout area imports sourcing.
+PREVIEW_REST_STAYS = "Everything else stays."
 # --- end MVP ---
 
 #: Exit code for each status word, and back again, for the scripts that translate one into the

@@ -257,7 +257,9 @@ class TheDrawerTest(unittest.TestCase):
     def test_a_dry_run_says_what_would_change_and_changes_nothing(self):
         run(["--drawer-set", a_file([{"entry": "dfrobot-dfr0954", "label": "I2S amplifier", "count": 2}])])
         said, code = run(["--drawer-set", a_file([{"entry": "dfrobot-dfr0954", "count": 4}]), "--dry-run"])
-        self.assertEqual(said["data"]["changes"], [{"entry": "dfrobot-dfr0954", "new": False, "was": {"count": 2}, "now": {"count": 4}}])
+        self.assertEqual(said["data"]["changes"], [{"entry": "dfrobot-dfr0954", "new": False, "was": {"count": 2}, "now": {"count": 4}, "holds": {}, "free": 4,
+                                                    "says": "would set dfrobot-dfr0954: count 2 → 4",
+                                                    "says_on_page": "I2S amplifier: 2 → 4. Everything else stays."}])
         self.assertEqual((code, self.entry("dfrobot-dfr0954")["count"]), (0, 2))
 
     def test_every_write_sets_never_adds_and_a_retried_one_changes_nothing(self):
@@ -414,7 +416,8 @@ class TheDrawerTest(unittest.TestCase):
     def test_a_link_can_be_removed_and_stays_removed(self):
         run(["--drawer-set", a_file([{"label": "probe", "count": 8, "part_number": {"number": "SEN0193"}}])])
         said, _ = run(["--drawer-set", a_file([{"entry": "probe", "is": None}])])
-        self.assertEqual(said["data"]["changes"], [{"entry": "probe", "new": False, "was": {"is": {"part": "sen0193-soil-moisture"}}, "now": {"is": None}}])
+        self.assertEqual(said["data"]["changes"], [{"entry": "probe", "new": False, "was": {"is": {"part": "sen0193-soil-moisture"}}, "now": {"is": None},
+                                                    "holds": {}, "free": 8, "says": 'set probe: is {"part": "sen0193-soil-moisture"} → null'}])
         run(["--drawer-set", a_file([{"entry": "probe", "count": 2}])])
         self.assertIsNone(self.entry("probe")["is"])
 
@@ -580,6 +583,88 @@ class TheDrawerQueryTest(unittest.TestCase):
         self.assertEqual(sorted(seen), ["dfrobot-x%02d" % n for n in range(99)])
 
 
+class TheHoldsOfAChangeTest(unittest.TestCase):
+    """P1769: each change of drawer-set and drawer-import gives the entry's holds and free count, and says them."""
+
+    def setUp(self):
+        self.home, _ = a_store()
+        patcher = mock.patch.dict(os.environ, {"SPARK_HOME": str(self.home)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        (self.home / "drawer").mkdir()
+
+    def keep(self, key, **entry):
+        (self.home / "drawer" / (key + ".json")).write_text(json.dumps(dict({"schema": 1, "label": key}, **entry)))
+
+    def change(self, items, *more):
+        said, code = run(["--drawer-set", a_file(items)] + list(more))
+        self.assertEqual(code, 0, said)
+        return said["data"]["changes"][0]
+
+    def test_a_count_raised_on_a_held_entry_says_what_is_free_and_the_page_names_the_label(self):
+        self.keep("amp", label="MAX98357 I2S Amplifier Module", count=2, used_in={"p581-sound-joystick": 1})
+        row = self.change([{"entry": "amp", "count": 3}], "--dry-run")
+        self.assertEqual((row["holds"], row["free"]), ({"p581-sound-joystick": 1}, 2))
+        self.assertEqual(row["says"], "would set amp: count 2 → 3. p581-sound-joystick holds 1, so 2 will be free")
+        self.assertEqual(row["says_on_page"], "MAX98357 I2S Amplifier Module: 2 → 3. p581-sound-joystick holds 1, so 2 will be free. "
+                                              "Everything else stays.")
+
+    def test_a_written_change_is_kept_on_the_page_with_its_label_and_new_count(self):
+        self.keep("amp", label="MAX98357 I2S Amplifier Module", count=2, used_in={"p581-sound-joystick": 1})
+        row = self.change([{"entry": "amp", "count": 3}])
+        self.assertEqual(row["says"], "set amp: count 2 → 3. p581-sound-joystick holds 1, so 2 are free")
+        self.assertEqual(row["says_on_page"], "Kept. MAX98357 I2S Amplifier Module: you have 3.")
+
+    def test_an_import_that_raises_a_held_count_gives_its_holds(self):
+        self.keep("dfrobot-dfr0954", label="amp", count=2, bought={"dfrobot": 2}, used_in={"alarm": 2})
+        payload = {"source": "dfrobot", "lines": 1, "stated": 1, "items": [{"sku": "DFR0954", "name": "amp", "count": 3}]}
+        said, code = run(["--drawer-import", "dfrobot", a_file(payload), "--dry-run"])
+        row = said["data"]["changes"][0]
+        self.assertEqual((code, row["holds"], row["free"], row["says"].endswith("alarm holds 2, so 1 will be free")), (0, {"alarm": 2}, 1, True))
+
+    def test_a_change_of_unsure_only_says_you_own_it(self):
+        self.keep("mp3", label="MP3 mini module", count=1, unsure=True)
+        self.assertEqual(self.change([{"entry": "mp3", "unsure": False}], "--dry-run")["says_on_page"], "MP3 mini module: you own it. Everything else stays.")
+        self.assertEqual(self.change([{"entry": "mp3", "unsure": False}])["says_on_page"], "Kept. MP3 mini module: you own it.")
+
+    def test_a_count_of_many_says_many_and_no_holds(self):
+        self.keep("buttons", label="6×6 tactile buttons", count=4, used_in={"alarm": 1})
+        row = self.change([{"entry": "buttons", "count": "many"}], "--dry-run")
+        self.assertEqual((row["says_on_page"], row["says"], row["free"]),
+                         ("6×6 tactile buttons: 4 → many. Everything else stays.", 'would set buttons: count 4 → "many"', "many"))
+        self.assertEqual(self.change([{"entry": "buttons", "count": "many"}])["says_on_page"], "Kept. 6×6 tactile buttons: you have many.")
+
+    def test_a_count_given_to_an_entry_with_none_says_the_count_was_not_known(self):
+        # a write cannot take a count away (a count is whole pieces or "many"), so "not known" is only ever the count before
+        self.keep("probe", label="Probe")
+        self.assertEqual(self.change([{"entry": "probe", "count": 3}], "--dry-run")["says_on_page"], "Probe: count not known → 3. Everything else stays.")
+        self.assertEqual(self.change([{"entry": "probe", "count": 3}])["says_on_page"], "Kept. Probe: you have 3.")
+
+    def test_a_count_below_the_holds_says_so_and_is_still_written(self):
+        self.keep("amp", label="amp", count=3, used_in={"alarm": 2})
+        row = self.change([{"entry": "amp", "count": 1}])
+        self.assertEqual((row["says"], row["free"]), ("set amp: count 3 → 1. alarm holds 2, more than the 1 you have", 0))
+        self.assertEqual(json.loads((self.home / "drawer" / "amp.json").read_text())["count"], 1)
+        self.assertTrue(self.change([{"entry": "amp", "count": 0}], "--dry-run")["says"].endswith("alarm holds 2, more than the 0 you will have"))
+
+    def test_a_count_equal_to_the_holds_says_0_free(self):
+        self.keep("amp", label="amp", count=3, used_in={"alarm": 2})
+        self.assertTrue(self.change([{"entry": "amp", "count": 2}], "--dry-run")["says"].endswith("alarm holds 2, so 0 will be free"))
+
+    def test_the_text_says_the_holds_as_the_data_does(self):
+        self.keep("amp", label="amp", count=2, used_in={"alarm": 1, "zebra": 1})
+        row = self.change([{"entry": "amp", "count": 3}], "--dry-run")
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            parts.main(["--drawer-set", a_file([{"entry": "amp", "count": 3}]), "--dry-run"])
+        self.assertIn("  " + row["says"] + "\n", out.getvalue())
+        self.assertTrue(row["says"].endswith("alarm and zebra hold 2, so 1 will be free"))
+
+    def test_an_entry_with_no_holds_has_no_holds_sentence(self):
+        self.keep("amp", label="amp", count=2)
+        row = self.change([{"entry": "amp", "count": 3}], "--dry-run")
+        self.assertEqual((row["holds"], row["says"]), ({}, "would set amp: count 2 → 3"))
+
+
 class TheDfrobotImportTest(unittest.TestCase):
     """§5.2's re-import rule and §6.6's checks: imported parts count as owned; the person corrects; a re-import never undoes it."""
 
@@ -621,7 +706,9 @@ class TheDfrobotImportTest(unittest.TestCase):
         said, _ = self.bring(orders(("DFR0954", "amp", 3)), "--dry-run")
         self.assertEqual(said["data"]["changes"], [{"entry": "dfrobot-dfr0954", "new": False,
                                                     "was": {"count": 2, "bought": {"dfrobot": 2}},
-                                                    "now": {"count": 3, "bought": {"dfrobot": 3}}}])
+                                                    "now": {"count": 3, "bought": {"dfrobot": 3}}, "holds": {}, "free": 3,
+                                                    "says": 'would set dfrobot-dfr0954: count 2 → 3; bought {"dfrobot": 2} → {"dfrobot": 3}',
+                                                    "says_on_page": "amp: 2 → 3. Everything else stays."}])
 
     def test_a_re_import_never_undoes_a_correction(self):
         self.bring(orders(("FIT0773", "Dupont cables, pack of 10", 1)))
@@ -656,7 +743,8 @@ class TheDfrobotImportTest(unittest.TestCase):
         self.assertEqual(self.entry("my-amplifiers"), {"schema": 1, "label": "my amplifiers", "from": tied, "bought": {"dfrobot": 2}})
         said, _ = self.bring(orders(("DFR0954", "amp", 5)))
         self.assertEqual(said["data"]["changes"], [{"entry": "my-amplifiers", "new": False, "was": {"bought": {"dfrobot": 2}},
-                                                    "now": {"bought": {"dfrobot": 5}}}], "three more bought: not three owned")
+                                                    "now": {"bought": {"dfrobot": 5}}, "holds": {}, "free": "unknown",
+                                                    "says": 'set my-amplifiers: bought {"dfrobot": 2} → {"dfrobot": 5}'}], "three more bought: not three owned")
         self.assertEqual(self.entry("my-amplifiers"), {"schema": 1, "label": "my amplifiers", "from": tied, "bought": {"dfrobot": 5}})
 
     def test_an_import_confirms_an_unsure_entry(self):

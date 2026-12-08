@@ -2444,6 +2444,8 @@ class WebRoundTripTest(unittest.TestCase):
         self.assertNotIn("resistor-220r", entries())
         shown = client.call("drawer-set-preview", values)["structuredContent"]
         self.assertEqual((shown["status"], shown["data"]["written"]), ("ok", False), shown)
+        self.assertEqual((shown["data"]["changes"][0]["holds"], shown["data"]["changes"][0]["says"]),  # P1769: the change's holds and its sentence
+                         ({}, "would add resistor-220r: 220 ohm resistor × 7"))
         self.assertNotIn("resistor-220r", entries())  # a preview writes nothing
         kept = client.call("drawer-set", dict(values, dry_run=False))["structuredContent"]
         self.assertEqual((kept["status"], kept["data"]["written"]), ("ok", True), kept)
