@@ -1,6 +1,6 @@
 """
 `parts.py --drawer`: what you own, as an Operation on the core (P726 PR 2). It was `part_handlers._op_drawer`. One line per
-entry: its key (the `entry` `--drawer-set` takes), label, count, the record it is, unsure, skip, who holds it; 20 at a time. It writes nothing.
+entry: its key (the `entry` `--drawer-set` takes), label, count, the record it is, unsure, skip, who holds how many and what that leaves free (P1769); 20 at a time. It writes nothing.
 """
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
@@ -28,7 +28,7 @@ class ListDrawer(PartOperation):
         lines = ["  %-28s %-44s %6s  %-38s %s" % (printable(e["entry"]), printable(e["label"])[:44], "?" if e["count"] is None else e["count"],
                                              "%s %s" % next(iter(e["is"].items())) if e["is"] else "—",
                                              "  ".join(filter(None, ["maybe owned — check the drawer" if e["unsure"] else ("skip: %s" % e["skip"] if e["skip"] else ""),
-                                                                   "held by " + ", ".join(map(printable, e["held_by"])) if e["held_by"] else ""])))
+                                                                   "held by %s; %s free" % (", ".join("%s %s" % (printable(who), n) for who, n in sorted(e["holds"].items())), e["free"]) if e["holds"] else ""])))
                  for e in entries]
         lines.append("  %d entr%s" % (len(entries), "y" if len(entries) == 1 else "ies"))
         return Answer({"entries": shown}, lines, truncated=truncated)

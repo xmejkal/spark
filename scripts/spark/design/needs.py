@@ -182,7 +182,7 @@ def _candidate(need, fit, context, mine=None):
     """One candidate (§6.2): where it lives and what it owes, what its verb's functions say, its counts and its fit. The
     keys `--need` says too (`id` or `entry`, `in`, `owned`, `score`, `why`) are `offers.row`'s."""
     offer, record = fit.offer, context["record"]
-    _, free, unsure = offers.counts(context["holding"], mine)
+    _, free, unsure = drawer.counts(context["holding"], mine)
     if record is None:
         said = {"label": context["holding"][0].get("label")}
     else:
@@ -372,7 +372,7 @@ def plan_holds(name, after, entries):
     # a pick of one drawer entry has nowhere else to go: it takes its piece before a pick of a record, which may take another entry
     for (kind, key), pieces in sorted(wanted.items(), key=lambda asked: (asked[0][0] != "entry", asked[0])):
         held = _held({kind: key}, entries, pointing)
-        owned, _, unsure = offers.counts([entry for _, entry in held], name)
+        owned, _, unsure = drawer.counts([entry for _, entry in held], name)
         if owned == 0:
             notes.append("%s: to get — known, not owned" % key)
             continue
@@ -579,4 +579,4 @@ def _passed_over(passed_over, name, known, entries, ids):
 def owned(pick, entries):
     """Whether the drawer holds a pick (§6.7's "owned"): a live entry with a count above 0, many, or a count nobody gave."""
     held = _held(pick, entries, offers.pointing_at(entries))
-    return bool(held) and offers.counts([entry for _, entry in held])[0] != 0
+    return bool(held) and drawer.counts([entry for _, entry in held])[0] != 0

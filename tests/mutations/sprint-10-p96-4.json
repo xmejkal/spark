@@ -6,7 +6,7 @@
   "replace": "        if isinstance(entry.get(\"is\"), dict) and entry[\"is\"]:"
  },
  {
-  "file": "scripts/spark/sourcing/offers.py",
+  "file": "scripts/spark/sourcing/drawer.py",
   "name": "a reservation is free",
   "find": "    return owned, max(owned - held, 0), unsure",
   "replace": "    return owned, owned, unsure"

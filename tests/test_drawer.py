@@ -343,7 +343,7 @@ class TheDrawerTest(unittest.TestCase):
         said, code = run(["--drawer"])
         self.assertEqual(code, 0)
         self.assertEqual(said["data"]["entries"][0], {"entry": "a4988-hw-134", "label": "A4988 HW-134", "count": 1, "is": None,
-                                                      "in": None, "unsure": False, "skip": "I think it's dead", "held_by": []})
+                                                      "in": None, "unsure": False, "skip": "I think it's dead", "holds": {}, "free": 1})
         self.assertTrue(said["data"]["entries"][1]["unsure"])
 
     def test_ninety_nine_entries_answer_in_at_most_4_kb_20_at_a_time(self):
@@ -906,14 +906,22 @@ class TheHoldersTest(unittest.TestCase):
     def test_the_listing_gives_each_entry_its_holders(self):
         self.keep("xiao", "XIAO", {"reaction-game": 1, "alarm": 1})
         self.keep("wire", "a wire")
-        by_entry = {each["entry"]: each["held_by"] for each in drawer.listing()}
-        self.assertEqual((by_entry["xiao"], by_entry["wire"]), (["alarm", "reaction-game"], []))
+        by_entry = {each["entry"]: (each["holds"], each["free"]) for each in drawer.listing()}
+        self.assertEqual((by_entry["xiao"], by_entry["wire"]), (({"reaction-game": 1, "alarm": 1}, 0), ({}, 2)))
+
+    def test_the_listing_gives_the_free_count_a_number_many_or_unknown(self):
+        # P1769: what the holds leave free, the arithmetic of --match (`drawer.counts`) with every hold counted
+        for key, entry in (("three", {"count": 3, "used_in": {"a": 1}}), ("lots", {"count": "many", "used_in": {"a": 1}}), ("some", {})):
+            (self.home / "drawer").mkdir(exist_ok=True)
+            (self.home / "drawer" / (key + ".json")).write_text(json.dumps(dict({"schema": 1, "label": key}, **entry)))
+        by_entry = {each["entry"]: (each["holds"], each["free"]) for each in drawer.listing()}
+        self.assertEqual([by_entry[key] for key in ("three", "lots", "some")], [({"a": 1}, 2), ({"a": 1}, "many"), ({}, "unknown")])
 
     def test_the_drawer_text_says_who_holds_an_entry_and_says_nothing_for_a_free_one(self):
         self.keep("xiao", "XIAO", {"reaction-game": 1, "alarm": 1})
         self.keep("wire", "a wire")
         lines = self.text(["--drawer"]).splitlines()
-        self.assertTrue(next(line for line in lines if "XIAO" in line).endswith("held by alarm, reaction-game"))
+        self.assertTrue(next(line for line in lines if "XIAO" in line).endswith("held by alarm 1, reaction-game 1; 0 free"))
         self.assertNotIn("held by", next(line for line in lines if "a wire" in line))
 
     def test_a_holder_name_with_a_newline_shows_a_question_mark_in_the_drawer_text(self):

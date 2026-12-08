@@ -375,6 +375,22 @@ def apply(changes):
 
 
 # --- MVP --- P403
+def counts(holding, mine=None):
+    """
+    (owned, free, unsure) over the live drawer entries (callers pass none said to be dead) — `many` stays many, an entry
+    with no count is owned, count unknown (the PO, 2026-10-06), and what `mine`, the asking project, holds is free to it:
+    only other projects' reservations are not free. Moved here from `offers` by P1769, so the listing gives each entry's free count.
+    """
+    unsure = any(entry.get("unsure") for entry in holding)
+    if any(entry.get("count") == "many" for entry in holding):
+        return "many", "many", unsure
+    if any("count" not in entry for entry in holding):
+        return "unknown", "unknown", unsure
+    owned = sum(entry["count"] for entry in holding)
+    held = sum(n for entry in holding for who, n in (entry.get("used_in") or {}).items() if who != mine)
+    return owned, max(owned - held, 0), unsure
+
+
 def holders_of(entries, mine):
     """The other projects that hold any of these drawer entries, sorted. `mine` is the asking project's name, or None for every holder."""
     return sorted({who for entry in entries for who in entry.get("used_in") or {} if who != mine})
@@ -387,13 +403,15 @@ def held_here(entries, mine):
 
 
 def listing():
-    """Every entry as the drawer shows it (§8 D4): its key, label, count, what it is and where that lives, unsure, skip, holders."""
+    """Every entry as the drawer shows it (§8 D4): its key, label, count, what it is and where that lives, unsure, skip, `holds`
+    (every project that holds some of it, with its pieces: the entry's `used_in`) and `free` (what the holds leave: a number,
+    "many" or "unknown", `counts` with every hold counted, P1769)."""
     known, shown = linkable(), []
     for entry_id, entry in sorted(entries().items(), key=lambda pair: (str(pair[1].get("label", "")).lower(), pair[0])):
         target = entry.get("is") if isinstance(entry.get("is"), dict) and entry.get("is") else None
         shown.append({"entry": entry_id, "label": entry.get("label"), "count": entry.get("count"), "is": target,
                       "in": resolve(target, known)[0] if target else None, "unsure": bool(entry.get("unsure")),
-                      "skip": entry.get("skip"), "held_by": holders_of([entry], None)})
+                      "skip": entry.get("skip"), "holds": dict(entry.get("used_in") or {}), "free": counts([entry])[1]})
     return shown
 
 
