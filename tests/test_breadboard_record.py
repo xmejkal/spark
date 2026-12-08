@@ -180,6 +180,7 @@ class WriteOrderTest(unittest.TestCase):
     def test_a_drawing_the_file_system_refuses_removes_only_itself_and_the_new_breadboard_json_keeps_the_moves(self):
         from spark.build import kept_files
         project = self.moved_project()
+        # relies on breadboard.json being written before breadboard.svg, the order of DRAWING_RENDERERS
         (project / "breadboard.svg.part").mkdir()  # replace_file cannot stage the picture over a folder
         written = build(project)
         self.assertEqual([path.name for path, _ in written.drawings], ["breadboard.json"])
@@ -189,6 +190,15 @@ class WriteOrderTest(unittest.TestCase):
         self.assertFalse((project / "breadboard.svg").exists())
         entry = kept_files.not_written_entry(written.not_written[0])
         self.assertEqual((entry["did"], entry["expected"]), ("not written", False))
+
+    def test_a_design_that_cannot_be_drawn_keeps_a_breadboard_json_with_the_moves(self):
+        from test_breadboard_keep import DATA
+        project = self.moved_project()
+        change_requirements(project, DATA / "motor")  # a module no record draws: the drawings are not written
+        written = build(project)
+        self.assertEqual(sorted(each.path.name for each in written.not_written), ["breadboard.json", "breadboard.svg"])
+        self.assertIn("bb1:14t.b", (project / "breadboard.json").read_text())
+        self.assertFalse((project / "breadboard.svg").exists())
 
     def test_a_breadboard_json_the_file_system_refuses_keeps_the_earlier_one_with_the_moves(self):
         project = self.moved_project()
