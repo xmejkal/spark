@@ -933,7 +933,8 @@ class TheToolsMatchTheCatalogueTest(ScratchStore):
                 self.assertTrue(tool["description"].startswith(summary_of(operation)))
                 hidden = calls.policy(preview).hidden(operation)
                 self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(argument.dest for argument in operation.arguments
-                                                                                     if argument.dest != "json" and argument.dest not in hidden))
+                                                                                     if argument.dest != "json" and argument.dest not in hidden
+                                                                                     and not ("--" + operation.name in argument.flags and argument.kind is bool)))  # the Operation's own flag says nothing to a caller (P1720)
                 visibility = ["model", "app"] if tool["name"] in calls.APP_WRITES else visibility_of(effects)
                 self.assertEqual(tool.get("_meta", {}).get("ui", {}).get("visibility"), visibility)
 
@@ -1896,7 +1897,7 @@ class RoundTripTest(ScratchStore):
 #: The tools that `--web` serves (P1688, P1692): every tool of ALLOW, deploy as its dry run alone, in ALLOW's order with each preview after its own.
 WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit",
              "list-projects", "show-flow", "needs", "match", "offer", "tally", "requirements", "requirements-preview", "pick", "pick-preview",
-             "needs-set", "needs-set-preview", "build-board", "check-firmware", "check-design", "run-scenario", "init-project", "flash-image", "look", "deploy"]
+             "needs-set", "needs-set-preview", "drawer", "drawer-set", "drawer-set-preview", "build-board", "check-firmware", "check-design", "run-scenario", "init-project", "flash-image", "look", "deploy"]
 #: The places of the project that a `--web` page never names (P1688): the server fills each.
 PROJECT_PLACES = ("project", "keep", "requirements")
 
@@ -2396,6 +2397,22 @@ class WebRoundTripTest(unittest.TestCase):
         refused = self.client().call("check-design", {"boards": ["/etc/passwd"]})  # `boards` has no path_token: step_refusal is its only guard
         self.assertEqual((refused["isError"], refused["structuredContent"]["unchecked"][0]["code"]), (True, "bad_argument"))
         self.assertIn("`boards` is not a value of this call here", json.dumps(refused["structuredContent"]))
+
+    def test_the_drawer_is_listed_as_a_read_and_a_count_changes_only_through_keep_on_a_preview_P1720(self):
+        client = self.client()
+        tools = {tool["name"]: tool for tool in client.post({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})[1]["result"]["tools"]}
+        self.assertEqual((tools["drawer"]["annotations"]["readOnlyHint"], tools["drawer-set"]["annotations"]["readOnlyHint"], tools["drawer-set-preview"]["annotations"]["readOnlyHint"]),
+                         (True, False, True))
+        self.assertNotIn("project", tools["drawer-set"]["inputSchema"]["properties"])  # the page's project fills it
+        values = {"items": [{"entry": "resistor-220r", "label": "220 ohm resistor", "count": 7}]}
+        entries = lambda: {e["entry"]: e["count"] for e in client.call("drawer", {})["structuredContent"]["data"]["entries"]}
+        self.assertNotIn("resistor-220r", entries())
+        shown = client.call("drawer-set-preview", values)["structuredContent"]
+        self.assertEqual((shown["status"], shown["data"]["written"]), ("ok", False), shown)
+        self.assertNotIn("resistor-220r", entries())  # a preview writes nothing
+        kept = client.call("drawer-set", dict(values, dry_run=False))["structuredContent"]
+        self.assertEqual((kept["status"], kept["data"]["written"]), ("ok", True), kept)
+        self.assertEqual(entries()["resistor-220r"], 7)
 
     def test_the_log_holds_no_token_after_the_start_line(self):
         self.client().call("show-layout", {"project": ""})

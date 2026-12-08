@@ -906,6 +906,105 @@
    }
   },
   {
+   "name": "drawer",
+   "description": "what you own: each entry's key, label, count, the record it is, unsure, skip — 20 at a time",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "start": {
+      "type": "integer",
+      "description": "with a listing: start at item N (truncated.next says where)",
+      "default": 0,
+      "metavar": "N"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
+   "name": "drawer-set",
+   "description": "set drawer entries from a JSON list in FILE (- for stdin): every write sets, never adds; with --project, an `is` may name a record in that project, such as one /spark:research just wrote; an entry may also say its about, description and tags",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": [
+       "object",
+       "array"
+      ],
+      "description": "set drawer entries from a JSON list in FILE (- for stdin): every write sets, never adds; with --project, an `is` may name a record in that project, such as one /spark:research just wrote; an entry may also say its about, description and tags",
+      "metavar": "FILE"
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "with an operation that has an effect: say what it would do, and do nothing",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
+   }
+  },
+  {
+   "name": "drawer-set-preview",
+   "description": "set drawer entries from a JSON list in FILE (- for stdin): every write sets, never adds; with --project, an `is` may name a record in that project, such as one /spark:research just wrote; an entry may also say its about, description and tags Reads only: the same run as `drawer-set` with `dry_run` true; nothing is written.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "items": {
+      "type": [
+       "object",
+       "array"
+      ],
+      "description": "set drawer entries from a JSON list in FILE (- for stdin): every write sets, never adds; with --project, an `is` may name a record in that project, such as one /spark:research just wrote; an entry may also say its about, description and tags",
+      "metavar": "FILE"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
    "name": "build-board",
    "description": "The one thing that has to work: a module list in, a board that builds out.",
    "inputSchema": {

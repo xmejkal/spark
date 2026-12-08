@@ -1,0 +1,4 @@
+[
+  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P1720: drawer-set leaves PREVIEWED, so no preview tool and a count needs no shown preview (test_mcp_server WebRoundTripTest drawer)", "find": "\"requirements\", \"drawer-set\")", "replace": "\"requirements\")"},
+  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P1720: drawer and drawer-set leave ALLOW (test_mcp_server WebRoundTripTest drawer)", "find": "\"needs-set\", \"drawer\", \"drawer-set\", \"build-board\"", "replace": "\"needs-set\", \"build-board\""}
+]
