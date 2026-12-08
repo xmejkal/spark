@@ -394,11 +394,12 @@ class LookReport:
         except OSError:
             return None
 
-    def token(self):
-        """4 hex of sha256(MAC), a dash, 4 hex of sha256(image): this board, this image. None when there is no_token_reason."""
+    def token(self, data=None):
+        """4 hex of sha256(MAC), a dash, 4 hex of sha256(image): this board, this image. None when there is no_token_reason.
+        `data` is the image's bytes the deploy read once (P1723); with None the file is read."""
         if self.no_token_reason():
             return None
-        return "%s-%s" % (board_token(self.reading.mac), hashlib.sha256(self.image.read_bytes()).hexdigest()[:4])
+        return "%s-%s" % (board_token(self.reading.mac), hashlib.sha256(self.image.read_bytes() if data is None else data).hexdigest()[:4])
 
     def to_dict(self):
         """The facts of the look as plain JSON values, for `--json` (P213). `board` is the record's id. Of the image it holds

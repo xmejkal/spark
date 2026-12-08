@@ -12,7 +12,7 @@ Its `--help` sentence and paragraphs are DeployImage's (P855), and EPILOG is the
 The image is the one the `firmware = ` line of sim/wokwi.toml names. A build writes that line as a comment, so until
 a scenario run writes it, the image is sim/flash-with-firmware.bin. run_scenario.py writes the image, MicroPython and the project's firmware/ in one
 flash image, and tests it: each run's log names the image's sha256. This flashes the image only when a run that passed
-names it and no run with another verdict does. esptool erases the flash and writes the image at 0x0, where the
+names it and no run with another verdict does. esptool erases the flash and writes a private copy of the image at 0x0, where the
 simulator loaded it. Then deploy.py copies a facts file, spark.json, to the board and reads it back (board_facts.py,
 P215), and reads the board with mpremote (ready_probe.py): each file's sha256, then the firmware's start, which prints
 `ready` (the ready contract, commands/build.md). The board's log goes to sim/runs/board/, and the store keeps a record

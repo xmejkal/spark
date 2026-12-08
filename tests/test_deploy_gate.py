@@ -142,11 +142,14 @@ class GateCase(LookCase):
     def fake_tools_run(self, esptool="c6-flash-id.txt", text=None, devs="mpremote-devs-one.txt", devs_text=None, fails=0, fail_code=2, write_fails=False, look_fails=False):
         """The `run` of the fake tools: esptool answers from the fixture, mpremote from the fake board. self.ran keeps every command."""
         self.copied = getattr(self, "copied", {})
+        self.copies = getattr(self, "copies", {})
         flash, self.devs_calls = [], 0
         devs_text = list(devs_text) if isinstance(devs_text, list) else devs_text
 
         def run(command, **kw):
             self.ran.append(command)
+            if "write-flash" in command and Path(command[-1]).is_file():  # P1723: the bytes esptool got, read while it runs
+                self.copies[command[-1]] = Path(command[-1]).read_bytes()
             if "fs" in command:
                 return self.fs(command)
             if "devs" in command:
@@ -189,9 +192,14 @@ class GateCase(LookCase):
         return EndsDuringTheWait(True)
 
     def flashed(self):
-        return [command[-1] for command in self.ran if "erase-flash" in command or "write-flash" in command]
+        """The last argument of each erase and write; IMAGE_COPY for a write of another path that held the image's bytes (P1723)."""
+        image = self.image.read_bytes()
+        return [IMAGE_COPY if command[-1] != str(self.image) and getattr(self, "copies", {}).get(command[-1]) == image else command[-1]
+                for command in self.ran if "erase-flash" in command or "write-flash" in command]
 
 
+#: What `flashed()` says for a write of the deploy's private copy that held the image's bytes (P1723).
+IMAGE_COPY = "<a private copy of the image>"
 #: GateCase's scenario only waits for text, so its passed run pressed nothing and read no pin (P345).
 CAVEAT_OF_A_RUN_THAT_PRESSED_NOTHING = ("the passed run's scenario has no set-control step (the step that presses a "
                                         "button or sets a sensor) and no expect-pin step (the step that reads a pin)")
@@ -223,7 +231,7 @@ class TheGateTest(GateCase):
         consent = FakeConsent(True)
         code, said, _ = self.deploy("--token", self.token(), consent=consent)
         self.assertEqual(code, 0)
-        self.assertEqual(self.flashed(), ["erase-flash", str(self.image)])
+        self.assertEqual(self.flashed(), ["erase-flash", IMAGE_COPY])
         self.assertTrue(all("/dev/cu.usbmodem101" in c for c in self.ran if "erase-flash" in c or "write-flash" in c))
         self.assertIn("erase ALL of this board's flash", consent.asked[0])
         self.assertIn("ready seen: the firmware printed 'ready' and the board's 1 files match the image", said)
@@ -381,7 +389,7 @@ class TheGateTest(GateCase):
     def test_a_flasher_with_no_hint_ends_the_failure_line_at_the_error(self):
         self.run_the_scenario()
         silent = flasher.Flasher()
-        silent.build_commands = lambda image, port=None: [["probe", "write"]]
+        silent.build_commands = lambda image, port=None: [["probe", "write", str(image)]]  # P1723: the image is one argument
 
         class SilentPlatform(MicroPythonPlatform):
             def make_flasher(self):
@@ -395,7 +403,7 @@ class TheGateTest(GateCase):
     def test_an_erase_that_fails_once_is_retried_after_5_s_and_the_deploy_goes_on(self):
         self.run_the_scenario()
         code, said, _ = self.deploy("--token", self.token(), consent=FakeConsent(True), fails=1)
-        self.assertEqual((code, self.flashed(), self.slept), (0, ["erase-flash", "erase-flash", str(self.image)], [5]))
+        self.assertEqual((code, self.flashed(), self.slept), (0, ["erase-flash", "erase-flash", IMAGE_COPY], [5]))
         self.assertIn("  retry in 5 s: ", said)
         self.assertIn("erase-flash stopped with exit 2 (esptool's exit for any stop, a failed connect among them)", said)
 
@@ -407,7 +415,7 @@ class TheGateTest(GateCase):
     def test_a_failed_write_is_not_retried(self):
         self.run_the_scenario()
         code, _, _ = self.deploy("--token", self.token(), consent=FakeConsent(True), write_fails=True)
-        self.assertEqual((code, self.flashed(), self.slept), (2, ["erase-flash", str(self.image)], []))
+        self.assertEqual((code, self.flashed(), self.slept), (2, ["erase-flash", IMAGE_COPY], []))
 
     def test_an_erase_that_cannot_start_is_not_retried(self):
         self.run_the_scenario()
@@ -557,7 +565,9 @@ class TheBoardAfterTheFlashTest(GateCase):
         values = {"project": self.project, "port": None, "token": token, "ignore_older_runs": False, "no_simulation": False, "dry_run": False}
         result = run_operation(DeployImage(platform_for=MicroPythonPlatform), values, outside)
         image = self.image.read_bytes()
-        write = ["/opt/python3", "-m", "esptool", "--chip", "esp32c6", "--port", port, "--after", "watchdog-reset", "write-flash", "0x0", str(self.image)]
+        copy = next(command[-1] for command in self.ran if "write-flash" in command)  # P1723: the private copy that ran
+        self.assertEqual((copy != str(self.image), self.copies[copy]), (True, image))
+        write = ["/opt/python3", "-m", "esptool", "--chip", "esp32c6", "--port", port, "--after", "watchdog-reset", "write-flash", "0x0", copy]
         self.assertEqual(stream.getvalue().splitlines(), [
             "  " + PHASE_WHY[DeployPhase.PLAN],
             "  " + PHASE_WHY[DeployPhase.LOOK],
@@ -1160,7 +1170,7 @@ class TheFactsAfterTheFlashTest(GateCase):
     def test_the_facts_carry_the_moment_given_and_no_clock(self):
         moment = datetime.datetime(2026, 1, 2, 3, 4, 5)
         self.run_the_scenario()
-        said = board_facts.facts(self.project, "xiao-esp32-c6", "aa:bb", self.image, {}, moment, "passed")
+        said = board_facts.facts(self.project, "xiao-esp32-c6", "aa:bb", self.image.read_bytes(), {}, moment, "passed")
         self.assertEqual(said["deployed"], "2026-01-02T03:04:05")
 
     @needs_littlefs
@@ -1178,9 +1188,9 @@ class TheFactsAfterTheFlashTest(GateCase):
     def test_the_facts_name_the_banner_the_image_file_holds_or_none(self):
         moment = datetime.datetime(2026, 1, 2, 3, 4, 5)
         self.run_the_scenario()  # the fake interpreter holds no banner
-        self.assertIsNone(board_facts.facts(self.project, "b", "aa:bb", self.image, {}, moment, "passed")["micropython_banner"])
+        self.assertIsNone(board_facts.facts(self.project, "b", "aa:bb", self.image.read_bytes(), {}, moment, "passed")["micropython_banner"])
         self.image.write_bytes(INTERPRETER_WITH_BANNER)
-        self.assertEqual(board_facts.facts(self.project, "b", "aa:bb", self.image, {}, moment, "passed")["micropython_banner"], BANNER)
+        self.assertEqual(board_facts.facts(self.project, "b", "aa:bb", self.image.read_bytes(), {}, moment, "passed")["micropython_banner"], BANNER)
 
     def test_the_record_writes_the_who_it_is_given(self):
         said = {"mac": "aa:bb:test-who", "project": "p", "board": "b", "image_sha256": "0", "simulation": "passed", "deployed": "d"}
@@ -1463,7 +1473,7 @@ class TheStandingYesTest(GateCase):
     def test_a_deploy_grant_erases_with_no_terminal_and_the_record_names_the_standing_yes(self):
         self.give()
         code, said, _ = self.flash()
-        self.assertEqual((code, self.flashed()), (0, ["erase-flash", str(self.image)]))
+        self.assertEqual((code, self.flashed()), (0, ["erase-flash", IMAGE_COPY]))
         who = "standing yes typed by ada at 2026-10-17T11:00:00+02:00, until 2026-10-17T11:30:00+02:00"
         self.assertIn("  yes: %s" % who, said.splitlines())
         self.assertEqual(self.record(), who)
@@ -1693,7 +1703,7 @@ class TheNoSimulationDeployTest(GateCase):
     def test_a_project_with_no_run_log_deploys_and_every_record_says_none(self):
         consent = FakeConsent(True)
         code, said, _ = self.flash(consent=consent)
-        self.assertEqual((code, self.flashed()), (0, ["erase-flash", str(self.image)]))
+        self.assertEqual((code, self.flashed()), (0, ["erase-flash", IMAGE_COPY]))
         self.assertFalse(list((self.project / "sim" / "runs").glob("*.log")))
         self.assertEqual(json.loads(self.copied["spark.json"])["simulation"], "none")
         self.assertIn("simulation: none", next((self.project / "sim" / "runs" / "board").glob("*.log")).read_text())
@@ -1789,7 +1799,7 @@ class TheNoSimulationDeployTest(GateCase):
                                   "/dev/cu.usbmodem101", "--no-simulation"]), problems)
         self.assertIn("and firmware that no simulation tested", problems)
         code, said, _ = granted(True)
-        self.assertEqual((code, self.flashed()), (0, ["erase-flash", str(self.image)]))
+        self.assertEqual((code, self.flashed()), (0, ["erase-flash", IMAGE_COPY]))
         self.assertIn("yes: standing yes typed by ada", said)
         self.assertIn(", also for images that no simulation tested", said)
         self.disallow_direct_flashing()

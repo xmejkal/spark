@@ -15,10 +15,12 @@ P31: any project, any file tree. The board's record names its MicroPython build 
 list's entry with that build is the interpreter (P229).
 """
 
+import contextlib
 import hashlib
 import json
 import re
 import struct
+import tempfile
 from collections import namedtuple
 from pathlib import Path
 
@@ -313,9 +315,21 @@ class ImageFile:
 
     @staticmethod
     def write(path, flash):
-        """Write `flash` to `path`, its folder made (P1001: a board with no Wokwi part gets no sim/ from the build)."""
+        """Write `flash` to `path` whole, its folder made (P1001: a board with no Wokwi part gets no sim/ from the build).
+        A reader gets the old image or the new one, never half (P1723). It is 0600: an image can hold the person's config (P1060)."""
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_bytes(flash)
+        store.replace_file(Path(path), flash, private=True)
+
+    @staticmethod
+    @contextlib.contextmanager
+    def private_copy(flash):
+        """The path of a private copy of `flash` (0600, in the user's temp folder) while the block runs, removed after it,
+        also after an error or a Ctrl-C: the deploy flashes the bytes it checked, whatever writes the image meanwhile (P1723).
+        shortcut: on Windows a second process cannot open the copy while it is open; use delete_on_close=False (3.12) there."""
+        with tempfile.NamedTemporaryFile(prefix="spark-image-", suffix=".bin") as copy:
+            copy.write(flash)
+            copy.flush()
+            yield Path(copy.name)
 
 
 def make_image(given, project, folder, config_text=None, find_tool=None):

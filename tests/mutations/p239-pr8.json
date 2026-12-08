@@ -32,7 +32,7 @@
  {
   "file": "scripts/spark/bench/deploy_service.py",
   "name": "deploy-token-recheck-off",
-  "find": "if look.token() != token:",
+  "find": "if look.token(data) != token or planned.image_path != image.path:",
   "replace": "if False:",
   "tier": "critical"
  },

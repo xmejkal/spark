@@ -487,9 +487,9 @@ class DeployJsonTest(JsonCase, GateCase):
         self.run_the_scenario()
         code, said, err = self.go("--token", self.token(), consent=EndsAndMovesTheImage(True), fails=1)
         said = self.one(code, said, "deploy", "deploy")
-        self.assertEqual((code, said["unchecked"][0]["code"], said["data"]["store_record"]), (2, "grant_ended", None))
-        self.assertTrue(said["data"]["store_record_error"])
-        self.assertIn("store record: not written: ", err)
+        self.assertEqual((code, said["unchecked"][0]["code"], said["data"]["store_record_error"]), (2, "grant_ended", None))
+        self.assertTrue(said["data"]["store_record"])  # P1723: the entry reads no image file, so the erase is kept
+        self.assertNotIn("store record: not written: ", err)
 
     @needs_littlefs
     def test_an_image_gone_after_a_flash_that_did_not_finish_leaves_its_answer_and_its_board_log(self):
@@ -513,7 +513,7 @@ class DeployJsonTest(JsonCase, GateCase):
         self.assertEqual(board_log.newest_logged_deploy(self.project)[1].verdict, "flash not finished")
         self.assertEqual((said["data"]["look"]["token"], said["data"]["look"]["no_token_reason"]),
                          (None, "the image file is gone or unreadable since the look found it"))
-        self.assertTrue(said["data"]["store_record_error"])
+        self.assertEqual((said["data"]["store_record_error"], bool(said["data"]["store_record"])), (None, True))  # P1723
         self.assertIn(NOT_FINISHED_LOG_LINE % log, err)
 
     @needs_littlefs

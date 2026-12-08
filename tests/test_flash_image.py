@@ -834,6 +834,31 @@ class TheFlashImageOperationTest(unittest.TestCase):
         ImageFile.write(self.root / "a" / "b" / "f.bin", b"\xe9")
         self.assertEqual((self.root / "a" / "b" / "f.bin").read_bytes(), b"\xe9")
 
+    def test_the_private_copy_holds_the_bytes_at_0600_and_is_gone_after_the_block(self):
+        """P1723: the copy esptool reads holds the bytes while the block runs, and is removed after it, also after an error."""
+        import os
+        import stat
+        from spark.firmware.image_builder import ImageFile
+        with ImageFile.private_copy(b"image bytes") as copy:
+            self.assertEqual((copy.read_bytes(), stat.S_IMODE(os.stat(copy).st_mode)), (b"image bytes", 0o600))
+        self.assertFalse(copy.exists())
+        with self.assertRaises(KeyError):
+            with ImageFile.private_copy(b"image bytes") as copy:
+                raise KeyError("a fault in the block")
+        self.assertFalse(copy.exists())
+
+    def test_the_image_file_replaces_the_file_whole(self):
+        """P1723: a reader that opened the old image reads the old bytes whole; the path gives the new ones, 0600."""
+        import os
+        import stat
+        from spark.firmware.image_builder import ImageFile
+        image = self.root / "image.bin"
+        image.write_bytes(b"old image")
+        with open(image, "rb") as reader:
+            ImageFile.write(image, b"new")
+            self.assertEqual((reader.read(), image.read_bytes(), stat.S_IMODE(os.stat(image).st_mode)),
+                             (b"old image", b"new", 0o600))
+
 
 if __name__ == "__main__":
     unittest.main()

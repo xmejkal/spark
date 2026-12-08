@@ -288,8 +288,8 @@ class DeployFlowService:
 
     def keep_record(self, write):
         """The store record that `write()` writes, said in the current stage: its path as `data.store_record`, or why it was
-        not written, as `store_record_error` and a note. A DeployError is the image that a flash that did not finish
-        cannot read now (P1097)."""
+        not written, as `store_record_error` and a note. Since P1723 no entry reads the image file, and a DeployError
+        stays caught as any refusal of the write."""
         reached, stage = self._reached, self.tracker.stage
         try:
             reached["store_record"] = str(write())
@@ -382,7 +382,10 @@ firmware that fails on the board shows only after the flash. The question starts
 answers it, or a deploy grant given with --no-simulation (P1029). The spark.json, the board log, the store record and the --json data say
 `simulation: none`. It cannot be given with --ignore-older-runs.
 
-It erases the board's flash first. If the erase stops with esptool's exit 2,
+It erases the board's flash first. esptool gets a private copy of the image, 0600, in the temp folder. deploy.py read
+its bytes once and checked them against the token, and it removes the copy after the flash. The facts file, the board
+log and the store record hold the copy's sha256, and the `running:` line names its path (P1723). A copy that
+cannot be written is image_copy_failed, before the erase. If the erase stops with esptool's exit 2,
 it makes one retry after 5 s and prints `retry in 5 s: ...` (P290).
 When the board refuses mpremote's raw REPL for the facts copy after the flash, that copy gets one retry after 2 s (P420).
 

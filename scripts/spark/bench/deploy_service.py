@@ -28,6 +28,7 @@ from spark.records import deploy_record_store
 from spark.bench import download_mode
 from spark.bench import image_evidence
 from spark.bench import ready_probe
+from spark.firmware import image_builder
 from spark.firmware import sleep_calls
 from spark.firmware.project_image import DeployError
 from spark.core import codes
@@ -37,7 +38,9 @@ from spark.core.text_guards import flat_line
 #: Value: what `plan` returns. `flasher` is the Flasher, `commands` are the flash commands it builds, `mpremote` is
 #: the board shell's command, and `notes` are sentences for the person. `image_sha256` is the image that `deploy` gave the
 #: flash commands, None from `plan`: the verify's board log names it when the verify does not finish (P1110).
-DeployPlan = collections.namedtuple("DeployPlan", "flasher commands mpremote notes image_sha256", defaults=(None,))
+#: `image_data` is the bytes `deploy` flashed, None from `plan`, and `image_path` the image the commands name (P1723).
+DeployPlan = collections.namedtuple("DeployPlan", "flasher commands mpremote notes image_sha256 image_data image_path",
+                                    defaults=(None, None, None))
 #: Result: what `verify` returns. `facts` are the board's facts, `ready` is a ReadyResult, `log_path` the board log's file.
 #: `repl_command` is the argv that opens the board's REPL.
 #: `start` is None when no wait for a start came (the board answered), else a board_start.BoardStartResult: its `code` is
@@ -113,6 +116,34 @@ def every_read(reads):
             ready_probe.ReadyResult(*ready, files_read=any(read[2].files_read for read in reads), lost_board=ready.lost_board).coded(code))
 
 
+def not_flashed_on_os_error(step, reason):
+    """What `step()` gives: the read of the image (`reason` image_changed) or the write of its private copy
+    (image_copy_failed, P1723). Its OSError (the image deleted, a full disk) is a DeployError `reason` before the erase,
+    so nothing is flashed. The strerror only: no path (D5)."""
+    try:
+        return step()
+    except OSError as cannot:
+        why = cannot.strerror or type(cannot).__name__
+        if reason == board_codes.IMAGE_COPY_FAILED:
+            raise DeployError("the private copy of the image cannot be written in the temp folder (%s): free space there "
+                              "and deploy again. not flashed.", why, reason=reason) from cannot
+        raise DeployError("the image cannot be read now (%s): run look.py again. not flashed.", why, reason=reason) from cannot
+
+
+def flashed_image(image, planned):
+    """(the bytes the deploy flashed, their sha256): `planned.image_data`, or the file's for a plan from `plan()` (P1723).
+    `image` takes that sha256, so its evidence (the passed run's files) is the evidence of the bytes on the board."""
+    data = image.path.read_bytes() if planned.image_data is None else planned.image_data
+    image.sha256 = hashlib.sha256(data).hexdigest()
+    return data, image.sha256
+
+
+def with_copy(commands, image, copy):
+    """The plan's `commands`, each argument that is the image's path replaced by the private copy's (P1723). `plan`
+    refuses a Flasher whose commands do not hold the image's path as one argument, so the copy cannot be skipped."""
+    return [[str(copy) if part == str(image) else part for part in command] for command in commands]
+
+
 class DeployService:
     """Service: the steps of one deploy of `project`, over a FirmwarePlatform. `outside` is the OutsideWorld: its `run` runs a
     command, its `clock` has `now`, `monotonic` and `sleep`, and its `report` takes each Event a person reads while a step
@@ -122,6 +153,8 @@ class DeployService:
 
     #: (project, BoardLog) -> the board log's path: board_log's own; a test sets another on the instance (P1092).
     write_log = staticmethod(write_board_log)
+    #: bytes -> a context manager of the private copy's path: ImageFile's own; a test sets another (P1723).
+    private_copy = staticmethod(image_builder.ImageFile.private_copy)
 
     def __init__(self, project, platform, evidence, outside, records=None):
         self.project, self.platform, self.evidence = project, platform, evidence
@@ -142,7 +175,11 @@ class DeployService:
         project_flasher = self.platform.make_flasher()
         shell_command = self.platform.make_shell_command()
         notes = self.evidence.notes(image)
-        return DeployPlan(project_flasher, project_flasher.build_commands(image.path, port), shell_command, notes)
+        commands = project_flasher.build_commands(image.path, port)
+        if not any(str(image.path) in command for command in commands):  # P1723: deploy puts the private copy there
+            raise DeployError("the flasher's commands do not name the image as one argument, so spark cannot give it the "
+                              "private copy it checked. not flashed.", reason=board_codes.IMAGE_COPY_FAILED)
+        return DeployPlan(project_flasher, commands, shell_command, notes, image_path=image.path)
 
     def find_row(self, port=None):
         """The Port row of the board the deploy reads, found as the look finds it (P892): the one board on USB, or the row of a
@@ -169,22 +206,30 @@ class DeployService:
         if consent.yes_kind == deploy_gate.GRANT:
             self.report(Event.line(DeployPhase.GATE, "yes: %s" % consent.who))
         planned = self.plan(look.port)
-        if look.token() != token:  # AT116: the image changed while the person answered
+        data = not_flashed_on_os_error(image.path.read_bytes, board_codes.IMAGE_CHANGED)  # P1723: the one read
+        if look.token(data) != token or planned.image_path != image.path:  # AT116; P1723: the plan named another image
             raise DeployError("the image changed after your yes: run look.py again. not flashed.", reason=board_codes.IMAGE_CHANGED)
         consent.require_ready()  # a deploy grant can end while the plan reads the image
-        image_sha256 = image.sha256  # read once, after the token's check: the image the flash commands are given
-        self.require_same_board(look)
-        self.report(Event.begin(DeployPhase.FLASH))
-        with self.logs_what_ends(look, image_sha256, FLASH_NOT_FINISHED_LOG):
-            for index, command in enumerate(planned.commands):
-                self.report(Event.line(DeployPhase.FLASH, flat_line("running: %s", shlex.join(command)), raw=True))  # P677: a command; P1320: one line
-                try:
-                    self._run_flash(command, planned.flasher, consent, look, retry=index == 0)
-                except (OSError, subprocess.CalledProcessError) as failed:
-                    hint = planned.flasher.boot_hint
-                    raise FlashError("`%s` failed (%s)%s", shlex.join(command), failed, ": " + hint if hint else "",
-                                     reason=board_codes.FLASH_FAILED)
+        image_sha256 = hashlib.sha256(data).hexdigest()  # the image the flash commands are given
+        with contextlib.ExitStack() as held:  # the copy is removed after the flash, also after an error or a Ctrl-C
+            copy = not_flashed_on_os_error(lambda: held.enter_context(self.private_copy(data)), board_codes.IMAGE_COPY_FAILED)
+            planned = planned._replace(commands=with_copy(planned.commands, image.path, copy), image_data=data)
+            self.require_same_board(look)
+            self.report(Event.begin(DeployPhase.FLASH))
+            with self.logs_what_ends(look, image_sha256, FLASH_NOT_FINISHED_LOG):
+                self._flash(planned, consent, look)
         return planned._replace(image_sha256=image_sha256)
+
+    def _flash(self, planned, consent, look):
+        """Run the flash commands of `planned`, erase first: a failed one is a FlashError (flash_failed)."""
+        for index, command in enumerate(planned.commands):
+            self.report(Event.line(DeployPhase.FLASH, flat_line("running: %s", shlex.join(command)), raw=True))  # P677: a command; P1320: one line
+            try:
+                self._run_flash(command, planned.flasher, consent, look, retry=index == 0)
+            except (OSError, subprocess.CalledProcessError) as failed:
+                hint = planned.flasher.boot_hint
+                raise FlashError("`%s` failed (%s)%s", shlex.join(command), failed, ": " + hint if hint else "",
+                                 reason=board_codes.FLASH_FAILED)
 
     def require_same_board(self, look):
         """P1638: list the ports again, and raise a DeployError (board_swapped, nothing erased) when the board on the look's
@@ -259,6 +304,7 @@ class DeployService:
         """
         with self.logs_what_ends(look, planned.image_sha256, VERIFY_NOT_FINISHED_LOG):  # P1110: a crash or a Ctrl-C
             image = image_evidence.image_of(self.project, self.evidence)  # fresh: the flash and the person's wait are behind us
+            data, image_sha256 = flashed_image(image, planned)  # the board log and the result name the same image (P213)
             expected = self.evidence.expected_files(image)
             moment = self.clock.now()  # once: the facts file and the board log share it
             starter = board_start.BoardStartService(self.platform.make_port_finder(self.run), look.reading.mac, self.clock,
@@ -268,7 +314,7 @@ class DeployService:
 
             def read(on):  # P1007: the USB id the port has at this read picks the connection
                 connection = on and self.platform.make_connection(planned.mpremote, on, self.run, starter.usb_of(on) or (row and row.usb))
-                board = self._read_board(image, look, connection, expected, moment)
+                board = self._read_board(data, look, connection, expected, moment)
                 reads.append(board)
                 return board
 
@@ -281,7 +327,6 @@ class DeployService:
             facts, facts_line, ready = every_read(reads)  # board is the last of them
             if start and start.code:
                 ready = ready._replace(sentence=start.sentence)
-            image_sha256 = image.sha256  # read once: the board log and the result name the same image (P213)
             log_path = self.write_log(self.project, BoardLog(moment, look.port, image_sha256,
                                                               facts_line, ready.verdict, ready.sentence,
                                                               "".join(starter.heard) + ready.log + "".join(read[1].heard for read in reads), self.evidence.simulation,
@@ -328,35 +373,31 @@ class DeployService:
         path. A verify's entry does not read the image file, so a file deleted since the flash does not hide it.
         `moment` is the board log's, `who` the phrase for whose yes it was: "not known (...)" when the login could not
         be read, because the erase is a fact to keep (the review of #1635). OSError and store.StoreError say why it was
-        not written, and a DeployError when a flash's image cannot be read now."""
-        # the image the flash was given, and no banner: none was written to the board (P1096, G4)
-        if verdict == board_log.FLASH_NOT_FINISHED:  # P1111: a flash that did not finish still says an image it cannot read
-            facts = dict(self._facts_of(image_evidence.image_of(self.project, self.evidence), look, (), moment),
-                         image_sha256=image_sha256, micropython_banner=None)
-        elif verdict == ready_probe.UNKNOWN:  # P1112: a verify's entry needs no read of the file, which may be gone by now
-            facts = dict(board_facts.facts_without_image(self.project, self.platform.board_of(), look.reading.mac, moment,
-                                                         self.evidence.simulation), image_sha256=image_sha256)
-        else:
+        not written. Neither entry reads the image file (P1723): it names `image_sha256`, the image the flash was given,
+        with no banner and no files, as none were written to the board (P1096, G4)."""
+        if verdict not in (board_log.FLASH_NOT_FINISHED, ready_probe.UNKNOWN):
             raise ValueError("no store entry for the verdict %r of a stage that did not finish" % verdict)
+        facts = dict(board_facts.facts_without_image(self.project, self.platform.board_of(), look.reading.mac, moment,
+                                                     self.evidence.simulation), image_sha256=image_sha256)
         return self.records.write_deploy(facts, verdict, who)
 
-    def _read_board(self, image, report, connection, expected, moment):
+    def _read_board(self, data, report, connection, expected, moment):
         """(the facts, the facts line, a ReadyResult) of the board on `connection` after a flash: the facts, then ready. With
         none (the port is gone) nothing is read, because mpremote would choose a board of its own: the facts are made and not written."""
         if connection is None:
-            return (self._facts_of(image, report, expected, moment), board_facts.FactsLine("facts file: not written: the board's port is gone", False),
+            return (self._facts_of(data, report, expected, moment), board_facts.FactsLine("facts file: not written: the board's port is gone", False),
                     ready_probe.ReadyResult(ready_probe.UNKNOWN, "", ""))
-        facts, facts_line = self._put_facts(image, report, connection, expected, moment)
+        facts, facts_line = self._put_facts(data, report, connection, expected, moment)
         return facts, facts_line, self.platform.make_ready_probe(connection).check(expected, sleeps=self.sleeps.places)
 
-    def _facts_of(self, image, report, expected, moment):
-        """The facts that spark puts on the board (D22)."""
-        return board_facts.facts(self.project, self.platform.board_of(), report.reading.mac, image.path, expected, moment,
+    def _facts_of(self, data, report, expected, moment):
+        """The facts that spark puts on the board (D22), of the image's bytes `data`."""
+        return board_facts.facts(self.project, self.platform.board_of(), report.reading.mac, data, expected, moment,
                                  self.evidence.simulation)
 
-    def _put_facts(self, image, report, connection, expected, moment):
+    def _put_facts(self, data, report, connection, expected, moment):
         """(the facts, the board log's line about the facts file, a board_facts.FactsLine): copied to the board and read back (D22)."""
-        said = self._facts_of(image, report, expected, moment)
+        said = self._facts_of(data, report, expected, moment)
         facts_file = board_facts.ReadingFile(connection, self.clock.sleep)
         why = facts_file.write(said)
         if why:

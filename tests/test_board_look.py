@@ -386,6 +386,13 @@ class LookTest(LookCase):
         self.assertEqual(self.look(port="/dev/cu.usbmodem999").token(), token)
 
     @needs_littlefs
+    def test_the_token_of_given_bytes_hashes_those_bytes_not_the_file(self):
+        import hashlib
+        self.run_the_scenario()
+        token = self.look().token(b"x")  # P1723: the deploy's one read
+        self.assertEqual(token, "%s-%s" % (hashlib.sha256(b"8c:bf:ea:xx:xx:xx").hexdigest()[:4], hashlib.sha256(b"x").hexdigest()[:4]))
+
+    @needs_littlefs
     def test_another_image_changes_only_the_second_half(self):
         self.run_the_scenario()
         first = self.look().token()

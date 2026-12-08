@@ -14,7 +14,7 @@
  {
   "file": "scripts/spark/bench/deploy_service.py",
   "name": "facts without mac",
-  "find": "self.platform.board_of(), report.reading.mac, image.path",
-  "replace": "self.platform.board_of(), None, image.path"
+  "find": "self.platform.board_of(), report.reading.mac, data",
+  "replace": "self.platform.board_of(), None, data"
  }
 ]

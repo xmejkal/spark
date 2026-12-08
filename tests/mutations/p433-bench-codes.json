@@ -212,8 +212,8 @@
  {
   "file": "scripts/spark/bench/deploy_service.py",
   "name": "a changed image is told as a refused image",
-  "find": "reason=board_codes.IMAGE_CHANGED)",
-  "replace": "reason=board_codes.EVIDENCE_REFUSES)"
+  "find": "not flashed.\", reason=board_codes.IMAGE_CHANGED)",
+  "replace": "not flashed.\", reason=board_codes.EVIDENCE_REFUSES)"
  },
  {
   "file": "scripts/spark/bench/deploy_service.py",
