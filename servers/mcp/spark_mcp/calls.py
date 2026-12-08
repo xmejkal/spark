@@ -14,10 +14,11 @@ from spark.bench import bench_privacy
 from spark.core import outcomes
 from spark.core.catalogue_runner import CatalogueRunner
 from spark.core.events import TerminalReporter
+from spark.core.project_lock import ProjectWriteLock
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy, WriteSlot
+from spark_mcp.policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy
 from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
@@ -105,10 +106,10 @@ def tool_name(op, preview=False):
 
 class WebPolicy:
     """The `make_policy` of a `--web` start on `project` (P1687, P1690): a WebRunPolicy of ALLOW with WEB_DRY_ONLY, with the start's one
-    WriteSlot, which every runner of the start shares. `slot` is here, beside the factory, for `web_result_of` to give back."""
+    ProjectWriteLock (P1724), which every runner of the start shares. `slot` is here, beside the factory, for `web_result_of` to give back."""
 
     def __init__(self, project):
-        self.project, self.slot = project, WriteSlot()
+        self.project, self.slot = project, ProjectWriteLock(project)
 
     def __call__(self, *args, **kwargs):
         return WebRunPolicy(self.project, *args, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=WEB_DRY_ONLY))
