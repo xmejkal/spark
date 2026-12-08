@@ -1,5 +1,5 @@
 """
-P1724 (#2456): one write lock per project across processes. `ProjectWriteLock` is a flock on `.spark/write.lock`; the core run takes it for a
+P1724 (#2456): one write lock per project across processes. `ProjectWriteLock` is a flock on the project folder; the core run takes it for a
 run that writes a project it names, so the CLI, stdio, `--http` and `--web` refuse a second writer with `write_running`. Real processes.
 
     python3 -m unittest tests.test_project_write_lock
@@ -54,8 +54,8 @@ class Reader(Writer):
 
 
 def tree_of(folder):
-    """Each file's bytes but the lock file's, which a refused run may have made."""
-    return {path: path.read_bytes() for path in folder.rglob("*") if path.is_file() and path.name != "write.lock"}
+    """Each file's bytes: the lock is the folder itself, so a refused run adds none."""
+    return {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
 
 
 class Held(unittest.TestCase):
@@ -64,7 +64,6 @@ class Held(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.project = Path(self.temp.name) / "p"
         shutil.copytree(GOLDEN, self.project)
-        (self.project / ".spark").mkdir(exist_ok=True)  # the lock is held in a project that has its `.spark`, and makes none
         Writer.ran, Reader.ran = [], []
 
     def child(self):
@@ -135,11 +134,20 @@ class CoreRunTest(Held):
         self.run_of(Reader())
         self.assertEqual(Reader.ran, [str(self.project)])
 
-    def test_a_folder_with_no_spark_folder_holds_nothing_and_gets_none(self):
-        plain = Path(self.temp.name) / "plain"
-        plain.mkdir()
-        run_operation(Writer(), {"project": str(plain)}, None, lambda effects, reporter: None)
-        self.assertEqual((Writer.ran, (plain / ".spark").exists()), ([str(plain)], False))
+    def test_a_project_with_no_spark_folder_is_held_and_gets_none(self):
+        self.assertFalse((self.project / ".spark").exists())
+        lock = ProjectWriteLock(self.project)
+        self.assertTrue(lock.take())
+        self.addCleanup(lock.release)
+        taken = []
+        thread = threading.Thread(target=lambda: taken.append(ProjectWriteLock(self.project).take()))
+        thread.start()
+        thread.join()
+        self.assertEqual((taken, (self.project / ".spark").exists()), ([False], False))
+
+    def test_a_child_holds_a_project_with_no_spark_folder(self):
+        self.child()
+        self.assertFalse(ProjectWriteLock(self.project).take())
 
     def test_a_missing_project_runs_and_makes_no_folder(self):
         gone = Path(self.temp.name) / "new"
