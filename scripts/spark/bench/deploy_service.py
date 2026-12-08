@@ -125,6 +125,12 @@ def image_unchanged(step):
                           cannot.strerror or type(cannot).__name__, reason=board_codes.IMAGE_CHANGED) from cannot
 
 
+def flashed_image(image, planned):
+    """(the bytes the deploy flashed, their sha256): `planned.image_data`, or the file's for a plan from `plan()` (P1723)."""
+    data = image.path.read_bytes() if planned.image_data is None else planned.image_data
+    return data, hashlib.sha256(data).hexdigest()
+
+
 def with_copy(commands, image, copy):
     """The plan's `commands`, each argument that is the image's path replaced by the private copy's (P1723).
     shortcut: an argument that holds the path inside it (`--file=<path>`) keeps it; EsptoolFlasher passes it alone."""
@@ -286,7 +292,7 @@ class DeployService:
         with self.logs_what_ends(look, planned.image_sha256, VERIFY_NOT_FINISHED_LOG):  # P1110: a crash or a Ctrl-C
             image = image_evidence.image_of(self.project, self.evidence)  # fresh: the flash and the person's wait are behind us
             expected = self.evidence.expected_files(image)
-            data = image.path.read_bytes() if planned.image_data is None else planned.image_data  # P1723: the bytes flashed
+            data, image_sha256 = flashed_image(image, planned)  # the board log and the result name the same image (P213)
             moment = self.clock.now()  # once: the facts file and the board log share it
             starter = board_start.BoardStartService(self.platform.make_port_finder(self.run), look.reading.mac, self.clock,
                                                     board_records.ButtonPlaces.of_project(self.project))
@@ -308,7 +314,6 @@ class DeployService:
             facts, facts_line, ready = every_read(reads)  # board is the last of them
             if start and start.code:
                 ready = ready._replace(sentence=start.sentence)
-            image_sha256 = hashlib.sha256(data).hexdigest()  # the board log and the result name the same image (P213)
             log_path = self.write_log(self.project, BoardLog(moment, look.port, image_sha256,
                                                               facts_line, ready.verdict, ready.sentence,
                                                               "".join(starter.heard) + ready.log + "".join(read[1].heard for read in reads), self.evidence.simulation,
