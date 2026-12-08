@@ -114,11 +114,6 @@ stays, and a comment names the stage it stood in. The status still lists a waiti
 mark `(waits on the PO)`. The price, said plainly: more cards can stand in the working stages. The most is six for spark and
 four for sound, of which four and two are in work, and one more in the lane of the card that carries `expedite`.
 
-**Seven days in Discovery or Design at most** (R12.3, P1750, the PO, 2026-12-07). An older card is finished, split or
-sent back to Idea with its why on the card. A split closes the done part, and the rest becomes a card. The days count
-from the card's last Status change, so a move from Discovery to Design starts the count again: each stage has its own
-seven days. `tools/board.py status` names each such card in a line marked `!`.
-
 The gate sees none of these four rules. So a session can set a wait on its own card and pull the next one, and only
 the status's list of waits shows it:
 
@@ -130,6 +125,11 @@ the status's list of waits shows it:
 
 One gap is known: the gate runs only where spark pushes. A broken limit of the sound lane fails spark's pushes, and the
 sound session does not see it (P930, #1316).
+
+**Seven days in Discovery or Design at most** (R12.3, P1750, the PO, 2026-12-07). An older card is finished, split or
+sent back to Idea with its why on the card. A split closes the done part, and the rest becomes a card. The days count
+from the card's last Status change, so a move from Discovery to Design starts the count again: each stage has its own
+seven days. `tools/board.py status` names each such card in a line marked `!`.
 
 **The experiment.** The flight per lane and the waiting total are WIP experiments. The first retro on or after
 2026-12-03 judges them by two measures, both read from the day closes. Per lane and day: how many cards wait on the PO,
