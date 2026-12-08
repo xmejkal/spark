@@ -1,4 +1,4 @@
-"""The write lock of a project (P1724): one flock on `<project>/.spark/write.lock`, so a second process or thread that writes the same project
+"""The write lock of a project (P1724): one flock on the project folder itself, so a second process or thread that writes the same project
 is refused at once with `write_running`, never queued. `locked_file` is also what `edit_layout.save` locks its own file with."""
 
 import contextlib
@@ -10,13 +10,11 @@ from pathlib import Path
 from spark.core import codes
 from spark.core.errors import SparkError
 
-LOCK_FILE = Path(".spark") / "write.lock"
 
-
-def locked_file(path, wait=True):
-    """The descriptor of `path` (made when new) with an exclusive flock on it, which closing releases; with `wait` false, None at once when
-    another descriptor holds it. The file holds no byte and is never deleted: deleting it lets two holders hold two inodes."""
-    fd = os.open(path, os.O_CREAT | os.O_RDWR)
+def locked_file(path, wait=True, flags=os.O_CREAT | os.O_RDWR):
+    """The descriptor of `path` (by default a file, made when new; it holds no byte and is never deleted, since deleting it lets two holders
+    hold two inodes) with an exclusive flock on it, which closing releases; with `wait` false, None at once when another descriptor holds it."""
+    fd = os.open(path, flags)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -50,9 +48,9 @@ class ProjectWriteLock:
     def take(self):
         if self._key in self._held:
             return True
-        try:
-            fd = locked_file(self.project / LOCK_FILE, wait=False)
-        except OSError:  # no `.spark` (a new folder, or no project: the lock makes none) or unwritable: hold nothing, the run's own write says
+        try:  # the folder itself, so a project with no `.spark` is held too, and nothing is made
+            fd = locked_file(self.project, wait=False, flags=os.O_RDONLY)
+        except FileNotFoundError:  # a first `--keep` into a folder that is not made yet: nothing to hold
             return True
         if fd is None:
             return False
