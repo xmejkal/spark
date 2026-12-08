@@ -1,6 +1,8 @@
 """
 `parts.py --drawer`: what you own, as an Operation on the core (P726 PR 2). It was `part_handlers._op_drawer`. One line per
-entry: its key (the `entry` `--drawer-set` takes), label, count, the record it is, unsure, skip, who holds how many and what that leaves free (P1769); 20 at a time. It writes nothing.
+entry: its key (the `entry` `--drawer-set` takes), label, count, the record it is, unsure, skip, who holds how many and what that leaves free (P1769). The text
+prints every entry; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next`
+asks for the rest. It writes nothing.
 """
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
@@ -19,7 +21,7 @@ class ListDrawer(PartOperation):
     name = "drawer"
     data_keys = ('entries',)
     project_places = ()  # it acts on the store, not on a project
-    arguments = (Argument(("--drawer",), "drawer", bool, "what you own: each entry's key, label, count, the record it is, unsure, skip — 20 at a time"),
+    arguments = (Argument(("--drawer",), "drawer", bool, "what you own: each entry's key, label, count, the record it is, unsure, skip, holds and free; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next` asks for the rest"),
                  ANSWER_ARGUMENTS["start"], COMMON_ARGUMENTS[JSON_DEST])
 
     def build_answer(self, start, drawer=True):
