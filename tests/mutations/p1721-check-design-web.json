@@ -1,0 +1,4 @@
+[
+  {"file": "scripts/spark/core/operation.py", "name": "P1721: the base step_refusal refuses nothing (test_mcp_server WebRoundTripTest check-design with its own rules path)", "find": "if values.get(dest) not in (None, [], ()):", "replace": "if False:"},
+  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P1721: check-design leaves ALLOW (test_mcp_server check-design listing)", "find": "\"check-firmware\", \"check-design\",", "replace": "\"check-firmware\","}
+]
