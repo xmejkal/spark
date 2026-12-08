@@ -17,7 +17,8 @@ card.
 
 The status and the close also print two lines (P1020): the inflow, "filed in 7 days: N, closed: M", from one more
 GraphQL query of two searches, and the retro's age, "last retro: R11, D days ago", from scrum/RETROSPECTIVES.md. Either
-one slipping puts the close at risk. The close ends with the time it was written (P1749).
+one slipping puts the close at risk. The close ends with the time it was written (P1749). The status names each Discovery or Design card more than
+7 days in its stage in one line marked `!` (P1750, R12.3); the close is not at risk over it.
 """
 
 import argparse
@@ -43,6 +44,8 @@ OWNER = "xmejkal"
 BOARDS = (("spark", 2, "spark"), ("bin", 1, "sisuo-brain-transplant"))
 #: More days than this waiting on the PO is named (the weekly look, P102a's spec §3).
 WAIT_TOO_LONG = 3
+#: A Discovery or Design card more than this many days in its stage is named (R12.3, P1750).
+STAGE_TOO_LONG = 7
 UNDATED = check_backlog.UNDATED  #: an undated wait sorts after every dated one, as in the gate's waiting sentence
 READY_LOW = 2  #: at two the PO is asked to order Ready (the spec's cadences: "Ready is down to two")
 TRIAL_CHECK = "2026-11-02"
@@ -94,6 +97,12 @@ def in_flight(items, today):
     """
     return ["%s %s %d d%s" % (i["status"], _short(i), age(i["status_changed"], today), _flight_marks(i)) for i in items
             if i.get("status") in check_backlog.IN_FLIGHT and check_backlog.counts(i)]
+
+
+def too_long_in_stage(items, today):
+    """in_flight()'s words for each card more than STAGE_TOO_LONG days in Discovery or Design since its Status changed (R12.3)."""
+    return in_flight([i for i in items if i.get("status") in ("Discovery", "Design")
+                      and age(i["status_changed"], today) > STAGE_TOO_LONG], today)
 
 
 def _waits(items, today):
@@ -187,6 +196,10 @@ def status_lines(boards, prs, closes, worked, today, bin_why="no bin board was g
                                                         TRIAL_CHECK)]
     lines += ["  ! " + sentence for sentence in [*verdict, *([unstaged] if unstaged else []), *unread_bin]]
     lines.append("  in flight: " + (", ".join(_boards_join(boards, in_flight, today)) or "nothing"))
+    old = _boards_join(boards, too_long_in_stage, today)
+    if old:
+        lines.append("  ! over %d days in Discovery or Design — finish, split or send back with its why (R12.3): %s"
+                     % (STAGE_TOO_LONG, ", ".join(old)))
     lines.append("  waits on the PO: " + (", ".join(all_waiting(boards, today)) or "nothing"))
     lines.append("  Ready: " + (", ".join(ready(spark)) or "empty — the PO refills it"))
     if 0 < len(ready(spark)) <= READY_LOW:
@@ -353,6 +366,9 @@ def move(boards, project_id, fields, number, stage, waiting_on, today, ask, dry_
     said = "%s #%d to %s" % ("would move" if dry_run else "moved", number, stage)
     said += (", waiting on %s since %s" % (waiting_on, after["waiting since"]) if waiting_on else "")
     said += ", its wait cleared" if clears else ""
+    same = item.get("status") == stage  # a write of the same Status could reset the card's days in its stage (P1750)
+    if same and not waiting_on and not clears:
+        said = "#%d is already in %s, its Status was not written" % (number, stage)
     if dry_run:
         return 0, [said + " (dry run — nothing written)"]
     target = tuple(json.dumps(each) for each in (project_id, item["item_id"]))
@@ -377,6 +393,8 @@ def move(boards, project_id, fields, number, stage, waiting_on, today, ask, dry_
     else:
         calls = [(status, "the Status may not have been written")]
     for document, unwritten in calls:
+        if same and document is status:
+            continue
         failed = _write(document, ask)
         if failed:
             return 1, ["move: could-not-run — %s: %s" % (failed, unwritten)]
@@ -533,7 +551,8 @@ def disk_status(folder=None):
 #: the status prints, close_update() for when a close is at risk and the day it refuses, main() for the exit codes.
 STATUS_HELP = ("print the state of both boards: the gate's verdict, the cards in flight (expedite and bench marked), "
                "every wait oldest first ('!' past three days), Ready in the PO's order (a warning when down to one or "
-               "two), open PRs, the last close and a working day left without one. A card in flight that waits on the PO "
+               "two), open PRs, the last close and a working day left without one. A card more than 7 days in Discovery "
+               "or Design since its Status changed is named in one line marked '!' (R12.3). A card in flight that waits on the PO "
                "is marked '(waits on the PO)': the gate counts it apart from the cards in work. A board it could not read, "
                "or a card "
                "in a stage the gate does not know, makes the whole status one line, could-not-run with its cause; cards "
@@ -559,7 +578,7 @@ MOVE_HELP = ("move a card of spark's board to a stage (P1021). It checks the gat
              "move to Done clears both after its Status. A card that is not on spark's board, or a WHO that is no "
              "option of Waiting on, is refused (exit 1). A board it could not read, the bin's board read in part, a "
              "field or a Status option the board lacks, or a write that failed is could-not-run (exit 1), and a failed "
-             "write says what was written. A stage that is not one of the seven, or --waiting-on with Done, exits 2")
+             "write says what was written. A card already in that stage gets no Status write, so its days in the stage stay. A stage that is not one of the seven, or --waiting-on with Done, exits 2")
 
 
 def _move_main(args, ask):
