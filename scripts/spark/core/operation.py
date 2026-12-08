@@ -123,8 +123,8 @@ class Operation:
     text_renderer = TextReport
     #: `privacy_for(project)` gives the Privacy of a run on `project` (P677), or None: the run passes everything through.
     privacy_for = None
-    #: The dests that the flow's own step of this Operation never gives (P1534): a frontend that serves only that step lists none of
-    #: them, and `step_refusal` refuses a call that gives one. Empty in the base.
+    #: The dests that a frontend serving one project neither lists nor takes (P1534, P1721): it lists none of them, and `step_refusal`
+    #: refuses a call that gives one. Empty in the base.
     unset_in_step = ()
     #: True when a run starts the project's own code (its tests, its imports) as the person (P1675): a frontend that serves it
     #: to a caller other than the person (the MCP server) runs it only for a project on the store's list.
@@ -161,10 +161,10 @@ class Operation:
 
     def step_refusal(self, values):
         """`(sentence, fix)` for a call whose `values` are not the flow's own step of this Operation (`offer_steps`), or None. The
-        frontend that serves only that step asks it. The base refuses a value for any dest of `unset_in_step`."""
+        frontend that serves one project asks it. The base refuses a value for any dest of `unset_in_step`, which that frontend never takes."""
         for dest in self.unset_in_step:
             if values.get(dest) not in (None, [], ()):
-                return "%s is not a value of this call here: spark finds it from the project." % dest, "Call again with the project alone."
+                return "%s: `%s` is not a value of this call here: spark finds it from the project" % (self.name, dest), "call again without `%s`" % dest
         return None
 
     def run(self, *, outside, **values):

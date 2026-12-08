@@ -1104,6 +1104,13 @@ class TheFirmwareOverMcpTest(ScratchStore):
         self.assertNotEqual(structured["unchecked"][0]["code"] if structured.get("unchecked") else None, "bad_argument")
         self.assertTrue(started, structured)
 
+    def test_check_design_refuses_boards_and_the_other_inputs_of_its_own_P1721(self):
+        store.add_project(self.project)
+        for dest, value in (("boards", ["/etc/passwd"]), ("rules", "/etc/passwd"), ("circuit", "/etc/passwd"), ("package", "/etc/passwd")):
+            _, structured, is_error = calls.result_of("check-design", {"project": str(self.project), dest: value})
+            self.assertEqual(is_error, True, dest)
+            self.assertIn("`%s` is not a value of this call here" % dest, json.dumps(structured), dest)
+
     def test_check_firmware_answers_what_the_operation_does_on_a_copy_of_a_project(self):
         store.add_project(self.project)  # P1675: a listed project
         (self.project / "firmware").mkdir()
@@ -2386,8 +2393,9 @@ class WebRoundTripTest(unittest.TestCase):
         checked = self.client().call("check-design", {})["structuredContent"]
         self.assertEqual((checked["op"], checked["status"] in ("ok", "problems", "could-not-run")), ("check-design", True), checked)
         self.assertIn("results", checked["data"])
-        refused = self.client().call("check-design", {"rules": "/etc/passwd"})
+        refused = self.client().call("check-design", {"boards": ["/etc/passwd"]})  # `boards` has no path_token: step_refusal is its only guard
         self.assertEqual((refused["isError"], refused["structuredContent"]["unchecked"][0]["code"]), (True, "bad_argument"))
+        self.assertIn("`boards` is not a value of this call here", json.dumps(refused["structuredContent"]))
 
     def test_the_log_holds_no_token_after_the_start_line(self):
         self.client().call("show-layout", {"project": ""})
