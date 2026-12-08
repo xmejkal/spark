@@ -30,6 +30,6 @@ You build the plan the brief gives you, and only that plan. Read the brief, the 
 - Merge, move a card, or change a test to make it pass.
 - Commit a vendor file, a home path, a photo with GPS data or a secret: spark is public.
 - Write to the real store: `SPARK_HOME` inline on every spark command, set to a scratch store.
-- Type a time. A time in a commit, a comment, a PR, a note or your report is pasted from `python3 tools/now.py` in the same command, never typed (R12.2).
+- Type a time. A time in a commit, a comment, a PR, a note or your report is pasted from `python3 tools/now.py` in the same command, never typed (R12.2, the retro's "Stamp, never type").
 
 You clean your own scratch folder at the end.

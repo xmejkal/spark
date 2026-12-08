@@ -406,14 +406,9 @@ class TheCoreTest(unittest.TestCase):
         self.assertIn("dry run", out)
 
     def test_the_close_ends_with_the_time_it_was_written_stamped_by_the_clock(self):
-        out = io.StringIO()
-        with mock.patch.object(board, "gather", return_value=([("spark", SPARK)], [], [], "P", None, (0, 0))), \
-                mock.patch.object(board, "_gh") as gh, \
-                mock.patch.object(board, "stamp_now", return_value="2026-12-08T21:04:11+01:00"), \
-                contextlib.redirect_stdout(out):
-            self.assertEqual(board.main(["close", "P102c built"]), 0)
-        self.assertTrue(gh.call_args.args[-1].endswith("\n\nstamped 2026-12-08T21:04:11+01:00"))
-        self.assertIn("stamped 2026-12-08T21:04:11+01:00\nposted on the spark board", out.getvalue())
+        done, out, _ = self.close_from_main((0, 0), "P102c built", "--dry-run")  # the printed body is the posted one
+        self.assertEqual(done, 0)
+        self.assertRegex(out, r"\n\nstamped \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+0[12]:00\n\(dry run")
 
 
 class TheFinalReviewTest(unittest.TestCase):

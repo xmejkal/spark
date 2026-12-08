@@ -20,7 +20,8 @@ HELP = ("print the Prague time (Europe/Prague) now, to the second, with its offs
 
 
 def stamp_now(clock=SystemClock):
-    """The clock's time as the store keeps one (ISO to the second, with the offset), forced to Europe/Prague (P1749)."""
+    """The clock's time in Europe/Prague, ISO 8601 to the second, with the offset (P1749)."""
+    # Not zone_time.stamp: that one keeps the machine's zone for the store; this one is Prague on any machine.
     return clock.now().astimezone(ZoneInfo("Europe/Prague")).isoformat(timespec="seconds")
 
 

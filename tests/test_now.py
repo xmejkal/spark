@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import now  # noqa: E402
 
 WINTER = dt.datetime(2026, 12, 8, 8, 14, 3, 500000, tzinfo=dt.timezone.utc)
+SUMMER = dt.datetime(2026, 7, 1, 8, 0, 0, tzinfo=dt.timezone.utc)
 
 
 class TheNowStampTest(unittest.TestCase):
@@ -23,6 +24,9 @@ class TheNowStampTest(unittest.TestCase):
 
     def test_the_stamp_is_the_clock_s_time_in_the_prague_zone_to_the_second_with_the_zone(self):
         self.assertEqual(now.stamp_now(FakeClock(WINTER)), "2026-12-08T09:14:03+01:00")
+
+    def test_a_summer_stamp_carries_the_prague_summer_offset(self):
+        self.assertEqual(now.stamp_now(FakeClock(SUMMER)), "2026-07-01T10:00:00+02:00")
 
     def test_main_prints_the_one_stamp_and_exits_0(self):
         out = io.StringIO()

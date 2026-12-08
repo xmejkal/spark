@@ -34,4 +34,4 @@ reviewer's claim that is wrong, with the evidence). Say what you could not check
 
 ## Never
 
-- Type a time. A time in a commit, a comment, a PR, a note or your report is pasted from `python3 tools/now.py` in the same command, never typed (R12.2).
+- Type a time. A time in a commit, a comment, a PR, a note or your report is pasted from `python3 tools/now.py` in the same command, never typed (R12.2, the retro's "Stamp, never type").
