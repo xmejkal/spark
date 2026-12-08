@@ -8,7 +8,7 @@ import { isDeveloper, MAKER_MODE, ToolScreen, type ListedTool, type ToolView } f
 import { doc, El } from "./fake_dom";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
-const WORDS = { refused: "Not passed on.", homeStations: "Where the project stands", homeNext: "NEXT", homeDev: "For developers", home: "Home", noLine: "No line here.", yesSays: "{effects}: {project}", cancel: "Cancel", yes: "Yes", buildRun: "Build" };
+const WORDS = { refused: "Not passed on.", homeStations: "Where the project stands", homeNext: "NEXT", homeDev: "For developers", homeDrawer: "Your drawer", home: "Home", noLine: "No line here.", yesSays: "{effects}: {project}", cancel: "Cancel", yes: "Yes", buildRun: "Build" };
 
 const STATIONS = [
   { phase: "idea", place: "done", note: null, name: "Idea", shown_mark: "✓", word: "ok", note_says: null, said: ": done, ok" },
@@ -77,6 +77,17 @@ test("the home draws the title, a row for each station with its mark, name, word
   expect(p.root.all().some((e) => e.name === "dl" || e.name === "select" || e.name === "form")).toBe(false);
   expect(texts(p.root).some((t) => t.includes("{"))).toBe(false);
   expect(p.root.find("home-dev")[0].attrs.get("href")).toBe("?dev");
+});
+
+test("the home's Your drawer button opens the drawer at once (P1769)", async () => {
+  const p = home({ "show-flow": flow([BUILD_STEP]) });
+  p.screen.open("show-flow");
+  await settle();
+  const drawer = p.root.find("home-drawer")[0];
+  expect([drawer.name, drawer.textContent]).toEqual(["button", "Your drawer"]);
+  drawer.click();
+  await settle();
+  expect([p.screen.state?.tool.name, p.runner.calls.at(-1)]).toEqual(["drawer", "drawer"]);
 });
 
 test("the home draws the now's own sentence and heading, with no actor and no chat in them", async () => {

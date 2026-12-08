@@ -18,6 +18,7 @@ import { ScenarioView } from "./scenario_view";
 import { DeployView } from "./deploy_view";
 import { LookView } from "./look_view";
 import { NeedsView } from "./needs_view";
+import { DrawerView } from "./drawer_view";
 import { RequirementsView } from "./requirements_view";
 import { FlowView } from "./flow_view";
 import { HOME_TOOL, isDeveloper, MAKER_MODE, setView, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
@@ -96,6 +97,7 @@ async function openJourney(said: unknown): Promise<void> {
     });
   if (!developer) views[HOME_TOOL] = new FlowView();
   views.needs = new NeedsView(screenFor);
+  views.drawer = new DrawerView(screenFor); // P1769: the store screen, which the home's "Your drawer" opens
   views["build-board"] = new BuildView();
   views.requirements = new RequirementsView();
   views["check-firmware"] = new CheckView();
