@@ -6,6 +6,7 @@ agent or an MCP tool can call the core without it.
 """
 
 import argparse
+import contextlib
 import json
 from pathlib import Path
 import sys
@@ -18,6 +19,7 @@ from spark.core.errors import CodedMessageError, SparkError
 from spark.core.events import Reporter, TerminalReporter
 from spark.core.operation import JSON_DEST, JSON_FLAG, TERMINAL_DEST, WRITES, takes_many
 from spark.core.privacy import MaskingReporter, Privacy
+from spark.core.project_lock import ProjectWriteLock
 from spark.core.renderers import PlainPainter, TextReport, import_rich, painter_for  # noqa: F401  (test_core reads TextReport here)
 from spark.core.replies import Terminal
 from spark.core.result import Finding, OperationResult
@@ -207,13 +209,16 @@ def _guarded_result(operation, values, outside, build_outside, reporter):
     `build_outside(operation.effects_of(values), reporter)` when None. A
     SparkError is one Finding of its status. Any other exception, the builder's too, is a crash: one unchecked Finding with
     code `crash` and the class in its sentence, and in `diagnostics` the op and the class, the fix, and the traceback,
-    never in the envelope (an exception's message can carry a home path, so it goes to stderr, on one line). The world's
+    never in the envelope (an exception's message can carry a home path, so it goes to stderr, on one line). A run that writes a
+    project it names holds `ProjectWriteLock` while it runs; a second writer is `write_running` (P1724). The world's
     `add_diagnostics` is this run's list (P840): its lines lead the diagnostics, whatever the end, a crash too. A world
     the builder gives as None stays None."""
     added = []
     try:
-        world = outside or build_outside(operation.effects_of(values), reporter)
-        result = operation.run(**values, outside=world if world is None else world._replace(add_diagnostics=added.extend))
+        project = _written_project(operation, values)[0] if WRITES in operation.effects_of(values) else None  # P1724: one writer at a time
+        with ProjectWriteLock(project).held(operation.name) if project else contextlib.nullcontext():
+            world = outside or build_outside(operation.effects_of(values), reporter)
+            result = operation.run(**values, outside=world if world is None else world._replace(add_diagnostics=added.extend))
     except SparkError as refused:
         result = OperationResult(findings=[Finding.of(refused.status, None, refused.code, str(refused), refused.fix)])
     except Exception as crashed:  # noqa: BLE001  the core's catch-all of a run: a crash is answered as could-not-run, never hidden
