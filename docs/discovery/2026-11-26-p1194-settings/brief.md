@@ -7,7 +7,7 @@ the remaining risk (D rows). An extension may tighten these. Next: design, or a 
 → the design skill the facts name, with this file; otherwise none, and the collection plan says who runs it.
 Stands on: the assumptions not retired in risks-and-tests.md; of which those the decider rated high, or — while any
 is unrated. check computes both. -->
-**Ready for:** design, after the MVP cards: the PO confirmed the frame (D5), the jobs, the direction and the remaining risk (D26) <!-- REQUIRED:ready -->
+**Ready for:** design: the first slice now by D28 (the catalogue, show-settings, P1774, P1775, P1776); the rest after the MVP cards: the PO confirmed the frame (D5), the jobs, the direction and the remaining risk (D26) <!-- REQUIRED:ready -->
 **Stands on:** 7 H, 2 of which would change the decision (A1, A6, D10; A7 retired by D20) <!-- REQUIRED:debt -->
 **Decision needed:** none now; A1's walk runs when the page slice is planned (D26) <!-- REQUIRED:decision-needed -->
 
@@ -143,6 +143,7 @@ Name what a D confirms in its words: the frame, the jobs, a direction, the remai
 - D25 · the paid-run policy (P1221 #1770): his user layer sets it; a project may only narrow it (never, or ask, for this project), never widen it; the important-version mark stays the project's · the PO · 2026-11-26, about 14:10 CET · spark-artifact's question dialog · options considered: project may only narrow, his alone, user and project as #1770 says
 - D26 · confirms the jobs J1 to J5, the direction D11 to D25 and the remaining risk: A1 (the page's value) stays untested, and its walk of the Settings artboard runs when the page slice is planned; the design starts after the MVP cards · the PO · 2026-11-26, about 14:10 CET · spark-artifact's question dialog · options considered: confirm all, walk A1 first
 - D27 · yes to items.md: file I1, I3 to I9, link I2 (P1214 #1763) under P1194, comment I10 on P1221 #1770 with D19, D12 and D25, and file N1 as its own later epic; all in Idea with no Ready order · the PO · 2026-11-26, about 14:10 CET · spark-artifact's question dialog · options considered: file them all, only the two bugs, not yet
+- D28 · return of 2026-12-08 (the PO's words on #1740: which settings need a restart of which interface, and how a change applies itself; git to merge the layers; seams; an apply seam that each interface implements): "Small part now": now the settings catalogue with a read-only show-settings on the CLI (P1773 #2523), the store-folder bug (P1774 #2526), the generated canvas list (P1775 #2524) and the Desktop extension test (P1776 #2525); set-setting (P1771 #2521), the page and the apply seam (P1777 #2527) after the MVP walk; the after-mvp label stays on the rest · the PO · 2026-12-08 · spark-main's question dialog · options considered: small part now, whole epic now, all after the MVP. The research, the synthesis and its refuter are in [return-2026-12-08/](return-2026-12-08/synthesis.md)
 
 ## Found on the way <!-- CLAIMS -->
 <!-- Outside this item's scope. Each is a separate proposal, never folded in. Same line format as What we found. -->
