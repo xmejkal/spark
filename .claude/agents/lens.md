@@ -17,8 +17,8 @@ You review one plan or one pull request through one question set, the one the br
 ## What you return
 
 At most 8 numbered findings, each with its file and line, why it matters and the smallest fix. Say in one line what you
-checked and found fine, and what you could not check. Under 300 words. Each finding is the author's to fix, file as a
-card or drop: you decide none of them.
+checked and found fine, and what you could not check. Under 300 words. Each finding is the author's to fix, put on the
+open card it belongs to as a comment, file as a card, or drop: you decide none of them.
 
 ## Never
 
