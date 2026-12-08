@@ -28,6 +28,7 @@ from spark.records import deploy_record_store
 from spark.bench import download_mode
 from spark.bench import image_evidence
 from spark.bench import ready_probe
+from spark.firmware import image_builder
 from spark.firmware import sleep_calls
 from spark.firmware.project_image import DeployError
 from spark.core import codes
@@ -37,7 +38,8 @@ from spark.core.text_guards import flat_line
 #: Value: what `plan` returns. `flasher` is the Flasher, `commands` are the flash commands it builds, `mpremote` is
 #: the board shell's command, and `notes` are sentences for the person. `image_sha256` is the image that `deploy` gave the
 #: flash commands, None from `plan`: the verify's board log names it when the verify does not finish (P1110).
-DeployPlan = collections.namedtuple("DeployPlan", "flasher commands mpremote notes image_sha256", defaults=(None,))
+#: `image_data` is the bytes `deploy` flashed, None from `plan` (P1723).
+DeployPlan = collections.namedtuple("DeployPlan", "flasher commands mpremote notes image_sha256 image_data", defaults=(None, None))
 #: Result: what `verify` returns. `facts` are the board's facts, `ready` is a ReadyResult, `log_path` the board log's file.
 #: `repl_command` is the argv that opens the board's REPL.
 #: `start` is None when no wait for a start came (the board answered), else a board_start.BoardStartResult: its `code` is
@@ -113,6 +115,22 @@ def every_read(reads):
             ready_probe.ReadyResult(*ready, files_read=any(read[2].files_read for read in reads), lost_board=ready.lost_board).coded(code))
 
 
+def image_unchanged(step):
+    """What `step()` gives: the read of the image or the write of its private copy (P1723). Its OSError (the image deleted,
+    a full disk) is a DeployError image_changed before the erase, so nothing is flashed. The strerror only: no path (D5)."""
+    try:
+        return step()
+    except OSError as cannot:
+        raise DeployError("the image or its private copy cannot be used now (%s): run look.py again. not flashed.",
+                          cannot.strerror or type(cannot).__name__, reason=board_codes.IMAGE_CHANGED) from cannot
+
+
+def with_copy(commands, image, copy):
+    """The plan's `commands`, each argument that is the image's path replaced by the private copy's (P1723).
+    shortcut: an argument that holds the path inside it (`--file=<path>`) keeps it; EsptoolFlasher passes it alone."""
+    return [[str(copy) if part == str(image) else part for part in command] for command in commands]
+
+
 class DeployService:
     """Service: the steps of one deploy of `project`, over a FirmwarePlatform. `outside` is the OutsideWorld: its `run` runs a
     command, its `clock` has `now`, `monotonic` and `sleep`, and its `report` takes each Event a person reads while a step
@@ -169,22 +187,30 @@ class DeployService:
         if consent.yes_kind == deploy_gate.GRANT:
             self.report(Event.line(DeployPhase.GATE, "yes: %s" % consent.who))
         planned = self.plan(look.port)
-        if look.token() != token:  # AT116: the image changed while the person answered
+        data = image_unchanged(image.path.read_bytes)  # P1723: the one read; the token, the sha256 and the flash use these bytes
+        if look.token(data) != token:  # AT116: the image changed while the person answered
             raise DeployError("the image changed after your yes: run look.py again. not flashed.", reason=board_codes.IMAGE_CHANGED)
         consent.require_ready()  # a deploy grant can end while the plan reads the image
-        image_sha256 = image.sha256  # read once, after the token's check: the image the flash commands are given
-        self.require_same_board(look)
-        self.report(Event.begin(DeployPhase.FLASH))
-        with self.logs_what_ends(look, image_sha256, FLASH_NOT_FINISHED_LOG):
-            for index, command in enumerate(planned.commands):
-                self.report(Event.line(DeployPhase.FLASH, flat_line("running: %s", shlex.join(command)), raw=True))  # P677: a command; P1320: one line
-                try:
-                    self._run_flash(command, planned.flasher, consent, look, retry=index == 0)
-                except (OSError, subprocess.CalledProcessError) as failed:
-                    hint = planned.flasher.boot_hint
-                    raise FlashError("`%s` failed (%s)%s", shlex.join(command), failed, ": " + hint if hint else "",
-                                     reason=board_codes.FLASH_FAILED)
+        image_sha256 = hashlib.sha256(data).hexdigest()  # the image the flash commands are given
+        with contextlib.ExitStack() as held:  # the copy is removed after the flash, also after an error or a Ctrl-C
+            copy = image_unchanged(lambda: held.enter_context(image_builder.ImageFile.private_copy(data)))
+            planned = planned._replace(commands=with_copy(planned.commands, image.path, copy), image_data=data)
+            self.require_same_board(look)
+            self.report(Event.begin(DeployPhase.FLASH))
+            with self.logs_what_ends(look, image_sha256, FLASH_NOT_FINISHED_LOG):
+                self._flash(planned, consent, look)
         return planned._replace(image_sha256=image_sha256)
+
+    def _flash(self, planned, consent, look):
+        """Run the flash commands of `planned`, erase first: a failed one is a FlashError (flash_failed)."""
+        for index, command in enumerate(planned.commands):
+            self.report(Event.line(DeployPhase.FLASH, flat_line("running: %s", shlex.join(command)), raw=True))  # P677: a command; P1320: one line
+            try:
+                self._run_flash(command, planned.flasher, consent, look, retry=index == 0)
+            except (OSError, subprocess.CalledProcessError) as failed:
+                hint = planned.flasher.boot_hint
+                raise FlashError("`%s` failed (%s)%s", shlex.join(command), failed, ": " + hint if hint else "",
+                                 reason=board_codes.FLASH_FAILED)
 
     def require_same_board(self, look):
         """P1638: list the ports again, and raise a DeployError (board_swapped, nothing erased) when the board on the look's

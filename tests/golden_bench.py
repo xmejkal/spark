@@ -284,6 +284,8 @@ FRESH_TIME = re.compile(r"(files last changed, )\d{1,2} [A-Z][a-z]{2} \d{4}, \d\
 BOARD_LOG = re.compile(r"\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d\.log")
 #: The facts file's sha256 in the deploy's line. The facts hold the moment of the deploy, so the hash moves (P383).
 FACTS_SHA = re.compile(r"(spark\.json sha256: )[0-9a-f]{64}")
+#: The deploy's private copy of the image in the temp folder, a random name the `running:` line names (P1723).
+IMAGE_COPY = re.compile(r"[^\s'\"]*/spark-image-[A-Za-z0-9_]+\.bin")
 
 
 #: A word in a script's shell quotes that starts with a placeholder. A script quotes a path only when it holds a space,
@@ -293,11 +295,12 @@ QUOTED_PLACE = re.compile(r"'(<(?:project-dir|spark-home|repo|python)>[^'\s]*(?:
 
 def scrub(text, places):
     """`text` with each key of `places` replaced by its placeholder, longest first, the quotes around a placed path
-    dropped, reach's moment replaced by `<at>`, and a grant's clock times and the page's freshness time by `<time>`."""
+    dropped, reach's moment replaced by `<at>`, the deploy's private copy by `<image-copy>`, and a grant's clock times and the page's freshness time by `<time>`."""
     pattern = re.compile("|".join(re.escape(place) for place in places))
     placed = QUOTED_PLACE.sub(r"\1", pattern.sub(lambda found: places[found.group(0)], text))
     timed = CLOCK.sub("<time>", MOMENT.sub('"at": "<at>"', placed))
     timed = FRESH_TIME.sub(r"\1<time>", timed)
+    timed = IMAGE_COPY.sub("<image-copy>", timed)
     return FACTS_SHA.sub(r"\1<facts-sha256>", BOARD_LOG.sub("<time>.log", SHEET_TIME.sub(r"\1<time>", timed)))
 
 

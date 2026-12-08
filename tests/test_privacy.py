@@ -261,10 +261,14 @@ class BenchGoldenPathsTest(unittest.TestCase):
         data = self.golden("deploy-ok-ready-seen.json")["data"]
         self.assertEqual(data["commands"][1][-1], "<project-dir>/sim/flash-with-firmware.bin")
         stderr = (golden_bench.GOLDEN_DIR / "deploy-ok-ready-seen.json.stderr").read_text()
-        self.assertIn("write-flash 0x0 <project-dir>/sim/flash-with-firmware.bin\n", stderr)
         self.assertIn("  board log: <project-dir>/sim/runs/board/<time>.log\n", stderr)
         dry = (golden_bench.GOLDEN_DIR / "deploy-ok-dry-run.txt").read_text()
         self.assertIn("  would run: <python> -m esptool --chip esp32s3 --after watchdog-reset write-flash 0x0 <project-dir>/sim/flash-with-firmware.bin\n", dry)
+
+    def test_the_running_line_names_the_private_copy_that_ran(self):
+        # P1723: the write that ran took a private copy in the temp folder; its random name is masked
+        stderr = (golden_bench.GOLDEN_DIR / "deploy-ok-ready-seen.json.stderr").read_text()
+        self.assertIn("write-flash 0x0 <image-copy>\n", stderr)
 
     def test_a_file_a_person_or_an_agent_opens_keeps_its_path(self):
         self.assertEqual(self.golden("deploy-ok-ready-seen.json")["data"]["board_log"], "<project-dir>/sim/runs/board/<time>.log")

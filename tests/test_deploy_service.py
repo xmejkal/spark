@@ -1,8 +1,11 @@
 """P239 PR 8: DeployService runs a deploy without a terminal, over a FirmwarePlatform, and prints nothing."""
 
 import ast
+import hashlib
 import json
+import os
 import shlex
+import stat
 import subprocess
 import sys
 import types
@@ -598,6 +601,57 @@ class TheNoSimulationServiceTest(ServiceCase):
             self.service().plan()
         self.assertIn("flash_image.py --project", str(refused.exception))
         self.assertEqual(self.commands, [])
+
+
+@needs_littlefs
+class ThePrivateCopyTest(ServiceCase):
+    """P1723: the deploy reads the image once, checks the token against those bytes and flashes a private copy of them,
+    removed after the flash: an image written again during the flash does not reach the board or the record."""
+
+    raise_on_write = None
+
+    def fake_run(self, command, **kwargs):
+        if "erase-flash" in command:  # another run writes the image again while the board is erased
+            image_builder.ImageFile.write(self.image, b"newer")
+        if "write-flash" in command:
+            self.copy = Path(command[-1])
+            self.kept = (self.copy.read_bytes(), stat.S_IMODE(os.stat(self.copy).st_mode))
+            if self.raise_on_write:
+                raise self.raise_on_write
+        return super().fake_run(command, **kwargs)
+
+    def test_the_board_gets_the_checked_bytes_from_a_0600_copy_and_the_sha256_names_them(self):
+        old = self.image.read_bytes()
+        report = self.look()
+        planned = self.service().deploy(report, report.token(), FakeConsent(True))
+        self.assertEqual((self.kept, self.copy != self.image, planned.image_sha256),
+                         ((old, 0o600), True, hashlib.sha256(old).hexdigest()))
+        self.assertEqual((self.copy.exists(), self.image.read_bytes()), (False, b"newer"))
+
+    def test_the_copy_is_gone_after_a_failed_flash_and_after_a_ctrl_c(self):
+        report, old = self.look(), self.image.read_bytes()
+        for ended, raised in ((deploy_service.FlashError, subprocess.CalledProcessError(2, "write-flash")), (KeyboardInterrupt, KeyboardInterrupt())):
+            with self.subTest(ended=ended.__name__):
+                self.image.write_bytes(old)  # the erase of the last subtest wrote it again
+                self.raise_on_write = raised
+                with self.assertRaises(ended):
+                    self.service().deploy(report, report.token(), FakeConsent(True))
+                self.assertFalse(self.copy.exists())
+
+    def test_a_deleted_image_is_refused_before_any_command(self):
+        report = self.look()
+        token = report.token()
+        self.image.unlink()
+        with self.assertRaises(project_image.DeployError) as refused:  # the plan's own check finds it gone first: no_image
+            self.service().deploy(report, token, FakeConsent(True))
+        self.assertEqual((refused.exception.reason, self.commands), ("no_image", []))
+
+    def test_an_image_that_cannot_be_read_or_copied_is_image_changed_without_its_path(self):
+        # the read after the plan's check, or the copy's write on a full disk: a refusal before the erase, never a crash
+        with self.assertRaises(project_image.DeployError) as refused:
+            deploy_service.image_unchanged((self.project / "gone.bin").read_bytes)
+        self.assertEqual(refused.exception.reason, "image_changed")
+        self.assertNotIn(str(self.project), str(refused.exception))
 
 
 @needs_littlefs
