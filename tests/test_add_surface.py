@@ -206,6 +206,10 @@ class ADrawerPerfboardTest(unittest.TestCase):
         self.assertEqual((code, envelope["op"], envelope["data"]["written"], record.read_bytes()), (0, "fact-set", False, before))
         code, envelope = cli("--fact-set", board, str(payload))
         self.assertEqual((code, envelope["data"]["written"]), (0, True))
+        drawer = project / "drawer.json"
+        drawer.write_text(json.dumps([{"entry": "blue-5x7", "label": "Blue perfboard 5 x 7 cm", "is": {"part": board}}]))
+        code, envelope = cli("--drawer-set", str(drawer))
+        self.assertEqual(code, 0, envelope)
         code, envelope = add(project, "--record", board)
         self.assertEqual((code, envelope["data"]["written"]), (0, True))
         code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])

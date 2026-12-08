@@ -1,13 +1,13 @@
 [
  {
   "file": "scripts/spark/sourcing/part_facts.py",
-  "name": "P1358: a board of holes' skeleton owes a pin_order again (test_add_surface A, B)",
-  "find": "    if kind in BOARDS_OF_HOLES:",
+  "name": "P1358: a perfboard's skeleton owes a pin_order again (test_add_surface A, B)",
+  "find": "    if kind == PERFBOARD:",
   "replace": "    if False:"
  },
  {
   "file": "scripts/spark/sourcing/part_facts.py",
-  "name": "P1358: the board-of-holes kind word drifts from the perfboard kind's name (test_add_surface A, B)",
+  "name": "P1358: the word changes (test_add_surface A)",
   "find": "PERFBOARD = \"perfboard\"",
   "replace": "PERFBOARD = \"perf-board\""
  },

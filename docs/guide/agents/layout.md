@@ -203,7 +203,7 @@ a part record that breaks the contract, `layout_record_unreadable` and its two s
 
 ### A perfboard you own with no record (P1358)
 
-A board in your drawer with no record gets one in five commands, each with `--project .`:
+A board in your drawer with no record gets one in four steps, each with `--project .`:
 
 1. `parts.py --skeleton ID --kind perfboard --project .` writes the record. A board of holes has no pins, so it has no `pin_order`.
 2. `parts.py --fact-set ID FILE --project . --dry-run`, then the same with no `--dry-run`. The file holds `body_mm` and the hole facts
@@ -216,7 +216,9 @@ A board in your drawer with no record gets one in five commands, each with `--pr
    ```
    A value counted on a photo or taken from the hole count is `verified: false` with a `source` and a `why_it_matters`; the `source` of a
    measured one says who measured it and how. Spark computes no `first_mm`: the person or Claude measures it, or writes the guess unverified.
-3. `parts.py --drawer-set` with `[{"entry": "DRAWER-ENTRY", "is": {"part": "ID"}}]` links the drawer entry to the record.
+3. `parts.py --drawer-set FILE --project .` with `[{"entry": "blue-5x7", "label": "Blue perfboard 5 x 7 cm", "is": {"part": "ID"}}]` links the drawer entry to the
+   record (a new entry needs a `label`; an existing entry needs none). This step is what makes the drawer show the record; `layout.py add` reads the
+   record by its id. `drawer-set` copies the record to your shelf, and a later edit of the project's copy does not reach that shelf copy.
 4. `layout.py add --project . --record ID --dry-run`, then with no `--dry-run`. `fact-set` does not check the holes' shape, so this dry run is the check.
 
 `show --surface perfboard` places each part of the build on the board's pads (P1359 S2): schema 1 as above, with `surface`
