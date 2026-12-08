@@ -1181,7 +1181,7 @@ class TheGuideTest(FlowTest):
     def test_the_perfboard_station_s_key_is_the_perfboard_kind_s_name(self):
         """guide.py may not import the perfboard area, so its words hold the kind's name as text."""
         from spark.perfboard.perfboard_kind import PerfboardSurfaceKind
-        self.assertEqual(page_words.PERFBOARD_STATION[0], PerfboardSurfaceKind.name)
+        self.assertEqual(self.perfboard_of(a_built_project())["key"], PerfboardSurfaceKind.name)
 
     def test_a_perfboard_in_the_layout_record_and_a_fresh_build_give_the_station_the_step_on_that_surface(self):
         station = self.perfboard_of(self.with_layout_record(a_built_project(), self.PERFBOARD_RECORD))
