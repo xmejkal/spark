@@ -1025,7 +1025,7 @@ class TheMoveTest(unittest.TestCase):
 
     def test_a_move_to_the_stage_the_card_is_in_writes_no_status_so_its_age_stays(self):
         code, lines, calls = self.move(boards_of(card(4, "Build")), 4, "Build", "the PO")
-        self.assertEqual((code, len(calls)), (0, 1))
+        self.assertEqual((code, len(calls), lines), (0, 1, ["#4 stays in Build, waiting on the PO since 2026-11-23"]))
         self.assertIn("waitOn:updateProjectV2ItemFieldValue", calls[0])
         self.assertNotIn("status:updateProjectV2ItemFieldValue", calls[0])
         code, lines, calls = self.move(boards_of(card(4, "Build")), 4, "Build")
@@ -1259,7 +1259,7 @@ class TheHelpTest(unittest.TestCase):
             "keeps the card's own date only when it already waits on the same one and has a date",
             "A card that is not on spark's board, or a WHO that is no option of Waiting on, is refused (exit 1)",
             "A stage that is not one of the seven, or --waiting-on with Done, exits 2",
-            "A card already in that stage gets no Status write, so its days in the stage stay"))
+            "A card already in that stage gets no Status write, in case a write of the same Status resets its days in the stage"))
 
     def test_the_top_help_names_both_verbs_with_what_they_do(self):
         self.assert_says(self.help_of(), ("both boards", "status print the state of both boards",

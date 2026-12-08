@@ -14,4 +14,16 @@ acted, raised and rejected findings only (rules.md). A "row" in the last column 
 
 ## Review findings
 
-(left for the coordinator)
+The lens (Sonnet) and the refuter (Opus) read the PR in parallel.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 5 | the move docs in `developing.md` do not say that a card already in its stage gets no Status write | the lens (Sonnet) | acted | one sentence on the existing line, the budget stays at 379 |
+| 6 | the help states as fact that a same-Status write resets the age, which nobody checked | the lens (Sonnet) | acted | the help now says "in case a write of the same Status resets its days" |
+| 7 | a card with no Status time makes the whole status could-not-run | the lens (Sonnet) | rejected | could-not-run is the honest answer and never a guessed age; `in_flight()` already does the same; GitHub's schema makes the field non-null |
+| 8 | in `scripts.md` the new `  ! ` line follows "if either of these two lines starts `  ! `, the close is at risk" | the lens (Sonnet) | acted | the sentence moved after the could-not-run sentence and starts "A separate line" |
+| 9 | the skip compares the call by identity (`is`) | the lens (Sonnet) | acted | the calls list leaves out the Status call by value; row 6 follows the new code and is caught |
+| 10 | a move from Done to Done with a wait is untested | the lens (Sonnet) | rejected | `--waiting-on` with Done exits 2, so the case cannot happen |
+| 11 | the help repeats "7 days" rather than the constant | the lens (Sonnet) | rejected | the help is text that tests pin; a constant in it adds code for no reader |
+| 12 | `move N Build --waiting-on` on a Build card says "moved #N to Build" | the refuter (Opus) | acted | it now says "#N stays in Build, waiting on …"; the test pins the line |
+| 13 | PR B's W6 paragraph sits before "The gate sees none of these four rules" | the refuter (Opus) | acted | fixed in PR B: the paragraph moved after "One gap is known" |

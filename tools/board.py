@@ -363,10 +363,10 @@ def move(boards, project_id, fields, number, stage, waiting_on, today, ask, dry_
         return 1, ["move: could-not-run — the board gave no item id for #%d" % number]
     after = moved(item, stage, waiting_on, today)
     clears = stage == "Done" and bool(item.get("waiting on") or item.get("waiting since"))
-    said = "%s #%d to %s" % ("would move" if dry_run else "moved", number, stage)
+    same = item.get("status") == stage  # a write of the same Status could reset the card's days in its stage (P1750)
+    said = "#%d stays in %s" % (number, stage) if same else "%s #%d to %s" % ("would move" if dry_run else "moved", number, stage)
     said += (", waiting on %s since %s" % (waiting_on, after["waiting since"]) if waiting_on else "")
     said += ", its wait cleared" if clears else ""
-    same = item.get("status") == stage  # a write of the same Status could reset the card's days in its stage (P1750)
     if same and not waiting_on and not clears:
         said = "#%d is already in %s, its Status was not written" % (number, stage)
     if dry_run:
@@ -392,9 +392,7 @@ def move(boards, project_id, fields, number, stage, waiting_on, today, ask, dry_
                  (clear, "the Status was written (Done), its wait may not have been cleared")]
     else:
         calls = [(status, "the Status may not have been written")]
-    for document, unwritten in calls:
-        if same and document is status:
-            continue
+    for document, unwritten in [c for c in calls if not (same and c[0] == status)]:
         failed = _write(document, ask)
         if failed:
             return 1, ["move: could-not-run — %s: %s" % (failed, unwritten)]
@@ -578,7 +576,7 @@ MOVE_HELP = ("move a card of spark's board to a stage (P1021). It checks the gat
              "move to Done clears both after its Status. A card that is not on spark's board, or a WHO that is no "
              "option of Waiting on, is refused (exit 1). A board it could not read, the bin's board read in part, a "
              "field or a Status option the board lacks, or a write that failed is could-not-run (exit 1), and a failed "
-             "write says what was written. A card already in that stage gets no Status write, so its days in the stage stay. A stage that is not one of the seven, or --waiting-on with Done, exits 2")
+             "write says what was written. A card already in that stage gets no Status write, in case a write of the same Status resets its days in the stage. A stage that is not one of the seven, or --waiting-on with Done, exits 2")
 
 
 def _move_main(args, ask):
