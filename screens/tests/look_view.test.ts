@@ -135,3 +135,24 @@ test("the focus goes once for each answer, to the first finding", async () => {
   p.screen["d"].render(p.screen.state!);
   expect(p.root.find("findings")[0].focused).toBe(0); // a repaint of the same answer moves nothing
 });
+
+test("beside an open question the person's step is a line to copy even where the server marks it pressable, never a button that asks again", async () => {
+  const answer = JSON.parse(JSON.stringify(fixture("look.needs_reply.sketch.json")));
+  answer.next[0].pressable = true; // as `--web`'s for_host marks a needs_person step (P1686)
+  answer.next[0].values = {};
+  const p = page(answer);
+  open(p);
+  await look(p);
+  expect(p.root.find("line-card").length).toBe(1);
+  expect(p.root.all().filter((e) => e.name === "button" && e.textContent !== "Copy" && e.textContent !== "Look again").length).toBe(0);
+});
+
+test("with no open question a pressable step is still a button", async () => {
+  const answer = JSON.parse(JSON.stringify(fixture("look.ok.sketch.json")));
+  answer.next[0].pressable = true;
+  const p = page(answer);
+  open(p);
+  await look(p);
+  expect(p.root.all().filter((e) => e.name === "button" && e.textContent !== "Look again").length).toBe(1);
+  expect(p.root.find("line-card").length).toBe(0);
+});

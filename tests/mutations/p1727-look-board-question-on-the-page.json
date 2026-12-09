@@ -1,0 +1,8 @@
+[
+ {
+  "file": "screens/src/look_view.ts",
+  "name": "P1727: LookView draws the person's step as a button beside an open question, which asks again (screens/tests/look_view.test.ts, beside an open question the person's step is a line to copy)",
+  "find": "if (step.button && !asked) {",
+  "replace": "if (step.button) {"
+ }
+]
