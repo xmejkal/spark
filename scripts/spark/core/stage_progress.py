@@ -39,7 +39,8 @@ def progress_rows(stages, begun, answered=None, ended=False):
 class StageProgressReporter(ReporterDecorator):
     """Decorator: one call's progress. It passes every event on and keeps the code of each BEGIN. `ended(envelope)` ends it with the
     call's answer. `snapshot()` is `(codes, ended, envelope)`, one immutable tuple that only the call's own thread rebinds, so a
-    reader on another thread never sees half a change. `on_first_begin(self)` is called once, at the first BEGIN: the frontend then
+    reader on another thread never sees half a change (several calls may rebind the frontend's held one, and the worst case is one stale `running`
+    frame, which the call's `ended` corrects). `on_first_begin(self)` is called once, at the first BEGIN: the frontend then
     holds this call as the one the page shows, and a call that is refused before it runs (no event) is never held."""
 
     def __init__(self, inner, on_first_begin=None):

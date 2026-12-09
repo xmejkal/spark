@@ -113,11 +113,11 @@ class WebPolicy:
 
     def __init__(self, project):
         self.project, self.slot = project, ProjectWriteLock(project)
-        self.progress = None  # P1700: the StageProgressReporter of the build the page shows, rebound by the worker thread, read by /progress
+        self.progress = None  # P1700: the build the page shows, rebound by the call threads (several can: a dry run takes no slot) and read by /progress; the worst case is one stale `running` frame, which the build's `finally` corrects
 
     def progress_for(self, name):
         """The StageProgressReporter of one call of `name` (held from its first BEGIN), or None for a tool the page shows no stages of."""
-        return StageProgressReporter(TerminalReporter(sys.stderr), on_first_begin=self._hold) if name == LIVE else None
+        return StageProgressReporter(TerminalReporter(sys.stderr), on_first_begin=self.hold_unless_running) if name == LIVE else None
 
     def _hold(self, progress):
         self.progress = progress

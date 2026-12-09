@@ -159,7 +159,7 @@ dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1
   running build) and the call ends it with its answer, a crash too. `GET /progress`, behind the start's token like `/mcp`, answers
   `{"state": "none" | "running" | "ended", "stages": [{name, status}, ...]}` from memory: one held build for each start, the rows by the core's
   `progress_rows` (a stage the answer lists takes its own row; one that never began is `not tried`; a begun one that a later stage followed is `ok`; the last
-  begun is `running`, and `could-not-run` when the call ended without listing it). A row of a stage that does not begin (`schematic-notes`, `check_spine`) stays
+  begun is `running` until the answer, which includes the keep step after the last stage, and `could-not-run` when the call ended without listing it). A row of a stage that does not begin (`schematic-notes`, `check_spine`) stays
   where the answer has it. It holds no token and no path. A read (`readOnlyHint`) runs. A write whose `<op>-preview` is listed runs the preview,
   and Keep runs the write with the same values. Any other write shows a yes card, the tool's own description and the values, and runs
   on Yes. A tool an App draws (`show-layout`) draws the board under the journey.

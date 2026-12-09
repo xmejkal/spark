@@ -1837,6 +1837,21 @@ class LiveProgressTest(ScratchStore):
         calls.web_result_of("build-board", {}, self.web)
         self.assertIs(self.web.progress, running)
 
+    def test_a_dry_run_beginning_during_a_running_build_does_not_replace_it(self):
+        running = calls.StageProgressReporter(FakeReporter())
+        running.report(Event.begin("requirements"))
+        self.web.progress = running
+        seen = []
+
+        def stubbed(name, given, make_policy, reporter=None):
+            reporter.report(Event.begin("requirements"))
+            seen.append(self.web.progress)
+            return ["x"], {"data": {}}, False
+        calls.result_of = stubbed
+        calls.web_result_of("build-board", {"dry_run": True}, self.web)
+        self.assertEqual(seen, [running])
+        self.assertIs(self.web.progress, running)
+
     def test_a_refused_call_is_held_over_an_ended_build_so_it_draws_no_other_build_s_rows(self):
         old = calls.StageProgressReporter(FakeReporter())
         old.report(Event.begin("requirements"))
