@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "1af04a17fb2232674e85997410b841814dfd1386e2cbda75b8a7a2c09ff6023a",
+  "bundle": "f529626a05b602d8e175e171dd30d40b41e2f11b1acf16678d24acb4ee61ca65",
   "sources": {
     "src/app.ts": "e2472df9c8486a1b24025c0f432ed7e1c007f93ca59a27f023454afca28f479e",
     "src/app_draw.ts": "6efd1a3fa49662ccd688621300a64a3cd44ac22a9c9eaa04d54fff9b06b697fe",
@@ -16,7 +16,7 @@
     "src/envelope.ts": "a7df0956338938eaa7900eff5de5e86aa9e9a868288aaaa6d1d66a2ba008ea34",
     "src/envelope_view.ts": "5ce03827ceed9f1446191e791fd11c8095ce257b6afe8bcef60d48c9bf67a68b",
     "src/faces.ts": "3ee2a339e90997776dbfef758c1e6a078aee7b63976ded39d55a409b48a5818f",
-    "src/flow_view.ts": "de79fec7b0af44ea69877c82714d02b5ed484e7e83aeed0d8faa43f822dd0176",
+    "src/flow_view.ts": "d7a656bb26a00137d20b9b0dcd7c001973cc8dc58d264d74b7c4ee6709f53962",
     "src/held_call.ts": "a72363b3b8c480fa746ff49aae3570953131b25273600665ea31577d41f89f9b",
     "src/history_line.ts": "77e8f74ce51918f32ff9fd022db4997946353b01337123932ed70ccd633ca1bc",
     "src/host_bridge.ts": "1867ea8e70a59414e9c16930535ffb7f634530ccf8cce7c0f1844934bdc05d9f",

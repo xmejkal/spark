@@ -254,3 +254,45 @@ test("with no perfboard the station shows its note and no button, dashed by data
   const li = p.root.all().filter((e) => e.name === "li" && e.dataset.board === "perfboard")[0];
   expect([li.dataset.place, li.has("unbuilt"), li.find("note")[0].textContent, stationButtons(p.root)]).toEqual(["later", false, NO_PERFBOARD.note_says, []]);
 });
+
+// P1794: a could-not-run show-flow came to the page as an error, and its envelope is the partial: the home still draws from it
+const cnr = (structured?: Record<string, unknown>): RunResult => ({ ok: false, refused: false, finding: "the build phase could not run", code: "could-not-run", structured });
+
+test("a could-not-run answer that holds a home still draws the home, and no refusal line (P1794)", async () => {
+  const ok = flow([BUILD_STEP]);
+  const p = home({ "show-flow": cnr({ ...(ok as { structured: Record<string, unknown> }).structured, status: "could-not-run" }) });
+  p.screen.open("show-flow");
+  await settle();
+  expect(p.root.find("refusal")).toEqual([]);
+  expect(p.root.find("home-title")[0].textContent).toBe("Button light");
+  expect(p.root.all().filter((e) => e.name === "li").length).toBe(6);
+  expect(p.root.find("now")[0].children[0].children[0].textContent).toBe("NOW (build)");
+  expect(p.root.find("home-drawer").length).toBe(1);
+});
+
+test("a ? station reads its name, said and note, and the hidden ? mark is not read (P1794)", async () => {
+  const unran = { phase: "build", place: "done", note: "no-simulation", name: "Board files", shown_mark: "?", word: "could-not-run", note_says: "no simulation", said: ": done" };
+  const ok = flow([BUILD_STEP], undefined, [unran]);
+  const p = home({ "show-flow": cnr({ ...(ok as { structured: Record<string, unknown> }).structured, status: "could-not-run" }) });
+  p.screen.open("show-flow");
+  await settle();
+  const row = p.root.all().filter((e) => e.name === "li" && e.dataset.phase === "build")[0];
+  expect(row.children.filter((c) => !c.attrs.has("aria-hidden")).map((c) => c.textContent)).toEqual(["Board files", ": done", "no simulation"]);
+  expect(row.children[0].attrs.get("aria-hidden")).toBe("true");
+});
+
+test("a refusal with no structured answer keeps its line and draws no station (P1794)", async () => {
+  const p = home({ "show-flow": cnr() });
+  p.screen.open("show-flow");
+  await settle();
+  expect(p.root.find("refusal")[0].textContent).toBe("the build phase could not run");
+  expect(p.root.all().some((e) => e.name === "li")).toBe(false);
+});
+
+test("an envelope with no guide keeps the refusal line (P1794)", async () => {
+  const p = home({ "show-flow": cnr({ op: "show-flow", status: "could-not-run", data: { title: "x" }, next: [] }) });
+  p.screen.open("show-flow");
+  await settle();
+  expect(p.root.find("refusal")[0].textContent).toBe("the build phase could not run");
+  expect(p.root.all().some((e) => e.name === "li")).toBe(false);
+});
