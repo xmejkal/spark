@@ -2438,6 +2438,15 @@ class WebClient:
         except urllib.error.HTTPError as refused:
             return refused.code, None
 
+    def get(self, path, token=None):
+        """(status, content type, the JSON answer or None) of one GET of `path`, with the bearer unless the token is "-"."""
+        headers = {} if (token or self.token) == "-" else {"Authorization": "Bearer " + (token or self.token)}
+        try:
+            with urllib.request.urlopen(urllib.request.Request(self.base + path, headers=headers), timeout=30) as answer:
+                return answer.status, answer.headers.get_content_type(), json.loads(answer.read().decode())
+        except urllib.error.HTTPError as refused:
+            return refused.code, None, None
+
     def call(self, name, arguments):
         status, frame = self.post({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}})
         if status != 200:
@@ -2488,6 +2497,16 @@ class WebRoundTripTest(unittest.TestCase):
         self.assertNotIn(self.token, page)
         self.assertNotIn(str(self.project), page)
         self.assertIn("connect-src 'self'", page)
+
+    def test_progress_is_behind_the_token_and_says_none_before_a_build(self):
+        """P1700 PR 2: `GET /progress` is the page's poll of the build's stages."""
+        for token in ("-", secrets.token_urlsafe(32)):
+            with self.subTest(token=token):
+                self.assertEqual(self.client().get("/progress", token=token)[0], 401)
+        status, kind, body = self.client().get("/progress")
+        self.assertEqual((status, kind, body), (200, "application/json", {"state": "none", "stages": []}))
+        self.assertNotIn(self.token, json.dumps(body))
+        self.assertNotIn(str(self.project), json.dumps(body))
 
     def test_the_token_is_a_new_one_of_this_start_and_never_the_variable_s(self):
         self.assertGreaterEqual(len(self.token), 32)
