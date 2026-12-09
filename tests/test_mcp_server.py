@@ -1222,6 +1222,18 @@ class TheThreeWritesTest(ScratchStore):
         self.assertEqual((web["problems"][0]["code"], web["problems"][0]["fix"]), ("changed_since_preview", "The new preview is below. Press Keep to write it."))
         self.assertEqual(tree_of(self.project), {})
 
+    def test_drawer_set_with_a_seen_that_is_not_the_fingerprint_now_keeps_nothing_and_its_preview_gives_one_P1696(self):
+        given = {"items": [{"entry": "xiao", "label": "XIAO", "count": 1}], "project": str(self.project)}
+        _, preview, _ = calls.result_of("drawer-set", dict(given, dry_run=True))
+        self.assertRegex(preview["data"]["fingerprint"], "^[0-9a-f]{64}$")
+        _, structured, is_error = calls.result_of("drawer-set", dict(given, seen="0" * 64))
+        self.assertEqual((is_error, structured["problems"][0]["code"], structured["problems"][0]["sentence"]),
+                         (False, "changed_since_preview", "Not kept. Your drawer changed since this preview, so nothing was written."))
+        self.assertFalse((Path(self.store.name) / "drawer" / "xiao.json").exists())
+        _, kept, _ = calls.result_of("drawer-set", dict(given, seen=preview["data"]["fingerprint"]))
+        self.assertEqual(kept["status"], "ok")
+        self.assertTrue((Path(self.store.name) / "drawer" / "xiao.json").is_file())
+
     def test_a_dry_run_of_requirements_writes_nothing(self):
         calls.result_of("needs-set", {"project_and_items": [str(self.project), [self.NEED]]})
         before = tree_of(self.project)

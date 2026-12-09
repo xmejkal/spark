@@ -175,6 +175,49 @@ class PickAndRequirementsKeepTest(Scratch):
         self.assertEqual((code, said["data"]["written"]), (0, True))
 
 
+class DrawerSetKeepTest(Scratch):
+    """Step 6: drawer-set joins the guard: its preview is planned from the drawer, and with --project from the project's parts."""
+
+    BOARD = [{"entry": "xiao", "label": "XIAO", "count": 1}]
+
+    def argv(self, *more, items=None):
+        return ["--drawer-set", a_file(self.BOARD if items is None else items)] + list(more)
+
+    def test_a_dry_run_gives_the_fingerprint_and_a_write_with_it_writes(self):
+        seen = run(self.argv("--dry-run"))[0]["data"]["fingerprint"]
+        said, code = run(self.argv("--seen", seen))
+        self.assertEqual((code, said["data"]["changes"] != []), (0, True))
+        self.assertTrue((self.home / "drawer" / "xiao.json").is_file())
+
+    def test_an_entry_changed_after_the_preview_refuses_the_write_with_the_approved_sentence(self):
+        seen = run(self.argv("--dry-run"))[0]["data"]["fingerprint"]
+        run(self.argv(items=[{"entry": "other", "label": "Other", "count": 2}]))
+        said, code = run(self.argv("--seen", seen))
+        self.assertEqual((code, said["problems"][0]["code"], said["problems"][0]["sentence"]), (1, "changed_since_preview", SENTENCES["drawer-set"]))
+        self.assertFalse((self.home / "drawer" / "xiao.json").exists())
+
+    def test_a_dry_run_with_a_stale_seen_still_previews_and_a_write_with_no_seen_writes(self):
+        said, code = run(self.argv("--dry-run", "--seen", "0" * 64))
+        self.assertEqual(code, 0)
+        self.assertRegex(said["data"]["fingerprint"], HEX64)
+        self.assertEqual(run(self.argv())[1], 0)
+
+    def test_a_finder_visit_to_the_drawer_does_not_change_the_fingerprint(self):
+        (self.home / "drawer").mkdir()
+        before = run(self.argv("--dry-run"))[0]["data"]["fingerprint"]
+        (self.home / "drawer" / ".DS_Store").write_text("x")
+        self.assertEqual(run(self.argv("--dry-run"))[0]["data"]["fingerprint"], before)
+
+    def test_with_a_project_its_parts_are_in_the_fingerprint_and_with_none_the_run_does_not_need_one(self):
+        self.project.mkdir(parents=True)
+        seen = run(self.argv("--dry-run", "--project", str(self.project)))[0]["data"]["fingerprint"]
+        (self.project / "parts").mkdir()
+        (self.project / "parts" / "new-part.json").write_text("{}\n")
+        said, _ = run(self.argv("--seen", seen, "--project", str(self.project)))
+        self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
+        self.assertRegex(run(self.argv("--dry-run"))[0]["data"]["fingerprint"], HEX64)  # project None: only the drawer
+
+
 class ThePageKeepsInStepTest(unittest.TestCase):
     def test_the_page_s_stale_codes_are_the_code_of_python(self):
         """screens/src/keep.ts holds STALE_CODES, the one code a refused Keep answers by showing the new preview; it is `records_codes.CHANGED_SINCE_PREVIEW`."""
