@@ -3155,6 +3155,7 @@ class ARequirementsBuildServiceTest(unittest.TestCase):
         run = requirements_build.RequirementsBuildService(fake).build(self.requirements, add_diagnostics=[].extend, report=reported.append)
         self.addCleanup(shutil.rmtree, run.workdir, True)
         self.assertEqual([event.code for event in reported], ["requirements"])
+        self.assertIsNotNone(fake.report)
         fake.report(Event.begin("board"))  # what BuildService does next, through the callable it was given
         self.assertEqual([event.code for event in reported], ["requirements", "board"])
 
