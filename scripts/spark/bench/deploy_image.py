@@ -36,7 +36,6 @@ from spark.core.errors import SparkError
 from spark.core.events import BEGIN, Event, Reporter
 from spark.core.operation import ASKS, BOARD, COMMON_ARGUMENTS, DELETES, READS, RUNS, WRITES, Argument, Operation
 from spark.core.outcomes import EXIT_COULD_NOT_RUN, EXIT_OK, EXIT_PROBLEMS
-from spark.core.replies import RepliesStore
 from spark.core.renderers import StatusLine
 from spark.core.result import Finding, Headline, NextStep, OperationResult
 from spark.core.text_guards import flat_line
@@ -56,9 +55,6 @@ WATCH = ("then, to see it start: %%s, press Ctrl-C, then Ctrl-D: the firmware pr
          "console holds the port, and the next deploy cannot open it" % LEAVE_CONSOLE)
 #: What the person did not get told of a grant that was not used: with no grant, the no-terminal text says it all.
 WHY_NOT_SAID = (None, board_grant.WHY_NO_GRANT)
-#: The help of the deploy's --replies (P892): the agent's own file, after the person's yes to the board question.
-REPLIES_HELP = ('a file of your own with the person\'s yes to the deploy\'s board question, {"replies": {"<key>": true}}. One yes '
-                "answers one deploy: the deploy sets it back to null before it reads. The erase asks its own yes")
 #: Why the look is the next step after a stop at the board (P892), by the stop's code, and after a read of another board.
 LOOK_WHY = {board_codes.OTHER_BOARD: "the board on USB is not this project's kept board: the look asks the person before it reads it",
             board_codes.NO_KNOWN_BOARD: "spark keeps no board for this project yet: the look asks the person once and keeps it"}
@@ -139,9 +135,8 @@ class WhyLineReporter(Reporter):
             self.report_on(Event.line(event.code, PHASE_WHY[event.code]))
 
 
-#: Value: what the person asked of this deploy: the port, the token look.py printed, whether it is a dry run, and the
-#: replies file or None.
-Asked = namedtuple("Asked", "port token dry_run replies")
+#: Value: what the person asked of this deploy: the port, the token look.py printed, and whether it is a dry run.
+Asked = namedtuple("Asked", "port token dry_run")
 #: Value: what the result says of the board after a crash in `stage`: `data.board_state`, the words of the sentence, the fix.
 CrashState = namedtuple("CrashState", "board_state words fix")
 CRASH_STATES = {
@@ -214,13 +209,10 @@ class DeployFlowService:
         return EXIT_OK
 
     def ask_for_board(self):
-        """The board question before the read (P892), after the BEGIN of the look: the replies file's deploy keys set back to
-        null (one yes answers one deploy), a project with no board record stopped before any question, then the board on
-        USB judged by the deploy's Touch. A stop ends the run; None goes on to the read."""
+        """The board question before the read (P892), after the BEGIN of the look: a project with no board record stopped
+        before any question, then the board on USB judged by the deploy's Touch. A stop ends the run; None goes on to the read."""
         self.report(Event.begin(DeployPhase.LOOK))
         try:
-            if self.asked.replies:
-                RepliesStore(self.asked.replies).clear(known_board.DEPLOY.prefix)
             board_look.LookService.record_of(self.service.project)
             row = self.service.find_row(self.asked.port)
             self.judged = self.board_question.judge(self.service.project, self.asked.port, row, self.outside.replies)
@@ -250,7 +242,7 @@ class DeployFlowService:
 
     def refuse_at_look(self, cannot):
         """The exit code of a refusal at the look or after it, said on stderr: a LookStopError with the doctor's lines (P354), a
-        SparkError (the kept record, the replies file) as one Finding with its own code and fix (P892), any other as
+        SparkError (the kept record) as one Finding with its own code and fix (P892), any other as
         `deploy.py: <why>`. A FlashError keeps the yes that ran it, and names its board log (P1092): any refusal that the
         flash loop's handler logged does (P1096, G11)."""
         reached = self._reached
@@ -403,9 +395,8 @@ and never keeps or replaces a board. The board that look.py kept for this projec
 board stops with other_board, and with no kept board a board that shows a USB serial stops with no_known_board: both
 before any read, with no question, and the next step is look.py. A board that spark cannot tell before a read (no USB
 serial, with a kept board a serial that its firmware set, a --port that the list does not hold) is asked on every
-deploy, with --port too: in your terminal, or by `true` under its deploy.read_board key in the --replies file. One yes
-answers one deploy: the deploy sets its deploy. keys back to null before it reads. A yes to the look's key does not
-answer it, and a deploy grant does not answer it either. After the read, a MAC that is not the kept board's stops with
+deploy, with --port too, and the person answers it in their own terminal: a replies file never does (P1785). A yes to
+the look's question does not answer it, and a deploy grant does not answer it either. After the read, a MAC that is not the kept board's stops with
 other_board before the erase's question, whatever the reply was. With no terminal and no deploy grant, the run then
 stops at the erase's yes, and the line to run in your own terminal asks the board question once more.
 
@@ -490,7 +481,6 @@ class DeployImage(Operation):
                           "flash an image that no simulation tested: firmware/ must have a main.py, compile and be what the "
                           "image holds. Needs the look with --no-simulation first. The person's typed yes names the caveat", group=EVIDENCE_GROUP),
                  Argument(("--dry-run",), "dry_run", bool, "print each command and run nothing"),
-                 COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP),
                  COMMON_ARGUMENTS["json"]._replace(help="print one envelope on stdout, the lines a person reads on stderr (docs/guide/agents/json.md)"))
     effects = (READS, RUNS, BOARD, DELETES, WRITES, ASKS)
     privacy_for = staticmethod(bench_privacy.privacy_for)
@@ -511,12 +501,12 @@ class DeployImage(Operation):
         """The project a deploy writes to (P1069): the core writes its page.html again after a run that did not crash."""
         return Path(values["project"])
 
-    def run(self, project, port, token, dry_run, replies=None, *, outside, **evidence):
+    def run(self, project, port, token, dry_run, *, outside, **evidence):
         """`evidence` holds the two flags of EVIDENCE_GROUP, `ignore_older_runs` and `no_simulation`."""
         picked = evidence_for(project, evidence["no_simulation"], evidence["ignore_older_runs"], find_tool=outside.find_tool, run=outside.run)
         platform = self.platform_for(project, outside.find_tool)
         flow = DeployFlowService(lambda world: DeployService(project, platform, picked, world, self.records), outside,
-                                 self.grant_service or board_grant.GrantService(), Asked(port, token, dry_run, replies),
+                                 self.grant_service or board_grant.GrantService(), Asked(port, token, dry_run),
                                  known_board.KnownBoardService(self.known, known_board.DEPLOY))
         code = flow.plan()
         try:

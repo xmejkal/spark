@@ -34,7 +34,7 @@ from spark.bench import board_codes
 from spark.bench.board_look import NO_SERIAL, board_token, node_name
 from spark.core import codes, outcomes
 from spark.core.errors import SparkError
-from spark.core.replies import PERSON, YES_NO, Question, RepliesStore
+from spark.core.replies import PERSON, YES_NO, Question
 from spark.core.result import Finding
 from spark.core.text_guards import flat_line, printable
 from spark.records import deploy_record_store
@@ -55,7 +55,7 @@ PLACE, SCHEMA = "known-boards", 1
 UNREADABLE_FIX = "repair or remove that file (spark then asks once more), then run look.py again"
 #: The keys of a touch's questions, under the touch's name and its key word, by the first 4 hex of sha256 of the serial's key
 #: (or of the port with no serial, by its /dev/cu. name): a yes to touch a board, and the look's yes to read a board that is
-#: not the kept one. A replies file's keys of one touch answer one run of it only.
+#: not the kept one.
 TOUCH_KEY, SWITCH_BOARD = "%s.%s.%s", "%s.switch_board.%s"
 #: The key words: a touch that reads the board, and one that runs code on it (P892 part 2).
 READ_WORD, RUN_WORD = "read_board", "run_on_board"
@@ -123,7 +123,7 @@ SHOW_THE_CODE = ", and show the person the code that runs"
 KEPT_MESSAGE = "kept: spark remembers the board on %s (MAC ends %s) as this project's board"
 REPLACED_MESSAGE = "kept: the board on %s (MAC ends %s) is now this project's board, in place of the old one (MAC ended %s)"
 NOT_KEPT_NO_MAC_MESSAGE, NOT_KEPT_MESSAGE = "not kept: the board's MAC could not be read", "not kept: %s"
-#: The one answer that reads the board: a yes, `true` in a replies file.
+#: The one answer that reads the board: a yes, the JSON value true.
 YES = True
 
 
@@ -134,11 +134,6 @@ class Touch(namedtuple("Touch", "name asks trusts_port question no_fix other_fix
     of a no, of another board and of an open question, the key word of its question, the first and last words of a stop
     before the touch, the sentence of a no, the verb of its reasons, and the fix after a read of another board (None for a
     touch that never reads)."""
-
-    @property
-    def prefix(self):
-        """The prefix of every key of this touch's questions: a run clears its keys in the replies file before it asks."""
-        return self.name + "."
 
 
 #: The look asks before every read of a board it does not know, and reads a named port with no serial as before. The
@@ -160,7 +155,6 @@ LIVE = Touch(name="live", asks=(CANNOT_TELL,), trusts_port=False, question=LIVE_
              no_fix=RUN_AGAIN_FIX % ("live.py", "to run the code on this board"), other_fix=OTHER_FIX % "live.py",
              answer_fix=RUN_ANSWER_FIX % ("live.py", SHOW_THE_CODE), key_word=RUN_WORD, untouched=NOTHING_RAN,
              no_message=NOTHING_RAN_NO_MESSAGE, verb="runs code on it", after_fix=None)
-KEY_PREFIX = LOOK.prefix
 #: The code of a state that a touch does not ask in: it stops before any read.
 STOP_FOR = {OTHER: board_codes.OTHER_BOARD, NONE: board_codes.NO_KNOWN_BOARD}
 
@@ -346,13 +340,9 @@ class KnownBoardService:
             return KnownBoardResult(codes.NEEDS_REPLY, state, known, None, asked, row)
         return KnownBoardResult(None if reply.value is YES else board_codes.ANSWERED_NO, state, known, reply, asked, row)
 
-    def require(self, project, port, row, replies, replies_file):
-        """`judge` for a touch that stops by an error (P892 part 2). First the touch's keys in `replies_file` are set back to
-        null: one yes answers one run, and nothing changes with no file. Then it returns the KnownBoardResult of a board that
-        the touch may touch, or raises BoardQuestionError for a stop on `port` (None: the row's). The SparkError of a kept
-        record or of a replies file that cannot be read passes up."""
-        if replies_file:
-            RepliesStore(replies_file).clear(self.touch.prefix)
+    def require(self, project, port, row, replies):
+        """`judge` for a touch that stops by an error (P892 part 2): the KnownBoardResult of a board that the touch may touch, or
+        a BoardQuestionError for a stop on `port` (None: the row's). The SparkError of a kept record that cannot be read passes up."""
         judged = self.judge(project, port, row, replies)
         if judged.code:
             raise BoardQuestionError.of(judged, self.touch, port or row.device)

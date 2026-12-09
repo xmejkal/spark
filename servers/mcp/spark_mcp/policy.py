@@ -13,7 +13,7 @@ from collections import namedtuple
 from pathlib import Path
 from typing import Optional
 
-from spark.bench.board_envelope import REPLIES_PLACEHOLDER
+from spark.core.replies import REPLIES_PLACEHOLDER
 from spark import operation_catalogue
 from spark.core import cli, codes, outcomes
 from spark.core.catalogue_runner import RunPolicy

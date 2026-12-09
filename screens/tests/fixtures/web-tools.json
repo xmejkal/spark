@@ -1265,10 +1265,6 @@
       "type": "string",
       "description": "the board's serial port, e.g. /dev/cu.usbmodem1101. Needed with two or more boards on USB (one board on two nodes named by its serial counts once)"
      },
-     "replies": {
-      "type": "string",
-      "description": "a file of your own with the person's yes to the look's open question, {\"replies\": {\"<key>\": true}}. One yes answers one look: the look sets it back to null before it reads"
-     },
      "ignore_older_runs": {
       "type": "boolean",
       "description": "give a token even when a log in sim/runs/ tested another image (default: no token)",

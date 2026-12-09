@@ -242,8 +242,6 @@ def deploy_step(project, token, port, evidence, why):
                                           effects=["deletes", "writes"], needs_yes=True), store.read_given_env())
 
 
-#: The placeholder of the agent's replies file in a step's arguments.
-REPLIES_PLACEHOLDER = "<your replies file>"
 #: The look step after a dry run whose plan passed (P1692): what the dry run did not do, and what comes next.
 DRY_RUN_LOOK_WHY = "the dry run checks only the plan, not the board: look at the board for its token next, then run the real deploy in your own terminal"
 #: Why the image step follows a plan that refused an image that is not a build of firmware/ as it is now (P1738).

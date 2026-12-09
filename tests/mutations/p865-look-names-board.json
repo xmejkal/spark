@@ -48,12 +48,6 @@
   "replace": "        return known"
  },
  {
-  "file": "scripts/spark/bench/look_at_board.py",
-  "name": "the yes is not cleared, so one yes answers every later look",
-  "find": "                RepliesStore(replies).clear(known_board.KEY_PREFIX)",
-  "replace": "                pass"
- },
- {
   "file": "scripts/spark/bench/known_board.py",
   "name": "a no is read as a yes",
   "find": "None if reply.value is YES else board_codes.ANSWERED_NO",
@@ -196,12 +190,6 @@
   "name": "R3: an unlisted port is sent to a look without --port",
   "find": "known_board.OTHER_AFTER_PORT_FIX if passed.row \\",
   "replace": "known_board.OTHER_AFTER_PORT_FIX if True \\"
- },
- {
-  "file": "scripts/spark/bench/look_at_board.py",
-  "name": "E1: a look with --port leaves the yes in the file",
-  "find": "            if replies:\n                RepliesStore(replies).clear(known_board.KEY_PREFIX)",
-  "replace": "            if replies and not port:\n                RepliesStore(replies).clear(known_board.KEY_PREFIX)"
  },
  {
   "file": "scripts/spark/bench/known_board.py",

@@ -31,7 +31,7 @@
    "subject": "look.read_board.a000",
    "code": "needs_reply",
    "sentence": "Read the board on /dev/cu.usbmodem101 (Espressif USB JTAG/serial debug unit, MAC ends xx:xx)? It will restart: a running program stops, then starts again. Nothing is erased or written.",
-   "fix": "ask the person in this conversation, and name the port and the restart. Only after their yes to that, write {\"replies\": {\"look.read_board.a000\": true}} (the JSON value true) to a file of your own outside the project, and run the next step with that file in place of the placeholder <your replies file>. One yes is for one look. Never add --port to avoid the question: it asks all the same, except for a port the list does not hold or that shows no USB serial"
+   "fix": "the person answers this question themselves, never through a replies file: ask the person to run the next step's line in their own terminal window (Claude Code's ! has none), and tell them the port and the restart. Never add --port to avoid the question: it asks all the same, except for a port the list does not hold or that shows no USB serial"
   }
  ],
  "next": [

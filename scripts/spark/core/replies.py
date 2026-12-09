@@ -323,6 +323,10 @@ class RepliesStore:
         TextFileWriter().write(self.path, json.dumps({REPLIES_KEY: held}, indent=1, ensure_ascii=False) + "\n")
 
 
+#: The placeholder of the agent's replies file in a step's arguments (requirements, init and research).
+REPLIES_PLACEHOLDER = "<your replies file>"
+
+
 def reply_strategy_for(path, terminal=None):
     """The replies given ahead in the file at `path`, then the person at `terminal` when it is live, chained in that order; with
     neither, nothing answered now. Research's frontend and the bench's build it (P737, P865)."""

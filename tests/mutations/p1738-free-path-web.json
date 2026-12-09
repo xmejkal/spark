@@ -68,7 +68,7 @@
  {
   "file": "servers/mcp/spark_mcp/calls.py",
   "name": "P1738: deploy hides no_simulation again on --web (test_mcp_server.WebRunPolicyTest.test_deploy_is_listed_as_its_dry_run_alone_and_any_other_call_is_refused_before_a_run)",
-  "find": "(\"replies\",), dict(DRY_RUN_PRESET, no_simulation=True)",
+  "find": "(), dict(DRY_RUN_PRESET, no_simulation=True)",
   "replace": "(\"no_simulation\",), dict(DRY_RUN_PRESET)"
  },
  {

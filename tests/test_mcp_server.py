@@ -2022,7 +2022,7 @@ class WebRunPolicyTest(ScratchStore):
         shutil.copytree(GOLDEN, project)
         rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
         python = str(home / ".pyenv" / "bin" / "python3")
-        agent = {"op": "look", "argv": ["--project", str(project), "--replies", "<your replies file>"], "why": "for the agent", "effects": [], "needs_yes": False}
+        agent = {"op": "requirements", "argv": ["--requirements", str(project), "--replies", "<your replies file>"], "why": "for the agent", "effects": [], "needs_yes": False}
         envelope = rules.for_host({"data": {"commands": [[python, "-m", "esptool", "write-flash", "<project>/sim/x.bin", str(home)]]}, "next": [agent]}, home, scripts)
         self.assertEqual(envelope["data"]["commands"], [['"$HOME"/.pyenv/bin/python3', "-m", "esptool", "write-flash", "<project>/sim/x.bin", '"$HOME"']])
         self.assertEqual(envelope["next"], [])
