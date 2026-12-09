@@ -37,3 +37,5 @@ Card: [P1791 #2556](https://github.com/xmejkal/spark/issues/2556). The plan writ
 | 30 | R1's change left `import json` unused in `add_surface.py`, which Ruff's F401 refuses | refuter on the fixes | acted | the import and the loop's unused `path` are gone; `tests.test_lint` OK |
 | 31 | R1's loop no longer skips a file it cannot read (`OSError`), so a dangling link crashes the add | refuter on the fixes | acted | the loop skips `(SparkError, OSError)`, and the docstring says so |
 | 32 | the SCENE_CHANGED page words are a new choice no PO answer covers | lane | acted | delegated to spark-main under full auto, the PO's to change; comment on #2556 |
+| 33 | in ?dev edit-layout, the refused Keep's sentence shows twice (plain and red) | Chrome re-look, d40f5079a | raised | comment on P1809 #2580, which draws the refused answer's strip |
+| 34 | in ?dev edit-layout, the form's Keep stays visible beside the note that says Keep is not available | Chrome re-look, d40f5079a | raised | comment on P1809 #2580 |
