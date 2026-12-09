@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-wcHR1SkUbJJCzqjOHCnBZswrqi99bm+UJxpBb1o4cJQ='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5gpVC9RolEZA21juPhn94pN13V+/gCnZ70hvQRQDKtc='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -5217,9 +5217,9 @@ class FlowView {
     const words = root.dataset;
     const el = elFor(doc);
     root.replaceChildren();
-    if (state.refusal !== null)
+    const answer = state.answer ?? (Array.isArray(objOf(state.partial ?? null, "guide").stations) ? state.partial : null);
+    if (answer === null && state.refusal !== null)
       root.append(el("p", state.refusal, "refusal"));
-    const answer = state.answer;
     if (answer === null) {
       if (state.stage === "busy")
         root.append(el("p", words.busy ?? "", "status"));

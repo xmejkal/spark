@@ -1,0 +1,26 @@
+[
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "a could-not-run home is lost again (P1794)",
+  "find": "const answer = state.answer ?? (Array.isArray(objOf(state.partial ?? null, \"guide\").stations) ? state.partial! : null);",
+  "replace": "const answer = state.answer;"
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "the refusal line shows beside a home (P1794)",
+  "find": "if (answer === null && state.refusal !== null)",
+  "replace": "if (state.refusal !== null)"
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "a real refusal loses its line (P1794)",
+  "find": "if (answer === null && state.refusal !== null)",
+  "replace": "if (false)"
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "an envelope with no guide is taken for a home (P1794)",
+  "find": "Array.isArray(objOf(state.partial ?? null, \"guide\").stations) ? state.partial! : null",
+  "replace": "state.partial"
+ }
+]
