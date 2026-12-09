@@ -887,8 +887,10 @@
    ],
    "data_keys": [
     "surface",
+    "name",
     "tell",
-    "written"
+    "written",
+    "fingerprint"
    ],
    "network": false
   },

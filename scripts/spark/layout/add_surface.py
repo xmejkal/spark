@@ -7,6 +7,7 @@ the record is a board of its kind, checks that kind can read it, and writes one 
     AddSurface().run(project, record, surface, dry_run)  ->  data: surface, tell, written
 """
 
+import json
 from pathlib import Path
 
 from spark.core.codes import BAD_ARGUMENT
@@ -19,17 +20,40 @@ from spark.flow.offer_steps import layout_step, whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.edit_layout import save
+from spark.layout.layout_edits import RECORD_FILE
 from spark.layout import show_layout
 from spark.layout.surface_kind import SurfaceRef
-from spark.records import store
+from spark.records import record_kind, records_codes, store
+from spark.records.answer_operation import ANSWER_ARGUMENTS, PAGE_FIX, STALE_SENTENCE
+from spark.records.check_record import inputs_fingerprint, stale_refusal
 from spark.records.paths_privacy import paths_privacy
 from spark.sourcing import part_records
 
 # --- MVP ---
 #: The fix of a --surface that is no plain key.
 SURFACE_FIX = "give --surface lower-case letters, digits and - only (perfboard-2): the id names an entry of the layout record"
-#: The fix of a call with no --record.
-RECORD_FIX = "give --record the id of the board's part record (the project's parts/ folder holds it, or your shelf)"
+#: The subject of the stale refusal's sentence (P1791, the PO, 2026-12-09): what the preview was of.
+STALE_SUBJECT = "Your layout"
+
+
+def surface_kind_of(record):
+    """The first of `kind_for.SURFACE_KINDS` that accepts the part `record`, or None."""
+    return next((one for one in kind_for_module.SURFACE_KINDS.values() if isinstance(record, dict) and one.accepts(record)), None)
+
+
+def nearest_surface_record(project):
+    """P1791: the id of the nearest part record that a surface kind accepts: the project's own, then the shelf's, then the
+    library's (a layer's records by id), or None. A record that cannot be read is skipped; a draft is never offered."""
+    layer_names = [layer for layer, _ in store.layers("parts", record_kind.LIBRARY, project)]
+    found = store.records("parts", record_kind.LIBRARY, project)
+    for record_id, (_, path) in sorted(found.items(), key=lambda item: (layer_names.index(item[1][0]), item[0])):
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if surface_kind_of(record) is not None:
+            return record_id
+    return None
 
 
 class AddSurface(Operation):
@@ -42,21 +66,25 @@ class AddSurface(Operation):
     name = "add-surface"
     summary = ("add a board of holes to the project's layout record as a surface, from the id of its part record: run with "
                "--dry-run first, its next is the exact write (P1500)")
-    details = """--record is the id of the board's part record (the project's parts/ folder, then your shelf, then spark's library).
+    details = """--record is the id of the board's part record (the project's parts/ folder, then your shelf, then spark's library); with
+none, the nearest record that a surface kind accepts is taken, searched in that order.
 Today a perfboard can be added (its record has kind perfboard and the facts hole_pitch_mm and holes). The surface id is
 --surface, or the kind's name (perfboard); an id that another surface or another kind's name holds is refused. Run with
 --dry-run first: it reads only, and its next is the exact write, the same line with no --dry-run. The write is
 .spark/layout-edits.json, the layout record. A second run with the same board and id is ok and writes nothing. After a
-write, its next is layout.py show --surface ID.
+write, its next is layout.py show --surface ID. --seen is the dry run's data.fingerprint: when the layout record, the
+project's parts/ or your shelf changed since, nothing is written (changed_since_preview).
 
-With --json, data holds surface ({id, kind, record}), tell (one sentence for Claude) and written."""
+With --json, data holds surface ({id, kind, record}), name (the record's name), tell (one sentence for Claude), written
+and fingerprint (a dry run's, else null)."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder (default: here)"),
-                 Argument(("--record",), "record", str, "the id of the board's part record (dfrobot-fit0193)", required=True, metavar="ID"),
+                 Argument(("--record",), "record", str, "the id of the board's part record (default: the nearest one a surface kind accepts: your project, your shelf, spark's library)", metavar="ID"),
                  Argument(("--surface",), "surface", str, "the new surface's id (default: the kind's name, perfboard)", metavar="ID"),
                  Argument(("--dry-run",), "dry_run", bool, "check the surface and write nothing; its next is the write"),
+                 ANSWER_ARGUMENTS["seen"],
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
-    data_keys = ("surface", "tell", "written")
+    data_keys = ("surface", "name", "tell", "written", "fingerprint")
     privacy_for = staticmethod(paths_privacy)
 
     def effects_of(self, values):
@@ -64,11 +92,12 @@ With --json, data holds surface ({id, kind, record}), tell (one sentence for Cla
 
     def run(self, *, outside, **values):
         project, record_id, dry_run = values.get("project", Path(".")), values.get("record"), values.get("dry_run")
-        if not record_id:  # the CLI's parser requires it; a frontend that does not gets the same answer
-            raise SparkError("add-surface needs --record", code=BAD_ARGUMENT, fix=RECORD_FIX)
+        record_id = record_id or nearest_surface_record(project)
+        if not record_id:
+            raise SparkError("no part record is a board that spark can add as a surface", code=words.NO_SURFACE_RECORD, fix=words.NO_SURFACE_RECORD.fix)
         edits = show_layout.read_edits(project)
         record = part_records.load_or_refuse(record_id, project)
-        kind = next((one for one in kind_for_module.SURFACE_KINDS.values() if one.accepts(record)), None)
+        kind = surface_kind_of(record)
         if kind is None:
             kinds = ", ".join(one.name for one in kind_for_module.SURFACE_KINDS.values() if one.name != kind_for_module.DEFAULT_SURFACE)
             raise SparkError("the record %s is no board that spark can add as a surface", record_id, code=words.RECORD_NOT_A_SURFACE,
@@ -77,18 +106,25 @@ With --json, data holds surface ({id, kind, record}), tell (one sentence for Cla
         if not store.PLAIN.fullmatch(surface):
             raise SparkError("the surface id %r is no plain key", surface, code=BAD_ARGUMENT, fix=SURFACE_FIX)
         ref = SurfaceRef(surface, kind.name, record_id)
+        # shortcut: spark's library is not hashed, it changes only with a spark update; add "spark:parts" if a stale Keep is ever missed.
+        fingerprint = inputs_fingerprint(project, (RECORD_FILE.as_posix(), "parts", "store:" + store.PLACES["shelf"]),
+                                         {"record": record_id, "surface": surface})
+        sentence = STALE_SENTENCE % STALE_SUBJECT
+        if stale := stale_refusal(values.get("seen"), fingerprint, records_codes.CHANGED_SINCE_PREVIEW,
+                                  (sentence, sentence, records_codes.CHANGED_SINCE_PREVIEW.fix), on_page=(sentence, PAGE_FIX)):
+            return stale
         kind().read(project, ref)  # the check: this kind can make the surface of this record
         held = edits.surfaces.get(surface)
         if held is not None and (held.kind, held.record) == (ref.kind, ref.record):
-            return self._answer(project, ref, False, dry_run, held=True)
+            return self._answer(project, ref, False, dry_run, record, fingerprint, held=True)
         if held is not None or (surface in kind_for_module.SURFACE_KINDS and surface != kind.name):
             raise SparkError("the surface id %s is held by another surface", surface, code=words.SURFACE_TAKEN, status=PROBLEMS,
                              fix=words.SURFACE_TAKEN.fix % surface)
         if not dry_run:
             save(project, edits.with_surface(surface, kind.name, record_id))
-        return self._answer(project, ref, not dry_run, dry_run)
+        return self._answer(project, ref, not dry_run, dry_run, record, fingerprint)
 
-    def _answer(self, project, ref, written, dry_run, held=False):
+    def _answer(self, project, ref, written, dry_run, record, fingerprint, held=False):
         shown = layout_step(project, ref.id, words.ADD_SHOW_WHY, env=None)  # add-surface's step has never named the store
         if held:
             tell, headline, steps = words.ALREADY_TELL % (ref.id, ref.record), words.ALREADY_HEADLINE, [shown]
@@ -98,6 +134,8 @@ With --json, data holds surface ({id, kind, record}), tell (one sentence for Cla
             steps = [NextStep(self.name, argv, words.ADD_WHY, (READS, WRITES), False)]
         else:
             tell, headline, steps = words.ADDED_TELL % (ref.record, ref.id), words.ADDED_HEADLINE, [shown]
-        data = {"surface": ref._asdict(), "tell": printable(tell), "written": written}
+        name = record.get("name") if isinstance(record.get("name"), str) and record.get("name") else ref.record
+        data = {"surface": ref._asdict(), "name": name, "tell": printable(tell), "written": written,
+                "fingerprint": fingerprint if dry_run else None}
         return OperationResult(data, [], next=steps, lines=[data["tell"]], headline=Headline(headline, Headline.of_status(OK)))
 # --- end MVP ---

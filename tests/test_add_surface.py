@@ -27,6 +27,7 @@ import layout  # noqa: E402
 import parts  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402
+from spark.layout import add_surface  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
@@ -170,10 +171,10 @@ class TheOperationTest(unittest.TestCase):
         _, envelope = add(self.project, "--record", RECORD_ID)
         self.assertEqual(envelope["data"]["tell"], "I added the board dfrobot-fit0193 as the surface perfboard.")
 
-    def test_a_call_with_no_record_is_a_bad_argument_not_a_crash(self):
-        with self.assertRaises(Exception) as raised:
-            AddSurface().run(project=self.project, outside=None)
-        self.assertEqual(raised.exception.code, "bad_argument")
+    def test_a_call_with_no_record_takes_the_nearest_board(self):
+        """P1791 (the PO, 2026-12-09, intended change): `--record` is optional; no record is no longer a bad argument."""
+        code, envelope = add(self.project, "--dry-run")
+        self.assertEqual((code, envelope["data"]["surface"]["record"]), (0, RECORD_ID))
 
     def test_the_effects_are_a_read_for_a_dry_run_and_a_write_otherwise(self):
         self.assertEqual(AddSurface().effects_of({"dry_run": True}), ("reads",))
@@ -182,6 +183,78 @@ class TheOperationTest(unittest.TestCase):
 
 def _fact(value, why):
     return {"value": value, "verified": False, "source": "counted on the board: not measured", "why_it_matters": why}
+
+
+def a_perfboard_record(project, board_id, folder="parts"):
+    """The library's perfboard under another id and name in `project`'s `folder`."""
+    record = json.loads((ROOT / "parts" / (RECORD_ID + ".json")).read_text())
+    record.update(id=board_id, name="Board " + board_id)
+    (project / folder).mkdir(exist_ok=True)
+    (project / folder / (board_id + ".json")).write_text(json.dumps(record))
+
+
+class TheNearestBoardTest(unittest.TestCase):
+    """P1791: no --record takes the nearest part record that a surface kind accepts (project, shelf, library), and the
+    preview carries a fingerprint that guards the Keep (P1696)."""
+
+    def setUp(self):
+        self.project = make_project()
+
+    def test_the_dry_run_names_the_board_its_name_and_a_fingerprint_and_its_next_is_the_exact_write(self):
+        code, envelope = add(self.project, "--dry-run")
+        data = envelope["data"]
+        self.assertEqual((code, data["surface"]["record"], data["name"], data["written"]),
+                         (0, RECORD_ID, "ProtoBoard Pro - Double Sided (100x75mm)", False))
+        self.assertRegex(data["fingerprint"], "^[0-9a-f]{64}$")
+        self.assertEqual(envelope["next"][0]["argv"][-4:], ["--record", RECORD_ID, "--surface", "perfboard"])
+        self.assertFalse((self.project / RECORD_FILE).exists())
+
+    def test_the_project_s_own_board_beats_the_library_s_whatever_its_id(self):
+        a_perfboard_record(self.project, "zz-board")
+        self.assertEqual(add(self.project, "--dry-run")[1]["data"]["surface"]["record"], "zz-board")
+
+    def test_the_shelf_beats_the_library_and_an_unreadable_record_is_skipped(self):
+        home = Path(tempfile.mkdtemp())
+        shelf = home / "shelf"
+        shelf.mkdir()
+        (shelf / "aa-broken.json").write_text("{ not json")
+        (shelf / "zz-shelf.json").write_text((ROOT / "parts" / (RECORD_ID + ".json")).read_text().replace(RECORD_ID, "zz-shelf"))
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(home)}):
+            self.assertEqual(add_surface.nearest_surface_record(self.project), "zz-shelf")
+
+    def test_no_board_anywhere_is_refused_by_its_code_and_nothing_is_written(self):
+        with mock.patch("spark.records.record_kind.LIBRARY", Path(tempfile.mkdtemp())):
+            code, envelope = add(self.project, "--dry-run")
+            self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "no_surface_record"))
+            code, envelope = add(self.project)
+        self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "no_surface_record"))
+        self.assertFalse((self.project / RECORD_FILE).exists())
+
+    def test_a_seen_that_is_the_dry_run_s_fingerprint_writes_with_or_without_the_record(self):
+        for more in (("--record", RECORD_ID), ()):
+            with self.subTest(more=more):
+                project = make_project()
+                seen = add(project, "--dry-run")[1]["data"]["fingerprint"]
+                code, envelope = add(project, *more, "--seen", seen)
+                self.assertEqual((code, envelope["data"]["written"]), (0, True))
+                self.assertEqual((project / RECORD_FILE).read_text(), ENTRY.text())
+
+    def test_any_other_seen_writes_nothing_and_says_the_page_s_words(self):
+        code, envelope = add(self.project, "--seen", "0" * 64)
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "changed_since_preview"))
+        self.assertEqual(envelope["problems"][0]["sentence_on_page"],
+                         "Not kept. Your layout changed since this preview, so nothing was written.")
+        self.assertFalse((self.project / RECORD_FILE).exists())
+
+    def test_no_seen_writes_as_before_and_a_write_has_no_fingerprint(self):
+        code, envelope = add(self.project, "--record", RECORD_ID)
+        self.assertEqual((code, envelope["data"]["written"], envelope["data"]["fingerprint"]), (0, True, None))
+
+    def test_a_changed_layout_makes_the_old_fingerprint_stale(self):
+        seen = add(self.project, "--dry-run")[1]["data"]["fingerprint"]
+        add(self.project, "--record", RECORD_ID, "--surface", "perfboard-2")
+        code, envelope = add(self.project, "--seen", seen)
+        self.assertEqual((code, envelope["problems"][0]["code"]), (1, "changed_since_preview"))
 
 
 class ADrawerPerfboardTest(unittest.TestCase):

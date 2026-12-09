@@ -30,7 +30,7 @@ ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layo
 #: The Operations whose dry run the server lists as a second tool, `<op>-preview` (P1491): a read, so its hints say so and the
 #: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A page's Keep runs the write with the values
 #: of the preview it showed (P1688).
-PREVIEWED = ("edit-layout", "needs-set", "pick", "requirements", "drawer-set")
+PREVIEWED = ("add-surface", "edit-layout", "needs-set", "pick", "requirements", "drawer-set")
 #: The Operations served only as their dry run (P1534), each with the cost of its real run and the line a person runs for it (the script's whole path): the
 #: policy refuses any call whose `dry_run` is not true, and the tool lists the hints of the dry run, and `dry_run` as required and `const` true.
 DRY_ONLY = {"run-scenario": DryOnly("spends Wokwi minutes", shlex.join([str(CHECKOUT / "scripts" / "run_scenario.py"), "SCENARIO", "--project", "PROJECT"]))}

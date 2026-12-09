@@ -220,7 +220,7 @@ How to read this page:
   - Effects: writes. Data keys: scene, edit, changed, tell, written, ways_compared, preview, history, fingerprint.
   - Summary: move or turn one part, or move one join to two other holes (a perfboard's solder trail through one pad), on the project's breadboard or a perfboard, or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237)
 - `op:add-surface`
-  - Effects: writes. Data keys: surface, tell, written.
+  - Effects: writes. Data keys: surface, name, tell, written, fingerprint.
   - Summary: add a board of holes to the project's layout record as a surface, from the id of its part record: run with --dry-run first, its next is the exact write (P1500)
 - `op:undo-layout-edit`
   - Effects: writes. Data keys: scene, edit, changed, tell, written, history, preview, fingerprint.
