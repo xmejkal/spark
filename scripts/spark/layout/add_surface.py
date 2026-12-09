@@ -7,7 +7,6 @@ the record is a board of its kind, checks that kind can read it, and writes one 
     AddSurface().run(project, record, surface, dry_run)  ->  data: surface, tell, written
 """
 
-import json
 from pathlib import Path
 
 from spark.core.codes import BAD_ARGUMENT
@@ -43,14 +42,14 @@ def surface_kind_of(record):
 
 def nearest_surface_record(project):
     """P1791: the id of the nearest part record that a surface kind accepts: the project's own, then the shelf's, then the
-    library's (a layer's records by id), or None. A record that cannot be loaded (`part_records.load_or_refuse`: no JSON, or one that
+    library's (a layer's records by id), or None. A record that cannot be read or loaded (`part_records.load_or_refuse`: no JSON, or one that
     breaks the part contract, such as an id that is not its file's) is skipped, so a nearer bad record never hides a good one; a draft is never offered."""
     layer_names = [layer for layer, _ in store.layers("parts", record_kind.LIBRARY, project)]
     found = store.records("parts", record_kind.LIBRARY, project)
-    for record_id, (_, path) in sorted(found.items(), key=lambda item: (layer_names.index(item[1][0]), item[0])):
+    for record_id, _ in sorted(found.items(), key=lambda item: (layer_names.index(item[1][0]), item[0])):
         try:
             record = part_records.load_or_refuse(record_id, project)
-        except SparkError:
+        except (SparkError, OSError):
             continue
         if surface_kind_of(record) is not None:
             return record_id
