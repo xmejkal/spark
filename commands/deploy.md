@@ -34,10 +34,9 @@ Read the board on USB, compare it with the project's board record, and print a t
 <!-- /spark:operation look -->
 
 The look asks the person before it reads a board it does not know (P865). Then it exits 2 with one `needs_reply` item and
-reads nothing. Ask the person in this conversation. Name the port and say that the board restarts. Only after their yes
-to that message, write `{"replies": {"<key>": true}}` to a file of your own outside the project. The value must be the
-JSON `true`. Run the look's `next[0]` step, with your file in place of the placeholder `<your replies file>`. One yes is
-for one look. Then the look keeps the board in the person's store and asks no more for it, except for a board with no USB serial or
+reads nothing. A replies file never answers it (P1785), and `look.py` takes no `--replies`. Ask the person in this conversation to run the look's
+`next[0]` step in their own terminal window (Claude Code's `!` has none). Name the port and say that the board restarts. Never answer the question
+in a terminal yourself, with `script`, `expect` or a pipe. Then the look keeps the board in the person's store and asks no more for it, except for a board with no USB serial or
 with a serial that its firmware set: those are asked every time. Another board stops with
 `other_board` before any read, and asks `switch_board`: a yes makes it the project's board. `other_board` can also come
 after a read: the board did restart, and there is no token. Never add `--port` to avoid the question: a `--port` that names a port the list does not hold, or a listed port with no USB serial, is read as before, with no question; every other board is asked as without `--port`
@@ -74,8 +73,8 @@ it happens, a slow wait prints its line (`reading the board`) with a spinner of 
    board restarts), names every warning in its question and erases only after they type `yes`.
    Before that read, deploy.py asks the board question as the look does (P892), only for a board that spark cannot tell
    (no USB serial, with a kept board a serial that its firmware set, a `--port` that the list does not hold). Then it exits 2 with
-   `needs_reply` and reads nothing: ask the person as for the look, write `{"replies": {"<the deploy.read_board key>": true}}`
-   to your own file, and run `next[0]`, the same deploy with `--replies`. A `look.` key does not answer it. Another board
+   `needs_reply` and reads nothing: ask the person as for the look. `next[0]` is the same deploy, which the person runs in their own terminal window, with no
+   `--replies`. A yes to the look's question does not answer it. Another board
    stops with `other_board`, and a board with a USB serial and no kept board with `no_known_board`, before any read and with no question: run the look
    (`next[0]`, `needs_person`). After the read, a MAC that is not the kept board's stops with `other_board` before the
    erase's question, also after a yes. The deploy never keeps a board. With no terminal and no deploy grant, the person's

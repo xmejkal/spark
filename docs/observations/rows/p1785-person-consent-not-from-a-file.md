@@ -1,0 +1,19 @@
+# P1785: a question asked of the person is never answered from a replies file: rows
+
+Card: [P1785 #2537](https://github.com/xmejkal/spark/issues/2537). The plan writer (Opus) wrote the plan, and the
+architecture lens and the refuter (Opus) checked it. Rows 1 to 6 are their council changes, which the build took. Rows
+7 to 9 come from the build. This file holds the acted, raised and rejected findings only.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | after step 3 an agent that writes `--replies` for a bench script gets `bad_argument`, not the same `needs_reply` | plan refuter, architecture lens | acted | the five scripts' `--help` and `replies.md` say that a replies file never answers the board question, so the `bad_argument` answer leads to the rule |
+| 2 | `needs_reply_findings` gave a `person` question the fix that tells the agent to fill the file | architecture lens | acted | it picks `NEEDS_REPLY_PERSON` when `asked_of` is `person`; the variant is the core's own and `known_board` reuses it; its template names no channel |
+| 3 | step 3's word list was short: the look's `--help`, `deploy_image.py`, the grant, reach and live words, the builder's docstring, `catalogue_runner.py` | plan refuter | acted | `git grep -n -i replies -- scripts/spark/bench` shows only `outside.replies`, the builder and the P1785 sentences |
+| 4 | "nothing tells an agent to write a person's yes to a file" is false for `EntryRemoval` and `commands/build.md` | plan refuter | raised | card [P1789 #2553](https://github.com/xmejkal/spark/issues/2553). The fix shape: ask a `person` Question through `outside.replies`, so the one core check reaches it, never a second check. The claim in the docs is narrowed to a Question asked of the person |
+| 5 | a live terminal is no proof of the person: an agent can fake one with `script` | plan refuter | acted | `never-assume.md`, `replies.md` and `commands/deploy.md` say never to answer a person's question in a terminal yourself. The limit stays: the erase's `TerminalConsentStrategy` has it too, and it is outside this card |
+| 6 | a kept board in the PO's store was trusted on a file's yes (`answered_by` "replies file ...") | plan refuter | raised | told to the PO in the PR: re-asking is his choice. A board that spark cannot tell apart now needs his own terminal for each look, deploy, grant, reach and live |
+| 7 | the tests that answered the board question from a file | build | acted | they use the new fake `TypedReplies` (the person at a terminal), which also replaces `YesToAll` and `RecordingReplies`. Tests of the file's clear, of an unwritable file and of "one yes answers one run" are removed, because a typed yes is asked every time |
+| 8 | the stop lines held a pasted JSON, so they were `PastedLine` and raw | build | acted | the fixes hold no JSON now, so `stops.question_result` and `stop_at_board` print them as plain lines; the mutation row of the paste line is retired |
+| 9 | mutation rows whose guarded code is gone or moved | build | acted | retired: p1692 :6, p865 :9 and :34, p892-board-question :7, p892-board-questions :12 and :20 (the clear of the file's keys, the second look step, the PastedLine). Re-anchored: p892-board-questions (require, reach's and live's fixes), p1738 (deploy hides no property) and p507 (the clear block). `p1785-person-consent.json` adds six |
+| 10 | `needs_reply_findings` for a `person` question is used by no caller today | plan | acted | kept, since the council reversed the plan's "leave it": one conditional, tested in `test_replies` |
+| 11 | P1727 (the web page answers): its "Done when" says "writes the replies file" | plan | raised | a comment on P1727 at the merge: the page's yes is a relayed yes in the process, never the file. The seam is `RelayedConsentStrategy` beside `make_consent` in `core/catalogue_runner.py`, in the `replies` slot |

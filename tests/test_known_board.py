@@ -22,12 +22,11 @@ from spark.bench import look_at_board  # noqa: E402
 from spark.bench.board_look import Port  # noqa: E402
 from spark.records import store  # noqa: E402
 from suite_runs import needs_littlefs  # noqa: E402
-from spark.core import codes  # noqa: E402
 from spark.core.events import Event  # noqa: E402
 from spark.core.operation import ASKS  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.core.replies import PERSON, YES_NO, Question, Reply, reply_strategy_for  # noqa: E402
-from fakes import FakeOutsideWorld, FakeReporter, TypedReplies, pin_time_zone  # noqa: E402
+from fakes import FakeOutsideWorld, FakeReporter, Stream, TypedReplies, pin_time_zone  # noqa: E402
 from test_board_look import C6_MAC, data, done, found  # noqa: E402
 from test_look import LookScriptCase  # noqa: E402
 
@@ -531,9 +530,9 @@ class TheOpenQuestionFixTest(unittest.TestCase):
         for touch in (known_board.LOOK, known_board.DEPLOY, known_board.GRANT, known_board.REACH, known_board.LIVE):
             with self.subTest(touch=touch.name):
                 asked = known_board.question_for("cannot_tell", row, PORT, None, touch)
-                result = known_board.KnownBoardResult(codes.NEEDS_REPLY, "cannot_tell", None, None, asked, row)
+                result = known_board.KnownBoardResult("needs_reply", "cannot_tell", None, None, asked, row)
                 fix = result.findings(touch)[-1].fix
-                self.assertTrue(fix.startswith(codes.NEEDS_REPLY_PERSON.fix.split("%s")[0]), fix)
+                self.assertTrue(fix.startswith("the person answers this question themselves, never through a replies file: "), fix)
                 self.assertIn("own terminal", fix)
                 self.assertNotIn("--replies", fix)
                 self.assertNotIn('"replies"', fix)
@@ -541,6 +540,19 @@ class TheOpenQuestionFixTest(unittest.TestCase):
 
 class TheBenchBuilderTest(unittest.TestCase):
     """The bench's builder answers an agent's question from the --replies file, and never a question asked of the person (P1785)."""
+
+    def test_with_no_file_the_person_at_a_live_terminal_answers_and_under_json_nobody_does(self):
+        """P1785: the builder always builds the strategy: the terminal when it is live, else a deferred one."""
+        question = Question("look.read_board.abcd", "Read?", YES_NO, PERSON)
+        reporter = FakeReporter()
+        reporter.stream, reporter.mask = Stream(), None
+        for values, typed, expected in (({"json": False}, "yes\n", True), ({"json": True}, "yes\n", None)):
+            with self.subTest(values=values):
+                self.addCleanup(setattr, sys, "stdin", sys.stdin)
+                sys.stdin = Stream(typed)
+                outside = build_project_outside_world(Path(tempfile.mkdtemp()), (ASKS,), reporter, values)
+                reply = outside.replies(question)
+                self.assertEqual(reply.value if reply else None, expected)
 
     def test_a_replies_file_does_not_answer_the_look(self):
         file = Path(tempfile.mkdtemp()) / "replies.json"

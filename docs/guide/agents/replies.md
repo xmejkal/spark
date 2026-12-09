@@ -14,16 +14,18 @@ it reads the same in every script that asks. `research.py` asks (below), and `lo
 - `key` is the fact path that the answer fills, for example `physical.mounting_holes`, or the name of a decision.
 - `kind` is `yes_no`, `value` or `choice`. A `choice` question lists its `choices`.
 - `asked_of` is `agent`, `person` or `either`. You answer an `agent` question. Never put it to a person in a terminal.
-  A `person` question needs the person's hands or eyes, and comes first in the list. An `either` question goes to whoever
-  is there: a person at the terminal, or you under `--json`. Every question `research.py` asks today is `either`, and the
-  look's question is `person`.
+  A `person` question needs the person's hands or eyes, and comes first in the list. Never answer it yourself, and never
+  write its yes to a replies file: a replies file never answers a `person` question (P1785). Tell the person the line to
+  run, and wait. Never answer it in a terminal yourself either: no `script`, `expect` or pipe. An `either` question goes to
+  whoever is there: a person at the terminal, or you under `--json`. Every question `research.py` asks today is `either`,
+  and the board question of the look, deploy, grant, reach and live is `person`.
 - `answer_form` says the shape of the answer in words. `example` holds placeholders, never a value to copy.
 - `cites` is `{document, at}`: the kept document and the page that hold the answer, `at` in the words `page 1`, as the
   prompt and the source repeat it. Read that document and nothing else.
   A question with `cites: null` is one that no source placed. Find the fact where you can, and name the place in your reply's `note`.
 - One `unchecked` item per open question, with the code `needs_reply` and the key as `subject`. The status is
   `could-not-run` and the exit is 2 while a question is open.
-- `notes` say what the run wrote, so nothing is lost. `next[0]` is the same run with `--replies <file>`.
+- `notes` say what the run wrote, so nothing is lost. `next[0]` is the same run with `--replies <file>`, for a question that you answer. For a `person` question, `next[0]` is the step that the person runs in their own terminal, with no `--replies`.
 
 ## The replies file
 
@@ -59,11 +61,11 @@ the table below that are asked every time, and then remembers the board for the 
 serial, or from the port when the board has no serial: copy the key from `data.open`. The text names the port and the restart. `data.known_board` holds the `state` and the kept board's
 `mac_ends`. A MAC is the board's own address, six bytes; spark shows only the last two.
 
-Ask the person in this conversation. Name the port and say that the board restarts. Write `true` only after they say
-yes to that message, in a file of your own outside the project, never in research's file:
-`{"replies": {"look.read_board.1a2b": true}}`. Only the JSON value `true` is a yes. Then run the `next[0]` step, with your
-file in place of `<your replies file>`. One yes is for one look: the look sets every `look.` key of the file back to null
-right after it starts, also when it then stops. A `false` is a no: code `answered_no`, and nothing is read. Never add `--port` to avoid the question:
+The question is the person's own, so a replies file never answers it (P1785). `look.py` has no `--replies`, and a `--replies` that
+you give it is a `bad_argument`. Ask the person in this conversation to run the `next[0]` step in their own terminal window: Claude Code's `!` has no
+terminal. Name the port and say that the board restarts. The look asks the question there, and a yes that the person types reads
+the board. A typed `no` is `answered_no`, and nothing is read. Over spark's MCP server in Claude Desktop nothing can answer the
+question, so the first look runs once in the person's terminal. After that, a chat's look reads the kept board with no question. Never add `--port` to avoid the question:
 a `--port` that names a port the list does not hold, or a listed port with no USB serial, is read as before, with no question; every other board is asked as without `--port`. Such a read keeps nothing.
 
 | What is on USB | The look |
@@ -84,7 +86,7 @@ that cannot be read is `known_board_unreadable`: repair or remove the file that 
 
 `deploy.py --token` asks the same board question before its own read, with the deploy's own words
 ([P892](https://github.com/xmejkal/spark/issues/1266)). It asks only for a board that spark cannot tell before a read. It never keeps or
-replaces a board: the look does that. A dry run asks nothing and changes no replies file.
+replaces a board: the look does that. A dry run asks nothing.
 
 | What is on USB | The deploy |
 | --- | --- |
@@ -94,11 +96,10 @@ replaces a board: the look does that. A dry run asks nothing and changes no repl
 | a board with no serial, with a kept board a serial that its firmware set, or a `--port` that the list does not hold | asks on every deploy, with `--port` too |
 | any board whose MAC after the read is not the kept MAC | stops with `other_board` before the erase's question, also after a yes. The board did restart |
 
-The key is `deploy.read_board.<id>`. A yes under a `look.` key does not answer it. The stop holds `data.open`, `data.port`,
+The key is `deploy.read_board.<id>`. A yes to the look's question does not answer it. The stop holds `data.open`, `data.port`,
 `data.product` (null for a port that the list does not hold) and `data.known_board`. These keys come only with a stop at the board.
-`next[0]` is the same deploy with `--replies <your replies file>` and `needs_person`. Ask the person in this conversation, write
-`{"replies": {"deploy.read_board.1a2b": true}}` to a file of your own after their yes, and run that step. The deploy sets every
-`deploy.` key of the file back to null before it reads. Its read restarts the board, then the erase asks its own yes, as always. With no
+`next[0]` is the same deploy, with no `--replies`, and `needs_yes`. A replies file never answers the board question (P1785). Ask the person to run that
+step in their own terminal window. It asks the board question there, reads the board (a restart), then the erase asks its own yes, as always. With no
 terminal and no deploy grant, the run stops at that yes, and the person's own run of `data.run_in_terminal` asks the board question once
 more. With the look, such a board restarts three times. A kept board whose USB serial is its MAC, such as a XIAO, is never asked.
 
@@ -124,14 +125,13 @@ in which live asks for a board that `grant.py` granted, for example with a grant
 trusts no USB serial when the look read a board that showed none, a serial that its firmware set, or a `--port` that the
 list did not hold.
 
-The keys are `grant.read_board.<id>`, `reach.run_on_board.<id>` and `live.run_on_board.<id>`. A yes under another script's key
-does not answer. Each sets its own keys of the file back to null before it asks, so one yes or one no is for one run. A `false`
-to the board question is a no: code `answered_no`, exit 2, and nothing touched the board. The grant's own yes is another
+The keys are `grant.read_board.<id>`, `reach.run_on_board.<id>` and `live.run_on_board.<id>`. A yes to another script's question
+does not answer. None of the three takes `--replies`, because a replies file never answers the board question (P1785), so each asks the person
+in their own terminal on every run. A typed `no` to the board question is a no: code `answered_no`, exit 2, and nothing touched the board. The grant's own yes is another
 question, asked after its read: a no to it is `answered_no` too, but exit 1, the board did restart, and no grant is kept. A
 list of the boards that fails stops all three, with no question. A
-`/dev/tty.` port is its `/dev/cu.` port. Reach and live take `--replies`: ask the person in this conversation, name the port and
-that the firmware stops, write `{"replies": {"reach.run_on_board.1a2b": true}}` to a file of your own after their yes, and run the
-same command again with `--replies` and that file. `reach.py --json` prints one line for an open question only: `reached` false,
+`/dev/tty.` port is its `/dev/cu.` port. For an open question of reach or live, ask the person in this conversation to run the command in
+their own terminal window, and tell them the port and that the firmware stops. `reach.py --json` prints one line for an open question only: `reached` false,
 `port`, `product`, `open`, `known_board` and `fix`. Its other stops print nothing on stdout. `live.py --json` adds `open`, `product`
 and `known_board` to its stop line for a stop of the board question only. Both lines hold `fix`, the question's fix (P1055). Live's stop line has `answer` `could-not-run` and
 no `code`, so read the code from `known_board.state` and `open`:
@@ -140,7 +140,7 @@ no `code`, so read the code from `known_board.state` and `open`:
 | --- | --- | --- | --- |
 | `other` | empty | `other_board` | the person plugs in the kept board and you run `live.py` again, or you run `look.py`, which asks the person |
 | `none` | empty | `no_known_board` | `look.py`, which asks the person once and keeps the board |
-| `cannot_tell` | one question | `needs_reply` | ask the person, write the yes to your file, run `live.py` again with `--replies` and that file |
+| `cannot_tell` | one question | `needs_reply` | ask the person to run `live.py` in their own terminal window, where it asks the question |
 | `cannot_tell` | empty | `answered_no` | none: run `live.py` again only when the person wants it |
 
 `reach.py` exits 2 with no stdout line for `other_board`, `no_known_board` and `answered_no`. Then read its last stderr line:
@@ -151,8 +151,7 @@ no question. Its answer fix also asks you to show the person the code that runs.
 `other_board`: two steps, and no board restarts.
 
 `grant.py` needs the person's own terminal, as always, and says `no_terminal` first when it has none (spark's MCP server does not serve it, and its `deploy` answers the same `no_terminal` with the line for the person's terminal, P1661). So its board question and
-its stops show only in that terminal, never to you. It asks the question there, or reads the yes from the person's `--replies`
-file, and the grant still asks its own yes. A live grant on a board whose USB serial cannot be its MAC (no serial, a bridge's
+its stops show only in that terminal, never to you. It asks the question there, and the grant still asks its own yes. A live grant on a board whose USB serial cannot be its MAC (no serial, a bridge's
 serial, a serial that a firmware set) is refused with `serial_not_mac` from the list alone, before any question or read. A
 deploy grant on such a board goes on to the board question, as the table says. After the read, a MAC that is not the kept board's stops the grant with `other_board`
 before its own yes, and no grant is kept: the board did restart. With no kept board and a board with no USB serial, a yes and a
@@ -162,7 +161,7 @@ read give a deploy grant for a board that no project keeps.
 
 `parts.py --requirements` asks no question that waits: a run after a re-pick or a dropped need writes as today and exits 0. It names each entry that spark
 wrote for a pick that is gone (`data.unexplained`, code `entry_pick_gone`) and prints `data.remove_key`, the reply key of those entries on the file the run left. The `next[0]` step
-says how to remove them. Ask the person in this conversation, and name the entries and their needs. Write `true` only after their yes, in a file of your own outside the project. Read `remove_key` again from the newest answer, because it changes with the file. On a yes, write `{"replies": {"requirements.remove_entries.1a2b3c4d": true}}` to a file of your own and run
+says how to remove them. Ask the person in this conversation, and name the entries and their needs. This yes is still read from the file that you write after their yes, outside the project (the removal is no question that spark asks, and a card covers it: [P1789](https://github.com/xmejkal/spark/issues/2553)). Read `remove_key` again from the newest answer, because it changes with the file. On a yes, write `{"replies": {"requirements.remove_entries.1a2b3c4d": true}}` to a file of your own and run
 `--requirements <project> --replies <file>`. Only the JSON value `true` is a yes, and `false` is a no: the entries are the person's from then on. A key that fits other bytes or other entries removes nothing,
 and a note names the key that fits now: ask the person again with that key. After a `false` the run says `kept as yours`, and `data.unexplained` is empty. A previous version that cannot be kept leaves the entries and spends the yes. The run sets every `requirements.` key of the file back to null before it changes anything, so one yes is for one run. A dry run and a refused run read nothing. A yes keeps the file before as `.spark/previous/requirements.json.txt`, the one previous version.
 
@@ -190,7 +189,7 @@ same value is settled and flags nothing. A run with no gaps is `ok` and writes n
 
 | code | what it is | what to do |
 | --- | --- | --- |
-| `needs_reply` | an `unchecked` item per question that the run did not answer itself. `subject` is the key, the question is in `data.open` | answer it in the replies file (for the look, see [the look's question](#the-looks-question)), then run the `next[0]` step. Exit 2 here means "run again with replies", not "broken". Relay a `person` question to the person |
+| `needs_reply` | an `unchecked` item per question that the run did not answer itself. `subject` is the key, the question is in `data.open` | answer an `agent` or `either` question in the replies file, then run `next[0]`. A `person` question waits for the person, never for the file: give the person the line of `next[0]` ([the look's question](#the-looks-question)). Exit 2 is not "broken" |
 | `unknown_reply` | a `problems` item: a reply to a key that no open question has, and the `fix` names the nearest. Also a reply to a fact that the record holds with another value | fix the key in the replies file. Never reply to a fact that is not open |
 | `bad_reply` | a `problems` item: a reply that does not fit its question's `kind`. It is not a yes or no, not one of the `choices`, empty, or not a finite number | answer as the question's `answer_form` and `example` say |
 | `part_contract_broken` | a `problems` item of `research.py`: the folded record breaks a rule that the record did not break before, for example a size that is not above 0. Nothing is written, and every typed value is kept in the replies file that the `fix` names | fix the value in that file, then run the `fix` line with `--replies` |

@@ -13,7 +13,7 @@ simulation runs unless you run one. [What works today](README.md#what-works-toda
 - [What never to assume](docs/guide/agents/never-assume.md). A `could-not-run` or a `skipped` is not a pass, and a
   `null` is not a value to fill in.
 - [Open questions and replies](docs/guide/agents/replies.md): a run that exits 2 with `needs_reply` asks you
-  something, and the replies file answers it.
+  something, and the replies file answers it, except a question asked of the person, which waits for the person.
 
 The rules under what never to assume apply to any work in this repository. To change spark itself, read
 [`docs/guide/developing.md`](docs/guide/developing.md). Its patterns, names table and role words are in
