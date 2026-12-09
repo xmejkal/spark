@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from fakes import FakeClock, FakeOutsideWorld, FakeTicker, Stream  # noqa: E402
 from spark.core.cli import HelpText, run_cli, view_for  # noqa: E402
 from spark.core.events import Event, Reporter, TerminalReporter  # noqa: E402
-from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation  # noqa: E402
+from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation, names_that_begin  # noqa: E402
 from spark.core.privacy import MaskingReporter, Privacy  # noqa: E402
 from spark.core.renderers import JsonEnvelope, PlainPainter, RichPainter, StatusLine, TextReport, import_rich, painter_for  # noqa: E402
 from spark.core.result import MARK_OK, Headline, OperationResult  # noqa: E402
@@ -90,6 +90,18 @@ class TheHeadingsTest(unittest.TestCase):
     def test_a_stage_name_with_an_escape_code_shows_it_as_a_question_mark(self):
         said = shown(TextViewReporter(io.StringIO(), PlainPainter, (Row("a\x1b[2Jb", ""),)), [Event.begin("a\x1b[2Jb")])
         self.assertEqual(said, "[1/1] a?[2Jb\n")
+
+
+class TheNamesThatBeginTest(unittest.TestCase):
+    """P1700 PR 2: the one list of the numbered stages, which the heading and the live rows both read."""
+
+    def test_the_seven_stages_that_begin_in_order(self):
+        from spark.build.stages import BUILD_STAGES
+        self.assertEqual(["requirements", "board", "parts", "schematic", "footprint", "build", "simulation"],
+                         names_that_begin(BUILD_STAGES))
+
+    def test_no_stages_none(self):
+        self.assertEqual([], names_that_begin(()))
 
 
 class TheFinishTest(unittest.TestCase):

@@ -21,6 +21,7 @@ from spark.core import cli, codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
 from spark.core.project_lock import write_running
+from spark.core.stage_progress import progress_rows
 from spark.core.host_words import on_page
 from spark.flow.list_projects import existing_projects, named_values
 from spark.flow.page_words import label_of
@@ -82,6 +83,8 @@ NOT_A_PROJECT_FIX = "call again with `project` as the folder that holds requirem
 #: The `_meta` keys of a tool that `--web` lists (P1688 fix pass): the Operation's effect words (the core's, as `--describe` says them) and
 #: the project's name, which the page's yes card shows. `spark/` is this server's own prefix of `_meta` keys.
 EFFECTS_META, PROJECT_META, FILLS_META = "spark/effects", "spark/project", "spark/fills"
+#: The `_meta` key of an Operation's stage rows before it begins (P1700): every stage `not tried`, the page's first frame of a live build.
+STAGES_META = "spark/stages"
 #: A `--web` call whose project place (P1688: the project, `keep`, a list's token 0, `requirements`) is not the start's project: the op and the dest.
 OTHER_PROJECT_SENTENCE = "%s: this page serves the one project its server was started with, and `%s` names another folder"
 OTHER_PROJECT_FIX = "call again without `%s`: the server fills in its own project"
@@ -248,6 +251,8 @@ class WebRunPolicy(McpRunPolicy):
         """The effects, the project's name and, when the Operation fills a path beyond its project places (flash-image's `files` and `output`), each
         such fill relative to the project (`FILLS_META`), so the page's yes card names what a press touches."""
         meta = {EFFECTS_META: list(effects), PROJECT_META: self.project.name}
+        if operation.stages:
+            meta[STAGES_META] = progress_rows(operation.stages, ())
         extra = {dest: Path(fill).relative_to(self.project).as_posix() for dest, fill in self._fills(operation).items() if dest not in operation.project_places}
         return dict(meta, **{FILLS_META: extra}) if extra else meta
 

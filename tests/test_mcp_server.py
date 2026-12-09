@@ -41,6 +41,8 @@ from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes, outside  # noqa: E402
+from spark.core.events import Event  # noqa: E402
+from fakes import FakeReporter  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.core.renderers import script_of  # noqa: E402
 from spark.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
@@ -379,6 +381,14 @@ class SparkSideTest(ScratchStore):
         self.assertIsNotNone(held)
         self.assertEqual(sorted(re.findall(r'"([^"]+)"', held.group(1))), sorted(["edit-layout-preview", "show-layout", *calls.APP_WRITES]))
 
+    def test_the_build_is_listed_on_the_web_with_its_stages_not_tried_and_stdio_has_none(self):
+        """P1700 PR 2 step 6: `spark/stages`, the rows of a build that has not begun, is the page's first frame."""
+        web = {one["name"]: one for one in calls.listed(calls.WebPolicy("/x"))}["build-board"]
+        self.assertEqual([(one["name"], one["status"]) for one in web["_meta"]["spark/stages"]],
+                         [(n, "not tried") for n in ("requirements", "board", "parts", "schematic", "footprint", "build", "simulation")])
+        self.assertNotIn("spark/stages", {one["name"]: one for one in calls.listed()}["build-board"].get("_meta", {}))
+        self.assertNotIn("spark/stages", {one["name"]: one for one in calls.listed(calls.WebPolicy("/x"))}["show-flow"]["_meta"])
+
     def test_the_journey_s_preview_suffix_is_the_server_s(self):
         """P1688: screens/src/tool_screen.ts finds a write's preview by PREVIEW_SUFFIX, the one constant it repeats."""
         source = (ROOT / "screens" / "src" / "tool_screen.ts").read_text()
@@ -386,7 +396,7 @@ class SparkSideTest(ScratchStore):
         view = (ROOT / "screens" / "src" / "envelope_view.ts").read_text()  # P1688 fix pass: the mask's word and the two `_meta` keys
         self.assertEqual(re.findall(r'PROJECT_PLACEHOLDER = "([^"]*)"', view), [PROJECT_PLACEHOLDER])
         card = (ROOT / "screens" / "src" / "yes_card.ts").read_text()
-        self.assertEqual(re.findall(r'(?:EFFECTS|PROJECT)_META = "([^"]*)"', card), [policy.EFFECTS_META, policy.PROJECT_META])
+        self.assertEqual(re.findall(r'(?:EFFECTS|PROJECT|STAGES)_META = "([^"]*)"', card), [policy.EFFECTS_META, policy.PROJECT_META, policy.STAGES_META])
 
     def test_a_write_with_a_seen_that_is_not_the_fingerprint_now_keeps_nothing(self):
         project = Path(tempfile.mkdtemp()) / "button-light-xiao"
@@ -1665,7 +1675,7 @@ WEB_CALL_PROBE = """import asyncio, sys, threading
 from types import SimpleNamespace
 from spark_mcp import __main__ as server
 order, started, answered = [], threading.Event(), threading.Event()
-def stub(name, arguments, make_policy=server.calls.McpRunPolicy):
+def stub(name, arguments, make_policy=server.calls.McpRunPolicy, reporter=None):
     order.append((name, threading.current_thread() is threading.main_thread()))
     if name == "build-board":
         started.set()
@@ -1762,7 +1772,7 @@ class WriteSlotTest(ScratchStore):
         self.assertEqual(found.code, "write_running")
 
     def test_the_slot_is_given_back_after_a_crash(self):
-        def boom(name, given, make_policy):
+        def boom(name, given, make_policy, reporter=None):
             self.web.slot.take()
             raise RuntimeError("boom")
         real, calls.result_of = calls.result_of, boom
@@ -1771,6 +1781,90 @@ class WriteSlotTest(ScratchStore):
             calls.web_result_of("build-board", {}, self.web)
         self.hold()  # a thread can take it again only if it is free
         self.assertEqual(self.refusal("build-board").code, "write_running")
+
+
+class LiveProgressTest(ScratchStore):
+    """P1700 PR 2 step 4: `web_result_of` makes the call's StageProgressReporter for the build, hands it to the runner, holds it from its
+    first BEGIN and ends it with the answer, a crash too; a call that is refused before any event never replaces a running build."""
+
+    def setUp(self):
+        super().setUp()
+        self.web = calls.WebPolicy("/x")
+        self.real = calls.result_of
+        self.addCleanup(setattr, calls, "result_of", self.real)
+
+    def stub(self, codes, envelope=None, raises=None):
+        def stubbed(name, given, make_policy, reporter=None):
+            for code in codes:
+                reporter.report(Event.begin(code))
+            if raises:
+                raise raises
+            return ["x"], envelope or {"data": {}}, False
+        calls.result_of = stubbed
+
+    def test_the_build_s_begins_are_held_and_the_call_ends_it_with_its_envelope(self):
+        self.stub(["requirements", "board"], {"data": {"stages": []}})
+        calls.web_result_of("build-board", {}, self.web)
+        self.assertEqual(self.web.progress.snapshot(), (("requirements", "board"), True, {"data": {"stages": []}}))
+
+    def test_the_progress_is_held_at_the_first_begin_while_the_call_runs(self):
+        seen = []
+
+        def stubbed(name, given, make_policy, reporter=None):
+            reporter.report(Event.begin("requirements"))
+            seen.append(self.web.progress.snapshot())
+            return ["x"], {}, False
+        calls.result_of = stubbed
+        calls.web_result_of("build-board", {}, self.web)
+        self.assertEqual(seen, [(("requirements",), False, None)])
+
+    def test_another_tool_makes_no_progress(self):
+        self.stub([])
+        calls.web_result_of("needs", {}, self.web)
+        self.assertIsNone(self.web.progress)
+
+    def test_a_crash_still_ends_the_progress(self):
+        self.stub(["requirements"], raises=RuntimeError("boom"))
+        with self.assertRaises(RuntimeError):
+            calls.web_result_of("build-board", {}, self.web)
+        self.assertEqual(self.web.progress.snapshot(), (("requirements",), True, None))
+
+    def test_a_refused_call_never_replaces_a_running_build(self):
+        running = calls.StageProgressReporter(FakeReporter())
+        running.report(Event.begin("requirements"))
+        self.web.progress = running
+        self.stub([], {"status": "could-not-run"})
+        calls.web_result_of("build-board", {}, self.web)
+        self.assertIs(self.web.progress, running)
+
+    def test_a_dry_run_beginning_during_a_running_build_does_not_replace_it(self):
+        running = calls.StageProgressReporter(FakeReporter())
+        running.report(Event.begin("requirements"))
+        self.web.progress = running
+        seen = []
+
+        def stubbed(name, given, make_policy, reporter=None):
+            reporter.report(Event.begin("requirements"))
+            seen.append(self.web.progress)
+            return ["x"], {"data": {}}, False
+        calls.result_of = stubbed
+        calls.web_result_of("build-board", {"dry_run": True}, self.web)
+        self.assertEqual(seen, [running])
+        self.assertIs(self.web.progress, running)
+
+    def test_a_refused_call_is_held_over_an_ended_build_so_it_draws_no_other_build_s_rows(self):
+        old = calls.StageProgressReporter(FakeReporter())
+        old.report(Event.begin("requirements"))
+        old.ended({"data": {}})
+        self.web.progress = old
+        self.stub([], {"status": "could-not-run"})
+        calls.web_result_of("build-board", {}, self.web)
+        self.assertEqual(self.web.progress.snapshot(), ((), True, {"status": "could-not-run"}))
+
+    def test_the_runner_reports_to_the_reporter_it_is_given(self):
+        given = calls.StageProgressReporter(FakeReporter())
+        self.assertIs(calls.runner(False, self.web, given).reporter, given)
+        self.assertIsInstance(calls.runner(False, self.web).reporter, calls.TerminalReporter)
 
 
 class Client:
@@ -2367,6 +2461,15 @@ class WebClient:
         except urllib.error.HTTPError as refused:
             return refused.code, None
 
+    def get(self, path, token=None):
+        """(status, content type, the JSON answer or None) of one GET of `path`, with the bearer unless the token is "-"."""
+        headers = {} if (token or self.token) == "-" else {"Authorization": "Bearer " + (token or self.token)}
+        try:
+            with urllib.request.urlopen(urllib.request.Request(self.base + path, headers=headers), timeout=30) as answer:
+                return answer.status, answer.headers.get_content_type(), json.loads(answer.read().decode())
+        except urllib.error.HTTPError as refused:
+            return refused.code, None, None
+
     def call(self, name, arguments):
         status, frame = self.post({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": arguments}})
         if status != 200:
@@ -2417,6 +2520,16 @@ class WebRoundTripTest(unittest.TestCase):
         self.assertNotIn(self.token, page)
         self.assertNotIn(str(self.project), page)
         self.assertIn("connect-src 'self'", page)
+
+    def test_progress_is_behind_the_token_and_says_none_before_a_build(self):
+        """P1700 PR 2: `GET /progress` is the page's poll of the build's stages."""
+        for token in ("-", secrets.token_urlsafe(32)):
+            with self.subTest(token=token):
+                self.assertEqual(self.client().get("/progress", token=token)[0], 401)
+        status, kind, body = self.client().get("/progress")
+        self.assertEqual((status, kind, body), (200, "application/json", {"state": "none", "stages": []}))
+        self.assertNotIn(self.token, json.dumps(body))
+        self.assertNotIn(str(self.project), json.dumps(body))
 
     def test_the_token_is_a_new_one_of_this_start_and_never_the_variable_s(self):
         self.assertGreaterEqual(len(self.token), 32)

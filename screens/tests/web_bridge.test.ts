@@ -16,7 +16,7 @@ function fakeWindow(hash = "#" + TOKEN, search = "", answer: (body: any) => { st
     history: { replaceState: (_d: unknown, _u: string, url: string) => void replaced.push(url) },
     sessionStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value) },
     fetch: async (url: string, init: any) => {
-      const body = JSON.parse(init.body);
+      const body = init.body ? JSON.parse(init.body) : null; // a GET has no body
       posts.push({ url, init, body });
       const said = answer(body);
       if (said instanceof Error) throw said;
@@ -72,6 +72,18 @@ test("listTools is one tools/list POST, and a refused one throws", async () => {
   const other = new WebBridge(refused.win);
   await other.connect();
   await expect(other.listTools()).rejects.toThrow("401");
+});
+
+test("progress is one GET of /progress with the bearer and no body, and a refused one throws (P1700)", async () => {
+  const rows = { state: "running", stages: [{ name: "board", status: "ok" }] };
+  const f = fakeWindow("#" + TOKEN, "", () => ({ status: 200, json: rows }));
+  const bridge = new WebBridge(f.win);
+  await bridge.connect();
+  expect(await bridge.progress()).toEqual(rows);
+  expect(f.posts.map((post) => [post.url, post.init.method, post.init.headers.Authorization, post.init.body])).toEqual([["/progress", "GET", "Bearer " + TOKEN, undefined]]);
+  const refused = new WebBridge(fakeWindow("#" + TOKEN, "", () => ({ status: 401 })).win);
+  await refused.connect();
+  await expect(refused.progress()).rejects.toThrow("401");
 });
 
 test("each call is one POST with the bearer, the transport's Accept and no MCP-Protocol-Version header", async () => {

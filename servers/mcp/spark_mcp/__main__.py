@@ -17,7 +17,7 @@ from mcp.server import Server
 from mcp.shared.exceptions import MCPError
 from mcp.server.stdio import stdio_server
 from mcp.server.transport_security import TransportSecuritySettings
-from starlette.responses import HTMLResponse
+from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Route
 
 from spark_mcp import calls
@@ -127,13 +127,20 @@ def page(request):
     return HTMLResponse(calls.app_html(calls.APP_URI))
 
 
+def progress(request, make_policy):
+    """The build's stage rows (P1700): `{"state": "none" | "running" | "ended", "stages": [...]}`, behind the start's token."""
+    return JSONResponse(calls.web_progress(make_policy))
+
+
 def serve_web(settings, project, log_level="warning"):
     """Serve spark's journey to a browser (P1687, P1688): the bundle at `/`, and the same server at /mcp, stateless and JSON, on
     every tool (deploy as its dry run) for `project` alone (`calls.WebPolicy`), behind a token made for this start, which goes in the address's fragment.
     Host and Origin are the start's own port. The port is bound before the browser opens, so the page's first request waits for it."""
     token = secrets.token_urlsafe(32)
-    app = http_app(make_server(make_policy=calls.WebPolicy(project)), settings, settings.web_hosts(), settings.web_origins(),
-                   streamable_http_path="/mcp", json_response=True, stateless_http=True, custom_starlette_routes=[Route("/", page, methods=["GET"])])
+    policy = calls.WebPolicy(project)
+    app = http_app(make_server(make_policy=policy), settings, settings.web_hosts(), settings.web_origins(), streamable_http_path="/mcp",
+                   json_response=True, stateless_http=True, custom_starlette_routes=[
+                       Route("/", page, methods=["GET"]), Route("/progress", functools.partial(progress, make_policy=policy), methods=["GET"])])
     family = socket.AF_INET6 if ":" in settings.host else socket.AF_INET
     try:
         bound = socket.create_server((settings.host, settings.port), family=family)

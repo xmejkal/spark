@@ -1049,6 +1049,36 @@
      "writes"
     ],
     "spark/project": "button-light",
+    "spark/stages": [
+     {
+      "name": "requirements",
+      "status": "not tried"
+     },
+     {
+      "name": "board",
+      "status": "not tried"
+     },
+     {
+      "name": "parts",
+      "status": "not tried"
+     },
+     {
+      "name": "schematic",
+      "status": "not tried"
+     },
+     {
+      "name": "footprint",
+      "status": "not tried"
+     },
+     {
+      "name": "build",
+      "status": "not tried"
+     },
+     {
+      "name": "simulation",
+      "status": "not tried"
+     }
+    ],
     "ui": {
      "visibility": [
       "model"
@@ -1345,6 +1375,28 @@
      "runs"
     ],
     "spark/project": "button-light",
+    "spark/stages": [
+     {
+      "name": "plan",
+      "status": "not tried"
+     },
+     {
+      "name": "look",
+      "status": "not tried"
+     },
+     {
+      "name": "gate",
+      "status": "not tried"
+     },
+     {
+      "name": "flash",
+      "status": "not tried"
+     },
+     {
+      "name": "verify",
+      "status": "not tried"
+     }
+    ],
     "ui": {
      "visibility": [
       "model"

@@ -98,7 +98,7 @@ async function openJourney(said: unknown): Promise<void> {
   if (!developer) views[HOME_TOOL] = new FlowView();
   views.needs = new NeedsView(screenFor);
   views.drawer = new DrawerView(screenFor); // P1769: the store screen, which the home's "Your drawer" opens
-  views["build-board"] = new BuildView();
+  views["build-board"] = new BuildView(undefined, bridge.progress ? () => bridge.progress!() : null); // P1700: only a browser's page has /progress
   views.requirements = new RequirementsView();
   views["check-firmware"] = new CheckView();
   views["run-scenario"] = new ScenarioView();

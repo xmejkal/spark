@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qsEfAJm7HJlrBHeLIp/j8utMvZu9Li0qMi+Wk4qOD8M='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TcCipUvoxdjL/L3sncX/KGdLG1N7WJJ+t9HVOZ/jiVs='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -201,7 +201,11 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .chip.done { background: #DCF3E6; border-color: #18794E; color: #18794E; }
 #journey .chip.skipped { background: #FEF3C7; border: 1px dashed #B45309; color: #7C4A03; }
 #journey .chip.failed { background: #FEE4E2; border: 1px solid #B42318; color: #B42318; }
+#journey .verdict { display: inline-flex; padding: 4px 10px; border: 1px solid #C9C5B8; border-radius: 999px; font: 600 12px system-ui, sans-serif; } /* the header chip's end (P1700): Built, Build failed */
+#journey .verdict.done { background: #DCF3E6; border-color: #18794E; color: #18794E; }
+#journey .verdict.failed { background: #FEE4E2; border-color: #B42318; color: #B42318; }
 #journey .chip.working { border-color: #0F766E; color: #0F766E; }
+#journey .chip.nt { background: #F3F1EA; border-color: #E1DFD8; color: #8A8F99; font-weight: 500; } /* not tried (P1700): quiet, the build has not reached it */
 #journey .bar { height: 3px; background: #E4E1D8; border-radius: 2px; overflow: hidden; position: relative; }
 #journey .bar::after { content: ""; position: absolute; left: 0; top: 0; width: 30%; height: 100%; background: #0F766E; }
 @media (prefers-reduced-motion: no-preference) { #journey .bar::after { animation: build-slide 1.4s ease-in-out infinite alternate; } }
@@ -286,7 +290,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 </style>
 </head>
 <body>
-<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}" data-needs-in-shelf="On your shelf" data-needs-in-project="In this project" data-needs-in-library="In the library" data-needs-held-by="Held by {x}" data-needs-free="{free} of {owned} free" data-needs-picked-for="Picked for {x}" data-needs-aside="Aside" data-needs-pick-this="Pick this" data-needs-keep="Keep this pick" data-needs-not-now="Not now" data-needs-no-candidates="Nothing the store knows fits this need." data-needs-now="Now" data-needs-busy="Loading the candidates and the cost line…" data-needs-no-picture="No picture for this part yet." data-needs-after="After" data-needs-used-in="Used in {x}" data-needs-unsafe="Not drawn: the picture holds something spark does not draw." data-requirements-board="Board" data-requirements-parts="Parts" data-requirements-unserved="Not on the board" data-requirements-shelved="Put on the shelf" data-requirements-unplaced="Reserved, not placed" data-requirements-written="Kept in requirements.json." data-requirements-keep="Keep requirements.json" data-requirements-build="Build the board" data-build-run="Build the board" data-build-working="Building… {seconds} s" data-build-stopped="The server stopped while it built. Start spark again, then open show-flow to see where the project stands." data-build-waiting="Another build is running. Wait for it to end." data-build-again="Build again" data-build-board="The board" data-build-missing="Facts the board record lacks" data-build-unserved="Needs left off the board" data-home="Home" data-home-next="NEXT" data-home-stations="Where the project stands" data-home-dev="For developers" data-home-drawer="Your drawer" data-needs-in-catalog="In the catalog" data-drawer-part="Part" data-drawer-have="You have" data-drawer-known="Spark knows it" data-drawer-held="Held by" data-drawer-unknown="not known yet" data-drawer-in-named="In {x}" data-drawer-free="{free} free" data-drawer-no-count="count not known" data-drawer-change="Change" data-drawer-less="One less" data-drawer-more="One more" data-drawer-many="many" data-drawer-preview="Preview" data-drawer-find="Find a part" data-drawer-clear="Clear the search" data-drawer-yes="Yes, I own it" data-drawer-no="No" data-drawer-filter-all="All" data-drawer-filter-held="Held" data-drawer-filter-known="Spark knows it" data-drawer-filter-unsure="Maybe owned" data-yes-fills="Also touches" data-check-run="Check the firmware" data-check-again="Check again" data-check-waiting="Another run is writing. Wait for it to end." data-check-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-check-imports="Imports" data-check-tests="Own tests" data-check-pin-map="Pin map" data-check-imports-count="{imported} of {total} imported" data-check-tests-count="{passed} of {total} passed" data-check-used="{used} used" data-check-state-none-recorded="This project has no tests of its own." data-check-state-not-checked="Not checked" data-check-written="The check's record is kept in the project." data-deploy-run="Dry run, for free" data-deploy-dry-run="Checks the plan only. Nothing is flashed." data-deploy-commands="A real run would run these, in your terminal:" data-deploy-look="Look at the board" data-deploy-stopped="The server stopped during the dry run. Start spark again, then open show-flow to see where the project stands." data-look-run="Look at the board" data-look-again="Look again" data-look-working="Reading the board. It restarts while it is read." data-look-waiting="Another run is working on this project. Wait for it to end, then look again." data-look-stopped="The server stopped during the look. Start spark again, then open show-flow to see where the project stands." data-look-erase-warning="This line erases ALL of the board's flash, then writes the image. It runs in your own terminal, not here." data-look-yes="Yes, read this board" data-look-yes-says="It restarts while it is read: a running program stops, then starts again. Nothing is erased or written." data-look-yes-note="Your press is your yes. spark keeps it as given through the spark page. Or run the line below in your own terminal window." data-scenario-run="Dry run, for free" data-scenario-choose="Scenario" data-scenario-no-value="none" data-scenario-yes="yes" data-scenario-no="no" data-scenario-row-scenario="Scenario" data-scenario-row-ran="Wokwi run made" data-scenario-row-log="Run log" data-scenario-row-wokwi-minutes="Wokwi minutes used" data-scenario-none-found="This project has no scenario yet. Ask Claude to write one." data-scenario-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-image-run="Make the image" data-image-again="Make it again" data-image-waiting="Another run is writing. Wait for it to end." data-image-stopped="The server stopped while it made the image. Start spark again, then open show-flow to see where the project stands." data-image-micropython="MicroPython" data-image-micropython-at="bytes {from} to {to}" data-image-filesystem="Your files" data-image-filesystem-at="start at byte {at}" data-image-empty="Before: no image yet." data-yes-fill-files="Files read from" data-yes-fill-output="Image written to"></section>
+<section id="journey" hidden aria-label="spark" data-tools="Tool" data-run="Run" data-preview="Preview" data-continue="Continue" data-keep="Keep" data-yes="Yes, run it" data-cancel="Cancel" data-copy="Copy" data-busy="Running…" data-refused="The page could not reach spark: nothing ran." data-lines="one per line" data-json="JSON" data-no-line="Ask Claude for this step: it has no line to paste here." data-yes-says="Yes runs it on the project {project}. It {effects}." data-effect-reads="reads the project's files" data-effect-writes="writes files in the project" data-effect-runs="runs programs on this computer" data-effect-board="talks to the board on USB" data-effect-asks="may ask you a question" data-effect-fetches="fetches pages from the web" data-effect-deletes="deletes files" data-outcome-written="Done. spark answers: {status}" data-outcome-previewed="Preview. spark answers: {status}" data-outcome-ran="spark answers: {status}" data-needs-in-shelf="On your shelf" data-needs-in-project="In this project" data-needs-in-library="In the library" data-needs-held-by="Held by {x}" data-needs-free="{free} of {owned} free" data-needs-picked-for="Picked for {x}" data-needs-aside="Aside" data-needs-pick-this="Pick this" data-needs-keep="Keep this pick" data-needs-not-now="Not now" data-needs-no-candidates="Nothing the store knows fits this need." data-needs-now="Now" data-needs-busy="Loading the candidates and the cost line…" data-needs-no-picture="No picture for this part yet." data-needs-after="After" data-needs-used-in="Used in {x}" data-needs-unsafe="Not drawn: the picture holds something spark does not draw." data-requirements-board="Board" data-requirements-parts="Parts" data-requirements-unserved="Not on the board" data-requirements-shelved="Put on the shelf" data-requirements-unplaced="Reserved, not placed" data-requirements-written="Kept in requirements.json." data-requirements-keep="Keep requirements.json" data-requirements-build="Build the board" data-build-run="Build the board" data-build-working="Building… {seconds} s" data-build-built="Built" data-build-failed="Build failed" data-build-stopped="The server stopped while it built. Start spark again, then open show-flow to see where the project stands." data-build-waiting="Another build is running. Wait for it to end." data-build-again="Build again" data-build-board="The board" data-build-missing="Facts the board record lacks" data-build-unserved="Needs left off the board" data-home="Home" data-home-next="NEXT" data-home-stations="Where the project stands" data-home-dev="For developers" data-home-drawer="Your drawer" data-needs-in-catalog="In the catalog" data-drawer-part="Part" data-drawer-have="You have" data-drawer-known="Spark knows it" data-drawer-held="Held by" data-drawer-unknown="not known yet" data-drawer-in-named="In {x}" data-drawer-free="{free} free" data-drawer-no-count="count not known" data-drawer-change="Change" data-drawer-less="One less" data-drawer-more="One more" data-drawer-many="many" data-drawer-preview="Preview" data-drawer-find="Find a part" data-drawer-clear="Clear the search" data-drawer-yes="Yes, I own it" data-drawer-no="No" data-drawer-filter-all="All" data-drawer-filter-held="Held" data-drawer-filter-known="Spark knows it" data-drawer-filter-unsure="Maybe owned" data-yes-fills="Also touches" data-check-run="Check the firmware" data-check-again="Check again" data-check-waiting="Another run is writing. Wait for it to end." data-check-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-check-imports="Imports" data-check-tests="Own tests" data-check-pin-map="Pin map" data-check-imports-count="{imported} of {total} imported" data-check-tests-count="{passed} of {total} passed" data-check-used="{used} used" data-check-state-none-recorded="This project has no tests of its own." data-check-state-not-checked="Not checked" data-check-written="The check's record is kept in the project." data-deploy-run="Dry run, for free" data-deploy-dry-run="Checks the plan only. Nothing is flashed." data-deploy-commands="A real run would run these, in your terminal:" data-deploy-look="Look at the board" data-deploy-stopped="The server stopped during the dry run. Start spark again, then open show-flow to see where the project stands." data-look-run="Look at the board" data-look-again="Look again" data-look-working="Reading the board. It restarts while it is read." data-look-waiting="Another run is working on this project. Wait for it to end, then look again." data-look-stopped="The server stopped during the look. Start spark again, then open show-flow to see where the project stands." data-look-erase-warning="This line erases ALL of the board's flash, then writes the image. It runs in your own terminal, not here." data-look-yes="Yes, read this board" data-look-yes-says="It restarts while it is read: a running program stops, then starts again. Nothing is erased or written." data-look-yes-note="Your press is your yes. spark keeps it as given through the spark page. Or run the line below in your own terminal window." data-scenario-run="Dry run, for free" data-scenario-choose="Scenario" data-scenario-no-value="none" data-scenario-yes="yes" data-scenario-no="no" data-scenario-row-scenario="Scenario" data-scenario-row-ran="Wokwi run made" data-scenario-row-log="Run log" data-scenario-row-wokwi-minutes="Wokwi minutes used" data-scenario-none-found="This project has no scenario yet. Ask Claude to write one." data-scenario-stopped="The server stopped during the check. Start spark again, then open show-flow to see where the project stands." data-image-run="Make the image" data-image-again="Make it again" data-image-waiting="Another run is writing. Wait for it to end." data-image-stopped="The server stopped while it made the image. Start spark again, then open show-flow to see where the project stands." data-image-micropython="MicroPython" data-image-micropython-at="bytes {from} to {to}" data-image-filesystem="Your files" data-image-filesystem-at="start at byte {at}" data-image-empty="Before: no image yet." data-yes-fill-files="Files read from" data-yes-fill-output="Image written to"></section>
 <header id="top">
   <div id="heading">
     <h1 id="title" hidden></h1>
@@ -1059,6 +1063,14 @@ class WebBridge {
   async listTools() {
     const frame = await this.post("tools/list", {});
     return frame.result?.tools ?? [];
+  }
+  async progress() {
+    if (this.token === null)
+      throw new Error("not connected");
+    const answer = await this.win.fetch("/progress", { method: "GET", headers: { Authorization: "Bearer " + this.token } });
+    if (!answer.ok)
+      throw new Error("progress: HTTP " + answer.status);
+    return answer.json();
   }
   async post(method, params, label = method) {
     if (this.token === null)
@@ -3374,6 +3386,7 @@ function valuesOf(schema, raw) {
 // src/yes_card.ts
 var EFFECTS_META = "spark/effects";
 var PROJECT_META = "spark/project";
+var STAGES_META = "spark/stages";
 var FILLS_META = "spark/fills";
 function yesCardOf(tool, values) {
   const meta = tool._meta ?? {};
@@ -3441,7 +3454,8 @@ var elFor = (doc) => (tag, content, cls) => {
     made.className = cls;
   return made;
 };
-var stageClass = (status) => status === "ok" ? "done" : status === "skipped" ? "skipped" : "failed";
+var STAGE_CLASS = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt" };
+var stageClass = (status) => STAGE_CLASS[status] ?? "failed";
 var stageChips = (el, rows, chips = el("ul", undefined, "stages")) => {
   for (const stage of rows) {
     const status = text(stage.status);
@@ -3821,25 +3835,63 @@ var BY_VIEW = ["stages", "kept", "missing_facts", "unserved", "left_off"];
 
 class BuildView {
   timers;
+  progress;
   timer = null;
   startedAt = 0;
   span = null;
-  screen = null;
+  strip = null;
   held = new HeldCall;
-  constructor(timers = REAL) {
+  rows = null;
+  live = null;
+  finalPending = false;
+  generation = 0;
+  make = null;
+  constructor(timers = REAL, progress = null) {
     this.timers = timers;
+    this.progress = progress;
   }
   began() {
     this.held.began();
+    this.rows = null;
+    this.finalPending = false;
+    this.generation++;
   }
-  ended(answer, refusal, code) {
-    this.held.ended(answer, refusal, code);
+  ended(answer, refusal, code, partial = null) {
+    this.held.ended(answer, refusal, code, partial);
+    this.finalPending = this.progress !== null;
+    this.poll(true);
+  }
+  poll(last) {
+    if (this.progress === null)
+      return;
+    const generation = this.generation;
+    const take = (said) => {
+      if (generation !== this.generation)
+        return;
+      if (last)
+        this.finalPending = false;
+      if (!isObj7(said) || said.state !== (last ? "ended" : "running") || !Array.isArray(said.stages) || this.held.running === last)
+        return;
+      this.rows = said.stages.filter(isObj7);
+      if (this.live?.isConnected && this.make)
+        this.draw(this.live, this.rows, this.make);
+    };
+    const dropped = () => {
+      if (this.live && this.strip && this.live.children.length === 0 && this.strip.children.length === 1)
+        this.strip.remove();
+    };
+    this.progress().then(take, () => (take(null), last && dropped()));
+  }
+  draw(list, rows, el) {
+    list.replaceChildren();
+    return stageChips(el, rows, list);
   }
   tick() {
     const span = this.span;
     if (span === null || !span.isConnected || !this.held.running)
       return this.stop();
     span.textContent = String(Math.floor((this.timers.now() - this.startedAt) / 1000));
+    this.poll(false);
   }
   stop() {
     if (this.timer !== null)
@@ -3857,8 +3909,7 @@ class BuildView {
         made.className = cls;
       return made;
     };
-    const { busy, back, answer, refusal, code } = this.held.shown(state, words, "buildStopped");
-    this.screen = screen;
+    const { busy, back, answer, refusal, code, partial } = this.held.shown(state, words, "buildStopped");
     if (!busy)
       this.stop();
     const rest = answer === null ? [] : answer.data.filter((row) => !BY_VIEW.includes(row.key));
@@ -3871,6 +3922,7 @@ class BuildView {
       made.addEventListener("click", onClick);
       return made;
     };
+    const verdict = answer ?? partial;
     let chips = el("ul", undefined, "stages");
     if (busy) {
       const [before, after] = (words.buildWorking ?? "{seconds}").split("{seconds}");
@@ -3879,16 +3931,32 @@ class BuildView {
       chip.append(before, span, after ?? "");
       chips.append(chip);
       strip.append(chips, el("div", undefined, "bar"));
+      this.live = null;
+      if (this.progress !== null) {
+        const first = tools.find((tool) => tool.name === "build-board")?._meta?.[STAGES_META];
+        this.live = this.draw(el("ul", undefined, "stages live"), this.rows ?? (Array.isArray(first) ? first.filter(isObj7) : []), el);
+        strip.append(this.live);
+      }
       this.span = span;
       if (this.timer === null) {
         this.startedAt = this.timers.now();
         this.timer = this.timers.every(() => this.tick(), 1000);
+        this.poll(false);
       }
     } else {
-      chips = stageChips(el, rowsOf(answer, "stages"));
+      if (verdict !== null) {
+        const ok = verdict.status === "ok";
+        const header = el("ul", undefined, "stages");
+        header.append(el("li", ok ? words.buildBuilt ?? "Built" : words.buildFailed ?? "Build failed", "verdict " + (ok ? "done" : "failed")));
+        strip.append(header);
+      }
+      chips = this.draw(el("ul", undefined, "stages"), (answer !== null || refusal !== null || back ? this.rows : null) ?? rowsOf(answer, "stages"), el);
+      this.live = chips;
+      this.strip = strip;
       strip.append(chips);
     }
-    if (busy || chips.children.length > 0)
+    this.make = el;
+    if (busy || chips.children.length > 0 || this.finalPending || verdict !== null)
       root.append(strip);
     if (state.stage === "yes" && state.card !== null)
       root.append(el("p", yesWords(words, state.card), "yes-says"));
@@ -5247,7 +5315,7 @@ async function openJourney(said) {
     views[HOME_TOOL] = new FlowView;
   views.needs = new NeedsView(screenFor);
   views.drawer = new DrawerView(screenFor);
-  views["build-board"] = new BuildView;
+  views["build-board"] = new BuildView(undefined, bridge.progress ? () => bridge.progress() : null);
   views.requirements = new RequirementsView;
   views["check-firmware"] = new CheckView;
   views["run-scenario"] = new ScenarioView;

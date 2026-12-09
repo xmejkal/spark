@@ -51,8 +51,10 @@ export const elFor = (doc: Document) => <K extends keyof HTMLElementTagNameMap>(
   return made;
 };
 
-// ok is done; skipped is amber and is no pass; anything else (could-not-run, problems) is failed.
-export const stageClass = (status: string): string => (status === "ok" ? "done" : status === "skipped" ? "skipped" : "failed");
+// ok is done; skipped is amber and is no pass; running is the working chip's look and not tried is quiet (the live build, P1700); anything else
+// (could-not-run, problems) is failed.
+const STAGE_CLASS: Record<string, string> = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt" };
+export const stageClass = (status: string): string => STAGE_CLASS[status] ?? "failed";
 
 // One chip for each row of an answer's `stages` (build's and deploy's, P1692): its name and detail, and for a status that is not ok the status and the
 // code. Every word is Python's. A stage the answer leaves out is not drawn.

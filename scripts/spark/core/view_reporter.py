@@ -6,6 +6,7 @@ the next event (slice 2). Under --json the events stay `TerminalReporter`'s, on 
 """
 
 from spark.core.events import BEGIN, LINE, WAIT, Reporter, event_lines
+from spark.core.operation import names_that_begin
 from spark.core.renderers import paint_or_plain
 from spark.core.spinner import NO_SPINNER
 from spark.core.text_guards import printable
@@ -24,7 +25,7 @@ class TextViewReporter(Reporter):
 
     def __init__(self, stream, painter, stages=(), spinner=NO_SPINNER):
         self.stream, self.painter, self.spinner = stream, painter, spinner
-        self.names = [stage.name for stage in stages if stage.begins]  # P1700: only a stage that begins is numbered
+        self.names = names_that_begin(stages)  # P1700: only a stage that begins is numbered
         self.headed = self.lined = False  # a heading was printed, and a line since it: the next heading gets a blank line before it
 
     def report(self, event):

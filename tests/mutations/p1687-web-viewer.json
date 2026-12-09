@@ -38,8 +38,8 @@
  {
   "file": "servers/mcp/spark_mcp/calls.py",
   "name": "P1687: result_of drops the host's policy (test_mcp_server.WebRunPolicyTest.test_an_empty_or_missing_project_is_the_start_s_project)",
-  "find": "    served, op = _served(name, make_policy)",
-  "replace": "    served, op = _served(name, McpRunPolicy)"
+  "find": "    served, op = _served(name, make_policy, reporter)",
+  "replace": "    served, op = _served(name, McpRunPolicy, reporter)"
  },
  {
   "file": "servers/mcp/spark_mcp/authenticator.py",

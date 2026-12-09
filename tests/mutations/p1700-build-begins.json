@@ -5,7 +5,7 @@
  {"file": "scripts/spark/build/requirements_build.py", "name": "P1700: the requirements BEGIN is not reported", "find": "        report(Event.begin(REQUIREMENTS.name))\n", "replace": ""},
  {"file": "scripts/spark/build/requirements_build.py", "name": "P1700: the report is not handed to the build service", "find": "service.for_toolchain(toolchain).build(inputs, report)", "replace": "service.for_toolchain(toolchain).build(inputs)"},
  {"file": "scripts/spark/build/build_board.py", "name": "P1700: the outside's report is not handed to the service", "find": "add_diagnostics=outside.add_diagnostics,\n                                   report=outside.report)", "replace": "add_diagnostics=outside.add_diagnostics)"},
- {"file": "scripts/spark/core/view_reporter.py", "name": "P1700: a stage that does not begin is numbered", "find": "for stage in stages if stage.begins]", "replace": "for stage in stages]"},
+ {"file": "scripts/spark/core/operation.py", "name": "P1700: a stage that does not begin is numbered", "find": "for stage in stages if stage.begins]", "replace": "for stage in stages]"},
  {"file": "scripts/spark/core/view_reporter.py", "name": "P1700: a blank line before every heading after the first", "find": "(\"\\n\" if self.lined else \"\")", "replace": "(\"\\n\" if self.headed else \"\")"},
  {"file": "scripts/spark/build/stages.py", "name": "P1700: check_spine begins", "find": "(CHECK_SPINE_CRASHED_ENDING,), begins=False)", "replace": "(CHECK_SPINE_CRASHED_ENDING,))"}
 ]

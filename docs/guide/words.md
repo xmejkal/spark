@@ -220,6 +220,10 @@ Words for a pick in the App ([P1483](https://github.com/xmejkal/spark/issues/211
 | `project_places` | an Operation's static dests that a one-project frontend fills; `McpRunPolicy.required_of` reads it (P1691) | the old `REQUIRED_PATHS` list of names | `Operation` |
 | `fills_in` | the classmethod that gives each place's value for a project, and any path derived from its files (`flash-image`'s `files`, `output`); `WebRunPolicy` fills, hides and checks by it (P1691) | none | `Operation` |
 | `choices_in` | the classmethod that lists the project's own choices for an argument (`run-scenario`'s scenarios) (P1691) | none | `Operation` |
+| `spark/stages` | the `_meta` key of a listed tool that has `stages`: its rows before it begins, every stage `not tried` (P1700) | none | `spark_mcp.policy` |
+| `/progress` | the route of `--web` (GET, behind the token): `{state: none, running or ended, stages}` of the build the start holds (P1700) | none | `spark_mcp.calls.web_progress` |
+| `StageProgressReporter` | the Decorator of one call's progress: it passes each event on and keeps the codes of its BEGINs, then the answer (P1700) | none | `spark.core.stage_progress` |
+| `running`, `not tried` | the two statuses of a live stage row (P1700): the stage the build is in (the last begun reads `running` until the answer, which includes the keep step), and one it has not reached, or never reached; no answer's `stages` holds them, an ended `/progress` does, for stages the build never reached | none | `spark.core.stage_progress` |
 | `spark/fills` | the `_meta` key of a listed tool: each path the server fills beyond its project places, relative to the project, which the yes card shows (P1691) | none | `spark_mcp.policy` |
 | `data.statuses` | check-firmware's envelope outcome of each block (`imports`, `tests`, `pin_map`): an outcome like `ok` or `problems`, never a module's `status` (`imported`) nor a block's `state` (P1691) | none | `firmware_check` |
 | `PartPictures` | `make-picture`'s answers by part key and the slot that shows one, for the needs and requirements pages (P1690) | a picture map in each view | `screens/src/part_pictures.ts` |
