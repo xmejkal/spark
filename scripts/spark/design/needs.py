@@ -539,7 +539,9 @@ def plan_pick(project, given, passed_over=(), entries=None):
     rows = drawer.linkable(project)
     known, ids = {row[:2]: row[2] for row in rows}, {need["id"] for need in current}
     picked, notes, problems = _picks_given(given, known, entries, ids)
-    after = [dict({k: v for k, v in need.items() if k != "aside"}, pick=picked[need["id"]]) if need["id"] in picked else need for need in current]  # P1731: a picked need is back in the board
+    # P1731: a picked need is back in the board, so its pick drops the aside
+    after = [dict({k: v for k, v in need.items() if k != "aside"}, pick=picked[need["id"]]) if need["id"] in picked else need
+             for need in current]
     changes, hold_notes, hold_problems = plan_holds(name, after, entries)
     notes += hold_notes
     problems += hold_problems

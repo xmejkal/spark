@@ -58,7 +58,7 @@ test("the five needs of p934-epaper come from `needs`, and each need's candidate
   expect(p.view.needs.map((n) => n.id)).toEqual(["board", "screen", "stick", "buttons", "export"]);
   expect([...p.view.candidates.keys()]).toEqual(["board", "screen", "stick", "buttons", "export"]);
   expect(p.view.candidates.get("stick")?.map((c) => c.id)[0]).toBe("joystick-module-mh");
-  expect(p.view.tally?.picksLine).toBe("2 picks: 0 from the store (2 owned)");
+  expect(p.view.tally?.picksLine).toBe("2 picks. 0 were known to spark before this project. You own 2.");
   expect(p.view.tally?.workLine).toBe("136 requests, 106 documents, 1469 min");
   expect(p.view.tally?.gloss.length).toBe(3);
   expect(p.view.tally?.needsPicked).toBe(2);
@@ -385,7 +385,7 @@ test("P1731: a could-not-run tally that holds its data gives a tally with the wo
   const p = page((op, v, n) => (op === "tally" ? notOk(couldNot) : realScript(op, v, n)));
   p.screen.open("needs");
   await settle();
-  expect(p.view.tally?.picksLine).toBe("2 picks: 0 from the store (2 owned)");
+  expect(p.view.tally?.picksLine).toBe("2 picks. 0 were known to spark before this project. You own 2.");
   expect(p.view.tally?.workLine).toBe("its cost was not counted");
   expect(p.view.tally?.gloss.length).toBe(2);
 });
@@ -421,7 +421,7 @@ test("P1731: the tally box holds the picks sentence, the meter and a closed fold
   await settle();
   const boxes = p.root.find("tally-box");
   expect(boxes.length).toBe(1);
-  expect(boxes[0].find("tally")[0].textContent).toBe("2 picks: 0 from the store (2 owned)");
+  expect(boxes[0].find("tally")[0].textContent).toBe("2 picks. 0 were known to spark before this project. You own 2.");
   expect(boxes[0].find("meter")[0].attrs.get("aria-label")).toBe(real.tally.data.needs_line);
   const folds = p.root.all().filter((e) => e.name === "details");
   expect(folds.length).toBe(1);
@@ -445,7 +445,7 @@ test("P1731: no tally gives no box at all, and while the load runs the box holds
   expect(box[0].all().map((e) => e.textContent)).toContain(WORDS.needsBusy);
   release(done(real.tally));
   await settle();
-  expect(slow.root.find("tally-box")[0].find("tally")[0].textContent).toBe("2 picks: 0 from the store (2 owned)");
+  expect(slow.root.find("tally-box")[0].find("tally")[0].textContent).toBe("2 picks. 0 were known to spark before this project. You own 2.");
 });
 
 // P1731: the kept line of a written pick, in the words of Python's `says` (on the page, its `says_on_page`).

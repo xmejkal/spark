@@ -259,8 +259,12 @@ def cost(steps, project, root=None):
 
 
 def picks_line(picks, from_store, owned):
-    """The picks half of the cost line: "5 picks: 5 from the store (5 owned)" (P1731: the page draws it beside the work half)."""
-    return "%d pick%s: %d from the store (%d owned)" % (picks, "" if picks == 1 else "s", from_store, owned)
+    """
+    The picks half of the cost line, in the board's words (P1731, the PO, 2026-12-09): "3 picks. 1 was known to spark before
+    this project. You own 3." The page draws it beside the work half.
+    """
+    return "%d pick%s. %d %s known to spark before this project. You own %d." % (
+        picks, "" if picks == 1 else "s", from_store, "was" if from_store == 1 else "were", owned)
 
 
 def work_line(counted):
@@ -273,8 +277,8 @@ def work_line(counted):
 
 
 def line(picks, from_store, owned, counted):
-    """The cost line (§6.7): "5 picks: 5 from the store (5 owned) — 1 request, 1 document, 14 min"."""
-    return picks_line(picks, from_store, owned) + " — " + work_line(counted)
+    """The cost line (§6.7): "5 picks. 5 were known to spark before this project. You own 5 — 1 request, 1 document, 14 min"."""
+    return picks_line(picks, from_store, owned).rstrip(".") + " — " + work_line(counted)
 
 
 def gloss(counted):
@@ -282,7 +286,7 @@ def gloss(counted):
     What the cost line's words mean, said where the line is printed (C-16; the PO, 2026-10-08) — the requests and the minutes
     only when the line has them — and once, that the line was read from the Claude Code transcripts, names and counts only.
     """
-    said = ["from the store: known to spark before this project — its library, your store, your projects"]
+    said = ["known to spark before this project: its library, your store, your projects"]
     said += ["requests: tool calls that reach the network, every MCP call among them; min: wall-clock minutes of the session "
              "between the steps"] if counted is not None else []
     return said + ["These counts come from the Claude Code transcripts of the sessions the steps ran in, tool names and counts only."]  # P1731: no script flag, the page says it too
