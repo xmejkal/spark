@@ -15,3 +15,4 @@ acted, raised and rejected findings only.
 | 7 | the problem sentences with `--needs-set` (`scripts/spark/design/needs.py:251,254`) show on the maker's page | review | raised | [P1824 #2602](https://github.com/xmejkal/spark/issues/2602) |
 | 8 | a tool with no `_meta` words draws an empty `h2` and sentence | review | acted | both are drawn only when the label and the sentence are non-empty; a test and a mutation row hold it |
 | 9 | "For developers" opens the developer start page, not the requirements form | review | rejected | the home's link does the same, and the approved board shows this link |
+| 10 | from the home the preview is already shown, so "Press Preview to see what it would write" reads late | Chrome look | rejected | the sentence is the PO's approved text, and the home button ran the preview before this PR too |
