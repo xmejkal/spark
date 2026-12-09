@@ -199,7 +199,7 @@ test("app.html holds every data-requirements label that RequirementsView.paint r
   const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
   const source = readFileSync(join(import.meta.dir, "..", "src", "requirements_view.ts"), "utf8");
   const read = new Set([...source.matchAll(/label\("(requirements[A-Za-z]+)"\)/g)].map((m) => m[1]));
-  expect([...read].sort()).toEqual(["requirementsBoard", "requirementsBuild", "requirementsKeep", "requirementsParts", "requirementsShelved", "requirementsUnplaced", "requirementsUnserved", "requirementsWritten"]);
+  expect([...read].sort()).toEqual(["requirementsBoard", "requirementsBuild", "requirementsKeep", "requirementsMine", "requirementsParts", "requirementsRemove", "requirementsShelved", "requirementsUnplaced", "requirementsUnserved", "requirementsWritten"]);
   for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
 });
 
