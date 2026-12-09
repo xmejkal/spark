@@ -2957,8 +2957,87 @@ class TheRequirementsFileTest(unittest.TestCase):
         replies = self.replying(project, {key: True})
         before, held = self.digest(project), replies.read_text()
         said, code = run(["--requirements", str(project), "--replies", str(replies), "--dry-run"])
-        self.assertEqual((code, said["data"]["unexplained"], said["data"]["previous"], said["data"]["written"]), (0, [self.GONE], None, False))
+        self.assertEqual((code, said["data"]["unexplained"], said["data"]["previous"], said["data"]["written"]), (0, [], None, False))
+        self.assertIn(self.WOULD_REMOVE, said["notes"])
         self.assertEqual((self.digest(project), replies.read_text()), (before, held))
+
+    # --- P1821: the answer in the call (`--reply`), and a dry run says its outcome ---
+    WOULD_REMOVE = {"subject": None, "sentence": "would remove: led-red-5mm (you said yes)"}
+    QUESTION = ("spark added this for a part you no longer pick. Remove it, or keep it as yours? "
+                "One answer covers every entry listed here.")
+
+    def asked(self):
+        """The re-picked project after its second write, and the key a dry run prints."""
+        project = self.repicked()
+        run(["--requirements", str(project)])
+        return project, run(["--requirements", str(project), "--dry-run"])[0]["data"]["remove_key"]
+
+    def test_a_dry_run_with_a_yes_in_the_call_says_what_it_would_remove_and_changes_no_byte(self):
+        project, key = self.asked()
+        before = self.digest(project)
+        said, code = run(["--requirements", str(project), "--reply", key + "=true", "--dry-run"])
+        self.assertEqual((code, said["data"]["requirements"]["parts"], said["data"]["unexplained"], said["data"]["remove_key"]),
+                         (0, ["x-led"], [], None))
+        self.assertEqual(said["notes"], [self.WOULD_REMOVE])
+        self.assertEqual((self.digest(project), (project / ".spark" / "previous").exists()), (before, False))
+
+    def test_a_dry_run_with_a_no_in_the_call_says_it_would_keep_the_entry_and_changes_no_byte(self):
+        project, key = self.asked()
+        before = self.digest(project)
+        said, code = run(["--requirements", str(project), "--reply", key + "=false", "--dry-run"])
+        self.assertEqual((code, said["data"]["unexplained"], said["data"]["remove_key"], said["next"]), (0, [], None, []))
+        self.assertEqual(said["notes"], [{"subject": None, "sentence": "would keep as yours: led-red-5mm (you said no)"}])
+        self.assertEqual(self.digest(project), before)
+
+    def test_a_yes_in_the_call_removes_the_entry_and_keeps_the_previous_version(self):
+        project, key = self.asked()
+        before = (project / "requirements.json").read_text()
+        said, code = run(["--requirements", str(project), "--reply", key + "=true"])
+        self.assertEqual((code, self.written(project)["parts"], (project / self.PREVIOUS).read_text()), (0, ["x-led"], before))
+        self.assertEqual(said["notes"], [{"subject": None, "sentence": "removed 1 entry (the previous version is %s)" % self.PREVIOUS}])
+
+    def test_a_no_in_the_call_makes_the_entry_the_person_s(self):
+        project, key = self.asked()
+        said, code = run(["--requirements", str(project), "--reply", key + "=false"])
+        self.assertEqual((code, self.written(project)["parts"], said["notes"]),
+                         (0, ["led-red-5mm", "x-led"], [{"subject": None, "sentence": "kept as yours: led-red-5mm (you said no)"}]))
+        self.assertIn("  kept, not from a pick: led-red-5mm\n", self.text(["--requirements", str(project), "--dry-run"]))
+
+    def test_a_reply_for_another_key_removes_nothing_and_a_bad_word_is_a_bad_argument(self):
+        project, key = self.asked()
+        other = "requirements.remove_entries.%s" % ("0" * 8 if not key.endswith("0" * 8) else "1" * 8)
+        said, code = run(["--requirements", str(project), "--reply", other + "=true"])
+        self.assertEqual((code, self.written(project)["parts"], said["data"]["remove_key"] is None), (0, ["led-red-5mm", "x-led"], False))
+        self.assertEqual([note["sentence_on_page"] for note in said["notes"] if note["subject"] == "reply"],
+                         ["The parts list changed since your answer, so nothing is removed. Answer again below."])
+        for given in (key + "=yes", key, "research.x=true"):
+            with self.subTest(given=given):
+                before = self.digest(project)
+                said, code = run(["--requirements", str(project), "--reply", given])
+                self.assertEqual((code, said["unchecked"][0]["code"], said["unchecked"][0]["fix"], self.digest(project)),
+                                 (2, "bad_argument", "give --reply as <data.remove_key>=true or =false, with the key of the run before", before))
+
+    def test_the_page_s_question_comes_with_a_remove_key_alone(self):
+        project, key = self.asked()
+        self.assertEqual(run(["--requirements", str(project), "--dry-run"])[0]["data"]["remove_question_on_page"], self.QUESTION)
+        self.assertIsNone(run(["--requirements", str(project), "--reply", key + "=false", "--dry-run"])[0]["data"]["remove_question_on_page"])
+
+    def test_the_cli_refuses_a_reply_and_a_replies_file_together(self):
+        project, key = self.asked()
+        before = self.digest(project)
+        said, code = run(["--requirements", str(project), "--reply", key + "=true", "--replies", str(self.replying(project, {}))])
+        self.assertEqual((code, said["unchecked"][0]["code"], self.digest(project)), (2, "bad_argument", before))
+        self.assertIn("not allowed with argument", said["unchecked"][0]["sentence"])
+
+    def test_a_replies_file_changed_since_the_preview_refuses_the_keep(self):
+        project, key = self.asked()
+        replies = self.replying(project, {key: True})
+        argv = ["--requirements", str(project), "--replies", str(replies)]
+        seen = run(argv + ["--dry-run"])[0]["data"]["fingerprint"]
+        self.replying(project, {key: False})
+        before = self.digest(project)
+        said, code = run(argv + ["--seen", seen])
+        self.assertEqual((code, said["problems"][0]["code"], self.digest(project)), (1, "changed_since_preview", before))
 
     def test_a_dry_run_after_a_re_pick_writes_neither_the_file_nor_the_record(self):
         project = self.repicked()

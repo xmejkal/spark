@@ -5,6 +5,7 @@ the file already holds stays; `board_only` when the board itself serves every ne
 write and writes nothing.
 """
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -27,8 +28,17 @@ KEPT_SENTENCE = "kept, not from a pick: %s"
 #: What a person at a terminal can do instead of the yes, after the entries are named.
 BY_HAND_LINE = "  to remove one, delete it from requirements.json by hand, or answer yes (see next)"
 #: The line of a no, and of a yes whose previous version could not be kept (so nothing was removed and the yes is spent).
-NO_LINE = "  kept as yours: %s (you said no)"
-LEFT_ALONE_LINE = "  left alone: %s (%s; your yes is used up, write it again to try again)"
+NO_LINE = "kept as yours: %s (you said no)"
+LEFT_ALONE_LINE = "left alone: %s (%s; your yes is used up, write it again to try again)"
+#: The two outcomes a dry run says of an answer (P1821), worded like the real ones.
+WOULD_REMOVE_LINE = "would remove: %s (you said yes)"
+WOULD_KEEP_LINE = "would keep as yours: %s (you said no)"
+#: The page's question of the removal (P1821), the PO's words.
+REMOVE_QUESTION_ON_PAGE = ("spark added this for a part you no longer pick. Remove it, or keep it as yours? "
+                           "One answer covers every entry listed here.")
+#: The help of `--reply`.
+REPLY_HELP = ("the person's one answer to the removal, given in the call: data.remove_key, then =true to remove the entries or =false to keep them "
+              "as yours. A dry run says the outcome and changes nothing. Where --replies comes too (the CLI refuses both), this one is read")
 #: The help of `--replies`, and the `why` of the step that removes the entries: the agent's own file, after the person's yes.
 REPLIES_HELP = ('a file of your own with the person\'s yes to the removal of the entries data.unexplained names, {"replies": {"<remove_key>": true}}. '
                 "One yes removes those entries once: the run sets it back to null. A person at a terminal can delete the lines by hand")
@@ -58,15 +68,17 @@ class WriteRequirements(AnswerOperation):
     summary_on_page = ("spark writes requirements.json from the parts you picked, with the board. Press Preview to see what it would "
                        "write. Nothing is written until you press Keep.")
     data_keys = ('path', 'requirements', 'shelved', 'unplaced', 'kept', 'board_was', 'placeholder_outline', 'no_simulation_stance', 'unserved', 'no_supply',
-                 'no_driver', 'no_receiver', 'written', 'unexplained', 'remove_key', 'previous', 'fingerprint')
+                 'no_driver', 'no_receiver', 'written', 'unexplained', 'remove_key', 'remove_question_on_page',
+                 'previous', 'fingerprint')
     arguments = (Argument(("--requirements",), "project", str,
                           "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline "
                           "or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; "
                           "board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone "
-                          "(data.unexplained), and removes them on the person's yes in --replies", metavar="PROJECT", path_token=0),
+                          "(data.unexplained), and removes them on the person's yes in --replies or --reply", metavar="PROJECT", path_token=0),
                  ANSWER_ARGUMENTS["dry_run"],
                  ANSWER_ARGUMENTS["seen"],
-                 COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP),
+                 COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP, group="replies"),
+                 Argument(("--reply",), "reply", str, REPLY_HELP, metavar="KEY=true|false", group="replies"),
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
     previewed_from = ("requirements.json", ".spark/needs.json", "store:drawer")  # P1696: the picks it writes from, and the drawer's records it reads
@@ -75,18 +87,30 @@ class WriteRequirements(AnswerOperation):
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects
 
-    def build_answer(self, project, dry_run, replies=None):
+    def _fingerprint(self, values):
+        """P1821: the replies file's bytes are part of what a preview was planned from, so a file changed since refuses the Keep. It is
+        in the call's values, not in `previewed_inputs`, which names only files of the project or a root."""
+        given = values.get("replies")
+        if given:
+            try:
+                values = dict(values, replies=(str(given), hashlib.sha256(Path(given).read_bytes()).hexdigest()))
+            except OSError:
+                pass  # no file to read: the path alone, and the run says what is wrong with it
+        return super()._fingerprint(values)
+
+    def build_answer(self, project, dry_run, replies=None, reply=None):
         found = need_requirements.requirements(project)
-        removal = entry_origin.EntryRemoval(Path(project) / need_requirements.REQUIREMENTS, found, replies, dry_run)
+        one = None if reply is None else entry_origin.reply_of(reply)
+        removal = entry_origin.EntryRemoval(Path(project) / need_requirements.REQUIREMENTS, found, replies, dry_run, one)
         found = found._replace(unexplained=found.unexplained.disowned()) if removal.verdict is False else found  # a no is not asked again
         try:
-            if removal.agreed:  # P877: the yes was read and the previous version staged; the file is merged again without the entries
+            if removal.removes:  # P877: the yes was read (a real run staged the previous version); the file is merged again without the entries
                 found = need_requirements.requirements(project, removing=found.unexplained)
             answer = self._answer_of(project, dry_run, found)
             removal.settle(found, dry_run)
         finally:
             removal.release()
-        return _with_origin(answer, found, removal, Path(project) / need_requirements.REQUIREMENTS)
+        return _with_origin(answer, found, removal, Path(project) / need_requirements.REQUIREMENTS, reply)
 
     def _answer_of(self, project, dry_run, found):
         """The answer for the picks `found`: the file written, or what a dry run would write, and what the picks leave off."""
@@ -159,7 +183,7 @@ def _gone_lines(unexplained):
     return said + [BY_HAND_LINE] if said else said
 
 
-def _with_origin(answer, found, removal, path):
+def _with_origin(answer, found, removal, path, reply=None):
     """
     The `answer` with what the origin record adds (P877): the three data keys, the line of a removal or of an entry left alone, the
     notes of the record and of a reply, and the step that says how to remove the entries. The key is of the bytes the run left in
@@ -167,19 +191,25 @@ def _with_origin(answer, found, removal, path):
     """
     gone = found.unexplained
     key = None if found.problems else gone.key(path.read_bytes() if path.is_file() else b"")
-    data = dict(answer.data, unexplained=[] if found.problems else gone.to_dicts(), remove_key=key, previous=removal.previous)
+    data = dict(answer.data, unexplained=[] if found.problems else gone.to_dicts(), remove_key=key,
+                remove_question_on_page=REMOVE_QUESTION_ON_PAGE if key else None, previous=removal.previous)
     count = len(removal.unexplained.removable)
-    said = ["  removed %d %s (the previous version is %s)" % (count, "entry" if count == 1 else "entries", removal.previous)] if removal.previous else []
     labels = ", ".join(need_requirements.entry_label(each.shown) for each in removal.unexplained.removable)
-    said += [LEFT_ALONE_LINE % (labels, removal.left)] if removal.left else []
-    said += [NO_LINE % labels] if removal.verdict is False else []
-    other = entry_origin.NOTE_OTHER_KEY % key if removal.stale and key else None
+    outcome = ["removed %d %s (the previous version is %s)" % (count, "entry" if count == 1 else "entries", removal.previous)] if removal.previous else []
+    outcome += [LEFT_ALONE_LINE % (labels, removal.left)] if removal.left else []
+    outcome += [(WOULD_KEEP_LINE if removal.dry_run else NO_LINE) % labels] if removal.verdict is False else []
+    outcome += [WOULD_REMOVE_LINE % labels] if removal.dry_run and removal.verdict else []
+    other = None
+    if removal.stale and key:
+        other = ({"subject": "replies", "sentence": entry_origin.NOTE_OTHER_KEY % key} if reply is None else
+                 {"subject": "reply", "sentence": entry_origin.NOTE_OTHER_REPLY % key, "sentence_on_page": entry_origin.NOTE_OTHER_REPLY_ON_PAGE})
     unwritten = entry_origin.NOTE_UNWRITTEN if removal.unwritten else None
-    notes = [{"subject": subject, "sentence": sentence} for subject, sentence in
-             ((entry_origin.ORIGIN_FILE.name, gone.note), ("replies", other), (entry_origin.ORIGIN_FILE.name, unwritten)) if sentence]
+    record = lambda sentence: [{"subject": entry_origin.ORIGIN_FILE.name, "sentence": sentence}] if sentence else []
+    notes = [{"subject": None, "sentence": sentence} for sentence in outcome]  # P1821: the page draws notes, never lines
+    notes += record(gone.note) + ([other] if other else []) + record(unwritten)
     follow = [step("requirements", ["--requirements", str(path.parent), "--replies", REPLIES_PLACEHOLDER],
                    REMOVE_WHY % key, [WRITES], needs_person=True)] if key else []
-    return answer._replace(data=data, lines=list(answer.lines) + said, notes=list(answer.notes) + notes, next=list(answer.next) + follow)
+    return answer._replace(data=data, lines=list(answer.lines) + ["  " + sentence for sentence in outcome], notes=list(answer.notes) + notes, next=list(answer.next) + follow)
 
 
 def _part_limit_lines(entries, project):
