@@ -398,7 +398,8 @@ class SparkSideTest(ScratchStore):
         view = (ROOT / "screens" / "src" / "envelope_view.ts").read_text()  # P1688 fix pass: the mask's word and the two `_meta` keys
         self.assertEqual(re.findall(r'PROJECT_PLACEHOLDER = "([^"]*)"', view), [PROJECT_PLACEHOLDER])
         card = (ROOT / "screens" / "src" / "yes_card.ts").read_text()
-        self.assertEqual(re.findall(r'(?:EFFECTS|PROJECT|STAGES)_META = "([^"]*)"', card), [policy.EFFECTS_META, policy.PROJECT_META, policy.STAGES_META])
+        self.assertEqual(re.findall(r'(?:EFFECTS|PROJECT|STAGES|LABEL|SUMMARY_ON_PAGE)_META = "([^"]*)"', card),
+                         [policy.EFFECTS_META, policy.PROJECT_META, policy.STAGES_META, policy.LABEL_META, policy.SUMMARY_ON_PAGE_META])
 
     def test_a_write_with_a_seen_that_is_not_the_fingerprint_now_keeps_nothing(self):
         project = Path(tempfile.mkdtemp()) / "button-light-xiao"
@@ -2167,6 +2168,20 @@ class WebRunPolicyTest(ScratchStore):
         self.assertEqual(tools["needs-set-preview"]["_meta"][policy.EFFECTS_META], ["reads"])
         self.assertEqual({tool["_meta"][policy.PROJECT_META] for tool in tools.values()}, {"p"})
         self.assertNotIn(policy.EFFECTS_META, json.dumps(calls.listed()))  # stdio lists no such key
+
+    def test_the_requirements_tools_carry_the_page_s_heading_and_sentence_P1798(self):
+        """P1798: `--web` sends the maker's requirements page its two texts, so the viewer writes no sentence; stdio sends neither."""
+        tools = {tool["name"]: tool for tool in calls.listed(self.web)}
+        for name in ("requirements", "requirements-preview"):
+            with self.subTest(name=name):
+                self.assertEqual(tools[name]["_meta"][policy.LABEL_META], "Write the parts list")
+                self.assertEqual(tools[name]["_meta"][policy.SUMMARY_ON_PAGE_META],
+                                 "spark writes requirements.json from the parts you picked, with the board. Press Preview to see "
+                                 "what it would write. Nothing is written until you press Keep.")
+        self.assertNotIn(policy.SUMMARY_ON_PAGE_META, tools["show-flow"]["_meta"])
+        stdio = json.dumps(calls.listed())
+        self.assertNotIn(policy.SUMMARY_ON_PAGE_META, stdio)
+        self.assertNotIn(policy.LABEL_META, stdio)
 
     def test_a_next_step_carries_the_line_a_person_pastes_or_none(self):
         """P1688 fix pass, item 2: `renderers.copy_line`'s text, so the page builds no line of its own."""

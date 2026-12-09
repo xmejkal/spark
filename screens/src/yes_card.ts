@@ -7,6 +7,8 @@ import type { ListedTool } from "./tool_screen";
 export const EFFECTS_META = "spark/effects";
 export const PROJECT_META = "spark/project";
 export const STAGES_META = "spark/stages"; // the rows of a build that has not begun, every stage "not tried" (P1700)
+export const LABEL_META = "spark/label"; // the op's button label (P1798): the requirements page's heading
+export const SUMMARY_ON_PAGE_META = "spark/summary_on_page"; // the Operation's `summary_on_page` (P1798): its sentence
 export const FILLS_META = "spark/fills"; // each path the server fills beyond the project, relative to it (P1691)
 
 export interface YesCard {
