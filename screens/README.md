@@ -63,6 +63,7 @@ The App's one bundle also runs in a browser, served by `python -m spark_mcp --we
   - `src/envelope_view.ts`: no DOM. `viewOf(envelope, listed)`: the status, `findingWords`, `data` by its keys, and each `next` step, a
     button when its `op` is listed and needs no person's own act, else its `why` and the server's `line` to copy (none built here). Each
     data row keeps its raw `value`; the mask's `<project>` shows as the project's name. It also holds `notes` (`subject: sentence`) and `truncated` (`{shown, total}`, else null, P1689).
+  - `src/build_view.ts` (P1700): where the host has `progress()` (`WebBridge`, one GET of `/progress` with the bearer), the build's chips are the server's rows: the first frame is the tool's `_meta` `spark/stages` (`STAGES_META`, in `yes_card.ts`), then a poll at once and on the 1 s timer, then one last poll after the end. It takes a `running` answer while the call runs and an `ended` one after it, drops an answer of an earlier build, and keeps the answer's own rows when the last poll fails. `stageClass` gives `running` the working look (`.chip.working`) and `not tried` `.chip.nt`. Every word is Python's.
   - `src/yes_card.ts`: `yesCardOf(tool, values)`: the Operation's effect words and the project's name (the tool's `_meta` `spark/effects`
     and `spark/project`) and the values a Yes sends; the shell's `data-yes-says` and `data-effect-*` say them.
   - `src/tool_screen.ts`: `pressOf` (a read runs, a write with a listed `<op>-preview` previews and Keep runs the write with the same

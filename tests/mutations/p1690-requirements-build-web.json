@@ -38,7 +38,7 @@
  {
   "file": "screens/src/view_parts.ts",
   "name": "P1690 7: every chip is done whatever its status (build_view.test, a skipped chip is no done chip)",
-  "find": "(status === \"ok\" ? \"done\" : status === \"skipped\" ? \"skipped\" : \"failed\");",
+  "find": "STAGE_CLASS[status] ?? \"failed\";",
   "replace": "\"done\";"
  },
  {
@@ -92,7 +92,7 @@
  {
   "file": "screens/src/build_view.ts",
   "name": "P1690 16: the strip's reserved height is drawn above a yes card (build_view.test, no gap)",
-  "find": "if (busy || chips.children.length > 0) root.append(strip);",
+  "find": "if (busy || chips.children.length > 0 || this.finalPending) root.append(strip);",
   "replace": "root.append(strip);"
  },
  {

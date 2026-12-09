@@ -153,7 +153,14 @@ dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1
   label the argument's own help), the answer's status, findings, `data` and `next` steps (a step the server lists is a button that opens
   its screen, unless it needs the person's own act; any other is the line the server sends, `renderers.copy_line`'s, to copy). Each
   tool of `--web` also carries `_meta` `spark/effects` (the core's effect words) and `spark/project` (the project's name), which the
-  yes card says. A read (`readOnlyHint`) runs. A write whose `<op>-preview` is listed runs the preview,
+  yes card says, and an Operation that has `stages` (the build, the deploy) `spark/stages`: its rows before it begins, every stage `not tried`
+  (P1700). A `--web` call of `build-board` gets its own `StageProgressReporter` (`spark.core.stage_progress`), a Decorator that passes each event on
+  and keeps the codes of its BEGINs; the start holds it from its first BEGIN (a call refused before any run reports none, so it never replaces a
+  running build) and the call ends it with its answer, a crash too. `GET /progress`, behind the start's token like `/mcp`, answers
+  `{"state": "none" | "running" | "ended", "stages": [{name, status}, ...]}` from memory: one held build for each start, the rows by the core's
+  `progress_rows` (a stage the answer lists takes its own row; one that never began is `not tried`; a begun one that a later stage followed is `ok`; the last
+  begun is `running`, and `could-not-run` when the call ended without listing it). A row of a stage that does not begin (`schematic-notes`, `check_spine`) stays
+  where the answer has it. It holds no token and no path. A read (`readOnlyHint`) runs. A write whose `<op>-preview` is listed runs the preview,
   and Keep runs the write with the same values. Any other write shows a yes card, the tool's own description and the values, and runs
   on Yes. A tool an App draws (`show-layout`) draws the board under the journey.
 - **A token per start, in the fragment.** A fragment reaches no server, log or Referer. The page keeps the token in `sessionStorage`
