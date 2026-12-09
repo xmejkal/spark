@@ -1,0 +1,8 @@
+[
+ {
+  "file": "scripts/spark/sourcing/record_home.py",
+  "name": "P1812: init lists the project without the store's lock (test_store: init waits while another holds the store)",
+  "find": "@store.locked()\ndef list_project(",
+  "replace": "def list_project("
+ }
+]
