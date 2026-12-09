@@ -34,7 +34,7 @@ from spark.bench import board_codes
 from spark.bench.board_look import NO_SERIAL, board_token, node_name
 from spark.core import codes, outcomes
 from spark.core.errors import SparkError
-from spark.core.replies import PERSON, YES_NO, Question
+from spark.core.replies import PERSON, YES_NO, Question, page_words
 from spark.core.result import Finding
 from spark.core.text_guards import flat_line, printable
 from spark.records import deploy_record_store
@@ -300,7 +300,7 @@ class KnownBoardResult(namedtuple("KnownBoardResult", "code state known reply qu
             first, self.row.device, named(self.row), mac_ends(self.known.mac), self.known.since_said(), last), touch.other_fix)] if self.state == OTHER else []
         if self.code == codes.NEEDS_REPLY:
             found.append(Finding(outcomes.COULD_NOT_RUN, self.question.key, codes.NEEDS_REPLY_PERSON, self.question.text,
-                                 codes.NEEDS_REPLY_PERSON.fix % touch.answer_fix))
+                                 codes.NEEDS_REPLY_PERSON.fix % touch.answer_fix, page_words(self.question) if touch is LOOK else None))  # only the look's yes is the page's (P1727)
         return found
 
     def data(self, port):

@@ -40,5 +40,29 @@
   "name": "P1727: values_for keeps the page's yes_to, so the run refuses it as an unknown key (test_mcp_server.WebRunPolicyTest.test_values_for_drops_a_string_yes_to_and_keeps_any_other_for_the_run_to_refuse_P1727)",
   "find": "                del given[YES_TO_KEY]",
   "replace": "                pass"
+ },
+ {
+  "file": "scripts/spark/core/replies.py",
+  "name": "P1727: a person's choice question gets the page's Yes words too (test_replies.OpenListTest.test_a_person_s_yes_or_no_question_has_the_page_s_words_and_no_other_question_has_them_P1727)",
+  "find": "return kind == YES_NO and asked_of == PERSON",
+  "replace": "return asked_of == PERSON"
+ },
+ {
+  "file": "scripts/spark/bench/known_board.py",
+  "name": "P1727: the deploy's open question gets the look's page words (test_known_board test_15_the_deploy_stop_names_the_port_and_a_null_product_with_no_row)",
+  "find": "page_words(self.question) if touch is LOOK else None",
+  "replace": "page_words(self.question)"
+ },
+ {
+  "file": "scripts/spark/bench/known_board.py",
+  "name": "P1727: the look's open question loses its page words (test_known_board.test_p1727_the_looks_open_question_carries_the_page_s_words_and_the_deploy_s_none)",
+  "find": "page_words(self.question) if touch is LOOK else None",
+  "replace": "None"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1727: every open item is flagged answerable on the page, not only the one with the page's words (test_mcp_bench.TheBoardOverMcpTest.test_the_open_question_has_the_page_s_words_and_the_flag_on_the_page_alone_P1727)",
+  "find": "item.get(\"key\") in asked",
+  "replace": "True"
  }
 ]

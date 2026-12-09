@@ -351,12 +351,30 @@ def order_open(questions):
     return sorted(questions, key=lambda question: question.asked_of != PERSON)
 
 
+#: The page's fix of a person's yes or no question (P1727): the page shows a Yes below the question, and the line is the other way.
+PAGE_YES_FIX = "press Yes below, or run the line below in your own terminal window"
+
+
+def page_yes_answers(kind, asked_of):
+    """Whether the person's Yes on a page answers a question of this `kind` and `asked_of` (P1727): a yes or no asked of the PERSON, which
+    a `ConsentStrategy` also answers. `page_words` is the one place that asks it."""
+    return kind == YES_NO and asked_of == PERSON
+
+
+def page_words(question):
+    """The Finding's `on_page` of an open `question` (P1727): its text and `PAGE_YES_FIX` where the person's Yes on the page answers it, else
+    None. A host puts it in place of the chat's words, and flags the item (`answerable_on_page`) by its presence."""
+    return (question.text, PAGE_YES_FIX) if page_yes_answers(question.kind, question.asked_of) else None
+
+
 def needs_reply_findings(questions, replies_path, line):
     """One unchecked Finding per open question, code `needs_reply`, the key as subject: the run is `could-not-run` until
     the replies come. `line` is the command that runs the Operation again; the fix adds `--replies`, except for a question
-    asked of the PERSON, which a replies file never answers (P1785): its fix sends the person to `line`."""
+    asked of the PERSON, which a replies file never answers (P1785): its fix sends the person to `line`, and a yes or no also
+    carries the page's words (`on_page`, P1727)."""
     return [Finding.of(outcomes.COULD_NOT_RUN, question.key, NEEDS_REPLY_PERSON, WAITING % question.text,
                        NEEDS_REPLY_PERSON.fix % ("ask the person to run %s in their own terminal" % line))
+            ._replace(on_page=page_words(question))
             if question.asked_of == PERSON else
             Finding.of(outcomes.COULD_NOT_RUN, question.key, NEEDS_REPLY, WAITING % question.text,
                        NEEDS_REPLY.fix % (replies_path, line, replies_path)) for question in questions]

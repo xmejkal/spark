@@ -252,7 +252,19 @@ class WebRunPolicy(McpRunPolicy):
     def for_host(self, envelope, home=None, scripts=SCRIPTS):
         """`envelope` as the page gets it: the core's `<key>_on_page` words in the place of each key (`host_words.on_page`, P1733), over the whole
         answer, and the steps with their lines (`_with_step_lines`). The page chooses no words."""
-        return on_page(self._with_step_lines(envelope, home, scripts))
+        return on_page(self._flagged(self._with_step_lines(envelope, home, scripts)))
+
+    @staticmethod
+    def _flagged(envelope):
+        """`envelope` with `answerable_on_page: true` on each `data.open` item whose finding carries the core's page words (`fix_on_page`, P1727):
+        the page shows its Yes on that flag and decides nothing, and Claude reads that the press is the person's, never its own."""
+        data = envelope.get("data")
+        items = data.get("open") if isinstance(data, dict) else None
+        if not isinstance(items, list):
+            return envelope
+        asked = {found.get("subject") for found in envelope.get("unchecked") or [] if isinstance(found, dict) and "fix_on_page" in found}
+        flagged = [dict(item, answerable_on_page=True) if isinstance(item, dict) and item.get("key") in asked else item for item in items]
+        return dict(envelope, data=dict(data, open=flagged))
 
     def _with_step_lines(self, envelope, home, scripts):
         """`envelope` with each next step's `line` and its button `label` (`page_words.STEP_LABEL`; none for an op with no row): `renderers.copy_line`'s text, the one line a person pastes (the script's path, the

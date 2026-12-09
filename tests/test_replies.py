@@ -18,7 +18,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.core import outcomes  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from fakes import Stream  # noqa: E402
-from spark.core.replies import (AGENT, CHOICE, EITHER, LEFT_LINE, PERSON, TYPED_BY, VALUE, YES_NO, ChainedReplyStrategy,  # noqa: E402
+from spark.bench.deploy_gate import ConsentStrategy  # noqa: E402
+from spark.core.replies import (ASKED_OF, KINDS, page_yes_answers, AGENT, CHOICE, EITHER, LEFT_LINE, PERSON, TYPED_BY, VALUE, YES_NO, ChainedReplyStrategy,  # noqa: E402
                                 DeferringReplyStrategy, GivenReplyStrategy, OneQuestionReplyStrategy, Question, RepliesStore, Reply, ReplyStrategy, Terminal,
                                 TerminalReplyStrategy, needs_reply_findings, order_open, reply_problems)
 
@@ -56,6 +57,15 @@ class QuestionTest(unittest.TestCase):
         self.assertIsNone(HOLES.misfit([{"x_mm": 2, "y_mm": 2, "drill_mm": 3}]))
         for empty in ("", [], {}, float("nan"), float("inf")):
             self.assertIsNotNone(THICK.misfit(empty), empty)
+
+
+class FixedConsent(ConsentStrategy):
+    """A consent that says yes, as the page's relayed yes does."""
+
+    yes_kind, who = "relayed", "a test"
+
+    def ask(self, question):
+        return True
 
 
 class StrategyTest(unittest.TestCase):
@@ -254,6 +264,23 @@ class OpenListTest(unittest.TestCase):
         self.assertEqual(found[0].sentence, "waiting on a reply: Is the header soldered on?")
         self.assertEqual(found[0].fix, "the person answers this question themselves, never through a replies file: "
                                        "ask the person to run research.py --part x in their own terminal")
+
+    def test_a_person_s_yes_or_no_question_has_the_page_s_words_and_no_other_question_has_them_P1727(self):
+        """The page shows the question's text and a fix that says Yes is pressed below, in place of the chat's fix (`fix_on_page`)."""
+        found = needs_reply_findings([SOLDERED, HOLES, REVISION, Question("p.choice", "Which?", CHOICE, PERSON, choices=["a", "b"])],
+                                     Path("r.json"), "research.py")
+        self.assertEqual(found[0].on_page, ("Is the header soldered on?", "press Yes below, or run the line below in your own terminal window"))
+        self.assertEqual([f.on_page for f in found[1:]], [None, None, None])
+
+    def test_the_page_s_yes_answers_only_what_a_consent_strategy_answers_P1727(self):
+        """The three places that decide 'the person can say yes here' agree: the consent's `reply`, the page's words and the flag of `data.open`."""
+        for kind in KINDS:
+            for asked_of in ASKED_OF:
+                with self.subTest(kind=kind, asked_of=asked_of):
+                    question = Question("k", "t", kind, asked_of, choices=["a"] if kind == CHOICE else None)
+                    if page_yes_answers(question.kind, question.asked_of):
+                        self.assertIsNotNone(FixedConsent().reply(question))
+                    self.assertEqual(needs_reply_findings([question], Path("r.json"), "x")[0].on_page is not None, page_yes_answers(kind, asked_of))
 
     def test_reply_problems_name_an_unknown_key_with_the_nearest_open_one_a_filled_key_and_a_misfit(self):
         replies = {key: Reply(key, value, "replies file r.json") for key, value in

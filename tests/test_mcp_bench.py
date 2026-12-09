@@ -327,6 +327,14 @@ class TheBoardOverMcpTest(ScratchHome):
         again = self.page_look()  # a yes answers one look: this canned board shows no USB serial, so the next look asks again
         self.assertEqual((again["status"], self.code_of(again), len(self.reads())), ("could-not-run", "needs_reply", 1))
 
+    def test_the_open_question_has_the_page_s_words_and_the_flag_on_the_page_alone_P1727(self):
+        page, chat = self.page_look(), self.call("look")
+        self.assertIs(page["data"]["open"][0]["answerable_on_page"], True)
+        self.assertEqual(page["unchecked"][0]["fix"], "press Yes below, or run the line below in your own terminal window")
+        self.assertNotIn("answerable_on_page", chat["data"]["open"][0])
+        self.assertIn("ask the person to run", chat["unchecked"][0]["fix"])
+        self.assertNotIn("fix_on_page", json.dumps(page))
+
     def test_a_yes_to_another_key_leaves_the_question_open_and_reads_nothing_P1727(self):
         refused = self.page_look(yes_to="look.read_board.elsewhere")
         self.assertEqual((refused["status"], self.code_of(refused), self.reads()), ("could-not-run", "needs_reply", []))

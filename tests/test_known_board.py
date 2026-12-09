@@ -495,6 +495,11 @@ class TheBoardQuestionTest(unittest.TestCase):
         data = judged.data("/dev/cu.nowhere")
         self.assertEqual((data["port"], data["product"], data["known_board"]), ("/dev/cu.nowhere", None, {"state": "cannot_tell", "mac_ends": "ee:ff"}))
         self.assertEqual([found.code for found in judged.findings(known_board.DEPLOY)], ["needs_reply"])
+        self.assertIsNone(judged.findings(known_board.DEPLOY)[0].on_page)  # P1727: only the look's yes is the page's
+
+    def test_p1727_the_looks_open_question_carries_the_page_s_words_and_the_deploy_s_none(self):
+        judged, _ = self.judge(known_board.LOOK, NATIVE_A, None)
+        self.assertEqual(judged.findings(known_board.LOOK)[0].on_page, (judged.question.text, "press Yes below, or run the line below in your own terminal window"))
 
     def test_12_the_deploys_sentences_say_nothing_of_the_looks(self):
         deploy = known_board.DEPLOY
