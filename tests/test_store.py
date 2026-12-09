@@ -460,7 +460,7 @@ class OneWriterAtATimeTest(unittest.TestCase):
                                       env=dict(os.environ), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(1.5)
             self.assertEqual(store.projects(), {}, "it listed the project while another held the store")
-        writer.wait(timeout=60)
+        self.assertEqual(writer.wait(timeout=60), 0)
         self.assertEqual(store.projects(), {project.name: project})
 
     def test_a_writer_with_another_temp_folder_waits_for_the_same_store(self):
