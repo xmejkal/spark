@@ -722,6 +722,22 @@ class ThePillsTest(unittest.TestCase):
                     box = pill_box(pill_of(group))
                     self.assertEqual([mark for mark, other in marks if boxes_meet(box, other)], [], group.get("data-step"))
 
+    def test_no_pill_meets_another_wire_on_any_golden_sheet(self):
+        # P1512: the guard over every golden sheet and every drawn fixture, not only PILL_FIXTURES
+        for name, text in self.pictures.items():
+            with self.subTest(name):
+                groups = ElementTree.fromstring(text).findall(".//svg:g[@class='wire']", NS)
+                self.assertGreaterEqual(len(groups), 2)
+                for group in groups:
+                    box = pill_box(pill_of(group))
+                    for other in groups:
+                        if other is not group:
+                            under, color = other.findall("svg:path", NS)[:2]
+                            self.assertEqual([piece for piece in segments(color) if boxes_meet(box, (
+                                min(piece[0][0], piece[1][0]), min(piece[0][1], piece[1][1]),
+                                max(piece[0][0], piece[1][0]), max(piece[0][1], piece[1][1])),
+                                float(under.get("stroke-width")) / 2)], [], (group.get("data-step"), other.get("data-step")))
+
     def test_every_pill_finds_a_free_place_on_every_fixture(self):
         # no pill falls back to its longest run's middle: each sits on a straight piece of its own wire, centred across
         # it, or, on a stub too short to hold it (a jumper into a rail), beside it or past its end, within 6 px of it
