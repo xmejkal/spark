@@ -1206,6 +1206,22 @@ class TheThreeWritesTest(ScratchStore):
                 self.assertNotIn("bad_argument", [item.get("code") for item in structured["unchecked"]], structured["unchecked"])
                 self.assertEqual(tree_of(self.project), {})
 
+    def test_seen_is_in_no_listed_schema_of_the_four_previewed_writes_P1696(self):
+        for name in ("needs-set", "pick", "requirements", "drawer-set"):
+            for tool in (name, name + calls.PREVIEW_SUFFIX):
+                with self.subTest(tool=tool):
+                    self.assertNotIn("seen", {one["name"]: one for one in calls.listed()}[tool]["inputSchema"]["properties"])
+
+    def test_a_write_with_a_seen_that_is_not_the_fingerprint_now_writes_nothing_and_a_web_page_gets_its_own_fix_P1696(self):
+        given = {"project_and_items": [str(self.project), [self.NEED]], "seen": "0" * 64}
+        _, structured, is_error = calls.result_of("needs-set", given)
+        self.assertEqual((is_error, structured["status"], structured["problems"][0]["code"]), (False, "problems", "changed_since_preview"))
+        self.assertEqual(tree_of(self.project), {})
+        self.assertEqual(structured["problems"][0]["fix"], "Ask Claude for a fresh preview.")
+        _, web, _ = calls.result_of("needs-set", {"project_and_items": [[self.NEED]], "seen": "0" * 64}, make_policy=calls.WebPolicy(str(self.project)))  # the page leaves the project to the server
+        self.assertEqual((web["problems"][0]["code"], web["problems"][0]["fix"]), ("changed_since_preview", "The new preview is below. Press Keep to write it."))
+        self.assertEqual(tree_of(self.project), {})
+
     def test_a_dry_run_of_requirements_writes_nothing(self):
         calls.result_of("needs-set", {"project_and_items": [str(self.project), [self.NEED]]})
         before = tree_of(self.project)
