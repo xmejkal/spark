@@ -1,7 +1,7 @@
 // The add screen of a perfboard (P1791): the page of `add-surface` in a ToolScreen (tool_screen.ts `ToolView`), which the Perfboard station's press
 // opens. The preview is the dry run (`add-surface-preview`): the heading, the sentence, the perfboard's name (Python's `data.name`), Preview and Keep.
 // Keep runs the write with the preview's fingerprint (`screen.keep`), then the kept line stands. It holds no sentence: the labels are the shell's
-// `data-add-surface-*`, and the toolbar, the outcome line, the findings and the notes come from `paintScreen`. A refusal draws only what `paintScreen` draws.
+// `data-add-surface-*`, and the toolbar, the findings and the notes come from `paintScreen`; the tool's form and its outcome strip are left out (the PO's screen has none). A refusal draws only what `paintScreen` draws.
 import type { EnvelopeView } from "./envelope_view";
 import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 
@@ -22,7 +22,7 @@ export class AddSurfaceView implements ToolView {
     };
     const keeping = state.stage === "preview";
     // the raw data and the next steps are left out: the rows below are the screen, and Home opens the Perfboard step
-    paintScreen(doc, root, { ...keeping ? { ...state, stage: "answer" as const } : state, answer: state.answer && { ...state.answer, data: [], steps: [] } }, screen, tools);
+    paintScreen(doc, root, { ...keeping ? { ...state, stage: "answer" as const } : state, fields: [], outcome: null, answer: state.answer && { ...state.answer, data: [], steps: [] } }, screen, tools);
     const name = state.refusal === null ? nameOf(state.answer) : null;
     if (name === null) return;
     const section = el("section", undefined, "add-surface");

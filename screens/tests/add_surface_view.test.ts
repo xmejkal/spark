@@ -69,6 +69,9 @@ test("a preview draws the heading, the sentence, the perfboard's name, Preview a
   expect(text).not.toContain("Add the board dfrobot-fit0193"); // the tell is for Claude
   expect(text).not.toContain("dfrobot-fit0193");
   expect(p.root.all().filter((e) => e.name === "input").length).toBe(0);
+  expect(p.root.find("outcome").length).toBe(0); // no "Preview. spark answers: ok" strip, and no second Preview from the tool's form
+  expect(p.root.all().filter((e) => e.name === "form").length).toBe(0);
+  expect(p.root.all().filter((e) => e.name === "button").map((b) => b.textContent)).toEqual(["Preview", "Keep"]);
 });
 
 test("Preview runs the dry run again and Keep writes with the preview's fingerprint", async () => {

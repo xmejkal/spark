@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rmLtQ04qSsD+2DjTouEmAMDUJ1Rp28YSo311obG9Apg='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aYqH94T9IXPRSSVbqFrM49VRfqun4U4HyJKdIsoHGWM='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -252,6 +252,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .yes-fills { list-style: none; padding: 0; margin: 4px 0; font: 12px ui-monospace, monospace; }
 /* The requirements page (P1690): the preview's rows. A picture's slot keeps its size, so nothing jumps when it fills. */
 #journey .requirements-preview { margin: 10px 0; }
+#journey .add-surface-line .label { margin-right: 8px; }
+#journey .add-surface-line .name { font-weight: 700; }
 #journey .requirements-preview:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
 #journey .requirements-preview ul { list-style: none; padding: 0; margin: 4px 0 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 #journey .requirements-preview li .id { font-weight: 700; margin-right: 8px; }
@@ -5153,7 +5155,7 @@ class AddSurfaceView {
       return made;
     };
     const keeping = state.stage === "preview";
-    paintScreen(doc, root, { ...keeping ? { ...state, stage: "answer" } : state, answer: state.answer && { ...state.answer, data: [], steps: [] } }, screen, tools);
+    paintScreen(doc, root, { ...keeping ? { ...state, stage: "answer" } : state, fields: [], outcome: null, answer: state.answer && { ...state.answer, data: [], steps: [] } }, screen, tools);
     const name = state.refusal === null ? nameOf(state.answer) : null;
     if (name === null)
       return;

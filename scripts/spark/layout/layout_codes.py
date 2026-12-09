@@ -94,6 +94,8 @@ LAYOUT_RECORD_CHANGED = Code("layout_record_changed", "the layout record changed
                              "another session changed the layout since this run read it; run it again")
 #: A write that was given `--seen` (P1577): what the layout is drawn from is not what the preview was made from, so nothing is planned or written.
 SCENE_CHANGED = Code("scene_changed", "Not kept. The layout changed since this preview, so nothing was changed.", "Ask Claude for a fresh preview.")
+#: What the `--web` page says to do after a SCENE_CHANGED refusal, which shows no new preview (P1791): it has no Claude to ask.
+SCENE_CHANGED_ON_PAGE = (SCENE_CHANGED.meaning, "Press Preview to see the move again, then Keep.")
 CHANGED_CODES = (LAYOUT_RECORD_CHANGED, SCENE_CHANGED)
 #: Each Code of the layout area and the one sentence that says what it means (PLANNER_FAULT's is in drawing.CODES).
 CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + JOIN_EDIT_CODES + ADD_CODES + HISTORY_CODES + CHANGED_CODES}

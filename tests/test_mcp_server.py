@@ -2203,6 +2203,13 @@ class WebRunPolicyTest(ScratchStore):
         self.assertEqual(kept["data"]["picks"][0]["says"], "Kept: soil probe", kept)
         self.assertNotIn("_on_page", json.dumps(kept))
 
+    def test_a_keep_whose_scene_changed_says_press_preview_again_on_web_and_ask_claude_on_stdio_P1791(self):
+        given = {"seen": "0" * 64, "part": "TactileButton", "pin": "1.l", "hole": "50t.e"}
+        _, web, _ = calls.result_of("edit-layout", dict(given, project=""), make_policy=self.web)
+        self.assertEqual(web["problems"][0]["fix"], "Press Preview to see the move again, then Keep.")
+        _, chat, _ = calls.result_of("edit-layout", dict(given, project=str(self.project)))
+        self.assertEqual(chat["problems"][0]["fix"], "Ask Claude for a fresh preview.")
+
     def test_a_refused_pick_says_the_page_words_on_web_and_the_chat_words_and_both_on_stdio_P1791(self):
         """P1791: a held pick's refusal swaps its page words in on `--web` (no `--drawer-set` there) and stays whole on stdio."""
         drawer = Path(self.store.name) / "drawer"
