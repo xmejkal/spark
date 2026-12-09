@@ -17,10 +17,8 @@ export interface Timers {
   every(fn: () => void, ms: number): unknown;
   stop(handle: unknown): void;
   now(): number;
-  timeOfDay(iso: string): string; // the time of day of an ISO time, in the person's zone
 }
-const REAL: Timers = { every: (fn, ms) => setInterval(fn, ms), stop: (handle) => clearInterval(handle as number), now: () => Date.now(),
-  timeOfDay: (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) };
+const REAL: Timers = { every: (fn, ms) => setInterval(fn, ms), stop: (handle) => clearInterval(handle as number), now: () => Date.now() };
 
 // The data rows this view draws itself (the others are raw rows that only the developer mode keeps).
 const BY_VIEW = ["stages", "kept", "missing_facts", "unserved", "left_off"];
@@ -43,8 +41,14 @@ export class BuildView implements ToolView {
   // A build that a reload came back to (P1700 PR 3): `landing` lands the call that this page did not send, `pending` is what `began` takes
   // of the load-time answer (its rows, its seconds on the server's clock and its end time), `endedAt` is the ISO time the last poll or that answer gave.
   private landing: ((result: RunResult) => void) | null = null;
-  private pending: { rows: Obj[]; seconds: number; endedAt: string | null } | null = null;
+  private pending: { rows: Obj[]; seconds: number; startedAt: string | null; zone: string | null; endedAt: string | null } | null = null;
   private endedAt: string | null = null;
+  // The two lines of a resumed page (P1700 PR 3): the times are the server's, in its zone (HH:MM of its ISO time and its zone's name), never the browser's locale.
+  private resumed = false;
+  private startedIso: string | null = null;
+  private zone = "";
+  private cameBack: HTMLElement | null = null;
+  private cameBackWords = "";
 
   constructor(private timers: Timers = REAL, private progress: (() => Promise<unknown>) | null = null) {}
 
@@ -53,7 +57,8 @@ export class BuildView implements ToolView {
   // when a poll says it ended.
   resume(said: unknown): Promise<RunResult> | null {
     if (!isObj(said) || (said.state !== "running" && said.state !== "ended") || !Array.isArray(said.stages) || typeof said.seconds !== "number") return null;
-    this.pending = { rows: said.stages.filter(isObj), seconds: said.seconds, endedAt: typeof said.ended_at === "string" ? said.ended_at : null };
+    const iso = (key: string) => (typeof said[key] === "string" ? (said[key] as string) : null);
+    this.pending = { rows: said.stages.filter(isObj), seconds: said.seconds, startedAt: iso("started_at"), zone: iso("zone"), endedAt: iso("ended_at") };
     if (said.state === "ended") return Promise.resolve(resultOf(isObj(said.result) ? said.result : undefined));
     return new Promise((resolve) => (this.landing = resolve));
   }
@@ -62,6 +67,9 @@ export class BuildView implements ToolView {
     this.held.began();
     this.rows = this.pending?.rows ?? null;
     this.endedAt = this.pending?.endedAt ?? null;
+    this.resumed = this.pending !== null;
+    this.startedIso = this.pending?.startedAt ?? null;
+    this.zone = this.pending?.zone ?? "";
     this.startedAt = this.timers.now() - (this.pending?.seconds ?? 0) * 1000;
     this.pending = null;
     this.finalPending = false;
@@ -108,7 +116,21 @@ export class BuildView implements ToolView {
     const span = this.span;
     if (span === null || !span.isConnected || !this.held.running) return this.stop();
     span.textContent = String(Math.floor((this.timers.now() - this.startedAt) / 1000));
+    if (this.cameBack?.isConnected) this.cameBack.textContent = this.cameBackText();
     this.poll(false);
+  }
+
+  private seconds(): number {
+    return Math.floor((this.timers.now() - this.startedAt) / 1000);
+  }
+
+  // "{time} ({zone})": the HH:MM of the server's own ISO time, so it is the person's zone as the server has it.
+  private when(iso: string, line: string): string {
+    return line.replace("{time}", iso.slice(11, 16)).replace("{zone}", this.zone);
+  }
+
+  private cameBackText(): string {
+    return this.when(this.startedIso!, this.cameBackWords).replace("{n}", String(this.seconds()));
   }
 
   private stop(): void {
@@ -145,7 +167,7 @@ export class BuildView implements ToolView {
     if (busy) {
       const [before, after] = (words.buildWorking ?? "{seconds}").split("{seconds}");
       const chip = el("li", undefined, "chip working");
-      const span = el("span", String(Math.floor((this.timers.now() - this.startedAt) / 1000)), "seconds");
+      const span = el("span", String(this.seconds()), "seconds");
       chip.append(before, span, after ?? "");
       chips.append(chip);
       strip.append(chips, el("div", undefined, "bar"));
@@ -165,7 +187,6 @@ export class BuildView implements ToolView {
         const ok = verdict.status === "ok";
         const header = el("ul", undefined, "stages");
         header.append(el("li", ok ? words.buildBuilt ?? "Built" : words.buildFailed ?? "Build failed", "verdict " + (ok ? "done" : "failed")));
-        if (this.endedAt !== null && words.buildEnded !== undefined) header.append(el("li", words.buildEnded.replace("{time}", this.timers.timeOfDay(this.endedAt)), "ended"));
         strip.append(header);
       }
       chips = this.draw(el("ul", undefined, "stages"), (answer !== null || refusal !== null || back ? this.rows : null) ?? rowsOf(answer, "stages"), el);
@@ -175,6 +196,13 @@ export class BuildView implements ToolView {
     }
     this.make = el;
     if (busy || chips.children.length > 0 || this.finalPending || verdict !== null) root.append(strip); // no reserved gap above a yes card or a form
+    this.cameBack = null;
+    if (this.resumed && busy && this.startedIso !== null && words.buildCameBack !== undefined) { // under the strip, only on a page that came back to the build
+      this.cameBackWords = words.buildCameBack;
+      this.cameBack = el("p", this.cameBackText(), "came-back");
+      root.append(this.cameBack);
+    } else if (this.resumed && !busy && verdict !== null && this.endedAt !== null && words.buildLastEnded !== undefined)
+      root.append(el("p", this.when(this.endedAt, words.buildLastEnded), "last-ended"));
 
     if (state.stage === "yes" && state.card !== null) root.append(el("p", yesWords(words, state.card), "yes-says"));
     // ready: the first press goes to the yes card, the second runs the build; working: disabled; after: Build again
