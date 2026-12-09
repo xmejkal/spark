@@ -16,12 +16,18 @@ class SetDrawer(PartOperation):
     """Operation: `drawer-set` as parts.py answers it: each change made or refused, the questions, what went on the shelf."""
 
     name = "drawer-set"
-    data_keys = ('changes', 'questions', 'shelved')
+    data_keys = ('changes', 'questions', 'shelved', 'fingerprint')
     arguments = (Argument(("--drawer-set",), "items", str, "set drawer entries from a JSON list in FILE (- for stdin): every write sets, never adds; with --project, an `is` may "
                           "name a record in that project, such as one /spark:research just wrote; an entry may also say its about, description and tags",
                           metavar="FILE", payload=0),
-                 ANSWER_ARGUMENTS["project"], ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])
+                 ANSWER_ARGUMENTS["project"], ANSWER_ARGUMENTS["dry_run"], ANSWER_ARGUMENTS["seen"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
+    previewed_from = ("store:drawer",)  # P1696; with --project, an `is` may name one of its parts too
+    previewed_subject = "Your drawer"
+
+    def previewed_inputs(self, values):
+        # shortcut: the other projects on the person's list that `drawer.linkable` reads are not hashed, P1804 #2574
+        return self.previewed_from + (("parts", "boards") if values.get("project") else ())
 
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects

@@ -48,7 +48,7 @@ test("a previewed write runs its preview, and Keep runs the write with the same 
   expect(s.runner.calls).toEqual([{ op: "needs-set-preview", values: { project_and_items: [items] } }]);
   expect(s.last().stage).toBe("preview");
   await s.screen.keep();
-  expect(s.runner.calls[1]).toEqual({ op: "needs-set", values: { project_and_items: [items] } });
+  expect(s.runner.calls[1]).toEqual({ op: "needs-set", values: { project_and_items: [items], seen: "" } }); // P1696: a preview with no fingerprint sends an empty seen, which Python refuses
   expect(s.last().stage).toBe("answer");
 });
 
@@ -288,4 +288,55 @@ test("a step's values open the screen: they go with the press under what the for
   s.screen.open("deploy", true); // a screen opened with no values forgets the last step's
   await s.screen.yes();
   expect(s.runner.calls[2].values).toEqual({ dry_run: true });
+});
+
+// P1696: Keep sends the preview's fingerprint as `seen`, and a write refused as changed since the preview shows the new preview under the refusal's words.
+const FP1 = "1".repeat(64);
+const FP2 = "2".repeat(64);
+const STALE = (code: string) => ({ ok: true, structured: { op: "needs-set", status: "problems", data: null, problems: [{ code, sentence: "Not kept. The needs changed since this preview, so nothing was written.", fix: "The new preview is below. Press Keep to write it." }], unchecked: [] }, text: "" }) as RunResult;
+
+function scripted(answer: (op: string, values: Record<string, unknown>, n: number) => RunResult) {
+  const calls: Array<{ op: string; values: Record<string, unknown> }> = [];
+  const runner = { available: () => true, onChanged: () => {}, calls, async run(op: string, values: Record<string, unknown>) { calls.push({ op, values }); return answer(op, values, calls.filter((c) => c.op === op).length); } };
+  const states: ScreenState[] = [];
+  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: () => {}, refused: "Not passed on." });
+  return { runner, screen, last: () => states[states.length - 1] };
+}
+const ITEMS = [{ id: "light", does: "indicate", what: "light" }];
+
+test("P1696: Keep sends the preview's fingerprint as seen, and the preview's own values never hold it", async () => {
+  const s = scripted((op) => (op === "needs-set-preview" ? ok("needs-set", { data: { fingerprint: FP1 } }) : ok("needs-set")));
+  s.screen.open("needs-set");
+  await s.screen.submit({ project_and_items: JSON.stringify(ITEMS) });
+  await s.screen.keep();
+  expect(s.runner.calls).toEqual([{ op: "needs-set-preview", values: { project_and_items: [ITEMS] } }, { op: "needs-set", values: { project_and_items: [ITEMS], seen: FP1 } }]);
+});
+
+test("P1696: a Keep refused as changed since the preview runs the preview again, shows the refusal's words above the new preview, and the next Keep sends the new fingerprint", async () => {
+  const s = scripted((op, _v, n) => (op === "needs-set-preview" ? ok("needs-set", { data: { fingerprint: n === 1 ? FP1 : FP2 }, problems: [], unchecked: [], notes: [{ subject: null, sentence: "New plan." }] }) : n === 1 ? STALE("changed_since_preview") : ok("needs-set")));
+  s.screen.open("needs-set");
+  await s.screen.submit({ project_and_items: JSON.stringify(ITEMS) });
+  await s.screen.keep();
+  expect(s.runner.calls.map((c) => c.op)).toEqual(["needs-set-preview", "needs-set", "needs-set-preview"]);
+  expect(s.runner.calls[2].values).toEqual({ project_and_items: [ITEMS] }); // the stale seen never goes into the preview
+  expect(s.last().stage).toBe("preview");
+  expect(s.last().outcome).toBe("previewed");
+  expect(s.last().answer?.refused).toBe("Not kept. The needs changed since this preview, so nothing was written. The new preview is below. Press Keep to write it.");
+  expect(s.last().answer?.findings).toBeNull();
+  await s.screen.keep();
+  expect(s.runner.calls[3]).toEqual({ op: "needs-set", values: { project_and_items: [ITEMS], seen: FP2 } });
+});
+
+test("P1696: a refusal of another code, or a Keep with no fingerprint (an empty seen), shows the refusal and runs no preview", async () => {
+  const other = scripted((op) => (op === "needs-set-preview" ? ok("needs-set", { data: { fingerprint: FP1 } }) : STALE("scene_changed")));
+  other.screen.open("needs-set");
+  await other.screen.submit({ project_and_items: "[]" });
+  await other.screen.keep();
+  expect(other.runner.calls.map((c) => c.op)).toEqual(["needs-set-preview", "needs-set"]);
+  expect(other.last().stage).toBe("answer");
+  const bare = scripted((op) => (op === "needs-set-preview" ? ok("needs-set") : ok("needs-set")));
+  bare.screen.open("needs-set");
+  await bare.screen.submit({ project_and_items: "[]" });
+  await bare.screen.keep();
+  expect(bare.runner.calls[1].values).toEqual({ project_and_items: [[]], seen: "" }); // nothing proves the preview: an empty seen, which Python refuses
 });

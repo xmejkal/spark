@@ -217,7 +217,7 @@ test("Keep runs pick with the same values and then opens needs again; the select
   await p.view.pickThis();
   await p.view.keep(p.screen);
   await settle();
-  expect(p.runner.of("pick").map((c) => c.values)).toEqual([PICKS]);
+  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, seen: "" }]);
   expect(p.runner.of("needs").length).toBe(2);
   expect(p.view.selected).toBe("stick");
   expect(p.view.chosen).toBe("joystick-module-mh");
@@ -356,4 +356,20 @@ test("F9: a stale choose makes no call, and a picture that comes back stale writ
   await p.view.choose("another");
   expect(p.runner.of("make-picture").length).toBe(calls);
   expect(p.view.chosen).toBeNull();
+});
+
+test("P1696: a Keep refused as changed since the preview shows the refusal's words with the new pick preview, and keeps the selection", async () => {
+  const words = "Not kept. The needs or your drawer changed since this preview, so nothing was written.";
+  const withFp = { ...preview, data: { ...(preview as { data?: object }).data, fingerprint: "b".repeat(64) } };
+  const stale = { op: "pick", status: "problems", data: null, problems: [{ code: "changed_since_preview", sentence: words, fix: "The new preview is below. Press Keep to write it." }], unchecked: [] };
+  const p = await ready((op, v, n) => (op === "pick-preview" ? done(withFp) : op === "pick" ? done(stale) : realScript(op, v, n)));
+  await p.view.pickThis();
+  await p.view.keep(p.screen);
+  await settle();
+  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, seen: "b".repeat(64) }]);
+  expect(p.runner.of("pick-preview").length).toBe(2);
+  expect(p.view.pickFlow?.state?.stage).toBe("preview");
+  expect(p.view.pickFlow?.state?.answer?.refused).toBe(words + " The new preview is below. Press Keep to write it.");
+  expect(p.view.selected).toBe("stick");
+  expect(p.runner.of("needs").length).toBe(1);
 });

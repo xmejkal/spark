@@ -15,14 +15,16 @@ class SetNeeds(AnswerOperation):
     """Operation: `needs-set` as parts.py answers it: each change made or refused, and whether the file was written."""
 
     name = "needs-set"
-    data_keys = ('changes', 'written', 'basis_noted')
+    data_keys = ('changes', 'written', 'basis_noted', 'fingerprint')
     arguments = (Argument(("--needs-set",), "project_and_items", str,
                           "set a project's needs from a JSON list in FILE (- for stdin): every write sets, never adds. "
                           "A write that defines a need, or [], also notes the goal and the must lines",
                           nargs=2, metavar=("PROJECT", "FILE"), payload=1, path_token=0),
-                 ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])
+                 ANSWER_ARGUMENTS["dry_run"], ANSWER_ARGUMENTS["seen"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
     project_places = ("project_and_items",)
+    previewed_from = (".spark/needs.json", ".spark/project.json", ".spark/needs-basis.json")  # project.json: the due stamp (P1696); needs-basis.json: what `due_stamp` reads
+    previewed_subject = "The needs"
 
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects

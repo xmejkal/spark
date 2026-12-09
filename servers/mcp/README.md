@@ -180,9 +180,12 @@ Two known limits, both on this Mac and for its own user only, and both end when 
 
 The page asks for Keep or a yes card; the server does not demand either: whoever holds the start's token can call a write directly
 (P1686 decision 1), as Claude can over stdio. The person's press on Keep, Undo or Redo, Keep on a shown preview or Yes on the yes card is the yes for a write from the page (the
-PO's rule of 2026-12-03 for the App, and spark-main's decision 1 on P1686 for `--web`). Keep on the previews of `needs-set`, `pick` and
-`requirements` checks no fingerprint: a record that changes between the preview and Keep is still written (accepted for P1688,
-decision 3). Under `--web` a build holds no other read, and a second write is refused with `write_running`. Not checked by a test: the page in a real Chrome (the PR's
+PO's rule of 2026-12-03 for the App, and spark-main's decision 1 on P1686 for `--web`). Keep on the previews of `needs-set`, `pick`, `requirements`
+and `drawer-set` sends the preview's `data.fingerprint` as `seen` (P1696, the PO's "Keep them" of 2026-12-09): a write that is given `seen`
+and finds what the preview was planned from changed since (the project's `needs.json` and `project.json`, its `requirements.json`, the drawer in
+spark's store, and with `--project` the project's `parts/`) writes nothing and answers `changed_since_preview` with one sentence naming
+what changed, and the page runs the preview again and draws the new preview under that sentence, with its Keep. A dry run is never refused
+for its `seen`, and a write with no `seen` still writes, as `edit-layout`'s does. `seen` is in no listed schema, so Claude never fills it. Under `--web` a build holds no other read, and a second write is refused with `write_running`. Not checked by a test: the page in a real Chrome (the PR's
 look), and that the App in Claude Desktop still draws after the bundle's new `connect-src 'self'` and `chooseBridge` (a person's look).
 
 ## What a call sends

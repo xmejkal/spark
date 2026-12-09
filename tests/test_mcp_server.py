@@ -1206,6 +1206,45 @@ class TheThreeWritesTest(ScratchStore):
                 self.assertNotIn("bad_argument", [item.get("code") for item in structured["unchecked"]], structured["unchecked"])
                 self.assertEqual(tree_of(self.project), {})
 
+    def test_seen_is_in_no_listed_schema_of_the_four_previewed_writes_P1696(self):
+        for name in ("needs-set", "pick", "requirements", "drawer-set"):
+            for tool in (name, name + calls.PREVIEW_SUFFIX):
+                with self.subTest(tool=tool):
+                    self.assertNotIn("seen", {one["name"]: one for one in calls.listed()}[tool]["inputSchema"]["properties"])
+
+    def test_a_write_with_a_seen_that_is_not_the_fingerprint_now_writes_nothing_and_a_web_page_gets_its_own_fix_P1696(self):
+        given = {"project_and_items": [str(self.project), [self.NEED]], "seen": "0" * 64}
+        _, structured, is_error = calls.result_of("needs-set", given)
+        self.assertEqual((is_error, structured["status"], structured["problems"][0]["code"]), (False, "problems", "changed_since_preview"))
+        self.assertEqual(tree_of(self.project), {})
+        self.assertEqual(structured["problems"][0]["fix"], "Ask Claude for a fresh preview.")
+        _, web, _ = calls.result_of("needs-set", {"project_and_items": [[self.NEED]], "seen": "0" * 64}, make_policy=calls.WebPolicy(str(self.project)))  # the page leaves the project to the server
+        self.assertEqual((web["problems"][0]["code"], web["problems"][0]["fix"]), ("changed_since_preview", "The new preview is below. Press Keep to write it."))
+        self.assertEqual(tree_of(self.project), {})
+
+    def test_pick_and_requirements_with_a_stale_seen_write_nothing_and_a_dry_run_with_one_still_previews_P1696(self):
+        from spark.sourcing import record_home
+        record_home.list_project(self.project, False)  # a pick is refused on a folder that is not on the person's list
+        for op, given in (("pick", {"project_and_picks": [str(self.project), "soil=x"]}), ("requirements", {"project": str(self.project)})):
+            with self.subTest(op=op):
+                _, structured, is_error = calls.result_of(op, dict(given, seen="0" * 64))
+                self.assertEqual((is_error, structured["problems"][0]["code"]), (False, "changed_since_preview"))
+                self.assertEqual(tree_of(self.project), {})
+                _, preview, _ = calls.result_of(op, dict(given, seen="0" * 64, dry_run=True))
+                self.assertNotIn("changed_since_preview", [item.get("code") for item in preview["problems"]])
+
+    def test_drawer_set_with_a_seen_that_is_not_the_fingerprint_now_keeps_nothing_and_its_preview_gives_one_P1696(self):
+        given = {"items": [{"entry": "xiao", "label": "XIAO", "count": 1}], "project": str(self.project)}
+        _, preview, _ = calls.result_of("drawer-set", dict(given, dry_run=True))
+        self.assertRegex(preview["data"]["fingerprint"], "^[0-9a-f]{64}$")
+        _, structured, is_error = calls.result_of("drawer-set", dict(given, seen="0" * 64))
+        self.assertEqual((is_error, structured["problems"][0]["code"], structured["problems"][0]["sentence"]),
+                         (False, "changed_since_preview", "Not kept. Your drawer changed since this preview, so nothing was written."))
+        self.assertFalse((Path(self.store.name) / "drawer" / "xiao.json").exists())
+        _, kept, _ = calls.result_of("drawer-set", dict(given, seen=preview["data"]["fingerprint"]))
+        self.assertEqual(kept["status"], "ok")
+        self.assertTrue((Path(self.store.name) / "drawer" / "xiao.json").is_file())
+
     def test_a_dry_run_of_requirements_writes_nothing(self):
         calls.result_of("needs-set", {"project_and_items": [str(self.project), [self.NEED]]})
         before = tree_of(self.project)

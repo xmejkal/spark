@@ -22,6 +22,7 @@ import json
 from pathlib import Path, PurePosixPath
 
 from spark.core import outcomes
+from spark.core.result import Finding, Headline, OperationResult
 from spark.records import store
 from spark.records.folder_walk import MISSING, files_under
 
@@ -110,6 +111,28 @@ def inputs_sha256(project, inputs, leave_out=None, roots=ROOTS):
             if not (leave_out and leave_out(relative)):
                 hashed[relative] = hashlib.sha256(file.read_bytes()).hexdigest()
     return dict(sorted(hashed.items()))
+
+
+def inputs_fingerprint(project, inputs, intent=None):
+    """The fingerprint of what a preview is planned from (P1696): the sha256 of [`inputs_sha256`, `intent`] as canonical JSON, `intent` being the
+    call's own values (as `SceneFingerprint.previewed` hashes them). A file named by a dot (`.DS_Store`) is left out, so a Finder visit changes
+    nothing. None when a file cannot be read: it cannot prove the inputs the same."""
+    try:
+        files = inputs_sha256(project, inputs, leave_out=lambda name: PurePosixPath(name).name.startswith("."))
+    except OSError:
+        return None
+    return hashlib.sha256(json.dumps([files, intent], sort_keys=True, default=str).encode()).hexdigest()
+
+
+def stale_refusal(seen, fingerprints, code, words, on_page=None):
+    """The one guard of a write that carries `--seen` (P1696; edit-layout, undo and redo use it with their own words): None when `seen` is not given or is
+    one of `fingerprints` (a fingerprint, or a tuple of them), else a problems answer with no data and the Finding of `code` with the `words` (headline, sentence, fix) and
+    `on_page` (the pair (sentence, fix) in the words of a page, or None). A fingerprint of None (a file cannot be read) cannot prove the inputs the same, so it refuses too."""
+    if seen is None or seen in (fingerprints if isinstance(fingerprints, tuple) else (fingerprints,)):
+        return None
+    headline, sentence, fix = words
+    found = Finding.of(outcomes.PROBLEMS, None, code, sentence, fix)._replace(on_page=on_page)
+    return OperationResult(None, [found], headline=Headline(headline, Headline.of_status(outcomes.PROBLEMS), blocker=code))
 
 
 def shape_problem(record, name, roots=ROOTS):

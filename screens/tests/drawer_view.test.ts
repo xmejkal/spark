@@ -189,7 +189,7 @@ test("Keep runs drawer-set with the preview's items, opens the drawer again with
   await settle();
   buttonOf(p.root, "keep").click();
   await settle();
-  expect(p.runner.of("drawer-set").map((c) => c.values)).toEqual([{ items: [{ entry: "amp", count: 3 }] }]);
+  expect(p.runner.of("drawer-set").map((c) => c.values)).toEqual([{ items: [{ entry: "amp", count: 3 }], seen: "" }]);
   expect(p.runner.of("drawer").map((c) => c.values)).toEqual([{ search: "amp", filter_by: "held" }, { search: "amp", filter_by: "held" }]);
   expect([p.view.changeFlow, p.view.editing, p.root.find("drawer-kept")[0]?.textContent]).toEqual([null, null, "Kept. AMP: you have 3."]);
 });
@@ -278,7 +278,7 @@ test("Yes previews the question's yes items, Keep writes them, and the drawer as
   expect(p.runner.of("drawer-set-preview").map((c) => c.values)).toEqual([{ items: QUESTION.yes }]);
   buttonOf(p.root, "keep").click();
   await settle();
-  expect(p.runner.of("drawer-set").map((c) => c.values)).toEqual([{ items: QUESTION.yes }]);
+  expect(p.runner.of("drawer-set").map((c) => c.values)).toEqual([{ items: QUESTION.yes, seen: "" }]);
   expect(p.root.find("drawer-question")[0].all()[1].textContent).toBe(next.sentence);
   await p.view.preview(next.yes);
   await settle();

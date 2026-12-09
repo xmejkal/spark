@@ -233,6 +233,7 @@ export class NeedsView implements ToolView {
       for (const note of notes) list.append(el("li", note));
       root.append(list);
     }
+    if (state.answer?.refused) root.append(el("p", state.answer.refused, "refusal")); // P1696: a Keep refused as changed since the preview
     for (const found of findings) root.append(el("p", found, "findings"));
     if (rows) {
       if (state.stage === "busy" && this.needs.length === 0) root.append(el("p", words.busy ?? "", "status"));

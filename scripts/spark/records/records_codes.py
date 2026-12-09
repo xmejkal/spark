@@ -89,6 +89,9 @@ BLANK_VALUE = Code("blank_value", "a value the record needs is empty, only space
 LAUNCHER_STALE = Code("launcher_stale", "the code the launcher in spark's store runs is gone, so nothing ran",
                       "run bench.py register <name> --origin <origin> --tool <tool> again from a spark checkout that stays: it writes "
                       "the launcher again")
+#: answer_operation (P1696): a write given `--seen` whose preview was planned from records that changed since.
+CHANGED_SINCE_PREVIEW = Code("changed_since_preview", "a write was given the fingerprint of an earlier preview, and what that preview was planned from changed since, so nothing was written",
+                             "Ask Claude for a fresh preview.")
 
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (
@@ -96,5 +99,5 @@ CODES = {code: code.meaning for code in (
     TOOLS_LIST_BROKEN, TOOL_ENTRY_BROKEN, UNKNOWN_TOOL, CONTRACT_NOT_MET, TOOL_OFF, NEEDS_LOOP, TOOL_MISSING, TOOL_TOO_OLD,
     NO_BUILD_FOR_PLATFORM, INSTALL_FAILED, PIN_REFUSED, KEY_NOT_PLAIN, STORE_IN_REPOSITORY, STORE_NOT_WRITABLE,
     RECORD_FILE_BROKEN, NOT_A_BOARD_RECORD, URL_REFUSED, URL_UNREACHABLE, FILE_NAME_REFUSED, DOCUMENT_NOT_KEPT,
-    FILE_REFUSED, MISSING_FACT, NAME_TAKEN, NOT_REGISTERED, BLANK_VALUE, LAUNCHER_STALE)}
+    FILE_REFUSED, MISSING_FACT, NAME_TAKEN, NOT_REGISTERED, BLANK_VALUE, LAUNCHER_STALE, CHANGED_SINCE_PREVIEW)}
 # --- end MVP ---

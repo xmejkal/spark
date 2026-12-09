@@ -54,15 +54,17 @@ class PickParts(AnswerOperation):
     lists_project = True
     details = ("After a pick that wrote, next ends with the step flow.py show names now for the project, and a page.html "
                "the project has is written again on disk, never published (P1035).")
-    data_keys = ('project', 'picks', 'reserved', 'released', 'written')
+    data_keys = ('project', 'picks', 'reserved', 'released', 'written', 'fingerprint')
     arguments = (Argument(("--pick",), "project_and_picks", str,
                           "set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; "
                           "what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, "
                           "and the other choice; a part whose record skips the simulation or names a stand-in says so", nargs="+", metavar=("PROJECT", "NEED=ID"), path_token=0),
                  Argument(("--passed-over",), "passed_over", str, PASSED_OVER_HELP, NO_PASSED_OVER, metavar="FILE", payload=0),
-                 ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])
+                 ANSWER_ARGUMENTS["dry_run"], ANSWER_ARGUMENTS["seen"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
     project_places = ("project_and_picks",)
+    previewed_from = (".spark/needs.json", "store:drawer")  # P1696: the needs and the drawer's entries a pick reserves
+    previewed_subject = "The needs or your drawer"
 
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects

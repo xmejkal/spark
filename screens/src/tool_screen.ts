@@ -4,6 +4,7 @@
 // other write shows the yes card first. A tool that an App draws (`_meta.ui.resourceUri`) hands its answer to the board as well. A
 // next step whose `op` is listed opens that tool's screen. `ToolScreen` holds the state, with no DOM; `paintScreen` draws it.
 import { viewOf, type EnvelopeView } from "./envelope_view";
+import { fingerprintOf, keepValues, STALE_CODES, withRefusal, writeOutcome } from "./keep";
 import type { ToolResult } from "./mcp_app_bridge";
 import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
 import type { OperationRunner, RunResult } from "./operation_runner";
@@ -82,6 +83,7 @@ export class ToolScreen {
   private values: Record<string, unknown> = {};
   private given: Record<string, unknown> = {}; // the values a step's button opened this screen with (P1738): laid under what the form sends
   private epoch = 0; // each open rises it: an answer of an older screen is dropped
+  private fingerprint: string | null = null; // the shown preview's `data.fingerprint` (P1696): Keep sends it as `seen`
 
   constructor(private d: ToolScreenDeps) {}
 
@@ -122,6 +124,7 @@ export class ToolScreen {
   open(name: string, go = false, given: Record<string, unknown> = {}): void {
     this.epoch++;
     this.values = {};
+    this.fingerprint = null;
     this.given = given;
     this.d.clear?.();
     const tool = this.tool(name);
@@ -153,9 +156,11 @@ export class ToolScreen {
     return this.run(state.tool.name, "answer", "ran");
   }
 
-  // Keep on a shown preview, and Yes on the yes card: the write with the values the person saw.
+  // Keep on a shown preview, and Yes on the yes card: the write with the values the person saw and, when the preview gave one, its fingerprint as
+  // `seen`, so Python keeps nothing when the records changed since (P1696). A refusal for that shows the new preview (`run`). A preview with no
+  // fingerprint sends an empty `seen`, which Python refuses: nothing proves the preview is what is on disk.
   async keep(): Promise<void> {
-    if (this.state?.stage === "preview") await this.run(this.state.tool.name, "answer", "written");
+    if (this.state?.stage === "preview") await this.run(this.state.tool.name, "answer", "written", keepValues({}, this.fingerprint) ?? { seen: "" });
   }
 
   // The person's Yes to the open question `key` on the page (P1727): the tool again with the values it ran with and the key, which the server takes
@@ -180,7 +185,7 @@ export class ToolScreen {
     void this.run(name, "answer", "written", {}, landing);
   }
 
-  private async run(name: string, after: Stage, outcome: Outcome, extra: Record<string, unknown> = {}, call?: Promise<RunResult>): Promise<void> {
+  private async run(name: string, after: Stage, outcome: Outcome, extra: Record<string, unknown> = {}, call?: Promise<RunResult>, refusal?: string | null): Promise<void> {
     const epoch = this.epoch;
     const home = this.state!.tool; // the tool whose screen ran: its view hears the end even when the screen has moved on
     this.viewFor(home.name).began?.();
@@ -192,6 +197,10 @@ export class ToolScreen {
       ran = { ok: false, refused: true, finding: null }; // a runner that throws is a call that was not passed on: busy always ends
     }
     const stale = epoch !== this.epoch;
+    const refused = ran.ok && outcome === "written" ? writeOutcome(ran) : null;
+    if (!stale && refused?.kind === "refused" && refused.code !== null && STALE_CODES.includes(refused.code)) {
+      return this.run(this.state!.tool.name + PREVIEW_SUFFIX, "preview", "previewed", {}, undefined, refused.words); // the records changed: the new preview, under the refusal's words
+    }
     const told = (answer: EnvelopeView | null, refusal: string | null, code: string | null, partial: EnvelopeView | null = null) => {
       this.viewFor(home.name).ended?.(answer, refusal, code, partial);
       if (stale && this.state?.tool.name === home.name) this.d.render(this.state); // the person came back to this tool: its view draws the answer
@@ -205,7 +214,8 @@ export class ToolScreen {
     }
     const drawn = !!this.tool(name)?._meta?.ui?.resourceUri;
     const project = home._meta?.[PROJECT_META];
-    const view = viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null);
+    if (after === "preview") this.fingerprint = fingerprintOf(ran.structured); // read from the raw envelope: a drawn answer's copy has no data
+    const view = withRefusal(viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null), refusal ?? null);
     const answer = drawn ? { ...view, data: [] } : view; // the board shows a drawn answer's data, its scene
     told(answer, null, null);
     if (stale) return;
@@ -386,6 +396,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
   }
   const answer = state.answer;
   if (answer !== null) {
+    if (answer.refused) root.append(el("p", answer.refused, "refusal"));
     if (answer.findings) root.append(el("p", answer.findings, "findings"));
     if (answer.notes.length > 0) {
       const notes = el("ul", undefined, "notes");

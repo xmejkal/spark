@@ -147,7 +147,7 @@ class EachKindRunsItsStepTest(RunRequestTest):
         envelope, code = self.run_request()
         self.assertEqual((code, envelope["tool"], envelope["op"]), (0, "flow", "run-request"))
         self.assertEqual(self.ran(), {"pick": [{"project_and_picks": [str(self.project), "light=led-red-5mm"],
-                                                "passed_over": (), "dry_run": False}]})
+                                                "passed_over": (), "dry_run": False, "seen": None}]})  # P1696: the new --seen, left out
         self.assertIs(self.steps["pick"].ran[0]["passed_over"], NO_PASSED_OVER)  # the flag left out, never a payload
         self.assertEqual(envelope["data"], {"for": ID, "key": "pick:light:led-red-5mm", "keys": ["pick:light:led-red-5mm"],
                                             "label": "label of pick:light:led-red-5mm", "ran": True,
@@ -157,7 +157,7 @@ class EachKindRunsItsStepTest(RunRequestTest):
     def test_the_parts_list_runs_the_requirements_write_with_no_dry_run_and_no_replies(self):
         self.ask("requirements")
         envelope, code = self.run_request()
-        self.assertEqual((code, self.ran()), (0, {"requirements": [{"project": str(self.project), "dry_run": False, "replies": None}]}))
+        self.assertEqual((code, self.ran()), (0, {"requirements": [{"project": str(self.project), "dry_run": False, "seen": None, "replies": None}]}))
 
     def test_the_build_runs_the_build_of_the_project_s_requirements_kept_in_the_project(self):
         self.ask("build")
@@ -556,7 +556,7 @@ class SeveralPicksTest(RunRequestTest):
         envelope, code = self.run_request()
         self.assertEqual((code, self.ran()), (0, {"pick": [{"project_and_picks": [str(self.project), "screen=oled-128", "light=led-red-5mm",
                                                                                  "buzzer=piezo-12mm", "button=tactile-6mm"],
-                                                            "passed_over": (), "dry_run": False}]}))
+                                                            "passed_over": (), "dry_run": False, "seen": None}]}))
 
     def test_the_answer_of_four_picks_names_their_keys_and_labels_and_no_key(self):
         self.ask_picks(list(PICKS))

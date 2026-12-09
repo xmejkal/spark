@@ -1,0 +1,164 @@
+[
+ {
+  "file": "scripts/spark/records/check_record.py",
+  "name": "P1696: a stale seen writes (test_stale_preview, the record-edited-after-the-preview tests)",
+  "find": "if seen is None or seen in (fingerprints if isinstance(fingerprints, tuple) else (fingerprints,)):",
+  "replace": "if True:"
+ },
+ {
+  "file": "scripts/spark/records/check_record.py",
+  "name": "P1696: a write with no seen refuses (test_stale_preview, the no-seen-writes test)",
+  "find": "if seen is None or seen in (fingerprints if isinstance(fingerprints, tuple) else (fingerprints,)):",
+  "replace": "if seen in (fingerprints if isinstance(fingerprints, tuple) else (fingerprints,)):"
+ },
+ {
+  "file": "scripts/spark/records/answer_operation.py",
+  "name": "P1696: the guard never runs (test_stale_preview, every refusal test)",
+  "find": "if not self.previewed_from or values.get(\"dry_run\"):\n            return None",
+  "replace": "if True:\n            return None"
+ },
+ {
+  "file": "scripts/spark/records/answer_operation.py",
+  "name": "P1696: a dry run with a stale seen is refused too (test_stale_preview, the dry-run-still-previews tests)",
+  "find": "if not self.previewed_from or values.get(\"dry_run\"):",
+  "replace": "if not self.previewed_from:"
+ },
+ {
+  "file": "scripts/spark/records/answer_operation.py",
+  "name": "P1696: a dry run gives no fingerprint (test_stale_preview, the dry-run-gives-a-fingerprint tests)",
+  "find": "fingerprint=fingerprint if clean else None",
+  "replace": "fingerprint=None"
+ },
+ {
+  "file": "scripts/spark/records/answer_operation.py",
+  "name": "P1696: a dry run over a finding still gives a fingerprint (test_needs, the pick refused-preview tests)",
+  "find": "clean = values.get(\"dry_run\") and not (answer.problems or answer.unchecked)",
+  "replace": "clean = values.get(\"dry_run\")"
+ },
+ {
+  "file": "scripts/spark/records/answer_operation.py",
+  "name": "P1696: the fingerprint ignores the call's values (test_stale_preview, the values-of-the-call test)",
+  "find": "self.previewed_inputs(values), intent)",
+  "replace": "self.previewed_inputs(values), None)"
+ },
+ {
+  "file": "scripts/spark/records/check_record.py",
+  "name": "P1696: an unreadable input gives an empty fingerprint, not None (test_stale_preview, the unreadable-record test)",
+  "find": "    except OSError:\n        return None\n    return hashlib.sha256(json.dumps([files, intent]",
+  "replace": "    except OSError:\n        return \"\"\n    return hashlib.sha256(json.dumps([files, intent]"
+ },
+ {
+  "file": "scripts/spark/records/check_record.py",
+  "name": "P1696: a dot file in an input counts (test_stale_preview, the Finder-visit tests)",
+  "find": "leave_out=lambda name: PurePosixPath(name).name.startswith(\".\")",
+  "replace": "leave_out=None"
+ },
+ {
+  "file": "scripts/spark/design/set_needs.py",
+  "name": "P1696: needs-set ignores project.json (test_stale_preview, the changed-project-file test)",
+  "find": "previewed_from = (\".spark/needs.json\", \".spark/project.json\", \".spark/needs-basis.json\")",
+  "replace": "previewed_from = (\".spark/needs.json\", \".spark/needs-basis.json\")"
+ },
+ {
+  "file": "scripts/spark/design/pick_parts.py",
+  "name": "P1696: pick ignores the drawer (test_stale_preview, the pick-drawer test)",
+  "find": "previewed_from = (\".spark/needs.json\", \"store:drawer\")",
+  "replace": "previewed_from = (\".spark/needs.json\",)"
+ },
+ {
+  "file": "scripts/spark/design/write_requirements.py",
+  "name": "P1696: requirements ignores the needs (test_stale_preview, the needs-changed test)",
+  "find": "previewed_from = (\"requirements.json\", \".spark/needs.json\", \"store:drawer\")",
+  "replace": "previewed_from = (\"requirements.json\", \"store:drawer\")"
+ },
+ {
+  "file": "scripts/spark/design/write_requirements.py",
+  "name": "P1696: requirements ignores the drawer (test_stale_preview, the drawer-changed test)",
+  "find": "previewed_from = (\"requirements.json\", \".spark/needs.json\", \"store:drawer\")",
+  "replace": "previewed_from = (\"requirements.json\", \".spark/needs.json\")"
+ },
+ {
+  "file": "scripts/spark/design/write_requirements.py",
+  "name": "P1696: requirements ignores its own file (test_stale_preview, the file-changed test)",
+  "find": "previewed_from = (\"requirements.json\", \".spark/needs.json\", \"store:drawer\")",
+  "replace": "previewed_from = (\".spark/needs.json\", \"store:drawer\")"
+ },
+ {
+  "file": "scripts/spark/design/write_requirements.py",
+  "name": "P1696: requirements names its subject as the needs' (test_stale_preview, the approved-sentence tests)",
+  "find": "previewed_subject = \"requirements.json, its picks or your drawer\"",
+  "replace": "previewed_subject = \"The needs\""
+ },
+ {
+  "file": "scripts/spark/sourcing/set_drawer.py",
+  "name": "P1696: drawer-set ignores the project's parts (test_stale_preview, the project-parts test)",
+  "find": "(\"parts\", \"boards\") if",
+  "replace": "(\"boards\",) if"
+ },
+ {
+  "file": "scripts/spark/sourcing/set_drawer.py",
+  "name": "P1696: drawer-set ignores the drawer (test_stale_preview, the entry-changed test)",
+  "find": "previewed_from = (\"store:drawer\",)",
+  "replace": "previewed_from = ()"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1696: Keep drops seen (tool_screen.test, Keep sends the preview's fingerprint)",
+  "find": "keepValues({}, this.fingerprint) ?? { seen: \"\" });",
+  "replace": "{});"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1696: a refusal as changed since the preview runs no new preview (tool_screen.test, the refused-Keep test)",
+  "find": "STALE_CODES.includes(refused.code)",
+  "replace": "false"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1696: the page keeps no fingerprint (tool_screen.test, Keep sends the preview's fingerprint)",
+  "find": "this.fingerprint = fingerprintOf(ran.structured);",
+  "replace": "this.fingerprint = null;"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1696: the preview's values hold the stale seen (tool_screen.test, the refused-Keep test)",
+  "find": "\"preview\", \"previewed\", {}, undefined, refused.words);",
+  "replace": "\"preview\", \"previewed\", keepValues({}, this.fingerprint) ?? {}, undefined, refused.words);"
+ },
+ {
+  "file": "screens/src/keep.ts",
+  "name": "P1696: the new preview shows no refusal's words (keep.test, withRefusal)",
+  "find": "refusal === null ? preview : { ...preview, refused: refusal }",
+  "replace": "preview"
+ },
+ {
+  "file": "screens/src/keep.ts",
+  "name": "P1696: no code is stale (keep.test, withRefusal; test_stale_preview, the page's codes)",
+  "find": "STALE_CODES: readonly string[] = [\"changed_since_preview\"]",
+  "replace": "STALE_CODES: readonly string[] = []"
+ },
+ {
+  "file": "scripts/spark/sourcing/set_drawer.py",
+  "name": "P1696: drawer-set ignores the project's boards (test_stale_preview, the project-boards test)",
+  "find": "(\"parts\", \"boards\") if",
+  "replace": "(\"parts\",) if"
+ },
+ {
+  "file": "scripts/spark/design/set_needs.py",
+  "name": "P1696: needs-set ignores needs-basis.json (test_stale_preview, the changed-basis-file test)",
+  "find": ", \".spark/needs-basis.json\")",
+  "replace": ")"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1696: a preview with no fingerprint is kept with no seen (tool_screen.test, a Keep with no fingerprint)",
+  "find": "?? { seen: \"\" });",
+  "replace": "?? {});"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1696: the refusal is drawn in the plain findings style (requirements_view.test, the refused-Keep test)",
+  "find": "el(\"p\", answer.refused, \"refusal\")",
+  "replace": "el(\"p\", answer.refused, \"findings\")"
+ }
+]

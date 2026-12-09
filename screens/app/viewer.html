@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5gpVC9RolEZA21juPhn94pN13V+/gCnZ70hvQRQDKtc='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yoBIzqVahopGO+HkoHwDUA+MMlJFmSfWlwmlZXS1z9Y='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -534,6 +534,10 @@ function keepValues(values, fingerprint) {
     return null;
   const { dry_run: _dry, ...rest } = values;
   return { ...rest, seen: fingerprint };
+}
+var STALE_CODES = ["changed_since_preview"];
+function withRefusal(preview, refusal) {
+  return refusal === null ? preview : { ...preview, refused: refusal };
 }
 function writeOutcome(ran) {
   if (!ran.ok)
@@ -3509,6 +3513,7 @@ class ToolScreen {
   values = {};
   given = {};
   epoch = 0;
+  fingerprint = null;
   constructor(d) {
     this.d = d;
   }
@@ -3539,6 +3544,7 @@ class ToolScreen {
   open(name, go = false, given = {}) {
     this.epoch++;
     this.values = {};
+    this.fingerprint = null;
     this.given = given;
     this.d.clear?.();
     const tool = this.tool(name);
@@ -3573,7 +3579,7 @@ class ToolScreen {
   }
   async keep() {
     if (this.state?.stage === "preview")
-      await this.run(this.state.tool.name, "answer", "written");
+      await this.run(this.state.tool.name, "answer", "written", keepValues({}, this.fingerprint) ?? { seen: "" });
   }
   async answer(key) {
     if (this.state?.stage === "answer")
@@ -3593,7 +3599,7 @@ class ToolScreen {
     this.open(name);
     this.run(name, "answer", "written", {}, landing);
   }
-  async run(name, after, outcome, extra = {}, call) {
+  async run(name, after, outcome, extra = {}, call, refusal) {
     const epoch = this.epoch;
     const home = this.state.tool;
     this.viewFor(home.name).began?.();
@@ -3605,6 +3611,10 @@ class ToolScreen {
       ran = { ok: false, refused: true, finding: null };
     }
     const stale = epoch !== this.epoch;
+    const refused = ran.ok && outcome === "written" ? writeOutcome(ran) : null;
+    if (!stale && refused?.kind === "refused" && refused.code !== null && STALE_CODES.includes(refused.code)) {
+      return this.run(this.state.tool.name + PREVIEW_SUFFIX, "preview", "previewed", {}, undefined, refused.words);
+    }
     const told = (answer, refusal, code, partial = null) => {
       this.viewFor(home.name).ended?.(answer, refusal, code, partial);
       if (stale && this.state?.tool.name === home.name)
@@ -3619,7 +3629,9 @@ class ToolScreen {
     }
     const drawn = !!this.tool(name)?._meta?.ui?.resourceUri;
     const project = home._meta?.[PROJECT_META];
-    const view = viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null);
+    if (after === "preview")
+      this.fingerprint = fingerprintOf(ran.structured);
+    const view = withRefusal(viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null), refusal ?? null);
     const answer = drawn ? { ...view, data: [] } : view;
     told(answer, null, null);
     if (stale)
@@ -3781,6 +3793,8 @@ function paintScreen(doc, root, state, screen, tools) {
   }
   const answer = state.answer;
   if (answer !== null) {
+    if (answer.refused)
+      root.append(el("p", answer.refused, "refusal"));
     if (answer.findings)
       root.append(el("p", answer.findings, "findings"));
     if (answer.notes.length > 0) {
@@ -4693,6 +4707,8 @@ class NeedsView {
         list.append(el("li", note));
       root.append(list);
     }
+    if (state.answer?.refused)
+      root.append(el("p", state.answer.refused, "refusal"));
     for (const found of findings)
       root.append(el("p", found, "findings"));
     if (rows) {
@@ -5030,6 +5046,8 @@ class DrawerView {
         bar.append(el("p", text(change.says)));
       if (flow.refusal !== null)
         bar.append(el("p", flow.refusal, "refusal"));
+      if (answer?.refused)
+        bar.append(el("p", answer.refused, "refusal"));
       if (answer?.findings)
         bar.append(el("p", answer.findings, "findings"));
       if (flow.stage === "preview")

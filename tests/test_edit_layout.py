@@ -960,15 +960,20 @@ class TheSeenGuardTest(unittest.TestCase):
         self.assertEqual((code, envelope["problems"][0]["code"], shas(self.project)), (1, "scene_changed", before))
 
     def test_the_guard_refuses_a_seen_when_the_fingerprint_is_none_and_lets_a_missing_or_equal_seen_pass(self):
-        from spark.layout.edit_layout import refusal_if_stale
+        from spark.records.check_record import stale_refusal
+        from spark.layout.edit_layout import CHANGED_HEADLINE
+        from spark.layout.layout_codes import SCENE_CHANGED
+        refusal_if_stale = lambda seen, fingerprint, headline=CHANGED_HEADLINE, fix=None: stale_refusal(  # noqa: E731
+            seen, fingerprint, SCENE_CHANGED, (headline, SCENE_CHANGED.meaning, fix))
         self.assertEqual(refusal_if_stale("0" * 64, None).findings[0].code, "scene_changed")
         self.assertIsNone(refusal_if_stale(None, None))
         self.assertIsNone(refusal_if_stale("a", "a"))
         self.assertEqual(refusal_if_stale("a", "b").headline.sentence, "nothing is kept: the layout changed since the preview you hold")
 
     def test_the_guard_takes_a_headline_and_a_fix_of_its_own_for_undo(self):
-        from spark.layout.edit_layout import refusal_if_stale
-        found = refusal_if_stale("a", "b", headline="H", fix="F")
+        from spark.records.check_record import stale_refusal
+        from spark.layout.layout_codes import SCENE_CHANGED
+        found = stale_refusal("a", "b", SCENE_CHANGED, ("H", SCENE_CHANGED.meaning, "F"))
         self.assertEqual((found.headline.sentence, found.findings[0].fix), ("H", "F"))
 
     def test_no_seen_writes_as_before(self):

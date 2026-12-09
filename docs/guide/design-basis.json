@@ -519,7 +519,8 @@
    "data_keys": [
     "changes",
     "questions",
-    "shelved"
+    "shelved",
+    "fingerprint"
    ],
    "network": false
   },
@@ -703,7 +704,8 @@
     "written",
     "unexplained",
     "remove_key",
-    "previous"
+    "previous",
+    "fingerprint"
    ],
    "network": false
   },
@@ -736,7 +738,8 @@
    "data_keys": [
     "changes",
     "written",
-    "basis_noted"
+    "basis_noted",
+    "fingerprint"
    ],
    "network": false
   },
@@ -753,7 +756,8 @@
     "picks",
     "reserved",
     "released",
-    "written"
+    "written",
+    "fingerprint"
    ],
    "network": false
   },

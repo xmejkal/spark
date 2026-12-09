@@ -2463,7 +2463,7 @@ class TheOfferStepTest(FlowTest):
         operations = dict(STEP_OPERATIONS, **{"needs-drop": parts.DropNeedFlag})
         self.assertEqual({key: values_of(operations[step.op](), step.argv) for key, step in steps.items() if key in
                           ("pick:soil:x-many", "build", "needs-drop:soil")},
-                         {"pick:soil:x-many": ({"project_and_picks": [str(whole), "soil=x-many"], "passed_over": NO_PASSED_OVER, "dry_run": False}, False),
+                         {"pick:soil:x-many": ({"project_and_picks": [str(whole), "soil=x-many"], "passed_over": NO_PASSED_OVER, "dry_run": False, "seen": None}, False),
                           "build": ({"requirements": str(whole / "requirements.json"), "keep": whole, "sim_dir": None, "firmware": None}, False),
                           "needs-drop:soil": ({"project_and_need": [str(whole), "soil"], "dry_run": False}, False)})
         self.assertIs(values_of(PickParts(), steps["pick:soil:x-many"].argv)[0]["passed_over"], NO_PASSED_OVER)
@@ -2489,7 +2489,7 @@ class TheOfferStepTest(FlowTest):
         project = with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", BOARD)
         step = self.steps_of(project)["requirements"]
         self.assertEqual((step.op, step.effects, values_of(WriteRequirements(), step.argv)),
-                         ("requirements", tuple(WriteRequirements.effects), ({"project": str(project.absolute()), "dry_run": False, "replies": None}, False)))
+                         ("requirements", tuple(WriteRequirements.effects), ({"project": str(project.absolute()), "dry_run": False, "seen": None, "replies": None}, False)))
 
     def test_a_parts_phase_with_one_pick_offer_names_it_as_the_now_offer_and_with_two_none(self):
         project = with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", SOIL)

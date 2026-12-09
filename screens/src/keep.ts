@@ -1,6 +1,7 @@
 // What the Keep button of a shown preview needs, as pure functions (P1577 #2240): the values of the write and how its answer is read. The App
 // writes no sentence: a words string is a finding of Python's, and null says there is none.
 import { findingWords } from "./envelope";
+import type { EnvelopeView } from "./envelope_view";
 import type { RunResult } from "./operation_runner";
 
 type Obj = Record<string, unknown>;
@@ -18,6 +19,15 @@ export function keepValues(values: Obj, fingerprint: string | null): Obj | null 
   if (fingerprint === null) return null;
   const { dry_run: _dry, ...rest } = values;
   return { ...rest, seen: fingerprint };
+}
+
+// The refusal of a write whose preview changed (P1696): `changed_since_preview` of records_codes.py, which a test keeps in step. edit-layout's `scene_changed` is not here:
+// its Keep goes through app_draw.ts and stays as it is.
+export const STALE_CODES: readonly string[] = ["changed_since_preview"];
+
+// The new preview with the refusal's words beside its own findings: Python wrote both, and the page draws the refusal in the refusal's style above the preview.
+export function withRefusal(preview: EnvelopeView, refusal: string | null): EnvelopeView {
+  return refusal === null ? preview : { ...preview, refused: refusal };
 }
 
 export type WriteOutcome =

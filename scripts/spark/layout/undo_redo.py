@@ -21,11 +21,13 @@ from spark.core.text_guards import printable
 from spark.flow.offer_steps import whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
-from spark.layout.edit_layout import SEEN_ARGUMENT, changed_between, refusal_if_stale, refused_result, save, still_holds, why_not_standing, written_result
+from spark.layout.edit_layout import changed_between, refused_result, save, still_holds, why_not_standing, written_result
 from spark.layout.layout_edits import EditHistory
 from spark.layout.move_preview import HistoryStepPreview, SurfaceFacts
 from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.layout.show_layout import View, plan_and_scene, read_edits
+from spark.records.answer_operation import ANSWER_ARGUMENTS
+from spark.records.check_record import stale_refusal
 from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
@@ -61,7 +63,7 @@ class HistoryStepService:
                           % kind_for_module.DEFAULT_SURFACE, kind_for_module.DEFAULT_SURFACE, metavar="ID"),
                  Argument(("--dry-run",), "dry_run", bool, "check the step and write nothing; its next is the write"),
                  Argument(("--svg",), "svg", bool, "add the picture of the surface after the step (of the plan as it stands, when the place check refuses it) to data.scene, with its view_box"),
-                 SEEN_ARGUMENT,
+                 ANSWER_ARGUMENTS["seen"],
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
@@ -89,7 +91,7 @@ class HistoryStepService:
             read = kind.read(project, ref)
             fingerprint = SceneFingerprint.of(project, kind, ref, view, chosen)  # after the read, as edit-layout: a file changed since is not in what was planned
             previewed = SceneFingerprint.previewed(fingerprint, self.name)  # a dry run's: of the board held and this step (P1662)
-            if stale := refusal_if_stale(values.get("seen"), (fingerprint, previewed), self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0]):
+            if stale := stale_refusal(values.get("seen"), (fingerprint, previewed), words.SCENE_CHANGED, (self.stale[1], self.stale[0], words.HISTORY_CHANGED_FIX)):
                 return stale  # before the history is looked at: a stale view is told it is stale, not that there is nothing
             moved = getattr(edits.history, self.direction)(surface, edits.state_of(surface))
             if moved is None:
@@ -104,7 +106,7 @@ class HistoryStepService:
         if refusal is not None:
             return self._refused(refusal, edit, before[1], edits.history.counts(surface))
         previewed = SceneFingerprint.unless_finding(previewed, remaining := kind.findings(after[0]))  # a preview's is taken only over a plan with no finding
-        if late := refusal_if_stale(values.get("seen"), (fingerprint, previewed), self.stale[1], words.HISTORY_CHANGED_FIX, self.stale[0]):
+        if late := stale_refusal(values.get("seen"), (fingerprint, previewed), words.SCENE_CHANGED, (self.stale[1], self.stale[0], words.HISTORY_CHANGED_FIX)):
             return late
         if not dry_run:
             save(project, restored)
