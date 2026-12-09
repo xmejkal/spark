@@ -19,7 +19,7 @@ from spark.core import outcomes  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from fakes import Stream  # noqa: E402
 from spark.core.replies import (AGENT, CHOICE, EITHER, LEFT_LINE, PERSON, TYPED_BY, VALUE, YES_NO, ChainedReplyStrategy,  # noqa: E402
-                                DeferringReplyStrategy, GivenReplyStrategy, Question, RepliesStore, Reply, ReplyStrategy, Terminal,
+                                DeferringReplyStrategy, GivenReplyStrategy, OneQuestionReplyStrategy, Question, RepliesStore, Reply, ReplyStrategy, Terminal,
                                 TerminalReplyStrategy, needs_reply_findings, order_open, reply_problems)
 
 DRAWING = {"document": "SEN0526 dimension drawing", "at": "page 1"}
@@ -83,6 +83,13 @@ class StrategyTest(unittest.TestCase):
         self.assertIsInstance(strategy, ReplyStrategy)
         self.assertEqual([strategy.reply(question) for question in (HOLES, THICK, SOLDERED)], [None, None, None])
         self.assertEqual(vars(strategy), {})
+
+    def test_one_question_passes_only_its_key_to_the_strategy_it_wraps(self):
+        """P1727: the page's yes answers the question the person saw, never another (the key holds the board's serial token)."""
+        given = Reply(SOLDERED.key, True, "given through the spark page by ada")
+        strategy = OneQuestionReplyStrategy(SOLDERED.key, GivenReplyStrategy({SOLDERED.key: given, THICK.key: given}))
+        self.assertIsInstance(strategy, ReplyStrategy)
+        self.assertEqual((strategy.reply(Question(SOLDERED.key, "t", YES_NO, EITHER)), strategy.reply(THICK)), (given, None))
 
     def test_chained_takes_the_first_reply_and_none_when_no_part_answers_or_the_chain_is_empty(self):
         first, second = Reply(THICK.key, 1.6, "replies file a"), Reply(THICK.key, 2.0, "replies file b")

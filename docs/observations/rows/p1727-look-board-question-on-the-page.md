@@ -6,3 +6,4 @@ the architecture lens (Opus) checked it. This file holds the acted, raised and r
 | # | claim | source | status | evidence / where it went |
 | --- | --- | --- | --- | --- |
 | 1 | on `--web` the look's person step is `pressable`, so the page shows a button that opens the look again, asks the same question again and hides the line to run | plan refuter (round 1, item 3) | acted | step 0: `LookView` draws every step as a line to copy when `data.open` holds a question; `look_view.ts:4` and `screens/README.md` say so; a test with a pressable fixture and a mutation row |
+| 2 | the seam is the call's `replies` on `CatalogueRunner.run`, not a field of the policy; the "asks only" rule is kept once, in the core | architecture lens (round 2, items 1 to 3) | acted | step 1: `run(op, values, yes, replies)`, `_checked` refuses `replies` for a run with no `asks` (`bad_argument`), `_builder` chains them before the area's own; `OneQuestionReplyStrategy` in `core/replies.py` |

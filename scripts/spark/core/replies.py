@@ -145,6 +145,17 @@ class ChainedReplyStrategy(ReplyStrategy):
         return None
 
 
+class OneQuestionReplyStrategy(ReplyStrategy):
+    """Strategy: `strategy` answers the one question whose key is `key`, and every other question gets None (P1727). A frontend whose
+    person said yes to a question that the page showed hands this to one call, so the yes never answers another question."""
+
+    def __init__(self, key, strategy):
+        self.key, self.strategy = key, strategy
+
+    def reply(self, question):
+        return self.strategy.reply(question) if question.key == self.key else None
+
+
 class Terminal:
     """Adapter: the person's terminal, stdin and stdout, behind spark's interface. The streams are bound when it is built, so a
     stream redirected before that is the one used. `live` says whether both are a tty. `say` shows masked, guarded text. `ask` shows a

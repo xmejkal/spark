@@ -30,6 +30,7 @@ from spark.core.outside import build_outside_world, refuse_consent  # noqa: E402
 from spark.core.privacy import MaskingReporter, Privacy  # noqa: E402
 from spark.core.renderers import full_envelope  # noqa: E402
 from spark.core.result import Finding, NextStep, OperationResult  # noqa: E402
+from spark.core.replies import EITHER, PERSON, YES_NO, GivenReplyStrategy, OneQuestionReplyStrategy, Question, Reply, ReplyStrategy  # noqa: E402
 from spark.core.text_guards import guard_lines  # noqa: E402
 
 #: The keys of the full envelope, which every answer of the runner holds, a refusal too.
@@ -512,6 +513,67 @@ class TheConsentSeamTest(unittest.TestCase):
     def test_a_run_that_asks_under_the_base_policy_keeps_the_area_s_own_consent(self):
         runner({"asking": Asking}, lambda op: the_asking_builder).run("asking", {})
         self.assertEqual((RunPolicy().make_consent, Asking.seen), (None, [own_consent]))
+
+
+PAGE_KEY = "toy.read_board.a1"
+PAGE_QUESTION = Question(PAGE_KEY, "Read the board?", YES_NO, PERSON)
+OTHER_QUESTION = Question("toy.read_board.b2", "Read the other board?", YES_NO, EITHER)  # a file answers no PERSON question (P1785)
+PAGE_REPLY = Reply(PAGE_KEY, True, "given through the spark page by ada")
+AREA_REPLY = Reply(OTHER_QUESTION.key, True, "the area's own")
+
+
+class Replying(Asking):
+    """Operation: the asking toy that puts two questions to the world's `replies` and keeps the answers."""
+
+    name = "replying"
+    seen = []
+
+    def run(self, project, *, outside):
+        type(self).seen.append((outside.replies(PAGE_QUESTION), outside.replies(OTHER_QUESTION), outside.make_consent))
+        return OperationResult({"asked": True})
+
+
+def the_replying_builder(project, effects, reporter, values):
+    """An area's builder that hands its own consent and its own replies, which answer the other question alone."""
+    area = GivenReplyStrategy({OTHER_QUESTION.key: AREA_REPLY})
+    return build_outside_world(effects, reporter, make_consent=own_consent, replies=area)
+
+
+class TheRepliesSeamTest(unittest.TestCase):
+    """P1727 step 1: the frontend's `replies` of one call go into the world of a run whose effects hold `asks`, before the area's own, and
+    a call with `replies` for a run that asks nothing is refused."""
+
+    def setUp(self):
+        Replying.seen.clear()
+        NotAsking.seen.clear()
+
+    def the_page(self, replies):
+        return runner({"replying": Replying}, lambda op: the_replying_builder, with_consent()).run("replying", {}, replies=replies)
+
+    def test_the_call_s_replies_answer_their_question_and_the_area_s_own_answer_the_rest(self):
+        answer = self.the_page(OneQuestionReplyStrategy(PAGE_KEY, ConsentStrategyToy()))
+        self.assertEqual((answer.envelope["status"], Replying.seen[0][:2]), (outcomes.OK, (PAGE_REPLY, AREA_REPLY)))
+
+    def test_make_consent_and_replies_both_reach_the_world(self):
+        self.the_page(OneQuestionReplyStrategy(PAGE_KEY, ConsentStrategyToy()))
+        self.assertEqual(Replying.seen[0][2], relayed)
+
+    def test_no_replies_keeps_the_area_s_own(self):
+        runner({"replying": Replying}, lambda op: the_replying_builder).run("replying", {})
+        self.assertEqual(Replying.seen[0][:2], (None, AREA_REPLY))
+
+    def test_replies_for_a_run_with_no_asks_are_a_bad_argument_and_nothing_is_built(self):
+        answer = runner({"not-asking": NotAsking}, never_built, with_consent()).run("not-asking", {}, replies=OneQuestionReplyStrategy(PAGE_KEY, ConsentStrategyToy()))
+        item = answer.envelope["unchecked"][0]
+        self.assertEqual((answer.envelope["status"], item["code"], NotAsking.seen), (outcomes.COULD_NOT_RUN, BAD_ARGUMENT, []))
+        self.assertEqual(item["fix"], AS_THE_SCHEMA)
+
+
+class ConsentStrategyToy(ReplyStrategy):
+    """Strategy: says yes to any question, as a page's relayed yes does after the person pressed Yes."""
+
+    def reply(self, question):
+        return Reply(question.key, True, "given through the spark page by ada")
 
 
 if __name__ == "__main__":

@@ -4,5 +4,29 @@
   "name": "P1727: LookView draws the person's step as a button beside an open question, which asks again (screens/tests/look_view.test.ts, beside an open question the person's step is a line to copy)",
   "find": "if (step.button && !asked) {",
   "replace": "if (step.button) {"
+ },
+ {
+  "file": "scripts/spark/core/catalogue_runner.py",
+  "name": "P1727: the call's replies never reach the run (test_catalogue_runner.TheRepliesSeamTest.test_the_call_s_replies_answer_their_question_and_the_area_s_own_answer_the_rest)",
+  "find": "            if replies is None:\n                return world\n",
+  "replace": "            if True:\n                return world\n"
+ },
+ {
+  "file": "scripts/spark/core/catalogue_runner.py",
+  "name": "P1727: replies for a run that asks nothing are taken (test_catalogue_runner.TheRepliesSeamTest.test_replies_for_a_run_with_no_asks_are_a_bad_argument_and_nothing_is_built)",
+  "find": "if replies is not None and ASKS not in operation.effects_of(checked):",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/core/catalogue_runner.py",
+  "name": "P1727: the call's replies replace the area's own, so the other question is never answered (test_catalogue_runner.TheRepliesSeamTest.test_the_call_s_replies_answer_their_question_and_the_area_s_own_answer_the_rest)",
+  "find": "replies.reply(question) or area(question))",
+  "replace": "replies.reply(question))"
+ },
+ {
+  "file": "scripts/spark/core/replies.py",
+  "name": "P1727: the page's yes answers any question, not the one the person saw (test_replies.StrategyTest.test_one_question_passes_only_its_key_to_the_strategy_it_wraps)",
+  "find": "if question.key == self.key else None",
+  "replace": "if True else None"
  }
 ]
