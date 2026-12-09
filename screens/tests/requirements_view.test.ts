@@ -52,7 +52,7 @@ class Script implements OperationRunner {
   of = (op: string) => this.calls.filter((c) => c.op === op);
 }
 const preview = (more: Record<string, unknown> = {}): RunResult => ({ ok: true, structured: real, text: "", ...more });
-const WORDS = { refused: "Not passed on.", keep: "Keep", requirementsBoard: "Board", requirementsParts: "Parts", requirementsUnserved: "Not on the board", requirementsBuild: "Build the board", requirementsKeep: "Keep requirements.json", requirementsWritten: "Kept.", needsNoPicture: "No picture", needsUnsafe: "Not drawn", preview: "Preview", homeDev: "For developers" };
+const WORDS = { refused: "Not passed on.", keep: "Keep", requirementsBoard: "Board", requirementsParts: "Parts", requirementsUnserved: "Not on the board", requirementsBuild: "Build the board", requirementsKeep: "Keep requirements.json", requirementsRemove: "Remove", requirementsMine: "It is mine", requirementsWritten: "Kept.", needsNoPicture: "No picture", needsUnsafe: "Not drawn", preview: "Preview", homeDev: "For developers" };
 
 function page(answer: ConstructorParameters<typeof Script>[0] = (op, v) => (op === "make-picture" ? picture(String(v.part_id)) : preview()), mode?: Mode, listed = tools) {
   const runner = new Script(answer);
@@ -247,4 +247,72 @@ test("P1798: the developer's page keeps the form with replies and the tool's des
   expect(p.root.find("description")[0].textContent).toBe(tools.find((tool) => tool.name === "requirements")!.description!);
   expect(p.root.find("page-sentence")).toEqual([]);
   expect([...p.root.find("home-dev"), ...p.root.find("preview")]).toEqual([]);
+});
+
+// P1821: the removal question under the note of the entry that is gone.
+const KEY = "requirements.remove_entries.0a1b2c3d";
+const QUESTION = "spark added this for a part you no longer pick. Remove it, or keep it as yours? One answer covers every entry listed here.";
+const GONE = "written for a pick that is gone: led-red-5mm (need light)";
+const asked = (data: Record<string, unknown> = {}): RunResult => preview({ structured: { ...real, notes: [{ subject: null, sentence: GONE }], data: { ...real.data, remove_key: KEY, remove_question: QUESTION, ...data } } });
+// the answered preview holds no key, and its own fingerprint says which of the two previews Keep sends
+const answering = (stale?: RunResult) => (op: string, v: Record<string, unknown>): RunResult =>
+  op === "make-picture" ? picture(String(v.part_id)) : op === "requirements" ? stale ?? keptAnswer() : v.reply ? asked({ remove_key: null, fingerprint: "b".repeat(64) }) : asked({ fingerprint: "a".repeat(64) });
+const press = async (p: ReturnType<typeof page>, text: string) => {
+  p.root.all().find((e) => e.name === "button" && e.textContent === text)!.click();
+  await settle();
+};
+const previews = (p: ReturnType<typeof page>) => p.runner.of("requirements-preview").map((c) => c.values);
+
+for (const [name, mode] of [["developer", undefined], ["maker", MAKER_MODE]] as const) {
+  test(`P1821: the ${name}'s question comes right after the notes, in Python's words`, async () => {
+    const p = await shown(page(answering(), mode));
+    const at = p.root.children.findIndex((e) => e.className === "notes");
+    const block = p.root.children[at + 1];
+    expect([block.className, block.attrs.get("role")]).toEqual(["removal", "group"]);
+    expect(block.children.map((e) => [e.name, e.textContent])).toEqual([["p", QUESTION], ["button", "Remove"], ["button", "It is mine"]]);
+  });
+}
+
+test("P1821: Remove and It is mine run the preview again with the reply, and write nothing", async () => {
+  for (const [text, verdict] of [["Remove", "true"], ["It is mine", "false"]]) {
+    const p = await shown(page(answering(), MAKER_MODE));
+    await press(p, text);
+    expect(previews(p)).toEqual([{}, { reply: KEY + "=" + verdict }]);
+    expect(p.runner.of("requirements").length).toBe(0);
+    expect(p.root.find("removal").length).toBe(0); // the answered preview holds no key
+  }
+});
+
+test("P1821: Keep after an answer sends the reply and the second preview's seen", async () => {
+  const p = await shown(page(answering()));
+  await press(p, "Remove");
+  await press(p, "Keep requirements.json");
+  expect(p.runner.of("requirements").map((c) => c.values)).toEqual([{ reply: KEY + "=true", seen: "b".repeat(64) }]);
+});
+
+test("P1821: a stale Keep shows the new preview with the same reply, and Preview drops it", async () => {
+  const stale = { ok: true, structured: { op: "requirements", status: "problems", data: null, problems: [{ code: "changed_since_preview", sentence: "Not kept." }], unchecked: [] }, text: "" } as RunResult;
+  const p = await shown(page(answering(stale)));
+  await press(p, "Remove");
+  await press(p, "Keep requirements.json");
+  expect(previews(p)[2]).toEqual({ reply: KEY + "=true" });
+  await p.screen.submit({});
+  await settle();
+  expect(previews(p)[3]).toEqual({});
+  expect(p.root.find("removal").length).toBe(1);
+});
+
+test("P1821: no question without a key, and none after the preview was kept", async () => {
+  const none = await shown(page((op, v) => (op === "make-picture" ? picture(String(v.part_id)) : asked({ remove_key: null }))));
+  expect(none.root.find("removal").length).toBe(0);
+  const p = await shown(page((op, v) => (op === "make-picture" ? picture(String(v.part_id)) : op === "requirements" ? asked({ written: true }) : asked())));
+  await press(p, "Keep requirements.json");
+  expect(p.screen.state?.stage).toBe("answer");
+  expect(p.root.find("removal").length).toBe(0);
+});
+
+test("P1821: the maker's page with the question shows no --reply text", async () => {
+  const p = await shown(page(answering(), MAKER_MODE));
+  expect(texts(p.root)).not.toContain("--reply");
+  expect(formParts(p.root)).toEqual([]);
 });

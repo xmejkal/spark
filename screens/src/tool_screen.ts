@@ -163,6 +163,13 @@ export class ToolScreen {
     if (this.state?.stage === "preview") await this.run(this.state.tool.name, "answer", "written", keepValues({}, this.fingerprint) ?? { seen: "" });
   }
 
+  // The shown preview again with `values` laid over the last press's, so Keep sends them too (P1821: the removal's `reply`).
+  async previewWith(values: Record<string, unknown>): Promise<void> {
+    if (this.state?.stage !== "preview") return;
+    this.values = { ...this.values, ...values };
+    await this.run(this.state.tool.name + PREVIEW_SUFFIX, "preview", "previewed");
+  }
+
   // The person's Yes to the open question `key` on the page (P1727): the tool again with the values it ran with and the key, which the server takes
   // as the person's yes for that question in this one call. The key is not kept, so a Look again asks no yes.
   async answer(key: string): Promise<void> {
