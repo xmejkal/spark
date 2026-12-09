@@ -21,4 +21,4 @@ architecture lens and the refuter (Opus) checked it. Rows 1 to 6 are their counc
 | 13 | p677's row "the bench's consent gets no mask" survived every bench test module after the re-anchor | review, main session | acted | a test in `TheBenchBuilderTest` shows the question masked; the mutant now fails it |
 | 14 | `servers/mcp/README.md` said "only the person's terminal answers", and never-assume's line read as a double negative | review, lens | acted | both reworded; `commands/build.md:123` names P1789 #2553 |
 | 15 | `core/replies.py`: the placeholder's comment named init and research, but only the requirements' step uses it | review, refuter | acted | the comment names the requirements' step |
-| 16 | `test_deploy_known_board` test_14's second assert holds by construction | review, lens | dropped | the first assert pins the step, and the second costs nothing |
+| 16 | `test_deploy_known_board` test_14's second assert holds by construction | review, lens | rejected | the first assert pins the step, and the second costs nothing |
