@@ -145,6 +145,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .pill.red { background: #FEE4E2; color: #B42318; }
 #journey .pill.grn { background: #DCF3E6; color: #18794E; }
 #journey .pill.out { border-color: #C9C5B8; color: #3D434D; }
+#journey .cards .pill { white-space: normal; overflow-wrap: anywhere; border-radius: 12px; } /* P1796: a card's pill shows every name, on more lines */
 #journey .need span + span { margin-left: 8px; }
 #journey .need .need-id { font-weight: 700; }
 #journey .tally-box { min-height: 3.4em; }
