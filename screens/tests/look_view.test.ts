@@ -29,6 +29,7 @@ class Recorder implements OperationRunner {
     this.calls.push({ op, values });
     const structured = (Array.isArray(this.answer) ? this.answer[Math.min(this.calls.length - 1, this.answer.length - 1)] : this.answer) as Record<string, unknown>;
     // as the host answers: a could-not-run envelope comes as an error that still carries it (operation_runner.ts)
+    if (structured.status === "host-refused") return { ok: false, refused: true, finding: "Not passed on.", code: null }; // the host did not pass the call on
     if (structured.status === "could-not-run") return { ok: false, refused: false, finding: findingWords(structured), code: findingCode(structured), structured };
     return { ok: true, structured, text: "" };
   }
@@ -140,15 +141,15 @@ test("the focus goes once for each answer, to the first finding", async () => {
   expect(p.root.find("findings")[0].focused).toBe(0); // a repaint of the same answer moves nothing
 });
 
-test("beside an open question the person's step is a line to copy even where the server marks it pressable, never a button that asks again", async () => {
-  const answer = JSON.parse(JSON.stringify(fixture("look.needs_reply.sketch.json")));
-  answer.next[0].pressable = true; // as `--web`'s for_host marks a needs_person step (P1686)
-  answer.next[0].values = {};
+test("the page draws the step as the server gives it: beside an open question (the real answer marks it not pressable) a line to copy, never a button that asks again", async () => {
+  const answer = web("look.needs_reply.web.json");
+  expect(answer.next[0].pressable).toBe(false);
+  answer.next[0].line = "look.py --project p";
   const p = page(answer);
   open(p);
   await look(p);
   expect(p.root.find("line-card").length).toBe(1);
-  expect(p.root.all().filter((e) => e.name === "button" && e.textContent !== "Copy" && e.textContent !== "Look again").length).toBe(0);
+  expect(p.root.all().filter((e) => e.name === "button" && e.textContent !== "Copy" && e.textContent !== "Look again" && e.textContent !== WORDS.lookYes).length).toBe(0);
 });
 
 test("with no open question a pressable step is still a button", async () => {
@@ -227,7 +228,18 @@ test("a press that is refused or asks again shows it and puts the Yes back with 
   expect(p.root.all().some((e) => e.textContent.startsWith("kept"))).toBe(false); // no note, no "kept"
 });
 
-test("the Yes hides while the press is out, and a second press of the same screen sends nothing", async () => {
+test("a press that the host does not pass on shows the refusal, no kept note and no Yes, and the form can look again from the start", async () => {
+  const p = page([asked(), { status: "host-refused" }]);
+  open(p);
+  await look(p);
+  await pressYes(p);
+  expect(p.root.find("refusal").length + p.root.find("findings").length).toBeGreaterThan(0);
+  expect(yes(p).length).toBe(0);
+  expect(p.root.all().some((e) => e.textContent.startsWith("kept"))).toBe(false);
+  expect(p.root.all().filter((e) => e.name === "button" && e.textContent === WORDS.lookRun).length).toBe(1); // no answer to look again from: the form's first button
+});
+
+test("the Yes block is gone while the press is out (the press cannot be repeated), and a second press of the same screen sends nothing", async () => {
   const p = page(asked());
   open(p);
   await look(p);

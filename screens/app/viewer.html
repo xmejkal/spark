@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OSZgX0FzJwfsbNMv6ctIT/Favw9WoqyVVgNWpr2P3+g='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qsEfAJm7HJlrBHeLIp/j8utMvZu9Li0qMi+Wk4qOD8M='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -4296,9 +4296,8 @@ class LookView {
       rows.append(el("dt", row.key), el("dd", row.text));
     if (rows.children.length > 0)
       root.append(rows);
-    const asked = answer.data.some((row) => row.key === "open" && Array.isArray(row.value) && row.value.length > 0);
     for (const step of answer.steps) {
-      if (step.button && !asked) {
+      if (step.button) {
         const open = el("button", step.label);
         open.type = "button";
         open.addEventListener("click", () => screen.open(step.op, false, step.values));

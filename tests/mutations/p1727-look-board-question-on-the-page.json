@@ -1,9 +1,9 @@
 [
  {
-  "file": "screens/src/look_view.ts",
-  "name": "P1727: LookView draws the person's step as a button beside an open question, which asks again (screens/tests/look_view.test.ts, beside an open question the person's step is a line to copy)",
-  "find": "if (step.button && !asked) {",
-  "replace": "if (step.button) {"
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1727: the person's step is pressable beside an open question, which asks again (test_mcp_server.TheFirmwareOnTheWebTest.test_the_person_s_step_beside_an_open_question_is_no_button_P1727)",
+  "find": "asked = isinstance(data, dict) and bool(data.get(\"open\"))",
+  "replace": "asked = False"
  },
  {
   "file": "scripts/spark/core/catalogue_runner.py",
@@ -26,8 +26,44 @@
  {
   "file": "scripts/spark/core/replies.py",
   "name": "P1727: the page's yes answers any question, not the one the person saw (test_replies.StrategyTest.test_one_question_passes_only_its_key_to_the_strategy_it_wraps)",
-  "find": "if question.key == self.key else None",
-  "replace": "if True else None"
+  "find": "        if question.key != self.key:\n            return None\n",
+  "replace": "        if False:\n            return None\n"
+ },
+ {
+  "file": "scripts/spark/core/replies.py",
+  "name": "P1727: the key of a question the page cannot answer is answered (test_replies.StrategyTest.test_the_key_of_a_question_the_page_cannot_answer_is_a_bad_argument_not_a_yes_P1727)",
+  "find": "if not page_yes_answers(question):\n            raise",
+  "replace": "if False:\n            raise"
+ },
+ {
+  "file": "scripts/spark/core/replies.py",
+  "name": "P1727: the page's Yes needs no page_yes on the question (test_replies.OpenListTest.test_the_page_s_yes_answers_only_what_a_consent_strategy_answers_P1727)",
+  "find": "question.page_yes and question.kind == YES_NO",
+  "replace": "question.kind == YES_NO"
+ },
+ {
+  "file": "scripts/spark/core/replies.py",
+  "name": "P1727: a person's choice question gets the page's Yes words too (test_replies.OpenListTest.test_a_person_s_yes_or_no_question_has_the_page_s_words_and_no_other_question_has_them_P1727)",
+  "find": "question.kind == YES_NO and question.asked_of == PERSON",
+  "replace": "question.asked_of == PERSON"
+ },
+ {
+  "file": "scripts/spark/bench/known_board.py",
+  "name": "P1727: every touch's question takes the page's Yes (test_known_board.test_p1727_only_the_looks_read_question_is_answered_by_the_page_s_yes)",
+  "find": "page_yes=touch.page_yes and state != OTHER",
+  "replace": "page_yes=True"
+ },
+ {
+  "file": "scripts/spark/bench/known_board.py",
+  "name": "P1727: the look's switch-board question takes the page's Yes (test_known_board.test_p1727_only_the_looks_read_question_is_answered_by_the_page_s_yes)",
+  "find": "page_yes=touch.page_yes and state != OTHER",
+  "replace": "page_yes=touch.page_yes"
+ },
+ {
+  "file": "scripts/spark/bench/known_board.py",
+  "name": "P1727: the look's open question loses its page words (test_known_board.test_p1727_the_looks_open_question_carries_the_page_s_words_and_the_deploy_s_none)",
+  "find": "codes.NEEDS_REPLY_PERSON.fix % touch.answer_fix, page_words(self.question)))",
+  "replace": "codes.NEEDS_REPLY_PERSON.fix % touch.answer_fix))"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",
@@ -40,24 +76,6 @@
   "name": "P1727: values_for keeps the page's yes_to, so the run refuses it as an unknown key (test_mcp_server.WebRunPolicyTest.test_values_for_drops_a_string_yes_to_and_keeps_any_other_for_the_run_to_refuse_P1727)",
   "find": "                del given[YES_TO_KEY]",
   "replace": "                pass"
- },
- {
-  "file": "scripts/spark/core/replies.py",
-  "name": "P1727: a person's choice question gets the page's Yes words too (test_replies.OpenListTest.test_a_person_s_yes_or_no_question_has_the_page_s_words_and_no_other_question_has_them_P1727)",
-  "find": "return kind == YES_NO and asked_of == PERSON",
-  "replace": "return asked_of == PERSON"
- },
- {
-  "file": "scripts/spark/bench/known_board.py",
-  "name": "P1727: the deploy's open question gets the look's page words (test_known_board test_15_the_deploy_stop_names_the_port_and_a_null_product_with_no_row)",
-  "find": "page_words(self.question) if touch is LOOK else None",
-  "replace": "page_words(self.question)"
- },
- {
-  "file": "scripts/spark/bench/known_board.py",
-  "name": "P1727: the look's open question loses its page words (test_known_board.test_p1727_the_looks_open_question_carries_the_page_s_words_and_the_deploy_s_none)",
-  "find": "page_words(self.question) if touch is LOOK else None",
-  "replace": "None"
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",

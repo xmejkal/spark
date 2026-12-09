@@ -44,6 +44,7 @@ from spark.core import outcomes, outside  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.core.renderers import script_of  # noqa: E402
 from spark.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
+from spark.core.errors import SparkError  # noqa: E402
 from spark.core.replies import AGENT, PERSON, YES_NO, Question, Reply  # noqa: E402
 from micropython_fakes import fake_interpreter  # noqa: E402
 from suite_runs import needs_littlefs  # noqa: E402
@@ -1929,9 +1930,11 @@ class WebRunPolicyTest(ScratchStore):
         key = "look.read_board.x"
         replies = self.page_policy().replies_of({"yes_to": key})
         who = "given through the spark page by " + getpass.getuser()
-        self.assertEqual(replies.reply(Question(key, "t", YES_NO, PERSON)), Reply(key, True, who))
-        self.assertIsNone(replies.reply(Question("look.read_board.y", "t", YES_NO, PERSON)))
-        self.assertIsNone(replies.reply(Question(key, "t", YES_NO, AGENT)))
+        self.assertEqual(replies.reply(Question(key, "t", YES_NO, PERSON, page_yes=True)), Reply(key, True, who))
+        self.assertIsNone(replies.reply(Question("look.read_board.y", "t", YES_NO, PERSON, page_yes=True)))
+        for refused in (Question(key, "t", YES_NO, AGENT, page_yes=True), Question(key, "t", YES_NO, PERSON)):  # an agent's, and one whose touch is not the look's
+            with self.assertRaises(SparkError):
+                replies.reply(refused)
 
     def test_no_yes_to_or_one_that_is_no_string_gives_no_replies_and_the_policy_keeps_no_state_P1727(self):
         rules = self.page_policy()
@@ -2213,6 +2216,15 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         self.assertEqual(self.pressed("look", where + ["--no-simulation"], needs_person=True), (True, {"no_simulation": True}))  # the press is the person's own
         image = str(self.project / "sim" / "flash-with-firmware.bin")
         self.assertEqual(self.pressed("flash-image", where + ["--files", str(self.project / "firmware"), "-o", image]), (True, {}))
+
+    def test_the_person_s_step_beside_an_open_question_is_no_button_P1727(self):
+        """A button for the look's own step would ask the same question again, so the server marks no step pressable while the answer holds an open question."""
+        rules, where = calls.policy(make_policy=self.web), ["--project", str(self.project)]
+        step = {"op": "look", "argv": where, "why": "w", "effects": [], "needs_yes": False, "needs_person": True}
+        for held, pressable in (([{"key": "look.read_board.a", "kind": "yes_no", "asked_of": "person"}], False), ([], True)):
+            with self.subTest(open=held):
+                made = rules.for_host({"data": {"open": held}, "next": [dict(step)]})["next"][0]
+                self.assertEqual((made["pressable"], made["needs_person"]), (pressable, True))
 
     def test_only_the_dry_run_with_no_simulation_is_labelled_so_and_any_other_deploy_step_has_no_label(self):
         rules, where = calls.policy(make_policy=self.web), ["--project", str(self.project)]

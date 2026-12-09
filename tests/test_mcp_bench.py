@@ -353,6 +353,12 @@ class TheBoardOverMcpTest(ScratchHome):
         self.assertIn("ask the person to run", chat["unchecked"][0]["fix"])
         self.assertNotIn("fix_on_page", json.dumps(page))
 
+    def test_a_yes_to_the_deploy_s_board_question_is_refused_and_nothing_is_read_P1727(self):
+        """The deploy is served on `--web` as its dry run, which asks nothing, so the core refuses `yes_to` for it (and `replies` for any run that asks no question)."""
+        key = known_board.question_for("cannot_tell", None, "/dev/cu.usbmodem101", None, known_board.DEPLOY).key
+        _, refused, _ = calls.result_of("deploy", {"dry_run": True, "yes_to": key}, make_policy=calls.WebPolicy(str(self.project)))
+        self.assertEqual((refused["status"], self.code_of(refused), self.reads()), ("could-not-run", "bad_argument", []))
+
     def test_a_yes_to_another_key_leaves_the_question_open_and_reads_nothing_P1727(self):
         refused = self.page_look(yes_to="look.read_board.elsewhere")
         self.assertEqual((refused["status"], self.code_of(refused), self.reads()), ("could-not-run", "needs_reply", []))

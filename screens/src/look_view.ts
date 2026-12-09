@@ -1,10 +1,9 @@
 // The look page (P1692): `look` reads the board on USB and restarts it (the tool's own description says so, from Python's `RESTART_NOTICE`, and the
 // page shows it above the button), then writes nothing to the board. The press goes through the generic yes card. The form is the port field of the
 // listed schema; after an answer the button reads "Look again" and sends that port again. The answer's findings come first (`paintScreen`), then the
-// board's rows as Python gives them, then each step as a line to copy. An open question that Python marks `answerable_on_page` (P1727) gets the person's
+// board's rows as Python gives them, then each step as Python gives it: a button where it is `pressable`, else a line to copy (Python marks no step pressable beside an open question, since a button would ask the same question again). An open question that Python marks `answerable_on_page` (P1727) gets the person's
 // Yes after the findings: its why, one button that runs the look again with the question's key (`ToolScreen.answer`), and the line to copy as the
-// other way; the form comes last. A step beside an open question is only ever a line (on `--web` the server marks it pressable, and a button would
-// ask the same question again), and one whose effects hold `deletes` (the deploy's erase) is warned first: its yes is the person's, in their own
+// other way; the form comes last. A step whose effects hold `deletes` (the deploy's erase) is warned first: its yes is the person's, in their own
 // terminal. Every label is the shell's `data-look-*`.
 import { HeldCall } from "./held_call";
 import { formOf, paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
@@ -60,9 +59,8 @@ export class LookView implements ToolView {
     rows.tabIndex = -1;
     for (const row of answer.data.filter((row) => questions.length === 0 || row.key !== "open")) rows.append(el("dt", row.key), el("dd", row.text));
     if (rows.children.length > 0) root.append(rows);
-    const asked = answer.data.some((row) => row.key === "open" && Array.isArray(row.value) && row.value.length > 0); // an open question: the person's step is a line to copy, as a button it asks the same question again
     for (const step of answer.steps) {
-      if (step.button && !asked) {
+      if (step.button) {
         const open = el("button", step.label);
         open.type = "button";
         open.addEventListener("click", () => screen.open(step.op, false, step.values));

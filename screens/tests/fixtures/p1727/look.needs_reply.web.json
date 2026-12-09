@@ -52,7 +52,7 @@
    "needs_person": true,
    "line": null,
    "values": {},
-   "pressable": true,
+   "pressable": false,
    "label": "Look at the board"
   }
  ],

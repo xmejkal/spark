@@ -31,10 +31,12 @@ from spark.records import board_records, store
 
 from spark_mcp.tools import hints_of
 
+#: The `--web` page's call key (P1727): the key of the question that the person pressed Yes to.
+YES_TO_KEY = "yes_to"
+#: The program that the page's relayed yes names.
+PAGE_PROGRAM = "the spark page"
 #: The argument the server sets itself on the Operations that an App draws: the picture, which only the App reads. It is
 #: also the data key of an answer's picture (make-picture's), which stays in Claude's text up to SVG_TEXT_MAX_BYTES.
-YES_TO_KEY = "yes_to"  # the `--web` page's call key: the key of the question that the person pressed Yes to (P1727)
-PAGE_PROGRAM = "the spark page"  # the program that a relayed yes of the page names
 SVG_KEY = "svg"
 #: The most of a picture's UTF-8 bytes that an answer's text carries for Claude (the largest picture spark draws today is 21,104).
 SVG_TEXT_MAX_BYTES = 65536
@@ -277,7 +279,9 @@ class WebRunPolicy(McpRunPolicy):
             return envelope
         # a step with the agent's replies-file placeholder is the agent's, never the person's: the page shows only the steps that it can act on
         steps = [step for step in envelope["next"] if not (isinstance(step, dict) and REPLIES_PLACEHOLDER in (step.get("argv") or []))]
-        return dict(envelope, next=[self._with_press(step, self._line_of(step, home, scripts, privacy)) if isinstance(step, dict) else step for step in steps])
+        data = envelope.get("data")
+        asked = isinstance(data, dict) and bool(data.get("open"))  # an open question: a button for the look's own step would ask it again (P1727)
+        return dict(envelope, next=[self._with_press(step, self._line_of(step, home, scripts, privacy), asked) if isinstance(step, dict) else step for step in steps])
 
     def _pressed_guide(self, envelope, home, scripts, privacy):
         """`envelope` with the step of each station of `data.guide.stations` and of `data.guide.perfboard` pressed the way `next`'s are (P1770): a copy,
@@ -296,9 +300,9 @@ class WebRunPolicy(McpRunPolicy):
             changed["perfboard"] = pressed(guide["perfboard"])
         return dict(envelope, data=dict(data, guide=dict(guide, **changed)))
 
-    def _with_press(self, step, line):
-        """`step` with its `line`, its `values` and `pressable` (`_press_of`) and, when `page_words.label_of` has one for its op and values, its button `label`."""
-        press = self._press_of(step)
+    def _with_press(self, step, line, asked=False):
+        """`step` with its `line`, its `values` and `pressable` (`_press_of`; never when the answer holds an open question, `asked`, P1727) and, when `page_words.label_of` has one for its op and values, its button `label`."""
+        press = dict(self._press_of(step), **({"pressable": False} if asked else {}))
         label = label_of(step.get("op"), press["values"])
         return dict(step, line=line, **press, **({"label": label} if label else {}))
 
