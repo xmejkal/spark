@@ -7,6 +7,7 @@
 // `spark/stages` (every stage "not tried"), then each poll on the 1 s timer, then one last poll after the end. Without it, the answer's rows.
 import type { EnvelopeView } from "./envelope_view";
 import { HeldCall } from "./held_call";
+import { resultOf, type RunResult } from "./operation_runner";
 import { paintScreen, yesWords, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 import { STAGES_META } from "./yes_card";
 import { elFor, isObj, rowsOf, stageChips, text, valueOf, type Obj } from "./view_parts";
@@ -16,8 +17,10 @@ export interface Timers {
   every(fn: () => void, ms: number): unknown;
   stop(handle: unknown): void;
   now(): number;
+  timeOfDay(iso: string): string; // the time of day of an ISO time, in the person's zone
 }
-const REAL: Timers = { every: (fn, ms) => setInterval(fn, ms), stop: (handle) => clearInterval(handle as number), now: () => Date.now() };
+const REAL: Timers = { every: (fn, ms) => setInterval(fn, ms), stop: (handle) => clearInterval(handle as number), now: () => Date.now(),
+  timeOfDay: (iso) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) };
 
 // The data rows this view draws itself (the others are raw rows that only the developer mode keeps).
 const BY_VIEW = ["stages", "kept", "missing_facts", "unserved", "left_off"];
@@ -37,12 +40,30 @@ export class BuildView implements ToolView {
   private finalPending = false;
   private generation = 0;
   private make: ReturnType<typeof elFor> | null = null;
+  // A build that a reload came back to (P1700 PR 3): `landing` lands the call that this page did not send, `pending` is what `began` takes
+  // of the load-time answer (its rows, its seconds on the server's clock and its end time), `endedAt` is the ISO time the last poll or that answer gave.
+  private landing: ((result: RunResult) => void) | null = null;
+  private pending: { rows: Obj[]; seconds: number; endedAt: string | null } | null = null;
+  private endedAt: string | null = null;
 
   constructor(private timers: Timers = REAL, private progress: (() => Promise<unknown>) | null = null) {}
 
+  // The load-time `/progress` answer as the call that `ToolScreen.resume` runs, or null (no build, or one that never began: no seconds, so a
+  // refused call that holds none is never shown as a dead "Wait"). An ended build lands at once with its held result; a running one lands
+  // when a poll says it ended.
+  resume(said: unknown): Promise<RunResult> | null {
+    if (!isObj(said) || (said.state !== "running" && said.state !== "ended") || !Array.isArray(said.stages) || typeof said.seconds !== "number") return null;
+    this.pending = { rows: said.stages.filter(isObj), seconds: said.seconds, endedAt: typeof said.ended_at === "string" ? said.ended_at : null };
+    if (said.state === "ended") return Promise.resolve(resultOf(isObj(said.result) ? said.result : undefined));
+    return new Promise((resolve) => (this.landing = resolve));
+  }
+
   began(): void {
     this.held.began();
-    this.rows = null;
+    this.rows = this.pending?.rows ?? null;
+    this.endedAt = this.pending?.endedAt ?? null;
+    this.startedAt = this.timers.now() - (this.pending?.seconds ?? 0) * 1000;
+    this.pending = null;
     this.finalPending = false;
     this.generation++;
   }
@@ -61,8 +82,14 @@ export class BuildView implements ToolView {
     const take = (said: unknown): void => {
       if (generation !== this.generation) return;
       if (last) this.finalPending = false;
+      if (!last && this.landing && isObj(said) && said.state === "ended") { // the resumed build ended: this poll is its call's answer
+        const land = this.landing;
+        this.landing = null;
+        return land(resultOf(isObj(said.result) ? said.result : undefined));
+      }
       if (!isObj(said) || said.state !== (last ? "ended" : "running") || !Array.isArray(said.stages) || this.held.running === last) return;
       this.rows = said.stages.filter(isObj);
+      if (last && typeof said.ended_at === "string") this.endedAt = said.ended_at;
       if (this.live?.isConnected && this.make) this.draw(this.live, this.rows, this.make);
     };
     const dropped = (): void => { // a last poll that failed, with no row to show: no empty box stays
@@ -118,7 +145,7 @@ export class BuildView implements ToolView {
     if (busy) {
       const [before, after] = (words.buildWorking ?? "{seconds}").split("{seconds}");
       const chip = el("li", undefined, "chip working");
-      const span = el("span", "0", "seconds");
+      const span = el("span", String(Math.floor((this.timers.now() - this.startedAt) / 1000)), "seconds");
       chip.append(before, span, after ?? "");
       chips.append(chip);
       strip.append(chips, el("div", undefined, "bar"));
@@ -130,7 +157,6 @@ export class BuildView implements ToolView {
       }
       this.span = span;
       if (this.timer === null) {
-        this.startedAt = this.timers.now();
         this.timer = this.timers.every(() => this.tick(), 1000);
         this.poll(false);
       }
@@ -139,6 +165,7 @@ export class BuildView implements ToolView {
         const ok = verdict.status === "ok";
         const header = el("ul", undefined, "stages");
         header.append(el("li", ok ? words.buildBuilt ?? "Built" : words.buildFailed ?? "Build failed", "verdict " + (ok ? "done" : "failed")));
+        if (this.endedAt !== null && words.buildEnded !== undefined) header.append(el("li", words.buildEnded.replace("{time}", this.timers.timeOfDay(this.endedAt)), "ended"));
         strip.append(header);
       }
       chips = this.draw(el("ul", undefined, "stages"), (answer !== null || refusal !== null || back ? this.rows : null) ?? rowsOf(answer, "stages"), el);

@@ -1,5 +1,5 @@
 // The call a tool's own view holds across a switch to another tool and back in one page (P1690, P1691): `began` and `ended` are told even when the
-// screen has moved on, so the view still knows its call is out, or what it answered, when the person comes back. A reload loses it (P1714). It
+// screen has moved on, so the view still knows its call is out, or what it answered, when the person comes back. A reload loses it (P1714), except the build, which comes back from `/progress` (P1700). It
 // was BuildView's own, and the firmware views use it too. It holds no sentence: the words it picks are the shell's.
 import type { EnvelopeView } from "./envelope_view";
 import type { ScreenState } from "./tool_screen";
