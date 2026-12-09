@@ -26,7 +26,7 @@ export class BuildView implements ToolView {
   private timer: unknown = null;
   private startedAt = 0;
   private span: HTMLElement | null = null;
-  private screen: ToolScreen | null = null;
+  private strip: HTMLElement | null = null;
   // The build's own call and answer, kept across a switch to another tool and back in one page (P1690, held_call.ts).
   private held = new HeldCall();
 
@@ -65,7 +65,10 @@ export class BuildView implements ToolView {
       this.rows = said.stages.filter(isObj);
       if (this.live?.isConnected && this.make) this.draw(this.live, this.rows, this.make);
     };
-    this.progress().then(take, () => take(null));
+    const dropped = (): void => { // a last poll that failed, with no row to show: no empty box stays
+      if (this.live && this.strip && this.live.children.length === 0 && this.strip.children.length === 1) this.strip.remove();
+    };
+    this.progress().then(take, () => (take(null), last && dropped()));
   }
 
   private draw(list: HTMLElement, rows: Obj[], el: ReturnType<typeof elFor>): HTMLElement {
@@ -97,7 +100,6 @@ export class BuildView implements ToolView {
     };
     // a build still out when the person comes back to this tool is working too; coming back, the last answer is drawn under a fresh form
     const { busy, back, answer, refusal, code } = this.held.shown(state, words, "buildStopped");
-    this.screen = screen;
     if (!busy) this.stop();
     const rest = answer === null ? [] : answer.data.filter((row) => !BY_VIEW.includes(row.key));
     // the generic part: no form, no yes card, no working line and no raw data (this view draws them; the other data rows go last)
@@ -132,12 +134,19 @@ export class BuildView implements ToolView {
         this.poll(false);
       }
     } else {
+      if (answer !== null) { // the header chip ends as Built or Build failed, in the place of Building… N s (P1700)
+        const ok = answer.status === "ok";
+        const header = el("ul", undefined, "stages");
+        header.append(el("li", ok ? words.buildBuilt ?? "Built" : words.buildFailed ?? "Build failed", "verdict " + (ok ? "done" : "failed")));
+        strip.append(header);
+      }
       chips = this.draw(el("ul", undefined, "stages"), this.rows ?? rowsOf(answer, "stages"), el);
       this.live = chips;
+      this.strip = strip;
       strip.append(chips);
     }
     this.make = el;
-    if (busy || chips.children.length > 0 || this.finalPending) root.append(strip); // no reserved gap above a yes card or a form
+    if (busy || chips.children.length > 0 || this.finalPending || answer !== null) root.append(strip); // no reserved gap above a yes card or a form
 
     if (state.stage === "yes" && state.card !== null) root.append(el("p", yesWords(words, state.card), "yes-says"));
     // ready: the first press goes to the yes card, the second runs the build; working: disabled; after: Build again

@@ -29,6 +29,7 @@ class El {
   addEventListener(n: string, f: () => void) { (this.listeners[n] ??= []).push(f); }
   click() { this.listeners.click?.forEach((f) => f()); }
   all(): El[] { return [this, ...this.children.flatMap((c) => c.all())]; }
+  remove() { if (this.parent) this.parent.children = this.parent.children.filter((x) => x !== this); this.parent = null; }
   has(cls: string) { return this.className.split(" ").includes(cls); }
   find(cls: string): El[] { return this.all().filter((e) => e.has(cls)); }
 }
@@ -45,7 +46,7 @@ class FakeTimers implements Timers {
   tick() { this.fn?.(); }
 }
 
-const WORDS = { refused: "Not passed on.", buildStopped: "Stopped.", buildWorking: "Building {seconds} s", buildRun: "Build", buildAgain: "Again", buildBoard: "Board", cancel: "Cancel", yesSays: "{effects}: {project}" };
+const WORDS = { refused: "Not passed on.", buildStopped: "Stopped.", buildWorking: "Building {seconds} s", buildBuilt: "Built", buildFailed: "Build failed", buildRun: "Build", buildAgain: "Again", buildBoard: "Board", cancel: "Cancel", yesSays: "{effects}: {project}" };
 const ok = (data: Record<string, unknown>, more: Record<string, unknown> = {}): RunResult => ({ ok: true, structured: { op: "build-board", status: "ok", data, next: [], ...more }, text: "" });
 
 class Gate implements OperationRunner {
@@ -432,4 +433,36 @@ test("an answer to a poll of an earlier build never draws in the next one", asyn
 
 test("stageClass gives running and not tried their own classes", () => {
   expect([stageClass("running"), stageClass("not tried")]).toEqual(["working", "nt"]);
+});
+
+test("the header chip ends as Built (done) for an ok answer and Build failed (failed) for any other, first in the strip", async () => {
+  const p = page(() => answer("ok"));
+  await ready(p);
+  await p.screen.yes();
+  const [built] = p.root.find("verdict");
+  expect([built.textContent, built.has("done"), p.root.find("build-strip")[0].children[0].children[0]]).toEqual(["Built", true, built]);
+  const q = page(() => answer("problems"));
+  await ready(q);
+  await q.screen.yes();
+  const [failed] = q.root.find("verdict");
+  expect([failed.textContent, failed.has("failed"), failed.has("done")]).toEqual(["Build failed", true, false]);
+  const r = page(() => "wait");
+  await ready(r);
+  void r.screen.yes();
+  await settle();
+  expect(r.root.find("verdict").length).toBe(0);
+});
+
+test("a failed final poll with no rows drops the empty strip", async () => {
+  const progress = new Progress();
+  const p = page(() => "wait", false, progress.call);
+  await ready(p);
+  const built = p.screen.yes();
+  await settle();
+  p.runner.waiting[0]({ ok: false, refused: true, finding: null });
+  await built;
+  expect(p.root.find("build-strip").length).toBe(1);
+  progress.rejects[1](new Error("HTTP 401"));
+  await settle();
+  expect(p.root.find("build-strip").length).toBe(0);
 });
