@@ -18,7 +18,7 @@ from spark.sourcing.part_records import NOT_A_PLAIN_ID
 
 # --- MVP ---
 #: The help of the options `--skeleton` reads, worded as parts.py's OPTIONS rows (parts.py reads them here).
-KIND_HELP = "with --skeleton: the part's kind (motor-driver, sensor, regulator, …)"
+KIND_HELP = "with --skeleton: the part's kind (motor-driver, sensor, regulator, perfboard, …)"
 VENDOR_HELP = "with --skeleton: who makes it"
 SKU_HELP = "with --skeleton: the maker's exact part number (SEN0526); research.py finds a DFRobot module's wiki page by it"
 #: The layers `--promote` copies a record out of, into the project (`part_facts.promote`).

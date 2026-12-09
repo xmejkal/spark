@@ -35,6 +35,7 @@ from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker
 from spark.perfboard.svg_perfboard import COLORS, SvgPerfboardDiagram, colour_assumption
 from spark.perfboard.tight_pads import TightPads
 from spark.sourcing import part_records
+from spark.sourcing.part_facts import PERFBOARD
 from spark.sourcing.part_records import marks_of, marks_unverified
 
 # --- MVP ---
@@ -46,7 +47,7 @@ BoardRead = collections.namedtuple("BoardRead", "ref board build")
 #: from the points ([DrawingDiffersResult], P1501; () when none), `refused`, {part: NotHereResult} of each part edit it did not keep,
 #: and `joins`, the join edits of the surface, each held through its pad or refused (P1552), none when the plan stopped.
 PerfboardPlan = collections.namedtuple("PerfboardPlan", "read edits layout stopped geometry differs refused joins", defaults=((), {}, ()))
-NAME = "perfboard"
+NAME = PERFBOARD
 #: The name of the setting `perfboard-trail-spacing` as the flag `--trail-spacing` and `chosen` give it.
 TRAIL_SPACING = "trail-spacing"
 

@@ -24,10 +24,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import layout  # noqa: E402
+import parts  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
+from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
+from spark.sourcing import part_facts  # noqa: E402
 
 DATA = ROOT / "tests" / "data"
 RECORD_ID = "dfrobot-fit0193"
@@ -36,11 +39,11 @@ RECORD_FILE = Path(".spark") / "layout-edits.json"
 ENTRY = LayoutEdits({"perfboard": SurfaceEdits("perfboard", RECORD_ID, ())})
 
 
-def run_cli(argv):
+def run_cli(argv, main=layout.main):
     out, err = io.StringIO(), io.StringIO()
     with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), contextlib.redirect_stdout(out), \
             contextlib.redirect_stderr(err):
-        code = layout.main(argv)
+        code = main(argv)
     return code, out.getvalue(), err.getvalue()
 
 
@@ -175,6 +178,50 @@ class TheOperationTest(unittest.TestCase):
     def test_the_effects_are_a_read_for_a_dry_run_and_a_write_otherwise(self):
         self.assertEqual(AddSurface().effects_of({"dry_run": True}), ("reads",))
         self.assertEqual(AddSurface().effects_of({}), ("reads", "writes"))
+
+
+def _fact(value, why):
+    return {"value": value, "verified": False, "source": "counted on the board: not measured", "why_it_matters": why}
+
+
+class ADrawerPerfboardTest(unittest.TestCase):
+    """P1358: a perfboard the person owns with no record gets one: skeleton, fact-set, add-surface."""
+
+    def test_a_perfboard_with_no_record_gets_one_that_fact_set_fills_and_add_surface_reads(self):
+        project, board = make_project(), "perfboard-5-x-7-cm-blue"
+        payload = project / "facts.json"
+        payload.write_text(json.dumps({
+            "body_mm": {"width": 70, "height": 50, "verified": False, "source": "the maker's 5 x 7 cm", "why_it_matters": "the board's size"},
+            "facts": {"hole_pitch_mm": _fact(2.54, "pads sit on this pitch"),
+                      "holes": _fact({"grid": {"columns": 24, "rows": 18, "first_mm": [3.0, 3.0]}}, "the pad count")}}))
+        record = project / "parts" / (board + ".json")
+
+        def cli(*argv):
+            code, out, _ = run_cli([*argv, "--project", str(project), "--json"], main=parts.main)
+            return code, json.loads(out)
+        self.assertEqual(cli("--skeleton", board, "--kind", "perfboard")[0], 0)
+        before = record.read_bytes()
+        code, envelope = cli("--fact-set", board, str(payload), "--dry-run")
+        self.assertEqual((code, envelope["op"], envelope["data"]["written"], record.read_bytes()), (0, "fact-set", False, before))
+        code, envelope = cli("--fact-set", board, str(payload))
+        self.assertEqual((code, envelope["data"]["written"]), (0, True))
+        drawer = project / "drawer.json"
+        drawer.write_text(json.dumps([{"entry": "blue-5x7", "label": "Blue perfboard 5 x 7 cm", "is": {"part": board}}]))
+        code, envelope = cli("--drawer-set", str(drawer))
+        self.assertEqual(code, 0, envelope)
+        code, envelope = add(project, "--record", board)
+        self.assertEqual((code, envelope["data"]["written"]), (0, True))
+        code, out, _ = run_cli(["show", "--project", str(project), "--surface", "perfboard", "--json"])
+        envelope = json.loads(out)
+        self.assertEqual((code, envelope["status"], envelope["data"]["surface"]["record"]), (0, "ok", board))
+        made = json.loads(record.read_text())
+        self.assertEqual(PerfboardSurfaceMaker().make(made).grid, (24, 18))
+        for fact in (made["body_mm"], made["facts"]["hole_pitch_mm"], made["facts"]["holes"]):
+            self.assertFalse(fact["verified"])
+
+    def test_a_board_of_holes_skeleton_owes_no_pin_order_and_a_module_s_still_does(self):
+        self.assertNotIn("pin_order", part_facts.skeleton("x", "perfboard"))
+        self.assertEqual(part_facts.skeleton("x", "sensor")["pin_order"], [])
 
 
 if __name__ == "__main__":

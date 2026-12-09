@@ -201,6 +201,26 @@ for another `--surface`. Exit 2, `unchecked`: `record_not_a_surface` (the record
 the kinds), `no_hole_facts` (the record lacks the pitch or the grid; the fix names `parts.py --fact-set`), `no_such_part`,
 a part record that breaks the contract, `layout_record_unreadable` and its two siblings, or `bad_argument` (no `--record`).
 
+### A perfboard you own with no record (P1358)
+
+A board in your drawer with no record gets one in four steps, each with `--project .`:
+
+1. `parts.py --skeleton ID --kind perfboard --project .` writes the record. A board of holes has no pins, so it has no `pin_order`.
+2. `parts.py --fact-set ID FILE --project . --dry-run`, then the same with no `--dry-run`. The file holds `body_mm` and the hole facts
+   under `facts` (a key beside `facts` is `bad_argument`):
+   ```json
+   {"body_mm": {"width": 70, "height": 50, "verified": false, "source": "the maker's 5 x 7 cm", "why_it_matters": "the board's size"},
+    "facts": {"hole_pitch_mm": {"value": 2.54, "verified": false, "source": "counted on the board: not measured", "why_it_matters": "pads sit on this pitch"},
+              "holes": {"value": {"grid": {"columns": 24, "rows": 18, "first_mm": [3.0, 3.0]}}, "verified": false,
+                        "source": "counted on a photo", "why_it_matters": "the pad count"}}}
+   ```
+   A value counted on a photo or taken from the hole count is `verified: false` with a `source` and a `why_it_matters`; the `source` of a
+   measured one says who measured it and how. Spark computes no `first_mm`: the person or Claude measures it, or writes the guess unverified.
+3. `parts.py --drawer-set FILE --project .` with `[{"entry": "blue-5x7", "label": "Blue perfboard 5 x 7 cm", "is": {"part": "ID"}}]` links the drawer entry to the
+   record (a new entry needs a `label`; an existing entry needs none). This step is what makes the drawer show the record; `layout.py add` reads the
+   record by its id. `drawer-set` copies the record to your shelf, and a later edit of the project's copy does not reach that shelf copy.
+4. `layout.py add --project . --record ID --dry-run`, then with no `--dry-run`. `fact-set` does not check the holes' shape, so this dry run is the check.
+
 `show --surface perfboard` places each part of the build on the board's pads (P1359 S2): schema 1 as above, with `surface`
 `{id, kind: perfboard, record: the board's id}`, `holes` the 936 pads `a1` to `z36` (rows `a` to `z` from the top, columns
 1 to 36 from the left) and the 68 rail holes `+1` to `+34` and `-1` to `-34`, and `parts` one entry for each component of

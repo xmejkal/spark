@@ -1,0 +1,20 @@
+[
+ {
+  "file": "scripts/spark/sourcing/part_facts.py",
+  "name": "P1358: a perfboard's skeleton owes a pin_order again (test_add_surface A, B)",
+  "find": "    if kind == PERFBOARD:",
+  "replace": "    if False:"
+ },
+ {
+  "file": "scripts/spark/sourcing/part_facts.py",
+  "name": "P1358: the word changes (test_add_surface A)",
+  "find": "PERFBOARD = \"perfboard\"",
+  "replace": "PERFBOARD = \"perf-board\""
+ },
+ {
+  "file": "scripts/spark/sourcing/part_facts.py",
+  "name": "P1358: the skeleton drops another key in place of pin_order (test_add_surface A, B)",
+  "find": "        del record[\"pin_order\"]",
+  "replace": "        del record[\"unused_pins\"]"
+ }
+]
