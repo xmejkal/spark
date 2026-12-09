@@ -5,6 +5,7 @@ The wire pills' places (P969, #1388): where each jumper's pill goes, made with n
     python3 -m unittest tests.test_wire_pills
 """
 
+import collections
 import os
 import subprocess
 import sys
@@ -22,6 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import board_marks, label_measure, sheet, wire_pills, wire_routing  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
+from spark.layout.label_placer import Box  # noqa: E402
 from test_breadboard_svg import NS, boxes_meet, caption_box, captions, pill_box, pill_of, segments, wires  # noqa: E402
 from test_edit_layout import copied  # noqa: E402
 from test_hole_and_step import edit_pin_a, shown  # noqa: E402
@@ -108,3 +110,41 @@ class TheLabelsStayOffOtherWiresTest(unittest.TestCase):
         turned = {group.get("data-step"): "rotate" in (pill_of(group).get("transform") or "")
                   for group in root.findall("svg:g[@class='wire']", NS)}
         self.assertEqual((turned["7"], turned["8"]), (False, False))
+
+
+Hole = collections.namedtuple("Hole", "x y")
+Jumper = collections.namedtuple("Jumper", "step pill_words one other")
+Way = collections.namedtuple("Way", "points")
+Room = collections.namedtuple("Room", "bodies marks")
+
+
+class Twenty:
+    """A label measure whose every pill is 20 px wide and 10 high."""
+
+    @staticmethod
+    def pill(words):
+        return 20, 10
+
+
+class TheNearPillTest(unittest.TestCase):
+    """P1512: a stub of 6 px is boxed in by a body 120 px wide and 40 high; its pill lies across at the nearest free place within
+    28.8 px of it."""
+
+    BODY = Box(40, -20, 160, 20)
+
+    def placed(self, marks=(), wire_two=False):
+        jumpers = [Jumper(1, "a", Hole(100, 0), Hole(100, 6))] + ([Jumper(2, "b", Hole(0, 27), Hole(200, 27))] if wire_two else [])
+        paths = {1: Way([(100, 0), (100, 6)])} | ({2: Way([(0, 27), (200, 27)])} if wire_two else {})
+        return wire_pills.PillLayout(4.0, 3.4, Twenty()).place(jumpers, paths, Room([self.BODY], list(marks)))[1]
+
+    def test_it_lies_across_at_the_nearer_of_two_free_places(self):
+        pill = self.placed()
+        # below the body its top is 21 and 15 px from the stub's end, above it its bottom is -21 and 21 px from the stub's start
+        self.assertEqual((pill.free, pill.turned, pill.y > 20), (True, False, True))
+
+    def test_it_lies_over_a_mark_when_no_place_is_clear_but_never_over_a_wire(self):
+        marks = [Box(40, 20, 160, 50), Box(40, -50, 160, -20)]
+        below = self.placed(marks)
+        self.assertEqual((below.free, below.y > 20), (True, True))
+        above = self.placed(marks, wire_two=True)  # a wire at 27 crosses the mark below
+        self.assertEqual((above.free, above.turned, above.y < -20), (True, False, True))

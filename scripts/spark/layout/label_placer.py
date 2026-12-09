@@ -6,6 +6,7 @@ caller's Strategy, in the order it prefers: the breadboard's captions (`part_cap
 """
 
 import collections
+import math
 
 
 class Box(collections.namedtuple("Box", "left top right bottom")):
@@ -15,6 +16,11 @@ class Box(collections.namedtuple("Box", "left top right bottom")):
         """True when this box and `other` overlap or come closer than `by` px."""
         return (self.left - by < other.right and other.left - by < self.right and self.top - by < other.bottom
                 and other.top - by < self.bottom)
+
+    def gap(self, other):
+        """The px between this box and `other`, 0 when they overlap or touch."""
+        return math.hypot(max(self.left - other.right, other.left - self.right, 0),
+                          max(self.top - other.bottom, other.top - self.bottom, 0))
 
 
 class LightBox(Box):
@@ -55,15 +61,45 @@ class LabelPlacer:
         """True when `box` lies in the bounds, or there are none."""
         return not self.bounds or (box.left >= self.bounds.left and box.top >= self.bounds.top and box.right <= self.bounds.right and box.bottom <= self.bounds.bottom)
 
-    def clear_of(self, tries, within=True):
-        """The first of `tries` whose box meets no taken box (and lies in the bounds when `within`), else None; nothing is taken."""
+    def clear_of(self, tries, within=True, light=False):
+        """The first of `tries` whose box meets no taken box (and lies in the bounds when `within`), else None; nothing is taken. With `light`, a LightBox may be met."""
         def fits(box):
-            return not any(box.meets(other, self.clear) for other in self.taken) and (not within or self._inside(box))
+            return not any(box.meets(other, self.clear) for other in self.taken if not (light and isinstance(other, LightBox))) \
+                and (not within or self._inside(box))
         return next((one for one in tries if fits(one.box())), None)
 
     def place(self, tries, fallback):
         """The first of `tries` that is clear and in the bounds, else `fallback`; its box is taken from now on."""
         found = self.clear_of(tries) or fallback
+        self.taken.append(found.box())
+        return found
+
+    @staticmethod
+    def near(one, around, reach, step):
+        """Copies of `one` (a try with x, y and a box()) moved on a grid of `step` px so that each lies within `reach` px of one of the Boxes `around`, the nearest first (P1512)."""
+        box = one.box()
+        if not around:
+            return []
+        def grid(low, high):
+            return [low + index * step for index in range(int((high - low) // step) + 1)]
+        xs = grid(min(a.left for a in around) - reach - box.right, max(a.right for a in around) + reach - box.left)
+        ys = grid(min(a.top for a in around) - reach - box.bottom, max(a.bottom for a in around) + reach - box.top)
+        found = []
+        for dy in ys:
+            for dx in xs:
+                moved = Box(box.left + dx, box.top + dy, box.right + dx, box.bottom + dy)
+                gap = min(moved.gap(a) for a in around)
+                if gap <= reach:
+                    found.append((gap, one._replace(x=one.x + dx, y=one.y + dy)))
+        return [moved for _, moved in sorted(found, key=lambda pair: pair[0])]
+
+    def place_near(self, tries, one, around, reach, step, fallback):
+        """The first of `tries` that is clear and in the bounds, else the nearest place within `reach` px of `around` (see `near`) that is clear, else one that covers only LightBoxes,
+        else `fallback`; its box is taken from now on. A label so never lies over a part, a wire or another label while a place by its own thing is free (P1512)."""
+        found = self.clear_of(tries)
+        if not found:
+            near = self.near(one, around, reach, step)
+            found = self.clear_of(near) or self.clear_of(near, light=True) or fallback
         self.taken.append(found.box())
         return found
 

@@ -20,6 +20,7 @@ from spark.breadboard.label_measure import PxLabelMeasure
 from spark.breadboard.part_captions import PartCaption, PartNotes
 from spark.breadboard.spacing import BodyBox, rotate
 from spark.breadboard.wire_pills import WIRE_SIZES_PX, PillLayout, wire_boxes
+from spark.layout.label_placer import LightBox
 
 
 #: Where a drawn part's pad labels go, the `labels` of its part_px: beside each pad, inside a board's body; or from a
@@ -200,8 +201,8 @@ class BreadboardSceneMaker:
         paths = self.router.route(layout, obstacles)
         pills = self.pill_layout.place(layout.jumpers, paths,
                                        obstacles._replace(marks=obstacles.marks + marks.sign_boxes()))
-        captions = PartCaption(self.measure, surface.pitch).place(layout.parts, bodies, bodies + list(
-            obstacles.marks + marks.sign_boxes()) + wire_boxes(layout.jumpers, paths, pills))
+        captions = PartCaption(self.measure, surface.pitch).place(layout.parts, bodies, bodies + [
+            LightBox(*box) for box in obstacles.marks + marks.sign_boxes()] + wire_boxes(layout.jumpers, paths, pills))
         joined = frozenset(self._joined_groups(layout))
         parts = tuple(self._part(part, layout.geometry.part(part.type), body, captions[part.id], joined)
                       for part, body in zip(layout.parts, bodies))

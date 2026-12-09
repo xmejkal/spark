@@ -10,6 +10,7 @@ any other view read them one way. The scene maker (`breadboard_scene`) places th
 import collections
 
 from spark.breadboard.spacing import BodyBox
+from spark.layout.label_placer import Box, LabelPlacer, LightBox
 
 #: Value: a wire's sizes, in px: the white under-stroke, the colored stroke, and the end dot with its white ring.
 WireSizes = collections.namedtuple("WireSizes", "under_stroke stroke end_dot end_ring")
@@ -43,12 +44,16 @@ class PillLayout:
     printed letter, number or rail sign, every end dot, every other wire and every pill placed before it, by CLEAR px. A pill
     keeps CLEAR px plus half the white under-stroke from each end of its piece, so it never hides a bend. A wire too
     short to hold it (a stub into a rail) gets it across beside a piece, 2 CLEAR off its wire or its end dot, or past
-    an end of the wire, along its last piece. A wire with no such place gets its pill on the middle of its longest
-    run, not `free`.
+    an end of the wire, along its last piece. With none of these free, the pill lies across at the nearest free place
+    within NEAR px of its wire (`LabelPlacer.place_near`, P1512): first clear of everything, then over a printed
+    letter, number or rail sign, never over a wire, an end dot, a body or a pill. A wire with no such place gets its
+    pill on the middle of its longest run, not `free`.
     """
 
     #: How far a pill slides at a time, and the space it keeps from everything it must not touch, in px.
     SLIDE, CLEAR = 1.2, 1.0
+    #: How far from its own wire a pill that has no place on or by it may lie (three pitches), and the grid it is tried on, in px (P1512).
+    NEAR, NEAR_STEP = 28.8, 4.8
 
     def __init__(self, under_stroke, end_dot, measure):
         """`under_stroke` is the wire's white under-stroke's width and `end_dot` the radius of an end's dot with its
@@ -58,15 +63,17 @@ class PillLayout:
     def place(self, jumpers, paths, obstacles):
         """{step: WirePill} of every jumper, `paths` its JumperPaths and `obstacles` the drawing's
         `wire_routing.Obstacles`, whose bodies and marks (the rail signs among them) a pill keeps clear of."""
-        blocked = list(obstacles.bodies) + list(obstacles.marks)
-        dots = [(hole.x, hole.y) for jumper in jumpers for hole in (jumper.one, jumper.other)]
+        blocked = list(obstacles.bodies) + [LightBox(*mark) for mark in obstacles.marks]
+        dots = [Box(hole.x - self.dot, hole.y - self.dot, hole.x + self.dot, hole.y + self.dot)
+                for jumper in jumpers for hole in (jumper.one, jumper.other)]
         pills = {}
         for jumper in sorted(jumpers, key=lambda one: one.step):
-            others = [piece for step, path in paths.items() if step != jumper.step for piece in _pieces(path.points)]
-            placed = [one.box() for one in pills.values()]
-            pills[jumper.step] = next((pill for pill in self._tries(jumper, paths[jumper.step].points)
-                                       if self._clear(pill.box(), blocked, dots, others, placed)),
-                                      None) or self._fallback(jumper, paths[jumper.step].points)
+            mine = [_box(piece, 0) for piece in _pieces(paths[jumper.step].points)]
+            others = [_box(piece, self.reach) for step, path in paths.items() if step != jumper.step for piece in _pieces(path.points)]
+            placer = LabelPlacer(blocked + dots + others + [one.box() for one in pills.values()], self.CLEAR)
+            pill = self._pill(jumper)
+            pills[jumper.step] = placer.place_near(self._tries(jumper, paths[jumper.step].points), pill, mine, self.NEAR,
+                                                   self.NEAR_STEP, self._fallback(jumper, paths[jumper.step].points))
         return pills
 
     def _tries(self, jumper, points):
@@ -101,13 +108,6 @@ class PillLayout:
         count = int(room // self.SLIDE) if room >= 0 else -1
         return [sign * index * self.SLIDE for index in range(count + 1) for sign in ((1, -1) if index else (1,))]
 
-    def _clear(self, box, blocked, dots, pieces, pills):
-        clear = self.CLEAR
-        return not (any(box.meets(other, clear) for other in blocked + pills)
-                    or any(box.meets(BodyBox(x, y, x, y), self.dot + clear) for x, y in dots)
-                    or any(box.meets(BodyBox(min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])),
-                                     self.reach + clear) for a, b in pieces))
-
     def _pill(self, jumper):
         """The jumper's pill at (0, 0), across, free, as big as the measure says."""
         return WirePill(jumper.step, jumper.pill_words, 0, 0, False, True, *self.measure.pill(jumper.pill_words))
@@ -121,6 +121,11 @@ class PillLayout:
 
 def _pieces(points):
     return [piece for piece in zip(points, points[1:]) if piece[0] != piece[1]]
+
+
+def _box(piece, by):
+    (x1, y1), (x2, y2) = piece
+    return Box(min(x1, x2) - by, min(y1, y2) - by, max(x1, x2) + by, max(y1, y2) + by)
 
 
 def _length(piece):
