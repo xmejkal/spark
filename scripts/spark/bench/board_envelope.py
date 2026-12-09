@@ -242,23 +242,15 @@ def deploy_step(project, token, port, evidence, why):
                                           effects=["deletes", "writes"], needs_yes=True), store.read_given_env())
 
 
-#: The placeholder of the agent's replies file in a step's arguments, and why the same deploy runs again after the person's
-#: yes to the board question (P892, decision 5): it reads the board, then stops at the erase's own yes.
+#: The placeholder of the agent's replies file in a step's arguments.
 REPLIES_PLACEHOLDER = "<your replies file>"
 #: The look step after a dry run whose plan passed (P1692): what the dry run did not do, and what comes next.
 DRY_RUN_LOOK_WHY = "the dry run checks only the plan, not the board: look at the board for its token next, then run the real deploy in your own terminal"
 #: Why the image step follows a plan that refused an image that is not a build of firmware/ as it is now (P1738).
 REBUILD_IMAGE_WHY = "The image is not a build of firmware/ as it is now: make it again. It costs nothing and touches no board."
-ASK_AGAIN_WHY = ("the same deploy, after the person's yes to the board question in the conversation: it reads the board (a "
-                 "restart), then waits for the erase's own yes. With no terminal and no deploy grant, the person's own run in a "
-                 "terminal asks the board question once more and reads the board again")
-
-
-def ask_again_step(project, token, port, evidence):
-    """The step that runs the same deploy with the person's yes to the board question in a replies file (P892). It needs the
-    person's yes to that question; the erase still asks its own, so it is no `needs_yes` step."""
-    return outcomes.add_env(outcomes.step("deploy", deploy_argv(project, token, port, evidence) + ["--replies", REPLIES_PLACEHOLDER],
-                                          ASK_AGAIN_WHY, effects=["deletes", "writes"], needs_person=True), store.read_given_env())
+#: Why the deploy runs again after an open board question (P892, P1785): the person runs it in their own terminal.
+ASK_IN_TERMINAL_WHY = ("the person runs this deploy in their own terminal: it asks the board question, reads the board (a restart), "
+                       "then asks the erase's own yes")
 
 
 def doctor_fix(doctor, places):
@@ -292,7 +284,7 @@ def _steps(reached):
         passed = not reached.get("reason") and not reached.get("findings")  # a failed plan keeps its own finding's fix: a look cannot help it
         following = [look_step(project, port, evidence, DRY_RUN_LOOK_WHY)] if passed else []
     elif reached.get("reason") == codes.NEEDS_REPLY:  # P892: the board question is open
-        following = [ask_again_step(project, reached.get("token"), port, evidence)]
+        following = [deploy_step(project, reached.get("token"), port, evidence, ASK_IN_TERMINAL_WHY)]
     elif next_op == NEXT_LOOK:  # P892: after a stop at the board the look asks the person first
         why = reached.get("next_why")
         following = [look_step(project, port, evidence, why or "the look is missing or stale", bool(why) or None)]

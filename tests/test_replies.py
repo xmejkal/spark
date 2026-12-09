@@ -241,8 +241,12 @@ class OpenListTest(unittest.TestCase):
         found = needs_reply_findings([SOLDERED, HOLES], Path(".spark/research-replies.json"), "research.py --part x")
         self.assertEqual([(f.severity, f.subject, f.code) for f in found],
                          [(outcomes.COULD_NOT_RUN, "header.soldered", "needs_reply"), (outcomes.COULD_NOT_RUN, "physical.mounting_holes", "needs_reply")])
+        self.assertEqual(found[1].sentence, "waiting on a reply: Where are the mounting holes?")
+        self.assertEqual(found[1].fix, "fill .spark/research-replies.json and run research.py --part x --replies .spark/research-replies.json")
+        # P1785: a question asked of the person is never answered in the file, so its fix sends the person to the line
         self.assertEqual(found[0].sentence, "waiting on a reply: Is the header soldered on?")
-        self.assertEqual(found[0].fix, "fill .spark/research-replies.json and run research.py --part x --replies .spark/research-replies.json")
+        self.assertEqual(found[0].fix, "the person answers this question themselves, never through a replies file: "
+                                       "ask the person to run research.py --part x in their own terminal")
 
     def test_reply_problems_name_an_unknown_key_with_the_nearest_open_one_a_filled_key_and_a_misfit(self):
         replies = {key: Reply(key, value, "replies file r.json") for key, value in

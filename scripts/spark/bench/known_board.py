@@ -75,18 +75,16 @@ UNLISTED_WHY = ("The list of boards on USB does not hold this port, so spark can
                 "it %s. It asks every time.")
 KEPT_FIRMWARE_WHY = "The kept board's USB serial was set by its firmware, so spark cannot tell this board from it before it %s."
 SWITCH_WHY = "After you say yes, spark reads this board and keeps it as this project's board, in place of the kept one."
-ANSWER_FIX = ('ask the person in this conversation, and name the port and the restart. Only after their yes to that, write '
-              '{"replies": {"%s": true}} (the JSON value true) to a file of your own outside the project, and run the next step '
-              'with that file in place of the placeholder <your replies file>. One yes is for one look. Never add --port to avoid the question: '
-              'it asks all the same, except for a port the list does not hold or that shows no USB serial')
+ANSWER_FIX = ("ask the person to run the next step's line in their own terminal window (Claude Code's ! has none), and tell them "
+              "the port and the restart. Never add --port to avoid the question: it asks all the same, except for a port the "
+              "list does not hold or that shows no USB serial")
 #: The stops before a touch: the touch's `untouched` words come first and last.
 OTHER_BEFORE_MESSAGE = "%s The board on %s (%s): its USB serial is not the kept board's (its MAC ends %s, kept since %s). %s"
 OTHER_BEFORE_FIX = "plug in this project's board, or say yes to read this board"
 #: The deploy's fixes (P892): the deploy asks only for a board it cannot tell, and sends another board to the look.
-DEPLOY_ANSWER_FIX = ('ask the person in this conversation, and name the port and the restart. Only after their yes to that, write '
-                     '{"replies": {"%s": true}} (the JSON value true) to a file of your own outside the project, and run the next '
-                     'step with that file in place of the placeholder <your replies file>. One yes is for one deploy, and the erase '
-                     'asks its own yes after the read. Never add --port to avoid the question: it asks all the same')
+DEPLOY_ANSWER_FIX = ("ask the person to run the next step, deploy.py, in their own terminal window (Claude Code's ! has none), and tell "
+                     "them the port and the restart. It asks this question, reads the board, then asks the erase's own yes. Never "
+                     "add --port to avoid the question: it asks all the same")
 #: The fixes of another board and of a no, by the touch's script (P892 part 2): %s is the script, then what the person wants.
 OTHER_FIX = "plug in this project's board and run %s again, or run look.py to read this board first"
 RUN_AGAIN_FIX = "run %s again when you want %s"
@@ -110,9 +108,8 @@ NOT_READ, NOTHING_RAN = ("Not read.", "It did not restart."), ("Nothing ran on t
 GRANT_QUESTION = ("Read the board on %s for a grant? It will restart: a running program stops, then starts again. The grant "
                   "asks its own yes after the read.")
 GRANT_NO_MESSAGE = "You said no. The board was not read and no grant was given."
-GRANT_ANSWER_FIX = ('answer yes when grant.py asks in your terminal, or write {"replies": {"%s": true}} (the JSON value true) to a '
-                    'file of your own outside the project and run grant.py again with --replies and that file. One yes is for '
-                    'one grant, and the grant asks its own yes after the read. --port does not avoid the question')
+GRANT_ANSWER_FIX = ("ask the person to run grant.py in their own terminal window (Claude Code's ! has none) and to answer yes when it "
+                    "asks. The grant asks its own yes after the read. --port does not avoid the question")
 GRANT_AFTER_FIX = "plug in this project's board and run grant.py again, or run look.py to make this board the project's"
 #: The words of reach and live, which run code on the board and stop its firmware.
 REACH_QUESTION = ('Run print("reached") on the board on %s? Its firmware stops, and it runs again only after you press R or '
@@ -120,9 +117,8 @@ REACH_QUESTION = ('Run print("reached") on the board on %s? Its firmware stops, 
 LIVE_QUESTION = "Run the code on the board on %s? Its firmware stops while the code runs, and the board restarts at the end."
 NOTHING_RAN_NO_MESSAGE = "You said no. Nothing ran on the board."
 #: The first %s is what live adds (the code that runs), the second the script, then %%s the key.
-RUN_ANSWER_FIX = ("ask the person in this conversation, and name the port and that the board's firmware stops%s. Only after their "
-                  'yes to that, write {"replies": {"%%s": true}} (the JSON value true) to a file of your own outside the project, '
-                  "and run %s again with --replies and that file. One yes is for one run. --port does not avoid the question")
+RUN_ANSWER_FIX = ("ask the person to run %s in their own terminal window (Claude Code's ! has none) and to answer yes when it "
+                  "asks. The board's firmware stops%s. --port does not avoid the question")
 SHOW_THE_CODE = ", and show the person the code that runs"
 KEPT_MESSAGE = "kept: spark remembers the board on %s (MAC ends %s) as this project's board"
 REPLACED_MESSAGE = "kept: the board on %s (MAC ends %s) is now this project's board, in place of the old one (MAC ended %s)"
@@ -158,11 +154,11 @@ GRANT = Touch(name="grant", asks=(CANNOT_TELL,), trusts_port=False, question=GRA
               after_fix=GRANT_AFTER_FIX)
 REACH = Touch(name="reach", asks=(CANNOT_TELL,), trusts_port=False, question=REACH_QUESTION,
               no_fix=RUN_AGAIN_FIX % ("reach.py", "to run its line on this board"), other_fix=OTHER_FIX % "reach.py",
-              answer_fix=RUN_ANSWER_FIX % ("", "reach.py"), key_word=RUN_WORD, untouched=NOTHING_RAN,
+              answer_fix=RUN_ANSWER_FIX % ("reach.py", ""), key_word=RUN_WORD, untouched=NOTHING_RAN,
               no_message=NOTHING_RAN_NO_MESSAGE, verb="runs code on it", after_fix=None)
 LIVE = Touch(name="live", asks=(CANNOT_TELL,), trusts_port=False, question=LIVE_QUESTION,
              no_fix=RUN_AGAIN_FIX % ("live.py", "to run the code on this board"), other_fix=OTHER_FIX % "live.py",
-             answer_fix=RUN_ANSWER_FIX % (SHOW_THE_CODE, "live.py"), key_word=RUN_WORD, untouched=NOTHING_RAN,
+             answer_fix=RUN_ANSWER_FIX % ("live.py", SHOW_THE_CODE), key_word=RUN_WORD, untouched=NOTHING_RAN,
              no_message=NOTHING_RAN_NO_MESSAGE, verb="runs code on it", after_fix=None)
 KEY_PREFIX = LOOK.prefix
 #: The code of a state that a touch does not ask in: it stops before any read.
@@ -309,7 +305,8 @@ class KnownBoardResult(namedtuple("KnownBoardResult", "code state known reply qu
         found = [Finding(outcomes.COULD_NOT_RUN, "board", board_codes.OTHER_BOARD, OTHER_BEFORE_MESSAGE % (
             first, self.row.device, named(self.row), mac_ends(self.known.mac), self.known.since_said(), last), touch.other_fix)] if self.state == OTHER else []
         if self.code == codes.NEEDS_REPLY:
-            found.append(Finding(outcomes.COULD_NOT_RUN, self.question.key, codes.NEEDS_REPLY, self.question.text, touch.answer_fix % self.question.key))
+            found.append(Finding(outcomes.COULD_NOT_RUN, self.question.key, codes.NEEDS_REPLY_PERSON, self.question.text,
+                                 codes.NEEDS_REPLY_PERSON.fix % touch.answer_fix))
         return found
 
     def data(self, port):

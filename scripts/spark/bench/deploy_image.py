@@ -235,12 +235,11 @@ class DeployFlowService:
 
     def stop_at_board(self, findings, more=(), **reached):
         """The exit code of a stop at the board (P892): `findings` and `reached` kept for the result, then each sentence and
-        fix said as a line of the look, then `more`. The fix of an open question holds the JSON to paste, so its line is raw
-        (P677)."""
+        fix said as a line of the look, then `more`."""
         self._reached.update(reached, findings=findings, refusal=findings[-1].sentence, reason=findings[-1].code)
         for found in findings:
             self.say(DeployPhase.LOOK, found.sentence)
-            self.say(DeployPhase.LOOK, found.fix, raw=found.code == codes.NEEDS_REPLY)
+            self.say(DeployPhase.LOOK, found.fix)
         for line in more:
             self.say(DeployPhase.LOOK, line)
         return EXIT_COULD_NOT_RUN

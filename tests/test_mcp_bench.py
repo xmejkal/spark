@@ -307,13 +307,12 @@ class TheBoardOverMcpTest(ScratchHome):
         self.assertEqual([command for command in self.counter.commands if "esptool" in " ".join(command)], [])
 
     def test_the_open_question_of_the_look_also_has_a_step_the_person_runs_as_it_stands(self):
-        """P1692: the agent's step keeps `--replies`; the second is the same look with no replies file, so its line runs as pasted."""
+        """P1692, P1785: the one step is the same look with no replies file, so its line runs as pasted in the person's terminal."""
         steps = self.call("look")["next"]
-        self.assertEqual(len(steps), 2)
-        self.assertIn("--replies", steps[0]["argv"])
+        self.assertEqual(len(steps), 1)
         self.assertEqual(steps[0]["argv"][0], "--project")  # no script name in it, or the pasted line would say look.py twice
-        self.assertTrue(all(step["op"] == "look" and step["needs_person"] for step in steps))
-        self.assertNotIn("--replies", steps[1]["argv"])
+        self.assertTrue(steps[0]["op"] == "look" and steps[0]["needs_person"])
+        self.assertNotIn("--replies", steps[0]["argv"])
 
     def test_a_deploy_with_a_valid_token_answers_no_terminal_and_touches_nothing(self):
         token = self.token()

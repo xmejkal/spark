@@ -36,7 +36,6 @@ from spark.bench.issue_grant import IssueGrant  # noqa: E402
 from spark.bench.reach_board import ReachBoard  # noqa: E402
 from spark.bench.run_live_code import RunLiveCode  # noqa: E402
 from spark.records import board_records  # noqa: E402
-from spark.core.privacy import PastedLine  # noqa: E402
 from fakes import FakeClock, FakeConsent, FakeConsoleProbe, FakeOutsideWorld, FakeProbePlatform, TypedReplies, know_the_board, pin_time_zone  # noqa: E402
 from test_board_look import C6_MAC, C6_PORT, data, done, found  # noqa: E402
 from test_grant import NoTerminal  # noqa: E402
@@ -380,9 +379,9 @@ class TheStopsTest(BoardQuestionCase):
         code, said, err = self.main(REACH, "--json")
         line = json.loads(said)
         self.assertEqual((code, sorted(line), line["reached"], line["port"]), (2, ["fix", "known_board", "open", "port", "product", "reached"], False, C6_PORT))
-        # P1055: `fix` is the question's fix, the words of stderr's fix line, with the JSON to paste
+        # P1055: `fix` is the question's fix, the words of stderr's fix line; P1785: it sends the person to their terminal
         self.assertIn("reach.py: " + line["fix"], err.splitlines())
-        self.assertIn('{"replies": {"%s": true}}' % self.replies.asked[-1].key, line["fix"])
+        self.assertIn("never through a replies file", line["fix"])
         self.answer(False)
         self.assertEqual(self.main(REACH, "--json")[1], "")
         self.answers.clear()
@@ -458,13 +457,6 @@ class TheStopsTest(BoardQuestionCase):
         line = json.loads(self.main(LIVE, "--json")[1])  # on USB: the C6, its MAC as its serial, with a live grant
         self.assertEqual((line["known_board"]["state"], len(line["open"]), self.touched()), ("cannot_tell", 1, []))
         self.assertEqual(self.codes(self.result(REACH)), ["needs_reply"])
-
-    def test_16_the_paste_line_on_stderr_shows_the_key_whole(self):
-        self.cannot_tell(REACH)
-        _, _, err = self.main(REACH)
-        self.assertIn('{"replies": {"%s": true}}' % self.replies.asked[-1].key, err)
-        pasted = [line for line in self.result(REACH).diagnostics if isinstance(line, PastedLine)]  # chosen by the Finding's code
-        self.assertEqual(pasted, ['reach.py: ' + known_board.REACH.answer_fix % self.replies.asked[-1].key])
 
     def test_p933_the_kept_since_date_is_the_machine_s_and_a_time_with_no_zone_is_as_stored(self):
         pin_time_zone(self)

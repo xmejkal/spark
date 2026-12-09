@@ -21,7 +21,7 @@ from pathlib import Path
 from spark.core import outcomes
 from spark.core.part_name import clear_dead_parts, part_of
 from spark.core.codes import (BAD_ARGUMENT_REPLIES_UNREADABLE, BAD_ARGUMENT_REPLIES_UNWRITABLE, BAD_REPLY, BAD_REPLY_AS_ASKED, NEEDS_REPLY,
-                              UNKNOWN_REPLY, UNKNOWN_REPLY_NEAR)
+                              NEEDS_REPLY_PERSON, UNKNOWN_REPLY, UNKNOWN_REPLY_NEAR)
 from spark.core.errors import SparkError
 from spark.core.result import Finding
 from spark.core.text_guards import guard_lines
@@ -338,8 +338,12 @@ def order_open(questions):
 
 def needs_reply_findings(questions, replies_path, line):
     """One unchecked Finding per open question, code `needs_reply`, the key as subject: the run is `could-not-run` until
-    the replies come. `line` is the command that runs the Operation again; the fix adds `--replies`."""
-    return [Finding.of(outcomes.COULD_NOT_RUN, question.key, NEEDS_REPLY, WAITING % question.text,
+    the replies come. `line` is the command that runs the Operation again; the fix adds `--replies`, except for a question
+    asked of the PERSON, which a replies file never answers (P1785): its fix sends the person to `line`."""
+    return [Finding.of(outcomes.COULD_NOT_RUN, question.key, NEEDS_REPLY_PERSON, WAITING % question.text,
+                       NEEDS_REPLY_PERSON.fix % ("ask the person to run %s in their own terminal" % line))
+            if question.asked_of == PERSON else
+            Finding.of(outcomes.COULD_NOT_RUN, question.key, NEEDS_REPLY, WAITING % question.text,
                        NEEDS_REPLY.fix % (replies_path, line, replies_path)) for question in questions]
 
 

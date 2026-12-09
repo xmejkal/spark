@@ -22,6 +22,7 @@ from spark.bench import look_at_board  # noqa: E402
 from spark.bench.board_look import Port  # noqa: E402
 from spark.records import store  # noqa: E402
 from suite_runs import needs_littlefs  # noqa: E402
+from spark.core import codes  # noqa: E402
 from spark.core.events import Event  # noqa: E402
 from spark.core.operation import ASKS  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
@@ -520,6 +521,22 @@ class TheBoardQuestionTest(unittest.TestCase):
         self.assertNotIn("reports no USB serial", question.why)
         self.assertNotIn("in place of", question.why)
         self.assertTrue(question.key.startswith("deploy.read_board."))
+
+
+class TheOpenQuestionFixTest(unittest.TestCase):
+    """P1785: the fix of the open board question of every touch sends the person to their own terminal, never to a file."""
+
+    def test_every_touch_says_the_person_rule_and_names_no_replies_file(self):
+        row = Port(PORT, "None", "1a86:7523", "USB Serial")
+        for touch in (known_board.LOOK, known_board.DEPLOY, known_board.GRANT, known_board.REACH, known_board.LIVE):
+            with self.subTest(touch=touch.name):
+                asked = known_board.question_for("cannot_tell", row, PORT, None, touch)
+                result = known_board.KnownBoardResult(codes.NEEDS_REPLY, "cannot_tell", None, None, asked, row)
+                fix = result.findings(touch)[-1].fix
+                self.assertTrue(fix.startswith(codes.NEEDS_REPLY_PERSON.fix.split("%s")[0]), fix)
+                self.assertIn("own terminal", fix)
+                self.assertNotIn("--replies", fix)
+                self.assertNotIn('"replies"', fix)
 
 
 class TheBenchBuilderTest(unittest.TestCase):

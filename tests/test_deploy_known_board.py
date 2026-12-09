@@ -102,7 +102,7 @@ class TheDeployAsksTheBoardQuestionTest(DeployKnownBoardCase):
         self.assertIn("not kept", envelope["unchecked"][0]["fix"])
         self.assertEqual((envelope["next"][0]["op"], envelope["next"][0]["needs_person"]), ("look", True))
 
-    def test_4_a_firmware_serial_with_no_reply_is_asked_and_the_next_step_is_the_same_deploy_with_replies(self):
+    def test_4_a_firmware_serial_with_no_reply_is_asked_and_the_next_step_is_the_same_deploy_in_the_persons_terminal(self):
         self.know_the_board(C6_MAC, None)  # kept while a firmware set the serial: spark cannot tell this board
         code, envelope, _, read = self.go(FIRMWARE_ROW)
         self.assertEqual((code, self.codes(envelope), read), (2, ["needs_reply"], []))
@@ -110,9 +110,10 @@ class TheDeployAsksTheBoardQuestionTest(DeployKnownBoardCase):
         self.assertTrue(question["key"].startswith("deploy.read_board."), question)
         self.assertEqual((envelope["data"]["port"], envelope["data"]["product"]), (C6_PORT, "Espressif Device"))
         step = envelope["next"][0]
-        self.assertEqual((step["op"], step["needs_person"], step["needs_yes"]), ("deploy", True, False))
-        self.assertEqual(step["argv"][-2:], ["--replies", "<your replies file>"])
+        self.assertEqual((step["op"], step["needs_yes"]), ("deploy", True))
+        self.assertNotIn("--replies", step["argv"])  # P1785: the person runs it in their own terminal
         self.assertIn("--token", step["argv"])
+        self.assertIn("own terminal", step["why"])
 
     def test_5_a_yes_of_the_person_reads_the_board_and_the_deploy_goes_on(self):
         self.know_the_board(C6_MAC, None)
@@ -187,13 +188,14 @@ class TheDeployAsksTheBoardQuestionTest(DeployKnownBoardCase):
         self.assertIn("--token %s" % token, envelope["data"]["run_in_terminal"])
         self.assertNotIn("--replies", envelope["data"]["run_in_terminal"])
 
-    def test_14_the_stops_lines_show_the_key_and_the_store_path_whole(self):
+    def test_14_the_stops_lines_show_the_person_rule_and_the_store_path_whole(self):
         self.know_the_board(C6_MAC, None)
         stream = io.StringIO()
         reporter = MaskingReporter(TerminalReporter(stream), bench_privacy.privacy_for(self.project))
         self.deploy("--json", "--token", self.token(), consent=FakeConsent(True), devs_text=FIRMWARE_ROW, reporter=reporter)
         key = self.replies.asked[-1].key
-        self.assertIn('{"replies": {"%s": true}}' % key, stream.getvalue())
+        self.assertIn("never through a replies file", stream.getvalue())
+        self.assertIn(key, [question.key for question in self.replies.asked])
         path = known_board.KnownBoardStore.find_path(self.project)
         path.write_text("{not json")
         code, _, err = self.deploy("--json", "--token", self.token(), consent=FakeConsent(True), reporter=reporter)

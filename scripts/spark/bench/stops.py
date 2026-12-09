@@ -12,9 +12,8 @@ from spark.records import records_codes
 from spark.records import store
 from spark.records import tool_finder
 from spark.design.restricted_pins import BrokenRecordError
-from spark.core import codes, outcomes
+from spark.core import outcomes
 from spark.core.errors import SparkError
-from spark.core.privacy import PastedLine
 from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import guard_sentence
 
@@ -80,11 +79,9 @@ def undoctored(script):
 
 def question_result(stopped, script, data=None):
     """The OperationResult of a known_board.BoardQuestionError `stopped` (P892 part 2): its Findings, `data` (None: nothing on
-    stdout), and its lines on stderr, each after `<script>: `: each Finding's sentence and fix, then the error's `more`. The
-    fix of an open question holds the JSON to paste, so it is a PastedLine, and Privacy leaves the key and the line whole (P677)."""
+    stdout), and its lines on stderr, each after `<script>: `: each Finding's sentence and fix, then the error's `more`."""
     lines = []
     for found in stopped.findings:
-        fix = "%s: %s" % (script, found.fix)
-        lines += ["%s: %s" % (script, found.sentence)] + ([PastedLine(fix) if found.code == codes.NEEDS_REPLY else fix] if found.fix else [])
+        lines += ["%s: %s" % (script, found.sentence)] + (["%s: %s" % (script, found.fix)] if found.fix else [])
     return OperationResult(data, list(stopped.findings), diagnostics=lines + ["%s: %s" % (script, line) for line in stopped.more])
 # --- end MVP ---
