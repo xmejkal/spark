@@ -237,6 +237,37 @@ test("a view hears its tool's call begin and end, also when the screen has moved
   expect(screen.state?.tool.name).toBe("needs");
 });
 
+test("P1700 PR 3: resume opens the home with no landing", async () => {
+  const s = screenOf({ "show-flow": ok("show-flow") });
+  s.screen.resume("build-board", null);
+  await Promise.resolve();
+  expect(s.runner.calls).toEqual([{ op: "show-flow", values: {} }]);
+});
+
+test("P1700 PR 3: resume with a landing opens the tool and runs it on that call, the runner asked for nothing", async () => {
+  const told: string[] = [];
+  const view: ToolView = { paint: () => {}, began: () => told.push("began"), ended: (answer) => told.push("ended " + answer?.status) };
+  const runner = new FakeOperationRunner();
+  const states: ScreenState[] = [];
+  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), views: { "build-board": view }, draw: () => {}, refused: "x" });
+  screen.resume("build-board", Promise.resolve(ok("build-board")));
+  expect(told).toEqual(["began"]);
+  expect(states[states.length - 1].stage).toBe("busy");
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  expect(told).toEqual(["began", "ended ok"]);
+  expect(states[states.length - 1].outcome).toBe("written");
+  expect(runner.calls).toEqual([]);
+});
+
+test("P1700 PR 3: a held could-not-run result reaches the view as the partial answer", async () => {
+  let partial: string | null = null;
+  const view: ToolView = { paint: () => {}, ended: (_a, _r, _c, p) => { partial = p?.status ?? null; } };
+  const screen = new ToolScreen({ runner: new FakeOperationRunner(), tools, render: () => {}, views: { "build-board": view }, draw: () => {}, refused: "x" });
+  screen.resume("build-board", Promise.resolve({ ok: false, refused: false, finding: "No.", structured: { op: "build-board", status: "could-not-run", data: {}, next: [] } }));
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  expect(partial).toBe("could-not-run");
+});
+
 test("P1691: the flash-image yes card holds the server's fills, in order, and a tool with none holds []", () => {
   const flash = tools.find((tool) => tool.name === "flash-image")!;
   expect(yesCardOf(flash, {}).fills).toEqual([{ dest: "files", path: "firmware" }, { dest: "output", path: "sim/flash-with-firmware.bin" }]);

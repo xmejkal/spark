@@ -10,7 +10,7 @@ import suite_temp  # noqa: E402,F401
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from fakes import FakeReporter  # noqa: E402
+from fakes import FakeClock, FakeReporter  # noqa: E402
 from spark.build.stages import BUILD_STAGES  # noqa: E402
 from spark.core.events import Event  # noqa: E402
 from spark.core.stage_progress import StageProgressReporter, progress_answer, progress_rows  # noqa: E402
@@ -121,6 +121,41 @@ class TheAnswerTest(unittest.TestCase):
             progress.report(Event.begin(name))
         progress.ended({"data": {"stages": [row("simulation", "skipped", "board_not_in_wokwi")]}})
         self.assertEqual(("simulation", "skipped"), statuses(progress_answer(BUILD_STAGES, progress)["stages"])[-1])
+
+
+
+class TheTimesTest(unittest.TestCase):
+    """P1700 PR 3: the seconds and the end time come from the core's clock, in `progress_answer` only."""
+
+    def test_a_running_build_has_its_seconds(self):
+        clock = FakeClock()
+        progress = StageProgressReporter(FakeReporter(), clock=clock)
+        progress.report(Event.begin("requirements"))
+        clock.advance(seconds=41)
+        answer = progress_answer(BUILD_STAGES, progress)
+        self.assertEqual(41, answer["seconds"])
+        self.assertNotIn("ended_at", answer)
+        self.assertEqual(("2026-10-17T09:00:00+00:00", "UTC"), (answer["started_at"], answer["zone"]))
+
+    def test_an_ended_build_keeps_its_seconds_and_says_when_it_ended(self):
+        clock = FakeClock()
+        progress = StageProgressReporter(FakeReporter(), clock=clock)
+        progress.report(Event.begin("requirements"))
+        clock.advance(seconds=41)
+        progress.ended({"status": "ok"})
+        clock.advance(minutes=5)
+        answer = progress_answer(BUILD_STAGES, progress)
+        self.assertEqual(41, answer["seconds"])
+        self.assertEqual("2026-10-17T09:00:41+00:00", answer["ended_at"])
+
+    def test_a_call_that_never_began_has_no_seconds(self):
+        progress = StageProgressReporter(FakeReporter(), clock=FakeClock())
+        progress.ended({"status": "could-not-run"})
+        answer = progress_answer(BUILD_STAGES, progress)
+        self.assertNotIn("seconds", answer)
+
+    def test_none_is_unchanged(self):
+        self.assertEqual({"state": "none", "stages": []}, progress_answer(BUILD_STAGES, None))
 
 
 if __name__ == "__main__":

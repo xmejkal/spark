@@ -172,14 +172,22 @@ export class ToolScreen {
     if (this.state?.stage === "yes") this.set({ stage: "form", card: null });
   }
 
-  private async run(name: string, after: Stage, outcome: Outcome, extra: Record<string, unknown> = {}): Promise<void> {
+  // Open `name` on a call that this page did not send (P1700): after a reload, a build that runs or has ended. `landing` is that call's
+  // result, which `run` awaits in place of the runner, so the build is drawn by the code of a press. No landing: the home.
+  resume(name: string, landing: Promise<RunResult> | null): void {
+    if (landing === null) return this.open(HOME_TOOL);
+    this.open(name);
+    void this.run(name, "answer", "written", {}, landing);
+  }
+
+  private async run(name: string, after: Stage, outcome: Outcome, extra: Record<string, unknown> = {}, call?: Promise<RunResult>): Promise<void> {
     const epoch = this.epoch;
     const home = this.state!.tool; // the tool whose screen ran: its view hears the end even when the screen has moved on
     this.viewFor(home.name).began?.();
     this.set({ stage: "busy", card: null });
     let ran: RunResult;
     try {
-      ran = await this.d.runner.run(name, { ...this.values, ...extra });
+      ran = await (call ?? this.d.runner.run(name, { ...this.values, ...extra }));
     } catch {
       ran = { ok: false, refused: true, finding: null }; // a runner that throws is a call that was not passed on: busy always ends
     }

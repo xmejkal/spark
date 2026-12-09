@@ -1861,6 +1861,29 @@ class LiveProgressTest(ScratchStore):
         calls.web_result_of("build-board", {}, self.web)
         self.assertEqual(self.web.progress.snapshot(), ((), True, {"status": "could-not-run"}))
 
+    def test_an_ended_build_s_progress_carries_its_result_in_the_tools_call_shape(self):
+        """P1700 PR 3: after a reload the page reads the held answer as it read the call's."""
+        for envelope, is_error in (({"status": "ok", "data": {}}, False), ({"status": "could-not-run", "data": {}}, True)):
+            with self.subTest(is_error=is_error):
+                self.stub(["requirements"], envelope)
+                calls.web_result_of("build-board", {}, self.web)
+                self.assertEqual(calls.web_progress(self.web)["result"], {"structuredContent": envelope, "isError": is_error})
+
+    def test_an_ended_build_s_progress_holds_no_token_text(self):
+        self.stub(["requirements"], {"status": "ok", "data": {}})
+        calls.web_result_of("build-board", {}, self.web)
+        self.assertNotIn("token", json.dumps(calls.web_progress(self.web)))
+
+    def test_a_running_build_and_a_crash_have_no_result(self):
+        self.stub(["requirements"], raises=RuntimeError("boom"))
+        with self.assertRaises(RuntimeError):
+            calls.web_result_of("build-board", {}, self.web)
+        self.assertNotIn("result", calls.web_progress(self.web))
+        running = calls.StageProgressReporter(FakeReporter())
+        running.report(Event.begin("requirements"))
+        self.web.progress = running
+        self.assertNotIn("result", calls.web_progress(self.web))
+
     def test_the_runner_reports_to_the_reporter_it_is_given(self):
         given = calls.StageProgressReporter(FakeReporter())
         self.assertIs(calls.runner(False, self.web, given).reporter, given)

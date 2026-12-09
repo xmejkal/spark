@@ -46,7 +46,7 @@ class FakeTimers implements Timers {
   tick() { this.fn?.(); }
 }
 
-const WORDS = { refused: "Not passed on.", buildStopped: "Stopped.", buildWorking: "Building {seconds} s", buildBuilt: "Built", buildFailed: "Build failed", buildRun: "Build", buildAgain: "Again", buildBoard: "Board", cancel: "Cancel", yesSays: "{effects}: {project}" };
+const WORDS = { refused: "Not passed on.", buildStopped: "Stopped.", buildWorking: "Building {seconds} s", buildBuilt: "Built", buildFailed: "Build failed", buildRun: "Build", buildAgain: "Again", buildCameBack: "A build is running. This page came back to it: it started at {time} ({zone}), {n} s ago.", buildLastEnded: "The last build ended at {time} ({zone}). spark keeps it only until it restarts.", buildBoard: "Board", cancel: "Cancel", yesSays: "{effects}: {project}" };
 const ok = (data: Record<string, unknown>, more: Record<string, unknown> = {}): RunResult => ({ ok: true, structured: { op: "build-board", status: "ok", data, next: [], ...more }, text: "" });
 
 class Gate implements OperationRunner {
@@ -516,4 +516,78 @@ test("once the last poll has landed the strip is no longer held open for it", as
   await settle();
   p.screen.open("build-board", true);
   expect(p.root.find("build-strip").length).toBe(0);
+});
+
+// P1700 PR 3: after a reload the page goes back to the running or the ended build, from the load-time /progress answer.
+const said = (state: string, more: Record<string, unknown> = {}) => ({ state, stages: seven(() => (state === "ended" ? "ok" : "running")), seconds: 41, started_at: "2026-12-09T18:42:00+01:00", zone: "CET", ...more });
+const held = (status = "ok") => ({ structuredContent: { op: "build-board", status, data: { stages: seven(() => "ok") }, next: [] }, isError: status === "could-not-run" });
+
+test("resume gives nothing for no build, a bad answer, or a build that never began (no seconds)", () => {
+  const view = new BuildView(new FakeTimers(), () => Promise.resolve(null));
+  for (const bad of [null, "x", {}, { state: "none", stages: [] }, { state: "running", stages: [] }, said("running", { seconds: undefined }), { state: "running", stages: "x", seconds: 5 }]) expect(view.resume(bad)).toBeNull();
+});
+
+test("a running build comes back busy with the seconds on the server's clock, and an ended poll lands it", async () => {
+  const progress = new Progress();
+  const p = page(() => "wait", false, progress.call);
+  p.screen.resume("build-board", p.view.resume(said("running")));
+  await settle();
+  expect(p.root.find("working")[0].children[0].textContent).toBe("41");
+  p.timers.at = 3000;
+  p.timers.tick();
+  expect(p.root.find("working")[0].children[0].textContent).toBe("44");
+  expect(chipsOf(p).map((c) => c[1])).toEqual(seven(() => "running").map(() => "running"));
+  expect(p.root.find("came-back")[0].textContent).toBe("A build is running. This page came back to it: it started at 18:42 (CET), 44 s ago.");
+  progress.asked[1]({ ...said("ended"), result: held(), ended_at: "2026-12-09T10:42:00+01:00" });
+  await settle();
+  progress.asked[2]({ ...said("ended"), ended_at: "2026-12-09T10:42:00+01:00" });
+  await settle();
+  expect([p.root.find("verdict")[0].textContent, p.root.find("working").length, p.root.find("build-again").length]).toEqual(["Built", 0, 1]);
+  expect(chipsOf(p).map((c) => c[1])).toEqual(seven(() => "ok").map(() => "ok"));
+  expect(p.runner.calls).toEqual([]);
+  expect(p.root.find("came-back").length).toBe(0); // the running line goes with the build
+});
+
+test("an ended build comes back at once as Built or Build failed, with its rows and its end time, and never a working chip", async () => {
+  for (const [status, verdict] of [["ok", "Built"], ["could-not-run", "Build failed"]]) {
+    const progress = new Progress();
+    const p = page(() => "wait", false, progress.call);
+    p.screen.resume("build-board", p.view.resume({ ...said("ended"), result: held(status), ended_at: "2026-12-09T10:42:00+01:00" }));
+    await settle();
+    expect(p.root.find("verdict")[0].textContent).toBe(verdict);
+    expect(p.root.find("last-ended")[0].textContent).toBe("The last build ended at 10:42 (CET). spark keeps it only until it restarts.");
+    expect(p.root.find("came-back").length).toBe(0);
+    expect(p.root.find("working").length).toBe(0);
+    expect(chipsOf(p).length).toBe(7);
+    expect(p.root.find("build-again").length).toBe(1);
+  }
+});
+
+test("an ended build with no result shows the stopped word", async () => {
+  const p = page(() => "wait", false, new Progress().call);
+  p.screen.resume("build-board", p.view.resume(said("ended")));
+  await settle();
+  expect(p.root.all().some((e) => e.textContent === "Stopped.")).toBe(true);
+});
+
+test("a page's own press still drops an ended poll while busy", async () => {
+  const progress = new Progress();
+  const p = page(() => "wait", false, progress.call);
+  await ready(p);
+  void p.screen.yes();
+  await settle();
+  progress.asked[0]({ ...said("ended"), result: held() });
+  await settle();
+  expect(p.root.find("working").length).toBe(1);
+  expect(p.root.find("came-back").length + p.root.find("last-ended").length).toBe(0); // a live build has neither line
+});
+
+test("a build resumed and then pressed again shows neither line", async () => {
+  const p = page(() => answer("ok"), false, new Progress().call);
+  p.screen.resume("build-board", p.view.resume({ ...said("ended"), result: held(), ended_at: "2026-12-09T10:42:00+01:00" }));
+  await settle();
+  p.screen.open("build-board", true);
+  await p.screen.yes();
+  await settle();
+  expect(p.root.find("last-ended").length).toBe(0);
 });
