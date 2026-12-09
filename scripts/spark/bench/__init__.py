@@ -36,7 +36,7 @@ def build_project_outside_world(project, effects, reporter, values=None):
     `replies` answers the board question (P865, P1785): the person at a live terminal, else deferred (with `--json` no terminal is
     built). A replies file never answers it."""
     values = values or {}
-    replies = reply_strategy_for(None, None if values.get(JSON_DEST) else Terminal(stdout=reporter.stream, mask=reporter.mask))
+    replies = reply_strategy_for(None, None if values.get(JSON_DEST) else Terminal(stdout=getattr(reporter, "stream", None), mask=reporter.mask))
     # P1661: with no person at this terminal (`terminal` false or not given), stdin is a StringIO, which is no tty: the consent counts
     # the yes as not live and answers `no_terminal` with the line, so a yes typed in the server's own window is never read.
     stdin = None if values.get(TERMINAL_DEST, False) else io.StringIO()

@@ -32,7 +32,7 @@
  {
   "file": "scripts/spark/bench/__init__.py",
   "name": "P1785: the bench builder never asks in a terminal (test_known_board.TheBenchBuilderTest)",
-  "find": "None if values.get(JSON_DEST) else Terminal(stdout=reporter.stream, mask=reporter.mask))",
+  "find": "None if values.get(JSON_DEST) else Terminal(stdout=getattr(reporter, \"stream\", None), mask=reporter.mask))",
   "replace": "None)"
  }
 ]

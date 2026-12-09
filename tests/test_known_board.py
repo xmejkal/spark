@@ -539,7 +539,7 @@ class TheOpenQuestionFixTest(unittest.TestCase):
 
 
 class TheBenchBuilderTest(unittest.TestCase):
-    """The bench's builder answers an agent's question from the --replies file, and never a question asked of the person (P1785)."""
+    """The bench's builder asks the person at a live terminal and never answers a question asked of the person from a file (P1785)."""
 
     def test_with_no_file_the_person_at_a_live_terminal_answers_and_under_json_nobody_does(self):
         """P1785: the builder always builds the strategy: the terminal when it is live, else a deferred one."""
@@ -553,6 +553,17 @@ class TheBenchBuilderTest(unittest.TestCase):
                 outside = build_project_outside_world(Path(tempfile.mkdtemp()), (ASKS,), reporter, values)
                 reply = outside.replies(question)
                 self.assertEqual(reply.value if reply else None, expected)
+
+    def test_the_question_shown_in_the_terminal_is_masked_with_the_reporter_s_mask(self):
+        """P677: the bench's terminal shows the question through the run's Privacy, so a private path never reaches the screen."""
+        question = Question("look.read_board.abcd", "Read the board in /private/secret?", YES_NO, PERSON)
+        reporter = FakeReporter()
+        reporter.stream, reporter.mask = Stream(), lambda text: text.replace("/private/secret", "~")
+        self.addCleanup(setattr, sys, "stdin", sys.stdin)
+        sys.stdin = Stream("yes\n")
+        build_project_outside_world(Path(tempfile.mkdtemp()), (ASKS,), reporter, {"json": False}).replies(question)
+        self.assertIn("Read the board in ~?", reporter.stream.getvalue())
+        self.assertNotIn("/private/secret", reporter.stream.getvalue())
 
     def test_a_replies_file_does_not_answer_the_look(self):
         file = Path(tempfile.mkdtemp()) / "replies.json"

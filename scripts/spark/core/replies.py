@@ -323,7 +323,7 @@ class RepliesStore:
         TextFileWriter().write(self.path, json.dumps({REPLIES_KEY: held}, indent=1, ensure_ascii=False) + "\n")
 
 
-#: The placeholder of the agent's replies file in a step's arguments (requirements, init and research).
+#: The placeholder of the agent's replies file in a step's arguments (the requirements' step).
 REPLIES_PLACEHOLDER = "<your replies file>"
 
 
