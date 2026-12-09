@@ -50,7 +50,7 @@ class PartCaption:
             tries = [caption._replace(x=body.left + step * self.pitch, y=y + side * away * self.pitch)
                      for step in range(int((body.right - body.left) // self.pitch) + 1) for away in range(self.FARTHEST + 1)
                      for side, y in ((-1, caption.y), (1, below))]
-            captions[part.id] = placer.place_near(tries, caption, [body], self.FARTHEST * self.pitch, self.pitch / 2, caption)
+            captions[part.id] = placer.place_near(tries, lambda: placer.near(caption, [body], self.FARTHEST * self.pitch, self.pitch / 2), caption)
         return captions
 
 

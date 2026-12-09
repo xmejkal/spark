@@ -103,10 +103,10 @@ class TheNearTest(unittest.TestCase):
 
     def test_a_label_with_no_clear_try_takes_the_nearest_place_then_one_over_a_light_box_else_the_fallback(self):
         taken = [Box(0, 0, 10, 10)]
-        found = LabelPlacer(taken, 1).place_near([Dot(0, 0)], Dot(0, 0), self.AROUND, 6, 2, Dot(99, 99))
+        found = LabelPlacer(taken, 1).place_near([Dot(0, 0)], lambda: LabelPlacer.near(Dot(0, 0), self.AROUND, 6, 2), Dot(99, 99))
         self.assertEqual((found.box().gap(Box(0, 0, 10, 10)) > 1, found.box().gap(Box(0, 0, 10, 10)) <= 6), (True, True))
         every = [LightBox(-30, -30, 40, 40)]
-        light = LabelPlacer(every, 0).place_near([Dot(0, 0)], Dot(0, 0), self.AROUND, 6, 2, Dot(99, 99))
+        light = LabelPlacer(every, 0).place_near([Dot(0, 0)], lambda: LabelPlacer.near(Dot(0, 0), self.AROUND, 6, 2), Dot(99, 99))
         self.assertTrue(light.box().gap(Box(0, 0, 10, 10)) <= 6 and light != Dot(99, 99))
         heavy = [Box(-30, -30, 40, 40)]
-        self.assertEqual(LabelPlacer(heavy, 0).place_near([Dot(0, 0)], Dot(0, 0), self.AROUND, 6, 2, Dot(99, 99)), Dot(99, 99))
+        self.assertEqual(LabelPlacer(heavy, 0).place_near([Dot(0, 0)], lambda: LabelPlacer.near(Dot(0, 0), self.AROUND, 6, 2), Dot(99, 99)), Dot(99, 99))

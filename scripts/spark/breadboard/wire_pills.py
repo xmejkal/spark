@@ -71,9 +71,9 @@ class PillLayout:
             mine = [_box(piece, 0) for piece in _pieces(paths[jumper.step].points)]
             others = [_box(piece, self.reach) for step, path in paths.items() if step != jumper.step for piece in _pieces(path.points)]
             placer = LabelPlacer(blocked + dots + others + [one.box() for one in pills.values()], self.CLEAR)
-            pill = self._pill(jumper)
-            pills[jumper.step] = placer.place_near(self._tries(jumper, paths[jumper.step].points), pill, mine, self.NEAR,
-                                                   self.NEAR_STEP, self._fallback(jumper, paths[jumper.step].points))
+            pills[jumper.step] = placer.place_near(self._tries(jumper, paths[jumper.step].points),
+                                                   lambda: placer.near(self._pill(jumper), mine, self.NEAR, self.NEAR_STEP),
+                                                   self._fallback(jumper, paths[jumper.step].points))
         return pills
 
     def _tries(self, jumper, points):
