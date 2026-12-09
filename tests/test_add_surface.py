@@ -29,7 +29,6 @@ from spark import operation_catalogue  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
-from spark.perfboard import perfboard_kind  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
 from spark.sourcing import part_facts  # noqa: E402
 
@@ -221,7 +220,7 @@ class ADrawerPerfboardTest(unittest.TestCase):
             self.assertFalse(fact["verified"])
 
     def test_a_board_of_holes_skeleton_owes_no_pin_order_and_a_module_s_still_does(self):
-        self.assertNotIn("pin_order", part_facts.skeleton("x", perfboard_kind.NAME))
+        self.assertNotIn("pin_order", part_facts.skeleton("x", "perfboard"))
         self.assertEqual(part_facts.skeleton("x", "sensor")["pin_order"], [])
 
 
