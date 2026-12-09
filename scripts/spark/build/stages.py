@@ -1,6 +1,7 @@
 """
 The build's stages as one table (P852), and the outcome of one stage (P705): `BUILD_STAGES`, a `StageDefinition` per
-stage in run order, each with its name, its summary and its endings, and `Stage`, which a definition makes, so no call
+stage in run order, each with its name, its summary, its endings and `begins` (the build reports a BEGIN as the stage starts,
+so the text view numbers only those rows, P1700), and `Stage`, which a definition makes, so no call
 site writes a stage's name, status or code. `board_engine`, `build_service` and `requirements_build` read it, the flow
 and `kept_files` read the names, `stage_help_table.StageHelpTable` renders it for `check_spine.py --help`, and
 `StageMarkdownTable` for how-it-works.md (P936). A later frontend (`--describe`, MCP) reads `BuildBoard.stages`, which
@@ -42,9 +43,10 @@ class StageEnding(namedtuple("StageEnding", "code status message")):
     """
 
 
-class StageDefinition(namedtuple("StageDefinition", "name summary endings")):
-    """Value: one stage of the build, a row of BUILD_STAGES: its name, one sentence for the help, and its endings. It
-    makes the stage's Stage; `ended` and `stopped_by` raise ValueError for an ending the stage does not have."""
+class StageDefinition(namedtuple("StageDefinition", "name summary endings begins", defaults=(True,))):
+    """Value: one stage of the build, a row of BUILD_STAGES: its name, one sentence for the help, its endings, and whether
+    it `begins`: the build reports a BEGIN as the stage starts (P1700), False for a row that has no run of its own
+    (`schematic-notes`, said at the end of the schematic stage, and `check_spine`). It makes the stage's Stage; `ended` and `stopped_by` raise ValueError for an ending the stage does not have."""
 
     def ok(self, detail):
         """The Stage of this stage that ended ok, with `detail`."""
@@ -139,7 +141,7 @@ PARTS = StageDefinition("parts", "the part records the requirements name; listed
 SCHEMATIC = StageDefinition("schematic", "board.tsx, written by the board emitter with the pin map made inside it",
                             (DESIGN_ERROR, BOARD_EMITTER_CRASHED_ENDING, SCHEMATIC_REFUSED_ENDING, BOARD_ONLY_ENDING))
 SCHEMATIC_NOTES = StageDefinition("schematic-notes", "what the board emitter notes about a board it wrote; listed only "
-                                                     "when there is a note, and the build goes on", (SCHEMATIC_NOTED_ENDING,))
+                                                     "when there is a note, and the build goes on", (SCHEMATIC_NOTED_ENDING,), begins=False)
 FOOTPRINT = StageDefinition("footprint", "the board's footprint that board.tsx imports, drawn with the design's rules",
                             (DESIGN_ERROR, FOOTPRINT_EMITTER_CRASHED_ENDING, BOARD_ONLY_ENDING))
 BUILD = StageDefinition("build", "the board engine (tsci) builds board.tsx, and the copper is counted",
@@ -151,7 +153,7 @@ SIMULATION = StageDefinition("simulation", "the Wokwi diagram, its chips and wok
                               PIN_NOT_IN_WOKWI_PART_ENDING, CHIP_NOT_COMPILED_ENDING, TIMED_OUT_ENDING, CONVERTER_LACKS_PART_ENDING, NO_DIAGRAM_ENDING,
                               DIAGRAM_UNWIRED_ENDING, EVERY_PART_SKIPPED_ENDING))
 CHECK_SPINE = StageDefinition("check_spine", "not a stage the build runs: an error of the run itself that no stage caught",
-                              (CHECK_SPINE_CRASHED_ENDING,))
+                              (CHECK_SPINE_CRASHED_ENDING,), begins=False)
 
 #: The stages the build reports, in the order it runs them, and check_spine for a crash no stage caught.
 BUILD_STAGES = (REQUIREMENTS, BOARD, PARTS, SCHEMATIC, SCHEMATIC_NOTES, FOOTPRINT, BUILD, SIMULATION, CHECK_SPINE)

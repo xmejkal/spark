@@ -14,7 +14,7 @@
  {
   "file": "scripts/spark/core/view_reporter.py",
   "name": "P478: the first heading gets a blank line too (test_view_reporter.TheHeadingsTest, the deploy text goldens)",
-  "find": "(\"\\n\" if self.headed else \"\")",
+  "find": "(\"\\n\" if self.lined else \"\")",
   "replace": "\"\\n\""
  },
  {
@@ -122,8 +122,8 @@
  {
   "file": "scripts/spark/bench/deploy_stages.py",
   "name": "P478 review: a deploy stage has no endings, so a stages block raises (test_deploy_service.TheDeployViewTest)",
-  "find": "DeployStage = namedtuple(\"DeployStage\", \"name summary endings\", defaults=((),))",
-  "replace": "DeployStage = namedtuple(\"DeployStage\", \"name summary\")"
+  "find": "DeployStage = namedtuple(\"DeployStage\", \"name summary endings begins\", defaults=((), True))",
+  "replace": "DeployStage = namedtuple(\"DeployStage\", \"name summary begins\", defaults=(True,))"
  },
  {
   "file": "scripts/spark/bench/board_envelope.py",

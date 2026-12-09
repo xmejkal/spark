@@ -447,11 +447,13 @@ class FakeBuildService:
 
     def __init__(self, build):
         self._build = build
+        self.report = None  # the `report` the last `build` was given (P1700); the callable's signature stays as it was
 
     def for_toolchain(self, toolchain):
         return self
 
-    def build(self, inputs):
+    def build(self, inputs, report=None):
+        self.report = report
         return self._build(inputs.requirements, inputs.workdir, firmware=inputs.firmware)
 
 
@@ -460,11 +462,15 @@ class FakeRequirementsBuild:
     the diagnostics lines the test gave to `add_diagnostics` (P938), then answers with the stages, the work folder and the
     requirements the test gave, and no toolchain."""
 
-    def __init__(self, stages, workdir=None, requirements=None, diagnostics=()):
+    def __init__(self, stages, workdir=None, requirements=None, diagnostics=(), begun=()):
         self.stages, self.workdir, self.requirements, self.diagnostics = list(stages), workdir, requirements, list(diagnostics)
+        self.begun = begun  # the codes it reports as BEGINs (P1700), before the stages
 
-    def build(self, requirements_path=None, firmware=None, simulation=None, add_diagnostics=None):
+    def build(self, requirements_path=None, firmware=None, simulation=None, add_diagnostics=None, report=None):
         from spark.build.requirements_build import RequirementsBuildResult
+        from spark.core.events import Event
+        for code in self.begun:
+            report(Event.begin(code))
         if self.diagnostics:
             add_diagnostics(list(self.diagnostics))
         return RequirementsBuildResult(self.stages, self.workdir, self.requirements, None)

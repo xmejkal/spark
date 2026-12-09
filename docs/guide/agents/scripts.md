@@ -273,7 +273,7 @@ These write:
   battery-level pin adds `ONBOARD_BATTERY_SENSE`: spark adds no battery to the diagram, so a passed run does not test
   what the board reads on that pin.
   Its input, the requirements file, is described on
-  [`/spark:build`'s page](../../../commands/build.md#the-requirements-file).
+  [`/spark:build`'s page](../../../commands/build.md#the-requirements-file). Without `--json` it prints a heading `[n/7] <stage>` as each stage starts (P1700), as deploy.py does; it is for the person, so key on `--json` and the exit code. With `--json` it prints no heading.
 - `check_vendor_pins.py` without `--offline`: the fetched vendor header, into `.spark/cache/` of the project that owns
   the board file (the nearest folder up holding `boards/active.json` or `.spark/`). A board file in no project is
   refused before any fetch, could-not-run, exit 2 ([P179](https://github.com/xmejkal/spark/issues/124)). For a board

@@ -51,6 +51,7 @@ from spark.design import design_codes  # noqa: E402
 from spark.build import requirements_build  # noqa: E402
 from spark.build import kept_files  # noqa: E402
 from spark.build import build_board  # noqa: E402
+from spark.core.events import Event  # noqa: E402
 from spark.build.stages import BUILD_STAGES, DESIGN_ERROR, Stage  # noqa: E402
 from suite_runs import slow  # noqa: E402
 from spark.design import loader  # noqa: E402
@@ -538,6 +539,20 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
         # P1341: no check-design record, so the build's last line ends with NOW's text of the design checks
         self.assertTrue(lines[-1].endswith(" The design checks have not run yet. They compare the circuit with the facts of the board, "
                                            "its parts and the project's rules. Ask Claude to run the design checks."), lines[-1])
+
+    def test_the_text_view_shows_the_heading_of_each_begun_stage_and_json_keeps_its_bytes(self):  # P1700
+        from spark.core.cli import run_cli
+        from spark.core.outside import build_bare_outside_world
+        ran = {}
+        for flag in ([], ["--json"]):
+            fake = FakeRequirementsBuild([Stage("build", check_spine.OK, "fine")], begun=("requirements", "board"))
+            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+                run_cli(check_spine.HELP, build_board.BuildBoard(fake), flag, outside_builder=build_bare_outside_world)
+            ran[bool(flag)] = out.getvalue()
+        headings = [line for line in ran[False].splitlines() if line.startswith("[")]
+        self.assertEqual([line.split("] ")[1] for line in headings], ["requirements", "board"])  # the numbers are the view's, tested there
+        self.assertEqual(json.loads(ran[True])["stages"][0]["name"], "build")  # the envelope alone: stdout parses whole
+        self.assertNotIn("[1/", ran[True])
 
     def test_every_command_the_build_prints_passes_the_copyable_rule(self):
         # P1256: a home folder with a space, so the rule has a space to find; the line quotes the whole path
@@ -3127,6 +3142,22 @@ class ARequirementsBuildServiceTest(unittest.TestCase):
         if run.workdir is not None:
             self.addCleanup(shutil.rmtree, run.workdir, True)
         return run, added
+
+    def test_a_refused_file_reports_only_the_requirements_begin(self):  # P1700
+        self.requirements.write_text("{not json")
+        reported = []
+        requirements_build.RequirementsBuildService(FakeBuildService(lambda *_, **__: self.fail("the build ran"))).build(
+            self.requirements, add_diagnostics=[].extend, report=reported.append)
+        self.assertEqual([(event.kind, event.code) for event in reported], [("begin", "requirements")])
+
+    def test_the_report_reaches_the_build_service_after_the_requirements_begin(self):  # P1700
+        reported, fake = [], FakeBuildService(lambda *_, **__: [])
+        run = requirements_build.RequirementsBuildService(fake).build(self.requirements, add_diagnostics=[].extend, report=reported.append)
+        self.addCleanup(shutil.rmtree, run.workdir, True)
+        self.assertEqual([event.code for event in reported], ["requirements"])
+        self.assertIsNotNone(fake.report)
+        fake.report(Event.begin("board"))  # what BuildService does next, through the callable it was given
+        self.assertEqual([event.code for event in reported], ["requirements", "board"])
 
     def test_a_refused_file_is_one_requirements_stage_with_its_code_and_no_work_folder(self):
         self.requirements.write_text("{not json")

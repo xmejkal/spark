@@ -36,6 +36,7 @@ from spark.firmware import sim_project
 from spark.records import tool_finder
 
 from spark.core.outcomes import EXIT_FOR, EXIT_OK, COULD_NOT_RUN, PROBLEMS, RECORDED, SKIPPED, status_of
+from spark.core.events import Event, Reporter
 from spark.core.result import Finding
 from spark.core.text_guards import clean
 
@@ -212,21 +213,32 @@ class BuildService:
         a guessed size, as the CLI `check_spine.py` builds; `find_tool` as `__init__`'s."""
         return cls(board_engine.TscircuitEngine(toolchain), board_emitter.BoardEmitter(assume_missing_sizes=True), find_tool)
 
-    def build(self, inputs):
-        """Every stage, in order, stopping at the first that cannot produce input for the next: the list of `Stage`s."""
+    def build(self, inputs, report=None):
+        """Every stage, in order, stopping at the first that cannot produce input for the next: the list of `Stage`s. Each
+        stage that runs begins with `report(Event.begin(its name))` (P1700), so a reader sees where the build is; None
+        reports nothing."""
+        report = report or Reporter().report
         stages = []
         project = inputs.project or board_records.PLUGIN_ROOT
+        report(Event.begin(BOARD.name))
         board = self._board(inputs, project, stages)
         if board is None:
             return stages
+        report(Event.begin(PARTS.name))
         part_list = self._parts(inputs, project, board, stages)
         if part_list is None:
             return stages
+        report(Event.begin(SCHEMATIC.name))
         board_inputs = self._schematic(inputs, project, stages)
-        if board_inputs is None or not self._footprint(board_inputs, inputs.workdir, stages):
+        if board_inputs is None:
             return stages
+        report(Event.begin(FOOTPRINT.name))
+        if not self._footprint(board_inputs, inputs.workdir, stages):
+            return stages
+        report(Event.begin(BUILD.name))
         built = self._build_circuit(inputs, project, board, part_list, stages)
         if built is not None:
+            report(Event.begin(SIMULATION.name))  # the guards below are SIMULATION stages too
             stopped = no_wokwi_part(board) or pin_not_in_wokwi_part(board, board_inputs.assignments)
             if stopped:
                 stages.append(stopped)
