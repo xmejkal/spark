@@ -119,11 +119,13 @@ WOULD_ADOPT = "  would adopt the shelf copy of %s: it was shelved while this fol
 NOT_ADOPTED = "  shelf copy of %s not adopted: %s"
 
 
+@store.locked()
 def list_project(folder, dry_run=False):
     """
     Put `folder` on the person's list (`store.add_project`; a dry run only names it) and adopt the orphan shelf copies of
     its records (P1006): each copy `orphan_home` gives this project is refreshed from the record, with `based_on`.
     Returns (name, [(id, what refresh_shelf_copy said)]) for each orphan copy found.
+    It holds the store's lock (P1812): init holds none, and two runs at once would drop a project from the list.
     """
     name, found = (store.plan_listed_name(folder) if dry_run else store.add_project(folder)), []
     for kind, sub in (("part", "parts"), ("board", "boards")):
