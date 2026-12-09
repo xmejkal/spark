@@ -1,7 +1,7 @@
 [
  {
   "file": "servers/mcp/spark_mcp/calls.py",
-  "name": "P1730: the page's body is no longer marked (test_mcp_server.the_page_is_the_bundle_with_its_body_marked)",
+  "name": "P1730: the page's body is no longer marked (test_mcp_server.test_the_page_is_the_bundle_with_its_body_marked_and_the_app_is_not_marked)",
   "find": "return app_html(APP_URI, bundle).replace(\"<body>\", PAGE_BODY, 1)",
   "replace": "return app_html(APP_URI, bundle)"
  },
@@ -16,5 +16,11 @@
   "name": "P1730: the page shows the App's words (web_bridge.test: a body marked as a page gets the page's words)",
   "find": "if (doc.body.dataset.host !== \"page\") return;",
   "replace": "if (true) return;"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/__main__.py",
+  "name": "P1730: the --web start serves the App's unmarked bundle at / (test_mcp_server.WebRoundTripTest.test_the_page_is_the_bundle_with_no_token_and_no_path, in the venv; the hook's mcp_refusal stops the gate without it)",
+  "find": "return HTMLResponse(calls.web_html())",
+  "replace": "return HTMLResponse(calls.app_html(calls.APP_URI))"
  }
 ]
