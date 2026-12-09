@@ -40,9 +40,10 @@ BOARD_ALONE_DIAGRAM = {"version": 1, "parts": [{"type": "board-xiao-esp32-c6", "
 class ARecordingEmitter(board_emitter.BoardEmitter):
     """The real emitter, counting its `emit` calls, with `read` or `emit` raising `crash` when the test gives one."""
 
-    def __init__(self, read_crash=None, emit_crash=None):
+    def __init__(self, read_crash=None, emit_crash=None, reported=()):
         super().__init__(assume_missing_sizes=True)
         self.read_crash, self.emit_crash, self.emitted = read_crash, emit_crash, 0
+        self.reported, self.reported_at_emit = reported, None  # P1700: the events the build had reported when `emit` ran
 
     def read(self, path, project, board_id=None):
         if self.read_crash:
@@ -51,19 +52,20 @@ class ARecordingEmitter(board_emitter.BoardEmitter):
 
     def emit(self, inputs):
         self.emitted += 1
+        self.reported_at_emit = [event.code for event in self.reported]
         if self.emit_crash:
             raise self.emit_crash
         return super().emit(inputs)
 
 
-def a_build(requirements=REFERENCE, engine=None, emitter=None, runner=None, find_tool=None, **inputs):
+def a_build(requirements=REFERENCE, engine=None, emitter=None, runner=None, find_tool=None, report=None, **inputs):
     """The stages of one build in a fresh work folder, with the requirements file written as `main` writes it; `runner`
-    runs the converter's command and `find_tool` finds a tool, as BuildService's."""
+    runs the converter's command and `find_tool` finds a tool, as BuildService's; `report` is `build`'s (P1700)."""
     workdir = Path(tempfile.mkdtemp())
     (workdir / "requirements.json").write_text(json.dumps(requirements))
     service = BuildService(engine or FakeTscircuitEngine(), emitter or board_emitter.BoardEmitter(assume_missing_sizes=True),
                            find_tool=find_tool, runner=runner)
-    return workdir, service.build(BuildInputs(requirements, workdir, **inputs))
+    return workdir, service.build(BuildInputs(requirements, workdir, **inputs), report)
 
 
 class TheStopRuleTest(unittest.TestCase):
@@ -221,7 +223,7 @@ class TheSimulationStageOfASkippedDesignTest(unittest.TestCase):
         """The simulation stage of `stages`."""
         return self.stages(parts, diagram)[-1]
 
-    def stages(self, parts, diagram=BOARD_ALONE_DIAGRAM, runner=None, records=(), boards=(), signals=()):
+    def stages(self, parts, diagram=BOARD_ALONE_DIAGRAM, runner=None, records=(), boards=(), signals=(), report=None, emitter=None):
         """The stages of a build on BOARD whose project holds the display's record, `records` and `boards` ((id, record)),
         and a converter that writes `diagram` (run by `runner` when given); the engine builds a circuit that feeds the board
         and the display, so the build stage passes. `signals` is the requirements' own "signals", when given."""
@@ -235,7 +237,8 @@ class TheSimulationStageOfASkippedDesignTest(unittest.TestCase):
             (project / "boards" / (board_id + ".json")).write_text(json.dumps(board))
         (project / ".spark" / "tools.json").write_text(json.dumps(a_converter_shim(project, diagram)))
         requirements = dict({"board": self.BOARD, "parts": parts}, **({"signals": list(signals)} if signals else {}))
-        self.workdir, stages = a_build(requirements, engine=FakeTscircuitEngine(fed_circuit(self.FEEDS)), runner=runner, project=project)
+        self.workdir, stages = a_build(requirements, engine=FakeTscircuitEngine(fed_circuit(self.FEEDS)), runner=runner, project=project,
+                                     report=report, emitter=emitter)
         self.assertEqual(stages[-1].name, "simulation", [(stage.name, stage.status, stage.detail) for stage in stages])
         return stages
 
@@ -278,6 +281,36 @@ class TheSimulationStageOfASkippedDesignTest(unittest.TestCase):
         self.assertFalse(every_part_skipped({}))
         self.assertFalse(every_part_skipped({"Display": {"skip": "no part"}, "Led": {"wokwiType": "wokwi-led"}}))
         self.assertTrue(every_part_skipped({"Display": {"skip": "no part"}, "Jack": {"skip": "wiring"}}))
+
+
+class TheBeginsTest(unittest.TestCase):
+    """P1700: the build reports one BEGIN before each stage it starts, so a reader sees where it is while it runs."""
+
+    stages = TheSimulationStageOfASkippedDesignTest.stages  # the helper alone: a case that reaches the simulation
+    BOARD = TheSimulationStageOfASkippedDesignTest.BOARD
+    FEEDS = TheSimulationStageOfASkippedDesignTest.FEEDS
+
+    def test_a_build_that_reaches_the_simulation_reports_every_stage_in_order(self):
+        reported = []
+        stages = self.stages([{"part": "dfr0664-tft-2in", "name": "Display"}], report=reported.append)
+        self.assertEqual(stages[-1].name, "simulation")
+        self.assertEqual([event.kind for event in reported], ["begin"] * 6)
+        self.assertEqual([event.code for event in reported], ["board", "parts", "schematic", "footprint", "build", "simulation"])
+
+    def test_an_engine_nobody_found_reports_up_to_the_build_and_nothing_after_it(self):
+        reported = []
+        a_build(engine=FakeTscircuitEngine(found=False), report=reported.append)
+        self.assertEqual([event.code for event in reported], ["board", "parts", "schematic", "footprint", "build"])
+
+    def test_the_schematic_is_reported_before_the_emitter_runs(self):
+        reported = []
+        emitter = ARecordingEmitter(reported=reported)
+        a_build(emitter=emitter, report=reported.append)
+        self.assertEqual(emitter.reported_at_emit, ["board", "parts", "schematic"])
+
+    def test_no_report_is_the_base_reporters_nothing(self):
+        _, stages = a_build()
+        self.assertEqual(stages[0].name, "board")
 
 
 class AStandInBoardsOwnPartsInTheFullBuildTest(TheSimulationStageOfASkippedDesignTest):
