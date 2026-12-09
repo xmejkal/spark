@@ -92,6 +92,11 @@ def _argument_schema(argument):
     return said if default is None else dict(said, default=str(default) if isinstance(default, Path) else default)
 
 
+def names_that_begin(stages):
+    """The names of the `stages` that begin (P1700), in order: the numbered ones, which a heading and a live row both show."""
+    return [stage.name for stage in stages if stage.begins]
+
+
 class Operation:
     """
     Operation: one job, with one public method, `run`. A subclass gives `name` (the `op` the envelope prints), `arguments`
