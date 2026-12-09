@@ -77,10 +77,6 @@ class TheLabelPlacerTest(unittest.TestCase):
         self.assertIsInstance(BodyBox(0, 0, 1, 1), Box)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Dot(collections.namedtuple("Dot", "x y")):
     """A try 10 wide and 10 high whose top left is (x, y)."""
 
@@ -110,3 +106,7 @@ class TheNearTest(unittest.TestCase):
         self.assertTrue(light.box().gap(Box(0, 0, 10, 10)) <= 6 and light != Dot(99, 99))
         heavy = [Box(-30, -30, 40, 40)]
         self.assertEqual(LabelPlacer(heavy, 0).place_near([Dot(0, 0)], lambda: LabelPlacer.near(Dot(0, 0), self.AROUND, 6, 2), Dot(99, 99)), Dot(99, 99))
+
+
+if __name__ == "__main__":
+    unittest.main()

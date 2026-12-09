@@ -102,6 +102,7 @@ class TheLabelsStayOffOtherWiresTest(unittest.TestCase):
                 root, _ = self.covers(hole)
                 for group, (_, color, _) in zip(root.findall("svg:g[@class='wire']", NS), wires(root)):
                     box = pill_box(pill_of(group))
+                    # three pitches (28.8 px) and 2 px for the wire's half stroke and the pill's clearance
                     self.assertTrue(any(boxes_meet(box, (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])), 30.8)
                                         for a, b in segments(color)), (hole, group.get("data-step")))
 

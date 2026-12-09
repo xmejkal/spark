@@ -14,3 +14,7 @@ This file holds the acted, raised and rejected findings only.
 | 6 | the `others` mutation row needs a case where the nearest near try lies over the other wire | plan refuter | acted | `TheNearPillTest.test_it_lies_over_a_mark_when_no_place_is_clear_but_never_over_a_wire`; the row is "the near pass over the light boxes can cover any box" |
 | 7 | the plan says `scripts/spark/breadboard/label_placer.py`; the file is `scripts/spark/layout/label_placer.py` | build | acted | the code goes in the layout area's one `LabelPlacer` |
 | 8 | hand-captured answers (`edit-layout-*preview.answer.json`, `p1689` to `p1692`) are not regenerated | plan refuter | acted | no golden, fixture or answer changed bytes; `test_golden_breadboard` and `test_screens_contract` pass untouched |
+| 9 | `TheNearTest` sits after the `__main__` block, so running the file as a script skips it | PR lens, PR refuter | acted | the `__main__` block is last; the file run as a script runs 13 tests |
+| 10 | the test's 30.8 px is not explained | PR lens | acted | a comment says three pitches (28.8 px) and 2 px for the wire's half stroke and the pill's clearance |
+| 11 | the fallback pill is built for every pill, not only when nothing fits | PR lens | rejected | dropped because `_fallback` is pure and cheap and the result is the same; a lazy form would change `place_near` for captions too |
+| 12 | a near pill is not kept off its own wire's bend | PR refuter | rejected | dropped because no case was seen in 156 swept layouts, and a pill over its own wire hides no other wire |
