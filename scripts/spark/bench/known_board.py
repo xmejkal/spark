@@ -127,19 +127,20 @@ NOT_KEPT_NO_MAC_MESSAGE, NOT_KEPT_MESSAGE = "not kept: the board's MAC could not
 YES = True
 
 
-class Touch(namedtuple("Touch", "name asks trusts_port question no_fix other_fix answer_fix key_word untouched no_message verb after_fix")):
+class Touch(namedtuple("Touch", "name asks trusts_port question no_fix other_fix answer_fix key_word untouched no_message verb after_fix page_yes",
+                       defaults=(False,))):
     """Value: one touch of a board that asks the board question before it touches the board (P892). `name` is the first word
     of its keys, `asks` the `tell` states it asks in (any other state but SAME stops with no question), and `trusts_port`
     touches a named --port that shows no USB serial with no question. The rest are its words: the question's text, the fixes
     of a no, of another board and of an open question, the key word of its question, the first and last words of a stop
     before the touch, the sentence of a no, the verb of its reasons, and the fix after a read of another board (None for a
-    touch that never reads)."""
+    touch that never reads). `page_yes` says that the person's Yes on the `--web` page answers its read question (P1727): the look's alone."""
 
 
 #: The look asks before every read of a board it does not know, and reads a named port with no serial as before. The
 #: deploy asks only for a board it cannot tell before a read: another board, and no kept board, go to the look.
 LOOK = Touch("look", (NONE, OTHER, CANNOT_TELL), True, READ_QUESTION, NO_FIX, OTHER_BEFORE_FIX, ANSWER_FIX,
-             READ_WORD, NOT_READ, NO_MESSAGE, "reads it", OTHER_AFTER_FIX)
+             READ_WORD, NOT_READ, NO_MESSAGE, "reads it", OTHER_AFTER_FIX, True)
 DEPLOY = Touch("deploy", (CANNOT_TELL,), False, DEPLOY_QUESTION, DEPLOY_NO_FIX, DEPLOY_OTHER_FIX, DEPLOY_ANSWER_FIX,
                READ_WORD, NOT_READ, NO_MESSAGE, "reads it", OTHER_AFTER_FIX)
 #: The grant, reach and live ask as the deploy does (P892 part 2): only for a board they cannot tell, also on a named port.
@@ -232,7 +233,7 @@ def question_for(state, row, port, known, touch=LOOK):
     text = (SWITCH_QUESTION if state == OTHER else touch.question) % printable("%s (%s, %s)" % (port, row.product, named(row)) if row else port)  # P1293: a Finding sentence keeps line breaks
     token = board_token(key or node_name(port))
     return Question(SWITCH_BOARD % (touch.name, token) if state == OTHER else TOUCH_KEY % (touch.name, touch.key_word, token),
-                    text, YES_NO, PERSON, why)
+                    text, YES_NO, PERSON, why, page_yes=touch.page_yes and state != OTHER)  # a yes to another board changes the project's board: the terminal's alone
 
 
 def _vendor(row):
@@ -300,7 +301,7 @@ class KnownBoardResult(namedtuple("KnownBoardResult", "code state known reply qu
             first, self.row.device, named(self.row), mac_ends(self.known.mac), self.known.since_said(), last), touch.other_fix)] if self.state == OTHER else []
         if self.code == codes.NEEDS_REPLY:
             found.append(Finding(outcomes.COULD_NOT_RUN, self.question.key, codes.NEEDS_REPLY_PERSON, self.question.text,
-                                 codes.NEEDS_REPLY_PERSON.fix % touch.answer_fix, page_words(self.question) if touch is LOOK else None))  # only the look's yes is the page's (P1727)
+                                 codes.NEEDS_REPLY_PERSON.fix % touch.answer_fix, page_words(self.question)))
         return found
 
     def data(self, port):

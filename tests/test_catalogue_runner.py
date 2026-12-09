@@ -516,7 +516,7 @@ class TheConsentSeamTest(unittest.TestCase):
 
 
 PAGE_KEY = "toy.read_board.a1"
-PAGE_QUESTION = Question(PAGE_KEY, "Read the board?", YES_NO, PERSON)
+PAGE_QUESTION = Question(PAGE_KEY, "Read the board?", YES_NO, PERSON, page_yes=True)
 OTHER_QUESTION = Question("toy.read_board.b2", "Read the other board?", YES_NO, EITHER)  # a file answers no PERSON question (P1785)
 PAGE_REPLY = Reply(PAGE_KEY, True, "given through the spark page by ada")
 AREA_REPLY = Reply(OTHER_QUESTION.key, True, "the area's own")

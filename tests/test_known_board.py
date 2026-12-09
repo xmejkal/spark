@@ -501,6 +501,16 @@ class TheBoardQuestionTest(unittest.TestCase):
         judged, _ = self.judge(known_board.LOOK, NATIVE_A, None)
         self.assertEqual(judged.findings(known_board.LOOK)[0].on_page, (judged.question.text, "press Yes below, or run the line below in your own terminal window"))
 
+    def test_p1727_only_the_looks_read_question_is_answered_by_the_page_s_yes(self):
+        """The data is the touch's (`page_yes`): the look's read question has it; its switch-board question (a yes makes another board the project's), the deploy's, the grant's, reach's and live's have not."""
+        row = Port(*NATIVE_A.split(None, 3))
+        self.assertTrue(known_board.question_for("none", row, PORT, None, known_board.LOOK).page_yes)
+        self.assertTrue(known_board.question_for("cannot_tell", row, PORT, self.KEPT, known_board.LOOK).page_yes)
+        self.assertFalse(known_board.question_for("other", row, PORT, self.KEPT, known_board.LOOK).page_yes)
+        for touch in (known_board.DEPLOY, known_board.GRANT, known_board.REACH, known_board.LIVE):
+            with self.subTest(touch=touch.name):
+                self.assertFalse(known_board.question_for("cannot_tell", row, PORT, self.KEPT, touch).page_yes)
+
     def test_12_the_deploys_sentences_say_nothing_of_the_looks(self):
         deploy = known_board.DEPLOY
         said = [deploy.question, deploy.no_fix, deploy.other_fix, deploy.answer_fix]

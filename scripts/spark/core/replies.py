@@ -20,7 +20,7 @@ from pathlib import Path
 
 from spark.core import outcomes
 from spark.core.part_name import clear_dead_parts, part_of
-from spark.core.codes import (BAD_ARGUMENT_REPLIES_UNREADABLE, BAD_ARGUMENT_REPLIES_UNWRITABLE, BAD_REPLY, BAD_REPLY_AS_ASKED, NEEDS_REPLY,
+from spark.core.codes import (BAD_ARGUMENT_REPLIES_UNREADABLE, BAD_ARGUMENT_VALUES, BAD_ARGUMENT_REPLIES_UNWRITABLE, BAD_REPLY, BAD_REPLY_AS_ASKED, NEEDS_REPLY,
                               NEEDS_REPLY_PERSON, UNKNOWN_REPLY, UNKNOWN_REPLY_NEAR)
 from spark.core.errors import SparkError
 from spark.core.result import Finding
@@ -66,12 +66,14 @@ KIND_FORMS = {YES_NO: "true or false", VALUE: "a value that is not empty", CHOIC
 WRONG_SHAPE = 'a replies file is {"replies": {"<key>": {"value": ..., "note": "...", "cites": {...}}}}, or a bare "<key>": value'
 
 
-class Question(namedtuple("Question", "key text kind asked_of why unit answer_form example choices cites", defaults=(None,) * 6)):
+class Question(namedtuple("Question", "key text kind asked_of why unit answer_form example choices cites page_yes", defaults=(None,) * 6 + (False,))):
     """
     Value: one thing an Operation cannot answer itself. `key` is the fact path it fills (`physical.mounting_holes`) or a
     decision's name. `text` is one sentence. `kind` is YES_NO, VALUE or CHOICE, `asked_of` PERSON, AGENT or EITHER.
     `answer_form` says the shape in words, `example` holds placeholders only, never a number Claude can copy, and `cites`
     is `{document, at}`: the kept document and the page, so the question is answerable from the store with no other reading.
+    `page_yes` is True only where the person's Yes on a page may answer it (P1727: the look's read question); it is data of the question, never an
+    item of `data.open`, and `page_yes_answers` is the one predicate that reads it.
     """
 
     def __new__(cls, *values, **named):
@@ -81,8 +83,8 @@ class Question(namedtuple("Question", "key text kind asked_of why unit answer_fo
         return question
 
     def to_dict(self):
-        """The envelope's item in `data.open`."""
-        return self._asdict()
+        """The envelope's item in `data.open`: every field but `page_yes`."""
+        return {key: value for key, value in self._asdict().items() if key != "page_yes"}
 
     def misfit(self, value):
         """What `value` lacks as an answer to this question, or None when it fits its kind: a yes or no is a bool, a choice
@@ -147,13 +149,19 @@ class ChainedReplyStrategy(ReplyStrategy):
 
 class OneQuestionReplyStrategy(ReplyStrategy):
     """Strategy: `strategy` answers the one question whose key is `key`, and every other question gets None (P1727). A frontend whose
-    person said yes to a question that the page showed hands this to one call, so the yes never answers another question."""
+    person said yes to a question that the page showed hands this to one call, so the yes never answers another question. The question of that
+    key must be one that `page_yes_answers` allows: any other (a question of another touch, one asked of an agent) is a SparkError
+    `bad_argument`, and nothing is answered."""
 
     def __init__(self, key, strategy):
         self.key, self.strategy = key, strategy
 
     def reply(self, question):
-        return self.strategy.reply(question) if question.key == self.key else None
+        if question.key != self.key:
+            return None
+        if not page_yes_answers(question):
+            raise SparkError("the key %s names a question that the person's Yes on a page does not answer", self.key, code=BAD_ARGUMENT_VALUES)
+        return self.strategy.reply(question)
 
 
 class Terminal:
@@ -355,16 +363,17 @@ def order_open(questions):
 PAGE_YES_FIX = "press Yes below, or run the line below in your own terminal window"
 
 
-def page_yes_answers(kind, asked_of):
-    """Whether the person's Yes on a page answers a question of this `kind` and `asked_of` (P1727): a yes or no asked of the PERSON, which
-    a `ConsentStrategy` also answers. `page_words` is the one place that asks it."""
-    return kind == YES_NO and asked_of == PERSON
+def page_yes_answers(question):
+    """Whether the person's Yes on a page answers `question` (P1727), the one predicate: the question says so (`page_yes`, set from its touch's
+    data) and it is a yes or no asked of the PERSON, which a `ConsentStrategy` also answers. The page's words (`page_words`) and the run's reply
+    (`OneQuestionReplyStrategy`) both ask it."""
+    return question.page_yes and question.kind == YES_NO and question.asked_of == PERSON
 
 
 def page_words(question):
     """The Finding's `on_page` of an open `question` (P1727): its text and `PAGE_YES_FIX` where the person's Yes on the page answers it, else
     None. A host puts it in place of the chat's words, and flags the item (`answerable_on_page`) by its presence."""
-    return (question.text, PAGE_YES_FIX) if page_yes_answers(question.kind, question.asked_of) else None
+    return (question.text, PAGE_YES_FIX) if page_yes_answers(question) else None
 
 
 def needs_reply_findings(questions, replies_path, line):

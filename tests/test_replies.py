@@ -29,6 +29,7 @@ HOLES = Question("physical.mounting_holes", "Where are the mounting holes?", VAL
                  cites=DRAWING)
 THICK = Question("physical.thickness_mm", "How thick is the board?", VALUE, AGENT, unit="mm", cites=DRAWING)
 SOLDERED = Question("header.soldered", "Is the header soldered on?", YES_NO, PERSON)
+PAGE_SOLDERED = SOLDERED._replace(page_yes=True)  # a question whose touch says that the person's Yes on a page answers it (P1727)
 REVISION = Question("revision", "Which revision is printed on the board?", CHOICE, EITHER, choices=["V1.0", "V2.0"])
 
 
@@ -96,10 +97,21 @@ class StrategyTest(unittest.TestCase):
 
     def test_one_question_passes_only_its_key_to_the_strategy_it_wraps(self):
         """P1727: the page's yes answers the question the person saw, never another (the key holds the board's serial token)."""
-        given = Reply(SOLDERED.key, True, "given through the spark page by ada")
-        strategy = OneQuestionReplyStrategy(SOLDERED.key, GivenReplyStrategy({SOLDERED.key: given, THICK.key: given}))
+        strategy = OneQuestionReplyStrategy(SOLDERED.key, FixedConsent())
         self.assertIsInstance(strategy, ReplyStrategy)
-        self.assertEqual((strategy.reply(Question(SOLDERED.key, "t", YES_NO, EITHER)), strategy.reply(THICK)), (given, None))
+        self.assertEqual((strategy.reply(PAGE_SOLDERED), strategy.reply(THICK)), (Reply(SOLDERED.key, True, "a test"), None))
+
+    def test_the_key_of_a_question_the_page_cannot_answer_is_a_bad_argument_not_a_yes_P1727(self):
+        """The person's Yes on a page answers a question only when the question says so (`page_yes`): the same key on a question that does not
+        (another touch's, one asked of an agent, a value question) is refused, and nothing is answered."""
+        strategy = OneQuestionReplyStrategy(SOLDERED.key, FixedConsent())
+        for question in (SOLDERED, SOLDERED._replace(asked_of=AGENT, page_yes=True), SOLDERED._replace(kind=VALUE, page_yes=True)):
+            with self.subTest(question=question), self.assertRaises(SparkError) as refused:
+                strategy.reply(question)
+            self.assertEqual(refused.exception.code, "bad_argument")
+
+    def test_page_yes_is_not_an_item_of_data_open_P1727(self):
+        self.assertNotIn("page_yes", PAGE_SOLDERED.to_dict())
 
     def test_chained_takes_the_first_reply_and_none_when_no_part_answers_or_the_chain_is_empty(self):
         first, second = Reply(THICK.key, 1.6, "replies file a"), Reply(THICK.key, 2.0, "replies file b")
@@ -267,20 +279,21 @@ class OpenListTest(unittest.TestCase):
 
     def test_a_person_s_yes_or_no_question_has_the_page_s_words_and_no_other_question_has_them_P1727(self):
         """The page shows the question's text and a fix that says Yes is pressed below, in place of the chat's fix (`fix_on_page`)."""
-        found = needs_reply_findings([SOLDERED, HOLES, REVISION, Question("p.choice", "Which?", CHOICE, PERSON, choices=["a", "b"])],
+        found = needs_reply_findings([PAGE_SOLDERED, HOLES, REVISION, Question("p.choice", "Which?", CHOICE, PERSON, choices=["a", "b"], page_yes=True), SOLDERED],
                                      Path("r.json"), "research.py")
         self.assertEqual(found[0].on_page, ("Is the header soldered on?", "press Yes below, or run the line below in your own terminal window"))
-        self.assertEqual([f.on_page for f in found[1:]], [None, None, None])
+        self.assertEqual([f.on_page for f in found[1:]], [None, None, None, None])  # a choice, and a yes or no whose touch does not say so, get none
 
     def test_the_page_s_yes_answers_only_what_a_consent_strategy_answers_P1727(self):
         """The three places that decide 'the person can say yes here' agree: the consent's `reply`, the page's words and the flag of `data.open`."""
         for kind in KINDS:
             for asked_of in ASKED_OF:
                 with self.subTest(kind=kind, asked_of=asked_of):
-                    question = Question("k", "t", kind, asked_of, choices=["a"] if kind == CHOICE else None)
-                    if page_yes_answers(question.kind, question.asked_of):
+                    question = Question("k", "t", kind, asked_of, choices=["a"] if kind == CHOICE else None, page_yes=True)
+                    if page_yes_answers(question):
                         self.assertIsNotNone(FixedConsent().reply(question))
-                    self.assertEqual(needs_reply_findings([question], Path("r.json"), "x")[0].on_page is not None, page_yes_answers(kind, asked_of))
+                    self.assertEqual(needs_reply_findings([question], Path("r.json"), "x")[0].on_page is not None, page_yes_answers(question))
+                    self.assertFalse(page_yes_answers(question._replace(page_yes=False)))
 
     def test_reply_problems_name_an_unknown_key_with_the_nearest_open_one_a_filled_key_and_a_misfit(self):
         replies = {key: Reply(key, value, "replies file r.json") for key, value in
