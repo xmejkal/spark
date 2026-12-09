@@ -1,0 +1,44 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "the page's sentence is not sent (P1798)",
+  "find": "meta[SUMMARY_ON_PAGE_META] = operation.summary_on_page",
+  "replace": "pass"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "the page's heading is not sent (P1798)",
+  "find": "meta[LABEL_META] = label\n",
+  "replace": "pass\n"
+ },
+ {
+  "file": "screens/src/requirements_view.ts",
+  "name": "a maker sees the removal step (P1798)",
+  "find": "answer: generic.answer && { ...generic.answer, steps: [] }",
+  "replace": "answer: generic.answer"
+ },
+ {
+  "file": "screens/src/requirements_view.ts",
+  "name": "a maker sees the replies box (P1798)",
+  "find": "fields: [], outcome: null, answer: generic.answer",
+  "replace": "outcome: null, answer: generic.answer"
+ },
+ {
+  "file": "screens/src/requirements_view.ts",
+  "name": "the maker's Preview only on a shown preview (P1798)",
+  "find": "root.replaceChildren(bar, el(\"h2\", metaWord(LABEL_META)), el(\"p\", metaWord(SUMMARY_ON_PAGE_META), \"requirements-sentence\"), preview, dev, ...rest);",
+  "replace": "root.replaceChildren(bar, el(\"h2\", metaWord(LABEL_META)), el(\"p\", metaWord(SUMMARY_ON_PAGE_META), \"requirements-sentence\"), ...(keeping ? [preview] : []), dev, ...rest);"
+ },
+ {
+  "file": "screens/src/requirements_view.ts",
+  "name": "the developer gets the maker's page (P1798)",
+  "find": "if (screen.mode.opName) paintScreen",
+  "replace": "if (false) paintScreen"
+ },
+ {
+  "file": "screens/src/requirements_view.ts",
+  "name": "the viewer drops Python's sentence (P1798)",
+  "find": "el(\"p\", metaWord(SUMMARY_ON_PAGE_META), \"requirements-sentence\")",
+  "replace": "el(\"p\", \"\", \"requirements-sentence\")"
+ }
+]

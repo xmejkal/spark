@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-aYqH94T9IXPRSSVbqFrM49VRfqun4U4HyJKdIsoHGWM='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-w1cBwivpCGSu00Zd/PSCBBqXWfVj4RUifsaeNXtMEBc='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3415,6 +3415,8 @@ function valuesOf(schema, raw) {
 var EFFECTS_META = "spark/effects";
 var PROJECT_META = "spark/project";
 var STAGES_META = "spark/stages";
+var LABEL_META = "spark/label";
+var SUMMARY_ON_PAGE_META = "spark/summary_on_page";
 var FILLS_META = "spark/fills";
 function yesCardOf(tool, values) {
   const meta = tool._meta ?? {};
@@ -5233,7 +5235,22 @@ class RequirementsView {
       return made;
     };
     const keeping = state.stage === "preview";
-    paintScreen(doc, root, { ...keeping ? { ...state, stage: "answer" } : state, answer: state.answer && { ...state.answer, data: [] } }, screen, tools);
+    const generic = { ...keeping ? { ...state, stage: "answer" } : state, answer: state.answer && { ...state.answer, data: [] } };
+    if (screen.mode.opName)
+      paintScreen(doc, root, generic, screen, tools);
+    else {
+      paintScreen(doc, root, { ...generic, stage: generic.stage === "form" ? "answer" : generic.stage, fields: [], outcome: null, answer: generic.answer && { ...generic.answer, steps: [] } }, screen, tools);
+      const meta = state.tool._meta ?? {};
+      const metaWord = (key) => typeof meta[key] === "string" ? meta[key] : "";
+      const preview = el("button", words.preview ?? "Preview", "preview");
+      preview.type = "button";
+      preview.disabled = state.stage === "busy";
+      preview.addEventListener("click", () => void screen.submit({}));
+      const dev = el("a", label("homeDev"), "home-dev");
+      dev.setAttribute("href", "?dev");
+      const [bar, ...rest] = Array.from(root.children);
+      root.replaceChildren(bar, el("h2", metaWord(LABEL_META)), el("p", metaWord(SUMMARY_ON_PAGE_META), "requirements-sentence"), preview, dev, ...rest);
+    }
     const shown = state.refusal === null ? previewOf2(state.answer) : null;
     if (shown === null)
       return;
