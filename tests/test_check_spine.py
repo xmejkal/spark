@@ -51,6 +51,7 @@ from spark.design import design_codes  # noqa: E402
 from spark.build import requirements_build  # noqa: E402
 from spark.build import kept_files  # noqa: E402
 from spark.build import build_board  # noqa: E402
+from spark.core.events import Event  # noqa: E402
 from spark.build.stages import BUILD_STAGES, DESIGN_ERROR, Stage  # noqa: E402
 from suite_runs import slow  # noqa: E402
 from spark.design import loader  # noqa: E402
@@ -3127,6 +3128,21 @@ class ARequirementsBuildServiceTest(unittest.TestCase):
         if run.workdir is not None:
             self.addCleanup(shutil.rmtree, run.workdir, True)
         return run, added
+
+    def test_a_refused_file_reports_only_the_requirements_begin(self):  # P1700
+        self.requirements.write_text("{not json")
+        reported = []
+        requirements_build.RequirementsBuildService(FakeBuildService(lambda *_, **__: self.fail("the build ran"))).build(
+            self.requirements, add_diagnostics=[].extend, report=reported.append)
+        self.assertEqual([(event.kind, event.code) for event in reported], [("begin", "requirements")])
+
+    def test_the_report_reaches_the_build_service_after_the_requirements_begin(self):  # P1700
+        reported, fake = [], FakeBuildService(lambda *_, **__: [])
+        run = requirements_build.RequirementsBuildService(fake).build(self.requirements, add_diagnostics=[].extend, report=reported.append)
+        self.addCleanup(shutil.rmtree, run.workdir, True)
+        self.assertEqual([event.code for event in reported], ["requirements"])
+        fake.report(Event.begin("board"))  # what BuildService does next, through the callable it was given
+        self.assertEqual([event.code for event in reported], ["requirements", "board"])
 
     def test_a_refused_file_is_one_requirements_stage_with_its_code_and_no_work_folder(self):
         self.requirements.write_text("{not json")

@@ -17,6 +17,7 @@ from spark.build.board_engine import modules_for, timed_out_sentence  # noqa: F4
 from spark.build.build_service import BuildInputs, BuildService, vouches_for_a_build
 from spark.build.kept_files import design_handed_to
 from spark.build.stages import BUILD, CHECK_SPINE, CHECK_SPINE_CRASHED_ENDING, REQUIREMENTS, TIMED_OUT_ENDING
+from spark.core.events import Event, Reporter
 from spark.core.outcomes import NOT_CHECKED
 from spark.design import loader
 from spark.firmware import sim_project
@@ -49,11 +50,14 @@ class RequirementsBuildService:
     def __init__(self, build_service=None, note_built=None):
         self.build_service, self.note_built = build_service, note_built
 
-    def build(self, requirements_path=None, firmware=None, simulation=None, add_diagnostics=None):
+    def build(self, requirements_path=None, firmware=None, simulation=None, add_diagnostics=None, report=None):
         """A RequirementsBuildResult for the file at `requirements_path` (None: the reference design), the flash image
         `firmware` (None: the one the kept wokwi.toml in the folder `simulation` names) and that folder, or None. Each line
-        for the person goes to `add_diagnostics(lines)` as it is said, so a crash later keeps it (P938)."""
+        for the person goes to `add_diagnostics(lines)` as it is said, so a crash later keeps it (P938). Each stage begins with
+        `report(Event.begin(name))`, this one's `requirements` first (P1700); None reports nothing."""
+        report = report or Reporter().report
         # Read AS input: a malformed file is a stage that could not run, not a traceback, and no folder is made.
+        report(Event.begin(REQUIREMENTS.name))
         source = Path(requirements_path).resolve() if requirements_path else None
         try:
             requirements = loader.read(source) if source else dict(REFERENCE)
@@ -70,7 +74,7 @@ class RequirementsBuildService:
             if simulation and (simulation / "diagram.json").is_file():  # P482: the build merges into a copy, never the person's file
                 shutil.copy(simulation / "diagram.json", workdir / sim_project.KEPT_DIAGRAM)
             firmware, kept = self._firmware(firmware, simulation)
-            stages = self._stages(toolchain, BuildInputs(requirements, workdir, project, from_library, firmware))
+            stages = self._stages(toolchain, BuildInputs(requirements, workdir, project, from_library, firmware), report)
             if lines := self._firmware_line(kept, workdir):
                 add_diagnostics(lines)
             # The history says a build ran end to end (§5.7), written by the chain itself; one it cannot keep is said, and the verdict stands.
@@ -106,12 +110,12 @@ class RequirementsBuildService:
             firmware = kept.name
         return firmware, kept
 
-    def _stages(self, toolchain, inputs):
+    def _stages(self, toolchain, inputs, report):
         """The build's stages; a build past its limit is one timed-out stage, and any other exception one crashed stage."""
         # BuildService is looked up at call time, so a test's patch of `requirements_build.BuildService` still reaches it.
         service = self.build_service or BuildService
         try:
-            return service.for_toolchain(toolchain).build(inputs)
+            return service.for_toolchain(toolchain).build(inputs, report)
         except (subprocess.TimeoutExpired, board_engine.TimedOutError) as late:  # the guard: BuildService keeps the stages for its own tools (P664)
             said = str(late) if isinstance(late, board_engine.TimedOutError) else timed_out_sentence(late)
             return [BUILD.ended(TIMED_OUT_ENDING, said)]

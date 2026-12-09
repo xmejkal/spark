@@ -447,11 +447,13 @@ class FakeBuildService:
 
     def __init__(self, build):
         self._build = build
+        self.report = None  # the `report` the last `build` was given (P1700); the callable's signature stays as it was
 
     def for_toolchain(self, toolchain):
         return self
 
-    def build(self, inputs):
+    def build(self, inputs, report=None):
+        self.report = report
         return self._build(inputs.requirements, inputs.workdir, firmware=inputs.firmware)
 
 
