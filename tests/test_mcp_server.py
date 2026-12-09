@@ -2080,6 +2080,52 @@ WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "add-surface",
 PROJECT_PLACES = ("project", "keep", "requirements")
 
 
+class TheRemovalAnswerTest(ScratchStore):
+    """P1821: `requirements --reply` is the person's answer: `--web` serves it, stdio and --http neither list nor take it."""
+
+    KEY = "requirements.remove_entries."
+
+    def setUp(self):
+        super().setUp()
+        self.project = Path(self.store.name) / "p"
+        self.project.mkdir()
+        # a file as spark wrote it for a pick that is gone since: one entry, its row, and no need that picks it
+        parts = ["led-red-5mm"]
+        (self.project / "requirements.json").write_text(json.dumps({"board": "firebeetle2-esp32s3", "parts": parts}))
+        from spark.design import entry_origin
+        entry_origin.EntryOriginStore(self.project).save({"parts": parts}, [entry_origin.WrittenEntry("light", "led-red-5mm")])
+        (self.project / ".spark" / "needs.json").write_text(json.dumps({"schema": 1, "needs": [
+            {"id": "board", "does": "sense", "what": "x", "pick": [{"board": "firebeetle2-esp32s3"}]}]}))
+        self.web = calls.WebPolicy(str(self.project))
+
+    def test_stdio_neither_lists_nor_takes_reply_and_writes_nothing(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        before = tree_of(self.project)
+        for name in ("requirements", "requirements-preview"):
+            with self.subTest(name=name):
+                self.assertNotIn("reply", tools[name]["inputSchema"]["properties"])
+                _, structured, is_error = calls.result_of(name, {"project": str(self.project), "reply": self.KEY + "00000000=true"})
+                self.assertEqual((is_error, structured["unchecked"][0]["code"], structured["unchecked"][0]["sentence"]),
+                                 (True, "bad_argument", "requirements: this server does not take `reply`"))
+                self.assertEqual(tree_of(self.project), before)
+
+    def test_web_asks_the_question_and_takes_the_answer(self):
+        tools = {tool["name"]: tool for tool in calls.listed(self.web)}
+        self.assertIn("reply", tools["requirements"]["inputSchema"]["properties"])
+        self.assertIn("reply", tools["requirements-preview"]["inputSchema"]["properties"])
+        before = tree_of(self.project)
+        _, shown, _ = calls.result_of("requirements-preview", {}, make_policy=self.web)
+        self.assertEqual((shown["status"], shown["data"]["remove_question"]),
+                         ("ok", "spark added this for a part you no longer pick. Remove it, or keep it as yours? One answer covers every entry listed here."), shown)
+        self.assertNotIn("_on_page", json.dumps(shown))
+        _, said, _ = calls.result_of("requirements-preview", {"reply": shown["data"]["remove_key"] + "=true"}, make_policy=self.web)
+        self.assertIn("would remove: led-red-5mm (you said yes)", [note["sentence"] for note in said["notes"]], said)
+        _, other, _ = calls.result_of("requirements-preview", {"reply": self.KEY + "00000000=true"}, make_policy=self.web)
+        self.assertIn("The parts list changed since your answer, so nothing is removed. Answer again below.",
+                      [note["sentence"] for note in other["notes"]], other)
+        self.assertEqual(tree_of(self.project), before)
+
+
 class WebRunPolicyTest(ScratchStore):
     """P1687: the rules of `python -m spark_mcp --web` over the MCP server's, with no SDK. One project per start, filled in where the
     page sends `project: ""`; any other folder and any path outside the project are refused; only the App's tools are served and listed."""
