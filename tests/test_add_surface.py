@@ -217,6 +217,15 @@ class TheNearestBoardTest(unittest.TestCase):
         (self.project / "parts" / "aa-module.json").write_text(json.dumps(module))
         self.assertEqual(add(self.project, "--dry-run")[1]["data"]["surface"]["record"], "zz-board")
 
+    def test_a_nearer_record_that_breaks_the_contract_never_hides_the_library_s_board(self):
+        (self.project / "parts").mkdir(exist_ok=True)
+        (self.project / "parts" / "aaa-board.json").write_text((ROOT / "parts" / (RECORD_ID + ".json")).read_text())  # its id is not its file's
+        self.assertEqual(add(self.project, "--dry-run")[1]["data"]["surface"]["record"], RECORD_ID)
+
+    def test_a_dry_run_is_never_refused_for_its_seen(self):
+        code, envelope = add(self.project, "--dry-run", "--seen", "bogus")
+        self.assertEqual((code, envelope["status"], envelope["data"]["written"]), (0, "ok", False))
+
     def test_the_shelf_beats_the_library_and_an_unreadable_record_is_skipped(self):
         home = Path(tempfile.mkdtemp())
         shelf = home / "shelf"

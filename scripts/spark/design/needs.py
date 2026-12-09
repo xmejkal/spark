@@ -358,12 +358,11 @@ def _limits_notes(after, picked, rows, entries, mine):
 # --- end MVP ---
 
 
-def plan_holds(name, after, entries, paths=None):
+def plan_holds(name, after, entries, paths={}):
     """
     The drawer changes that bring project `name`'s holds in line with its needs `after` (§8 C), with the notes and problems
     working them out gives: (changes, notes, problems). One piece per pick, one board however many needs pick it, on the
-    entries that hold it, never past what is owned or what another project holds. Nothing is written here.
-    """
+    entries that hold it, never past what is owned or what another project holds. Nothing is written here."""
     notes, problems = [], []
     wanted = collections.Counter(next(iter(pick.items())) for need in after for pick in need.get("pick") or [])
     # --- MVP --- P387: a project has one board, however many needs its own LED or button serves
@@ -388,7 +387,8 @@ def plan_holds(name, after, entries, paths=None):
             problems.append(_problem(key, "%s owned%s — %d picked here" % (owned, ", held by " + ", ".join(printable(who) for who in holders) if holders else "",
                                                                            pieces + sum(mine[entry_id] for entry_id, _ in held)),
                                      _how_to_free([entry_id for entry_id, _ in held], holders)))
-            problems[-1].update(drawer.page_words(drawer.part_name(key, paths or {}, entries), [need["id"] for need in after if {kind: key} in (need.get("pick") or [])], holders, owned))
+            needs_here = [need["id"] for need in after if {kind: key} in (need.get("pick") or [])]
+            problems[-1].update(drawer.page_words(drawer.part_name(key, paths, entries), needs_here, holders, owned))
         notes += ["%s: maybe owned — check the drawer first" % key] if unsure else []
         notes += ["%s: count unknown — check the drawer" % key] if owned == "unknown" else []
     changes = []

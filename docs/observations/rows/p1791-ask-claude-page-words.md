@@ -25,3 +25,8 @@ Card: [P1791 #2556](https://github.com/xmejkal/spark/issues/2556). The plan writ
 | 18 | the fingerprint does not hash spark's library | plan | rejected | `# shortcut` comment in `add_surface.py`: the library changes only with a spark update; add `spark:parts` if a stale Keep is ever missed |
 | 19 | the refuter's R4 to R7 (the yes rule, `to_result` and goldens, the swap on the App) | refuter | rejected | rejected by the refuter with proof, in the plan; the numbers are not in the plan and were not re-checked here |
 | 20 | the artboard `ViewerWebAskClaudeP1791Proposed` becomes a Built artboard after the merge | plan | raised | to spark-artifact's board move after the merge |
+| 21 | `nearest_surface_record` takes a nearer record that fails the part contract, so the add refuses though the library has a good board | refuter R1 | acted | each candidate goes through `part_records.load_or_refuse`, a `SparkError` skips it; test in `TheNearestBoardTest` |
+| 22 | a dry run with a stale `--seen` is refused, against json.md and `answer_operation.py` | refuter R2 | acted | `stale_refusal` gets `None` on a dry run; test `test_a_dry_run_is_never_refused_for_its_seen` |
+| 23 | `plan_holds` line 391 is one dense line and `paths or {}` | lens L2 | acted | `needs_here` is a named variable, `paths` has its default |
+| 24 | the page words belong in `needs.py` or a new module | lens L1 | rejected | they stay in `sourcing/drawer.py`: `needs.py`, `part_records.py` and `map.md` are each at their line budget, and `drawer.py` holds the drawer's words "Open Your drawer" |
+| 25 | the fingerprint should hash spark's library | lens L3 | rejected | an unhashed library board changed by a spark update between Preview and Keep is a harmless miss, named in the shortcut comment |

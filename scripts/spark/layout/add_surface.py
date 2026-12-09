@@ -43,13 +43,14 @@ def surface_kind_of(record):
 
 def nearest_surface_record(project):
     """P1791: the id of the nearest part record that a surface kind accepts: the project's own, then the shelf's, then the
-    library's (a layer's records by id), or None. A record that cannot be read is skipped; a draft is never offered."""
+    library's (a layer's records by id), or None. A record that cannot be loaded (`part_records.load_or_refuse`: no JSON, or one that
+    breaks the part contract, such as an id that is not its file's) is skipped, so a nearer bad record never hides a good one; a draft is never offered."""
     layer_names = [layer for layer, _ in store.layers("parts", record_kind.LIBRARY, project)]
     found = store.records("parts", record_kind.LIBRARY, project)
     for record_id, (_, path) in sorted(found.items(), key=lambda item: (layer_names.index(item[1][0]), item[0])):
         try:
-            record = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            record = part_records.load_or_refuse(record_id, project)
+        except SparkError:
             continue
         if surface_kind_of(record) is not None:
             return record_id
@@ -116,7 +117,7 @@ and fingerprint (a dry run's, else null)."""
         fingerprint = inputs_fingerprint(project, (RECORD_FILE.as_posix(), "parts", "store:" + store.PLACES["shelf"]),
                                          {"record": record_id, "surface": surface})
         sentence = STALE_SENTENCE % STALE_SUBJECT
-        if stale := stale_refusal(values.get("seen"), fingerprint, records_codes.CHANGED_SINCE_PREVIEW,
+        if stale := stale_refusal(None if dry_run else values.get("seen"), fingerprint, records_codes.CHANGED_SINCE_PREVIEW,
                                   (sentence, sentence, records_codes.CHANGED_SINCE_PREVIEW.fix), on_page=(sentence, PAGE_FIX)):
             return stale
         kind().read(project, ref)  # the check: this kind can make the surface of this record

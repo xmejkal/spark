@@ -2,14 +2,14 @@
  {
   "file": "scripts/spark/design/needs.py",
   "name": "P1791: the hold problem carries no page words (test_needs: the held refusal has page words)",
-  "find": "problems[-1].update(drawer.page_words(drawer.part_name(key, paths or {}, entries), [need[\"id\"] for need in after if {kind: key} in (need.get(\"pick\") or [])], holders, owned))",
+  "find": "problems[-1].update(drawer.page_words(drawer.part_name(key, paths, entries), needs_here, holders, owned))",
   "replace": "problems[-1].update({})"
  },
  {
   "file": "scripts/spark/design/needs.py",
   "name": "P1791: the page sentence names no need (test_needs: every need is named)",
-  "find": "if {kind: key} in (need.get(\"pick\") or [])], holders, owned))",
-  "replace": "if False], holders, owned))"
+  "find": "if {kind: key} in (need.get(\"pick\") or [])]",
+  "replace": "if False]"
  },
  {
   "file": "scripts/spark/sourcing/drawer.py",
@@ -50,8 +50,8 @@
  {
   "file": "scripts/spark/layout/add_surface.py",
   "name": "P1791: a Keep with a wrong --seen writes (test_add_surface: any other seen writes nothing; it guards a store write)",
-  "find": "if stale := stale_refusal(values.get(\"seen\"), fingerprint,",
-  "replace": "if stale := None and stale_refusal(values.get(\"seen\"), fingerprint,",
+  "find": "if stale := stale_refusal(None if dry_run else values.get(\"seen\"), fingerprint,",
+  "replace": "if stale := None and stale_refusal(None if dry_run else values.get(\"seen\"), fingerprint,",
   "tier": "critical"
  },
  {
