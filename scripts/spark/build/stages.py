@@ -1,6 +1,7 @@
 """
 The build's stages as one table (P852), and the outcome of one stage (P705): `BUILD_STAGES`, a `StageDefinition` per
-stage in run order, each with its name, its summary and its endings, and `Stage`, which a definition makes, so no call
+stage in run order, each with its name, its summary, its endings and `begins` (the build reports a BEGIN as the stage starts,
+so the text view numbers only those rows, P1700), and `Stage`, which a definition makes, so no call
 site writes a stage's name, status or code. `board_engine`, `build_service` and `requirements_build` read it, the flow
 and `kept_files` read the names, `stage_help_table.StageHelpTable` renders it for `check_spine.py --help`, and
 `StageMarkdownTable` for how-it-works.md (P936). A later frontend (`--describe`, MCP) reads `BuildBoard.stages`, which

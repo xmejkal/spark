@@ -60,7 +60,7 @@ class TheLinesTest(unittest.TestCase):
 
 
 class TheHeadingsTest(unittest.TestCase):
-    """A BEGIN of the nth of N stages prints `[n/N] name`, a blank line before each heading but the first (test 2)."""
+    """A BEGIN of the nth of N stages prints `[n/N] name`, a blank line before a heading only after a line printed under the one before (test 2, P1700); only a stage that begins is counted."""
 
     def test_each_stage_gets_its_number_and_a_blank_line_before_all_but_the_first(self):
         said = shown(TextViewReporter(io.StringIO(), PlainPainter, PLAN_LOOK),

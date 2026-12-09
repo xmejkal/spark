@@ -1,3 +1,4 @@
+[1/7] requirements
 
   idea -> parts -> pin map -> schematic -> footprint -> build -> simulation
 
