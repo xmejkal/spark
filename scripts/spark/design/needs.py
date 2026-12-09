@@ -298,6 +298,41 @@ def _how_to_free(entry_keys, holders):
             % ", ".join('{"entry": "%s", "count": …}' % key for key in entry_keys))
 
 
+HELD_ON_PAGE = "The %s (the %s's pick) is held by %s, so this pick cannot be kept."
+FREE_ON_PAGE = "Open Your drawer to free one or raise its count, or pick another."
+SHORT_SAID_ON_PAGE = "You own %s %s, and %s."
+SHORT_ONE_ON_PAGE = "1 need here picks it"
+SHORT_MANY_ON_PAGE = "%d needs here pick it"
+SHORT_ON_PAGE = "Open Your drawer to raise its count, or pick another."
+
+
+def _page_words(name, needs_here, holders, owned):
+    """P1791 (the PO, 2026-12-09): the refused hold in the words of the --web page, which has no --drawer-set: the part by
+    its name, the needs that pick it, and Your drawer. `holders` are the other projects that hold it, none when the own
+    count is short. The chat words stay in the problem's `sentence` and `fix`."""
+    if holders:
+        return {"sentence_on_page": HELD_ON_PAGE % (printable(name), " and ".join(printable(need) for need in needs_here),
+                                                    " and ".join(printable(who) for who in holders)),
+                "fix_on_page": FREE_ON_PAGE}
+    count = SHORT_ONE_ON_PAGE if len(needs_here) == 1 else SHORT_MANY_ON_PAGE % len(needs_here)
+    return {"sentence_on_page": SHORT_SAID_ON_PAGE % (owned, printable(name), count), "fix_on_page": SHORT_ON_PAGE}
+
+
+def part_name(key, paths, entries):
+    """The name a person reads for the part `key` (a record id or a drawer entry key): its record's `name` (read from its
+    path in `paths`, {(kind, key): path}), else its drawer entry's `label`, else the key itself (P829, the PO, 2026-11-21)."""
+    for kind in ("part", "board"):
+        if (kind, key) in paths:
+            try:
+                record = json.loads(Path(paths[(kind, key)]).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                record = None
+            if isinstance(record, dict) and isinstance(record.get("name"), str) and record["name"]:
+                return record["name"]
+    label = (entries.get(key) or {}).get("label")
+    return label if isinstance(label, str) and label else key
+
+
 def unfiled_boards(needs, known, entries):
     """The drawer entries picked for a need that computes — the board (`/spark:idea`, S) — that are no board spark has a file
     for: the person owns it, and spark cannot build with it until a board file says its pins (§5.3)."""
@@ -358,11 +393,12 @@ def _limits_notes(after, picked, rows, entries, mine):
 # --- end MVP ---
 
 
-def plan_holds(name, after, entries):
+def plan_holds(name, after, entries, paths=None):
     """
     The drawer changes that bring project `name`'s holds in line with its needs `after` (§8 C), with the notes and problems
     working them out gives: (changes, notes, problems). One piece per pick, one board however many needs pick it, on the
-    entries that hold it, never past what is owned or what another project holds. Nothing is written here.
+    entries that hold it, never past what is owned or what another project holds. A problem also has the page's words
+    (`_page_words`), naming the part from `paths` ({(kind, key): record path}, none: its label). Nothing is written here.
     """
     notes, problems = [], []
     wanted = collections.Counter(next(iter(pick.items())) for need in after for pick in need.get("pick") or [])
@@ -388,6 +424,8 @@ def plan_holds(name, after, entries):
             problems.append(_problem(key, "%s owned%s — %d picked here" % (owned, ", held by " + ", ".join(printable(who) for who in holders) if holders else "",
                                                                            pieces + sum(mine[entry_id] for entry_id, _ in held)),
                                      _how_to_free([entry_id for entry_id, _ in held], holders)))
+            needs_here = [need["id"] for need in after if {kind: key} in (need.get("pick") or [])]
+            problems[-1].update(_page_words(part_name(key, paths or {}, entries), needs_here, holders, owned))
         notes += ["%s: maybe owned — check the drawer first" % key] if unsure else []
         notes += ["%s: count unknown — check the drawer" % key] if owned == "unknown" else []
     changes = []
@@ -465,22 +503,13 @@ class PickPlan:
     def name_of(self, key):
         """The name a person reads for the part `key` (a record id or a drawer entry key, as `plan_holds`' problems name
         it): its record's `name`, else its drawer entry's `label`, else the key itself (P829, the PO, 2026-11-21)."""
-        for kind in ("part", "board"):
-            if (kind, key) in self.paths:
-                try:
-                    record = json.loads(Path(self.paths[(kind, key)]).read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    record = None
-                if isinstance(record, dict) and isinstance(record.get("name"), str) and record["name"]:
-                    return record["name"]
-        label = (self.entries.get(key) or {}).get("label")
-        return label if isinstance(label, str) and label else key
+        return part_name(key, self.paths, self.entries)
 
     def holds(self, need_id, pick_id):
         """(the key the pick names, drawer changes, problems) of picking `pick_id` alone for the need `need_id`, the other
         needs as they are. Each problem's subject is the key of the part that cannot be held (`plan_holds`)."""
         pick = self.resolve(pick_id)
-        changes, _notes, problems = plan_holds(self.name, self.after(need_id, pick), self.entries)
+        changes, _notes, problems = plan_holds(self.name, self.after(need_id, pick), self.entries, self.paths)
         return (next(iter(pick.values())) if pick else None), changes, problems
 
     def resolve(self, pick_id):
@@ -542,7 +571,7 @@ def plan_pick(project, given, passed_over=(), entries=None):
     # P1731: a picked need is back in the board, so its pick drops the aside
     after = [dict({k: v for k, v in need.items() if k != "aside"}, pick=picked[need["id"]]) if need["id"] in picked else need
              for need in current]
-    changes, hold_notes, hold_problems = plan_holds(name, after, entries)
+    changes, hold_notes, hold_problems = plan_holds(name, after, entries, {row[:2]: row[3] for row in rows})
     notes += hold_notes
     problems += hold_problems
     notes += ["%s: a board needs a board file — a record in boards/ — before spark can build with it" % key

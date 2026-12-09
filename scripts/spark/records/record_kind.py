@@ -123,7 +123,8 @@ class Answer(namedtuple("Answer", "data lines problems unchecked next truncated 
         one) in `diagnostics` after the answer's own, and the lines are what else the answer says. An item's `code` is
         its Finding's, None when it has none.
         """
-        findings = [Finding(outcomes.PROBLEMS, item["subject"], item.get("code"), item["sentence"], item.get("fix")) for item in self.problems]
+        findings = [Finding(outcomes.PROBLEMS, item["subject"], item.get("code"), item["sentence"], item.get("fix"), _on_page(item))
+                    for item in self.problems]
         findings += [Finding(outcomes.COULD_NOT_RUN, None, item.get("code"), item["sentence"], item.get("fix")) for item in self.unchecked]
         steps = [NextStep(step["op"], step["argv"], step["why"], step["effects"], step["needs_yes"], step.get("needs_person"), step.get("env"))
                  for step in self.next]
@@ -140,10 +141,17 @@ class Answer(namedtuple("Answer", "data lines problems unchecked next truncated 
         """The Answer of an OperationResult: each Finding an item by its severity, each NextStep a step dict, so a handler
         that runs an Operation on the core answers as the others do (`parts.py --needs-drop`, P514)."""
         return cls(result.data, result.lines,
-                   problems=[_problem(found.subject, found.sentence, found.fix, found.code) for found in result.findings if found.severity == outcomes.PROBLEMS],
+                   problems=[dict(_problem(found.subject, found.sentence, found.fix, found.code),
+                                  **({"sentence_on_page": found.on_page[0], "fix_on_page": found.on_page[1]} if found.on_page else {}))
+                             for found in result.findings if found.severity == outcomes.PROBLEMS],
                    unchecked=[_cannot(found.sentence, found.fix, found.code) for found in result.findings if found.severity == outcomes.COULD_NOT_RUN],
                    next=step_dicts(result.next),
                    truncated=result.truncated, notes=result.notes or (), assumptions=result.assumptions or (), diagnostics=result.diagnostics)
+
+
+def _on_page(item):
+    """The pair (sentence, fix) in a page's words (P1791) that a problem item holds, or None."""
+    return (item["sentence_on_page"], item["fix_on_page"]) if item.get("sentence_on_page") else None
 
 
 def _problem(subject, sentence, fix=None, code=None):
