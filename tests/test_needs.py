@@ -1447,7 +1447,7 @@ class ThePicksTest(unittest.TestCase):
         problem = said["problems"][0]
         self.assertEqual(problem["sentence_on_page"],
                          "The silent fan (the soil and spare's pick) is held by smartbin-local, so this pick cannot be kept.")
-        self.assertEqual(problem["fix_on_page"], needs.FREE_ON_PAGE)
+        self.assertEqual(problem["fix_on_page"], "Open Your drawer to free one or raise its count, or pick another.")
         self.assertEqual(problem["sentence"], "2 owned, held by smartbin-local — 2 picked here")
         self.assertNotIn("drawer-set", problem["sentence_on_page"] + problem["fix_on_page"])
 
@@ -1461,10 +1461,10 @@ class ThePicksTest(unittest.TestCase):
         run(["--needs-set", str(self.project), a_file([{"id": "chime", "does": "sound", "what": "alarm"}])])
         said, _ = run(["--pick", str(self.project), "alarm=mp3", "chime=mp3", "--dry-run"])
         self.assertEqual((said["problems"][0]["sentence_on_page"], said["problems"][0]["fix_on_page"]),
-                         ("You own 1 MP3 mini module, and 2 needs here pick it.", needs.SHORT_ON_PAGE))
+                         ("You own 1 MP3 mini module, and 2 needs here pick it.", "Open Your drawer to raise its count, or pick another."))
 
     def test_one_need_picking_a_short_part_reads_in_the_singular(self):
-        self.assertEqual(needs._page_words("MP3 mini module", ["alarm"], [], 1)["sentence_on_page"],
+        self.assertEqual(drawer.page_words("MP3 mini module", ["alarm"], [], 1)["sentence_on_page"],
                          "You own 1 MP3 mini module, and 1 need here picks it.")
 
     def test_more_picked_than_is_owned_is_refused_though_nobody_else_holds_any(self):

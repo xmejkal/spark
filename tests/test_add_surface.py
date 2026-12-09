@@ -28,6 +28,7 @@ import parts  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402
 from spark.layout import add_surface  # noqa: E402
+from spark.records import record_kind  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
@@ -211,6 +212,9 @@ class TheNearestBoardTest(unittest.TestCase):
 
     def test_the_project_s_own_board_beats_the_library_s_whatever_its_id(self):
         a_perfboard_record(self.project, "zz-board")
+        module = json.loads((ROOT / "parts" / (RECORD_ID + ".json")).read_text())
+        module.update(id="aa-module", kind="module")  # sorts first and is no board: never offered
+        (self.project / "parts" / "aa-module.json").write_text(json.dumps(module))
         self.assertEqual(add(self.project, "--dry-run")[1]["data"]["surface"]["record"], "zz-board")
 
     def test_the_shelf_beats_the_library_and_an_unreadable_record_is_skipped(self):
@@ -223,10 +227,11 @@ class TheNearestBoardTest(unittest.TestCase):
             self.assertEqual(add_surface.nearest_surface_record(self.project), "zz-shelf")
 
     def test_no_board_anywhere_is_refused_by_its_code_and_nothing_is_written(self):
-        with mock.patch("spark.records.record_kind.LIBRARY", Path(tempfile.mkdtemp())):
-            code, envelope = add(self.project, "--dry-run")
-            self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "no_surface_record"))
-            code, envelope = add(self.project)
+        self.addCleanup(setattr, record_kind, "LIBRARY", record_kind.LIBRARY)
+        record_kind.LIBRARY = Path(tempfile.mkdtemp())
+        code, envelope = add(self.project, "--dry-run")
+        self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "no_surface_record"))
+        code, envelope = add(self.project)
         self.assertEqual((code, envelope["unchecked"][0]["code"]), (2, "no_surface_record"))
         self.assertFalse((self.project / RECORD_FILE).exists())
 

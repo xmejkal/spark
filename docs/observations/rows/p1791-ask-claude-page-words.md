@@ -1,0 +1,27 @@
+# P1791: three "Ask Claude" sentences on the --web page say what to do on the page: rows
+
+Card: [P1791 #2556](https://github.com/xmejkal/spark/issues/2556). The plan writer (Opus) wrote the plan, the architecture lens
+(Opus) and the refuter (Opus) checked it before the build. This file holds their findings and what the build did with them.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | the P1696 overlap was wrong: `stale_refusal` returns before any `Answer`, so P1791 adds the `to_result` carry alone | lens L1 | acted | `Answer.to_result` gives `Finding.on_page` from a problem's `sentence_on_page` and `fix_on_page`; mutation rows 5 and 6 |
+| 2 | `add-surface --record` becomes optional, taking the nearest record that a surface kind accepts, for every interface | lens L2, the PO | acted | `add_surface.nearest_surface_record`, `surface_kind_of`; `NO_SURFACE_RECORD`; mutation rows 7 and 8 |
+| 3 | one shell rule for one fact: `data-<key>-on-page` takes the place of `data-<key>` | lens L3 | acted | `applyPageWords` is one loop; a row in `docs/guide/words.md`; mutation row 14 |
+| 4 | `Answer.from_result` loses `on_page` | lens L4 | acted | `from_result` gives the two keys back; mutation row 6 |
+| 5 | the PO chose "Open an add screen", so it gets a view of its own | refuter R1, the PO | acted | `screens/src/add_surface_view.ts`, `AddSurfaceView`; mutation row 15 |
+| 6 | the add step only on a built project; with no fresh build the page says the Wiring step's sentence | refuter R2, delegated to spark-main | acted | `guide.perfboard_station`; mutation rows 12 and 13 |
+| 7 | the short-count words and the joined needs wait on the PO | refuter R8 | acted | both approved on #2556 and built as `needs._page_words` |
+| 8 | `tests/test_flow.py:980` and `:1056` use fresh builds, so their Perfboard station gets the add step | refuter, this revision, 1 | acted | `NO_PERFBOARD_FRESH`; an intended test change, named in the PR |
+| 9 | `tests/test_mcp_server.py:156` read `calls.listed()[4]` as make-picture | refuter, this revision, 2 | acted | looked up by name; an intended test change, named in the PR |
+| 10 | `screens/tests/tool_screen.test.ts:26` expected add-surface to press as "yes" | refuter, this revision, 3 | acted | add-surface moved to the "preview" line; an intended test change, named in the PR |
+| 11 | `docs/guide/design-basis.json` holds add-surface's `data_keys` | refuter, this revision, 4 | acted | `tools/design_basis.py --write` |
+| 12 | `docs/mcp.md` and `docs/guide/agents/scripts.md` list the served tools | refuter, this revision, 5 | acted | both name `add-surface-preview` |
+| 13 | the names table lists `SHORT_ONE_ON_PAGE` and its plural constant by name | refuter, this revision, 6 | acted | `SHORT_ONE_ON_PAGE`, `SHORT_MANY_ON_PAGE` in `needs.py`; mutation row 4 anchors on the first |
+| 14 | state 5's recipe needs `from spark.layout.layout_edits import LayoutEdits, PartEdit` | refuter, this revision, 7 | raised | to step 7, the Chrome look, which another session runs |
+| 15 | the Chrome look (steps 7): the scenario row, the Perfboard press and the add screen, the two refused picks, and P1730's Keep row live | plan step 7 | raised | to the Chrome look of this card, before the PR is marked ready; not done by the builder |
+| 16 | P1730's row 9 (the Keep row not seen live) | P1730 rows | raised | to the same Chrome look, state 5 |
+| 17 | the nearest record wins with no choice on the screen: in the PO's store that is his shelf's ProtoBoard Pro, not a drawer perfboard | plan risk | raised | to a later card (a choice, or a record for a drawer perfboard by P1358's path) |
+| 18 | the fingerprint does not hash spark's library | plan | rejected | `# shortcut` comment in `add_surface.py`: the library changes only with a spark update; add `spark:parts` if a stale Keep is ever missed |
+| 19 | the refuter's R4 to R7 (the yes rule, `to_result` and goldens, the swap on the App) | refuter | rejected | rejected by the refuter with proof, in the plan; the numbers are not in the plan and were not re-checked here |
+| 20 | the artboard `ViewerWebAskClaudeP1791Proposed` becomes a Built artboard after the merge | plan | raised | to spark-artifact's board move after the merge |

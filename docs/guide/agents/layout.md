@@ -4,7 +4,7 @@
 each part's holes and step, each join and each step. It reads the project and writes nothing. `layout.py edit`
 (op `edit-layout`, L3 and L4) keeps one part, or one join (a jumper), where you put it, in the layout record `.spark/layout-edits.json`; see below.
 `layout.py add` (op `add-surface`, P1500) adds a perfboard to that record as one more surface, and `show --surface ID` then places each part
-of the build on its pads; see the last section. On the `--web` home, the Wiring station opens `show` and the Perfboard station opens `show --surface ID` (P1770). `layout.py undo` and `layout.py redo` (ops `undo-layout-edit` and `redo-layout-edit`, P1485) step a kept edit back and forward; see
+of the build on its pads; see the last section. On the `--web` home, the Wiring station opens `show` and the Perfboard station opens `show --surface ID` (P1770); on a fresh build with no perfboard held, the Perfboard station opens `add` (P1791), the page's add screen. `layout.py undo` and `layout.py redo` (ops `undo-layout-edit` and `redo-layout-edit`, P1485) step a kept edit back and forward; see
 [Undo and redo](#undo-and-redo-layoutpy-undo-and-layoutpy-redo).
 
 ```
@@ -181,25 +181,29 @@ the answer is exit 1 with a problem `nothing_to_undo` or `nothing_to_redo`, `dat
 ## `layout.py add`: add a perfboard
 
 ```
+python3 scripts/layout.py add --project . --dry-run --json
 python3 scripts/layout.py add --project . --record dfrobot-fit0193 --dry-run --json
 python3 scripts/layout.py show --project . --surface perfboard --holes all --json
 ```
 
 `--record` is the id of the board's part record: the project's `parts/` folder, then your shelf, then spark's library
-(a person with no such record gets `no_such_part`). Spark's library holds one board, `dfrobot-fit0193`
+(a person with no such record gets `no_such_part`). It is optional (P1791): with none, `add` takes the nearest record that a surface kind
+accepts, searched in that order (a layer's records by id; a draft is never offered), and with none anywhere it is `no_surface_record`. Spark's library holds one board, `dfrobot-fit0193`
 (DFRobot's ProtoBoard Pro, 100x75 mm, P1528), so a fresh install adds it with no record of its own; your shelf's or the
 project's copy of the same id wins when you have one (`parts.py --list` shows each id's layer). Its `kind` must be `perfboard`, and its facts `hole_pitch_mm` and
 `holes` (a `grid` of `columns`, `rows` and `first_mm`, and the `rails`) must be there. Its fact `board_colour` is optional (P1522): the first word of its value, `green` or `black`, picks the board's look. `--surface` is the new id, by default
 `perfboard`. Run with `--dry-run` first: it reads only, and `next[0]` is the exact write (`needs_yes` false). After a write,
 `next[0]` is `show-layout` of the new surface. A second run with the same board and id is ok and writes nothing
-(`written` false). `data` holds `surface` (`{id, kind, record}`), `tell` (one sentence, ids only: `Add the board
+(`written` false). `--seen` takes the dry run's `data.fingerprint` (P1791, as P1696): when the layout record, the project's `parts/` or your shelf
+changed since, nothing is written and the answer is `changed_since_preview`, with the page's words (`sentence_on_page`, `fix_on_page`). With no `--seen` it writes as before.
+`data` holds `surface` (`{id, kind, record}`), `name` (the record's `name`, else its id), `fingerprint` (a dry run's, else null), `tell` (one sentence, ids only: `Add the board
 dfrobot-fit0193 as the surface perfboard.` on a dry run, `I added ...` after) and `written`. Spark's MCP server serves it
-as `add-surface`, with no App.
+as `add-surface` and its dry run as the read `add-surface-preview`; the `--web` page's add screen shows the preview (the board's `name`, Preview, Keep) and its Keep writes with `--seen`.
 
 Exit 1, `problems`: `surface_taken`, when another entry or another kind's name (`breadboard`) holds the id; its fix asks
 for another `--surface`. Exit 2, `unchecked`: `record_not_a_surface` (the record is no board spark can add; the fix names
 the kinds), `no_hole_facts` (the record lacks the pitch or the grid; the fix names `parts.py --fact-set`), `no_such_part`,
-a part record that breaks the contract, `layout_record_unreadable` and its two siblings, or `bad_argument` (no `--record`).
+a part record that breaks the contract, `no_surface_record` (no `--record`, and no part record anywhere is a board of holes), `layout_record_unreadable` and its two siblings, or `bad_argument`.
 
 ### A perfboard you own with no record (P1358)
 

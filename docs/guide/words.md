@@ -16,6 +16,7 @@ Words for the page's own words ([P1733](https://github.com/xmejkal/spark/issues/
 | Word | Means | Where |
 |---|---|---|
 | `<key>_on_page` | the sibling key of a sentence that names a chat or a terminal: the same sentence in the words of the `--web` page | `says_on_page`, `heading_on_page`, `sentence_on_page`, `fix_on_page` |
+| `data-<key>-on-page` | the shell's form of the same: an attribute of `screens/shells/app.html` that takes the place of `data-<key>` on the `--web` page (a bare `data-on-page` takes the place of the element's text, P1730) | `data-scenario-none-found-on-page` (P1791), `applyPageWords` |
 | allowed holes | the holes of its row that a jumper's end may take: the scene's `joins[].allowed_holes`, lit while the end is held. Never "room", which is the space of a plan | `kept_edits.py` (`allowed_holes`), `breadboard_json_scene.py` |
 | page words | the sentence that the page shows in place of the chat's: the core writes it, the host chooses it, the page draws it | `flow/page_words.py` (`NOW_ON_PAGE`, `page_says`), `core/host_words.py` (`on_page`) |
 | `yes_to`, `answerable_on_page` | the call key of the `--web` page: the key of the question that the person pressed Yes to (only `WebRunPolicy.replies_of` takes it, as a relayed yes for that one question of that one call), and the flag that `--web` puts on each `data.open` item that the page's Yes answers (Claude never presses it) | `WebRunPolicy.replies_of` of the MCP server (`spark_mcp`) |

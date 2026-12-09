@@ -56,6 +56,12 @@ def nearest_surface_record(project):
     return None
 
 
+def _shown(result, record, fingerprint):
+    """`result` with `data.name` (the record's `name`, else its id) and `data.fingerprint` (a dry run's, else None): what the page's add screen reads."""
+    name = record.get("name") if isinstance(record.get("name"), str) and record["name"] else result.data["surface"]["record"]
+    return result._replace(data=dict(result.data, name=name, fingerprint=fingerprint))
+
+
 class AddSurface(Operation):
     """
     Operation: add one board of holes to the project's layout record as a surface, from the id of its part record. The
@@ -115,16 +121,17 @@ and fingerprint (a dry run's, else null)."""
             return stale
         kind().read(project, ref)  # the check: this kind can make the surface of this record
         held = edits.surfaces.get(surface)
+        previewed = fingerprint if dry_run else None
         if held is not None and (held.kind, held.record) == (ref.kind, ref.record):
-            return self._answer(project, ref, False, dry_run, record, fingerprint, held=True)
+            return _shown(self._answer(project, ref, False, dry_run, held=True), record, previewed)
         if held is not None or (surface in kind_for_module.SURFACE_KINDS and surface != kind.name):
             raise SparkError("the surface id %s is held by another surface", surface, code=words.SURFACE_TAKEN, status=PROBLEMS,
                              fix=words.SURFACE_TAKEN.fix % surface)
         if not dry_run:
             save(project, edits.with_surface(surface, kind.name, record_id))
-        return self._answer(project, ref, not dry_run, dry_run, record, fingerprint)
+        return _shown(self._answer(project, ref, not dry_run, dry_run), record, previewed)
 
-    def _answer(self, project, ref, written, dry_run, record, fingerprint, held=False):
+    def _answer(self, project, ref, written, dry_run, held=False):
         shown = layout_step(project, ref.id, words.ADD_SHOW_WHY, env=None)  # add-surface's step has never named the store
         if held:
             tell, headline, steps = words.ALREADY_TELL % (ref.id, ref.record), words.ALREADY_HEADLINE, [shown]
@@ -134,8 +141,6 @@ and fingerprint (a dry run's, else null)."""
             steps = [NextStep(self.name, argv, words.ADD_WHY, (READS, WRITES), False)]
         else:
             tell, headline, steps = words.ADDED_TELL % (ref.record, ref.id), words.ADDED_HEADLINE, [shown]
-        name = record.get("name") if isinstance(record.get("name"), str) and record.get("name") else ref.record
-        data = {"surface": ref._asdict(), "name": name, "tell": printable(tell), "written": written,
-                "fingerprint": fingerprint if dry_run else None}
+        data = {"surface": ref._asdict(), "tell": printable(tell), "written": written}
         return OperationResult(data, [], next=steps, lines=[data["tell"]], headline=Headline(headline, Headline.of_status(OK)))
 # --- end MVP ---
