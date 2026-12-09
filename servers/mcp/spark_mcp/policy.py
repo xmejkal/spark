@@ -6,6 +6,7 @@ the fix of a `project` names the checkout's folder of that name when there is on
 listed schema, on every Operation, because a model never sets them; `preset` holds the values the server sets on a preview
 runner (`dry_run`); `listed_schema` lists each required path with no default."""
 
+import getpass
 import os
 import re
 import shlex
@@ -13,7 +14,8 @@ from collections import namedtuple
 from pathlib import Path
 from typing import Optional
 
-from spark.core.replies import REPLIES_PLACEHOLDER
+from spark.bench.deploy_gate import RelayedConsentStrategy
+from spark.core.replies import REPLIES_PLACEHOLDER, OneQuestionReplyStrategy
 from spark import operation_catalogue
 from spark.core import cli, codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
@@ -29,6 +31,10 @@ from spark.records import board_records, store
 
 from spark_mcp.tools import hints_of
 
+#: The `--web` page's call key (P1727): the key of the question that the person pressed Yes to.
+YES_TO_KEY = "yes_to"
+#: The program that the page's relayed yes names.
+PAGE_PROGRAM = "the spark page"
 #: The argument the server sets itself on the Operations that an App draws: the picture, which only the App reads. It is
 #: also the data key of an answer's picture (make-picture's), which stays in Claude's text up to SVG_TEXT_MAX_BYTES.
 SVG_KEY = "svg"
@@ -185,6 +191,10 @@ class McpRunPolicy(RunPolicy):
         """The `_meta` keys this host adds to a listed tool of `operation` with these effects: none for stdio and --http."""
         return {}
 
+    def replies_of(self, given):
+        """The call's own ReplyStrategy (P1727), pure over `given`: none for stdio and --http, where a `yes_to` is an unknown key."""
+        return None
+
     def for_host(self, envelope):
         """The answer as this host sends it: as it is for stdio and --http, where Claude reads each step's argv and the chat's words."""
         return envelope
@@ -244,7 +254,25 @@ class WebRunPolicy(McpRunPolicy):
     def for_host(self, envelope, home=None, scripts=SCRIPTS):
         """`envelope` as the page gets it: the core's `<key>_on_page` words in the place of each key (`host_words.on_page`, P1733), over the whole
         answer, and the steps with their lines (`_with_step_lines`). The page chooses no words."""
-        return on_page(self._with_step_lines(envelope, home, scripts))
+        return on_page(self._flagged(self._with_step_lines(envelope, home, scripts)))
+
+    @staticmethod
+    def _answerable(envelope):
+        """The keys of the `data.open` items whose finding carries the core's page words (`fix_on_page`, P1727): the questions that the page's Yes answers."""
+        data = envelope.get("data")
+        items = data.get("open") if isinstance(data, dict) else None
+        said = {found.get("subject") for found in envelope.get("unchecked") or [] if isinstance(found, dict) and "fix_on_page" in found}
+        return {item.get("key") for item in items if isinstance(item, dict) and item.get("key") in said} if isinstance(items, list) else set()
+
+    @classmethod
+    def _flagged(cls, envelope):
+        """`envelope` with `answerable_on_page: true` on each `data.open` item that the page's Yes answers (`_answerable`): the page shows its Yes
+        on that flag and decides nothing, and Claude reads that the press is the person's, never its own."""
+        keys = cls._answerable(envelope)
+        if not keys:
+            return envelope
+        data = envelope["data"]
+        return dict(envelope, data=dict(data, open=[dict(item, answerable_on_page=True) if isinstance(item, dict) and item.get("key") in keys else item for item in data["open"]]))
 
     def _with_step_lines(self, envelope, home, scripts):
         """`envelope` with each next step's `line` and its button `label` (`page_words.STEP_LABEL`; none for an op with no row): `renderers.copy_line`'s text, the one line a person pastes (the script's path, the
@@ -257,7 +285,8 @@ class WebRunPolicy(McpRunPolicy):
             return envelope
         # a step with the agent's replies-file placeholder is the agent's, never the person's: the page shows only the steps that it can act on
         steps = [step for step in envelope["next"] if not (isinstance(step, dict) and REPLIES_PLACEHOLDER in (step.get("argv") or []))]
-        return dict(envelope, next=[self._with_press(step, self._line_of(step, home, scripts, privacy)) if isinstance(step, dict) else step for step in steps])
+        asked = bool(self._answerable(envelope))  # a question the page's Yes answers is open: a button for the look's own step would ask it again (P1727)
+        return dict(envelope, next=[self._with_press(step, self._line_of(step, home, scripts, privacy), asked) if isinstance(step, dict) else step for step in steps])
 
     def _pressed_guide(self, envelope, home, scripts, privacy):
         """`envelope` with the step of each station of `data.guide.stations` and of `data.guide.perfboard` pressed the way `next`'s are (P1770): a copy,
@@ -276,9 +305,9 @@ class WebRunPolicy(McpRunPolicy):
             changed["perfboard"] = pressed(guide["perfboard"])
         return dict(envelope, data=dict(data, guide=dict(guide, **changed)))
 
-    def _with_press(self, step, line):
-        """`step` with its `line`, its `values` and `pressable` (`_press_of`) and, when `page_words.label_of` has one for its op and values, its button `label`."""
-        press = self._press_of(step)
+    def _with_press(self, step, line, asked=False):
+        """`step` with its `line`, its `values` and `pressable` (`_press_of`; never when the answer holds an open question, `asked`, P1727) and, when `page_words.label_of` has one for its op and values, its button `label`."""
+        press = dict(self._press_of(step), **({"pressable": False} if asked else {}))
         label = label_of(step.get("op"), press["values"])
         return dict(step, line=line, **press, **({"label": label} if label else {}))
 
@@ -385,9 +414,20 @@ class WebRunPolicy(McpRunPolicy):
                 listed[dest] = schema
         return listed
 
+    def replies_of(self, given):
+        """The person's Yes on the page (P1727): a string `yes_to` is the key of the question that the person saw and pressed Yes to, and
+        answers that question alone, as a relayed yes of this process ("given through the spark page by <login>"). The press is the
+        person's on `--web` (P1686); the core keeps it to a run that asks."""
+        key = given.get(YES_TO_KEY) if isinstance(given, dict) else None
+        if not isinstance(key, str):
+            return None
+        return OneQuestionReplyStrategy(key, RelayedConsentStrategy(getpass.getuser(), PAGE_PROGRAM, lambda text: True))
+
     def values_for(self, operation, given):
         if isinstance(given, dict) and operation is not None:
             given = dict(given)
+            if isinstance(given.get(YES_TO_KEY), str):
+                del given[YES_TO_KEY]  # taken by `replies_of`; any other `yes_to` stays, and the run refuses it
             for dest, fill in self._fills(operation).items():
                 items = given.get(dest)
                 if self._is_list(operation, dest):

@@ -8,6 +8,7 @@ reports as could-not-run (`check_commit.mcp_refusal`), never a pass.
     python3 -m unittest tests.test_mcp_server
 """
 
+import getpass
 import json
 import os
 import re
@@ -43,6 +44,8 @@ from spark.core import outcomes, outside  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.core.renderers import script_of  # noqa: E402
 from spark.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
+from spark.core.errors import SparkError  # noqa: E402
+from spark.core.replies import AGENT, PERSON, YES_NO, Question, Reply  # noqa: E402
 from micropython_fakes import fake_interpreter  # noqa: E402
 from suite_runs import needs_littlefs  # noqa: E402
 from spark.records import store  # noqa: E402
@@ -361,6 +364,13 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(calls.APP_WRITES, ("edit-layout", "undo-layout-edit", "redo-layout-edit"))
         self.assertTrue(set(calls.APP_WRITES) <= set(calls.ALLOW))
         self.assertEqual(tools["add-surface"]["_meta"]["ui"]["visibility"], ["model"])
+
+    def test_the_page_s_yes_to_key_is_the_servers_P1727(self):
+        """screens/src/tool_screen.ts holds YES_TO_KEY, the key that the page sends with the person's Yes; it is `policy.YES_TO_KEY`."""
+        source = (ROOT / "screens" / "src" / "tool_screen.ts").read_text()
+        held = re.search(r'YES_TO_KEY\s*=\s*"([^"]+)"', source)
+        self.assertIsNotNone(held)
+        self.assertEqual(held.group(1), policy.YES_TO_KEY)
 
     def test_the_app_s_list_of_runs_is_the_reads_it_has_and_the_app_writable_list(self):
         """P1577: screens/src/app.ts holds APP_RUNS, the App's own refusal before the bridge; it is the two reads and APP_WRITES."""
@@ -1912,6 +1922,41 @@ class WebRunPolicyTest(ScratchStore):
         shutil.copytree(GOLDEN, self.project)
         self.web = calls.WebPolicy(str(self.project))
 
+    def page_policy(self):
+        return calls.policy(make_policy=self.web)
+
+    def test_yes_to_gives_the_page_s_yes_to_that_question_alone_P1727(self):
+        """P1727: only `--web`'s policy takes the key of the question the person pressed Yes to, as a relayed yes in this process."""
+        key = "look.read_board.x"
+        replies = self.page_policy().replies_of({"yes_to": key})
+        who = "given through the spark page by " + getpass.getuser()
+        self.assertEqual(replies.reply(Question(key, "t", YES_NO, PERSON, page_yes=True)), Reply(key, True, who))
+        self.assertIsNone(replies.reply(Question("look.read_board.y", "t", YES_NO, PERSON, page_yes=True)))
+        for refused in (Question(key, "t", YES_NO, AGENT, page_yes=True), Question(key, "t", YES_NO, PERSON)):  # an agent's, and one whose touch is not the look's
+            with self.assertRaises(SparkError):
+                replies.reply(refused)
+
+    def test_no_yes_to_or_one_that_is_no_string_gives_no_replies_and_the_policy_keeps_no_state_P1727(self):
+        rules = self.page_policy()
+        for given in ({}, {"yes_to": None}, {"yes_to": 3}, {"yes_to": ["k"]}, "yes_to", None):
+            with self.subTest(given=given):
+                self.assertIsNone(rules.replies_of(given))
+        self.assertIsNone(self.page_policy().replies_of({}))  # a second policy holds nothing of a first one's call
+        self.assertIsNone(policy.McpRunPolicy().replies_of({"yes_to": "k"}))  # stdio and --http take no yes_to
+
+    def test_values_for_drops_a_string_yes_to_and_keeps_any_other_for_the_run_to_refuse_P1727(self):
+        rules, operation = self.page_policy(), operation_catalogue.CATALOGUE["look"]()
+        self.assertNotIn("yes_to", rules.values_for(operation, {"yes_to": "k"}))
+        self.assertEqual(rules.values_for(operation, {"yes_to": 3})["yes_to"], 3)
+        answer = calls.result_of("look", {"yes_to": 3}, make_policy=self.web)[1]
+        self.assertEqual(answer["unchecked"][0]["code"], "bad_argument")
+
+    def test_a_yes_to_is_a_bad_argument_for_an_operation_that_asks_nothing_and_on_stdio_P1727(self):
+        for make_policy, op in ((self.web, "check-firmware"), (calls.McpRunPolicy, "look")):
+            with self.subTest(op=op):
+                _, answer, _ = calls.result_of(op, {"project": str(self.project), "yes_to": "k"}, make_policy=make_policy)
+                self.assertEqual((answer["status"], answer["unchecked"][0]["code"]), ("could-not-run", "bad_argument"))
+
     def test_every_tool_is_listed_and_deploy_is_dry_only_and_no_schema_names_a_project_place(self):
         tools = calls.listed(self.web)
         self.assertEqual([tool["name"] for tool in tools], WEB_TOOLS)
@@ -2171,6 +2216,20 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         self.assertEqual(self.pressed("look", where + ["--no-simulation"], needs_person=True), (True, {"no_simulation": True}))  # the press is the person's own
         image = str(self.project / "sim" / "flash-with-firmware.bin")
         self.assertEqual(self.pressed("flash-image", where + ["--files", str(self.project / "firmware"), "-o", image]), (True, {}))
+
+    def test_the_person_s_step_beside_an_open_question_is_no_button_P1727(self):
+        """A button for the look's own step would ask the same question again, so the server marks no step pressable while the answer holds an open question."""
+        rules, where = calls.policy(make_policy=self.web), ["--project", str(self.project)]
+        step = {"op": "look", "argv": where, "why": "w", "effects": [], "needs_yes": False, "needs_person": True}
+        page = {"subject": "look.read_board.a", "code": "needs_reply", "sentence": "s", "fix": "f", "fix_on_page": "press Yes below"}  # the finding that the core gives the page's words
+        agent = {"subject": "k.agent", "code": "needs_reply", "sentence": "s", "fix": "f"}
+        asking = ({"key": "look.read_board.a", "kind": "yes_no", "asked_of": "person"}, page)
+        agents = ({"key": "k.agent", "kind": "value", "asked_of": "agent"}, agent)  # an open question of the agent's (build-board, match) keeps the step a button
+        for (item, found), pressable in ((asking, False), (agents, True), ((None, None), True)):
+            held = [item] if item else []
+            with self.subTest(open=held):
+                made = rules.for_host({"data": {"open": held}, "unchecked": [found] if found else [], "next": [dict(step)]})["next"][0]
+                self.assertEqual((made["pressable"], made["needs_person"]), (pressable, True))
 
     def test_only_the_dry_run_with_no_simulation_is_labelled_so_and_any_other_deploy_step_has_no_label(self):
         rules, where = calls.policy(make_policy=self.web), ["--project", str(self.project)]

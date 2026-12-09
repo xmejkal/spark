@@ -7,6 +7,7 @@ reason, and a positive control (a planted grant) shows that the counter sees the
     python3 -m unittest tests.test_mcp_bench
 """
 
+import getpass
 import io
 import json
 import os
@@ -25,7 +26,7 @@ from test_mcp_server import GOLDEN, ROOT, ScratchStore, calls, tree_of  # noqa: 
 
 import golden_bench  # noqa: E402
 from spark import bench, operation_catalogue  # noqa: E402
-from spark.bench import deploy_gate  # noqa: E402
+from spark.bench import deploy_gate, known_board  # noqa: E402
 from spark.core import outside  # noqa: E402
 from spark.core.events import TerminalReporter  # noqa: E402
 from spark.core.operation import ASKS, resolves_inside  # noqa: E402
@@ -260,6 +261,9 @@ class Counter:
         return [command for command in self.commands if self.touches_flash(command)]
 
 
+FIXTURES = ROOT / "screens" / "tests" / "fixtures" / "p1727"
+
+
 class TheBoardOverMcpTest(ScratchHome):
     """look and deploy are served whole. No MCP call erases or writes the board without the person's yes: typed in their own terminal
     (the answer names the line) or given earlier there as a deploy grant. The relayed yes never opens the erase."""
@@ -305,6 +309,59 @@ class TheBoardOverMcpTest(ScratchHome):
         deployed = self.call("deploy", token="aa-bb")
         self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", "no_known_board"))
         self.assertEqual([command for command in self.counter.commands if "esptool" in " ".join(command)], [])
+
+    def page_look(self, **given):
+        """One `look` through the `--web` policy of the start's project."""
+        _, structured, _ = calls.result_of("look", dict(given), make_policy=calls.WebPolicy(str(self.project)))
+        return structured
+
+    def reads(self):
+        return [command for command in self.counter.commands if any("flash-id" in word or "flash_id" in word for word in command)]
+
+    def test_the_page_s_yes_to_the_question_reads_and_keeps_the_board_once_P1727(self):
+        asked = self.page_look()
+        self.assertEqual((asked["status"], self.code_of(asked), self.reads()), ("could-not-run", "needs_reply", []))
+        key = asked["data"]["open"][0]["key"]
+        kept = self.page_look(yes_to=key)
+        self.assertEqual(kept["status"], "ok", kept)
+        self.assertEqual(len(self.reads()), 1)
+        self.assertEqual(known_board.KnownBoardStore().read(self.project).answered_by, "given through the spark page by " + getpass.getuser())
+        self.assertTrue(any("kept" in str(note) for note in kept["notes"]), kept["notes"])
+        again = self.page_look()  # a yes answers one look: this canned board shows no USB serial, so the next look asks again
+        self.assertEqual((again["status"], self.code_of(again), len(self.reads())), ("could-not-run", "needs_reply", 1))
+
+    def test_the_page_s_look_fixtures_are_what_the_look_answers_today_P1727(self):
+        """screens/tests/fixtures/p1727: the first look's answer through `--web` and the answer to its Yes, from the fake esptool and mpremote.
+        Rewrite them on purpose with: SPARK_WRITE_FIXTURES=1 python3 -m unittest tests.test_mcp_bench (the folder is `FIXTURES`)."""
+        asked = self.page_look()
+        kept = self.page_look(yes_to=asked["data"]["open"][0]["key"])
+        for name, answer in (("look.needs_reply.web.json", asked), ("look.kept_by_page.web.json", kept)):
+            text = json.dumps(answer, indent=1, ensure_ascii=False) + "\n"
+            for here in sorted({str(self.project), str(self.project.resolve())}, key=len, reverse=True):
+                text = text.replace(here, "/projects/pixel-pad")  # the scratch folder's name changes with each run
+            self.assertNotIn("/Users/", text)
+            if os.environ.get("SPARK_WRITE_FIXTURES"):
+                (FIXTURES / name).parent.mkdir(parents=True, exist_ok=True)
+                (FIXTURES / name).write_text(text)
+            self.assertEqual((FIXTURES / name).read_text(), text, name)
+
+    def test_the_open_question_has_the_page_s_words_and_the_flag_on_the_page_alone_P1727(self):
+        page, chat = self.page_look(), self.call("look")
+        self.assertIs(page["data"]["open"][0]["answerable_on_page"], True)
+        self.assertEqual(page["unchecked"][0]["fix"], "press Yes below, or run the line below in your own terminal window")
+        self.assertNotIn("answerable_on_page", chat["data"]["open"][0])
+        self.assertIn("ask the person to run", chat["unchecked"][0]["fix"])
+        self.assertNotIn("fix_on_page", json.dumps(page))
+
+    def test_a_yes_to_the_deploy_s_board_question_is_refused_and_nothing_is_read_P1727(self):
+        """The deploy is served on `--web` as its dry run, which asks nothing, so the core refuses `yes_to` for it (and `replies` for any run that asks no question)."""
+        key = known_board.question_for("cannot_tell", None, "/dev/cu.usbmodem101", None, known_board.DEPLOY).key
+        _, refused, _ = calls.result_of("deploy", {"dry_run": True, "yes_to": key}, make_policy=calls.WebPolicy(str(self.project)))
+        self.assertEqual((refused["status"], self.code_of(refused), self.reads()), ("could-not-run", "bad_argument", []))
+
+    def test_a_yes_to_another_key_leaves_the_question_open_and_reads_nothing_P1727(self):
+        refused = self.page_look(yes_to="look.read_board.elsewhere")
+        self.assertEqual((refused["status"], self.code_of(refused), self.reads()), ("could-not-run", "needs_reply", []))
 
     def test_the_open_question_of_the_look_also_has_a_step_the_person_runs_as_it_stands(self):
         """P1692, P1785: the one step is the same look with no replies file, so its line runs as pasted in the person's terminal."""

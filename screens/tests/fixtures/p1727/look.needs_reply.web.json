@@ -1,0 +1,62 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "look",
+ "status": "could-not-run",
+ "data": {
+  "open": [
+   {
+    "key": "look.read_board.a000",
+    "text": "Read the board on /dev/cu.usbmodem101 (Espressif USB JTAG/serial debug unit, MAC ends xx:xx)? It will restart: a running program stops, then starts again. Nothing is erased or written.",
+    "kind": "yes_no",
+    "asked_of": "person",
+    "why": "This board's USB serial is set by its firmware, so spark cannot tell it from another board before it reads it. It asks every time.",
+    "unit": null,
+    "answer_form": null,
+    "example": null,
+    "choices": null,
+    "cites": null,
+    "answerable_on_page": true
+   }
+  ],
+  "port": "/dev/cu.usbmodem101",
+  "product": "Espressif USB JTAG/serial debug unit",
+  "known_board": {
+   "state": "none",
+   "mac_ends": null
+  }
+ },
+ "problems": [],
+ "unchecked": [
+  {
+   "subject": "look.read_board.a000",
+   "code": "needs_reply",
+   "sentence": "Read the board on /dev/cu.usbmodem101 (Espressif USB JTAG/serial debug unit, MAC ends xx:xx)? It will restart: a running program stops, then starts again. Nothing is erased or written.",
+   "fix": "press Yes below, or run the line below in your own terminal window"
+  }
+ ],
+ "next": [
+  {
+   "op": "look",
+   "argv": [
+    "--project",
+    "/projects/pixel-pad"
+   ],
+   "why": "the same look in the person's terminal, which asks the board question itself",
+   "effects": [
+    "reads",
+    "runs",
+    "board"
+   ],
+   "needs_yes": false,
+   "needs_person": true,
+   "line": null,
+   "values": {},
+   "pressable": false,
+   "label": "Look at the board"
+  }
+ ],
+ "truncated": null,
+ "notes": [],
+ "assumptions": []
+}

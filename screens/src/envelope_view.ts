@@ -52,8 +52,9 @@ export function viewOf(envelope: unknown, listed: readonly string[], project: st
     : [];
   const steps = (Array.isArray(e.next) ? e.next : []).filter(isObj).map((step) => stepOf(step, listed));
   const findings = findingWords(e);
-  const notes = (Array.isArray(e.notes) ? e.notes : []).filter(isObj).filter((note) => typeof note.sentence === "string")
-    .map((note) => named(typeof note.subject === "string" && note.subject ? `${note.subject}: ${note.sentence}` : (note.sentence as string)));
+  // a note is `{subject, sentence}`, or a plain sentence as the look's "kept: ..." is (P1727)
+  const notes = (Array.isArray(e.notes) ? e.notes : []).filter((note) => typeof note === "string" || (isObj(note) && typeof note.sentence === "string"))
+    .map((note) => (typeof note === "string" ? named(note) : named(typeof note.subject === "string" && note.subject ? `${note.subject}: ${note.sentence}` : (note.sentence as string))));
   const t = isObj(e.truncated) ? e.truncated : {};
   const truncated = typeof t.shown === "number" && typeof t.total === "number" ? { shown: t.shown, total: t.total } : null;
   return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), notes, truncated, data, steps };

@@ -1,0 +1,116 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1727: the person's step is pressable beside an open question, which asks again (test_mcp_server.TheFirmwareOnTheWebTest.test_the_person_s_step_beside_an_open_question_is_no_button_P1727)",
+  "find": "asked = bool(self._answerable(envelope))",
+  "replace": "asked = False"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1727: an open question of the agent's makes every step un-pressable (test_mcp_server.TheFirmwareOnTheWebTest.test_the_person_s_step_beside_an_open_question_is_no_button_P1727)",
+  "find": "asked = bool(self._answerable(envelope))",
+  "replace": "asked = bool((envelope.get(\"data\") or {}).get(\"open\"))"
+ },
+ {
+  "file": "scripts/spark/core/catalogue_runner.py",
+  "name": "P1727: the call's replies never reach the run (test_catalogue_runner.TheRepliesSeamTest.test_the_call_s_replies_answer_their_question_and_the_area_s_own_answer_the_rest)",
+  "find": "            if replies is None:\n                return world\n",
+  "replace": "            if True:\n                return world\n"
+ },
+ {
+  "file": "scripts/spark/core/catalogue_runner.py",
+  "name": "P1727: replies for a run that asks nothing are taken (test_catalogue_runner.TheRepliesSeamTest.test_replies_for_a_run_with_no_asks_are_a_bad_argument_and_nothing_is_built)",
+  "find": "if replies is not None and ASKS not in operation.effects_of(checked):",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/core/catalogue_runner.py",
+  "name": "P1727: the call's replies replace the area's own, so the other question is never answered (test_catalogue_runner.TheRepliesSeamTest.test_the_call_s_replies_answer_their_question_and_the_area_s_own_answer_the_rest)",
+  "find": "replies.reply(question) or area(question))",
+  "replace": "replies.reply(question))"
+ },
+ {
+  "file": "scripts/spark/core/replies.py",
+  "name": "P1727: the page's yes answers any question, not the one the person saw (test_replies.StrategyTest.test_one_question_passes_only_its_key_to_the_strategy_it_wraps)",
+  "find": "        if question.key != self.key:\n            return None\n",
+  "replace": "        if False:\n            return None\n"
+ },
+ {
+  "file": "scripts/spark/core/replies.py",
+  "name": "P1727: the key of a question the page cannot answer is answered (test_replies.StrategyTest.test_the_key_of_a_question_the_page_cannot_answer_is_a_bad_argument_not_a_yes_P1727)",
+  "find": "if not page_yes_answers(question):\n            raise",
+  "replace": "if False:\n            raise"
+ },
+ {
+  "file": "scripts/spark/core/replies.py",
+  "name": "P1727: the page's Yes needs no page_yes on the question (test_replies.OpenListTest.test_the_page_s_yes_answers_only_what_a_consent_strategy_answers_P1727)",
+  "find": "question.page_yes and question.kind == YES_NO",
+  "replace": "question.kind == YES_NO"
+ },
+ {
+  "file": "scripts/spark/core/replies.py",
+  "name": "P1727: a person's choice question gets the page's Yes words too (test_replies.OpenListTest.test_a_person_s_yes_or_no_question_has_the_page_s_words_and_no_other_question_has_them_P1727)",
+  "find": "question.kind == YES_NO and question.asked_of == PERSON",
+  "replace": "question.asked_of == PERSON"
+ },
+ {
+  "file": "scripts/spark/bench/known_board.py",
+  "name": "P1727: every touch's question takes the page's Yes (test_known_board.test_p1727_only_the_looks_read_question_is_answered_by_the_page_s_yes)",
+  "find": "page_yes=touch.page_yes and state != OTHER",
+  "replace": "page_yes=True"
+ },
+ {
+  "file": "scripts/spark/bench/known_board.py",
+  "name": "P1727: the look's switch-board question takes the page's Yes (test_known_board.test_p1727_only_the_looks_read_question_is_answered_by_the_page_s_yes)",
+  "find": "page_yes=touch.page_yes and state != OTHER",
+  "replace": "page_yes=touch.page_yes"
+ },
+ {
+  "file": "scripts/spark/bench/known_board.py",
+  "name": "P1727: the look's open question loses its page words (test_known_board.test_p1727_the_looks_open_question_carries_the_page_s_words_and_the_deploy_s_none)",
+  "find": "codes.NEEDS_REPLY_PERSON.fix % touch.answer_fix, page_words(self.question)))",
+  "replace": "codes.NEEDS_REPLY_PERSON.fix % touch.answer_fix))"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1727: a yes_to that is no string is taken as the question's key (test_mcp_server.WebRunPolicyTest.test_no_yes_to_or_one_that_is_no_string_gives_no_replies_and_the_policy_keeps_no_state_P1727)",
+  "find": "        if not isinstance(key, str):\n            return None\n",
+  "replace": "        if key is None:\n            return None\n"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1727: values_for keeps the page's yes_to, so the run refuses it as an unknown key (test_mcp_server.WebRunPolicyTest.test_values_for_drops_a_string_yes_to_and_keeps_any_other_for_the_run_to_refuse_P1727)",
+  "find": "                del given[YES_TO_KEY]",
+  "replace": "                pass"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1727: every open item counts as answerable on the page, not only the one with the page's words (test_mcp_server.TheFirmwareOnTheWebTest.test_the_person_s_step_beside_an_open_question_is_no_button_P1727)",
+  "find": " and item.get(\"key\") in said}",
+  "replace": "}"
+ },
+ {
+  "file": "screens/src/look_view.ts",
+  "name": "P1727: Yes answers no question (screens/tests/look_view.test.ts, the Yes runs the look once more with the port that was sent and the question's key)",
+  "find": "void screen.answer(item.key as string)",
+  "replace": "void screen.answer(\"\")"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1727: the page keeps the yes_to for the next look (screens/tests/look_view.test.ts, Look again asks no yes)",
+  "find": "{ ...this.values, ...extra }",
+  "replace": "Object.assign(this.values, extra)"
+ },
+ {
+  "file": "screens/src/look_view.ts",
+  "name": "P1727: the page shows a Yes for an item the server did not mark (screens/tests/look_view.test.ts, an open item that the server does not mark answerable gets no Yes)",
+  "find": "item.answerable_on_page === true && ",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/envelope_view.ts",
+  "name": "P1727: a note that is a plain sentence is dropped, so the kept board shows no note (screens/tests/look_view.test.ts, the Yes runs the look once more)",
+  "find": "typeof note === \"string\" || (isObj(note)",
+  "replace": "(isObj(note)"
+ }
+]
