@@ -117,7 +117,7 @@ keys walk the steps; a click on a part picks it and its words show below the pic
 
 `bun screens/build_app.ts` writes two committed files in `app/`: `viewer.html`, the App with its script and style inline and no
 outside address, and `viewer.sources.json`, the bun version and the sha256 of each source (`src/`, `shells/app.html`, `shells/viewer.css` and
-`build_app.ts`; no npm package). The MCP server serves `viewer.html`, so a person with no bun can serve the App; `--web` serves the same file at `/`. Its CSP
+`build_app.ts`; no npm package). The MCP server serves `viewer.html`, so a person with no bun can serve the App; `--web` serves the same file at `/`, its body marked `data-host="page"`, where each `data-on-page` sentence of the shell shows (P1730). Its CSP
 holds `connect-src 'self'` (P1687), so the browser's page may fetch its own `/mcp`; in Claude Desktop the host's own CSP still holds.
 `tests/test_screens_contract.py` fails when a source changed and the bundle did not (it needs no bun), and rebuilds into a
 temp folder to compare bytes when bun is the manifest's version. Rebuild with the command above after any source change.
