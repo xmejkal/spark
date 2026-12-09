@@ -29,6 +29,7 @@ SENTENCES = {"needs-set": "Not kept. The needs changed since this preview, so no
              "requirements": "Not kept. requirements.json, its picks or your drawer changed since this preview, so nothing was written.",
              "drawer-set": "Not kept. Your drawer changed since this preview, so nothing was written."}
 SOIL = [{"id": "soil", "does": "sense", "what": "soil-moisture"}]
+BOARD_NEED = {"id": "board", "does": "compute", "what": "microcontroller"}
 HEX64 = "^[0-9a-f]{64}$"
 
 
@@ -117,6 +118,60 @@ class NeedsSetKeepTest(Scratch):
         self.assertIsNone((self.preview()["data"] or {}).get("fingerprint"))
         said, _ = run(self.argv("--seen", "a" * 64))
         self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
+
+
+class PickAndRequirementsKeepTest(Scratch):
+    def setUp(self):
+        super().setUp()
+        (self.home / "drawer").mkdir()
+        self.xiao = self.home / "drawer" / "xiao.json"
+        self.xiao.write_text(json.dumps({"schema": 1, "label": "XIAO", "count": 2, "is": {"board": "xiao-esp32-c6"}}))
+        run(["--needs-set", str(self.project), a_file([BOARD_NEED])])
+        self.pick = ["--pick", str(self.project), "board=xiao-esp32-c6"]
+        self.requirements = ["--requirements", str(self.project)]
+
+    def fingerprint(self, argv):
+        return run(argv + ["--dry-run"])[0]["data"]["fingerprint"]
+
+    def test_a_pick_is_refused_when_the_drawer_changed_after_the_preview(self):
+        seen = self.fingerprint(self.pick)
+        before = self.needs_file.read_bytes()
+        run(["--drawer-set", a_file([{"entry": "xiao", "count": 3}])])
+        said, code = run(self.pick + ["--seen", seen])
+        self.assertEqual((code, said["problems"][0]["code"], said["problems"][0]["sentence"]), (1, "changed_since_preview", SENTENCES["pick"]))
+        self.assertEqual(self.needs_file.read_bytes(), before)
+
+    def test_a_pick_with_the_fingerprint_of_its_preview_writes(self):
+        said, code = run(self.pick + ["--seen", self.fingerprint(self.pick)])
+        self.assertEqual((code, said["data"]["written"]), (0, True))
+
+    def test_requirements_is_refused_when_its_file_changed_after_the_preview(self):
+        run(self.pick)
+        seen = self.fingerprint(self.requirements)
+        (self.project / "requirements.json").write_text('{"board": "other", "parts": []}\n')
+        said, code = run(self.requirements + ["--seen", seen])
+        self.assertEqual((code, said["problems"][0]["code"], said["problems"][0]["sentence"]), (1, "changed_since_preview", SENTENCES["requirements"]))
+        self.assertEqual((self.project / "requirements.json").read_text(), '{"board": "other", "parts": []}\n')
+
+    def test_requirements_is_refused_when_the_needs_changed_after_the_preview(self):
+        run(self.pick)
+        seen = self.fingerprint(self.requirements)
+        run(["--needs-set", str(self.project), a_file([BOARD_NEED] + SOIL)])
+        said, _ = run(self.requirements + ["--seen", seen])
+        self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
+        self.assertFalse((self.project / "requirements.json").exists())
+
+    def test_requirements_is_refused_when_the_drawer_changed_after_the_preview(self):
+        run(self.pick)
+        seen = self.fingerprint(self.requirements)
+        run(["--drawer-set", a_file([{"entry": "xiao", "count": 3}])])
+        said, _ = run(self.requirements + ["--seen", seen])
+        self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
+
+    def test_requirements_with_the_fingerprint_of_its_preview_writes(self):
+        run(self.pick)
+        said, code = run(self.requirements + ["--seen", self.fingerprint(self.requirements)])
+        self.assertEqual((code, said["data"]["written"]), (0, True))
 
 
 if __name__ == "__main__":

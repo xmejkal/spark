@@ -110,8 +110,8 @@ class AnswerOperation(Operation):
                                           (sentence, sentence, records_codes.CHANGED_SINCE_PREVIEW.fix), on_page=(sentence, PAGE_FIX))
 
     def _with_fingerprint(self, answer, values, fingerprint):
-        """The answer with `data.fingerprint`: the hash on a dry run that found nothing wrong, else null."""
-        if not self.previewed_from or not isinstance(answer.data, dict):
+        """The answer with `data.fingerprint`: the hash on a dry run that found nothing wrong, else null (a write's data names the key, so describe and the answer agree)."""
+        if not (self.previewed_from and isinstance(answer.data, dict)):
             return answer
         clean = values.get("dry_run") and not (answer.problems or answer.unchecked)
         return answer._replace(data=dict(answer.data, fingerprint=fingerprint if clean else None))
