@@ -23,6 +23,7 @@ PAIRS_SENTENCE = "--pick takes the project, then NEED=ID for each pick: light=le
 #: The default of `--passed-over`: no file given. An object of its own, so a file that holds `null` is still a payload the
 #: planner refuses (a `None` would read as the flag left out).
 NO_PASSED_OVER = ()
+PAGE_KEPT_PICK = "Kept: %s"  # P1731: the page's line under a written pick, the part's name as the row shows it
 
 
 def what_a_pick_wrote(name, listed, history, events, new_keys, dry_run):
@@ -83,14 +84,18 @@ class PickParts(AnswerOperation):
         listed, keys_before = store.find_listed_name(target) is not None, needs.entry_keys(before)
         after, changes, events, notes, problems = needs.plan_pick(target, pairs, reasons)
         _, adopted = record_home.list_project(target, dry_run) if not problems else (None, [])  # lists the folder first
-        if not problems and not dry_run:
+        written = not problems and not dry_run
+        plan = needs.PickPlan(target) if written else None  # P1731: read before the write, so what names the parts cannot fail after it
+        if written:
             drawer.apply(changes)
             for event in events:
                 store.append_event(event)
             # the project's own file last: a store that refuses leaves it as it was, and the same pick, retried, finishes the rest
             needs.write(target, after)
         asked, name = dict(pairs), store.plan_listed_name(target)
-        picks = [{"need": need["id"], "pick": need.get("pick") or []} for need in after if need["id"] in asked]
+        picks = [dict({"need": need["id"], "pick": need.get("pick") or []}, **(
+            {"says_on_page": PAGE_KEPT_PICK % ", ".join(plan.name_of(next(iter(one.values()))) for one in need["pick"])} if written and need.get("pick") else {}))
+                 for need in after if need["id"] in asked]
         was_aside = [need["id"] for need in before if need.get("aside") and need["id"] in asked]
         cleared = [] if problems else [change_line({"need": one, "new": False, "was": {"aside": True}, "now": {"aside": None}}, dry_run) for one in was_aside]  # P1731
         said = [] if problems else cleared + ["  %s: %s" % (one["need"], ", ".join(next(iter(pick.values())) for pick in one["pick"])) for one in picks]
@@ -101,7 +106,7 @@ class PickParts(AnswerOperation):
         wrote = [] if problems else what_a_pick_wrote(name, listed, history, events, needs.entry_keys(after) - keys_before, dry_run)
         return Answer({"project": name, "picks": picks,
                        "reserved": [{"entry": change["entry"], "used_in": change["now"]["used_in"]} for change in changes],
-                       "released": released, "written": not problems and not dry_run,
+                       "released": released, "written": written,
                        "adopted": record_home.adopted_ids(adopted)},
                       write_lines(changes, problems, dry_run, said + ["  %s" % note for note in notes] + wrote + record_home.adoption_lines(adopted)), problems=problems,
                       notes=[_note(note) for note in notes])

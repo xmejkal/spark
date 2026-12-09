@@ -1064,6 +1064,14 @@ class ThePicksTest(unittest.TestCase):
         self.assertNotIn("alarm: aside", written)
         self.assertNotIn("aside", [key for need in json.loads((self.project / ".spark" / "needs.json").read_text())["needs"] if need["id"] == "soil" for key in need])
 
+    def test_a_written_pick_gives_each_row_its_kept_words_with_the_part_s_name_and_a_preview_or_refusal_gives_none(self):
+        # P1731: "Kept: <record name>", the drawer's label when the entry has no record; says_on_page only when written
+        dry, _ = run(["--pick", str(self.project), "soil=x-soil", "--dry-run"])
+        refused, _ = run(["--pick", str(self.project), "soil=x-soil", "nosuch=x-soil"])
+        self.assertNotIn("says_on_page", json.dumps([dry["data"]["picks"], refused["data"]["picks"]]))
+        said, _ = run(["--pick", str(self.project), "soil=x-soil", "alarm=speaker"])
+        self.assertEqual([row["says_on_page"] for row in said["data"]["picks"]], ["Kept: Capacitive soil moisture sensor", "Kept: 3 W speaker"])
+
     def test_a_refused_pick_keeps_the_aside_and_says_nothing_of_it(self):
         run(["--needs-set", str(self.project), a_file([{"id": "soil", "aside": True}])])
         said = self.text(["--pick", str(self.project), "soil=x-soil", "nosuch=x-soil"])
@@ -1378,7 +1386,8 @@ class ThePicksTest(unittest.TestCase):
 
     def test_a_pick_answers_with_the_project_what_it_picked_what_it_reserved_and_that_it_was_written(self):
         said, code = run(["--pick", str(self.project), "soil=x-soil"])
-        self.assertEqual((code, said["data"]), (0, {"project": "plant-alarm", "picks": [{"need": "soil", "pick": [{"part": "x-soil"}]}],
+        self.assertEqual((code, said["data"]), (0, {"project": "plant-alarm", "picks": [{"need": "soil", "pick": [{"part": "x-soil"}],
+                                                                "says_on_page": "Kept: Capacitive soil moisture sensor"}],  # P1731: a written row says its kept words
                                                      "reserved": [{"entry": "probe", "used_in": {"plant-alarm": 1}}], "released": [],
                                                      "written": True, "adopted": [], "fingerprint": None}))  # P1696: a write's fingerprint is null
 
