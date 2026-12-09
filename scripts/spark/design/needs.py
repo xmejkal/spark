@@ -3,7 +3,7 @@ What a goal needs, and what the store offers for each (P96; docs/2026-10-04-stor
 
 A need is a verb and a few words — `{"id": "soil", "does": "sense", "what": "soil-moisture"}` — with a condition only when
 it decides a part, and later a mark: have, have-unknown, know or gap. `aside: true` says the person left the need out of
-this board (P977): Claude sets it with --needs-set only on their words, and every later write keeps it. The file is `<project>/.spark/needs.json`. It holds
+this board (P977): Claude sets it with --needs-set only on their words, and every later write keeps it, but a written pick, which clears it (P1731). The file is `<project>/.spark/needs.json`. It holds
 no part numbers, no owned counts, no places and no reasons: it belongs to a project, which may be public (§5.8). Why a
 need is marked as it is, is said to the person, and 1c's history keeps it. Every write sets, never adds.
 """
@@ -539,7 +539,7 @@ def plan_pick(project, given, passed_over=(), entries=None):
     rows = drawer.linkable(project)
     known, ids = {row[:2]: row[2] for row in rows}, {need["id"] for need in current}
     picked, notes, problems = _picks_given(given, known, entries, ids)
-    after = [dict(need, pick=picked[need["id"]]) if need["id"] in picked else need for need in current]
+    after = [dict({k: v for k, v in need.items() if k != "aside"}, pick=picked[need["id"]]) if need["id"] in picked else need for need in current]  # P1731: a picked need is back in the board
     changes, hold_notes, hold_problems = plan_holds(name, after, entries)
     notes += hold_notes
     problems += hold_problems

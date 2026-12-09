@@ -1048,6 +1048,28 @@ class ThePicksTest(unittest.TestCase):
         self.assertTrue(step.op == "pick" and all(pair.endswith("=<part>") for pair in step.argv[2:]), step)
         return FlowFollowUp().line(step)
 
+    def aside(self, need_id):
+        return {need["id"]: need for need in json.loads((self.project / ".spark" / "needs.json").read_text())["needs"]}[need_id].get("aside")
+
+    def test_a_written_pick_clears_the_aside_of_the_need_and_says_so(self):
+        # P1731: a need picked is back in the board, so a pick clears "aside"; a dry run says it would, a need with no aside gets no line
+        run(["--needs-set", str(self.project), a_file([{"id": "soil", "aside": True}])])
+        dry = self.text(["--pick", str(self.project), "soil=x-soil", "alarm=speaker", "--dry-run"])
+        self.assertIn("would set soil: aside true → null", dry)
+        self.assertNotIn("alarm: aside", dry)
+        self.assertTrue(self.aside("soil"))
+        written = self.text(["--pick", str(self.project), "soil=x-soil", "alarm=speaker"])
+        self.assertIn("  set soil: aside true → null", written)
+        self.assertNotIn("would set", written)
+        self.assertNotIn("alarm: aside", written)
+        self.assertNotIn("aside", [key for need in json.loads((self.project / ".spark" / "needs.json").read_text())["needs"] if need["id"] == "soil" for key in need])
+
+    def test_a_refused_pick_keeps_the_aside_and_says_nothing_of_it(self):
+        run(["--needs-set", str(self.project), a_file([{"id": "soil", "aside": True}])])
+        said = self.text(["--pick", str(self.project), "soil=x-soil", "nosuch=x-soil"])
+        self.assertNotIn("aside true → null", said)
+        self.assertTrue(self.aside("soil"))
+
     def test_the_bin_s_only_board_is_refused_naming_who_holds_it(self):
         said, code = run(["--pick", str(self.project), "board=firebeetle2-esp32s3"])
         self.assertEqual((said["status"], code), ("problems", 1))

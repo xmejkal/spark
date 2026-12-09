@@ -12,7 +12,7 @@ from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer, _cannot, _note
 from spark.sourcing import drawer, record_home
-from spark.sourcing.write_answers import names_your_entries, write_lines
+from spark.sourcing.write_answers import change_line, names_your_entries, write_lines
 from spark.design import design_codes, needs
 
 # --- MVP ---
@@ -79,7 +79,8 @@ class PickParts(AnswerOperation):
             return Answer(unchecked=[_cannot(PAIRS_SENTENCE, design_codes.BAD_ARGUMENT_PICK_PAIRS.fix, code=design_codes.BAD_ARGUMENT_PICK_PAIRS)])
         reasons = [] if passed_over is NO_PASSED_OVER else passed_over
         history = store.events()  # read whole before the first write: one that cannot be read refuses the pick, with nothing written
-        listed, keys_before = store.find_listed_name(target) is not None, needs.entry_keys(needs.read(target))
+        before = needs.read(target)
+        listed, keys_before = store.find_listed_name(target) is not None, needs.entry_keys(before)
         after, changes, events, notes, problems = needs.plan_pick(target, pairs, reasons)
         _, adopted = record_home.list_project(target, dry_run) if not problems else (None, [])  # lists the folder first
         if not problems and not dry_run:
@@ -90,7 +91,9 @@ class PickParts(AnswerOperation):
             needs.write(target, after)
         asked, name = dict(pairs), store.plan_listed_name(target)
         picks = [{"need": need["id"], "pick": need.get("pick") or []} for need in after if need["id"] in asked]
-        said = [] if problems else ["  %s: %s" % (one["need"], ", ".join(next(iter(pick.values())) for pick in one["pick"])) for one in picks]
+        was_aside = [need["id"] for need in before if need.get("aside") and need["id"] in asked]
+        cleared = [] if problems else [change_line({"need": one, "new": False, "was": {"aside": True}, "now": {"aside": None}}, dry_run) for one in was_aside]  # P1731
+        said = [] if problems else cleared + ["  %s: %s" % (one["need"], ", ".join(next(iter(pick.values())) for pick in one["pick"])) for one in picks]
         released = needs.released_holds(changes, name)
         said += [] if problems else ["  %s%s: %s — no pick of this project explains it" % (
             "would release" if dry_run else "released", "" if hold["now"] == 0 else " %d of %d" % (hold["was"] - hold["now"], hold["was"]),
