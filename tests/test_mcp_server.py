@@ -41,6 +41,8 @@ from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes, outside  # noqa: E402
+from spark.core.events import Event  # noqa: E402
+from fakes import FakeReporter  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.core.renderers import script_of  # noqa: E402
 from spark.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
@@ -1665,7 +1667,7 @@ WEB_CALL_PROBE = """import asyncio, sys, threading
 from types import SimpleNamespace
 from spark_mcp import __main__ as server
 order, started, answered = [], threading.Event(), threading.Event()
-def stub(name, arguments, make_policy=server.calls.McpRunPolicy):
+def stub(name, arguments, make_policy=server.calls.McpRunPolicy, reporter=None):
     order.append((name, threading.current_thread() is threading.main_thread()))
     if name == "build-board":
         started.set()
@@ -1762,7 +1764,7 @@ class WriteSlotTest(ScratchStore):
         self.assertEqual(found.code, "write_running")
 
     def test_the_slot_is_given_back_after_a_crash(self):
-        def boom(name, given, make_policy):
+        def boom(name, given, make_policy, reporter=None):
             self.web.slot.take()
             raise RuntimeError("boom")
         real, calls.result_of = calls.result_of, boom
@@ -1771,6 +1773,75 @@ class WriteSlotTest(ScratchStore):
             calls.web_result_of("build-board", {}, self.web)
         self.hold()  # a thread can take it again only if it is free
         self.assertEqual(self.refusal("build-board").code, "write_running")
+
+
+class LiveProgressTest(ScratchStore):
+    """P1700 PR 2 step 4: `web_result_of` makes the call's StageProgressReporter for the build, hands it to the runner, holds it from its
+    first BEGIN and ends it with the answer, a crash too; a call that is refused before any event never replaces a running build."""
+
+    def setUp(self):
+        super().setUp()
+        self.web = calls.WebPolicy("/x")
+        self.real = calls.result_of
+        self.addCleanup(setattr, calls, "result_of", self.real)
+
+    def stub(self, codes, envelope=None, raises=None):
+        def stubbed(name, given, make_policy, reporter=None):
+            for code in codes:
+                reporter.report(Event.begin(code))
+            if raises:
+                raise raises
+            return ["x"], envelope or {"data": {}}, False
+        calls.result_of = stubbed
+
+    def test_the_build_s_begins_are_held_and_the_call_ends_it_with_its_envelope(self):
+        self.stub(["requirements", "board"], {"data": {"stages": []}})
+        calls.web_result_of("build-board", {}, self.web)
+        self.assertEqual(self.web.progress.snapshot(), (("requirements", "board"), True, {"data": {"stages": []}}))
+
+    def test_the_progress_is_held_at_the_first_begin_while_the_call_runs(self):
+        seen = []
+
+        def stubbed(name, given, make_policy, reporter=None):
+            reporter.report(Event.begin("requirements"))
+            seen.append(self.web.progress.snapshot())
+            return ["x"], {}, False
+        calls.result_of = stubbed
+        calls.web_result_of("build-board", {}, self.web)
+        self.assertEqual(seen, [(("requirements",), False, None)])
+
+    def test_another_tool_makes_no_progress(self):
+        self.stub([])
+        calls.web_result_of("needs", {}, self.web)
+        self.assertIsNone(self.web.progress)
+
+    def test_a_crash_still_ends_the_progress(self):
+        self.stub(["requirements"], raises=RuntimeError("boom"))
+        with self.assertRaises(RuntimeError):
+            calls.web_result_of("build-board", {}, self.web)
+        self.assertEqual(self.web.progress.snapshot(), (("requirements",), True, None))
+
+    def test_a_refused_call_never_replaces_a_running_build(self):
+        running = calls.StageProgressReporter(FakeReporter())
+        running.report(Event.begin("requirements"))
+        self.web.progress = running
+        self.stub([], {"status": "could-not-run"})
+        calls.web_result_of("build-board", {}, self.web)
+        self.assertIs(self.web.progress, running)
+
+    def test_a_refused_call_is_held_over_an_ended_build_so_it_draws_no_other_build_s_rows(self):
+        old = calls.StageProgressReporter(FakeReporter())
+        old.report(Event.begin("requirements"))
+        old.ended({"data": {}})
+        self.web.progress = old
+        self.stub([], {"status": "could-not-run"})
+        calls.web_result_of("build-board", {}, self.web)
+        self.assertEqual(self.web.progress.snapshot(), ((), True, {"status": "could-not-run"}))
+
+    def test_the_runner_reports_to_the_reporter_it_is_given(self):
+        given = calls.StageProgressReporter(FakeReporter())
+        self.assertIs(calls.runner(False, self.web, given).reporter, given)
+        self.assertIsInstance(calls.runner(False, self.web).reporter, calls.TerminalReporter)
 
 
 class Client:

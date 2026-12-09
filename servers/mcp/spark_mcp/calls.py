@@ -15,6 +15,7 @@ from spark.core import outcomes
 from spark.core.catalogue_runner import CatalogueRunner
 from spark.core.events import TerminalReporter
 from spark.core.project_lock import ProjectWriteLock
+from spark.core.stage_progress import StageProgressReporter, progress_answer
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
@@ -37,6 +38,8 @@ DRY_ONLY = {"run-scenario": DryOnly("spends Wokwi minutes", shlex.join([str(CHEC
 #: `_meta.ui.visibility` is ["model", "app"]. Every other write stays ["model"]. `APP_RUNS` in screens/src/app.ts is the App's own list
 #: of what it may run, and a test keeps the two in step. The History line (P1629) runs undo-layout-edit and redo-layout-edit.
 APP_WRITES = ("edit-layout", "undo-layout-edit", "redo-layout-edit")
+#: The Operation whose stages the `--web` page shows live (P1700): its call gets a StageProgressReporter.
+LIVE = "build-board"
 #: The suffix of a preview tool's name; the Operation's own name stays in the envelope's `op`.
 PREVIEW_SUFFIX = "-preview"
 #: The writes of APP_WRITES that step the history: the App draws their answer only when it was written (a dry run is not a board as it stands).
@@ -110,6 +113,20 @@ class WebPolicy:
 
     def __init__(self, project):
         self.project, self.slot = project, ProjectWriteLock(project)
+        self.progress = None  # P1700: the StageProgressReporter of the build the page shows, rebound by the worker thread, read by /progress
+
+    def progress_for(self, name):
+        """The StageProgressReporter of one call of `name` (held from its first BEGIN), or None for a tool the page shows no stages of."""
+        return StageProgressReporter(TerminalReporter(sys.stderr), on_first_begin=self._hold) if name == LIVE else None
+
+    def _hold(self, progress):
+        self.progress = progress
+
+    def hold_unless_running(self, progress):
+        """Hold `progress` unless the held build still runs: a call refused before any event is held over an ended build, so its page
+        draws its own rows and never another build's, and it never replaces a running one."""
+        if self.progress is None or self.progress.snapshot()[1]:
+            self._hold(progress)
 
     def __call__(self, *args, **kwargs):
         return WebRunPolicy(self.project, *args, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=WEB_DRY_ONLY))
@@ -124,12 +141,12 @@ def policy(preview=False, make_policy=McpRunPolicy):
     return make_policy(_privacy_of, app_ops, CHECKOUT, PREVIEW_PRESET if preview else None, dry_only=DRY_ONLY)
 
 
-def runner(preview=False, make_policy=McpRunPolicy):
+def runner(preview=False, make_policy=McpRunPolicy, reporter=None):
     """The CatalogueRunner of this server: its slice of the catalogue (with `preview`, the PREVIEWED Operations, run as a dry run) that
-    the allow-list holds, the area's outside builder, stderr for events and the paths' mask on every run."""
+    the allow-list holds, the area's outside builder, `reporter` (stderr when none) for events and the paths' mask on every run."""
     rules = policy(preview, make_policy)
     registry = {op: operation_catalogue.CATALOGUE[op] for op in (PREVIEWED if preview else ALLOW)}
-    return CatalogueRunner(registry, operation_catalogue.outside_builder_for, TerminalReporter(sys.stderr), rules, TOOL)
+    return CatalogueRunner(registry, operation_catalogue.outside_builder_for, reporter or TerminalReporter(sys.stderr), rules, TOOL)
 
 
 def listed(make_policy=McpRunPolicy):
@@ -238,22 +255,22 @@ def _without_store(envelope):
     return dict(envelope, next=steps)
 
 
-def _served(name, make_policy):
+def _served(name, make_policy, reporter=None):
     """(the runner, the Operation's name) of the tool `name`: the preview runner and the Operation of a PREVIEWED one's preview tool,
     else the main runner and `name` as it is, which it refuses when it is no tool of ALLOW or one its policy does not serve."""
     for op in PREVIEWED:
         if name == tool_name(op, True):
-            return runner(True, make_policy), op
-    return runner(False, make_policy), name
+            return runner(True, make_policy, reporter), op
+    return runner(False, make_policy, reporter), name
 
 
-def result_of(name, given, make_policy=McpRunPolicy):
+def result_of(name, given, make_policy=McpRunPolicy, reporter=None):
     """(the texts for Claude, the envelope for `structured_content`, is_error) of one call. For an Operation that an App draws the
     texts are the envelope without `data.svg` and the envelope is whole, for the App. For any other the text and the envelope are
     one, capped (`_capped`): no picture over SVG_TEXT_MAX_BYTES leaves the server. Before the text the App's sentence (APP_SAYS) when the envelope carries the picture; the App gets the picture too, from the one run, which the policy asks for on an App's Operation. `is_error`
     is true on could-not-run. A call with no absolute project is refused with a fix by the policy, before any run. `make_policy` is the
-    host's (P1687): a `--web` start passes its `WebPolicy`."""
-    served, op = _served(name, make_policy)
+    host's (P1687): a `--web` start passes its `WebPolicy`, and `reporter` (P1700) takes the call's events in place of stderr."""
+    served, op = _served(name, make_policy, reporter)
     given_values = {} if given is None else given
     answer = served.run(op, served.policy.values_for(served.registry.get(op), given_values), replies=served.policy.replies_of(given_values))
     for line in answer.diagnostics:
@@ -281,8 +298,19 @@ def app_html(uri, bundle=APP_HTML):
 
 def web_result_of(name, given, make_policy):
     """`result_of` for a `--web` start, which `__main__.call_tool` runs in a worker thread (P1690): the slot that this call took (the policy's
-    `why_not`) is given back at its end, a crash too."""
+    `why_not`) is given back at its end, a crash too. The build's call gets a StageProgressReporter (P1700) that the policy holds from its
+    first BEGIN and that ends here with the answer, or with none after a crash."""
+    progress, answer = make_policy.progress_for(name), None
     try:
-        return result_of(name, given, make_policy)
+        answer = result_of(name, given, make_policy, progress)
+        return answer
     finally:
+        if progress:
+            progress.ended(answer[1] if answer else None)
+            make_policy.hold_unless_running(progress)
         make_policy.slot.release()
+
+
+def web_progress(make_policy):
+    """The route's answer (`GET /progress`): the held build's stage rows, `{"state", "stages"}` (P1700)."""
+    return progress_answer(operation_catalogue.CATALOGUE[LIVE].stages, make_policy.progress)
