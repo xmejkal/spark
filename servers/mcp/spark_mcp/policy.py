@@ -257,16 +257,22 @@ class WebRunPolicy(McpRunPolicy):
         return on_page(self._flagged(self._with_step_lines(envelope, home, scripts)))
 
     @staticmethod
-    def _flagged(envelope):
-        """`envelope` with `answerable_on_page: true` on each `data.open` item whose finding carries the core's page words (`fix_on_page`, P1727):
-        the page shows its Yes on that flag and decides nothing, and Claude reads that the press is the person's, never its own."""
+    def _answerable(envelope):
+        """The keys of the `data.open` items whose finding carries the core's page words (`fix_on_page`, P1727): the questions that the page's Yes answers."""
         data = envelope.get("data")
         items = data.get("open") if isinstance(data, dict) else None
-        if not isinstance(items, list):
+        said = {found.get("subject") for found in envelope.get("unchecked") or [] if isinstance(found, dict) and "fix_on_page" in found}
+        return {item.get("key") for item in items if isinstance(item, dict) and item.get("key") in said} if isinstance(items, list) else set()
+
+    @classmethod
+    def _flagged(cls, envelope):
+        """`envelope` with `answerable_on_page: true` on each `data.open` item that the page's Yes answers (`_answerable`): the page shows its Yes
+        on that flag and decides nothing, and Claude reads that the press is the person's, never its own."""
+        keys = cls._answerable(envelope)
+        if not keys:
             return envelope
-        asked = {found.get("subject") for found in envelope.get("unchecked") or [] if isinstance(found, dict) and "fix_on_page" in found}
-        flagged = [dict(item, answerable_on_page=True) if isinstance(item, dict) and item.get("key") in asked else item for item in items]
-        return dict(envelope, data=dict(data, open=flagged))
+        data = envelope["data"]
+        return dict(envelope, data=dict(data, open=[dict(item, answerable_on_page=True) if isinstance(item, dict) and item.get("key") in keys else item for item in data["open"]]))
 
     def _with_step_lines(self, envelope, home, scripts):
         """`envelope` with each next step's `line` and its button `label` (`page_words.STEP_LABEL`; none for an op with no row): `renderers.copy_line`'s text, the one line a person pastes (the script's path, the
@@ -279,8 +285,7 @@ class WebRunPolicy(McpRunPolicy):
             return envelope
         # a step with the agent's replies-file placeholder is the agent's, never the person's: the page shows only the steps that it can act on
         steps = [step for step in envelope["next"] if not (isinstance(step, dict) and REPLIES_PLACEHOLDER in (step.get("argv") or []))]
-        data = envelope.get("data")
-        asked = isinstance(data, dict) and bool(data.get("open"))  # an open question: a button for the look's own step would ask it again (P1727)
+        asked = bool(self._answerable(envelope))  # a question the page's Yes answers is open: a button for the look's own step would ask it again (P1727)
         return dict(envelope, next=[self._with_press(step, self._line_of(step, home, scripts, privacy), asked) if isinstance(step, dict) else step for step in steps])
 
     def _pressed_guide(self, envelope, home, scripts, privacy):

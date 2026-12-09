@@ -2,8 +2,14 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1727: the person's step is pressable beside an open question, which asks again (test_mcp_server.TheFirmwareOnTheWebTest.test_the_person_s_step_beside_an_open_question_is_no_button_P1727)",
-  "find": "asked = isinstance(data, dict) and bool(data.get(\"open\"))",
+  "find": "asked = bool(self._answerable(envelope))",
   "replace": "asked = False"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1727: an open question of the agent's makes every step un-pressable (test_mcp_server.TheFirmwareOnTheWebTest.test_the_person_s_step_beside_an_open_question_is_no_button_P1727)",
+  "find": "asked = bool(self._answerable(envelope))",
+  "replace": "asked = bool((envelope.get(\"data\") or {}).get(\"open\"))"
  },
  {
   "file": "scripts/spark/core/catalogue_runner.py",
@@ -79,9 +85,9 @@
  },
  {
   "file": "servers/mcp/spark_mcp/policy.py",
-  "name": "P1727: every open item is flagged answerable on the page, not only the one with the page's words (test_mcp_bench.TheBoardOverMcpTest.test_the_open_question_has_the_page_s_words_and_the_flag_on_the_page_alone_P1727)",
-  "find": "item.get(\"key\") in asked",
-  "replace": "True"
+  "name": "P1727: every open item counts as answerable on the page, not only the one with the page's words (test_mcp_server.TheFirmwareOnTheWebTest.test_the_person_s_step_beside_an_open_question_is_no_button_P1727)",
+  "find": " and item.get(\"key\") in said}",
+  "replace": "}"
  },
  {
   "file": "screens/src/look_view.ts",

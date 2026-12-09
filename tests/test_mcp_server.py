@@ -2221,9 +2221,14 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         """A button for the look's own step would ask the same question again, so the server marks no step pressable while the answer holds an open question."""
         rules, where = calls.policy(make_policy=self.web), ["--project", str(self.project)]
         step = {"op": "look", "argv": where, "why": "w", "effects": [], "needs_yes": False, "needs_person": True}
-        for held, pressable in (([{"key": "look.read_board.a", "kind": "yes_no", "asked_of": "person"}], False), ([], True)):
+        page = {"subject": "look.read_board.a", "code": "needs_reply", "sentence": "s", "fix": "f", "fix_on_page": "press Yes below"}  # the finding that the core gives the page's words
+        agent = {"subject": "k.agent", "code": "needs_reply", "sentence": "s", "fix": "f"}
+        asking = ({"key": "look.read_board.a", "kind": "yes_no", "asked_of": "person"}, page)
+        agents = ({"key": "k.agent", "kind": "value", "asked_of": "agent"}, agent)  # an open question of the agent's (build-board, match) keeps the step a button
+        for (item, found), pressable in ((asking, False), (agents, True), ((None, None), True)):
+            held = [item] if item else []
             with self.subTest(open=held):
-                made = rules.for_host({"data": {"open": held}, "next": [dict(step)]})["next"][0]
+                made = rules.for_host({"data": {"open": held}, "unchecked": [found] if found else [], "next": [dict(step)]})["next"][0]
                 self.assertEqual((made["pressable"], made["needs_person"]), (pressable, True))
 
     def test_only_the_dry_run_with_no_simulation_is_labelled_so_and_any_other_deploy_step_has_no_label(self):
