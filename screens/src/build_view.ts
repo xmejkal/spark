@@ -47,8 +47,8 @@ export class BuildView implements ToolView {
     this.generation++;
   }
 
-  ended(answer: EnvelopeView | null, refusal: string | null, code: string | null): void {
-    this.held.ended(answer, refusal, code);
+  ended(answer: EnvelopeView | null, refusal: string | null, code: string | null, partial: EnvelopeView | null = null): void {
+    this.held.ended(answer, refusal, code, partial);
     this.finalPending = this.progress !== null;
     this.poll(true);
   }
@@ -99,7 +99,7 @@ export class BuildView implements ToolView {
       return made;
     };
     // a build still out when the person comes back to this tool is working too; coming back, the last answer is drawn under a fresh form
-    const { busy, back, answer, refusal, code } = this.held.shown(state, words, "buildStopped");
+    const { busy, back, answer, refusal, code, partial } = this.held.shown(state, words, "buildStopped");
     if (!busy) this.stop();
     const rest = answer === null ? [] : answer.data.filter((row) => !BY_VIEW.includes(row.key));
     // the generic part: no form, no yes card, no working line and no raw data (this view draws them; the other data rows go last)
@@ -113,6 +113,7 @@ export class BuildView implements ToolView {
       made.addEventListener("click", onClick);
       return made;
     };
+    const verdict = answer ?? partial; // a could-not-run envelope came as an error: it still says Build failed
     let chips: HTMLElement = el("ul", undefined, "stages");
     if (busy) {
       const [before, after] = (words.buildWorking ?? "{seconds}").split("{seconds}");
@@ -134,19 +135,19 @@ export class BuildView implements ToolView {
         this.poll(false);
       }
     } else {
-      if (answer !== null) { // the header chip ends as Built or Build failed, in the place of Building… N s (P1700)
-        const ok = answer.status === "ok";
+      if (verdict !== null) { // the header chip ends as Built or Build failed, in the place of Building… N s (P1700)
+        const ok = verdict.status === "ok";
         const header = el("ul", undefined, "stages");
         header.append(el("li", ok ? words.buildBuilt ?? "Built" : words.buildFailed ?? "Build failed", "verdict " + (ok ? "done" : "failed")));
         strip.append(header);
       }
-      chips = this.draw(el("ul", undefined, "stages"), this.rows ?? rowsOf(answer, "stages"), el);
+      chips = this.draw(el("ul", undefined, "stages"), (answer !== null || refusal !== null || back ? this.rows : null) ?? rowsOf(answer, "stages"), el);
       this.live = chips;
       this.strip = strip;
       strip.append(chips);
     }
     this.make = el;
-    if (busy || chips.children.length > 0 || this.finalPending || answer !== null) root.append(strip); // no reserved gap above a yes card or a form
+    if (busy || chips.children.length > 0 || this.finalPending || verdict !== null) root.append(strip); // no reserved gap above a yes card or a form
 
     if (state.stage === "yes" && state.card !== null) root.append(el("p", yesWords(words, state.card), "yes-says"));
     // ready: the first press goes to the yes card, the second runs the build; working: disabled; after: Build again

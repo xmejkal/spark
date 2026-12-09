@@ -157,7 +157,7 @@ dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1
   (P1700). A `--web` call of `build-board` gets its own `StageProgressReporter` (`spark.core.stage_progress`), a Decorator that passes each event on
   and keeps the codes of its BEGINs; the start holds it from its first BEGIN (a call refused before any run reports none, so it never replaces a
   running build) and the call ends it with its answer, a crash too. `GET /progress`, behind the start's token like `/mcp`, answers
-  `{"state": "none" | "running" | "ended", "stages": [{name, status}, ...]}` from memory: one held build for each start, the rows by the core's
+  `{"state": "none" | "running" | "ended", "stages": [{name, status}, ...]}` from memory (a row the answer lists keeps its `detail` and `code` too; a call refused before any event is held over an ended build, never over a running one): one held build for each start, the rows by the core's
   `progress_rows` (a stage the answer lists takes its own row; one that never began is `not tried`; a begun one that a later stage followed is `ok`; the last
   begun is `running` until the answer, which includes the keep step after the last stage, and `could-not-run` when the call ended without listing it). A row of a stage that does not begin (`schematic-notes`, `check_spine`) stays
   where the answer has it. It holds no token and no path. A read (`readOnlyHint`) runs. A write whose `<op>-preview` is listed runs the preview,

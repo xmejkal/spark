@@ -466,3 +466,54 @@ test("a failed final poll with no rows drops the empty strip", async () => {
   await settle();
   expect(p.root.find("build-strip").length).toBe(0);
 });
+
+test("a could-not-run result that came as an error with its envelope shows the failed verdict", async () => {
+  const p = page(() => ({ ok: false, refused: false, finding: "the build could not run", structured: { op: "build-board", status: "could-not-run", data: { stages: [] }, next: [] } }));
+  await ready(p);
+  await p.screen.yes();
+  const [verdict] = p.root.find("verdict");
+  expect([verdict.textContent, verdict.has("failed")]).toEqual(["Build failed", true]);
+});
+
+test("after Build again the yes card has no strip over it, though the last build's rows are held", async () => {
+  const progress = new Progress();
+  const p = page(() => answer(), false, progress.call);
+  await ready(p);
+  const built = p.screen.yes();
+  await settle();
+  progress.say(1, "ended", seven(() => "ok"));
+  await built;
+  await settle();
+  expect(p.root.find("build-strip").length).toBe(1);
+  p.screen.open("build-board", true);
+  await p.screen.submit({});
+  expect(p.screen.state?.stage).toBe("yes");
+  expect(p.root.find("build-strip").length).toBe(0);
+});
+
+test("a tick that fires after the end, with no repaint in between, polls no more", async () => {
+  const progress = new Progress();
+  const p = page(() => "wait", false, progress.call);
+  await ready(p);
+  void p.screen.yes();
+  await settle();
+  const fire = p.timers.fn!;
+  p.view.ended(null, "stopped", null); // the call ended and the screen did not repaint
+  expect(progress.calls).toBe(2);
+  fire();
+  expect(progress.calls).toBe(2);
+});
+
+test("once the last poll has landed the strip is no longer held open for it", async () => {
+  const progress = new Progress();
+  const p = page(() => "wait", false, progress.call);
+  await ready(p);
+  const built = p.screen.yes();
+  await settle();
+  p.runner.waiting[0]({ ok: false, refused: true, finding: null });
+  await built;
+  progress.say(1, "ended", []);
+  await settle();
+  p.screen.open("build-board", true);
+  expect(p.root.find("build-strip").length).toBe(0);
+});

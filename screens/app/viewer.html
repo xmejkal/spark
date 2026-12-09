@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Gab6rTiyUaCVvIQeUilULWDXHDy1DICd84f1thGQcU8='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-TcCipUvoxdjL/L3sncX/KGdLG1N7WJJ+t9HVOZ/jiVs='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3856,8 +3856,8 @@ class BuildView {
     this.finalPending = false;
     this.generation++;
   }
-  ended(answer, refusal, code) {
-    this.held.ended(answer, refusal, code);
+  ended(answer, refusal, code, partial = null) {
+    this.held.ended(answer, refusal, code, partial);
     this.finalPending = this.progress !== null;
     this.poll(true);
   }
@@ -3909,7 +3909,7 @@ class BuildView {
         made.className = cls;
       return made;
     };
-    const { busy, back, answer, refusal, code } = this.held.shown(state, words, "buildStopped");
+    const { busy, back, answer, refusal, code, partial } = this.held.shown(state, words, "buildStopped");
     if (!busy)
       this.stop();
     const rest = answer === null ? [] : answer.data.filter((row) => !BY_VIEW.includes(row.key));
@@ -3922,6 +3922,7 @@ class BuildView {
       made.addEventListener("click", onClick);
       return made;
     };
+    const verdict = answer ?? partial;
     let chips = el("ul", undefined, "stages");
     if (busy) {
       const [before, after] = (words.buildWorking ?? "{seconds}").split("{seconds}");
@@ -3943,19 +3944,19 @@ class BuildView {
         this.poll(false);
       }
     } else {
-      if (answer !== null) {
-        const ok = answer.status === "ok";
+      if (verdict !== null) {
+        const ok = verdict.status === "ok";
         const header = el("ul", undefined, "stages");
         header.append(el("li", ok ? words.buildBuilt ?? "Built" : words.buildFailed ?? "Build failed", "verdict " + (ok ? "done" : "failed")));
         strip.append(header);
       }
-      chips = this.draw(el("ul", undefined, "stages"), this.rows ?? rowsOf(answer, "stages"), el);
+      chips = this.draw(el("ul", undefined, "stages"), (answer !== null || refusal !== null || back ? this.rows : null) ?? rowsOf(answer, "stages"), el);
       this.live = chips;
       this.strip = strip;
       strip.append(chips);
     }
     this.make = el;
-    if (busy || chips.children.length > 0 || this.finalPending || answer !== null)
+    if (busy || chips.children.length > 0 || this.finalPending || verdict !== null)
       root.append(strip);
     if (state.stage === "yes" && state.card !== null)
       root.append(el("p", yesWords(words, state.card), "yes-says"));
