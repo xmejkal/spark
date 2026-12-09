@@ -92,7 +92,7 @@
  {
   "file": "screens/src/build_view.ts",
   "name": "P1690 16: the strip's reserved height is drawn above a yes card (build_view.test, no gap)",
-  "find": "if (busy || chips.children.length > 0 || this.finalPending) root.append(strip);",
+  "find": "if (busy || chips.children.length > 0 || this.finalPending || answer !== null) root.append(strip);",
   "replace": "root.append(strip);"
  },
  {
