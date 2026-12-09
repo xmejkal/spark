@@ -31,14 +31,13 @@ from spark.bench import known_board  # noqa: E402
 import grant  # noqa: E402
 from spark.records import store  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
-from fakes import FakeClock, FakeConsent, FakeOutsideWorld, FakeProbePlatform, know_the_board, line_made_at_import, pin_time_zone  # noqa: E402
+from fakes import FakeClock, FakeConsent, FakeOutsideWorld, FakeProbePlatform, TypedReplies, know_the_board, line_made_at_import, pin_time_zone  # noqa: E402
 from spark.bench.check_grant import CheckGrant  # noqa: E402
 from spark.bench.direct_flashing import DisallowDirectFlashing  # noqa: E402
 from spark.bench.issue_grant import IssueGrant  # noqa: E402
 from spark.core.cli import run_operation  # noqa: E402
 from spark.core.events import BEGIN, LINE, TerminalReporter  # noqa: E402
 from spark.core.outside import build_outside_world  # noqa: E402
-from spark.core.replies import Reply  # noqa: E402
 from test_board_look import data, done  # noqa: E402
 from test_deploy import found  # noqa: E402
 
@@ -55,13 +54,6 @@ class NoTerminal(io.StringIO):
 
     def isatty(self):
         return False
-
-
-class YesToAll:
-    """A fake ReplyStrategy: the person said yes to every question (P892: the board question of a board with no serial)."""
-
-    def reply(self, question):
-        return Reply(question.key, True, "a test")
 
 
 class GrantCase(unittest.TestCase):
@@ -236,7 +228,7 @@ class IssueTest(GrantCase):
         os.environ["SPARK_HOME"] = str(self.home / "afile")
         # P892: such a store keeps no board, so the grant reaches the store's write only after a yes for a board with no serial
         self.devs = "/dev/cu.usbserial-1410 None 1a86:7523 USB Serial\n"
-        code, _, err = self.grant("--scope", "deploy", "--minutes", "30", consent=FakeConsent(True), replies=YesToAll())
+        code, _, err = self.grant("--scope", "deploy", "--minutes", "30", consent=FakeConsent(True), replies=TypedReplies(to_all=True))
         self.assertEqual(code, 2)
         self.assertIn("grant.py: cannot make", err)
         self.assertIn("point SPARK_HOME at a folder you can write", err)
@@ -514,7 +506,7 @@ class DeployGrantTest(GrantCase):
     def test_a_board_whose_serial_is_not_its_mac_gets_a_deploy_grant_but_no_live_one(self):
         self.devs = "/dev/cu.usbserial-1410 None 1a86:7523 USB Serial\n"
         self.assertEqual(self.grant("--minutes", "30", consent=FakeConsent(True))[0], 1)
-        self.assertEqual(self.grant("--scope", "deploy", "--minutes", "30", consent=FakeConsent(True), replies=YesToAll())[0], 0)
+        self.assertEqual(self.grant("--scope", "deploy", "--minutes", "30", consent=FakeConsent(True), replies=TypedReplies(to_all=True))[0], 0)
 
     def test_minutes_out_of_range_are_refused_for_a_deploy_grant_too(self):
         for minutes in ("0", "1441"):
@@ -863,7 +855,7 @@ class GrantModesTest(GrantCase):
         os.environ["SPARK_HOME"] = str(self.home / "afile")
         # P892: such a store keeps no board, so the issue reaches the store's write only after a yes for a board with no serial
         outside = FakeOutsideWorld(run=self.run_tool, find_tool=found, clock=self.clock, make_consent=lambda line: FakeConsent(True),
-                                   replies=YesToAll())
+                                   replies=TypedReplies(to_all=True))
         result = IssueGrant().run(minutes=30, scope="deploy", project=Path("."), port=None, outside=outside)
         self.assertEqual([(finding.severity, finding.code) for finding in result.findings], [("could-not-run", "store_problem")])
 

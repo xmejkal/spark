@@ -19,6 +19,7 @@ from spark.bench.firmware_platform import FirmwarePlatform, MicroPythonPlatform 
 from spark.bench import image_evidence  # noqa: E402
 from spark.core.events import Reporter  # noqa: E402
 from spark.core.outside import OutsideWorld, ProgramRunner  # noqa: E402
+from spark.core.replies import TYPED_BY, Reply  # noqa: E402
 
 #: The store the suite started with: the constants of board_grant (the grant lines) were made with it, at import (P463).
 IMPORT_HOME = os.environ["SPARK_HOME"]
@@ -527,6 +528,22 @@ class FakeReporter(Reporter):
 
     def report(self, event):
         self.events.append(event)
+
+
+class TypedReplies:
+    """Fake ReplyStrategy (P1785): the person at a terminal. It answers the key of each `answers` entry (a bool, or any value
+    a test wants judged), and every question when `to_all` is a value. It gives no AGENT question an answer, and its
+    `answered_by` is `TYPED_BY`. `asked` keeps each Question it is asked."""
+
+    def __init__(self, answers=None, to_all=None):
+        self.answers, self.to_all, self.asked = dict(answers or {}), to_all, []
+
+    def reply(self, question):
+        self.asked.append(question)
+        value = self.answers.get(question.key, self.to_all)
+        if value is None or question.asked_of == "agent":
+            return None
+        return Reply(question.key, value, TYPED_BY % "a test")
 
 
 class FakeOutsideWorld:

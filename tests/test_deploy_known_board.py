@@ -4,7 +4,6 @@ another board or for a project that keeps no board."""
 import io
 import json
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -20,8 +19,7 @@ from spark.bench import board_doctor  # noqa: E402
 from spark.bench import known_board  # noqa: E402
 from spark.core.events import TerminalReporter  # noqa: E402
 from spark.core.privacy import MaskingReporter  # noqa: E402
-from spark.core.replies import ReplyStrategy, reply_strategy_for  # noqa: E402
-from fakes import FakeConsent, FakeConsoleProbe, FakeOutsideWorld  # noqa: E402
+from fakes import FakeConsent, FakeConsoleProbe, FakeOutsideWorld, TypedReplies  # noqa: E402
 from test_board_look import C6_MAC, C6_PORT, data  # noqa: E402
 from test_deploy_gate import GateCase  # noqa: E402
 
@@ -38,25 +36,12 @@ LOOK_WORDS = ("Nothing is erased or written", "run look.py again when you want t
               "except for a port the list does not hold")
 
 
-class RecordingReplies(ReplyStrategy):
-    """Fake ReplyStrategy: keeps each Question it is asked in `asked`, and answers as the replies file at `path` does (None:
-    nothing now)."""
-
-    def __init__(self, path=None):
-        self.asked, self.given = [], reply_strategy_for(path)
-
-    def reply(self, question):
-        self.asked.append(question)
-        return self.given.reply(question)
-
-
 class DeployKnownBoardCase(GateCase):
-    """The deploy on fake tools, with the C6 kept as the project's board, and the replies of the agent's own file."""
+    """The deploy on fake tools, with the C6 kept as the project's board, and the person's answers typed at a terminal (P1785)."""
 
     def setUp(self):
         super().setUp()
-        self.yes_file = Path(tempfile.mkdtemp()) / "replies.json"  # the agent's own file, outside the project
-        self.replies = RecordingReplies()
+        self.replies = TypedReplies()
 
     def outside_world(self, run, consent, reporter, clock=None):
         world = super().outside_world(run, consent, reporter, clock)
@@ -68,17 +53,15 @@ class DeployKnownBoardCase(GateCase):
         known_board.KnownBoardStore.find_path(self.project).unlink()
 
     def answer(self, value, key=None):
-        """The agent's file with `value` for the open key of the last question asked (or `key`), read by the next deploy."""
-        self.yes_file.write_text(json.dumps({"replies": {key or self.replies.asked[-1].key: value}}))
-        self.replies = RecordingReplies(self.yes_file)
+        """The person's answer, `value` for the open key of the last question asked (or `key`), typed at the next deploy."""
+        self.replies.answers[key or self.replies.asked[-1].key] = value
 
     def go(self, rows=None, *argv, mac=None, consent=None):
-        """(exit code, the envelope, stderr, the flash-id commands it ran) of `deploy.py --json --token`, with the agent's
-        file once it exists: mpremote lists `rows` (None: the C6), esptool reads `mac` (None: the C6's)."""
+        """(exit code, the envelope, stderr, the flash-id commands it ran) of `deploy.py --json --token`, with the person's
+        answers once they exist: mpremote lists `rows` (None: the C6), esptool reads `mac` (None: the C6's)."""
         token = self.token()  # the token's look reads the board too: counted before `before`
         before = len(self.ran)
-        given = ["--replies", str(self.yes_file)] if self.yes_file.exists() else []
-        code, said, err = self.deploy("--json", "--token", token, *argv, *given, consent=consent or FakeConsent(True),
+        code, said, err = self.deploy("--json", "--token", token, *argv, consent=consent or FakeConsent(True),
                                       devs_text=rows, text=data("c6-flash-id.txt").replace(C6_MAC, mac) if mac else None)
         return code, json.loads(said.splitlines()[-1]), err, [each for each in self.ran[before:] if "flash-id" in each]
 
@@ -131,13 +114,12 @@ class TheDeployAsksTheBoardQuestionTest(DeployKnownBoardCase):
         self.assertEqual(step["argv"][-2:], ["--replies", "<your replies file>"])
         self.assertIn("--token", step["argv"])
 
-    def test_5_a_yes_in_the_file_reads_the_board_once_and_the_deploy_goes_on_and_the_yes_is_used(self):
+    def test_5_a_yes_of_the_person_reads_the_board_and_the_deploy_goes_on(self):
         self.know_the_board(C6_MAC, None)
         self.go(FIRMWARE_ROW)
         self.answer(True)
         code, envelope, _, read = self.go(FIRMWARE_ROW)
         self.assertEqual((code, len(read), self.flashed()[0]), (0, 1, "erase-flash"))
-        self.assertEqual(list(json.loads(self.yes_file.read_text())["replies"].values()), [None])
 
     def test_6_a_no_reads_nothing_and_names_deploy_and_a_value_that_is_no_boolean_leaves_it_open(self):
         self.know_the_board(C6_MAC, None)
@@ -181,21 +163,15 @@ class TheDeployAsksTheBoardQuestionTest(DeployKnownBoardCase):
         self.assertEqual((code, self.codes(envelope), len(read), self.flashed(), consent.asked), (2, ["other_board"], 1, [], []))
         self.assertEqual(known_board.KnownBoardStore().read(self.project).mac, C6_MAC)  # nothing was kept
 
-    def test_10_a_kept_record_and_a_replies_file_that_cannot_be_read_are_one_finding_each(self):
+    def test_10_a_kept_record_that_cannot_be_read_is_one_finding(self):
         path = known_board.KnownBoardStore.find_path(self.project)
         path.write_text("{not json")
         code, envelope, _, read = self.go()
         self.assertEqual((code, self.codes(envelope), read), (2, ["known_board_unreadable"], []))
-        self.know_the_board(C6_MAC, known_board.comparable_key(C6_MAC))
-        self.yes_file.write_text("{not json")
-        code, envelope, _, read = self.go()
-        self.assertEqual((code, self.codes(envelope), read), (2, ["bad_argument"], []))
 
-    def test_11_a_dry_run_asks_nothing_and_leaves_the_replies_file_as_it_is(self):
-        self.yes_file.write_text(json.dumps({"replies": {"deploy.read_board.abcd": True}}))
-        before = self.yes_file.read_text()
-        code, _, _ = self.deploy("--dry-run", "--replies", str(self.yes_file))
-        self.assertEqual((code, self.replies.asked, self.yes_file.read_text()), (0, [], before))
+    def test_11_a_dry_run_asks_nothing(self):
+        code, _, _ = self.deploy("--dry-run")
+        self.assertEqual((code, self.replies.asked), (0, []))
         self.assertFalse([each for each in self.ran if "devs" in each])
 
     def test_13_a_yes_with_no_terminal_and_no_grant_reads_once_and_ends_at_the_closed_gate(self):
@@ -204,7 +180,7 @@ class TheDeployAsksTheBoardQuestionTest(DeployKnownBoardCase):
         self.answer(True)
         token = self.token()
         before = len(self.ran)
-        code, said, _ = self.deploy("--json", "--token", token, "--replies", str(self.yes_file), devs_text=FIRMWARE_ROW)
+        code, said, _ = self.deploy("--json", "--token", token, devs_text=FIRMWARE_ROW)
         envelope = json.loads(said.splitlines()[-1])
         self.assertEqual((code, self.codes(envelope), self.flashed()), (2, ["no_terminal"], []))
         self.assertEqual(len([each for each in self.ran[before:] if "flash-id" in each]), 1)
@@ -232,10 +208,10 @@ class TheNamedPortOffUsbTest(DeployKnownBoardCase):
         """(exit code, stdout, stderr) of the deploy after the person's yes to the board question."""
         go = dict(consent=FakeConsent(True), devs="mpremote-devs-none.txt", look_fails=True, probe=FakeConsoleProbe(""))
         named = ("--token", "aaaa-bbbb", "--port", "/dev/cu.usbmodem101")
-        if not self.yes_file.exists():
+        if not self.replies.answers:
             self.deploy(*named, **go)
             self.answer(True)
-        return self.deploy(*argv, *named, "--replies", str(self.yes_file), **go)
+        return self.deploy(*argv, *named, **go)
 
     def test_a_deepsleep_call_gives_the_asleep_fix_as_the_doctor_s_next_step(self):
         self.run_the_scenario()

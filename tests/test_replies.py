@@ -65,6 +65,19 @@ class StrategyTest(unittest.TestCase):
         self.assertIsInstance(strategy, ReplyStrategy)
         self.assertEqual((strategy.reply(THICK), strategy.reply(HOLES)), (reply, None))
 
+    def test_a_file_never_answers_a_question_asked_of_the_person(self):
+        """P1785: a replies file shows no more than the agent wrote, so it cannot show that the person said yes."""
+        strategy = GivenReplyStrategy({question.key: Reply(question.key, True if question is SOLDERED else "V2.0", "replies file r.json")
+                                       for question in (SOLDERED, HOLES, REVISION)})
+        self.assertEqual([strategy.reply(question) is None for question in (HOLES, REVISION, SOLDERED)], [False, False, True])
+
+    def test_the_person_at_a_terminal_is_asked_although_the_file_said_yes(self):
+        shown = Stream()
+        terminal = TerminalReplyStrategy(Terminal(Stream("no\n", tty=True), shown), user_name=lambda: "ada")
+        chain = ChainedReplyStrategy([GivenReplyStrategy({SOLDERED.key: Reply(SOLDERED.key, True, "replies file r.json")}), terminal])
+        reply = chain.reply(SOLDERED)
+        self.assertEqual((reply.value, reply.answered_by), (False, TYPED_BY % "ada"))
+
     def test_deferring_answers_nothing_and_holds_nothing(self):
         strategy = DeferringReplyStrategy()
         self.assertIsInstance(strategy, ReplyStrategy)

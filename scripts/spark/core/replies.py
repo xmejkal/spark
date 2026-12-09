@@ -2,7 +2,7 @@
 The questions an Operation cannot answer itself, and who answers them (P737). A `Question` is typed, so Claude or a person
 reads what is asked, how to answer it and where the answer is. A `ReplyStrategy` answers it: from replies given ahead
 (scripted), live in a terminal (step R2), or not now. `RepliesStore` keeps the project's replies file, the one scripted
-channel. An unanswered question is unchecked: the run's status is `could-not-run`, and `data.open` holds the questions.
+channel: it answers AGENT and EITHER questions, never one asked of the PERSON (P1785). An unanswered question is unchecked: the run's status is `could-not-run`, and `data.open` holds the questions.
 `OutsideWorld.replies` is the strategy's `reply`, given to an Operation that declares ASKS. `ConsentStrategy`
 (`spark.bench.deploy_gate`) is the member that answers a yes or no: the deploy's yes. The first Operation that asks is
 `ResearchPart` (step 4).
@@ -111,12 +111,15 @@ class ReplyStrategy(abc.ABC):
 
 
 class GivenReplyStrategy(ReplyStrategy):
-    """Strategy: replies given ahead, a dict of key to Reply (a RepliesStore's `load`). Scripted. It knows no file."""
+    """Strategy: replies the agent gave ahead, a dict of key to Reply (a RepliesStore's `load`). Scripted, and never a PERSON
+    answer (P1785): what the agent wrote cannot show that the person said it, so a question asked of the PERSON stays open."""
 
     def __init__(self, replies):
         self.replies = dict(replies)
 
     def reply(self, question):
+        if question.asked_of == PERSON:
+            return None  # P1785: a file cannot show that the person said it
         return self.replies.get(question.key)
 
 
