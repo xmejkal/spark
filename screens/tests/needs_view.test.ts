@@ -447,3 +447,57 @@ test("P1731: no tally gives no box at all, and while the load runs the box holds
   await settle();
   expect(slow.root.find("tally-box")[0].find("tally")[0].textContent).toBe("2 picks: 0 from the store (2 owned)");
 });
+
+// P1731: the kept line of a written pick, in the words of Python's `says` (on the page, its `says_on_page`).
+const written = { op: "pick", status: "ok", data: { picks: [{ need: "stick", pick: [{ part: "joystick-module-mh" }], says: "Kept: Joystick" }], written: true } };
+const KEPT = { need: "stick", says: "Kept: Joystick" };
+const keptScript = (pick: unknown) => (op: string, v: Record<string, unknown>, n: number) => (op === "pick-preview" ? done(preview) : op === "pick" ? done(pick as Record<string, unknown>) : realScript(op, v, n));
+
+test("P1731: a written pick keeps Python's kept words for its need across the reload, and pickThis or select clear them", async () => {
+  const p = await ready(keptScript(written));
+  expect(p.view.kept).toBeNull();
+  await p.view.pickThis();
+  await p.view.keep(p.screen);
+  await settle();
+  expect(p.view.kept).toEqual(KEPT);
+  await p.view.pickThis();
+  expect(p.view.kept).toBeNull();
+  await p.view.keep(p.screen);
+  await settle();
+  expect(p.view.kept).toEqual(KEPT);
+  p.view.select("board");
+  expect(p.view.kept).toBeNull();
+});
+
+test("P1731: a refused Keep, and a written pick with no kept words, set no kept line", async () => {
+  const refused = await ready(keptScript({ op: "pick", status: "problems", problems: [{ sentence: "held by another project" }] }));
+  await refused.view.pickThis();
+  await refused.view.keep(refused.screen);
+  await settle();
+  expect(refused.view.kept).toBeNull();
+  const bare = await ready(keptScript({ ...written, data: { ...written.data, picks: [{ need: "stick", pick: [] }] } }));
+  await bare.view.pickThis();
+  await bare.view.keep(bare.screen);
+  await settle();
+  expect(bare.view.kept).toBeNull();
+});
+
+test("P1731: after a written pick the picked need's row holds the kept line (a status), and no other row does", async () => {
+  const cleared = { ...real.needs, data: { needs: real.needs.data.needs.map((n: { id: string }) => (n.id === "stick" ? { ...n, aside: null } : n)) } }; // what a written pick leaves in needs.json (P1731)
+  const after = keptScript(written);
+  const p = painted((op, v, n) => (op === "needs" && n > 1 ? done(cleared) : after(op, v, n)));
+  p.screen.open("needs");
+  await settle();
+  p.view.select("stick");
+  await p.view.choose("joystick-module-mh");
+  await p.view.pickThis();
+  await p.view.keep(p.screen);
+  await settle();
+  const lines = p.root.find("needs-kept");
+  expect(lines.map((l) => l.textContent)).toEqual(["Kept: Joystick"]);
+  expect(lines[0].attrs.get("role")).toBe("status");
+  const item = p.root.all().find((e) => e.name === "li" && e.all().includes(lines[0]))!;
+  expect(item.all().some((e) => e.dataset.focus === "need:stick")).toBe(true);
+  expect(item.all().map((e) => e.textContent)).not.toContain("Aside"); // the stick's row no longer holds the pill, the others do
+  expect(p.root.all().filter((e) => e.textContent === "Aside").length).toBe(2);
+});

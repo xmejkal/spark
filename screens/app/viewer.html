@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-rjuOCeBDIH1pjeizxEkBfqXjzZyC5Komx1+Zyn5mMdA='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-XHsLhNTQG//7Xcy4R44b+RFsYnEscMI/oHbHniScf9U='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -4551,6 +4551,7 @@ class NeedsView {
   findings = [];
   selected = null;
   chosen = null;
+  kept = null;
   parts = new PartPictures;
   pickFlow = null;
   loads = 0;
@@ -4642,6 +4643,7 @@ class NeedsView {
   select(need) {
     this.selected = need;
     this.chosen = null;
+    this.kept = null;
     this.redraw();
   }
   async choose(key) {
@@ -4654,6 +4656,7 @@ class NeedsView {
   async pickThis() {
     if (this.busy || this.selected === null || this.chosen === null)
       return;
+    this.kept = null;
     this.pickFlow ??= this.screenFor(() => this.redraw());
     this.pickFlow.open("pick");
     await this.pickFlow.submit({ project_and_picks: `${this.selected}=${this.chosen}` });
@@ -4664,6 +4667,8 @@ class NeedsView {
       return;
     await flow.keep();
     if (flow.state?.outcome === "written" && flow.state.answer?.status === "ok") {
+      const row = rowsOf(flow.state.answer, "picks").find((r) => r.need === this.selected);
+      this.kept = row && text(row.says) ? { need: this.selected, says: text(row.says) } : null;
       this.pickFlow = null;
       screen.open("needs");
     }
@@ -4685,7 +4690,7 @@ class NeedsView {
         made.className = cls;
       return made;
     };
-    const kept = this.refocus ?? doc.activeElement?.dataset?.focus ?? null;
+    const focus = this.refocus ?? doc.activeElement?.dataset?.focus ?? null;
     this.refocus = null;
     const busy = this.busy;
     const button = (text, focus, onClick, cls) => {
@@ -4755,6 +4760,11 @@ class NeedsView {
       const part = pickedOf(need);
       if (part !== null)
         item.append(pill(pickLabel(need, this.candidates.get(need.id)) ?? part, "dark"), slot(part));
+      if (this.kept?.need === need.id) {
+        const line = el("p", this.kept.says, "needs-kept");
+        line.setAttribute("role", "status");
+        item.append(line);
+      }
       const why = this.matchFindings.get(need.id);
       if (why)
         item.append(el("p", why, "findings"));
@@ -4825,8 +4835,8 @@ class NeedsView {
       }));
       root.append(card);
     }
-    if (kept !== null)
-      root.querySelector(`[data-focus="${CSS.escape(kept)}"]`)?.focus();
+    if (focus !== null)
+      root.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus();
     const fresh = root.querySelector(".yes-card");
     if (showCard && !this.cardShown && fresh) {
       fresh.tabIndex = -1;

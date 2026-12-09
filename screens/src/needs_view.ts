@@ -9,7 +9,7 @@ import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures, slotText, type Picture } from "./part_pictures";
 import { type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { loadPages } from "./view_parts";
+import { loadPages, rowsOf, text } from "./view_parts";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -71,6 +71,7 @@ export class NeedsView implements ToolView {
   findings: string[] = [];
   selected: string | null = null; // a need's id; both stay when the page loads again
   chosen: string | null = null; // a candidate's key
+  kept: { need: string; says: string } | null = null; // a written pick's own words, Python's "Kept: ...", shown on its row until the next pick or selection
   private parts = new PartPictures();
   pickFlow: ToolScreen | null = null;
   private loads = 0; // the number of the latest load
@@ -160,6 +161,7 @@ export class NeedsView implements ToolView {
   select(need: string): void {
     this.selected = need;
     this.chosen = null;
+    this.kept = null;
     this.redraw();
   }
 
@@ -174,6 +176,7 @@ export class NeedsView implements ToolView {
   // "Pick this": the chosen candidate for the selected need goes to pick's preview on pickFlow. Nothing happens while a call runs.
   async pickThis(): Promise<void> {
     if (this.busy || this.selected === null || this.chosen === null) return;
+    this.kept = null;
     this.pickFlow ??= this.screenFor(() => this.redraw());
     this.pickFlow.open("pick");
     await this.pickFlow.submit({ project_and_picks: `${this.selected}=${this.chosen}` });
@@ -186,6 +189,8 @@ export class NeedsView implements ToolView {
     if (flow === null) return;
     await flow.keep();
     if (flow.state?.outcome === "written" && flow.state.answer?.status === "ok") {
+      const row = rowsOf(flow.state.answer, "picks").find((r) => r.need === this.selected); // Python's kept words (P1731); load() leaves them, so the reload shows them
+      this.kept = row && text(row.says) ? { need: this.selected as string, says: text(row.says) } : null;
       this.pickFlow = null;
       screen.open("needs");
     }
@@ -213,7 +218,7 @@ export class NeedsView implements ToolView {
       if (cls) made.className = cls;
       return made;
     };
-    const kept = this.refocus ?? (doc.activeElement as HTMLElement | null)?.dataset?.focus ?? null;
+    const focus = this.refocus ?? (doc.activeElement as HTMLElement | null)?.dataset?.focus ?? null; // P1731: not `kept`, which is a written pick's line
     this.refocus = null;
     const busy = this.busy;
     const button = (text: string, focus: string, onClick: () => void, cls?: string): HTMLButtonElement => {
@@ -275,6 +280,11 @@ export class NeedsView implements ToolView {
       if (need.aside) item.append(pill(label("needsAside")));
       const part = pickedOf(need);
       if (part !== null) item.append(pill(pickLabel(need, this.candidates.get(need.id)) ?? part, "dark"), slot(part));
+      if (this.kept?.need === need.id) {
+        const line = el("p", this.kept.says, "needs-kept");
+        line.setAttribute("role", "status");
+        item.append(line);
+      }
       const why = this.matchFindings.get(need.id);
       if (why) item.append(el("p", why, "findings"));
       list.append(item);
@@ -333,7 +343,7 @@ export class NeedsView implements ToolView {
       }));
       root.append(card);
     }
-    if (kept !== null) root.querySelector<HTMLElement>(`[data-focus="${CSS.escape(kept)}"]`)?.focus();
+    if (focus !== null) root.querySelector<HTMLElement>(`[data-focus="${CSS.escape(focus)}"]`)?.focus();
     // F3: when the pick preview first shows, scroll it into view and move the focus to it
     const fresh = root.querySelector<HTMLElement>(".yes-card");
     if (showCard && !this.cardShown && fresh) {
