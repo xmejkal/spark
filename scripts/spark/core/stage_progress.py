@@ -48,7 +48,7 @@ class StageProgressReporter(ReporterDecorator):
     def __init__(self, inner, on_first_begin=None, clock=SystemClock):
         super().__init__(inner)
         self.on_first_begin, self.clock, self._state = on_first_begin, clock, ((), False, None)
-        self._began = self._stopped = self.ended_at = None
+        self._began = self._stopped = self.started_at = self.ended_at = None
 
     def seconds(self):
         """Whole seconds from the first BEGIN to the end (or to now while it runs); None when no BEGIN came. They are monotonic
@@ -62,7 +62,7 @@ class StageProgressReporter(ReporterDecorator):
         if event.kind == BEGIN:
             begun, ended, envelope = self._state
             if not begun:
-                self._began = self.clock.monotonic()
+                self._began, self.started_at = self.clock.monotonic(), self.clock.now()
             self._state = (begun + (event.code,), ended, envelope)
             if not begun and self.on_first_begin:
                 self.on_first_begin(self)
@@ -77,7 +77,7 @@ class StageProgressReporter(ReporterDecorator):
 
 def progress_answer(stages, progress):
     """The route's JSON for the held `progress` (None: no build yet): `{"state": "none" | "running" | "ended", "stages": rows}`, with `seconds` (the build's whole seconds on
-    the server's clock, once a stage began) and, once it ended, `ended_at` (ISO 8601 with the zone)."""
+    the server's clock), `started_at` and `zone` (once a stage began) and, once it ended, `ended_at` (ISO 8601 with the zone)."""
     if progress is None:
         return {"state": "none", "stages": []}
     begun, ended, envelope = progress.snapshot()
@@ -86,7 +86,8 @@ def progress_answer(stages, progress):
     said = {"state": "ended" if ended else "running",
             "stages": progress_rows(stages, begun, answered if isinstance(answered, list) else None, ended)}
     if progress.seconds() is not None:
-        said["seconds"] = progress.seconds()
+        said["seconds"], said["started_at"] = progress.seconds(), progress.started_at.isoformat(timespec="seconds")
+        said["zone"] = progress.started_at.tzname()  # the machine's own name for its zone ("CET"); the core has no city name
     if ended:
         said["ended_at"] = progress.ended_at.isoformat(timespec="seconds")
     return said

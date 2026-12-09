@@ -319,8 +319,9 @@ def web_result_of(name, given, make_policy):
 def web_progress(make_policy):
     """The route's answer (`GET /progress`): the held build's `progress_answer` (P1700). An ended build with an answer adds `result`, in the
     shape that `tools/call` sent (`structuredContent`, `isError`), which a reloaded page reads as it read the call (PR 3)."""
-    said = progress_answer(operation_catalogue.CATALOGUE[LIVE].stages, make_policy.progress)
-    envelope = make_policy.progress.snapshot()[2] if make_policy.progress else None
+    held = make_policy.progress  # read once: another call may rebind it
+    said = progress_answer(operation_catalogue.CATALOGUE[LIVE].stages, held)
+    envelope = held.snapshot()[2] if held else None
     if said["state"] == "ended" and envelope:
         said["result"] = {"structuredContent": envelope, "isError": _is_error(envelope)}
     return said

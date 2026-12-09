@@ -1869,6 +1869,11 @@ class LiveProgressTest(ScratchStore):
                 calls.web_result_of("build-board", {}, self.web)
                 self.assertEqual(calls.web_progress(self.web)["result"], {"structuredContent": envelope, "isError": is_error})
 
+    def test_an_ended_build_s_progress_holds_no_token_text(self):
+        self.stub(["requirements"], {"status": "ok", "data": {}})
+        calls.web_result_of("build-board", {}, self.web)
+        self.assertNotIn("token", json.dumps(calls.web_progress(self.web)))
+
     def test_a_running_build_and_a_crash_have_no_result(self):
         self.stub(["requirements"], raises=RuntimeError("boom"))
         with self.assertRaises(RuntimeError):

@@ -123,9 +123,6 @@ class TheAnswerTest(unittest.TestCase):
         self.assertEqual(("simulation", "skipped"), statuses(progress_answer(BUILD_STAGES, progress)["stages"])[-1])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class TheTimesTest(unittest.TestCase):
     """P1700 PR 3: the seconds and the end time come from the core's clock, in `progress_answer` only."""
@@ -138,6 +135,7 @@ class TheTimesTest(unittest.TestCase):
         answer = progress_answer(BUILD_STAGES, progress)
         self.assertEqual(41, answer["seconds"])
         self.assertNotIn("ended_at", answer)
+        self.assertEqual(("2026-10-17T09:00:00+00:00", "UTC"), (answer["started_at"], answer["zone"]))
 
     def test_an_ended_build_keeps_its_seconds_and_says_when_it_ended(self):
         clock = FakeClock()
@@ -158,3 +156,7 @@ class TheTimesTest(unittest.TestCase):
 
     def test_none_is_unchanged(self):
         self.assertEqual({"state": "none", "stages": []}, progress_answer(BUILD_STAGES, None))
+
+
+if __name__ == "__main__":
+    unittest.main()
