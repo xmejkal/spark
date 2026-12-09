@@ -93,7 +93,7 @@ class CatalogueRunner:
     """Service: runs one Operation of `registry` (op to class: the frontend's slice of the catalogue) for a frontend
     that is not the CLI, from its name and its JSON values (P1402). `outside_for(op)` gives the area's outside builder,
     `policy` (a RunPolicy) says what runs, and `tool` is the envelope's. `reporter` gets every run's Events: it is
-    shared by every run and holds no run state, so no run calls its `finish`. The runner holds no run state either."""
+    shared by every run, or made for one call by a frontend that builds a runner per call (`--web`, P1700), so no run calls its `finish`. The runner holds no run state either."""
 
     def __init__(self, registry, outside_for, reporter, policy, tool):
         self.registry, self.outside_for, self.reporter, self.policy, self.tool = registry, outside_for, reporter, policy, tool
