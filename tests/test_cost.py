@@ -80,6 +80,11 @@ class WhatATranscriptSaysTest(unittest.TestCase):
 class TheCostLineTest(unittest.TestCase):
     """§6.7, §8 T: each step of the project, its session's transcripts inside the step's window, one line at the end."""
 
+    def test_the_picks_half_says_the_board_s_words_one_was_known_P1731(self):
+        # the PO, 2026-12-09 on #2464: "The board's words"
+        self.assertEqual(run_cost.picks_line(3, 1, 3), "3 picks. 1 was known to spark before this project. You own 3.")
+        self.assertEqual(run_cost.picks_line(1, 2, 0), "1 pick. 2 were known to spark before this project. You own 0.")
+
     PICKS = {"soil": [{"part": "x-soil"}], "alarm": [{"part": "x-amp"}, {"entry": "speaker"}],
              "board": [{"board": "firebeetle2-esp32s3"}], "battery": [{"entry": "lipo"}]}
 
@@ -122,7 +127,22 @@ class TheCostLineTest(unittest.TestCase):
                         assistant("2026-10-06T10:02:00Z", ("Read", {"file_path": "/store/sources/ab/drawing.pdf"})),
                         assistant("2026-10-06T10:14:00Z", ("Bash", {"command": "python3 scripts/parts.py --tally ."})))
         said, code = run(["--tally", str(self.project)])
-        self.assertEqual((code, said["data"]["line"]), (0, "5 picks: 5 from the store (5 owned) — 1 request, 1 document, 14 min"))
+        self.assertEqual((code, said["data"]["line"]), (0, "5 picks. 5 were known to spark before this project. You own 5 — 1 request, 1 document, 14 min"))
+
+    def test_the_data_gives_the_two_halves_of_the_line_the_gloss_and_the_needs_sentence_P1731(self):
+        self.step("s1", "2026-10-06T10:00:00+00:00")
+        self.transcript("s1", assistant("2026-10-06T10:01:00Z", ("WebFetch", {"url": "u"})), assistant("2026-10-06T10:05:00Z"))
+        data = run(["--tally", str(self.project)])[0]["data"]
+        self.assertEqual((data["picks_line"], data["work_line"]), ("5 picks. 5 were known to spark before this project. You own 5.", "1 request, 0 documents, 5 min"))
+        self.assertEqual(data["line"], data["picks_line"].rstrip(".") + " — " + data["work_line"])
+        self.assertEqual(data["gloss"], run_cost.gloss(data["cost"]))
+        self.assertEqual(len(data["gloss"]), 3)
+        self.assertRegex(data["needs_line"], r"^\d+ of \d+ needs picked")
+
+    def test_no_transcript_gives_the_work_half_its_cost_was_not_counted_and_a_gloss_of_two_P1731(self):
+        self.step("gone", "2026-10-06T10:00:00+00:00")
+        data = run(["--tally", str(self.project)])[0]["data"]
+        self.assertEqual((data["work_line"], len(data["gloss"])), ("its cost was not counted", 2))
 
     def test_a_subagent_s_work_inside_the_window_counts(self):
         self.step("s1", "2026-10-06T10:00:00+00:00")
@@ -144,13 +164,13 @@ class TheCostLineTest(unittest.TestCase):
         self.step("gone", "2026-10-06T10:00:00+00:00")
         said, code = run(["--tally", str(self.project)])
         self.assertEqual((said["status"], code), ("could-not-run", 2))
-        self.assertEqual(said["data"]["line"], "5 picks: 5 from the store (5 owned) — its cost was not counted")
+        self.assertEqual(said["data"]["line"], "5 picks. 5 were known to spark before this project. You own 5 — its cost was not counted")
 
     def test_a_pick_the_drawer_does_not_hold_is_not_owned(self):
         (self.home / "drawer" / "lipo.json").unlink()
         self.step("s1", "2026-10-06T10:00:00+00:00")
         self.transcript("s1", assistant("2026-10-06T10:01:00Z"))
-        self.assertTrue(run(["--tally", str(self.project)])[0]["data"]["line"].startswith("5 picks: 5 from the store (4 owned)"))
+        self.assertTrue(run(["--tally", str(self.project)])[0]["data"]["line"].startswith("5 picks. 5 were known to spark before this project. You own 4"))
 
     def test_the_tally_says_how_many_of_the_needs_are_picked(self):
         # C-2 (the PO, 2026-10-08): "5 picks: 5 from the store" read as a whole goal served when a need had none
@@ -174,19 +194,19 @@ class TheCostLineTest(unittest.TestCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             parts.main(["--tally", str(self.project)])
-        self.assertIn("\n  from the store: known to spark before this project — its library, your store, your projects\n"
+        self.assertIn("\n  known to spark before this project: its library, your store, your projects\n"
                       "  requests: tool calls that reach the network, every MCP call among them; min: wall-clock minutes of the "
                       "session between the steps\n"
-                      "  --tally reads the Claude Code transcripts of the sessions the steps ran in, for tool names and counts "
-                      "only\n", out.getvalue())
+                      "  These counts come from the Claude Code transcripts of the sessions the steps ran in, tool names and counts "
+                      "only.\n", out.getvalue())
 
     def test_a_line_whose_cost_was_not_counted_glosses_only_what_it_says(self):
         self.step("gone", "2026-10-06T10:00:00+00:00")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             parts.main(["--tally", str(self.project)])
-        self.assertIn("\n  from the store: known to spark before this project — its library, your store, your projects\n", out.getvalue())
-        self.assertIn("\n  --tally reads the Claude Code transcripts of the sessions the steps ran in, for tool names and counts only\n",
+        self.assertIn("\n  known to spark before this project: its library, your store, your projects\n", out.getvalue())
+        self.assertIn("\n  These counts come from the Claude Code transcripts of the sessions the steps ran in, tool names and counts only.\n",
                       out.getvalue())
         self.assertNotIn("wall-clock", out.getvalue())
 
@@ -203,7 +223,7 @@ class TheCostLineTest(unittest.TestCase):
         (self.home / "history.jsonl").write_text("".join(line + "\n" for line in lines if '"lipo"' not in line))
         self.step("s1", "2026-10-06T10:00:00+00:00")
         self.transcript("s1", assistant("2026-10-06T10:01:00Z"))
-        self.assertTrue(run(["--tally", str(self.project)])[0]["data"]["line"].startswith("5 picks: 4 from the store (5 owned)"))
+        self.assertTrue(run(["--tally", str(self.project)])[0]["data"]["line"].startswith("5 picks. 4 were known to spark before this project. You own 5"))
 
 
 class TheStepTest(unittest.TestCase):
@@ -450,7 +470,7 @@ class WhatIsCountedTest(AScratchStore):
         self.transcript("s1", json.dumps(assistant("2026-10-06T10:01:00Z", ("Bash", {"command": fetching + " --dry-run"}))),
                         json.dumps(assistant("2026-10-06T10:03:00Z", ("Bash", {"command": fetching}))))
         said, code = run(["--tally", str(self.project)])
-        self.assertEqual((code, said["data"]["line"]), (0, "0 picks: 0 from the store (0 owned) — 1 request, 0 documents, 3 min"))
+        self.assertEqual((code, said["data"]["line"]), (0, "0 picks. 0 were known to spark before this project. You own 0 — 1 request, 0 documents, 3 min"))
 
     def test_an_agent_run_is_counted_by_its_type_and_a_general_one_by_its_name(self):
         counted = run_cost.count([assistant("2026-10-06T10:01:00Z", ("Task", {"subagent_type": "spark:part-finder"}),
@@ -584,7 +604,7 @@ class WhatCannotBeReadIsSaidNeverATracebackTest(AScratchStore):
                 self.transcript("s1", *lines)
                 said, code = run(["--tally", str(self.project)])
                 self.assertEqual((said["status"], code), ("could-not-run", 2))
-                self.assertEqual(said["data"]["line"], "0 picks: 0 from the store (0 owned) — its cost was not counted")
+                self.assertEqual(said["data"]["line"], "0 picks. 0 were known to spark before this project. You own 0 — its cost was not counted")
                 self.assertEqual(said["unchecked"][0]["sentence"],
                                  "the transcripts of session s1 name no time spark can read, so the cost of its steps is not known")
 
@@ -593,7 +613,7 @@ class WhatCannotBeReadIsSaidNeverATracebackTest(AScratchStore):
         self.transcript("s1", self.fetch_at("2026-10-06T08:58:00Z"), self.fetch_at("2026-10-06T09:00:00Z"))
         said, code = run(["--tally", str(self.project)])
         self.assertEqual((said["status"], code), ("could-not-run", 2))
-        self.assertEqual(said["data"]["line"], "0 picks: 0 from the store (0 owned) — its cost was not counted")
+        self.assertEqual(said["data"]["line"], "0 picks. 0 were known to spark before this project. You own 0 — its cost was not counted")
         self.assertEqual(said["unchecked"][0]["sentence"],
                          "the transcripts of session s1 end before one of its steps began, so the cost of its steps is not known")
 

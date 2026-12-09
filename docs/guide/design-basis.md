@@ -184,14 +184,14 @@ How to read this page:
   - Effects: writes. Data keys: path, requirements, shelved, unplaced, kept, board_was, placeholder_outline, no_simulation_stance, unserved, no_supply, no_driver, no_receiver, written, unexplained, remove_key, previous, fingerprint.
   - Summary: the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone (data.unexplained), and removes them on the person's yes in --replies
 - `op:tally`
-  - Effects: none, it only reads. Data keys: picks, from_store, owned, cost, built, line, needs, needs_picked.
+  - Effects: none, it only reads. Data keys: picks, from_store, owned, cost, built, line, picks_line, work_line, gloss, needs, needs_picked, needs_line.
   - Summary: the cost line: the picks, how many came from the store (known to spark before the project: its library, your store, your projects) and how many you own, and what the project's steps cost
 - `op:needs-set`
   - Effects: writes. Data keys: changes, written, basis_noted, fingerprint.
   - Summary: set a project's needs from a JSON list in FILE (- for stdin): every write sets, never adds. A write that defines a need, or [], also notes the goal and the must lines
 - `op:pick`
   - Effects: writes. Data keys: project, picks, reserved, released, written, fingerprint.
-  - Summary: set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, and the other choice; a part whose record skips the simulation or names a stand-in says so
+  - Summary: set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, and the other choice; a part whose record skips the simulation or names a stand-in says so; a need set aside is brought back by its pick (P1731)
 - `op:assign-pins`
   - Effects: writes. Data keys: tool, board, unverified, assignments, free.
   - Summary: Work out which pin each signal should go on, and say why.

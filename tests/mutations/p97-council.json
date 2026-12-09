@@ -302,7 +302,7 @@
  {
   "file": "scripts/spark/sourcing/run_cost.py",
   "name": "C-16: the tally never says it reads the session's transcripts",
-  "find": "    return said + [\"--tally reads the Claude Code transcripts of the sessions the steps ran in, for tool names and counts only\"]",
+  "find": "    return said + [\"These counts come from the Claude Code transcripts of the sessions the steps ran in, tool names and counts only.\"]",
   "replace": "    return said"
  },
  {

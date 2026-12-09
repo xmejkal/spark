@@ -148,6 +148,9 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .need span + span { margin-left: 8px; }
 #journey .need .need-id { font-weight: 700; }
 #journey .tally-box { min-height: 3.4em; }
+#journey .needs-kept { margin: 4px 0 0; font-weight: 600; color: #18794E; }
+#journey .work-fold summary { cursor: pointer; }
+#journey .work-fold p { margin: 2px 0 0; font-size: 13px; }
 #journey .why, #journey .limit { margin: 0; font-size: 13px; }
 #journey .limit { color: #5B6270; }
 #journey .meter { display: flex; gap: 4px; margin: 0 0 8px; }

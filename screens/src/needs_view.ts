@@ -9,7 +9,7 @@ import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures, slotText, type Picture } from "./part_pictures";
 import { type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { loadPages } from "./view_parts";
+import { loadPages, rowsOf, text } from "./view_parts";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -38,8 +38,12 @@ export interface Candidate {
   why?: string[];
   limits?: string[];
 }
+// The tally's data (P1731): Python's two halves of the cost line, its gloss and the needs sentence, and the two numbers of the meter.
 export interface Tally {
-  line: string;
+  picksLine: string;
+  workLine: string;
+  gloss: string[];
+  needsLine: string;
   needs: number;
   needsPicked: number;
 }
@@ -67,6 +71,7 @@ export class NeedsView implements ToolView {
   findings: string[] = [];
   selected: string | null = null; // a need's id; both stay when the page loads again
   chosen: string | null = null; // a candidate's key
+  kept: { need: string; says: string } | null = null; // a written pick's own words, Python's "Kept: ...", shown on its row until the next pick or selection
   private parts = new PartPictures();
   pickFlow: ToolScreen | null = null;
   private loads = 0; // the number of the latest load
@@ -120,11 +125,13 @@ export class NeedsView implements ToolView {
   private async loadAll(runner: OperationRunner, isCurrent: () => boolean, redraw: () => void): Promise<void> {
     if (!(await this.loadMatches(runner, isCurrent, redraw))) return;
     const ran = await runner.run("tally", {});
-    if (!isCurrent() || !ran.ok) return;
+    if (!isCurrent()) return;
+    // a could-not-run tally (a cost spark cannot count) still holds the picks and the work half's words in its data (P1731); a refused one has none
     const view = viewOf(ran.structured, []);
     const value = (key: string) => view.data.find((row) => row.key === key)?.value;
-    const [line, needs, picked] = [value("line"), value("needs"), value("needs_picked")];
-    if (typeof line === "string" && typeof needs === "number" && typeof picked === "number") this.tally = { line, needs, needsPicked: picked };
+    const [picksLine, workLine, gloss, needsLine, needs, picked] = ["picks_line", "work_line", "gloss", "needs_line", "needs", "needs_picked"].map(value);
+    if (typeof picksLine === "string" && typeof workLine === "string" && Array.isArray(gloss) && gloss.every((g) => typeof g === "string") && typeof needsLine === "string"
+      && typeof needs === "number" && typeof picked === "number") this.tally = { picksLine, workLine, gloss: gloss as string[], needsLine, needs, needsPicked: picked };
   }
 
   // match, page by page from 0 (`loadPages`, view_parts.ts). False when the load must stop (a failed page, or a screen that is no longer the current one).
@@ -154,6 +161,7 @@ export class NeedsView implements ToolView {
   select(need: string): void {
     this.selected = need;
     this.chosen = null;
+    this.kept = null;
     this.redraw();
   }
 
@@ -168,6 +176,7 @@ export class NeedsView implements ToolView {
   // "Pick this": the chosen candidate for the selected need goes to pick's preview on pickFlow. Nothing happens while a call runs.
   async pickThis(): Promise<void> {
     if (this.busy || this.selected === null || this.chosen === null) return;
+    this.kept = null;
     this.pickFlow ??= this.screenFor(() => this.redraw());
     this.pickFlow.open("pick");
     await this.pickFlow.submit({ project_and_picks: `${this.selected}=${this.chosen}` });
@@ -180,6 +189,8 @@ export class NeedsView implements ToolView {
     if (flow === null) return;
     await flow.keep();
     if (flow.state?.outcome === "written" && flow.state.answer?.status === "ok") {
+      const row = rowsOf(flow.state.answer, "picks").find((r) => r.need === this.selected); // Python's kept words (P1731); load() leaves them, so the reload shows them
+      this.kept = row && text(row.says) ? { need: this.selected as string, says: text(row.says) } : null;
       this.pickFlow = null;
       screen.open("needs");
     }
@@ -207,7 +218,7 @@ export class NeedsView implements ToolView {
       if (cls) made.className = cls;
       return made;
     };
-    const kept = this.refocus ?? (doc.activeElement as HTMLElement | null)?.dataset?.focus ?? null;
+    const focus = this.refocus ?? (doc.activeElement as HTMLElement | null)?.dataset?.focus ?? null; // P1731: not `kept`, which is a written pick's line
     this.refocus = null;
     const busy = this.busy;
     const button = (text: string, focus: string, onClick: () => void, cls?: string): HTMLButtonElement => {
@@ -237,19 +248,21 @@ export class NeedsView implements ToolView {
     for (const found of findings) root.append(el("p", found, "findings"));
     if (rows) {
       if (state.stage === "busy" && this.needs.length === 0) root.append(el("p", words.busy ?? "", "status"));
-      if (this.loading) {
-        const wait = el("p", label("needsBusy"), "status");
-        wait.setAttribute("role", "status");
-        root.append(wait);
-      }
-      if (this.needs.length > 0) {
+      if (this.needs.length > 0 && (this.tally !== null || this.loading)) { // the box is never drawn around no text (P1731)
         const box = el("div", undefined, "tally-box"); // its space is kept while the tally loads, so nothing jumps
         if (this.tally !== null) {
           const meter = el("div", undefined, "meter");
           meter.setAttribute("role", "img");
-          meter.setAttribute("aria-label", this.tally.line);
+          meter.setAttribute("aria-label", this.tally.needsLine);
           for (let i = 0; i < this.tally.needs; i++) meter.append(el("span", undefined, i < this.tally.needsPicked ? "bar on" : "bar"));
-          box.append(el("p", this.tally.line, "tally"), meter);
+          const fold = el("details", undefined, "work-fold"); // closed: what the steps cost Claude to make
+          fold.append(el("summary", label("needsWorkFold")), el("p", this.tally.workLine, "tally-work"));
+          for (const gloss of this.tally.gloss) fold.append(el("p", gloss, "gloss"));
+          box.append(el("p", this.tally.picksLine, "tally"), meter, fold);
+        } else {
+          const wait = el("p", label("needsBusy"), "status");
+          wait.setAttribute("role", "status");
+          box.append(wait);
         }
         root.append(box);
       }
@@ -267,6 +280,11 @@ export class NeedsView implements ToolView {
       if (need.aside) item.append(pill(label("needsAside")));
       const part = pickedOf(need);
       if (part !== null) item.append(pill(pickLabel(need, this.candidates.get(need.id)) ?? part, "dark"), slot(part));
+      if (this.kept?.need === need.id) {
+        const line = el("p", this.kept.says, "needs-kept");
+        line.setAttribute("role", "status");
+        item.append(line);
+      }
       const why = this.matchFindings.get(need.id);
       if (why) item.append(el("p", why, "findings"));
       list.append(item);
@@ -325,7 +343,7 @@ export class NeedsView implements ToolView {
       }));
       root.append(card);
     }
-    if (kept !== null) root.querySelector<HTMLElement>(`[data-focus="${CSS.escape(kept)}"]`)?.focus();
+    if (focus !== null) root.querySelector<HTMLElement>(`[data-focus="${CSS.escape(focus)}"]`)?.focus();
     // F3: when the pick preview first shows, scroll it into view and move the focus to it
     const fresh = root.querySelector<HTMLElement>(".yes-card");
     if (showCard && !this.cardShown && fresh) {

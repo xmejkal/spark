@@ -2183,6 +2183,24 @@ class WebRunPolicyTest(ScratchStore):
         self.assertEqual(lines[1:], [None, None])  # a masked argv or an env is no line to paste
         self.assertEqual(lines[0], '"$HOME"/scripts/%s "$HOME"/p/requirements.json --keep "$HOME"/p' % script_of("build-board"))
 
+    def test_a_written_pick_says_kept_with_the_part_s_name_on_the_page_and_a_preview_says_nothing_P1731(self):
+        """P1731: `--web` puts a written pick's `says_on_page` ("Kept: <name>") in place of `says`; a preview has none."""
+        drawer = Path(self.store.name) / "drawer"
+        drawer.mkdir()
+        (drawer / "probe.json").write_text(json.dumps({"schema": 1, "label": "soil probe", "count": 2, "function": [{"does": "sense", "what": "soil"}]}))
+        (self.project / ".spark").mkdir(exist_ok=True)
+        (self.project / ".spark" / "needs.json").write_text(json.dumps({"schema": 1, "needs": [{"id": "soil", "does": "sense", "what": "soil"}]}))
+        from spark.sourcing import record_home
+        record_home.list_project(self.project, False)  # a pick is refused on a folder that is not on the person's list
+        web = calls.WebPolicy(str(self.project))
+        _, shown, _ = calls.result_of("pick-preview", {"project_and_picks": ["soil=probe"]}, make_policy=web)
+        self.assertEqual(shown["status"], "ok", shown)
+        self.assertNotIn("says", json.dumps(shown["data"]["picks"]))
+        _, kept, _ = calls.result_of("pick", {"project_and_picks": ["soil=probe"]}, make_policy=web)
+        self.assertEqual(kept["status"], "ok", kept)
+        self.assertEqual(kept["data"]["picks"][0]["says"], "Kept: soil probe", kept)
+        self.assertNotIn("_on_page", json.dumps(kept))
+
     def test_the_page_gets_the_core_s_page_words_in_place_of_the_chat_words_and_stdio_keeps_the_chat_words_P1733(self):
         """P1733: `for_host` of a `--web` start puts each `<key>_on_page` sibling of the whole answer (data and notes) in place of its key."""
         envelope = {"data": {"guide": {"now": {"says": "Ask Claude.", "says_on_page": "Use the button.", "heading": "NOW (build), by claude",

@@ -18,6 +18,7 @@ export class El {
   setAttribute(k: string, v: string) { this.attrs.set(k, v); }
   focus() { this.focused++; }
   scrollIntoView() {}
+  querySelector(): El | null { return null; } // NeedsView.paint asks for the control to focus and for the yes card; neither is checked here
   append(...c: Array<El | string>) { for (const x of c) { if (typeof x === "string") this.textContent += x; else { x.parent = this; this.children.push(x); } } }
   replaceChildren(...c: El[]) { this.children.forEach((x) => (x.parent = null)); this.children = []; this.append(...c); }
   addEventListener(n: string, f: () => void) { (this.listeners[n] ??= []).push(f); }

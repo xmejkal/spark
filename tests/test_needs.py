@@ -1048,6 +1048,36 @@ class ThePicksTest(unittest.TestCase):
         self.assertTrue(step.op == "pick" and all(pair.endswith("=<part>") for pair in step.argv[2:]), step)
         return FlowFollowUp().line(step)
 
+    def aside(self, need_id):
+        return {need["id"]: need for need in json.loads((self.project / ".spark" / "needs.json").read_text())["needs"]}[need_id].get("aside")
+
+    def test_a_written_pick_clears_the_aside_of_the_need_and_says_so(self):
+        # P1731: a need picked is back in the board, so a pick clears "aside"; a dry run says it would, a need with no aside gets no line
+        run(["--needs-set", str(self.project), a_file([{"id": "soil", "aside": True}])])
+        dry = self.text(["--pick", str(self.project), "soil=x-soil", "alarm=speaker", "--dry-run"])
+        self.assertIn("would set soil: aside true → null", dry)
+        self.assertNotIn("alarm: aside", dry)
+        self.assertTrue(self.aside("soil"))
+        written = self.text(["--pick", str(self.project), "soil=x-soil", "alarm=speaker"])
+        self.assertIn("  set soil: aside true → null", written)
+        self.assertNotIn("would set", written)
+        self.assertNotIn("alarm: aside", written)
+        self.assertNotIn("aside", [key for need in json.loads((self.project / ".spark" / "needs.json").read_text())["needs"] if need["id"] == "soil" for key in need])
+
+    def test_a_written_pick_gives_each_row_its_kept_words_with_the_part_s_name_and_a_preview_or_refusal_gives_none(self):
+        # P1731: "Kept: <record name>"; says_on_page only when written
+        dry, _ = run(["--pick", str(self.project), "soil=x-soil", "--dry-run"])
+        refused, _ = run(["--pick", str(self.project), "soil=x-soil", "nosuch=x-soil"])
+        self.assertNotIn("says_on_page", json.dumps([dry["data"]["picks"], refused["data"]["picks"]]))
+        said, _ = run(["--pick", str(self.project), "soil=x-soil", "alarm=speaker"])
+        self.assertEqual([row["says_on_page"] for row in said["data"]["picks"]], ["Kept: Capacitive soil moisture sensor", "Kept: 3 W speaker"])
+
+    def test_a_refused_pick_keeps_the_aside_and_says_nothing_of_it(self):
+        run(["--needs-set", str(self.project), a_file([{"id": "soil", "aside": True}])])
+        said = self.text(["--pick", str(self.project), "soil=x-soil", "nosuch=x-soil"])
+        self.assertNotIn("aside true → null", said)
+        self.assertTrue(self.aside("soil"))
+
     def test_the_bin_s_only_board_is_refused_naming_who_holds_it(self):
         said, code = run(["--pick", str(self.project), "board=firebeetle2-esp32s3"])
         self.assertEqual((said["status"], code), ("problems", 1))
@@ -1356,7 +1386,8 @@ class ThePicksTest(unittest.TestCase):
 
     def test_a_pick_answers_with_the_project_what_it_picked_what_it_reserved_and_that_it_was_written(self):
         said, code = run(["--pick", str(self.project), "soil=x-soil"])
-        self.assertEqual((code, said["data"]), (0, {"project": "plant-alarm", "picks": [{"need": "soil", "pick": [{"part": "x-soil"}]}],
+        self.assertEqual((code, said["data"]), (0, {"project": "plant-alarm", "picks": [{"need": "soil", "pick": [{"part": "x-soil"}],
+                                                                "says_on_page": "Kept: Capacitive soil moisture sensor"}],  # P1731: a written row says its kept words
                                                      "reserved": [{"entry": "probe", "used_in": {"plant-alarm": 1}}], "released": [],
                                                      "written": True, "adopted": [], "fingerprint": None}))  # P1696: a write's fingerprint is null
 

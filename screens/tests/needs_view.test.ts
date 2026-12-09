@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { viewOf } from "../src/envelope_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { freePill, keyOf, NeedsView } from "../src/needs_view";
-import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { doc, El } from "./fake_dom";
 
 // The real answers of `--needs`, `--match` (five pages), `--tally` and `--make-picture` on the p934-epaper walk, paths masked.
 const real = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1689", "p934-epaper.json"), "utf8"));
@@ -57,7 +58,9 @@ test("the five needs of p934-epaper come from `needs`, and each need's candidate
   expect(p.view.needs.map((n) => n.id)).toEqual(["board", "screen", "stick", "buttons", "export"]);
   expect([...p.view.candidates.keys()]).toEqual(["board", "screen", "stick", "buttons", "export"]);
   expect(p.view.candidates.get("stick")?.map((c) => c.id)[0]).toBe("joystick-module-mh");
-  expect(p.view.tally?.line).toBe(real.tally.data.line);
+  expect(p.view.tally?.picksLine).toBe("2 picks. 0 were known to spark before this project. You own 2.");
+  expect(p.view.tally?.workLine).toBe("136 requests, 106 documents, 1469 min");
+  expect(p.view.tally?.gloss.length).toBe(3);
   expect(p.view.tally?.needsPicked).toBe(2);
 });
 
@@ -211,9 +214,9 @@ test("pickThis runs pick-preview with the one value", async () => {
 });
 
 test("Keep runs pick with the same values and then opens needs again; the selection stays and the tally is the second tally call's", async () => {
-  const tallies = [real.tally, { ...real.tally, data: { ...real.tally.data, line: "3 picks: after", needs_picked: 3 } }];
+  const tallies = [real.tally, { ...real.tally, data: { ...real.tally.data, picks_line: "3 picks: after", needs_picked: 3 } }];
   const p = await ready((op, v, n) => (op === "pick-preview" || op === "pick" ? done(preview) : op === "tally" ? done(tallies[n - 1]) : realScript(op, v, n)));
-  expect(p.view.tally?.line).toBe(real.tally.data.line);
+  expect(p.view.tally?.picksLine).toBe(real.tally.data.picks_line);
   await p.view.pickThis();
   await p.view.keep(p.screen);
   await settle();
@@ -221,7 +224,7 @@ test("Keep runs pick with the same values and then opens needs again; the select
   expect(p.runner.of("needs").length).toBe(2);
   expect(p.view.selected).toBe("stick");
   expect(p.view.chosen).toBe("joystick-module-mh");
-  expect(p.view.tally?.line).toBe("3 picks: after");
+  expect(p.view.tally?.picksLine).toBe("3 picks: after");
   expect(p.view.pickFlow).toBeNull();
 });
 
@@ -372,4 +375,129 @@ test("P1696: a Keep refused as changed since the preview shows the refusal's wor
   expect(p.view.pickFlow?.state?.answer?.refused).toBe(words + " The new preview is below. Press Keep to write it.");
   expect(p.view.selected).toBe("stick");
   expect(p.runner.of("needs").length).toBe(1);
+});
+
+// P1731: the tally from a could-not-run answer, and the paint of its box and its closed fold.
+const couldNot = { ...real.tally, status: "could-not-run", data: { ...real.tally.data, cost: null, work_line: "its cost was not counted", gloss: real.tally.data.gloss.slice(0, 1).concat(real.tally.data.gloss.slice(2)) } };
+const notOk = (structured?: Record<string, unknown>): RunResult => ({ ok: false, refused: false, finding: "no transcript", ...(structured ? { structured } : {}) });
+
+test("P1731: a could-not-run tally that holds its data gives a tally with the work half 'its cost was not counted'", async () => {
+  const p = page((op, v, n) => (op === "tally" ? notOk(couldNot) : realScript(op, v, n)));
+  p.screen.open("needs");
+  await settle();
+  expect(p.view.tally?.picksLine).toBe("2 picks. 0 were known to spark before this project. You own 2.");
+  expect(p.view.tally?.workLine).toBe("its cost was not counted");
+  expect(p.view.tally?.gloss.length).toBe(2);
+});
+
+test("P1731: a refused tally, and a tally of a folder that is not listed (no data), give no tally", async () => {
+  for (const ran of [{ ok: false, refused: true, finding: null } as RunResult, notOk({ op: "tally", status: "could-not-run", data: null, unchecked: [{ sentence: "not listed" }] })]) {
+    const p = page((op, v, n) => (op === "tally" ? ran : realScript(op, v, n)));
+    p.screen.open("needs");
+    await settle();
+    expect(p.view.tally).toBeNull();
+  }
+});
+
+const WORDS = { refused: "refused", busy: "Running…", needsBusy: "Loading the candidates and the cost line…", needsWorkFold: "What this project cost to make", needsAside: "Aside", needsNoCandidates: "none", home: "Home" };
+function painted(script: (op: string, values: Record<string, unknown>, n: number) => RunResult = realScript) {
+  const noPicture = (op: string, v: Record<string, unknown>, n: number): RunResult => (op === "make-picture" ? done({ op, status: "problems", data: {} }) : script(op, v, n)); // the fake DOM has no DOMParser
+  const runner = new ScriptRunner(noPicture);
+  const root = new El("section");
+  root.attached = true;
+  root.dataset = { ...WORDS };
+  const views: Record<string, ToolView> = {};
+  const screenFor = (render: () => void) => new ToolScreen({ runner, tools, views, mode: MAKER_MODE, draw: () => {}, refused: "", render });
+  const view = new NeedsView((render) => screenFor(render));
+  views.needs = view;
+  const screen: ToolScreen = screenFor(() => screen.state && view.paint(doc, root as unknown as Document["body"], screen.state, screen, tools));
+  return { runner, view, screen, root, repaint: () => view.paint(doc, root as unknown as HTMLElement, screen.state!, screen, tools) };
+}
+const textsOf = (root: El) => root.all().map((e) => e.textContent);
+
+test("P1731: the tally box holds the picks sentence, the meter and a closed fold with the work half and the gloss", async () => {
+  const p = painted();
+  p.screen.open("needs");
+  await settle();
+  const boxes = p.root.find("tally-box");
+  expect(boxes.length).toBe(1);
+  expect(boxes[0].find("tally")[0].textContent).toBe("2 picks. 0 were known to spark before this project. You own 2.");
+  expect(boxes[0].find("meter")[0].attrs.get("aria-label")).toBe(real.tally.data.needs_line);
+  const folds = p.root.all().filter((e) => e.name === "details");
+  expect(folds.length).toBe(1);
+  expect((folds[0] as unknown as { open?: boolean }).open).toBeUndefined(); // closed
+  expect(folds[0].children[0].name).toBe("summary");
+  expect(folds[0].children[0].textContent).toBe("What this project cost to make");
+  expect(folds[0].children.slice(1).map((c) => c.textContent)).toEqual(["136 requests, 106 documents, 1469 min", ...real.tally.data.gloss]);
+});
+
+test("P1731: no tally gives no box at all, and while the load runs the box holds the busy line", async () => {
+  const none = painted((op, v, n) => (op === "tally" ? { ok: false, refused: true, finding: null } : realScript(op, v, n)));
+  none.screen.open("needs");
+  await settle();
+  expect(none.root.find("tally-box").length).toBe(0);
+  let release: (r: RunResult) => void = () => {};
+  const slow = painted((op, v, n) => (op === "tally" ? (new Promise<RunResult>((r) => (release = r)) as unknown as RunResult) : realScript(op, v, n)));
+  slow.screen.open("needs");
+  await settle();
+  const box = slow.root.find("tally-box");
+  expect(box.length).toBe(1);
+  expect(box[0].all().map((e) => e.textContent)).toContain(WORDS.needsBusy);
+  release(done(real.tally));
+  await settle();
+  expect(slow.root.find("tally-box")[0].find("tally")[0].textContent).toBe("2 picks. 0 were known to spark before this project. You own 2.");
+});
+
+// P1731: the kept line of a written pick, in the words of Python's `says` (on the page, its `says_on_page`).
+const written = { op: "pick", status: "ok", data: { picks: [{ need: "stick", pick: [{ part: "joystick-module-mh" }], says: "Kept: Joystick" }], written: true } };
+const KEPT = { need: "stick", says: "Kept: Joystick" };
+const keptScript = (pick: unknown) => (op: string, v: Record<string, unknown>, n: number) => (op === "pick-preview" ? done(preview) : op === "pick" ? done(pick as Record<string, unknown>) : realScript(op, v, n));
+
+test("P1731: a written pick keeps Python's kept words for its need across the reload, and pickThis or select clear them", async () => {
+  const p = await ready(keptScript(written));
+  expect(p.view.kept).toBeNull();
+  await p.view.pickThis();
+  await p.view.keep(p.screen);
+  await settle();
+  expect(p.view.kept).toEqual(KEPT);
+  await p.view.pickThis();
+  expect(p.view.kept).toBeNull();
+  await p.view.keep(p.screen);
+  await settle();
+  expect(p.view.kept).toEqual(KEPT);
+  p.view.select("board");
+  expect(p.view.kept).toBeNull();
+});
+
+test("P1731: a refused Keep, and a written pick with no kept words, set no kept line", async () => {
+  const refused = await ready(keptScript({ op: "pick", status: "problems", problems: [{ sentence: "held by another project" }] }));
+  await refused.view.pickThis();
+  await refused.view.keep(refused.screen);
+  await settle();
+  expect(refused.view.kept).toBeNull();
+  const bare = await ready(keptScript({ ...written, data: { ...written.data, picks: [{ need: "stick", pick: [] }] } }));
+  await bare.view.pickThis();
+  await bare.view.keep(bare.screen);
+  await settle();
+  expect(bare.view.kept).toBeNull();
+});
+
+test("P1731: after a written pick the picked need's row holds the kept line (a status), and no other row does", async () => {
+  const cleared = { ...real.needs, data: { needs: real.needs.data.needs.map((n: { id: string }) => (n.id === "stick" ? { ...n, aside: null } : n)) } }; // what a written pick leaves in needs.json (P1731)
+  const after = keptScript(written);
+  const p = painted((op, v, n) => (op === "needs" && n > 1 ? done(cleared) : after(op, v, n)));
+  p.screen.open("needs");
+  await settle();
+  p.view.select("stick");
+  await p.view.choose("joystick-module-mh");
+  await p.view.pickThis();
+  await p.view.keep(p.screen);
+  await settle();
+  const lines = p.root.find("needs-kept");
+  expect(lines.map((l) => l.textContent)).toEqual(["Kept: Joystick"]);
+  expect(lines[0].attrs.get("role")).toBe("status");
+  const item = p.root.all().find((e) => e.name === "li" && e.all().includes(lines[0]))!;
+  expect(item.all().some((e) => e.dataset.focus === "need:stick")).toBe(true);
+  expect(item.all().map((e) => e.textContent)).not.toContain("Aside"); // the stick's row no longer holds the pill, the others do
+  expect(p.root.all().filter((e) => e.textContent === "Aside").length).toBe(2);
 });

@@ -22,7 +22,7 @@ class TallyCost(AnswerOperation):
     cost was not counted; a folder nobody listed is a could-not-run item with its code."""
 
     name = "tally"
-    data_keys = ('picks', 'from_store', 'owned', 'cost', 'built', 'line', 'needs', 'needs_picked')
+    data_keys = ('picks', 'from_store', 'owned', 'cost', 'built', 'line', 'picks_line', 'work_line', 'gloss', 'needs', 'needs_picked', 'needs_line')
     arguments = (Argument(("--tally",), "project", str, "the cost line: the picks, how many came from the store (known to spark before the project: "
                           "its library, your store, your projects) and how many you own, and what the project's steps cost", metavar="PROJECT", path_token=0),
                  COMMON_ARGUMENTS[JSON_DEST])
@@ -47,7 +47,9 @@ class TallyCost(AnswerOperation):
         needs_said = "%d of %d needs picked%s" % (len(listed) - len(unpicked), len(listed),
                                                   " — not picked: %s" % ", ".join(unpicked) if unpicked else "")
         return Answer({"picks": len(picks), "from_store": from_store, "owned": owned, "cost": counted, "built": built, "line": said,
-                       "needs": len(listed), "needs_picked": len(listed) - len(unpicked)},
+                       "picks_line": run_cost.picks_line(len(picks), from_store, owned), "work_line": run_cost.work_line(counted),
+                       "gloss": run_cost.gloss(counted), "needs": len(listed), "needs_picked": len(listed) - len(unpicked),
+                       "needs_line": needs_said},  # P1731: the page's picks sentence, its work fold and the meter's label
                       ["  " + said, "  " + needs_said] + ["  " + glossed for glossed in run_cost.gloss(counted)]
                       + ["  " + item["sentence"] for item in unchecked] + (["  " + unreadable] if unreadable else [])
                       + ([] if built else ["  not built yet — check_spine records it when the chain runs end to end, and a board-only build records none"]),

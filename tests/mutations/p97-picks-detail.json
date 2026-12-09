@@ -206,8 +206,8 @@
  {
   "file": "scripts/spark/design/needs.py",
   "name": "a need the pick does not name is written with no pick",
-  "find": "after = [dict(need, pick=picked[need[\"id\"]]) if need[\"id\"] in picked else need for need in current]",
-  "replace": "after = [dict(need, pick=picked.get(need[\"id\"], [])) for need in current]"
+  "find": "pick=picked[need[\"id\"]]) if need[\"id\"] in picked else need\n             for need in current]",
+  "replace": "pick=picked.get(need[\"id\"], []))\n             for need in current]"
  },
  {
   "file": "scripts/spark/design/pick_parts.py",
@@ -254,13 +254,13 @@
  {
   "file": "scripts/spark/design/pick_parts.py",
   "name": "a dry run of a pick is written",
-  "find": "        if not problems and not dry_run:\n            drawer.apply(changes)",
+  "find": "        if written:\n            drawer.apply(changes)",
   "replace": "        if not problems:\n            drawer.apply(changes)"
  },
  {
   "file": "scripts/spark/design/pick_parts.py",
   "name": "a dry run of a pick says it was written",
-  "find": "\"written\": not problems and not dry_run,",
+  "find": "\"written\": written,",
   "replace": "\"written\": not problems,"
  },
  {
@@ -278,13 +278,13 @@
  {
   "file": "scripts/spark/design/pick_parts.py",
   "name": "the person is not told what each need picks",
-  "find": "    said = [] if problems else [\"  %s: %s\" %",
+  "find": "    said = [] if problems else cleared + [\"  %s: %s\" %",
   "replace": "    said = [] and [\"  %s: %s\" %"
  },
  {
   "file": "scripts/spark/design/pick_parts.py",
   "name": "a refused pick says what it picked",
-  "find": "    said = [] if problems else [\"  %s: %s\" %",
+  "find": "    said = [] if problems else cleared + [\"  %s: %s\" %",
   "replace": "    said = [\"  %s: %s\" %"
  },
  {
