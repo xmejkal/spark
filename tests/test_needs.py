@@ -1065,7 +1065,7 @@ class ThePicksTest(unittest.TestCase):
         self.assertNotIn("aside", [key for need in json.loads((self.project / ".spark" / "needs.json").read_text())["needs"] if need["id"] == "soil" for key in need])
 
     def test_a_written_pick_gives_each_row_its_kept_words_with_the_part_s_name_and_a_preview_or_refusal_gives_none(self):
-        # P1731: "Kept: <record name>", the drawer's label when the entry has no record; says_on_page only when written
+        # P1731: "Kept: <record name>"; says_on_page only when written
         dry, _ = run(["--pick", str(self.project), "soil=x-soil", "--dry-run"])
         refused, _ = run(["--pick", str(self.project), "soil=x-soil", "nosuch=x-soil"])
         self.assertNotIn("says_on_page", json.dumps([dry["data"]["picks"], refused["data"]["picks"]]))
