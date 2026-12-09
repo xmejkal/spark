@@ -1,5 +1,5 @@
 """
-How far a run is, stage by stage (P1700 PR 2): what the `--web` page ticks while a build runs. `StageProgressReporter` is a
+How far a run is, stage by stage (P1700 PR 2): what the `--web` page ticks while a build runs, and its start and end times (PR 3). `StageProgressReporter` is a
 Decorator that holds the codes of the BEGINs of one call and, once the call ends, its envelope. `progress_rows` turns them into
 one row `{name, status}` for each stage that begins, and `progress_answer` is the route's JSON. Every word is here, so a page only draws.
 """
