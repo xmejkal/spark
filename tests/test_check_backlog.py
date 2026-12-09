@@ -2,7 +2,7 @@
 P102a: the spark project's open items name what needs them, sit on a slice, and respect the WIP limits.
 
 P146 (the PO, 2026-10-06 evening, after the first day at the cap of 3): every working stage takes 2 — Discovery 2,
-Design 2 and Review 2, and Ready, Build and the flight are held per lane, by the card's slice (P730, the PO, 2026-11-09: spark Ready 4 and Build 2, sound Ready 1 and Build 1;
+Design 2 (4 since P1806) and Review 2, and Ready, Build and the flight are held per lane, by the card's slice (P730, the PO, 2026-11-09: spark Ready 4 and Build 2, sound Ready 1 and Build 1;
 P918, the PO, 2026-11-18: at most 4 in flight for spark and 2 for sound, and a bin card flies in the spark lane;
 P978, the PO, 2026-11-21: now spark Build 3 and 5 in flight, the rest as before); an epic counts in no stage (R9's
 experiment A, 2026-10-18; it counted in Discovery and Design before), and its stories carry the limit; a task under its story never counts,
@@ -208,10 +208,10 @@ class TheBacklogCheckTest(unittest.TestCase):
         self.assertEqual(check_backlog.problems([item(1, "Discovery"), item(2, "Discovery"), item(3, "Discovery")]),
                          ["Discovery holds 3 (#1, #2, #3) — its limit is 2: finish one before starting another"])
 
-    def test_a_second_item_in_design_passes_and_a_third_is_named(self):
-        self.assertEqual(check_backlog.problems([item(1, "Design"), item(2, "Design")]), [])
-        self.assertEqual(check_backlog.problems([item(1, "Design"), item(2, "Design"), item(3, "Design")]),
-                         ["Design holds 3 (#1, #2, #3) — its limit is 2: finish one before starting another"])
+    def test_a_fourth_item_in_design_passes_and_a_fifth_is_named(self):  # P1806: the PO, 2026-12-09, Design holds 4
+        self.assertEqual(check_backlog.problems([item(n, "Design") for n in (1, 2, 3, 4)]), [])
+        self.assertEqual(check_backlog.problems([item(n, "Design") for n in (1, 2, 3, 4, 5)]),
+                         ["Design holds 5 (#1, #2, #3, #4, #5) — its limit is 4: finish one before starting another"])
 
     def test_a_full_ready_column_says_the_po_moves_one_back(self):
         self.assertEqual(check_backlog.problems([item(n) for n in (1, 2, 3, 4, 5, 6)]),
@@ -401,10 +401,10 @@ class TheBacklogCheckTest(unittest.TestCase):
 
     def test_discovery_design_and_review_are_held_across_both_lanes(self):
         # P918's Done-when: "The limits of 2 in Discovery, Design and Review stay shared across the board"; Review's is 3 since P1037.
-        for stage, limit in (("Discovery", 2), ("Design", 2), ("Review", 3)):
+        for stage, limit in (("Discovery", 2), ("Design", 4), ("Review", 3)):
             with self.subTest(stage=stage):
                 cards = [item(1, stage), item(2, stage, slice_="graphics library"), item(3, stage, slice_="pixel-games"),
-                         item(4, stage)][:limit + 1]
+                         item(4, stage), item(5, stage)][:limit + 1]
                 self.assertEqual(check_backlog.problems(cards[:limit]), [])
                 self.assertEqual([line for line in check_backlog.problems(cards) if line.startswith(stage)],
                                  ["%s holds %d (%s) — its limit is %d: finish one before starting another"
@@ -426,14 +426,14 @@ class TheBacklogCheckTest(unittest.TestCase):
     def test_an_epic_in_discovery_or_design_rides_on_its_stories(self):
         # R9's experiment A (the PO, 2026-10-18, broad form): an epic takes no slot in any stage. An epic and two
         # stories: counted, the epic would be a third card and break the limit of 2.
-        for stage in ("Discovery", "Design"):
+        for stage, limit in (("Discovery", 2), ("Design", 4)):
             with self.subTest(stage=stage):
-                self.assertEqual(check_backlog.problems([item(1, stage, labels=("epic",)), item(2, stage),
-                                                         item(3, stage)]), [])
-                # The other side: its stories still count, and a third is named.
-                self.assertEqual(check_backlog.problems([item(1, stage, labels=("epic",)), item(2, stage),
-                                                         item(3, stage), item(4, stage)]),
-                                 ["%s holds 3 (#2, #3, #4) — its limit is 2: finish one before starting another" % stage])
+                stories = [item(n, stage) for n in range(2, limit + 2)]
+                self.assertEqual(check_backlog.problems([item(1, stage, labels=("epic",))] + stories), [])
+                # The other side: its stories still count, and one more is named.
+                self.assertEqual(check_backlog.problems([item(1, stage, labels=("epic",))] + stories + [item(limit + 2, stage)]),
+                                 ["%s holds %d (%s) — its limit is %d: finish one before starting another"
+                                  % (stage, limit + 1, ", ".join("#%d" % n for n in range(2, limit + 3)), limit)])
 
     def test_an_epic_in_discovery_is_not_a_ninth_card_in_flight(self):
         # Eight stories fill the flight; the epic beside them is no ninth. Before R9 this board failed (P136 and P94).
@@ -1090,7 +1090,7 @@ class TheGateSaysWhatItIsTest(unittest.TestCase):
         done, asked = self.gate("--help")
         said = " ".join(done.stdout.split())  # argparse wraps to the terminal; the words are what is pinned
         self.assertEqual((done.returncode, asked), (0, ""), "--help ran the gate: " + done.stdout)
-        for words in ("Discovery 2, Design 2, Review 3", "spark: Ready 4, Build 5; sound: Ready 1, Build 1",
+        for words in ("Discovery 2, Design 4, Review 3", "spark: Ready 4, Build 5; sound: Ready 1, Build 1",
                       "a lane with too many cards in flight, Discovery, Design, Build and Review together: spark 8, sound 2",
                       "sound is pixel-games, graphics library", "every card of the bin's are the spark lane's",
                       "a lane with too many cards that wait on the PO in a working stage: spark 2, sound 2",

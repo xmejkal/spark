@@ -82,7 +82,7 @@ cannot see that" is dropping the test.
 
 ## W6 — Finish before starting
 
-The board's limits are the rule. Discovery and Design each hold two cards and Review holds three (P1037, the PO, 2026-11-23), counted across both lanes. Ready, Build and the cards in flight are held per lane, by the card's slice (P730, the PO, 2026-11-09, and
+The board's limits are the rule. Discovery holds two cards, Design four (P1806, the PO, 2026-12-09) and Review holds three (P1037, the PO, 2026-11-23), counted across both lanes. Ready, Build and the cards in flight are held per lane, by the card's slice (P730, the PO, 2026-11-09, and
 P918, the PO, 2026-11-18: "A flight total per lane"). The spark lane takes four in Ready, five in Build and eight in
 flight (8 from 2026-11-30, the PO, for the spike P1469; P1037, the PO, 2026-11-23: "Build 5, flight 7, Review 3"; P978, 2026-11-21, had Build 3 and flight 5). The sound lane, the slices "pixel-games" and "graphics library", takes one in Ready, one in Build and two in
 flight. A card with no slice is spark's. In flight means in Discovery, Design, Build or Review. An epic counts in no
