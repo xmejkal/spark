@@ -289,7 +289,7 @@
     "properties": {
      "record": {
       "type": "string",
-      "description": "the id of the board's part record (dfrobot-fit0193)",
+      "description": "the id of the board's part record (default: the nearest one a surface kind accepts: your project, your shelf, spark's library)",
       "metavar": "ID"
      },
      "surface": {
@@ -304,9 +304,7 @@
      }
     },
     "additionalProperties": false,
-    "required": [
-     "record"
-    ]
+    "required": []
    },
    "annotations": {
     "readOnlyHint": false,
@@ -324,6 +322,38 @@
       "model"
      ]
     }
+   }
+  },
+  {
+   "name": "add-surface-preview",
+   "description": "add a board of holes to the project's layout record as a surface, from the id of its part record: run with --dry-run first, its next is the exact write (P1500) Reads only: the same run as `add-surface` with `dry_run` true; nothing is written.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "record": {
+      "type": "string",
+      "description": "the id of the board's part record (default: the nearest one a surface kind accepts: your project, your shelf, spark's library)",
+      "metavar": "ID"
+     },
+     "surface": {
+      "type": "string",
+      "description": "the new surface's id (default: the kind's name, perfboard)",
+      "metavar": "ID"
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
    }
   },
   {

@@ -19,6 +19,7 @@ import { DeployView } from "./deploy_view";
 import { LookView } from "./look_view";
 import { NeedsView } from "./needs_view";
 import { DrawerView } from "./drawer_view";
+import { AddSurfaceView } from "./add_surface_view";
 import { RequirementsView } from "./requirements_view";
 import { FlowView } from "./flow_view";
 import { HOME_TOOL, isDeveloper, MAKER_MODE, setView, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
@@ -102,6 +103,7 @@ async function openJourney(said: unknown): Promise<void> {
   const build = new BuildView(undefined, bridge.progress ? () => bridge.progress!() : null); // P1700: only a browser's page has /progress
   views["build-board"] = build;
   views.requirements = new RequirementsView();
+  views["add-surface"] = new AddSurfaceView(); // P1791: the Perfboard station's press
   views["check-firmware"] = new CheckView();
   views["run-scenario"] = new ScenarioView();
   views["flash-image"] = new ImageView();

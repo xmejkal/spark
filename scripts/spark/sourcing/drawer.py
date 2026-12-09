@@ -569,3 +569,32 @@ def plan_import(source, payload):
             changes.append(change)
             current[entry_id], by_product[sku] = change["after"], entry_id
     return changes, questions, problems, smaller
+
+
+HELD_ON_PAGE = "The %s (the %s's pick) is held by %s, so this pick cannot be kept."
+FREE_ON_PAGE = "Open Your drawer to free one or raise its count, or pick another."
+SHORT_SAID_ON_PAGE = "You own %s %s, and %s."
+SHORT_ONE_ON_PAGE, SHORT_MANY_ON_PAGE, SHORT_ON_PAGE = "1 need here picks it", "%d needs here pick it", "Open Your drawer to raise its count, or pick another."
+
+
+def page_words(name, needs_here, holders, owned):
+    """P1791 (the PO, 2026-12-09): the `--web` page's `sentence_on_page` and `fix_on_page` of a hold `plan_holds` refuses: held by `holders`, or, with none, the own count `owned` short."""
+    if holders:
+        return {"sentence_on_page": HELD_ON_PAGE % (printable(name), " and ".join(map(printable, needs_here)), " and ".join(map(printable, holders))),
+                "fix_on_page": FREE_ON_PAGE}
+    count = SHORT_ONE_ON_PAGE if len(needs_here) == 1 else SHORT_MANY_ON_PAGE % len(needs_here)
+    return {"sentence_on_page": SHORT_SAID_ON_PAGE % (owned, printable(name), count), "fix_on_page": SHORT_ON_PAGE}
+
+
+def part_name(key, paths, entries):
+    """The name a person reads for the part `key`: its record's `name` (the path in `paths`, {(kind, key): path}), else its entry's `label`, else the key (P829)."""
+    for kind in ("part", "board"):
+        if (kind, key) in paths:
+            try:
+                name = json.loads(Path(paths[(kind, key)]).read_text(encoding="utf-8")).get("name")
+            except (OSError, ValueError, AttributeError):
+                name = None
+            if isinstance(name, str) and name:
+                return name
+    label = (entries.get(key) or {}).get("label")
+    return label if label and isinstance(label, str) else key

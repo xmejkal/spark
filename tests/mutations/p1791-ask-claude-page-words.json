@@ -1,0 +1,92 @@
+[
+ {
+  "file": "scripts/spark/design/needs.py",
+  "name": "P1791: the hold problem carries no page words (test_needs: the held refusal has page words)",
+  "find": "problems[-1].update(drawer.page_words(drawer.part_name(key, paths, entries), needs_here, holders, owned))",
+  "replace": "problems[-1].update({})"
+ },
+ {
+  "file": "scripts/spark/design/needs.py",
+  "name": "P1791: the page sentence names no need (test_needs: every need is named)",
+  "find": "if {kind: key} in (need.get(\"pick\") or [])]",
+  "replace": "if False]"
+ },
+ {
+  "file": "scripts/spark/sourcing/drawer.py",
+  "name": "P1791: a held part says the own count is short, and the reverse (test_needs: held and short page words)",
+  "find": "if holders:\n        return {\"sentence_on_page\"",
+  "replace": "if not holders:\n        return {\"sentence_on_page\""
+ },
+ {
+  "file": "scripts/spark/sourcing/drawer.py",
+  "name": "P1791: one need reads as many (test_needs: the singular)",
+  "find": "SHORT_ONE_ON_PAGE if len(needs_here) == 1",
+  "replace": "SHORT_ONE_ON_PAGE if False"
+ },
+ {
+  "file": "scripts/spark/records/record_kind.py",
+  "name": "P1791: to_result drops the page words (test_record_kind)",
+  "find": "item.get(\"fix\"), _on_page(item))",
+  "replace": "item.get(\"fix\"), None)"
+ },
+ {
+  "file": "scripts/spark/records/record_kind.py",
+  "name": "P1791: from_result drops the page words (test_record_kind, L4)",
+  "find": "**({\"sentence_on_page\": found.on_page[0], \"fix_on_page\": found.on_page[1]} if found.on_page else {}))",
+  "replace": "**({}))"
+ },
+ {
+  "file": "scripts/spark/layout/add_surface.py",
+  "name": "P1791: the nearest record ignores its layer (test_add_surface: the project's own board beats the library's)",
+  "find": "(layer_names.index(item[1][0]), item[0])",
+  "replace": "(0, item[0])"
+ },
+ {
+  "file": "scripts/spark/layout/add_surface.py",
+  "name": "P1791: a record no surface kind accepts is offered (test_add_surface: the project's own board)",
+  "find": "if surface_kind_of(record) is not None:\n            return record_id",
+  "replace": "if True:\n            return record_id"
+ },
+ {
+  "file": "scripts/spark/layout/add_surface.py",
+  "name": "P1791: a Keep with a wrong --seen writes (test_add_surface: any other seen writes nothing; it guards a store write)",
+  "find": "if stale := stale_refusal(None if dry_run else values.get(\"seen\"), fingerprint,",
+  "replace": "if stale := None and stale_refusal(None if dry_run else values.get(\"seen\"), fingerprint,"
+ },
+ {
+  "file": "scripts/spark/layout/add_surface.py",
+  "name": "P1791: a dry run has no fingerprint (test_add_surface and test_mcp_server: the Keep with its fingerprint writes)",
+  "find": "previewed = fingerprint if dry_run else None",
+  "replace": "previewed = None"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1791: add-surface has no preview tool (test_mcp_server: add-surface-preview is listed)",
+  "find": "PREVIEWED = (\"add-surface\", ",
+  "replace": "PREVIEWED = ("
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1791: the Perfboard station never gives the add step (test_flow, test_mcp_server)",
+  "find": "step=step_dicts([add_surface_step(project)])[0] if fresh else None",
+  "replace": "step=None"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1791: the Perfboard station gives the add step with no fresh build (test_flow: no fresh build, no step)",
+  "find": "step=step_dicts([add_surface_step(project)])[0] if fresh else None",
+  "replace": "step=step_dicts([add_surface_step(project)])[0]"
+ },
+ {
+  "file": "screens/src/host_bridge.ts",
+  "name": "P1791: the page keeps the App's words for a data-<key>-on-page (web_bridge.test)",
+  "find": "key.endsWith(\"OnPage\")",
+  "replace": "false"
+ },
+ {
+  "file": "screens/src/add_surface_view.ts",
+  "name": "P1791: the kept line is drawn from the tell, not the shell's words (add_surface_view.test)",
+  "find": "el(\"p\", words.addSurfaceKept ?? \"\", \"add-surface-kept\")",
+  "replace": "el(\"p\", String(state.answer?.data.find((row) => row.key === \"tell\")?.value ?? \"\"), \"add-surface-kept\")"
+ }
+]

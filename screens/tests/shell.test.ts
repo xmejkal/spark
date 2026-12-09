@@ -203,6 +203,18 @@ test("app.html holds every data-requirements label that RequirementsView.paint r
   for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
 });
 
+// P1791: the add screen's labels and the scenario row's words for the page are on the journey's root, and the App keeps its own scenario words.
+test("app.html holds the add screen's labels and the scenario row's page words, and the App's scenario words stay", () => {
+  const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
+  const source = readFileSync(join(import.meta.dir, "..", "src", "add_surface_view.ts"), "utf8");
+  const read = new Set([...source.matchAll(/words\.(addSurface[A-Za-z]+)/g)].map((m) => m[1]));
+  expect([...read].sort()).toEqual(["addSurfaceHeading", "addSurfaceKept", "addSurfaceLine", "addSurfaceSentence"]);
+  for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
+  expect(html).toContain('data-add-surface-heading="Add a perfboard"');
+  expect(html).toContain('data-scenario-none-found="This project has no scenario yet. Ask Claude to write one."');
+  expect(html).toContain('data-scenario-none-found-on-page="This project has no scenario yet. A scenario is a file under sim/scenarios/ that says what the simulation does. Write one there, or open Claude Code in this project and ask it."');
+});
+
 // P1691: each label the firmware pages read is on the journey's root in app.html.
 test("app.html holds every data-check, data-scenario and data-image label that the firmware views read", () => {
   const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");

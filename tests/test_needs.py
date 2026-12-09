@@ -1437,6 +1437,36 @@ class ThePicksTest(unittest.TestCase):
             'free it — a file holding [{"entry": "silent", "used_in": …}] without smartbin-local, given to --drawer-set <file> after '
             "a dry run — or pick another"))
 
+    def test_the_held_refusal_has_page_words_naming_the_part_and_every_need(self):
+        """P1791: the page's sentence says the record's name and the needs that pick it; the chat words stay."""
+        (self.home / "catalog" / "x-silent.json").write_text(json.dumps({"schema": 1, "id": "x-silent", "name": "silent fan", "kind": "sensor"}))
+        (self.home / "drawer" / "silent.json").write_text(json.dumps({"schema": 1, "label": "a mystery sensor", "count": 2, "is": {"part": "x-silent"},
+                                                                     "used_in": {"smartbin-local": 1, "plant-alarm": 1}}))
+        run(["--needs-set", str(self.project), a_file([{"id": "spare", "does": "sense", "what": "x"}])])
+        said, _ = run(["--pick", str(self.project), "soil=x-silent", "spare=x-silent"])
+        problem = said["problems"][0]
+        self.assertEqual(problem["sentence_on_page"],
+                         "The silent fan (the soil and spare's pick) is held by smartbin-local, so this pick cannot be kept.")
+        self.assertEqual(problem["fix_on_page"], "Open Your drawer to free one or raise its count, or pick another.")
+        self.assertEqual(problem["sentence"], "2 owned, held by smartbin-local — 2 picked here")
+        self.assertNotIn("drawer-set", problem["sentence_on_page"] + problem["fix_on_page"])
+
+    def test_the_held_board_is_the_board_s_pick_and_a_holder_s_newline_shows_a_question_mark(self):
+        (self.home / "drawer" / "board.json").write_text(json.dumps({
+            "schema": 1, "label": "FireBeetle", "count": 1, "is": {"board": "firebeetle2-esp32s3"}, "used_in": {"smart\nbin": 1}}))
+        said, _ = run(["--pick", str(self.project), "board=firebeetle2-esp32s3", "--dry-run"])
+        self.assertIn("(the board's pick) is held by smart?bin, so", said["problems"][0]["sentence_on_page"])
+
+    def test_an_own_count_that_is_short_says_so_in_page_words(self):
+        run(["--needs-set", str(self.project), a_file([{"id": "chime", "does": "sound", "what": "alarm"}])])
+        said, _ = run(["--pick", str(self.project), "alarm=mp3", "chime=mp3", "--dry-run"])
+        self.assertEqual((said["problems"][0]["sentence_on_page"], said["problems"][0]["fix_on_page"]),
+                         ("You own 1 MP3 mini module, and 2 needs here pick it.", "Open Your drawer to raise its count, or pick another."))
+
+    def test_one_need_picking_a_short_part_reads_in_the_singular(self):
+        self.assertEqual(drawer.page_words("MP3 mini module", ["alarm"], [], 1)["sentence_on_page"],
+                         "You own 1 MP3 mini module, and 1 need here picks it.")
+
     def test_more_picked_than_is_owned_is_refused_though_nobody_else_holds_any(self):
         run(["--needs-set", str(self.project), a_file([{"id": "chime", "does": "sound", "what": "alarm"}])])
         said, code = run(["--pick", str(self.project), "alarm=mp3", "chime=mp3"])

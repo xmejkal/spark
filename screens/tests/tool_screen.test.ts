@@ -22,8 +22,8 @@ test("the press of each tool comes from the tool list alone: a read runs, a prev
   expect(pressOf("show-flow", tools)).toBe("read");
   expect(pressOf("run-scenario", tools)).toBe("read"); // its const dry run is a read
   expect(pressOf("deploy", tools)).toBe("yes"); // P1738: deploy's widest dry run, with no_simulation, runs the compile check, so its hints ask first
-  for (const name of ["needs-set", "pick", "requirements", "edit-layout"]) expect(pressOf(name, tools)).toBe("preview");
-  for (const name of ["build-board", "check-firmware", "init-project", "add-surface", "look"]) expect(pressOf(name, tools)).toBe("yes");
+  for (const name of ["needs-set", "pick", "requirements", "edit-layout", "add-surface"]) expect(pressOf(name, tools)).toBe("preview");
+  for (const name of ["build-board", "check-firmware", "init-project", "look"]) expect(pressOf(name, tools)).toBe("yes");
   expect(menuOf(tools)).not.toContain("needs-set-preview");
   expect(menuOf(tools)).toContain("needs-set");
   expect(menuOf(tools)).toContain("deploy"); // P1692: served as its dry run alone

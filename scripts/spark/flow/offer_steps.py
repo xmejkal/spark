@@ -10,6 +10,7 @@ from pathlib import Path
 from spark.core.operation import READS, RUNS, WRITES
 from spark.core.result import NextStep
 from spark.flow import flow_codes
+from spark.layout import layout_codes
 from spark.records import store
 
 # --- MVP ---
@@ -56,6 +57,11 @@ def layout_step(project, surface=None, why=LAYOUT_STEP_WHY, env=...):
     env = store.read_given_env() if env is ... else env
     argv = ["--project", str(whole(project))] + (["--surface", surface] if surface else [])
     return NextStep("show-layout", argv, why, (READS,), False, None, env)
+
+
+def add_surface_step(project):
+    """The step of add-surface on `project` with no --record (P1791): the nearest perfboard record is taken, and its dry run shows which."""
+    return NextStep("add-surface", ["--project", str(whole(project))], layout_codes.ADD_WHY, (READS, WRITES), False, None, store.read_given_env())
 
 
 def requirements_step(project):

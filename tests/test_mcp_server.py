@@ -153,7 +153,7 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(tools[0]["inputSchema"]["required"], ["project"])
 
     def test_make_picture_is_listed_read_only_with_the_help_of_its_flag_and_no_app(self):
-        tool = calls.listed()[4]
+        tool = next(tool for tool in calls.listed() if tool["name"] == "make-picture")  # P1791: by name, a preview tool sits before it
         self.assertEqual((tool["name"], tool["description"]), ("make-picture", summary_of(MakePicture)))
         self.assertEqual(tool["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
         self.assertNotIn("_meta", tool)
@@ -268,9 +268,11 @@ class SparkSideTest(ScratchStore):
         tool = calls.listed()[3]
         self.assertEqual((tool["name"], tool["description"]), ("add-surface", summary_of(AddSurface)))
         self.assertEqual(sorted(tool["inputSchema"]["properties"]), sorted(["project", "record", "surface", "dry_run"]))
-        self.assertEqual(tool["inputSchema"]["required"], ["project", "record"])
-        _, structured, _ = calls.result_of("add-surface", {"project": str(GOLDEN)})
-        self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+        self.assertEqual(tool["inputSchema"]["required"], ["project"])  # P1791: --record takes the nearest board
+        copy_of_golden = Path(self.store.name) / "g"
+        shutil.copytree(GOLDEN, copy_of_golden)
+        _, structured, _ = calls.result_of("add-surface", {"project": str(copy_of_golden), "dry_run": True})  # a dry run on a copy, never a write into GOLDEN
+        self.assertEqual(structured["data"]["surface"]["record"], "dfrobot-fit0193")
         self.assertTrue(tool["annotations"]["destructiveHint"])
         self.assertEqual(tool["_meta"], {"ui": {"visibility": ["model"]}})
         copy = Path(self.store.name) / "p"
@@ -474,7 +476,7 @@ class SparkSideTest(ScratchStore):
         names = [tool["name"] for tool in calls.listed()]
         self.assertNotIn("show-layout-preview", names)
         self.assertNotIn("make-picture-preview", names)
-        self.assertNotIn("add-surface-preview", names)
+        self.assertIn("add-surface-preview", names)  # P1791: add-surface is previewed, its Keep guarded by --seen
 
     def test_the_hints_and_the_visibility_follow_the_effect_words(self):
         self.assertEqual(hints_of((READS,)), {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
@@ -1044,7 +1046,7 @@ class TheFirmwareOverMcpTest(ScratchStore):
         self.assertNotIn("Wokwi", scenario["inputSchema"]["properties"]["dry_run"]["description"])
 
     def test_the_listed_required_is_the_required_paths_and_each_argument_marked_required_P1534(self):
-        self.assertEqual(self.tools["add-surface"]["inputSchema"]["required"], ["project", "record"])
+        self.assertEqual(self.tools["add-surface"]["inputSchema"]["required"], ["project"])
         self.assertEqual(self.tools["check-firmware"]["inputSchema"]["required"], ["project"])
 
     def test_a_call_with_no_dry_run_is_refused_naming_the_cli_line_and_no_program_starts(self):
@@ -2070,7 +2072,7 @@ class RoundTripTest(ScratchStore):
 
 
 #: The tools that `--web` serves (P1688, P1692): every tool of ALLOW, deploy as its dry run alone, in ALLOW's order with each preview after its own.
-WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit",
+WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "add-surface-preview", "make-picture", "undo-layout-edit", "redo-layout-edit",
              "list-projects", "show-flow", "needs", "match", "offer", "tally", "requirements", "requirements-preview", "pick", "pick-preview",
              "needs-set", "needs-set-preview", "drawer", "drawer-set", "drawer-set-preview", "build-board", "check-firmware", "check-design", "run-scenario", "init-project", "flash-image", "look", "deploy"]
 #: The places of the project that a `--web` page never names (P1688): the server fills each.
@@ -2200,6 +2202,46 @@ class WebRunPolicyTest(ScratchStore):
         self.assertEqual(kept["status"], "ok", kept)
         self.assertEqual(kept["data"]["picks"][0]["says"], "Kept: soil probe", kept)
         self.assertNotIn("_on_page", json.dumps(kept))
+
+    def test_a_keep_whose_scene_changed_says_press_preview_again_on_web_and_ask_claude_on_stdio_P1791(self):
+        given = {"seen": "0" * 64, "part": "TactileButton", "pin": "1.l", "hole": "50t.e"}
+        _, web, _ = calls.result_of("edit-layout", dict(given, project=""), make_policy=self.web)
+        self.assertEqual(web["problems"][0]["fix"], "Press Preview to see the move again, then Keep.")
+        _, chat, _ = calls.result_of("edit-layout", dict(given, project=str(self.project)))
+        self.assertEqual(chat["problems"][0]["fix"], "Ask Claude for a fresh preview.")
+
+    def test_a_refused_pick_says_the_page_words_on_web_and_the_chat_words_and_both_on_stdio_P1791(self):
+        """P1791: a held pick's refusal swaps its page words in on `--web` (no `--drawer-set` there) and stays whole on stdio."""
+        drawer = Path(self.store.name) / "drawer"
+        drawer.mkdir()
+        (drawer / "probe.json").write_text(json.dumps({"schema": 1, "label": "soil probe", "count": 1, "used_in": {"other-project": 1},
+                                                       "function": [{"does": "sense", "what": "soil"}]}))
+        (self.project / ".spark").mkdir(exist_ok=True)
+        (self.project / ".spark" / "needs.json").write_text(json.dumps({"schema": 1, "needs": [{"id": "soil", "does": "sense", "what": "soil"}]}))
+        from spark.sourcing import record_home
+        record_home.list_project(self.project, False)
+        given = {"project_and_picks": ["soil=probe"]}
+        _, web, _ = calls.result_of("pick-preview", given, make_policy=calls.WebPolicy(str(self.project)))
+        problem = web["problems"][0]
+        self.assertEqual((problem["sentence"], problem["fix"]), (
+            "The soil probe (the soil's pick) is held by other-project, so this pick cannot be kept.",
+            "Open Your drawer to free one or raise its count, or pick another."))
+        self.assertNotIn("drawer-set", json.dumps(web))
+        _, chat, _ = calls.result_of("pick-preview", {"project_and_picks": [str(self.project), "soil=probe"]})
+        self.assertIn("drawer-set", chat["problems"][0]["fix"])
+        self.assertIn("sentence_on_page", chat["problems"][0])
+
+    def test_add_surface_previews_writes_nothing_and_its_keep_with_the_fingerprint_writes_P1791(self):
+        tools = {tool["name"]: tool for tool in calls.listed()}
+        self.assertEqual(tools["add-surface-preview"]["annotations"]["readOnlyHint"], True)
+        self.assertNotIn("seen", tools["add-surface"]["inputSchema"]["properties"])
+        copy = Path(self.store.name) / "add"
+        shutil.copytree(GOLDEN, copy)
+        _, shown, _ = calls.result_of("add-surface-preview", {"project": str(copy)})
+        self.assertEqual((shown["data"]["written"], (copy / ".spark" / "layout-edits.json").exists()), (False, False))
+        _, kept, _ = calls.result_of("add-surface", {"project": str(copy), "seen": shown["data"]["fingerprint"]})
+        self.assertEqual(kept["data"]["written"], True)
+        self.assertTrue((copy / ".spark" / "layout-edits.json").exists())
 
     def test_the_page_gets_the_core_s_page_words_in_place_of_the_chat_words_and_stdio_keeps_the_chat_words_P1733(self):
         """P1733: `for_host` of a `--web` start puts each `<key>_on_page` sibling of the whole answer (data and notes) in place of its key."""
@@ -2440,6 +2482,14 @@ class TheFirmwareOnTheWebTest(ScratchStore):
                 self.assertEqual((wiring["pressable"], wiring["values"], guide["stations"][0]["step"]), (True, {}, None))
                 self.assertEqual((perfboard["pressable"], perfboard["values"]), (True, {"surface": "perfboard"}))
                 self.assertEqual(guide["perfboard"]["note_says"], "page")  # the page's words, not the chat's
+
+    def test_the_perfboard_station_s_add_step_is_pressable_with_no_values_P1791(self):
+        """P1791: the Perfboard station's `add-surface --project P` is pressed as it is, since `--record` is optional now."""
+        from spark.flow.offer_steps import add_surface_step
+        from spark.core.result import step_dicts
+        station = {"key": "perfboard", "step": step_dicts([add_surface_step(self.project)])[0], "note_says": "chat", "note_says_on_page": "page"}
+        guide = calls.policy(make_policy=self.web).for_host({"data": {"guide": {"stations": [], "perfboard": station}}})["data"]["guide"]
+        self.assertEqual((guide["perfboard"]["step"]["pressable"], guide["perfboard"]["step"]["values"]), (True, {}))
 
     def test_pressing_the_guide_changes_none_of_the_envelope_it_was_given(self):
         envelope = self.guide_of()

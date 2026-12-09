@@ -320,7 +320,7 @@ layout.py show."""
             read = kind.read(project, ref)
             fingerprint = SceneFingerprint.of(project, kind, ref, view, chosen)  # after the read: a record changed since is not in what was planned
             previewed = SceneFingerprint.previewed(fingerprint, asked)
-            if stale := stale_refusal(values.get("seen"), (fingerprint, previewed), words.SCENE_CHANGED, (CHANGED_HEADLINE, words.SCENE_CHANGED.meaning, None)):
+            if stale := stale_refusal(values.get("seen"), (fingerprint, previewed), words.SCENE_CHANGED, (CHANGED_HEADLINE, words.SCENE_CHANGED.meaning, None), on_page=words.SCENE_CHANGED_ON_PAGE):
                 return stale
             before = plan_and_scene(kind, project, read, edits, view)
             if edit["turn"] is None:
@@ -357,7 +357,7 @@ layout.py show."""
         (before, after), (fingerprint, previewed) = plans, fingerprints
         remaining = kind.findings(after[0])
         shown = SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0])) if refusal else SceneFingerprint.unless_finding(previewed, remaining)
-        return shown, remaining, refusal is None and stale_refusal(seen, (fingerprint, shown), words.SCENE_CHANGED, (CHANGED_HEADLINE, words.SCENE_CHANGED.meaning, None))
+        return shown, remaining, refusal is None and stale_refusal(seen, (fingerprint, shown), words.SCENE_CHANGED, (CHANGED_HEADLINE, words.SCENE_CHANGED.meaning, None), on_page=words.SCENE_CHANGED_ON_PAGE)
 
     @staticmethod
     def _refuse_a_bad_mix(edit):

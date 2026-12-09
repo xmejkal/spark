@@ -91,6 +91,13 @@ class AnAnswerBecomesAResultTest(unittest.TestCase):
         result = Answer({"name": "x\x1b[31m"}, ["  x\x1b[31m"]).to_result()
         self.assertEqual((result.lines, result.data["name"]), (["  x?[31m"], "x\x1b[31m"))
 
+    def test_a_problem_with_page_words_gives_its_finding_on_page_and_the_way_back_keeps_them(self):
+        """P1791 (L4): the pair rides the Finding to the envelope, and an item without it gives None."""
+        plain, paged = _problem("a", "s", "f"), dict(_problem("b", "s", "f"), sentence_on_page="page s", fix_on_page="page f")
+        result = Answer(problems=[plain, paged]).to_result()
+        self.assertEqual([found.on_page for found in result.findings], [None, ("page s", "page f")])
+        self.assertEqual(Answer.from_result(result).problems, [plain, paged])
+
     def test_a_code_is_in_an_item_only_when_given(self):
         self.assertEqual(_problem("s", "t"), {"subject": "s", "sentence": "t", "fix": None})
         self.assertEqual(_cannot("t", code="c"), {"sentence": "t", "fix": None, "code": "c"})

@@ -18,7 +18,9 @@ const STATIONS = [
 ];
 const UNBUILT = [{ key: "pcb", name: "PCB", said: "not built" }];
 // P1770: the Perfboard station with no perfboard in the layout record (a note, no step), and the steps the server pressed for the Wiring and the Perfboard stations
-const NO_PERFBOARD = { key: "perfboard", name: "Perfboard", place: "later", said: ": none yet", note_says: "No perfboard yet: ask Claude to add one to the layout record.", step: null };
+const NO_PERFBOARD = { key: "perfboard", name: "Perfboard", place: "later", said: ": none yet", note_says: "No perfboard yet: ask Claude to add one to the layout record.", step: null }; // P1791: with no fresh build its note is the Wiring station's
+const ADD_STEP = { op: "add-surface", argv: [], why: "keep this surface", effects: ["reads", "writes"], needs_yes: false, pressable: true, values: {} };
+const ADD_PERFBOARD = { ...NO_PERFBOARD, note_says: "No perfboard yet. Press here to add one.", step: ADD_STEP };
 const LAYOUT_STEP = { op: "show-layout", argv: [], why: "draw the board", effects: ["reads"], needs_yes: false, pressable: true, values: {} };
 const WIRING = { phase: "breadboard", place: "later", note: null, name: "Wiring", shown_mark: "○", word: "not started", note_says: null, said: ": later, not started" };
 const HELD = { key: "perfboard", name: "Perfboard", place: "later", said: ": in the layout record", note_says: null, step: { ...LAYOUT_STEP, values: { surface: "perfboard" } } };
@@ -245,6 +247,19 @@ test("a station whose step is not pressable, or whose op is not listed, or that 
     await settle();
     expect(stationButtons(p.root)).toEqual([]);
   }
+});
+
+test("with no perfboard after a fresh build the station's add step is a button that opens add-surface with go (P1791)", async () => {
+  const p = home({ "show-flow": wired(ADD_PERFBOARD) });
+  p.screen.open("show-flow");
+  await settle();
+  const opened: unknown[] = [];
+  const open = p.screen.open.bind(p.screen);
+  p.screen.open = (op: string, run?: boolean, values?: unknown) => { opened.push([op, run, values]); return open(op, run, values as never); };
+  const buttons = stationButtons(p.root);
+  expect(buttons.map((b) => b.children.map((c) => c.textContent))).toEqual([["○", "Wiring", ": later, not started"], ["", "Perfboard", ": none yet", "No perfboard yet. Press here to add one."]]);
+  buttons[1].click();
+  expect(opened).toEqual([["add-surface", true, {}]]);
 });
 
 test("with no perfboard the station shows its note and no button, dashed by data-place and not the unbuilt class (P1770)", async () => {
