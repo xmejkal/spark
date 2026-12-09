@@ -3,10 +3,13 @@
 // ToolScreen (tool_screen.ts `ToolView`); the toolbar, the outcome line, the findings and the notes come from `paintScreen`, and Keep runs
 // the write with the values of the preview shown (`screen.keep`). It holds no sentence: every id, `why` and finding is Python's, and the
 // labels are the shell's `data-requirements-*`. The pictures are `PartPictures`, which the needs page uses too.
+// The maker's page (P1798, `mode.opName` false) has no form, outcome strip or steps: a heading and a sentence (the tool's `_meta`), Preview
+// and the "For developers" link stand after the bar.
 import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures } from "./part_pictures";
 import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
+import { LABEL_META, SUMMARY_ON_PAGE_META } from "./yes_card";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -75,7 +78,22 @@ export class RequirementsView implements ToolView {
     };
     const keeping = state.stage === "preview";
     // Keep is drawn below the rows, so the generic part is drawn as an answer, and its raw `data` is left to the rows
-    paintScreen(doc, root, { ...keeping ? { ...state, stage: "answer" as const } : state, answer: state.answer && { ...state.answer, data: [] } }, screen, tools);
+    const generic = { ...keeping ? { ...state, stage: "answer" as const } : state, answer: state.answer && { ...state.answer, data: [] } };
+    if (screen.mode.opName) paintScreen(doc, root, generic, screen, tools);
+    else {
+      // `form` too is drawn as an answer, so no form; the steps (the removal question's `--replies`) are not a maker's (P1821)
+      paintScreen(doc, root, { ...generic, stage: generic.stage === "form" ? "answer" : generic.stage, fields: [], outcome: null, answer: generic.answer && { ...generic.answer, steps: [] } }, screen, tools);
+      const meta = state.tool._meta ?? {};
+      const metaWord = (key: string) => (typeof meta[key] === "string" ? (meta[key] as string) : "");
+      const preview = el("button", words.preview ?? "Preview", "preview");
+      preview.type = "button";
+      preview.disabled = state.stage === "busy";
+      preview.addEventListener("click", () => void screen.submit({}));
+      const dev = el("a", label("homeDev"), "home-dev");
+      dev.setAttribute("href", "?dev");
+      const [bar, ...rest] = Array.from(root.children);
+      root.replaceChildren(bar, el("h2", metaWord(LABEL_META)), el("p", metaWord(SUMMARY_ON_PAGE_META), "requirements-sentence"), preview, dev, ...rest);
+    }
     const shown = state.refusal === null ? previewOf(state.answer) : null;
     if (shown === null) return;
     const section = el("section", undefined, "requirements-preview");

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { viewOf } from "../src/envelope_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { previewOf, RequirementsView } from "../src/requirements_view";
-import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { MAKER_MODE, ToolScreen, type ListedTool, type Mode, type ToolView } from "../src/tool_screen";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 // The real answer of `requirements-preview` on p934-epaper (`python -m spark_mcp --web`), the path masked by the server.
@@ -51,15 +51,15 @@ class Script implements OperationRunner {
   of = (op: string) => this.calls.filter((c) => c.op === op);
 }
 const preview = (more: Record<string, unknown> = {}): RunResult => ({ ok: true, structured: real, text: "", ...more });
-const WORDS = { refused: "Not passed on.", keep: "Keep", requirementsBoard: "Board", requirementsParts: "Parts", requirementsUnserved: "Not on the board", requirementsBuild: "Build the board", requirementsKeep: "Keep requirements.json", requirementsWritten: "Kept.", needsNoPicture: "No picture", needsUnsafe: "Not drawn" };
+const WORDS = { refused: "Not passed on.", keep: "Keep", requirementsBoard: "Board", requirementsParts: "Parts", requirementsUnserved: "Not on the board", requirementsBuild: "Build the board", requirementsKeep: "Keep requirements.json", requirementsWritten: "Kept.", needsNoPicture: "No picture", needsUnsafe: "Not drawn", preview: "Preview", homeDev: "For developers" };
 
-function page(answer: ConstructorParameters<typeof Script>[0] = (op, v) => (op === "make-picture" ? picture(String(v.part_id)) : preview())) {
+function page(answer: ConstructorParameters<typeof Script>[0] = (op, v) => (op === "make-picture" ? picture(String(v.part_id)) : preview()), mode?: Mode) {
   const runner = new Script(answer);
   const view = new RequirementsView();
   const root = new El("section");
   root.dataset = { ...WORDS };
   const views: Record<string, ToolView> = { requirements: view };
-  const screen: ToolScreen = new ToolScreen({ runner, tools, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools), views, draw: () => {}, refused: WORDS.refused });
+  const screen: ToolScreen = new ToolScreen({ runner, tools, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools), views, draw: () => {}, refused: WORDS.refused, mode });
   return { runner, view, root, screen };
 }
 const settle = async (n = 30) => { for (let i = 0; i < n; i++) await Promise.resolve(); };
@@ -176,4 +176,66 @@ test("P1696: a Keep refused as changed since the preview shows the refusal's wor
   expect(p.root.find("findings").length).toBe(0);
   expect(p.root.find("keep").length).toBe(1);
   expect(p.root.find("part").length).toBe(1);
+});
+
+// P1798: the maker's page draws the approved board; the developer's page, which the tests above use, is unchanged.
+const maker = (answer?: ConstructorParameters<typeof Script>[0]) => page(answer, MAKER_MODE);
+const meta = tools.find((tool) => tool.name === "requirements")!._meta as Record<string, string>;
+// the fake element's `name` is its tag, and `formOf` writes the field's name over it: the replies box is the element named "replies"
+const formParts = (root: El) => root.all().filter((e) => ["input", "textarea", "form", "details", "replies"].includes(e.name)).map((e) => e.name);
+const texts = (root: El) => root.all().map((e) => e.textContent).join("\n");
+const previewButtons = (root: El) => root.all().filter((e) => e.name === "button" && e.textContent === "Preview");
+
+test("P1798: the maker's preview shows the heading and the sentence after the bar, and no form, strip or CLI help", async () => {
+  const p = await shown(maker());
+  expect(formParts(p.root)).toEqual([]);
+  expect(p.root.find("outcome")).toEqual([]);
+  expect(texts(p.root)).not.toContain("--replies");
+  expect(texts(p.root)).not.toContain('{"replies"');
+  const [bar, heading, sentence, button, dev] = p.root.children;
+  expect(bar.className).toBe("toolbar");
+  expect([heading.name, heading.textContent]).toEqual(["h2", meta["spark/label"]]);
+  expect([sentence.className, sentence.textContent]).toEqual(["requirements-sentence", meta["spark/summary_on_page"]]);
+  expect([button.className, button.textContent]).toEqual(["preview", "Preview"]);
+  expect([dev.className, dev.textContent, dev.attrs.get("href")]).toEqual(["home-dev", "For developers", "?dev"]);
+  expect(p.root.find("part").length).toBe(1);
+  expect(p.root.find("keep").length).toBe(1);
+});
+
+test("P1798: before a preview the maker has one Preview and no input, and a press runs the preview with no value", async () => {
+  const p = maker();
+  p.screen.open("requirements");
+  expect(formParts(p.root)).toEqual([]);
+  expect(previewButtons(p.root).length).toBe(1);
+  previewButtons(p.root)[0].click();
+  expect(previewButtons(p.root)[0].disabled).toBe(true); // while it runs
+  await settle();
+  expect(p.runner.of("requirements-preview").map((c) => c.values)).toEqual([{}]);
+});
+
+test("P1798: the maker can preview again after a refusal, after a problems preview and after a written Keep", async () => {
+  const again = (root: El) => expect(previewButtons(root).map((b) => b.disabled)).toEqual([false]);
+  again((await shown(maker(() => ({ ok: false, refused: true, finding: null })))).root);
+  again((await shown(maker(() => preview({ structured: { ...real, status: "problems", problems: [{ sentence: "no board" }] } })))).root);
+  const kept = await shown(maker((op, v) => (op === "make-picture" ? picture(String(v.part_id)) : op === "requirements" ? keptAnswer() : preview())));
+  kept.root.find("keep")[0].click();
+  await settle();
+  expect(kept.root.find("written").length).toBe(1);
+  again(kept.root);
+});
+
+test("P1798: the maker sees no step of the removal question", async () => {
+  const why = "run this with --replies <that file>";
+  const step = { op: "requirements", argv: ["<project>", "--replies", "<file>"], why, effects: ["reads", "writes"], needs_yes: false, env: null };
+  const p = await shown(maker((op, v) => (op === "make-picture" ? picture(String(v.part_id)) : preview({ structured: { ...real, data: { ...real.data, remove_key: "k" }, next: [step] } }))));
+  expect(p.root.find("steps")).toEqual([]);
+  expect(texts(p.root)).not.toContain("--replies");
+});
+
+test("P1798: the developer's page keeps the form with replies and the tool's description under its name", async () => {
+  const p = await shown();
+  expect(formParts(p.root)).toEqual(["form", "replies"]);
+  expect(p.root.children.find((e) => e.name === "h2")?.textContent).toBe("requirements");
+  expect(p.root.find("description")[0].textContent).toBe(tools.find((tool) => tool.name === "requirements")!.description!);
+  expect(p.root.find("requirements-sentence")).toEqual([]);
 });
