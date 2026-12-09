@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { McpAppBridge, PROTOCOL } from "../src/mcp_app_bridge";
-import { FakeOperationRunner, McpHostRunner, type ToolBridge } from "../src/operation_runner";
+import { FakeOperationRunner, McpHostRunner, resultOf, type ToolBridge } from "../src/operation_runner";
 import { sceneOf } from "../src/scene";
 
 const preview = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "edit-layout-preview.answer.json"), "utf8"));
@@ -96,4 +96,11 @@ test("a refusal's own code comes with its finding (P1690: write_running)", async
   const envelope = { status: "could-not-run", unchecked: [{ sentence: "another run is running", code: "write_running" }] };
   const runner = runnerOf(bridgeOf(true, async () => ({ answered: true, result: { isError: true, structuredContent: envelope } })));
   expect(await runner.run("edit-layout-preview", {})).toEqual({ ok: false, refused: false, finding: "another run is running", code: "write_running", structured: envelope });
+});
+
+test("resultOf is the one map from a tool result to a RunResult (P1700 PR 3)", () => {
+  expect(resultOf({ content: [{ type: "text", text: "a" }], structuredContent: { status: "ok" } })).toEqual({ ok: true, structured: { status: "ok" }, text: "a" });
+  const envelope = { status: "could-not-run", problems: [{ code: "write_running", sentence: "A build runs", fix: "wait" }] };
+  expect(resultOf({ isError: true, structuredContent: envelope })).toMatchObject({ ok: false, refused: false, code: "write_running", structured: envelope });
+  expect(resultOf(undefined)).toEqual({ ok: false, refused: true, finding: null });
 });
