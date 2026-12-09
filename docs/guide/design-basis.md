@@ -139,7 +139,7 @@ How to read this page:
   - Effects: writes. Data keys: step, written.
   - Summary: a spine step of a project starts now, in this Claude Code session — the cost line counts its transcript from here
 - `op:drawer-set`
-  - Effects: writes. Data keys: changes, questions, shelved.
+  - Effects: writes. Data keys: changes, questions, shelved, fingerprint.
   - Summary: set drawer entries from a JSON list in FILE (- for stdin): every write sets, never adds; with --project, an `is` may name a record in that project, such as one /spark:research just wrote; an entry may also say its about, description and tags
 - `op:drawer-import`
   - Effects: writes. Data keys: changes, questions, shelved, smaller.
@@ -181,16 +181,16 @@ How to read this page:
   - Effects: none, it only reads. Data keys: offer.
   - Summary: what one offer says of itself, for the chooser to read: a record's id or a drawer entry's key — about, description, tags, what it does, its names, power and size, each fact without its sources (the record's file holds them). --project reads the project's own records
 - `op:requirements`
-  - Effects: writes. Data keys: path, requirements, shelved, unplaced, kept, board_was, placeholder_outline, no_simulation_stance, unserved, no_supply, no_driver, no_receiver, written, unexplained, remove_key, previous.
+  - Effects: writes. Data keys: path, requirements, shelved, unplaced, kept, board_was, placeholder_outline, no_simulation_stance, unserved, no_supply, no_driver, no_receiver, written, unexplained, remove_key, previous, fingerprint.
   - Summary: the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone (data.unexplained), and removes them on the person's yes in --replies
 - `op:tally`
   - Effects: none, it only reads. Data keys: picks, from_store, owned, cost, built, line, needs, needs_picked.
   - Summary: the cost line: the picks, how many came from the store (known to spark before the project: its library, your store, your projects) and how many you own, and what the project's steps cost
 - `op:needs-set`
-  - Effects: writes. Data keys: changes, written, basis_noted.
+  - Effects: writes. Data keys: changes, written, basis_noted, fingerprint.
   - Summary: set a project's needs from a JSON list in FILE (- for stdin): every write sets, never adds. A write that defines a need, or [], also notes the goal and the must lines
 - `op:pick`
-  - Effects: writes. Data keys: project, picks, reserved, released, written.
+  - Effects: writes. Data keys: project, picks, reserved, released, written, fingerprint.
   - Summary: set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, and the other choice; a part whose record skips the simulation or names a stand-in says so
 - `op:assign-pins`
   - Effects: writes. Data keys: tool, board, unverified, assignments, free.
