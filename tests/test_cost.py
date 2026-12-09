@@ -124,6 +124,21 @@ class TheCostLineTest(unittest.TestCase):
         said, code = run(["--tally", str(self.project)])
         self.assertEqual((code, said["data"]["line"]), (0, "5 picks: 5 from the store (5 owned) — 1 request, 1 document, 14 min"))
 
+    def test_the_data_gives_the_two_halves_of_the_line_the_gloss_and_the_needs_sentence_P1731(self):
+        self.step("s1", "2026-10-06T10:00:00+00:00")
+        self.transcript("s1", assistant("2026-10-06T10:01:00Z", ("WebFetch", {"url": "u"})), assistant("2026-10-06T10:05:00Z"))
+        data = run(["--tally", str(self.project)])[0]["data"]
+        self.assertEqual((data["picks_line"], data["work_line"]), ("5 picks: 5 from the store (5 owned)", "1 request, 0 documents, 5 min"))
+        self.assertEqual(data["line"], data["picks_line"] + " — " + data["work_line"])
+        self.assertEqual(data["gloss"], run_cost.gloss(data["cost"]))
+        self.assertEqual(len(data["gloss"]), 3)
+        self.assertRegex(data["needs_line"], r"^\d+ of \d+ needs picked")
+
+    def test_no_transcript_gives_the_work_half_its_cost_was_not_counted_and_a_gloss_of_two_P1731(self):
+        self.step("gone", "2026-10-06T10:00:00+00:00")
+        data = run(["--tally", str(self.project)])[0]["data"]
+        self.assertEqual((data["work_line"], len(data["gloss"])), ("its cost was not counted", 2))
+
     def test_a_subagent_s_work_inside_the_window_counts(self):
         self.step("s1", "2026-10-06T10:00:00+00:00")
         self.transcript("s1", assistant("2026-10-06T10:10:00Z", ("Bash", {"command": "ls"})))
@@ -177,8 +192,8 @@ class TheCostLineTest(unittest.TestCase):
         self.assertIn("\n  from the store: known to spark before this project — its library, your store, your projects\n"
                       "  requests: tool calls that reach the network, every MCP call among them; min: wall-clock minutes of the "
                       "session between the steps\n"
-                      "  --tally reads the Claude Code transcripts of the sessions the steps ran in, for tool names and counts "
-                      "only\n", out.getvalue())
+                      "  These counts come from the Claude Code transcripts of the sessions the steps ran in, tool names and counts "
+                      "only.\n", out.getvalue())
 
     def test_a_line_whose_cost_was_not_counted_glosses_only_what_it_says(self):
         self.step("gone", "2026-10-06T10:00:00+00:00")
@@ -186,7 +201,7 @@ class TheCostLineTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             parts.main(["--tally", str(self.project)])
         self.assertIn("\n  from the store: known to spark before this project — its library, your store, your projects\n", out.getvalue())
-        self.assertIn("\n  --tally reads the Claude Code transcripts of the sessions the steps ran in, for tool names and counts only\n",
+        self.assertIn("\n  These counts come from the Claude Code transcripts of the sessions the steps ran in, tool names and counts only.\n",
                       out.getvalue())
         self.assertNotIn("wall-clock", out.getvalue())
 

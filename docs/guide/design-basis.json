@@ -722,8 +722,12 @@
     "cost",
     "built",
     "line",
+    "picks_line",
+    "work_line",
+    "gloss",
     "needs",
-    "needs_picked"
+    "needs_picked",
+    "needs_line"
    ],
    "network": false
   },

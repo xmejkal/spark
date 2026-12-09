@@ -258,14 +258,23 @@ def cost(steps, project, root=None):
     return dict(count(inside), minutes=round(minutes), unreadable_lines=sum(bad for _, bad in read.values()))
 
 
-def line(picks, from_store, owned, counted):
-    """The cost line (§6.7): "5 picks: 5 from the store (5 owned) — 1 request, 1 document, 14 min"."""
-    said = "%d pick%s: %d from the store (%d owned)" % (picks, "" if picks == 1 else "s", from_store, owned)
+def picks_line(picks, from_store, owned):
+    """The picks half of the cost line: "5 picks: 5 from the store (5 owned)" (P1731: the page draws it beside the work half)."""
+    return "%d pick%s: %d from the store (%d owned)" % (picks, "" if picks == 1 else "s", from_store, owned)
+
+
+def work_line(counted):
+    """The Claude-work half of the cost line: "1 request, 1 document, 14 min", or that the cost was not counted."""
     if counted is None:
-        return said + " — its cost was not counted"
-    return said + " — %d request%s, %d document%s, %d min" % (
+        return "its cost was not counted"
+    return "%d request%s, %d document%s, %d min" % (
         counted["requests"], "" if counted["requests"] == 1 else "s", counted["documents"],
         "" if counted["documents"] == 1 else "s", counted["minutes"])
+
+
+def line(picks, from_store, owned, counted):
+    """The cost line (§6.7): "5 picks: 5 from the store (5 owned) — 1 request, 1 document, 14 min"."""
+    return picks_line(picks, from_store, owned) + " — " + work_line(counted)
 
 
 def gloss(counted):
@@ -276,7 +285,7 @@ def gloss(counted):
     said = ["from the store: known to spark before this project — its library, your store, your projects"]
     said += ["requests: tool calls that reach the network, every MCP call among them; min: wall-clock minutes of the session "
              "between the steps"] if counted is not None else []
-    return said + ["--tally reads the Claude Code transcripts of the sessions the steps ran in, for tool names and counts only"]
+    return said + ["These counts come from the Claude Code transcripts of the sessions the steps ran in, tool names and counts only."]  # P1731: no script flag, the page says it too
 
 
 def unreadable_note(counted):
