@@ -540,6 +540,20 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
         self.assertTrue(lines[-1].endswith(" The design checks have not run yet. They compare the circuit with the facts of the board, "
                                            "its parts and the project's rules. Ask Claude to run the design checks."), lines[-1])
 
+    def test_the_text_view_shows_the_heading_of_each_begun_stage_and_json_keeps_its_bytes(self):  # P1700
+        from spark.core.cli import run_cli
+        from spark.core.outside import build_bare_outside_world
+        ran = {}
+        for flag in ([], ["--json"]):
+            fake = FakeRequirementsBuild([Stage("build", check_spine.OK, "fine")], begun=("requirements", "board"))
+            with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+                run_cli(check_spine.HELP, build_board.BuildBoard(fake), flag, outside_builder=build_bare_outside_world)
+            ran[bool(flag)] = out.getvalue()
+        headings = [line for line in ran[False].splitlines() if line.startswith("[")]
+        self.assertEqual([line.split("] ")[1] for line in headings], ["requirements", "board"])  # the numbers are the view's, tested there
+        self.assertEqual(json.loads(ran[True])["stages"][0]["name"], "build")  # the envelope alone: stdout parses whole
+        self.assertNotIn("[1/", ran[True])
+
     def test_every_command_the_build_prints_passes_the_copyable_rule(self):
         # P1256: a home folder with a space, so the rule has a space to find; the line quotes the whole path
         from spark.core.renderers import step_command
