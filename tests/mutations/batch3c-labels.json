@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/layout/label_placer.py",
   "name": "P1537: a label takes the first try with no clear check (test_label_placer, test_part_labels)",
-  "find": "return not any(box.meets(other, self.clear) for other in self.taken) and (",
-  "replace": "return True and ("
+  "find": "            return not any(box.meets(other, self.clear) for other in self.taken if not (light and isinstance(other, LightBox))) \\",
+  "replace": "            return True \\"
  },
  {
   "file": "scripts/spark/layout/label_placer.py",

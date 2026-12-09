@@ -16,8 +16,9 @@ class PartCaption:
     end dot, a pill or a caption placed before it, by CLEAR px. When both are taken, it moves out a pitch at a time
     above and below, still at the body's left edge, up to FARTHEST pitches, so it stays by its own body and is never
     read as a pill's words (the review of PR #1379); only then do the same tries slide right a pitch at a time along
-    the body. With no free place at all, the caption sits above its body, left-aligned. The canvas holds it wherever
-    it lies.
+    the body. Then, with no such place free, the nearest free place within FARTHEST pitches of the body, first clear
+    of everything, then over a printed letter, number or rail sign (`LabelPlacer.place_near`, P1512). With no free
+    place at all, the caption sits above its body, left-aligned. The canvas holds it wherever it lies.
     """
 
     #: The space between a caption and its body, and the space it keeps from everything else, in px; its font weight.
@@ -49,7 +50,7 @@ class PartCaption:
             tries = [caption._replace(x=body.left + step * self.pitch, y=y + side * away * self.pitch)
                      for step in range(int((body.right - body.left) // self.pitch) + 1) for away in range(self.FARTHEST + 1)
                      for side, y in ((-1, caption.y), (1, below))]
-            captions[part.id] = placer.place(tries, caption)
+            captions[part.id] = placer.place_near(tries, lambda: placer.near(caption, [body], self.FARTHEST * self.pitch, self.pitch / 2), caption)
         return captions
 
 

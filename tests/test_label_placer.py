@@ -5,6 +5,7 @@ everything taken, and is taken itself. The breadboard's captions and the perfboa
     SPARK_HOME=<scratch> python3 -m unittest tests.test_label_placer
 """
 
+import collections
 import sys
 import unittest
 from pathlib import Path
@@ -74,6 +75,37 @@ class TheLabelPlacerTest(unittest.TestCase):
 
     def test_the_breadboard_s_body_box_is_this_box(self):
         self.assertIsInstance(BodyBox(0, 0, 1, 1), Box)
+
+
+class Dot(collections.namedtuple("Dot", "x y")):
+    """A try 10 wide and 10 high whose top left is (x, y)."""
+
+    def box(self):
+        return Box(self.x, self.y, self.x + 10, self.y + 10)
+
+
+class TheNearTest(unittest.TestCase):
+    AROUND = [Box(0, 0, 10, 10)]
+
+    def test_the_gap_is_the_px_between_two_boxes(self):
+        self.assertEqual((Box(0, 0, 10, 10).gap(Box(13, 0, 20, 10)), Box(0, 0, 10, 10).gap(Box(13, 14, 20, 20)),
+                          Box(0, 0, 10, 10).gap(Box(5, 5, 20, 20))), (3, 5, 0))
+
+    def test_the_near_tries_lie_within_the_reach_nearest_first(self):
+        found = LabelPlacer.near(Dot(0, 0), self.AROUND, 6, 2)
+        gaps = [one.box().gap(self.AROUND[0]) for one in found]
+        self.assertEqual((gaps == sorted(gaps), max(gaps) <= 6, gaps[0]), (True, True, 0))
+        self.assertEqual(LabelPlacer.near(Dot(0, 0), [], 6, 2), [])
+
+    def test_a_label_with_no_clear_try_takes_the_nearest_place_then_one_over_a_light_box_else_the_fallback(self):
+        taken = [Box(0, 0, 10, 10)]
+        found = LabelPlacer(taken, 1).place_near([Dot(0, 0)], lambda: LabelPlacer.near(Dot(0, 0), self.AROUND, 6, 2), Dot(99, 99))
+        self.assertEqual((found.box().gap(Box(0, 0, 10, 10)) > 1, found.box().gap(Box(0, 0, 10, 10)) <= 6), (True, True))
+        every = [LightBox(-30, -30, 40, 40)]
+        light = LabelPlacer(every, 0).place_near([Dot(0, 0)], lambda: LabelPlacer.near(Dot(0, 0), self.AROUND, 6, 2), Dot(99, 99))
+        self.assertTrue(light.box().gap(Box(0, 0, 10, 10)) <= 6 and light != Dot(99, 99))
+        heavy = [Box(-30, -30, 40, 40)]
+        self.assertEqual(LabelPlacer(heavy, 0).place_near([Dot(0, 0)], lambda: LabelPlacer.near(Dot(0, 0), self.AROUND, 6, 2), Dot(99, 99)), Dot(99, 99))
 
 
 if __name__ == "__main__":
