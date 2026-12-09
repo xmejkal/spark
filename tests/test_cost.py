@@ -78,12 +78,12 @@ class WhatATranscriptSaysTest(unittest.TestCase):
 
 
 class TheCostLineTest(unittest.TestCase):
+    """§6.7, §8 T: each step of the project, its session's transcripts inside the step's window, one line at the end."""
+
     def test_the_picks_half_says_the_board_s_words_one_was_known_P1731(self):
         # the PO, 2026-12-09 on #2464: "The board's words"
         self.assertEqual(run_cost.picks_line(3, 1, 3), "3 picks. 1 was known to spark before this project. You own 3.")
         self.assertEqual(run_cost.picks_line(1, 2, 0), "1 pick. 2 were known to spark before this project. You own 0.")
-
-    """§6.7, §8 T: each step of the project, its session's transcripts inside the step's window, one line at the end."""
 
     PICKS = {"soil": [{"part": "x-soil"}], "alarm": [{"part": "x-amp"}, {"entry": "speaker"}],
              "board": [{"board": "firebeetle2-esp32s3"}], "battery": [{"entry": "lipo"}]}

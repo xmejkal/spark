@@ -122,8 +122,8 @@ Then it picks a part per need and reserves what you own of it, and the picks bec
 ([P97](https://github.com/xmejkal/spark/issues/18)). The run ends with one cost line, from `parts.py --tally`. Its words,
 as the code defines them:
 
-- **from the store**: known to spark before this project — its library, your store, your projects;
-- **owned**: your drawer holds it;
+- **known to spark before this project**: its library, your store, your projects;
+- **You own**: your drawer holds it;
 - **requests**: tool calls that reach the network, every MCP call among them;
 - **documents**: the distinct PDFs and images read, with the Read tool or `parts.py --read`;
 - **min**: wall-clock minutes of the session between the steps.
