@@ -2,19 +2,19 @@
  {
   "file": "scripts/spark/bench/issue_grant.py",
   "name": "P892: the grant skips the board question and reads any board",
-  "find": "            self.board_question.require(project, port, board, outside.replies, replies)",
+  "find": "            self.board_question.require(project, port, board, outside.replies)",
   "replace": "            pass"
  },
  {
   "file": "scripts/spark/bench/reach_board.py",
   "name": "P892: reach skips the board question and runs its line on any board",
-  "find": "            self.board_question.require(project, named, row, outside.replies, replies)",
+  "find": "            self.board_question.require(project, named, row, outside.replies)",
   "replace": "            pass"
  },
  {
   "file": "scripts/spark/bench/run_live_code.py",
   "name": "P892: live skips the board question and runs the code on any board",
-  "find": "board_question=lambda: self.board_question.require(project, named, row, outside.replies, replies))",
+  "find": "board_question=lambda: self.board_question.require(project, named, row, outside.replies))",
   "replace": "board_question=None)"
  },
  {
@@ -27,7 +27,7 @@
   "file": "scripts/spark/bench/reach_board.py",
   "name": "P892: reach asks the board question before its refusal of --cure-first with no probe",
   "find": "        if cure_first and probe is None:\n",
-  "replace": "        self.board_question.require(project, named, row, outside.replies, replies)\n        if cure_first and probe is None:\n"
+  "replace": "        self.board_question.require(project, named, row, outside.replies)\n        if cure_first and probe is None:\n"
  },
  {
   "file": "scripts/spark/bench/issue_grant.py",
@@ -66,12 +66,6 @@
   "replace": "REACH = Touch(name=\"reach\", asks=(CANNOT_TELL,), trusts_port=True,"
  },
  {
-  "file": "scripts/spark/bench/known_board.py",
-  "name": "P892: require does not clear the touch's keys, so one yes answers every later run",
-  "find": "            RepliesStore(replies_file).clear(self.touch.prefix)",
-  "replace": "            pass"
- },
- {
   "file": "scripts/spark/bench/board_look.py",
   "name": "P892: a named tty. port is not its cu. port in require_one_board",
   "find": "            named = [each for each in found if node_name(each.device) == node_name(port)]",
@@ -98,8 +92,8 @@
  {
   "file": "scripts/spark/bench/known_board.py",
   "name": "P892: reach's key says read_board",
-  "find": "answer_fix=RUN_ANSWER_FIX % (\"\", \"reach.py\"), key_word=RUN_WORD,",
-  "replace": "answer_fix=RUN_ANSWER_FIX % (\"\", \"reach.py\"), key_word=READ_WORD,"
+  "find": "answer_fix=RUN_ANSWER_FIX % (\"reach.py\", \"\"), key_word=RUN_WORD,",
+  "replace": "answer_fix=RUN_ANSWER_FIX % (\"reach.py\", \"\"), key_word=READ_WORD,"
  },
  {
   "file": "scripts/spark/bench/run_live_code.py",
@@ -114,16 +108,10 @@
   "replace": "port=port))"
  },
  {
-  "file": "scripts/spark/bench/stops.py",
-  "name": "P892: the paste line of an open question is no PastedLine, so Privacy can mask it",
-  "find": "PastedLine(fix) if found.code == codes.NEEDS_REPLY else fix",
-  "replace": "fix"
- },
- {
   "file": "scripts/spark/bench/known_board.py",
   "name": "P892: live's answer fix does not ask to show the code that runs",
-  "find": "answer_fix=RUN_ANSWER_FIX % (SHOW_THE_CODE, \"live.py\")",
-  "replace": "answer_fix=RUN_ANSWER_FIX % (\"\", \"live.py\")"
+  "find": "answer_fix=RUN_ANSWER_FIX % (\"live.py\", SHOW_THE_CODE)",
+  "replace": "answer_fix=RUN_ANSWER_FIX % (\"live.py\", \"\")"
  },
  {
   "file": "scripts/spark/bench/reach_board.py",

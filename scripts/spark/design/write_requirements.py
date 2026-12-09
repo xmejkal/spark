@@ -10,6 +10,7 @@ from pathlib import Path
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.core.outcomes import step
+from spark.core.replies import REPLIES_PLACEHOLDER
 from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer
@@ -171,7 +172,7 @@ def _with_origin(answer, found, removal, path):
     unwritten = entry_origin.NOTE_UNWRITTEN if removal.unwritten else None
     notes = [{"subject": subject, "sentence": sentence} for subject, sentence in
              ((entry_origin.ORIGIN_FILE.name, gone.note), ("replies", other), (entry_origin.ORIGIN_FILE.name, unwritten)) if sentence]
-    follow = [step("requirements", ["--requirements", str(path.parent), "--replies", "<your replies file>"],
+    follow = [step("requirements", ["--requirements", str(path.parent), "--replies", REPLIES_PLACEHOLDER],
                    REMOVE_WHY % key, [WRITES], needs_person=True)] if key else []
     return answer._replace(data=data, lines=list(answer.lines) + said, notes=list(answer.notes) + notes, next=list(answer.next) + follow)
 

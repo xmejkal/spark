@@ -31,8 +31,6 @@ SCRIPT = "reach.py"
 FIRMWARE_STOPPED_MESSAGE = "the firmware is stopped: press R or replug to run it"
 #: How `at` writes the moment of the run, as `time.strftime` wrote it: the date, the time and the zone as +hhmm.
 AT_FORMAT = "%Y-%m-%dT%H:%M:%S%z"
-REPLIES_HELP = ("your own file with the yes to the board question (P892): its true value lets reach.py run its line on a board "
-                "that spark cannot tell from another board. One yes is for one run")
 
 
 def describe(port, result):
@@ -78,10 +76,10 @@ Before the line runs, reach.py asks the board question (P892). It lists the boar
 before the question, and nothing ran on the board. On the board that spark keeps for the project, known by its USB
 serial, it asks nothing. Another board, told apart by its USB serial, stops with other_board, and a board with a USB
 serial in a project that keeps no board stops with no_known_board. Both name look.py, and nothing ran on the board. A
-board that spark cannot tell by its USB serial is asked on every run, in your terminal, or by --replies with your own
-file that holds {"replies": {"reach.run_on_board.<id>": true}}: a board with no serial and, while the kept board's
+board that spark cannot tell by its USB serial is asked on every run, in your own terminal (a
+replies file never answers it, P1785): a board with no serial and, while the kept board's
 record trusts no USB serial (it showed none, or one that its firmware set), a board on Espressif's own USB whose
-serial does not start with the kept MAC. One yes or one no is for one run. A no is answered_no, and nothing ran on the
+serial does not start with the kept MAC. A no is answered_no, and nothing ran on the
 board. With --json an open question prints one line: reached false, port, product, open, known_board and fix. Every other
 stop prints nothing on stdout. For other_board, no_known_board and answered_no, the last line on stderr is the stop's
 fix, after its sentence.
@@ -114,8 +112,7 @@ class ReachBoard(Operation):
     details = DETAILS
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder whose tools list names mpremote (default: here)"),
                  COMMON_ARGUMENTS["port"], COMMON_ARGUMENTS["json"]._replace(help="print one line of JSON for the bench log"),
-                 Argument(("--cure-first",), "cure_first", bool, "open the port with DTR and RTS off before the only try (the bench's cold arm)"),
-                 COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP))
+                 Argument(("--cure-first",), "cure_first", bool, "open the port with DTR and RTS off before the only try (the bench's cold arm)"))
     effects = (READS, RUNS, BOARD, ASKS)
     privacy_for = staticmethod(bench_privacy.privacy_for)
     json_renderer = FixFlatJsonLine
@@ -124,7 +121,7 @@ class ReachBoard(Operation):
         self.platform_for = platform_for or MicroPythonPlatform
         self.board_question = known_board.KnownBoardService(known or known_board.KnownBoardStore(), known_board.REACH)  # P892
 
-    def run(self, project, port, cure_first, replies=None, *, outside):
+    def run(self, project, port, cure_first, *, outside):
         platform = self.platform_for(project, outside.find_tool)
         try:
             finder = platform.make_port_finder(outside.run)
@@ -138,10 +135,10 @@ class ReachBoard(Operation):
             return OperationResult(None, [Finding(outcomes.COULD_NOT_RUN, None, board_codes.NO_PROBE, board_reach.NO_PROBE_MESSAGE, "")],
                                    diagnostics=["%s: %s" % (SCRIPT, board_reach.NO_PROBE_MESSAGE)])
         try:
-            self.board_question.require(project, named, row, outside.replies, replies)
+            self.board_question.require(project, named, row, outside.replies)
         except known_board.BoardQuestionError as stopped:  # the line of an open question only (P892, decision 5)
             return stops.question_result(stopped, SCRIPT, dict(stopped.data, reached=False) if stopped.code == codes.NEEDS_REPLY else None)
-        except SparkError as unreadable:  # the kept record or the replies file
+        except SparkError as unreadable:  # the kept record
             return stop_result(unreadable, SCRIPT, project, port)
         result = board_reach.reach(platform.make_connection(platform.make_shell_command(), port, outside.run, row.usb), probe, cure_first=cure_first)
         diagnostics = []

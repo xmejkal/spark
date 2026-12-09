@@ -28,8 +28,6 @@ from spark.core.text_guards import printable
 # --- MVP ---
 #: The lines of a stop name the script that printed them before the core, so they read the same from every frontend.
 SCRIPT = "live.py"
-REPLIES_HELP = ("your own file with the yes to the board question (P892): its true value lets live.py run the code on a board "
-                "that spark cannot tell from another board. One yes is for one run")
 
 
 def describe(result, places=board_records.ButtonPlaces.EMPTY):
@@ -79,11 +77,11 @@ After the two checks and just before the code runs, live.py asks the board quest
 refused first, with no question. On the board that spark keeps for the project, known by its USB serial, it asks
 nothing. Another board, told apart by its USB serial, stops with other_board, and a board with a USB serial in a
 project that keeps no board stops with no_known_board. Both name look.py, and nothing ran on the board. A board that
-spark cannot tell by its USB serial is asked on every run, in your terminal, or by --replies with your own file that
-holds {"replies": {"live.run_on_board.<id>": true}}. With a grant that grant.py gave, that happens only while the kept
+spark cannot tell by its USB serial is asked on every run, in your own terminal (a replies
+file never answers it, P1785). With a grant that grant.py gave, that happens only while the kept
 board's record trusts no USB serial (it showed none, or one that its firmware set) and the board on USB is on
 Espressif's own USB with a serial that does not start with the kept MAC, for example a board granted in another
-project: grant.py gives no live grant to a board with no serial. One yes or one no is for one run. A no is
+project: grant.py gives no live grant to a board with no serial. A no is
 answered_no, and nothing ran on the board. A --port that the list does not hold stops with port_not_listed, and a
 /dev/tty. port is its /dev/cu. port.
 
@@ -117,8 +115,7 @@ class RunLiveCode(Operation):
                  COMMON_ARGUMENTS["project"]._replace(help="the project folder whose board (the board requirements.json names, else "
                                                       "boards/active.json's) is checked and whose tools list "
                                                       "names mpremote (default: here)"),
-                 COMMON_ARGUMENTS["port"], COMMON_ARGUMENTS["json"]._replace(help="print one line of JSON"),
-                 COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP))
+                 COMMON_ARGUMENTS["port"], COMMON_ARGUMENTS["json"]._replace(help="print one line of JSON"))
     effects = (READS, RUNS, BOARD, ASKS)
     privacy_for = staticmethod(bench_privacy.privacy_for)
     json_renderer = FixFlatJsonLine
@@ -127,7 +124,7 @@ class RunLiveCode(Operation):
         self.platform_for = platform_for or MicroPythonPlatform
         self.board_question = known_board.KnownBoardService(known or known_board.KnownBoardStore(), known_board.LIVE)  # P892
 
-    def run(self, code, project, port, replies=None, *, outside):
+    def run(self, code, project, port, *, outside):
         platform = self.platform_for(project, outside.find_tool)
         empty, named = dict.fromkeys(board_live.LiveTryResult._fields), port
         try:
@@ -140,11 +137,11 @@ class RunLiveCode(Operation):
                                                 board_records.load(project),
                                                 board_doctor.BoardDoctorService.for_board(finder, probe),
                                                 platform.find_tool("board-shell"))
-            result = service.run(code, port, board_question=lambda: self.board_question.require(project, named, row, outside.replies, replies))
+            result = service.run(code, port, board_question=lambda: self.board_question.require(project, named, row, outside.replies))
         except known_board.BoardQuestionError as stopped:  # P892: after the pin check; the line names the question, the product and the kept board
             facts = board_live.pin_facts(code, service.board)
             return stops.question_result(stopped, SCRIPT, dict(empty, answer=outcomes.COULD_NOT_RUN, why=str(stopped), **facts, **stopped.data))
-        except SparkError as unreadable:  # P892: the kept record or the replies file, read in the board question after the pin check
+        except SparkError as unreadable:  # P892: the kept record, read in the board question after the pin check
             return stops.stop_result(unreadable, SCRIPT, project, port)._replace(
                 data=dict(empty, answer=outcomes.COULD_NOT_RUN, why=str(unreadable), port=port, **board_live.pin_facts(code, service.board)))
         except (tool_finder.ToolError, board_look.LookStopError, board_records.BoardError, BrokenRecordError) as cannot:

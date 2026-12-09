@@ -26,7 +26,6 @@ from spark.core import outcomes
 from spark.core.errors import SparkError
 from spark.core.events import INDENT, Event
 from spark.core.operation import ASKS, BOARD, COMMON_ARGUMENTS, READS, RUNS, Argument, Operation
-from spark.core.replies import RepliesStore
 from spark.core.result import MARK_STOP, MARK_UNCHECKED, MARK_WARNING, Finding, Headline, NextStep, OperationResult
 from spark.core.text_guards import guard_sentence, printable
 from spark.firmware import sim_project
@@ -38,15 +37,10 @@ from spark.records import store
 SCRIPT = "look.py"
 #: The group of the two flags that pick the evidence: they exclude each other.
 EVIDENCE_GROUP = "evidence"
-#: The help of the look's --replies (P865): the agent's own file, after the person's yes in the conversation.
-REPLIES_HELP = ('a file of your own with the person\'s yes to the look\'s open question, {"replies": {"<key>": true}}. One yes '
-                "answers one look: the look sets it back to null before it reads")
 #: Value: the values one look was run with that its next step runs again (P865): the project, the --port or None, and the
 #: evidence flags by name.
 LookRun = namedtuple("LookRun", "project port evidence")
-#: What the open question's next step is.
-ASK_AGAIN_WHY = "the same look, after the person's yes in the conversation"
-#: The open question's second step (P1692): the same look with no replies file, so a line the person pastes runs as it stands.
+#: The open question's one next step (P1692, P1785): the same look in the person's terminal, never with a replies file.
 ASK_IN_TERMINAL_WHY = "the same look in the person's terminal, which asks the board question itself"
 #: The text view's headline of a look with a stop, filled with the first stop's sentence; a second stop is in Problems.
 STOP_HEADLINE = "Stop: %s. deploy.py will refuse."
@@ -98,7 +92,8 @@ scenario named in a step's own name: key (--json: data.unnamed_must); with --no-
 log cannot say, a caveat that contains "not checked:" says so.
 
 The first look on a board asks the person before it reads (P865): a question that names the port and the restart. A yes
-in a terminal, or `true` in the --replies file, reads the board once and keeps it for this project in spark's store. A later
+that the person types in their own terminal reads the board once and keeps it for this project in spark's store. A replies file
+never answers it: a question asked of the person waits for the person (P1785). A later
 look reads that board with no question, and stops before the read when another board is on USB. A board with no USB
 serial, or with a serial that its firmware set, is asked on every look. A --port that the list does not hold, or that it
 shows with no USB serial, is read as before, with no question. Every other board is asked, with --port too.
@@ -140,7 +135,7 @@ class LookAtBoard(Operation):
     summary = ("Read the board on USB, compare it with the project's board record, and print a token for the deploy. "
                + board_look.RESTART_NOTICE[0].upper() + board_look.RESTART_NOTICE[1:])
     details = DETAILS
-    arguments = (COMMON_ARGUMENTS["project"], COMMON_ARGUMENTS["port"], COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP),
+    arguments = (COMMON_ARGUMENTS["project"], COMMON_ARGUMENTS["port"],
                  Argument((IGNORE_OLDER_RUNS_FLAG,), "ignore_older_runs", bool,
                           "give a token even when a log in sim/runs/ tested another image (default: no token)", group=EVIDENCE_GROUP),
                  Argument((NO_SIMULATION_FLAG,), "no_simulation", bool,
@@ -154,17 +149,12 @@ class LookAtBoard(Operation):
         self.records, self.known = records, known or known_board.KnownBoardStore()
         self.board_question = known_board.KnownBoardService(self.known, known_board.LOOK)  # P892: the look's rules and words
 
-    def run(self, project, port, replies=None, *, outside, **evidence):
+    def run(self, project, port, *, outside, **evidence):
         """`evidence` holds the two flags of EVIDENCE_GROUP, `ignore_older_runs` and `no_simulation`."""
         picked = evidence_for(project, evidence["no_simulation"], evidence["ignore_older_runs"], find_tool=outside.find_tool, run=outside.run)
         platform = MicroPythonPlatform(project, outside.find_tool)
         # P507: after the evidence and the platform, which touch no board, and before the list and the esptool read
         outside.report(Event.begin(DeployPhase.LOOK))
-        try:  # P865: one yes answers one look, also a look that stops before its question
-            if replies:
-                RepliesStore(replies).clear(known_board.KEY_PREFIX)
-        except SparkError as refused:
-            return self._said([Finding(refused.status, None, refused.code, str(refused), refused.fix)])
         try:
             service = board_look.looker(platform, outside.run, self.records)
             service.record_of(project)  # P865: a project with no board record stops before any question
@@ -197,9 +187,8 @@ class LookAtBoard(Operation):
         --port and evidence flags, as the next step, which needs the person."""
         flags = [flag for flag, dest in ((IGNORE_OLDER_RUNS_FLAG, "ignore_older_runs"), (NO_SIMULATION_FLAG, "no_simulation")) if look.evidence.get(dest)]
         # P1692: a step's argv holds no script name (its line adds the script), so the line is not "look.py look.py ..."
-        argv = ["--project", str(look.project)] + (["--port", look.port] if look.port else []) + flags + ["--replies", board_envelope.REPLIES_PLACEHOLDER]
-        steps = [NextStep("look", argv, why, [READS, RUNS, BOARD], needs_person=True)
-                 for argv, why in ((argv, ASK_AGAIN_WHY), (argv[:-2], ASK_IN_TERMINAL_WHY))]
+        argv = ["--project", str(look.project)] + (["--port", look.port] if look.port else []) + flags
+        steps = [NextStep("look", argv, ASK_IN_TERMINAL_WHY, [READS, RUNS, BOARD], needs_person=True)]
         return self._said(judged.findings(known_board.LOOK), judged.data(judged.row.device), steps, [judged.question.why])
 
     @staticmethod

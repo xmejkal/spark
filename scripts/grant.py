@@ -30,7 +30,7 @@ Before the read, grant.py asks the board question (P892), after its check of you
 keeps for the project, known by its USB serial, it asks nothing. Another board, told apart by its USB serial, stops with
 other_board, and a board with a USB serial in a project that keeps no board stops with no_known_board. Both name
 look.py, and the board did not restart. A board that spark cannot tell by its USB serial is asked on every run, in your
-terminal, or by --replies with your own file that holds {"replies": {"grant.read_board.<id>": true}}: a board with no
+own terminal (a replies file never answers it, P1785): a board with no
 serial, and, while the kept board's record trusts no USB serial (it showed none, or one that its firmware set), a board
 on Espressif's own USB whose serial does not start with the kept MAC. For a live grant, a board whose serial cannot be
 its MAC (no serial, a bridge's serial, or a serial that a firmware set) is refused first with serial_not_mac, exit 1,

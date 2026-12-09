@@ -36,12 +36,6 @@
   "replace": "DEPLOY = Touch(\"look\","
  },
  {
-  "file": "scripts/spark/bench/deploy_image.py",
-  "name": "P892: the deploy does not clear its keys, so one yes answers every later deploy",
-  "find": "                RepliesStore(self.asked.replies).clear(known_board.DEPLOY.prefix)",
-  "replace": "                pass"
- },
- {
   "file": "scripts/spark/bench/known_board.py",
   "name": "P892: judge asks in a state that is not in the touch's asks",
   "find": "        if state not in self.touch.asks:",

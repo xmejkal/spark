@@ -36,10 +36,8 @@ from spark.bench.issue_grant import IssueGrant  # noqa: E402
 from spark.bench.reach_board import ReachBoard  # noqa: E402
 from spark.bench.run_live_code import RunLiveCode  # noqa: E402
 from spark.records import board_records  # noqa: E402
-from spark.core.privacy import PastedLine  # noqa: E402
-from fakes import FakeClock, FakeConsent, FakeConsoleProbe, FakeOutsideWorld, FakeProbePlatform, know_the_board, pin_time_zone  # noqa: E402
+from fakes import FakeClock, FakeConsent, FakeConsoleProbe, FakeOutsideWorld, FakeProbePlatform, TypedReplies, know_the_board, pin_time_zone  # noqa: E402
 from test_board_look import C6_MAC, C6_PORT, data, done, found  # noqa: E402
-from test_deploy_known_board import RecordingReplies  # noqa: E402
 from test_grant import NoTerminal  # noqa: E402
 
 GRANT, REACH, LIVE = "grant.py", "reach.py", "live.py"
@@ -74,10 +72,10 @@ class BoardQuestionCase(unittest.TestCase):
         (self.project / "boards").mkdir()
         (self.project / "boards" / "active.json").write_text(json.dumps({"schema": 1, "board": "xiao-esp32-c6"}))
         self.devs, self.esptool, self.ran = KEPT_ROW, data("c6-flash-id.txt"), []
-        self.yes_file = Path(tempfile.mkdtemp()) / "replies.json"  # the agent's own file, outside the project
+        self.answers = {}  # the person's answers at a terminal, by key (P1785: never a file)
         self.probe, self.consent = FakeConsoleProbe(cured=RESTART), FakeConsent(True)
         self.make_consent = lambda line: self.consent
-        self.replies = RecordingReplies()
+        self.replies = TypedReplies()
         self.keep(C6_MAC, known_board.comparable_key(C6_MAC))
         self.give_live_grant(C6_MAC)
 
@@ -113,7 +111,7 @@ class BoardQuestionCase(unittest.TestCase):
         return done("reached\n" if "exec" in command else "")  # the exec, then live's reset
 
     def outside(self):
-        self.replies = RecordingReplies(self.yes_file if self.yes_file.exists() else None)
+        self.replies = TypedReplies(self.answers)
         return FakeOutsideWorld(run=self.run_tool, find_tool=found, clock=FakeClock(NOW), make_consent=self.make_consent,
                                 replies=self.replies)
 
@@ -124,22 +122,20 @@ class BoardQuestionCase(unittest.TestCase):
     def result(self, script, port=None, scope=DEPLOY_SCOPE):
         """The OperationResult of the script's Operation, with the agent's file once it exists. `scope` is the grant's."""
         values = {GRANT: dict(minutes=30, scope=scope), REACH: dict(cure_first=False), LIVE: dict(code="print(1)")}[script]
-        replies = self.yes_file if self.yes_file.exists() else None
-        return self.operation(script).run(project=self.project, port=port, replies=replies, outside=self.outside(), **values)
+        return self.operation(script).run(project=self.project, port=port, outside=self.outside(), **values)
 
     def main(self, script, *argv):
         """(exit code, stdout, stderr) of the script's main, with the agent's file once it exists."""
         module, first = {GRANT: (grant, ["--minutes", "30"]), REACH: (reach, []), LIVE: (live, ["--code", "print(1)"])}[script]
-        given = ["--replies", str(self.yes_file)] if self.yes_file.exists() else []
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = module.main(first + ["--project", str(self.project)] + list(argv) + given, outside=self.outside(),
+            code = module.main(first + ["--project", str(self.project)] + list(argv), outside=self.outside(),
                                operation=self.operation(script))
         return code, out.getvalue(), err.getvalue()
 
     def answer(self, value, key=None):
-        """The agent's file with `value` for the key of the last question asked (or `key`), read by the next run."""
-        self.yes_file.write_text(json.dumps({"replies": {key or self.replies.asked[-1].key: value}}))
+        """The person's answer, `value` for the key of the last question asked (or `key`), typed at the next run."""
+        self.answers[key or self.replies.asked[-1].key] = value
 
     def touched(self):
         """Each esptool read and mpremote exec that ran, and each call of the console probe."""
@@ -153,12 +149,12 @@ class BoardQuestionCase(unittest.TestCase):
 class TheThreeAskTest(BoardQuestionCase):
     """The plan's tests 1 to 8 and 13, for each of the three scripts."""
 
-    def test_1_the_kept_board_is_touched_with_no_question_with_and_without_a_replies_file(self):
+    def test_1_the_kept_board_is_touched_with_no_question_with_and_without_an_answer(self):
         for script in SCRIPTS:
             for given in (False, True):
-                with self.subTest(script=script, replies_file=given):
+                with self.subTest(script=script, answered=given):
                     if given:
-                        self.yes_file.write_text(json.dumps({"replies": {"other.key": True}}))
+                        self.answers["other.key"] = True
                     self.ran = []
                     result = self.result(script, scope=LIVE_SCOPE)
                     self.assertEqual((result.status(), self.codes(result), self.replies.asked), ("ok", [], []))
@@ -200,8 +196,7 @@ class TheThreeAskTest(BoardQuestionCase):
                 result = self.result(script)
                 self.assertEqual((result.status(), self.codes(result)), ("ok", []))
                 self.assertTrue(self.touched())
-                self.assertEqual(list(json.loads(self.yes_file.read_text())["replies"].values()), [None])
-                self.yes_file.unlink()
+                self.answers.clear()
 
     def test_6_a_no_touches_nothing_and_a_value_that_is_no_boolean_leaves_it_open(self):
         for script in SCRIPTS:
@@ -215,7 +210,7 @@ class TheThreeAskTest(BoardQuestionCase):
                 self.assertIn(script, result.findings[0].fix)
                 self.answer("yes", key)
                 self.assertEqual(self.codes(self.result(script)), ["needs_reply"])
-                self.yes_file.unlink()
+                self.answers.clear()
 
     def test_7_a_yes_under_another_touchs_key_does_not_answer(self):
         for script in SCRIPTS:
@@ -223,10 +218,10 @@ class TheThreeAskTest(BoardQuestionCase):
                 self.cannot_tell(script)
                 self.result(script)
                 rest = self.replies.asked[-1].key.split(".", 1)[1]
-                self.yes_file.write_text(json.dumps({"replies": {"look." + rest: True, "deploy." + rest: True}}))
+                self.answers.update({"look." + rest: True, "deploy." + rest: True})
                 result = self.result(script)
                 self.assertEqual((self.codes(result), self.touched()), (["needs_reply"], []))
-                self.yes_file.unlink()
+                self.answers.clear()
 
     def test_8_a_named_port_is_asked_and_a_port_the_list_does_not_hold_stops_each_of_the_three(self):
         for script, row, port in ((GRANT, NO_SERIAL_ROW, NO_SERIAL_PORT), (REACH, NO_SERIAL_ROW, NO_SERIAL_PORT),
@@ -264,7 +259,7 @@ class TheThreeAskTest(BoardQuestionCase):
     def test_8_reach_refuses_cure_first_with_no_probe_before_the_question(self):
         self.cannot_tell(REACH)
         self.probe = None  # mpremote is no Python package: there is no console probe
-        result = self.operation(REACH).run(project=self.project, port=None, cure_first=True, replies=None, outside=self.outside())
+        result = self.operation(REACH).run(project=self.project, port=None, cure_first=True, outside=self.outside())
         self.assertEqual((self.codes(result), self.replies.asked, [command for command in self.ran if "exec" in command]), (["no_probe"], [], []))
 
     def test_17_a_named_tty_port_is_the_kept_board_on_its_cu_port_and_the_touch_uses_the_named_port(self):
@@ -288,7 +283,6 @@ class TheThreeAskTest(BoardQuestionCase):
                     else:
                         self.cannot_tell(script)
                     if state == "no":
-                        self.yes_file.write_text(json.dumps({"replies": {}}))
                         self.result(script)
                         self.answer(False)
                     result = self.result(script, scope=LIVE_SCOPE if state in ("other", "none") else DEPLOY_SCOPE)
@@ -385,12 +379,12 @@ class TheStopsTest(BoardQuestionCase):
         code, said, err = self.main(REACH, "--json")
         line = json.loads(said)
         self.assertEqual((code, sorted(line), line["reached"], line["port"]), (2, ["fix", "known_board", "open", "port", "product", "reached"], False, C6_PORT))
-        # P1055: `fix` is the question's fix, the words of stderr's fix line, with the JSON to paste
+        # P1055: `fix` is the question's fix, the words of stderr's fix line; P1785: it sends the person to their terminal
         self.assertIn("reach.py: " + line["fix"], err.splitlines())
-        self.assertIn('{"replies": {"%s": true}}' % self.replies.asked[-1].key, line["fix"])
+        self.assertIn("never through a replies file", line["fix"])
         self.answer(False)
         self.assertEqual(self.main(REACH, "--json")[1], "")
-        self.yes_file.unlink()
+        self.answers.clear()
         self.keep(C6_MAC, known_board.comparable_key(C6_MAC))
         self.devs = OTHER_ROW
         self.assertEqual(self.main(REACH, "--json")[1], "")
@@ -421,7 +415,6 @@ class TheStopsTest(BoardQuestionCase):
 
         def answered_no(script):  # one no answers one run, so each run gets its own
             self.cannot_tell(script)
-            self.yes_file.write_text(json.dumps({"replies": {}}))
             self.result(script)
             self.answer(False)
         no_known_fix = "run look.py: it asks once and keeps this board. If the look says `not kept`, repair what it names first"
@@ -448,7 +441,7 @@ class TheStopsTest(BoardQuestionCase):
         (elsewhere / "boards" / "active.json").write_text(json.dumps({"schema": 1, "board": "xiao-esp32-c6"}))
         know_the_board(elsewhere, OTHER_MAC, known_board.comparable_key(OTHER_MAC))
         self.devs, self.esptool = OTHER_ROW, data("c6-flash-id.txt").replace(C6_MAC, OTHER_MAC)
-        granted = self.operation(GRANT).run(project=elsewhere, port=None, replies=None, outside=self.outside(), minutes=30, scope=LIVE_SCOPE)
+        granted = self.operation(GRANT).run(project=elsewhere, port=None, outside=self.outside(), minutes=30, scope=LIVE_SCOPE)
         self.assertEqual(granted.status(), "ok")
         self.keep(C6_MAC, None)  # this project keeps the C6, kept while a firmware set its serial: spark trusts no serial of it
         self.ran = []
@@ -464,13 +457,6 @@ class TheStopsTest(BoardQuestionCase):
         line = json.loads(self.main(LIVE, "--json")[1])  # on USB: the C6, its MAC as its serial, with a live grant
         self.assertEqual((line["known_board"]["state"], len(line["open"]), self.touched()), ("cannot_tell", 1, []))
         self.assertEqual(self.codes(self.result(REACH)), ["needs_reply"])
-
-    def test_16_the_paste_line_on_stderr_shows_the_key_whole(self):
-        self.cannot_tell(REACH)
-        _, _, err = self.main(REACH)
-        self.assertIn('{"replies": {"%s": true}}' % self.replies.asked[-1].key, err)
-        pasted = [line for line in self.result(REACH).diagnostics if isinstance(line, PastedLine)]  # chosen by the Finding's code
-        self.assertEqual(pasted, ['reach.py: ' + known_board.REACH.answer_fix % self.replies.asked[-1].key])
 
     def test_p933_the_kept_since_date_is_the_machine_s_and_a_time_with_no_zone_is_as_stored(self):
         pin_time_zone(self)

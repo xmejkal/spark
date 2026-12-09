@@ -42,7 +42,7 @@ class RunPolicy:
     (None: none). `make_consent(line)` gives the ConsentStrategy that asks the person in the frontend, or is None: the
     area's own consent stays. Both are the instance's, never the class's. `make_consent` never raises when it is
     called, because deploy calls it before it looks for a grant (deploy_image.py) and issue-grant reads any SparkError
-    as its kept record or replies file (issue_grant.py). A strategy that cannot ask refuses in its `ask`, as
+    as its kept record (issue_grant.py). A strategy that cannot ask refuses in its `ask`, as
     TerminalConsentStrategy does. `privacy_for(project)` gives the Privacy that masks every run of this frontend, an
     Operation with a `privacy_for` of its own too (P1430), or is None: each Operation's own mask alone, as the CLI's."""
 

@@ -40,8 +40,6 @@ RESTART = ("the board restarts while it is read: a running program stops and sta
            "written. If it then waits in download mode, press its %(reset)s once%(orientation)s.")
 SCOPE_HELP = ("with --minutes: what the grant allows. live (default) lets Claude run code on the board. deploy lets Claude "
               "erase it and write a passed image with deploy.py, with no yes typed for each deploy")
-REPLIES_HELP = ("your own file with the yes to the board question (P892): its true value lets grant.py read a board that spark "
-                "cannot tell from another board. One yes is for one grant, and the grant still asks its own yes in your terminal")
 DEPLOY_NOTICE = ("  Claude can now run deploy.py on this board with no yes from you, and it erases ALL of the board's "
                  "flash each time, until that time. To end it sooner, run: rm %s")
 NO_SIMULATION_HELP = ("with --scope deploy: the grant also answers a deploy.py --no-simulation deploy, of firmware that no "
@@ -67,7 +65,7 @@ class IssueGrant(Operation):
                  Argument(("--scope",), "scope", str, SCOPE_HELP, board_grant.SCOPE_LIVE, choices=board_grant.SCOPES),
                  Argument((NO_SIMULATION_FLAG,), "no_simulation", bool, NO_SIMULATION_HELP),
                  COMMON_ARGUMENTS["project"]._replace(help="the project folder whose tools list names mpremote and esptool (default: here)"),
-                 COMMON_ARGUMENTS["port"], COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP))
+                 COMMON_ARGUMENTS["port"])
     effects = (READS, RUNS, BOARD, ASKS)
     privacy_for = staticmethod(bench_privacy.privacy_for)
     json_renderer = FlatJsonLine
@@ -76,7 +74,7 @@ class IssueGrant(Operation):
         self.platform_for = platform_for or MicroPythonPlatform
         self.board_question = known_board.KnownBoardService(known or known_board.KnownBoardStore(), known_board.GRANT)  # P892
 
-    def run(self, project, port, replies=None, *, outside, **grant):
+    def run(self, project, port, *, outside, **grant):
         """`grant` holds the grant's values: `minutes`, `scope` and `no_simulation` (False when not given)."""
         minutes, scope, no_simulation = grant["minutes"], grant["scope"], grant.get("no_simulation", False)
         platform = self.platform_for(project, outside.find_tool)
@@ -84,7 +82,7 @@ class IssueGrant(Operation):
 
         def ask_then_tell(board):
             """The board question on the listed Port `board`, then the restart notice (P892)."""
-            self.board_question.require(project, port, board, outside.replies, replies)
+            self.board_question.require(project, port, board, outside.replies)
             self._tell_restart(outside, places)
         try:
             finder = platform.make_port_finder(outside.run)
@@ -95,7 +93,7 @@ class IssueGrant(Operation):
                 no_simulation=no_simulation, before_look=ask_then_tell, scope=scope)
         except known_board.BoardQuestionError as stopped:  # P892: before the read, or after a read of another board
             return stops.question_result(stopped, SCRIPT)
-        except SparkError as unreadable:  # the kept record or the replies file
+        except SparkError as unreadable:  # the kept record
             return stop_result(unreadable, SCRIPT, project, port)
         except GateClosedError as closed:
             # P430: the closed gate's sentence holds the rerun line: the project path and the port, quoted as that line quotes them

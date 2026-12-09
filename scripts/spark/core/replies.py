@@ -2,7 +2,7 @@
 The questions an Operation cannot answer itself, and who answers them (P737). A `Question` is typed, so Claude or a person
 reads what is asked, how to answer it and where the answer is. A `ReplyStrategy` answers it: from replies given ahead
 (scripted), live in a terminal (step R2), or not now. `RepliesStore` keeps the project's replies file, the one scripted
-channel. An unanswered question is unchecked: the run's status is `could-not-run`, and `data.open` holds the questions.
+channel: it answers AGENT and EITHER questions, never one asked of the PERSON (P1785). An unanswered question is unchecked: the run's status is `could-not-run`, and `data.open` holds the questions.
 `OutsideWorld.replies` is the strategy's `reply`, given to an Operation that declares ASKS. `ConsentStrategy`
 (`spark.bench.deploy_gate`) is the member that answers a yes or no: the deploy's yes. The first Operation that asks is
 `ResearchPart` (step 4).
@@ -21,7 +21,7 @@ from pathlib import Path
 from spark.core import outcomes
 from spark.core.part_name import clear_dead_parts, part_of
 from spark.core.codes import (BAD_ARGUMENT_REPLIES_UNREADABLE, BAD_ARGUMENT_REPLIES_UNWRITABLE, BAD_REPLY, BAD_REPLY_AS_ASKED, NEEDS_REPLY,
-                              UNKNOWN_REPLY, UNKNOWN_REPLY_NEAR)
+                              NEEDS_REPLY_PERSON, UNKNOWN_REPLY, UNKNOWN_REPLY_NEAR)
 from spark.core.errors import SparkError
 from spark.core.result import Finding
 from spark.core.text_guards import guard_lines
@@ -111,12 +111,15 @@ class ReplyStrategy(abc.ABC):
 
 
 class GivenReplyStrategy(ReplyStrategy):
-    """Strategy: replies given ahead, a dict of key to Reply (a RepliesStore's `load`). Scripted. It knows no file."""
+    """Strategy: replies the agent gave ahead, a dict of key to Reply (a RepliesStore's `load`). Scripted, and never a PERSON
+    answer (P1785): what the agent wrote cannot show that the person said it, so a question asked of the PERSON stays open."""
 
     def __init__(self, replies):
         self.replies = dict(replies)
 
     def reply(self, question):
+        if question.asked_of == PERSON:
+            return None  # P1785: a file cannot show that the person said it
         return self.replies.get(question.key)
 
 
@@ -320,6 +323,10 @@ class RepliesStore:
         TextFileWriter().write(self.path, json.dumps({REPLIES_KEY: held}, indent=1, ensure_ascii=False) + "\n")
 
 
+#: The placeholder of the agent's replies file in a step's arguments (the requirements' step).
+REPLIES_PLACEHOLDER = "<your replies file>"
+
+
 def reply_strategy_for(path, terminal=None):
     """The replies given ahead in the file at `path`, then the person at `terminal` when it is live, chained in that order; with
     neither, nothing answered now. Research's frontend and the bench's build it (P737, P865)."""
@@ -335,8 +342,12 @@ def order_open(questions):
 
 def needs_reply_findings(questions, replies_path, line):
     """One unchecked Finding per open question, code `needs_reply`, the key as subject: the run is `could-not-run` until
-    the replies come. `line` is the command that runs the Operation again; the fix adds `--replies`."""
-    return [Finding.of(outcomes.COULD_NOT_RUN, question.key, NEEDS_REPLY, WAITING % question.text,
+    the replies come. `line` is the command that runs the Operation again; the fix adds `--replies`, except for a question
+    asked of the PERSON, which a replies file never answers (P1785): its fix sends the person to `line`."""
+    return [Finding.of(outcomes.COULD_NOT_RUN, question.key, NEEDS_REPLY_PERSON, WAITING % question.text,
+                       NEEDS_REPLY_PERSON.fix % ("ask the person to run %s in their own terminal" % line))
+            if question.asked_of == PERSON else
+            Finding.of(outcomes.COULD_NOT_RUN, question.key, NEEDS_REPLY, WAITING % question.text,
                        NEEDS_REPLY.fix % (replies_path, line, replies_path)) for question in questions]
 
 

@@ -72,8 +72,8 @@ APP_SAYS = {
 #: run erases and writes the board, and that yes is the person's, in their own terminal. A press in the page is the person's yes for `--web`
 #: only (P1686 decision 1); APP_WRITES still holds the App in Claude.
 #: Its dry run is its widest one (`preset`: `no_simulation` true, P1738): the listing keeps `no_simulation`, and its hints say that it reads and runs the compile check
-#: of firmware/, so the page asks first. `replies` is the agent's and stays out.
-WEB_DRY_ONLY = dict(DRY_ONLY, deploy=DryOnly("erases ALL of the board's flash and writes the image", shlex.join([str(CHECKOUT / "scripts" / "deploy.py"), "--project", "PROJECT"]), ("replies",), dict(DRY_RUN_PRESET, no_simulation=True)))
+#: of firmware/, so the page asks first.
+WEB_DRY_ONLY = dict(DRY_ONLY, deploy=DryOnly("erases ALL of the board's flash and writes the image", shlex.join([str(CHECKOUT / "scripts" / "deploy.py"), "--project", "PROJECT"]), (), dict(DRY_RUN_PRESET, no_simulation=True)))
 APP_MIME = "text/html;profile=mcp-app"
 #: The MCP Apps flat key, deprecated in the spec, which ext-apps 2.1.0 `registerAppTool` still writes beside the nested one and which the claude.ai path needs (P1757).
 LEGACY_URI_KEY = "ui/resourceUri"

@@ -55,8 +55,12 @@ UNDECLARED_EFFECT = Code("undeclared_effect", "the operation reached an outside 
                          "a defect in spark: report it, with the command")
 #: A question the Operation could not answer itself and nobody answered yet (P737): the run is unchecked until a reply comes.
 #: The fix is a template of the replies file, the command and the replies file again.
-NEEDS_REPLY = Code("needs_reply", "a question nobody answered yet: run again with --replies once the file is filled",
-                   "fill %s and run %s --replies %s")
+NEEDS_REPLY = Code("needs_reply", "a question nobody answered yet: an agent's question is answered in the replies file with --replies, "
+                   "and the person answers a question asked of the person themselves", "fill %s and run %s --replies %s")
+#: A variant of NEEDS_REPLY (P1785): the question is asked of the person, and a replies file never answers it. The fix is a
+#: template of what the person does, which each Operation words for its own run.
+NEEDS_REPLY_PERSON = Code(NEEDS_REPLY, NEEDS_REPLY.meaning,
+                          "the person answers this question themselves, never through a replies file: %s")
 #: A reply to a key that no open question has, or to a fact the record already holds (P737).
 UNKNOWN_REPLY = Code("unknown_reply", "a reply to a key that no open question has, or to a fact already filled",
                      "remove it, or take a key from the run's data.open")

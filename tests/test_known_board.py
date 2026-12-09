@@ -26,7 +26,7 @@ from spark.core.events import Event  # noqa: E402
 from spark.core.operation import ASKS  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.core.replies import PERSON, YES_NO, Question, Reply, reply_strategy_for  # noqa: E402
-from fakes import FakeOutsideWorld, FakeReporter, pin_time_zone  # noqa: E402
+from fakes import FakeOutsideWorld, FakeReporter, Stream, TypedReplies, pin_time_zone  # noqa: E402
 from test_board_look import C6_MAC, data, done, found  # noqa: E402
 from test_look import LookScriptCase  # noqa: E402
 
@@ -49,11 +49,10 @@ class KnownBoardCase(LookScriptCase):
 
     def setUp(self):
         super().setUp()
-        self.yes_file = Path(tempfile.mkdtemp()) / "replies.json"  # the agent's own file, outside the project
 
-    def look_at(self, rows, *argv, mac=MAC_A, replies_file=None, ask=True, as_json=True, fail=False):
+    def look_at(self, rows, *argv, mac=MAC_A, replies=None, ask=True, as_json=True, fail=False):
         """(exit code, stdout lines, stderr, the flash-id commands it ran) of look.py on fake tools: mpremote lists `rows`,
-        esptool reads `mac` (None: no MAC). `replies_file` answers as the bench's builder would; `ask=False` fails the test
+        esptool reads `mac` (None: no MAC). `replies` is the person's strategy (TypedReplies); `ask=False` fails the test
         when the look asks anything."""
         text = data("c6-flash-id.txt").replace(C6_MAC, mac) if mac else data("c6-flash-id-no-mac.txt")
         before = len(self.ran)
@@ -61,8 +60,8 @@ class KnownBoardCase(LookScriptCase):
         def run(command, **kw):
             self.ran.append(command)
             return done(rows + "\n") if "devs" in command else done(text, 1 if fail else 0)
-        outside = FakeOutsideWorld(run=run, find_tool=found, replies=reply_strategy_for(replies_file) if ask else None)
-        given = (["--json"] if as_json else []) + (["--replies", str(replies_file)] if replies_file else [])
+        outside = FakeOutsideWorld(run=run, find_tool=found, replies=(replies or reply_strategy_for(None)) if ask else None)
+        given = ["--json"] if as_json else []
         code, said, err = self.go_with(outside, *argv, *given)
         return code, said, err, [each for each in self.ran[before:] if "flash-id" in each]
 
@@ -71,16 +70,15 @@ class KnownBoardCase(LookScriptCase):
         return code, json.loads(said[-1]), read
 
     def say_yes(self, envelope):
-        """The agent's file after the person's yes to the open question of `envelope`."""
-        self.yes_file.write_text(json.dumps({"replies": {envelope["data"]["open"][0]["key"]: True}}))
-        return self.yes_file
+        """The person at a terminal, after their yes to the open question of `envelope` (P1785: never a file)."""
+        return TypedReplies({envelope["data"]["open"][0]["key"]: True})
 
     def kept(self):
         return known_board.KnownBoardStore().read(self.project)
 
     def keep(self, rows, mac=MAC_A):
         """The board on `rows`, read as `mac`, kept after a yes, as a person's first look keeps it."""
-        self.envelope(rows, mac=mac, replies_file=self.say_yes(self.envelope(rows, mac=mac)[1]))
+        self.envelope(rows, mac=mac, replies=self.say_yes(self.envelope(rows, mac=mac)[1]))
         self.assertEqual(self.kept().mac, mac)
 
     def write_record(self, **changes):
@@ -108,18 +106,18 @@ class TheLookAsksOnceTest(KnownBoardCase):
     def test_2_a_yes_reads_once_and_keeps_the_board_in_the_store_and_no_file_in_the_project(self):
         files = sorted(self.project.rglob("*"))
         yes = self.say_yes(self.envelope(NATIVE_A)[1])
-        code, envelope, read = self.envelope(NATIVE_A, replies_file=yes)
+        code, envelope, read = self.envelope(NATIVE_A, replies=yes)
         self.assertEqual((len(read), [item["code"] for item in envelope["unchecked"] if item["code"] == "needs_reply"]), (1, []))
         self.assertEqual((self.kept().mac, self.kept().usb_key), (MAC_A, "aabbccddeeff"))
         self.assertEqual(sorted(self.project.rglob("*")), files)
 
     def test_3_a_later_look_reads_the_kept_board_with_no_question(self):
-        self.envelope(NATIVE_A, replies_file=self.say_yes(self.envelope(NATIVE_A)[1]))
+        self.envelope(NATIVE_A, replies=self.say_yes(self.envelope(NATIVE_A)[1]))
         code, envelope, read = self.envelope(NATIVE_A, ask=False)
         self.assertEqual((len(read), envelope["data"].get("open")), (1, None))
 
     def test_4_another_board_stops_before_the_read_and_names_both_and_so_does_its_listed_port(self):
-        self.envelope(NATIVE_A, replies_file=self.say_yes(self.envelope(NATIVE_A)[1]))
+        self.envelope(NATIVE_A, replies=self.say_yes(self.envelope(NATIVE_A)[1]))
         for argv in ((), ("--port", PORT)):
             with self.subTest(argv=argv):
                 code, envelope, read = self.envelope(NATIVE_B, *argv, mac=MAC_B)
@@ -140,26 +138,25 @@ class TheLookAsksOnceTest(KnownBoardCase):
             self.assertIn("kept since 2026-11-18)", other[0]["sentence"])
 
     def test_4_the_same_trusted_serial_with_another_mac_after_the_read_says_it_restarted_and_keeps_the_record(self):
-        self.envelope(BRIDGE, replies_file=self.say_yes(self.envelope(BRIDGE)[1]))
+        self.envelope(BRIDGE, replies=self.say_yes(self.envelope(BRIDGE)[1]))
         code, envelope, read = self.envelope(BRIDGE, mac=MAC_B, ask=False)
         other = [item for item in envelope["unchecked"] if item["code"] == "other_board"]
         self.assertEqual((code, len(read), len(other), envelope["next"]), (2, 1, 1, []))
         self.assertIn("did restart", other[0]["sentence"])
         self.assertEqual(self.kept().mac, MAC_A)
 
-    def test_5_a_yes_that_one_look_used_does_not_answer_the_next(self):
+    def test_5_a_look_with_no_yes_of_the_person_asks_again(self):
         yes = self.say_yes(self.envelope(NO_SERIAL)[1])
-        self.assertEqual(len(self.envelope(NO_SERIAL, replies_file=yes)[2]), 1)
-        self.assertEqual([value for value in json.loads(yes.read_text())["replies"].values()], [None])
-        code, envelope, read = self.envelope(NO_SERIAL, replies_file=yes)
+        self.assertEqual(len(self.envelope(NO_SERIAL, replies=yes)[2]), 1)
+        code, envelope, read = self.envelope(NO_SERIAL)  # with no yes, the next look asks again
         self.assertEqual((code, read, [item["code"] for item in envelope["unchecked"]]), (2, [], ["needs_reply"]))
 
     def test_6_a_bridge_board_is_asked_once(self):
-        self.envelope(BRIDGE, replies_file=self.say_yes(self.envelope(BRIDGE)[1]))
+        self.envelope(BRIDGE, replies=self.say_yes(self.envelope(BRIDGE)[1]))
         self.assertEqual(len(self.envelope(BRIDGE, ask=False)[2]), 1)
 
     def test_6_a_native_board_whose_firmware_set_its_serial_is_asked_on_every_look(self):
-        self.envelope(FIRMWARE_SERIAL, replies_file=self.say_yes(self.envelope(FIRMWARE_SERIAL)[1]))
+        self.envelope(FIRMWARE_SERIAL, replies=self.say_yes(self.envelope(FIRMWARE_SERIAL)[1]))
         self.assertEqual((self.kept().mac, self.kept().usb_key), (MAC_A, None))
         code, envelope, read = self.envelope(FIRMWARE_SERIAL)
         self.assertEqual((code, read), (2, []))
@@ -167,27 +164,26 @@ class TheLookAsksOnceTest(KnownBoardCase):
 
     def test_7_no_new_line_holds_the_full_mac(self):
         runs = [self.look_at(NATIVE_A, as_json=as_json) for as_json in (True, False)]  # the open question
-        self.yes_file.write_text(json.dumps({"replies": {json.loads(runs[0][1][-1])["data"]["open"][0]["key"]: False}}))
-        runs.append(self.look_at(NATIVE_A, replies_file=self.yes_file))  # a no
-        self.envelope(NATIVE_A, replies_file=self.say_yes(self.envelope(NATIVE_A)[1]))  # kept
+        runs.append(self.look_at(NATIVE_A, replies=TypedReplies({json.loads(runs[0][1][-1])["data"]["open"][0]["key"]: False})))  # a no
+        self.envelope(NATIVE_A, replies=self.say_yes(self.envelope(NATIVE_A)[1]))  # kept
         runs += [self.look_at(NATIVE_B, mac=MAC_B, as_json=as_json) for as_json in (True, False)]  # another board
         for code, said, err, _ in runs:
             for mac in (MAC_A, MAC_B):
                 self.assertNotIn(mac, "\n".join(said) + err)
-        self.envelope(BRIDGE, replies_file=self.say_yes(self.envelope(BRIDGE)[1]))  # the kept note, then a board read that is not it
+        self.envelope(BRIDGE, replies=self.say_yes(self.envelope(BRIDGE)[1]))  # the kept note, then a board read that is not it
         for envelope in (self.envelope(BRIDGE, mac=MAC_B, ask=False)[1],):
             new = [item for item in envelope["unchecked"] if item["code"] == "other_board"] + [envelope.get("notes")]
             self.assertNotIn(MAC_B, json.dumps(new))
             self.assertNotIn(MAC_A, json.dumps(new))
 
     def test_7_the_kept_note_holds_no_full_mac(self):
-        code, said, err, _ = self.look_at(BRIDGE, replies_file=self.say_yes(self.envelope(BRIDGE)[1]), as_json=False)
+        code, said, err, _ = self.look_at(BRIDGE, replies=self.say_yes(self.envelope(BRIDGE)[1]), as_json=False)
         new = [line for line in said if "kept" in line]
         self.assertTrue(new, said)
         self.assertNotIn(MAC_A, "\n".join(new))
 
     def test_8_no_mac_read_after_a_yes_keeps_nothing_and_says_so(self):
-        code, envelope, read = self.envelope(NATIVE_A, mac=None, replies_file=self.say_yes(self.envelope(NATIVE_A)[1]))
+        code, envelope, read = self.envelope(NATIVE_A, mac=None, replies=self.say_yes(self.envelope(NATIVE_A)[1]))
         self.assertEqual((len(read), self.kept()), (1, None))
         self.assertIn("not kept: the board's MAC could not be read", envelope["notes"])
 
@@ -212,18 +208,28 @@ class TheLookAsksOnceTest(KnownBoardCase):
 
     def test_the_kept_board_under_micropython_is_known_by_the_mac_part_of_its_serial(self):
         # the P472 bench: the same S3 shows its MAC in ROM download mode and the MAC plus two bytes under MicroPython
-        self.envelope(NATIVE_A, replies_file=self.say_yes(self.envelope(NATIVE_A)[1]))
+        self.envelope(NATIVE_A, replies=self.say_yes(self.envelope(NATIVE_A)[1]))
         micropython = "%s aabbccddeeff0001 303a:4001 Espressif Device" % PORT
         self.assertEqual(len(self.envelope(micropython, ask=False)[2]), 1)
 
+    def test_a_replies_file_with_the_yes_does_not_read_the_board(self):
+        """P1785: the file says true for the open key, and the look still waits for the person."""
+        key = self.envelope(NATIVE_A)[1]["data"]["open"][0]["key"]
+        yes_file = Path(tempfile.mkdtemp()) / "replies.json"
+        yes_file.write_text(json.dumps({"replies": {key: True}}))
+        outside = FakeOutsideWorld(run=lambda command, **kw: done(NATIVE_A + "\n") if "devs" in command else done(data("c6-flash-id.txt").replace(C6_MAC, MAC_A)),
+                                   find_tool=found, replies=reply_strategy_for(yes_file))
+        code, said, _ = self.go_with(outside, "--json")
+        self.assertEqual((code, [item["code"] for item in json.loads(said[-1])["unchecked"]], self.kept()), (2, ["needs_reply"], None))
+        self.assertEqual([command for command in outside.ran if "flash-id" in command], [])
+
     def test_a_no_reads_nothing_and_keeps_nothing(self):
         key = self.envelope(NATIVE_A)[1]["data"]["open"][0]["key"]
-        self.yes_file.write_text(json.dumps({"replies": {key: False}}))
-        code, envelope, read = self.envelope(NATIVE_A, replies_file=self.yes_file)
+        code, envelope, read = self.envelope(NATIVE_A, replies=TypedReplies({key: False}))
         self.assertEqual((code, read, [item["code"] for item in envelope["unchecked"]], self.kept()), (2, [], ["answered_no"], None))
 
     def test_a_record_of_another_folder_counts_as_none(self):
-        self.envelope(NATIVE_A, replies_file=self.say_yes(self.envelope(NATIVE_A)[1]))
+        self.envelope(NATIVE_A, replies=self.say_yes(self.envelope(NATIVE_A)[1]))
         path = known_board.KnownBoardStore.find_path(self.project)
         path.write_text(json.dumps(dict(json.loads(path.read_text()), project="/somewhere/else")))
         self.assertEqual(self.envelope(NATIVE_A)[1]["data"]["open"][0]["asked_of"], PERSON)
@@ -244,7 +250,7 @@ class TheReviewOfPullRequest1264Test(KnownBoardCase):
         code, envelope, read = self.envelope(FIRMWARE_SERIAL, mac=MAC_B)
         self.assertEqual(read, [])
         self.assertIn("in place of the old one", envelope["data"]["open"][0]["why"])
-        code, envelope, read = self.envelope(FIRMWARE_SERIAL, mac=MAC_B, replies_file=self.say_yes(envelope))
+        code, envelope, read = self.envelope(FIRMWARE_SERIAL, mac=MAC_B, replies=self.say_yes(envelope))
         self.assertEqual((len(read), "other_board" in self.codes(envelope), self.kept().mac), (1, False, MAC_B))
         self.assertIn("in place of the old one", " ".join(envelope["notes"]))
 
@@ -253,7 +259,7 @@ class TheReviewOfPullRequest1264Test(KnownBoardCase):
         self.run_the_scenario()
         self.keep(FIRMWARE_SERIAL)
         yes = self.say_yes(self.envelope(FIRMWARE_SERIAL, mac=MAC_B)[1])
-        code, envelope, read = self.envelope(FIRMWARE_SERIAL, mac=MAC_B, replies_file=yes)
+        code, envelope, read = self.envelope(FIRMWARE_SERIAL, mac=MAC_B, replies=yes)
         self.assertTrue(envelope["data"]["token"], envelope)
         self.assertEqual([step["op"] for step in envelope["next"]], ["deploy"])
 
@@ -278,44 +284,17 @@ class TheReviewOfPullRequest1264Test(KnownBoardCase):
         self.assertEqual(argv[argv.index("--port") + 1], PORT)
         self.assertIn("--no-simulation", argv)
 
-    def test_h4_a_replies_file_that_cannot_be_written_stops_with_a_sentence_and_reads_nothing(self):
-        yes = self.say_yes(self.envelope(NATIVE_A)[1])
-        yes.chmod(0o444)
-        self.addCleanup(yes.chmod, 0o644)
-        code, envelope, read = self.envelope(NATIVE_A, replies_file=yes)
-        self.assertEqual((code, read, self.codes(envelope)), (2, [], ["bad_argument"]))
-
     def test_h4_a_record_with_no_time_is_unreadable(self):
         self.write_record(at=None)
         code, envelope, read = self.envelope(NATIVE_B, mac=MAC_B, ask=False)
         self.assertEqual((code, read, self.codes(envelope)), (2, [], ["known_board_unreadable"]))
 
-    def test_h5_a_yes_given_to_a_look_that_stops_before_the_gate_is_used_all_the_same(self):
-        yes = self.say_yes(self.envelope(NATIVE_A)[1])
-        self.assertIn("two_boards", self.codes(self.envelope(NATIVE_A + "\n" + NO_SERIAL, replies_file=yes)[1]))
-        code, envelope, read = self.envelope(NATIVE_A, replies_file=yes)
-        self.assertEqual((code, read, self.codes(envelope)), (2, [], ["needs_reply"]))
-
     def test_t1_only_the_json_value_true_is_a_yes(self):
         key = self.envelope(NATIVE_A)[1]["data"]["open"][0]["key"]
         for value in ("yes", 1, "true"):
             with self.subTest(value=value):
-                self.yes_file.write_text(json.dumps({"replies": {key: value}}))
-                code, envelope, read = self.envelope(NATIVE_A, replies_file=self.yes_file)
+                code, envelope, read = self.envelope(NATIVE_A, replies=TypedReplies({key: value}))
                 self.assertEqual((read, self.codes(envelope)), ([], ["needs_reply"]))
-
-    def test_t2_every_look_key_of_the_file_is_cleared_and_no_other_key(self):
-        key = self.envelope(NATIVE_A)[1]["data"]["open"][0]["key"]
-        self.yes_file.write_text(json.dumps({"replies": {key: True, "look.switch_board.ffff": True, "physical.mounting_holes": 4}}))
-        self.envelope(NATIVE_A, replies_file=self.yes_file)
-        self.assertEqual(json.loads(self.yes_file.read_text())["replies"],
-                         {key: None, "look.switch_board.ffff": None, "physical.mounting_holes": 4})
-
-    def test_t3_a_read_that_fails_has_used_the_yes(self):
-        yes = self.say_yes(self.envelope(NATIVE_A)[1])
-        self.assertEqual(len(self.envelope(NATIVE_A, replies_file=yes, fail=True)[2]), 1)
-        code, envelope, read = self.envelope(NATIVE_A, replies_file=yes)
-        self.assertEqual((read, self.codes(envelope)), ([], ["needs_reply"]))
 
     def test_t4_a_record_with_an_empty_mac_is_unreadable(self):
         self.write_record(mac="")
@@ -329,7 +308,7 @@ class TheReviewOfPullRequest1264Test(KnownBoardCase):
     def test_t5_a_yes_to_switch_board_replaces_the_record(self):
         self.keep(NATIVE_A)
         yes = self.say_yes(self.envelope(NATIVE_B, mac=MAC_B)[1])
-        code, envelope, read = self.envelope(NATIVE_B, mac=MAC_B, replies_file=yes)
+        code, envelope, read = self.envelope(NATIVE_B, mac=MAC_B, replies=yes)
         self.assertEqual((len(read), self.kept().mac, self.kept().usb_key), (1, MAC_B, "aabbccdd1234"))
 
     def test_t6_a_store_that_refuses_the_write_leaves_the_look_standing_with_a_note(self):
@@ -340,10 +319,10 @@ class TheReviewOfPullRequest1264Test(KnownBoardCase):
                 raise store.StoreError("the store refuses the write", code="store_not_writable")
         yes = self.say_yes(self.envelope(NATIVE_A)[1])
         outside = FakeOutsideWorld(run=lambda command, **kw: done(NATIVE_A + "\n") if "devs" in command
-                                   else done(data("c6-flash-id.txt").replace(C6_MAC, MAC_A)), find_tool=found, replies=reply_strategy_for(yes))
+                                   else done(data("c6-flash-id.txt").replace(C6_MAC, MAC_A)), find_tool=found, replies=yes)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            look.main(["--project", str(self.project), "--json", "--replies", str(yes)], outside=outside,
+            look.main(["--project", str(self.project), "--json"], outside=outside,
                       operation=look_at_board.LookAtBoard(known=RefusingStore()))
         envelope = json.loads(out.getvalue().splitlines()[-1])
         self.assertEqual(envelope["notes"], ["not kept: the store refuses the write"])
@@ -388,10 +367,9 @@ class TheLastReviewRoundTest(KnownBoardCase):
         other = [item for item in envelope["unchecked"] if item["code"] == "other_board"]
         self.assertNotIn("without --port", other[0]["fix"])
 
-    def test_e1_the_yes_is_used_also_by_a_look_with_port(self):
+    def test_e1_the_yes_of_the_person_reads_also_for_a_look_with_port(self):
         yes = self.say_yes(self.envelope(NATIVE_A, "--port", PORT)[1])
-        self.assertEqual(len(self.envelope(NATIVE_A, "--port", PORT, replies_file=yes)[2]), 1)
-        self.assertEqual(list(json.loads(yes.read_text())["replies"].values()), [None])
+        self.assertEqual(len(self.envelope(NATIVE_A, "--port", PORT, replies=yes)[2]), 1)
 
     def test_e2_a_bridge_serial_of_twelve_characters_or_more_is_no_mac(self):
         row = Port("/dev/cu.usbserial-0123", "0123456789ABCDEF", "10c4:ea60", "CP2102N USB to UART Bridge Controller")
@@ -430,7 +408,7 @@ class TheTextViewOfTheKeptBoardTest(KnownBoardCase):
         self.assertEqual("\n".join(said).count(sentence), 1, said)
         self.assertIn("    - " + sentence, said)
         self.store_forgets()
-        said = self.look_at(BRIDGE, replies_file=self.say_yes(self.envelope(BRIDGE)[1]), as_json=False)[1]
+        said = self.look_at(BRIDGE, replies=self.say_yes(self.envelope(BRIDGE)[1]), as_json=False)[1]
         note = "kept: spark remembers the board on /dev/cu.usbserial-01A2B3C4 (MAC ends ee:ff) as this project's board"
         self.assertEqual("\n".join(said).count(note), 1, said)
         self.assertIn("    " + note, said[said.index("  Note"):])
@@ -544,15 +522,55 @@ class TheBoardQuestionTest(unittest.TestCase):
         self.assertTrue(question.key.startswith("deploy.read_board."))
 
 
-class TheBenchBuilderTest(unittest.TestCase):
-    """The bench's builder answers from the --replies file, as research's does (P865)."""
+class TheOpenQuestionFixTest(unittest.TestCase):
+    """P1785: the fix of the open board question of every touch sends the person to their own terminal, never to a file."""
 
-    def test_the_replies_file_answers_the_look(self):
+    def test_every_touch_says_the_person_rule_and_names_no_replies_file(self):
+        row = Port(PORT, "None", "1a86:7523", "USB Serial")
+        for touch in (known_board.LOOK, known_board.DEPLOY, known_board.GRANT, known_board.REACH, known_board.LIVE):
+            with self.subTest(touch=touch.name):
+                asked = known_board.question_for("cannot_tell", row, PORT, None, touch)
+                result = known_board.KnownBoardResult("needs_reply", "cannot_tell", None, None, asked, row)
+                fix = result.findings(touch)[-1].fix
+                self.assertTrue(fix.startswith("the person answers this question themselves, never through a replies file: "), fix)
+                self.assertIn("own terminal", fix)
+                self.assertNotIn("--replies", fix)
+                self.assertNotIn('"replies"', fix)
+
+
+class TheBenchBuilderTest(unittest.TestCase):
+    """The bench's builder asks the person at a live terminal and never answers a question asked of the person from a file (P1785)."""
+
+    def test_with_no_file_the_person_at_a_live_terminal_answers_and_under_json_nobody_does(self):
+        """P1785: the builder always builds the strategy: the terminal when it is live, else a deferred one."""
+        question = Question("look.read_board.abcd", "Read?", YES_NO, PERSON)
+        reporter = FakeReporter()
+        reporter.stream, reporter.mask = Stream(), None
+        for values, typed, expected in (({"json": False}, "yes\n", True), ({"json": True}, "yes\n", None)):
+            with self.subTest(values=values):
+                self.addCleanup(setattr, sys, "stdin", sys.stdin)
+                sys.stdin = Stream(typed)
+                outside = build_project_outside_world(Path(tempfile.mkdtemp()), (ASKS,), reporter, values)
+                reply = outside.replies(question)
+                self.assertEqual(reply.value if reply else None, expected)
+
+    def test_the_question_shown_in_the_terminal_is_masked_with_the_reporter_s_mask(self):
+        """P677: the bench's terminal shows the question through the run's Privacy, so a private path never reaches the screen."""
+        question = Question("look.read_board.abcd", "Read the board in /private/secret?", YES_NO, PERSON)
+        reporter = FakeReporter()
+        reporter.stream, reporter.mask = Stream(), lambda text: text.replace("/private/secret", "~")
+        self.addCleanup(setattr, sys, "stdin", sys.stdin)
+        sys.stdin = Stream("yes\n")
+        build_project_outside_world(Path(tempfile.mkdtemp()), (ASKS,), reporter, {"json": False}).replies(question)
+        self.assertIn("Read the board in ~?", reporter.stream.getvalue())
+        self.assertNotIn("/private/secret", reporter.stream.getvalue())
+
+    def test_a_replies_file_does_not_answer_the_look(self):
         file = Path(tempfile.mkdtemp()) / "replies.json"
         file.write_text(json.dumps({"replies": {"look.read_board.abcd": True}}))
         outside = build_project_outside_world(Path(tempfile.mkdtemp()), (ASKS,), FakeReporter(), {"replies": file, "json": True})
         question = Question("look.read_board.abcd", "Read?", YES_NO, PERSON)
-        self.assertIs(outside.replies(question).value, True)
+        self.assertIsNone(outside.replies(question))
 
 
 
