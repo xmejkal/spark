@@ -94,7 +94,7 @@ The check at R12:
 
 ```
 python3 tools/board.py move --help >/dev/null && echo move-exists
-sed -n '/R11 HELD/,$p' ~/.claude/projects/-Users-petr-Development-spark/memory/retro-inbox.md | /usr/bin/grep -c 'slip:lane'
+sed -n '/R11 HELD/,$p' ~/.claude/projects/<project>/memory/retro-inbox.md | /usr/bin/grep -c 'slip:lane'
 ```
 
 If the first command prints `move-exists` and the count is 0, the change held.

@@ -128,7 +128,7 @@ class NothingShipsUnusedTest(unittest.TestCase):
         # P44: an agent file named a path in its author's home for the catalog; on anyone else's machine that
         # is a path to nothing. P1814: spark is public, so every tracked text file is read, docs/ and scrum/ too.
         # docs/archive keeps its records, and a mutation table plants the defect on purpose.
-        found = tracked_matches(ROOT, os.environ, r"/Users/[A-Za-z]|/home/[A-Za-z]|[A-Z]:\\\\Users")
+        found = tracked_matches(ROOT, os.environ, r"/Users/[A-Za-z]|/home/[A-Za-z]|[A-Z]:\\{1,2}Users|-Users-[A-Za-z]")
         if found is None:
             self.skipTest(NOT_CHECKED)
         named = ["%s:%s" % (name, number) for name, number, _ in found
