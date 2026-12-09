@@ -438,6 +438,7 @@ FIRMWARE_FORWARDED = {("firmware_check.py", "CheckFirmware.import_findings", "en
                       ("firmware_check.py", "CheckFirmware.import_findings", "gap.code")}
 FORWARDED_CODES = {("catalogue_runner.py", "CatalogueRunner._checked", "code"),  # P1675: a policy error's own Code (a broken projects.json), else crash
                    ("check.py", "VendorPinsCheck.call", "result['reason'].code"),  # vendor_pins_check.check_board's Refusal
+                   ("check_record.py", "stale_refusal", "code"),  # P1696: the guard's parameter: each Operation passes a Code of its own table
                    ("rules_check.py", "could_not_run", "code"),  # the helper's parameter: each call of it is scanned
                    ("board_emitter.py", "read_inputs", "no_footprint.code"),  # why_no_footprint's or why_wrong_kind's Refusal
                    ("board_emitter.py", "board_file", "code"),  # PART_GAPS: a test pins each code

@@ -1,0 +1,123 @@
+"""
+P1696: a write that is given `--seen` writes nothing when what its preview was planned from changed since (needs-set,
+pick, requirements and drawer-set), and its dry run gives the `data.fingerprint` to send.
+
+    python3 -m unittest tests.test_stale_preview
+"""
+
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import parts  # noqa: E402
+
+#: The sentences the PO approved (2026-12-09, "Keep them"), in the plan's form.
+SENTENCES = {"needs-set": "Not kept. The needs changed since this preview, so nothing was written.",
+             "pick": "Not kept. The needs or your drawer changed since this preview, so nothing was written.",
+             "requirements": "Not kept. requirements.json, its picks or your drawer changed since this preview, so nothing was written.",
+             "drawer-set": "Not kept. Your drawer changed since this preview, so nothing was written."}
+SOIL = [{"id": "soil", "does": "sense", "what": "soil-moisture"}]
+HEX64 = "^[0-9a-f]{64}$"
+
+
+def run(argv):
+    with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+        code = parts.main(argv + ["--json"])
+    return json.loads(out.getvalue()), code
+
+
+def a_file(items):
+    path = Path(tempfile.mkdtemp()) / "items.json"
+    path.write_text(json.dumps(items))
+    return str(path)
+
+
+class Scratch(unittest.TestCase):
+    def setUp(self):
+        self.home, self.project = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp()) / "plant-alarm"
+        patcher = mock.patch.dict(os.environ, {"SPARK_HOME": str(self.home)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    @property
+    def needs_file(self):
+        return self.project / ".spark" / "needs.json"
+
+
+class NeedsSetKeepTest(Scratch):
+    def argv(self, *more, items=SOIL):
+        return ["--needs-set", str(self.project), a_file(items)] + list(more)
+
+    def preview(self, items=SOIL):
+        return run(self.argv("--dry-run", items=items))[0]
+
+    def test_a_dry_run_gives_the_fingerprint_and_a_write_with_it_writes(self):
+        fingerprint = self.preview()["data"]["fingerprint"]
+        self.assertRegex(fingerprint, HEX64)
+        said, code = run(self.argv("--seen", fingerprint))
+        self.assertEqual((code, said["data"]["written"]), (0, True))
+        self.assertTrue(self.needs_file.is_file())
+
+    def test_a_record_edited_after_the_preview_refuses_the_write_and_keeps_its_bytes(self):
+        fingerprint = self.preview()["data"]["fingerprint"]
+        self.needs_file.parent.mkdir(parents=True)
+        self.needs_file.write_text('{"schema": 1, "needs": []}\n')
+        said, code = run(self.argv("--seen", fingerprint))
+        self.assertEqual(code, 1)
+        self.assertEqual((said["status"], said["problems"][0]["code"], said["problems"][0]["sentence"]),
+                         ("problems", "changed_since_preview", SENTENCES["needs-set"]))
+        self.assertEqual(self.needs_file.read_text(), '{"schema": 1, "needs": []}\n')
+
+    def test_a_write_with_no_seen_goes_through_as_before(self):
+        self.assertEqual(run(self.argv())[0]["data"]["written"], True)
+
+    def test_a_dry_run_with_a_stale_seen_still_previews(self):
+        said, code = run(self.argv("--dry-run", "--seen", "0" * 64))
+        self.assertEqual((code, said["data"]["written"]), (0, False))
+        self.assertRegex(said["data"]["fingerprint"], HEX64)
+
+    def test_the_values_of_the_call_are_in_the_fingerprint(self):
+        fingerprint = self.preview()["data"]["fingerprint"]
+        other = [{"id": "soil", "does": "sense", "what": "light"}]
+        said, _ = run(self.argv("--seen", fingerprint, items=other))
+        self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
+        self.assertFalse(self.needs_file.exists())
+
+    def test_a_finder_visit_does_not_change_the_fingerprint(self):
+        self.needs_file.parent.mkdir(parents=True)
+        self.needs_file.write_text('{"schema": 1, "needs": []}\n')
+        before = self.preview()["data"]["fingerprint"]
+        (self.needs_file.parent / ".DS_Store").write_text("x")
+        self.assertEqual(self.preview()["data"]["fingerprint"], before)
+
+    def test_a_changed_project_file_refuses_the_write(self):
+        fingerprint = self.preview()["data"]["fingerprint"]
+        (self.project / ".spark").mkdir(parents=True)
+        (self.project / ".spark" / "project.json").write_text("{}\n")
+        said, _ = run(self.argv("--seen", fingerprint))
+        self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
+
+    def test_an_unreadable_record_gives_no_fingerprint_and_refuses_any_seen(self):
+        self.needs_file.parent.mkdir(parents=True)
+        self.needs_file.write_text('{"schema": 1, "needs": []}\n')
+        self.needs_file.chmod(0)
+        self.addCleanup(self.needs_file.chmod, 0o644)
+        self.assertIsNone((self.preview()["data"] or {}).get("fingerprint"))
+        said, _ = run(self.argv("--seen", "a" * 64))
+        self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
+
+
+if __name__ == "__main__":
+    unittest.main()

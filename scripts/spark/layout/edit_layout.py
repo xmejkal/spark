@@ -32,6 +32,8 @@ from spark.layout import show_layout
 from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, read_edits
 from spark.records import store
+from spark.records.answer_operation import ANSWER_ARGUMENTS
+from spark.records.check_record import stale_refusal
 from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
@@ -136,11 +138,6 @@ def tell_words(edit, written):
         edit["part"], edit["pin"], edit["hole"], edit["surface"], turn_words(edit["turn"]))
 
 
-#: `--seen` of every write that a frontend guards (edit-layout, undo-layout-edit, redo-layout-edit): one Argument, one help.
-SEEN_ARGUMENT = Argument(("--seen",), "seen", str, "the fingerprint of the layout you hold (data.fingerprint of an earlier run with the same flags): "
-                         "when anything it is drawn from changed since, nothing is written (scene_changed)", None, metavar="FINGERPRINT")
-
-
 def refused_result(refused):
     """The OperationResult of a run that could not read the project, its record or its surface: one finding of the error's, no data.
     edit-layout and the undo and redo of it answer so."""
@@ -150,15 +147,6 @@ def refused_result(refused):
 
 #: The status line of a write whose `--seen` is not the fingerprint now: the finding under it says why.
 CHANGED_HEADLINE = "nothing is kept: the layout changed since the preview you hold"
-
-
-def refusal_if_stale(seen, fingerprint, headline=CHANGED_HEADLINE, fix=None, sentence=None):
-    """The one guard of a write that carries `--seen` (edit-layout; P1629's undo and redo reuse it with their own `headline`, `sentence` and `fix`; the code is always scene_changed):
-    None when `seen` is not given or is the `fingerprint` of the inputs now or, when `fingerprint` is a tuple, one of them (the held board's and the dry run's of this very step, P1662), else a problems
-    answer with no data. A `fingerprint` of None (a file cannot be read) cannot prove the inputs the same, so it refuses too."""
-    if seen is None or seen in (fingerprint if isinstance(fingerprint, tuple) else (fingerprint,)):
-        return None
-    return OperationResult(None, [Finding.of(PROBLEMS, None, words.SCENE_CHANGED, sentence or words.SCENE_CHANGED.meaning, fix or words.SCENE_CHANGED.fix)], headline=Headline(headline, Headline.of_status(PROBLEMS), blocker=words.SCENE_CHANGED))
 
 
 def written_result(project, kind, surface, chosen, answer):
@@ -297,7 +285,7 @@ layout.py show."""
                  Argument(("--clear",), "clear", bool, "put --part or --join, or every part and join, back in spark's place"),
                  Argument(("--dry-run",), "dry_run", bool, "check the edit and write nothing; its next is the write"),
                  Argument(("--svg",), "svg", bool, "add the picture of the surface after the edit (of the plan as it stands, when the place check refuses the edit) to data.scene, with its view_box"),
-                 SEEN_ARGUMENT,
+                 ANSWER_ARGUMENTS["seen"],
                  *kind_for_module.setting_arguments(),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
@@ -332,7 +320,7 @@ layout.py show."""
             read = kind.read(project, ref)
             fingerprint = SceneFingerprint.of(project, kind, ref, view, chosen)  # after the read: a record changed since is not in what was planned
             previewed = SceneFingerprint.previewed(fingerprint, asked)
-            if stale := refusal_if_stale(values.get("seen"), (fingerprint, previewed)):
+            if stale := stale_refusal(values.get("seen"), (fingerprint, previewed), words.SCENE_CHANGED, (CHANGED_HEADLINE, words.SCENE_CHANGED.meaning, None)):
                 return stale
             before = plan_and_scene(kind, project, read, edits, view)
             if edit["turn"] is None:
@@ -369,7 +357,7 @@ layout.py show."""
         (before, after), (fingerprint, previewed) = plans, fingerprints
         remaining = kind.findings(after[0])
         shown = SceneFingerprint.unless_finding(fingerprint, kind.findings(before[0])) if refusal else SceneFingerprint.unless_finding(previewed, remaining)
-        return shown, remaining, refusal is None and refusal_if_stale(seen, (fingerprint, shown))
+        return shown, remaining, refusal is None and stale_refusal(seen, (fingerprint, shown), words.SCENE_CHANGED, (CHANGED_HEADLINE, words.SCENE_CHANGED.meaning, None))
 
     @staticmethod
     def _refuse_a_bad_mix(edit):

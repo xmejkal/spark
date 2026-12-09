@@ -16,7 +16,7 @@ from spark.core import codes
 from spark.core.errors import CodedMessageError, SparkError
 from spark.core.operation import READS, WRITES, Argument, Operation
 from spark.core.renderers import FullEnvelope
-from spark.records import records_codes, store
+from spark.records import check_record, records_codes, store
 from spark.records.record_kind import Answer, _cannot
 
 # --- MVP ---
@@ -31,12 +31,18 @@ START_SENTENCE = "--from %d: a listing cannot start before its first item"
 PROJECT_HELP = "a project whose own parts/ beats the shipped library"
 START_HELP = "with a listing: start at item N (truncated.next says where)"
 DRY_RUN_HELP = "with an operation that has an effect: say what it would do, and do nothing"
+#: The help of `--seen`, of every write that a frontend guards (P1577, P1696): the dry run's `data.fingerprint`.
+SEEN_HELP = "the data.fingerprint of an earlier dry run with the same flags: when anything it was planned from changed since, nothing is written"
+#: The sentence of a write whose preview changed (P1696; the PO, 2026-12-09), with the subject of each Operation, and what a page says to do.
+STALE_SENTENCE = "Not kept. %s changed since this preview, so nothing was written."
+PAGE_FIX = "The new preview is below. Press Keep to write it."
 #: The option Arguments the Operations on the core share, by `dest`, as the core's `COMMON_ARGUMENTS`: a project whose
 #: parts/ come first (None: the library alone), a listing's start and a write's dry run.
 ANSWER_ARGUMENTS = {
     "project": Argument(("--project",), "project", Path, PROJECT_HELP),
     "start": Argument(("--from",), "start", int, START_HELP, 0, metavar="N"),
     "dry_run": Argument(("--dry-run",), "dry_run", bool, DRY_RUN_HELP),
+    "seen": Argument(("--seen",), "seen", str, SEEN_HELP, None, metavar="FINGERPRINT"),
 }
 
 
@@ -54,6 +60,10 @@ class AnswerOperation(Operation):
 
     effects = (READS,)
     json_renderer = FullEnvelope
+    #: What a preview is planned from (P1696), as `check_record.inputs_sha256` names it, and how the refusal's sentence names it. A write that is
+    #: given `--seen` and finds the inputs changed writes nothing; a dry run gives `data.fingerprint`. Empty: no guard.
+    previewed_from = ()
+    previewed_subject = None
 
     def run(self, *, outside, **values):
         if isinstance(values.get("project"), Path):
@@ -63,7 +73,10 @@ class AnswerOperation(Operation):
             return Answer(unchecked=[_cannot(START_SENTENCE % start, START_FIX, code=codes.BAD_ARGUMENT)]).to_result()
         try:
             with store.locked() if WRITES in self.effects else contextlib.nullcontext():
-                answer = self.build_answer(**values)
+                fingerprint = self._fingerprint(values)
+                if stale := self._stale(values, fingerprint):
+                    return stale
+                answer = self._with_fingerprint(self.build_answer(**{key: value for key, value in values.items() if key != "seen"}), values, fingerprint)  # the body never reads `seen`
         except SparkError:
             raise
         except (OSError, json.JSONDecodeError) as unreadable:
@@ -74,6 +87,34 @@ class AnswerOperation(Operation):
 
     def build_answer(self, **values):
         raise NotImplementedError
+
+    def previewed_inputs(self, values):
+        """The inputs the preview of this run is planned from: `previewed_from`, which a subclass whose inputs depend on its values widens."""
+        return self.previewed_from
+
+    def _fingerprint(self, values):
+        """The fingerprint of the inputs and the call's values now (the store's lock held), None with no guard or an unreadable input."""
+        if not self.previewed_from:
+            return None
+        held = values.get(self.project_places[0]) if self.project_places else None
+        project = held[0] if isinstance(held, (list, tuple)) else held
+        intent = {key: value for key, value in values.items() if key not in ("seen", "dry_run")}
+        return check_record.inputs_fingerprint(project, self.previewed_inputs(values), intent)
+
+    def _stale(self, values, fingerprint):
+        """The refusal of a write whose `--seen` is not the fingerprint now, else None. A dry run is never refused: it is the new preview."""
+        if not self.previewed_from or values.get("dry_run"):
+            return None
+        sentence = STALE_SENTENCE % self.previewed_subject
+        return check_record.stale_refusal(values.get("seen"), fingerprint, records_codes.CHANGED_SINCE_PREVIEW,
+                                          (sentence, sentence, records_codes.CHANGED_SINCE_PREVIEW.fix), on_page=(sentence, PAGE_FIX))
+
+    def _with_fingerprint(self, answer, values, fingerprint):
+        """The answer with `data.fingerprint`: the hash on a dry run that found nothing wrong, else null."""
+        if not self.previewed_from or not isinstance(answer.data, dict):
+            return answer
+        clean = values.get("dry_run") and not (answer.problems or answer.unchecked)
+        return answer._replace(data=dict(answer.data, fingerprint=fingerprint if clean else None))
 
     def answer_refusal(self, broken, values):
         """The Answer of a coded refusal `build_answer` raised, given the run's `values`: a could-not-run item with the
