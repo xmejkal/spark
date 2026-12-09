@@ -781,6 +781,15 @@ class SparkSideTest(ScratchStore):
             calls.app_html(calls.APP_URI, Path(self.store.name) / "none.html")
         self.assertIn("bun screens/build_app.ts", str(caught.exception))
 
+    def test_the_page_is_the_bundle_with_its_body_marked_and_the_app_is_not_marked(self):
+        """P1730: only `/` of the `--web` start is marked `data-host="page"`; the App's resource stays the bundle as built."""
+        page = calls.web_html()
+        self.assertEqual(page.count(calls.PAGE_BODY), 1)
+        self.assertEqual(page.replace(calls.PAGE_BODY, "<body>", 1), calls.APP_HTML.read_text(encoding="utf-8"))
+        self.assertNotIn("data-host", calls.app_html(calls.APP_URI))
+        with self.assertRaises(FileNotFoundError):
+            calls.web_html(Path(self.store.name) / "none.html")
+
     def test_diagnostics_never_go_to_stdout(self):
         said = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = %r; from spark_mcp import calls; calls.result_of('show-layout', "
                                "{'project': %r})" % ([str(ROOT / "servers" / "mcp")], str(GOLDEN))],
@@ -2578,7 +2587,8 @@ class WebRoundTripTest(unittest.TestCase):
         with urllib.request.urlopen(self.base + "/", timeout=30) as answer:
             page = answer.read().decode()
             self.assertEqual((answer.status, answer.headers.get_content_type()), (200, "text/html"))
-        self.assertEqual(page, calls.APP_HTML.read_text(encoding="utf-8"))
+        self.assertEqual(page, calls.web_html())  # P1730: the bundle with its body marked as a page
+        self.assertIn('data-host="page"', page)
         self.assertNotIn(self.token, page)
         self.assertNotIn(str(self.project), page)
         self.assertIn("connect-src 'self'", page)
