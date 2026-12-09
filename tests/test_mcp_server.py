@@ -381,6 +381,14 @@ class SparkSideTest(ScratchStore):
         self.assertIsNotNone(held)
         self.assertEqual(sorted(re.findall(r'"([^"]+)"', held.group(1))), sorted(["edit-layout-preview", "show-layout", *calls.APP_WRITES]))
 
+    def test_the_build_is_listed_on_the_web_with_its_stages_not_tried_and_stdio_has_none(self):
+        """P1700 PR 2 step 6: `spark/stages`, the rows of a build that has not begun, is the page's first frame."""
+        web = {one["name"]: one for one in calls.listed(calls.WebPolicy("/x"))}["build-board"]
+        self.assertEqual([(one["name"], one["status"]) for one in web["_meta"]["spark/stages"]],
+                         [(n, "not tried") for n in ("requirements", "board", "parts", "schematic", "footprint", "build", "simulation")])
+        self.assertNotIn("spark/stages", {one["name"]: one for one in calls.listed()}["build-board"].get("_meta", {}))
+        self.assertNotIn("spark/stages", {one["name"]: one for one in calls.listed(calls.WebPolicy("/x"))}["show-flow"]["_meta"])
+
     def test_the_journey_s_preview_suffix_is_the_server_s(self):
         """P1688: screens/src/tool_screen.ts finds a write's preview by PREVIEW_SUFFIX, the one constant it repeats."""
         source = (ROOT / "screens" / "src" / "tool_screen.ts").read_text()
@@ -388,7 +396,7 @@ class SparkSideTest(ScratchStore):
         view = (ROOT / "screens" / "src" / "envelope_view.ts").read_text()  # P1688 fix pass: the mask's word and the two `_meta` keys
         self.assertEqual(re.findall(r'PROJECT_PLACEHOLDER = "([^"]*)"', view), [PROJECT_PLACEHOLDER])
         card = (ROOT / "screens" / "src" / "yes_card.ts").read_text()
-        self.assertEqual(re.findall(r'(?:EFFECTS|PROJECT)_META = "([^"]*)"', card), [policy.EFFECTS_META, policy.PROJECT_META])
+        self.assertEqual(re.findall(r'(?:EFFECTS|PROJECT|STAGES)_META = "([^"]*)"', card), [policy.EFFECTS_META, policy.PROJECT_META, policy.STAGES_META])
 
     def test_a_write_with_a_seen_that_is_not_the_fingerprint_now_keeps_nothing(self):
         project = Path(tempfile.mkdtemp()) / "button-light-xiao"
