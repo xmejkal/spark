@@ -26,8 +26,8 @@
  {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1662: a preview fingerprint written by hand keeps a plan that still holds a finding (test_edit_layout, the rebuilt-by-hand test)",
-  "find": "(fingerprint, shown))",
-  "replace": "(fingerprint, previewed))"
+  "find": "(fingerprint, shown), words.SCENE_CHANGED",
+  "replace": "(fingerprint, previewed), words.SCENE_CHANGED"
  },
  {
   "file": "scripts/spark/layout/undo_redo.py",

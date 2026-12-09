@@ -119,6 +119,12 @@ class NeedsSetKeepTest(Scratch):
         self.assertIsNone((self.preview()["data"] or {}).get("fingerprint"))
         said, _ = run(self.argv("--seen", "a" * 64))
         self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
+        said, _ = run(self.argv("--seen", ""))  # an empty seen must not match an unreadable input's fingerprint
+        self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
+
+    def test_a_dry_run_over_a_finding_gives_a_null_fingerprint(self):
+        said, code = run(self.argv("--dry-run", items=[{"id": "Bad Id", "does": "fly"}]))
+        self.assertEqual((code, said["data"]["fingerprint"]), (1, None))
 
 
 class PickAndRequirementsKeepTest(Scratch):
@@ -221,10 +227,9 @@ class DrawerSetKeepTest(Scratch):
 class ThePageKeepsInStepTest(unittest.TestCase):
     def test_the_page_s_stale_codes_are_the_code_of_python(self):
         """screens/src/keep.ts holds STALE_CODES, the one code a refused Keep answers by showing the new preview; it is `records_codes.CHANGED_SINCE_PREVIEW`."""
-        from spark.records import records_codes
         source = (ROOT / "screens" / "src" / "keep.ts").read_text()
         held = re.search(r"STALE_CODES: readonly string\[\] = \[([^\]]*)\]", source)
-        self.assertEqual(re.findall(r'"([^"]+)"', held.group(1)), [str(records_codes.CHANGED_SINCE_PREVIEW)])
+        self.assertEqual(re.findall(r'"([^"]+)"', held.group(1)), ["changed_since_preview"])  # the word every refusal test above reads in Python's envelope
 
 
 if __name__ == "__main__":
