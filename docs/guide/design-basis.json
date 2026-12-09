@@ -751,7 +751,7 @@
    "key": "op:pick",
    "op": "pick",
    "area": "design",
-   "summary": "set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, and the other choice; a part whose record skips the simulation or names a stand-in says so",
+   "summary": "set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, and the other choice; a part whose record skips the simulation or names a stand-in says so; a need set aside is brought back by its pick (P1731)",
    "effects": [
     "writes"
    ],

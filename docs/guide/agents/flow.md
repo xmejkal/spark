@@ -42,7 +42,7 @@ With `--json` it prints the envelope, as `parts.py` does, with `tool` `flow` and
 
   `set_aside` lists the needs
   the person set aside (`aside: true`). To bring one back, the person tells Claude, which writes `{"id", "aside": null}`
-  with `--needs-set`.
+  with `--needs-set`, or picks a part for it (a written pick clears the aside, P1731).
 
   A build whose only stop is a simulation stage with the code `board_not_in_wokwi` is counted as
   done: `done` says `build (no simulation)`, a simulate with no status or not started is in `later` as `simulate (no

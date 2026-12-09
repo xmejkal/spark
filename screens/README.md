@@ -84,7 +84,7 @@ The App's one bundle also runs in a browser, served by `python -m spark_mcp --we
     (`{start}`) by Python's own `truncated` (`loadPages`, `view_parts.ts`), joins the candidates
     by the need's `need` id, asks `tally`, then `make-picture` once per picked part; a candidate's picture is asked once, when it is chosen, and a refused one shows
     Python's words. "Pick this" runs `pick-preview` on `pickFlow`, a second `ToolScreen` from the same factory; Keep runs `pick`, and a written pick opens `needs`
-    again with the selection kept. The labels are the shell's `data-needs-*`; the DOM half is checked in Chrome, and `shell.test.ts` checks the labels.
+    again with the selection kept, and the picked row shows Python's "Kept: ..." line (`kept`, from the pick's `says`; the next pick or selection clears it; P1731). The tally is read also from a `could-not-run` answer that holds its data: its picks sentence shows, and a closed fold "What this project cost to make" holds the work half and Python's gloss; no tally gives no box (`tally-box`) at all. The labels are the shell's `data-needs-*`; the DOM half is checked in Chrome, and `shell.test.ts` checks the labels.
 - `src/revalidator.ts` (P1579): `SceneRevalidator` holds the arguments of the show-layout call that opened the App (the host's tool-input) and the
   `fingerprint` of the scene it drew, and runs show-layout again with `seen` set to it, when the window gets focus, when the document turns visible
   and every 3 s (`REVALIDATE_MS`, no setting) while it is visible, one run at a time. Python answers current (`envelope.isCurrent`: ok, `data` null) and the view

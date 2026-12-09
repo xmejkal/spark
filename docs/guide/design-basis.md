@@ -191,7 +191,7 @@ How to read this page:
   - Summary: set a project's needs from a JSON list in FILE (- for stdin): every write sets, never adds. A write that defines a need, or [], also notes the goal and the must lines
 - `op:pick`
   - Effects: writes. Data keys: project, picks, reserved, released, written, fingerprint.
-  - Summary: set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, and the other choice; a part whose record skips the simulation or names a stand-in says so
+  - Summary: set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, and the other choice; a part whose record skips the simulation or names a stand-in says so; a need set aside is brought back by its pick (P1731)
 - `op:assign-pins`
   - Effects: writes. Data keys: tool, board, unverified, assignments, free.
   - Summary: Work out which pin each signal should go on, and say why.

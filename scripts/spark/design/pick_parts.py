@@ -59,7 +59,7 @@ class PickParts(AnswerOperation):
     arguments = (Argument(("--pick",), "project_and_picks", str,
                           "set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; "
                           "what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, "
-                          "and the other choice; a part whose record skips the simulation or names a stand-in says so", nargs="+", metavar=("PROJECT", "NEED=ID"), path_token=0),
+                          "and the other choice; a part whose record skips the simulation or names a stand-in says so; a need set aside is brought back by its pick (P1731)", nargs="+", metavar=("PROJECT", "NEED=ID"), path_token=0),
                  Argument(("--passed-over",), "passed_over", str, PASSED_OVER_HELP, NO_PASSED_OVER, metavar="FILE", payload=0),
                  ANSWER_ARGUMENTS["dry_run"], ANSWER_ARGUMENTS["seen"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
