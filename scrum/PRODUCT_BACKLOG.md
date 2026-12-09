@@ -1710,7 +1710,7 @@ really run. With spark present `make check` is unchanged (zero skips). **Left fo
 public:** check it out beside the bin in the workflow, no token, and the skips go.
 **Needed by:** the bin's public repository, whose CI has failed on **every push since 2026-09-24**
 (25 runs; last green 09-23) while STATUS.md said "CI green on every push". Each run dies at the
-first step: `python3: can't open file '/home/runner/Development/spark/scripts/boards.py'`. The
+first step: `python3: can't open file '<home>/Development/spark/scripts/boards.py'`. The
 Makefile calls spark at `$(HOME)/Development/spark`; CI checks out only the bin, and spark is
 private. Options for the PO: a token with read access to spark as a repository secret, and a
 checkout step; or wait for spark to be public (P61's ruling), then check it out plainly.
