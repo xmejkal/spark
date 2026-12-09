@@ -35,7 +35,7 @@ from suite_runs import needs_rich  # noqa: E402
 SGR = re.compile(r"\x1b\[[0-9;]*m")
 COLOUR = TextStyle(True, True, True)
 #: A stage row as the view reads it: only its `name`.
-Row = namedtuple("Row", "name summary")
+Row = namedtuple("Row", "name summary begins", defaults=(True,))
 PLAN_LOOK = (Row("plan", "why plan"), Row("look", "why look"))
 LINES = (Event.line("look", "one line"), Event.line("look", "first\nsecond\nthird"), Event.line("look", "a \x1b[2J raw /p", raw=True))
 
@@ -66,6 +66,19 @@ class TheHeadingsTest(unittest.TestCase):
         said = shown(TextViewReporter(io.StringIO(), PlainPainter, PLAN_LOOK),
                      [Event.begin("plan"), Event.line("plan", "a"), Event.begin("look"), Event.line("look", "b")])
         self.assertEqual(said, "[1/2] plan\n  a\n\n[2/2] look\n  b\n")
+
+    def test_only_the_stages_that_begin_are_numbered(self):  # P1700
+        from spark.build.stages import BUILD_STAGES
+        said = shown(TextViewReporter(io.StringIO(), PlainPainter, BUILD_STAGES), [Event.begin("footprint")])
+        self.assertEqual(said, "[5/7] footprint\n")
+
+    def test_two_begins_with_no_line_between_them_print_no_blank_line_between_the_headings(self):  # P1700
+        said = shown(TextViewReporter(io.StringIO(), PlainPainter, PLAN_LOOK), [Event.begin("plan"), Event.begin("look")])
+        self.assertEqual(said, "[1/2] plan\n[2/2] look\n")
+
+    def test_a_begin_of_a_stage_that_does_not_begin_prints_nothing(self):  # P1700
+        rows = (Row("plan", "why plan"), Row("note", "a note", begins=False))
+        self.assertEqual(shown(TextViewReporter(io.StringIO(), PlainPainter, rows), [Event.begin("note")]), "")
 
     def test_a_begin_in_no_stage_and_a_run_with_no_stages_print_nothing(self):
         self.assertEqual(shown(TextViewReporter(io.StringIO(), PlainPainter, PLAN_LOOK), [Event.begin("gate")]), "")
