@@ -38,8 +38,12 @@ export interface Candidate {
   why?: string[];
   limits?: string[];
 }
+// The tally's data (P1731): Python's two halves of the cost line, its gloss and the needs sentence, and the two numbers of the meter.
 export interface Tally {
-  line: string;
+  picksLine: string;
+  workLine: string;
+  gloss: string[];
+  needsLine: string;
   needs: number;
   needsPicked: number;
 }
@@ -120,11 +124,13 @@ export class NeedsView implements ToolView {
   private async loadAll(runner: OperationRunner, isCurrent: () => boolean, redraw: () => void): Promise<void> {
     if (!(await this.loadMatches(runner, isCurrent, redraw))) return;
     const ran = await runner.run("tally", {});
-    if (!isCurrent() || !ran.ok) return;
+    if (!isCurrent()) return;
+    // a could-not-run tally (a cost spark cannot count) still holds the picks and the work half's words in its data (P1731); a refused one has none
     const view = viewOf(ran.structured, []);
     const value = (key: string) => view.data.find((row) => row.key === key)?.value;
-    const [line, needs, picked] = [value("line"), value("needs"), value("needs_picked")];
-    if (typeof line === "string" && typeof needs === "number" && typeof picked === "number") this.tally = { line, needs, needsPicked: picked };
+    const [picksLine, workLine, gloss, needsLine, needs, picked] = ["picks_line", "work_line", "gloss", "needs_line", "needs", "needs_picked"].map(value);
+    if (typeof picksLine === "string" && typeof workLine === "string" && Array.isArray(gloss) && gloss.every((g) => typeof g === "string") && typeof needsLine === "string"
+      && typeof needs === "number" && typeof picked === "number") this.tally = { picksLine, workLine, gloss: gloss as string[], needsLine, needs, needsPicked: picked };
   }
 
   // match, page by page from 0 (`loadPages`, view_parts.ts). False when the load must stop (a failed page, or a screen that is no longer the current one).
@@ -237,19 +243,21 @@ export class NeedsView implements ToolView {
     for (const found of findings) root.append(el("p", found, "findings"));
     if (rows) {
       if (state.stage === "busy" && this.needs.length === 0) root.append(el("p", words.busy ?? "", "status"));
-      if (this.loading) {
-        const wait = el("p", label("needsBusy"), "status");
-        wait.setAttribute("role", "status");
-        root.append(wait);
-      }
-      if (this.needs.length > 0) {
+      if (this.needs.length > 0 && (this.tally !== null || this.loading)) { // the box is never drawn around no text (P1731)
         const box = el("div", undefined, "tally-box"); // its space is kept while the tally loads, so nothing jumps
         if (this.tally !== null) {
           const meter = el("div", undefined, "meter");
           meter.setAttribute("role", "img");
-          meter.setAttribute("aria-label", this.tally.line);
+          meter.setAttribute("aria-label", this.tally.needsLine);
           for (let i = 0; i < this.tally.needs; i++) meter.append(el("span", undefined, i < this.tally.needsPicked ? "bar on" : "bar"));
-          box.append(el("p", this.tally.line, "tally"), meter);
+          const fold = el("details", undefined, "work-fold"); // closed: what the steps cost Claude to make
+          fold.append(el("summary", label("needsWorkFold")), el("p", this.tally.workLine, "tally-work"));
+          for (const gloss of this.tally.gloss) fold.append(el("p", gloss, "gloss"));
+          box.append(el("p", this.tally.picksLine, "tally"), meter, fold);
+        } else {
+          const wait = el("p", label("needsBusy"), "status");
+          wait.setAttribute("role", "status");
+          box.append(wait);
         }
         root.append(box);
       }

@@ -88,7 +88,15 @@
    "built": false,
    "line": "2 picks: 0 from the store (2 owned) — 136 requests, 106 documents, 1469 min",
    "needs": 5,
-   "needs_picked": 2
+   "needs_picked": 2,
+   "picks_line": "2 picks: 0 from the store (2 owned)",
+   "work_line": "136 requests, 106 documents, 1469 min",
+   "gloss": [
+    "from the store: known to spark before this project — its library, your store, your projects",
+    "requests: tool calls that reach the network, every MCP call among them; min: wall-clock minutes of the session between the steps",
+    "These counts come from the Claude Code transcripts of the sessions the steps ran in, tool names and counts only."
+   ],
+   "needs_line": "2 of 5 needs picked — not picked: stick, buttons, export"
   },
   "problems": [],
   "unchecked": [],
