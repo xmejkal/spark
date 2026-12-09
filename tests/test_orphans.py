@@ -128,11 +128,13 @@ class NothingShipsUnusedTest(unittest.TestCase):
         # P44: an agent file named a path in its author's home for the catalog; on anyone else's machine that
         # is a path to nothing. P1814: spark is public, so every tracked text file is read, docs/ and scrum/ too.
         # docs/archive keeps its records, and a mutation table plants the defect on purpose.
-        found = tracked_matches(ROOT, os.environ, r"/Users/[A-Za-z]|/home/[A-Za-z]|[A-Z]:\\{1,2}Users|-Users-[A-Za-z]")
+        # The last form is a home as Claude names a project's folder; "someone" is the tests' made-up person.
+        home = r"/Users/[A-Za-z]|/home/[A-Za-z]|[A-Z]:\\{1,2}Users|-Users-[A-Za-z]"
+        found = tracked_matches(ROOT, os.environ, home)
         if found is None:
             self.skipTest(NOT_CHECKED)
-        named = ["%s:%s" % (name, number) for name, number, _ in found
-                 if not name.startswith(("docs/archive/", "tests/mutations/"))]
+        named = ["%s:%s" % (name, number) for name, number, line in found
+                 if not name.startswith(("docs/archive/", "tests/mutations/")) and re.search(home, line.replace("-Users-someone-", ""))]
         self.assertEqual(named, [], "a tracked file names one person's home directory: write <home>")
 
     def test_the_archive_holds_no_open_item(self):
