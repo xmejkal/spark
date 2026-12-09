@@ -3,7 +3,7 @@ Which entries of a project's requirements.json spark wrote for a pick (P877). A 
 holds a row for each entry spark added and the sha256 of the `parts` list as spark last wrote it. An entry is spark's only when a row
 holds it and the record still fits the file's `parts`; every other entry is the person's. `need_requirements.requirements` reads it,
 and `parts.py --requirements` (`write_requirements`) names the entries written for a pick that is gone and removes them on the
-person's yes, which it reads from the replies file of the run. The record also holds the sha256 of the whole file as spark wrote it, so that
+person's yes, which it reads from `--reply` or from the replies file of the run. The record also holds the sha256 of the whole file as spark wrote it, so that
 `is_as_written` tells a file changed by hand after (P1140). Nothing here guesses: what spark cannot prove it wrote is the person's.
 """
 
