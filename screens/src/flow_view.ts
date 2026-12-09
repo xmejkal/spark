@@ -12,8 +12,9 @@ export class FlowView implements ToolView {
     const words = root.dataset;
     const el = elFor(doc);
     root.replaceChildren();
-    if (state.refusal !== null) root.append(el("p", state.refusal, "refusal"));
-    const answer = state.answer;
+    // P1794: a could-not-run show-flow came as an error; its envelope (`partial`) still holds the home
+    const answer = state.answer ?? (Array.isArray(objOf(state.partial ?? null, "guide").stations) ? state.partial! : null);
+    if (answer === null && state.refusal !== null) root.append(el("p", state.refusal, "refusal"));
     if (answer === null) {
       if (state.stage === "busy") root.append(el("p", words.busy ?? "", "status"));
       return;

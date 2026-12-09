@@ -254,3 +254,34 @@ test("with no perfboard the station shows its note and no button, dashed by data
   const li = p.root.all().filter((e) => e.name === "li" && e.dataset.board === "perfboard")[0];
   expect([li.dataset.place, li.has("unbuilt"), li.find("note")[0].textContent, stationButtons(p.root)]).toEqual(["later", false, NO_PERFBOARD.note_says, []]);
 });
+
+// P1794: a could-not-run show-flow came to the page as an error, and its envelope is the partial: the home still draws from it
+const cnr = (structured?: Record<string, unknown>): RunResult => ({ ok: false, refused: false, finding: "the build phase could not run", code: "could-not-run", structured });
+
+test("a could-not-run answer that holds a home still draws the home, and no refusal line (P1794)", async () => {
+  const ok = flow([BUILD_STEP]);
+  const p = home({ "show-flow": cnr({ ...(ok as { structured: Record<string, unknown> }).structured, status: "could-not-run" }) });
+  p.screen.open("show-flow");
+  await settle();
+  expect(p.root.find("refusal")).toEqual([]);
+  expect(p.root.find("home-title")[0].textContent).toBe("Button light");
+  expect(p.root.all().filter((e) => e.name === "li").length).toBe(6);
+  expect(p.root.find("now")[0].children[0].children[0].textContent).toBe("NOW (build)");
+  expect(p.root.find("home-drawer").length).toBe(1);
+});
+
+test("a refusal with no structured answer keeps its line and draws no station (P1794)", async () => {
+  const p = home({ "show-flow": cnr() });
+  p.screen.open("show-flow");
+  await settle();
+  expect(p.root.find("refusal")[0].textContent).toBe("the build phase could not run");
+  expect(p.root.all().some((e) => e.name === "li")).toBe(false);
+});
+
+test("an envelope with no guide keeps the refusal line (P1794)", async () => {
+  const p = home({ "show-flow": cnr({ op: "show-flow", status: "could-not-run", data: { title: "x" }, next: [] }) });
+  p.screen.open("show-flow");
+  await settle();
+  expect(p.root.find("refusal")[0].textContent).toBe("the build phase could not run");
+  expect(p.root.all().some((e) => e.name === "li")).toBe(false);
+});
