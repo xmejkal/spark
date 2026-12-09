@@ -17,7 +17,7 @@ from spark.firmware.firmware_scenario import scenario_names
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, page_words, wired_board
 from spark.flow.no_model import stops_only_for_no_model
-from spark.flow.offer_steps import layout_step
+from spark.flow.offer_steps import add_surface_step, layout_step
 from spark.layout.layout_edits import LayoutRecordError, read_layout_edits
 from spark.flow.phase_readers import MARKS, REQUIREMENTS_FILE, counted, is_built, read_requirements, set_aside
 from spark.core.errors import CodedMessageError
@@ -369,7 +369,8 @@ def layout_step_dict(project, surface=None):
 def perfboard_station(project, fresh):
     """The Perfboard station (P1770): `{key, name, place, said, note_says, step}`, with `note_says_on_page` when it says how to add one. `fresh` is
     `is_fresh_build`'s answer. With a perfboard surface in the layout record, its step is show-layout on it, once the build is fresh, else it says
-    to build first. With none, it says how to add one. A record spark cannot read gives the step on the `perfboard` surface: show-layout's own
+    to build first. With none, it says how to add one, and after a fresh build its step is add-surface (P1791: the page's add screen); with no
+    fresh build the page says to build first, with no step. A record spark cannot read gives the step on the `perfboard` surface: show-layout's own
     refusal then tells the person what is wrong with the record, and the station never says to add what may be held."""
     key, name = page_words.PERFBOARD_STATION
     try:
@@ -378,8 +379,9 @@ def perfboard_station(project, fresh):
         held = key
     station = {"key": key, "name": name, "place": flow_codes.LATER_PLACE, "said": page_words.PERFBOARD_HELD_SAID if held else page_words.PERFBOARD_NONE_SAID,
                "note_says": None, "step": layout_step_dict(project, held) if held and fresh else None}
-    if not held:
-        return dict(station, note_says=page_words.NO_PERFBOARD_SAYS, note_says_on_page=page_words.NO_PERFBOARD_SAYS_ON_PAGE)
+    if not held:  # P1791: after a fresh build the step adds one, else the page says to build first (the chat note stays)
+        return dict(station, step=step_dicts([add_surface_step(project)])[0] if fresh else None, note_says=page_words.NO_PERFBOARD_SAYS,
+                    note_says_on_page=page_words.NO_PERFBOARD_SAYS_ON_PAGE if fresh else page_words.BUILD_FIRST_SAYS)
     return station if fresh else dict(station, note_says=page_words.BUILD_FIRST_SAYS)
 
 

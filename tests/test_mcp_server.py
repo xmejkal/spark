@@ -2476,6 +2476,14 @@ class TheFirmwareOnTheWebTest(ScratchStore):
                 self.assertEqual((perfboard["pressable"], perfboard["values"]), (True, {"surface": "perfboard"}))
                 self.assertEqual(guide["perfboard"]["note_says"], "page")  # the page's words, not the chat's
 
+    def test_the_perfboard_station_s_add_step_is_pressable_with_no_values_P1791(self):
+        """P1791: the Perfboard station's `add-surface --project P` is pressed as it is, since `--record` is optional now."""
+        from spark.flow.offer_steps import add_surface_step
+        from spark.core.result import step_dicts
+        station = {"key": "perfboard", "step": step_dicts([add_surface_step(self.project)])[0], "note_says": "chat", "note_says_on_page": "page"}
+        guide = calls.policy(make_policy=self.web).for_host({"data": {"guide": {"stations": [], "perfboard": station}}})["data"]["guide"]
+        self.assertEqual((guide["perfboard"]["step"]["pressable"], guide["perfboard"]["step"]["values"]), (True, {}))
+
     def test_pressing_the_guide_changes_none_of_the_envelope_it_was_given(self):
         envelope = self.guide_of()
         before = json.dumps(envelope, sort_keys=True)

@@ -107,4 +107,4 @@ PERFBOARD_HELD_SAID = ": in the layout record"
 PERFBOARD_NONE_SAID = ": none yet"
 NO_PERFBOARD_SAYS = ("No perfboard yet: layout.py add --project PROJECT --record ID adds one (ID: a perfboard's part record, such as "
                      "dfrobot-fit0193), then layout.py show --surface perfboard draws it.")
-NO_PERFBOARD_SAYS_ON_PAGE = "No perfboard yet: ask Claude to add one to the layout record."
+NO_PERFBOARD_SAYS_ON_PAGE = "No perfboard yet. Press here to add one."

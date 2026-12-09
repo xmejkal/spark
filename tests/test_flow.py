@@ -951,10 +951,23 @@ def stations_said(*rows, said, note_says, step=None):
 
 
 UNBUILT = [{"key": "pcb", "name": "PCB", "said": "not built"}, {"key": "case", "name": "Case", "said": "not built"}]
+ADD_PERFBOARD_ON_PAGE = "No perfboard yet. Press here to add one."
+ADD_WHY = "keep this surface in .spark/layout-edits.json"
+
+
+def add_perfboard_step():
+    """The step dict the Perfboard station holds after a fresh build with none held (P1791), as `flow.py show` prints it."""
+    step = {"op": "add-surface", "argv": ["--project", "<project>"], "why": ADD_WHY, "effects": ["reads", "writes"], "needs_yes": False}
+    return dict(step, env={"SPARK_HOME": "<store>"}) if os.environ.get("SPARK_HOME") else step
+
+
+#: The Perfboard station of a project with no fresh build and none held: no step, and the page says to build first (P1791).
 NO_PERFBOARD = {"key": "perfboard", "name": "Perfboard", "place": "later", "said": ": none yet", "step": None,
                 "note_says": "No perfboard yet: layout.py add --project PROJECT --record ID adds one (ID: a perfboard's part record, such as "
                              "dfrobot-fit0193), then layout.py show --surface perfboard draws it.",
-                "note_says_on_page": "No perfboard yet: ask Claude to add one to the layout record."}
+                "note_says_on_page": BUILD_FIRST}
+#: The same after a fresh build: the step adds one, and the page says to press it (P1791).
+NO_PERFBOARD_FRESH = dict(NO_PERFBOARD, step=add_perfboard_step(), command=None, note_says_on_page=ADD_PERFBOARD_ON_PAGE)  # a masked path has no line to type
 
 
 class TheGuideTest(FlowTest):
@@ -977,7 +990,7 @@ class TheGuideTest(FlowTest):
             "no_open_phase": None, "wired": {"sheet_at": sheet_at(project), "deploy_at": None},  # P1044: the fixture keeps a sheet
             "gate_a": None,  # P1220: no board log yet
             # P1119: the two jobs: the breadboard is now beside the firmware, so it is in no list
-            "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD, "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
+            "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD_FRESH, "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
                                  ("requirements", "done", "no-picks"), ("build", "done", "no-model"), ("breadboard", "now", None),
                                  ("firmware", "now", None), ("simulate", "later", "no-model"), ("deploy", "later", None),
                                  said={"build": ("?", "could not run"), "firmware": NOT_STARTED, "simulate": NOT_STARTED, "deploy": NOT_STARTED},
@@ -1053,7 +1066,7 @@ class TheGuideTest(FlowTest):
             "wired": {"sheet_at": sheet_at(project), "deploy_at": None},  # P1044: the fixture keeps a sheet
             "gate_a": {"shut_by": [], "fact": "no-model", "says": "No simulator run: none covers this board."},  # P1220: the deploy is now
             # P1119: a simulate with no model is later, though it stands before the deploy now
-            "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD, "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
+            "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD_FRESH, "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
                                  ("requirements", "done", "no-picks"), ("build", "done", "no-model"), ("breadboard", "done", "unseen"),
                                  ("firmware", "done", None), ("simulate", "later", "no-model"), ("deploy", "now", None),
                                  said={"build": ("?", "could not run"), "simulate": NOT_STARTED, "deploy": NOT_STARTED},
@@ -1195,7 +1208,21 @@ class TheGuideTest(FlowTest):
 
     def test_a_record_that_holds_a_breadboard_edit_only_says_to_add_a_perfboard(self):
         record = json.dumps({"schema": 1, "surfaces": {"breadboard": {"kind": "breadboard", "parts": []}}})
-        self.assertEqual(self.perfboard_of(self.with_layout_record(a_built_project(), record)), NO_PERFBOARD)
+        held = self.perfboard_of(self.with_layout_record(a_built_project(), record))
+        self.assertEqual({key: value for key, value in held.items() if key not in ("step", "command")},
+                         {key: value for key, value in NO_PERFBOARD_FRESH.items() if key not in ("step", "command")})  # its argv holds the test's own path
+
+    def test_after_a_fresh_build_with_none_held_the_step_adds_one_and_with_no_fresh_build_there_is_no_step_P1791(self):
+        station = self.perfboard_of(a_built_project())
+        self.assertEqual((station["step"]["op"], station["step"]["argv"][0], station["step"]["why"], station["step"]["effects"]),
+                         ("add-surface", "--project", ADD_WHY, ["reads", "writes"]))
+        self.assertEqual((station["note_says_on_page"], station["note_says"].startswith("No perfboard yet: layout.py add")),
+                         (ADD_PERFBOARD_ON_PAGE, True))
+        stale = a_built_project()
+        (stale / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6", "parts": []}))
+        station = self.perfboard_of(stale)
+        self.assertEqual((station["step"], station["note_says_on_page"], station["note_says"].startswith("No perfboard yet: layout.py add")),
+                         (None, BUILD_FIRST, True))
 
     def test_a_record_spark_cannot_read_never_says_to_add_one_and_the_click_shows_its_refusal(self):
         project = self.with_layout_record(a_built_project(), "{not json")
