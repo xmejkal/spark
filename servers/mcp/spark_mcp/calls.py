@@ -292,6 +292,9 @@ def _is_error(envelope):
     return envelope["status"] == outcomes.COULD_NOT_RUN
 
 
+PAGE_BODY = '<body data-host="page">'  # the body as the page gets it (P1730)
+
+
 def app_html(uri, bundle=APP_HTML):
     """The App's file for `uri` (`bundle`, a test's swap), or a ValueError for any other uri."""
     if uri not in APP_FOR.values():
@@ -299,6 +302,11 @@ def app_html(uri, bundle=APP_HTML):
     if not bundle.is_file():
         raise FileNotFoundError("the App's bundle is missing: build it with `bun screens/build_app.ts`")
     return bundle.read_text(encoding="utf-8")
+
+
+def web_html(bundle=APP_HTML):
+    """The bundle as the `--web` start serves it at `/`: its body marked as a page, which the shell's `data-on-page` words read (P1730)."""
+    return app_html(APP_URI, bundle).replace("<body>", PAGE_BODY, 1)
 
 
 def web_result_of(name, given, make_policy):

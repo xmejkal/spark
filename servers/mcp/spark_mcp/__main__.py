@@ -123,8 +123,8 @@ def serve_http(settings, read_token, log_level="warning", announce=True, gracefu
 
 
 def page(request):
-    """The App's bundle, the file Claude Desktop shows as APP_URI: no data, no path and no token."""
-    return HTMLResponse(calls.app_html(calls.APP_URI))
+    """The App's bundle, the file Claude Desktop shows as APP_URI, its body marked as a page (P1730): no data, no path and no token."""
+    return HTMLResponse(calls.web_html())
 
 
 def progress(request, make_policy):

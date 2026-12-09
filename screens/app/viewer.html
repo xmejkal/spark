@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yoBIzqVahopGO+HkoHwDUA+MMlJFmSfWlwmlZXS1z9Y='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AonIEdx4AbUnyBvAFkRSkGaJ/xkgWIaRtIWtnxj9z5s='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -315,7 +315,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 <div id="moves" hidden>
   <button id="keep" type="button" data-busy="Keeping…" data-keeping="Keeping this move…" data-failed="Could not keep it: the chat did not pass the call to spark. Check the layout before you go on." data-told-refused="Keep refused (scene_changed): the layout changed since the preview. Nothing kept." data-told-failed="Keep failed: the host refused the App's call. It is not known that anything was kept.">Keep this move</button>
   <button id="kept" type="button" aria-pressed="false" data-told-kept="The viewer shows the kept board, without the move." data-told-move="The viewer shows the move. Nothing is kept yet.">Show the kept board</button>
-  <span id="keepnote" role="status" hidden>Keep is not available here: spark reports a problem with this board, so it cannot tell whether the layout changed. Ask Claude to keep it.</span>
+  <span id="keepnote" role="status" data-on-page="Keep is not available here: spark reports a problem with this board, so it cannot tell whether the layout changed. Nothing is kept yet: press Show the kept board to see it where it was." hidden>Keep is not available here: spark reports a problem with this board, so it cannot tell whether the layout changed. Ask Claude to keep it.</span>
 </div>
 <nav>
   <button id="back" type="button">Back</button>
@@ -1115,6 +1115,11 @@ class WebBridge {
 // src/host_bridge.ts
 function chooseBridge(win) {
   return win.parent === win ? new WebBridge(win) : new McpAppBridge(win);
+}
+function applyPageWords(doc) {
+  if (doc.body.dataset.host !== "page")
+    return;
+  doc.querySelectorAll("[data-on-page]").forEach((el) => el.textContent = el.dataset.onPage ?? "");
 }
 
 // src/operation_runner.ts
@@ -5334,6 +5339,7 @@ function historyLine(doc) {
   return line && words && undo && redo && undoWhy && redoWhy ? { line, words, undo, redo, undoWhy, redoWhy } : null;
 }
 var bridge = chooseBridge(window);
+applyPageWords(document);
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 var sized = false;
 var sink = new HostContextSink(bridge);

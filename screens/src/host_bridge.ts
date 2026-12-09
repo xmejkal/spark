@@ -24,3 +24,9 @@ export interface HostBridge extends ToolBridge, AppBridge, ContextBridge {
 export function chooseBridge(win: Win & WebWin): HostBridge {
   return (win.parent as unknown) === win ? new WebBridge(win) : new McpAppBridge(win);
 }
+
+// P1730: Python marks the body of the `--web` page (`data-host="page"`); there each `data-on-page` sentence replaces the App's words.
+export function applyPageWords(doc: Pick<Document, "body" | "querySelectorAll">): void {
+  if (doc.body.dataset.host !== "page") return;
+  doc.querySelectorAll<HTMLElement>("[data-on-page]").forEach((el) => (el.textContent = el.dataset.onPage ?? ""));
+}

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ACCEPT, TOKEN_KEY, WebBridge } from "../src/web_bridge";
-import { chooseBridge } from "../src/host_bridge";
+import { applyPageWords, chooseBridge } from "../src/host_bridge";
 import { McpAppBridge } from "../src/mcp_app_bridge";
 
 const TOKEN = "t".repeat(43);
@@ -165,4 +165,22 @@ test("only Claude Desktop's bridge has Tell Claude's sendMessage, so the browser
   expect(chooseBridge(fakeWindow().win).sendMessage).toBeUndefined();
   const frame = { ...fakeWindow().win, parent: { postMessage: () => {} } };
   expect(typeof chooseBridge(frame).sendMessage).toBe("function");
+});
+
+// P1730: the page's words are applied where Python's mark says the host is a page; the App keeps the text it has.
+function fakeDocument(host?: string) {
+  const note = { textContent: "the App's words", dataset: { onPage: "the page's words" } };
+  return { note, doc: { body: { dataset: host ? { host } : {} }, querySelectorAll: () => [note] } as any };
+}
+
+test("a body marked as a page gets the page's words in each data-on-page element", () => {
+  const { note, doc } = fakeDocument("page");
+  applyPageWords(doc);
+  expect(note.textContent).toBe("the page's words");
+});
+
+test("a body with no mark, the App's, keeps its words", () => {
+  const { note, doc } = fakeDocument();
+  applyPageWords(doc);
+  expect(note.textContent).toBe("the App's words");
 });
