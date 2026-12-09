@@ -270,6 +270,17 @@ test("a could-not-run answer that holds a home still draws the home, and no refu
   expect(p.root.find("home-drawer").length).toBe(1);
 });
 
+test("a ? station reads its name, said and note, and the hidden ? mark is not read (P1794)", async () => {
+  const unran = { phase: "build", place: "done", note: "no-simulation", name: "Board files", shown_mark: "?", word: "could-not-run", note_says: "no simulation", said: ": done" };
+  const ok = flow([BUILD_STEP], undefined, [unran]);
+  const p = home({ "show-flow": cnr({ ...(ok as { structured: Record<string, unknown> }).structured, status: "could-not-run" }) });
+  p.screen.open("show-flow");
+  await settle();
+  const row = p.root.all().filter((e) => e.name === "li" && e.dataset.phase === "build")[0];
+  expect(row.children.filter((c) => !c.attrs.has("aria-hidden")).map((c) => c.textContent)).toEqual(["Board files", ": done", "no simulation"]);
+  expect(row.children[0].attrs.get("aria-hidden")).toBe("true");
+});
+
 test("a refusal with no structured answer keeps its line and draws no station (P1794)", async () => {
   const p = home({ "show-flow": cnr() });
   p.screen.open("show-flow");
