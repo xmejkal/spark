@@ -15,11 +15,12 @@ def progress_rows(stages, begun, answered=None, ended=False):
     """The rows of `stages`, in order. `begun` holds the codes of the BEGINs so far, `answered` the answer's own `data.stages` (or
     None) and `ended` says the call is over (an answer ends it too). A stage the answer lists takes its row as it is. One that
     never began is `not tried`. One that began and was followed by another is `ok`: a build stops at the first stage that cannot feed
-    the next. The last that began is `running`, and `could-not-run` when the call ended without listing it (a crash or the timeout).
+    the next. The last that began is `running`, `ok` when the answer lists a later stage (the emitter refuses a footprint inside the schematic stage), and `could-not-run` when the call ended without listing it (a crash or the timeout).
     A row of a stage that does not begin (`schematic-notes`, `check_spine`) stays where the answer has it, never hidden."""
     ended = ended or answered is not None
     listed = {one["name"]: one for one in answered or ()}
     beginning, last = names_that_begin(stages), (begun[-1] if begun else None)
+    passed = last in beginning and any(name in listed for name in beginning[beginning.index(last) + 1:])  # the answer lists a later stage
     rows = []
     for stage in stages:
         name = stage.name
@@ -32,7 +33,7 @@ def progress_rows(stages, begun, answered=None, ended=False):
         elif name != last:
             rows.append({"name": name, "status": OK})
         else:
-            rows.append({"name": name, "status": COULD_NOT_RUN if ended else RUNNING})
+            rows.append({"name": name, "status": OK if passed else COULD_NOT_RUN if ended else RUNNING})
     return rows
 
 

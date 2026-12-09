@@ -42,7 +42,7 @@ class TheRowsTest(unittest.TestCase):
         self.assertEqual("board_not_in_wokwi", rows[-1]["code"])
 
     def test_a_footprint_refused_before_its_begin_is_the_answers_row(self):
-        answer = [row("board", "ok"), row("schematic", "ok"), row("footprint", "problems", "design_error")]
+        answer = [row("board", "ok"), row("footprint", "problems", "design_error")]  # the emitter refuses inside the schematic stage: no schematic row
         rows = progress_rows(BUILD_STAGES, tuple(SEVEN[:4]), answer)
         self.assertEqual([("requirements", "ok"), ("board", "ok"), ("parts", "ok"), ("schematic", "ok"),
                           ("footprint", "problems"), ("build", "not tried"), ("simulation", "not tried")], statuses(rows))
