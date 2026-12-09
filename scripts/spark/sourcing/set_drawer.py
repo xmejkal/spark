@@ -26,7 +26,8 @@ class SetDrawer(PartOperation):
     previewed_subject = "Your drawer"
 
     def previewed_inputs(self, values):
-        return self.previewed_from + (("parts",) if values.get("project") else ())
+        # shortcut: the other projects on the person's list that `drawer.linkable` reads are not hashed, P1804 #2574
+        return self.previewed_from + (("parts", "boards") if values.get("project") else ())
 
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects

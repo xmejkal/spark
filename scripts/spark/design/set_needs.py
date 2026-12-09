@@ -23,7 +23,7 @@ class SetNeeds(AnswerOperation):
                  ANSWER_ARGUMENTS["dry_run"], ANSWER_ARGUMENTS["seen"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
     project_places = ("project_and_items",)
-    previewed_from = (".spark/needs.json", ".spark/project.json")  # project.json: the due stamp (P1696)
+    previewed_from = (".spark/needs.json", ".spark/project.json", ".spark/needs-basis.json")  # project.json: the due stamp (P1696); needs-basis.json: what `due_stamp` reads
     previewed_subject = "The needs"
 
     def effects_of(self, values):

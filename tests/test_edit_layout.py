@@ -961,8 +961,9 @@ class TheSeenGuardTest(unittest.TestCase):
 
     def test_the_guard_refuses_a_seen_when_the_fingerprint_is_none_and_lets_a_missing_or_equal_seen_pass(self):
         from spark.records.check_record import stale_refusal
+        from spark.layout.edit_layout import CHANGED_HEADLINE
         from spark.layout.layout_codes import SCENE_CHANGED
-        refusal_if_stale = lambda seen, fingerprint, headline="nothing is kept: the layout changed since the preview you hold", fix=None: stale_refusal(  # noqa: E731
+        refusal_if_stale = lambda seen, fingerprint, headline=CHANGED_HEADLINE, fix=None: stale_refusal(  # noqa: E731
             seen, fingerprint, SCENE_CHANGED, (headline, SCENE_CHANGED.meaning, fix))
         self.assertEqual(refusal_if_stale("0" * 64, None).findings[0].code, "scene_changed")
         self.assertIsNone(refusal_if_stale(None, None))

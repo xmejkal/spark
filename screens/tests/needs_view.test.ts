@@ -217,7 +217,7 @@ test("Keep runs pick with the same values and then opens needs again; the select
   await p.view.pickThis();
   await p.view.keep(p.screen);
   await settle();
-  expect(p.runner.of("pick").map((c) => c.values)).toEqual([PICKS]);
+  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, seen: "" }]);
   expect(p.runner.of("needs").length).toBe(2);
   expect(p.view.selected).toBe("stick");
   expect(p.view.chosen).toBe("joystick-module-mh");

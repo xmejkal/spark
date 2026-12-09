@@ -157,9 +157,10 @@ export class ToolScreen {
   }
 
   // Keep on a shown preview, and Yes on the yes card: the write with the values the person saw and, when the preview gave one, its fingerprint as
-  // `seen`, so Python keeps nothing when the records changed since (P1696). A refusal for that shows the new preview (`run`).
+  // `seen`, so Python keeps nothing when the records changed since (P1696). A refusal for that shows the new preview (`run`). A preview with no
+  // fingerprint sends an empty `seen`, which Python refuses: nothing proves the preview is what is on disk.
   async keep(): Promise<void> {
-    if (this.state?.stage === "preview") await this.run(this.state.tool.name, "answer", "written", keepValues({}, this.fingerprint) ?? {});
+    if (this.state?.stage === "preview") await this.run(this.state.tool.name, "answer", "written", keepValues({}, this.fingerprint) ?? { seen: "" });
   }
 
   // The person's Yes to the open question `key` on the page (P1727): the tool again with the values it ran with and the key, which the server takes

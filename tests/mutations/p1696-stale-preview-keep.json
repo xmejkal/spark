@@ -56,8 +56,8 @@
  {
   "file": "scripts/spark/design/set_needs.py",
   "name": "P1696: needs-set ignores project.json (test_stale_preview, the changed-project-file test)",
-  "find": "previewed_from = (\".spark/needs.json\", \".spark/project.json\")",
-  "replace": "previewed_from = (\".spark/needs.json\",)"
+  "find": "previewed_from = (\".spark/needs.json\", \".spark/project.json\", \".spark/needs-basis.json\")",
+  "replace": "previewed_from = (\".spark/needs.json\", \".spark/needs-basis.json\")"
  },
  {
   "file": "scripts/spark/design/pick_parts.py",
@@ -92,8 +92,8 @@
  {
   "file": "scripts/spark/sourcing/set_drawer.py",
   "name": "P1696: drawer-set ignores the project's parts (test_stale_preview, the project-parts test)",
-  "find": "+ ((\"parts\",) if values.get(\"project\") else ())",
-  "replace": "+ ()"
+  "find": "(\"parts\", \"boards\") if",
+  "replace": "(\"boards\",) if"
  },
  {
   "file": "scripts/spark/sourcing/set_drawer.py",
@@ -104,7 +104,7 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1696: Keep drops seen (tool_screen.test, Keep sends the preview's fingerprint)",
-  "find": "keepValues({}, this.fingerprint) ?? {});",
+  "find": "keepValues({}, this.fingerprint) ?? { seen: \"\" });",
   "replace": "{});"
  },
  {
@@ -136,5 +136,23 @@
   "name": "P1696: no code is stale (keep.test, withRefusal; test_stale_preview, the page's codes)",
   "find": "STALE_CODES: readonly string[] = [\"changed_since_preview\"]",
   "replace": "STALE_CODES: readonly string[] = []"
+ },
+ {
+  "file": "scripts/spark/sourcing/set_drawer.py",
+  "name": "P1696: drawer-set ignores the project's boards (test_stale_preview, the project-boards test)",
+  "find": "(\"parts\", \"boards\") if",
+  "replace": "(\"parts\",) if"
+ },
+ {
+  "file": "scripts/spark/design/set_needs.py",
+  "name": "P1696: needs-set ignores needs-basis.json (test_stale_preview, the changed-basis-file test)",
+  "find": ", \".spark/needs-basis.json\")",
+  "replace": ")"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1696: a preview with no fingerprint is kept with no seen (tool_screen.test, a Keep with no fingerprint)",
+  "find": "?? { seen: \"\" });",
+  "replace": "?? {});"
  }
 ]

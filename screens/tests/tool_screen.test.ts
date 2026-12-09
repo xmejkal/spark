@@ -48,7 +48,7 @@ test("a previewed write runs its preview, and Keep runs the write with the same 
   expect(s.runner.calls).toEqual([{ op: "needs-set-preview", values: { project_and_items: [items] } }]);
   expect(s.last().stage).toBe("preview");
   await s.screen.keep();
-  expect(s.runner.calls[1]).toEqual({ op: "needs-set", values: { project_and_items: [items] } });
+  expect(s.runner.calls[1]).toEqual({ op: "needs-set", values: { project_and_items: [items], seen: "" } }); // P1696: a preview with no fingerprint sends an empty seen, which Python refuses
   expect(s.last().stage).toBe("answer");
 });
 
@@ -326,7 +326,7 @@ test("P1696: a Keep refused as changed since the preview runs the preview again,
   expect(s.runner.calls[3]).toEqual({ op: "needs-set", values: { project_and_items: [ITEMS], seen: FP2 } });
 });
 
-test("P1696: a refusal of another code, or a Keep with no fingerprint, shows the refusal and runs no preview", async () => {
+test("P1696: a refusal of another code, or a Keep with no fingerprint (an empty seen), shows the refusal and runs no preview", async () => {
   const other = scripted((op) => (op === "needs-set-preview" ? ok("needs-set", { data: { fingerprint: FP1 } }) : STALE("scene_changed")));
   other.screen.open("needs-set");
   await other.screen.submit({ project_and_items: "[]" });
@@ -337,5 +337,5 @@ test("P1696: a refusal of another code, or a Keep with no fingerprint, shows the
   bare.screen.open("needs-set");
   await bare.screen.submit({ project_and_items: "[]" });
   await bare.screen.keep();
-  expect(bare.runner.calls[1].values).toEqual({ project_and_items: [[]] });
+  expect(bare.runner.calls[1].values).toEqual({ project_and_items: [[]], seen: "" }); // nothing proves the preview: an empty seen, which Python refuses
 });

@@ -111,12 +111,21 @@ class NeedsSetKeepTest(Scratch):
         said, _ = run(self.argv("--seen", fingerprint))
         self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
 
+    @unittest.skipIf(os.geteuid() == 0, "root reads a file whose mode is 0")
+    def test_a_changed_basis_file_refuses_the_write(self):
+        fingerprint = self.preview()["data"]["fingerprint"]
+        (self.project / ".spark").mkdir(parents=True)
+        (self.project / ".spark" / "needs-basis.json").write_text("{}\n")
+        said, _ = run(self.argv("--seen", fingerprint))
+        self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
+
+    @unittest.skipIf(os.geteuid() == 0, "root reads a file whose mode is 0")
     def test_an_unreadable_record_gives_no_fingerprint_and_refuses_any_seen(self):
         self.needs_file.parent.mkdir(parents=True)
         self.needs_file.write_text('{"schema": 1, "needs": []}\n')
         self.needs_file.chmod(0)
         self.addCleanup(self.needs_file.chmod, 0o644)
-        self.assertIsNone((self.preview()["data"] or {}).get("fingerprint"))
+        self.assertIsNone(self.preview()["data"])  # could-not-run: the unreadable needs stop the plan, so there is no data and no fingerprint
         said, _ = run(self.argv("--seen", "a" * 64))
         self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
         said, _ = run(self.argv("--seen", ""))  # an empty seen must not match an unreadable input's fingerprint
@@ -147,6 +156,22 @@ class PickAndRequirementsKeepTest(Scratch):
         said, code = run(self.pick + ["--seen", seen])
         self.assertEqual((code, said["problems"][0]["code"], said["problems"][0]["sentence"]), (1, "changed_since_preview", SENTENCES["pick"]))
         self.assertEqual(self.needs_file.read_bytes(), before)
+
+    def test_each_write_is_refused_on_a_stale_seen_and_each_dry_run_with_one_still_previews(self):
+        run(self.pick)
+        for argv in (self.pick, self.requirements):
+            with self.subTest(argv=argv[0]):
+                said, code = run(argv + ["--seen", "0" * 64])
+                self.assertEqual((code, said["problems"][0]["code"]), (1, "changed_since_preview"))
+                said, code = run(argv + ["--dry-run", "--seen", "0" * 64])
+                self.assertEqual(code, 0)
+                self.assertRegex(said["data"]["fingerprint"], HEX64)
+
+    def test_a_finder_visit_to_the_needs_folder_does_not_change_a_requirements_fingerprint(self):
+        run(self.pick)
+        before = self.fingerprint(self.requirements)
+        (self.project / ".spark" / ".DS_Store").write_text("x")
+        self.assertEqual(self.fingerprint(self.requirements), before)
 
     def test_a_pick_with_the_fingerprint_of_its_preview_writes(self):
         said, code = run(self.pick + ["--seen", self.fingerprint(self.pick)])
@@ -213,6 +238,14 @@ class DrawerSetKeepTest(Scratch):
         before = run(self.argv("--dry-run"))[0]["data"]["fingerprint"]
         (self.home / "drawer" / ".DS_Store").write_text("x")
         self.assertEqual(run(self.argv("--dry-run"))[0]["data"]["fingerprint"], before)
+
+    def test_with_a_project_its_boards_are_in_the_fingerprint(self):
+        self.project.mkdir(parents=True)
+        seen = run(self.argv("--dry-run", "--project", str(self.project)))[0]["data"]["fingerprint"]
+        (self.project / "boards").mkdir()
+        (self.project / "boards" / "my-board.json").write_text('{"id": "my-board"}\n')
+        said, _ = run(self.argv("--seen", seen, "--project", str(self.project)))
+        self.assertEqual(said["problems"][0]["code"], "changed_since_preview")
 
     def test_with_a_project_its_parts_are_in_the_fingerprint_and_with_none_the_run_does_not_need_one(self):
         self.project.mkdir(parents=True)

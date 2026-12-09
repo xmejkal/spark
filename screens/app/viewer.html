@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kwmBAeVkxyk76z3uaLx9S93pNlvZ/xidmnhSw7pch4Y='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kjr0NBiR2KI4hXtQDYNebmHQGDNamD5TOnSfqqcTURI='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3582,7 +3582,7 @@ class ToolScreen {
   }
   async keep() {
     if (this.state?.stage === "preview")
-      await this.run(this.state.tool.name, "answer", "written", keepValues({}, this.fingerprint) ?? {});
+      await this.run(this.state.tool.name, "answer", "written", keepValues({}, this.fingerprint) ?? { seen: "" });
   }
   async answer(key) {
     if (this.state?.stage === "answer")

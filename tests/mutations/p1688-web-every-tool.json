@@ -140,8 +140,8 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1688 fix pass: Keep's answer is not said to be a write (screens/tests/tool_screen.test.ts, after Keep the answer's own status)",
-  "find": "await this.run(this.state.tool.name, \"answer\", \"written\", keepValues({}, this.fingerprint) ?? {});\n  }\n\n  // The person's Yes",
-  "replace": "await this.run(this.state.tool.name, \"answer\", \"ran\", keepValues({}, this.fingerprint) ?? {});\n  }\n\n  // The person's Yes"
+  "find": "await this.run(this.state.tool.name, \"answer\", \"written\", keepValues({}, this.fingerprint) ?? { seen: \"\" });\n  }\n\n  // The person's Yes",
+  "replace": "await this.run(this.state.tool.name, \"answer\", \"ran\", keepValues({}, this.fingerprint) ?? { seen: \"\" });\n  }\n\n  // The person's Yes"
  },
  {
   "file": "screens/src/yes_card.ts",
