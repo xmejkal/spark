@@ -28,5 +28,17 @@
   "name": "P1727: the page's yes answers any question, not the one the person saw (test_replies.StrategyTest.test_one_question_passes_only_its_key_to_the_strategy_it_wraps)",
   "find": "if question.key == self.key else None",
   "replace": "if True else None"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1727: a yes_to that is no string is taken as the question's key (test_mcp_server.WebRunPolicyTest.test_no_yes_to_or_one_that_is_no_string_gives_no_replies_and_the_policy_keeps_no_state_P1727)",
+  "find": "        if not isinstance(key, str):\n            return None\n",
+  "replace": "        if key is None:\n            return None\n"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1727: values_for keeps the page's yes_to, so the run refuses it as an unknown key (test_mcp_server.WebRunPolicyTest.test_values_for_drops_a_string_yes_to_and_keeps_any_other_for_the_run_to_refuse_P1727)",
+  "find": "                del given[YES_TO_KEY]",
+  "replace": "                pass"
  }
 ]

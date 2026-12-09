@@ -6,6 +6,7 @@ the fix of a `project` names the checkout's folder of that name when there is on
 listed schema, on every Operation, because a model never sets them; `preset` holds the values the server sets on a preview
 runner (`dry_run`); `listed_schema` lists each required path with no default."""
 
+import getpass
 import os
 import re
 import shlex
@@ -13,7 +14,8 @@ from collections import namedtuple
 from pathlib import Path
 from typing import Optional
 
-from spark.core.replies import REPLIES_PLACEHOLDER
+from spark.bench.deploy_gate import RelayedConsentStrategy
+from spark.core.replies import REPLIES_PLACEHOLDER, OneQuestionReplyStrategy
 from spark import operation_catalogue
 from spark.core import cli, codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
@@ -31,6 +33,8 @@ from spark_mcp.tools import hints_of
 
 #: The argument the server sets itself on the Operations that an App draws: the picture, which only the App reads. It is
 #: also the data key of an answer's picture (make-picture's), which stays in Claude's text up to SVG_TEXT_MAX_BYTES.
+YES_TO_KEY = "yes_to"  # the `--web` page's call key: the key of the question that the person pressed Yes to (P1727)
+PAGE_PROGRAM = "the spark page"  # the program that a relayed yes of the page names
 SVG_KEY = "svg"
 #: The most of a picture's UTF-8 bytes that an answer's text carries for Claude (the largest picture spark draws today is 21,104).
 SVG_TEXT_MAX_BYTES = 65536
@@ -184,6 +188,10 @@ class McpRunPolicy(RunPolicy):
     def tool_meta(self, operation, effects):
         """The `_meta` keys this host adds to a listed tool of `operation` with these effects: none for stdio and --http."""
         return {}
+
+    def replies_of(self, given):
+        """The call's own ReplyStrategy (P1727), pure over `given`: none for stdio and --http, where a `yes_to` is an unknown key."""
+        return None
 
     def for_host(self, envelope):
         """The answer as this host sends it: as it is for stdio and --http, where Claude reads each step's argv and the chat's words."""
@@ -385,9 +393,20 @@ class WebRunPolicy(McpRunPolicy):
                 listed[dest] = schema
         return listed
 
+    def replies_of(self, given):
+        """The person's Yes on the page (P1727): a string `yes_to` is the key of the question that the person saw and pressed Yes to, and
+        answers that question alone, as a relayed yes of this process ("given through the spark page by <login>"). The press is the
+        person's on `--web` (P1686); the core keeps it to a run that asks."""
+        key = given.get(YES_TO_KEY) if isinstance(given, dict) else None
+        if not isinstance(key, str):
+            return None
+        return OneQuestionReplyStrategy(key, RelayedConsentStrategy(getpass.getuser(), PAGE_PROGRAM, lambda text: True))
+
     def values_for(self, operation, given):
         if isinstance(given, dict) and operation is not None:
             given = dict(given)
+            if isinstance(given.get(YES_TO_KEY), str):
+                del given[YES_TO_KEY]  # taken by `replies_of`; any other `yes_to` stays, and the run refuses it
             for dest, fill in self._fills(operation).items():
                 items = given.get(dest)
                 if self._is_list(operation, dest):

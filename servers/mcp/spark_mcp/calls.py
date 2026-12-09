@@ -254,7 +254,8 @@ def result_of(name, given, make_policy=McpRunPolicy):
     is true on could-not-run. A call with no absolute project is refused with a fix by the policy, before any run. `make_policy` is the
     host's (P1687): a `--web` start passes its `WebPolicy`."""
     served, op = _served(name, make_policy)
-    answer = served.run(op, served.policy.values_for(served.registry.get(op), {} if given is None else given))
+    given_values = {} if given is None else given
+    answer = served.run(op, served.policy.values_for(served.registry.get(op), given_values), replies=served.policy.replies_of(given_values))
     for line in answer.diagnostics:
         print(line, file=sys.stderr)
     envelope = served.policy.for_host(_without_store(answer.envelope))

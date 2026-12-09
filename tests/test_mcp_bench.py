@@ -7,6 +7,7 @@ reason, and a positive control (a planted grant) shows that the counter sees the
     python3 -m unittest tests.test_mcp_bench
 """
 
+import getpass
 import io
 import json
 import os
@@ -25,7 +26,7 @@ from test_mcp_server import GOLDEN, ROOT, ScratchStore, calls, tree_of  # noqa: 
 
 import golden_bench  # noqa: E402
 from spark import bench, operation_catalogue  # noqa: E402
-from spark.bench import deploy_gate  # noqa: E402
+from spark.bench import deploy_gate, known_board  # noqa: E402
 from spark.core import outside  # noqa: E402
 from spark.core.events import TerminalReporter  # noqa: E402
 from spark.core.operation import ASKS, resolves_inside  # noqa: E402
@@ -305,6 +306,30 @@ class TheBoardOverMcpTest(ScratchHome):
         deployed = self.call("deploy", token="aa-bb")
         self.assertEqual((deployed["status"], self.code_of(deployed)), ("could-not-run", "no_known_board"))
         self.assertEqual([command for command in self.counter.commands if "esptool" in " ".join(command)], [])
+
+    def page_look(self, **given):
+        """One `look` through the `--web` policy of the start's project."""
+        _, structured, _ = calls.result_of("look", dict(given), make_policy=calls.WebPolicy(str(self.project)))
+        return structured
+
+    def reads(self):
+        return [command for command in self.counter.commands if any("flash-id" in word or "flash_id" in word for word in command)]
+
+    def test_the_page_s_yes_to_the_question_reads_and_keeps_the_board_once_P1727(self):
+        asked = self.page_look()
+        self.assertEqual((asked["status"], self.code_of(asked), self.reads()), ("could-not-run", "needs_reply", []))
+        key = asked["data"]["open"][0]["key"]
+        kept = self.page_look(yes_to=key)
+        self.assertEqual(kept["status"], "ok", kept)
+        self.assertEqual(len(self.reads()), 1)
+        self.assertEqual(known_board.KnownBoardStore().read(self.project).answered_by, "given through the spark page by " + getpass.getuser())
+        self.assertTrue(any("kept" in str(note) for note in kept["notes"]), kept["notes"])
+        again = self.page_look()  # a yes answers one look: this canned board shows no USB serial, so the next look asks again
+        self.assertEqual((again["status"], self.code_of(again), len(self.reads())), ("could-not-run", "needs_reply", 1))
+
+    def test_a_yes_to_another_key_leaves_the_question_open_and_reads_nothing_P1727(self):
+        refused = self.page_look(yes_to="look.read_board.elsewhere")
+        self.assertEqual((refused["status"], self.code_of(refused), self.reads()), ("could-not-run", "needs_reply", []))
 
     def test_the_open_question_of_the_look_also_has_a_step_the_person_runs_as_it_stands(self):
         """P1692, P1785: the one step is the same look with no replies file, so its line runs as pasted in the person's terminal."""

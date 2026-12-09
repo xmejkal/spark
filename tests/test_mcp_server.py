@@ -8,6 +8,7 @@ reports as could-not-run (`check_commit.mcp_refusal`), never a pass.
     python3 -m unittest tests.test_mcp_server
 """
 
+import getpass
 import json
 import os
 import re
@@ -43,6 +44,7 @@ from spark.core import outcomes, outside  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.core.renderers import script_of  # noqa: E402
 from spark.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
+from spark.core.replies import AGENT, PERSON, YES_NO, Question, Reply  # noqa: E402
 from micropython_fakes import fake_interpreter  # noqa: E402
 from suite_runs import needs_littlefs  # noqa: E402
 from spark.records import store  # noqa: E402
@@ -1911,6 +1913,39 @@ class WebRunPolicyTest(ScratchStore):
         self.project = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, self.project)
         self.web = calls.WebPolicy(str(self.project))
+
+    def page_policy(self):
+        return calls.policy(make_policy=self.web)
+
+    def test_yes_to_gives_the_page_s_yes_to_that_question_alone_P1727(self):
+        """P1727: only `--web`'s policy takes the key of the question the person pressed Yes to, as a relayed yes in this process."""
+        key = "look.read_board.x"
+        replies = self.page_policy().replies_of({"yes_to": key})
+        who = "given through the spark page by " + getpass.getuser()
+        self.assertEqual(replies.reply(Question(key, "t", YES_NO, PERSON)), Reply(key, True, who))
+        self.assertIsNone(replies.reply(Question("look.read_board.y", "t", YES_NO, PERSON)))
+        self.assertIsNone(replies.reply(Question(key, "t", YES_NO, AGENT)))
+
+    def test_no_yes_to_or_one_that_is_no_string_gives_no_replies_and_the_policy_keeps_no_state_P1727(self):
+        rules = self.page_policy()
+        for given in ({}, {"yes_to": None}, {"yes_to": 3}, {"yes_to": ["k"]}, "yes_to", None):
+            with self.subTest(given=given):
+                self.assertIsNone(rules.replies_of(given))
+        self.assertIsNone(self.page_policy().replies_of({}))  # a second policy holds nothing of a first one's call
+        self.assertIsNone(policy.McpRunPolicy().replies_of({"yes_to": "k"}))  # stdio and --http take no yes_to
+
+    def test_values_for_drops_a_string_yes_to_and_keeps_any_other_for_the_run_to_refuse_P1727(self):
+        rules, operation = self.page_policy(), operation_catalogue.CATALOGUE["look"]()
+        self.assertNotIn("yes_to", rules.values_for(operation, {"yes_to": "k"}))
+        self.assertEqual(rules.values_for(operation, {"yes_to": 3})["yes_to"], 3)
+        answer = calls.result_of("look", {"yes_to": 3}, make_policy=self.web)[1]
+        self.assertEqual(answer["unchecked"][0]["code"], "bad_argument")
+
+    def test_a_yes_to_is_a_bad_argument_for_an_operation_that_asks_nothing_and_on_stdio_P1727(self):
+        for make_policy, op in ((self.web, "check-firmware"), (calls.McpRunPolicy, "look")):
+            with self.subTest(op=op):
+                _, answer, _ = calls.result_of(op, {"project": str(self.project), "yes_to": "k"}, make_policy=make_policy)
+                self.assertEqual((answer["status"], answer["unchecked"][0]["code"]), ("could-not-run", "bad_argument"))
 
     def test_every_tool_is_listed_and_deploy_is_dry_only_and_no_schema_names_a_project_place(self):
         tools = calls.listed(self.web)
