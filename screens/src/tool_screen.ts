@@ -14,6 +14,8 @@ import { elFor, lineCard } from "./view_parts";
 export const PREVIEW_SUFFIX = "-preview";
 // Where the journey starts: where the project stands.
 export const HOME_TOOL = "show-flow";
+// The call key of the person's Yes to an open question (P1727): Python's `policy.YES_TO_KEY`, which a test keeps in step. Only the `--web` server takes it.
+export const YES_TO_KEY = "yes_to";
 // The page's two modes (P1732): the maker's by default, and the developer's with `?dev` in the address (beside `?surface`, which web_bridge reads).
 export const isDeveloper = (search: string): boolean => new URLSearchParams(search).has("dev");
 
@@ -156,6 +158,12 @@ export class ToolScreen {
     if (this.state?.stage === "preview") await this.run(this.state.tool.name, "answer", "written");
   }
 
+  // The person's Yes to the open question `key` on the page (P1727): the tool again with the values it ran with and the key, which the server takes
+  // as the person's yes for that question in this one call. The key is not kept, so a Look again asks no yes.
+  async answer(key: string): Promise<void> {
+    if (this.state?.stage === "answer") await this.run(this.state.tool.name, "answer", "ran", { [YES_TO_KEY]: key });
+  }
+
   async yes(): Promise<void> {
     if (this.state?.stage === "yes") await this.run(this.state.tool.name, "answer", "written");
   }
@@ -164,14 +172,14 @@ export class ToolScreen {
     if (this.state?.stage === "yes") this.set({ stage: "form", card: null });
   }
 
-  private async run(name: string, after: Stage, outcome: Outcome): Promise<void> {
+  private async run(name: string, after: Stage, outcome: Outcome, extra: Record<string, unknown> = {}): Promise<void> {
     const epoch = this.epoch;
     const home = this.state!.tool; // the tool whose screen ran: its view hears the end even when the screen has moved on
     this.viewFor(home.name).began?.();
     this.set({ stage: "busy", card: null });
     let ran: RunResult;
     try {
-      ran = await this.d.runner.run(name, this.values);
+      ran = await this.d.runner.run(name, { ...this.values, ...extra });
     } catch {
       ran = { ok: false, refused: true, finding: null }; // a runner that throws is a call that was not passed on: busy always ends
     }

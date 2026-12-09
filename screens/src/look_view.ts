@@ -1,11 +1,14 @@
 // The look page (P1692): `look` reads the board on USB and restarts it (the tool's own description says so, from Python's `RESTART_NOTICE`, and the
 // page shows it above the button), then writes nothing to the board. The press goes through the generic yes card. The form is the port field of the
 // listed schema; after an answer the button reads "Look again" and sends that port again. The answer's findings come first (`paintScreen`), then the
-// board's rows as Python gives them, then each step that is the person's own, as a line to copy. A step beside an open question of the look is only ever a line (on `--web` the server marks it pressable, and a button would ask the same question again), and one whose effects hold `deletes` (the deploy's erase) is warned first: its yes is the
-// person's, in their own terminal. Every label is the shell's `data-look-*`.
+// board's rows as Python gives them, then each step as a line to copy. An open question that Python marks `answerable_on_page` (P1727) gets the person's
+// Yes after the findings: its why, one button that runs the look again with the question's key (`ToolScreen.answer`), and the line to copy as the
+// other way; the form comes last. A step beside an open question is only ever a line (on `--web` the server marks it pressable, and a button would
+// ask the same question again), and one whose effects hold `deletes` (the deploy's erase) is warned first: its yes is the person's, in their own
+// terminal. Every label is the shell's `data-look-*`.
 import { HeldCall } from "./held_call";
 import { formOf, paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { elFor, lineCard } from "./view_parts";
+import { elFor, isObj, lineCard, text } from "./view_parts";
 
 export class LookView implements ToolView {
   private held = new HeldCall();
@@ -38,20 +41,25 @@ export class LookView implements ToolView {
       root.append(wait);
     }
     const again = answer !== null || back;
+    // P1727: each open question that the server marks answerable on the page (`answerable_on_page`, Python's decision) gets the person's Yes
+    const questions = busy || answer === null ? [] : openItems(answer).filter((item) => item.answerable_on_page === true && typeof item.key === "string");
+    let form: HTMLElement | null = null;
     if (!asking) {
-      const form = formOf(doc, words, state.fields.filter((field) => field.name === "port"), (again ? words.lookAgain : words.lookRun) ?? "Look",
+      form = formOf(doc, words, state.fields.filter((field) => field.name === "port"), (again ? words.lookAgain : words.lookRun) ?? "Look",
         (raw) => {
           this.sent = raw;
           void screen.submit(raw);
         }, this.sent, busy || waiting);
-      root.append(form);
+      if (questions.length === 0) root.append(form); // beside a question the form comes last, after the Yes and the line
     }
     if (busy || answer === null) return;
+    const finding = Array.from(root.children).find((child) => child.className === "findings");
+    for (const item of questions) root.append(this.yesBlock(doc, words, finding as HTMLElement | undefined, item, screen));
 
     const rows = el("dl", undefined, "look-rows");
     rows.tabIndex = -1;
-    for (const row of answer.data) rows.append(el("dt", row.key), el("dd", row.text));
-    if (answer.data.length > 0) root.append(rows);
+    for (const row of answer.data.filter((row) => questions.length === 0 || row.key !== "open")) rows.append(el("dt", row.key), el("dd", row.text));
+    if (rows.children.length > 0) root.append(rows);
     const asked = answer.data.some((row) => row.key === "open" && Array.isArray(row.value) && row.value.length > 0); // an open question: the person's step is a line to copy, as a button it asks the same question again
     for (const step of answer.steps) {
       if (step.button && !asked) {
@@ -68,8 +76,35 @@ export class LookView implements ToolView {
       }
       root.append(lineCard(el, words, step, warning));
     }
-    const finding = Array.from(root.children).find((child) => child.className === "findings");
+    if (form !== null && questions.length > 0) root.append(form);
     if (finding) (finding as HTMLElement).tabIndex = -1;
-    this.held.focusOnce((finding ?? (answer.data.length > 0 ? rows : root)) as unknown as { focus?: () => void }, answer);
+    this.held.focusOnce((finding ?? (rows.children.length > 0 ? rows : root)) as unknown as { focus?: () => void }, answer);
+  }
+  // The block of one open question (P1727): its why, the lead line, the Yes (the person's own press, which sends the question's key) and the small
+  // line that points to the line to copy. The group is labelled by the findings sentence, which `paintScreen` drew.
+  private yesBlock(doc: Document, words: DOMStringMap, finding: HTMLElement | undefined, item: Record<string, unknown>, screen: ToolScreen): HTMLElement {
+    const el = elFor(doc);
+    const group = el("div", undefined, "look-yes");
+    group.setAttribute("role", "group");
+    if (finding) {
+      finding.id = "look-findings";
+      group.setAttribute("aria-labelledby", finding.id);
+    }
+    const lead = el("p", words.lookYesSays ?? "");
+    lead.dataset.lookYesSays = "";
+    const press = el("button", words.lookYes ?? "Yes");
+    press.type = "button";
+    press.dataset.lookYes = "";
+    press.addEventListener("click", () => void screen.answer(item.key as string));
+    const note = el("p", words.lookYesNote ?? "");
+    note.dataset.lookYesNote = "";
+    group.append(el("p", text(item.why)), lead, press, note);
+    return group;
   }
 }
+
+// The open questions of an answer: the items of its `data.open`.
+const openItems = (answer: { data: ReadonlyArray<{ key: string; value: unknown }> }): Array<Record<string, unknown>> => {
+  const value = answer.data.find((row) => row.key === "open")?.value;
+  return Array.isArray(value) ? value.filter(isObj) : [];
+};

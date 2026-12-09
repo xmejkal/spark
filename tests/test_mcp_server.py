@@ -364,6 +364,13 @@ class SparkSideTest(ScratchStore):
         self.assertTrue(set(calls.APP_WRITES) <= set(calls.ALLOW))
         self.assertEqual(tools["add-surface"]["_meta"]["ui"]["visibility"], ["model"])
 
+    def test_the_page_s_yes_to_key_is_the_servers_P1727(self):
+        """screens/src/tool_screen.ts holds YES_TO_KEY, the key that the page sends with the person's Yes; it is `policy.YES_TO_KEY`."""
+        source = (ROOT / "screens" / "src" / "tool_screen.ts").read_text()
+        held = re.search(r'YES_TO_KEY\s*=\s*"([^"]+)"', source)
+        self.assertIsNotNone(held)
+        self.assertEqual(held.group(1), policy.YES_TO_KEY)
+
     def test_the_app_s_list_of_runs_is_the_reads_it_has_and_the_app_writable_list(self):
         """P1577: screens/src/app.ts holds APP_RUNS, the App's own refusal before the bridge; it is the two reads and APP_WRITES."""
         source = (ROOT / "screens" / "src" / "app.ts").read_text()

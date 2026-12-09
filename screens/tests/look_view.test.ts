@@ -12,18 +12,22 @@ const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtu
 // answer of a look with no board on USB; the others carry `sketch` in their names until the bench gives real ones. A busy port has no fixture: nothing
 // in spark raises one yet.
 const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1692", name), "utf8"));
+// P1727: the real `--web` answers of the look (tests/test_mcp_bench.py writes them): the first look's open question and the answer to its Yes.
+const web = (name: string) => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1727", name), "utf8"));
 const WORDS = { refused: "Not passed on.", lookRun: "Look at the board", lookAgain: "Look again", lookWorking: "Reading the board.", lookWaiting: "Another run is working.",
   lookStopped: "The server stopped.", lookEraseWarning: "This erases ALL of the board's flash. It runs in your terminal, not here.", copy: "Copy",
+  lookYes: "Yes, read this board", lookYesSays: "It restarts while it is read: a running program stops, then starts again. Nothing is erased or written.",
+  lookYesNote: "Your press is your yes. spark keeps it as given through the spark page. Or run the line below in your own terminal window.",
   yes: "Yes, run it", outcomeRan: "spark answers: {status}", yesSays: "Yes runs it on {project}. It {effects}.", noLine: "No line" };
 
 class Recorder implements OperationRunner {
   calls: Array<{ op: string; values: Record<string, unknown> }> = [];
-  constructor(private answer: unknown) {}
+  constructor(private answer: unknown) {} // one answer for every call, or a list: the nth call gets the nth (the last one after)
   available = () => true;
   onChanged = () => {};
   async run(op: string, values: Record<string, unknown>): Promise<RunResult> {
     this.calls.push({ op, values });
-    const structured = this.answer as Record<string, unknown>;
+    const structured = (Array.isArray(this.answer) ? this.answer[Math.min(this.calls.length - 1, this.answer.length - 1)] : this.answer) as Record<string, unknown>;
     // as the host answers: a could-not-run envelope comes as an error that still carries it (operation_runner.ts)
     if (structured.status === "could-not-run") return { ok: false, refused: false, finding: findingWords(structured), code: findingCode(structured), structured };
     return { ok: true, structured, text: "" };
@@ -155,4 +159,91 @@ test("with no open question a pressable step is still a button", async () => {
   await look(p);
   expect(p.root.all().filter((e) => e.name === "button" && e.textContent !== "Look again").length).toBe(1);
   expect(p.root.find("line-card").length).toBe(0);
+});
+
+// P1727: the page's Yes to the look's open question.
+const yes = (p: ReturnType<typeof page>) => p.root.all().filter((e) => e.name === "button" && e.dataset.lookYes !== undefined); // the root holds the words under the same names
+const pressYes = async (p: ReturnType<typeof page>) => {
+  yes(p)[0].click();
+  await settle();
+};
+const asked = () => web("look.needs_reply.web.json");
+
+test("an open question the server marks answerable shows its why, one Yes button, the lead line and the small line, as one labelled group, and no open row", async () => {
+  const p = page(asked());
+  open(p);
+  await look(p);
+  const buttons = yes(p);
+  expect(buttons.length).toBe(1);
+  expect(buttons[0].name).toBe("button");
+  expect(buttons[0].textContent).toBe(WORDS.lookYes);
+  const group = p.root.find("look-yes")[0];
+  expect(group.attrs.get("role")).toBe("group");
+  const label = p.root.find("findings")[0];
+  expect(group.attrs.get("aria-labelledby")).toBe((label as any).id);
+  expect(group.children.map((c) => c.textContent)).toContain(asked().data.open[0].why);
+  expect(group.withData("lookYesSays")[0].textContent).toBe(WORDS.lookYesSays);
+  expect(group.withData("lookYesNote")[0].textContent).toBe(WORDS.lookYesNote);
+  expect(p.root.all().filter((e) => e.name === "dt").map((e) => e.textContent)).not.toContain("open");
+});
+
+test("the order with an open question is the findings, the Yes block, the line, then the form with Look again last", async () => {
+  const answer = asked();
+  answer.next[0].line = "look.py --project p";
+  const p = page(answer);
+  open(p);
+  await look(p);
+  const at = (match: (e: any) => boolean) => p.root.children.findIndex(match);
+  const order = [at((e) => e.has("findings")), at((e) => e.has("look-yes")), at((e) => e.has("line-card")), at((e) => e.name === "form")];
+  expect(order.every((n) => n >= 0)).toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+});
+
+test("the Yes runs the look once more with the port that was sent and the question's key, with no yes card between, and Look again asks no yes", async () => {
+  const p = page([asked(), web("look.kept_by_page.web.json"), web("look.kept_by_page.web.json")]);
+  open(p);
+  port(p).value = "/dev/cu.usbmodem101";
+  await look(p);
+  await pressYes(p);
+  const key = asked().data.open[0].key;
+  expect(p.runner.calls.map((c) => c.values)).toEqual([{ port: "/dev/cu.usbmodem101" }, { port: "/dev/cu.usbmodem101", yes_to: key }]);
+  expect(yes(p).length).toBe(0); // the answer is ok: no question is open
+  expect(p.root.find("notes")[0].children.map((li) => li.textContent).join("")).toContain("kept: spark remembers the board"); // "kept" only with the note
+  await look(p);
+  expect(p.runner.calls[2].values).toEqual({ port: "/dev/cu.usbmodem101" });
+});
+
+test("a press that is refused or asks again shows it and puts the Yes back with the new key", async () => {
+  const again = JSON.parse(JSON.stringify(asked()));
+  again.data.open[0].key = "look.read_board.b111";
+  const p = page([asked(), again, again]);
+  open(p);
+  await look(p);
+  await pressYes(p);
+  expect(yes(p).length).toBe(1);
+  expect(p.root.find("findings")[0].textContent).toContain("Read the board");
+  await pressYes(p);
+  expect(p.runner.calls.map((c) => c.values.yes_to)).toEqual([undefined, asked().data.open[0].key, "look.read_board.b111"]);
+  expect(p.root.all().some((e) => e.textContent.startsWith("kept"))).toBe(false); // no note, no "kept"
+});
+
+test("the Yes hides while the press is out, and a second press of the same screen sends nothing", async () => {
+  const p = page(asked());
+  open(p);
+  await look(p);
+  yes(p)[0].click();
+  expect(yes(p).length).toBe(0);
+  await p.screen.answer(asked().data.open[0].key);
+  expect(p.runner.calls.length).toBe(2);
+  await settle();
+});
+
+test("an open item that the server does not mark answerable gets no Yes, and its data row stays", async () => {
+  const answer = asked();
+  delete answer.data.open[0].answerable_on_page;
+  const p = page(answer);
+  open(p);
+  await look(p);
+  expect(yes(p).length).toBe(0);
+  expect(p.root.all().filter((e) => e.name === "dt").map((e) => e.textContent)).toContain("open");
 });

@@ -261,6 +261,9 @@ class Counter:
         return [command for command in self.commands if self.touches_flash(command)]
 
 
+FIXTURES = ROOT / "screens" / "tests" / "fixtures" / "p1727"
+
+
 class TheBoardOverMcpTest(ScratchHome):
     """look and deploy are served whole. No MCP call erases or writes the board without the person's yes: typed in their own terminal
     (the answer names the line) or given earlier there as a deploy grant. The relayed yes never opens the erase."""
@@ -326,6 +329,21 @@ class TheBoardOverMcpTest(ScratchHome):
         self.assertTrue(any("kept" in str(note) for note in kept["notes"]), kept["notes"])
         again = self.page_look()  # a yes answers one look: this canned board shows no USB serial, so the next look asks again
         self.assertEqual((again["status"], self.code_of(again), len(self.reads())), ("could-not-run", "needs_reply", 1))
+
+    def test_the_page_s_look_fixtures_are_what_the_look_answers_today_P1727(self):
+        """screens/tests/fixtures/p1727: the first look's answer through `--web` and the answer to its Yes, from the fake esptool and mpremote.
+        Rewrite them on purpose with: SPARK_WRITE_FIXTURES=1 python3 -m unittest tests.test_mcp_bench (the folder is `FIXTURES`)."""
+        asked = self.page_look()
+        kept = self.page_look(yes_to=asked["data"]["open"][0]["key"])
+        for name, answer in (("look.needs_reply.web.json", asked), ("look.kept_by_page.web.json", kept)):
+            text = json.dumps(answer, indent=1, ensure_ascii=False) + "\n"
+            for here in sorted({str(self.project), str(self.project.resolve())}, key=len, reverse=True):
+                text = text.replace(here, "/projects/pixel-pad")  # the scratch folder's name changes with each run
+            self.assertNotIn("/Users/", text)
+            if os.environ.get("SPARK_WRITE_FIXTURES"):
+                (FIXTURES / name).parent.mkdir(parents=True, exist_ok=True)
+                (FIXTURES / name).write_text(text)
+            self.assertEqual((FIXTURES / name).read_text(), text, name)
 
     def test_the_open_question_has_the_page_s_words_and_the_flag_on_the_page_alone_P1727(self):
         page, chat = self.page_look(), self.call("look")

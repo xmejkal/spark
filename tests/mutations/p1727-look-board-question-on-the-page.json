@@ -64,5 +64,29 @@
   "name": "P1727: every open item is flagged answerable on the page, not only the one with the page's words (test_mcp_bench.TheBoardOverMcpTest.test_the_open_question_has_the_page_s_words_and_the_flag_on_the_page_alone_P1727)",
   "find": "item.get(\"key\") in asked",
   "replace": "True"
+ },
+ {
+  "file": "screens/src/look_view.ts",
+  "name": "P1727: Yes answers no question (screens/tests/look_view.test.ts, the Yes runs the look once more with the port that was sent and the question's key)",
+  "find": "void screen.answer(item.key as string)",
+  "replace": "void screen.answer(\"\")"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1727: the page keeps the yes_to for the next look (screens/tests/look_view.test.ts, Look again asks no yes)",
+  "find": "{ ...this.values, ...extra }",
+  "replace": "Object.assign(this.values, extra)"
+ },
+ {
+  "file": "screens/src/look_view.ts",
+  "name": "P1727: the page shows a Yes for an item the server did not mark (screens/tests/look_view.test.ts, an open item that the server does not mark answerable gets no Yes)",
+  "find": "item.answerable_on_page === true && ",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/envelope_view.ts",
+  "name": "P1727: a note that is a plain sentence is dropped, so the kept board shows no note (screens/tests/look_view.test.ts, the Yes runs the look once more)",
+  "find": "typeof note === \"string\" || (isObj(note)",
+  "replace": "(isObj(note)"
  }
 ]
