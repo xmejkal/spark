@@ -18,16 +18,16 @@
   "replace": "answer: generic.answer"
  },
  {
-  "file": "screens/src/requirements_view.ts",
+  "file": "screens/src/tool_screen.ts",
   "name": "a maker sees the replies box (P1798)",
-  "find": "fields: [], outcome: null, answer: generic.answer",
-  "replace": "outcome: null, answer: generic.answer"
+  "find": "{ ...state, fields: [], stage:",
+  "replace": "{ ...state, stage:"
  },
  {
   "file": "screens/src/requirements_view.ts",
   "name": "the maker's Preview only on a shown preview (P1798)",
-  "find": "root.replaceChildren(bar, el(\"h2\", metaWord(LABEL_META)), el(\"p\", metaWord(SUMMARY_ON_PAGE_META), \"requirements-sentence\"), preview, dev, ...rest);",
-  "replace": "root.replaceChildren(bar, el(\"h2\", metaWord(LABEL_META)), el(\"p\", metaWord(SUMMARY_ON_PAGE_META), \"requirements-sentence\"), ...(keeping ? [preview] : []), dev, ...rest);"
+  "find": "above.after(preview, ",
+  "replace": "above.after(...(keeping ? [preview] : []), "
  },
  {
   "file": "screens/src/requirements_view.ts",
@@ -36,9 +36,15 @@
   "replace": "if (false) paintScreen"
  },
  {
-  "file": "screens/src/requirements_view.ts",
+  "file": "screens/src/tool_screen.ts",
   "name": "the viewer drops Python's sentence (P1798)",
-  "find": "el(\"p\", metaWord(SUMMARY_ON_PAGE_META), \"requirements-sentence\")",
-  "replace": "el(\"p\", \"\", \"requirements-sentence\")"
+  "find": "el(\"p\", sentence, \"page-sentence\")",
+  "replace": "el(\"p\", \"\", \"page-sentence\")"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "a tool with a label alone gets a heading (P1798)",
+  "find": " && typeof sentence === \"string\" && sentence) root",
+  "replace": ") root"
  }
 ]

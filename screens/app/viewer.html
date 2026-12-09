@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-w1cBwivpCGSu00Zd/PSCBBqXWfVj4RUifsaeNXtMEBc='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-dDUz2cyOLHDM3zGWQ9AKOLzDiWGd+abgjDfOrp1KuAo='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3782,6 +3782,12 @@ function paintScreen(doc, root, state, screen, tools) {
   root.append(bar);
   if (screen.mode.opName)
     root.append(el("h2", state.tool.name), el("p", state.tool.description ?? "", "description"));
+  else {
+    const label = state.tool._meta?.[LABEL_META];
+    const sentence = state.tool._meta?.[SUMMARY_ON_PAGE_META];
+    if (typeof label === "string" && label && typeof sentence === "string" && sentence)
+      root.append(el("h2", label), el("p", sentence, "page-sentence"));
+  }
   const outcome = outcomeLine(words, state);
   if (outcome !== null) {
     const line = el("p", outcome, "outcome " + (state.answer?.status ?? ""));
@@ -3855,6 +3861,11 @@ function paintScreen(doc, root, state, screen, tools) {
     if (answer.data.length > 0)
       root.append(data);
   }
+}
+function developerLink(doc, label) {
+  const link = elFor(doc)("a", label, "home-dev");
+  link.setAttribute("href", "?dev");
+  return link;
 }
 var GENERIC = { paint: paintScreen };
 var DEVELOPER = { toolbar: toolbarOf, fallback: GENERIC, opName: true, rawRows: true, viewlessSteps: "button", portOnly: false };
@@ -5239,17 +5250,13 @@ class RequirementsView {
     if (screen.mode.opName)
       paintScreen(doc, root, generic, screen, tools);
     else {
-      paintScreen(doc, root, { ...generic, stage: generic.stage === "form" ? "answer" : generic.stage, fields: [], outcome: null, answer: generic.answer && { ...generic.answer, steps: [] } }, screen, tools);
-      const meta = state.tool._meta ?? {};
-      const metaWord = (key) => typeof meta[key] === "string" ? meta[key] : "";
+      screen.mode.fallback.paint(doc, root, { ...generic, outcome: null, answer: generic.answer && { ...generic.answer, steps: [] } }, screen, tools);
       const preview = el("button", words.preview ?? "Preview", "preview");
       preview.type = "button";
       preview.disabled = state.stage === "busy";
       preview.addEventListener("click", () => void screen.submit({}));
-      const dev = el("a", label("homeDev"), "home-dev");
-      dev.setAttribute("href", "?dev");
-      const [bar, ...rest] = Array.from(root.children);
-      root.replaceChildren(bar, el("h2", metaWord(LABEL_META)), el("p", metaWord(SUMMARY_ON_PAGE_META), "requirements-sentence"), preview, dev, ...rest);
+      const above = Array.from(root.children).find((child) => child.className === "page-sentence") ?? root.children[0];
+      above.after(preview, developerLink(doc, label("homeDev")));
     }
     const shown = state.refusal === null ? previewOf2(state.answer) : null;
     if (shown === null)
@@ -5410,9 +5417,7 @@ class FlowView {
     drawer.type = "button";
     drawer.addEventListener("click", () => screen.open("drawer", true));
     root.append(drawer);
-    const dev = el("a", words.homeDev ?? "", "home-dev");
-    dev.setAttribute("href", "?dev");
-    root.append(dev);
+    root.append(developerLink(doc, words.homeDev ?? ""));
   }
 }
 

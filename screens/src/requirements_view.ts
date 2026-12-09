@@ -8,8 +8,7 @@
 import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures } from "./part_pictures";
-import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { LABEL_META, SUMMARY_ON_PAGE_META } from "./yes_card";
+import { developerLink, paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -81,18 +80,15 @@ export class RequirementsView implements ToolView {
     const generic = { ...keeping ? { ...state, stage: "answer" as const } : state, answer: state.answer && { ...state.answer, data: [] } };
     if (screen.mode.opName) paintScreen(doc, root, generic, screen, tools);
     else {
-      // `form` too is drawn as an answer, so no form; the steps (the removal question's `--replies`) are not a maker's (P1821)
-      paintScreen(doc, root, { ...generic, stage: generic.stage === "form" ? "answer" : generic.stage, fields: [], outcome: null, answer: generic.answer && { ...generic.answer, steps: [] } }, screen, tools);
-      const meta = state.tool._meta ?? {};
-      const metaWord = (key: string) => (typeof meta[key] === "string" ? (meta[key] as string) : "");
+      // no outcome strip and no steps (the removal question's `--replies`) are a maker's (P1821)
+      screen.mode.fallback.paint(doc, root, { ...generic, outcome: null, answer: generic.answer && { ...generic.answer, steps: [] } }, screen, tools);
       const preview = el("button", words.preview ?? "Preview", "preview");
       preview.type = "button";
       preview.disabled = state.stage === "busy";
       preview.addEventListener("click", () => void screen.submit({}));
-      const dev = el("a", label("homeDev"), "home-dev");
-      dev.setAttribute("href", "?dev");
-      const [bar, ...rest] = Array.from(root.children);
-      root.replaceChildren(bar, el("h2", metaWord(LABEL_META)), el("p", metaWord(SUMMARY_ON_PAGE_META), "requirements-sentence"), preview, dev, ...rest);
+      // under the sentence, or under the bar for a tool that sends none
+      const above = Array.from(root.children).find((child) => child.className === "page-sentence") ?? root.children[0];
+      above.after(preview, developerLink(doc, label("homeDev")));
     }
     const shown = state.refusal === null ? previewOf(state.answer) : null;
     if (shown === null) return;

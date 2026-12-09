@@ -27,6 +27,7 @@ class El {
   removeAttribute(k: string) { this.attrs.delete(k); }
   hasAttribute(k: string) { return this.attrs.has(k); }
   append(...c: Array<El | string>) { for (const x of c) { if (typeof x === "string") this.textContent += x; else { x.parent = this; this.children.push(x); } } }
+  after(...c: El[]) { const list = this.parent!.children; for (const x of c) x.parent = this.parent; list.splice(list.indexOf(this) + 1, 0, ...c); }
   replaceChildren(...c: El[]) { this.children = []; this.append(...c); }
   addEventListener(n: string, f: () => void) { (this.listeners[n] ??= []).push(f); }
   click() { this.listeners.click?.forEach((f) => f()); }
@@ -53,13 +54,13 @@ class Script implements OperationRunner {
 const preview = (more: Record<string, unknown> = {}): RunResult => ({ ok: true, structured: real, text: "", ...more });
 const WORDS = { refused: "Not passed on.", keep: "Keep", requirementsBoard: "Board", requirementsParts: "Parts", requirementsUnserved: "Not on the board", requirementsBuild: "Build the board", requirementsKeep: "Keep requirements.json", requirementsWritten: "Kept.", needsNoPicture: "No picture", needsUnsafe: "Not drawn", preview: "Preview", homeDev: "For developers" };
 
-function page(answer: ConstructorParameters<typeof Script>[0] = (op, v) => (op === "make-picture" ? picture(String(v.part_id)) : preview()), mode?: Mode) {
+function page(answer: ConstructorParameters<typeof Script>[0] = (op, v) => (op === "make-picture" ? picture(String(v.part_id)) : preview()), mode?: Mode, listed = tools) {
   const runner = new Script(answer);
   const view = new RequirementsView();
   const root = new El("section");
   root.dataset = { ...WORDS };
   const views: Record<string, ToolView> = { requirements: view };
-  const screen: ToolScreen = new ToolScreen({ runner, tools, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools), views, draw: () => {}, refused: WORDS.refused, mode });
+  const screen: ToolScreen = new ToolScreen({ runner, tools: listed, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, listed), views, draw: () => {}, refused: WORDS.refused, mode });
   return { runner, view, root, screen };
 }
 const settle = async (n = 30) => { for (let i = 0; i < n; i++) await Promise.resolve(); };
@@ -195,11 +196,18 @@ test("P1798: the maker's preview shows the heading and the sentence after the ba
   const [bar, heading, sentence, button, dev] = p.root.children;
   expect(bar.className).toBe("toolbar");
   expect([heading.name, heading.textContent]).toEqual(["h2", meta["spark/label"]]);
-  expect([sentence.className, sentence.textContent]).toEqual(["requirements-sentence", meta["spark/summary_on_page"]]);
+  expect([sentence.className, sentence.textContent]).toEqual(["page-sentence", meta["spark/summary_on_page"]]);
   expect([button.className, button.textContent]).toEqual(["preview", "Preview"]);
   expect([dev.className, dev.textContent, dev.attrs.get("href")]).toEqual(["home-dev", "For developers", "?dev"]);
   expect(p.root.find("part").length).toBe(1);
   expect(p.root.find("keep").length).toBe(1);
+});
+
+test("P1798: a tool with a label and no page sentence gets no heading, and Preview stands under the bar", () => {
+  const bare = page(undefined, MAKER_MODE, tools.map((tool) => ({ ...tool, _meta: { ...tool._meta, "spark/summary_on_page": "" } })));
+  bare.screen.open("requirements");
+  expect(bare.root.children.slice(0, 3).map((e) => e.name)).toEqual(["div", "button", "a"]);
+  expect(bare.root.children.filter((e) => e.name === "h2")).toEqual([]);
 });
 
 test("P1798: before a preview the maker has one Preview and no input, and a press runs the preview with no value", async () => {
@@ -237,5 +245,6 @@ test("P1798: the developer's page keeps the form with replies and the tool's des
   expect(formParts(p.root)).toEqual(["form", "replies"]);
   expect(p.root.children.find((e) => e.name === "h2")?.textContent).toBe("requirements");
   expect(p.root.find("description")[0].textContent).toBe(tools.find((tool) => tool.name === "requirements")!.description!);
-  expect(p.root.find("requirements-sentence")).toEqual([]);
+  expect(p.root.find("page-sentence")).toEqual([]);
+  expect([...p.root.find("home-dev"), ...p.root.find("preview")]).toEqual([]);
 });
