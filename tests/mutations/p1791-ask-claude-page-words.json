@@ -51,8 +51,7 @@
   "file": "scripts/spark/layout/add_surface.py",
   "name": "P1791: a Keep with a wrong --seen writes (test_add_surface: any other seen writes nothing; it guards a store write)",
   "find": "if stale := stale_refusal(None if dry_run else values.get(\"seen\"), fingerprint,",
-  "replace": "if stale := None and stale_refusal(None if dry_run else values.get(\"seen\"), fingerprint,",
-  "tier": "critical"
+  "replace": "if stale := None and stale_refusal(None if dry_run else values.get(\"seen\"), fingerprint,"
  },
  {
   "file": "scripts/spark/layout/add_surface.py",

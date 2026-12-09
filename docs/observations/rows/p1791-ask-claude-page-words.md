@@ -39,3 +39,4 @@ Card: [P1791 #2556](https://github.com/xmejkal/spark/issues/2556). The plan writ
 | 32 | the SCENE_CHANGED page words are a new choice no PO answer covers | lane | acted | delegated to spark-main under full auto, the PO's to change; comment on #2556 |
 | 33 | in ?dev edit-layout, the refused Keep's sentence shows twice (plain and red) | Chrome re-look, d40f5079a | raised | comment on P1809 #2580, which draws the refused answer's strip |
 | 34 | in ?dev edit-layout, the form's Keep stays visible beside the note that says Keep is not available | Chrome re-look, d40f5079a | raised | comment on P1809 #2580 |
+| 35 | the hook refused a 51st critical mutation row (the PO's cap is 50) | the hook | acted | the add-surface stale-guard row lost its critical mark: the guard is P1696's `stale_refusal`, whose rows stay critical, and the sweep still runs this row as a new one |
