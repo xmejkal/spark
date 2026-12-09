@@ -10,6 +10,7 @@ one looked alive. Nothing asked "who calls this?" — this does, at every commit
 """
 
 import json
+import os
 import re
 import sys
 import tempfile
@@ -18,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from test_no_board_address import NOT_CHECKED, tracked_matches  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -124,17 +126,16 @@ class NothingShipsUnusedTest(unittest.TestCase):
 
     def test_nothing_shipped_names_one_persons_home(self):
         # P44: an agent file named a path in its author's home for the catalog; on anyone else's machine that
-        # is a path to nothing. docs/ and scrum/ are records of what happened, and may quote one. servers/ holds the
-        # frontends that are not the CLI and their recordings (P1430). An installed tree (node_modules, a dot folder such
-        # as a venv) is no shipped file and is not read.
-        home = re.compile(r"/Users/[A-Za-z]|/home/[A-Za-z]|[A-Z]:\\\\Users")
-        named = ["%s:%d" % (path.relative_to(ROOT), number)
-                 for folder in ("commands", "skills", "agents", "scripts", "boards", "catalog", "data", "tests", "servers")
-                 for path in sorted((ROOT / folder).rglob("*")) if path.is_file() and path.suffix in (".md", ".py", ".json", ".ts")
-                 and not any(part == "node_modules" or part.startswith(".") for part in path.relative_to(ROOT).parts)
-                 and "mutations" not in path.parts  # a mutation table plants the defect on purpose
-                 for number, line in enumerate(path.read_text(errors="replace").splitlines(), 1) if home.search(line)]
-        self.assertEqual(named, [], "a shipped file names one person's home directory")
+        # is a path to nothing. P1814: spark is public, so every tracked text file is read, docs/ and scrum/ too.
+        # docs/archive keeps its records, and a mutation table plants the defect on purpose.
+        # The last form is a home as Claude names a project's folder; "someone" is the tests' made-up person.
+        home = r"/Users/[A-Za-z]|/home/[A-Za-z]|[A-Z]:\\{1,2}Users|-Users-[A-Za-z]"
+        found = tracked_matches(ROOT, os.environ, home)
+        if found is None:
+            self.skipTest(NOT_CHECKED)
+        named = ["%s:%s" % (name, number) for name, number, line in found
+                 if not name.startswith(("docs/archive/", "tests/mutations/")) and re.search(home, line.replace("-Users-someone-", ""))]
+        self.assertEqual(named, [], "a tracked file names one person's home directory: write <home>")
 
     def test_the_archive_holds_no_open_item(self):
         # P102a: the backlog lives in GitHub Projects; the Markdown file is the frozen archive, and every heading in it

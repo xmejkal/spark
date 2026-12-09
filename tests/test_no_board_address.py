@@ -39,15 +39,23 @@ def real_addresses(root=ROOT, environ=os.environ):
     [file, line number] of each full address that is neither masked nor made up, in the tracked text files under `root`;
     None when nothing says which files are tracked: no repository, and `environ` does not mark the gate's archive.
     """
+    found = tracked_matches(root, environ, CANDIDATE, ignore_case=True)
+    return None if found is None else [[name, number] for name, number, line in found if _real(line)]
+
+
+def tracked_matches(root, environ, pattern, ignore_case=False):
+    """(name below `root`, line number, line) of each line of a tracked text file that holds `pattern`, an extended regex;
+    None when nothing says which files are tracked (as `real_addresses`)."""
     root = Path(root)
     if (root / ".git").exists():  # a folder, or a file in a worktree
-        found = subprocess.run(["git", "grep", "-nIiE", CANDIDATE], cwd=root, capture_output=True, text=True).stdout.splitlines()
-        return [line.split(":", 2)[:2] for line in found if _real(line.split(":", 2)[2])]
+        done = subprocess.run(["git", "grep", "-nIiE" if ignore_case else "-nIE", pattern], cwd=root, capture_output=True, text=True)
+        assert done.returncode in (0, 1), done.stderr  # 1 is no match; more is a scan that did not run
+        return [tuple(line.split(":", 2)) for line in done.stdout.splitlines()]
     if environ.get(GATE_TREE) != GATE_ARCHIVE:
         return None
-    candidate = re.compile(CANDIDATE, re.IGNORECASE)
-    return [[name, str(number)] for name, text in _text_files(root)
-            for number, line in enumerate(text.splitlines(), 1) if candidate.search(line) and _real(line)]
+    found = re.compile(pattern, re.IGNORECASE if ignore_case else 0)
+    return [(name, str(number), line) for name, text in _text_files(root)
+            for number, line in enumerate(text.splitlines(), 1) if found.search(line)]
 
 
 def _text_files(root):
