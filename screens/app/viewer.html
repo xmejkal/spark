@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qsEfAJm7HJlrBHeLIp/j8utMvZu9Li0qMi+Wk4qOD8M='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IQnUwgWXdxbPovOqlrFloefFO4olZpqZaPmdVByVQ8Q='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -202,6 +202,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .chip.skipped { background: #FEF3C7; border: 1px dashed #B45309; color: #7C4A03; }
 #journey .chip.failed { background: #FEE4E2; border: 1px solid #B42318; color: #B42318; }
 #journey .chip.working { border-color: #0F766E; color: #0F766E; }
+#journey .chip.nt { background: #F3F1EA; border-color: #E1DFD8; color: #8A8F99; font-weight: 500; } /* not tried (P1700): quiet, the build has not reached it */
 #journey .bar { height: 3px; background: #E4E1D8; border-radius: 2px; overflow: hidden; position: relative; }
 #journey .bar::after { content: ""; position: absolute; left: 0; top: 0; width: 30%; height: 100%; background: #0F766E; }
 @media (prefers-reduced-motion: no-preference) { #journey .bar::after { animation: build-slide 1.4s ease-in-out infinite alternate; } }
@@ -1059,6 +1060,14 @@ class WebBridge {
   async listTools() {
     const frame = await this.post("tools/list", {});
     return frame.result?.tools ?? [];
+  }
+  async progress() {
+    if (this.token === null)
+      throw new Error("not connected");
+    const answer = await this.win.fetch("/progress", { method: "GET", headers: { Authorization: "Bearer " + this.token } });
+    if (!answer.ok)
+      throw new Error("progress: HTTP " + answer.status);
+    return answer.json();
   }
   async post(method, params, label = method) {
     if (this.token === null)
@@ -3374,6 +3383,7 @@ function valuesOf(schema, raw) {
 // src/yes_card.ts
 var EFFECTS_META = "spark/effects";
 var PROJECT_META = "spark/project";
+var STAGES_META = "spark/stages";
 var FILLS_META = "spark/fills";
 function yesCardOf(tool, values) {
   const meta = tool._meta ?? {};
@@ -3441,7 +3451,8 @@ var elFor = (doc) => (tag, content, cls) => {
     made.className = cls;
   return made;
 };
-var stageClass = (status) => status === "ok" ? "done" : status === "skipped" ? "skipped" : "failed";
+var STAGE_CLASS = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt" };
+var stageClass = (status) => STAGE_CLASS[status] ?? "failed";
 var stageChips = (el, rows, chips = el("ul", undefined, "stages")) => {
   for (const stage of rows) {
     const status = text(stage.status);
@@ -3821,25 +3832,59 @@ var BY_VIEW = ["stages", "kept", "missing_facts", "unserved", "left_off"];
 
 class BuildView {
   timers;
+  progress;
   timer = null;
   startedAt = 0;
   span = null;
   screen = null;
   held = new HeldCall;
-  constructor(timers = REAL) {
+  rows = null;
+  live = null;
+  finalPending = false;
+  generation = 0;
+  make = null;
+  constructor(timers = REAL, progress = null) {
     this.timers = timers;
+    this.progress = progress;
   }
   began() {
     this.held.began();
+    this.rows = null;
+    this.finalPending = false;
+    this.generation++;
   }
   ended(answer, refusal, code) {
     this.held.ended(answer, refusal, code);
+    this.finalPending = this.progress !== null;
+    this.poll(true);
+  }
+  poll(last) {
+    if (this.progress === null)
+      return;
+    const generation = this.generation;
+    const take = (said) => {
+      if (generation !== this.generation)
+        return;
+      if (last)
+        this.finalPending = false;
+      if (!isObj7(said) || said.state !== (last ? "ended" : "running") || !Array.isArray(said.stages) || this.held.running === last)
+        return;
+      this.rows = said.stages.filter(isObj7);
+      if (this.live?.isConnected && this.make)
+        this.draw(this.live, this.rows, this.make);
+    };
+    this.progress().then(take, () => take(null));
+  }
+  draw(list, rows, el) {
+    list.replaceChildren();
+    return stageChips(el, rows, list);
   }
   tick() {
     const span = this.span;
     if (span === null || !span.isConnected || !this.held.running)
       return this.stop();
     span.textContent = String(Math.floor((this.timers.now() - this.startedAt) / 1000));
+    this.poll(false);
   }
   stop() {
     if (this.timer !== null)
@@ -3879,16 +3924,25 @@ class BuildView {
       chip.append(before, span, after ?? "");
       chips.append(chip);
       strip.append(chips, el("div", undefined, "bar"));
+      this.live = null;
+      if (this.progress !== null) {
+        const first = tools.find((tool) => tool.name === "build-board")?._meta?.[STAGES_META];
+        this.live = this.draw(el("ul", undefined, "stages live"), this.rows ?? (Array.isArray(first) ? first.filter(isObj7) : []), el);
+        strip.append(this.live);
+      }
       this.span = span;
       if (this.timer === null) {
         this.startedAt = this.timers.now();
         this.timer = this.timers.every(() => this.tick(), 1000);
+        this.poll(false);
       }
     } else {
-      chips = stageChips(el, rowsOf(answer, "stages"));
+      chips = this.draw(el("ul", undefined, "stages"), this.rows ?? rowsOf(answer, "stages"), el);
+      this.live = chips;
       strip.append(chips);
     }
-    if (busy || chips.children.length > 0)
+    this.make = el;
+    if (busy || chips.children.length > 0 || this.finalPending)
       root.append(strip);
     if (state.stage === "yes" && state.card !== null)
       root.append(el("p", yesWords(words, state.card), "yes-says"));
@@ -5247,7 +5301,7 @@ async function openJourney(said) {
     views[HOME_TOOL] = new FlowView;
   views.needs = new NeedsView(screenFor);
   views.drawer = new DrawerView(screenFor);
-  views["build-board"] = new BuildView;
+  views["build-board"] = new BuildView(undefined, bridge.progress ? () => bridge.progress() : null);
   views.requirements = new RequirementsView;
   views["check-firmware"] = new CheckView;
   views["run-scenario"] = new ScenarioView;

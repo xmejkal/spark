@@ -61,10 +61,10 @@ class Gate implements OperationRunner {
   }
 }
 
-function page(answer: ConstructorParameters<typeof Gate>[0], maker = false) {
+function page(answer: ConstructorParameters<typeof Gate>[0], maker = false, progress: (() => Promise<unknown>) | null = null) {
   const runner = new Gate(answer);
   const timers = new FakeTimers();
-  const view = new BuildView(timers);
+  const view = new BuildView(timers, progress);
   const root = new El("section");
   root.attached = true;
   root.dataset = { ...WORDS };
@@ -315,3 +315,121 @@ for (const maker of [false, true]) {
     expect(keys).toEqual(maker ? [] : ["check", "status"]); // only the developer mode keeps the other raw rows
   });
 }
+
+// P1700 PR 2: the stages tick live. A fake `/progress` whose each call waits for the test to answer it.
+class Progress {
+  asked: Array<(said: unknown) => void> = [];
+  rejects: Array<(e: Error) => void> = [];
+  get calls() { return this.asked.length; }
+  call = () => new Promise<unknown>((resolve, reject) => { this.asked.push(resolve); this.rejects.push(reject); });
+  say(n: number, state: string, stages: unknown[]) { this.asked[n]({ state, stages }); }
+}
+const seven = (status: (name: string) => string) => ["requirements", "board", "parts", "schematic", "footprint", "build", "simulation"].map((name) => ({ name, status: status(name) }));
+const chipsOf = (p: ReturnType<typeof page>) => p.root.find("stages").flatMap((ul) => ul.children).filter((c) => c.dataset.stageStatus !== undefined).map((c) => [c.children[0].textContent, c.dataset.stageStatus, c.className]);
+
+test("on a press the 7 chips of spark/stages are drawn in the working strip and /progress is asked at once", async () => {
+  const progress = new Progress();
+  const p = page(() => "wait", false, progress.call);
+  await ready(p);
+  void p.screen.yes();
+  await settle();
+  expect(chipsOf(p).map((c) => [c[0], c[1]])).toEqual(seven(() => "not tried").map((r) => [r.name, "not tried"]));
+  expect(progress.calls).toBe(1);
+});
+
+test("a tick polls and a running answer redraws the chips in place, with the words of Python", async () => {
+  const progress = new Progress();
+  const p = page(() => "wait", false, progress.call);
+  await ready(p);
+  void p.screen.yes();
+  await settle();
+  const strip = p.root.find("build-strip")[0];
+  progress.say(0, "running", seven((n) => (["requirements", "board", "parts"].includes(n) ? "ok" : n === "schematic" ? "running" : "not tried")));
+  await settle();
+  p.timers.tick();
+  expect(progress.calls).toBe(2);
+  expect(p.root.find("build-strip")[0]).toBe(strip);
+  expect(chipsOf(p).map((c) => c[1])).toEqual(["ok", "ok", "ok", "running", "not tried", "not tried", "not tried"]);
+  const running = p.root.find("stages").flatMap((ul) => ul.children).find((c) => c.dataset.stageStatus === "running")!;
+  expect([running.has("working"), running.children[2].textContent]).toEqual([true, "running"]);
+  const notTried = p.root.find("nt");
+  expect([notTried.length, notTried[0].children[2].textContent]).toEqual([3, "not tried"]);
+});
+
+test("a late running answer after the end is dropped, and one final poll draws the ended rows, then no call is made", async () => {
+  const progress = new Progress();
+  const p = page(() => "wait", false, progress.call);
+  await ready(p);
+  const built = p.screen.yes();
+  await settle();
+  p.runner.waiting[0](answer("ok", [{ name: "requirements", status: "ok", detail: "d" }]));
+  await built;
+  expect(progress.calls).toBe(2); // the first poll and the final one
+  progress.say(0, "running", seven(() => "running")); // late: the call is over
+  await settle();
+  expect(chipsOf(p).map((c) => c[1])).toEqual(["ok"]); // the answer's own rows stay
+  progress.say(1, "ended", seven((n) => (n === "simulation" ? "skipped" : "ok")));
+  await settle();
+  expect(chipsOf(p).map((c) => c[1])).toEqual(["ok", "ok", "ok", "ok", "ok", "ok", "skipped"]);
+  expect(p.timers.fn).toBeNull();
+  p.timers.tick();
+  expect(progress.calls).toBe(2);
+});
+
+test("a final poll that says running or fails keeps the answer's rows", async () => {
+  const progress = new Progress();
+  const p = page(() => "wait", false, progress.call);
+  await ready(p);
+  const built = p.screen.yes();
+  await settle();
+  p.runner.waiting[0](answer());
+  await built;
+  progress.say(1, "running", seven(() => "running"));
+  await settle();
+  expect(chipsOf(p).map((c) => c[1])).toEqual(["ok", "skipped", "could-not-run"]);
+  const failing = new Progress();
+  const q = page(() => "wait", false, failing.call);
+  await ready(q);
+  const again = q.screen.yes();
+  await settle();
+  q.runner.waiting[0](answer());
+  await again;
+  failing.rejects[1](new Error("HTTP 401"));
+  await settle();
+  expect(chipsOf(q).map((c) => c[1])).toEqual(["ok", "skipped", "could-not-run"]);
+});
+
+test("a build that ends could-not-run (no answer) still gets its strip, and the final poll draws its rows", async () => {
+  const progress = new Progress();
+  const p = page(() => "wait", false, progress.call);
+  await ready(p);
+  const built = p.screen.yes();
+  await settle();
+  p.runner.waiting[0]({ ok: false, refused: true, finding: null });
+  await built;
+  expect(p.root.find("build-strip").length).toBe(1);
+  progress.say(1, "ended", seven((n) => (n === "schematic" ? "could-not-run" : ["requirements", "board", "parts"].includes(n) ? "ok" : "not tried")));
+  await settle();
+  expect(chipsOf(p).map((c) => c[1])).toEqual(["ok", "ok", "ok", "could-not-run", "not tried", "not tried", "not tried"]);
+});
+
+test("an answer to a poll of an earlier build never draws in the next one", async () => {
+  const progress = new Progress();
+  const p = page(() => "wait", false, progress.call);
+  await ready(p);
+  void p.screen.yes();
+  await settle();
+  p.runner.waiting[0](answer());
+  await settle();
+  p.screen.open("build-board");
+  await p.screen.submit({});
+  void p.screen.yes();
+  await settle();
+  progress.say(0, "running", seven(() => "running")); // the first build's first poll
+  await settle();
+  expect(new Set(chipsOf(p).map((c) => c[1]))).toEqual(new Set(["not tried"]));
+});
+
+test("stageClass gives running and not tried their own classes", () => {
+  expect([stageClass("running"), stageClass("not tried")]).toEqual(["working", "nt"]);
+});

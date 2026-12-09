@@ -194,6 +194,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .chip.skipped { background: #FEF3C7; border: 1px dashed #B45309; color: #7C4A03; }
 #journey .chip.failed { background: #FEE4E2; border: 1px solid #B42318; color: #B42318; }
 #journey .chip.working { border-color: #0F766E; color: #0F766E; }
+#journey .chip.nt { background: #F3F1EA; border-color: #E1DFD8; color: #8A8F99; font-weight: 500; } /* not tried (P1700): quiet, the build has not reached it */
 #journey .bar { height: 3px; background: #E4E1D8; border-radius: 2px; overflow: hidden; position: relative; }
 #journey .bar::after { content: ""; position: absolute; left: 0; top: 0; width: 30%; height: 100%; background: #0F766E; }
 @media (prefers-reduced-motion: no-preference) { #journey .bar::after { animation: build-slide 1.4s ease-in-out infinite alternate; } }

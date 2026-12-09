@@ -20,7 +20,7 @@ export interface WebWin {
   location: { hash: string; search: string; pathname: string };
   history: { replaceState(data: unknown, unused: string, url: string): void };
   sessionStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void };
-  fetch(url: string, init: { method: string; headers: Record<string, string>; body: string }): Promise<Answer>;
+  fetch(url: string, init: { method: string; headers: Record<string, string>; body?: string }): Promise<Answer>;
 }
 
 export class WebBridge {
@@ -62,6 +62,14 @@ export class WebBridge {
   async listTools(): Promise<ListedTool[]> {
     const frame = (await this.post("tools/list", {})) as { result?: { tools?: ListedTool[] } };
     return frame.result?.tools ?? [];
+  }
+
+  // The build's stage rows (P1700): one GET of /progress with the bearer, `{state, stages}` as the server says it. A refusal throws.
+  async progress(): Promise<unknown> {
+    if (this.token === null) throw new Error("not connected");
+    const answer = await this.win.fetch("/progress", { method: "GET", headers: { Authorization: "Bearer " + this.token } });
+    if (!answer.ok) throw new Error("progress: HTTP " + answer.status);
+    return answer.json();
   }
 
   // One JSON-RPC POST to /mcp with the bearer; an HTTP refusal, a JSON-RPC error or no result throws.

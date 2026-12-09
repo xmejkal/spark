@@ -15,6 +15,8 @@ export interface HostBridge extends ToolBridge, AppBridge, ContextBridge {
   sendMessage?(text: string): Promise<boolean>;
   // The server's own tool list (P1688): only a browser's page has it (WebBridge); in Claude Desktop the host holds the list.
   listTools?(): Promise<ListedTool[]>;
+  // The build's stage rows (P1700): only a browser's page has them (WebBridge, `GET /progress`).
+  progress?(): Promise<unknown>;
   onError: (error: Error) => void;
 }
 
