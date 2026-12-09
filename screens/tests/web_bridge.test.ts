@@ -169,8 +169,9 @@ test("only Claude Desktop's bridge has Tell Claude's sendMessage, so the browser
 
 // P1730: the page's words are applied where Python's mark says the host is a page; the App keeps the text it has.
 function fakeDocument(host?: string) {
-  const note = { textContent: "the App's words", dataset: { onPage: "the page's words" } };
-  return { note, doc: { body: { dataset: host ? { host } : {} }, querySelectorAll: () => [note] } as any };
+  const note = { textContent: "the App's words", dataset: { onPage: "the page's words" } as Record<string, string> };
+  const journey = { textContent: "", dataset: { scenarioNoneFound: "the App's row", scenarioNoneFoundOnPage: "the page's row", other: "x" } as Record<string, string> };
+  return { note, journey, doc: { body: { dataset: host ? { host } : {} }, querySelectorAll: () => [note, journey] } as any };
 }
 
 test("a body marked as a page gets the page's words in each data-on-page element", () => {
@@ -179,8 +180,16 @@ test("a body marked as a page gets the page's words in each data-on-page element
   expect(note.textContent).toBe("the page's words");
 });
 
+test("a body marked as a page gets each data-<key>-on-page in the place of data-<key>, and no other key changes (P1791)", () => {
+  const { journey, doc } = fakeDocument("page");
+  applyPageWords(doc);
+  expect(journey.dataset).toEqual({ scenarioNoneFound: "the page's row", scenarioNoneFoundOnPage: "the page's row", other: "x" });
+  expect(journey.textContent).toBe("");
+});
+
 test("a body with no mark, the App's, keeps its words", () => {
-  const { note, doc } = fakeDocument();
+  const { note, journey, doc } = fakeDocument();
   applyPageWords(doc);
   expect(note.textContent).toBe("the App's words");
+  expect(journey.dataset.scenarioNoneFound).toBe("the App's row");
 });
