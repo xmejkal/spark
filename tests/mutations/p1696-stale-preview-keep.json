@@ -128,8 +128,8 @@
  {
   "file": "screens/src/keep.ts",
   "name": "P1696: the new preview shows no refusal's words (keep.test, withRefusal)",
-  "find": "preview.findings === null ? refusal : `${refusal}\\n${preview.findings}`",
-  "replace": "preview.findings"
+  "find": "refusal === null ? preview : { ...preview, refused: refusal }",
+  "replace": "preview"
  },
  {
   "file": "screens/src/keep.ts",
@@ -154,5 +154,11 @@
   "name": "P1696: a preview with no fingerprint is kept with no seen (tool_screen.test, a Keep with no fingerprint)",
   "find": "?? { seen: \"\" });",
   "replace": "?? {});"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1696: the refusal is drawn in the plain findings style (requirements_view.test, the refused-Keep test)",
+  "find": "el(\"p\", answer.refused, \"refusal\")",
+  "replace": "el(\"p\", answer.refused, \"findings\")"
  }
 ]

@@ -172,7 +172,8 @@ test("P1696: a Keep refused as changed since the preview shows the refusal's wor
   await settle();
   expect(p.runner.of("requirements").map((c) => c.values)).toEqual([{ seen: "a".repeat(64) }]);
   expect(p.runner.of("requirements-preview").length).toBe(2);
-  expect(p.root.find("findings")[0].textContent).toBe(words);
+  expect(p.root.find("refusal")[0].textContent).toBe(words); // the page's own refusal style (red, #journey .refusal), not the plain findings line
+  expect(p.root.find("findings").length).toBe(0);
   expect(p.root.find("keep").length).toBe(1);
   expect(p.root.find("part").length).toBe(1);
 });

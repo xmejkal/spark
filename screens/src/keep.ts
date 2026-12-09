@@ -25,10 +25,9 @@ export function keepValues(values: Obj, fingerprint: string | null): Obj | null 
 // its Keep goes through app_draw.ts and stays as it is.
 export const STALE_CODES: readonly string[] = ["changed_since_preview"];
 
-// The new preview with the refusal's words before its own findings: Python wrote both, the page joins them.
+// The new preview with the refusal's words beside its own findings: Python wrote both, and the page draws the refusal in the refusal's style above the preview.
 export function withRefusal(preview: EnvelopeView, refusal: string | null): EnvelopeView {
-  if (refusal === null) return preview;
-  return { ...preview, findings: preview.findings === null ? refusal : `${refusal}\n${preview.findings}` };
+  return refusal === null ? preview : { ...preview, refused: refusal };
 }
 
 export type WriteOutcome =

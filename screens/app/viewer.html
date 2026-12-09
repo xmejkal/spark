@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-kjr0NBiR2KI4hXtQDYNebmHQGDNamD5TOnSfqqcTURI='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yoBIzqVahopGO+HkoHwDUA+MMlJFmSfWlwmlZXS1z9Y='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -537,10 +537,7 @@ function keepValues(values, fingerprint) {
 }
 var STALE_CODES = ["changed_since_preview"];
 function withRefusal(preview, refusal) {
-  if (refusal === null)
-    return preview;
-  return { ...preview, findings: preview.findings === null ? refusal : `${refusal}
-${preview.findings}` };
+  return refusal === null ? preview : { ...preview, refused: refusal };
 }
 function writeOutcome(ran) {
   if (!ran.ok)
@@ -3796,6 +3793,8 @@ function paintScreen(doc, root, state, screen, tools) {
   }
   const answer = state.answer;
   if (answer !== null) {
+    if (answer.refused)
+      root.append(el("p", answer.refused, "refusal"));
     if (answer.findings)
       root.append(el("p", answer.findings, "findings"));
     if (answer.notes.length > 0) {
@@ -4708,6 +4707,8 @@ class NeedsView {
         list.append(el("li", note));
       root.append(list);
     }
+    if (state.answer?.refused)
+      root.append(el("p", state.answer.refused, "refusal"));
     for (const found of findings)
       root.append(el("p", found, "findings"));
     if (rows) {
@@ -5045,6 +5046,8 @@ class DrawerView {
         bar.append(el("p", text(change.says)));
       if (flow.refusal !== null)
         bar.append(el("p", flow.refusal, "refusal"));
+      if (answer?.refused)
+        bar.append(el("p", answer.refused, "refusal"));
       if (answer?.findings)
         bar.append(el("p", answer.findings, "findings"));
       if (flow.stage === "preview")

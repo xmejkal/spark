@@ -252,6 +252,7 @@ export class DrawerView implements ToolView {
       bar.setAttribute("role", "group");
       for (const change of rowsOf(answer, "changes")) bar.append(el("p", text(change.says)));
       if (flow.refusal !== null) bar.append(el("p", flow.refusal, "refusal"));
+      if (answer?.refused) bar.append(el("p", answer.refused, "refusal")); // P1696: a Keep refused as changed since the preview
       if (answer?.findings) bar.append(el("p", answer.findings, "findings"));
       if (flow.stage === "preview") bar.append(button(words.keep ?? "", "keep", () => void this.keep(screen), "keep"));
       const cancel = button(words.cancel ?? "", "cancel", () => this.cancel());

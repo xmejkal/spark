@@ -203,8 +203,8 @@ test("Keep does nothing before the host's tool input has a project, and sends th
 
 test("P1696: withRefusal puts the refusal's words before the new preview's findings, and a null refusal leaves the preview as it is", () => {
   const view = { op: "pick", status: "ok", findings: "Held by x.", notes: [], truncated: null, data: [], steps: [] };
-  expect(withRefusal(view, "Not kept.")).toEqual({ ...view, findings: "Not kept.\nHeld by x." });
-  expect(withRefusal({ ...view, findings: null }, "Not kept.").findings).toBe("Not kept.");
+  expect(withRefusal(view, "Not kept.")).toEqual({ ...view, refused: "Not kept." }); // the preview's own findings stay as they were
+  expect(withRefusal({ ...view, findings: null }, "Not kept.").findings).toBeNull();
   expect(withRefusal(view, null)).toBe(view);
   expect(STALE_CODES).toEqual(["changed_since_preview"]);
 });

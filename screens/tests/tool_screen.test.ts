@@ -321,7 +321,8 @@ test("P1696: a Keep refused as changed since the preview runs the preview again,
   expect(s.runner.calls[2].values).toEqual({ project_and_items: [ITEMS] }); // the stale seen never goes into the preview
   expect(s.last().stage).toBe("preview");
   expect(s.last().outcome).toBe("previewed");
-  expect(s.last().answer?.findings).toBe("Not kept. The needs changed since this preview, so nothing was written. The new preview is below. Press Keep to write it.");
+  expect(s.last().answer?.refused).toBe("Not kept. The needs changed since this preview, so nothing was written. The new preview is below. Press Keep to write it.");
+  expect(s.last().answer?.findings).toBeNull();
   await s.screen.keep();
   expect(s.runner.calls[3]).toEqual({ op: "needs-set", values: { project_and_items: [ITEMS], seen: FP2 } });
 });

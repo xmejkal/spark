@@ -369,7 +369,7 @@ test("P1696: a Keep refused as changed since the preview shows the refusal's wor
   expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, seen: "b".repeat(64) }]);
   expect(p.runner.of("pick-preview").length).toBe(2);
   expect(p.view.pickFlow?.state?.stage).toBe("preview");
-  expect(p.view.pickFlow?.state?.answer?.findings).toBe(words + " The new preview is below. Press Keep to write it.");
+  expect(p.view.pickFlow?.state?.answer?.refused).toBe(words + " The new preview is below. Press Keep to write it.");
   expect(p.view.selected).toBe("stick");
   expect(p.runner.of("needs").length).toBe(1);
 });

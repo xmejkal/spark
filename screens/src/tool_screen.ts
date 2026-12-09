@@ -396,6 +396,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
   }
   const answer = state.answer;
   if (answer !== null) {
+    if (answer.refused) root.append(el("p", answer.refused, "refusal"));
     if (answer.findings) root.append(el("p", answer.findings, "findings"));
     if (answer.notes.length > 0) {
       const notes = el("ul", undefined, "notes");
