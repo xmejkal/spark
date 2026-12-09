@@ -18,3 +18,4 @@ This file holds the acted, raised and rejected findings only.
 | 10 | the test's 30.8 px is not explained | PR lens | acted | a comment says three pitches (28.8 px) and 2 px for the wire's half stroke and the pill's clearance |
 | 11 | the fallback pill is built for every pill, not only when nothing fits | PR lens | rejected | dropped because `_fallback` is pure and cheap and the result is the same; a lazy form would change `place_near` for captions too |
 | 12 | a near pill is not kept off its own wire's bend | PR refuter | rejected | dropped because no case was seen in 156 swept layouts, and a pill over its own wire hides no other wire |
+| 13 | the hook refused three older mutation rows whose anchors the change moved (batch3c-labels[0], p953-labels[4], p953-pills[3]) | hook | acted | each is re-anchored on the new code; `mutate.py --anchors` passes, and each mutant applied fails its tests (13, 14 and 21 failures) |
