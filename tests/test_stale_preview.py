@@ -9,6 +9,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -172,6 +173,15 @@ class PickAndRequirementsKeepTest(Scratch):
         run(self.pick)
         said, code = run(self.requirements + ["--seen", self.fingerprint(self.requirements)])
         self.assertEqual((code, said["data"]["written"]), (0, True))
+
+
+class ThePageKeepsInStepTest(unittest.TestCase):
+    def test_the_page_s_stale_codes_are_the_code_of_python(self):
+        """screens/src/keep.ts holds STALE_CODES, the one code a refused Keep answers by showing the new preview; it is `records_codes.CHANGED_SINCE_PREVIEW`."""
+        from spark.records import records_codes
+        source = (ROOT / "screens" / "src" / "keep.ts").read_text()
+        held = re.search(r"STALE_CODES: readonly string\[\] = \[([^\]]*)\]", source)
+        self.assertEqual(re.findall(r'"([^"]+)"', held.group(1)), [str(records_codes.CHANGED_SINCE_PREVIEW)])
 
 
 if __name__ == "__main__":

@@ -160,3 +160,19 @@ test("no Build the board for a server that does not list build-board", async () 
   await settle();
   expect(root.find("requirements-build").length).toBe(0);
 });
+
+test("P1696: a Keep refused as changed since the preview shows the refusal's words and the new preview with its Keep, and nothing is written", async () => {
+  const words = "Not kept. requirements.json, its picks or your drawer changed since this preview, so nothing was written. The new preview is below. Press Keep to write it.";
+  const stale = { ok: true, structured: { op: "requirements", status: "problems", data: null, problems: [{ code: "changed_since_preview", sentence: words.split(". The new")[0] + ".", fix: "The new preview is below. Press Keep to write it." }], unchecked: [] }, text: "" } as RunResult;
+  const p = page((op, v) => (op === "make-picture" ? picture(String(v.part_id)) : op === "requirements" ? stale : preview({ structured: { ...real, data: { ...real.data, fingerprint: "a".repeat(64) } } })));
+  p.screen.open("requirements");
+  await p.screen.submit({});
+  await settle();
+  p.root.find("keep")[0].click();
+  await settle();
+  expect(p.runner.of("requirements").map((c) => c.values)).toEqual([{ seen: "a".repeat(64) }]);
+  expect(p.runner.of("requirements-preview").length).toBe(2);
+  expect(p.root.find("findings")[0].textContent).toBe(words);
+  expect(p.root.find("keep").length).toBe(1);
+  expect(p.root.find("part").length).toBe(1);
+});
