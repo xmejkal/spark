@@ -1,4 +1,4 @@
-// The home (P1732): the view of `show-flow` in the maker mode. It draws what the answer says of where the project stands: its title, one row
+// The home (P1732): the view of `show-flow` in the maker mode. It draws what the answer says of where the project stands: its title, its goal (P1257), one row
 // for each station (its mark, name, status word and note), the NOW sentence and the one step as a button. It holds no sentence and computes
 // nothing: the station's `name`, `shown_mark`, `word` and `note_says` and the now's `says` and `heading` are Python's, in the page's own words (`says_on_page` and `heading_on_page` put in their place by the server, P1733) (`guide.with_words`,
 // `show_flow.with_command`), and the labels are the shell's `data-home-*`. A step whose op has a view of its own is a button that opens that view
@@ -21,6 +21,8 @@ export class FlowView implements ToolView {
     }
     const title = valueOf(answer, "title");
     if (typeof title === "string" && title !== "") root.append(el("h2", title, "home-title"));
+    const goal = valueOf(answer, "goal"); // P1257: the brief's goal as the person wrote it, under the title
+    if (typeof goal === "string" && goal !== "") root.append(el("p", goal, "home-goal"));
     const guide = objOf(answer, "guide");
     const stations = Array.isArray(guide.stations) ? guide.stations.filter(isObj) : [];
     // The station line is the published page's markup (`page_sections.StationsHtmlLine`), drawn from the answer's own words and styled by the one shared file (stations.css).

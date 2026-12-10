@@ -432,6 +432,30 @@ function painted(script: (op: string, values: Record<string, unknown>, n: number
   const screen: ToolScreen = screenFor(() => screen.state && view.paint(doc, root as unknown as Document["body"], screen.state, screen, tools));
   return { runner, view, screen, root, repaint: () => view.paint(doc, root as unknown as HTMLElement, screen.state!, screen, tools) };
 }
+const PASTE = "Write the needs of this project from my goal.";
+const PASTE_NOTE = { subject: null, sentence: "no needs yet", sentence_on_page: "No needs yet. Paste the line below." };
+
+test("P1257: a paste_line draws a code line and a Copy button after the notes, and Copy puts the line on the clipboard", async () => {
+  const p = painted((op) => done({ op, status: "ok", data: { needs: [], paste_line: PASTE }, notes: [PASTE_NOTE] }));
+  p.screen.open("needs");
+  await settle();
+  expect(p.root.all().filter((e) => e.name === "code").map((e) => e.textContent)).toEqual([PASTE]);
+  const copied: string[] = [];
+  (globalThis as any).navigator = { clipboard: { writeText: (line: string) => void copied.push(line) } };
+  const copy = p.root.all().filter((e) => e.name === "button" && e.textContent === "Copy");
+  expect(copy.length).toBe(1);
+  copy[0].click();
+  expect(copied).toEqual([PASTE]);
+});
+
+test("P1257: a null paste_line draws no code line and no Copy button", async () => {
+  const none = painted((op) => done({ op, status: "ok", data: { needs: [], paste_line: null }, notes: [PASTE_NOTE] }));
+  none.screen.open("needs");
+  await settle();
+  expect(none.root.all().filter((e) => e.name === "code")).toEqual([]);
+  expect(none.root.all().filter((e) => e.name === "button" && e.textContent === "Copy")).toEqual([]);
+});
+
 const textsOf = (root: El) => root.all().map((e) => e.textContent);
 
 test("P1731: the tally box holds the picks sentence, the meter and a closed fold with the work half and the gloss", async () => {

@@ -377,11 +377,11 @@ def is_fresh_build(project):
 
 
 def with_steps(stations, wiring, parts_step=None, firmware_step=None):
-    """The `stations` with a `step` each (P1770): the breadboard's is the step dict `wiring` (show-layout on the breadboard), the Parts station's is
-    the step dict `parts_step` (the needs screen, P1823), the Firmware station's is `firmware_step` (the free checks, P1831) and every other is None. With `wiring` None a breadboard with no note of its own says to build first; a note it has stays. Pure."""
+    """The `stations` with a `step` each (P1770): the breadboard's is the step dict `wiring` (show-layout on the breadboard), the Needs and the Parts stations' is
+    the step dict `parts_step` (the needs screen, P1823; the Needs station's too, P1257, which the person looks for first), the Firmware station's is `firmware_step` (the free checks, P1831) and every other is None. With `wiring` None a breadboard with no note of its own says to build first; a note it has stays. Pure."""
     return [dict(station, step=wiring, note_says=station["note_says"] or (None if wiring else page_words.BUILD_FIRST_SAYS))
             if station["phase"] == flow_codes.BREADBOARD
-            else dict(station, step={flow_codes.PARTS: parts_step, flow_codes.FIRMWARE: firmware_step}.get(station["phase"])) for station in stations]
+            else dict(station, step={flow_codes.NEEDS: parts_step, flow_codes.PARTS: parts_step, flow_codes.FIRMWARE: firmware_step}.get(station["phase"])) for station in stations]
 
 
 def layout_step_dict(project, surface=None):
@@ -409,7 +409,7 @@ def perfboard_station(project, fresh):
 
 
 def station_steps(project, stations):
-    """The `stations` with their steps (`with_steps`, the Parts station's being `needs_step`, P1823, and the Firmware station's `check_step` once the
+    """The `stations` with their steps (`with_steps`, the Needs and Parts stations' being `needs_step`, P1823, P1257, and the Firmware station's `check_step` once the
     project has a firmware/ folder, P1831: a press with none writes no record) and the Perfboard station (`perfboard_station`), with the build read once (P1770)."""
     fresh = is_fresh_build(project)
     firmware_step = step_dicts([check_step(project, FREE_CHECK_WHY)])[0] if (Path(project) / FIRMWARE_FOLDER).is_dir() else None

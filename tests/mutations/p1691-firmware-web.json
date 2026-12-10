@@ -86,8 +86,8 @@
  {
   "file": "screens/src/view_parts.ts",
   "name": "P1691: Copy writes the why (screens/tests/scenario_view.test.ts, Copy writes the line)",
-  "find": "    const line = step.line;\n",
-  "replace": "    const line = step.why;\n"
+  "find": "void navigator.clipboard?.writeText(line)",
+  "replace": "void navigator.clipboard?.writeText(\"\")"
  },
  {
   "file": "screens/src/image_view.ts",
