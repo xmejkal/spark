@@ -22,17 +22,5 @@
   "name": "a cell has no side padding, so captions touch (P1808)",
   "find": ".stations>li{padding:0 4px}",
   "replace": ".stations>li{padding:0}"
- },
- {
-  "file": "screens/shells/viewer.css",
-  "name": "the home's station button keeps 12 px of side padding (P1808)",
-  "find": "#journey .stations .station-step { padding: 0 4px;",
-  "replace": "#journey .stations .station-step { padding: 0 12px;"
- },
- {
-  "file": "screens/shells/viewer.css",
-  "name": "the home's station button box can outgrow its cell (P1808)",
-  "find": "padding: 0 4px; box-sizing: border-box; }",
-  "replace": "padding: 0 4px; box-sizing: content-box; }"
  }
 ]

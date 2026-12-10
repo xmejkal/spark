@@ -7,7 +7,7 @@ board-only project has nothing to wire and gets neither. It reads and never writ
 the guide answers `data.guide.wired`.
 
 Two meanings stand apart (P1270): a *witness* (P1044) shows that the board can be wired, and a *follow-up* shows that someone
-acted after the list's first sheet: a check record or a board log later than it (`rewire_count`). A follow-up is never a claim that the
+acted after the sheet that last changed the list: a check record or a board log later than it (`rewire_count`). A follow-up is never a claim that the
 board is wired.
 """
 
@@ -17,8 +17,9 @@ from pathlib import Path
 
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS, RECORDED
 from spark.breadboard import bench_changes
-from spark.core.zone_time import MONTHS, stamp
-from spark.flow import flow_codes, phase_readers
+from spark.bench import board_log
+from spark.core.zone_time import MONTHS, is_after, stamp, with_zone
+from spark.flow import checks_reading, flow_codes, phase_readers
 
 # --- MVP ---
 #: Value: the witnesses of a board that can be wired, each a time with its zone or None: `sheet_at`, the kept sheet's
@@ -52,18 +53,9 @@ def rewire_sentence(count):
     return REWIRE_NOW % ((ONE_CHANGE if count == 1 else MANY_CHANGES) % count)
 
 
-def is_after(moment, since):
-    """True when the time `moment` is later than `since`, both ISO with their zones; a time that does not parse, or that
-    carries no zone against one that does, is not after."""
-    try:
-        return datetime.datetime.fromisoformat(moment) > datetime.datetime.fromisoformat(since)
-    except (TypeError, ValueError):
-        return False
-
-
 def follow_up_cutoff(project, board):
-    """The time a follow-up must come after (P1363): `base.listed_at` of wiring-record.json, the time of the list's first
-    sheet, else the sheet's last change (`board.sheet_at`): with no record, one from before P1363 or one that cannot be
+    """The time a follow-up must come after (P1363): `base.listed_at` of wiring-record.json, the time of the sheet that last
+    changed the list, else the sheet's last change (`board.sheet_at`): with no record, one from before P1363 or one that cannot be
     read. It never raises."""
     try:
         log = bench_changes.WiringLog.read(bench_changes.WiringLogStore(project).path)
@@ -72,9 +64,24 @@ def follow_up_cutoff(project, board):
     return (log.base.listed_at if log is not None and log.base is not None else None) or board.sheet_at
 
 
+def follow_ups(deploy_at, check):
+    """The times of a project's follow-ups (P1270): the newest board log's `deploy_at` and the `at` of the CheckRecord `check` when
+    it is recorded; a time may be None."""
+    return [deploy_at, check.at if check.state == RECORDED else None]
+
+
+def acted_at(project):
+    """The time the person last acted on a sheet (P1745): the later of the follow-ups of `follow_ups`, read from the project's
+    newest board log and its check-firmware record. None with neither, or a log that cannot be read (the build must not stop). A time that does not parse or has no zone is left out, as `is_after` would not compare it."""
+    latest = None
+    for each in filter(with_zone, follow_ups(board_log.newest_logged_at(project), checks_reading.read_firmware_check(project))):
+        latest = each if latest is None or is_after(each, latest) else latest
+    return latest
+
+
 def rewire_count(project, board, check):
-    """The count of the changes breadboard.md lists (`bench_changes.listed_count`) while no follow-up came after the list's
-    first sheet (P1270, P1363): None when the sheet cannot be read, lists none, or a follow-up is later than that sheet
+    """The count of the changes breadboard.md lists (`bench_changes.listed_count`) while no follow-up came after the sheet that
+    last changed the list (P1270, P1363): None when the sheet cannot be read, lists none, or a follow-up is later than that sheet
     (`follow_up_cutoff`). A follow-up is the
     newest board log (`board.deploy_at`) or the check-firmware CheckRecord `check`, current or older (its `at`). It reads
     breadboard.md and wiring-record.json (`follow_up_cutoff`), from what it is given, and never a board log of its own."""
@@ -85,8 +92,7 @@ def rewire_count(project, board, check):
     if not count or not board.sheet_at:
         return None
     cutoff = follow_up_cutoff(project, board)
-    follow_ups = [board.deploy_at, check.at if check.state == RECORDED else None]
-    return None if any(is_after(each, cutoff) for each in follow_ups) else count
+    return None if any(is_after(each, cutoff) for each in follow_ups(board.deploy_at, check)) else count
 
 
 def day_of(iso):

@@ -16,6 +16,23 @@ def say_in_local_zone(iso):
     return stamp(datetime.datetime.fromisoformat(iso))
 
 
+def with_zone(iso):
+    """`iso` when it is a time that parses and carries its zone, else None: a time `is_after` can compare."""
+    try:
+        return iso if datetime.datetime.fromisoformat(iso).tzinfo else None
+    except (TypeError, ValueError):
+        return None
+
+
+def is_after(moment, since):
+    """True when the time `moment` is later than `since`, both ISO with their zones; a time that does not parse, or that
+    carries no zone against one that does, is not after."""
+    try:
+        return datetime.datetime.fromisoformat(moment) > datetime.datetime.fromisoformat(since)
+    except (TypeError, ValueError):
+        return False
+
+
 #: The twelve month words (P1062): the one list for a day said in words, here, in `wired_board.day_of` and in the page
 #: script's words block.
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")

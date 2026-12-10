@@ -133,4 +133,14 @@ def newest_logged_deploy(project):
     except UnicodeDecodeError:
         raise unreadable(logs[-1].name, "it is not UTF-8 text") from None
     return len(logs), logged_deploy(logs[-1].name, text)
+
+
+def newest_logged_at(project):
+    """The time of the newest board log of `project` (P1745), None with no log or one that cannot be read: what a rebuild's
+    list of changes counts a deploy by, so an unreadable log keeps its base and the list says more, never less."""
+    try:
+        logged = newest_logged_deploy(project)[1]
+    except (BoardLogError, OSError):
+        return None
+    return logged.at if logged else None
 # --- end MVP ---

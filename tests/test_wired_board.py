@@ -393,5 +393,50 @@ class TheValueTest(WiredTest):
         self.assertEqual(wired_board.with_wired(Path("nowhere"), phases, board)[0].says, [" ".join((log_text(), WIRED_STEP_MESSAGE))])
 
 
+class TheActedAtTest(WiredTest):
+    """P1745: `acted_at` is the later of the newest board log and the check-firmware record, the follow-ups `rewire_count` counts."""
+
+    def test_a_project_with_neither_gives_none(self):
+        self.assertIsNone(wired_board.acted_at(a_sheet_at(a_built_project(), SHEET_AT)))
+
+    def test_a_check_alone_gives_its_time(self):
+        project = a_sheet_at(a_built_project(), SHEET_AT)
+        TheRewireCountTest.checked(project, LATER_ISO)
+        self.assertEqual(wired_board.acted_at(project), LATER_ISO)
+
+    def test_a_board_log_alone_gives_its_time(self):
+        project = a_sheet_at(a_built_project(), SHEET_AT)
+        a_board_log(project, "ready seen", SEEN_SENTENCE)
+        self.assertEqual(wired_board.acted_at(project), zone_time.stamp(LOGGED_AT))
+
+    def test_the_later_of_the_two_is_given(self):
+        project = a_sheet_at(a_built_project(), SHEET_AT)
+        a_board_log(project, "ready seen", SEEN_SENTENCE)
+        newer = "2099-01-01T00:00:00+01:00"
+        TheRewireCountTest.checked(project, newer)
+        self.assertEqual(wired_board.acted_at(project), newer)
+
+    def test_a_log_later_than_the_check_wins(self):
+        project = a_sheet_at(a_built_project(), SHEET_AT)
+        a_board_log(project, "ready seen", SEEN_SENTENCE)
+        TheRewireCountTest.checked(project, LATER_ISO)
+        self.assertEqual(wired_board.acted_at(project), max(LATER_ISO, zone_time.stamp(LOGGED_AT), key=datetime.datetime.fromisoformat))
+
+    def with_log_moment(self, moment):
+        """A project with a check at LATER_ISO and a board log whose moment word is `moment`."""
+        project = a_sheet_at(a_built_project(), SHEET_AT)
+        a_board_log(project, "ready seen", SEEN_SENTENCE)
+        log = next((project / "sim" / "runs" / "board").glob("*.log"))
+        log.write_text(log.read_text().replace(zone_time.stamp(LOGGED_AT), moment, 1))
+        TheRewireCountTest.checked(project, LATER_ISO)
+        return project
+
+    def test_a_log_whose_time_does_not_parse_is_left_out(self):
+        self.assertEqual(wired_board.acted_at(self.with_log_moment("garbage")), LATER_ISO)
+
+    def test_a_log_whose_time_has_no_zone_is_left_out(self):
+        self.assertEqual(wired_board.acted_at(self.with_log_moment("2099-01-01T00:00:00")), LATER_ISO)
+
+
 if __name__ == "__main__":
     unittest.main()
