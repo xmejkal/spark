@@ -67,7 +67,6 @@ function firmwareBody(doc: Document, el: El, words: Words, answer: EnvelopeView,
 
 export class CheckView implements ToolView {
   private held = new HeldCall();
-  private before: HeldCall["landed"] = null; // the answer that "again" set aside, which Cancel brings back
 
   // `op` is the tool the view runs again, `prefix` the start of the shell's word keys (`checkRun`, `designRun`), `body` draws the answer. `ownSteps`: the view
   // draws the answer's button steps itself, beside "again": after it when Python sends a `firmware_button` word (a problem was found), else before it.
@@ -111,7 +110,7 @@ export class CheckView implements ToolView {
       root.append(el("p", yesWords(words, state.card), "yes-says"));
       const fills = fillsList(doc, words, state.card);
       if (fills !== null) root.append(fills);
-      root.append(button(word("Run") ?? "Check", this.prefix + "Run", () => void screen.yes()), button(words.cancel ?? "Cancel", this.prefix + "Cancel", () => { this.held.landed ??= this.before; this.before = null; screen.cancel(); }, "check-cancel"));
+      root.append(button(word("Run") ?? "Check", this.prefix + "Run", () => void screen.yes()), button(words.cancel ?? "Cancel", this.prefix + "Cancel", () => screen.cancel(), "check-cancel"));
     } else if (busy) {
       const wait = button(word("Run") ?? "Check", this.prefix + "Working", () => {});
       wait.disabled = true;
@@ -119,11 +118,7 @@ export class CheckView implements ToolView {
     } else if (!done) root.append(button(word("Run") ?? "Check", this.prefix + "Run", () => void screen.submit({})));
     else {
       const waiting = refusal !== null && code === "write_running"; // another write is running: the same press would repeat the refusal
-      const again = button(waiting ? word("Waiting") ?? "Wait" : word("Again") ?? "Check again", this.prefix + (waiting ? "Waiting" : "Again"), () => {
-        this.before = this.held.landed;
-        this.held.landed = null; // the last answer was seen: without this the screen would come back to it and the press would show no yes card (P1790)
-        screen.open(this.op, true);
-      });
+      const again = button(waiting ? word("Waiting") ?? "Wait" : word("Again") ?? "Check again", this.prefix + (waiting ? "Waiting" : "Again"), () => screen.open(this.op, true)); // `go` keeps the yes card from coming back to the last answer (P1790, P1828)
       again.disabled = waiting;
       const anyway = text(valueOf(answer, "firmware_button")); // Python's word after a problem: the next step stays, and comes after "again"
       const nextFirst = anyway === ""; // the board: with no problem the next step is the green one, after a problem "again" is
