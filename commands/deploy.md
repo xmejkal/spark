@@ -42,8 +42,8 @@ with a serial that its firmware set: those are asked every time. Another board s
 after a read: the board did restart, and there is no token. Never add `--port` to avoid the question: a `--port` that names a port the list does not hold, or a listed port with no USB serial, is read as before, with no question; every other board is asked as without `--port`
 (`docs/guide/agents/replies.md`, "The look's question").
 
-Say first that the board restarts while it is read: a running program stops and starts again. The look writes nothing and
-changes no flash. It compares the board's chip and flash size with the board in `requirements.json` and prints each as
+Say first that the board restarts while it is read: a running program stops and starts again. The look writes nothing on the board and
+changes no flash; in the project it writes only its check record, `.spark/look.json`. It compares the board's chip and flash size with the board in `requirements.json` and prints each as
 `same`, `differs` or `unknown`, with the board's MAC, the last deploy that spark's store record names for it, and a token.
 With two boards on USB, the look lists them. One board that shows on two nodes with one USB serial (a CP2104 does) is one board: the look names the other nodes in `also_on`. Without two boards, leave `--port` out, so the look makes sure that only one board is on USB. Read the envelope (`status`, `problems`, `unchecked`, `data`, `next`: `docs/guide/agents/json.md`, "look.py and deploy.py's envelope") and relay it in words. Each item of `problems` and `unchecked` has a `code` (the table is in the same section): decide on the code, and relay the sentence. Without `--json` the text view is for the person: a status line, the facts, the findings with a fix and the next step. Claude reads `--json`. A stop (another chip, a flash too small for the image) means deploy.py will refuse, so do
 not propose the flash. `unknown` is not a pass. The token is not the person's yes. `look.py` is in this command's
