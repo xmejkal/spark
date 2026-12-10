@@ -30,7 +30,7 @@
   "replace": "if True:"
  },
  {
-  "file": "scripts/spark/flow/phase_steps.py",
+  "file": "scripts/spark/flow/checks_reading.py",
   "name": "an older design record keeps the design step off the home (P1790)",
   "find": "design.state == RECORDED and design.current",
   "replace": "design.state == RECORDED"
@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "the simulate's NOW asks Claude, not the button (P1790)",
-  "find": "if now.phase == flow_codes.SIMULATE else",
-  "replace": "if now.phase != flow_codes.SIMULATE else"
+  "find": "pressed = now.phase == flow_codes.SIMULATE and",
+  "replace": "pressed = now.phase != flow_codes.SIMULATE and"
  },
  {
   "file": "screens/src/design_check_view.ts",

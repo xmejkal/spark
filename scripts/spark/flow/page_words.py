@@ -55,7 +55,7 @@ NOW_ON_PAGE = {
                                            "board and " + LOOK_THEN_DEPLOY),
     STALE[flow_codes.IMAGE_DIFFERS][1]: flow_codes.OTHER_IMAGE_MESSAGE + " Look at the board, then " + LOOK_THEN_DEPLOY,
     flow_codes.RUN_FAILED_NOW: "A run failed on this image (%s). " + IN_CLAUDE_CODE + " goes through its log with you.",
-    flow_codes.IMAGE_OLDER_NOW: "Your firmware changed after the image. Use the button below, one step at a time: check the firmware, then make the image.",
+    flow_codes.IMAGE_OLDER_NOW: "Your firmware changed after the image. Use the button below, one step at a time, until the image is made again.",
     flow_codes.SIM_FILES_NOW: ("No simulation files yet (sim/wokwi.toml). Build the board again with the button below. It takes seconds "
                                "and costs nothing."),
     checks_reading.PIN_NAMES_NOW: ("The pin names changed after the free checks last read them. Check the firmware again with the "
@@ -71,6 +71,9 @@ NO_OPEN_PHASE_ON_PAGE = ("Nothing is waiting on you: the last deploy started the
                          "what to change next.")
 #: The sentence that asks for the design checks on the simulate's NOW (P1790): the home's first button runs them.
 DESIGN_PRESS_ON_PAGE = "Press Check the design below. It is free."
+#: The same after the design checks found problems (P1795, the board's words): (one problem, several), by the count.
+DESIGN_FIX_PRESS_ON_PAGE = ("Press Check the design to read it, fix it, and run the checks again.",
+                            "Press Check the design to read them, fix them, and run the checks again.")
 #: The label of the button of a step, by its op, for each op that the page draws as a button (P1733): the step's own `why` is a sentence for
 #: Claude and is too long for a button. An op with no row keeps its `why`. The server adds the row as the step's `label`.
 STEP_LABEL = {"needs": "Show the needs", "build-board": flow_codes.BUILD_LABEL, "requirements": flow_codes.REQUIREMENTS_LABEL,

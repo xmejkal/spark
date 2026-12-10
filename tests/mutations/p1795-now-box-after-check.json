@@ -1,0 +1,38 @@
+[
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "the check record keeps no problem",
+  "find": "    found = [result for result in results if result.get(\"problems\")]\n    if not found:",
+  "replace": "    found = [result for result in results if result.get(\"problems\")]\n    if True:"
+ },
+ {
+  "file": "scripts/spark/flow/checks_reading.py",
+  "name": "NOW says a problem for every current record, not for problems alone",
+  "find": "check.current and check.status == PROBLEMS:",
+  "replace": "check.current and check.status != OK:"
+ },
+ {
+  "file": "scripts/spark/flow/checks_reading.py",
+  "name": "the line says one problem whatever the count",
+  "find": "DESIGN_PROBLEM_NOW[count != 1] % (count, where)",
+  "replace": "DESIGN_PROBLEM_NOW[0] % (count, where)"
+ },
+ {
+  "file": "scripts/spark/flow/checks_reading.py",
+  "name": "the design step stays first after problems although the free checks passed",
+  "find": "return design.status == PROBLEMS and not is_current_ok(firmware_check)",
+  "replace": "return design.status == PROBLEMS"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "the page asks to press the button whatever the first step is",
+  "find": "            and checks_reading.design_step_first(project, firmware_check)",
+  "replace": "            and True"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "the page asks to press the button where the free steps are not given",
+  "find": "fact.fact != flow_codes.NO_SIM_FILES and gives_free_steps(now, fact.fact) \\",
+  "replace": "True \\"
+ }
+]

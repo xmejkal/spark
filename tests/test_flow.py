@@ -782,9 +782,9 @@ class TheNowSaysTheDesignChecksTest(FlowTest):
             check_all.main(["--project", str(project)], outside=FakeOutsideWorld())
         self.assertEqual(design_checks(project), ("firmware", None))
 
-    def test_a_current_record_of_problems_gives_null_and_the_build_row_still_says_it(self):
+    def test_a_current_record_of_problems_says_its_problem_and_the_build_row_still_says_it(self):  # P1795: it gave null
         project = self.kept(a_built_project())
-        self.assertEqual(design_checks(project), ("firmware", None))
+        self.assertEqual(design_checks(project), ("firmware", "The design checks found problems. In Claude Code, Claude fixes them and runs the checks again."))
         self.assertTrue(says(show(project)[0], "build")[-1].startswith("Design checks, "))
 
     def test_a_build_that_skipped_the_simulation_and_a_board_wokwi_has_no_model_of_get_the_text(self):
@@ -2753,9 +2753,9 @@ class TheNextOnlyStepTest(FlowTest):
         self.assertEqual((said["data"]["guide"]["now"]["phase"], [step["op"] for step in said["next"]]),
                          ("simulate", ["check-design", "check-firmware", "run-scenario"]))
 
-    def a_designed(self, project, status="ok", at="2026-11-27T02:09:00+01:00"):
-        """`project` with a current check-design record of `status` (P1790)."""
-        CheckRecordStore(project, "check-design").save(["requirements.json"], at, {"status": status, "data": {}, "lines": ["5 check(s) found nothing"]})
+    def a_designed(self, project, status="ok", at="2026-11-27T02:09:00+01:00", data=None):
+        """`project` with a current check-design record of `status` and `data` (P1790, P1795)."""
+        CheckRecordStore(project, "check-design").save(["requirements.json"], at, {"status": status, "data": data or {}, "lines": ["5 check(s) found nothing"]})
         return project
 
     def a_checked(self, project):
@@ -2820,9 +2820,46 @@ class TheNextOnlyStepTest(FlowTest):
         record.write_text(json.dumps(dict(kept, inputs_sha256={"requirements.json": "0" * 64})))  # the inputs no longer hash to it: older
         self.assertEqual([step["op"] for step in show(project)[0]["next"]], ["check-design", "check-firmware", "run-scenario"])
 
-    def test_after_a_problem_the_firmware_step_comes_first_and_the_design_step_is_gone_P1790(self):
-        project = self.a_designed(a_simulate_now(a_built_project(), "a.scenario.yaml"), status="problems")
-        self.assertEqual([step["op"] for step in show(project)[0]["next"]], ["check-firmware", "run-scenario"])
+    PROBLEM = {"problems": 1, "first_part": "U1", "first_check": "rules-vs-netlist"}
+    PROBLEM_PAGE = "The design checks found 1 problem, in U1. Press Check the design to read it, fix it, and run the checks again."
+    PROBLEM_CHAT = "The design checks found 1 problem, in U1. In Claude Code, Claude fixes it and runs the checks again."
+
+    def now_of(self, project):
+        return show(project)[0]["data"]["guide"]["now"]
+
+    def test_after_a_problem_the_design_step_stays_first_until_the_free_checks_pass_P1795(self):
+        project = self.a_designed(a_simulate_now(a_built_project(), "a.scenario.yaml"), "problems", data=self.PROBLEM)
+        self.assertEqual([step["op"] for step in show(project)[0]["next"]], ["check-design", "check-firmware", "run-scenario"])
+        said = self.now_of(project)
+        self.assertEqual((said["design_checks_on_page"], said["design_checks"]), (self.PROBLEM_PAGE, self.PROBLEM_CHAT))
+        self.assertNotIn("Press", said["design_checks"])  # the chat holds no page words
+
+    def test_after_a_problem_and_passed_free_checks_the_step_is_the_next_and_the_line_asks_claude_P1795(self):
+        project = self.a_designed(self.a_checked(a_simulate_now(a_built_project(), "a.scenario.yaml")), "problems", data=self.PROBLEM)
+        self.assertEqual([step["op"] for step in show(project)[0]["next"]], ["look", "deploy", "run-scenario"])
+        said = self.now_of(project)
+        self.assertEqual((said["design_checks_on_page"], said["design_checks"]), (self.PROBLEM_CHAT, self.PROBLEM_CHAT))
+
+    def test_firmware_changed_after_its_checks_passed_brings_the_design_step_back_first_P1795(self):
+        project = self.a_designed(self.a_checked(a_simulate_now(a_built_project(), "a.scenario.yaml")), "problems", data=self.PROBLEM)
+        (project / "firmware" / "main.py").write_text("print('changed after the free checks')\n")  # the record hashes its inputs: it reads older
+        self.assertEqual(show(project)[0]["next"][0]["op"], "check-design")
+        self.assertEqual(self.now_of(project)["design_checks_on_page"], self.PROBLEM_PAGE)
+
+    def test_a_problems_record_on_a_firmware_or_deploy_now_asks_claude_not_the_button_P1795(self):
+        firmware = self.a_designed(a_built_project(), "problems", data=self.PROBLEM)
+        self.assertEqual(self.now_of(firmware)["phase"], "firmware")
+        self.assertEqual(self.now_of(firmware)["design_checks_on_page"], self.PROBLEM_CHAT)
+        self.assertNotIn("Press", self.now_of(firmware)["design_checks_on_page"])
+
+    def test_the_line_does_not_say_press_where_the_free_steps_are_not_given_P1795(self):
+        nosim = self.a_designed(a_firmware(a_built_project()), "problems", data=self.PROBLEM)  # no sim files: the build is the step
+        failed = self.a_designed(a_run(an_image(a_firmware(a_built_project())), "failed"), "problems", data=self.PROBLEM)  # a failed run: no step
+        for project in (nosim, failed):
+            with self.subTest(project=project):
+                said = show(project)[0]
+                self.assertNotIn("check-design", [step["op"] for step in said["next"]])
+                self.assertEqual(said["data"]["guide"]["now"]["design_checks_on_page"], self.PROBLEM_CHAT)
 
     def test_the_simulate_now_asks_for_the_button_and_the_other_phases_ask_claude_P1790(self):
         from spark.flow.page_words import DESIGN_PRESS_ON_PAGE
@@ -2871,7 +2908,7 @@ class TheNextOnlyStepTest(FlowTest):
         whole = str(project.absolute())
         self.assertEqual(said["data"]["guide"]["now"], {"phase": "simulate", "by": ["claude"], "says": SIM_FILES_NOW, "offer": None,
                                                         "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (simulate), by claude", "heading_on_page": "NOW (simulate)", "says_on_page": "No simulation files yet (sim/wokwi.toml). Build the board again with the button below. It takes seconds and costs nothing.",
-                                                        "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PRESS})
+                                                        "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PAGE})
         self.assertEqual(said["next"], [{"op": "build-board", "argv": [str(project.absolute() / "requirements.json"), "--keep", whole],
                                          "why": "Build the board", "effects": ["reads", "runs", "writes"], "needs_yes": False,
                                          "env": self.env()}])

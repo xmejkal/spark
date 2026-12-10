@@ -275,7 +275,7 @@ compute need picked that board (P1136). The text says a pick's notes on a line o
 With listed changes in breadboard.md and no follow-up after the list's first sheet (no board log, no check record of the free checks
 later than it), the breadboard is now, by you and Claude: data.guide.now.changes holds the count of the sheet's own
 "Changes since" lines, and the next step is check-firmware (P1270). A simulate that no run tested names the free step first in next (P1738):
-check-design while no current check-design record exists, at any status (P1790: after a problem the next step is the firmware's),
+check-design while no current check-design record exists, or a current one found problems while the free checks have not passed (P1795),
 then check-firmware while no current record says ok, then flash-image while the sim/ folder holds no image or firmware/ changed after
 it, then the look with --no-simulation, then deploy --no-simulation --dry-run, which reads, runs the compile check and flashes nothing (it writes no record, so the look comes first). The paid run-scenario step
 comes after it. A deploy ok on the image the project holds now closes the simulate. After the pin names changed since the free checks last

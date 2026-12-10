@@ -126,7 +126,8 @@ class RulesCheck(Check):
         return dict(answer(problems=["[%s] %s: %s" % (p["rule"], p["subject"], p["detail"]) for p in result.get("problems", [])],
                            unmeasured=["%s: held up by the board's internal pull-up, which the firmware sets and no netlist "
                                        "shows" % ".".join(pin) for pin in pulled]),
-                    fixes=[p.get("fix") for p in result.get("problems", [])])  # P1790: each problem's own fix, in the order of `problems`
+                    fixes=[p.get("fix") for p in result.get("problems", [])],  # P1790: each problem's own fix, in the order of `problems`
+                    parts=[p["subject"].split(".")[0] if p["rule"] == "floating-input" else None for p in result.get("problems", [])])  # P1795: its component
 
 
 class PhysicsCheck(Check):
@@ -242,7 +243,7 @@ class BuildCheck(Check):
 class VendorPinsCheck(Check):
     def call(self, inputs):
         from spark.checks import vendor_pins_check
-        problems, unchecked = [], []
+        problems, unchecked, parts = [], [], []
         for path in inputs["boards"]:
             result = vendor_pins_check.check_board(Path(path), offline=True, repo="")
             if result["status"] == "could-not-run":
@@ -250,10 +251,11 @@ class VendorPinsCheck(Check):
             else:
                 problems += ["%s: %s" % (result["board"], p)
                              for p in result.get("problems", [])]
+                parts += [result["board"]] * len(result.get("problems", []))  # P1795: the part of each problem, in the order of `problems`
         # These went into `unmeasured` and the status stayed `ok`. In any project whose board
         # files are not this repo's, every board lands here — so the one check that looks outside
         # the project could never run there and always said it was fine.
-        return answer(problems=problems, unchecked=unchecked)
+        return dict(answer(problems=problems, unchecked=unchecked), parts=parts)
 
 
 class OrderCheck(Check):
