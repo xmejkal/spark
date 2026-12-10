@@ -63,6 +63,11 @@ def _word(status, word):
     return "<span%s>%s</span>" % (plane, _text(word))
 
 
+#: Value: one step of the wiring on a page: its number, its words, and the two holes of its jumper (None for a step with no jumper), P1267 PR 2.
+#: The mask returns a step as a plain tuple, so a reader unpacks by position (`PageStep(*step)`).
+PageStep = namedtuple("PageStep", "number words from_hole to_hole")
+
+
 class WiringHtmlSection:
     """
     Renderer: the wiring of a page (P828) as one `<section id="wiring">`: the lines before power in a list of their own, then
@@ -70,7 +75,10 @@ class WiringHtmlSection:
     browser without `:has()` shows them all. It decides nothing: the steps and the lines are given.
     """
 
-    STYLE = ("#steps>li .nav{display:none}#steps>li:target .nav{display:block}"
+    STYLE = ("#steps>li .nav,#steps>li .from-to{display:none}#steps>li:target .nav{display:block}"
+             "#steps>li:target .from-to{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;margin:8px 0}"
+             ".from-to div{padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius-frame)}"
+             ".from-to dt,.from-to dd{margin:0}.from-to dt{font-size:.8em;color:var(--muted)}.from-to dd{font-weight:600}"
              "#steps:has(>li:target)>li:not(:target){display:none}"
              "@media print{#steps>li{display:list-item!important}#steps .nav{display:none!important}}")
 
@@ -107,13 +115,22 @@ class WiringHtmlSection:
         return [start, '<ol id="steps">'] + [self._step(each, steps, with_picture) for each in steps] + ["</ol>"]
 
     def _step(self, step, steps, with_picture):
-        number, words = step
-        return '<li id="step-%d" value="%d" tabindex="-1">%s%s</li>' % (number, number, _text(words), self._nav(step, steps, with_picture))
+        number, words, from_hole, to_hole = PageStep(*step)
+        return '<li id="step-%d" value="%d" tabindex="-1">%s%s%s</li>' % (
+            number, number, _text(words), self._from_to(from_hole, to_hole), self._nav(step, steps, with_picture))
+
+    @staticmethod
+    def _from_to(from_hole, to_hole):
+        """The two holes of a step's jumper (P1267 PR 2), shown in the one-at-a-time view only; "" for a step with no jumper."""
+        if from_hole is None or to_hole is None:
+            return ""
+        return '<dl class="from-to"><div><dt>%s</dt><dd>%s</dd></div><div><dt>%s</dt><dd>%s</dd></div></dl>' % (
+            _text(flow_codes.FROM), _text(from_hole), _text(flow_codes.TO), _text(to_hole))
 
     @staticmethod
     def _nav(step, steps, with_picture):
         """The nav line of one step: where it stands, Back and Next (not on the first and the last), the list and the pictures."""
-        numbers = [number for number, _words in steps]
+        numbers = [each[0] for each in steps]
         at = numbers.index(step[0])
         links = []
         if at > 0:

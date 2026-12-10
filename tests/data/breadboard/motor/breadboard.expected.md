@@ -21,25 +21,25 @@
 One connection per step (a resistor's two legs go in together). The board's pins take the rows beside them, so a board pin always gets a jumper.
 
 1. Put the board in the breadboard, each pin in its own row.
-2. Put L9110sModule in the breadboard, each pin in its own row.
-3. Put JstPh2PowerInlet in the breadboard, each pin in its own row.
+2. Put L9110S dual motor driver module in the breadboard, each pin in its own row.
+3. Put JST PH 2-pin power inlet in the breadboard, each pin in its own row.
 4. Put BtnOpen in the breadboard, each pin in its own row.
 5. Put BtnMode in the breadboard, each pin in its own row.
-6. Run a jumper from board A5 to the row of L9110sModule AIB.
-7. Put R2 (10kΩ pull-down on L9110sModule AIB), end 1, in the row of L9110sModule AIB.
-8. Run a jumper from board D3 to the row of L9110sModule AIA.
-9. Put R1 (10kΩ pull-down on L9110sModule AIA), end 1, in the row of L9110sModule AIA.
+6. Run a jumper from board A5 to the row of L9110S dual motor driver module AIB.
+7. Put R2 (10kΩ pull-down on L9110S dual motor driver module AIB), end 1, in the row of L9110S dual motor driver module AIB.
+8. Run a jumper from board D3 to the row of L9110S dual motor driver module AIA.
+9. Put R1 (10kΩ pull-down on L9110S dual motor driver module AIA), end 1, in the row of L9110S dual motor driver module AIA.
 10. Run a jumper from board D11 to the row of BtnMode A.
 11. Run a jumper from board D12 to the row of BtnOpen A.
 12. Run a jumper from board GND to a free - rail. Mark it GND.
 13. Run a jumper from the row of BtnMode B (either leg of the other pair) to the GND rail.
 14. Run a jumper from the row of BtnOpen B (either leg of the other pair) to the GND rail.
-15. Run a jumper from the row of JstPh2PowerInlet GND to the GND rail.
-16. Run a jumper from the row of L9110sModule GND to the GND rail.
-17. Put R1 (10kΩ pull-down on L9110sModule AIA), end 2, in a free row close to the row of its other end, and run a jumper from that row to the GND rail.
-18. Put R2 (10kΩ pull-down on L9110sModule AIB), end 2, in a free row close to the row of its other end, and run a jumper from that row to the GND rail.
-19. Run a jumper from the row of JstPh2PowerInlet VCC to a free + rail. Mark it MOTOR6V.
-20. Run a jumper from the row of L9110sModule VCC to the MOTOR6V rail.
+15. Run a jumper from the row of JST PH 2-pin power inlet GND to the GND rail.
+16. Run a jumper from the row of L9110S dual motor driver module GND to the GND rail.
+17. Put R1 (10kΩ pull-down on L9110S dual motor driver module AIA), end 2, in a free row close to the row of its other end, and run a jumper from that row to the GND rail.
+18. Put R2 (10kΩ pull-down on L9110S dual motor driver module AIB), end 2, in a free row close to the row of its other end, and run a jumper from that row to the GND rail.
+19. Run a jumper from the row of JST PH 2-pin power inlet VCC to a free + rail. Mark it MOTOR6V.
+20. Run a jumper from the row of L9110S dual motor driver module VCC to the MOTOR6V rail.
 21. Connect the MOTOR6V supply, from off the board, to the MOTOR6V rail. Check its voltage first (Before you power it).
 
 ### Diagram
@@ -55,7 +55,7 @@ flowchart LR
     n4["board D12"]
     n5["board GND"]
   end
-  subgraph g2["L9110sModule"]
+  subgraph g2["L9110S dual motor driver module"]
     n6["L9110sModule AIB"]
     n7["L9110sModule AIA"]
     n8["L9110sModule GND"]
@@ -77,7 +77,7 @@ flowchart LR
     n16["BtnOpen A"]
     n17["BtnOpen B"]
   end
-  subgraph g7["JstPh2PowerInlet"]
+  subgraph g7["JST PH 2-pin power inlet"]
     n18["JstPh2PowerInlet GND"]
     n19["JstPh2PowerInlet VCC"]
   end
@@ -108,20 +108,20 @@ breadboard.json and breadboard.svg not written: nothing says how to draw L9110sM
 
 After the steps, each line is one point: its ends must be joined, and nothing else.
 
-1. board A5 · L9110sModule AIB · R2 (10kΩ pull-down on L9110sModule AIB), end 1
-2. board D3 · L9110sModule AIA · R1 (10kΩ pull-down on L9110sModule AIA), end 1
+1. board A5 · L9110S dual motor driver module AIB · R2 (10kΩ pull-down on L9110S dual motor driver module AIB), end 1
+2. board D3 · L9110S dual motor driver module AIA · R1 (10kΩ pull-down on L9110S dual motor driver module AIA), end 1
 3. board D11 · BtnMode A (either leg of one joined pair; a meter on continuity shows which legs are joined)
 4. board D12 · BtnOpen A (either leg of one joined pair; a meter on continuity shows which legs are joined)
-5. board GND · BtnMode B (either leg of the other pair) · BtnOpen B (either leg of the other pair) · JstPh2PowerInlet GND · L9110sModule GND · R1 (10kΩ pull-down on L9110sModule AIA), end 2 · R2 (10kΩ pull-down on L9110sModule AIB), end 2 — ground: join board GND to a - rail and the other ends to that rail
-6. JstPh2PowerInlet VCC · L9110sModule VCC · the MOTOR6V supply, from off the board, not part of the parts list — power: join JstPh2PowerInlet VCC to a + rail and the other ends to that rail
+5. board GND · BtnMode B (either leg of the other pair) · BtnOpen B (either leg of the other pair) · JST PH 2-pin power inlet GND · L9110S dual motor driver module GND · R1 (10kΩ pull-down on L9110S dual motor driver module AIA), end 2 · R2 (10kΩ pull-down on L9110S dual motor driver module AIB), end 2 — ground: join board GND to a - rail and the other ends to that rail
+6. JST PH 2-pin power inlet VCC · L9110S dual motor driver module VCC · the MOTOR6V supply, from off the board, not part of the parts list — power: join JST PH 2-pin power inlet VCC to a + rail and the other ends to that rail
 
 ## Before you power it
 
-- MOTOR6V comes from off the board, and this sheet does not say its voltage: check it against the supply range of JstPh2PowerInlet, L9110sModule (`parts.py --show`) before you connect it
-- **CONFLICT** on L9110sModule: AIA: the board's 10000 ohm pull-down against the module's own 10000 ohm pull-up to its supply holds the pin at 0.5 of the supply (1.25 V to 6 V over its 2.5-12 V range), so it idles HIGH, not low, on any supply above 5 V (input-high threshold 2.5 V); the module's input-low threshold is not recorded, so below that the level is undefined
-- **CONFLICT** on L9110sModule: AIB: the board's 10000 ohm pull-down against the module's own 10000 ohm pull-up to its supply holds the pin at 0.5 of the supply (1.25 V to 6 V over its 2.5-12 V range), so it idles HIGH, not low, on any supply above 5 V (input-high threshold 2.5 V); the module's input-low threshold is not recorded, so below that the level is undefined
-- L9110sModule BIA: channel B is unused in a one-motor design and must not float — tie it to the driver's own ground
-- L9110sModule BIB: as BIA
+- MOTOR6V comes from off the board, and this sheet does not say its voltage: check it against the supply range of JST PH 2-pin power inlet, L9110S dual motor driver module (`parts.py --show`) before you connect it
+- **CONFLICT** on L9110S dual motor driver module: AIA: the board's 10000 ohm pull-down against the module's own 10000 ohm pull-up to its supply holds the pin at 0.5 of the supply (1.25 V to 6 V over its 2.5-12 V range), so it idles HIGH, not low, on any supply above 5 V (input-high threshold 2.5 V); the module's input-low threshold is not recorded, so below that the level is undefined
+- **CONFLICT** on L9110S dual motor driver module: AIB: the board's 10000 ohm pull-down against the module's own 10000 ohm pull-up to its supply holds the pin at 0.5 of the supply (1.25 V to 6 V over its 2.5-12 V range), so it idles HIGH, not low, on any supply above 5 V (input-high threshold 2.5 V); the module's input-low threshold is not recorded, so below that the level is undefined
+- L9110S dual motor driver module BIA: channel B is unused in a one-motor design and must not float — tie it to the driver's own ground
+- L9110S dual motor driver module BIB: as BIA
 - L9110S dual motor driver module: Pull both inputs down in HARDWARE. The host's pins float for the ~300 ms between reset and firmware, and through any crash or reflash, and a floating CMOS input on an H-bridge can turn both halves on.
 - L9110S dual motor driver module: If a current shunt sits in this module's ground return, the module judges its inputs against ITS OWN ground, which the shunt lifts. Effective input high becomes (host logic level - I x R_shunt), and the margin over 2.5 V is what decides whether the motor turns under load.
 - JST PH 2-pin power inlet: Size the inlet for the STALL current, not the running current. A lid motor stalls every time something blocks it, and JST PH is rated 2 A per contact.

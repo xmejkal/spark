@@ -87,16 +87,28 @@ def record_short_name(part):
     return part_records.short_name_of(part)
 
 
-def short_names(part_list):
-    """
-    {component name: the name a step and a line before power call it by} (P945). The instance name the requirements
-    give wins. Else the record's `short_name`, when no other part of the list would be called the same. Else the
-    component name, as before. The component name stays the key of the circuit, the catalog and `pins.py`.
-    """
-    wanted = [(part, part.get("_instance") or part.get("short_name") or component_name(part)) for part in part_list]
+def _unique_names(part_list, name_of):
+    """{component name: the part's `name_of`}: the instance name wins, else `name_of` when no other part of the list has
+    the same one, else the component name."""
+    wanted = [(part, part.get("_instance") or name_of(part)) for part in part_list]
     taken = [name for _, name in wanted]
     return {component_name(part): name if part.get("_instance") or taken.count(name) == 1 else component_name(part)
             for part, name in wanted}
+
+
+def short_names(part_list):
+    """
+    {component name: the key a line before power and a diagram call a part by} (P945). The instance name the requirements
+    give wins. Else the record's `short_name`, when no other part of the list would be called the same. Else the
+    component name, as before. The component name stays the key of the circuit, the catalog and `pins.py`.
+    """
+    return _unique_names(part_list, lambda part: part.get("short_name") or component_name(part))
+
+
+def display_names(part_list):
+    """{component name: what a person calls the part} (P1267): the same rule over `record_short_name` (short name, else
+    name, else id). Only words use it; every key stays `short_names`."""
+    return _unique_names(part_list, record_short_name)
 
 
 def placeholder_components(part_list):

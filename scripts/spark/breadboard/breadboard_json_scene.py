@@ -80,6 +80,7 @@ class BreadboardJsonScene:
             holes = drawing.StepHoles.of(layout, steps)  # P1267: each step says its holes, as the sheet's step does
             for step in data["steps"]:
                 step["holes"] = holes.get(step["number"])
+                step["from"], step["to"] = holes.jumper(step["number"])  # P1267 PR 2: the pair that the words say
                 step["words"] = wiring_steps.with_holes(step["words"], step["holes"])
         if svg:
             scene = self.made(layout) if layout else None

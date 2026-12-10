@@ -150,7 +150,7 @@ class AResistorsLegsGoInTogetherTest(unittest.TestCase):
         project = copied("button-light-xiao")
         scene = shown(project)
         self.assertEqual([step["number"] for step in scene["steps"]], list(range(1, 10)))
-        self.assertIn("end 1, in a free row, and end 2, in the row of LedRed5mm A", scene["steps"][3]["words"])
+        self.assertIn("end 1, in a free row, and end 2, in the row of Kingbright L-7113ID 5 mm red LED A", scene["steps"][3]["words"])
         r1 = next(part for part in scene["parts"] if part["id"] == "R1")
         self.assertEqual([(one["pin"], one["step"]) for one in r1["pins"]], [("1", 4), ("2", 4)])
         self.assertEqual([join["step"] for join in scene["joins"]], [5, 6, 7, 8, 9])

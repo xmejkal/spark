@@ -108,7 +108,7 @@ class ShowLayout(Operation):
     summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step "
                "(P1237)")
     details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins, steps and
-edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds). A hole's taken_by is
+edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds; a breadboard step holds number, words, holes, from and to). A hole's taken_by is
 {"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
 {"part": ID, "body": true}. When the plan stops, holes, parts and joins are null.
 

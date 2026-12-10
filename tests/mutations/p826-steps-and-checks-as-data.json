@@ -32,8 +32,8 @@
  {
   "file": "scripts/spark/breadboard/before_power.py",
   "name": "a supply's users are not in name order",
-  "find": "tuple(sorted(users))",
-  "replace": "tuple(sorted(users, reverse=True))"
+  "find": "tuple(sorted(names.get(user, user) for user in users))",
+  "replace": "tuple(sorted((names.get(user, user) for user in users), reverse=True))"
  },
  {
   "file": "scripts/spark/breadboard/before_power.py",

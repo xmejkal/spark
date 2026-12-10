@@ -1,0 +1,80 @@
+[
+ {
+  "file": "scripts/spark/design/board_components.py",
+  "name": "P1267 PR 2: display_names uses the key rule (test_breadboard_steps.TheDisplayNamesTest.test_the_record_s_name_names_the_part_where_the_key_stays_the_component_name)",
+  "find": "return _unique_names(part_list, record_short_name)",
+  "replace": "return _unique_names(part_list, lambda part: part.get(\"short_name\") or component_name(part))"
+ },
+ {
+  "file": "scripts/spark/design/circuit_ends.py",
+  "name": "P1267 PR 2: ends_of sorts by the words again (test_breadboard_steps.TheRealNamesInTheWordsTest.test_the_ends_and_the_points_keep_the_order_of_their_names_not_of_their_words)",
+  "find": "ends.sort(key=lambda one: (one.kind != BOARD, natural_key(one.name)))",
+  "replace": "ends.sort(key=lambda one: (one.kind != BOARD, natural_key(one.words)))"
+ },
+ {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "P1267 PR 2: the points sort by the words line again (test_breadboard_steps.TheRealNamesInTheWordsTest.test_the_points_are_ordered_by_the_names_of_their_ends_never_by_their_words)",
+  "find": "return not said[0], natural_key(\" · \".join(end.name for end in said[2].ends))",
+  "replace": "return not said[0], natural_key(said[1])"
+ },
+ {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "P1267 PR 2: a row anchor says the code name (test_breadboard_steps.TheRealNamesInTheWordsTest.test_the_words_say_the_real_name_and_the_keys_stay_the_code_names)",
+  "find": "return \"the row of %s\" % (self.end.display_name or self.name)",
+  "replace": "return \"the row of %s\" % self.name"
+ },
+ {
+  "file": "scripts/spark/design/circuit_ends.py",
+  "name": "P1267 PR 2: a part's name, the key, takes the display name (test_breadboard_steps.TheRealNamesInTheWordsTest.test_the_words_say_the_real_name_and_the_keys_stay_the_code_names)",
+  "find": "return End(PART, component[\"name\"], short, said + note,",
+  "replace": "return End(PART, component[\"name\"], said, said + note,"
+ },
+ {
+  "file": "scripts/spark/breadboard/bench_changes.py",
+  "name": "P1267 PR 2: a part end is keyed by its words (test_breadboard_changes.TheRealNamesDoNotMoveTheKeysTest.test_a_part_end_is_keyed_by_its_name_and_its_leg_note_and_never_by_its_words)",
+  "find": "end.name if end.kind == wiring_steps.BOARD else end.name + end.leg)",
+  "replace": "end.name if end.kind == wiring_steps.BOARD else end.words)"
+ },
+ {
+  "file": "scripts/spark/design/circuit_ends.py",
+  "name": "P1267 PR 2: a resistor's job, a bench key, takes the display purpose (test_breadboard_steps.TheRealNamesInTheWordsTest.test_a_resistor_s_words_say_the_real_name_and_its_job_stays_the_key)",
+  "find": "number, name, purpose, value,",
+  "replace": "number, name, said, value,"
+ },
+ {
+  "file": "scripts/spark/design/circuit_ends.py",
+  "name": "P1267 PR 2: a resistor's words keep the key purpose (test_breadboard_steps.TheRealNamesInTheWordsTest.test_a_resistor_s_words_say_the_real_name_and_its_job_stays_the_key)",
+  "find": "(tag, value, said, RESISTOR_END % number)",
+  "replace": "(tag, value, purpose, RESISTOR_END % number)"
+ },
+ {
+  "file": "scripts/spark/breadboard/before_power.py",
+  "name": "P1267 PR 2: before power keeps the code names (test_wiring_data.TheLinesBeforePowerSayTheRealNameTest.test_a_part_and_the_users_of_a_supply_are_said_by_their_names)",
+  "find": "names = board_components.display_names(design_parts)",
+  "replace": "names = board_components.short_names(design_parts)"
+ },
+ {
+  "file": "scripts/spark/breadboard/drawing.py",
+  "name": "P1267 PR 2: a step has no jumper holes (test_wiring_holes.TheSceneTest.test_the_button_light_scene_says_the_holes_of_the_sheet)",
+  "find": "return self.jumpers.get(number, (None, None))",
+  "replace": "return (None, None)"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1267 PR 2: the scene swaps from and to (test_wiring_holes.TheSceneTest.test_the_xiao_fixture_says_the_holes_of_a_xiao_sheet)",
+  "find": "step[\"from\"], step[\"to\"] = holes.jumper(step[\"number\"])",
+  "replace": "step[\"to\"], step[\"from\"] = holes.jumper(step[\"number\"])"
+ },
+ {
+  "file": "scripts/spark/flow/page_sections.py",
+  "name": "P1267 PR 2: the page's step leaves out its From/To box (test_wiring_holes.ThePageTest.test_a_jumper_step_of_the_page_holds_the_from_and_to_of_the_sheet_s_holes)",
+  "find": "number, number, _text(words), self._from_to(from_hole, to_hole), self._nav(step, steps, with_picture))",
+  "replace": "number, number, _text(words), \"\", self._nav(step, steps, with_picture))"
+ },
+ {
+  "file": "scripts/spark/flow/page_sections.py",
+  "name": "P1267 PR 2: the From/To boxes lose their grid (test_wiring_holes.ThePageTest.test_the_from_to_boxes_are_two_bordered_boxes_side_by_side_shown_on_the_target_only)",
+  "find": "#steps>li:target .from-to{display:grid;grid-template-columns:1fr 1fr;",
+  "replace": "#steps>li:target .from-to{display:block;grid-template-columns:1fr 1fr;"
+ }
+]

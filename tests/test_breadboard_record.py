@@ -100,7 +100,7 @@ class RebuildTest(unittest.TestCase):
         # P953: ground goes through the - rail, so board GND stays where it was and the LED's K joins the rail (it was
         # a rerouted board GND, from the button's B row to the LED's K row)
         self.assertEqual([one.code for one in written.changes], ["added"] * 5)
-        self.assertEqual(lines[3], "Run a black jumper from the row of LedRed5mm K to the GND rail.")
+        self.assertEqual(lines[3], "Run a black jumper from the row of Kingbright L-7113ID 5 mm red LED K to the GND rail.")
         self.assertEqual(section(project), ["- " + line for line in lines])
         self.assertEqual(len(record(project)["steps"]), 10)  # P953: ground through the - rail, one jumper per end
 

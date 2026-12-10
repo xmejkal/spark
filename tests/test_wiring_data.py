@@ -93,10 +93,10 @@ class TheMotorDataTest(unittest.TestCase):
         l9110s, inlet, button = "L9110S dual motor driver module", "JST PH 2-pin power inlet", "6x6 mm tactile push button"
         self.assertEqual([(item.kind, item.subject, item.pin, item.record) for item in self.items], [
             ("off-board-supply", "MOTOR6V", None, None),
-            ("conflict", "L9110sModule", "AIA", "l9110s-module"),
-            ("conflict", "L9110sModule", "AIB", "l9110s-module"),
-            ("unused-pin", "L9110sModule", "BIA", "l9110s-module"),
-            ("unused-pin", "L9110sModule", "BIB", "l9110s-module"),
+            ("conflict", "L9110S dual motor driver module", "AIA", "l9110s-module"),
+            ("conflict", "L9110S dual motor driver module", "AIB", "l9110s-module"),
+            ("unused-pin", "L9110S dual motor driver module", "BIA", "l9110s-module"),
+            ("unused-pin", "L9110S dual motor driver module", "BIB", "l9110s-module"),
             ("host-requirement", l9110s, None, "l9110s-module"),
             ("host-requirement", l9110s, None, "l9110s-module"),
             ("host-requirement", inlet, None, "jst-ph-2-power-inlet"),
@@ -111,7 +111,7 @@ class TheMotorDataTest(unittest.TestCase):
 
     def test_a_supply_names_its_users_sorted_and_says_nothing_of_its_own(self):
         supply = self.items[0]
-        self.assertEqual(supply.users, ("JstPh2PowerInlet", "L9110sModule"))
+        self.assertEqual(supply.users, ("JST PH 2-pin power inlet", "L9110S dual motor driver module"))
         self.assertIsNone(supply.said)
         self.assertEqual({item.users for item in self.items[1:]}, {()})
 
@@ -132,6 +132,16 @@ class TheMotorDataTest(unittest.TestCase):
         self.assertEqual(self.data.steps[20].number, 21)
         self.assertEqual(self.data.steps[20].edge, ("MOTOR6V supply", "MOTOR6V rail"))
         self.assertIsNone(self.data.steps[0].edge)
+
+
+class TheLinesBeforePowerSayTheRealNameTest(unittest.TestCase):
+    """P1267 PR 2: a line before power calls a part by its real name; the supply's users are named the same."""
+
+    def test_a_part_and_the_users_of_a_supply_are_said_by_their_names(self):
+        part = {"id": "tactile-button", "name": "6x6 mm tactile push button", "_firmware_pulls": ["A"]}
+        data = before_power.BeforePower.of([part], {"3V3": ["TactileButton", "Other"]})
+        self.assertEqual(before_power.BeforePowerList().render(data)[1].split(":")[0].split(" has no")[0], "- 6x6 mm tactile push button A")
+        self.assertEqual(data.items[0].users, ("6x6 mm tactile push button", "Other"))
 
 
 class AnUnusedPinWithNoNoteTest(unittest.TestCase):
@@ -191,10 +201,10 @@ class TheAmplifierAloneTest(unittest.TestCase):
     socket, in the record's own state of proof.
     """
 
-    UNVERIFIED = ("- Max98357aDfr0954 SPK_P, SPK_N: the record says that the module has its own socket for the speaker, and nobody "
+    UNVERIFIED = ("- DFRobot DFR0954 MAX98357A I2S amplifier SPK_P, SPK_N: the record says that the module has its own socket for the speaker, and nobody "
                   "has looked at a real module yet. Look for it first. If it is there, plug only the speaker into it: never a supply, "
                   "and never ground. If it is not there, wire the speaker to the pads SPK_P, SPK_N.")
-    VERIFIED = ("- Max98357aDfr0954 SPK_P, SPK_N: in the module's own socket. Plug only the speaker into it, never a supply "
+    VERIFIED = ("- DFRobot DFR0954 MAX98357A I2S amplifier SPK_P, SPK_N: in the module's own socket. Plug only the speaker into it, never a supply "
                 "and never ground.")
 
     def alone(self, part_id="max98357a-dfr0954"):
@@ -248,7 +258,7 @@ class TheAmplifierAloneTest(unittest.TestCase):
         part = {"id": "x-amp", "name": "X amp", "own_socket": {"pins": ["OUT"], "verified": True},
                 "power": [{"pin": "OUT", "rail": "speaker", "direction": "out"}]}
         line = before_power.BeforePowerList().render(before_power.BeforePower.of([part], {}))[0]
-        self.assertEqual(line, "- XAmp OUT: in the module's own socket. Plug only the speaker into it, never a supply and never ground.")
+        self.assertEqual(line, "- X amp OUT: in the module's own socket. Plug only the speaker into it, never a supply and never ground.")
 
     def test_with_a_speaker_terminal_listed_the_sheet_has_no_line_about_a_socket(self):
         # a pin: the terminal receives both outputs, so the record's fact adds nothing for it

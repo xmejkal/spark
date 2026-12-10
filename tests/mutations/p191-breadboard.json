@@ -26,7 +26,7 @@
  {
   "file": "scripts/spark/design/circuit_ends.py",
   "name": "a resistor's end does not say which resistor or what it is for",
-  "find": "\"%s (%s %s), %s\" % (tag, value, purpose, RESISTOR_END % number),",
+  "find": "\"%s (%s %s), %s\" % (tag, value, said, RESISTOR_END % number),",
   "replace": "\"%s, end %s\" % (value, number),"
  },
  {
@@ -104,8 +104,8 @@
  {
   "file": "scripts/spark/breadboard/wiring_steps.py",
   "name": "board lines sort as text, D10 before D3",
-  "find": "    said.sort(key=lambda one: (not one[0], natural_key(one[1])))",
-  "replace": "    said.sort(key=lambda one: (not one[0], one[1]))"
+  "find": "    return not said[0], natural_key(\" · \".join(end.name for end in said[2].ends))",
+  "replace": "    return not said[0], \" · \".join(end.name for end in said[2].ends)"
  },
  {
   "file": "scripts/spark/breadboard/wiring_steps.py",

@@ -30,7 +30,7 @@ HEADING = "Before you power it"
 
 def own_socket_items(part, ends, name):
     """The one item for the pins of `part` that end in its own socket (`ends`, from `power_rails.own_socket_ends`), or none.
-    `name` is what the line calls the part (`board_components.short_names`)."""
+    `name` is what the line calls the part (`board_components.display_names`)."""
     pins = [(supply["pin"], supply.get("rail")) for owner, supply, _ in ends if owner is part]
     if not pins:
         return []
@@ -50,12 +50,12 @@ class BeforePower:
     def of(cls, design_parts, supplies):
         """From the design's parts and `supplies` ({net: the components on it}): the supplies first, then for each part
         its CONFLICTs, its firmware pulls and its unused pins, and its record's host requirements once per record."""
-        items = [BeforePowerItem(OFF_BOARD_SUPPLY, net, None, None, None, tuple(sorted(users)))
+        names = board_components.display_names(design_parts)  # P1267: words only; the supply's users are component names, the keys
+        items = [BeforePowerItem(OFF_BOARD_SUPPLY, net, None, None, None, tuple(sorted(names.get(user, user) for user in users)))
                  for net, users in supplies.items()]
         seen, ends = set(), power_rails.own_socket_ends(design_parts)
-        shorts = board_components.short_names(design_parts)
         for part in design_parts:
-            name = shorts[board_components.component_name(part)]
+            name = names[board_components.component_name(part)]
             items += [BeforePowerItem(CONFLICT, name, conflict["pin"], part["id"], conflict["line"], ())
                       for conflict in part_rules.conflicts_of(part)]
             items += [BeforePowerItem(FIRMWARE_PULL, name, pin, part["id"], None, ())

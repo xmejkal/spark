@@ -26,10 +26,14 @@ PURPOSE = {"pullup": "pull-up on", "pulldown": "pull-down on", "series": "in ser
 #: diagram, and where another end joins it), the full words that say where the end is on the bench, and its pin on the
 #: component (the board's printed label, the part's pin, the resistor's end number), which a drawing looks up. A
 #: resistor end also says its job (what the part asks it to do) and its value, which stay the same when its tag renumbers.
+#: `display_name` is the end as a person calls it (P1267): the name with the part's real name (`board_components.display_names`);
+#: the name stays the key (edges, join edits, sort). `leg` is a part's leg note, " (the anode, the longer leg)", or "": the
+#: words are the display name and the note, and the bench record's key is the name and the note.
 #: `power_rail` is the rail its record gives the pin ("ground", "logic", ...), "" when the record says it is no power
 #: pin, and None when no record says (P947). `label` is the short word a drawing prints for it (a jumper's pill on the
 #: breadboard, P953): the board's printed label, the part's printed name, or the resistor's end with its tag ("R1 end 1").
-End = collections.namedtuple("End", "kind component name words pin job value power_rail label", defaults=("", "", "", ""))
+End = collections.namedtuple("End", "kind component name words pin display_name job value power_rail label leg",
+                             defaults=("", "", "", "", ""))
 #: One connection point: the (component, port) pairs it joins, and the names of the nets on it.
 Point = collections.namedtuple("Point", "members nets")
 
@@ -132,10 +136,10 @@ def joined_as_one(ends, joined):
 # --- end MVP ---
 
 
-def passives(design_parts):
-    """{component name of a passive a part asks for: what it is for, the part said by its short name}, from the parts'
-    records."""
-    found, shorts = {}, board_components.short_names(design_parts)
+def passives(design_parts, names=None):
+    """{component name of a passive a part asks for: what it is for, the part said by `names` (`board_components.short_names`,
+    the keys, unless a caller gives the display names, P1267)}, from the parts' records."""
+    found, shorts = {}, names or board_components.short_names(design_parts)
     for part in design_parts:
         for host_part in part.get("host_parts") or []:
             phrase = PURPOSE.get(host_part["kind"], host_part["kind"] + " on")
@@ -156,9 +160,9 @@ def resistors_of(circuit, design_parts):
 
 def ends_of(point, end, joined):
     """[End] of one point, each end named by `end` (a callable from (component, port) to an End) once: the board's
-    first, the others in natural order of their words, and each group of joined pads as one end."""
+    first, the others in natural order of their names, and each group of joined pads as one end."""
     ends = list(dict.fromkeys(end(component, port) for component, port in point.members))
-    ends.sort(key=lambda one: (one.kind != BOARD, natural_key(one.words)))
+    ends.sort(key=lambda one: (one.kind != BOARD, natural_key(one.name)))
     return joined_as_one(ends, joined)
 
 
@@ -173,6 +177,8 @@ class CircuitEnds:
         self.board_component = board_component
         self.records = {board_components.component_name(part): part for part in design_parts}
         self.shorts = board_components.short_names(design_parts)
+        self.display_names = board_components.display_names(design_parts)
+        self.purposes = passives(design_parts, self.display_names)
         self.made = power_rails.rails_made_on_board(design_parts)
         self.joined = board_pads.JoinedPads.from_record(board)
 
@@ -183,20 +189,23 @@ class CircuitEnds:
         if component["name"] == self.board_component:
             pad = printed_label(self.board, port)
             label = "board %s" % pad
-            return End(BOARD, THE_BOARD, label, label, pad, power_rail=board_rail(self.board, port, pad), label=pad)
+            return End(BOARD, THE_BOARD, label, label, pad, label, power_rail=board_rail(self.board, port, pad), label=pad)
         if component["name"] in self.resistors:
             tag, value, purpose = self.resistors[component["name"]]
             number = re.sub(r"\D", "", port.get("name") or "") or port.get("name")
             name = "%s %s" % (tag, RESISTOR_END % number)
-            return End(RESISTOR, tag, name, "%s (%s %s), %s" % (tag, value, purpose, RESISTOR_END % number), number, purpose, value,
+            said = self.purposes.get(component["name"], purpose)  # the words say the real name, the job stays the key
+            return End(RESISTOR, tag, name, "%s (%s %s), %s" % (tag, value, said, RESISTOR_END % number), number, name, purpose, value,
                        label=name)
         record = self.records.get(component["name"]) or {}
         leg = record.get("legs", {}).get(port.get("name"))
         # a pin is said by the label printed beside it; its port name stays the key the drawing looks it up by
         printed = part_facts.printed_names(record).get(port.get("name"), port.get("name"))
         short = "%s %s" % (self.shorts.get(component["name"], component["name"]), printed)
-        return End(PART, component["name"], short, short + (" (%s)" % leg if leg else ""), port.get("name"),
-                   power_rail=part_rail(record, port.get("name"), self.made), label=printed)
+        said = "%s %s" % (self.display_names.get(component["name"], component["name"]), printed)
+        note = " (%s)" % leg if leg else ""
+        return End(PART, component["name"], short, said + note, port.get("name"), said,
+                   power_rail=part_rail(record, port.get("name"), self.made), label=printed, leg=note)
 
     def of(self, point):
         """[End] of one point (`ends_of`), named by this design."""
